@@ -56,7 +56,7 @@ import { machineChosen, machinesOf } from "./machines.ts";
 import { HEADINGS } from "./tabs.ts";
 import { repositoriesOfChef, readOneRepository } from "./projects/github.ts";
 import { writeSettingsOfTheStation, readSettingsOfTheStation as readTheSettingsOfStation, type Change } from "./settings-of-the-station.ts";
-import { EFFORTS, MODELS, servedElsewhere, holdProjects, type FoldersOfTheStation, type SeenOfProjects } from "./projects/projects.ts";
+import { EFFORTS, MODELS, holdProjects, type FoldersOfTheStation, type SeenOfProjects } from "./projects/projects.ts";
 import { holdKitchensHere } from "./workstation/kitchen-here.ts";
 import { isOneMac, nameOfWorkstation, persistentOn, shellOfWorkstation } from "./platform.ts";
 import { roleOf } from "./workstation/role.ts";
@@ -112,8 +112,8 @@ const kitchens = holdKitchensHere({
     setTheMenuBar();
   },
 });
-// Un projet dont quelque chose se lit : une station le sert, sur cet ordinateur ou ailleurs.
-const readable = ({ nom: name }: Project) => kitchens.ici(name) || servedElsewhere(lastSeenOfProjects, name);
+// Un projet dont quelque chose se lit : tous — le tableau de sa cuisine se lit de GitHub, qu'une station le dise servi ou non.
+const readable = (_project: Project) => true;
 
 let window: BrowserWindow | undefined;
 const tell = (channel: string, ...facts: unknown[]) => {
@@ -281,7 +281,7 @@ function tellTheFacts(receivedOne: Drawable): void {
 }
 // L'accueil (home.ts) : une ligne par projet, une par station, et la ligne de santé — redessiné à
 // chaque lecture qui le change, de `faits`, de `status` ou des stations sur GitHub.
-const home = holdHome({ projets: () => projects().map((project) => ({ nom: project.nom, servi: readable(project) })) });
+const home = holdHome({ projets: () => projects().map((project) => ({ nom: project.nom })) });
 function tellTheHome(seenOne: Home | undefined): void {
   if (seenOne !== undefined) tell("accueil", seenOne);
 }
@@ -402,7 +402,6 @@ function tint(): void {
 }
 // Les projets tels que l'app les montre, et les lit : ceux du fichier. Un projet qu'une station sert ailleurs que
 // sur cet ordinateur est lu du tableau de sa cuisine sur GitHub.
-let lastSeenOfProjects: SeenOfProjects | undefined;
 const projects = () => tracking.configuration().projets;
 const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null);
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
@@ -412,7 +411,6 @@ const declare = (name: unknown) => tracking.configuration().projets.find((candid
 
 // Les projets de ses stations, sous elles : ceux qu'il leur a ajoutés depuis l'app, écrits et relus
 // dans le gist de chacune (projects/projects.ts) — relus à chaque lecture des stations.
-let servedRead = "";
 const projectsOfStations = holdProjects({
   github: githubOfStations({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 30_000 }),
   stations: () => stations.vu()?.stations,
@@ -428,15 +426,7 @@ const projectsOfStations = holdProjects({
     return { depot: readOne.depot ?? null, base: readOne.base ?? null };
   },
   surLecture: (seenOne) => {
-    lastSeenOfProjects = seenOne;
     tell("projetsDesStations", seenOne);
-    // Une station vient de dire qu'elle sert un projet de l'app : son rail se lit, et la vue le sait aussitôt.
-    const servedOnes = JSON.stringify(seenOne.projets.map(({ nom: name }) => servedElsewhere(seenOne, name)));
-    if (servedOnes === servedRead) return;
-    servedRead = servedOnes;
-    tell("configuration", shownEntry(), []);
-    setTheMenuBar();
-    see();
   },
 });
 // Les stations du chef, sur « Tous les projets » : celles qu'il a appairées, lues sur GitHub par

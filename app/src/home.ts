@@ -27,8 +27,8 @@ export type Your = "vert" | "jaune" | "rouge" | "gris" | "bleu";
 export type LineOfProject = { nom: string; ton: Your; dit: string; survol: string; attend?: number };
 export type Home = { projets: LineOfProject[] };
 
-// Un projet du fichier, tel que l'accueil le nomme : `servi` faux, aucune station ne le sert, et rien n'en est lu.
-export type ProjectOfTheHome = { nom: string; servi: boolean };
+// Un projet du fichier, tel que l'accueil le nomme.
+export type ProjectOfTheHome = { nom: string };
 // Ce que la dernière lecture de `faits` a donné d'un projet : ses faits, une box qui n'a pas été
 // jointe, ou une box jointe qui n'a pas rendu ce que l'app lit.
 export type ReadFacts = { a: string } & ({ faits: Facts } | { injoignable: true } | { illisible: true });
@@ -58,13 +58,12 @@ function awaiting(facts: Facts, status: StatusRead | undefined): string[] {
 
 // Ce qui cuit : les tickets au travail, sinon ce qui est à la pass.
 function cooked(facts: Facts): string[] {
-  if (facts.compteurs.auTravail > 0) return [`${facts.compteurs.auTravail} at work`];
+  if (facts.compteurs.auTravail > 0) return [`${facts.compteurs.auTravail} cooking`];
   return facts.compteurs.aLaPass > 0 ? [`${facts.compteurs.aLaPass} at the pass`] : [];
 }
 
 export function lineOfProject(project: ProjectOfTheHome, readOne: ReadFacts | undefined, status: StatusRead | undefined): LineOfProject {
   const { nom: name } = project;
-  if (!project.servi) return { nom: name, ton: "gris", dit: "no station: nothing is read", survol: "no station serves this project yet — open it to see what is missing" };
   if (readOne === undefined) return { nom: name, ton: "gris", dit: "first read in progress…", survol: "the app reads every project's station every 30 s" };
   if ("injoignable" in readOne) return { nom: name, ton: "rouge", dit: "station unreachable", survol: `its station did not answer at ${hour(readOne.a)} — the app tries again every 30 s; open it to see why` };
   if ("illisible" in readOne) return { nom: name, ton: "gris", dit: "not read: its station does not answer as the app expects", survol: `tried at ${hour(readOne.a)} — open it to see what its station returned` };
