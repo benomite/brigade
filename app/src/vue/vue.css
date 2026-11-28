@@ -1,6 +1,3 @@
-/* La peau de l'app : un fond sombre, et dessus des cartes. Aucune couleur ne s'écrit ici, ni
-   aucune police : elles viennent de tokens.css, par leurs variables. La peau habille le cadre —
-   jamais ce que la box a rendu, qui reste mot pour mot, entier, dans ses blancs et ses lignes. */
 * {
   box-sizing: border-box;
 }
@@ -44,9 +41,6 @@ h4 {
 input[type="checkbox"] {
   accent-color: var(--accent);
 }
-/* Le monospace est une information : un numéro de ticket, un identifiant de run, un port, une
-   commande — ce qui se recopie tel quel —, et ce que la box a rendu. Ce que l'app dit elle-même
-   est dans la police de l'interface, y compris sur plusieurs lignes (`pre.propos`). */
 .mono,
 pre,
 code,
@@ -59,8 +53,6 @@ code,
 code {
   font-size: 0.92em;
 }
-/* Ce que la box a rendu : son texte, dans son cadre. Les blancs et les lignes sont les siens ;
-   une ligne trop longue passe à la suivante, rien n'est coupé ni caché. */
 pre {
   margin: 0;
   padding: var(--pas-2) var(--pas-3);
@@ -73,7 +65,6 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* Ce que l'app en dit, dessous : ses mots à elle, sans cadre. */
 pre.propos {
   padding: 0;
   font-family: var(--police-interface);
@@ -83,7 +74,7 @@ pre.propos {
   background: none;
   border: 0;
   border-radius: 0;
-}/* Une carte : le cadre de tout ce qui se lit d'un bloc. */
+}
 .carte,
 #etat > .groupe,
 #tous .liste {
@@ -91,14 +82,11 @@ pre.propos {
   border: 1px solid var(--trait);
   border-radius: var(--rayon-carte);
 }
-/* Le cadre : la barre, l'écran, le panneau et le second côte à côte ; le bandeau du fichier,
-   s'il parle, est dessous, en vrai espace — il ne recouvre rien. */
 #cadre {
   flex: 1;
   min-height: 0;
   display: flex;
 }
-/* La barre d'icônes : une case par entrée, le nom au survol. */
 #projets {
   flex: 0 0 64px;
   display: flex;
@@ -121,8 +109,6 @@ pre.propos {
   border: 1px solid transparent;
   border-radius: var(--rayon-carte);
 }
-/* Le sigle d'un projet dans sa case (acronym.ts, ticket 1983) : trois signes au plus, en grand, sur une ligne — il
-   tient dans la case, rien ne le coupe. La largeur de la barre ne bouge pas ; le nom entier est au survol. */
 #projets .sigle-de-case {
   display: block;
   font-size: var(--taille-titre);
@@ -130,8 +116,6 @@ pre.propos {
   white-space: nowrap;
   text-align: center;
 }
-/* Un projet a sa couleur d'onglet (colors.ts) : sa case la porte, choisie ou non — sa lettre
-   et son trait, puis, choisie, son fond. */
 #projets button.teinte {
   color: var(--teinte);
   border-color: var(--teinte);
@@ -153,8 +137,6 @@ pre.propos {
 #projets button.refuse[aria-current="true"] {
   border-color: var(--fond);
 }
-/* Une case qu'on range : elle s'efface à demi tant qu'elle glisse, et un trait d'accent, dans
-   l'espace entre deux cases, dit où elle atterrira — avant ou après la case survolée. */
 #projets button.glissee {
   opacity: 0.4;
 }
@@ -174,11 +156,9 @@ pre.propos {
 #projets button.depot-apres::before {
   bottom: -8px;
 }
-/* « Tous les projets » n'est pas un projet : sa case est ronde. */
 #projets #entree-tous {
   border-radius: 50%;
 }
-/* Pas de lettre : le logo de brigade, un svg peint de la couleur du texte de la case. */
 #projets #entree-tous svg {
   display: block;
   width: 20px;
@@ -186,7 +166,6 @@ pre.propos {
   margin: auto;
   fill: currentColor;
 }
-/* La case du logo le dit aussi, quel que soit l'écran : le nom au survol dit quoi. */
 #projets #entree-tous.perime {
   border-color: var(--jaune);
 }
@@ -220,13 +199,10 @@ main > header,
   background: var(--bandeau);
   border-bottom: 1px solid var(--trait);
 }
-/* L'espace d'un projet porte son accent (colors.ts) : un trait en tête de l'écran et du second,
-   et son nom. Jamais une couleur d'état : celles-là ne changent pas d'un projet à l'autre. */
 main > header,
 #second > header {
   border-top: 3px solid var(--accent);
 }
-/* Le nom du projet, en entier : la barre en montre le début sur deux lignes, coupé d'une ellipse. */
 #espace {
   color: var(--accent);
   flex: 0 1 auto;
@@ -237,10 +213,6 @@ main > header,
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-/* Les onglets de pages : en haut, dans le bandeau, à droite du nom du projet. Trop nombreux pour
-   la largeur, ils défilent. */
-/* Les onglets du projet (ticket 1184, 2921), Rail et Stations, entre son nom et Settings : les mêmes onglets, soulignés de
-   son accent quand ils sont montrés. Un trait les sépare de Settings, qui s'ouvre par-dessus. */
 #onglets-du-projet {
   flex: none;
   align-self: stretch;
@@ -250,7 +222,6 @@ main > header,
   padding-right: var(--pas-2);
   border-right: 1px solid var(--trait);
 }
-/* Les onglets des terminaux : le bandeau de la colonne de droite — le second, les shells, « + shell ». */
 #terminaux {
   flex: 1;
   align-self: stretch;
@@ -287,8 +258,6 @@ main > header,
   color: var(--discret);
   border-bottom: 1px solid var(--trait-doux);
 }
-/* Les stations qui font la cuisine du projet, en une ligne sous sa tête : chacune se clique, et
-   « + station » — ou, sans aucune, « choose its machine » — ouvre le choix dessous. */
 #stations-du-projet {
   display: flex;
   flex-wrap: wrap;
@@ -300,14 +269,10 @@ main > header,
 #stations-du-projet p {
   margin: 0;
 }
-/* Le temps de l'ajout au premier ticket servi (ticket 1401) : une ligne douce ; verte une fois figé. */
 #delai-du-projet {
   padding: var(--pas-2) var(--pas-4);
   border-bottom: 1px solid var(--trait-doux);
 }
-/* Ce qui bloque le projet (ticket 1399) : une carte, une ligne par blocage. Ce qui est bloqué en tête, en clair ;
-   pourquoi dessous, en texte doux ; le bouton du geste, puis le lien qui nomme la page où le faire ; ce qu'une
-   commande a dit, replié derrière « details », en second. */
 #blocages-du-projet {
   padding: var(--pas-2) var(--pas-4);
   border-bottom: 1px solid var(--trait-doux);
@@ -367,9 +332,6 @@ main > header,
 #blocages-du-projet details pre {
   margin-top: var(--pas-1);
 }
-/* Ce qui manque à sa station pour ses tests (ticket 1400) : une carte par besoin, au-dessus des blocages. Ce qui
-   manque en tête, pourquoi dessous en texte doux ; puis ses issues côte à côte, chacune son bouton et, sous lui, ce
-   qui en suit. Un choix à faire, pas une panne : le bord est celui de l'attente, pas le rouge. */
 #choix-du-projet {
   padding: var(--pas-2) var(--pas-4);
   border-bottom: 1px solid var(--trait-doux);
@@ -398,15 +360,13 @@ main > header,
 #choix-du-projet .message {
   font-weight: 600;
   color: var(--texte);
-}#choix-du-projet .cause {
+}
+#choix-du-projet .cause {
   color: var(--texte-doux);
-}/* Un projet qui cuit sur ce Mac (ticket 1095) : ce que ça implique, à côté de « this Mac », plus
-   discret que le nom ; un déménagement en route, de même. */
+}
 #stations-du-projet .en-mouvement {
   color: var(--discret);
 }
-/* Le choix d'un déménagement : une carte sous la ligne, sa phrase, les machines — chacune un bouton,
-   la recommandée se distingue — et son prix en une ligne. */
 #stations-du-projet .demenagement {
   display: flex;
   flex-direction: column;
@@ -452,21 +412,11 @@ main > header,
   align-items: flex-start;
   gap: var(--pas-2);
 }
-/* Les boutons du bloc (le clone, l'accès) portent leur phrase entière, qui passe à la ligne plutôt que d'être coupée. */
 #stations-du-projet .depot-retenu button {
   max-width: 100%;
   text-align: left;
   white-space: normal;
-}[type="checkbox"]) {
-  padding: var(--pas-2) var(--pas-3);
-  font: inherit;
-  color: var(--texte);
-  background: var(--fond);
-  border: 1px solid var(--trait);
-  border-radius: var(--rayon-bouton);
 }
-/* Le centre : le rail, et par-dessus lui la page ouverte, qui le couvre entier. Le rail reste
-   posé dessous — sa hauteur, son défilement — et revient tel quel quand la page se ferme. */
 #centre {
   flex: 1 1 0;
   min-height: 0;
@@ -494,13 +444,10 @@ main > header,
   background: var(--fond);
   user-select: text;
 }
-/* L'état du projet vit sous l'onglet Paramètres, dans le contenu : il n'a plus de colonne. */
 #etat {
   min-width: 0;
   user-select: text;
 }
-/* Les terminaux : à droite, en permanence, sur toute la hauteur — leurs onglets, la note du
-   terminal montré, et ce terminal. Aucune page ne les couvre. */
 #second {
   position: relative;
   flex: 0 0 var(--largeur-du-second, 360px);
@@ -509,7 +456,6 @@ main > header,
   flex-direction: column;
   border-left: 1px solid var(--trait);
 }
-/* Son bord gauche se tire pour changer sa largeur (ticket 2923) : une poignée à cheval sur le trait, par-dessus le rail. */
 #bord-du-second {
   position: absolute;
   left: -5px;
@@ -540,7 +486,6 @@ main > header,
   cursor: col-resize;
   user-select: none;
 }
-/* Le bouton qui le replie et le déplie, un discret de la famille : au bout de sa tête, un chevron vers la droite ouvert, vers la gauche replié. */
 #replier-second {
   flex: none;
   margin-left: auto;
@@ -560,7 +505,6 @@ main > header,
 #fermer-shell:not([hidden]) + #replier-second {
   margin-left: 0;
 }
-/* Replié, il ne garde que ce bouton, en tête d'une bande étroite ; ses terminaux restent tels quels, cachés. */
 #second[data-replie] {
   flex: 0 0 auto;
 }
@@ -577,11 +521,9 @@ main > header,
 #second[data-replie] #replier-second svg {
   transform: scaleX(-1);
 }
-/* Fermer le shell montré, pour de bon : au bout du bandeau des terminaux. */
 #fermer-shell {
   white-space: nowrap;
 }
-/* La machine où ouvrir un shell : sous les onglets des terminaux, tant que le chef n'a pas choisi. */
 #machines {
   display: flex;
   flex-wrap: wrap;
@@ -653,9 +595,6 @@ main > header,
   overflow-y: auto;
   user-select: text;
 }
-/* L'accueil a trois blocs (tickets 2638, 3195) : les projets, la station de cet ordinateur et toutes les stations, chacun
-   son titre et sa carte.
-   Le titre d'un bloc est discret : ce qui compte, ce sont les lignes. */
 .bloc-de-l-accueil {
   display: flex;
   flex-direction: column;
@@ -672,12 +611,13 @@ main > header,
   display: flex;
   flex-direction: column;
   padding: var(--pas-1);
-}#tous .liste > p {
+}
+#tous .liste > p {
   margin: 0;
   padding: var(--pas-2) var(--pas-3);
   color: var(--discret);
-}/* Une ligne : toute la ligne s'ouvre d'un clic — pastille, nom, ce qui s'y passe, et la flèche. */
-:is(#tous {
+}
+#tous .ligne {
   display: flex;
   align-items: baseline;
   gap: var(--pas-3);
@@ -685,23 +625,25 @@ main > header,
   padding: var(--pas-2) var(--pas-3);
   text-align: left;
   border-radius: var(--rayon-bouton);
-}:is(#tous {
+}
+#tous .ligne:hover {
   background: var(--case);
-}:is(#tous {
+}
+#tous .ligne strong {
   flex: none;
   min-width: 9em;
   font-weight: 700;
-}:is(#tous {
+}
+#tous .ligne span:not(.pastille) {
   flex: 1;
   min-width: 0;
   color: var(--texte-doux);
   overflow-wrap: anywhere;
-}:is(#tous {
+}
+#tous .ligne span.ouvrir {
   flex: none;
   color: var(--discret);
 }
-/* Home.dc.html (#2912) : le titre des projets et « Add a project » sur une rangée ; une ligne de projet qui passe à la
-   ligne quand la fenêtre se resserre — ce qui s'y passe prend la largeur qui reste, et ce qui attend le chef est une pastille. */
 .entete-du-bloc {
   display: flex;
   flex-wrap: wrap;
@@ -733,9 +675,6 @@ main > header,
   font-weight: 600;
   line-height: 22px;
 }
-/* L'écran « Add a project » (ticket 3181, addition-project/addition.js) : une carte. En tête son titre et l'attendu, puis le
-   champ qui cherche parmi les dépôts du compte, une rangée par dépôt — les derniers poussés d'abord —, et le champ où
-   coller un dépôt public, avec « add ». Ce que l'ouverture du dépôt choisi dit se lit dessous. */
 .ajout-d-un-projet.carte {
   gap: var(--pas-3);
   max-width: 640px;
@@ -791,9 +730,6 @@ main > header,
 .ajout-d-un-projet .colle {
   flex: 1;
 }
-/* Les états ne se ressemblent pas : le mot, la couleur, et un trait plein pour
-   celui qu'on n'a pas joint ou que la box refuse — projet inconnu, droit ou
-   commande qui manque —, pointillé pour celui qui ne répond plus. */
 [data-etat] {
   border-left: 4px solid transparent;
 }
@@ -822,9 +758,6 @@ main > header,
 [data-etat="en-cours"] {
   color: var(--discret);
 }
-/* Le code de l'app, et les clones de brigade parmi les projets, sous cette machine dans Settings : à jour, une
-   ligne discrète ; en retard sur son origine — ou à relancer —, en alerte ; pas lu, en alerte : ce n'est pas
-   « à jour ». */
 [data-etat="hors-ligne"],
 [data-etat="illisible"],
 [data-etat="a-autoriser"],
@@ -843,8 +776,6 @@ main > header,
   color: var(--jaune);
   border-left: 4px dashed var(--jaune);
 }
-/* Ce qui attend le chef, à part du reste : sa carte, la même que le bloc soit plein ou vide —
-   rien n'y dit s'il y a quelque chose, l'app ne le sait pas, c'est le bloc qui le dit. */
 .attend {
   display: flex;
   flex-direction: column;
@@ -872,7 +803,6 @@ main > header,
   padding: var(--pas-5);
   user-select: text;
 }
-/* Le fichier des projets n'a pas pu être relu : dit par-dessus tout, tant que ça dure. */
 #relecture {
   flex: none;
   max-height: 40%;
@@ -888,9 +818,6 @@ main > header,
   overflow-wrap: anywhere;
   user-select: text;
 }
-/* Les gestes, collés à l'état qu'ils changent : un bouton chacun, et ce qu'il coûte à côté. Les
-   deux boutons qui écrivent une commande à compléter la portent en monospace : c'est elle, au
-   caractère près, qui sera écrite. */
 .gestes {
   display: flex;
   flex-wrap: wrap;
@@ -902,10 +829,6 @@ main > header,
   color: var(--discret);
   user-select: none;
 }
-/* Settings (ticket 1700) : trois groupes, un par niveau — le projet, cette machine, toi —, chacun une carte sous son
-   titre, le mot du niveau. Dedans, chaque réglage est la rangée de réglage de l'app (components/setting, ticket 2920), qui
-   porte sa peau : ici ne se pose que la place des groupes. Les réglages du projet dans son dépôt n'ont ni second cadre ni
-   second titre : le groupe les porte. */
 #etat {
   padding-bottom: var(--pas-4);
 }
@@ -921,8 +844,6 @@ main > header,
   font-size: var(--taille-corps);
   font-weight: 700;
 }
-/* Les couleurs du projet : une pastille ronde par couleur de la palette, sur la ligne de chaque rôle. Celle que le
-   projet porte est cerclée. */
 #couleurs .rangee {
   display: flex;
   flex-wrap: wrap;
@@ -944,8 +865,6 @@ main > header,
 #couleurs button.teinte:disabled {
   cursor: default;
 }
-/* La couleur libre : le sélecteur du système, en pastille cerclée de pointillés, après la palette,
-   et son mot. */
 #couleurs label.libre {
   display: inline-flex;
   align-items: center;
@@ -970,8 +889,6 @@ main > header,
   border: none;
   border-radius: 50%;
 }
-/* Un projet retiré de l'app n'a plus d'espace où le dire : dit par-dessus l'écran, au-dessus
-   du bandeau du fichier, jusqu'à ce que le chef l'ait lu. */
 #avis {
   position: fixed;
   right: 16px;
@@ -994,7 +911,37 @@ main > header,
 #avis button {
   margin-top: var(--pas-2);
 }
-/* La carte de projet : son état, ses cinq compteurs, ses cooks en cours, son dernier événement. */
+#projets .signal {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 14px;
+  font-size: var(--taille-meta);
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  border-radius: var(--rayon-bouton);
+  box-shadow: 0 0 0 2px var(--barre);
+  cursor: pointer;
+}
+#projets .signal[data-etat="alerte"] {
+  color: var(--fond);
+  background: var(--rouge);
+}
+#projets .signal[data-etat="urgence"] {
+  min-width: 18px;
+  color: var(--fond);
+  background: var(--rouge);
+  box-shadow:
+    0 0 0 2px var(--barre),
+    0 0 0 4px var(--rouge-clair);
+}
+#projets .signal[data-etat="non-verifie"] {
+  color: var(--texte);
+  background: var(--barre);
+  border: 1px dotted var(--texte);
+  line-height: 12px;
+}
 .carte {
   display: flex;
   flex-direction: column;
@@ -1026,8 +973,6 @@ main > header,
   font-size: var(--taille-meta);
   color: var(--discret);
 }
-/* Le rail : la vue principale, au centre de l'espace. Il a toute sa hauteur, et défile dans la
-   sienne : aucune carte n'est cachée. */
 #rail {
   flex: 1 1 0;
   min-height: 0;
@@ -1036,7 +981,6 @@ main > header,
   display: flex;
   flex-direction: column;
 }
-/* Les blocs gardent leur hauteur ; la rangée des colonnes prend le reste, et défile dans celui-ci (ticket 1556). */
 #rail > * {
   flex: none;
 }
@@ -1052,13 +996,11 @@ main > header,
 #rail p {
   margin: 0;
 }
-/* La seule mention du haut du rail : une lecture vieille, dite à voix basse, en jaune. */
 #rail .fraicheur {
   padding: var(--pas-2) var(--pas-4) 0;
   font-size: var(--taille-corps);
   color: var(--jaune);
 }
-/* Hors ligne (ticket 1818) : le rail lu en dernier reste, atténué, et un seul signe, à voix basse, dit depuis quand. */
 #rail[data-hors-ligne] > :not(.hors-ligne) {
   opacity: 0.55;
 }
@@ -1067,15 +1009,12 @@ main > header,
   font-size: var(--taille-corps);
   color: var(--discret);
 }
-/* Les lectures retenues pour le quota GitHub (ticket 4645) : une ligne, dans le jaune de la pause, au-dessus du rail. */
 #rail .pause-github {
   margin: 0;
   padding: var(--pas-2) var(--pas-4) 0;
   font-size: var(--taille-corps);
   color: var(--jaune);
 }
-/* Une lecture des faits en cours — la première, ou une relecture demandée — : le haut du rail bat doucement, sans
-   phrase pour le dire, et s'éteint à la réponse (ticket 1818). Hors ligne ou non, le signe n'y est pour rien. */
 #rail {
   border-top: 2px solid transparent;
 }
@@ -1087,9 +1026,6 @@ main > header,
     border-top-color: var(--accent);
   }
 }
-/* Six colonnes, côte à côte, qui tiennent dans la fenêtre à sa taille d'ouverture ; plus
-   étroite, la zone défile. La quatrième, TODO, est plus large : ses cartes portent une ligne du bloc ;
-   la cinquième, WAITING, un peu aussi : ses cartes disent ce qu'elles attendent, sans clic. */
 #rail .colonnes {
   display: grid;
   /* Autant de pistes que de colonnes, quel qu'en soit le nombre (six sur Rail, cinq publiées) : jamais de deuxième ligne. */
@@ -1104,15 +1040,9 @@ main > header,
   overflow-x: auto;
   overflow-y: auto;
 }
-/* Partagées entre les deux onglets (ticket 1184) : Rail a toutes les siennes — TODO, WAITING, On the rail, Taken, Pass, Served —, Cooks
-   aucune. Chacune a la largeur plancher ci-dessus, où un titre de ticket tient sur deux lignes au plus (ticket 1556). */
-/* Sur Cooks : la carte du projet, quand ses faits ne se dessinent pas, en tête. */
 #rail > .carte {
   margin: var(--pas-3) var(--pas-4) 0;
 }
-/* La première ligne du bloc des stations (ticket 3189) : qui cuit le projet, ou que personne ne le cuit, avec son bouton. */
-/* Un bloc replié derrière une ligne, fermé par défaut : son titre, puis ce qu'il contient en quelques mots — l'ouvrir
-   montre le reste. Un bloc qui n'a rien à dire tient sur une ligne de la même forme, sans rien à ouvrir. */
 #rail .replie {
   margin: var(--pas-3) var(--pas-4) 0;
   padding: var(--pas-2) var(--pas-4);
@@ -1135,7 +1065,6 @@ main > header,
   cursor: pointer;
   user-select: none;
 }
-/* La flèche dit qu'il s'ouvre, et s'il l'est. */
 #rail .replie > summary::before {
   content: "";
   flex: none;
@@ -1159,7 +1088,6 @@ main > header,
 #rail .replie[open] > summary {
   margin-bottom: var(--pas-2);
 }
-/* Ouvert, le bloc montre son contenu sans en répéter le cadre ni le titre : la ligne le porte déjà. */
 #rail .replie > :is(section, div) {
   margin: 0;
   padding: 0;
@@ -1169,22 +1097,6 @@ main > header,
 #rail .replie > :is(section, div) > :is(h2, h3, h4):first-child {
   display: none;
 }
-/* Ce que chaque station déclarée fournit, sous les stations (ticket 1509) : une ligne chacune — son nom et où elle
-   tourne, son plafond de cooks, ses capacités en étiquettes. Où elle tourne a trois mots, chacun sa couleur. */
-/* Une station s'édite (ticket 1510) : « edit » à droite de sa ligne, et sous elle, sur toute la largeur, son
-   formulaire — son plafond et ses capacités en cases (celles de « + station », ticket 1307), chacun une rangée de
-   réglage qui s'applique dès qu'il change (components/setting, ticket 2920), puis « Close ».
-   « Remove » (ticket 2914) est à côté d'« edit », sur la ligne : sa confirmation s'ouvre dessous, sur toute la largeur.
-   Ce que le dernier geste a rendu passe dessous. */
-/* Sous les cases, une capacité hors de ces cases (ticket 1959) : un champ, « Add » et son aide au survol ; un refus
-   passe dessous, en une ligne. */
-/* Les stations du projet, sous sa carte (ticket 1185) : une ligne chacune — son nom, son mot et ce qu'il veut dire,
-   ses cooks en cours, son bouton, à droite. Ce que le dernier clic a rendu passe dessous, sur toute la ligne. */
-/* Chaque station du projet dit si elle est atteinte, ce qu'elle fournit et, quand elle ne cuit pas, pourquoi
-   (ticket 1786), toutes de la même façon.
-   Ce qu'elle fournit tient sur une ligne, « edit » au bout ; son formulaire s'ouvre dessous, sur toute la largeur. */
-/* Sur Rail, en tête, la ligne qui dit ce qui, du côté des cooks, demande un geste (ticket 1185) : une seule ligne,
-   et de quoi ouvrir Cooks, à droite. */
 #rail .alerte-de-cuisine {
   display: flex;
   align-items: center;
@@ -1219,8 +1131,6 @@ main > header,
   font-weight: 700;
   padding: 0 0 var(--pas-1);
 }
-/* La tête d'une colonne reste en haut de la rangée quand ses cartes défilent (ticket 1556). Elle seule : un titre de
-   section (Cooks, gates…) collé au haut du rail flotterait sur le reste de la page (ticket 1701). */
 #rail .colonne h4 {
   position: sticky;
   top: 0;
@@ -1233,11 +1143,6 @@ main > header,
   font-weight: 400;
   color: var(--discret);
 }
-/* Une colonne pleine de cartes rouges (tickets 3327, 3458 — elles viennent en tête de leur colonne) : à partir de quatre, la colonne
-   garde sa place (l'ordre du ticket 2093) et prend deux pistes, à partir de dix,
-   trois — assez pour que le titre et la question d'une carte se lisent sans être coupés, et jamais coupés : la rangée défile de côté
-   (ticket 1556), TODO ne rogne pas. Ses cartes se rangent en grille, plusieurs par ligne, et
-   se font compactes (carte-attente.css). De une à trois cartes, rien ne change. */
 #rail .colonne:has(> ol > li[data-carte="attente"]:nth-child(4)) {
   grid-column: span 2;
 }
@@ -1249,12 +1154,9 @@ main > header,
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   align-items: start;
 }
-/* Chaque carte d'une colonne pleine de cartes rouges est le conteneur `todo-plein` : la feuille de la carte d'attente (components/card-wait) la compacte
-   quand elle est dans l'un d'eux, sans nommer le rail. */
 #rail .colonne:has(> ol > li[data-carte="attente"]:nth-child(4)) > ol > li {
   container: todo-plein / inline-size;
 }
-/* Le TODO du chef déplié (tickets 3523, 4238, 4354) : sous sa ligne, que kitchen/kitchen.css montre au-dessus des colonnes. */
 #rail .todo-du-rail {
   display: flex;
   flex-wrap: wrap;
@@ -1264,15 +1166,12 @@ main > header,
 #rail .todo-du-rail > * {
   flex: 1 1 100%;
 }
-/* La station du projet, à côté de l'onglet Stations : son nom et son état, petits. */
 #etiquette-de-station {
   flex: none;
   margin: 0 var(--pas-3);
   font-size: var(--taille-meta);
   color: var(--discret);
 }
-/* « Awaiting others » (tickets 2985, 3071) : le bloc replié, à côté du TODO (kitchen/kitchen.css). Dépliées, les cartes d'un
-   autre humain sont des cartes d'attente, avec en plus qui elles attendent. */
 #rail .replie.autres > ol {
   margin-top: var(--pas-2);
 }
@@ -1290,18 +1189,14 @@ main > header,
   padding: 0;
   list-style: none;
 }
-/* Une colonne qui s'allonge tout le jour — Livré : ses cartes défilent dans une hauteur bornée. Elle
-   ne pousse pas ce qui est sous la grille, et les autres colonnes restent en vue à côté d'elle. */
 #rail .colonne[data-defile] > ol {
   max-height: 60vh;
   overflow-y: auto;
 }
-/* Les tickets hors colonnes : la même carte, en ligne sous la grille. */
 #rail > ol {
   flex-flow: row wrap;
   padding: var(--pas-2) var(--pas-4) var(--pas-4);
 }
-/* Ce que la file dit du ticket : un libellé, sa valeur — un fait par ligne. */
 #rail .porte {
   display: flex;
   flex-direction: column;
@@ -1330,9 +1225,6 @@ main > header,
 #rail button.ticket {
   text-decoration: underline;
 }
-/* La fiche d'un ticket, par-dessus le rail : un popup de lecture au centre, sur un voile qui laisse le
-   rail visible, atténué ; le panneau défile dans sa hauteur, un clic sur le voile la ferme. Son titre est entier : il passe à la
-   ligne, rien n'est coupé. Ce que la box ne donne pas s'y lit en italique : ce sont les mots de l'app. */
 #fiche {
   position: absolute;
   inset: 0;
@@ -1398,7 +1290,6 @@ main > header,
 #fiche dd {
   margin: 0;
 }
-/* Ce que la file dit du ticket, que sa carte ne porte plus : un fait par ligne, puis ce qu'elle n'en dit pas. */
 #fiche .details {
   display: flex;
   flex-direction: column;
@@ -1425,8 +1316,6 @@ main > header,
 #fiche .porte span {
   color: var(--discret);
 }
-/* Les gestes de la fiche : un par ligne, son bouton puis ce qu'il coûte, en clair ; la priorité se
-   choisit avant d'être envoyée. Ce qui n'est pas parti se lit dessous, en rouge. */
 #fiche .gestes-fiche {
   display: flex;
   flex-direction: column;
@@ -1454,12 +1343,43 @@ main > header,
 #fiche .gestes-fiche button.mono {
   overflow-wrap: anywhere;
 }
-/* Ce qui est parti (ticket 1164) : en route, ou ce que la station en a fait, en une ligne — sa réponse au survol. */
 #fiche .gestes-fiche .dit {
   margin: 0;
   color: var(--texte-doux);
 }
-/* La bande de l'espace : en tête, la ligne de lecture seule et l'avis sur le dépôt. Vide, elle est cachée. */
+h2,
+h3,
+h4,
+h5,
+h6) {
+  margin: var(--pas-1) 0 0;
+  font-weight: 600;
+  line-height: 1.3;
+}
+h4,
+h5,
+h6) {
+  font-size: var(--taille-intertitre);
+}
+ul,
+ol,
+blockquote,
+table,
+details) {
+  margin: 0;
+}
+ol) {
+  padding-left: var(--pas-5);
+}
+ol,
+p) {
+  margin-top: var(--pas-1);
+}
+td) {
+  padding: var(--pas-1) var(--pas-2);
+  text-align: left;
+  border: 1px solid var(--trait);
+}
 #alertes {
   flex: none;
   max-height: 40%;
@@ -1468,7 +1388,6 @@ main > header,
   border-bottom: 1px solid var(--trait);
   user-select: text;
 }
-/* Un projet en lecture seule (ticket 3163) : sa ligne, en tête de la bande, et ses deux liens à côté. */
 #alertes .lecture-seule {
   display: flex;
   flex-wrap: wrap;
@@ -1483,7 +1402,16 @@ main > header,
 #alertes .lecture-seule > p {
   margin: 0;
 }
-/* La bannière d'arrêt : au-dessus de tout l'espace, tant que la box dit la cuisine arrêtée. */
+#etat[data-lecture-seule] :is([data-bloc="plafonds-duree"], [data-bloc="closer"]) {
+  display: none !important;
+}
+#alertes .ligne > strong {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#alertes .ligne > button {
+  flex: none;
+}
 #arret {
   padding: var(--pas-2) 0 0;
   color: var(--rouge-clair);
@@ -1499,8 +1427,6 @@ main > header,
 #arret > p:not(.gestes) {
   color: var(--texte);
 }
-
-/* Les briques communes (bricks.js) : le survol, la lecture indisponible, le bouton recommandé. */
 .survol {
   position: relative;
   display: inline-flex;
@@ -1530,7 +1456,6 @@ main > header,
    centre (vue.js montre l'un ou l'autre). La tête du projet passe à la ligne plutôt que de déborder, et une ligne de
    station pose son bouton à côté de son nom, son état et ses cooks dessous. Le même seuil que `ECRAN_ETROIT` (vue.js). */
 @media (max-width: 720px) {
-  /* Settings (ticket 1700) : les groupes serrés, et le nom, la valeur et le contrôle d'un réglage l'un sous l'autre. */
 #etat > .groupe {
     margin: var(--pas-2) var(--pas-2) 0;
     padding: var(--pas-2) var(--pas-3) var(--pas-1);
@@ -1571,15 +1496,10 @@ main > header {
     min-height: 0;
     border-left: 0;
   }
-  /* Le trait d'accent est déjà en tête de la page, juste au-dessus. */
 #second > header {
     border-top: 0;
   }
-  /* Les colonnes de Rail restent sur une rangée, qui défile de côté (ticket 1556) : rien à changer ici. */
 }
-/* La ligne d'une version plus haute : en tête de l'app, sur toute sa largeur — la version qui tourne et la dernière,
-   où en est la mise à jour, son lien « Download » quand elle ne se fait pas d'elle-même, et « Install now » à droite
-   quand elle est prête. Rien ne l'écarte ; cachée quand l'app tourne sur la dernière version. */
 #nouvelle-version {
   flex: none;
   background: var(--bandeau);
@@ -1607,10 +1527,6 @@ main > header {
 #nouvelle-version .action {
   flex: none;
 }
-/* La connexion du téléphone à GitHub (l'app Android, ticket 2500) : sur une installation neuve, tout l'écran — une
-   carte, comme l'écran d'ajout, ce qu'on attend du chef en tête, puis « sign in with GitHub » (recommandé) ;
-   lancée, le code à taper et « open the GitHub page again » ; ratée, la ligne qui dit pourquoi, en rouge.
-   Connecté, il ne garde qu'une ligne, en bandeau, en tête des projets. */
 #connexion-github {
   flex: 1;
   min-height: 0;
@@ -1671,11 +1587,6 @@ main > header {
   margin-left: var(--pas-2);
   vertical-align: middle;
 }
-/* Le plafond de cooks sous une ligne de station (ticket 1292) : sa rangée de réglage prend toute la ligne, ce qui la
-   retient dessous. */
-
-/* Le rail qu'une station publie sur GitHub, sur un ordinateur qui ne sert pas le projet (ticket 1435) : sa phrase de tête,
-   à hauteur de texte — d'où il vient, ou pourquoi il ne se lit pas —, ses gestes dessous, puis les colonnes du rail. */
 #rail > h3.attendu {
   font-size: var(--taille-intertitre);
   font-weight: 600;
@@ -1688,19 +1599,15 @@ main > header {
   gap: var(--pas-2);
   padding: var(--pas-3) var(--pas-4) 0;
 }
-/* Sur le téléphone, la file que la station n'a pas rendue (ticket 1414) : ce qui a été obtenu, en une ligne sous le titre. */
 #rail > .code-de-connexion {
   padding: var(--pas-2) var(--pas-4) 0;
 }
-/* Le second qui ne part pas, ou part sans tous ses outils (ticket 1435) : sous sa note, chaque outil qui manque — son
-   nom, ce qui l'obtient, le bouton de sa page —, et « try again ». Empêché, il tient la place du terminal. */
 #outils-du-second {
   padding: var(--pas-3) var(--pas-4);
   border-bottom: 1px solid var(--trait-doux);
   overflow-y: auto;
   user-select: text;
 }
-/* Le niveau d'un réglage (ticket 1310) : une petite étiquette à côté de son nom — project, this machine ou you. */
 .niveau {
   display: inline-block;
   margin-left: var(--pas-2);
@@ -1713,12 +1620,7 @@ main > header {
   vertical-align: middle;
   border: 1px solid var(--trait);
   border-radius: var(--rayon-bouton);
-}/* Pourquoi une station installée ne cuit pas encore (ticket 1758) : une phrase à côté de sa pastille grise, qui nomme le geste. */
-:is(#tous {
-  color: var(--discret);
 }
-
-/* Les blocs de Stations, de Health et de Cooks (ticket 2485) : chacun son titre, en attendant son contenu. */
 .bloc-du-projet {
   padding: var(--pas-3) var(--pas-4);
   border-bottom: 1px solid var(--trait);
@@ -1732,8 +1634,6 @@ main > header {
   font-weight: 600;
   color: var(--discret);
 }
-
-/* Les blocs du projet (ticket 2490). */
 .bloc-du-projet h3,
 #rail .bloc-du-projet h3 {
   display: flex;
@@ -1741,26 +1641,72 @@ main > header {
   gap: var(--pas-2);
   padding: 0;
 }
+.bloc-du-projet[data-bloc="plafonds-duree"],
+.bloc-du-projet[data-bloc="closer"],
+.bloc-du-projet[data-bloc="de-tous-les-projets"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-3);
+}
 .bloc-du-projet :is(p, table) {
   margin: 0;
 }
-/* La liste des stations, dans l'onglet Stations (ticket 2487) : celle de Cooks, telle quelle, sous le titre ; dessous,
-   « Add a station », et l'étape qu'il ouvre sur place — ce qu'on attend du chef en tête, cet ordinateur d'abord. Alignés
-   sur la liste. Les titres des blocs de l'onglet gardent le retrait des titres du rail, que Health retire aux siens
-   (ticket 2490) : ils restent alignés sur la liste, et celui de la liste reste celui de Cooks. */
+.bloc-du-projet[data-bloc="temps-de-la-passe"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-2);
+}
+[data-bloc="temps-de-la-passe"] .note {
+  font-size: var(--taille-corps);
+  color: var(--texte-doux);
+}
+#rail :is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie {
+  margin: 0;
+  padding: var(--pas-2) 0 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--trait-doux);
+  border-radius: 0;
+}
+:is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--pas-1) var(--pas-3);
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--taille-corps);
+}
+:is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie > summary::before {
+  content: "";
+  border-left: 6px solid var(--discret);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+}
+:is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie[open] > summary::before {
+  transform: rotate(90deg);
+}
+:is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie > summary strong {
+  font-weight: 600;
+  color: var(--discret);
+}
+:is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie > summary .resume {
+  color: var(--texte-doux);
+}
+[data-bloc="closer"] small {
+  color: var(--texte-doux);
+}
+[data-bloc="closer"] small {
+  font-size: var(--taille-corps);
+}
 #rail[data-onglet="stations"] > .bloc-du-projet > h3 {
   padding: var(--pas-3) var(--pas-4) 0;
 }
-/* La connexion à Claude d'une station, dans « Details » de sa carte (tickets 2489, 3195), dit son état en couleur. */
 .details-de-station [data-etat="connectee"] {
   color: var(--vert);
 }
 .details-de-station [data-etat="perdue"] {
   color: var(--rouge-clair);
 }
-
-/* L'avis « pas préparé pour Brigade » (ticket 2628), sur la page du projet et en tête de TODO : ce qui manque en une phrase,
-   le détail au survol, un seul bouton recommandé. La préparation en route, ou son refus en une phrase, à côté. */
 .avis-depot {
   display: flex;
   flex-direction: column;

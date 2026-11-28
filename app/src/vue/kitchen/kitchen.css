@@ -1,5 +1,3 @@
-/* Le TODO du chef : une ligne, « 2 wait for you », posée sous les colonnes et montrée juste au-dessus d'elles ; un clic
-   déplie ses entrées dessous (ticket 4354). */
 #rail .colonnes {
   order: 1;
 }
@@ -35,7 +33,6 @@
   padding: 0;
   list-style: none;
 }
-/* Une entrée : son ticket, ce qui est demandé au chef, puis ses boutons — sur une ligne tant qu'elle tient (ticket 4261). */
 #rail .entree-du-todo {
   display: flex;
   flex-wrap: wrap;
@@ -53,8 +50,6 @@
   flex-wrap: wrap;
   gap: var(--pas-1);
 }
-
-/* Le backlog : le rail en tête, ce qui est prêt à cuire ; dessous, ce qui ne l'est pas encore. */
 #rail .colonne h5 {
   margin: var(--pas-2) 0 var(--pas-1);
   font-size: var(--taille-meta);
@@ -63,8 +58,6 @@
   letter-spacing: 0.04em;
   color: var(--discret);
 }
-
-/* Une carte parked : qui elle attend, jusqu'à quand, en tête de sa ligne. */
 #rail [data-parque] .parque {
   margin: var(--pas-1) 0 0;
   padding-left: var(--pas-2);
@@ -72,16 +65,12 @@
   font-size: var(--taille-corps);
   font-weight: 600;
 }
-
-/* Une lecture hors ligne ou périmée, en tête du rail : son signe, et « read again » à côté. */
 #rail .relisible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--pas-2);
 }
-
-/* À côté du TODO, sous les colonnes : une réponse gardée, et « Awaiting others », replié — ni l'un ni l'autre n'attend le chef. */
 #rail .a-cote-du-todo {
   display: flex;
   flex-direction: column;
