@@ -364,22 +364,7 @@ main > header,
 #choix-du-projet .cause {
   color: var(--texte-doux);
 }
-#choix-du-projet .issues {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--pas-3);
-  margin: var(--pas-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-#choix-du-projet .issue {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--pas-2);
-}
-#stations-du-projet .en-mouvement,
-#stations-du-projet .pourquoi {
+#stations-du-projet .en-mouvement {
   color: var(--discret);
 }
 #stations-du-projet .demenagement {
@@ -1240,10 +1225,6 @@ main > header,
 #rail button.ticket {
   text-decoration: underline;
 }
-#rail .pr {
-  align-self: flex-start;
-  margin-top: var(--pas-1);
-}
 #fiche {
   position: absolute;
   inset: 0;
@@ -1366,188 +1347,38 @@ main > header,
   margin: 0;
   color: var(--texte-doux);
 }
-#fiche .question {
-  display: flex;
-  flex-direction: column;
-  align-self: stretch;
-  gap: var(--pas-2);
-  padding: var(--pas-3) var(--pas-3);
-  background: var(--carte);
-  border-left: 4px solid var(--accent);
-}
-#fiche .question h4 {
-  font-weight: 600;
-}
-#fiche .question blockquote,
-#fiche .question .depuis p {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-#fiche .question small {
-  color: var(--discret);
-}
-#fiche .question .depuis {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-2);
-  margin: 0;
-  padding: 0 0 0 var(--pas-3);
-  list-style: none;
-  border-left: 1px solid var(--trait);
-}
-#fiche .question .reponse {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pas-2);
-}
-#fiche .question .reponse:empty {
-  display: none;
-}
-#fiche .question .choix {
-  text-align: left;
-}
-#fiche .question .phrase {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--pas-2);
-}
-#fiche .question textarea {
-  flex: 1;
-  min-width: 0;
-  padding: var(--pas-1) var(--pas-2);
-  font: inherit;
-  font-size: var(--taille-corps);
-  color: var(--texte);
-  background: var(--fond);
-  border: 1px solid var(--trait);
-  border-radius: var(--rayon-bouton);
-  resize: vertical;
-}
-#fiche .question textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-#fiche .question textarea:disabled {
-  color: var(--discret);
-  background: none;
-  border-style: dashed;
-  cursor: default;
-}
-#fiche .question .postee {
-  margin: 0;
-  color: var(--vert);
-}
-#fiche .discussion {
-  display: flex;
-  flex-direction: column;
-  align-self: stretch;
-  gap: var(--pas-2);
-}
-#fiche .discussion > ol {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-#fiche .discussion > ol > li {
-  padding: var(--pas-2) 0 var(--pas-2) var(--pas-3);
-  border-left: 2px solid var(--trait);
-}
-#fiche .discussion > ol > li > header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 0 var(--pas-2);
-  color: var(--discret);
-  font-size: var(--taille-corps);
-}
-#fiche .discussion > ol > li > header strong {
-  color: var(--texte);
-}
-#fiche .rendu {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-2);
-  margin-top: var(--pas-1);
-  line-height: 1.45;
-}
-#fiche .rendu :is(h1, h2, h3, h4, h5, h6) {
+h2,
+h3,
+h4,
+h5,
+h6) {
   margin: var(--pas-1) 0 0;
   font-weight: 600;
   line-height: 1.3;
 }
-#fiche .rendu h1 {
+h4,
+h5,
+h6) {
   font-size: var(--taille-intertitre);
 }
-#fiche .rendu h2 {
-  font-size: var(--taille-intertitre);
-}
-#fiche .rendu :is(h3, h4, h5, h6) {
-  font-size: var(--taille-intertitre);
-}
-#fiche .rendu :is(p, ul, ol, blockquote, table, details) {
+ul,
+ol,
+blockquote,
+table,
+details) {
   margin: 0;
 }
-#fiche .rendu :is(ul, ol) {
+ol) {
   padding-left: var(--pas-5);
 }
-#fiche .rendu li > p + :is(ul, ol, p) {
+ol,
+p) {
   margin-top: var(--pas-1);
 }
-#fiche .rendu blockquote {
-  padding-left: var(--pas-3);
-  color: var(--texte-doux);
-  border-left: 3px solid var(--trait-fort);
-}
-#fiche .rendu table {
-  border-collapse: collapse;
-}
-#fiche .rendu :is(th, td) {
+td) {
   padding: var(--pas-1) var(--pas-2);
   text-align: left;
   border: 1px solid var(--trait);
-}
-#fiche .rendu hr {
-  align-self: stretch;
-  border: none;
-  border-top: 1px solid var(--trait);
-}
-#fiche .rendu summary {
-  cursor: pointer;
-}
-#fiche .rendu a {
-  color: var(--bleu);
-  text-decoration: underline;
-  cursor: pointer;
-}
-#fiche .discussion textarea {
-  flex: 1 1 100%;
-  min-width: 0;
-  padding: var(--pas-1) var(--pas-2);
-  font: inherit;
-  font-size: var(--taille-corps);
-  color: var(--texte);
-  background: var(--fond);
-  border: 1px solid var(--trait);
-  border-radius: var(--rayon-bouton);
-  resize: vertical;
-}
-#fiche .discussion textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-#fiche .discussion textarea:disabled {
-  color: var(--discret);
-  background: none;
-  border-style: dashed;
-  cursor: default;
-}
-#fiche .discussion .postee {
-  margin: 0;
-  color: var(--vert);
 }
 #alertes {
   flex: none;
@@ -1556,9 +1387,6 @@ main > header,
   background: var(--bandeau);
   border-bottom: 1px solid var(--trait);
   user-select: text;
-}
-#alertes .alerte {
-  border-left: 3px solid var(--ton);
 }
 #alertes .lecture-seule {
   display: flex;
@@ -1577,48 +1405,12 @@ main > header,
 #etat[data-lecture-seule] :is([data-bloc="plafonds-duree"], [data-bloc="closer"]) {
   display: none !important;
 }
-#alertes .alerte + .alerte {
-  border-top: 1px solid var(--trait-doux);
-}
-#alertes .alerte[data-sujet="urgence"] {
-  border-left-width: 6px;
-  background: var(--attend);
-}
-#alertes .alerte[data-sujet="urgence"] strong {
-  color: var(--rouge-clair);
-}
-#alertes .alerte[data-choisie="oui"] {
-  outline: 2px solid var(--rouge);
-  outline-offset: -2px;
-}
-#alertes .alerte[data-verifie="non"] {
-  border-left-style: dotted;
-}
-#alertes .alerte > .ligne {
-  display: flex;
-  align-items: center;
-  gap: var(--pas-2);
-  min-height: 36px;
-  margin: 0;
-  padding: var(--pas-1) var(--pas-4);
-}
 #alertes .ligne > strong {
   flex: 1 1 auto;
   min-width: 0;
 }
 #alertes .ligne > button {
   flex: none;
-}
-#alertes .alerte > .detail {
-  padding: 0 var(--pas-4) var(--pas-2) var(--pas-6);
-  color: var(--texte-doux);
-}
-#alertes .alerte > .detail > p {
-  margin: 0 0 var(--pas-1);
-}
-#alertes .alerte > .detail pre {
-  margin: 0 0 var(--pas-1);
-  overflow-x: auto;
 }
 #arret {
   padding: var(--pas-2) 0 0;
@@ -1816,21 +1608,6 @@ main > header {
   overflow-y: auto;
   user-select: text;
 }
-.outils-du-second ul {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.outils-du-second > p {
-  margin: 0 0 var(--pas-3);
-  color: var(--texte-doux);
-}
-.outils-du-second .gestes {
-  padding: var(--pas-4) 0 0;
-}
 .niveau {
   display: inline-block;
   margin-left: var(--pas-2);
@@ -1843,9 +1620,6 @@ main > header {
   vertical-align: middle;
   border: 1px solid var(--trait);
   border-radius: var(--rayon-bouton);
-}
-#tous .ligne span.pourquoi {
-  color: var(--discret);
 }
 .bloc-du-projet {
   padding: var(--pas-3) var(--pas-4);
@@ -1886,24 +1660,6 @@ main > header {
   font-size: var(--taille-corps);
   color: var(--texte-doux);
 }
-[data-bloc="temps-de-la-passe"] .parts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--pas-1) var(--pas-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--taille-corps);
-}
-[data-bloc="temps-de-la-passe"] .parts li {
-  display: contents;
-}
-[data-bloc="temps-de-la-passe"] .parts .nom {
-  color: var(--texte-doux);
-}
-[data-bloc="temps-de-la-passe"] .parts .valeur {
-  color: var(--texte);
-}
 #rail :is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie {
   margin: 0;
   padding: var(--pas-2) 0 0;
@@ -1941,19 +1697,6 @@ main > header {
 }
 [data-bloc="closer"] small {
   font-size: var(--taille-corps);
-}
-[data-bloc="closer"] p.verification {
-  display: grid;
-  grid-template-columns: 220px auto 1fr;
-  align-items: center;
-  justify-items: start;
-  gap: 0 var(--pas-3);
-  padding: var(--pas-1) 0;
-  color: var(--texte);
-  border-top: 1px solid var(--trait-doux);
-}
-[data-bloc="closer"] p.verification > .nom {
-  color: var(--discret);
 }
 #rail[data-onglet="stations"] > .bloc-du-projet > h3 {
   padding: var(--pas-3) var(--pas-4) 0;

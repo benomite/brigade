@@ -30,7 +30,7 @@ test("each class the view sets has a rule in the CSS", () => {
   const set = new Map<string, string>();
   for (const file of files.filter((name) => /\.(js|ts)$/.test(name) && !name.endsWith(".d.ts"))) {
     for (const match of readFileSync(file, "utf8").matchAll(SETS)) {
-      for (const name of (match[2] ?? match[4] ?? match[5]).split(/\s+/).filter(Boolean)) if (!set.has(name)) set.set(name, file);
+      for (const name of (match[2] ?? match[4] ?? match[5] ?? "").split(/\s+/).filter(Boolean)) if (!set.has(name)) set.set(name, file);
     }
   }
   assert.ok(set.size > 100, "the scan finds the classes of the view");
