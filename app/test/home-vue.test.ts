@@ -83,7 +83,7 @@ test("un clic n'importe où sur la ligne ouvre le projet ; la ligne ne porte auc
 
 test("une station injoignable se dit en une ligne, rouge : ni code de sortie, ni ce que la station a écrit", async () => {
   const { vue, projets: projects } = await theHome({ ...HOME, projets: [] });
-  const home = holdHome({ projets: () => PROJECTS.map(({ nom: name }) => ({ nom: name, servi: true })) });
+  const home = holdHome({ projets: () => PROJECTS.map(({ nom: name }) => ({ nom: name })) });
   const seenOne = home.faits({ projet: "brigade", demande: 1, a: A, erreur: "$ node geste.ts brigade facts\nspawn node ENOENT\n→ exit code 255", atteinte: false, cas: null }) ?? assert.fail("rien à redessiner");
   vue.dire("surAccueil", seenOne);
   await repos();

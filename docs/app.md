@@ -49,7 +49,7 @@ Code: `app/src/vue/addition-project/`, `app/src/vue/page-project/`, `app/src/vue
 
 The app opens on **All projects** (the round **T** tile): one row per project with its state (cooking, waiting for the
 chef, held, idle), what is going on in one sentence, and an `N awaiting you` pill; one click opens the project
-(`app/src/home.ts`, `app/src/vue/home/projects/`). Under it, **Awaiting you** gathers the chef's cards from all projects,
+(`app/src/home.ts`, `app/src/vue/home/projects/`). Every row is read from the project's board on GitHub (a `taken` card says `N cooking`): the home never says `no station`, and the tab bar's small word next to Stations is `cooking` when a card is taken, `stopped` when this computer's station is not running, and nothing otherwise — never `offline`. Under it, **Awaiting you** gathers the chef's cards from all projects,
 each with its question and choices (`app/src/vue/cards-of-chef/`). With no project, the home offers the GitHub connection
 and **Add a project**.
 

@@ -93,7 +93,7 @@ type Screen = {
 // L'accueil : « Tous les projets », devant une box qui ne répond pas. Depuis #870, il ne pose plus de
 // lecture en échec à part : la box injoignable se dit sur la ligne du projet, que le process principal
 // calcule (home.ts) et redit par `surAccueil`.
-const PARADE_AT_THE_HOME: ProjectOfTheHome = { nom: "parade", servi: true };
+const PARADE_AT_THE_HOME: ProjectOfTheHome = { nom: "parade" };
 async function home(): Promise<Plays> {
   const vue = await open({}, false);
   vue.dire("surFaits", { ...NOT_JOINED, titre: "facts: the box did not answer", demande: vue.dernier("faits")[0] as number });

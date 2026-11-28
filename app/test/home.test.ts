@@ -6,7 +6,7 @@ import { holdHome, lineOfProject, type ReadFacts, type ProjectOfTheHome } from "
 import type { Facts } from "../src/facts.ts";
 
 const A = "2026-10-16T12:00:00.000Z";
-const PROJECT: ProjectOfTheHome = { nom: "brigade", servi: true };
+const PROJECT: ProjectOfTheHome = { nom: "brigade" };
 
 const someFacts = (fields: Partial<Facts> = {}, counters: Partial<Facts["compteurs"]> = {}): Facts => ({
   etat: "ouverte",
@@ -22,7 +22,7 @@ const FIVE = "awaiting   5 decisions await the chef — the oldest for 2 d\n  #1
 
 describe("la ligne d'un projet : sa pastille, ce qui attend le chef, puis ce qui cuit", () => {
   test("rien n'attend le chef : vert, et ce qui cuit", () => {
-    assert.deepEqual(lineOfProject(PROJECT, readOnes(someFacts({}, { auTravail: 1 })), undefined), { nom: "brigade", ton: "vert", dit: "1 at work", survol: `read at ${new Date(A).toLocaleTimeString("en-US")} — open it to act` });
+    assert.deepEqual(lineOfProject(PROJECT, readOnes(someFacts({}, { auTravail: 1 })), undefined), { nom: "brigade", ton: "vert", dit: "1 cooking", survol: `read at ${new Date(A).toLocaleTimeString("en-US")} — open it to act` });
     assert.equal(lineOfProject(PROJECT, readOnes(someFacts({}, { aLaPass: 2 })), undefined).dit, "2 at the pass");
     assert.equal(lineOfProject(PROJECT, readOnes(someFacts()), undefined).dit, "nothing cooking, nothing waits for you");
   });
@@ -31,7 +31,7 @@ describe("la ligne d'un projet : sa pastille, ce qui attend le chef, puis ce qui
     const one = lineOfProject(PROJECT, readOnes(someFacts({}, { attend: 1, auTravail: 1 })), { texte: "", attend: ONE });
     assert.equal(one.ton, "jaune");
     assert.equal(one.attend, 1);
-    assert.equal(one.dit, "1 decision awaits you, for 2 d · 1 at work");
+    assert.equal(one.dit, "1 decision awaits you, for 2 d · 1 cooking");
     assert.equal(lineOfProject(PROJECT, readOnes(someFacts({}, { attend: 5 })), { texte: "", attend: FIVE }).dit, "5 decisions await you, for 2 d");
     // Sans `status` lu, le nombre se dit, pas depuis quand.
     assert.equal(lineOfProject(PROJECT, readOnes(someFacts({}, { attend: 5 })), undefined).dit, "5 decisions await you");
@@ -42,8 +42,7 @@ describe("la ligne d'un projet : sa pastille, ce qui attend le chef, puis ce qui
     assert.deepEqual([unreachable.ton, unreachable.dit], ["rouge", "station unreachable"]);
   });
 
-  test("rien de lu n'est dit sain : gris, sans station, pas encore lu, ou une lecture que l'app ne comprend pas", () => {
-    assert.equal(lineOfProject({ ...PROJECT, servi: false }, undefined, undefined).ton, "gris");
+  test("rien de lu n'est dit sain : gris, pas encore lu, ou une lecture que l'app ne comprend pas", () => {
     assert.deepEqual(lineOfProject(PROJECT, undefined, undefined).dit, "first read in progress…");
     assert.equal(lineOfProject(PROJECT, { a: A, illisible: true }, undefined).ton, "gris");
   });
