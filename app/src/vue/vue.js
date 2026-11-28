@@ -1666,18 +1666,15 @@ const waitsOfRail = new Map();
 setInterval(() => {
   if (current !== undefined && (heldOnes.has(current.nom) || waitsOfRail.has(current.nom)) && !rail.hidden) setRail(current);
 }, 15_000);
-// Le petit mot à côté de l'onglet Stations (ticket 3523) : la station du projet et son état — cooking, stopped, paused. Rien tant
-// que ce qui le dirait n'est pas lu, ou qu'aucune station ne cuit le projet. Il remplace la barre « Cooks on » de Rail.
+// Le petit mot à côté de l'onglet Stations : « cooking » quand le tableau GitHub du projet a un ticket pris, « stopped » quand la
+// station de cet ordinateur ne tourne pas. Rien tant que ce qui le dirait n'est pas lu — jamais « offline ». Il remplace la barre « Cooks on » de Rail.
 /** @param {Project} project @returns {{ dit: string, survol: string } | undefined} */
 function labelOfStation(project) {
-  const { haut: top, servantes: servingOnes } = topOfProject(project, Date.now());
-  const namesOf = servingOnes.map(({ nom: name }) => name).join(", ");
-  const here = servingOnes.some((servingOne) => servingOne.ici);
-  const hover = here ? `${namesOf} cooks this project: its kitchen stops when you close the app` : `${namesOf} cooks this project`;
-  if (top.etat === "cuit") return { dit: `${top.stations.join(", ")} · cooking`, survol: hover };
-  if (top.etat === "hors-ligne") return { dit: `${top.station} · ${top.dit.startsWith("stopped") ? "stopped" : "offline"}`, survol: top.dit };
-  if (top.etat === "eteint") return { dit: `${namesOf === "" ? "project" : namesOf} · paused`, survol: top.dit };
-  if (top.etat === "deplacement") return { dit: `moving to ${top.vers}`, survol: top.attend };
+  const { tenu: held } = readOfServing(project, Date.now());
+  if (project.sansStation === true) return { dit: `${THIS_COMPUTER} · stopped`, survol: STATION_STOPPED };
+  if (held === undefined || !("tableau" in held)) return undefined;
+  const howMany = (/** @type {string} */ wording) => held.tableau.compteurs.find(({ libelle }) => libelle === wording)?.nombre ?? 0;
+  if (howMany("taken") > 0) return { dit: "cooking", survol: `${howMany("taken")} ticket${howMany("taken") === 1 ? "" : "s"} taken, read on GitHub` };
   return undefined;
 }
 // L'étiquette que l'onglet porte, par projet : une lecture qui la change repose les onglets.

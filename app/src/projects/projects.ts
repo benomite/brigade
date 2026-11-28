@@ -231,15 +231,6 @@ export function cookedOnOf(saidOnes: readonly Says[], locale: string | null): Co
   return { id: station?.id ?? null, nom: named, ici: station !== undefined && station.id === locale };
 }
 
-// Le rail d'un projet que le fichier des projets ne dit pas cuit sur cet ordinateur se lit du tableau de sa
-// cuisine : il se lit dès qu'une station le sert, ailleurs que sur cet ordinateur. Faux, quand aucune station ne
-// le sert, ou que c'est celle de cet ordinateur.
-export function servedElsewhere(seenOne: Pick<SeenOfProjects, "projets"> | undefined, name: string): boolean {
-  const cooked = seenOne?.projets.find((project) => project.nom === name)?.cuitSur;
-  return cooked !== undefined && cooked !== null && !cooked.ici;
-}
-
-
 // Le déménagement en cours d'un projet, d'après ses stations : le plus récent, à son étape la plus
 // avancée. Reçu par celle qui le reprend, il est fini : rien. Refusé, `dit` dit pourquoi — ce que
 // la station visée en a écrit.
