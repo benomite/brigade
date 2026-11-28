@@ -11,7 +11,10 @@ const VUE = join(import.meta.dirname, "../src/vue");
 const files = (readdirSync(VUE, { recursive: true }) as string[]).map((file) => join(VUE, file));
 
 // Set today with no rule of their own (markers, or styled through their parent). A new entry is a
-// choice made on purpose: a class with no rule styles nothing.
+// choice made on purpose: a class with no rule styles nothing. Checked in #4817: the 82 capture screens that
+// still load are pixel-identical to app 1.2.4's whole CSS with these 25 unstyled; the 1.2.4 rules of
+// etat-connecte, compte-connecte, compte-carte, aide and ajout-de-station hang under containers
+// (.compte-du-premier, .confiance, #toutes-les-stations) that no kept screen builds any more.
 const WITHOUT_RULE = new Set([
   "etat-connecte", "compte-connecte", "changer-de-compte", "compte-carte", "recherche", "aide", "enregistre",
   "sur-github", "en-cours", "ouvrir-la-pr", "ajout-de-projet", "refus-action", "essais-du-kanban", "duree-du-kanban",
