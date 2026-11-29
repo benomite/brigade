@@ -29,11 +29,6 @@ async function open(answers: Partial<Answers> = {}): Promise<Played> {
   return vue;
 }
 const tabAgents = (vue: Played): Fake => vue.element("onglets-du-projet").children.find((pose) => pose.textContent.trim() === "Agents") ?? assert.fail("pas d'onglet Agents");
-async function openAgents(vue: Played): Promise<void> {
-  tabAgents(vue).click();
-  for (let i = 0; i < 4; i++) await repos();
-}
-
 const visible = (node: Fake): boolean => {
   for (let pose: Fake | null = node; pose !== null; pose = pose.parentElement) if (pose.hidden) return false;
   return true;
