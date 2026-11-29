@@ -34,14 +34,14 @@ const QUERY = `query($owner: String!, $name: String!, $cursor: String) {
     }
     refs(refPrefix: "refs/heads/epic/", first: 100) { nodes { name } }
     pullRequests(states: OPEN, first: 100) {
-      nodes { number headRefName mergeable commits(last: 1) { nodes { commit { checkSuites(first: 20) { nodes { status app { slug } } } statusCheckRollup { state contexts(first: 60) { nodes {
+      nodes { number headRefName mergeable createdAt commits(last: 1) { nodes { commit { checkSuites(first: 20) { nodes { status app { slug } } } statusCheckRollup { state contexts(first: 60) { nodes {
         __typename ... on CheckRun { name conclusion status } ... on StatusContext { context state } } } } } } } }
     }
   }
 }`;
 type Context = { __typename: string; name?: string; conclusion?: string | null; status?: string; context?: string; state?: string };
 type Suite = { status: string; app: { slug: string } | null };
-type RawPr = { number: number; headRefName: string; mergeable: string; commits: { nodes: Array<{ commit: { checkSuites?: { nodes: Suite[] }; statusCheckRollup: { state: string; contexts: { nodes: Context[] } } | null } }> } };
+type RawPr = { number: number; headRefName: string; mergeable: string; createdAt: string; commits: { nodes: Array<{ commit: { checkSuites?: { nodes: Suite[] }; statusCheckRollup: { state: string; contexts: { nodes: Context[] } } | null } }> } };
 type RawIssue = { number: number; title: string; body: string; authorAssociation: string; labels: { nodes: Array<{ name: string }> }; blockedBy?: { nodes: Array<{ number: number; state: string }> }; comments?: { nodes: Array<{ body: string }> } };
 
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR"]);
@@ -79,7 +79,7 @@ export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]
       prs = (data.pullRequests.nodes as RawPr[]).flatMap((raw) => {
         const issue = issueOfBranch(raw.headRefName);
         if (issue === undefined) return [];
-        return [{ number: raw.number, issue: Number(issue), conflicting: raw.mergeable === "CONFLICTING", ...checksOf(raw.commits.nodes[0]?.commit.statusCheckRollup ?? null, raw.commits.nodes[0]?.commit.checkSuites?.nodes) }];
+        return [{ number: raw.number, issue: Number(issue), conflicting: raw.mergeable === "CONFLICTING", since: Date.parse(raw.createdAt), ...checksOf(raw.commits.nodes[0]?.commit.statusCheckRollup ?? null, raw.commits.nodes[0]?.commit.checkSuites?.nodes) }];
       });
     }
     cursor = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;

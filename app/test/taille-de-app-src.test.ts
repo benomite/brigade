@@ -40,5 +40,5 @@ test("the check fails, with the total and the biggest files, above the limit, an
   writeFileSync(join(dir, "font.woff2"), "x\n".repeat(500));
   checkSize(dir, 100);
   writeFileSync(join(dir, "b.css"), "a{}\n".repeat(41));
-  assert.throws(() => checkSize(dir, 100), /is 101 lines, above 100[\s\S]*60 sub\/a\.ts/);
+  assert.throws(() => checkSize(dir, 100), /is 101 lines, above 100[\s\S]*60 sub[\\/]a\.ts/);
 });

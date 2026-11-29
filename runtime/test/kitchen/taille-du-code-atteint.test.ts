@@ -63,5 +63,5 @@ test("the check fails, with the total and the biggest files, when a file over th
 
 test("the entry points are read from the table's first column only", () => {
   const readme = "| Page | x |\n|---|---|\n| `no.ts` | y |\n\n| Entry point | Launched by |\n|---|---|\n| `a.ts`, `b/c.ts` | the kitchen `d.ts` |\n";
-  assert.deepEqual(entryPointsOf(readme, "/s"), ["/s/a.ts", "/s/b/c.ts"]);
+  assert.deepEqual(entryPointsOf(readme, "/s"), [resolve("/s", "a.ts"), resolve("/s", "b/c.ts")]);
 });
