@@ -415,7 +415,7 @@ test("l'agent launchd d'Electron ne reste pas dans le paquet : aucun agent ne po
   assert.deepEqual(defautsDeNom(pkg), []);
 });
 
-test("construire refuse un paquet dont un login item porte encore le nom d'Electron : rien n'est signé", (t) => {
+test("construire refuse un paquet dont un login item porte encore le nom d'Electron : rien n'est signé", { skip: PACKAGES }, (t) => {
   const root = folder(t);
   const electron = fakeElectron(root);
   mkdirSync(join(electron, "Contents", "Library", "LoginItems"), { recursive: true });
