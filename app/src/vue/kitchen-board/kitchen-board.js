@@ -185,7 +185,7 @@ function mark(grid, lines, current) {
 // shown; when no child is ready, cooking or in the pass, it says what the children left wait for instead.
 /** @param {BoardEpic} epic */
 export function epicCounts(epic) {
-  if (epic.children === 0) return epic.forTheChef ? "parked" : "not split yet";
+  if (epic.children === 0) return epic.forTheChef || epic.isParked ? "parked" : "not split yet";
   const left = [...epic.left].sort((a, b) => a.ticket - b.ticket);
   if (epic.ready + epic.cooking + epic.pass === 0 && left.length > 0) {
     if (left.length <= 2) {

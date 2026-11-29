@@ -54,8 +54,8 @@ const epicBoard: KitchenBoard = {
     { key: "served", title: "Served", cards: [card(14, { epic: 10, notReleased: true }), card(2)] },
   ],
   epics: [
-    { number: 10, title: "Epic: Pay by card", url: "u10", children: 4, done: 1, backlog: 0, ready: 2, cooking: 0, pass: 0, parked: 1, left: [{ ticket: 15, why: "parked" }], pr: { number: 90, url: "p90" }, forTheChef: true },
-    { number: 20, title: "Epic: Dark mode", url: "u20", children: 2, done: 0, backlog: 0, ready: 0, cooking: 1, pass: 0, parked: 0, left: [], pr: null, forTheChef: false },
+    { number: 10, title: "Epic: Pay by card", url: "u10", children: 4, done: 1, backlog: 0, ready: 2, cooking: 0, pass: 0, parked: 1, left: [{ ticket: 15, why: "parked" }], pr: { number: 90, url: "p90" }, forTheChef: true, isParked: true },
+    { number: 20, title: "Epic: Dark mode", url: "u20", children: 2, done: 0, backlog: 0, ready: 0, cooking: 1, pass: 0, parked: 0, left: [], pr: null, forTheChef: false, isParked: false },
   ],
 };
 const opened: string[] = [];
@@ -113,7 +113,7 @@ test("with no open epic the board draws no line and no card names an epic", () =
 });
 
 // #4835: what an epic's line says after its progress.
-const epic = (extra: Partial<BoardEpic>): BoardEpic => ({ number: 1, title: "Epic: X", url: "u", children: 0, done: 0, backlog: 0, ready: 0, cooking: 0, pass: 0, parked: 0, left: [], pr: null, forTheChef: false, ...extra });
+const epic = (extra: Partial<BoardEpic>): BoardEpic => ({ number: 1, title: "Epic: X", url: "u", children: 0, done: 0, backlog: 0, ready: 0, cooking: 0, pass: 0, parked: 0, left: [], pr: null, forTheChef: false, isParked: false, ...extra });
 const lineOf = (one: BoardEpic) => texts((epicLines(doc, { columns: [], epics: [one] }, epicGrid, epicGestures, { current: undefined }) as unknown as Fake).children[0] as Fake);
 
 test("an epic with a child in every state shows counters that add up with `done`, none of them zero", () => {
