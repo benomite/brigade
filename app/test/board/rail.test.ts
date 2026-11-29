@@ -54,7 +54,7 @@ const issue = (number: number, labels: string[], extra: object = {}) => ({
   ...extra,
 });
 // Le projet sur GitHub, dans les labels de la cuisine : #30 prêt (prio:0), #23 pris par un cook, #17 en pass (PR #50), #35
-// parqué (`parked`) ; #60, une épique, au backlog ; #24, parqué pour le chef (`parked:chef`) avec le commentaire de la cuisine
+// parqué (`parked`) ; #60, une épique, plus une carte (#4826) ; #24, parqué pour le chef (`parked:chef`) avec le commentaire de la cuisine
 // qui dit pourquoi. `chemins` : ce qui a été demandé.
 function github(paths: string[] = []): CallGitHub {
   const open = [issue(30, ["fire", "prio:0", "model:sonnet", "effort:medium"]), issue(23, ["fire", "taken"]), issue(17, ["fire", "in-pass"]), issue(35, ["fire", "parked"]), issue(60, ["epic"]), issue(24, ["fire", "parked:chef"])];
@@ -129,7 +129,7 @@ test("GitHub seul, aucune box jointe : la couche de données du rail rend le kan
 
   // Les tickets, chacun dans la colonne que ses labels disent.
   assert.deepEqual(board.kitchenBoard?.columns.map(({ key, cards }) => [key, cards.map(({ ticket }) => ticket)]), [
-    ["backlog", [60]],
+    ["backlog", []],
     ["ready", [30]],
     ["cooking", [23]],
     ["pass", [17]],
