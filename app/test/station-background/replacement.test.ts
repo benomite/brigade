@@ -494,6 +494,37 @@ test("on Linux, a host that carries this code but runs 1.2.4 in an app updated i
   assert.ok(alive(pid));
 });
 
+test("on Linux, a replacement that fails after the old host was stopped relaunches that host from its command line when its files exist, and relaunches nothing when they are gone", { skip: LINUX }, async (t) => {
+  const c = oneComputerOfLinux(t);
+  const app = c.bundle("Brigade.app", "1.2.4");
+  const oldPid = await c.runAsLaunched(app);
+  await jusqua(() => readStateOfBackground(c.root)?.version === "1.2.4", 10_000);
+  writeFileSync(join(app.app, "runtime", "package.json"), JSON.stringify({ name: "brigade-runtime", version: "1.4.0" }));
+  const lines: string[] = [];
+  // Le lanceur de l'app ne lance rien : le nouvel hôte ne prend jamais la station.
+  const why = await replaceTheOldHost({ system: c.machine2(app), version: "1.4.0", dire: (l) => lines.push(l), lancer: () => {}, attenteMs: 3_000 });
+  assert.match(why ?? "", /did not take over/);
+  assert.ok(!alive(oldPid), "the old host was stopped");
+  const back = await jusqua(() => holdingOfTheStation(c.root) !== undefined && holdingOfTheStation(c.root) !== oldPid, 10_000).then(() => holdingOfTheStation(c.root));
+  assert.ok(back !== undefined && alive(back), "the old host runs again");
+  assert.match(lines.join("\n"), /the old host \(1\.2\.4\) runs again/);
+  assert.equal(readTheFailure(c.root)?.essais, 1);
+  process.kill(back, "SIGTERM");
+  await jusqua(() => !alive(back) && holdingOfTheStation(c.root) === undefined, 10_000);
+  rmSync(join(c.root, FAILURE), { force: true });
+
+  // Les fichiers de l'ancien hôte n'existent plus : rien n'est relancé.
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4", OLD_HOST);
+  const gonePid = await c.runAsLaunched(old);
+  rmSync(old.app, { recursive: true });
+  const text: string[] = [];
+  const reason = await replaceTheOldHost({ system: c.machine2(app), version: "1.4.0", dire: (l) => text.push(l), lancer: () => {}, attenteMs: 1_000 });
+  assert.match(reason ?? "", /the files of the old host are gone: it is not started again/);
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  assert.ok(!alive(gonePid));
+  assert.equal(holdingOfTheStation(c.root), undefined, "nothing was relaunched");
+});
+
 test("on Linux, a process that holds the station but is not its host is never stopped, nor is anything launched", { skip: LINUX }, async (t) => {
   const c = oneComputerOfLinux(t);
   const app = c.bundle("Brigade.app", "1.4.0");

@@ -19,7 +19,7 @@
 //   l'inscription de deux apps ouvertes ensemble ; celui d'une app qui quitte au milieu est repris, son pid étant mort.
 // - **Rien n'est démarré par lui** : sans hôte qui tourne (la station a été arrêtée par le chef, « Quit the station »), rien
 //   n'est remplacé ni lancé.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { isOneMac } from "../platform.ts";
@@ -92,7 +92,8 @@ export async function underTheLock<T>(root: string, work: () => Promise<T>, wait
 }
 
 // `cwd` : `null` quand le système ne le dit pas (Windows) — il n'est alors pas jugé.
-export type Seen = { line: string; binary: string | undefined; script: string | undefined; cwd: string | undefined | null };
+// `argv` : les arguments de la ligne de commande quand le système les sépare (Linux, Windows) — ce qui permet de relancer le process.
+export type Seen = { line: string; binary: string | undefined; script: string | undefined; cwd: string | undefined | null; argv?: string[] };
 
 const readlink = (path: string): string | undefined => {
   try {
@@ -101,6 +102,9 @@ const readlink = (path: string): string | undefined => {
     return undefined;
   }
 };
+
+// Les arguments d'une ligne de commande Windows : séparés par des blancs, les guillemets groupent.
+const splitTheLine = (line: string): string[] => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2] ?? "");
 
 // Ce que le système dit d'un process : sa ligne de commande, son binaire, son script et son répertoire de travail. Rien quand
 // il n'est plus là.
@@ -112,11 +116,11 @@ export function lookAtTheProcess(pid: number, platform: NodeJS.Platform = proces
       if (typeof line !== "string" || line === "") return undefined;
       const end = line.indexOf(HOST_SCRIPT.replaceAll("/", "\\"));
       const start = end < 0 ? -1 : Math.max(line.lastIndexOf(" ", end), line.lastIndexOf('"', end)) + 1;
-      return { line, binary, script: start > 0 ? line.slice(start, end + HOST_SCRIPT.length) : undefined, cwd: null };
+      return { line, binary, script: start > 0 ? line.slice(start, end + HOST_SCRIPT.length) : undefined, cwd: null, argv: splitTheLine(line) };
     }
     if (existsSync(`/proc/${pid}/cmdline`)) {
       const argv = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").filter((a) => a !== "");
-      return argv.length === 0 ? undefined : { line: argv.join(" "), binary: readlink(`/proc/${pid}/exe`), script: argv.find((a) => a.endsWith(HOST_SCRIPT)), cwd: readlink(`/proc/${pid}/cwd`) };
+      return argv.length === 0 ? undefined : { line: argv.join(" "), binary: readlink(`/proc/${pid}/exe`), script: argv.find((a) => a.endsWith(HOST_SCRIPT)), cwd: readlink(`/proc/${pid}/cwd`), argv };
     }
     const out = (cmd: string, args: string[]) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     const line = out("ps", ["-o", "command=", "-p", String(pid)]).trim();
@@ -290,6 +294,8 @@ export async function replaceTheOldHost(o: Options): Promise<string | undefined>
   let older = "an unknown version";
   let loaded = false;
   let pid: number | undefined;
+  // Sous Linux et Windows : ce que l'ancien hôte était, une fois arrêté — de quoi le relancer.
+  let stopped: Seen | undefined;
   let trials = 0;
   try {
     pid = holdingOfTheStation(root);
@@ -317,15 +323,17 @@ export async function replaceTheOldHost(o: Options): Promise<string | undefined>
       if ("refus" in registration || registration.par !== "launchd") {
         const why = "refus" in registration ? registration.refus : `the agent is held by ${registration.par}`;
         tell(`brigade: the background host (pid ${pid}) is not replaced — ${why}`);
-        return await failed(s, root, o, { old, older, trials, why, loaded: false, pid });
+        return await failed(s, root, o, { old, older, trials, why, loaded: false, pid, stopped });
       }
       loaded = true;
     } else {
       if (o.lancer === undefined) return "the app has no way to launch the host";
+      const seen = (o.vu ?? lookAtTheProcess)(pid);
       const why = await stopTheHost(s, pid);
+      if (why === undefined) stopped = seen;
       if (why !== undefined) {
         tell(`brigade: the background host (pid ${pid}) is not replaced — ${why}`);
-        return await failed(s, root, o, { old, older, trials, why, loaded: false, pid });
+        return await failed(s, root, o, { old, older, trials, why, loaded: false, pid, stopped });
       }
       await o.lancer();
     }
@@ -340,26 +348,49 @@ export async function replaceTheOldHost(o: Options): Promise<string | undefined>
       if (Date.now() >= end) break;
       await sleep(200);
     }
-    return await failed(s, root, o, { old, older, trials, why: `the new host did not take over within ${Math.round(waitMs / 1000)} s`, loaded, pid });
+    return await failed(s, root, o, { old, older, trials, why: `the new host did not take over within ${Math.round(waitMs / 1000)} s`, loaded, pid, stopped });
   } catch (error) {
     if (pid === undefined) {
       const why = `the background host could not be replaced — ${error instanceof Error ? error.message : String(error)}`;
       tell(`brigade: ${why}`);
       return why;
     }
-    return await failed(s, root, o, { old, older, trials, why: `the background host could not be replaced — ${error instanceof Error ? error.message : String(error)}`, loaded, pid });
+    return await failed(s, root, o, { old, older, trials, why: `the background host could not be replaced — ${error instanceof Error ? error.message : String(error)}`, loaded, pid, stopped });
   }
+}
+
+// Relance l'ancien hôte arrêté par le remplacement ; rend ce qu'il faut ajouter à la cause de l'échec.
+async function startTheOldHostAgain(root: string, o: Options, seen: Seen | undefined, older: string): Promise<string> {
+  const argv = seen?.argv;
+  if (seen === undefined || argv === undefined || argv.length < 2) return " (the old host was stopped: it is not started again)";
+  const binary = seen.binary ?? argv[0];
+  if (binary === undefined || gone(binary) || gone(seen.script) || seen.script === undefined || seen.cwd === undefined || gone(seen.cwd)) {
+    return " (the files of the old host are gone: it is not started again)";
+  }
+  const held = holdingOfTheStation(root);
+  if (held !== undefined && alive(held)) return " (another host holds the station: the old host is not started again)";
+  try {
+    spawn(binary, argv.slice(1), { detached: true, stdio: "ignore", windowsHide: true, ...(seen.cwd === null ? {} : { cwd: seen.cwd }) }).on("error", () => {}).unref();
+  } catch (error) {
+    return ` (the old host could not be started again: ${error instanceof Error ? error.message : String(error)})`;
+  }
+  const end = Date.now() + (o.attenteMs ?? 60_000);
+  while (holdingOfTheStation(root) === undefined && Date.now() < end) await sleep(200);
+  const back = holdingOfTheStation(root) !== undefined;
+  o.dire(back ? `brigade: the old host (${older}) runs again` : "brigade: the old host did not start again");
+  return back ? "" : " (the old host did not start again)";
 }
 
 // Le remplacement a échoué : le nouvel agent s'arrête, l'ancien est remis si ses fichiers existent encore, l'échec est noté.
 // Une cuisine qu'une personne a arrêtée pendant l'attente (l'agent n'est plus chargé alors que le remplacement l'avait
 // chargé) n'est pas relancée.
-async function failed(s: System, root: string, o: Options, f: { old: string | undefined; older: string; trials: number; why: string; loaded: boolean; pid: number }): Promise<string> {
+async function failed(s: System, root: string, o: Options, f: { old: string | undefined; older: string; trials: number; why: string; loaded: boolean; pid: number; stopped?: Seen | undefined }): Promise<string> {
   const domain = `gui/${s.uid}`;
   let said = f.why;
   if (!isOneMac(s.plateforme)) {
-    // Sans gestionnaire de services : l'hôte arrêté n'est pas remis ; le chef le relance (ou l'ouverture suivante).
-    said += " (the old host was stopped: it is not started again)";
+    // Sans gestionnaire de services : l'app relance elle-même l'ancien hôte, de sa ligne de commande, si son binaire, son
+    // script et son répertoire de travail existent encore, et qu'aucun autre hôte n'a pris la station entre-temps.
+    said += await startTheOldHostAgain(root, o, f.stopped, f.older);
   } else
   try {
     const present = (await s.executer("launchctl", ["print", `${domain}/${LABEL}`])).code === 0;
