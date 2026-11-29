@@ -18,6 +18,20 @@ the app. Closing the app stops nothing there, and stopping a kitchen does not cl
 survives an update of the app (`app/src/update-background/`). On a phone the app is a workstation: it drives, it does not
 cook (`app/src/workstation/role.ts`). Projects cook on the stations that serve them; the app reaches no other machine.
 
+**An updated app replaces a host that runs older code** (macOS, `app/src/station-background/replacement.ts`). The host
+outlives app updates, so a fix never reaches a host started before it. When the app opens, it looks at the host that holds the
+station directory and calls it stale when its version (`fond.json`, written by hosts since #4883) is older than the app's or
+unknown, when its kitchen (`en-service`) is older, or when its binary, its script or its working directory no longer exists
+(the copy of the app an update removed). Before it touches a process it checks that it is this station's host: its command
+runs `station-background/host.ts` on this station directory, and launchd says the `brigade.station` agent holds that pid; a
+process it cannot identify is never stopped. A stale host is replaced **through launchd**, never killed by hand: the plist is
+rewritten and the agent unloaded and loaded again, and within a minute the host and the kitchen run from the installed app, at
+its version. Only the host's process stops (`AbandonProcessGroup`): agents under their relays keep running, and the new kitchen
+collects their results. The replacement and the login-item registration run under a lock on the station directory
+(`remplacement.verrou`, holding its pid): an app opened twice at once replaces once, and the lock of an app that quit in the
+middle is taken over, so there are never two hosts or two kitchens. With no host running, because a person stopped the station
+(`Quit the station`), the replacement starts nothing.
+
 ## Where your projects are
 
 One file, outside any repository: `~/.config/brigade/app.json` (`BRIGADE_APP_CONFIG` moves it). Per project: a name, a
