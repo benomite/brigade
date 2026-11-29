@@ -75,8 +75,8 @@ import { afterTheRead as afterTheReadOfRepository, UNKNOWN as REPOSITORY_UNKNOWN
 import { setOpinionOfTodo } from "./todo/opinion-todo.js";
 import { setTheOthers } from "./todo/others.js";
 import { LIST_OF_CHEF, isRed, tidyTheRail } from "./todo/todo.js";
-import { kitchenBoardGrid } from "./kitchen-board/kitchen-board.js";
-import { aOneAction, whatAwaitingYou, lineParked, setTheTodo } from "./kitchen/kitchen.js";
+import { kitchenBoardGrid, epicLines } from "./kitchen-board/kitchen-board.js";
+import { aOneAction, whatAwaitingYou, lineParked, setTheTodo, showTheEntry } from "./kitchen/kitchen.js";
 import { setRepositoryHeld } from "./installation-project/repository-held.js";
 import { mountTheCardProject } from "./card-project/mount-card-project.js";
 import { levelOf, LEVELS_SAID } from "./levels.js";
@@ -2125,6 +2125,15 @@ function setTheRail(project) {
   };
   // Le kanban d'un projet (ticket 4482), tiré des labels seuls (kitchen-board/). Le TODO du chef reste la ligne au-dessus des colonnes.
   const grid = held.tableau.kitchenBoard === undefined ? document.createElement("div") : kitchenBoardGrid(document, held.tableau.kitchenBoard, { openIssue: (ticket) => void openIssue(project, ticket), openPr: (ticket) => void openPr(project, ticket) });
+  // Une ligne par épopée ouverte au-dessus des colonnes (ticket 4827) ; un clic surligne ses cartes, sans en cacher ni en compter une de moins.
+  const epicRows = held.tableau.kitchenBoard === undefined ? undefined : epicLines(document, held.tableau.kitchenBoard, grid, {
+    openIssue: (ticket) => void openIssue(project, ticket),
+    openPr: (ticket) => void openPr(project, ticket),
+    showCard: (ticket) => {
+      // The epic waits in the chef's TODO, not in a column: open it there, or the epic's own issue when the TODO lacks it.
+      if (todo === undefined || showTheEntry(todo, ticket) === undefined) void openIssue(project, ticket);
+    },
+  }, highlightOf(project.nom));
   // Le TODO du chef (tickets 4238, 4261, 4354) : une ligne, « 2 wait for you », dont un clic montre exactement les tickets
   // parked pour lui, une entrée chacun — ce qui lui est demandé, ses boutons, et un clic sur son numéro ouvre sa carte.
   // Un projet en lecture seule (ticket 3163) : ses cartes se lisent, aucun bouton ne les tranche d'ici.
@@ -2177,7 +2186,7 @@ function setTheRail(project) {
   if (age !== undefined) for (const carrier of [status[0], grid]) if (carrier !== undefined && !carrier.title) carrier.title = age;
   // Les lectures retenues pour le quota GitHub : une ligne au-dessus du rail, qui part avec la pause.
   const lineOfPause = held.pause === undefined ? [] : [setThePause(document, held.pause)];
-  set(...lineOfPause, ...status, grid, ...underTheColumns);
+  set(...lineOfPause, ...status, ...(epicRows === undefined ? [] : [epicRows]), grid, ...underTheColumns);
   renderTheKeyboard(resumption);
   placeTheRow(project, grid, scrolls);
   if (sameRail) rail.scrollTop = topOfRail;
@@ -2595,6 +2604,16 @@ function openCostCard(name, ticket, back) {
     { ticket, ouvrable: false, attendu: false, attend: [], dit: [], fiche: { titre: without, priorite: without, issue: without } };
   openCard(project, cardItem, back);
 }
+
+// The epic each project's rail highlights (ticket 4827): it survives a redraw.
+/** @type {Map<string, import("./kitchen-board/kitchen-board.js").Highlight>} */
+const highlightsOf = new Map();
+/** @param {string} name */
+const highlightOf = (name) => {
+  const held = highlightsOf.get(name) ?? { current: undefined };
+  highlightsOf.set(name, held);
+  return held;
+};
 
 /** @param {Project} project @param {number} ticket */
 async function openIssue(project, ticket) {
