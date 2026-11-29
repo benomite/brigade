@@ -18,7 +18,8 @@ function fakeGh() {
   const prs: FakePr[] = [];
   let next = 1;
   // `origin`: the bare repository a merge's head is checked against, as GitHub does with `--match-head-commit`.
-  const options = { files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "" };
+  // `failCreates`: the next `gh pr create` calls that fail; `createdThenFails`: the next ones that open the PR, then fail.
+  const options = { files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0 };
   // A kitchen stopped in the middle of a turn: the first call `stopAt` names never returns.
   let stopAt: ((args: string[]) => boolean) | null = null;
   let stop = () => {};
@@ -89,8 +90,16 @@ function fakeGh() {
       return "";
     }
     if (args[0] === "pr" && args[1] === "create") {
+      if (options.failCreates > 0) {
+        options.failCreates -= 1;
+        throw new Error("gh pr create -R: failed to run git: fatal: Unable to read current working directory");
+      }
       if (prs.some((p) => !p.merged && p.head === flag("--head"))) throw new Error("a pull request already exists");
       prs.push({ number: 100 + prs.length, head: flag("--head"), checks: "SUCCESS", merged: false, base: flag("--base"), body: input ?? "" });
+      if (options.createdThenFails > 0) {
+        options.createdThenFails -= 1;
+        throw new Error("gh pr create: context deadline exceeded");
+      }
       return "";
     }
     if (args[0] === "pr" && args[1] === "edit") {
@@ -149,10 +158,10 @@ function origin() {
   return { root, clone, agent, seed };
 }
 
-async function until(condition: () => boolean, turn: () => Promise<void>) {
+async function until(condition: () => boolean, turn: () => Promise<void>, pauseMs = 100) {
   for (let i = 0; i < 100 && !condition(); i++) {
     await turn();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
   }
 }
 
@@ -793,4 +802,130 @@ test("a PR whose CI has not started yet opens no issue", async () => {
   const kitchen = noCiKitchen(fake, root, clone, agent);
   for (let i = 0; i < 2; i++) await kitchen.turn();
   assert.equal(noCiIssues(fake).length, 0);
+});
+
+// A delivery the kitchen cannot publish (#4880): the cook commits once and never again, the pass refuses.
+const ONCE_AGENT = `#!/bin/sh
+input=$(cat)
+case "$input" in
+  *"Tu es un **cook**"*) git log --format=%s | grep -q "work" || { echo work > feature.txt; echo key > secret.txt; git add feature.txt secret.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work"; }; echo '{"type":"result","result":"Criterion 1: served, with a report long enough to be one"}' ;;
+  *"Tu es le **pass**"*) echo '{"type":"result","result":"VERDICT: refuse — the pass refuses this delivery, for the test"}' ;;
+  *) echo '{"type":"result","result":"none"}' ;;
+esac
+`;
+function keptKitchen() {
+  const { root, clone } = origin();
+  const agent = join(root, "once.sh");
+  writeFileSync(agent, ONCE_AGENT, { mode: 0o755 });
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const launched: Kind[] = [];
+  let pushes = 0;
+  const git = gitCli(env);
+  // A restarted kitchen is a new one on the same state.
+  const restart = () => openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh,
+    git: (cwd, args, input) => ((pushes += args[0] === "push" ? 1 : 0), git(cwd, args, input)),
+    launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push(kind), { command: agent, args: [], input, cwd, env, secrets: {} }),
+    places: () => 1, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
+  });
+  return { root, clone, fake, ticket: fake.issues.get(issue) as FakeIssue, lines, restart, cooks: () => launched.filter((kind) => kind === "cook").length, pushes: () => pushes };
+}
+
+test("a delivery whose push fails is kept with its report, then pushed by the kitchen after a restart, with no other cook (#4880, 1)", async () => {
+  const k = keptKitchen();
+  sh(k.clone, "remote", "set-url", "--push", "origin", join(k.root, "unreachable.git"));
+  const kitchen = k.restart();
+  await until(() => k.lines.some((line) => line.includes("not published")), kitchen.turn, 20);
+  assert.match(k.lines.join("\n"), /#1 not published \(attempt 1\/3\), retried without a cook — git push: /);
+  assert.ok(k.ticket.labels.includes("taken"), k.ticket.labels.join(","));
+  sh(k.clone, "config", "--unset", "remote.origin.pushurl");
+  await k.restart().turn();
+  assert.equal(k.fake.prs.length, 1, k.lines.join("\n"));
+  assert.equal(k.fake.prs[0]?.body, "Closes #1\n\nCriterion 1: served, with a report long enough to be one\n");
+  assert.ok(k.ticket.labels.includes("in-pass") && !k.ticket.labels.includes("taken"), k.ticket.labels.join(","));
+  assert.equal(k.cooks(), 1);
+  assert.ok(!k.ticket.comments.some((comment) => comment.startsWith("Sent back")), k.ticket.comments.join("\n"));
+});
+
+test("a push that worked and a pull request that failed: the retry only opens the pull request (#4880, 2)", async () => {
+  const k = keptKitchen();
+  k.fake.options.failCreates = 1;
+  const kitchen = k.restart();
+  await until(() => k.lines.some((line) => line.includes("not published")), kitchen.turn, 20);
+  assert.equal(k.fake.prs.length, 0);
+  assert.equal(k.pushes(), 1);
+  await kitchen.turn();
+  assert.equal(k.fake.prs.length, 1, k.lines.join("\n"));
+  assert.equal(k.pushes(), 1, "the branch is not pushed again");
+  assert.ok(sh(k.clone, "ls-remote", "origin", "refs/heads/cook/1-github").startsWith(sh(k.clone, "rev-parse", "cook/1-github").trim()));
+  assert.ok(k.ticket.labels.includes("in-pass"), k.ticket.labels.join(","));
+  assert.equal(k.cooks(), 1);
+});
+
+test("a pull request opened although `gh pr create` failed is the one the retry uses: never a second one (#4880, 2)", async () => {
+  const k = keptKitchen();
+  k.fake.options.createdThenFails = 1;
+  const kitchen = k.restart();
+  await until(() => k.lines.some((line) => line.includes("not published")), kitchen.turn, 20);
+  assert.equal(k.fake.prs.length, 1);
+  await kitchen.turn();
+  assert.equal(k.fake.prs.length, 1, k.lines.join("\n"));
+  assert.match(k.fake.prs[0]?.body ?? "", /Criterion 1: served/);
+  assert.ok(k.ticket.labels.includes("in-pass"), k.ticket.labels.join(","));
+  assert.equal(k.cooks(), 1);
+});
+
+test("a push only a cook can fix goes to a cook with the reason; coming back with no new commit, it is parked at the third failure (#4880, 3)", async () => {
+  const k = keptKitchen();
+  writeFileSync(join(k.root, "origin.git", "hooks", "pre-receive"), `#!/bin/sh\nwhile read old new ref; do\n  if git cat-file -e "$new:secret.txt" 2>/dev/null; then echo "secret.txt may not be pushed"; exit 1; fi\ndone\n`, { mode: 0o755 });
+  const kitchen = k.restart();
+  await until(() => k.ticket.labels.includes("parked"), kitchen.turn, 20);
+  const sentBack = k.ticket.comments.filter((comment) => comment.startsWith("Sent back to a cook: its delivery could not be pushed, and only a cook can change that"));
+  assert.equal(sentBack.length, 2, k.ticket.comments.join("\n"));
+  assert.match(sentBack[0] ?? "", /\(attempt 1\/3\): git push: .*secret\.txt may not be pushed[\s\S]*pre-receive hook declined/);
+  assert.match(sentBack[1] ?? "", /\(attempt 2\/3\)/);
+  assert.equal(k.cooks(), 3);
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.equal(k.cooks(), 3);
+  assert.ok(!k.ticket.labels.includes("parked:chef"), k.ticket.labels.join(","));
+  assert.match(k.ticket.comments.at(-1) ?? "", /^Parked for the supervisor: its delivery \(commit [0-9a-f]{40}\) could not be published 3 times in a row\.[\s\S]*secret\.txt may not be pushed/);
+});
+
+test("a `gh pr create` that always fails: one cook over ten turns and a restart, parked for the supervisor with the exact error, logged once; unparked, it is published with no cook (#4880, 4, 5, 6)", async () => {
+  const k = keptKitchen();
+  k.fake.options.failCreates = Number.POSITIVE_INFINITY;
+  let kitchen = k.restart();
+  await until(() => k.lines.some((line) => line.includes("not published")), kitchen.turn, 20);
+  for (let i = 0; i < 10; i++) {
+    if (i === 5) kitchen = k.restart();
+    await kitchen.turn();
+  }
+  assert.equal(k.cooks(), 1, k.lines.join("\n"));
+  assert.ok(k.ticket.labels.includes("parked") && !k.ticket.labels.includes("parked:chef") && !k.ticket.labels.includes("taken"), k.ticket.labels.join(","));
+  assert.match(k.ticket.comments.at(-1) ?? "", /^Parked for the supervisor: its delivery \(commit [0-9a-f]{40}\) could not be published 3 times in a row\. It is kept: once unparked, the ticket publishes it again, with no cook\. The error:\n\n````\ngh pr create -R: failed to run git: fatal: Unable to read current working directory\n````$/);
+  assert.deepEqual(k.lines.filter((line) => line.includes("parked")), ["#1 parked for the supervisor: its delivery could not be published 3 times — gh pr create -R: failed to run git: fatal: Unable to read current working directory"]);
+  assert.equal(k.lines.filter((line) => line.includes("not published")).length, 2);
+  k.fake.options.failCreates = 0;
+  k.ticket.labels = k.ticket.labels.filter((label) => label !== "parked");
+  await kitchen.turn();
+  assert.ok(k.lines.includes("#1 unparked: its kept delivery is published again, with no cook"), k.lines.join("\n"));
+  assert.equal(k.fake.prs.length, 1);
+  assert.ok(k.ticket.labels.includes("in-pass"), k.ticket.labels.join(","));
+  assert.equal(k.cooks(), 1);
+});
+
+test("an attempt that succeeds resets the count: the same commit fails again without being parked (#4880, 4)", async () => {
+  const k = keptKitchen();
+  k.fake.options.failCreates = 2;
+  const kitchen = k.restart();
+  await until(() => k.lines.includes("#1 delivered"), kitchen.turn, 20);
+  k.fake.options.failCreates = 1;
+  await until(() => k.lines.filter((line) => line === "#1 delivered").length === 2, kitchen.turn, 20);
+  assert.equal(k.lines.filter((line) => line === "#1 delivered").length, 2, k.lines.join("\n"));
+  assert.equal(k.cooks(), 2, "the pass refused the first delivery: one more cook, which commits nothing new");
+  assert.ok(!k.ticket.labels.includes("parked"), k.ticket.labels.join(","));
+  assert.equal(k.fake.prs.length, 1);
 });

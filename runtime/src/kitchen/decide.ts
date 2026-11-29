@@ -28,7 +28,8 @@ export type PullRequest = {
   since?: number;
 };
 
-export type Running = { cooks: number[]; passes: number[]; manager: boolean; supervisor: boolean };
+// `publishing`: tickets whose finished delivery waits to be published (kept-deliveries.ts): never taken, never requeued.
+export type Running = { cooks: number[]; passes: number[]; manager: boolean; supervisor: boolean; publishing?: number[] };
 type Context = {
   places: number;
   passPlaces: number;
@@ -66,7 +67,7 @@ export const TRIES_MAX = 3;
 const has = (issue: Issue, label: string) => issue.labels.includes(label);
 // The old process's waiting labels still mean parked.
 const LEGACY_PARKED = new Set(["waiting", "chef-todo", "blocked-on-human"]);
-const parked = (issue: Issue) => issue.labels.some((label) => label === LABELS.parked || label.startsWith(`${LABELS.parked}:`) || LEGACY_PARKED.has(label));
+export const isParked = (issue: Issue) => issue.labels.some((label) => label === LABELS.parked || label.startsWith(`${LABELS.parked}:`) || LEGACY_PARKED.has(label));
 export const triesOf = (labels: readonly string[]): number => Math.max(0, ...labels.filter((label) => /^try:\d+$/.test(label)).map((label) => Number(label.slice(4))));
 const priority = (issue: Issue): number => {
   const label = issue.labels.find((name) => /^prio:\d+$/.test(name));
@@ -75,12 +76,13 @@ const priority = (issue: Issue): number => {
 export const byPriorityThenAge = (a: Issue, b: Issue) => priority(a) - priority(b) || a.number - b.number;
 // In the backlog and free to move: no agent holds it, nothing waits on it.
 const free = (issue: Issue, open: ReadonlySet<number>) =>
-  issue.trusted && !has(issue, LABELS.taken) && !has(issue, LABELS.inPass) && !parked(issue) && !has(issue, LABELS.idea) && !has(issue, LABELS.epic) && !has(issue, LABELS.human) && issue.dependsOn.every((n) => !open.has(n));
+  issue.trusted && !has(issue, LABELS.taken) && !has(issue, LABELS.inPass) && !isParked(issue) && !has(issue, LABELS.idea) && !has(issue, LABELS.epic) && !has(issue, LABELS.human) && issue.dependsOn.every((n) => !open.has(n));
 
 export function decide(issues: readonly Issue[], prs: readonly PullRequest[], context: Context): Action[] {
   const actions: Action[] = [];
   const open = new Set(issues.map((issue) => issue.number));
   const cooking = new Set(context.running.cooks);
+  const publishing = new Set(context.running.publishing ?? []);
   const reviewing = new Set(context.running.passes);
   const prOf = new Map(prs.map((pr) => [pr.issue, pr]));
 
@@ -110,22 +112,22 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
   }
 
   // An approved epic the chef answered (no longer parked) is merged by a take, or judged again.
-  for (const issue of issues.filter((one) => has(one, LABELS.epic) && has(one, LABELS.approved) && !parked(one) && prOf.has(one.number))) actions.push({ kind: "take", issue: issue.number });
+  for (const issue of issues.filter((one) => has(one, LABELS.epic) && has(one, LABELS.approved) && !isParked(one) && prOf.has(one.number))) actions.push({ kind: "take", issue: issue.number });
 
   // A ticket marked taken that no cook of this kitchen holds lost its cook.
   for (const issue of issues) {
-    if (has(issue, LABELS.taken) && !cooking.has(issue.number)) actions.push({ kind: "requeue", issue: issue.number, reason: "its cook is gone" });
+    if (has(issue, LABELS.taken) && !cooking.has(issue.number) && !publishing.has(issue.number)) actions.push({ kind: "requeue", issue: issue.number, reason: "its cook is gone" });
   }
 
   // Takes: the top of the backlog, while places are free.
-  const ready = issues.filter((issue) => has(issue, LABELS.ready) && free(issue, open)).sort(byPriorityThenAge);
+  const ready = issues.filter((issue) => has(issue, LABELS.ready) && free(issue, open) && !publishing.has(issue.number)).sort(byPriorityThenAge);
   const places = Math.max(0, context.places - cooking.size);
   for (const issue of ready.slice(0, places)) actions.push({ kind: "take", issue: issue.number });
 
   // The manager calibrates, splits or parks the next ones when few are ready.
   const uncalibrated = issues.filter((issue) => !has(issue, LABELS.ready) && free(issue, open)).sort(byPriorityThenAge);
   // With nothing left to calibrate, it splits the top epic not yet split, whole (never a split one).
-  const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !parked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea)).sort(byPriorityThenAge);
+  const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea)).sort(byPriorityThenAge);
   const asked = uncalibrated.length > 0 ? uncalibrated.slice(0, 5) : unsplit.slice(0, 1);
   if (!context.running.manager && ready.length - places < context.places && asked.length > 0) actions.push({ kind: "manager", issues: asked.map((issue) => issue.number) });
 

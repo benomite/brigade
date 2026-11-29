@@ -145,3 +145,11 @@ test("the supervisor's prompt no longer asks it to repair `approved` or `parked:
   assert.doesNotMatch(prompt, /sans `approved`/);
   assert.match(prompt, /`approved` et `parked:chef`[^\n]*tu n'y touches pas/);
 });
+
+test("the supervisor's prompt says to find the cause of a delivery that could not be published, and to unpark it only once the cause is fixed (#4880, 5)", () => {
+  const prompt = readFileSync(join(import.meta.dirname, "../../../agents/kitchen/supervisor.md"), "utf8");
+  assert.match(prompt, /« Parked for the supervisor: its delivery \(commit …\) could not be published 3 times in a row »/);
+  assert.match(prompt, /Tu cherches la cause dans cette erreur/);
+  assert.match(prompt, /Tu ne le dégares \(`unpark`\) qu'une fois la cause réparée/);
+  assert.match(prompt, /dégaré, la cuisine republie le travail gardé, sans lancer de cook/);
+});
