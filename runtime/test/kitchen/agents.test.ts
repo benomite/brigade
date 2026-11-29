@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { applyAgentActions, parseAgentActions, type AgentAction } from "../../src/kitchen/agents.ts";
 import { closeFinishedEpics } from "../../src/epics.ts";
 import { dependsOn, type Gestures } from "../../src/kitchen/github.ts";
@@ -80,4 +81,10 @@ test("a split's `Depends on ticket K` becomes `Depends on #<K-th child>`; a K th
   await applyAgentActions([{ split: 5, tickets }], { act, issues, log: () => {}, who: "manager" });
   assert.match(bodies[2]!, /Depends on #100\b/);
   assert.doesNotMatch(bodies[1]!, /Depends on/);
+});
+
+test("the supervisor's prompt forbids filing a defect of the kitchen in the served project, and any private content in the public repository (#4822)", () => {
+  const prompt = readFileSync(join(import.meta.dirname, "../../../agents/kitchen/supervisor.md"), "utf8");
+  assert.match(prompt, /jamais comme ticket dans le projet servi/);
+  assert.match(prompt, /privé, rien de lui \(son nom, son contenu, ses logs/);
 });

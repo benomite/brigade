@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checksOf, dependsOn, ghCli, gestures, issueOfBranch, readState } from "../../src/kitchen/github.ts";
+import { checksOf, dependsOn, ghCli, gestures, issueOfBranch, mainFacts, readState } from "../../src/kitchen/github.ts";
 import { repertoireTemporaire } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
 
@@ -76,4 +76,21 @@ test("a failed job whose log can't be read is reported from its check-run annota
     throw new Error(`unexpected ${path}`);
   };
   assert.deepEqual(await gestures(gh, "o/r").failedLogs(7), [{ name: "tests", log: "test/garde.ts:96: guard failed" }]);
+});
+
+const RUN = (workflow_id: number, name: string, event: string, conclusion: string, updated_at: string) => ({ workflow_id, name, event, conclusion, updated_at });
+const factsOf = (runs: () => unknown) => mainFacts(async (args) => (args[1]?.includes("/actions/runs") ? JSON.stringify(runs()) : args[1]?.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "2026-11-27T11:00:00Z" } } }]) : "[]"), "o/r", "main", []);
+
+test("main's verdict is read from the last run of each workflow, whatever its name or trigger (#4822)", async () => {
+  const { main } = await factsOf(() => ({ workflow_runs: [RUN(2, "CI", "workflow_dispatch", "failure", "t3"), RUN(1, "build", "schedule", "success", "t2"), RUN(2, "CI", "push", "success", "t1")] }));
+  assert.match(main, /CI \(workflow_dispatch\) : failure à t3/);
+  assert.match(main, /build \(schedule\) : success à t2/);
+  assert.doesNotMatch(main, /CI \(push\)/);
+});
+
+test("a main whose runs cannot be read says so with the reason, not 'inconnu' (#4822)", async () => {
+  const facts = await mainFacts(async () => { throw new Error("gh: HTTP 403 rate limit"); }, "o/r", "main", []);
+  assert.match(facts.main, /could not be read: gh: HTTP 403 rate limit/);
+  assert.doesNotMatch(facts.main, /inconnu/);
+  assert.match((await factsOf(() => ({ workflow_runs: [] }))).main, /aucun run terminé/);
 });

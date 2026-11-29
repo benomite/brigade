@@ -103,12 +103,14 @@ export async function trustedComments(gh: Gh, repo: string, issue: number): Prom
   return pages.flat().filter((one) => TRUSTED.has(one.author_association)).map((one) => ({ author: one.user?.login ?? "?", body: one.body }));
 }
 
-// What the supervisor sees of the base branch (its last `tests` run, its last merge) and of each parked ticket (its last comment).
+// What the supervisor sees of the base branch (the last completed run of each workflow, whatever its name and trigger; its last merge) and of each parked ticket (its last comment). A read that fails says why.
 export async function mainFacts(gh: Gh, repo: string, base: string, issues: Issue[]): Promise<{ main: string; parked: string[] }> {
-  const read = (path: string) => gh(["api", `repos/${repo}/${path}`]).then(JSON.parse, () => null);
-  const run = (await read(`actions/workflows/tests.yml/runs?branch=${base}&event=push&status=completed&per_page=1`))?.workflow_runs[0];
+  const read = <T>(path: string, show: (data: T) => string) => gh(["api", `repos/${repo}/${path}`]).then((raw) => show(JSON.parse(raw) as T), (error: Error) => `could not be read: ${error.message.slice(0, 200)}`);
+  const runs = await read(`actions/runs?branch=${base}&status=completed&per_page=50`, (data: { workflow_runs: Array<{ workflow_id: number; name: string; event: string; conclusion: string; updated_at: string }> }) =>
+    [...new Map([...data.workflow_runs].reverse().map((run) => [run.workflow_id, run])).values()].map((run) => `${run.name} (${run.event}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé");
+  const merged = await read(`commits?sha=${base}&per_page=1`, (data: Array<{ commit: { committer: { date: string } } }>) => data[0]?.commit.committer.date ?? "inconnue");
   const parked = issues.filter((one) => one.labels.includes("parked")).map(async (one) => `#${one.number}: ${(await trustedComments(gh, repo, one.number).catch(() => [])).at(-1)?.body.slice(0, 1500) ?? "(no comment)"}`);
-  return { main: `dernier run \`tests\` : ${run ? `${run.conclusion} à ${run.updated_at}` : "inconnu"}\ndernière fusion : ${(await read(`commits?sha=${base}&per_page=1`))?.[0]?.commit.committer.date ?? "inconnue"}`, parked: await Promise.all(parked) };
+  return { main: `derniers runs de la branche, un par workflow :\n${runs}\ndernière fusion : ${merged}`, parked: await Promise.all(parked) };
 }
 
 export function gestures(gh: Gh, repo: string) {

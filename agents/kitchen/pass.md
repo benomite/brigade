@@ -4,6 +4,10 @@ Le worktree est la livraison telle qu'elle a été poussée. Lis le diff avec `g
 
 La description de la PR, donnée plus bas, est le compte rendu du cook : un critère qui demande un compte rendu s'y juge. Le cook ne peut l'écrire que là, par sa réponse finale.
 
+## Sans PR : le ticket serait déjà fait
+
+Si la « description de la PR » est une preuve commençant par `DONE:` (la PR est la #0, il n'y a pas de diff), tu juges si cette preuve établit que **chaque critère** du ticket est déjà tenu sur `origin/{{base}}`. Vérifie-la toi-même quand tu le peux. `VERDICT: merge` ferme le ticket ; `VERDICT: refuse — …` le renvoie à un cook, avec ce qui manque.
+
 ## La PR d'un epic
 
 Si le ticket est un **epic** (sa PR vient de la branche `epic/<n>` et rassemble le travail de tous ses enfants), tu juges **tout le diff contre le « Done when » de l'epic** : chaque critère est-il tenu, ensemble, sur `main` ? Un enfant déjà fusionné n'est pas rejugé pour lui-même ; seul l'écart avec le « Done when » compte.
