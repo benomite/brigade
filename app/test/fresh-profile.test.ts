@@ -21,11 +21,6 @@ const startup = () => ({
   gestes: {},
   calibrage: { modeles: MODELS, efforts: EFFORTS },
   });
-const WITHOUT_ACCOUNT = {
-  state: "sign-in-required" as const,
-  reason: "This computer is not signed in to GitHub, so brigade cannot read the stations registered under your account.",
-  action: { id: "github-sign-in" as const, label: "Sign in to GitHub", command: ["gh", "auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"] },
-};
 const button = (root: Fake, text: string) => root.dessous("button").find((candidate) => candidate.textContent === text) ?? assert.fail(`no button « ${text} »: ${root.dessous("button").map((b) => b.textContent)}`);
 
 

@@ -35,14 +35,19 @@ test("la question de blocage reçoit la vue du projet, bandeaux et carte #221 av
   });
 });
 
-test("rien pour un autre message, sans vue déposée, ou avec une vue illisible", () => {
-  withVue(JSON.stringify(VUE), (views) => assert.equal(blockage({ prompt: "bonjour" }, { nom: "espace" }, views), ""));
-  withVue(undefined, (views) => assert.equal(blockage({ prompt: "pourquoi on est bloqués ?" }, { nom: "espace" }, views), ""));
-  withVue("pas du json", (views) => assert.equal(blockage({ prompt: "pourquoi on est bloqués ?" }, { nom: "espace" }, views), ""));
-  withVue(JSON.stringify({ banners: [] }), (views) => assert.equal(blockage({ prompt: "pourquoi on est bloqués ?" }, { nom: "espace" }, views), ""));
-  withVue(JSON.stringify({ rail: [] }), (views) => assert.equal(blockage({ prompt: "pourquoi on est bloqués ?" }, { nom: "espace" }, views), ""));
-  withVue("{}", (views) => assert.equal(blockage({ prompt: "pourquoi on est bloqués ?" }, { nom: "espace" }, views), ""));
-});
+const BLOCKED = "pourquoi on est bloqués ?";
+for (const [theCase, prompt, body] of [
+  ["un autre message", "bonjour", JSON.stringify(VUE)],
+  ["aucune vue déposée", BLOCKED, undefined],
+  ["une vue illisible", BLOCKED, "pas du json"],
+  ["une vue de bandeaux vides", BLOCKED, JSON.stringify({ banners: [] })],
+  ["une vue de rail vide", BLOCKED, JSON.stringify({ rail: [] })],
+  ["une vue sans rien", BLOCKED, "{}"],
+] as const) {
+  test(`rien pour ${theCase}`, () => {
+    withVue(body, (views) => assert.equal(blockage({ prompt }, { nom: "espace" }, views), ""));
+  });
+}
 
 test("le crochet de la vue est déclaré à UserPromptSubmit", () => {
   const hooks = hooksOfBlockage({ node: "node", cible: { nom: "espace" }, separateur: "/" });

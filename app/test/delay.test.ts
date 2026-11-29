@@ -9,9 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import type { Project } from "../src/config.ts";
 import { identity, readDelay, withoutToken, type Settings } from "../src/delay.ts";
-import type { Terminal } from "../src/terminals.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 const git = (folder: string, ...args: string[]) => execFileSync("git", ["-C", folder, "-c", "user.name=essai", "-c", "user.email=essai@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -62,19 +60,6 @@ function reading(folder: string): string[] {
     }
   });
 }
-
-const PARADE = (folder: string, name = "parade"): Project => ({ nom: name, dossier: folder });
-
-// Un registre qui relève ce qu'on lui fait ouvrir, sans rien lancer.
-function registry() {
-  const openOnes: { projet: string; dossier: string; ecrit: string }[] = [];
-  const shell = (project: Project, written: string): Terminal => {
-    openOnes.push({ projet: project.nom, dossier: project.dossier, ecrit: written });
-    return { id: openOnes.length, projet: project.nom, genre: "shell", titre: `shell ${openOnes.length}`, note: `écrit dans ce shell, sans Entrée : \`${written}\``, arrete: false };
-  };
-  return { ouverts: openOnes, shell };
-}
-
 
 describe("le retard d'un clone sur son origine", () => {
   test("à jour : zéro commit, lu depuis un dossier du clone — et c'est la branche que le clone suit qui est comparée", { skip: WITHOUT_POSIX }, async (t) => {
@@ -193,24 +178,4 @@ describe("le retard d'un clone sur son origine", () => {
     assert.notEqual(identity("git@github.com:benomite/brigade.git"), identity("git@github.com:benomite/brigade-site.git"));
     assert.equal(identity("/srv/git/brigade.git/"), identity("/srv/git/brigade"));
   });
-});
-
-describe("ce que l'app dit de son propre code", () => {
-
-
-
-
-
-
-});
-
-describe("le clone d'un projet, quand c'est celui de brigade", () => {
-
-
-
-});
-
-describe("une lecture à la fois", () => {
-
-
 });

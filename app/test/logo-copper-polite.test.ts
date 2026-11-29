@@ -1,5 +1,5 @@
-// Ticket #3778 — le logo maître en cuivre poli : le dégradé diagonal aux six
-// arrêts donnés, la tache de lumière blanche, une strie, le liseré sombre.
+// Ticket #3778 — le logo en cuivre poli : le maître (le dégradé diagonal aux six arrêts donnés, la tache de lumière
+// blanche, une strie, le liseré sombre) et celui du README, sur les deux thèmes de GitHub.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -41,3 +41,17 @@ test("le logo maître porte le dégradé de cuivre poli, la tache de lumière et
   assert.match(MASTER, /#5a200a/i, "liseré sombre #5a200a absent");
   assert.match(MASTER, /stroke\s*=/i, "le liseré sombre et le bord intérieur clair sont des traits");
 });
+
+const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+
+for (const file of ["docs/logo/brigade-logo-clair.svg", "docs/logo/brigade-logo-sombre.svg"]) {
+  test(`${file} rend le cuivre poli`, () => {
+    const svg = read(file);
+    for (const color of ["#ffd2b0", "#e8875a", "#b4532a", "#f0a072", "#c0602f", "#6e2a10"]) {
+      assert.match(svg, new RegExp(color, "i"), `arrêt ${color} absent`);
+    }
+    assert.match(svg, /<radialGradient\b[^>]*>[\s\S]*?stop-color="#fff"[\s\S]*?<\/radialGradient>/i, "tache de lumière absente");
+    assert.match(svg, /#5a200a/i, "liseré sombre absent");
+    assert.doesNotMatch(svg, /#f6a66b|#d2601f/i, "l'ancien dégradé est encore là");
+  });
+}

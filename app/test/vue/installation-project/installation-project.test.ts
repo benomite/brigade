@@ -208,18 +208,18 @@ async function seconds(answers: Answers = {}, stations: SeenOfStations | null = 
 
 describe("la vue jouée : la mise en place mergée, aucune station ne le sert", () => {
 
-  test("cet ordinateur le sert déjà : rien n'est demandé", async () => {
-    const { vue, merger } = await seconds({ projetsServis: () => ({ depots: [REPOSITORY] }) });
-    await merger();
-    assert.equal(request(vue).hidden, true);
-  });
-
-  test("une station dit le servir : rien n'est demandé", async () => {
-    const stations = { a: A, stations: [{ id: "g1", nom: "atelier", etat: "servi", dit: "", autoriser: [], projets: ["secondes"] }] } as unknown as SeenOfStations;
-    const { vue, merger } = await seconds({}, stations);
-    await merger();
-    assert.equal(request(vue).hidden, true);
-  });
+  const STATION_SERVING = { a: A, stations: [{ id: "g1", nom: "atelier", etat: "servi", dit: "", autoriser: [], projets: ["secondes"] }] } as unknown as SeenOfStations;
+  for (const [name, answers, stations] of [
+    ["cet ordinateur le sert déjà : rien n'est demandé", { projetsServis: () => ({ depots: [REPOSITORY] }) }, undefined],
+    ["une station dit le servir : rien n'est demandé", {}, STATION_SERVING],
+    ["la liste de cet ordinateur ne se lit pas : rien n'est décidé, ni demandé", { projetsServis: () => ({ refus: "this station's served projects cannot be read" }) }, undefined],
+  ] as const) {
+    test(name, async () => {
+      const { vue, merger } = await seconds(answers, stations);
+      await merger();
+      assert.equal(request(vue).hidden, true);
+    });
+  }
 
   test("« not now » range la question ; elle ne revient pas aux lectures suivantes", async () => {
     const { vue, merger } = await seconds();
@@ -230,12 +230,6 @@ describe("la vue jouée : la mise en place mergée, aucune station ne le sert", 
     await merger();
     vue.dire("surStations", NO_STATION);
     await repos();
-    assert.equal(request(vue).hidden, true);
-  });
-
-  test("la liste de cet ordinateur ne se lit pas : rien n'est décidé, ni demandé", async () => {
-    const { vue, merger } = await seconds({ projetsServis: () => ({ refus: "this station's served projects cannot be read" }) });
-    await merger();
     assert.equal(request(vue).hidden, true);
   });
 

@@ -2,12 +2,13 @@
 // sans terminal. Le code que `gh` donne revient à la vue ; sa page s'ouvre — par `gh` quand il attend Entrée, par
 // l'app sinon ; la fin, réussie ou non, est dite. Un second clic pendant qu'il attend ne lance rien de plus.
 // Contre un faux `gh` qui écrit ce que le vrai écrit, et attend qu'on le laisse finir.
+// Puis (#4084) un `gh` récent ou illisible, sans terminal, jugé en quelques secondes ; et (#4511) un `gh` qui échoue, jugé par l'app.
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test, type TestContext } from "node:test";
-import { holdConnectionGitHub, signInToGitHub, type EndOfConnection } from "../src/connection-github.ts";
+import { describe, test, type TestContext } from "node:test";
+import { failureOfGh, holdConnectionGitHub, readTheAccountGitHub, signInToGitHub, type EndOfConnection, type StartOfConnection } from "../src/connection-github.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 const directory = (t: TestContext) => {
@@ -24,6 +25,18 @@ async function until(done: () => boolean, guard = 60_000) {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
+
+// A stand-in program: a shell script that writes what `body` says, and exits as it says.
+const program = (t: TestContext, body: string) => {
+  const path = join(directory(t), "gh");
+  writeFileSync(path, `#!/bin/sh\n${body}\n`);
+  chmodSync(path, 0o755);
+  return path;
+};
+
+// Rend ce que la vue recevrait, ou dit que le bouton tourne encore au bout de quelques secondes.
+const inSomeSeconds = (promise: Promise<StartOfConnection>) =>
+  Promise.race([promise, new Promise<never>((_, rejeter) => setTimeout(() => rejeter(new Error("le bouton tourne encore après 10 s")), 10_000))]);
 
 // `interactif` : il attend Entrée pour ouvrir la page lui-même, et note ce qu'il a lu ; sinon, il donne l'adresse.
 function oneFakeGh(t: TestContext, { interactif, code = 0, sansCode: withoutCode = false, parole = "First copy your one-time code: A1B2-C3D4" }: { interactif: boolean; code?: number; sansCode?: boolean; parole?: string }) {
@@ -91,3 +104,59 @@ test("un `gh` qui échoue avant de donner un code, ou absent : le refus en une p
   const rendered = await oneConnection(absent).connecter();
   assert.equal("refus" in rendered && rendered.refus, `The GitHub CLI (\`${absent}\`) is not installed on this computer, so brigade cannot sign you in to GitHub.`);
 });
+
+test("un `gh` récent qui formule autrement son code et sa page : le code revient et la page s'ouvre", { skip: WITHOUT_POSIX }, async (t) => {
+  const gh = program(t, `echo "! Your device code is: WXYZ-5678" >&2\necho "  Go to https://github.com/login/device and enter it." >&2\nsleep 30`);
+  const openEntries: string[] = [];
+  const connect = holdConnectionGitHub({ commande: async () => signInToGitHub(gh), env: process.env, ouvrir: (a) => openEntries.push(a), apres: () => undefined });
+  const start = await inSomeSeconds(connect());
+  assert.deepEqual(start, { code: "WXYZ-5678", page: "https://github.com/login/device" });
+  assert.deepEqual(openEntries, ["https://github.com/login/device"]);
+});
+
+test("un `gh` illisible qui reste en vie : un refus en une phrase, ce que `gh` a dit en détail", { skip: WITHOUT_POSIX }, async (t) => {
+  const gh = program(t, `echo "Quelque chose d'inattendu: ZZZ" >&2\nsleep 30`);
+  const connect = holdConnectionGitHub({ commande: async () => signInToGitHub(gh), env: process.env, ouvrir: () => undefined, apres: () => undefined });
+  const start = await inSomeSeconds(connect());
+  assert.ok("refus" in start, "un refus, pas une attente");
+  assert.equal(start.refus.trim().split("\n").length, 1);
+  assert.match(start.refus, /\.$/);
+  assert.match(start.detail ?? "", /Quelque chose d'inattendu: ZZZ/);
+});
+
+test("un `gh` récent, sans terminal : le code, la page, puis la fin de la connexion, sans que personne n'ait rien tapé", { skip: WITHOUT_POSIX }, async (t) => {
+  const gh = program(t, `[ -t 0 ] && exit 3\necho "! Your device code is: WXYZ-5678" >&2\necho "  Go to https://github.com/login/device and enter it." >&2\nsleep 1\necho "Logged in as chef" >&2`);
+  const ends: EndOfConnection[] = [];
+  const connect = holdConnectionGitHub({ commande: async () => signInToGitHub(gh), env: process.env, ouvrir: () => undefined, apres: (end) => ends.push(end) });
+  const start = await inSomeSeconds(connect());
+  assert.deepEqual(start, { code: "WXYZ-5678", page: "https://github.com/login/device" });
+  const end = Date.now() + 15_000;
+  while (ends.length === 0 && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(ends, [{ connecte: true }]);
+});
+
+describe("a `gh` that fails, judged by the app", () => {
+  const judged = (code: string | number | null, errors: string, killed = false) => failureOfGh("gh", 30_000, { code, killed, message: "Command failed" }, errors);
+
+  test("no account is the step to take; no `gh`, no network, a limit, a timeout are causes", () => {
+    assert.deepEqual(judged(4, "To get started with GitHub CLI, please run:  gh auth login"), { state: "sign-in-required" });
+    assert.deepEqual(judged("ENOENT", ""), { state: "unavailable", cause: "gh-missing", link: "https://cli.github.com", detail: "Command failed" });
+    assert.deepEqual(judged(1, "error connecting to api.github.com"), { state: "unavailable", cause: "network", detail: "error connecting to api.github.com" });
+    assert.deepEqual(judged(1, "API rate limit exceeded"), { state: "unavailable", cause: "rate-limit", detail: "API rate limit exceeded" });
+    assert.deepEqual(judged(null, "", true), { state: "unavailable", cause: "timeout", detail: "Command failed" });
+    assert.deepEqual(judged(1, "HTTP 500: boom"), { state: "unavailable", cause: "github", detail: "HTTP 500: boom" });
+  });
+
+  test("the sign-in is `gh auth login` in the browser, over HTTPS", () => {
+    assert.deepEqual(signInToGitHub("gh"), ["gh", "auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"]);
+  });
+
+  test("the account is read with the app's own judgment when the main process passes none", { skip: WITHOUT_POSIX }, async (t) => {
+    const signedOut = program(t, "echo 'To get started with GitHub CLI, please run:  gh auth login' >&2\nexit 4");
+    assert.deepEqual(await readTheAccountGitHub({ gh: signedOut, env: process.env }), { nonConnecte: true });
+    const offline = program(t, "echo 'error connecting to api.github.com' >&2\nexit 1");
+    const readOne = await readTheAccountGitHub({ gh: offline, env: process.env });
+    assert.ok("refus" in readOne && /cannot be reached/.test(readOne.refus));
+  });
+});
+

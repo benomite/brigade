@@ -14,7 +14,6 @@ import { PALETTE } from "../../src/colors.ts";
 import { holdFacts, type Drawable, type Facts } from "../../src/facts.ts";
 import { HEADINGS } from "../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../src/projects/projects.ts";
-import { red } from "../helpers/red.ts";
 import { FakeScreen, type Fake, type Played, playTheVue, openTab, repos } from "../helpers/false-vue.ts";
 
 const A = "2026-10-21T10:04:12.000Z";
@@ -34,18 +33,12 @@ const startup = () => ({
   telephone: { github: { compte: "chef" } },
 });
 
-const COOK_14 = { ticket: 14, titre: "Le journal en ajout seul", station: "box/claude" };
-const COOK_15 = { ticket: 15, titre: "La carte des desserts", station: "mac/claude" };
-// #12 attend ta décision ; #21 et #22 sont sur le rail ; #14 et #15 cuisent, l'un sur la box, l'autre sur le Mac ; #9
-// est servi.
+// #12 attend ta décision.
 const FACTS: Facts = {
   etat: "ouverte",
   lu: "2026-10-21T10:04:11.000Z",
   compteurs: { rail: 2, auTravail: 2, aLaPass: 1, attend: 1, livres24h: 1 },
-  
-  
   attend: [{ ticket: 12, titre: "Validation SIRET", url: issue(12) }],
-  
 };
 
 const drawable = (): Drawable => holdFacts().recevoir({ projet: PARADE, demande: 0, a: A, sorties: [{ commande: "facts", texte: JSON.stringify(FACTS) }] });

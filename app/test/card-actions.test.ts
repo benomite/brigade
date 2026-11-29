@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { requestOnTheTicket, REFUSAL_CONTROL_TICKET } from "../src/request.ts";
-import { holdFacts, type Facts } from "../src/facts.ts";
 import { ACTIONS, type CardTile, actionsOfCard, cardActions, PRICE } from "../src/card-actions.ts";
 
 const card = (state: string | undefined, more: Partial<CardTile> = {}): CardTile => ({ ticket: 21, ...(state === undefined ? {} : { etat: state }), ouvrable: true, attendu: false, ...more });
@@ -61,5 +60,4 @@ describe("la demande au second, depuis la fiche d'un ticket qui ne t'attend pas"
     assert.match(withoutState.demande, /^Le ticket #14 de parade : il n'est pas sur le rail que la station donne\./);
     assert.deepEqual(requestOnTheTicket("parade", 14, "pris", "un\ntitre"), { refus: REFUSAL_CONTROL_TICKET });
   });
-
 });

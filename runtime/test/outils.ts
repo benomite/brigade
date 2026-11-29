@@ -4,20 +4,13 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
-import { pathToFileURL } from "node:url";
 import { Sortie, type Commande } from "../src/appel.ts";
-import { signalerLArbre } from "../src/arbre.ts";
 
 // La doublure de `claude` : son scénario se choisit par la variable FAUX_CLAUDE.
 export const FAUX_CLAUDE = join(import.meta.dirname, "aides/faux-claude.sh");
-
-// À donner en `NODE_OPTIONS: \`--import=${SANS_RESEAU}\`` à un process lancé par
-// un test : toute connexion HTTP qu'il ouvre y est refusée, sans toucher un port.
-export const SANS_RESEAU = pathToFileURL(join(import.meta.dirname, "aides/sans-reseau.ts")).href;
 
 // La doublure de `bwrap` : ne cloisonne rien, note ce qu'on lui a demandé.
 export const FAUX_BWRAP = join(import.meta.dirname, "aides/faux-bwrap.sh");
@@ -122,53 +115,6 @@ export function aArreter(t: TestContext, arreter: () => unknown): void {
   finDe(t).arrets.push(arreter);
 }
 
-// Les cooks relayés d'un répertoire d'état survivent au runtime qui les a
-// lancés : la fin du test les tue, relais et groupe du cook, par leurs pids.
-// Sous Windows, l'arbre d'un cook se lit par PowerShell, deux fois au moins
-// par cook : lu sans attendre, il tiendrait le process du fichier plusieurs
-// secondes par cook, et les tests qui tournent à côté verraient leurs
-// `jusqua` expirer sans avoir rien pu observer.
-export async function tuerLesRelais(repertoire: string): Promise<void> {
-  const runs = join(repertoire, "runs");
-  if (!existsSync(runs)) return;
-  const tuer = (pid: number) => {
-    try {
-      process.kill(pid, "SIGKILL");
-    } catch {
-      // Déjà parti.
-    }
-  };
-  for (const fichier of readdirSync(runs)) {
-    if (!fichier.endsWith(".relais.json")) continue;
-    const racine = join(runs, fichier.slice(0, -".relais.json".length));
-    // Sa fin écrite, le relais a déjà tué le groupe de son cook : son numéro
-    // peut être celui d'un autre.
-    if (existsSync(`${racine}.fin.json`)) continue;
-    try {
-      const relais = Number(JSON.parse(readFileSync(`${racine}.relais.json`, "utf8")).pid);
-      if (!vivant(relais)) continue;
-      // Le relais d'abord : tué après son cook, il aurait le temps de le voir
-      // mourir et d'écrire sa fin — le runtime suivant reprendrait alors un
-      // cook fini au lieu de noter son interruption.
-      tuer(relais);
-      // Sa fin écrite juste avant sa mort, le groupe du cook est déjà tué.
-      if (existsSync(`${racine}.fin.json`)) continue;
-      // Tout l'arbre du cook : son groupe, ou sous Windows ce que la table des process en dit.
-      if (existsSync(`${racine}.cook.pid`)) await signalerLArbre(Number(readFileSync(`${racine}.cook.pid`, "utf8")), "SIGKILL");
-    } catch {
-      // Un fichier illisible : rien à tuer.
-    }
-  }
-}
-
-// La suite de scénarios d'une doublure de `claude` (FAUX_CLAUDE_SUITE), neuve :
-// aucune de ses lignes n'est prise.
-export function ecrireSuite(fichier: string, scenarios: string[]): void {
-  rmSync(`${fichier}.prises`, { recursive: true, force: true });
-  mkdirSync(`${fichier}.prises`);
-  writeFileSync(fichier, scenarios.join("\n"));
-}
-
 // Ce qu'un fichier de tests garde pour tous ses tests — un gabarit, un clone —
 // ne part qu'avec son process.
 const gardes: Array<() => void> = [];
@@ -211,12 +157,7 @@ export function repertoireTemporaire(t: TestContext): string {
 
 // Le jour que lit un test qui compare une valeur écrite par le runtime : la même
 // constante que l'horloge, pour que changer l'un ne casse pas l'autre.
-export const JOUR_HORLOGE = "2026-10-08";
-
-// Le jour de l'horloge décalé de quelques jours (négatif : avant), au format AAAA-MM-JJ.
-export function jourDecale(jours: number): string {
-  return new Date(Date.parse(JOUR_HORLOGE) + jours * 86_400_000).toISOString().slice(0, 10);
-}
+const JOUR_HORLOGE = "2026-10-08";
 
 // Horloge qui avance d'une seconde à chaque lecture, pour des horodatages
 // distincts et prévisibles.
@@ -297,47 +238,11 @@ export function appeler(commande: Commande, args: string[] = [], env: Record<str
   return { sortie: () => sortie, fin: jouer() };
 }
 
-// Plusieurs ports libres à l'instant où ils sont tirés, tous différents : ils
-// sont tenus ensemble avant d'être fermés. Qui y lance un process doit savoir
-// se rejouer si un voisin a repris l'un d'eux entre-temps.
-export async function portsFermesALInstant(combien: number): Promise<number[]> {
-  const libres = Array.from({ length: combien }, () => createServer());
-  const ports = await Promise.all(libres.map((libre) => new Promise<number>((resoudre) => libre.listen(0, "127.0.0.1", () => resoudre((libre.address() as AddressInfo).port)))));
-  await Promise.all(libres.map((libre) => new Promise((fini) => libre.close(fini))));
-  return ports;
-}
-
-export const DEPOT = "acme/brigade";
-export const CHEMIN_TICKETS = `repos/${DEPOT}/issues?labels=fire&state=open&per_page=100`;
-
-// Une issue telle que l'API de GitHub la rend.
-export function issueGitHub(
-  number: number,
-  options: { title?: string; labels?: string[]; state?: "open" | "closed"; created_at?: string; updated_at?: string; pull_request?: object } = {},
-) {
-  return {
-    number,
-    title: `Ticket ${number}`,
-    state: "open",
-    created_at: `2026-10-01T00:00:${String(number).padStart(2, "0")}Z`,
-    updated_at: "2026-10-08T09:00:00Z",
-    html_url: `https://github.com/${DEPOT}/issues/${number}`,
-    ...options,
-    labels: (options.labels ?? ["fire"]).map((name) => ({ name })),
-  };
-}
-
-type ReponseGh = { statut?: number; etag?: string; suivant?: string; corps: unknown };
-
 export type FauxGh = {
   // Le chemin du binaire, pour BRIGADE_GH_BIN.
   bin: string;
-  repondre(chemin: string, reponse: ReponseGh): void;
-  // La liste des tickets, l'issue de chacun, et ses commentaires — aucun, tant
-  // que `commentaires` n'en a pas dicté.
-  issues(liste: ReturnType<typeof issueGitHub>[], etag?: string): void;
-  // Les commentaires d'une issue, tous posés par le propriétaire du dépôt.
-  commentaires(numero: number, ...corps: string[]): void;
+  // Dicte la liste des tickets : aucun.
+  issues(): void;
   // Les arguments de chaque appel reçu, dans l'ordre.
   appels(): string[][];
   // Le jeton (`GH_TOKEN`) sous lequel chaque appel a été fait, ou null.
@@ -356,20 +261,11 @@ export function fauxGh(t: TestContext): FauxGh {
   const bin = join(repertoire, "gh");
   symlinkSync(FAUX_GH, bin);
   mkdirSync(join(repertoire, "appels"));
-  // Chaque réponse dictée a son rang, et son fichier : la doublure n'a qu'à le
-  // rendre. Un chemin redicté garde sa place parmi les autres.
-  const reponses = new Map<string, { rang: number; statut: number; etag: string }>();
-  let rang = 0;
-  const repondre = (chemin: string, reponse: ReponseGh) => {
-    const statut = reponse.statut ?? 200;
-    const entetes = ["Content-Type: application/json"];
-    if (reponse.etag) entetes.push(`Etag: ${reponse.etag}`);
-    if (reponse.suivant) entetes.push(`Link: <${reponse.suivant}>; rel="next"`);
-    writeFileSync(join(repertoire, `reponse.${++rang}`), [`HTTP/2.0 ${statut}`, ...entetes, "", JSON.stringify(reponse.corps)].join("\r\n"));
-    reponses.set(chemin, { rang, statut, etag: reponse.etag ?? "" });
+  // La réponse dictée : un fichier, que la doublure n'a qu'à rendre.
+  const repondre = (chemin: string, corps: unknown) => {
+    writeFileSync(join(repertoire, "reponse.1"), ["HTTP/2.0 200", "Content-Type: application/json", "", JSON.stringify(corps)].join("\r\n"));
     // Écriture atomique : le faux `gh` peut lire pendant qu'on dicte.
-    const lignes = [...reponses].map(([dicte, r]) => `${[r.rang, r.statut, r.etag, dicte].join("\x1f")}\n`);
-    writeFileSync(join(repertoire, "reponses.tmp"), lignes.join(""));
+    writeFileSync(join(repertoire, "reponses.tmp"), `1\x1f${chemin}\n`);
     renameSync(join(repertoire, "reponses.tmp"), join(repertoire, "reponses"));
   };
   // Un appel et son jeton se lisent ensemble. Un nom en cours d'inscription
@@ -382,19 +278,10 @@ export function fauxGh(t: TestContext): FauxGh {
       return { args, jeton: porte === "1" ? jeton : null };
     });
   };
-  const commentaires = (numero: number) => `repos/${DEPOT}/issues/${numero}/comments?per_page=100`;
   return {
     bin,
-    repondre,
-    issues(liste, etag) {
-      for (const issue of liste) {
-        repondre(`repos/${DEPOT}/issues/${issue.number}`, { corps: issue });
-        if (!reponses.has(commentaires(issue.number))) repondre(commentaires(issue.number), { corps: [] });
-      }
-      repondre(CHEMIN_TICKETS, { etag, corps: liste });
-    },
-    commentaires(numero, ...corps) {
-      repondre(commentaires(numero), { corps: corps.map((body) => ({ body, author_association: "OWNER", user: { login: "chef" } })) });
+    issues() {
+      repondre(`repos/acme/brigade/issues?labels=fire&state=open&per_page=100`, []);
     },
     appels() {
       return notes().map((note) => note.args);
@@ -444,12 +331,6 @@ export function vivant(pid: number | undefined): boolean {
     throw erreur;
   }
 }
-
-// Le pid du dernier process lancé en arrière-plan (`$!`), à écrire dans un script
-// bash que joue le runtime. Sous Git Bash, `$!` est un pid MSYS, que Node ne
-// connaît pas : le pid Windows du même process est dans `/proc/$!/winpid`. Ailleurs
-// ce fichier n'existe pas et `$!` est déjà le bon pid.
-export const PID_DU_FOND = '$(cat /proc/$!/winpid 2>/dev/null || echo $!)';
 
 // Attend la mort d'un process : un signal envoyé n'est pas un process mort, il
 // meurt un instant plus tard.
@@ -516,13 +397,6 @@ export function depotGit(t: TestContext): { origine: string; clone: string } {
   const config = join(clone, ".git/config");
   writeFileSync(config, readFileSync(config, "utf8").replaceAll(ORIGINE_DU_GABARIT, origine.replaceAll("\\", "/")));
   return { origine, clone };
-}
-
-// Ajoute un commit dans un arbre de travail, comme le ferait un cook.
-export function commiter(arbre: string, fichier = "travail.txt"): void {
-  writeFileSync(join(arbre, fichier), `${fichier}\n`);
-  git(arbre, "add", ".");
-  git(arbre, "commit", "-q", "-m", `ajoute ${fichier}`);
 }
 
 // A file as the origin carries it on the base branch, after the last fetch; null when the branch lacks it.

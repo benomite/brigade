@@ -6,16 +6,17 @@ import { test } from "node:test";
 import { lireReglages } from "../../src/mise-a-jour/reglages.ts";
 import { repertoireTemporaire } from "../outils.ts";
 
-test("sans fichier de réglages, rien n'est gelé", (t) => {
-  assert.deepEqual(lireReglages(repertoireTemporaire(t)), { gel: false, problemes: [] });
-});
-
-test("gel=oui gèle, gel=non dégèle ; les commentaires et les lignes vides ne comptent pas", (t) => {
-  const racine = repertoireTemporaire(t);
-  writeFileSync(join(racine, "reglages"), "# la box ne bouge pas\n\ngel = oui\n");
-  assert.deepEqual(lireReglages(racine), { gel: true, problemes: [] });
-  writeFileSync(join(racine, "reglages"), "gel=non\n");
-  assert.deepEqual(lireReglages(racine), { gel: false, problemes: [] });
+test("sans fichier de réglages rien n'est gelé ; gel=oui gèle, gel=non dégèle ; les commentaires et les lignes vides ne comptent pas", (t) => {
+  const cas: Array<[string | null, boolean]> = [
+    [null, false],
+    ["# la box ne bouge pas\n\ngel = oui\n", true],
+    ["gel=non\n", false],
+  ];
+  for (const [texte, gel] of cas) {
+    const racine = repertoireTemporaire(t);
+    if (texte !== null) writeFileSync(join(racine, "reglages"), texte);
+    assert.deepEqual(lireReglages(racine), { gel, problemes: [] }, String(texte));
+  }
 });
 
 test("un gel mal écrit, ou un fichier illisible, gèle dans le doute, et le dit ; un réglage inconnu est dit sans rien changer", (t) => {
