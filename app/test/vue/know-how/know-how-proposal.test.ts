@@ -1,14 +1,11 @@
-// Frozen acceptance test (#4239). Criterion 5: both changes are delivered through the project's normal change path (a pull request, as `proposerLeFichier` of caps-duration.ts does), not written silently in place.
-// Contract, in `app/src/vue/know-how/know-how-github.ts`:
-//   proposerLeChangement(client, depot, branche, { kind: "edit"; line: number; text: string } | { kind: "remove"; line: number }): Promise<{ pr: string; numero: number }>
+// An edit or a removal of a know-how entry opens a pull request and leaves the integration branch untouched (#4239),
+// against a client that knows nothing but the file and its branches. The same proposals as know-how-github.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { proposeTheChange } from "../../src/vue/know-how/know-how-github.ts";
-import type { ClientOfThePriority } from "../../src/priority.ts";
+import { proposeTheChange } from "../../../src/vue/know-how/know-how-github.ts";
+import type { ClientOfThePriority } from "../../../src/priority.ts";
 
-// The fixture file (line 0 is the title, line 4 the second Conventions entry).
 const KNOWLEDGE = ["# Know-how", "", "## Conventions", "- Tests live next to the code (#101)", "- Identifiers are in French (#102)", "", "## Pitfalls", "- Never run the pass with a dirty tree (#205)", "", "## Tools", "- Use `gh api` for rate limits (#310)", "- A tool nobody ticketed", ""].join("\n");
-
 const PATH = ".brigade/know-how.md";
 
 function github() {

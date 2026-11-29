@@ -86,7 +86,7 @@ describe("le second et l'app parquent et déparquent un ticket dans le même ét
 describe("déparquer un ticket que le chef attend", () => {
   test("`parked:chef` seul : `unpark` le retire et le dit", async () => {
     const { client, etat } = github();
-    for (const label of ["parked:chef"]) await client.ecrire("POST", `/repos/${REPOSITORY}/issues/${TICKET}/labels`, { labels: [label] });
+    await client.ecrire("POST", `/repos/${REPOSITORY}/issues/${TICKET}/labels`, { labels: ["parked:chef"] });
     const launches = await byTheSecond(client, "unpark", `${REPOSITORY}#${TICKET}`);
     assert.deepEqual([launches.code, launches.redit], [0, ""]);
     assert.equal(launches.dit, `back to the kitchen on GitHub: #${TICKET} no longer carries \`parked:chef\` — it resumes exactly where it was — https://github.com/${REPOSITORY}/issues/${TICKET}`);
