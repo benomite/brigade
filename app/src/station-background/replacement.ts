@@ -187,7 +187,7 @@ const launchdPidOf = async (s: System): Promise<number | undefined> => {
 
 // Ce qui dit tenir l'hôte `pid`, et son pid : sur un Mac, launchd ; ailleurs la marque de la station, et sous Linux un process
 // qui est à l'utilisateur de l'app.
-async function holderOf(s: System, pid: number): Promise<{ pid: number | undefined; holder?: string }> {
+export async function holderOf(s: System, pid: number): Promise<{ pid: number | undefined; holder?: string }> {
   if (isOneMac(s.plateforme)) return { pid: await launchdPidOf(s) };
   let owned = true;
   if (s.plateforme === "linux") {

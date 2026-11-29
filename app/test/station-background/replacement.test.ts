@@ -2,14 +2,14 @@
 // paquet d'app, et un faux launchd qui lance, arrête et décrit l'agent `brigade.station` comme le vrai.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { jusqua, repertoireTemporaire } from "../../../runtime/test/outils.ts";
 import { holdingOfTheStation } from "../../src/workstation/station.ts";
 import { HOST, readStateOfBackground } from "../../src/station-background/background.ts";
 import { LABEL, type System } from "../../src/station-background/registration.ts";
-import { FAILURE, LOCK, judgeTheHost, lineOfTheOlderKitchen, readTheFailure, lookAtTheProcess, openTheStation, replaceTheOldHost, underTheLock } from "../../src/station-background/replacement.ts";
+import { FAILURE, LOCK, holderOf, judgeTheHost, lineOfTheOlderKitchen, readTheFailure, lookAtTheProcess, openTheStation, replaceTheOldHost, underTheLock } from "../../src/station-background/replacement.ts";
 import { CACHE_OF_COMPILATION } from "../helpers/cache-of-compilation.ts";
 
 const LINUX: string | false = process.platform === "linux" ? false : "reads /proc";
@@ -576,4 +576,22 @@ test("on a platform without a host (a phone), nothing is looked at, stopped or l
   assert.equal(launched, 0);
   assert.ok(alive(oldPid));
   assert.deepEqual(c.used, []);
+});
+
+test("on Linux, the station mark holds a process only when it names it and the process is the user's own", { skip: LINUX }, async (t) => {
+  const c = oneComputerOfLinux(t);
+  const app = c.bundle("Brigade.app", "1.4.0");
+  const s = c.machine2(app);
+  const mine = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+  t.after(() => mine.kill("SIGKILL"));
+  writeFileSync(join(c.root, "app.pid"), `${mine.pid}\n`);
+  assert.equal((await holderOf(s, mine.pid as number)).pid, mine.pid);
+  // La marque en nomme un autre : ce process n'est pas tenu.
+  writeFileSync(join(c.root, "app.pid"), `${process.pid}\n`);
+  assert.equal((await holderOf(s, mine.pid as number)).pid, undefined);
+  // Le process 1 n'est pas à l'utilisateur de l'app (sauf si le test tourne sous le même utilisateur) : même nommé par la marque, il n'est pas tenu.
+  if (statSync("/proc/1").uid !== process.getuid?.()) {
+    writeFileSync(join(c.root, "app.pid"), "1\n");
+    assert.equal((await holderOf(s, 1)).pid, undefined);
+  }
 });
