@@ -183,33 +183,21 @@ describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
 });
 
 describe("les refus de la construction", { skip: sansDpkgDeb }, () => {
-  test("un node plus vieux que celui que le runtime réclame est refusé, sans rien écrire", async (t) => {
-    const dossier = repertoireTemporaire(t);
-    const rendu = await construire(["--sortie", join(dossier, "construit"), "--version", "1.0.0", "--node", fauxNode(dossier, "v20.1.0")]);
-    assert.equal(rendu.code, REFUS, rendu.sortie);
-    assert.match(rendu.sortie, /paquet non construit — le node à porter .* est en v20\.1\.0, le runtime réclame la version \d+ au moins/);
-    assert.equal(existsSync(join(dossier, "construit")), false);
-  });
-
-  test("sans le dépôt qui publie le paquet, ou sans mainteneur, la construction est refusée en le disant, sans rien écrire", async (t) => {
-    const dossier = repertoireTemporaire(t);
-    const base = ["--sortie", join(dossier, "construit"), "--version", "1.0.0", "--node", fauxNode(dossier, "v99.0.0")];
-    const sansDepot = await construire([...base, "--sans-identite", "--maintainer", "Test <test@example.org>"]);
-    assert.equal(sansDepot.code, REFUS, sansDepot.sortie);
-    assert.match(sansDepot.sortie, /the GitHub repository that publishes this package is missing or invalid.*--repo <account>\/<repository>/);
-    const sansMainteneur = await construire([...base, "--sans-identite", "--repo", "acme/brigade"]);
-    assert.equal(sansMainteneur.code, REFUS, sansMainteneur.sortie);
-    assert.match(sansMainteneur.sortie, /the package maintainer is missing or invalid.*--maintainer "Name <email>"/);
-    assert.equal(existsSync(join(dossier, "construit")), false);
-  });
-
-  test("une version que dpkg n'accepterait pas est refusée, sans rien écrire", async (t) => {
-    const dossier = repertoireTemporaire(t);
-    const rendu = await construire(["--sortie", join(dossier, "construit"), "--version", "v1-final", "--node", fauxNode(dossier, "v99.0.0")]);
-    assert.equal(rendu.code, REFUS, rendu.sortie);
-    assert.match(rendu.sortie, /version invalide « v1-final »/);
-    assert.equal(existsSync(join(dossier, "construit")), false);
-  });
+  const refus: Array<[string, (dossier: string) => string[], RegExp[]]> = [
+    ["un node plus vieux que celui que le runtime réclame est refusé, sans rien écrire", (d) => ["--version", "1.0.0", "--node", fauxNode(d, "v20.1.0")], [/paquet non construit — le node à porter .* est en v20\.1\.0, le runtime réclame la version \d+ au moins/]],
+    ["sans le dépôt qui publie le paquet, la construction est refusée en le disant, sans rien écrire", (d) => ["--version", "1.0.0", "--node", fauxNode(d, "v99.0.0"), "--sans-identite", "--maintainer", "Test <test@example.org>"], [/the GitHub repository that publishes this package is missing or invalid.*--repo <account>\/<repository>/]],
+    ["sans mainteneur, la construction est refusée en le disant, sans rien écrire", (d) => ["--version", "1.0.0", "--node", fauxNode(d, "v99.0.0"), "--sans-identite", "--repo", "acme/brigade"], [/the package maintainer is missing or invalid.*--maintainer "Name <email>"/]],
+    ["une version que dpkg n'accepterait pas est refusée, sans rien écrire", (d) => ["--version", "v1-final", "--node", fauxNode(d, "v99.0.0")], [/version invalide « v1-final »/]],
+  ];
+  for (const [nom, args, attendus] of refus) {
+    test(nom, async (t) => {
+      const dossier = repertoireTemporaire(t);
+      const rendu = await construire(["--sortie", join(dossier, "construit"), ...args(dossier)]);
+      assert.equal(rendu.code, REFUS, rendu.sortie);
+      for (const attendu of attendus) assert.match(rendu.sortie, attendu);
+      assert.equal(existsSync(join(dossier, "construit")), false);
+    });
+  }
 
   test("une autre architecture sans son node est refusée", async (t) => {
     const dossier = repertoireTemporaire(t);
@@ -254,17 +242,17 @@ describe("ce que dpkg joue à l'installation et à la mise à jour", { skip: san
     );
   });
 
-  test("un compte brigade déjà là est gardé tel quel", (t) => {
-    const systeme = doublures(t, { ...vierge, getent: "exit 0" });
-    assert.equal(jouer(postinst(t), ["configure", ""], systeme.env).code, 0);
-    assert.deepEqual(systeme.appels().filter((a) => a.startsWith("adduser")), []);
-  });
-
-  test("un groupe brigade sans compte : le compte le rejoint", (t) => {
-    const systeme = doublures(t, { ...vierge, getent: '[ "$1" = group ] && exit 0; exit 2' });
-    assert.equal(jouer(postinst(t), ["configure", ""], systeme.env).code, 0);
-    assert.deepEqual(systeme.appels().filter((a) => a.startsWith("adduser")), ["adduser --quiet --system --ingroup brigade --home /home/brigade --shell /bin/bash brigade"]);
-  });
+  const comptes: Array<[string, string, string[]]> = [
+    ["un compte brigade déjà là est gardé tel quel", "exit 0", []],
+    ["un groupe brigade sans compte : le compte le rejoint", '[ "$1" = group ] && exit 0; exit 2', ["adduser --quiet --system --ingroup brigade --home /home/brigade --shell /bin/bash brigade"]],
+  ];
+  for (const [nom, getent, adduser] of comptes) {
+    test(nom, (t) => {
+      const systeme = doublures(t, { ...vierge, getent });
+      assert.equal(jouer(postinst(t), ["configure", ""], systeme.env).code, 0);
+      assert.deepEqual(systeme.appels().filter((a) => a.startsWith("adduser")), adduser);
+    });
+  }
 
   test("une mise à jour relance ce qui est activé sur le nouveau code, sans rien réactiver — les portes d'abord, quand elles tournent", (t) => {
     // La station est activée, ses portes tournent.
