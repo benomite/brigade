@@ -187,7 +187,4 @@ describe("au clic, l'app se met à jour et repart sur la nouvelle version", () =
     assert.equal(relaunchOf({}, "/chef/brigade/app"), undefined);
     assert.equal(relaunchOf({ npm_execpath: "", npm_node_execpath: "/opt/node/bin/node" }, "/chef/brigade/app"), undefined);
   });
-
-
-
 });
