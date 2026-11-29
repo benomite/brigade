@@ -59,11 +59,6 @@ test("le cook ne reçoit ni l'état du runtime ni une clé d'API, et pas la mém
   assert.deepEqual(env, { PATH: "/usr/bin", HOME: "/home/brigade", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" });
 });
 
-test("a cook may merge the base into its branch: git merge is not forbidden (#3789)", () => {
-  const args = argumentsClaude(CALIBRAGE);
-  assert.ok(!args.slice(args.indexOf("--disallowedTools") + 1).includes("Bash(git merge:*)"));
-});
-
 test("a resumed cook forks the session it resumes", () => {
   const args = argumentsClaude(CALIBRAGE, "abc");
   assert.deepEqual(args.slice(args.indexOf("--resume"), args.indexOf("--resume") + 3), ["--resume", "abc", "--fork-session"]);

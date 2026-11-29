@@ -179,25 +179,22 @@ describe("sous Linux", { skip: sansSystemd }, () => {
     assert.deepEqual(machine.appels().filter((a) => a.startsWith("node")), []);
   });
 
-  test("une connexion Max ratée est dite, avec de quoi la reprendre : rejouer la même commande", (t) => {
-    const machine = doublures(t, { ...debian, runuser: runuser(true) });
-    const lib = paquetPose(t, join(machine.bin, "appels"), { code: 1 });
-    const rendu = jouer([], { ...machine.env, BRIGADE_TERMINAL: unTerminal(t), BRIGADE_STATION_LIB: lib });
-    assert.equal(rendu.code, 1);
-    assert.match(rendu.sortie, /la station est installée, mais sa connexion Max n'est pas faite.*relance la même commande pour la reprendre/);
-    assert.deepEqual(machine.appels().filter((a) => a.startsWith("node")), [`node ${lib}/runtime/src/connexion-max/connecter-cli.ts`]);
-    assert.doesNotMatch(rendu.sortie, /la station est connectée à GitHub et à Claude/);
-  });
-
-  test("un paquet sans l'étape de connexion Max le dit, sans rien lancer, et dit de rejouer la même commande", (t) => {
-    const machine = doublures(t, { ...debian, runuser: runuser(true) });
-    const lib = paquetPose(t, join(machine.bin, "appels"), { etape: false });
-    const rendu = jouer([], { ...machine.env, BRIGADE_TERMINAL: unTerminal(t), BRIGADE_STATION_LIB: lib });
-    assert.equal(rendu.code, 1);
-    assert.match(rendu.sortie, new RegExp(`la station est installée, mais l'étape de sa connexion Max manque au paquet \\(${lib}/runtime/src/connexion-max/connecter-cli\\.ts\\).*relance la même commande`));
-    assert.deepEqual(machine.appels().filter((a) => a.startsWith("node")), []);
-    assert.doesNotMatch(rendu.sortie, /la station est connectée à GitHub et à Claude/);
-  });
+  // Une connexion Max qui ne se fait pas : l'étape échoue, ou le paquet ne la porte pas. Dite, avec de quoi la reprendre.
+  const sansConnexionMax: Array<[string, { code?: number; etape?: boolean }, (lib: string) => RegExp, (lib: string) => string[]]> = [
+    ["une connexion Max ratée est dite, avec de quoi la reprendre : rejouer la même commande", { code: 1 }, () => /la station est installée, mais sa connexion Max n'est pas faite.*relance la même commande pour la reprendre/, (lib) => [`node ${lib}/runtime/src/connexion-max/connecter-cli.ts`]],
+    ["un paquet sans l'étape de connexion Max le dit, sans rien lancer, et dit de rejouer la même commande", { etape: false }, (lib) => new RegExp(`la station est installée, mais l'étape de sa connexion Max manque au paquet \\(${lib}/runtime/src/connexion-max/connecter-cli\\.ts\\).*relance la même commande`), () => []],
+  ];
+  for (const [nom, options, dit, appelsNode] of sansConnexionMax) {
+    test(nom, (t) => {
+      const machine = doublures(t, { ...debian, runuser: runuser(true) });
+      const lib = paquetPose(t, join(machine.bin, "appels"), options);
+      const rendu = jouer([], { ...machine.env, BRIGADE_TERMINAL: unTerminal(t), BRIGADE_STATION_LIB: lib });
+      assert.equal(rendu.code, 1);
+      assert.match(rendu.sortie, dit(lib));
+      assert.deepEqual(machine.appels().filter((a) => a.startsWith("node")), appelsNode(lib));
+      assert.doesNotMatch(rendu.sortie, /la station est connectée à GitHub et à Claude/);
+    });
+  }
 });
 
 describe("sous macOS", { skip: posixOnly("plays deploy/installer-station.sh through `sh` on a fake macOS whose uname, curl and launchctl are #!/bin/sh doubles first in a PATH joined with “:”, and runs the #!/bin/sh node it installs: on Windows that PATH is one unknown directory, so neither `sh` nor the doubles are found, and the node stand-in cannot be launched") }, () => {
