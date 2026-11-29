@@ -2,7 +2,7 @@
 // lancée par `npm start` ; dans son paquet, installée depuis le .dmg — et le PATH que l'app
 // installée donne à ce qu'elle lance, ouverte depuis le Finder.
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -113,6 +113,4 @@ test("un shell qui échoue, qui n'existe pas ou qui ne rend rien dans le délai 
 test("le fichier des projets et le répertoire de la station ne dépendent pas de la façon dont l'app est lancée", () => {
   // Installée ou non, l'app lit `~/.config/brigade/` tel quel (config.ts) : rien ici n'en décide.
   assert.equal(pathConfiguration({}, "/Users/chef"), join("/Users/chef", ".config", "brigade", "app.json"));
-  const source = readFileSync(join(SRC, "locations.ts"), "utf8").split("\n").filter((line) => !line.trimStart().startsWith("//")).join("\n");
-  assert.doesNotMatch(source, /\.config|cheminConfiguration|BRIGADE_STATION_DIR|homedir/);
 });

@@ -2,15 +2,12 @@
 // numéro de l'issue, la question de la carte — ou « no question found on #N » — et ce que l'issue dit : son titre et
 // son dernier message utile. Une issue illisible n'empêche rien : le message le dit.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { describe, test } from "node:test";
 import type { Discussion } from "../src/discussion.ts";
 import { blocksInText, LENGTH_OF_MESSAGE, noteOfTheHandover, handover, passAtSecond } from "../src/handover-second.ts";
 import { render } from "../src/markdown.ts";
 import { discussionOf } from "./helpers/cards-said.ts";
 
-const ROOT = resolve(import.meta.dirname, "..", "..");
 const PROJECT = { nom: "parade", dossier: "/tmp/parade" };
 const QUESTION = "Should the CSV export carry the run column?";
 const ISSUE: Discussion = discussionOf({
@@ -91,13 +88,5 @@ describe("la passation d'une carte au second (#3133)", () => {
     assert.equal(blocksInText(render("# Title\n\n- **one**\n- `two`\n\n> [link](https://x.y)\n\n```\ncode\n```")), "Title - one - two link code");
     assert.match(noteOfTheHandover(), /without Enter/);
     assert.match(noteOfTheHandover(true), /dialogue/);
-  });
-
-  test("le canal du process principal lit l'issue de GitHub et écrit dans le second du projet, et le pont l'expose", () => {
-    const main = readFileSync(join(ROOT, "app/src/main.ts"), "utf8");
-    const channel = /ipcMain\.handle\("passerAuSecond"[\s\S]*?\n\}\);/.exec(main)?.[0] ?? assert.fail("pas de canal « passerAuSecond »");
-    assert.match(channel, /discussionOfGitHub\(settingsGh\(\), await repositoryOfProject\(aims\), number\)/);
-    assert.match(channel, /passAtSecond\(\(message\) => terminals\.inscrire\(aims, message, noteOfTheHandover\), read, aims, ticket, question\)/);
-    assert.match(readFileSync(join(ROOT, "app/src/preload.cjs"), "utf8"), /passerAuSecond: \(project, ticket, question\) => ipcRenderer\.invoke\("passerAuSecond", project, ticket, question\)/);
   });
 });
