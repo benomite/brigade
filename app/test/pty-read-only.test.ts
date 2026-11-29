@@ -7,19 +7,18 @@ const error = (code: string) => Object.assign(new Error(code), { code });
 const fs = (chmod: () => void, executable: boolean) => ({ existe: () => true, chmod, executable: () => executable });
 
 describe("l'aide du pty en lecture seule", () => {
-  test("EROFS et aide déjà exécutable : l'app tourne", () => {
-    assert.equal(helpUsable("x", fs(() => { throw error("EROFS"); }, true)), true);
-  });
-  test("EROFS et aide non exécutable : inutilisable, sans lever", () => {
-    assert.equal(helpUsable("x", fs(() => { throw error("EROFS"); }, false)), false);
-  });
-  test("une autre erreur reste levée", () => {
-    assert.throws(() => helpUsable("x", fs(() => { throw error("EACCES"); }, true)), /EACCES/);
-  });
-  test("chmod réussi : utilisable", () => {
-    assert.equal(helpUsable("x", fs(() => {}, false)), true);
-  });
-  test("pas d'aide (Windows, Linux) : utilisable", () => {
-    assert.equal(helpUsable("x", { existe: () => false, chmod: () => { throw error("EROFS"); }, executable: () => false }), true);
-  });
+  const readOnly = () => { throw error("EROFS"); };
+  const CASES: [string, ReturnType<typeof fs>, boolean | RegExp][] = [
+    ["EROFS et aide déjà exécutable : l'app tourne", fs(readOnly, true), true],
+    ["EROFS et aide non exécutable : inutilisable, sans lever", fs(readOnly, false), false],
+    ["une autre erreur reste levée", fs(() => { throw error("EACCES"); }, true), /EACCES/],
+    ["chmod réussi : utilisable", fs(() => {}, false), true],
+    ["pas d'aide (Windows, Linux) : utilisable", { existe: () => false, chmod: readOnly, executable: () => false }, true],
+  ];
+  for (const [name, system, expected] of CASES) {
+    test(name, () => {
+      if (expected instanceof RegExp) assert.throws(() => helpUsable("x", system), expected);
+      else assert.equal(helpUsable("x", system), expected);
+    });
+  }
 });
