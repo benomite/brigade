@@ -1,4 +1,4 @@
-// #3996, critère 4 : les gates jouent les mêmes tests que la CI, les tests de loin compris — ceux qui parcourent un
+// #3996, critère 4 (moved from acceptation-3996/) : les gates jouent les mêmes tests que la CI, les tests de loin compris — ceux qui parcourent un
 // dossier au lieu d'importer ce qu'ils gardent (le glossaire des sorties de `report`, « tests writings and code cooks
 // ready »). Par le vrai `gates.sh` du dépôt, sur un projet d'essai : un fichier ajouté sous `runtime/src/` que nul test
 // n'importe ni ne nomme fait échouer un test qui parcourt ce dossier, et les gates en sont rouges, sans la CI.
