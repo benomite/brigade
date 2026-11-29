@@ -17,7 +17,7 @@ const ancre = (titre: string): string =>
 test("every link of the install page and of the docs index points to a path that exists", () => {
   for (const fichier of ["docs/installation.md", "docs/index.md"]) {
     const texte = readFileSync(resolve(ROOT, fichier), "utf8");
-    const liens = [...texte.matchAll(/\]\(\s*([^)\s]+)[^)]*\)/g)].map((m) => m[1]);
+    const liens = [...texte.matchAll(/\]\(\s*([^)\s]+)[^)]*\)/g)].map((m) => m[1]!);
     assert.ok(liens.length > 0, `${fichier} has no link`);
     for (const lien of liens) {
       if (/^(https?:|mailto:)/.test(lien)) continue;
