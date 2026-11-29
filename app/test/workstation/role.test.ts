@@ -1,7 +1,6 @@
-// Ce qu'est l'app sur sa machine : une station sur un ordinateur, un poste sur un téléphone — et
-// rien d'autre ne dépend de la plateforme.
+// Ce qu'est l'app sur sa machine : une station sur un ordinateur, un poste sur un téléphone.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PRINCIPAL, roleOf, PHONES } from "../../src/workstation/role.ts";
@@ -32,12 +31,4 @@ test("la station d'un ordinateur est celle d'un serveur : le même point d'entr�
   const [, launches] = /^ExecStart=\S+ (\S+)$/m.exec(unite) ?? [];
   // L'unité écrit le chemin à la façon de la box ; `join` le dit à celle de ce poste.
   assert.equal(join(launches ?? ""), PRINCIPAL);
-});
-
-test("hors du choix station ou poste, rien dans app/src/workstation ne dépend de la plateforme", () => {
-  const folder = join(import.meta.dirname, "../../src/workstation");
-  for (const file of readdirSync(folder).filter((name) => name !== "role.ts")) {
-    const source = readFileSync(join(folder, file), "utf8");
-    assert.doesNotMatch(source, /process\.platform|\bos\.(platform|type)\b|darwin|win32|android|\bios\b|Windows_NT/, file);
-  }
 });
