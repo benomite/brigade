@@ -80,7 +80,7 @@ kitchen's order, priority then age; a card shows its number (opening the issue),
   (`epicLines`, `app/src/vue/kitchen-board/kitchen-board.js`, read from `epics` of `app/src/board/kitchen-board.ts`). It
   gives the epic's short title, its progress `done/total`, how many children are ready, cooking, in the pass and parked, and
   `PR #N open` when its pull request `epic/<n>` → `main` is open, with a `What changes for the user` link (that PR, where
-  the pass writes the section). An epic waiting for the chef has a `TODO card` link that scrolls to its red card. Each
+  the pass writes the section). An epic waiting for the chef has a `TODO card` link that opens the chef's TODO and takes its entry on screen (the epic is no card of a column). Each
   child's card carries `epic · <short title>`, and a child in Served merged on the epic's branch says `not released yet`.
   A click on an epic's line highlights its cards (an outline); no card is hidden and no column count changes, and a second
   click clears it. A lone ticket looks as it did, and with no open epic the board is exactly what it was. The lines wrap on

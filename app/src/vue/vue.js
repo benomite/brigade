@@ -76,7 +76,7 @@ import { setOpinionOfTodo } from "./todo/opinion-todo.js";
 import { setTheOthers } from "./todo/others.js";
 import { LIST_OF_CHEF, isRed, tidyTheRail } from "./todo/todo.js";
 import { kitchenBoardGrid, epicLines } from "./kitchen-board/kitchen-board.js";
-import { aOneAction, whatAwaitingYou, lineParked, setTheTodo } from "./kitchen/kitchen.js";
+import { aOneAction, whatAwaitingYou, lineParked, setTheTodo, showTheEntry } from "./kitchen/kitchen.js";
 import { setRepositoryHeld } from "./installation-project/repository-held.js";
 import { mountTheCardProject } from "./card-project/mount-card-project.js";
 import { levelOf, LEVELS_SAID } from "./levels.js";
@@ -2130,8 +2130,8 @@ function setTheRail(project) {
     openIssue: (ticket) => void openIssue(project, ticket),
     openPr: (ticket) => void openPr(project, ticket),
     showCard: (ticket) => {
-      const target = [...grid.querySelectorAll("li")].find((one) => /** @type {HTMLElement} */ (one).dataset.ticket === String(ticket));
-      target?.scrollIntoView?.({ block: "nearest", inline: "center" });
+      // The epic waits in the chef's TODO, not in a column: open it there, or the epic's own issue when the TODO lacks it.
+      if (todo === undefined || showTheEntry(todo, ticket) === undefined) void openIssue(project, ticket);
     },
   }, highlightOf(project.nom));
   // Le TODO du chef (tickets 4238, 4261, 4354) : une ligne, « 2 wait for you », dont un clic montre exactement les tickets
