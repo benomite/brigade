@@ -91,3 +91,13 @@ describe("la page d'un projet qui cuit ici, station arrêtée", () => {
     }
   });
 });
+
+describe("la cuisine de cet ordinateur tourne sur une version plus ancienne que l'app (#4885)", () => {
+  const LINE_OLDER = "This computer's kitchen runs 1.2.4, older than the app's 1.4.0 — it could not be replaced: the new host did not take over within 60 s";
+  test("seul un projet qui cuit ici porte la ligne `cuisineAncienne`, une seule, avec la version et la cause", () => {
+    const shown = forTheBar(CONFIGURATION, served, here, () => true, () => null, () => LINE_OLDER).projets;
+    assert.equal(shown[0]?.cuisineAncienne, LINE_OLDER);
+    assert.equal(shown[1]?.cuisineAncienne, undefined);
+    assert.equal(forTheBar(CONFIGURATION, served, here, () => true).projets[0]?.cuisineAncienne, undefined);
+  });
+});
