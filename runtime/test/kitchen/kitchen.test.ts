@@ -172,6 +172,22 @@ test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
 });
 
+test("a ready ticket that waits is logged once over several turns, with what it waits for, and again when that changes", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kitchen-"));
+  const fake = fakeGh();
+  const first = fake.add("First", ["human"]);
+  const second = fake.add("Second", ["human"]);
+  const waiter = fake.add("Waiter", ["fire"], `Blocked by #${first} and #${second}.`);
+  const lines: string[] = [];
+  const kitchen = openKitchen({ repo: "o/r", base: "main", clone: root, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(process.env), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: "true", args: [], input, cwd, env: process.env, secrets: {} }), places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.deepEqual(lines.filter((line) => line.includes("waits for")), [`#${waiter} is ready but waits for #${first}, #${second}`]);
+  (fake.issues.get(first) as { closed: boolean }).closed = true;
+  await kitchen.turn();
+  await kitchen.turn();
+  assert.deepEqual(lines.filter((line) => line.includes("waits for")).slice(1), [`#${waiter} is ready but waits for #${second}`]);
+});
+
 test("a ticket the manager gives no usable gesture is parked for the chef, not handed back to it every turn", async () => {
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const agent = join(root, "agent.sh");

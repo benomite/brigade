@@ -14,11 +14,7 @@ const RELAY = join(import.meta.dirname, "..", "relais.ts");
 export const runName = (kind: Kind, issue: number | null) => (issue === null ? kind : `${kind}-${issue}`);
 const files = (dir: string) => ({ meta: join(dir, "meta.json"), relay: join(dir, "relay.json"), stream: join(dir, "stream.jsonl"), pid: join(dir, "agent.pid"), end: join(dir, "end.json") });
 const readJson = <T>(file: string): T | null => {
-  try {
-    return JSON.parse(readFileSync(file, "utf8")) as T;
-  } catch {
-    return null;
-  }
+  try { return JSON.parse(readFileSync(file, "utf8")) as T; } catch { return null; }
 };
 function alive(dir: string, name: string): boolean {
   try {
@@ -26,9 +22,7 @@ function alive(dir: string, name: string): boolean {
     process.kill(pid, 0);
     // A recycled pid must still be this relay; one still showing the kitchen's own cmdline is a relay not yet exec'd.
     try { const cmd = readFileSync(`/proc/${pid}/cmdline`, "utf8"); return cmd.split("\0").includes(name) || cmd === readFileSync("/proc/self/cmdline", "utf8"); } catch { return true; }
-  } catch {
-    return false;
-  }
+  } catch { return false; }
 }
 // The text the agent ended on: the `result` of its stream.
 export function resultOf(stream: string): string {
@@ -36,16 +30,12 @@ export function resultOf(stream: string): string {
   try {
     for (const line of readFileSync(stream, "utf8").split("\n")) {
       if (!line.startsWith("{")) continue;
-      try {
+      try { // A partial line (the agent was cut while writing it) is skipped.
         const event = JSON.parse(line) as { type?: string; result?: string };
         if (event.type === "result" && typeof event.result === "string") result = event.result;
-      } catch {
-        // A partial line: the agent was cut while writing it.
-      }
+      } catch {}
     }
-  } catch {
-    // No stream: the agent never started.
-  }
+  } catch {} // No stream: the agent never started.
   return result;
 }
 

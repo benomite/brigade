@@ -58,9 +58,7 @@ export function parseAgentActions(result: string): AgentAction[] {
   try {
     const parsed = JSON.parse(last) as { actions?: unknown };
     return Array.isArray(parsed.actions) ? (parsed.actions as AgentAction[]) : [];
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 const MODELS = new Set(["sonnet", "opus", "haiku"]);
 const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
