@@ -1,4 +1,4 @@
-// Test d'acceptation gelé (#4071). Critère 1 : l'app quittée puis rouverte montre sa fenêtre, à chaque fois, l'icône de fond du même paquet tournant.
+// #4071 — l'app quittée puis rouverte montre sa fenêtre, à chaque fois, l'icône de fond du même paquet tournant.
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
