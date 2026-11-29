@@ -30,7 +30,7 @@ function fakeGh() {
       return JSON.stringify({ check_runs: [{ name: "tests", conclusion: pr.checks.toLowerCase(), html_url: `https://github.com/o/r/actions/runs/7/job/${pr.number}` }] });
     }
     if (args[0] === "run" && args[1] === "view") return (prs.find((p) => String(p.number) === args[3]) as FakePr).log ?? "";
-    if (args[0] === "api" && args[1]?.startsWith("repos/o/r/actions/workflows/tests.yml/runs")) return JSON.stringify({ workflow_runs: [{ conclusion: "failure", updated_at: "2026-11-27T12:00:00Z" }] });
+    if (args[0] === "api" && args[1]?.startsWith("repos/o/r/actions/runs?branch=main")) return JSON.stringify({ workflow_runs: [{ workflow_id: 1, name: "tests", event: "workflow_dispatch", conclusion: "failure", updated_at: "2026-11-27T12:00:00Z" }] });
     if (args[0] === "api" && args[1]?.startsWith("repos/o/r/commits?sha=main")) return JSON.stringify([{ commit: { committer: { date: "2026-11-27T11:00:00Z" } } }]);
     if (args[0] === "api" && args[1]?.startsWith("repos/")) {
       const i = issues.get(Number(args[1].split("/").pop())) as FakeIssue;
@@ -456,7 +456,7 @@ test("the supervisor is given main's last tests conclusion, the last merge time 
     places: () => 2, riskPaths: () => [], supervisorEveryMs: 0, log: () => {},
   });
   await kitchen.turn();
-  assert.match(given, /dernier run `tests` : failure à 2026-11-27T12:00:00Z/);
+  assert.match(given, /tests \(workflow_dispatch\) : failure à 2026-11-27T12:00:00Z/);
   assert.match(given, /dernière fusion : 2026-11-27T11:00:00Z/);
   assert.match(given, /#1: Parked for the supervisor: refused 3 times\. Last reason: no PR description/);
   assert.doesNotMatch(given, /#1: Sent back/);
@@ -619,4 +619,38 @@ test("the worktree of a ticket closed without a merge is removed, the one of an 
   assert.equal(existsSync(join(worktrees, `${closed}-github`)), false, lines.join("\n"));
   assert.equal(existsSync(join(worktrees, `${open}-github`)), true);
   assert.equal(sh(clone, "worktree", "list", "--porcelain").includes(`${closed}-github`), false);
+});
+
+// A cook that proves its ticket is already done commits nothing and ends on `DONE:`; the pass answers `verdict`.
+async function alreadyDone(verdict: string, tries: string[] = []) {
+  const { root, clone } = origin();
+  const agent = join(root, "done.sh");
+  writeFileSync(agent, `#!/bin/sh\ninput=$(cat)\ncase "$input" in\n  *"Tu es un **cook**"*) printf '%s\\n' '{"type":"result","result":"Nothing to change.\\nDONE: the run 42 on main is green"}' ;;\n  *"Tu es le **pass**"*) printf '%s\\n' '{"type":"result","result":"${verdict}"}' ;;\nesac\n`, { mode: 0o755 });
+  const fake = fakeGh();
+  const issue = fake.add("Make main green", ["fire", ...tries]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
+    places: () => 1, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
+  });
+  const ticket = fake.issues.get(issue) as FakeIssue;
+  return { fake, ticket, kitchen, until: (condition: () => boolean) => until(condition, kitchen.turn) };
+}
+
+test("a cook that proves its ticket is already done: the accepted proof closes it with no try counted, and no PR is opened (#4822)", async () => {
+  const { fake, ticket, until: wait } = await alreadyDone("The proof holds.\\nVERDICT: merge");
+  await wait(() => ticket.closed);
+  assert.equal(ticket.closed, true, ticket.comments.join("\n"));
+  assert.equal(fake.prs.length, 0);
+  assert.ok(!ticket.labels.some((label) => label.startsWith("try:")), ticket.labels.join(","));
+  assert.match(ticket.comments.join("\n"), /DONE: the run 42 on main is green/);
+});
+
+test("a refused proof counts a try and sends the ticket back to a cook (#4822)", async () => {
+  const { ticket, until: wait } = await alreadyDone("Run 42 is not on main.\\nVERDICT: refuse — run 42 is not a run of main, so nothing proves it is green");
+  await wait(() => ticket.labels.includes("try:1"));
+  assert.equal(ticket.closed, false);
+  assert.ok(ticket.labels.includes("try:1"), ticket.labels.join(","));
+  assert.match(ticket.comments.join("\n"), /the proof that it is already done was refused: run 42 is not a run of main/);
 });

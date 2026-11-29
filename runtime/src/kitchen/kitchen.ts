@@ -21,35 +21,23 @@ export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args) =>
   });
 
 export type KitchenOptions = {
-  repo: string;
-  base: string;
-  clone: string;
-  worktrees: string;
-  state: string;
-  gh: Gh;
-  git: Git;
+  repo: string; base: string; clone: string; worktrees: string; state: string;
+  gh: Gh; git: Git;
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
-  places: () => number;
-  passPlaces?: number;
-  riskPaths: () => string[];
+  places: () => number; passPlaces?: number; riskPaths: () => string[];
   // Who merges an epic's pull request: the pass (auto, the default) or the chef.
   release?: () => "auto" | "chef";
   // The kitchen's own secrets, masked by value in the CI logs it posts, as the relay masks an agent's.
   secrets?: Record<string, string>;
-  prompts?: Prompts;
-  supervisorEveryMs?: number;
-  now?: () => number;
-  log: (line: string) => void;
+  prompts?: Prompts; supervisorEveryMs?: number; now?: () => number; log: (line: string) => void;
 };
 
 const calibrationOf = (labels: readonly string[], fallback: { model: string; effort: string }) => ({
   model: labels.find((label) => label.startsWith("model:"))?.slice(6) ?? fallback.model,
   effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
 });
-const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000;
-const COOK = { model: "sonnet", effort: "medium" };
-const JUDGE = { model: "opus", effort: "medium" };
+const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
 const MIN_REPORT = 40; // under this many characters, a cook's last message is not a report
 
 export function openKitchen(options: KitchenOptions) {
@@ -130,6 +118,15 @@ export function openKitchen(options: KitchenOptions) {
       await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${issue.number} — work left uncommitted by the cook`]).catch(() => "");
     }
     const ahead = (await git(wt, ["rev-list", "--count", `origin/${baseFor(issue)}..HEAD`]).catch(() => "0")).trim();
+    // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
+    const done = /^DONE:/m.exec(run.result);
+    if (ahead === "0" && done !== null) {
+      const proof = mask(run.result.slice(done.index)).trim();
+      await act.comment(issue.number, `Already done, according to its cook:\n\n${proof}`);
+      await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);
+      startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket: await ticketText(gh, repo, issue.number), description: proof })));
+      return log(`#${issue.number} already done, its proof is in review`);
+    }
     if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
     try {
       await git(wt, ["push", "--quiet", "--force-with-lease", "origin", `HEAD:refs/heads/${branchOf(issue.number)}`]);
@@ -151,6 +148,12 @@ export function openKitchen(options: KitchenOptions) {
   async function onPassEnd(run: Finished, issue: Issue | undefined, pr: PullRequest | undefined) {
     if (issue === undefined || !issue.labels.includes(LABELS.inPass)) return;
     const verdict = parseVerdict(run.result);
+    if (run.pr === null) {
+      if (verdict === null || !verdict.merge) return sendBack(issue, `the proof that it is already done was refused: ${verdict === null ? "the pass gave no verdict" : verdict.reason}`, true);
+      await act.close(issue.number, "Already done: the pass accepted the proof above.", "completed");
+      await act.labels(issue.number, [], [LABELS.inPass]).catch(() => "");
+      return log(`#${issue.number} closed, already done`);
+    }
     const epic = issue.labels.includes(LABELS.epic);
     const toCook = (reason: string, counts: boolean) => (epic ? epicChildOfAction(act, issue, reason, log) : sendBack(issue, reason, counts));
     if (epic && pr !== undefined) await userChangesInBody(gh, repo, pr.number, run.result).catch((error: Error) => log(`#${issue.number} user changes not added to PR #${pr.number} — ${error.message}`));

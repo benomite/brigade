@@ -3,7 +3,6 @@
 // kitchen reads the same state and decides the same thing.
 // Spec: docs/superpowers/specs/2026-11-26-agents-in-prompts.md.
 export type Checks = "pending" | "success" | "failure" | "none";
-
 export type Issue = {
   number: number;
   title: string;
@@ -28,7 +27,6 @@ export type PullRequest = {
 };
 
 export type Running = { cooks: number[]; passes: number[]; manager: boolean; supervisor: boolean };
-
 type Context = {
   places: number;
   passPlaces: number;
@@ -61,19 +59,16 @@ export const LABELS = {
 } as const;
 
 export const TRIES_MAX = 3;
-
 const has = (issue: Issue, label: string) => issue.labels.includes(label);
 // The old process's waiting labels still mean parked.
 const LEGACY_PARKED = new Set(["waiting", "chef-todo", "blocked-on-human"]);
 const parked = (issue: Issue) => issue.labels.some((label) => label === LABELS.parked || label.startsWith(`${LABELS.parked}:`) || LEGACY_PARKED.has(label));
 export const triesOf = (labels: readonly string[]): number => Math.max(0, ...labels.filter((label) => /^try:\d+$/.test(label)).map((label) => Number(label.slice(4))));
-
 const priority = (issue: Issue): number => {
   const label = issue.labels.find((name) => /^prio:\d+$/.test(name));
   return label === undefined ? 9 : Number(label.slice(5));
 };
 export const byPriorityThenAge = (a: Issue, b: Issue) => priority(a) - priority(b) || a.number - b.number;
-
 // In the backlog and free to move: no agent holds it, nothing waits on it.
 const free = (issue: Issue, open: ReadonlySet<number>) =>
   issue.trusted && !has(issue, LABELS.taken) && !has(issue, LABELS.inPass) && !parked(issue) && !has(issue, LABELS.idea) && !has(issue, LABELS.epic) && !has(issue, LABELS.human) && issue.dependsOn.every((n) => !open.has(n));

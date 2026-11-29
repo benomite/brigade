@@ -7,7 +7,6 @@ import { epicBranch, siblingDependencies } from "../epics.ts";
 import { LABELS, type Issue } from "./decide.ts";
 import { ACCEPTED, type Gestures } from "./github.ts";
 import type { Run } from "./runs.ts";
-
 export type Prompts = { dir: string };
 // Next to the runtime in a station's package, at the repository's root in a clone.
 const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";
@@ -28,13 +27,11 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
       ].join("\n\n"),
   };
 }
-
 // Minutes since the agent last wrote to its stream: a long run that still writes is working, not stuck.
 const lastActivity = (run: Run, now: number): number => {
   const stream = join(run.dir, "stream.jsonl");
   return Math.round((now - (existsSync(stream) ? statSync(stream).mtimeMs : run.started)) / 60_000);
 };
-
 export type Verdict = { merge: true } | { merge: false; reason: string };
 export function parseVerdict(result: string): Verdict | null {
   const last = result.trim().split("\n").filter((line) => line.trim().startsWith("VERDICT:")).at(-1)?.trim();
@@ -46,7 +43,6 @@ export function parseVerdict(result: string): Verdict | null {
   const reason = (refused[1] ?? "").trim();
   return { merge: false, reason: reason.length >= 20 ? reason : result.trim().slice(-1500) };
 }
-
 export type AgentAction =
   | { calibrate: number; model: string; effort: string }
   | { split: number; tickets: Array<{ title: string; body: string }> }
@@ -66,12 +62,10 @@ export function parseAgentActions(result: string): AgentAction[] {
     return [];
   }
 }
-
 const MODELS = new Set(["sonnet", "opus", "haiku"]);
 const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 // Labels an agent never sets or removes: the try count and trust stay the kitchen's.
 const LOCKED = (label: string) => /^try:/.test(label) || label === ACCEPTED || label === LABELS.taken || label === LABELS.inPass;
-
 // Applies what an agent asked for, and says which tickets it acted on.
 export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string }): Promise<Set<number>> {
   const acted = new Set<number>();

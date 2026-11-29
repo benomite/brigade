@@ -6,7 +6,6 @@ import { spawn } from "../sans-invite.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ecrireAtomique, type ConsigneDuRelais, type FinDuRelais } from "../relais.ts";
-
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
 export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[] };
 export type Run = RunMeta & { name: string; dir: string };
@@ -21,7 +20,6 @@ const readJson = <T>(file: string): T | null => {
     return null;
   }
 };
-
 function alive(dir: string, name: string): boolean {
   try {
     const { pid } = JSON.parse(readFileSync(files(dir).relay, "utf8")) as { pid: number };
@@ -32,7 +30,6 @@ function alive(dir: string, name: string): boolean {
     return false;
   }
 }
-
 // The text the agent ended on: the `result` of its stream.
 export function resultOf(stream: string): string {
   let result = "";
