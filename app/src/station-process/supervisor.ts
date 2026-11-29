@@ -202,6 +202,7 @@ export function holdProcessOfStation(options: OptionsProcessOfStation): ProcessO
     ...(options.reessaiMs === undefined ? {} : { reessaiMs: options.reessaiMs }),
     ...(options.gardeMs === undefined ? {} : { gardeMs: options.gardeMs }),
     ...(options.avantLancement === undefined ? {} : { avantLancement: options.avantLancement }),
+    ...(options.installee === undefined ? {} : { installee: options.installee }),
     ...(options.surChangement === undefined ? {} : { surChangement: options.surChangement }),
   };
 

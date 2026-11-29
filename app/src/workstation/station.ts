@@ -29,6 +29,8 @@ import type { Pairing } from "../stations/stations.ts";
 const CODE_SHOWS = /tape ce code dans l'app : ([0-9A-Z]{4}-[0-9A-Z]{4})/;
 // Le code de sortie d'une station qui refuse de démarrer.
 const REFUSAL = 2;
+// Le code de sortie de la cuisine qui a perdu son dossier ou son binaire (runtime/src/restart-check.ts, #4882).
+const RESTART = 75;
 // Le plus long délai entre deux essais d'une station qui refuse de démarrer.
 const REFUSAL_MAX_MS = 300_000;
 // Pendant la première minute d'échecs, le délai ne grandit pas : une mise à jour à chaud démarre dans la minute.
@@ -61,6 +63,9 @@ export type OptionsStationLocale = {
   // Joué avant chaque lancement du process de la station : ce qu'elle doit sentir de sa configuration
   // (station-projects-put-back.ts). Il ne lève pas ; la station part quand il a fini.
   avantLancement?: () => Promise<void>;
+  // Le point d'entrée de l'app installée, relu quand la cuisine demande à repartir (#4882, code 75) : le chemin tenu en
+  // mémoire peut être celui d'une copie de l'app que la mise à jour a retirée. Rien : celui qu'on tient reste.
+  installee?: () => string | undefined;
   // La station vient de se lancer, ou de s'arrêter : `tourne()` a changé.
   surChangement?: () => void;
 };
@@ -167,6 +172,7 @@ export function holdStationLocale(options: OptionsStationLocale): StationLocale 
   let code: string | null = null;
   let last = "";
   let launched = 0;
+  let principal = options.principal;
   // Les démarrages refusés ou impossibles qui se suivent : le délai du suivant double.
   let flat = 0;
   const flatMs = options.platMs ?? REFUSAL_FLAT_MS;
@@ -280,11 +286,11 @@ export function holdStationLocale(options: OptionsStationLocale): StationLocale 
   };
 
   const start = () => {
-    const launches = spawn(options.node, [ENVELOPE, options.principal], {
+    const launches = spawn(options.node, [ENVELOPE, principal], {
       // Sous Windows, une app sans console qui lance `node` lui en ouvrirait une : elle reste cachée.
       windowsHide: true,
       // Le dossier du runtime, comme pour le service d'un serveur.
-      cwd: dirname(dirname(dirname(options.principal))),
+      cwd: dirname(dirname(dirname(principal))),
       env: { ...options.env, BRIGADE_STATION_DIR: root },
       stdio: ["pipe", "pipe", "pipe"],
     });
@@ -328,6 +334,11 @@ export function holdStationLocale(options: OptionsStationLocale): StationLocale 
       launches.once("close", (output, signal) => {
         if (output === REFUSAL) return fail(`refused to start — ${last}`);
         restart();
+        if (output === RESTART) {
+          // Le dossier ou le binaire de la cuisine a disparu : elle repart du runtime de l'app installée, relu, et non du chemin tenu.
+          principal = options.installee?.() ?? principal;
+          return finish(`brigade: this computer's station asked to restart from the installed app — relaunched from ${principal} in ${Math.round(relaunchMs / 1000)} s`, true);
+        }
         finish(`brigade: this computer's station stopped (${signal ?? `code ${output}`}) — relaunched in ${Math.round(relaunchMs / 1000)} s`, true);
       });
     });

@@ -22,8 +22,8 @@ Before it starts any git, `gh` or agent step, the kitchen checks that its workin
 exist (`runtime/src/restart-check.ts`, #4882). An app update that removes the copy of the app the kitchen runs from
 takes both with it, and every `gh` would then fail with `Unable to read current working directory`. When one is
 gone the kitchen logs once, `restarting from the installed app: its working directory <path> no longer exists` (or
-`its binary <path> ...`), and exits with code 75; what holds it starts it again from the installed app (the app, or
-the background host, which itself exits when its own runtime or `node` is gone so that launchd restarts it from the
+`its binary <path> ...`), and exits with code 75; what holds it (`app/src/workstation/station.ts`) starts it again from the installed app: on code 75 it reads the installed app's
+entry point again (`installee`) instead of reusing the path it holds in memory, and takes the working directory from it (the background host, which itself exits when its own runtime or `node` is gone so that launchd restarts it from the
 current definition). A kitchen a person stopped (SIGTERM, SIGINT, "Quit the station") exits through no check and
 is not started again.
 
