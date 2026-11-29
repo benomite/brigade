@@ -98,8 +98,8 @@ test("sur un Mac, le plist que l'app écrit lance la cuisine, runtime/src/kitche
   system.embarque = role.role === "station" ? role.principal : assert.fail("pas une station");
   await registerTheStationOfBackground(system);
   const plist = readFileSync(join(home, "Library", "LaunchAgents", "brigade.station.plist"), "utf8");
-  assert.match(plist, /<string>[^<]*runtime\/src\/kitchen\/main\.ts<\/string>/);
-  assert.doesNotMatch(plist, /runtime\/src\/station\//);
+  assert.match(plist, /<string>[^<]*runtime[\\/]src[\\/]kitchen[\\/]main\.ts<\/string>/);
+  assert.doesNotMatch(plist, /runtime[\\/]src[\\/]station[\\/]/);
 });
 
 test("sur un Mac, l'agent posé par l'installeur de la station est laissé tel quel ; un launchd qui refuse est dit", async (t) => {

@@ -101,8 +101,8 @@ test("the project's hosts are the base ones when the base branch declares none",
 test("worktrees sit beside the project's clone, outside the station dir, and the Mac sandbox accepts them (#4783)", () => {
   const station = `${home}/.config/brigade/station`;
   const [project] = readProjects("secondes benomite/secondes main CLONE=/Users/chef/Brigade/secondes\n", station);
-  const wts = worktreesOf(project as KitchenProject);
-  assert.equal(wts, "/Users/chef/Brigade/.brigade-worktrees/secondes");
+  assert.equal(worktreesOf(project as KitchenProject), join("/Users/chef/Brigade", ".brigade-worktrees", "secondes"));
+  const wts = "/Users/chef/Brigade/.brigade-worktrees/secondes"; // the simulated Mac gets POSIX paths, whatever the host
   assert.ok(!wts.startsWith(station));
   const forbidden = mac({ existe: () => true });
   const launcher = launcherOf({ ...place(forbidden), state: `${station}/kitchen/secondes`, clone: (project as KitchenProject).clone, worktrees: wts });
