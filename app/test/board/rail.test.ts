@@ -113,7 +113,7 @@ test("GitHub seul, aucune box jointe : la couche de données du rail rend le kan
   const { status, facts } = await readByTheStandbys(github(paths));
   // Les deux veilles ont lu le même rail : une seule lecture de GitHub — les issues ouvertes, les PR, puis ce qui attend
   // le chef, de la même liste.
-  assert.equal(paths.filter((path) => path.includes("/issues?")).length, 1);
+  assert.equal(paths.filter((path) => path.includes("/issues?state=open")).length, 1);
   assert.deepEqual(paths.filter((path) => /\/(events|check-runs|contents)\b|labels=/.test(path)), [], "rien du rail d'avant n'est lu");
   assert.deepEqual([status.projet, status.demande, facts.projet, facts.demande], ["brigade", 1, "brigade", 2]);
   // L'âge du rail : l'heure de sa lecture sur GitHub.

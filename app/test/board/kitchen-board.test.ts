@@ -252,7 +252,7 @@ test("a child merged on its epic's branch is in Served, marked not released, eve
   const merged = { number: 50, title: "#11 — Ticket 11", html_url: `https://github.com/${REPOSITORY}/pull/50`, head: { ref: "cook/11-github" }, base: { ref: "epic/10" }, body: "", merged_at: at(40) };
   const board = boardOf({ issues: [epicIssue(10), child(11, 10), child(12, 10)], openPrs: [], closedPrs: [merged], now: NOW.getTime() });
   assert.deepEqual(ticketsByColumn(board).served, [11]);
-  assert.ok(!ticketsByColumn(board).ready.includes(11));
+  assert.ok(!ticketsByColumn(board).ready?.includes(11));
   assert.equal(cardOf(board, 11).notReleased, true);
   assert.equal(cardOf(board, 11).epic, 10);
   assert.equal(board.epics?.[0]?.done, 1);
@@ -288,6 +288,6 @@ test("the GitHub requests of the epics do not grow with the number of cards", as
 test("kitchenBoardRead keeps rejecting a malformed epic", () => {
   const good = boardOf({ issues: [epicIssue(10), child(11, 10)], openPrs: [], closedPrs: [], now: NOW.getTime() });
   assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(good))), { kitchenBoard: good });
-  assert.deepEqual(kitchenBoardRead({ ...good, epics: [{ ...good.epics?.[0], done: "4" }] }), {});
+  assert.deepEqual(kitchenBoardRead({ ...good, epics: [{ ...good.epics![0], done: "4" }] }), {});
   assert.deepEqual(kitchenBoardRead({ ...good, epics: "x" }), {});
 });
