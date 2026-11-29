@@ -17,7 +17,7 @@
 //   la tient (`app.pid`) : un second ne lance pas une deuxième station, et le dit.
 //
 // Ce que la station dit passe par `dire` : le journal de la station de fond.
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { dirname, join } from "node:path";
@@ -286,14 +286,25 @@ export function holdStationLocale(options: OptionsStationLocale): StationLocale 
   };
 
   const start = () => {
-    const launches = spawn(options.node, [ENVELOPE, principal], {
-      // Sous Windows, une app sans console qui lance `node` lui en ouvrirait une : elle reste cachée.
-      windowsHide: true,
-      // Le dossier du runtime, comme pour le service d'un serveur.
-      cwd: dirname(dirname(dirname(principal))),
-      env: { ...options.env, BRIGADE_STATION_DIR: root },
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+    let launches: ChildProcessWithoutNullStreams;
+    try {
+      launches = spawn(options.node, [ENVELOPE, principal], {
+        // Sous Windows, une app sans console qui lance `node` lui en ouvrirait une : elle reste cachée.
+        windowsHide: true,
+        // Le dossier du runtime, comme pour le service d'un serveur.
+        cwd: dirname(dirname(dirname(principal))),
+        env: { ...options.env, BRIGADE_STATION_DIR: root },
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+    } catch (error) {
+      // `spawn` lève de façon synchrone (ETXTBSY quand une mise à jour écrit le node) : un lancement raté comme les autres.
+      const delay = delayAfterFailure();
+      tell(`brigade: this computer's station could not be launched — ${message(error)} (\`${options.node}\`); trying again in ${durationSaid(delay)}`);
+      state = "refusee";
+      render();
+      later(launch, delay);
+      return;
+    }
     child = launches;
     state = launched++ === 0 ? "demarree" : "relancee";
     report();

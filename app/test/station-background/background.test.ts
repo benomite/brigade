@@ -231,8 +231,10 @@ test("l'hôte dont le node a été renommé puis remplacé au même chemin s'en 
   const finished = new Promise<number | null>((ok) => host.on("close", ok));
   t.after(() => host.kill("SIGKILL"));
   await jusqua(() => holdingOfTheStation(ordi.racine) === host.pid, 2_000);
+  // Le nouveau node est écrit à côté puis mis en place par `rename` : jamais ouvert en écriture sous un `spawn`.
+  copyFileSync(process.execPath, `${copy}.new`);
   renameSync(copy, `${copy}.old`);
-  copyFileSync(process.execPath, copy);
+  renameSync(`${copy}.new`, copy);
   assert.equal(await finished, 1);
   assert.match(output, /its node binary .* no longer exists/);
   assert.equal(existsSync(join(ordi.racine, HELD_BY)), false);
