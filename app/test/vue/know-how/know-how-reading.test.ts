@@ -1,13 +1,10 @@
-// Frozen acceptance test (#4239). Criterion 1: opening the screen for a project with a `.brigade/know-how.md` lists every entry with its section and source ticket.
-// Contract, in `app/src/vue/know-how/know-how-github.ts`:
-//   lireLeSavoir(client, depot, branche): Promise<{ entries: { section; text; ticket: number | null; line }[]; vide: boolean }>
-// It reads `.brigade/know-how.md` of the project repository through the same GitHub client as the other screens.
+// The entries of the project know-how file, read through a bare GitHub (#4239): each comes back with its section and its
+// source ticket. know-how-github.test.ts reads through a fuller GitHub.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readTheKnowledge } from "../../src/vue/know-how/know-how-github.ts";
-import type { ClientOfThePriority } from "../../src/priority.ts";
+import { readTheKnowledge } from "../../../src/vue/know-how/know-how-github.ts";
+import type { ClientOfThePriority } from "../../../src/priority.ts";
 
-// The fixture file (line 0 is the title, line 4 the second Conventions entry).
 const KNOWLEDGE = ["# Know-how", "", "## Conventions", "- Tests live next to the code (#101)", "- Identifiers are in French (#102)", "", "## Pitfalls", "- Never run the pass with a dirty tree (#205)", "", "## Tools", "- Use `gh api` for rate limits (#310)", "- A tool nobody ticketed", ""].join("\n");
 
 test("every entry of the file comes back with its section and its source ticket", async () => {
