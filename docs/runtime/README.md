@@ -72,6 +72,19 @@ chef's merge), `try:<n>` (the number of cooks that tried it, three at most), `pr
 (never taken). A ticket waits for the open tickets its body names with `Depends on #N`. Only tickets from the
 repository's writers, or labelled `accepted` by one, are taken.
 
+A cook's finished delivery is published by the kitchen: it pushes the branch, then opens the pull request (or puts the
+report in the open one's description). The delivery is first kept in the project's state, `kept/<n>.json` (its commit,
+its base, the cook's report, its failed attempts, the last error, whether the push already worked), so a push or a pull
+request that fails costs no cook (#4880). At each turn, and after a restart, the kitchen retries only the step that failed:
+once the push worked, only the pull request; a pull request `gh pr create` opened despite its error is the one the retry
+uses, never a second one. Meanwhile the ticket is neither taken nor requeued. A push the remote refuses for what the branch
+holds (`[rejected]`, `[remote rejected]`, a declined hook, a non-fast-forward, a conflict) goes back to a cook with the
+error, with no try counted; the same commit coming back keeps its count. Three failed attempts in a row on the same commit
+park the ticket `parked` for the supervisor, never `parked:chef`, with the exact error in its comment (`Parked for the
+supervisor: its delivery (commit <sha>) could not be published 3 times in a row.`) and one line in the kitchen's log; an
+attempt that succeeds resets the count. The supervisor looks for the cause and unparks the ticket only once it is fixed;
+unparked, the ticket publishes its kept delivery again, with no cook. The rules live in `runtime/src/kept-deliveries.ts`.
+
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
 with no check (ten minutes after it opened, so that a CI which has not started is not mistaken for none) is neither
 reviewed nor merged and its ticket stays `in-pass`; the kitchen opens one `parked:chef` issue in that project saying how

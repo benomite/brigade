@@ -103,3 +103,9 @@ test("an in-pass epic whose PR is red or conflicting gets one child; with a chil
   assert.deepEqual(decide([epic], [pr(7, { checks: "pending" })], context()), []);
   assert.deepEqual(decide([epic], [pr(7, { checks: "none" })], context()), []);
 });
+
+test("a ticket whose delivery waits to be published is neither taken, requeued, nor counted as a cook's place (#4880)", () => {
+  const issues = [issue(1, ["fire", "taken"]), issue(2, ["fire"]), issue(3, ["fire"])];
+  const actions = decide(issues, [], context({ places: 1, running: { cooks: [], passes: [], manager: false, supervisor: true, publishing: [1, 2] } }));
+  assert.deepEqual(actions.filter((a) => a.kind === "take" || a.kind === "requeue"), [{ kind: "take", issue: 3 }]);
+});
