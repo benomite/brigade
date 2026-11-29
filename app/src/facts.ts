@@ -347,6 +347,8 @@ export function board(facts: Facts, awaiting?: BlockRead): Board {
 
 // La carte d'un ticket sur le kanban (#4482), aux derniers faits lus : son issue et sa PR s'ouvrent par elle.
 const cardOfKanban = (given: Facts | undefined, ticket: unknown) => given?.kitchenBoard?.columns.flatMap(({ cards }) => cards).find((card) => card.ticket === ticket);
+// An open epic's line above the columns (#4827): its issue and its pull request open like a card's.
+const epicOfKanban = (given: Facts | undefined, ticket: unknown) => given?.kitchenBoard?.epics?.find((epic) => epic.number === ticket);
 
 // Les derniers faits de chaque projet, tenus par le process principal : la vue nomme un projet et un ticket, jamais une
 // adresse. Le dernier bloc `attend` de chaque projet y est tenu aussi : il vient d'une autre lecture, et le rail se dessine
@@ -406,6 +408,7 @@ export function holdFacts() {
         entryOf(given, ticket)?.url ??
         // Une carte du kanban (#4482).
         cardOfKanban(given, ticket)?.url ??
+        epicOfKanban(given, ticket)?.url ??
         undefined;
       return url != null && openable(url) ? url : undefined;
     },
@@ -418,7 +421,7 @@ export function holdFacts() {
     // La PR d'un ticket servi, telle que le kanban l'a donnée à la dernière lecture.
     pr(project: unknown, ticket: unknown): string | undefined {
       const given = typeof project === "string" ? heldOnes.get(project)?.faits : undefined;
-      const url = cardOfKanban(given, ticket)?.pr?.url;
+      const url = cardOfKanban(given, ticket)?.pr?.url ?? epicOfKanban(given, ticket)?.pr?.url;
       return url != null && openable(url) ? url : undefined;
     },
     // Les derniers faits lus d'un projet, et l'heure de leur lecture : c'est d'eux que les gestes tirent leur adresse. Rien,

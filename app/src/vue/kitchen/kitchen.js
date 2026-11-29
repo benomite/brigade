@@ -136,6 +136,28 @@ export function setTheTodo(doc, { cartes: cards, ouvrir: open, gestes: actions, 
 
 
 
+// The entry of `ticket` in the TODO `opinion` (what `setTheTodo` returns): the TODO is opened when it is folded, then the entry
+// takes the screen and the keyboard. Nothing, and nothing opened, when the TODO has no entry for it (#4827).
+/** @param {any} opinion @param {number} ticket @returns {any} */
+export function showTheEntry(opinion, ticket) {
+  /** @param {any} root @returns {any} */
+  const find = (root) => {
+    for (const child of root.children) {
+      const found = child.className === "entree-du-todo" && child.dataset.ticket === String(ticket) ? child : find(child);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  };
+  let entry = find(opinion);
+  if (entry === undefined && opinion.children[0]?.ariaExpanded === "false") {
+    opinion.children[0].click();
+    entry = find(opinion);
+  }
+  entry?.scrollIntoView?.({ block: "nearest" });
+  entry?.focus?.();
+  return entry;
+}
+
 // Un message porte un geste : un bouton, à lui ou à ce qui le suit.
 /** @param {readonly any[]} message */
 export const aOneAction = (message) => message.some((element) => element.querySelectorAll("button").length > 0);

@@ -76,6 +76,15 @@ conditional reads (`app/src/board/read.ts`, `app/src/board/kitchen-board.ts`). I
 kitchen's order, priority then age; a card shows its number (opening the issue), its title, `parked for the chef`,
 `try N/3` and its PR.
 
+- **Epics** (#4827): with at least one open epic (label `epic`), one compact line per epic sits above the columns
+  (`epicLines`, `app/src/vue/kitchen-board/kitchen-board.js`, read from `epics` of `app/src/board/kitchen-board.ts`). It
+  gives the epic's short title, its progress `done/total`, how many children are ready, cooking, in the pass and parked, and
+  `PR #N open` when its pull request `epic/<n>` → `main` is open, with a `What changes for the user` link (that PR, where
+  the pass writes the section). An epic waiting for the chef has a `TODO card` link that opens the chef's TODO and takes its entry on screen (the epic is no card of a column). Each
+  child's card carries `epic · <short title>`, and a child in Served merged on the epic's branch says `not released yet`.
+  A click on an epic's line highlights its cards (an outline); no card is hidden and no column count changes, and a second
+  click clears it. A lone ticket looks as it did, and with no open epic the board is exactly what it was. The lines wrap on
+  a narrow window and on the phone, so they carry the same information there.
 - **What waits for the chef** is the tickets parked for the chef (`parked:chef`) and the manager's questions. They are red
   cards with their question, one button per choice (the first is recommended), a free-text field with `send`, and `ask the
   second`, which writes a prepared message into the second without pressing Enter (`app/src/card-todo.ts`,

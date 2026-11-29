@@ -54,7 +54,7 @@ const issue = (number: number, labels: string[], extra: object = {}) => ({
   ...extra,
 });
 // Le projet sur GitHub, dans les labels de la cuisine : #30 prêt (prio:0), #23 pris par un cook, #17 en pass (PR #50), #35
-// parqué (`parked`) ; #60, une épique, au backlog ; #24, parqué pour le chef (`parked:chef`) avec le commentaire de la cuisine
+// parqué (`parked`) ; #60, une épique, plus une carte (#4826) ; #24, parqué pour le chef (`parked:chef`) avec le commentaire de la cuisine
 // qui dit pourquoi. `chemins` : ce qui a été demandé.
 function github(paths: string[] = []): CallGitHub {
   const open = [issue(30, ["fire", "prio:0", "model:sonnet", "effort:medium"]), issue(23, ["fire", "taken"]), issue(17, ["fire", "in-pass"]), issue(35, ["fire", "parked"]), issue(60, ["epic"]), issue(24, ["fire", "parked:chef"])];
@@ -113,7 +113,7 @@ test("GitHub seul, aucune box jointe : la couche de données du rail rend le kan
   const { status, facts } = await readByTheStandbys(github(paths));
   // Les deux veilles ont lu le même rail : une seule lecture de GitHub — les issues ouvertes, les PR, puis ce qui attend
   // le chef, de la même liste.
-  assert.equal(paths.filter((path) => path.includes("/issues?")).length, 1);
+  assert.equal(paths.filter((path) => path.includes("/issues?state=open")).length, 1);
   assert.deepEqual(paths.filter((path) => /\/(events|check-runs|contents)\b|labels=/.test(path)), [], "rien du rail d'avant n'est lu");
   assert.deepEqual([status.projet, status.demande, facts.projet, facts.demande], ["brigade", 1, "brigade", 2]);
   // L'âge du rail : l'heure de sa lecture sur GitHub.
@@ -129,7 +129,7 @@ test("GitHub seul, aucune box jointe : la couche de données du rail rend le kan
 
   // Les tickets, chacun dans la colonne que ses labels disent.
   assert.deepEqual(board.kitchenBoard?.columns.map(({ key, cards }) => [key, cards.map(({ ticket }) => ticket)]), [
-    ["backlog", [60]],
+    ["backlog", []],
     ["ready", [30]],
     ["cooking", [23]],
     ["pass", [17]],
