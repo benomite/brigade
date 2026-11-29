@@ -5,11 +5,7 @@ import { dirname, join } from "node:path";
 export type KitchenProject = { name: string; repo: string; base: string; places: number; clone: string };
 
 export function readProjects(text: string, stationDir: string): KitchenProject[] {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "" && !line.startsWith("#"))
-    .flatMap((line) => {
+  return text.split("\n").map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).flatMap((line) => {
       const [name, repo, base, ...settings] = line.split(/\s+/);
       if (name === undefined || repo === undefined) return [];
       const setting = (key: string) => settings.find((one) => one.startsWith(`${key}=`))?.slice(key.length + 1);
