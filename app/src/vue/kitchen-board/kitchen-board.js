@@ -101,6 +101,14 @@ function boardCard(doc, card, column, gestures, epics) {
       said.push(held);
     }
   }
+  if (card.waitsFor !== undefined && card.waitsFor.length > 0) {
+    // What the kitchen holds this card back for (#4837): the open tickets it waits for, each a link to its issue.
+    const waits = block(doc, "span", "waits for ");
+    waits.dataset.attente = "";
+    waits.title = "the kitchen holds this card back until these tickets close";
+    for (const [rank, n] of card.waitsFor.entries()) waits.append(...(rank === 0 ? [] : [block(doc, "span", ", ")]), link(doc, `#${n}`, `open issue #${n} on GitHub`, () => gestures.openIssue(n)));
+    said.push(waits);
+  }
   if (column === "parked") said.push(block(doc, "span", card.forTheChef === true ? "parked for the chef" : "parked"));
   if (card.tries > 0) {
     const tries = block(doc, "span", `try ${card.tries}/${TRIES_MAX}`);

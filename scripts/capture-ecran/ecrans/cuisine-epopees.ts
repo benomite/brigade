@@ -1,5 +1,5 @@
 // « parade » with two open epics (#4827): « Pay by card », whose PR is open and which waits for the chef, and « Dark mode »;
-// three children name them, one served child is not released yet, two tickets are lone. Same box output as `cuisine-figee.ts`.
+// a ready card and a backlog card say which open tickets they wait for (#4837); three children name them, one served child is not released yet, two tickets are lone. Same box output as `cuisine-figee.ts`.
 import type { Facts } from "../../../app/src/facts.ts";
 export { PROJETS } from "./cuisine-figee.ts";
 import { RENDUS as FIGEES } from "./cuisine-figee.ts";
@@ -15,8 +15,8 @@ const FAITS: Facts = {
   compteurs: { rail: 2, auTravail: 1, aLaPass: 1, attend: 1, livres24h: 2 },
   kitchenBoard: {
     columns: [
-      { key: "backlog", title: "Backlog", cards: [carte(40, "A lone idea"), carte(47, "Ask the bank", { epic: 30 }), carte(48, "Wire the bank", { epic: 30 })] },
-      { key: "ready", title: "Ready", cards: [carte(41, "Card form", { epic: 10 }), carte(42, "3-D Secure", { epic: 10 }), carte(22, "A lone ticket")] },
+      { key: "backlog", title: "Backlog", cards: [carte(40, "A lone idea"), carte(47, "Ask the bank", { epic: 30 }), carte(48, "Wire the bank", { epic: 30, waitsFor: [47] })] },
+      { key: "ready", title: "Ready", cards: [carte(41, "Card form", { epic: 10 }), carte(42, "3-D Secure", { epic: 10 }), carte(22, "A lone ticket", { waitsFor: [40, 47] })] },
       { key: "cooking", title: "Cooking", cards: [carte(43, "Dark palette", { epic: 20 })] },
       { key: "pass", title: "At the pass", cards: [carte(30, "The green pass", { pr: pull(32) })] },
       { key: "parked", title: "Parked", cards: [] },

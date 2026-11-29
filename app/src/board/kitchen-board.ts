@@ -5,13 +5,14 @@
 import type { CallGitHub } from "./client.ts";
 import { ticketOfThePR } from "./rail-github.ts";
 import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
+import { waitsFor } from "../../../runtime/src/kitchen/dependencies.ts";
 
 const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: LABEL_PARKED_CHEF } = LABELS;
 // The old process's waiting labels, which the kitchen still reads as parked (decide.ts, `LEGACY_PARKED`).
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
-export type BoardCard = { ticket: number; title: string; url: string; tries: number; pr: { number: number; url: string } | null; forTheChef?: true; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true };
+export type BoardCard = { ticket: number; title: string; url: string; tries: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true };
 export type BoardColumn = { key: BoardColumnKey; title: string; cards: BoardCard[] };
 // An open epic (label `epic`) and how far its children are: `children` is every child, open or closed; `done` those closed
 // and those whose pull request was merged on `epic/<n>`; `pr`, its open pull request `epic/<n>` → `main`.
@@ -68,9 +69,9 @@ const priority = (labels: readonly string[]): number => {
 };
 
 // Why an open child waits (#4835), from what the board already read: its labels and the open tickets its body depends on.
-function leftOf(ticket: number, labels: readonly string[], body: unknown, column: "backlog" | "parked", open: ReadonlySet<number>): EpicLeft {
+function leftOf(ticket: number, labels: readonly string[], body: unknown, column: "backlog" | "parked", open: ReadonlySet<number>, blockedBy: readonly number[]): EpicLeft {
   if (labels.includes(LABELS.human)) return { ticket, why: "human" };
-  const on = [...text(body).matchAll(/^[ \t]*Depends on ([^\n]*)$/gim)].flatMap(([, line = ""]) => [...line.matchAll(/#(\d+)/g)].map((one) => Number(one[1]))).find((n) => open.has(n) && n !== ticket);
+  const on = waitsFor(text(body), blockedBy, open).find((n) => n !== ticket);
   if (on !== undefined) return { ticket, why: "depends", on };
   return { ticket, why: column === "parked" ? "parked" : "idle" };
 }
@@ -137,7 +138,7 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
 // issue is closed and whose pull request was merged in the 24 hours before `now`.
 // `closedChildren`: for each open epic, how many of its children are closed (read per epic, `readKitchenBoard`). An open epic is
 // no card unless parked for the chef; its entry is in `epics`. A child merged on `epic/<n>` is in Served, `notReleased`.
-export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new Map() }: { issues: readonly Raw[]; openPrs: readonly Raw[]; closedPrs: readonly Raw[]; now: number; closedChildren?: ReadonlyMap<number, number> }): KitchenBoard {
+export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new Map(), blockedBy = new Map() }: { issues: readonly Raw[]; openPrs: readonly Raw[]; closedPrs: readonly Raw[]; now: number; closedChildren?: ReadonlyMap<number, number>; blockedBy?: ReadonlyMap<number, readonly number[]> }): KitchenBoard {
   const open = issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number");
   const epicNumbers = new Set(open.filter((issue) => labelsOf(issue).includes(LABELS.epic)).map((issue) => issue.number as number));
   const epicBranch = (pr: Raw): number | null => {
@@ -166,10 +167,13 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
       if (unreleased.has(ticket)) count.done++;
       else {
         count[column]++;
-        if (column === "backlog" || column === "parked") count.left.push(leftOf(ticket, labels, issue.body, column, openNumbers));
+        if (column === "backlog" || column === "parked") count.left.push(leftOf(ticket, labels, issue.body, column, openNumbers, blockedBy.get(ticket) ?? []));
       }
     }
     if (unreleased.has(ticket) && !epicNumbers.has(ticket)) continue;
+    const column = columnOf(labels);
+    // A ready or backlog card the kitchen holds back says which open tickets it waits for (#4837): the kitchen's own rule.
+    const waits = column === "ready" || column === "backlog" ? waitsFor(text(issue.body), blockedBy.get(ticket) ?? [], openNumbers).filter((n) => n !== ticket) : [];
     const card: BoardCard & { order: number } = {
       ticket,
       title: text(issue.title),
@@ -178,9 +182,10 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
       pr: prOf.get(ticket) ?? null,
       ...(epic === null || epic === ticket ? {} : { epic }),
       ...(labels.includes(LABEL_PARKED_CHEF) ? { forTheChef: true as const } : {}),
+      ...(waits.length === 0 ? {} : { waitsFor: waits }),
       order: priority(labels) * 1e9 + ticket,
     };
-    columns.get(columnOf(labels))?.push(card);
+    columns.get(column)?.push(card);
   }
   const served = new Map<number, BoardCard & { order: number }>();
   for (const pr of closedPrs) {
@@ -271,7 +276,24 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
     onEpics.push(...merged);
   }));
   const allClosed = [...closedPrs, ...onEpics.filter((pr) => !closedPrs.some((one) => one.number === pr.number))];
-  const bare = boardOf({ issues, openPrs, closedPrs: allClosed, now, closedChildren });
+  // GitHub's "blocked by" links: the list tells how many an issue has (`issue_dependencies_summary`), so only an issue that has
+  // one is read — never a card without (#4627, #4837). Kept while the issue is not updated.
+  const blockedBy = new Map<number, number[]>();
+  await Promise.all(issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && ["backlog", "ready"].includes(columnOf(labelsOf(issue))) && Number(object(issue.issue_dependencies_summary)?.blocked_by) > 0).map(async (issue) => {
+    const ticket = issue.number as number;
+    const slot = `${repository}~${ticket}`;
+    const key = `blocked|${text(issue.updated_at)}`;
+    const had = kept.get(slot);
+    let numbers = had !== undefined && had.key === key ? (had.value as number[]) : undefined;
+    if (numbers === undefined) {
+      const answer = await read(`/repos/${repository}/issues/${ticket}/dependencies/blocked_by?per_page=${PER_PAGE}`).catch(() => null);
+      if (!Array.isArray(answer)) return;
+      numbers = list(answer).flatMap((one) => (one.state === "open" && typeof one.number === "number" ? [one.number] : []));
+      if (text(issue.updated_at) !== "") kept.set(slot, { key, value: numbers });
+    }
+    blockedBy.set(ticket, numbers);
+  }));
+  const bare = boardOf({ issues, openPrs, closedPrs: allClosed, now, closedChildren, blockedBy });
   return { board: await detailsOf(bare, issues, openPrs, allClosed, read, repository, now, kept), open };
 }
 
@@ -284,12 +306,12 @@ export function kitchenBoardRead(value: unknown): { kitchenBoard?: KitchenBoard 
     const { key, title, cards } = object(column) ?? {};
     if (key !== COLUMNS[rank]?.key || typeof title !== "string" || !Array.isArray(cards)) return null;
     const good = cards.flatMap((card: unknown) => {
-      const { ticket, title: name, url, tries, pr, forTheChef, durationMs, lines, epic, notReleased } = object(card) ?? {};
+      const { ticket, title: name, url, tries, pr, forTheChef, durationMs, lines, epic, notReleased, waitsFor: waiting } = object(card) ?? {};
       const linesRead = object(lines);
       const prRead = pr === null ? null : object(pr);
       const prOk = pr === null || (prRead !== null && typeof prRead.number === "number" && typeof prRead.url === "string");
       if (typeof ticket !== "number" || typeof name !== "string" || typeof url !== "string" || typeof tries !== "number" || !prOk) return [];
-      return [{ ticket, title: name, url, tries, pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, ...(forTheChef === true ? { forTheChef: true as const } : {}), ...(typeof epic === "number" ? { epic } : {}), ...(notReleased === true ? { notReleased: true as const } : {}), ...(typeof durationMs === "number" ? { durationMs } : {}), ...(typeof linesRead?.added === "number" && typeof linesRead.removed === "number" ? { lines: { added: linesRead.added, removed: linesRead.removed } } : {}) }];
+      return [{ ticket, title: name, url, tries, pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, ...(forTheChef === true ? { forTheChef: true as const } : {}), ...(Array.isArray(waiting) && waiting.length > 0 && waiting.every((n) => typeof n === "number") ? { waitsFor: waiting as number[] } : {}), ...(typeof epic === "number" ? { epic } : {}), ...(notReleased === true ? { notReleased: true as const } : {}), ...(typeof durationMs === "number" ? { durationMs } : {}), ...(typeof linesRead?.added === "number" && typeof linesRead.removed === "number" ? { lines: { added: linesRead.added, removed: linesRead.removed } } : {}) }];
     });
     return good.length === cards.length ? { key: key as BoardColumnKey, title, cards: good } : null;
   });

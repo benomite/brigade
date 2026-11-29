@@ -204,6 +204,8 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "app/src/board/writing.ts",
     // Les labels de la cuisine, sans import.
     "runtime/src/kitchen/decide.ts",
+    // La règle des dépendances, la même que la cuisine, sans import (ticket 4837).
+    "runtime/src/kitchen/dependencies.ts",
   ]);
   // Le jeton du desktop : `gh auth token`, et rien d'autre.
   assert.deepEqual(graph("app/src/board/token-gh.ts"), ["app/src/board/token-gh.ts", "node:child_process"]);
