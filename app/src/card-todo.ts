@@ -45,7 +45,7 @@ export type Rendered = { repondue: true; dit: string; commentaire?: number } | {
 const POSTED = "your answer is posted on the issue from your GitHub account";
 const PRICE_ON_GITHUB: Readonly<Record<string, string>> = {
   resume: `${POSTED}, and the app removes what holds the ticket: it resumes exactly where it was and its cook reads your answer`,
-  merge: `${POSTED}, and the app merges the PR the card names under your GitHub account — a merge is not undone from the app`,
+  merge: `${POSTED}, and the app removes \`parked:chef\`: your answer goes to the kitchen, which merges the PR if it is still the change you were shown`,
 };
 // Answer, sur la carte d'un ticket parqué pour le chef par la nouvelle cuisine (#4474).
 const PRICE_PARKED_CHEF = `${POSTED}, and the app removes \`parked:chef\`: the ticket goes back on the rail, and its cook reads your answer`;

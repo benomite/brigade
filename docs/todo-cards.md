@@ -10,7 +10,7 @@ Rule 13 of [the simplified process](superpowers/specs/2026-11-24-simplified-proc
 
 ### Why a ticket is parked for the chef
 
-The kitchen (`runtime/src/kitchen/`) parks a ticket for the chef with a comment that starts with `Parked for the chef` and says why: a cook answered `PARK:` with its question, or the manager parked it. A ticket whose tries ran out is not parked for the chef: at the third refusal it gets `parked` for the supervisor, never `parked:chef`, so it stays out of the chef's TODO (#4600). A pull request the pass approves in a risk zone is parked for the chef too, with `approved` beside `parked:chef`: it waits for the chef's `merge` answer (`runtime/src/kitchen/kitchen.ts`).
+The kitchen (`runtime/src/kitchen/`) parks a ticket for the chef with a comment that starts with `Parked for the chef` and says why: a cook answered `PARK:` with its question, or the manager parked it (its comment starts with `The kitchen's manager: Parked for the chef`). A ticket whose tries ran out is not parked for the chef: at the third refusal it gets `parked` for the supervisor, never `parked:chef`, so it stays out of the chef's TODO (#4600). A pull request the pass approves in a risk zone, or an epic whose release is the chef's, is parked for the chef too, with `approved` beside `parked:chef` and the kitchen's request (`The pass approves PR #N, but …`): it waits for the chef's `merge` answer (`runtime/src/chef-approval.ts`).
 
 ### A TODO entry
 
@@ -23,7 +23,7 @@ A `parked:chef` card is answered only in words: its entry has one button, `Answe
 
 ### Answering sends the ticket on
 
-The card has one gesture, **Answer**, and `Open on GitHub` (`app/src/card-todo.ts`). Answer posts the chef's words on the issue and removes `parked:chef` (`app/src/board-actions/answer-github.ts`): at the next reading the ticket leaves the TODO and goes back on the rail, and its cook reads the answer. For a risk-zone pull request, an answer that starts with `merge` lets the kitchen merge it.
+The card has one gesture, **Answer**, and `Open on GitHub` (`app/src/card-todo.ts`). Answer posts the chef's words on the issue and removes `parked:chef` (`app/src/board-actions/answer-github.ts`): at the next reading the ticket leaves the TODO and goes back on the rail, and its cook reads the answer. For a pull request that waits for the chef's merge, only `Merge PR #N` (an answer marked `gesture=merge`) or an answer whose whole text is `merge` approves it; any other answer is a request for a change (#4878). The app does not merge: the kitchen does, if the pull request is still the change the chef was shown.
 
 On the phone, the list of `Awaiting you` shows the cards that have a question (`app/src/vue/cards-of-chef/`): a `parked:chef` card is answered there the same way.
 
@@ -33,4 +33,4 @@ On the phone, the list of `Awaiting you` shows the cards that have a question (`
 
 ## Where this was read
 
-Runtime: `runtime/src/kitchen/decide.ts`, `runtime/src/kitchen/kitchen.ts`. App: `app/src/board/wait-of-chef.ts`, `app/src/board/parked-chef-github.ts`, `app/src/board/todo-github.ts`, `app/src/card-todo.ts`, `app/src/board-actions/answer-github.ts`, `app/src/vue/kitchen/kitchen.js`, `app/src/vue/todo/todo.js`, `app/src/vue/parked/parked-todo.js`, `app/src/vue/vue.js`, `app/src/vue/cards-of-chef/cards-of-chef.js`.
+Runtime: `runtime/src/kitchen/decide.ts`, `runtime/src/kitchen/kitchen.ts`, `runtime/src/chef-approval.ts`. App: `app/src/board/wait-of-chef.ts`, `app/src/board/parked-chef-github.ts`, `app/src/board/todo-github.ts`, `app/src/card-todo.ts`, `app/src/board-actions/answer-github.ts`, `app/src/vue/kitchen/kitchen.js`, `app/src/vue/todo/todo.js`, `app/src/vue/parked/parked-todo.js`, `app/src/vue/vue.js`, `app/src/vue/cards-of-chef/cards-of-chef.js`.

@@ -50,6 +50,7 @@ function setup(ahead: boolean, conflict = false) {
   const opened: Array<{ title: string; body: string; labels: string[] }> = [];
   const labelled: Array<[number, string[]]> = [];
   const prs: string[] = [];
+  const recorded: Array<[number, string]> = [];
   const gh: Gh = async (args) => {
     calls.push(args);
     if (args[0] === "issue" && args[1] === "list") return JSON.stringify([{ number: 8, title: "First", body: "Epic: #7\n\nx" }, { number: 9, title: "Other epic's", body: "Epic: #70\n\nx" }]);
@@ -58,10 +59,11 @@ function setup(ahead: boolean, conflict = false) {
   const act = {
     labels: async (n: number, add: string[]) => void labelled.push([n, add]),
     open: async (title: string, body: string, labels: string[] = []) => (opened.push({ title, body, labels }), 20),
+    comment: async (n: number, body: string) => (recorded.push([n, body]), ""),
     openEpicPr: async (n: number, base: string, title: string, body: string) => (prs.push(`${n} ${base} ${title}\n${body}`), ""),
   };
   const deps = { act, git: gitCli, gh, repo: "o/r", clone, worktrees: join(root, "wt"), base: "main", log: () => {} };
-  return { deps, opened, labelled, prs, sh, clone };
+  return { deps, opened, labelled, prs, recorded, sh, clone };
 }
 
 test("an epic with a branch, no open child and the branch ahead of main gets its PR after a clean merge of main, and is labelled in-pass (#4701)", async () => {
@@ -76,12 +78,13 @@ test("an epic with a branch, no open child and the branch ahead of main gets its
   assert.equal(sh(clone, "merge-base", "--is-ancestor", "origin/main", "origin/epic/7"), "");
 });
 
-test("a conflict with main opens one child and no PR (#4701)", async () => {
-  const { deps, opened, labelled, prs } = setup(true, true);
+test("a conflict with main opens one child and no PR, and the epic records it (#4701, #4878)", async () => {
+  const { deps, opened, labelled, prs, recorded } = setup(true, true);
   await openFinishedEpics({ issues: [epic], prs: [], epicBranches: [7] }, deps);
   assert.deepEqual(prs, []);
   assert.deepEqual(labelled, []);
   assert.deepEqual(opened, [{ title: "Epic #7: merge main into epic/7", body: "Epic: #7\n\nThe branch epic/7 conflicts with main: merge `origin/main` into it and resolve the conflicts.", labels: ["fire", "prio:2"] }]);
+  assert.deepEqual(recorded, [[7, "The kitchen: its branch conflicts with main. Child #20 is opened for it."]]);
 });
 
 test("an epic with an open child, an open PR, no branch, or a branch not ahead of main is left alone (#4701)", async () => {
@@ -107,9 +110,11 @@ test("closeFinishedEpics closes a split epic with no branch and every child clos
   assert.deepEqual(closed, [7]);
 });
 
-test("an epic whose PR is red or conflicts gets a child carrying the reason, with its priority (#4701)", async () => {
+test("an epic whose PR is red or conflicts gets a child carrying the reason, with its priority, and records it on the epic (#4701, #4878)", async () => {
   const opened: Array<{ title: string; body: string; labels: string[] }> = [];
-  await epicChildOfAction({ open: async (title, body, labels = []) => (opened.push({ title, body, labels }), 20) }, epic, "the CI is red: tests", () => {});
+  const recorded: Array<[number, string]> = [];
+  await epicChildOfAction({ open: async (title, body, labels = []) => (opened.push({ title, body, labels }), 20), comment: async (n, body) => (recorded.push([n, body]), "") }, epic, "the CI is red: tests", () => {});
+  assert.deepEqual(recorded, [[7, "The kitchen: the CI is red: tests. Child #20 is opened for it."]]);
   assert.equal(opened.length, 1);
   assert.match(opened[0]?.title ?? "", /^Epic #7: /);
   assert.match(opened[0]?.body ?? "", /^Epic: #7\n\n.*the CI is red: tests/);

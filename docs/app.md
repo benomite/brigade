@@ -100,7 +100,11 @@ kitchen's order, priority then age; a card shows its number (opening the issue),
   second`, which writes a prepared message into the second without pressing Enter (`app/src/card-todo.ts`,
   `app/src/handover-second.ts`). A card parked for the chef has one field, `Answer`, which posts a comment and removes
   `parked:chef`, and `Open on GitHub`. The answer is a comment from the chef's `gh` account
-  (`app/src/board-actions/answer-github.ts`). Cards assigned to someone else are under `Awaiting others`
+  (`app/src/board-actions/answer-github.ts`). A pull request that waits for the chef's merge (a risk zone, or an epic whose
+  release is the chef's) has a `Merge PR #N` choice: it posts the answer marked `gesture=merge` and removes
+  `parked:chef`, and nothing else. The app never calls GitHub's merge, on the desktop or the phone: the kitchen merges,
+  if the pull request is still the change the chef was shown, and the app says `answer sent to the kitchen`, never that it
+  was merged (#4878). The request's marker line (`<!-- brigade:merge-request … -->`) is not shown on the card. Cards assigned to someone else are under `Awaiting others`
   (`app/src/vue/cards-assigned/`). The TODO line above the columns says `2 wait for you` and unfolds; its entries answer to
   the keys `1`–`5` and Enter.
 - **A ticket's sheet** opens on a click: priority, the issue, its PR, what its cook is doing as GitHub says it, and

@@ -98,3 +98,50 @@ test("the supervisor's prompt forbids filing a defect of the kitchen in the serv
   assert.match(prompt, /jamais comme ticket dans le projet servi/);
   assert.match(prompt, /privé, rien de lui \(son nom, son contenu, ses logs/);
 });
+
+// A fake of the gestures that records what an agent's answer posts and changes.
+function recorder() {
+  const done: string[] = [];
+  const act = {
+    comment: async (n: number, body: string) => void done.push(`comment #${n}: ${body}`),
+    close: async (n: number, body: string) => void done.push(`close #${n}: ${body}`),
+    labels: async (n: number, add: string[], remove: string[] = []) => void done.push(`labels #${n} +${add.join(",")} -${remove.join(",")}`),
+    open: async (title: string) => (done.push(`open ${title}`), 30),
+    createBranch: async () => {},
+  } as unknown as Gestures;
+  return { act, done };
+}
+
+test("every comment an agent's gesture posts starts with `The kitchen's <role>: ` (#4878, 8)", async () => {
+  const { act, done } = recorder();
+  const issues = new Map([[5, { number: 5, title: "t", labels: ["fire"], trusted: true, dependsOn: [] }], [6, { number: 6, title: "e", labels: [], trusted: true, dependsOn: [] }]]);
+  await applyAgentActions([{ comment: 5, body: "merge" }, { park: 5, reason: "which format?" }, { close: 5, reason: "done elsewhere" }], { act, issues, log: () => {}, who: "supervisor" });
+  await applyAgentActions([{ park: 6, reason: "which format?" }, { split: 6, tickets: [{ title: "a", body: "b" }] }], { act, issues, log: () => {}, who: "manager" });
+  assert.deepEqual(done.filter((line) => /^(comment|close)/.test(line)), [
+    "comment #5: The kitchen's supervisor: merge",
+    "comment #5: The kitchen's supervisor: Parked: which format?",
+    "close #5: The kitchen's supervisor: Closed: done elsewhere",
+    "comment #6: The kitchen's manager: Parked for the chef: which format?",
+    "comment #6: The kitchen's manager: split into #30.",
+  ]);
+});
+
+test("no agent gesture adds or removes `approved`, nor unparks or closes a PR approved for the chef's merge, nor lifts its `parked:chef` (#4878, 9)", async () => {
+  const { act, done } = recorder();
+  const held = { number: 5, title: "t", labels: ["fire", "parked:chef", "approved"], trusted: true, dependsOn: [] };
+  const question = { number: 6, title: "q", labels: ["fire", "parked:chef"], trusted: true, dependsOn: [] };
+  const issues = new Map([[5, held], [6, question]]);
+  for (const who of ["supervisor", "manager"]) {
+    await applyAgentActions([
+      { unpark: 5 }, { close: 5, reason: "stale" }, { labels: 5, remove: ["parked:chef", "approved"], add: ["prio:1"] }, { labels: 6, add: ["approved"] },
+      { unpark: 6 },
+    ], { act, issues, log: () => {}, who });
+  }
+  assert.deepEqual(done, ["labels #5 +prio:1 -", "labels #6 + -", "labels #6 + -parked:chef,parked", "labels #5 +prio:1 -", "labels #6 + -", "labels #6 + -parked:chef,parked"]);
+});
+
+test("the supervisor's prompt no longer asks it to repair `approved` or `parked:chef` on a PR that waits for the chef's merge (#4878, 9)", () => {
+  const prompt = readFileSync(join(import.meta.dirname, "../../../agents/kitchen/supervisor.md"), "utf8");
+  assert.doesNotMatch(prompt, /sans `approved`/);
+  assert.match(prompt, /`approved` et `parked:chef`[^\n]*tu n'y touches pas/);
+});

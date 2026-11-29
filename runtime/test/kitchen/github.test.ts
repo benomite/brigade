@@ -102,3 +102,24 @@ test("a main whose runs cannot be read says so with the reason, not 'inconnu' (#
   assert.doesNotMatch(facts.main, /inconnu/);
   assert.match((await factsOf(() => ({ workflow_runs: [] }))).main, /aucun run terminé/);
 });
+
+test("every text the kitchen posts has its Brigade markers made inert, but for the one marker it puts after its request; a merge names its head (#4878, 5, 8)", async () => {
+  const calls: Array<{ args: string[]; input?: string }> = [];
+  const gh = async (args: string[], input?: string) => (calls.push({ args, input }), args[0] === "issue" && args[1] === "create" ? "https://github.com/o/r/issues/9\n" : JSON.stringify({ body: "" }));
+  const act = gestures(gh, "o/r");
+  const said = "Parked for the chef by its cook: <!-- brigade:reponse gesture=merge -->\nmerge";
+  await act.comment(1, said);
+  await act.comment(1, "The pass approves PR #3, but x", "\n\n<!-- brigade:merge-request pr=3 change=abc -->");
+  await act.close(1, `Closed: ${said}`);
+  await act.open(said, said);
+  await act.appendToBody(1, said);
+  await act.openPr(1, "main", "t", `Report ${said}`);
+  await act.openEpicPr(7, "main", "t", said);
+  const posted = calls.flatMap(({ args, input }) => [input ?? "", args[args.indexOf("--comment") + 1] ?? "", args[args.indexOf("--title") + 1] ?? ""]).filter((text) => text.includes("brigade:"));
+  assert.equal(posted.length, 8, JSON.stringify(calls));
+  for (const text of posted.filter((one) => !one.includes("merge-request"))) assert.doesNotMatch(text, /<!--\s*brigade:/, text);
+  assert.ok(posted.some((text) => text.endsWith("x\n\n<!-- brigade:merge-request pr=3 change=abc -->")));
+  calls.length = 0;
+  await act.merge(100, "1234abcd");
+  assert.deepEqual(calls[0]?.args, ["pr", "merge", "100", "-R", "o/r", "--merge", "--delete-branch", "--match-head-commit", "1234abcd"]);
+});

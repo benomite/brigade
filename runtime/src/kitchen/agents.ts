@@ -62,14 +62,17 @@ export function parseAgentActions(result: string): AgentAction[] {
 }
 const MODELS = new Set(["sonnet", "opus", "haiku"]);
 const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
-// Labels an agent never sets or removes: the try count and trust stay the kitchen's.
-const LOCKED = (label: string) => /^try:/.test(label) || label === ACCEPTED || label === LABELS.taken || label === LABELS.inPass;
+// Labels an agent never sets or removes: the try count, trust and the pass's approval stay the kitchen's.
+const LOCKED = (label: string) => /^try:/.test(label) || label === ACCEPTED || label === LABELS.taken || label === LABELS.inPass || label === LABELS.approved;
 // Applies what an agent asked for, and says which tickets it acted on.
 export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string }): Promise<Set<number>> {
   const acted = new Set<number>();
   const { act, issues, log, who, base = "main" } = context;
   // An agent acts only on open, trusted tickets.
   const known = (n: unknown): n is number => typeof n === "number" && issues.get(n)?.trusted === true;
+  // A pull request approved by the pass that waits for the chef's merge: no agent unparks or closes it (#4878).
+  const held = (n: number) => [LABELS.approved, LABELS.parkedChef].every((label) => issues.get(n)?.labels.includes(label));
+  const says = `The kitchen's ${who}: `;
   // Bounds on what one answer may create: a confused agent cannot flood the backlog.
   let opened = 0;
   for (const action of actions.slice(0, 20)) {
@@ -87,29 +90,29 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         const labels = [LABELS.ready, ...(issues.get(action.split)?.labels.filter((label) => /^prio:\d+$/.test(label)) ?? [])];
         for (const ticket of action.tickets) children.push(await act.open(ticket.title, `${siblingDependencies(ticket.body, children)}\n\nEpic: #${action.split}`, labels));
         await act.labels(action.split, [LABELS.epic], [LABELS.ready]);
-        await act.comment(action.split, `Split by the manager into ${children.map((n) => `#${n}`).join(", ")}.`);
+        await act.comment(action.split, `${says}split into ${children.map((n) => `#${n}`).join(", ")}.`);
         acted.add(action.split);
         log(`${who}: #${action.split} split into ${children.join(", ")}`);
       } else if ("park" in action && known(action.park) && typeof action.reason === "string") {
         const forChef = who !== "supervisor" ? " for the chef" : "";
         await act.labels(action.park, [forChef ? LABELS.parkedChef : LABELS.parked]);
-        await act.comment(action.park, `Parked${forChef} by the ${who}: ${action.reason}`);
+        await act.comment(action.park, `${says}Parked${forChef}: ${action.reason}`);
         acted.add(action.park);
         log(`${who}: #${action.park} parked${forChef}`);
-      } else if ("unpark" in action && known(action.unpark)) {
+      } else if ("unpark" in action && known(action.unpark) && !held(action.unpark)) {
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]);
         log(`${who}: #${action.unpark} unparked`);
       } else if ("labels" in action && known(action.labels)) {
         const add = (action.add ?? []).filter((label) => !LOCKED(label));
-        const remove = (action.remove ?? []).filter((label) => !LOCKED(label));
+        const remove = (action.remove ?? []).filter((label) => !LOCKED(label) && !(label === LABELS.parkedChef && held(action.labels)));
         await act.labels(action.labels, add, remove);
         log(`${who}: #${action.labels} labels +${add.join(",")} -${remove.join(",")}`);
-      } else if ("close" in action && known(action.close) && typeof action.reason === "string") {
-        await act.close(action.close, `Closed by the kitchen's ${who}: ${action.reason}`);
+      } else if ("close" in action && known(action.close) && !held(action.close) && typeof action.reason === "string") {
+        await act.close(action.close, `${says}Closed: ${action.reason}`);
         acted.add(action.close);
         log(`${who}: #${action.close} closed`);
       } else if ("comment" in action && known(action.comment) && typeof action.body === "string") {
-        await act.comment(action.comment, action.body);
+        await act.comment(action.comment, `${says}${action.body}`);
       } else if ("open" in action && typeof action.open?.title === "string" && opened < 2) {
         opened += 1;
         const n = await act.open(action.open.title, `${action.open.body}\n\nOpened by the kitchen's ${who}.`, (action.open.labels ?? []).filter((label) => !LOCKED(label)));

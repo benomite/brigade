@@ -1,7 +1,8 @@
 // Everything the kitchen reads from and writes to GitHub, through `gh`.
 // The state is read in one paged GraphQL query per turn; the gestures are
-// plain `gh` commands. Only text from trusted authors leaves this module.
+// plain `gh` commands. Only text from trusted authors leaves this module; every text it posts has its markers made inert.
 import { execFile } from "../sans-invite.ts";
+import { inert } from "../chef-approval.ts";
 import type { Checks, Issue, PullRequest } from "./decide.ts";
 
 export type Gh = (args: string[], input?: string) => Promise<string>;
@@ -66,7 +67,7 @@ export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]
     const data = JSON.parse(await gh(args)).data.repository;
     for (const raw of data.issues.nodes as RawIssue[]) {
       const labels = raw.labels.nodes.map((label) => label.name);
-      issues.push({ number: raw.number, title: raw.title, labels, trusted: TRUSTED.has(raw.authorAssociation) || labels.includes(ACCEPTED), split: labels.includes("epic") && (raw.comments?.nodes ?? []).some((one) => /^Split by the manager into /.test(one.body)) ? true : undefined, epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
+      issues.push({ number: raw.number, title: raw.title, labels, trusted: TRUSTED.has(raw.authorAssociation) || labels.includes(ACCEPTED), split: labels.includes("epic") && (raw.comments?.nodes ?? []).some((one) => /^(?:The kitchen's manager: split|Split by the manager) into /.test(one.body)) ? true : undefined, epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
     }
     if (cursor === null) {
       epicBranches = ((data.refs?.nodes ?? []) as Array<{ name: string }>).map((ref) => Number(ref.name)).filter(Number.isInteger);
@@ -120,7 +121,7 @@ export function gestures(gh: Gh, repo: string) {
         await edit();
       });
     },
-    close: (issue: number, body: string, reason = "not planned") => gh(["issue", "close", String(issue), ...r, "--reason", reason, "--comment", body]),
+    close: (issue: number, body: string, reason = "not planned") => gh(["issue", "close", String(issue), ...r, "--reason", reason, "--comment", inert(body)]),
     // A branch from the head of another; one that already exists is left as it is.
     createBranch: async (name: string, from: string) => {
       const sha = (JSON.parse(await gh(["api", `repos/${repo}/git/ref/heads/${from}`])) as { object: { sha: string } }).object.sha;
@@ -129,17 +130,18 @@ export function gestures(gh: Gh, repo: string) {
     // Adds lines at the end of the issue's body.
     appendToBody: async (issue: number, lines: string) => {
       const body = (JSON.parse(await gh(["api", `repos/${repo}/issues/${issue}`])) as { body: string | null }).body ?? "";
-      await gh(["issue", "edit", String(issue), ...r, "--body-file", "-"], `${body.trimEnd()}\n\n${lines}\n`);
+      await gh(["issue", "edit", String(issue), ...r, "--body-file", "-"], `${body.trimEnd()}\n\n${inert(lines)}\n`);
     },
-    comment: (issue: number, body: string) => gh(["issue", "comment", String(issue), ...r, "--body-file", "-"], body),
+    // `marker`: the one marker the kitchen puts on its own line, after the text (its request to the chef).
+    comment: (issue: number, body: string, marker = "") => gh(["issue", "comment", String(issue), ...r, "--body-file", "-"], `${inert(body)}${marker}`),
     open: async (title: string, body: string, labels: string[] = []): Promise<number> => {
-      const url = await gh(["issue", "create", ...r, "--title", title, "--body-file", "-", ...(labels.length ? ["--label", labels.join(",")] : [])], body);
+      const url = await gh(["issue", "create", ...r, "--title", inert(title), "--body-file", "-", ...(labels.length ? ["--label", labels.join(",")] : [])], inert(body));
       return Number(url.trim().split("/").pop());
     },
     // The body holds the cook's report under `Closes #N`; a PR already open gets the new delivery's report (#4563).
     // Returns what it could not do (the description it left or did not reach), "" when the description holds the report.
     openPr: async (issue: number, base: string, title: string, report = ""): Promise<string> => {
-      const text = report.trim();
+      const text = inert(report.trim());
       const body = `Closes #${issue}${text === "" ? "" : `\n\n${text}`}\n`;
       let edited = false;
       await gh(["pr", "create", ...r, "--head", branchOf(issue), "--base", base, "--title", `#${issue} — ${title}`, "--body-file", "-"], body).catch(async (error: Error) => {
@@ -153,8 +155,7 @@ export function gestures(gh: Gh, repo: string) {
       return now?.includes(text) === true ? "" : "the description of the pull request does not contain the report after `gh pr edit`";
     },
     // The PR of a finished epic, from its branch to the base (#4701).
-    openEpicPr: (epic: number, base: string, title: string, body: string) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], body),
-    prFiles: async (pr: number): Promise<string[]> => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "files"])).files as Array<{ path: string }>).map((file) => file.path),
+    openEpicPr: (epic: number, base: string, title: string, body: string) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(body)),
     prBody: async (pr: number): Promise<string> => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "body"])) as { body: string }).body,
     // The last lines of each failing Actions job's failed steps: the cook has no token to read them.
     failedLogs: async (pr: number, max = 5, lines = 40): Promise<Array<{ name: string; log: string }>> => {
@@ -171,7 +172,8 @@ export function gestures(gh: Gh, repo: string) {
       }));
       return entries.filter((entry): entry is { name: string; log: string } => entry !== null).slice(0, max);
     },
-    merge: (pr: number) => gh(["pr", "merge", String(pr), ...r, "--merge", "--delete-branch"]),
+    // The merge names the head it merges: GitHub refuses it if the branch moved since (#4878).
+    merge: (pr: number, head: string) => gh(["pr", "merge", String(pr), ...r, "--merge", "--delete-branch", "--match-head-commit", head]),
     ensureLabels: async (names: string[]) => { for (const name of names) await gh(["label", "create", name, ...r, "--force"]).catch(() => ""); },
   };
 }

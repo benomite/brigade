@@ -194,19 +194,19 @@ describe("le téléphone écrit sur GitHub ce que le desktop y écrit pour le m�
     assert.deepEqual(writtenOnes, [PROJECT], "the phone reads GitHub again, and the card leaves TODO");
   });
 
-  test("répondre à une carte de TODO (merge) : la PR lue sur GitHub, mergée, puis `parked:chef` retiré", async () => {
-    const { recues: received, etat: state } = await twoTimes(
+  test("répondre à une carte de TODO (merge) : la réponse marquée envoyée à la cuisine, puis `parked:chef` retiré — l'app ne merge rien (#4878)", async () => {
+    const { recues: received, etat: state, dit: said } = await twoTimes(
       (client) => answerOnGithub({ depot: REPOSITORY, ticket: 41, chef: CHEFS.get(41), reponse: click(41, 1), client }),
       (actions) => actions.repondreCarte(PROJECT, 41, click(41, 1)),
     );
+    // Ni lecture de la PR, ni merge de GitHub, sur le desktop comme sur le téléphone : la cuisine merge.
     assert.deepEqual(resume(received), [
-      `GET /repos/${REPOSITORY}/pulls/1560`,
       `POST /repos/${REPOSITORY}/issues/41/comments {"body":"<!-- brigade:reponse gesture=merge -->\\nYes, merge PR #1560 as delivered"}`,
-      `PUT /repos/${REPOSITORY}/pulls/1560/merge {"merge_method":"merge"}`,
-      // Mergée, la livraison n'attend plus le chef : `parked:chef` part.
       `DELETE /repos/${REPOSITORY}/issues/41/labels/parked%3Achef`,
     ]);
-    assert.equal(state.pr.merged, true);
+    assert.equal(state.pr.merged, false);
+    assert.deepEqual(said, { repondue: true, dit: "answer sent to the kitchen on #41 (merge): `parked:chef` removed; the kitchen merges the PR if it is still the change you were shown", commentaire: 902 });
+    assert.doesNotMatch((said as { dit: string }).dit, /\bmerged\b/);
   });
 
 });

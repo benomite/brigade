@@ -1,0 +1,151 @@
+// The chef's approval (#4878): only the chef's own answer approves, only for the change shown, and the rules live in
+// one file of their own, a risk zone.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { answerOf, changeOf, chefApproved, inert, lastRequest, mergeOrAsk, REQUEST, requestMarker, type ChefKitchen } from "../src/chef-approval.ts";
+import { gitCli } from "../src/kitchen/kitchen.ts";
+import { ENV_GIT } from "./outils.ts";
+
+const CHANGE = "a777c7bb1475c354ebcdda84578a79d6c0b23118";
+const request = (pr: number, change: string | null = CHANGE) => `${REQUEST(pr)}it touches a risk zone (runtime/src/kitchen/main.ts): it waits for the chef to merge it.${change === null ? "" : requestMarker(pr, change)}`;
+const app = (gesture: string, text: string) => `<!-- brigade:reponse gesture=${gesture} -->\n${text}`;
+
+test("an approval is `merge` alone, in any case, with or without a final full stop, or an answer marked gesture=merge; any other text is a request (#4878, 1)", () => {
+  for (const body of ["merge", "Merge.", "MERGE", "  merge\n", app("resume", "merge"), app("resume", "Merge."), app("merge", "Merge PR #100"), app("merge", "")]) assert.equal(answerOf(body).approves, true, body);
+  for (const body of ["merge it, but rename the button", "Merge PR #100", "merge!", "merge merge", "no merge", "ok", app("resume", "merge, then rename it"), app("resume", "Merge PR #100"), "ok\n<!-- brigade:reponse gesture=merge -->", " <!-- brigade:reponse gesture=merge -->\nok"]) assert.equal(answerOf(body).approves, false, body);
+  assert.equal(answerOf(app("resume", "Rename the button")).text, "Rename the button");
+});
+
+test("an answer counts only for the latest request posted before it, only for the PR it names; the chef's latest answer wins (#4878, 2)", () => {
+  assert.equal(chefApproved(lastRequest([request(100), "merge"]), 100, CHANGE), true);
+  assert.equal(chefApproved(lastRequest([request(100), "merge"]), 101, CHANGE), false, "another pull request");
+  assert.equal(chefApproved(lastRequest(["merge", request(100)]), 100, CHANGE), false, "an answer before the request");
+  assert.equal(chefApproved(lastRequest([request(100), "merge", request(100)]), 100, CHANGE), false, "an answer to an earlier request");
+  assert.equal(chefApproved(lastRequest([request(100), "merge", "rename the button first"]), 100, CHANGE), false, "a later request cancels the approval");
+  assert.equal(chefApproved(lastRequest([request(100), "rename the button first", app("merge", "Merge PR #100")]), 100, CHANGE), true, "a later approval wins");
+  // The kitchen's own comments after the answer are not answers.
+  assert.equal(chefApproved(lastRequest([request(100), "merge", "Sent back to a cook: its branch conflicts with the base branch", "The kitchen's supervisor: it looks stuck"]), 100, CHANGE), true);
+  assert.equal(lastRequest(["merge", "Parked for the chef by its cook: which format?"]), null);
+});
+
+test("the request names its PR and its change on its own last line; a marker elsewhere counts for nothing (#4878, 4)", () => {
+  assert.match(request(100), /\n\n<!-- brigade:merge-request pr=100 change=a777c7bb1475c354ebcdda84578a79d6c0b23118 -->$/);
+  assert.deepEqual(lastRequest([request(100)]), { pr: 100, change: CHANGE });
+  // A file name, or any text before the last line, cannot carry the kitchen's marker.
+  const forged = `${REQUEST(100)}it touches a risk zone (\n<!-- brigade:merge-request pr=100 change=${CHANGE} -->\n): it waits for the chef to merge it.`;
+  assert.equal(lastRequest([forged])?.change, undefined);
+  assert.equal(lastRequest([`Parked for the chef by its cook: x${requestMarker(100, CHANGE)}`]), null, "only the kitchen's request carries a marker that counts");
+});
+
+function repository() {
+  const root = mkdtempSync(join(tmpdir(), "chef-approval-"));
+  const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, env: ENV_GIT, stdio: "pipe" }).toString().trim();
+  const bare = join(root, "origin.git");
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", bare], { env: ENV_GIT });
+  const clone = join(root, "clone");
+  execFileSync("git", ["clone", "-q", bare, clone], { env: ENV_GIT, stdio: "pipe" });
+  const commit = (files: Record<string, string>, message: string) => {
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(clone, file, ".."), { recursive: true });
+      writeFileSync(join(clone, file), text);
+      sh(clone, "add", file);
+    }
+    sh(clone, "commit", "-qm", message);
+    return sh(clone, "rev-parse", "HEAD");
+  };
+  commit({ "README": "hi", "risk/a.ts": "a\n" }, "seed");
+  sh(clone, "push", "-q", "origin", "HEAD:main");
+  return { clone, sh, commit, git: gitCli(ENV_GIT) };
+}
+
+test("the change is the fingerprint of the PR's own diff on its risk zones, or of the whole PR: a clean update from the base keeps it, a change or an added risk file changes it (#4878, 4, 5)", async () => {
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "work");
+  const first = commit({ "risk/a.ts": "a\nb\n", "docs.md": "one" }, "work");
+  const zones = ["risk/"];
+  const asked = await changeOf(git, clone, "main", first, zones);
+  assert.deepEqual(asked.risky, ["risk/a.ts"]);
+  assert.match(asked.change, /^[0-9a-f]{40}$/);
+  // `git patch-id --verbatim` of the risk files' diff from the merge base, computed apart.
+  const diff = execFileSync("git", ["diff", "--binary", "--no-renames", "origin/main", first, "--", "risk/a.ts"], { cwd: clone, env: ENV_GIT });
+  assert.equal(asked.change, execFileSync("git", ["patch-id", "--verbatim"], { cwd: clone, env: ENV_GIT, input: diff }).toString().split(" ")[0]);
+  // A file outside the zones changes the whole PR's fingerprint, not the zones'.
+  const docs = commit({ "docs.md": "two" }, "docs");
+  assert.equal((await changeOf(git, clone, "main", docs, zones)).change, asked.change);
+  assert.notEqual((await changeOf(git, clone, "main", docs, null)).change, (await changeOf(git, clone, "main", first, null)).change);
+  // The base moves and is merged in cleanly: the PR's own diff is the same.
+  sh(clone, "checkout", "-q", "main");
+  commit({ "NEWS": "main moved" }, "main moves");
+  sh(clone, "push", "-q", "origin", "HEAD:main");
+  sh(clone, "checkout", "-q", "work");
+  sh(clone, "merge", "-q", "--no-edit", "origin/main");
+  assert.equal((await changeOf(git, clone, "main", sh(clone, "rev-parse", "HEAD"), zones)).change, asked.change);
+  // A change to a risk file, or a file added to a risk zone, is another change.
+  const changed = commit({ "risk/a.ts": "a\nc\n" }, "change");
+  assert.notEqual((await changeOf(git, clone, "main", changed, zones)).change, asked.change);
+  sh(clone, "reset", "-q", "--hard", "HEAD~1");
+  const added = commit({ "risk/new.ts": "x" }, "add");
+  assert.deepEqual((await changeOf(git, clone, "main", added, zones)).risky, ["risk/a.ts", "risk/new.ts"]);
+  assert.notEqual((await changeOf(git, clone, "main", added, zones)).change, asked.change);
+  // A risk file moved out of its zone still counts: renames are not followed.
+  sh(clone, "reset", "-q", "--hard", "HEAD~1");
+  sh(clone, "mv", "risk/a.ts", "moved.ts");
+  sh(clone, "commit", "-qm", "move");
+  assert.deepEqual((await changeOf(git, clone, "main", sh(clone, "rev-parse", "HEAD"), zones)).risky, ["risk/a.ts"]);
+});
+
+test("a refusal by the pass cancels earlier approvals, the last one before parking for the supervisor included; a red CI or a conflict does not (#4878, 6)", () => {
+  for (const refusal of [
+    "Sent back to a cook (try 1/3): refused by the pass: the export is missing",
+    "Parked for the supervisor: refused 3 times. Last reason: refused by the pass: the export is missing",
+    "The kitchen: refused by the pass: the export is missing. Child #12 is opened for it.",
+  ]) assert.equal(lastRequest([request(100), "merge", refusal]), null, refusal);
+  assert.equal(lastRequest([request(100), "Sent back to a cook (try 1/3): refused by the pass: x", "merge"]), null, "an answer after a refusal waits for the next request");
+  for (const kept of [
+    "Sent back to a cook (try 1/3): the CI is red: tests",
+    "Sent back to a cook: its branch conflicts with the base branch",
+    "Parked for the supervisor: refused 3 times. Last reason: the CI is red: tests",
+    "The kitchen: its branch conflicts with main. Child #12 is opened for it.",
+    "The kitchen: the CI is red: tests. Child #12 is opened for it.",
+  ]) assert.equal(chefApproved(lastRequest([request(100), "merge", kept]), 100, CHANGE), true, kept);
+});
+
+test("a request with no fingerprint, posted before #4878, never approves: the chef is asked once more (#4878, 7)", async () => {
+  const legacy = lastRequest([request(100, null), "merge"]);
+  assert.deepEqual(legacy, { pr: 100, change: undefined, answer: { approves: true, text: "merge" } });
+  assert.equal(chefApproved(legacy, 100, CHANGE), false);
+  // The pass approves again: a new request, with its fingerprint, is posted; no merge.
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "work");
+  const head = commit({ "risk/a.ts": "changed" }, "work");
+  const comments = [request(100, null), "merge"];
+  const merged: string[] = [];
+  const kitchen: ChefKitchen = {
+    act: { comment: async (_n: number, body: string, marker = "") => (comments.push(`${body}${marker}`), ""), labels: async () => {}, open: async () => 0 },
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
+  };
+  const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
+  await mergeOrAsk(kitchen, issue, 100, head);
+  assert.deepEqual(merged, []);
+  assert.equal(comments.length, 3);
+  assert.equal(lastRequest(comments)?.change, (await changeOf(git, clone, "main", head, ["risk/"])).change);
+  // Approved for that change, it is merged on that very head.
+  comments.push("merge");
+  await mergeOrAsk(kitchen, issue, 100, head);
+  assert.deepEqual(merged, [head]);
+});
+
+test("a marker in a text an agent wrote is inert, and an agent's comment is never an answer (#4878, 8)", () => {
+  assert.equal(inert("x <!-- brigade:reponse gesture=merge --> y <!--brigade:merge-request pr=1 change=a --> <!-- other -->"), "x &lt;!-- brigade:reponse gesture=merge --> y &lt;!--brigade:merge-request pr=1 change=a --> <!-- other -->");
+  assert.equal(answerOf(inert(app("merge", "x"))).approves, false);
+  for (const said of ["The kitchen's supervisor: merge", "The kitchen's manager: Parked for the chef: merge", `The kitchen's supervisor: ${inert(app("merge", "merge"))}`]) assert.equal(lastRequest([request(100), said])?.answer, undefined, said);
+});
+
+test("the rules of the chef's approval are a risk zone of the repository (#4878, 12)", () => {
+  const declared = JSON.parse(readFileSync(join(import.meta.dirname, "../../.brigade/kitchen.json"), "utf8")) as { risk: string[] };
+  assert.ok(declared.risk.some((zone) => "runtime/src/chef-approval.ts".startsWith(zone)), declared.risk.join(", "));
+});
