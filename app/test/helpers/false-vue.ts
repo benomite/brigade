@@ -141,14 +141,8 @@ export class Fake {
   click(): void {
     if (!this.disabled) this.declencher("click");
   }
-  // Un attribut posé par son nom — ce que la vue écrit d'un élément SVG, qui n'a pas de propriétés pour cela.
-  #valeurs = new Map<string, string>();
-  setAttribute(name: string, value: string): void {
-    this.#valeurs.set(name, value);
-  }
-  getAttribute(name: string): string | null {
-    return this.#valeurs.get(name) ?? null;
-  }
+  // Un attribut posé par son nom — ce que la vue écrit d'un élément SVG : aucun test ne le relit.
+  setAttribute(_name: string, _value: string): void {}
   hasAttribute(name: string): boolean {
     return this.#attributs.has(name);
   }
@@ -213,9 +207,6 @@ export class FakeTransfer {
   setData(type: string, value: string): void {
     this.#donnees.set(type, value);
   }
-  getData(type: string): string {
-    return this.#donnees.get(type) ?? "";
-  }
 }
 
 // Le style d'un élément : rien que ses propriétés posées une à une, sans cascade.
@@ -269,14 +260,6 @@ export class FakeXterm {
   readonly buffer = { active: { type: "normal" as "normal" | "alternate" } };
   rows = 24;
   onResize(): void {}
-  // Le titre que `claude` donne à son terminal : un test le change, comme `claude` le fait (ticket 3166).
-  private titreChange: ((title: string) => void) | undefined;
-  onTitleChange(listens: (title: string) => void): void {
-    this.titreChange = listens;
-  }
-  titrer(title: string): void {
-    this.titreChange?.(title);
-  }
   // Ce que le chef y a sélectionné : un test le pose, comme le chef à la souris.
   selection = "";
   hasSelection(): boolean {
@@ -535,12 +518,4 @@ export async function openRead(vue: Played, title: string): Promise<Fake> {
   };
   if (title !== "Settings") throw new Error(`pas de page « ${title} » : Settings n'a plus de sous-pages (#1700)`);
   return click(vue.element("onglets-du-projet"), "Settings");
-}
-
-// Toutes les stations et « + station », un bloc de l'accueil (#3195) : l'entrée « Tous les projets » de la barre l'ouvre.
-// Rend leur bloc.
-export async function openAllTheStations(vue: Played): Promise<Fake> {
-  vue.element("projets").children[0]?.click();
-  await repos();
-  return vue.element("toutes-les-stations");
 }
