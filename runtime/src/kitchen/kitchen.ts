@@ -14,6 +14,7 @@ import { masquerIdentifiants } from "../identifiants.ts";
 import { masqueDesSecrets } from "../masque.ts";
 import { removeWorktreesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
+import { keptDeliveries } from "../kept-deliveries.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
 export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args, input) =>
@@ -41,7 +42,6 @@ const calibrationOf = (labels: readonly string[], fallback: { model: string; eff
 const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
 const NO_CI_GRACE_MS = 10 * 60_000, NO_CI_TITLE = "Pull requests have no CI: their deliveries wait";
 const NO_CI_BODY = "The kitchen's pull requests on this project have no check: it can tell no good delivery from a bad one, so it neither reviews nor merges them, and they wait.\n\nFix: a workflow on `pull_request` that plays the project's tests, with `permissions: contents: read` and no secret. This is the chef's decision: it can cost money on a private repository, and it runs the cooks' code.";
-const MIN_REPORT = 40; // under this many characters, a cook's last message is not a report
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
@@ -75,6 +75,7 @@ export function openKitchen(options: KitchenOptions) {
     log(`#${issue.number} sent back — ${reason}`);
   }
 
+  const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false) });
   // A child goes to its epic's branch once it exists; an older epic without one still goes to the base.
   let epicBranches: number[] = [];
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
@@ -131,21 +132,7 @@ export function openKitchen(options: KitchenOptions) {
       return log(`#${issue.number} already done, its proof is in review`);
     }
     if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
-    try {
-      await git(wt, ["push", "--quiet", "--force-with-lease", "origin", `HEAD:refs/heads/${branchOf(issue.number)}`]);
-      const report = mask(run.result).trim();
-      const unreached = await act.openPr(issue.number, baseFor(issue), issue.title, report.length < MIN_REPORT ? "" : report);
-      // A report that does not reach the description is said on the ticket, never left as a silent `Closes #N`.
-      const lost = report.length < MIN_REPORT ? `delivered without a report (${report.length} characters): the PR description stays as it is` : unreached;
-      if (lost !== "") {
-        log(`#${issue.number} ${lost}`);
-        await act.comment(issue.number, `The kitchen: ${lost}.`).catch(() => "");
-      }
-      await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);
-      log(`#${issue.number} delivered`);
-    } catch (error) {
-      await sendBack(issue, `its delivery could not be pushed: ${(error as Error).message}`, false);
-    }
+    await kept.deliver(issue, wt, baseFor(issue), mask(run.result).trim());
   }
 
   async function onPassEnd(run: Finished, issue: Issue | undefined, pr: PullRequest | undefined) {
@@ -270,6 +257,9 @@ export function openKitchen(options: KitchenOptions) {
       }
       state = await readState(gh, repo);
     }
+    // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
+    const publishing = kept.waiting();
+    await kept.retry(new Map(state.issues.map((issue) => [issue.number, issue])));
     await warnNoCi(state);
     logWaiting(state.issues);
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
@@ -283,6 +273,7 @@ export function openKitchen(options: KitchenOptions) {
         passes: running.filter((run) => run.kind === "pass").map((run) => run.issue as number),
         manager: running.some((run) => run.kind === "manager"),
         supervisor: running.some((run) => run.kind === "supervisor"),
+        publishing,
       },
       now: now(),
       lastSupervisor: lastSupervisor(),
