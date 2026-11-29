@@ -491,7 +491,8 @@ test("a pass that ends while the CI's workflow still runs does not merge: the PR
     log: (line) => lines.push(line),
   });
   await until(() => existsSync(ended), kitchen.turn);
-  await kitchen.turn();
+  // The file is touched before the process exits (on Windows the kitchen can still see it running): wait until the kitchen has judged that pass, still under a running workflow.
+  await until(() => !existsSync(join(root, "state", "runs", `pass-${issue}`)), kitchen.turn);
   assert.equal(fake.issues.get(issue)?.closed, false, lines.join("\n"));
   assert.equal(passes, 1);
   assert.ok(fake.issues.get(issue)?.labels.includes("in-pass"));
