@@ -52,6 +52,11 @@ computer shows one line while that kitchen runs: `This computer's kitchen runs 1
 be replaced: <cause>`. The app does not retry in a loop: it tries once more at the next opening, then stops trying until the
 app is updated (a new version starts again at one try); a replacement that succeeds clears the note.
 
+On Linux and Windows the same holds for the host: the app keeps the command line of the old host before it stops it, and when the
+replacement fails afterwards it launches that host again, detached, from that command line, if its binary, its script and its
+working directory (not judged on Windows, which does not say it) still exist and no other host holds the station. If those files
+are gone, nothing is launched and the cause says so (`the files of the old host are gone: it is not started again`).
+
 ## Where your projects are
 
 One file, outside any repository: `~/.config/brigade/app.json` (`BRIGADE_APP_CONFIG` moves it). Per project: a name, a
