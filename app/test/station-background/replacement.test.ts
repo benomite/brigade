@@ -2,14 +2,14 @@
 // paquet d'app, et un faux launchd qui lance, arrête et décrit l'agent `brigade.station` comme le vrai.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { jusqua, repertoireTemporaire } from "../../../runtime/test/outils.ts";
 import { holdingOfTheStation } from "../../src/workstation/station.ts";
 import { HOST, readStateOfBackground } from "../../src/station-background/background.ts";
 import { LABEL, type System } from "../../src/station-background/registration.ts";
-import { FAILURE, LOCK, judgeTheHost, lineOfTheOlderKitchen, readTheFailure, lookAtTheProcess, openTheStation, replaceTheOldHost, underTheLock } from "../../src/station-background/replacement.ts";
+import { FAILURE, LOCK, holderOf, judgeTheHost, lineOfTheOlderKitchen, readTheFailure, lookAtTheProcess, openTheStation, replaceTheOldHost, underTheLock } from "../../src/station-background/replacement.ts";
 import { CACHE_OF_COMPILATION } from "../helpers/cache-of-compilation.ts";
 
 const LINUX: string | false = process.platform === "linux" ? false : "reads /proc";
@@ -168,14 +168,14 @@ async function assertRunsFrom(c: ReturnType<typeof oneComputer>, b: { app: strin
   assert.ok(!alive(old), "the old host is gone");
   const hostSeen = lookAtTheHost(host);
   assert.ok(hostSeen.script?.startsWith(b.app) && existsSync(hostSeen.script), `the host runs from the installed app (${hostSeen.script})`);
-  assert.ok(hostSeen.cwd !== undefined && existsSync(hostSeen.cwd), "its working directory exists");
+  assert.ok(typeof hostSeen.cwd === "string" && existsSync(hostSeen.cwd), "its working directory exists");
   assert.ok(existsSync(hostSeen.binary ?? "/nowhere"), "its binary exists");
   assert.equal(readStateOfBackground(c.root)?.version, b.version);
   const inService = JSON.parse(readFileSync(join(c.root, "en-service"), "utf8")) as { version: string; pid: number };
   assert.equal(inService.version, b.version);
   const kitchen = lookAtTheHost(inService.pid);
   assert.ok(kitchen.line.includes(b.app), "the kitchen runs from the installed app");
-  assert.ok(kitchen.cwd !== undefined && existsSync(kitchen.cwd));
+  assert.ok(typeof kitchen.cwd === "string" && existsSync(kitchen.cwd));
   return { host, kitchen: inService.pid };
 }
 
@@ -436,4 +436,162 @@ test("a kitchen that a person stopped while it was replaced is not started again
   assert.equal(holdingOfTheStation(c.root), undefined, "the stopped kitchen stays stopped");
   assert.ok(!c.launchd.calls.some((call) => call.startsWith("launchctl bootstrap")), c.launchd.calls.join("\n"));
   assert.equal(processesOf(`${process.execPath} ${old.embedded}`).length, 0, "no old kitchen");
+});
+
+// Sous Linux et Windows, l'hôte n'a pas de gestionnaire de services (#4884) : l'app le lance, détaché, par background.ts. Un
+// ordinateur y est le même, sans faux launchd : `executer` échoue si l'app s'en sert, et `lancer` lance le vrai hôte.
+function oneComputerOfLinux(t: TestContext, platform: NodeJS.Platform = "linux") {
+  const c = oneComputer(t);
+  const used: string[] = [];
+  type Bundle = { host: string; embedded: string };
+  const env = { ...process.env, ...CACHE_OF_COMPILATION };
+  // Le lanceur de l'app (background.ts), qui joue le point d'entrée de l'app installée — ici celui du faux paquet.
+  const launcher = (b: Bundle) => () => void spawn(process.execPath, [b.host, c.root, b.embedded], { detached: true, stdio: "ignore", env }).unref();
+  const machine = (b: Bundle, executer?: System["executer"]): System => ({ ...c.system(b), plateforme: platform, executer: executer ?? (async (command, args) => (used.push([command, ...args].join(" ")), { code: 1, sortie: "no service manager" })) });
+  // Un hôte d'une version d'avant, lancé comme l'app le lançait : détaché, sa cuisine sous lui, son agent sous son relais.
+  const runAsLaunched = async (b: Bundle, entry = b.host) => {
+    const child = spawn(process.execPath, [entry, c.root, b.embedded], { detached: true, stdio: "ignore", cwd: join(c.machine, "cwd"), env });
+    child.unref();
+    await jusqua(() => holdingOfTheStation(c.root) !== undefined && existsSync(join(c.root, "relay.pid")), 10_000);
+    return holdingOfTheStation(c.root) ?? assert.fail("no host");
+  };
+  const open = (b: { host: string; embedded: string; version: string }, over: { attenteMs?: number; plateforme?: NodeJS.Platform } = {}) => openTheStation({ system: { ...machine(b), plateforme: over.plateforme ?? platform }, version: b.version, dire: () => {}, lancer: launcher(b), ...(over.attenteMs === undefined ? {} : { attenteMs: over.attenteMs }) });
+  return { ...c, used, machine2: machine, runAsLaunched, open, launcher };
+}
+
+test("on Linux, a host without this code, run from a removed copy of the app, is stopped by the signal that quits the station and replaced by the host and kitchen of the installed 1.4.0; the agent under its relay is collected", { skip: LINUX }, async (t) => {
+  const c = oneComputerOfLinux(t);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4", OLD_HOST);
+  const oldPid = await c.runAsLaunched(old);
+  const relay = Number(readFileSync(join(c.root, "relay.pid"), "utf8"));
+  rmSync(old.app, { recursive: true });
+  const installed = c.bundle("Brigade.app", "1.4.0");
+  const lines: string[] = [];
+  const registration = await openTheStation({ system: c.machine2(installed), version: "1.4.0", dire: (l) => lines.push(l), lancer: c.launcher(installed) });
+  assert.deepEqual(registration, { par: "aucune" });
+  const { kitchen } = await assertRunsFrom(c, installed, oldPid);
+  assert.match(lines.join("\n"), /is replaced through the app's own launcher — its version is unknown; its script/);
+  assert.deepEqual(c.used, [], "no service manager is run: the host has none on Linux");
+  assert.ok(alive(relay), "the relay survives the replacement");
+  assert.equal(Number(readFileSync(join(c.root, "relay.pid"), "utf8")), relay, "no second relay");
+  writeFileSync(join(c.root, "go"), "");
+  await jusqua(() => existsSync(join(c.root, "collected")), 10_000);
+  assert.equal(readFileSync(join(c.root, "collected"), "utf8"), "1.4.0");
+  assert.ok(alive(kitchen));
+});
+
+test("on Linux, a host that carries this code but runs 1.2.4 in an app updated in place is replaced, and one at the app's version is left running", { skip: LINUX }, async (t) => {
+  const c = oneComputerOfLinux(t);
+  const app = c.bundle("Brigade.app", "1.2.4");
+  const oldPid = await c.runAsLaunched(app);
+  await jusqua(() => readStateOfBackground(c.root)?.version === "1.2.4", 10_000);
+  writeFileSync(join(app.app, "runtime", "package.json"), JSON.stringify({ name: "brigade-runtime", version: "1.4.0" }));
+  await c.open({ ...app, version: "1.4.0" });
+  await assertRunsFrom(c, { app: app.app, version: "1.4.0" }, oldPid);
+  const pid = holdingOfTheStation(c.root);
+  await c.open({ ...app, version: "1.4.0" });
+  assert.equal(holdingOfTheStation(c.root), pid, "the up-to-date host keeps its pid");
+  assert.ok(alive(pid));
+});
+
+test("on Linux, a process that holds the station but is not its host is never stopped, nor is anything launched", { skip: LINUX }, async (t) => {
+  const c = oneComputerOfLinux(t);
+  const app = c.bundle("Brigade.app", "1.4.0");
+  const stranger = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", c.root], { stdio: "ignore" });
+  t.after(() => stranger.kill("SIGKILL"));
+  writeFileSync(join(c.root, "app.pid"), `${stranger.pid}\n`);
+  const lines: string[] = [];
+  let launched = 0;
+  await replaceTheOldHost({ system: c.machine2(app), version: "1.5.0", dire: (l) => lines.push(l), lancer: () => void launched++ });
+  assert.ok(alive(stranger.pid));
+  assert.equal(launched, 0);
+  assert.match(lines.join("\n"), /left alone — process \d+ does not run the host of/);
+});
+
+test("on Linux, a kitchen that a person stopped stays stopped: with no host running, the replacement launches nothing", { skip: LINUX }, async (t) => {
+  const c = oneComputerOfLinux(t);
+  const app = c.bundle("Brigade.app", "1.4.0");
+  const host = await c.runAsLaunched(app);
+  // « Quit the station » : SIGTERM à l'hôte, qui arrête sa cuisine.
+  process.kill(host, "SIGTERM");
+  await jusqua(() => !alive(host) && holdingOfTheStation(c.root) === undefined, 10_000);
+  let launched = 0;
+  assert.equal(await replaceTheOldHost({ system: c.machine2(app), version: "1.5.0", dire: () => {}, lancer: () => void launched++ }), undefined);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.equal(launched, 0);
+  assert.equal(holdingOfTheStation(c.root), undefined);
+  assert.equal(processesOf(`${process.execPath} ${app.embedded}`).length, 0, "no kitchen");
+});
+
+test("on Linux, two apps opened at once replace the host once: one host and one kitchen", { skip: LINUX }, async (t) => {
+  const c = oneComputerOfLinux(t);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4", OLD_HOST);
+  const oldPid = await c.runAsLaunched(old);
+  rmSync(old.app, { recursive: true });
+  const installed = c.bundle("Brigade.app", "1.4.0");
+  await Promise.all([c.open(installed), c.open(installed)]);
+  await assertRunsFrom(c, installed, oldPid);
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  assert.equal(processesOf(`${installed.app}/app/src/station-background/host.ts`).length, 1, "one host");
+  assert.equal(processesOf(`${process.execPath} ${installed.embedded}`).length, 1, "one kitchen");
+  assert.ok(!existsSync(join(c.root, LOCK)), "the lock is released");
+});
+
+test("on Windows, the old host and its kitchen are stopped by taskkill, the relay is not touched, and the app's launcher starts the installed host", { skip: LINUX }, async (t) => {
+  const c = oneComputerOfLinux(t, "win32");
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4", OLD_HOST);
+  const oldPid = await c.runAsLaunched(old);
+  const relay = Number(readFileSync(join(c.root, "relay.pid"), "utf8"));
+  const oldKitchen = (JSON.parse(readFileSync(join(c.root, "en-service"), "utf8")) as { pid: number }).pid;
+  rmSync(old.app, { recursive: true });
+  const installed = c.bundle("Brigade.app", "1.4.0");
+  const calls: string[] = [];
+  // Windows n'a ni /proc ni signal : le faux `powershell.exe` dit le parent d'un process, le faux `taskkill` le tue.
+  const executer: System["executer"] = async (command, args) => {
+    calls.push([command, ...args].join(" "));
+    const pid = Number(/ProcessId=(\d+)|\/PID (\d+)/.exec(args.join(" "))?.slice(1).find(Boolean));
+    if (command === "powershell.exe") return { code: 0, sortie: `${/\) \S+ (\d+)/.exec(readFileSync(`/proc/${pid}/stat`, "utf8"))?.[1]}\r\n` };
+    if (command === "taskkill") return process.kill(Number(args[1]), "SIGKILL") === true ? { code: 0, sortie: "" } : { code: 1, sortie: "" };
+    return { code: 1, sortie: "unexpected" };
+  };
+  const vu = (pid: number) => {
+    const seen = lookAtTheProcess(pid);
+    return seen === undefined ? undefined : { ...seen, cwd: null };
+  };
+  const why = await replaceTheOldHost({ system: c.machine2(installed, executer), version: "1.4.0", dire: () => {}, lancer: c.launcher(installed), vu });
+  assert.equal(why, undefined);
+  await assertRunsFrom(c, installed, oldPid);
+  assert.ok(calls.some((call) => call === `taskkill /PID ${oldPid} /F`) && calls.some((call) => call === `taskkill /PID ${oldKitchen} /F`), calls.join("\n"));
+  assert.ok(!alive(oldKitchen), "the old kitchen is stopped");
+  assert.ok(alive(relay), "the relay survives");
+});
+
+test("on a platform without a host (a phone), nothing is looked at, stopped or launched, even for a stale process on the station mark", { skip: LINUX }, async (t) => {
+  const c = oneComputerOfLinux(t, "android" as NodeJS.Platform);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4", OLD_HOST);
+  const oldPid = await c.runAsLaunched(old);
+  const app = c.bundle("Brigade.app", "1.4.0");
+  let launched = 0;
+  assert.equal(await replaceTheOldHost({ system: c.machine2(app), version: "9.0.0", dire: () => assert.fail("it says nothing"), lancer: () => void launched++ }), undefined);
+  assert.equal(launched, 0);
+  assert.ok(alive(oldPid));
+  assert.deepEqual(c.used, []);
+});
+
+test("on Linux, the station mark holds a process only when it names it and the process is the user's own", { skip: LINUX }, async (t) => {
+  const c = oneComputerOfLinux(t);
+  const app = c.bundle("Brigade.app", "1.4.0");
+  const s = c.machine2(app);
+  const mine = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+  t.after(() => mine.kill("SIGKILL"));
+  writeFileSync(join(c.root, "app.pid"), `${mine.pid}\n`);
+  assert.equal((await holderOf(s, mine.pid as number)).pid, mine.pid);
+  // La marque en nomme un autre : ce process n'est pas tenu.
+  writeFileSync(join(c.root, "app.pid"), `${process.pid}\n`);
+  assert.equal((await holderOf(s, mine.pid as number)).pid, undefined);
+  // Le process 1 n'est pas à l'utilisateur de l'app (sauf si le test tourne sous le même utilisateur) : même nommé par la marque, il n'est pas tenu.
+  if (statSync("/proc/1").uid !== process.getuid?.()) {
+    writeFileSync(join(c.root, "app.pid"), "1\n");
+    assert.equal((await holderOf(s, 1)).pid, undefined);
+  }
 });
