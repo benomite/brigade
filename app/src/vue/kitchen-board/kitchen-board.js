@@ -101,6 +101,14 @@ function boardCard(doc, card, column, gestures, epics) {
       said.push(held);
     }
   }
+  if (card.waitsFor !== undefined && card.waitsFor.length > 0) {
+    // What the kitchen holds this card back for (#4837): the open tickets it waits for, each a link to its issue.
+    const waits = block(doc, "span", "waits for ");
+    waits.dataset.attente = "";
+    waits.title = "the kitchen holds this card back until these tickets close";
+    for (const [rank, n] of card.waitsFor.entries()) waits.append(...(rank === 0 ? [] : [block(doc, "span", ", ")]), link(doc, `#${n}`, `open issue #${n} on GitHub`, () => gestures.openIssue(n)));
+    said.push(waits);
+  }
   if (column === "parked") said.push(block(doc, "span", card.forTheChef === true ? "parked for the chef" : "parked"));
   if (card.tries > 0) {
     const tries = block(doc, "span", `try ${card.tries}/${TRIES_MAX}`);
@@ -181,6 +189,27 @@ function mark(grid, lines, current) {
   }
 }
 
+// What an epic's line says after its progress (ticket 4835). The counters add up with `done` to the total and a zero is not
+// shown; when no child is ready, cooking or in the pass, it says what the children left wait for instead.
+/** @param {BoardEpic} epic */
+export function epicCounts(epic) {
+  if (epic.children === 0) return epic.forTheChef || epic.isParked ? "parked" : "not split yet";
+  const left = [...epic.left].sort((a, b) => a.ticket - b.ticket);
+  if (epic.ready + epic.cooking + epic.pass === 0 && left.length > 0) {
+    if (left.length <= 2) {
+      const reasons = { human: "needs a human", depends: "waits for", parked: "is parked", idle: "waits its turn" };
+      return `${left.length} left: ${left.map(({ ticket, why, on }) => `#${ticket} ${reasons[why]}${why === "depends" ? ` #${on}` : ""}`).join(", ")}`;
+    }
+    const per = (/** @type {string} */ why) => left.filter((one) => one.why === why).length;
+    /** @type {[number, string][]} */
+    const parts = [[per("human"), "need a human"], [per("depends"), "wait for another ticket"], [per("parked"), "parked"], [per("idle"), "wait their turn"]];
+    return `${left.length} left: ${parts.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`).join(", ")}`;
+  }
+  /** @type {[number, string][]} */
+  const parts = [[epic.backlog, "in the backlog"], [epic.ready, "ready"], [epic.cooking, "cooking"], [epic.pass, "in the pass"], [epic.parked, "parked"]];
+  return parts.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`).join(" · ");
+}
+
 // Above the columns, one compact line per open epic: its title, `done/total`, how many are ready, cooking, in the pass and
 // parked, whether its pull request is open (and its "What changes for the user"), and its TODO card when it waits for the
 // chef. A click on the line highlights the epic's cards in `grid`, a second one clears it; `highlight` keeps it across redraws.
@@ -205,12 +234,17 @@ export function epicLines(doc, board, grid, gestures, highlight) {
         mark(grid, lines, highlight.current);
       });
       name.className = "epopee-titre";
-      const progress = block(doc, "span", `${epic.done}/${epic.children}`);
-      progress.className = "epopee-avance mono";
-      progress.title = `${epic.done} of ${epic.children} children done`;
-      const counts = block(doc, "span", `${epic.ready} ready · ${epic.cooking} cooking · ${epic.pass} in the pass · ${epic.parked} parked`);
+      line.append(block(doc, "span", `#${epic.number}`), name);
+      // With no child there is no progress to show: no `0/0`, the line says why (ticket 4835).
+      if (epic.children > 0) {
+        const progress = block(doc, "span", `${epic.done}/${epic.children}`);
+        progress.className = "epopee-avance mono";
+        progress.title = `${epic.done} of ${epic.children} children done`;
+        line.append(progress);
+      }
+      const counts = block(doc, "span", epicCounts(epic));
       counts.className = "epopee-comptes";
-      line.append(block(doc, "span", `#${epic.number}`), name, progress, counts);
+      line.append(counts);
       if (epic.pr !== null) {
         const open = block(doc, "span", `PR #${epic.pr.number} open`);
         open.className = "epopee-pr mono";

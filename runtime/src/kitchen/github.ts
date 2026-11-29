@@ -18,14 +18,8 @@ const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 export const ACCEPTED = "accepted";
 export const branchOf = (issue: number) => `cook/${issue}-github`;
 export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];
-// The tickets this one waits for: every #N after a declaration ("depends on", "blocked by", "waits for", "after" opening a line, after a list marker
-// or a sentence), plus GitHub's own "blocked by" links. Code, fenced blocks and quotes only describe: they declare nothing.
-// A ticket that waits is not a question for the chef: it waits on its own.
-const DECLARATION = /(?:^|[.!?]\s+)(?:(?:[-*+]|\d+[.)])\s+)?(?:depends on|blocked by|waits for|after)\s+(#\d[^]*)/i;
-export const dependsOn = (body: string): number[] =>
-  body.replace(/^\s*(```|~~~)[^]*?(^\s*\1|(?![^]))/gm, "").replace(/`[^`\n]*`/g, "").split("\n").filter((line) => !/^\s*>/.test(line)).flatMap((line) =>
-    [...(DECLARATION.exec(line)?.[1] ?? "").matchAll(/#(\d+)/g)].map((match) => Number(match[1])));
-
+import { dependenciesOf, dependsOn } from "./dependencies.ts";
+export { dependsOn };
 const QUERY = `query($owner: String!, $name: String!, $cursor: String) {
   repository(owner: $owner, name: $name) {
     issues(states: OPEN, first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: ASC}) {
@@ -72,7 +66,7 @@ export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]
     const data = JSON.parse(await gh(args)).data.repository;
     for (const raw of data.issues.nodes as RawIssue[]) {
       const labels = raw.labels.nodes.map((label) => label.name);
-      issues.push({ number: raw.number, title: raw.title, labels, trusted: TRUSTED.has(raw.authorAssociation) || labels.includes(ACCEPTED), split: labels.includes("epic") && (raw.comments?.nodes ?? []).some((one) => /^Split by the manager into /.test(one.body)) ? true : undefined, epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, dependsOn: [...new Set([...dependsOn(raw.body), ...(raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)])] });
+      issues.push({ number: raw.number, title: raw.title, labels, trusted: TRUSTED.has(raw.authorAssociation) || labels.includes(ACCEPTED), split: labels.includes("epic") && (raw.comments?.nodes ?? []).some((one) => /^Split by the manager into /.test(one.body)) ? true : undefined, epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
     }
     if (cursor === null) {
       epicBranches = ((data.refs?.nodes ?? []) as Array<{ name: string }>).map((ref) => Number(ref.name)).filter(Number.isInteger);
