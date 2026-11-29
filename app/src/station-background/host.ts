@@ -100,8 +100,10 @@ station = holdProcessOfStation({
   avantLancement: async () => {
     // Le `node` de l'app qu'une mise à jour a retiré ou renommé (#4400) : chaque lancement échouerait en ENOENT. L'hôte
     // s'en va avec un code d'échec, launchd le relance depuis le plist que l'app a réécrit.
-    if (!existsSync(process.execPath)) {
-      tell(`brigade: the background station stops — its node binary ${process.execPath} no longer exists (the app was updated); launchd restarts it from its current definition`);
+    // Le runtime de l'app retiré aussi (#4882) : la station y démarrerait sans dossier où travailler.
+    const gone = [process.execPath, runtime].find((path) => !existsSync(path));
+    if (gone !== undefined) {
+      tell(`brigade: the background station stops — its ${gone === process.execPath ? "node binary" : "runtime"} ${gone} no longer exists (the app was updated); launchd restarts it from its current definition`);
       process.exit(1);
     }
     await putBackTheProjects({ racine: root, dire: tell });

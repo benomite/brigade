@@ -11,6 +11,7 @@ import { lirePortes } from "../station/portes.ts";
 import { ghCli } from "./github.ts";
 import { launcherOf } from "../bac-a-sable/kitchen-launch.ts";
 import { gitCli, openKitchen } from "./kitchen.ts";
+import { footingGuard } from "../restart-check.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "./projects.ts";
 
 masquerLaConsole();
@@ -22,11 +23,13 @@ if (!root) {
 const TURN_MS = Number(process.env.BRIGADE_KITCHEN_TURN_SECONDS || 60) * 1000;
 const claudeBin = process.env.BRIGADE_CLAUDE_BIN || "claude";
 
+// Before any git, gh or agent launch: a vanished working directory or binary restarts the kitchen (#4882).
+const footing = footingGuard((line) => console.log(`${new Date().toISOString()} kitchen: ${line}`));
 const log = (project: string) => (line: string) => console.log(`${new Date().toISOString()} ${project}: ${line}`);
 // The project's kitchen, or why it launches no agent.
 function kitchenOf(project: KitchenProject) {
   const state = join(root as string, "kitchen", project.name);
-  const git = gitCli(process.env);
+  const git = footing.guarded(gitCli(process.env));
   const portsFile = process.env.BRIGADE_STATION_PORTES;
   // Read at each launch: the gate may open the project's port after the kitchen started.
   const portOf = () => (portsFile && existsSync(portsFile) ? (lirePortes(portsFile).projets[project.name] ?? null) : null);
@@ -49,14 +52,14 @@ function kitchenOf(project: KitchenProject) {
       clone: project.clone,
       worktrees: worktreesOf(project),
       state,
-      gh: ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env),
+      gh: footing.guarded(ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env)),
       git,
       places: () => project.places,
       riskPaths: () => risk,
       release: () => release,
       secrets: Object.fromEntries(["GH_TOKEN", "GITHUB_TOKEN"].flatMap((name) => (process.env[name] ? [[name, process.env[name] as string]] : []))),
       log: log(project.name),
-      launch: launcher.launch,
+      launch: footing.guarded(launcher.launch),
     }),
   };
 }
@@ -80,6 +83,7 @@ if (import.meta.main) {
     } catch (error) {
       console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`);
     }
+    footing.check();
     for (const project of projects) {
       try {
         const served = kitchens.get(project.name) ?? kitchenOf(project);
