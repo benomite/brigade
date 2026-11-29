@@ -238,6 +238,15 @@ export function openKitchen(options: KitchenOptions) {
   }
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log);
   let labelled = false;
+  // A ready ticket that waits says so once, and again only when what it waits for changes.
+  let waited = new Map<number, string>();
+  const logWaiting = (issues: readonly Issue[]) => {
+    const open = new Set(issues.map((one) => one.number));
+    const now = new Map<number, string>();
+    for (const one of issues) if (one.labels.includes(LABELS.ready) && !one.labels.includes(LABELS.taken) && one.dependsOn.some((n) => open.has(n))) now.set(one.number, one.dependsOn.filter((n) => open.has(n)).map((n) => `#${n}`).join(", "));
+    for (const [n, on] of now) if (waited.get(n) !== on) log(`#${n} is ready but waits for ${on}`);
+    waited = now;
+  };
   async function turn() {
     await publishAllowlist();
     if (!labelled) {
@@ -272,6 +281,7 @@ export function openKitchen(options: KitchenOptions) {
       state = await readState(gh, repo);
     }
     await warnNoCi(state);
+    logWaiting(state.issues);
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
     await openFinishedEpics(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, log });
     const { running } = listRuns(runs);

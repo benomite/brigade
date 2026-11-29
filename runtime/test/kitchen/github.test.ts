@@ -12,6 +12,14 @@ test("a ticket waits for every ticket its body says it depends on, is blocked by
   assert.deepEqual(dependsOn("Epic: #5\nCloses #9"), []);
 });
 
+test("a phrase that only describes a dependency declares none: inline code, a fenced block, a quote, the middle of a sentence", () => {
+  assert.deepEqual(dependsOn("It reads `Blocked by #12` as a dependency."), []);
+  assert.deepEqual(dependsOn("Example:\n```\nDepends on #12\nAfter #3\n```\nDone."), []);
+  assert.deepEqual(dependsOn("> Depends on #12\n  > After #3"), []);
+  assert.deepEqual(dependsOn("The ticket is blocked by #12 sometimes, and waits for #13, or comes after #14."), []);
+  assert.deepEqual(dependsOn("- Blocked by #5\n1. After #6\nText.\n```\nx\n```\nDepends on #7"), [5, 6, 7]);
+});
+
 test("adding a label the repo does not have creates it and retries; a second failure is thrown", async () => {
   const known = new Set<string>();
   const calls: string[][] = [];

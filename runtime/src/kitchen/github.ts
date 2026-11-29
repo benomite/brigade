@@ -18,13 +18,13 @@ const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 export const ACCEPTED = "accepted";
 export const branchOf = (issue: number) => `cook/${issue}-github`;
 export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];
-// The tickets this one waits for: every #N after "depends on", "blocked by" or "after" on a line of its body,
-// plus GitHub's own "blocked by" links. A ticket that waits is not a question for the chef: it waits on its own.
+// The tickets this one waits for: every #N after a declaration ("depends on", "blocked by", "waits for", "after" opening a line, after a list marker
+// or a sentence), plus GitHub's own "blocked by" links. Code, fenced blocks and quotes only describe: they declare nothing.
+// A ticket that waits is not a question for the chef: it waits on its own.
+const DECLARATION = /(?:^|[.!?]\s+)(?:(?:[-*+]|\d+[.)])\s+)?(?:depends on|blocked by|waits for|after)\s+(#\d[^]*)/i;
 export const dependsOn = (body: string): number[] =>
-  body.split("\n").flatMap((line) => {
-    const at = line.search(/\b(depends on|blocked by|waits for|after)\s+#\d/i);
-    return at < 0 ? [] : [...line.slice(at).matchAll(/#(\d+)/g)].map((match) => Number(match[1]));
-  });
+  body.replace(/^\s*(```|~~~)[^]*?(^\s*\1|(?![^]))/gm, "").replace(/`[^`\n]*`/g, "").split("\n").filter((line) => !/^\s*>/.test(line)).flatMap((line) =>
+    [...(DECLARATION.exec(line)?.[1] ?? "").matchAll(/#(\d+)/g)].map((match) => Number(match[1])));
 
 const QUERY = `query($owner: String!, $name: String!, $cursor: String) {
   repository(owner: $owner, name: $name) {
