@@ -2,7 +2,7 @@
 // rail reading itself (read.ts), against a fake GitHub that answers by path — nothing goes to the network.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardOf, columnOf, kitchenBoardRead, triesOf, type KitchenBoard } from "../../src/board/kitchen-board.ts";
+import { boardOf, columnOf, kitchenBoardRead, readKitchenBoard, triesOf, type KitchenBoard } from "../../src/board/kitchen-board.ts";
 import type { CallGitHub, AnswerGitHub } from "../../src/board/client.ts";
 import type { MemoryOfReads } from "../../src/board/rail-github.ts";
 import { readTheBoardOfRepository, type BoardRead } from "../../src/board/read.ts";
@@ -214,4 +214,80 @@ test("a card back in a column with the same labels reads its timeline again, and
   const back = await read(state.labels, [...state.taken, labeled("in-pass", 5), labeled("taken", 1)]);
   assert.equal(back.timelines, 1, "back to the first labels: read again");
   assert.equal(back.card.durationMs, 1 * HOUR);
+});
+
+// #4826 : the epics. A child says `Epic: #N` in its body; the epic is no card, but an entry of `epics`.
+const child = (number: number, epic: number, labels: string[] = ["fire"]) => issue(number, labels, { body: `Do it.\n\nEpic: #${epic}` });
+const epicIssue = (number: number, labels: string[] = []) => issue(number, ["epic", ...labels]);
+const cardsCount = (board: KitchenBoard) => board.columns.reduce((sum, { cards }) => sum + cards.length, 0);
+
+test("two epics of 3 and 2 children and 2 lone tickets: 7 cards, no epic among them", () => {
+  const issues = [epicIssue(10), epicIssue(20), child(11, 10), child(12, 10, ["fire", "taken"]), child(13, 10, []), child(21, 20, ["fire", "in-pass"]), child(22, 20, ["parked:x"]), issue(30, ["fire"]), issue(31, [])];
+  const board = boardOf({ issues, openPrs: [], closedPrs: [], now: NOW.getTime() });
+  const all = board.columns.flatMap(({ cards }) => cards.map(({ ticket }) => ticket));
+  assert.equal(cardsCount(board), 7);
+  assert.deepEqual([...all].sort((a, b) => a - b), [11, 12, 13, 21, 22, 30, 31]);
+  assert.equal(board.columns.map(({ cards }) => cards.length).reduce((a, b) => a + b, 0), 7);
+  assert.equal(cardOf(board, 11).epic, 10);
+  assert.equal(cardOf(board, 30).epic, undefined);
+  assert.deepEqual(board.epics?.map(({ number, children, ready, cooking, pass, parked }) => [number, children, ready, cooking, pass, parked]), [[10, 3, 1, 1, 0, 0], [20, 2, 0, 0, 1, 1]]);
+});
+
+test("an epic parked for the chef stays a card, and is an entry too", () => {
+  const board = boardOf({ issues: [epicIssue(10, ["parked:chef"])], openPrs: [], closedPrs: [], now: NOW.getTime() });
+  assert.deepEqual(ticketsByColumn(board).parked, [10]);
+  assert.equal(board.epics?.[0]?.forTheChef, true);
+});
+
+test("an epic with 6 children, 4 of them closed, says 4 done out of 6; its open PR is on it", () => {
+  const epicPr = { number: 90, html_url: `https://github.com/${REPOSITORY}/pull/90`, head: { ref: "epic/10" }, base: { ref: "main" }, body: "" };
+  const board = boardOf({ issues: [epicIssue(10), child(11, 10), child(12, 10)], openPrs: [epicPr], closedPrs: [], now: NOW.getTime(), closedChildren: new Map([[10, 4]]) });
+  const epic = board.epics?.[0];
+  assert.equal(epic?.children, 6);
+  assert.equal(epic?.done, 4);
+  assert.deepEqual(epic?.pr, { number: 90, url: epicPr.html_url });
+});
+
+test("a child merged on its epic's branch is in Served, marked not released, even past the day", () => {
+  const merged = { number: 50, title: "#11 — Ticket 11", html_url: `https://github.com/${REPOSITORY}/pull/50`, head: { ref: "cook/11-github" }, base: { ref: "epic/10" }, body: "", merged_at: at(40) };
+  const board = boardOf({ issues: [epicIssue(10), child(11, 10), child(12, 10)], openPrs: [], closedPrs: [merged], now: NOW.getTime() });
+  assert.deepEqual(ticketsByColumn(board).served, [11]);
+  assert.ok(!ticketsByColumn(board).ready?.includes(11));
+  assert.equal(cardOf(board, 11).notReleased, true);
+  assert.equal(cardOf(board, 11).epic, 10);
+  assert.equal(board.epics?.[0]?.done, 1);
+  assert.equal(board.epics?.[0]?.children, 2);
+  assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(board))), { kitchenBoard: board });
+});
+
+test("with no open epic, the board is what it was: no `epics`, no `epic` on a card", () => {
+  const board = boardOf({ issues: OPEN, openPrs: OPEN_PRS, closedPrs: CLOSED_PRS, now: NOW.getTime() });
+  assert.deepEqual(Object.keys(board), ["columns"]);
+  assert.ok(!JSON.stringify(board).includes("epic"));
+  assert.deepEqual(ticketsByColumn(board), { backlog: [1], ready: [2], cooking: [3], pass: [4], parked: [5], served: [6] });
+});
+
+test("the GitHub requests of the epics do not grow with the number of cards", async () => {
+  const counted = async (cards: number) => {
+    const issues = [epicIssue(10), ...Array.from({ length: cards }, (_, i) => child(100 + i, 10))];
+    const paths: string[] = [];
+    const call: CallGitHub = async (path) => {
+      paths.push(path);
+      if (path.startsWith(`/repos/${REPOSITORY}/issues?state=open`)) return ok(issues);
+      if (path.startsWith("/search/issues")) return ok({ items: [{ number: 1, state: "closed", body: "Epic: #10" }] });
+      if (path.startsWith(`/repos/${REPOSITORY}/pulls?`)) return ok([]);
+      return ok([]);
+    };
+    const { board } = await readKitchenBoard({ depot: REPOSITORY, appeler: call, now: NOW.getTime() });
+    assert.equal(board.epics?.[0]?.done, 1);
+    return paths.filter((path) => !/\/timeline/.test(path)).length;
+  };
+  assert.equal(await counted(3), await counted(40));
+});
+
+test("kitchenBoardRead keeps rejecting a malformed epic", () => {
+  const good = boardOf({ issues: [epicIssue(10), child(11, 10)], openPrs: [], closedPrs: [], now: NOW.getTime() });
+  assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(good))), { kitchenBoard: good });
+  assert.deepEqual(kitchenBoardRead({ ...good, epics: [{ ...good.epics![0], done: "4" }] }), {});
+  assert.deepEqual(kitchenBoardRead({ ...good, epics: "x" }), {});
 });
