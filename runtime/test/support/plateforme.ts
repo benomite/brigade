@@ -14,11 +14,6 @@ export function linuxOnly(raison: string, courante: Plateforme = process.platfor
   return seulementSur(["linux"], raison, courante);
 }
 
-// Le test ne se joue que sous macOS.
-export function macOnly(raison: string, courante: Plateforme = process.platform): string | false {
-  return seulementSur(["darwin"], raison, courante);
-}
-
 // Le test ne se joue que sous Windows.
 export function windowsOnly(raison: string, courante: Plateforme = process.platform): string | false {
   return seulementSur(["win32"], raison, courante);

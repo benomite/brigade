@@ -25,7 +25,7 @@ const MAIN = "usr/lib/brigade-station/runtime/src/kitchen/main.ts";
 function machineAvecUnProjet(t: TestContext): Machine {
   const compte = repertoireTemporaire(t);
   const gh = fauxGh(t);
-  gh.issues([]);
+  gh.issues();
   const machine = uneMachine(t, {
     ...ENV_GIT,
     HOME: compte,

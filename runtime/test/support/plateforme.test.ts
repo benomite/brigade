@@ -2,19 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { globSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { linuxOnly, macOnly, posixOnly, seulementSur, windowsOnly } from "./plateforme.ts";
+import { linuxOnly, posixOnly, seulementSur, windowsOnly } from "./plateforme.ts";
 import { compterLesImages, enPlus, environnement, fichiersDeTest, part } from "./windows.ts";
 
 test("a Linux-only test is skipped on win32 and darwin, with its reason", () => {
   assert.equal(linuxOnly("requires POSIX permissions", "linux"), false);
   assert.equal(linuxOnly("requires POSIX permissions", "win32"), "skipped on win32: requires POSIX permissions");
   assert.equal(linuxOnly("needs /proc", "darwin"), "skipped on darwin: needs /proc");
-});
-
-test("a macOS-only test is skipped on linux and win32", () => {
-  assert.equal(macOnly("needs launchd", "darwin"), false);
-  assert.equal(macOnly("needs launchd", "linux"), "skipped on linux: needs launchd");
-  assert.equal(macOnly("needs launchd", "win32"), "skipped on win32: needs launchd");
 });
 
 test("a Windows-only test is skipped on linux and darwin", () => {
