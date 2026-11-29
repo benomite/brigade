@@ -53,7 +53,8 @@ be replaced: <cause>`. The app does not retry in a loop: it tries once more at t
 app is updated (a new version starts again at one try); a replacement that succeeds clears the note.
 
 On Linux and Windows the same holds for the host: the app keeps the command line of the old host before it stops it, and when the
-replacement fails afterwards it launches that host again, detached, from that command line, if its binary, its script and its
+replacement fails afterwards it first stops the new host that holds the station (identified as the old one was, stopped the same
+way), so a new host whose kitchen fails does not keep the station and retry it in a loop, then launches the old host again, detached, from that command line, if its binary, its script and its
 working directory (not judged on Windows, which does not say it) still exist and no other host holds the station. If those files
 are gone, nothing is launched and the cause says so (`the files of the old host are gone: it is not started again`).
 
