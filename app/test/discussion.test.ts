@@ -1,61 +1,20 @@
 // « ask the second » sur la fiche d'une carte (#686, #2167) : `/brigade:ask <ticket> ` écrit dans le second du projet, sans
-// Entrée — contre un second doublé ; la vue, telle qu'elle est, devant un faux document, par la barre de gestes de la fiche.
+// Entrée — contre un second doublé.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, test } from "node:test";
-import { forTheBar } from "../src/bar.ts";
-import { EXAMPLE } from "../src/config.ts";
-import { PALETTE } from "../src/colors.ts";
 import { askAtSecond, noteOfTheQuestion } from "../src/discussion.ts";
-import { putAside } from "../src/awaiting.ts";
-import { holdFacts, type Facts } from "../src/facts.ts";
-import { actionsOfCard } from "../src/card-actions.ts";
-import { EFFORTS, MODELS } from "../src/projects/projects.ts";
-import { HEADINGS } from "../src/tabs.ts";
-import type { Read } from "../src/question.ts";
 import type { Terminal } from "../src/terminals.ts";
-import { cardOfTicket, type Fake, type Played, playTheVue, type Answers, repos } from "./helpers/false-vue.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const PARADE = "parade";
 const PROJECT = { nom: PARADE, dossier: "/tmp/parade" };
 
-// La vue, jouée telle qu'elle est.
 const SECOND: Terminal = { id: 1, projet: PARADE, genre: "second", titre: "second · claude", note: "session neuve", arrete: false };
 // Ce que `inscrire` rend d'une demande écrite : le second la porte, la note la dit.
 const SECOND_WRITTEN: Terminal = { ...SECOND, note: "demande écrite dans le second — appuie sur Entrée pour l'envoyer", demandeEcrite: true };
-const startup = () => ({
-  configuration: forTheBar({ chemin: "/tmp/app.json", projets: [PROJECT] }, () => true),
-  palette: PALETTE,
-  exemple: EXAMPLE,
-  rubriques: HEADINGS,
-  gestes: {},
-  calibrage: { modeles: MODELS, efforts: EFFORTS },
-  });
-const FACTS: Facts = {
-  etat: "ouverte",
-  lu: "2026-10-14T12:00:00.000Z",
-  compteurs: { rail: 3, auTravail: 1, aLaPass: 0, attend: 0, livres24h: 1 },
-  
-  attend: [],
-};
 
-async function open(answers: Answers = {}): Promise<Played> {
-  const vue = await playTheVue({ demarrage: startup, espace: () => [SECOND], gestesDeFiche: (cardItem) => actionsOfCard(cardItem), ...answers });
-  (vue.element("projets").children.at(1) ?? assert.fail("pas d'entrée")).click();
-  await repos();
-  const receivedOne = holdFacts().recevoir({ projet: PARADE, demande: 0, a: FACTS.lu, sorties: [{ commande: "facts", texte: JSON.stringify(FACTS) }] });
-  vue.dire("surFaits", { ...receivedOne, demande: vue.dernier("faits")[0] as number });
-  await repos();
-  return vue;
-}
-const card = (vue: Played) => vue.element("fiche");
-const openCard = async (vue: Played, number: number) => {
-  const slip = cardOfTicket(vue, number) ?? assert.fail(`pas de bon #${number}`);
-  slip.click();
-  await repos();
-};
 // « ask the second » (#686, #2167) : `/brigade:ask <ticket> ` — une espace au bout — écrit dans le second du projet,
 // sans Entrée ; le chef tape sa question à la suite. Rien ne part sur GitHub ni sur la box.
 describe("demander au second depuis la fiche : `/brigade:ask <ticket> ` écrit dans le second, sans Entrée (#2167)", () => {
@@ -108,36 +67,4 @@ describe("demander au second depuis la fiche : `/brigade:ask <ticket> ` écrit d
     assert.match(noteOfTheQuestion(), /without Enter — type your question after it/);
     assert.match(noteOfTheQuestion(true), /keystrokes/);
   });
-});
-
-const actions = (vue: Played): Fake => card(vue).dessous("section").find((pose) => pose.className === "gestes-fiche") ?? assert.fail("pas de gestes sur la fiche");
-const requestAtSecond = (vue: Played): Fake => actions(vue).dessous("button").find((pose) => pose.dataset.geste === "demande") ?? assert.fail("pas de bouton « ask the second »");
-
-describe("la fiche : le bouton « ask the second » de la barre de gestes, et la question d'une carte Await (#686)", () => {
-
-
-  const QUESTION: Read = {
-    a: "2026-10-14T12:30:00.000Z",
-    question: { url: "https://github.com/benomite/brigade/issues/50#issuecomment-1", auteur: "brigade-manager", a: "2026-10-14T12:00:00Z", texte: "Quel format garde-t-on ?\nA) CSV\nB) JSON", resume: "Quel format garde-t-on ?", choix: [{ lettre: "A", texte: "CSV" }, { lettre: "B", texte: "JSON" }], depuis: [] },
-  };
-  const openAwait = async (readQuestion: Read) => {
-    const facts = { ...FACTS, attend: [{ ticket: 50, titre: "Le format de l'export", url: "https://github.com/benomite/brigade/issues/50" }] };
-    const vue = await playTheVue({ demarrage: startup, espace: () => [SECOND], gestesDeFiche: (cardItem) => actionsOfCard(cardItem) });
-    (vue.element("projets").children.at(1) ?? assert.fail("pas d'entrée")).click();
-    await repos();
-    const heldOnes = holdFacts();
-    const receivedOne = heldOnes.recevoir({ projet: PARADE, demande: 0, a: facts.lu, sorties: [{ commande: "facts", texte: JSON.stringify(facts) }] });
-    vue.dire("surFaits", { ...receivedOne, demande: vue.dernier("faits")[0] as number });
-    await repos();
-    // Le bloc `attend` de `status` : c'est lui qui dit qu'une carte t'attend.
-    const status = ["projet     parade", "cuisine    ouverte", "", "attend     1 décision attend le chef", "  #50  depuis 1 h  une décision à prendre sur le format", "fin attend", "", "rail       0 en attente", "", ""].join("\n");
-    const withIt = heldOnes.attendre(putAside({ projet: PARADE, demande: 0, a: facts.lu, sorties: [{ commande: "status", texte: status }] })) ?? assert.fail("rien à redessiner");
-    vue.dire("surFaits", { ...withIt, demande: vue.dernier("faits")[0] as number });
-    await repos();
-    await openCard(vue, 50);
-    return vue;
-  };
-  const blocks = (vue: Played) => card(vue).dessous("section").map((pose) => pose.className);
-
-
 });

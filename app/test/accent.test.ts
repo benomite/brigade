@@ -2,7 +2,7 @@
 // palette des projets ; dans l'espace d'un projet, c'est la couleur de ce projet — y compris
 // l'orange, qui reste une couleur de projet.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { forTheBar } from "../src/bar.ts";
@@ -13,17 +13,34 @@ import { EFFORTS, MODELS } from "../src/projects/projects.ts";
 import { HEADINGS } from "../src/tabs.ts";
 import { type Fake, type Played, playTheVue, repos } from "./helpers/false-vue.ts";
 
-const TOKENS = readFileSync(join(import.meta.dirname, "../src/vue/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const SRC = join(import.meta.dirname, "../src");
+const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, "");
+const TOKENS = withoutComments(readFileSync(join(SRC, "vue/tokens.css"), "utf8"));
+const fallback = /--accent:\s*(#[0-9a-f]{6})\s*;/i.exec(TOKENS)?.[1]?.toLowerCase() ?? assert.fail("pas d'--accent dans tokens.css");
 
-describe("l'accent hors d'un projet est un blanc cassé neutre, dans un projet celui du projet", () => {
-  test("hors d'un projet, --accent est un blanc cassé chaud, lisible sur le fond sombre, et plus l'orange des projets", () => {
-    const accent = /--accent:\s*(#[0-9a-f]{6})\s*;/i.exec(TOKENS)?.[1]?.toLowerCase() ?? assert.fail("pas d'--accent dans tokens.css");
-    assert.notEqual(accent, "#f2994a");
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16)) as [number, number, number];
-    assert.ok(r >= g && g >= b, `${accent} n'est pas chaud (r ≥ g ≥ b)`);
-    assert.ok(r - b <= 40, `${accent} n'est pas neutre : trop saturé`);
-    assert.ok(Math.min(r, g, b) >= 0xd0, `${accent} n'est pas un blanc cassé`);
+const files = (folder: string): string[] =>
+  readdirSync(folder, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(folder, e.name)) : [join(folder, e.name)]));
+
+describe("hors d'un projet, Brigade a son accent : un blanc cassé, jamais l'orange des projets", () => {
+  test("l'--accent de tokens.css est le blanc cassé, pas #f2994a", () => {
+    assert.equal(fallback, "#ece6dc");
+    assert.notEqual(fallback, "#f2994a");
     assert.equal(PALETTE.find(({ nom: name }) => name === "orange")?.valeur, "#f2994a", "l'orange reste une couleur de projet");
+  });
+
+  test("dans app/src/, #f2994a n'est que l'orange de la palette et le jeton d'état --orange ; l'onglet actif, les boutons et les contours suivent --accent ou --teinte", () => {
+    for (const file of files(SRC)) {
+      for (const line of readFileSync(file, "utf8").split("\n")) {
+        if (!/#f2994a/i.test(line)) continue;
+        const allowed = file.endsWith("colors.ts") ? /nom: "orange"/.test(line) : /^\s*--orange:\s*#f2994a;/i.test(line);
+        assert.ok(allowed, `${file} : #f2994a ne dit pas un état ni une couleur de projet : ${line.trim()}`);
+      }
+    }
+    const css = withoutComments(readFileSync(join(SRC, "vue/vue.css"), "utf8"));
+    assert.match(css, /outline:\s*2px solid var\(--accent\)/);
+    assert.match(css, /border-bottom-color:\s*var\(--accent\)/);
+    assert.match(css, /background:\s*var\(--accent\)/);
+    assert.match(TOKENS, /--teinte:\s*var\(--accent\)/);
   });
 
   const ORANGE: Project = { nom: "parade", dossier: "/tmp/parade", couleurs: { onglet: "#f2994a", accent: "#f2994a" } };

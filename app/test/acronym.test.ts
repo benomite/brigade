@@ -14,7 +14,6 @@ import { changeAcronym, readConfiguration } from "../src/config.ts";
 import { refusalOfAcronym, ACRONYM_MAX, acronyms } from "../src/acronym.ts";
 import { followConfiguration } from "../src/tracking.ts";
 
-const VUE = join(import.meta.dirname, "../src/vue");
 // Les cinq projets du chef, tels que sa barre les montrait (#1512, #1983).
 const OF_CHEF = ["brigade", "mirrorscreen", "mirrorlab", "escale", "calculus-workspace"];
 const pulled = (names: string[]) => Object.fromEntries(acronyms(names.map((name) => ({ nom: name }))));
