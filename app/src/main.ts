@@ -462,13 +462,16 @@ async function holdWhatProvidesThisComputer(seenOne: SeenOfStations): Promise<vo
 // `station/` à côté du fichier des projets, tourne en fond, sans dépendre de l'app (station-fond/, #3630). L'app
 // installée l'inscrit à l'ouverture de session ; ouverte, elle la rejoint si elle tourne, la lance sinon, et l'appaire
 // seule, par le geste du champ de la home. Ce que la station dit va à son journal (`station/fond.log`).
+const launchTheHost = (): void => {
+  if (role.role === "station") launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env });
+};
 const stationLocale =
   role.role === "station" && !installedAtLaunch
     ? holdTheStationOfBackground({
         racine: rootOfTheStation,
         inscrire: async () =>
           locations.facon === "installee"
-            ? openTheStation({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: role.principal, chemin: process.env.PATH, binaire: process.execPath }, version: versionOfRuntime(role.principal), dire: (line) => console.error(line) })
+            ? openTheStation({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: role.principal, chemin: process.env.PATH, binaire: process.execPath }, version: versionOfRuntime(role.principal), dire: (line) => console.error(line), lancer: launchTheHost })
             : { par: "aucune" },
         // Le `node` de `npm start`, ou celui du paquet de l'app installée : Electron n'en est pas un.
         lancer: () => launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env }),
