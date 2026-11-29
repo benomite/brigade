@@ -38,6 +38,16 @@ test("the manager's prompt asks for independent tickets and a reason for a chain
   assert.match(prompt, /chaîne/);
 });
 
+test("the manager's prompt has split tickets state the sourced numbers that shape the solution (#3517)", () => {
+  const prompt = readFileSync(new URL("../../../agents/kitchen/manager.md", import.meta.url), "utf8");
+  assert.match(prompt, /Les chiffres qui font la solution/);
+  assert.match(prompt, /dit d'où/);
+  assert.match(prompt, /ne l'inventes jamais/);
+  assert.match(prompt, /solution la plus simple/);
+  assert.match(prompt, /n'a pas cette ligne/);
+  assert.match(prompt, /jamais une raison de parquer/);
+});
+
 test("an epic whose children are all closed is closed; one with an open child stays (#4672)", async () => {
   const closed: number[] = [];
   const act = { close: async (n: number) => (closed.push(n), "") };
