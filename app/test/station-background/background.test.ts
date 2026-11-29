@@ -212,7 +212,7 @@ test("l'hôte dont le node a disparu (mise à jour de l'app) s'en va avec un cod
   const host = spawn(copy, [HOST, ordi.racine, ordi.embarque], { env: { ...process.env, ...CACHE_OF_COMPILATION, BRIGADE_HOTE_RELANCE_MS: "300" }, stdio: ["ignore", "pipe", "ignore"] });
   let output = "";
   host.stdout.on("data", (piece) => (output += piece));
-  const finished = new Promise<number | null>((ok) => host.on("exit", ok));
+  const finished = new Promise<number | null>((ok) => host.on("close", ok));
   t.after(() => host.kill("SIGKILL"));
   await jusqua(() => holdingOfTheStation(ordi.racine) === host.pid, 2_000);
   rmSync(copy);
@@ -228,7 +228,7 @@ test("l'hôte dont le node a été renommé puis remplacé au même chemin s'en 
   const host = spawn(copy, [HOST, ordi.racine, ordi.embarque], { env: { ...process.env, ...CACHE_OF_COMPILATION, BRIGADE_HOTE_RELANCE_MS: "300" }, stdio: ["ignore", "pipe", "ignore"] });
   let output = "";
   host.stdout.on("data", (piece) => (output += piece));
-  const finished = new Promise<number | null>((ok) => host.on("exit", ok));
+  const finished = new Promise<number | null>((ok) => host.on("close", ok));
   t.after(() => host.kill("SIGKILL"));
   await jusqua(() => holdingOfTheStation(ordi.racine) === host.pid, 2_000);
   renameSync(copy, `${copy}.old`);
