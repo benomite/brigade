@@ -78,7 +78,11 @@ kitchen's order, priority then age; a card shows its number (opening the issue),
 
 - **Epics** (#4827): with at least one open epic (label `epic`), one compact line per epic sits above the columns
   (`epicLines`, `app/src/vue/kitchen-board/kitchen-board.js`, read from `epics` of `app/src/board/kitchen-board.ts`). It
-  gives the epic's short title, its progress `done/total`, how many children are ready, cooking, in the pass and parked, and
+  gives the epic's short title, its progress `done/total`, then counters that add up with `done` to the total (backlog, ready,
+  cooking, in the pass, parked; a zero is not shown). When no child is ready, cooking or in the pass, it says instead what the
+  children left wait for, from the labels and `Depends on #N` the board already read (#4835): `14/16 · 2 left: #A needs a
+  human, #B waits for #A`, and from three left, a count per reason. An epic with no child shows no `0/0`: `not split yet`, or
+  `parked` when the epic itself is parked (the `parked` label or `parked:chef`), not only when it waits for the chef. The epic's name on a child's card is in the slip's muted ink (contrast over 4.5:1). It gives
   `PR #N open` when its pull request `epic/<n>` → `main` is open, with a `What changes for the user` link (that PR, where
   the pass writes the section). An epic waiting for the chef has a `TODO card` link that opens the chef's TODO and takes its entry on screen (the epic is no card of a column). Each
   child's card carries `epic · <short title>`, and a child in Served merged on the epic's branch says `not released yet`.

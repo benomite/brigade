@@ -239,6 +239,16 @@ test("an epic parked for the chef stays a card, and is an entry too", () => {
   assert.equal(board.epics?.[0]?.forTheChef, true);
 });
 
+test("an epic without child parked by the `parked` label alone is parked, not chef's, and reads `parked`", async () => {
+  const { epicCounts } = await import("../../src/vue/kitchen-board/kitchen-board.js");
+  const board = boardOf({ issues: [epicIssue(10, ["parked"]), epicIssue(11, [])], openPrs: [], closedPrs: [], now: NOW.getTime() });
+  assert.equal(board.epics?.[0]?.isParked, true);
+  assert.equal(board.epics?.[0]?.forTheChef, false);
+  assert.equal(board.epics?.[1]?.isParked, false);
+  assert.equal(epicCounts(board.epics?.[0]), "parked");
+  assert.equal(epicCounts(board.epics?.[1]), "not split yet");
+});
+
 test("an epic with 6 children, 4 of them closed, says 4 done out of 6; its open PR is on it", () => {
   const epicPr = { number: 90, html_url: `https://github.com/${REPOSITORY}/pull/90`, head: { ref: "epic/10" }, base: { ref: "main" }, body: "" };
   const board = boardOf({ issues: [epicIssue(10), child(11, 10), child(12, 10)], openPrs: [epicPr], closedPrs: [], now: NOW.getTime(), closedChildren: new Map([[10, 4]]) });
@@ -290,4 +300,24 @@ test("kitchenBoardRead keeps rejecting a malformed epic", () => {
   assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(good))), { kitchenBoard: good });
   assert.deepEqual(kitchenBoardRead({ ...good, epics: [{ ...good.epics![0], done: "4" }] }), {});
   assert.deepEqual(kitchenBoardRead({ ...good, epics: "x" }), {});
+});
+
+// #4835: the line adds up, and says what the epic waits for.
+test("an epic with children in every state: backlog + ready + cooking + pass + parked + done is the total", () => {
+  const issues = [epicIssue(10), child(11, 10, []), child(12, 10), child(13, 10, ["fire", "taken"]), child(14, 10, ["fire", "in-pass"]), child(15, 10, ["parked:x"])];
+  const epic = boardOf({ issues, openPrs: [], closedPrs: [], now: NOW.getTime(), closedChildren: new Map([[10, 3]]) }).epics?.[0];
+  assert.deepEqual([epic?.done, epic?.backlog, epic?.ready, epic?.cooking, epic?.pass, epic?.parked, epic?.children], [3, 1, 1, 1, 1, 1, 8]);
+  assert.equal((epic?.done ?? 0) + (epic?.backlog ?? 0) + (epic?.ready ?? 0) + (epic?.cooking ?? 0) + (epic?.pass ?? 0) + (epic?.parked ?? 0), epic?.children);
+});
+
+test("a child left in Backlog says why: `human`, an open `Depends on`, or nothing but the kitchen's turn", () => {
+  const issues = [
+    epicIssue(10),
+    issue(11, ["human"], { body: "Ask.\n\nEpic: #10" }),
+    issue(12, [], { body: "Then.\n\nDepends on #11\n\nEpic: #10" }),
+    issue(13, [], { body: "Free.\n\nDepends on #99\n\nEpic: #10" }),
+    issue(14, ["parked:x"], { body: "Epic: #10" }),
+  ];
+  const left = boardOf({ issues, openPrs: [], closedPrs: [], now: NOW.getTime() }).epics?.[0]?.left;
+  assert.deepEqual(left, [{ ticket: 11, why: "human" }, { ticket: 12, why: "depends", on: 11 }, { ticket: 13, why: "idle" }, { ticket: 14, why: "parked" }]);
 });
