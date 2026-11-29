@@ -8,12 +8,9 @@
 # fois, et un Node qui démarre pour lire un JSON coûte quarante millisecondes de
 # processeur. Les réponses lui arrivent donc toutes faites.
 #
-# `reponses` : une ligne par chemin dicté, dans l'ordre où ils l'ont été — le
-# rang de la réponse, son statut, son etag et le chemin, séparés par l'octet 31.
-# `reponse.<rang>` : la réponse entière, telle que `gh api --include` la rend.
-# Un chemin dicté avec une étoile vaut pour tout ce qu'elle remplace : le test
-# ne connaît pas d'avance le nom d'un run ni le commit d'un cook. Le chemin
-# dicté tel quel passe avant.
+# `reponses` : une ligne par chemin dicté — le rang de la réponse et le chemin,
+# séparés par l'octet 31. `reponse.<rang>` : la réponse entière, telle que
+# `gh api --include` la rend. Un chemin non dicté est un 404.
 #
 # `appels/` : chaque appel y dépose un fichier — s'il porte un jeton, ce jeton,
 # puis ses arguments, chacun terminé par un octet nul — puis inscrit le nom de
@@ -37,53 +34,20 @@ fi
 
 chemin=""
 [ "$#" -eq 0 ] || chemin="${!#}"
-# La condition de la requête : ce qui suit le premier `-H`.
-condition=""
-precedent=""
-for argument in "$@"; do
-  if [ "$precedent" = -H ]; then
-    condition="$argument"
-    break
-  fi
-  precedent="$argument"
-done
-
 trouve=non
-generique=non
-while IFS=$'\x1f' read -r rang statut etag dicte; do
+while IFS=$'\x1f' read -r rang dicte; do
   if [ "$dicte" = "$chemin" ]; then
     trouve=oui
-    le_rang="$rang" le_statut="$statut" l_etag="$etag"
+    le_rang="$rang"
     break
   fi
-  [ "$generique" = non ] || continue
-  case "$dicte" in
-    *\**\**) ;;
-    *\**)
-      debut="${dicte%%\**}"
-      fin="${dicte#*\*}"
-      if [ "${#chemin}" -ge "$((${#dicte} - 1))" ] && [[ "$chemin" == "$debut"* && "$chemin" == *"$fin" ]]; then
-        generique=oui
-        le_rang="$rang" le_statut="$statut" l_etag="$etag"
-      fi
-      ;;
-  esac
 done <"$ICI/reponses"
 
-if [ "$trouve" = non ] && [ "$generique" = non ]; then
+if [ "$trouve" = non ]; then
   printf 'HTTP/2.0 404\r\n\r\n{}'
   echo "gh: HTTP 404" >&2
-  exit 1
-fi
-if [ -n "$l_etag" ] && [ "$condition" = "If-None-Match: $l_etag" ]; then
-  printf 'HTTP/2.0 304\r\n\r\n'
-  echo "gh: HTTP 304" >&2
   exit 1
 fi
 reponse=""
 IFS= read -r -d '' reponse <"$ICI/reponse.$le_rang" || true
 printf '%s' "$reponse"
-if [ "$le_statut" != 200 ]; then
-  echo "gh: HTTP $le_statut" >&2
-  exit 1
-fi
