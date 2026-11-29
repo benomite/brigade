@@ -11,9 +11,13 @@ const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: 
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
-export type BoardCard = { ticket: number; title: string; url: string; tries: number; pr: { number: number; url: string } | null; forTheChef?: true; durationMs?: number; lines?: { added: number; removed: number } };
+export type BoardCard = { ticket: number; title: string; url: string; tries: number; pr: { number: number; url: string } | null; forTheChef?: true; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true };
 export type BoardColumn = { key: BoardColumnKey; title: string; cards: BoardCard[] };
-export type KitchenBoard = { columns: BoardColumn[] };
+// An open epic (label `epic`) and how far its children are: `children` is every child, open or closed; `done` those closed
+// and those whose pull request was merged on `epic/<n>`; `pr`, its open pull request `epic/<n>` → `main`.
+export type BoardEpic = { number: number; title: string; url: string; children: number; done: number; ready: number; cooking: number; pass: number; parked: number; pr: { number: number; url: string } | null; forTheChef: boolean };
+// `epics` is absent when no epic is open: the board is then what it was before epics.
+export type KitchenBoard = { columns: BoardColumn[]; epics?: BoardEpic[] };
 // An open issue of the board, as the TODO of the chef reads it (wait-of-chef.ts, `parqueesPourLeChef`): `assignes`, the
 // logins of its assignees, who it waits for instead of the chef (vue/cards-assigned/, #2761).
 export type OpenIssue = { ticket: number; titre: string; url: string; creee: string | null; labels: string[]; assignes?: string[] };
@@ -31,6 +35,11 @@ type Raw = Record<string, unknown>;
 const object = (value: unknown): Raw | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : null);
 const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.flatMap((one: unknown) => { const o = object(one); return o === null ? [] : [o]; }) : []);
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
+// The epic an issue belongs to: `Epic: #N` in its body.
+export const epicOf = (body: unknown): number | null => {
+  const n = /^\s*Epic:\s*#(\d+)\b/im.exec(text(body))?.[1];
+  return n === undefined ? null : Number(n);
+};
 const labelsOf = (issue: Raw): string[] => list(issue.labels).flatMap(({ name }) => (typeof name === "string" ? [name] : []));
 
 // The refusals so far: the highest `try:N` label (decide.ts, `triesOf`).
@@ -109,14 +118,23 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
       ),
     })),
   );
-  return { columns };
+  return { ...board, columns };
 }
 
 // The board, from what GitHub gave: the open issues (pull requests left out), the open pull requests and the closed ones.
 // The kitchen's order in each column — priority, then age; Served, the latest merged first. A served ticket is one whose
 // issue is closed and whose pull request was merged in the 24 hours before `now`.
-export function boardOf({ issues, openPrs, closedPrs, now }: { issues: readonly Raw[]; openPrs: readonly Raw[]; closedPrs: readonly Raw[]; now: number }): KitchenBoard {
+// `closedChildren`: for each open epic, how many of its children are closed (read per epic, `readKitchenBoard`). An open epic is
+// no card unless parked for the chef; its entry is in `epics`. A child merged on `epic/<n>` is in Served, `notReleased`.
+export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new Map() }: { issues: readonly Raw[]; openPrs: readonly Raw[]; closedPrs: readonly Raw[]; now: number; closedChildren?: ReadonlyMap<number, number> }): KitchenBoard {
   const open = issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number");
+  const epicNumbers = new Set(open.filter((issue) => labelsOf(issue).includes(LABELS.epic)).map((issue) => issue.number as number));
+  const epicBranch = (pr: Raw): number | null => {
+    const n = /^epic\/(\d+)$/.exec(text(object(pr.base)?.ref))?.[1];
+    return n === undefined || !epicNumbers.has(Number(n)) ? null : Number(n);
+  };
+  // The tickets whose pull request is merged on their epic's branch: served, not yet released.
+  const unreleased = new Set(closedPrs.flatMap((pr) => (epicBranch(pr) !== null && !Number.isNaN(Date.parse(text(pr.merged_at))) && ticketOfPr(pr) !== null ? [ticketOfPr(pr) as number] : [])));
   const openNumbers = new Set(open.map((issue) => issue.number as number));
   const prOf = new Map<number, { number: number; url: string }>();
   for (const pr of openPrs) {
@@ -124,15 +142,27 @@ export function boardOf({ issues, openPrs, closedPrs, now }: { issues: readonly 
     if (ticket !== null && typeof pr.number === "number" && !prOf.has(ticket)) prOf.set(ticket, { number: pr.number, url: text(pr.html_url) });
   }
   const columns = new Map<BoardColumnKey, (BoardCard & { order: number })[]>(COLUMNS.map(({ key }) => [key, []]));
+  const counts = new Map<number, { children: number; done: number; ready: number; cooking: number; pass: number; parked: number }>([...epicNumbers].map((n) => [n, { children: closedChildren.get(n) ?? 0, done: closedChildren.get(n) ?? 0, ready: 0, cooking: 0, pass: 0, parked: 0 }]));
   for (const issue of open) {
     const labels = labelsOf(issue);
     const ticket = issue.number as number;
+    const epic = epicOf(issue.body);
+    if (epicNumbers.has(ticket) && !labels.includes(LABEL_PARKED_CHEF)) continue;
+    const count = epic === null ? undefined : counts.get(epic);
+    if (count !== undefined && ticket !== epic) {
+      count.children++;
+      const column = columnOf(labels);
+      if (unreleased.has(ticket)) count.done++;
+      else if (column === "ready" || column === "cooking" || column === "pass" || column === "parked") count[column]++;
+    }
+    if (unreleased.has(ticket) && !epicNumbers.has(ticket)) continue;
     const card: BoardCard & { order: number } = {
       ticket,
       title: text(issue.title),
       url: text(issue.html_url),
       tries: triesOf(labels),
       pr: prOf.get(ticket) ?? null,
+      ...(epic === null || epic === ticket ? {} : { epic }),
       ...(labels.includes(LABEL_PARKED_CHEF) ? { forTheChef: true as const } : {}),
       order: priority(labels) * 1e9 + ticket,
     };
@@ -142,15 +172,23 @@ export function boardOf({ issues, openPrs, closedPrs, now }: { issues: readonly 
   for (const pr of closedPrs) {
     const merged = Date.parse(text(pr.merged_at));
     const ticket = ticketOfPr(pr);
-    if (Number.isNaN(merged) || merged < now - DAY_MS || merged > now || ticket === null || openNumbers.has(ticket) || typeof pr.number !== "number") continue;
+    const onEpic = epicBranch(pr) !== null;
+    const mine = ticket === null ? undefined : open.find((issue) => issue.number === ticket);
+    if (Number.isNaN(merged) || (!onEpic && merged < now - DAY_MS) || merged > now || ticket === null || (openNumbers.has(ticket) && !(onEpic && mine !== undefined && !epicNumbers.has(ticket))) || typeof pr.number !== "number") continue;
     const known = served.get(ticket);
     if (known !== undefined && -known.order >= merged) continue;
     const url = text(pr.html_url);
     const repo = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+$/.exec(url)?.[1];
-    served.set(ticket, { ticket, title: text(pr.title).replace(/^#\d+\s*[—-]\s*/, ""), url: repo === undefined ? "" : `https://github.com/${repo}/issues/${ticket}`, tries: 0, pr: { number: pr.number, url }, order: -merged });
+    served.set(ticket, { ticket, title: text(pr.title).replace(/^#\d+\s*[—-]\s*/, ""), url: repo === undefined ? "" : `https://github.com/${repo}/issues/${ticket}`, tries: 0, pr: { number: pr.number, url }, ...(onEpic ? { epic: epicBranch(pr) as number, notReleased: true as const } : {}), order: -merged });
   }
   columns.set("served", [...served.values()]);
+  const epics: BoardEpic[] = open.filter((issue) => epicNumbers.has(issue.number as number)).map((issue) => {
+    const number = issue.number as number;
+    const pr = openPrs.find((one) => text(object(one.head)?.ref) === `epic/${number}` && text(object(one.base)?.ref) === "main" && typeof one.number === "number");
+    return { number, title: text(issue.title), url: text(issue.html_url), ...(counts.get(number) as NonNullable<ReturnType<typeof counts.get>>), pr: pr === undefined ? null : { number: pr.number as number, url: text(pr.html_url) }, forTheChef: labelsOf(issue).includes(LABEL_PARKED_CHEF) };
+  });
   return {
+    ...(epics.length === 0 ? {} : { epics }),
     columns: COLUMNS.map(({ key, title }) => ({
       key,
       title,
@@ -176,6 +214,16 @@ async function pages(read: (path: string) => Promise<unknown>, path: string, unt
   return all;
 }
 
+async function searchPages(read: (path: string) => Promise<unknown>, path: string): Promise<Raw[]> {
+  const all: Raw[] = [];
+  for (let page = 1; page <= PAGES_AT_MOST; page++) {
+    const got = list(object(await read(`${path}&per_page=${PER_PAGE}&page=${page}`))?.items);
+    all.push(...got);
+    if (got.length < PER_PAGE) break;
+  }
+  return all;
+}
+
 // The board of a project on the new kitchen, and its open issues (the TODO of the chef reads them). A reading GitHub refuses
 // throws: the rail reading says why (read.ts).
 export async function readKitchenBoard({ depot: repository, appeler: call, now, kept = new Map() }: { depot: string; appeler: CallGitHub; now: number; kept?: Kept }): Promise<{ board: KitchenBoard; open: OpenIssue[] }> {
@@ -194,8 +242,23 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
       const assignes = list(issue.assignees).flatMap(({ login }) => (typeof login === "string" ? [login] : []));
       return { ticket: issue.number as number, titre: text(issue.title), url: text(issue.html_url) || `https://github.com/${repository}/issues/${issue.number}`, creee: typeof issue.created_at === "string" ? issue.created_at : null, labels: labelsOf(issue), ...(assignes.length === 0 ? {} : { assignes }) };
     });
-  const bare = boardOf({ issues, openPrs, closedPrs, now });
-  return { board: await detailsOf(bare, issues, openPrs, closedPrs, read, repository, now, kept), open };
+  // The epics cost a bounded number of reads, two per open epic and none per card: its closed children (a search of the
+  // closed issues naming it, kept to those whose body says `Epic: #n`; no `Epic:` label to list them by) and the pull
+  // requests merged on its branch (kept past the day: the child stays served until the epic reaches main).
+  const epicNumbers = issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && labelsOf(issue).includes(LABELS.epic)).map((issue) => issue.number as number);
+  const closedChildren = new Map<number, number>();
+  const onEpics: Raw[] = [];
+  await Promise.all(epicNumbers.map(async (n) => {
+    const [found, merged] = await Promise.all([
+      searchPages(read, `/search/issues?q=${encodeURIComponent(`repo:${repository} is:issue is:closed "Epic: #${n}" in:body`)}`),
+      pages(read, `/repos/${repository}/pulls?state=closed&base=${encodeURIComponent(`epic/${n}`)}`),
+    ]);
+    closedChildren.set(n, found.filter((one) => epicOf(one.body) === n && one.state_reason !== "not_planned" && one.number !== n).length);
+    onEpics.push(...merged);
+  }));
+  const allClosed = [...closedPrs, ...onEpics.filter((pr) => !closedPrs.some((one) => one.number === pr.number))];
+  const bare = boardOf({ issues, openPrs, closedPrs: allClosed, now, closedChildren });
+  return { board: await detailsOf(bare, issues, openPrs, allClosed, read, repository, now, kept), open };
 }
 
 // `kitchenBoard`, from the root of `facts` (facts.ts, `comprendre`): nothing malformed sets it — the view then draws the
@@ -207,14 +270,25 @@ export function kitchenBoardRead(value: unknown): { kitchenBoard?: KitchenBoard 
     const { key, title, cards } = object(column) ?? {};
     if (key !== COLUMNS[rank]?.key || typeof title !== "string" || !Array.isArray(cards)) return null;
     const good = cards.flatMap((card: unknown) => {
-      const { ticket, title: name, url, tries, pr, forTheChef, durationMs, lines } = object(card) ?? {};
+      const { ticket, title: name, url, tries, pr, forTheChef, durationMs, lines, epic, notReleased } = object(card) ?? {};
       const linesRead = object(lines);
       const prRead = pr === null ? null : object(pr);
       const prOk = pr === null || (prRead !== null && typeof prRead.number === "number" && typeof prRead.url === "string");
       if (typeof ticket !== "number" || typeof name !== "string" || typeof url !== "string" || typeof tries !== "number" || !prOk) return [];
-      return [{ ticket, title: name, url, tries, pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, ...(forTheChef === true ? { forTheChef: true as const } : {}), ...(typeof durationMs === "number" ? { durationMs } : {}), ...(typeof linesRead?.added === "number" && typeof linesRead.removed === "number" ? { lines: { added: linesRead.added, removed: linesRead.removed } } : {}) }];
+      return [{ ticket, title: name, url, tries, pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, ...(forTheChef === true ? { forTheChef: true as const } : {}), ...(typeof epic === "number" ? { epic } : {}), ...(notReleased === true ? { notReleased: true as const } : {}), ...(typeof durationMs === "number" ? { durationMs } : {}), ...(typeof linesRead?.added === "number" && typeof linesRead.removed === "number" ? { lines: { added: linesRead.added, removed: linesRead.removed } } : {}) }];
     });
     return good.length === cards.length ? { key: key as BoardColumnKey, title, cards: good } : null;
   });
-  return read.every((column) => column !== null) ? { kitchenBoard: { columns: read as BoardColumn[] } } : {};
+  if (!read.every((column) => column !== null)) return {};
+  const given = object(value)?.epics;
+  if (given === undefined) return { kitchenBoard: { columns: read as BoardColumn[] } };
+  if (!Array.isArray(given)) return {};
+  const epics = given.flatMap((one: unknown) => {
+    const { number, title, url, children, done, ready, cooking, pass, parked, pr, forTheChef } = object(one) ?? {};
+    const prRead = pr === null ? null : object(pr);
+    const prOk = pr === null || (prRead !== null && typeof prRead.number === "number" && typeof prRead.url === "string");
+    if (typeof number !== "number" || typeof title !== "string" || typeof url !== "string" || typeof forTheChef !== "boolean" || !prOk || [children, done, ready, cooking, pass, parked].some((n) => typeof n !== "number")) return [];
+    return [{ number, title, url, children, done, ready, cooking, pass, parked, pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, forTheChef } as BoardEpic];
+  });
+  return epics.length === given.length ? { kitchenBoard: { columns: read as BoardColumn[], ...(epics.length === 0 ? {} : { epics }) } } : {};
 }
