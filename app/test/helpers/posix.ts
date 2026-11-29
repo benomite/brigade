@@ -9,11 +9,6 @@ const UNDER_WINDOWS = process.platform === "win32";
 // lui faut un vrai `.exe` —, et n'a pas de `/bin/sh`.
 export const WITHOUT_POSIX: string | false = UNDER_WINDOWS ? "Windows runs no script by its path, and has no /bin/sh: this test's stand-ins are POSIX scripts" : false;
 
-// Le code de la box, ou les outils de test du runtime, joués tels quels : ils sont écrits pour la
-// box, sous Linux — un chemin absolu y commence par `/`, et la configuration git qu'ils écrivent
-// porte des chemins que le git de Windows ne lit pas.
-export const CODE_OF_THE_BOX: string | false = UNDER_WINDOWS ? "this test runs the box's runtime code or the runtime's test tools, written for the Linux box (POSIX paths, a git config with POSIX paths)" : false;
-
 // Le paquet de l'app et sa mise à jour ne sont pas de ce poste : le .dmg se construit, se signe et
 // s'installe par les outils de macOS, et les prérequis de l'APK se cherchent comme sur une machine
 // de construction POSIX. Le paquet Windows est un autre ticket.
