@@ -80,6 +80,15 @@ const note = () => {
   }
 };
 
+// Le `node` de l'app qu'une mise à jour a retiré ou renommé (#4400), ou son runtime (#4882) : chaque lancement échouerait en ENOENT,
+// sans dossier où travailler. L'hôte s'en va avec un code d'échec, launchd le relance depuis le plist que l'app a réécrit.
+const leaveWhenGone = () => {
+  const gone = [process.execPath, runtime].find((path) => !existsSync(path));
+  if (gone === undefined) return;
+  tell(`brigade: the background station stops — its ${gone === process.execPath ? "node binary" : "runtime"} ${gone} no longer exists (the app was updated); launchd restarts it from its current definition`);
+  process.exit(1);
+};
+
 station = holdProcessOfStation({
   node: process.execPath,
   embarque: embedded,
@@ -98,14 +107,11 @@ station = holdProcessOfStation({
   // Le délai entre deux essais d'une station morte ou refusée : cinq secondes, sauf pour les tests qui ne l'attendent pas.
   ...(Number(process.env.BRIGADE_HOTE_RELANCE_MS) > 0 ? { relanceMs: Number(process.env.BRIGADE_HOTE_RELANCE_MS) } : {}),
   avantLancement: async () => {
-    // Le `node` de l'app qu'une mise à jour a retiré ou renommé (#4400) : chaque lancement échouerait en ENOENT. L'hôte
-    // s'en va avec un code d'échec, launchd le relance depuis le plist que l'app a réécrit.
-    if (!existsSync(process.execPath)) {
-      tell(`brigade: the background station stops — its node binary ${process.execPath} no longer exists (the app was updated); launchd restarts it from its current definition`);
-      process.exit(1);
-    }
+    leaveWhenGone();
     await putBackTheProjects({ racine: root, dire: tell });
   },
+  // La cuisine demande à repartir de l'app installée (#4882) : l'hôte relit où elle est — retirée, il s'en va.
+  installee: () => (leaveWhenGone(), undefined),
   surChangement: note,
   surIssue: note,
 });
