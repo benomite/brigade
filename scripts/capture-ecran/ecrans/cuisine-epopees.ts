@@ -15,7 +15,7 @@ const FAITS: Facts = {
   compteurs: { rail: 2, auTravail: 1, aLaPass: 1, attend: 1, livres24h: 2 },
   kitchenBoard: {
     columns: [
-      { key: "backlog", title: "Backlog", cards: [carte(40, "A lone idea")] },
+      { key: "backlog", title: "Backlog", cards: [carte(40, "A lone idea"), carte(47, "Ask the bank", { epic: 30 }), carte(48, "Wire the bank", { epic: 30 })] },
       { key: "ready", title: "Ready", cards: [carte(41, "Card form", { epic: 10 }), carte(42, "3-D Secure", { epic: 10 }), carte(22, "A lone ticket")] },
       { key: "cooking", title: "Cooking", cards: [carte(43, "Dark palette", { epic: 20 })] },
       { key: "pass", title: "At the pass", cards: [carte(30, "The green pass", { pr: pull(32) })] },
@@ -23,8 +23,10 @@ const FAITS: Facts = {
       { key: "served", title: "Served", cards: [carte(44, "Payment API", { epic: 10, notReleased: true, pr: pull(33) }), carte(9, "The measures report", { pr: pull(19) })] },
     ],
     epics: [
-      { number: 10, title: "Epic: Pay by card", url: issue(10), children: 4, done: 1, ready: 2, cooking: 0, pass: 0, parked: 0, pr: pull(90), forTheChef: true },
-      { number: 20, title: "Epic: Dark mode", url: issue(20), children: 2, done: 0, ready: 0, cooking: 1, pass: 0, parked: 0, pr: null, forTheChef: false },
+      { number: 10, title: "Epic: Pay by card", url: issue(10), children: 4, done: 1, backlog: 1, ready: 2, cooking: 0, pass: 0, parked: 0, left: [{ ticket: 45, why: "idle" }], pr: pull(90), forTheChef: true },
+      { number: 30, title: "Epic: Bank transfers", url: issue(30), children: 16, done: 14, backlog: 2, ready: 0, cooking: 0, pass: 0, parked: 0, left: [{ ticket: 47, why: "human" }, { ticket: 48, why: "depends", on: 47 }], pr: null, forTheChef: false },
+      { number: 31, title: "Epic: Invoices", url: issue(31), children: 0, done: 0, backlog: 0, ready: 0, cooking: 0, pass: 0, parked: 0, left: [], pr: null, forTheChef: false },
+      { number: 20, title: "Epic: Dark mode", url: issue(20), children: 2, done: 0, backlog: 0, ready: 0, cooking: 1, pass: 0, parked: 0, left: [], pr: null, forTheChef: false },
     ],
   },
   attend: [{ ticket: 10, titre: "Epic: Pay by card", url: issue(10) }],

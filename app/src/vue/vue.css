@@ -1157,10 +1157,13 @@ main > header,
 }
 #rail .epopee-comptes,
 #rail .epopee-avance,
-#rail .epopee-pr,
+#rail .epopee-pr {
+  color: var(--texte-doux);
+}
+/* On a card (the cream bon), the grey of the dark line would fade: the bon's own muted ink (ticket 4835). */
 #rail .epopee-de-carte,
 #rail .pas-livre-du-kanban {
-  color: var(--texte-doux);
+  color: var(--bon-discret);
 }
 #rail .colonne li[data-surligne] {
   outline: 2px solid var(--accent);
