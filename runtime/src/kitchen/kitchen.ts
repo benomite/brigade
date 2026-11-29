@@ -4,7 +4,7 @@
 import { execFile } from "../sans-invite.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { decide, LABELS, triesOf, TRIES_MAX, type Action, type Issue, type PullRequest } from "./decide.ts";
+import { decide, LABELS, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
 import { applyAgentActions, parseAgentActions, parseVerdict, prompts, type Prompts } from "./agents.ts";
 import { baseOf, chefSaidMerge, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, openFinishedEpics, riskZoneComment, userChangesInBody } from "../epics.ts";
@@ -38,6 +38,8 @@ const calibrationOf = (labels: readonly string[], fallback: { model: string; eff
   effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
 });
 const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
+const NO_CI_GRACE_MS = 10 * 60_000, NO_CI_TITLE = "Pull requests have no CI: their deliveries wait";
+const NO_CI_BODY = "The kitchen's pull requests on this project have no check: it can tell no good delivery from a bad one, so it neither reviews nor merges them, and they wait.\n\nFix: a workflow on `pull_request` that plays the project's tests, with `permissions: contents: read` and no secret. This is the chef's decision: it can cost money on a private repository, and it runs the cooks' code.";
 const MIN_REPORT = 40; // under this many characters, a cook's last message is not a report
 
 export function openKitchen(options: KitchenOptions) {
@@ -161,7 +163,7 @@ export function openKitchen(options: KitchenOptions) {
     if (pr === undefined) return;
     // The CI read now, not when the pass started: red goes back to a cook, unfinished waits for the next pass.
     if (pr.checks === "failure") return toCook(`the CI is red: ${pr.failing.slice(0, 5).join(", ")}`, true);
-    if (pr.checks === "pending") return;
+    if (unjudged(pr)) return;
     const files = await act.prFiles(pr.number);
     const risky = baseFor(issue) !== base /* risk zones are judged at the epic's PR */ ? [] : files.filter((file) => options.riskPaths().some((zone) => file.startsWith(zone)));
     if ((risky.length > 0 || (epic && options.release?.() === "chef")) && !(await chefSays(issue.number, pr.number))) {
@@ -196,7 +198,7 @@ export function openKitchen(options: KitchenOptions) {
         // The chef answered merge on its approved PR: it is merged, with no cook and no new pass.
         const pr = prs.get(action.issue);
         if (pr !== undefined && (await chefSays(action.issue, pr.number))) {
-          if (pr.checks === "pending") return;
+          if (unjudged(pr)) return;
           if (!pr.conflicting && pr.checks !== "failure") {
             const merged = await merge(issue as Issue, pr.number).then(() => true, (error: Error) => (log(`#${action.issue} could not be merged as the chef answered, a cook brings it up to date — ${error.message}`), false));
             if (merged) return;
@@ -229,6 +231,11 @@ export function openKitchen(options: KitchenOptions) {
     }
   }
 
+  // A PR with no check once its CI had time to start: the project has none. One issue says so, in the project, while it is open.
+  async function warnNoCi(state: { issues: Issue[]; prs: PullRequest[] }) {
+    if (!state.prs.some((pr) => pr.checks === "none" && now() - (pr.since ?? now()) > NO_CI_GRACE_MS) || state.issues.some((one) => one.title === NO_CI_TITLE && one.labels.includes(LABELS.parkedChef))) return;
+    await act.open(NO_CI_TITLE, NO_CI_BODY, [LABELS.parkedChef]).then((n) => log(`#${n} opened: this project's pull requests have no CI`), (error: Error) => log(`the no-CI issue could not be opened — ${error.message}`));
+  }
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log);
   let labelled = false;
   async function turn() {
@@ -264,6 +271,7 @@ export function openKitchen(options: KitchenOptions) {
       }
       state = await readState(gh, repo);
     }
+    await warnNoCi(state);
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
     await openFinishedEpics(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, log });
     const { running } = listRuns(runs);
