@@ -72,15 +72,14 @@ const card = (vue: Played) => vue.element("rail").dessous("section").find(({ cla
 const line = (vue: Played, classe: string) => card(vue).dessous("p").find(({ className }) => className === classe);
 
 describe("le moteur sur la carte de cet ordinateur, l'app jouée (#3746)", () => {
-  test("la carte dit le moteur que les réglages de sa station gardent", async () => {
-    const vue = await thePage("codex", lineOfMac);
-    assert.equal(line(vue, "moteur-de-la-carte")?.textContent, "engine: Codex");
-    assert.equal(line(vue, "moteur-en-secours"), undefined);
-  });
-
-  test("sans moteur gardé, la carte dit l'abonnement Claude, le moteur par défaut", async () => {
-    const vue = await thePage(undefined, lineOfMac);
-    assert.equal(line(vue, "moteur-de-la-carte")?.textContent, "engine: Claude subscription");
-  });
-
+  for (const [name, engine, said, withoutFallback] of [
+    ["la carte dit le moteur que les réglages de sa station gardent", "codex", "engine: Codex", true],
+    ["sans moteur gardé, la carte dit l'abonnement Claude, le moteur par défaut", undefined, "engine: Claude subscription", false],
+  ] as const) {
+    test(name, async () => {
+      const vue = await thePage(engine, lineOfMac);
+      assert.equal(line(vue, "moteur-de-la-carte")?.textContent, said);
+      if (withoutFallback) assert.equal(line(vue, "moteur-en-secours"), undefined);
+    });
+  }
 });
