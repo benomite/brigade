@@ -3,7 +3,7 @@
 // seconde station n'est jamais lancée. Contre une station d'essai : de vrais process, ni GitHub ni `claude`.
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -212,10 +212,29 @@ test("l'hôte dont le node a disparu (mise à jour de l'app) s'en va avec un cod
   const host = spawn(copy, [HOST, ordi.racine, ordi.embarque], { env: { ...process.env, ...CACHE_OF_COMPILATION, BRIGADE_HOTE_RELANCE_MS: "300" }, stdio: ["ignore", "pipe", "ignore"] });
   let output = "";
   host.stdout.on("data", (piece) => (output += piece));
-  const finished = new Promise<number | null>((ok) => host.on("exit", ok));
+  const finished = new Promise<number | null>((ok) => host.on("close", ok));
   t.after(() => host.kill("SIGKILL"));
   await jusqua(() => holdingOfTheStation(ordi.racine) === host.pid, 2_000);
   rmSync(copy);
+  assert.equal(await finished, 1);
+  assert.match(output, /its node binary .* no longer exists/);
+  assert.equal(existsSync(join(ordi.racine, HELD_BY)), false);
+});
+
+test("l'hôte dont le node a été renommé puis remplacé au même chemin s'en va aussi : le chemin existe de nouveau, pas le fichier (#4898)", { skip: UNDER_POSIX }, async (t) => {
+  const ordi = oneComputer(t, "process.exit(1);\n");
+  const copy = join(repertoireTemporaire(t), "node");
+  copyFileSync(process.execPath, copy);
+  const host = spawn(copy, [HOST, ordi.racine, ordi.embarque], { env: { ...process.env, ...CACHE_OF_COMPILATION, BRIGADE_HOTE_RELANCE_MS: "300" }, stdio: ["ignore", "pipe", "ignore"] });
+  let output = "";
+  host.stdout.on("data", (piece) => (output += piece));
+  const finished = new Promise<number | null>((ok) => host.on("close", ok));
+  t.after(() => host.kill("SIGKILL"));
+  await jusqua(() => holdingOfTheStation(ordi.racine) === host.pid, 2_000);
+  // Le nouveau node est écrit à côté puis mis en place par `rename` : jamais ouvert en écriture sous un `spawn`.
+  copyFileSync(process.execPath, `${copy}.new`);
+  renameSync(copy, `${copy}.old`);
+  renameSync(`${copy}.new`, copy);
   assert.equal(await finished, 1);
   assert.match(output, /its node binary .* no longer exists/);
   assert.equal(existsSync(join(ordi.racine, HELD_BY)), false);

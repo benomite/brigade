@@ -2,7 +2,7 @@
 // RESTART_CODE, and what holds it (here a fake app) starts it again from the installed app. A kitchen a person stopped is not.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -26,19 +26,23 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // A kitchen that never ends fails the test instead of hanging it.
 const within = <T>(promise: Promise<T>, what: string) => Promise.race([promise, pause(3000).then(() => assert.fail(what))]) as Promise<T>;
 
-test("the footing is read from the working directory and the binary", () => {
-  const here = { cwd: () => "/app/runtime", binary: "/app/node", exists: () => true };
+test("the footing is read from the real directory and the real binary, not from their paths", () => {
+  const ids: Record<string, string> = { "/app/runtime": "d:1", "/app/node": "b:1" };
+  const here = { cwd: () => "/app/runtime", binary: "/app/node", identity: (path: string) => ids[path] ?? assert.fail(`unexpected ${path}`), cwdNow: () => "d:1", binaryNow: () => "b:1" };
   assert.equal(whyRestart(here), null);
-  assert.match(whyRestart({ ...here, exists: (path) => path !== "/app/runtime" }) ?? "", /working directory \/app\/runtime no longer exists/);
+  assert.match(whyRestart({ ...here, identity: (path) => { if (path === "/app/runtime") throw new Error("ENOENT"); return "b:1"; } }) ?? "", /working directory \/app\/runtime no longer exists/);
+  // The path exists, but it is another directory than the one the process stands in: the update renamed the old one away.
+  assert.match(whyRestart({ ...here, cwdNow: () => "d:2" }) ?? "", /working directory \/app\/runtime no longer exists/);
   assert.match(whyRestart({ ...here, cwd: () => { throw new Error("ENOENT"); } }) ?? "", /working directory no longer exists/);
-  assert.match(whyRestart({ ...here, exists: (path) => path !== "/app/node" }) ?? "", /binary \/app\/node no longer exists/);
+  assert.match(whyRestart({ ...here, binaryNow: () => "b:2" }) ?? "", /binary \/app\/node no longer exists/);
+  assert.match(whyRestart({ ...here, binaryNow: () => { throw new Error("removed"); } }) ?? "", /binary \/app\/node no longer exists/);
 });
 
 test("the guard runs nothing and logs once when the footing is gone", () => {
   const lines: string[] = [];
   const codes: number[] = [];
   const ran: string[] = [];
-  const { guarded } = footingGuard((line) => lines.push(line), (code) => void codes.push(code), { cwd: () => "/gone", binary: "/b", exists: (path) => path !== "/gone" });
+  const { guarded } = footingGuard((line) => lines.push(line), (code) => void codes.push(code), { cwd: () => "/gone", binary: "/b", identity: (path) => { if (path === "/gone") throw new Error("ENOENT"); return "x"; }, cwdNow: () => "x", binaryNow: () => "x" });
   const run = guarded((name: string) => ran.push(name));
   run("a");
   run("b");
@@ -82,6 +86,37 @@ test("the app relaunches a kitchen whose working directory is deleted from the i
   assert.match(said, new RegExp(`relaunched from ${installed.principal.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
   await app.arreter();
   assert.equal(app.etat(), "arretee");
+});
+
+test("the app relaunches a kitchen whose app was renamed away and replaced at the same path, though the old path exists again", { skip: windows }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "brigade-4898-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const station = join(dir, "station");
+  mkdirSync(join(station, "kitchen"), { recursive: true });
+  writeFileSync(join(station, "kitchen", "projects"), "");
+  const app = fakeApp(dir, "App");
+  const lines: string[] = [];
+  const resolved: string[] = [];
+  const holder = holdStationLocale({
+    node: process.execPath,
+    principal: app.principal,
+    racine: station,
+    env: ENV,
+    dire: (line) => lines.push(line),
+    appairer: () => assert.fail("the kitchen does not pair"),
+    relanceMs: 20,
+    installee: () => (resolved.push(app.principal), app.principal),
+  });
+  t.after(() => holder.arreter());
+  await pause(500);
+  assert.deepEqual(resolved, []);
+  // The update: rename the running copy aside, put the new app where it was. The old copy is not deleted.
+  renameSync(app.bundle, join(dir, "App-old"));
+  fakeApp(dir, "App");
+  await within(new Promise<void>((resolve) => { const poll = setInterval(() => resolved.length > 0 && (clearInterval(poll), resolve()), 20); }), "the app did not relaunch the kitchen after its app was renamed and replaced");
+  const said = lines.join("\n");
+  assert.match(said, /kitchen: restarting from the installed app: its working directory .* no longer exists/);
+  await holder.arreter();
 });
 
 test("a kitchen a person stopped does not ask to be restarted", { skip: windows }, async () => {
