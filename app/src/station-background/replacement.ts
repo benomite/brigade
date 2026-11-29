@@ -381,6 +381,25 @@ async function startTheOldHostAgain(root: string, o: Options, seen: Seen | undef
   return back ? "" : " (the old host did not start again)";
 }
 
+// Sous Linux et Windows : le nouvel hôte que `lancer` a démarré, et dont la cuisine ne sert pas, tient la station et la
+// relance en boucle. Identifié comme `judgeTheHost` le fait (sa ligne de commande, la marque de la station, l'utilisateur),
+// il est arrêté comme l'ancien l'a été, avant que l'ancien ne reparte. Rend ce qu'il faut ajouter à la cause, ou rien.
+async function stopTheNewHost(s: System, root: string, o: Options, oldPid: number): Promise<string> {
+  const held = holdingOfTheStation(root);
+  if (held === undefined || held === oldPid || !alive(held)) return "";
+  try {
+    const { pid, holder } = await holderOf(s, held);
+    const verdict = judgeTheHost({ racine: root, pid: held, launchdPid: pid, ...(holder === undefined ? {} : { holder }), version: o.version, ...(o.vu === undefined ? {} : { vu: o.vu }) });
+    if (verdict.quoi === "ignore") return ` (the process ${held} that holds the station is left alone — ${verdict.motif})`;
+    const why = await stopTheHost(s, held);
+    if (why !== undefined) return ` (the new host could not be stopped: ${why})`;
+    o.dire(`brigade: the new host (pid ${held}) did not serve its kitchen and was stopped`);
+    return "";
+  } catch (error) {
+    return ` (the new host could not be stopped: ${error instanceof Error ? error.message : String(error)})`;
+  }
+}
+
 // Le remplacement a échoué : le nouvel agent s'arrête, l'ancien est remis si ses fichiers existent encore, l'échec est noté.
 // Une cuisine qu'une personne a arrêtée pendant l'attente (l'agent n'est plus chargé alors que le remplacement l'avait
 // chargé) n'est pas relancée.
@@ -390,6 +409,7 @@ async function failed(s: System, root: string, o: Options, f: { old: string | un
   if (!isOneMac(s.plateforme)) {
     // Sans gestionnaire de services : l'app relance elle-même l'ancien hôte, de sa ligne de commande, si son binaire, son
     // script et son répertoire de travail existent encore, et qu'aucun autre hôte n'a pris la station entre-temps.
+    said += await stopTheNewHost(s, root, o, f.pid);
     said += await startTheOldHostAgain(root, o, f.stopped, f.older);
   } else
   try {
