@@ -24,6 +24,8 @@ export type PullRequest = {
   // The failing checks by name, when `checks` is "failure".
   failing: string[];
   conflicting: boolean;
+  // When it was opened (ms): a CI that has not started yet is not a project with no CI.
+  since?: number;
 };
 
 export type Running = { cooks: number[]; passes: number[]; manager: boolean; supervisor: boolean };
@@ -58,6 +60,8 @@ export const LABELS = {
   human: "human",
 } as const;
 
+// A delivery with no test verdict (CI unfinished, or none) is neither judged nor merged.
+export const unjudged = (pr: PullRequest) => pr.checks === "pending" || pr.checks === "none";
 export const TRIES_MAX = 3;
 const has = (issue: Issue, label: string) => issue.labels.includes(label);
 // The old process's waiting labels still mean parked.
@@ -89,16 +93,13 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
     const pr = prOf.get(issue.number);
     if (has(issue, LABELS.epic)) {
       if (epicBlock(issue, pr, issues) !== "") actions.push({ kind: "epic-child", epic: issue.number, reason: epicBlock(issue, pr, issues) });
-      else if (pr !== undefined && pr.checks !== "pending" && !issues.some((one) => one.epic === issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
+      else if (pr !== undefined && !unjudged(pr) && !issues.some((one) => one.epic === issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
       continue;
     }
     if (pr === undefined) actions.push({ kind: "requeue", issue: issue.number, reason: "it is in pass with no open pull request" });
     else if (pr.conflicting) actions.push({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
     else if (pr.checks === "failure") actions.push({ kind: "send-back", issue: issue.number, reason: `the CI is red: ${pr.failing.slice(0, 5).join(", ") || "a check failed"}${pr.failing.length > 5 ? ` and ${pr.failing.length - 5} more` : ""}`, counts: true });
-    else if (pr.checks !== "pending" && passFree > 0) {
-      passFree -= 1;
-      actions.push({ kind: "review", issue: issue.number, pr: pr.number });
-    }
+    else if (!unjudged(pr) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
   }
 
   // An approved pull request waiting for the chef's merge that stops being mergeable goes back to a cook (#4492).

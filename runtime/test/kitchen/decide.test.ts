@@ -47,6 +47,12 @@ test("a pull request parked for the chef's merge that starts conflicting goes ba
   assert.deepEqual(actions, [{ kind: "send-back", issue: 1, reason: "its branch conflicts with the base branch", counts: false }]);
 });
 
+test("a PR with no check is neither reviewed nor sent back, whatever the pass places; once a check is green it is reviewed (#4821)", () => {
+  const issues = [issue(1, ["fire", "in-pass"])];
+  assert.deepEqual(decide(issues, [pr(1, { checks: "none" })], context({ passPlaces: 5 })), []);
+  assert.deepEqual(decide(issues, [pr(1, { checks: "success" })], context()), [{ kind: "review", issue: 1, pr: 1001 }]);
+});
+
 test("a green delivery is reviewed within the pass places; a pending one waits", () => {
   const issues = [issue(1, ["fire", "in-pass"]), issue(2, ["fire", "in-pass"]), issue(3, ["fire", "in-pass"])];
   const actions = decide(issues, [pr(1), pr(2, { checks: "none" }), pr(3, { checks: "pending" })], context({ passPlaces: 1 }));
@@ -95,4 +101,5 @@ test("an in-pass epic whose PR is red or conflicting gets one child; with a chil
   assert.deepEqual(decide([epic], [pr(7)], context()), [{ kind: "review", issue: 7, pr: 1007 }]);
   assert.deepEqual(decide([epic, child], [pr(7)], context()), [{ kind: "take", issue: 8 }]);
   assert.deepEqual(decide([epic], [pr(7, { checks: "pending" })], context()), []);
+  assert.deepEqual(decide([epic], [pr(7, { checks: "none" })], context()), []);
 });

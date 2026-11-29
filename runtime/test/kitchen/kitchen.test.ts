@@ -11,7 +11,7 @@ import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 type FakeIssue = { number: number; title: string; body: string; labels: string[]; comments: string[]; closed: boolean };
-type FakePr = { number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string };
+type FakePr = { number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; fresh?: boolean };
 
 function fakeGh() {
   const issues = new Map<number, FakeIssue>();
@@ -46,7 +46,7 @@ function fakeGh() {
               nodes: [...issues.values()].filter((i) => !i.closed).map((i) => ({ number: i.number, title: i.title, body: i.body, authorAssociation: "OWNER", labels: { nodes: i.labels.map((name) => ({ name })) }, comments: { nodes: i.comments.map((body) => ({ body })) } })),
             },
             pullRequests: {
-              nodes: prs.filter((p) => !p.merged).map((p) => ({ number: p.number, headRefName: p.head, mergeable: p.conflicting === true ? "CONFLICTING" : "MERGEABLE", commits: { nodes: [{ commit: { checkSuites: { nodes: [{ status: p.running === true ? "IN_PROGRESS" : "COMPLETED", app: { slug: "github-actions" } }, { status: "QUEUED", app: { slug: "claude" } }] }, statusCheckRollup: { state: p.checks, contexts: { nodes: [{ __typename: "CheckRun", name: "tests", status: "COMPLETED", conclusion: p.checks }] } } } }] } })),
+              nodes: prs.filter((p) => !p.merged).map((p) => ({ number: p.number, headRefName: p.head, mergeable: p.conflicting === true ? "CONFLICTING" : "MERGEABLE", createdAt: p.fresh === true ? new Date().toISOString() : "2020-01-01T00:00:00Z", commits: { nodes: [{ commit: { checkSuites: { nodes: p.noCi === true ? [] : [{ status: p.running === true ? "IN_PROGRESS" : "COMPLETED", app: { slug: "github-actions" } }, { status: "QUEUED", app: { slug: "claude" } }] }, statusCheckRollup: p.noCi === true ? null : { state: p.checks, contexts: { nodes: [{ __typename: "CheckRun", name: "tests", status: "COMPLETED", conclusion: p.checks }] } } } }] } })),
             },
           },
         },
@@ -69,7 +69,7 @@ function fakeGh() {
     }
     if (args[0] === "issue" && args[1] === "create") {
       const number = next++;
-      issues.set(number, { number, title: flag("--title"), body: input ?? "", labels: [], comments: [], closed: false });
+      issues.set(number, { number, title: flag("--title"), body: input ?? "", labels: flag("--label").split(",").filter(Boolean), comments: [], closed: false });
       return `https://github.com/o/r/issues/${number}\n`;
     }
     if (args[0] === "issue" && args[1] === "close") {
@@ -653,4 +653,43 @@ test("a refused proof counts a try and sends the ticket back to a cook (#4822)",
   assert.equal(ticket.closed, false);
   assert.ok(ticket.labels.includes("try:1"), ticket.labels.join(","));
   assert.match(ticket.comments.join("\n"), /the proof that it is already done was refused: run 42 is not a run of main/);
+});
+
+// A project with no CI: its deliveries wait, and the project is told once (#4821).
+const noCiKitchen = (fake: ReturnType<typeof fakeGh>, root: string, clone: string, agent: string) => {
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  return openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => undefined });
+};
+const noCiIssues = (fake: ReturnType<typeof fakeGh>) => [...fake.issues.values()].filter((i) => i.title.startsWith("Pull requests have no CI"));
+
+test("two PRs with no check wait over several turns and a restart: no review, no merge, no try, a single issue in the project; a green check lets the pass judge", async () => {
+  const { root, clone, agent, seed } = origin();
+  const fake = fakeGh();
+  const first = fake.add("One", ["fire", "in-pass"]);
+  fake.add("Two", ["fire", "in-pass"]);
+  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github", "HEAD:refs/heads/cook/2-github");
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true }, { number: 101, head: "cook/2-github", checks: "SUCCESS", merged: false, noCi: true });
+  let kitchen = noCiKitchen(fake, root, clone, agent);
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  kitchen = noCiKitchen(fake, root, clone, agent);
+  for (let i = 0; i < 2; i++) await kitchen.turn();
+  assert.equal(noCiIssues(fake).length, 1);
+  assert.deepEqual(noCiIssues(fake)[0]?.labels, ["parked:chef"]);
+  assert.equal(fake.prs.some((p) => p.merged), false);
+  assert.deepEqual(fake.issues.get(first)?.labels, ["fire", "in-pass"]);
+  assert.equal(fake.issues.get(first)?.closed, false);
+  fake.prs[0]!.noCi = false;
+  await until(() => fake.prs[0]?.merged === true, kitchen.turn);
+  assert.equal(fake.prs[0]?.merged, true);
+  assert.equal(fake.prs[1]?.merged, false);
+});
+
+test("a PR whose CI has not started yet opens no issue", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  fake.add("One", ["fire", "in-pass"]);
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true, fresh: true });
+  const kitchen = noCiKitchen(fake, root, clone, agent);
+  for (let i = 0; i < 2; i++) await kitchen.turn();
+  assert.equal(noCiIssues(fake).length, 0);
 });
