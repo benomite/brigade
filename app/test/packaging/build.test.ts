@@ -394,6 +394,37 @@ test("assembler sur les cinq auxiliaires d'Electron : dossiers et exécutables r
   assert.deepEqual(defautsDeNom(pkg), []);
 });
 
+test("le paquet porte l'icône de Brigade, que CFBundleIconFile nomme ; celle d'Electron s'en va", (t) => {
+  const root = folder(t);
+  const electron = fakeElectron(root);
+  writeFileSync(join(electron, "Contents", "Resources", "electron.icns"), "icns-electron");
+  const pkg = assembler({ version: "1.0.0", electron, node: fakeNode(root) }, join(root, "volume"));
+  const file = valueOf(readFileSync(join(pkg, "Contents", "Info.plist"), "utf8"), "CFBundleIconFile") ?? "";
+  assert.match(file, /brigade/i);
+  assert.deepEqual(readFileSync(join(pkg, "Contents", "Resources", file)), readFileSync(join(APP, "packaging", "icones", "Brigade.icns")));
+  assert.ok(!existsSync(join(pkg, "Contents", "Resources", "electron.icns")));
+});
+
+test("l'agent launchd d'Electron ne reste pas dans le paquet : aucun agent ne porte son nom", (t) => {
+  const root = folder(t);
+  const electron = fakeElectron(root);
+  mkdirSync(join(electron, "Contents", "Library", "LaunchAgents"), { recursive: true });
+  writeFileSync(join(electron, "Contents", "Library", "LaunchAgents", "com.github.Electron.plist"), `<dict><key>Label</key><string>com.github.Electron.helper</string></dict>`);
+  const pkg = assembler({ version: "1.0.0", electron, node: fakeNode(root) }, join(root, "volume"));
+  assert.ok(!existsSync(join(pkg, "Contents", "Library", "LaunchAgents")));
+  assert.deepEqual(defautsDeNom(pkg), []);
+});
+
+test("construire refuse un paquet dont un login item porte encore le nom d'Electron : rien n'est signé", (t) => {
+  const root = folder(t);
+  const electron = fakeElectron(root);
+  mkdirSync(join(electron, "Contents", "Library", "LoginItems"), { recursive: true });
+  writeFileSync(join(electron, "Contents", "Library", "LoginItems", "agent.plist"), `<dict><key>Label</key><string>com.github.Electron.login</string></dict>`);
+  const { executer: run, appels: calls } = tools();
+  assert.throws(() => construire({ version: "1.0.0", electron, node: fakeNode(root), sortie: join(root, "construit"), atelier: join(root, "atelier"), executer: run }), { code: 1, message: /not named “Brigade”.*names Electron/ });
+  assert.deepEqual(calls.filter(([command]) => command === "codesign"), []);
+});
+
 test("ce qui n'est pas un plist est refusé avec un message clair", () => {
   assert.throws(() => reecrirePlistAuxiliaire("not a plist", "Electron Helper.app"), { code: 1, message: /is not a plist/ });
 });
