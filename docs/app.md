@@ -89,6 +89,12 @@ kitchen's order, priority then age; a card shows its number (opening the issue),
   A click on an epic's line highlights its cards (an outline); no card is hidden and no column count changes, and a second
   click clears it. A lone ticket looks as it did, and with no open epic the board is exactly what it was. The lines wrap on
   a narrow window and on the phone, so they carry the same information there.
+- **A card the kitchen holds back** (#4837): a card in Ready or Backlog that waits for open tickets carries `waits for #A, #B`
+  (links to their issues; the same on the phone). The list comes from one function shared with the kitchen
+  (`waitsFor`, `runtime/src/kitchen/dependencies.ts`): the declarations of the body (`Depends on #N`, see `dependsOn`) and GitHub's
+  "blocked by" links, only those still open. The card stays in its column and is counted there; a closed dependency is not
+  shown and the line goes with the last one. No read is added per card: the links come from one read only for an issue whose
+  `issue_dependencies_summary.blocked_by` is above zero, kept while the issue is not updated.
 - **What waits for the chef** is the tickets parked for the chef (`parked:chef`) and the manager's questions. They are red
   cards with their question, one button per choice (the first is recommended), a free-text field with `send`, and `ask the
   second`, which writes a prepared message into the second without pressing Enter (`app/src/card-todo.ts`,
