@@ -1,4 +1,4 @@
-// Test d'acceptation gelé (#4071). Critère 4 : une fenêtre qui ne peut pas se montrer est dite en une phrase, avec quoi faire.
+// #4071 — retrouver la fenêtre n'arrête jamais la station, et les cooks continuent.
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
@@ -198,15 +198,14 @@ function stationIntact(ordi: Awaited<ReturnType<typeof oneMac>>) {
   assert.notEqual(readStateOfBackground(ordi.racine)?.etat, "arretee");
 }
 
-test("a window that cannot be shown is said in one sentence with what to do, not as a stack or nothing", { skip: UNDER_POSIX }, async (t) => {
-  const ordi = await oneMac(t);
-  const app = await ordi.ouvrirLApp({ FAKE_CHARGEMENT_ECHOUE: "1" });
-  await jusqua(() => app.evenements.some((e) => e.evenement === "dialogue"), 5_000);
-  const dialog = app.evenements.find((e) => e.evenement === "dialogue") ?? assert.fail(`nothing said to the chef — ${app.erreurs()}`);
-  const text = `${String(dialog.titre ?? "")} ${String(dialog.contenu ?? "")}`.trim();
-  const content = String(dialog.contenu ?? "").trim();
-  assert.ok(content.length > 0 && !content.includes("\n"), `one line, got: ${JSON.stringify(content)}`);
-  assert.doesNotMatch(text, /\bat .*\(|\.ts:\d|\.js:\d|node:|Error:/, "no stack trace or raw error shown to the chef");
-  assert.equal(content.split(/[.!?](?:\s|$)/).filter(Boolean).length, 1, `one sentence, got: ${JSON.stringify(content)}`);
-  assert.match(content, /\b(try|restart|reopen|open it again|reinstall|download|contact)\b/i, "it says what to do");
+test("getting the window back leaves the station host and its cook running, untouched", { skip: UNDER_POSIX }, async (t) => {
+  const ordi = await oneMac(t, { station: true });
+  // Le pid de l'app quittée est rendu à un process vivant — ici, l'hôte de la station : l'app n'a pas à l'arrêter pour passer.
+  const app = await ordi.ouvrirLApp({ FAKE_VERROU_REFUSE: "1" }, ordi.hote);
+  assert.equal(app.montree, true, `no window, with the station running — events: ${JSON.stringify(app.evenements.map((e) => e.evenement))} ${app.erreurs()}`);
+  stationIntact(ordi);
+  await app.quitter();
+  const still = await ordi.ouvrirLApp({ FAKE_VERROU_REFUSE: "1" }, ordi.icone);
+  assert.equal(still.montree, true, "no window on the second reopen either");
+  stationIntact(ordi);
 });

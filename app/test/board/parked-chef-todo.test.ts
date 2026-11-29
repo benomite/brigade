@@ -3,32 +3,19 @@
 // celui que le `gh` du poste dit (`gh auth token`), ici un faux `gh` ; GitHub, un faux qui tient ses issues, leurs labels et
 // leurs commentaires, et refuse toute demande sans ce jeton. Le TODO lu, la carte posée, Answer cliqué, joué, puis relu.
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { clientOfThePriority, type SendGitHub } from "../../src/priority.ts";
 import { readWhatAwaitingTheChef } from "../../src/board/wait-of-chef.ts";
 import { clientGitHub, type Send, type AnswerGitHub } from "../../src/board/client.ts";
 import { tokenOfGh } from "../../src/board/token-gh.ts";
 import { type ClientOfTheAnswer } from "../../src/board-actions/answer-github.ts";
+import { WITHOUT_SH, fakeGhToken } from "./fake-gh-token.ts";
 
 const REPOSITORY = "acme/parade";
 const READ = "2026-11-26T09:00:00.000Z";
 const TOKEN = "gho_chef4474";
 const WHY = "Parked for the chef by its cook: the ticket does not say whether the free tier keeps the CSV export — keep it, or reserve it to paid plans?";
 const ANSWER = "Keep it in the free tier, capped at 1,000 rows.";
-const WITHOUT_SH = process.platform === "win32" ? "le faux `gh` est un script sh, que Windows ne lance pas" : false;
-
-// Le `gh` du poste : `gh auth token` dit le jeton du chef ; rien d'autre ne lui est demandé.
-function fake(t: TestContext): string {
-  const folder = mkdtempSync(join(tmpdir(), "brigade-4474-gh-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const gh = join(folder, "gh");
-  writeFileSync(gh, `#!/bin/sh\n[ "$1 $2" = "auth token" ] || exit 9\nprintf '%s\\n' '${TOKEN}'\n`);
-  chmodSync(gh, 0o755);
-  return gh;
-}
 
 type Comment = { id: number; body: string; author_association: string; created_at: string };
 type Issue = { titre: string; labels: Set<string>; commentaires: Comment[] };
@@ -91,7 +78,7 @@ function world(t: TestContext, { commentaires41: comments41 }: { commentaires41?
     return ok({ message: "Not Found" }, 404);
   };
   // Branché comme main.ts : le jeton du `gh` du poste, le `GET` du rail, les écritures des labels.
-  const token = tokenOfGh({ gh: fake(t), delaiMs: 60_000 });
+  const token = tokenOfGh({ gh: fakeGhToken(t, TOKEN), delaiMs: 60_000 });
   const call = clientGitHub({ jeton: token, envoyer: read });
   const client: ClientOfTheAnswer = clientOfThePriority({ jeton: token, appeler: call, envoyer: write });
   return { issues, lectures: readings, ecrits: writtenOnes, client };

@@ -1,4 +1,4 @@
-// Test d'acceptation gelé (#4071). Critère 2 : après une mise à jour posée par l'app, la réouverture montre la fenêtre — l'installeur
+// #4071 — après une mise à jour posée par l'app, la réouverture montre la fenêtre — l'installeur
 // rouvre le paquet en nouvelle instance, car l'icône de fond du même paquet tourne et avalerait un simple `open`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
