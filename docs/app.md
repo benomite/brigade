@@ -42,6 +42,16 @@ On Linux and Windows no systemd unit or scheduled task is added: the host never 
 choice, not a replacement. In every case the host that comes back is waited for a minute, and its pid, version and kitchen are
 checked before the app says it runs the new version.
 
+**When the replacement fails, the old kitchen keeps running** (`replacement.ts`, #4885). If launchd refuses the new agent or the
+new host does not take over within the minute, the app stops the failing agent and loads the old definition again: the kitchen
+that was running starts again, when the files of its agent (`node`, host, kitchen) still exist, and the agents under their relays
+are not stopped. If those files are gone, nothing is started again and the failing agent stays unloaded, so launchd never loops
+on it. A kitchen that a person stopped while it was replaced (the agent is no longer loaded) is not started again. The failure
+is written to `remplacement.echec` (app version, tries, the version that still runs, the cause) and the project page of this
+computer shows one line while that kitchen runs: `This computer's kitchen runs 1.2.4, older than the app's 1.4.0 — it could not
+be replaced: <cause>`. The app does not retry in a loop: it tries once more at the next opening, then stops trying until the
+app is updated (a new version starts again at one try); a replacement that succeeds clears the note.
+
 ## Where your projects are
 
 One file, outside any repository: `~/.config/brigade/app.json` (`BRIGADE_APP_CONFIG` moves it). Per project: a name, a

@@ -63,7 +63,8 @@ import { roleOf } from "./workstation/role.ts";
 import { whatProvidesThisComputer } from "./stations/provides.ts";
 import { holdTheStationOfBackground } from "./station-background/attached.ts";
 import { HOST, launchTheBackground } from "./station-background/background.ts";
-import { openTheStation } from "./station-background/replacement.ts";
+import type { Registration } from "./station-background/registration.ts";
+import { lineOfTheOlderKitchen, openTheStation } from "./station-background/replacement.ts";
 import { versionOfRuntime } from "./station-process/supervisor.ts";
 import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
@@ -404,7 +405,7 @@ function tint(): void {
 // Les projets tels que l'app les montre, et les lit : ceux du fichier. Un projet qu'une station sert ailleurs que
 // sur cet ordinateur est lu du tableau de sa cuisine sur GitHub.
 const projects = () => tracking.configuration().projets;
-const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null);
+const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation) ?? null : null));
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
 const knownOne = (name: unknown) => projects().find((candidate) => candidate.nom === name);
 // Le même, tel que le fichier le déclare.
@@ -469,9 +470,9 @@ const stationLocale =
   role.role === "station" && !installedAtLaunch
     ? holdTheStationOfBackground({
         racine: rootOfTheStation,
-        inscrire: async () =>
+        inscrire: async (): Promise<Registration> =>
           locations.facon === "installee"
-            ? openTheStation({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: role.principal, chemin: process.env.PATH, binaire: process.execPath }, version: versionOfRuntime(role.principal), dire: (line) => console.error(line), lancer: launchTheHost })
+            ? openTheStation({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: role.principal, chemin: process.env.PATH, binaire: process.execPath }, version: versionOfRuntime(role.principal), dire: (line) => console.error(line), lancer: launchTheHost }).then((registration) => (tell("configuration", shownEntry(), []), registration))
             : { par: "aucune" },
         // Le `node` de `npm start`, ou celui du paquet de l'app installée : Electron n'en est pas un.
         lancer: () => launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env }),

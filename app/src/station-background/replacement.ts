@@ -20,13 +20,13 @@
 // - **Rien n'est démarré par lui** : sans hôte qui tourne (la station a été arrêtée par le chef, « Quit the station »), rien
 //   n'est remplacé ni lancé.
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { isOneMac } from "../platform.ts";
 import { compareVersions } from "../station-process/supervisor.ts";
 import { holdingOfTheStation } from "../workstation/station.ts";
 import { readStateOfBackground } from "./background.ts";
-import { LABEL, registerTheStationOfBackground, type Registration, type System } from "./registration.ts";
+import { LABEL, plist, registerTheStationOfBackground, type Registration, type System } from "./registration.ts";
 
 export const LOCK = "remplacement.verrou";
 const IN_SERVICE = "en-service";
@@ -201,11 +201,13 @@ async function holderOf(s: System, pid: number): Promise<{ pid: number | undefin
 }
 
 // Ce que l'app fait de la station à son ouverture : sous le verrou, l'hôte périmé est remplacé, puis la station est inscrite.
-// Deux apps ouvertes ensemble passent l'une après l'autre ; la seconde trouve un hôte à jour.
+// Deux apps ouvertes ensemble passent l'une après l'autre ; la seconde trouve un hôte à jour. Un remplacement qui échoue (ou
+// qu'un échec d'avant interdit, #4885) n'inscrit rien : l'inscription réécrirait le plist de la nouvelle version et
+// rechargerait l'agent, à chaque ouverture.
 export async function openTheStation(o: Options): Promise<Registration> {
   return underTheLock(o.system.racine, async () => {
-    await replaceTheOldHost(o);
-    return registerTheStationOfBackground(o.system);
+    const why = await replaceTheOldHost(o);
+    return why === undefined ? registerTheStationOfBackground(o.system) : { refus: why };
   });
 }
 
@@ -236,7 +238,37 @@ async function stopTheHost(s: System, pid: number): Promise<string | undefined> 
   return undefined;
 }
 
+// L'échec d'un remplacement (#4885) : `remplacement.echec`, dans le répertoire de la station. Il dit quelle version de l'app a
+// essayé, combien de fois, quelle version tourne encore et pourquoi le remplacement a échoué ; la ligne de l'app le lit.
+export const FAILURE = "remplacement.echec";
+// Un essai, puis un seul de plus à l'ouverture suivante : ensuite l'app n'essaie plus avant sa prochaine mise à jour.
+const TRIALS = 2;
+export type Failure = { version: string; essais: number; ancienne: string; pourquoi: string };
+
+export function readTheFailure(root: string): Failure | undefined {
+  try {
+    const f = JSON.parse(readFileSync(join(root, FAILURE), "utf8")) as Partial<Failure>;
+    return typeof f.version === "string" && typeof f.essais === "number" && typeof f.ancienne === "string" && typeof f.pourquoi === "string" ? { version: f.version, essais: f.essais, ancienne: f.ancienne, pourquoi: f.pourquoi } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// La ligne que l'app montre tant que l'ancienne cuisine tourne : sa version et pourquoi elle n'a pas été remplacée.
+export function lineOfTheOlderKitchen(root: string): string | undefined {
+  const f = readTheFailure(root);
+  return f === undefined ? undefined : `This computer's kitchen runs ${f.ancienne}, older than the app's ${f.version} — it could not be replaced: ${f.pourquoi}`;
+}
+
+const forget = (root: string) => rmSync(join(root, FAILURE), { force: true });
+
+// Le plist que l'agent avait : ses quatre arguments (`node`, l'hôte, la station, la cuisine) disent si l'ancienne cuisine
+// peut repartir — leurs fichiers existent encore.
+const filesOf = (plistText: string) => [...(/<array>([\s\S]*?)<\/array>/.exec(plistText)?.[1] ?? "").matchAll(/<string>([^<]*)<\/string>/g)].map((m) => (m[1] ?? "").replaceAll("&amp;", "&"));
+
 // Remplace l'hôte périmé, s'il y en a un (sous le verrou de l'appelant) ; rend ce qui l'a empêché, ou rien. Ne lève pas.
+// Un remplacement qui échoue remet l'ancienne cuisine, si ses fichiers existent encore, note l'échec, et n'est repris qu'une fois
+// à l'ouverture suivante (#4885).
 export async function replaceTheOldHost(o: Options): Promise<string | undefined> {
   const { system: s, dire: tell } = o;
   if (!hasAHost(s.plateforme) || o.version === "unknown") return undefined;
@@ -247,29 +279,53 @@ export async function replaceTheOldHost(o: Options): Promise<string | undefined>
     const held = await holderOf(s, pid);
     return judgeTheHost({ racine: root, pid, launchdPid: held.pid, ...(held.holder === undefined ? {} : { holder: held.holder }), version: o.version, ...(o.vu === undefined ? {} : { vu: o.vu }) });
   };
+  const old = (() => {
+    if (!mac) return undefined;
+    try {
+      return readFileSync(plist(s), "utf8");
+    } catch {
+      return undefined;
+    }
+  })();
+  let older = "an unknown version";
+  let loaded = false;
+  let pid: number | undefined;
+  let trials = 0;
   try {
-    const pid = holdingOfTheStation(root);
+    pid = holdingOfTheStation(root);
     if (pid === undefined) return undefined;
     const verdict = await judge(pid);
     if (verdict.quoi === "ignore") {
       tell(`brigade: the background host (pid ${pid}) is left alone — ${verdict.motif}`);
       return undefined;
     }
-    if (verdict.quoi === "recent") return undefined;
+    if (verdict.quoi === "recent") {
+      forget(root);
+      return undefined;
+    }
+    const before = readTheFailure(root);
+    trials = before?.version === o.version ? before.essais : 0;
+    older = readKitchen(root) ?? readStateOfBackground(root)?.version ?? older;
+    if (trials >= TRIALS) {
+      const why = `the replacement failed ${trials} times with this version and is not tried again until the app is updated — ${before?.pourquoi ?? ""}`;
+      tell(`brigade: ${why}`);
+      return why;
+    }
     tell(`brigade: the background host (pid ${pid}) is replaced through ${mac ? "launchd" : "the app's own launcher"} — ${verdict.motifs.join("; ")}`);
     if (mac) {
       const registration: Registration = await registerTheStationOfBackground(s, true);
       if ("refus" in registration || registration.par !== "launchd") {
         const why = "refus" in registration ? registration.refus : `the agent is held by ${registration.par}`;
         tell(`brigade: the background host (pid ${pid}) is not replaced — ${why}`);
-        return why;
+        return await failed(s, root, o, { old, older, trials, why, loaded: false, pid });
       }
+      loaded = true;
     } else {
       if (o.lancer === undefined) return "the app has no way to launch the host";
       const why = await stopTheHost(s, pid);
       if (why !== undefined) {
         tell(`brigade: the background host (pid ${pid}) is not replaced — ${why}`);
-        return why;
+        return await failed(s, root, o, { old, older, trials, why, loaded: false, pid });
       }
       await o.lancer();
     }
@@ -278,20 +334,59 @@ export async function replaceTheOldHost(o: Options): Promise<string | undefined>
       const now = holdingOfTheStation(root);
       if (now !== undefined && now !== pid && (await judge(now)).quoi === "recent" && kitchenServes(root, o.version)) {
         tell(`brigade: the background host now runs at ${o.version} (pid ${now})`);
+        forget(root);
         return undefined;
       }
-      if (Date.now() >= end) {
-        const why = `the new host did not take over within ${Math.round(waitMs / 1000)} s`;
-        tell(`brigade: ${why}`);
-        return why;
-      }
+      if (Date.now() >= end) break;
       await sleep(200);
     }
+    return await failed(s, root, o, { old, older, trials, why: `the new host did not take over within ${Math.round(waitMs / 1000)} s`, loaded, pid });
   } catch (error) {
-    const why = `the background host could not be replaced — ${error instanceof Error ? error.message : String(error)}`;
-    tell(`brigade: ${why}`);
-    return why;
+    if (pid === undefined) {
+      const why = `the background host could not be replaced — ${error instanceof Error ? error.message : String(error)}`;
+      tell(`brigade: ${why}`);
+      return why;
+    }
+    return await failed(s, root, o, { old, older, trials, why: `the background host could not be replaced — ${error instanceof Error ? error.message : String(error)}`, loaded, pid });
   }
+}
+
+// Le remplacement a échoué : le nouvel agent s'arrête, l'ancien est remis si ses fichiers existent encore, l'échec est noté.
+// Une cuisine qu'une personne a arrêtée pendant l'attente (l'agent n'est plus chargé alors que le remplacement l'avait
+// chargé) n'est pas relancée.
+async function failed(s: System, root: string, o: Options, f: { old: string | undefined; older: string; trials: number; why: string; loaded: boolean; pid: number }): Promise<string> {
+  const domain = `gui/${s.uid}`;
+  let said = f.why;
+  if (!isOneMac(s.plateforme)) {
+    // Sans gestionnaire de services : l'hôte arrêté n'est pas remis ; le chef le relance (ou l'ouverture suivante).
+    said += " (the old host was stopped: it is not started again)";
+  } else
+  try {
+    const present = (await s.executer("launchctl", ["print", `${domain}/${LABEL}`])).code === 0;
+    const stoppedByAPerson = f.loaded && !present;
+    if (present) await s.executer("launchctl", ["bootout", `${domain}/${LABEL}`]);
+    const files = f.old === undefined ? [] : filesOf(f.old);
+    if (stoppedByAPerson) o.dire("brigade: a person stopped the station while it was replaced — it is not started again");
+    else if (f.old !== undefined && files.length >= 4 && files.every((file) => existsSync(file))) {
+      writeFileSync(plist(s), f.old);
+      const back = await s.executer("launchctl", ["bootstrap", domain, plist(s)]);
+      if (back.code !== 0) said += ` (and launchd refused the old kitchen: ${back.sortie.trim()})`;
+      else {
+        const end = Date.now() + (o.attenteMs ?? 60_000);
+        while (holdingOfTheStation(root) === undefined && Date.now() < end) await sleep(200);
+        o.dire(holdingOfTheStation(root) === undefined ? "brigade: the old kitchen did not start again" : `brigade: the old kitchen (${f.older}) runs again`);
+      }
+    } else said += " (the files of the old kitchen are gone: it is not started again)";
+  } catch (error) {
+    said += ` (the old kitchen could not be put back: ${error instanceof Error ? error.message : String(error)})`;
+  }
+  try {
+    writeFileSync(join(root, FAILURE), JSON.stringify({ version: o.version, essais: f.trials + 1, ancienne: f.older, pourquoi: said }));
+  } catch {
+    // Sans note, la prochaine ouverture réessaie : au plus une fois par ouverture, jamais en boucle.
+  }
+  o.dire(`brigade: ${said}`);
+  return said;
 }
 
 // La station du nouvel hôte s'est dite en service, sous un pid vivant, à la version de l'app.

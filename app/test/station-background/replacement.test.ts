@@ -9,7 +9,7 @@ import { jusqua, repertoireTemporaire } from "../../../runtime/test/outils.ts";
 import { holdingOfTheStation } from "../../src/workstation/station.ts";
 import { HOST, readStateOfBackground } from "../../src/station-background/background.ts";
 import { LABEL, type System } from "../../src/station-background/registration.ts";
-import { LOCK, judgeTheHost, lookAtTheProcess, openTheStation, replaceTheOldHost, underTheLock } from "../../src/station-background/replacement.ts";
+import { FAILURE, LOCK, judgeTheHost, lineOfTheOlderKitchen, readTheFailure, lookAtTheProcess, openTheStation, replaceTheOldHost, underTheLock } from "../../src/station-background/replacement.ts";
 import { CACHE_OF_COMPILATION } from "../helpers/cache-of-compilation.ts";
 
 const LINUX: string | false = process.platform === "linux" ? false : "reads /proc";
@@ -130,12 +130,12 @@ function oneComputer(t: TestContext) {
   mkdirSync(where, { recursive: true });
   mkdirSync(join(home, "Library", "LaunchAgents"), { recursive: true });
   const launchd = fakeLaunchd(t, machine, where);
-  const bundle = (name: string, version: string, host?: string) => {
+  const bundle = (name: string, version: string, host?: string, kitchen = KITCHEN) => {
     const app = join(machine, name);
     mkdirSync(join(app, "runtime", "src", "kitchen"), { recursive: true });
     mkdirSync(join(app, "app", "src", "station-background"), { recursive: true });
     writeFileSync(join(app, "runtime", "package.json"), JSON.stringify({ name: "brigade-runtime", version }));
-    writeFileSync(join(app, "runtime", "src", "kitchen", "main.ts"), KITCHEN);
+    writeFileSync(join(app, "runtime", "src", "kitchen", "main.ts"), kitchen);
     const script = join(app, "app", "src", "station-background", "host.ts");
     if (host === undefined) symlinkSync(HOST, script);
     else writeFileSync(script, host);
@@ -345,6 +345,97 @@ test("a kitchen that a person stopped stays stopped: with no host running, the r
   assert.equal(holdingOfTheStation(c.root), undefined);
   assert.deepEqual(c.launchd.calls.filter((call) => !call.startsWith("launchctl print")), []);
   assert.equal(processesOf(`${process.execPath} ${app.embedded}`).length, 0, "no kitchen");
+});
+
+// #4885 — le remplacement échoue : une cuisine d'une app dont le runtime ne se met jamais en service.
+const BROKEN_KITCHEN = "process.exit(1);\n";
+const bootouts = (c: ReturnType<typeof oneComputer>) => c.launchd.calls.filter((call) => call.startsWith("launchctl bootout")).length;
+const plistOf = (c: ReturnType<typeof oneComputer>) => join(c.home, "Library", "LaunchAgents", `${LABEL}.plist`);
+
+test("a replacement that fails puts the old kitchen back when its files exist, says so in one line, and is tried once more at the next opening, then not until the next update", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4");
+  const oldPid = await c.runAsInstalled(old);
+  await jusqua(() => readStateOfBackground(c.root)?.version === "1.2.4" && existsSync(join(c.root, "en-service")), 10_000);
+  const relay = Number(readFileSync(join(c.root, "relay.pid"), "utf8"));
+  const oldPlist = readFileSync(plistOf(c), "utf8");
+  const broken = c.bundle("Brigade.app", "1.4.0", undefined, BROKEN_KITCHEN);
+  const lines: string[] = [];
+  const open = (b: typeof broken) => openTheStation({ system: c.system(b), version: b.version, dire: (l) => lines.push(l), attenteMs: 3_000 });
+  // Premier essai : il échoue, l'ancienne cuisine repart de ses fichiers.
+  const first = await open(broken);
+  assert.ok("refus" in first && /did not take over/.test(first.refus), JSON.stringify(first));
+  const host = holdingOfTheStation(c.root) ?? assert.fail("the old kitchen was not started again");
+  assert.notEqual(host, oldPid);
+  assert.ok(lookAtTheHost(host).script?.startsWith(old.app), "the host runs from the old app again");
+  await jusqua(() => { try { return JSON.parse(readFileSync(join(c.root, "en-service"), "utf8")).version === "1.2.4" && alive(JSON.parse(readFileSync(join(c.root, "en-service"), "utf8")).pid); } catch { return false; } }, 10_000);
+  assert.ok(alive(relay), "the agent under its relay was not stopped");
+  assert.equal(readFileSync(plistOf(c), "utf8"), oldPlist, "the agent's definition is the old one again");
+  // Une ligne, avec la version qui tourne et la cause.
+  const line = lineOfTheOlderKitchen(c.root) ?? assert.fail("no line");
+  assert.match(line, /runs 1\.2\.4, older than the app's 1\.4\.0 — it could not be replaced: the new host did not take over/);
+  assert.equal(readTheFailure(c.root)?.essais, 1);
+  // Ouverture suivante : un seul nouvel essai, qui échoue de même.
+  const before = bootouts(c);
+  await open(broken);
+  assert.ok(bootouts(c) > before, "the next opening tried again");
+  assert.equal(readTheFailure(c.root)?.essais, 2);
+  assert.ok(holdingOfTheStation(c.root) !== undefined && lookAtTheHost(holdingOfTheStation(c.root) ?? 0).script?.startsWith(old.app));
+  // Les ouvertures d'après ne touchent à rien.
+  c.launchd.calls.length = 0;
+  const third = await open(broken);
+  assert.ok("refus" in third && /not tried again/.test(third.refus), JSON.stringify(third));
+  await open(broken);
+  assert.deepEqual(c.launchd.calls.filter((call) => !call.startsWith("launchctl print")), [], "no replacement, no reload");
+  assert.equal(readTheFailure(c.root)?.essais, 2);
+  // Une mise à jour : un nouvel essai, qui réussit ; l'échec est oublié.
+  const fixed = c.bundle("Brigade.app.3", "1.4.1");
+  await open(fixed);
+  await jusqua(() => lineOfTheOlderKitchen(c.root) === undefined && readStateOfBackground(c.root)?.version === "1.4.1", 30_000);
+  assert.ok(!existsSync(join(c.root, FAILURE)));
+  assert.ok(alive(relay));
+});
+
+test("a replacement that fails when the old kitchen's files are gone starts nothing again, stops the failing agent, and is not retried in a loop", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4", OLD_HOST);
+  await c.runAsInstalled(old);
+  const relay = Number(readFileSync(join(c.root, "relay.pid"), "utf8"));
+  rmSync(old.app, { recursive: true });
+  const broken = c.bundle("Brigade.app", "1.4.0", undefined, BROKEN_KITCHEN);
+  const lines: string[] = [];
+  const open = () => openTheStation({ system: c.system(broken), version: "1.4.0", dire: (l) => lines.push(l), attenteMs: 3_000 });
+  const first = await open();
+  assert.ok("refus" in first && /files of the old kitchen are gone/.test(first.refus), JSON.stringify(first));
+  assert.equal(holdingOfTheStation(c.root), undefined, "nothing runs: the failing host was stopped, the old kitchen cannot start");
+  assert.ok(!c.launchd.agents.has(LABEL), "the agent is not loaded, so launchd does not retry it in a loop");
+  assert.ok(alive(relay), "the agent under its relay was not stopped");
+  assert.equal(readTheFailure(c.root)?.essais, 1);
+  assert.match(lines.join("\n"), /files of the old kitchen are gone/);
+  // Rien ne tourne : l'ouverture suivante n'a plus d'hôte à remplacer, elle inscrit la station une fois, sans boucle.
+  c.launchd.calls.length = 0;
+  await open();
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  assert.equal(c.launchd.calls.filter((call) => call.startsWith("launchctl bootstrap")).length, 1, c.launchd.calls.join("\n"));
+  assert.equal(c.launchd.calls.filter((call) => call.startsWith("launchctl bootout")).length, 0);
+});
+
+test("a kitchen that a person stopped while it was replaced is not started again by the failure handling", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4");
+  const oldPid = await c.runAsInstalled(old);
+  await jusqua(() => readStateOfBackground(c.root)?.version === "1.2.4", 10_000);
+  const broken = c.bundle("Brigade.app", "1.4.0", undefined, BROKEN_KITCHEN);
+  const opening = openTheStation({ system: c.system(broken), version: "1.4.0", dire: () => {}, attenteMs: 6_000 });
+  // La personne arrête la station (« Quit the station ») quand le nouvel hôte tourne, avant la fin de l'attente.
+  await jusqua(() => holdingOfTheStation(c.root) !== undefined && holdingOfTheStation(c.root) !== oldPid, 30_000);
+  await c.launchd.executer("launchctl", ["bootout", `gui/501/${LABEL}`]);
+  c.launchd.calls.length = 0;
+  await opening;
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.equal(holdingOfTheStation(c.root), undefined, "the stopped kitchen stays stopped");
+  assert.ok(!c.launchd.calls.some((call) => call.startsWith("launchctl bootstrap")), c.launchd.calls.join("\n"));
+  assert.equal(processesOf(`${process.execPath} ${old.embedded}`).length, 0, "no old kitchen");
 });
 
 // Sous Linux et Windows, l'hôte n'a pas de gestionnaire de services (#4884) : l'app le lance, détaché, par background.ts. Un
