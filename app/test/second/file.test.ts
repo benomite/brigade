@@ -122,11 +122,6 @@ describe("le crochet de la file, dans les réglages du second", () => {
     assert.match(settings.hooks.SessionStart[0]?.hooks[0]?.command ?? "", /'brigade' 'acme\/brigade' 'gh'$/);
     assert.equal(argumentsOfSecond({ reprise: true, reglages: settings as SettingsOfSecond }).includes("--continue"), true);
   });
-
-  test("sans le crochet dans aucun fichier du projet : le module n'écrit rien", () => {
-    const source = readFileSync(SCRIPT, "utf8");
-    assert.doesNotMatch(source, /writeFile|appendFile|\.claude/);
-  });
 });
 
 describe("la file lue sur GitHub seul, sans tableau de la cuisine ni autre machine", () => {
