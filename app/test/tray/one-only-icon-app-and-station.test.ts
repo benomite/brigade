@@ -126,28 +126,15 @@ test("le pid d'un autre process vivant, resté dans le fichier, ne tient pas la 
 
 const LINE = "0 cooking · 0 for you";
 
-test("sur un Mac, l'icône dit sa ligne au survol et à côté d'elle, puis rend sa place", async (t) => {
-  const { gestes: actions } = await installer(t);
-  assert.deepEqual(await actions({ plateforme: "darwin", questions: 3, image: [16, 16] }), [
-    { infobulle: `brigade — ${LINE}` },
-    { titre: ` ${LINE}` },
-    { menu: ["Open brigade"] },
-    { detruite: true },
-    { fichier: false },
-  ]);
-});
-
-test("sous Windows, le clic ouvre le menu et le nombre de questions est peint sur l'image", async (t) => {
-  const { gestes: actions } = await installer(t);
-  assert.deepEqual(await actions({ plateforme: "win32", questions: 2, image: [16, 16] }), [
-    { on: "click" },
-    { infobulle: `brigade — ${LINE}` },
-    { image: "peinte:1" },
-    { menu: ["Open brigade"] },
-    { detruite: true },
-    { fichier: false },
-  ]);
-});
+for (const [theCase, ops, expected] of [
+  ["sur un Mac, l'icône dit sa ligne au survol et à côté d'elle, puis rend sa place", { plateforme: "darwin", questions: 3, image: [16, 16] }, [{ infobulle: `brigade — ${LINE}` }, { titre: ` ${LINE}` }]],
+  ["sous Windows, le clic ouvre le menu et le nombre de questions est peint sur l'image", { plateforme: "win32", questions: 2, image: [16, 16] }, [{ on: "click" }, { infobulle: `brigade — ${LINE}` }, { image: "peinte:1" }]],
+] as const) {
+  test(theCase, async (t) => {
+    const { gestes: actions } = await installer(t);
+    assert.deepEqual(await actions(ops), [...expected, { menu: ["Open brigade"] }, { detruite: true }, { fichier: false }]);
+  });
+}
 
 test("sans question, ou sur une image qui ne se peint pas, l'image reste telle quelle", async (t) => {
   const { gestes: actions } = await installer(t);
