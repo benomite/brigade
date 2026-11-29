@@ -19,7 +19,7 @@ import { existsSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { takeTheStation, renderTheStation, HELD_BY } from "../workstation/station.ts";
 import { putBackTheProjects } from "../station-projects-put-back.ts";
-import { environmentOfTheStation, holdProcessOfStation, type ProcessOfStation } from "../station-process/supervisor.ts";
+import { environmentOfTheStation, holdProcessOfStation, versionOfRuntime, type ProcessOfStation } from "../station-process/supervisor.ts";
 import { askPairing, writeStateOfBackground, type StateOfBackground } from "./background.ts";
 import { writeThePidForTheIcon } from "./registration.ts";
 
@@ -68,7 +68,7 @@ let finished = false;
 
 const note = () => {
   if (station === undefined) return;
-  const state: StateOfBackground = { pid: process.pid, etat: station.etat(), redemarrage: station.redemarrage(), motif: station.etat() === "refusee" ? last : null };
+  const state: StateOfBackground = { pid: process.pid, etat: station.etat(), redemarrage: station.redemarrage(), motif: station.etat() === "refusee" ? last : null, version: versionOfRuntime(embedded) };
   const text = JSON.stringify(state);
   if (text !== written) {
     try {

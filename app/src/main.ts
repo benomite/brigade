@@ -63,7 +63,8 @@ import { roleOf } from "./workstation/role.ts";
 import { whatProvidesThisComputer } from "./stations/provides.ts";
 import { holdTheStationOfBackground } from "./station-background/attached.ts";
 import { HOST, launchTheBackground } from "./station-background/background.ts";
-import { registerTheStationOfBackground } from "./station-background/registration.ts";
+import { openTheStation } from "./station-background/replacement.ts";
+import { versionOfRuntime } from "./station-process/supervisor.ts";
 import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
@@ -467,7 +468,7 @@ const stationLocale =
         racine: rootOfTheStation,
         inscrire: async () =>
           locations.facon === "installee"
-            ? registerTheStationOfBackground({ plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: role.principal, chemin: process.env.PATH, binaire: process.execPath })
+            ? openTheStation({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: role.principal, chemin: process.env.PATH, binaire: process.execPath }, version: versionOfRuntime(role.principal), dire: (line) => console.error(line) })
             : { par: "aucune" },
         // Le `node` de `npm start`, ou celui du paquet de l'app installée : Electron n'en est pas un.
         lancer: () => launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env }),

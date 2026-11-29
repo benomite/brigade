@@ -23,7 +23,8 @@ export const LOG = "fond.log";
 // Le point d'entrée de l'hôte, joué par `node`.
 export const HOST = join(import.meta.dirname, "host.ts");
 
-export type StateOfBackground = { pid: number; etat: StateStationLocale; redemarrage: string | null; motif: string | null };
+// `version` : celle du runtime que l'hôte a été lancé avec — absente chez un hôte d'avant #4883, dont la version est inconnue.
+export type StateOfBackground = { pid: number; etat: StateStationLocale; redemarrage: string | null; motif: string | null; version?: string };
 
 const STATES: readonly string[] = ["demarree", "relancee", "tenue-ailleurs", "refusee", "arretee"];
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -44,7 +45,7 @@ export function readStateOfBackground(root: string): StateOfBackground | null {
   try {
     const readOne = JSON.parse(readFileSync(join(root, STATE_OF_BACKGROUND), "utf8")) as Partial<StateOfBackground>;
     if (typeof readOne.pid !== "number" || typeof readOne.etat !== "string" || !STATES.includes(readOne.etat)) return null;
-    return { pid: readOne.pid, etat: readOne.etat as StateStationLocale, redemarrage: typeof readOne.redemarrage === "string" ? readOne.redemarrage : null, motif: typeof readOne.motif === "string" ? readOne.motif : null };
+    return { pid: readOne.pid, etat: readOne.etat as StateStationLocale, redemarrage: typeof readOne.redemarrage === "string" ? readOne.redemarrage : null, motif: typeof readOne.motif === "string" ? readOne.motif : null, ...(typeof readOne.version === "string" ? { version: readOne.version } : {}) };
   } catch {
     return null;
   }
