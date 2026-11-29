@@ -12,9 +12,12 @@ import { pill } from "../components/pill/pill.js";
 
 /** @typedef {import("../../board/kitchen-board.ts").KitchenBoard} KitchenBoard */
 /** @typedef {import("../../board/kitchen-board.ts").BoardCard} BoardCard */
+/** @typedef {import("../../board/kitchen-board.ts").BoardEpic} BoardEpic */
 /** @typedef {import("../components/pill/pill.js").State} State */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {{ openIssue(ticket: number): void, openPr(ticket: number): void }} BoardGestures */
+/** @typedef {BoardGestures & { showCard(ticket: number): void }} EpicGestures */
+/** @typedef {{ current: number | undefined }} Highlight */
 
 /** @param {BoardCard} card */
 const isRed = (card) => card.forTheChef === true;
@@ -66,9 +69,16 @@ const link = (doc, text, title, gesture) => {
   return made;
 };
 
+// An epic's title without its prefix (`Epic: `, `#N — `), cut short enough for a card's line.
+/** @param {string} title */
+const shortTitle = (title) => {
+  const bare = title.replace(/^epic\s*[:—-]\s*/i, "").replace(/^#\d+\s*[—-]\s*/, "");
+  return bare.length > 28 ? `${bare.slice(0, 27)}…` : bare;
+};
+
 // One card: its number, which opens its issue; its title; its tries and its pull request on one line, when it has either.
-/** @param {Fabrique} doc @param {BoardCard} card @param {string} column @param {BoardGestures} gestures */
-function boardCard(doc, card, column, gestures) {
+/** @param {Fabrique} doc @param {BoardCard} card @param {string} column @param {BoardGestures} gestures @param {Map<number, BoardEpic>} epics */
+function boardCard(doc, card, column, gestures, epics) {
   const number = link(doc, `#${card.ticket}`, `open issue #${card.ticket} on GitHub`, () => gestures.openIssue(card.ticket));
   number.className = "ticket mono";
   // A card parked for the chef is red, as on the old rail (ticket 3458): the same card as `cardWait` draws there.
@@ -76,6 +86,21 @@ function boardCard(doc, card, column, gestures) {
   voucher.dataset.ticket = String(card.ticket);
   voucher.append(block(doc, "strong", card.title));
   const said = [];
+  // A child names its epic (ticket 4827): its short title, and in Served, that it is not released until the epic reaches main.
+  if (card.epic !== undefined) {
+    voucher.dataset.epic = String(card.epic);
+    const named = epics.get(card.epic);
+    const epic = block(doc, "span", named === undefined ? `epic #${card.epic}` : `epic · ${shortTitle(named.title)}`);
+    epic.className = "epopee-de-carte mono";
+    epic.title = named === undefined ? `child of epic #${card.epic}` : `child of epic #${card.epic}: ${named.title}`;
+    said.push(epic);
+    if (card.notReleased === true) {
+      const held = block(doc, "span", "not released yet");
+      held.className = "pas-livre-du-kanban mono";
+      held.title = `merged on epic/${card.epic}: released when the epic reaches main`;
+      said.push(held);
+    }
+  }
   if (column === "parked") said.push(block(doc, "span", card.forTheChef === true ? "parked for the chef" : "parked"));
   if (card.tries > 0) {
     const tries = block(doc, "span", `try ${card.tries}/${TRIES_MAX}`);
@@ -112,6 +137,7 @@ function boardCard(doc, card, column, gestures) {
 // The grid of the six columns, in the order the reading gives them.
 /** @param {Fabrique} doc @param {KitchenBoard} board @param {BoardGestures} gestures */
 export function kitchenBoardGrid(doc, board, gestures) {
+  const epics = new Map((board.epics ?? []).map((epic) => [epic.number, epic]));
   const grid = doc.createElement("div");
   grid.className = "colonnes kanban-de-la-cuisine";
   grid.append(
@@ -132,11 +158,74 @@ export function kitchenBoardGrid(doc, board, gestures) {
       if (cards.length === 0) column.append(block(doc, "p", EMPTY[key] ?? "no ticket"));
       else {
         const list = doc.createElement("ol");
-        list.append(...[...cards.filter(isRed), ...cards.filter((card) => !isRed(card))].map((card) => boardCard(doc, card, key, gestures)));
+        list.append(...[...cards.filter(isRed), ...cards.filter((card) => !isRed(card))].map((card) => boardCard(doc, card, key, gestures, epics)));
         column.append(list);
       }
       return column;
     }),
   );
   return grid;
+}
+
+// The cards of the epic `current` are marked, and its line; nothing is hidden and nothing is counted again (ticket 4827).
+/** @param {any} grid @param {any} lines @param {number | undefined} current */
+function mark(grid, lines, current) {
+  for (const column of grid.children) for (const list of column.children) if (list.balise === "ol") for (const one of list.children) {
+    if (current !== undefined && one.dataset.epic === String(current)) one.dataset.surligne = "";
+    else delete one.dataset.surligne;
+  }
+  for (const line of lines.children) {
+    line.ariaPressed = String(current !== undefined && line.dataset.epic === String(current));
+    if (line.ariaPressed === "true") line.dataset.surligne = "";
+    else delete line.dataset.surligne;
+  }
+}
+
+// Above the columns, one compact line per open epic: its title, `done/total`, how many are ready, cooking, in the pass and
+// parked, whether its pull request is open (and its "What changes for the user"), and its TODO card when it waits for the
+// chef. A click on the line highlights the epic's cards in `grid`, a second one clears it; `highlight` keeps it across redraws.
+// Nothing when no epic is open: the board is what it was.
+/** @param {Fabrique} doc @param {KitchenBoard} board @param {any} grid @param {EpicGestures} gestures @param {Highlight} highlight */
+export function epicLines(doc, board, grid, gestures, highlight) {
+  const epics = board.epics ?? [];
+  if (epics.length === 0) {
+    highlight.current = undefined;
+    return undefined;
+  }
+  if (!epics.some(({ number }) => number === highlight.current)) highlight.current = undefined;
+  const lines = doc.createElement("ul");
+  lines.className = "epopees-du-kanban";
+  lines.append(
+    ...epics.map((epic) => {
+      const line = doc.createElement("li");
+      line.className = "epopee";
+      line.dataset.epic = String(epic.number);
+      const name = link(doc, shortTitle(epic.title), `highlight the cards of epic #${epic.number}: ${epic.title}`, () => {
+        highlight.current = highlight.current === epic.number ? undefined : epic.number;
+        mark(grid, lines, highlight.current);
+      });
+      name.className = "epopee-titre";
+      const progress = block(doc, "span", `${epic.done}/${epic.children}`);
+      progress.className = "epopee-avance mono";
+      progress.title = `${epic.done} of ${epic.children} children done`;
+      const counts = block(doc, "span", `${epic.ready} ready · ${epic.cooking} cooking · ${epic.pass} in the pass · ${epic.parked} parked`);
+      counts.className = "epopee-comptes";
+      line.append(block(doc, "span", `#${epic.number}`), name, progress, counts);
+      if (epic.pr !== null) {
+        const open = block(doc, "span", `PR #${epic.pr.number} open`);
+        open.className = "epopee-pr mono";
+        const changes = link(doc, "What changes for the user", `open the pull request of epic #${epic.number}: the pass writes "What changes for the user" in its body`, () => gestures.openPr(epic.number));
+        changes.className = "epopee-lien";
+        line.append(open, changes);
+      }
+      if (epic.forTheChef) {
+        const todo = link(doc, "TODO card", `go to the card of epic #${epic.number}, which waits for you`, () => gestures.showCard(epic.number));
+        todo.className = "epopee-lien";
+        line.append(todo);
+      }
+      return line;
+    }),
+  );
+  mark(grid, lines, highlight.current);
+  return lines;
 }
