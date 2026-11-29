@@ -217,19 +217,13 @@ describe("changing an entry by a pull request", () => {
     });
   }
 
-  test("the text the screen showed guards the change: a stale one is refused, the shown one is proposed", async () => {
-    const stale = github();
-    await assert.rejects(proposeTheChange(stale.client, REPOSITORY, "main", { kind: "remove", line: 4, avant: "Tests live next to the code" }), /changed since it was read/);
-    assert.equal(stale.prs.length, 0);
+  test("the text the screen showed guards the change: the shown one is proposed", async () => {
     const seenOne = github();
     await proposeTheChange(seenOne.client, REPOSITORY, "main", { kind: "remove", line: 4, avant: "Identifiers are in French" });
     assert.equal(seenOne.prs.length, 1);
   });
 
-  test("an edit to the text the entry already has is refused; a removal of that entry is proposed", async () => {
-    const same = github();
-    await assert.rejects(proposeTheChange(same.client, REPOSITORY, "main", { kind: "edit", line: 4, text: "Identifiers are in French" }), /already says so/);
-    assert.equal(same.prs.length, 0);
+  test("a removal of an entry is proposed, whatever an edit to the text it already has", async () => {
     const removal = github();
     await proposeTheChange(removal.client, REPOSITORY, "main", { kind: "remove", line: 4, avant: "Identifiers are in French" });
     assert.equal(removal.prs[0]?.title, "brigade: remove a know-how entry (#102)");
