@@ -1,11 +1,13 @@
-// #4057, critère 2 : pas connecté, le nouveau venu se voit proposer « log in » à cette étape, et la cuisine démarre une fois qu'il l'est.
+// Le premier lancement et la connexion de Claude Code (#4057) : avant que la cuisine du premier projet démarre, l'app
+// demande si Claude Code est connecté ; pas connecté, le nouveau venu se voit proposer « log in » et la cuisine démarre
+// une fois qu'il l'est ; déjà connecté, il ne voit aucune étape de plus. La lecture elle-même : first-launch-connection-claude.test.ts.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { openOfAStation, type LocalCopy } from "../../src/first-launch.ts";
-import { followConfiguration } from "../../src/tracking.ts";
+import { openOfAStation, type LocalCopy } from "../src/first-launch.ts";
+import { followConfiguration } from "../src/tracking.ts";
 
 type Connection = "connectee" | "perdue" | "inconnue";
 
@@ -42,4 +44,10 @@ test("a newcomer who is not logged in is offered log in at that step, and the ki
   connection = "connectee";
   assert.equal((await open()).state, "open");
   assert.ok(log.includes("kitchen") && log.includes("added"), `the kitchen started: ${log.join(", ")}`);
+});
+
+test("a newcomer who is logged in sees no extra step: the connection is read once, before the kitchen starts, and the project opens at once", async (t) => {
+  const { journal: log, ouvrir: open } = theFirstLaunch(t, () => "connectee");
+  assert.equal((await open()).state, "open");
+  assert.deepEqual(log, ["asked", "kitchen", "added"]);
 });

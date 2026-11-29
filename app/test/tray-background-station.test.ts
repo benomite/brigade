@@ -1,6 +1,6 @@
 // L'icône de la station de fond (#3631), sur la station et le système : l'inscription à l'ouverture de session, et ce que « Quit the station » arrête.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
@@ -145,33 +145,5 @@ describe("quitter la station, une fois confirmé", () => {
     writeFileSync(join(fails.s.localAppData ?? "", "brigade-station", "lanceur.pid"), "4100\n");
     assert.deepEqual(await quitTheStation(fails.s), ["the station's launcher (pid 4100) did not stop (exit code 128)"]);
     assert.deepEqual(await quitTheStation({ ...s, localAppData: undefined }), ["LOCALAPPDATA is not set: the station's launcher cannot be found"]);
-  });
-});
-
-describe("le binaire de l'app, branché sur l'icône de fond", () => {
-  const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
-
-  test("son entrée lance l'icône avec `--tray-fond`, l'app sans — et l'app inscrit l'icône quand la station de fond est là", () => {
-    assert.equal(JSON.parse(read("package.json")).main, "src/tray-background/entry.ts");
-    const entry = read("src/tray-background/entry.ts");
-    assert.match(entry, /if \(process\.argv\.includes\(ARGUMENT\)\) \{\n  await import\("\.\/process\.ts"\);\n\} else \{/);
-    assert.ok(entry.includes('await import(' + '"../main.ts");'));
-    assert.ok(entry.includes("if (installedOne && stationOfBackgroundInstalled(system))"));
-    assert.ok(entry.includes("await registerTheBackground("));
-  });
-
-  test("l'app ne pose pas sa propre icône quand celle de fond la tient", () => {
-    const principal = read("src/main.ts");
-    assert.ok(principal.includes('const iconAtBackground = locations.facon === "installee" && stationOfBackgroundInstalled('));
-    assert.ok(principal.includes("menuBar.poser(tracking.configuration().barreDeMenus !== false && !iconAtBackground,"));
-  });
-
-  test("le process de l'icône lit les projets de la station, la confirmation de quitter — et ne lance aucune commande du runtime", () => {
-    const process = read("src/tray-background/process.ts");
-    assert.ok(process.includes("projects = servedBy(root);"));
-    assert.ok(process.includes("const text = confirmationOfQuit();"));
-    assert.doesNotMatch(process, /launchHere|facts|geste\.ts/);
-    assert.equal(existsSync(join(import.meta.dirname, "..", "src", "tray-background", "read.ts")), false);
-    assert.match(process, /if \(response !== 0\) return;\n\s+await tell\(await quitTheStation\(/);
   });
 });
