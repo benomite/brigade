@@ -9,8 +9,9 @@
 //   2. le geste est joué :
 //      - `resume` (un choix, ou tout texte libre) : `served-elsewhere`, `chef-todo` et `parked` retirés — le ticket reprend
 //        où il était (#4129) ;
-//      - `merge` : la PR que la carte nomme est mergée — celle que le libellé du choix nomme (`#N`), sinon la PR ouverte
-//        du ticket — celle d'un libellé qui la dit par son ticket (`PR of #T`, ticket 3716) ; aucune, rien ne part ;
+//      - `merge` : l'app n'appelle jamais le merge de GitHub (ticket 4878) : la réponse marquée `gesture=merge` part à la
+//        cuisine, `parked:chef` est retiré, et c'est la cuisine qui merge la PR, si elle est encore le changement que le
+//        chef a vu (runtime/src/chef-approval.ts) — l'app le dit envoyé à la cuisine, jamais mergé ;
 //      - `drop` : `fire` retiré — le ticket sort du rail, son issue reste ouverte ;
 //      - `close` : l'issue est fermée ;
 //      - `rail` : le label `prio:N` que le libellé du choix nomme (sinon `fire`) est posé — l'issue d'un inconnu entre sur le rail.
@@ -28,10 +29,8 @@ import { cardReadOfChef, answerRead, type Rendered } from "../card-todo.ts";
 import type { MethodOfWriting } from "../priority.ts";
 import type { CallGitHub, AnswerGitHub } from "../board/client.ts";
 import { LABEL_PARKED_CHEF } from "../board/parked-chef-github.ts";
-import { ticketOfThePR } from "../board/rail-github.ts";
 import type { CardOfChef, ActionOfChef } from "../board/todo-github.ts";
 import { refusalOf } from "../board/client.ts";
-import { PR_OF_TICKET } from "../vue/pr-of-ticket.js";
 
 // Le client : les lectures par le `GET` du tableau (client.ts), les écritures avec le même jeton — celui des labels de
 // priorité (priority.ts, `clientDeLaPriorite`).
@@ -43,58 +42,26 @@ export const commentOfAnswer = (action: ActionOfChef, saidOne: string): string =
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
-// La PR ouverte que la carte nomme : le `#N` du libellé du choix, s'il nomme une PR ouverte ; sinon celle dont la branche
-// ou le corps nomme le ticket (rail-github.ts, `ticketOfThePR`). Rien : nulle.
-async function prNamed(repository: string, ticket: number, wording: string, client: ClientOfTheAnswer): Promise<number | null> {
-  // « Merge the PR of #T » nomme la PR par son ticket (ticket 3716) : c'est la PR ouverte du ticket, pas la PR #T.
-  const named = /PR of #\d+/.test(wording) ? undefined : /#(\d+)\b/.exec(wording)?.[1];
-  if (named !== undefined) {
-    const readEntry = await client.lire(`/repos/${repository}/pulls/${named}`);
-    if (readEntry.status === 200 && object(readEntry.data).state === "open") return Number(named);
-  }
-  const openEntries = await client.lire(`/repos/${repository}/pulls?state=open&per_page=100`);
-  if (openEntries.status !== 200) throw refusalOf("the reading of the open PRs", openEntries);
-  const list = Array.isArray(openEntries.data) ? (openEntries.data as unknown[]).map(object) : [];
-  const itsOwnOne = list.find((pr) => typeof pr.number === "number" && ticketOfThePR(String(object(pr.head).ref ?? ""), typeof pr.body === "string" ? pr.body : "") === ticket);
-  return itsOwnOne === undefined ? null : (itsOwnOne.number as number);
-}
-
-// Le geste joué sur l'issue de `ticket` — ce qu'il dit fait, ou l'erreur de GitHub : `merge` merge la PR que la carte nomme ;
-// toute réponse retire `parked:chef`, et le ticket retourne sur le rail.
-async function play(repository: string, ticket: number, action: ActionOfChef, pr: number | null, client: ClientOfTheAnswer): Promise<string> {
+// Le geste joué sur l'issue de `ticket` — ce qu'il dit fait, ou l'erreur de GitHub : toute réponse retire `parked:chef`, et
+// le ticket retourne à la cuisine ; un `merge` n'est pas joué ici, la cuisine merge.
+async function play(repository: string, ticket: number, client: ClientOfTheAnswer): Promise<string> {
   const issue = `/repos/${repository}/issues/${ticket}`;
-  let done = "";
-  if (action === "merge" && pr !== null) {
-    const mergee = await client.ecrire("PUT", `/repos/${repository}/pulls/${pr}/merge`, { merge_method: "merge" });
-    if (mergee.status !== 200) throw refusalOf(`the merge of the ${PR_OF_TICKET(ticket)}`, mergee);
-    done = `the ${PR_OF_TICKET(ticket)} merged`;
-  }
   const withdrawn = await client.ecrire("DELETE", `${issue}/labels/${encodeURIComponent(LABEL_PARKED_CHEF)}`);
   // Une issue qui ne le porte pas : rien à retirer.
   const removed = withdrawn.status === 200 ? [`\`${LABEL_PARKED_CHEF}\``] : [];
   if (withdrawn.status !== 200 && withdrawn.status !== 404) throw refusalOf(`the removal of \`${LABEL_PARKED_CHEF}\``, withdrawn);
-  const saidOnes = [done, removed.length === 0 ? "" : `${removed.join(" and ")} removed`].filter((said) => said !== "");
-  return saidOnes.length === 0 ? "nothing else to change on the issue" : saidOnes.join(", ");
+  return removed.length === 0 ? "nothing else to change on the issue" : `${removed.join(" and ")} removed`;
 }
 
 // La réponse du chef à la carte du chef de `ticket` — `chef`, celle que la dernière lecture porte —, jouée sur GitHub.
-// Rien ne part pour une carte inconnue, changée, une réponse vide, ni un merge sans PR à merger. Le commentaire posté, un
-// geste que GitHub refuse se dit : la réponse est écrite, le geste est à faire sur GitHub.
+// Rien ne part pour une carte inconnue, changée, ni une réponse vide. Le commentaire posté, un geste que GitHub refuse se
+// dit : la réponse est écrite, le geste est à faire sur GitHub.
 export async function answerOnGithub({ depot: repository, ticket, chef, reponse: answer, client, maintenant: now = new Date() }: { depot: string; ticket: unknown; chef: CardOfChef | undefined; reponse: unknown; client: ClientOfTheAnswer; maintenant?: Date }): Promise<Rendered> {
   const known = chef === undefined ? undefined : cardReadOfChef(chef);
   const readEntry = answerRead(known, ticket, answer);
   if ("refus" in readEntry) return readEntry;
   const chosen = "choix" in readEntry ? known?.choix[readEntry.choix - 1] : undefined;
   const action = (chosen?.suite ?? "resume") as ActionOfChef;
-  let pr: number | null = null;
-  if (action === "merge") {
-    try {
-      pr = await prNamed(repository, readEntry.ticket, chosen?.texte ?? "", client);
-    } catch (error) {
-      return { refus: `nothing was sent: the PR to merge for #${readEntry.ticket} was not read on GitHub`, detail: message(error) };
-    }
-    if (pr === null) return { refus: `nothing was sent: no open PR names #${readEntry.ticket} — the card has nothing to merge`, detail: "" };
-  }
   let comment: number;
   try {
     const setOne = await client.ecrire("POST", `/repos/${repository}/issues/${readEntry.ticket}/comments`, { body: commentOfAnswer(action, chosen?.texte ?? ("texte" in readEntry ? readEntry.texte : "")) });
@@ -105,8 +72,10 @@ export async function answerOnGithub({ depot: repository, ticket, chef, reponse:
     return { refus: `nothing was sent: your answer was not posted on #${readEntry.ticket}`, detail: message(error) };
   }
   try {
-    const done = await play(repository, readEntry.ticket, action, pr, client);
-    return { repondue: true, dit: `answer posted on #${readEntry.ticket} (${action}): ${done}`, commentaire: comment };
+    const done = await play(repository, readEntry.ticket, client);
+    // Un merge est la réponse envoyée à la cuisine : elle seule merge, et l'app ne le dit jamais mergé.
+    const said = action === "merge" ? `answer sent to the kitchen on #${readEntry.ticket} (merge): ${done}; the kitchen merges the PR if it is still the change you were shown` : `answer posted on #${readEntry.ticket} (${action}): ${done}`;
+    return { repondue: true, dit: said, commentaire: comment };
   } catch (error) {
     return { refus: `your answer is posted on #${readEntry.ticket}, but its gesture (${action}) was not played — play it on GitHub`, detail: message(error) };
   }

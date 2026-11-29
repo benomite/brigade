@@ -24,6 +24,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/agents.ts` | The agents' prompts and what their answers ask for |
 | `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again |
 | `kitchen/projects.ts` | The projects file |
+| `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone) |
 
 `runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen.test.ts` counts them): a safeguard
 the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac-a-sable/kitchen-sandbox.ts`,
@@ -75,7 +76,7 @@ A served project needs a CI on its pull requests: the kitchen never merges a del
 with no check (ten minutes after it opened, so that a CI which has not started is not mistaken for none) is neither
 reviewed nor merged and its ticket stays `in-pass`; the kitchen opens one `parked:chef` issue in that project saying how
 to add one (a workflow on `pull_request` that plays the tests, `permissions: contents: read`, no secret).
-The kitchen also reads each `epic`'s split state (a `Split by the manager into` comment) and the `epic/<n>` branches of
+The kitchen also reads each `epic`'s split state (a `The kitchen's manager: split into` comment, `Split by the manager into` before #4878) and the `epic/<n>` branches of
 the repository; a pull request headed `epic/<n>` belongs to epic `<n>` (#4697). With no uncalibrated ticket and a short rail, the manager is called on the top `epic` not yet split (never on a
 split one) and splits it whole: up to 30 children, opened `fire` at the epic's priority, and the branch `epic/<n>` created from
 `main` before they open (#4700). The supervisor no longer splits epics. The design is in
@@ -100,7 +101,40 @@ An `in-pass` epic with no open child and a finished CI gets a pass on its PR, wh
 replaces it). Approved, the PR is merged and `Closes #<n>` closes the epic, unless it touches a risk zone, or the
 project declares `"release": "chef"` in `.brigade/kitchen.json` (default `"auto"`): the epic then gets `parked:chef` +
 `approved` and is merged on the chef's `merge` answer, as a risk-zone PR is. Refused (or red, or no verdict), the PR gets one
-child carrying the reason and the epic stays `in-pass` (#4702).
+child carrying the reason and the epic stays `in-pass` (#4702); the epic records the refusal, the red CI or the conflict in a
+comment (`The kitchen: <reason>. Child #<c> is opened for it.`). An epic whose chef answers its request with anything but an
+approval gets one child, `Epic #<n>: the chef's answer on PR #<pr>`, carrying the chef's exact words, and goes back
+`in-pass`; a child of that title already open (a restart) is not opened again.
+
+### The chef's approval
+
+A pull request the pass approves that touches a risk zone, or an epic's when the release is the chef's, is merged only on
+the chef's approval of that very change (#4878). The rules live in `runtime/src/chef-approval.ts`, itself a risk zone of
+this repository's `.brigade/kitchen.json`.
+
+- **The request.** The kitchen posts `The pass approves PR #<pr>, but <why>: it waits for the chef to merge it.`, then,
+  on its own last line, `<!-- brigade:merge-request pr=<pr> change=<hash> -->`, then labels the ticket `parked:chef` +
+  `approved`. `change` is `git patch-id --verbatim` of the pull request's own diff from its merge base with the base
+  branch (renames not followed, binary content included): over the files in risk zones, or the whole pull request when
+  the release is the chef's. The request comes before the labels: a kitchen stopped between the two finds its request
+  standing at its next turn and only puts the labels, without asking the chef twice.
+- **The chef's answer.** An approval is an answer whose marker says `gesture=merge`, or a comment whose whole text is
+  `merge` (any case, a final full stop allowed), once the known `<!-- brigade:reponse … -->` line is removed. Any other
+  text is a request. An answer counts only for the latest request posted before it and only for the pull request it
+  names; the latest answer wins. The kitchen's own comments are never answers: every comment of an agent's gesture starts
+  with `The kitchen's <role>: `, and every text the kitchen posts has its Brigade markers made inert (`&lt;!--`), but for
+  its request's marker. A marker counts only at the very start of an answer, or on the request's last line.
+- **The merge.** Just before merging, the kitchen fetches, computes the fingerprint again on the exact head it merges and
+  names that head (`gh pr merge --match-head-commit`), so GitHub refuses it if the branch moved. A different fingerprint
+  (a change in a risk file, a file added to a risk zone) merges nothing: the ticket goes back `in-pass`, the pass judges
+  the new version, then the chef is asked again. A clean update from the base keeps the pull request's own diff, so the
+  approval stays. A request with no fingerprint (posted before #4878) is asked once more.
+- **What cancels it.** A refusal by the pass (`… refused by the pass: <reason>`, the last one before parking for the
+  supervisor included, and on an epic its record) cancels every earlier approval. A red CI or a conflict cancels none: the
+  fingerprint decides.
+- **What agents cannot do.** No agent gesture adds or removes `approved`, nor unparks or closes a ticket that has
+  `approved` and `parked:chef`, nor removes its `parked:chef`. On the chef's answer (the app removes `parked:chef`), the
+  kitchen merges, sends the ticket back to a cook with the chef's words, or, on an epic, opens the child above.
 
 ## Where it runs
 

@@ -7,17 +7,18 @@ import { join } from "node:path";
 import { decide, LABELS, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
 import { applyAgentActions, parseAgentActions, parseVerdict, prompts, type Prompts } from "./agents.ts";
-import { baseOf, chefSaidMerge, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, openFinishedEpics, riskZoneComment, userChangesInBody } from "../epics.ts";
+import { baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, openFinishedEpics, userChangesInBody } from "../epics.ts";
+import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts";
 import { masquerIdentifiants } from "../identifiants.ts";
 import { masqueDesSecrets } from "../masque.ts";
 import { removeWorktreesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 
-export type Git = (cwd: string, args: string[]) => Promise<string>;
-export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args) =>
+export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
+export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args, input) =>
   new Promise((resolve, reject) => {
-    execFile("git", ["-C", cwd, ...args], { env, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => (error ? reject(new Error(`git ${args[0]}: ${stderr.trim() || error.message}`)) : resolve(stdout)));
+    execFile("git", ["-C", cwd, ...args], { env, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => (error ? reject(new Error(`git ${args[0]}: ${stderr.trim() || error.message}`)) : resolve(stdout))).stdin?.on("error", () => {}).end(input ?? "");
   });
 
 export type KitchenOptions = {
@@ -151,32 +152,28 @@ export function openKitchen(options: KitchenOptions) {
     if (issue === undefined || !issue.labels.includes(LABELS.inPass)) return;
     const verdict = parseVerdict(run.result);
     if (run.pr === null) {
-      if (verdict === null || !verdict.merge) return sendBack(issue, `the proof that it is already done was refused: ${verdict === null ? "the pass gave no verdict" : verdict.reason}`, true);
+      if (verdict === null || !verdict.merge) return sendBack(issue, `${REFUSED}the proof that it is already done was refused: ${verdict === null ? "the pass gave no verdict" : verdict.reason}`, true);
       await act.close(issue.number, "Already done: the pass accepted the proof above.", "completed");
       await act.labels(issue.number, [], [LABELS.inPass]).catch(() => "");
       return log(`#${issue.number} closed, already done`);
     }
     const epic = issue.labels.includes(LABELS.epic);
     const toCook = (reason: string, counts: boolean) => (epic ? epicChildOfAction(act, issue, reason, log) : sendBack(issue, reason, counts));
-    if (epic && pr !== undefined) await userChangesInBody(gh, repo, pr.number, run.result).catch((error: Error) => log(`#${issue.number} user changes not added to PR #${pr.number} — ${error.message}`));
-    if (verdict === null || !verdict.merge) return toCook(verdict === null ? "the pass gave no verdict" : verdict.reason, true);
+    if (epic && pr !== undefined) await userChangesInBody(gh, repo, pr.number, inert(run.result)).catch((error: Error) => log(`#${issue.number} user changes not added to PR #${pr.number} — ${error.message}`));
+    if (verdict === null || !verdict.merge) return toCook(`${REFUSED}${verdict === null ? "it gave no verdict" : verdict.reason}`, true);
     if (pr === undefined) return;
     // The CI read now, not when the pass started: red goes back to a cook, unfinished waits for the next pass.
     if (pr.checks === "failure") return toCook(`the CI is red: ${pr.failing.slice(0, 5).join(", ")}`, true);
     if (unjudged(pr)) return;
-    const files = await act.prFiles(pr.number);
-    const risky = baseFor(issue) !== base /* risk zones are judged at the epic's PR */ ? [] : files.filter((file) => options.riskPaths().some((zone) => file.startsWith(zone)));
-    if ((risky.length > 0 || (epic && options.release?.() === "chef")) && !(await chefSays(issue.number, pr.number))) {
-      await act.labels(issue.number, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
-      await act.comment(issue.number, `${riskZoneComment(pr.number)}${risky.length > 0 ? `it touches a risk zone (${risky.slice(0, 5).join(", ")})` : "this project's release is the chef's"}: it waits for the chef to merge it.`);
-      return;
-    }
-    await merge(issue, pr.number).catch((error: Error) => toCook(`the merge failed: ${error.message}`, false));
+    // The head the pass judged is the one merged, or the one the chef is asked about; only a failed merge goes back to a cook.
+    const judged = (await git(run.worktree as string, ["rev-parse", "HEAD"])).trim();
+    await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch((error: Error) => toCook(`the merge failed: ${error.message}`, false)) }, issue, pr.number, judged);
   }
 
-  const chefSays = async (issue: number, pr: number) => chefSaidMerge((await trustedComments(gh, repo, issue)).map((one) => one.body), pr);
-  async function merge(issue: Issue, pr: number) {
-    await act.merge(pr);
+  // The chef's approval (chef-approval.ts): risk zones are judged at the epic's PR, never at its children's.
+  const chef = (issue: Issue): ChefKitchen => ({ act, git, clone: options.clone, base: baseFor(issue), branch: issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), zones: baseFor(issue) !== base ? [] : options.riskPaths(), chefRelease: options.release?.() === "chef", comments: async (n) => (await trustedComments(gh, repo, n)).map((one) => one.body), merge, log });
+  async function merge(issue: Issue, pr: number, head: string) {
+    await act.merge(pr, head);
     await act.labels(issue.number, [], [LABELS.inPass, LABELS.approved]).catch(() => "");
     await git(options.clone, ["worktree", "remove", "--force", worktreeOf(issue.number)]).catch(() => "");
     await closeMergedChild(act, issue).catch((error: Error) => log(`#${issue.number} not closed — ${error.message}`));
@@ -195,16 +192,9 @@ export function openKitchen(options: KitchenOptions) {
         await act.labels(action.issue, [], [LABELS.taken, LABELS.inPass]);
         return log(`#${action.issue} back on the rail — ${action.reason}`);
       case "take": {
-        // The chef answered merge on its approved PR: it is merged, with no cook and no new pass.
+        // A ticket the chef answered: merged on an approval of this very change, judged again, or cooked with the chef's words.
         const pr = prs.get(action.issue);
-        if (pr !== undefined && (await chefSays(action.issue, pr.number))) {
-          if (unjudged(pr)) return;
-          if (!pr.conflicting && pr.checks !== "failure") {
-            const merged = await merge(issue as Issue, pr.number).then(() => true, (error: Error) => (log(`#${action.issue} could not be merged as the chef answered, a cook brings it up to date — ${error.message}`), false));
-            if (merged) return;
-          }
-        }
-        if (issue?.labels.includes(LABELS.epic)) return act.labels(action.issue, [LABELS.inPass], [LABELS.approved]);
+        if (pr !== undefined && issue?.labels.includes(LABELS.approved) && (await onChefAnswer(chef(issue), issue, pr, issues))) return;
         await act.labels(action.issue, [LABELS.taken]);
         const wt = await prepare(action.issue, baseFor(issue));
         const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, ticket: await ticketText(gh, repo, action.issue) });

@@ -6,6 +6,8 @@ import type { Gh } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { join } from "node:path";
 
+// The manager's split comment: `The kitchen's manager: split into #…` since #4878, `Split by the manager into #…` before.
+export const SPLIT = /^(?:The kitchen's manager: split|Split by the manager) into /;
 export async function closeFinishedEpics(
   issues: Issue[],
   commentsOf: (issue: number) => Promise<Array<{ body: string }>>,
@@ -17,7 +19,7 @@ export async function closeFinishedEpics(
   // An epic with an open child is not done, and one with a branch ends in its own PR (openFinishedEpics); the issues list holds open tickets only, so any other child is closed.
   for (const epic of issues.filter((one) => one.trusted && one.labels.includes("epic") && !parents.has(one.number) && !branches.includes(one.number))) {
     try {
-      const split = (await commentsOf(epic.number)).find((one) => /^Split by the manager into /.test(one.body));
+      const split = (await commentsOf(epic.number)).find((one) => SPLIT.test(one.body));
       if (split === undefined) continue;
       await act.close(epic.number, "Closed by the kitchen: every ticket it was split into is closed.", "completed");
       log(`#${epic.number} closed: its children are all closed`);
@@ -37,12 +39,16 @@ export const closeMergedChild = async (act: Pick<Gestures, "close">, issue: Issu
   await act.close(issue.number, `Merged into ${epicBranch(issue.epic)}: ships with #${issue.epic}.`, "completed");
 };
 
-// One child for an epic whose branch cannot reach `main` by itself; the epic waits while it is open.
-type Opener = Pick<Gestures, "open">;
-export const openEpicChild = async (act: Opener, epic: Issue, title: string, body: string): Promise<number> =>
-  act.open(`Epic #${epic.number}: ${title}`, `Epic: #${epic.number}\n\n${body}`, ["fire", ...epic.labels.filter((label) => /^prio:\d+$/.test(label))]);
+// One child for an epic whose branch cannot reach `main` by itself; the epic waits while it is open. The epic records why
+// in a comment: a refusal by the pass recorded there cancels the chef's earlier approvals (chef-approval.ts, #4878).
+type Opener = Pick<Gestures, "open" | "comment">;
+export async function openEpicChild(act: Opener, epic: Issue, title: string, body: string, why: string): Promise<number> {
+  const child = await act.open(`Epic #${epic.number}: ${title}`, `Epic: #${epic.number}\n\n${body}`, ["fire", ...epic.labels.filter((label) => /^prio:\d+$/.test(label))]);
+  await act.comment(epic.number, `The kitchen: ${why}. Child #${child} is opened for it.`);
+  return child;
+}
 export const epicChildOfAction = async (act: Opener, epic: Issue, reason: string, log: (line: string) => void) =>
-  log(`#${epic.number} epic: child #${await openEpicChild(act, epic, `fix its pull request (${reason.slice(0, 50)})`, `The pull request of epic/${epic.number} cannot be merged: ${reason}. Fix it on the branch epic/${epic.number}.`)} opened — ${reason}`);
+  log(`#${epic.number} epic: child #${await openEpicChild(act, epic, `fix its pull request (${reason.slice(0, 50)})`, `The pull request of epic/${epic.number} cannot be merged: ${reason}. Fix it on the branch epic/${epic.number}.`, reason)} opened — ${reason}`);
 
 // The epic's own "Done when" section, up to the next heading.
 export const doneWhen = (body: string): string => {
@@ -53,7 +59,7 @@ export const doneWhen = (body: string): string => {
   return lines.slice(at, next < 0 ? undefined : next).join("\n").trim();
 };
 
-type Deps = { act: Pick<Gestures, "labels" | "open" | "openEpicPr">; git: Git; gh: Gh; repo: string; clone: string; worktrees: string; base: string; log: (line: string) => void };
+type Deps = { act: Pick<Gestures, "labels" | "open" | "comment" | "openEpicPr">; git: Git; gh: Gh; repo: string; clone: string; worktrees: string; base: string; log: (line: string) => void };
 
 // An epic with a branch, no open child, no open PR and a branch ahead of the base gets the base merged in, then its PR;
 // a conflict opens one child instead (#4701). It is not looked at again while that child or PR is open.
@@ -73,7 +79,7 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
       const merged = await git(wt, ["merge", "--no-edit", `origin/${base}`]).then(() => true, () => false);
       if (!merged) {
         await git(wt, ["merge", "--abort"]).catch(() => "");
-        const child = await openEpicChild(act, epic, `merge ${base} into ${branch}`, `The branch ${branch} conflicts with ${base}: merge \`origin/${base}\` into it and resolve the conflicts.`);
+        const child = await openEpicChild(act, epic, `merge ${base} into ${branch}`, `The branch ${branch} conflicts with ${base}: merge \`origin/${base}\` into it and resolve the conflicts.`, `its branch conflicts with ${base}`);
         log(`#${epic.number} epic: ${base} conflicts, child #${child} opened`);
         continue;
       }
@@ -90,20 +96,6 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
       await git(clone, ["worktree", "remove", "--force", wt]).catch(() => "");
     }
   }
-}
-
-// A PR the pass approves waits for the chef when it touches a risk zone, or when it is an epic's and the project's release is the chef's.
-// The chef's merge answer holds for that PR until a pass refuses the ticket: a branch only brought up to date keeps it (#4489).
-export const riskZoneComment = (pr: number) => `The pass approves PR #${pr}, but `;
-const answerText = (body: string) => body.replace(/^\s*<!--\s*brigade:reponse\b[^>]*-->/, "").trim();
-export function chefSaidMerge(comments: readonly string[], pr: number): boolean {
-  let asked = false, granted = false;
-  for (const body of comments) {
-    if (body.startsWith(riskZoneComment(pr))) asked = true;
-    else if (body.startsWith("Sent back to a cook (try ") || body.startsWith("Parked for the chef: refused")) asked = granted = false;
-    else if (asked && /^merge\b/i.test(answerText(body))) granted = true;
-  }
-  return granted;
 }
 
 // The pass's `## What changes for the user` on an epic PR: the release notes read it from the PR's body (#4698); a later pass replaces it.
