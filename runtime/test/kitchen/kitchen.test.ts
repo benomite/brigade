@@ -211,6 +211,23 @@ test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
 });
 
+test("the kitchen tells the launcher each agent with a worktree has ended, once it has read its result (#4998, 3)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const ended: string[] = [];
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
+    ended: (cwd) => ended.push(cwd),
+    places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
+  });
+  await until(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
+  assert.ok(ended.length >= 2, "the cook and the pass");
+  assert.deepEqual([...new Set(ended)], [join(root, "wt", "1-github")]);
+});
+
 test("a ready ticket that waits is logged once over several turns, with what it waits for, and again when that changes", async () => {
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const fake = fakeGh();
