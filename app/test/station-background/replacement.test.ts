@@ -795,6 +795,7 @@ test("when the new host does not take over, putting the old kitchen back waits u
   const afterLast = c.launchd.calls.slice(last);
   assert.ok(afterLast.filter((call) => call.startsWith("launchctl print")).length >= 2, afterLast.join("\n"));
   assert.equal(afterLast.filter((call) => call.startsWith("launchctl bootstrap")).length, 1, afterLast.join("\n"));
+  assert.equal(bootouts(c), 2, `no bootstrap was refused for an agent still loaded: ${c.launchd.calls.join("\n")}`);
   assert.equal(c.launchd.agents.size, 1);
 });
 
