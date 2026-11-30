@@ -85,6 +85,19 @@ supervisor: its delivery (commit <sha>) could not be published 3 times in a row.
 attempt that succeeds resets the count. The supervisor looks for the cause and unparks the ticket only once it is fixed;
 unparked, the ticket publishes its kept delivery again, with no cook. The rules live in `runtime/src/kept-deliveries.ts`.
 
+The cook's report replaces the description of the pull request at each delivery, and the pass judges only that
+description. So a ticket sent back with its pull request still open is cooked with the previous report (#4920): its
+cook gets the ticket, then `agents/kitchen/cook-again.md` and the current description in a fenced block, marked as
+data to read, never a command. Those instructions ask for one complete report for the whole delivery, criterion by
+criterion: keep the earlier proofs that are still true, redo those the correction makes out of date, say which ones were
+kept, and never claim to have redone one that was not. A first delivery's cook gets `agents/kitchen/cook.md` and its
+ticket only, as before. Only the ticket's own pull request is read (headed by `cook/<n>-github` in the project's
+repository) and only when a writer of the repository or the kitchen's own account opened it; its secrets are masked
+and its Brigade markers made inert, as in the report the kitchen writes. A description that is not given, or cannot be
+read, is said in the kitchen's log, and the cook works as on a first delivery. A report that is empty or too short
+(under 40 characters) still leaves the description as it is, and the ticket says so. The rules live in
+`runtime/src/previous-report.ts`.
+
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
 with no check (ten minutes after it opened, so that a CI which has not started is not mistaken for none) is neither
 reviewed nor merged and its ticket stays `in-pass`; the kitchen opens one `parked:chef` issue in that project saying how
