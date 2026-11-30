@@ -196,3 +196,25 @@ for (const [name, moved] of [["the remote", "remote"], ["the target", "target"]]
     assert.equal(readFileSync(join(t.root, kept[0]!, "wip.txt"), "utf8"), "wip");
   });
 }
+
+test("a review with a local commit and the published branch moved: the ticket is really parked, with both commits in the comment", async () => {
+  const t = setup();
+  t.commit(t.wt, "one.txt"); sh(t.wt, "push", "-q", "origin", "cook/5001");
+  const published = sh(t.wt, "rev-parse", "HEAD");
+  sh(t.wt, "reset", "-q", "--hard", "origin/main");
+  const local = t.commit(t.wt, "other.txt");
+  sh(t.clone, "fetch", "-q");
+  assert.equal(await t.make().resetForReview(5001, t.wt, "cook/5001"), "handled");
+  assert.deepEqual(t.said.labels, [["parked", "-", "taken", "in-pass"]]);
+  assert.equal(t.said.comments.length, 1);
+  assert.match(t.said.comments[0] as string, new RegExp(local));
+  assert.match(t.said.comments[0] as string, new RegExp(published));
+  assert.equal(sh(t.wt, "rev-parse", "HEAD"), local);
+});
+
+test("a review with nothing to lose resets and does not park", async () => {
+  const t = setup();
+  sh(t.wt, "push", "-q", "origin", "cook/5001"); sh(t.clone, "fetch", "-q");
+  assert.equal(await t.make().resetForReview(5001, t.wt, "cook/5001"), "ok");
+  assert.deepEqual(t.said.labels, []);
+});

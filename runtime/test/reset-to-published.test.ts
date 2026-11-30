@@ -34,12 +34,13 @@ test("a local commit after the published branch is published, not lost by the re
   assert.equal(sh(t.wt, "rev-parse", "HEAD"), local);
 });
 
-test("a local commit with the published branch moved elsewhere: nothing is reset, the ticket parks", async () => {
+test("a local commit with the published branch moved elsewhere: nothing is reset, both commits are returned", async () => {
   const t = setup();
   const before = sh(t.wt, "rev-parse", "HEAD~0");
   sh(t.wt, "reset", "-q", "--hard", "origin/main"); t.commit(t.wt, "other.txt");
   const local = sh(t.wt, "rev-parse", "HEAD");
-  await assert.rejects(resetToPublished(git, t.wt, "cook/1"), /not published/);
+  const moved = await resetToPublished(git, t.wt, "cook/1");
+  assert.deepEqual(moved, { local, remote: before });
   assert.equal(sh(t.wt, "rev-parse", "HEAD"), local);
   assert.equal(sh(t.origin, "rev-parse", "cook/1"), before);
 });
