@@ -15,6 +15,7 @@ const bridge = {
   demarrage: () => ipcRenderer.invoke("demarrage"),
   colorer: (project, role, color) => ipcRenderer.invoke("colorer", project, role, color),
   changerSigle: (project, acronym) => ipcRenderer.invoke("changerSigle", project, acronym),
+  relancerLaStation: () => ipcRenderer.invoke("relancerLaStation"),
   iconeDeFond: () => ipcRenderer.invoke("iconeDeFond"),
   changerBarreDeMenus: (active) => ipcRenderer.invoke("changerBarreDeMenus", active),
   ranger: (project, rank) => ipcRenderer.invoke("ranger", project, rank),

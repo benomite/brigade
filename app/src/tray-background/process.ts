@@ -81,7 +81,7 @@ async function play(action: Action): Promise<void> {
       const text = confirmationOfQuit();
       const { response } = await dialog.showMessageBox({ type: "warning", message: text.message, detail: text.detail, buttons: [text.quitter, text.annuler], defaultId: 1, cancelId: 1 });
       if (response !== 0) return;
-      await tell(await quitTheStation({ plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, binaire: process.execPath, executer: run }));
+      await tell(await quitTheStation({ plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, binaire: process.execPath, executer: run, racine: root }));
       app.quit();
       return;
     }
