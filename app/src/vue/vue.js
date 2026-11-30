@@ -983,6 +983,13 @@ function block(balise, text) {
   return created;
 }
 
+/** La phrase de la cuisine plus ancienne que l'app ; la cause de l'échec s'ouvre dessous. @param {{ line: string, detail: string }} older */
+function olderKitchen(older) {
+  const fold = document.createElement("details");
+  fold.append(block("summary", older.line), block("p", older.detail));
+  return fold;
+}
+
 // Ce qui se recopie tel quel — un numéro de ticket, un identifiant de run, un port : en monospace,
 // et c'est une information, pas un style. Rien d'autre ne l'est que ce que la box a rendu.
 /** @param {string} balise @param {string} text */
@@ -2122,7 +2129,7 @@ function setTheRail(project) {
   const setEntries = new Map();
   setCooking(project);
   /** @param {(HTMLElement | string)[]} poses */
-  const set = (...poses) => rail.replaceChildren(...stopped, ...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [block("p", project.cuisineAncienne)]), ...poses);
+  const set = (...poses) => rail.replaceChildren(...stopped, ...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [olderKitchen(project.cuisineAncienne)]), ...poses);
   // Hors ligne sans rien de lu avant : le signe seul, sans erreur ni rail vide (ticket 1818).
   if (outsideLine !== undefined && (held === undefined || !("tableau" in held))) return set(signOutsideLine(outsideLine));
   // Ce que dit le rail qui n'est pas lu : la carte du projet le dit déjà, sur Cooks.

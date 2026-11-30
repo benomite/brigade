@@ -48,8 +48,12 @@ that was running starts again, when the files of its agent (`node`, host, kitche
 are not stopped. If those files are gone, nothing is started again and the failing agent stays unloaded, so launchd never loops
 on it. A kitchen that a person stopped while it was replaced (the agent is no longer loaded) is not started again. The failure
 is written to `remplacement.echec` (app version, tries, the version that still runs, the cause) and the project page of this
-computer shows one line while that kitchen runs: `This computer's kitchen runs 1.2.4, older than the app's 1.4.0 — it could not
-be replaced: <cause>`. The app does not retry in a loop: it tries once more at the next opening, then stops trying until the
+computer shows one short sentence while that kitchen runs: `This computer's kitchen still runs 1.4.5. The update to 1.5.1
+failed.` The technical cause (for example the launchd error) is in a detail that opens under it, so the line never pushes the
+rail out of view. The sentence is shown only while it is true (#4989): the app compares the version in service (`en-service`)
+with its own, and when the kitchen runs the app's version or a newer one the line is not shown and `remplacement.echec` is
+removed; a version that cannot be read is never claimed to be an old one. Only the projects this computer cooks (`ici`) carry
+it, never a project cooked by a server. The app does not retry in a loop: it tries once more at the next opening, then stops trying until the
 app is updated (a new version starts again at one try); a replacement that succeeds clears the note.
 
 On Linux and Windows the same holds for the host: the app keeps the command line of the old host before it stops it, and when the
