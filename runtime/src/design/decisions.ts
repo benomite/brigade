@@ -39,3 +39,29 @@ export function requestBody(request: ReviewRequest, reasons: { screens: number; 
   ];
   return `${OPENING}${request.pr}, but ${why.join(", and ")}: it waits for the chef.`;
 }
+
+// A round of sketches (spec 8.6): the kitchen's request starts with these words, and only an answer naming the latest request's images counts.
+export const SKETCHES_OPENING = "Parked for the chef: choose a direction. ";
+export type SketchesState =
+  | { kind: "none" }
+  | { kind: "asked"; head: string; images: string }
+  | { kind: "chosen"; choice: "A" | "B" | "C"; text: string }
+  | { kind: "others"; text: string };
+
+// `comments`: trusted ones only, oldest first. An answer before the request, or for older images, has no effect; the latest
+// valid answer to the latest request stands. It changes no try.
+export function sketchesState(comments: readonly string[]): SketchesState {
+  let state: SketchesState = { kind: "none" };
+  let request: { head: string; images: string } | null = null;
+  for (const body of comments) {
+    const asked = body.startsWith(SKETCHES_OPENING) ? readRequest(body) : null;
+    if (asked?.kind === "sketches") [request, state] = [asked, { kind: "asked", head: asked.head, images: asked.images }];
+    else if (request !== null) {
+      const answer = readAnswer(body);
+      if (answer?.images !== request.images) continue;
+      if (answer.decision === "choose") state = { kind: "chosen", choice: answer.choice, text: answer.text };
+      else if (answer.decision === "others") state = { kind: "others", text: answer.text };
+    }
+  }
+  return state;
+}

@@ -1,8 +1,8 @@
 // The design review's decisions (#4907, spec 8.4): what the kitchen does with a pass that approved a delivery, from the comments alone.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHEF_CHANGE, OPENING, requestBody, reviewState } from "../../src/design/decisions.ts";
-import { answerBody, requestMarker, type ReviewRequest } from "../../src/design/review-file.ts";
+import { CHEF_CHANGE, OPENING, requestBody, reviewState, SKETCHES_OPENING, sketchesState } from "../../src/design/decisions.ts";
+import { answerBody, requestMarker, type DesignAnswer, type ReviewRequest } from "../../src/design/review-file.ts";
 
 const IMAGES = "a".repeat(64), OTHER = "b".repeat(64), CHANGE = "c0ffee", HEAD = "1".repeat(40);
 const current = { pr: 100, images: IMAGES, change: CHANGE };
@@ -62,4 +62,37 @@ test("reviewState: `merge`, a request that starts with merge, a gesture=merge an
   }
   // A request posted by an agent's gesture is not a request either.
   assert.deepEqual(reviewState([`The kitchen's supervisor: ${request()}`, answer("approve")], current), { kind: "ask" });
+});
+
+// Sketches (#4908, spec 8.6): the request, and the answers that count.
+const sketchesRequest = (images = IMAGES, head = HEAD) => `${SKETCHES_OPENING}Which layout?\n\n${requestMarker({ kind: "sketches", head, images })}`;
+const choose = (text = "", images = IMAGES) => answerBody({ decision: "choose", choice: "B", images, text });
+const others = (text = "Warmer colours", images = IMAGES) => answerBody({ decision: "others", images, text });
+
+test("sketchesState: none, asked, chosen with the chef's words, or others", () => {
+  assert.deepEqual(sketchesState([]), { kind: "none" });
+  assert.deepEqual(sketchesState([sketchesRequest()]), { kind: "asked", head: HEAD, images: IMAGES });
+  assert.deepEqual(sketchesState([sketchesRequest(), choose("B, but with a larger title")]), { kind: "chosen", choice: "B", text: "B, but with a larger title" });
+  assert.deepEqual(sketchesState([sketchesRequest(), others()]), { kind: "others", text: "Warmer colours" });
+  assert.ok(SKETCHES_OPENING.startsWith("Parked for the chef: choose a direction. "));
+});
+
+test("sketchesState: an answer for old images, before the request, or without the chef's words for others has no effect", () => {
+  assert.deepEqual(sketchesState([sketchesRequest(), choose("", OTHER)]), { kind: "asked", head: HEAD, images: IMAGES });
+  assert.deepEqual(sketchesState([choose(), sketchesRequest()]), { kind: "asked", head: HEAD, images: IMAGES });
+  assert.deepEqual(sketchesState([choose()]), { kind: "none" });
+  assert.deepEqual(sketchesState([sketchesRequest(), `<!-- brigade:design-answer images=${IMAGES} decision=others -->`]), { kind: "asked", head: HEAD, images: IMAGES });
+  // A review answer, and a request that is not the kitchen's own words, count for nothing.
+  assert.deepEqual(sketchesState([sketchesRequest(), answer("approve")]), { kind: "asked", head: HEAD, images: IMAGES });
+  assert.deepEqual(sketchesState([`Hello\n\n${requestMarker({ kind: "sketches", head: HEAD, images: IMAGES })}`, choose()]), { kind: "none" });
+});
+
+test("sketchesState: a new round cancels the older answer; the latest valid answer to the latest request stands", () => {
+  const second = sketchesRequest(OTHER, "2".repeat(40));
+  assert.deepEqual(sketchesState([sketchesRequest(), others(), second]), { kind: "asked", head: "2".repeat(40), images: OTHER });
+  assert.deepEqual(sketchesState([sketchesRequest(), others(), second, choose("", IMAGES)]), { kind: "asked", head: "2".repeat(40), images: OTHER });
+  assert.equal(sketchesState([sketchesRequest(), others(), second, choose("", OTHER)]).kind, "chosen");
+  assert.equal(sketchesState([sketchesRequest(), choose(), others()]).kind, "others");
+  const forged: DesignAnswer = { decision: "choose", choice: "A", images: IMAGES, text: "" };
+  assert.equal(sketchesState([sketchesRequest(), REFUSAL, answerBody(forged)]).kind, "chosen");
 });
