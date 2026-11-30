@@ -2,7 +2,8 @@
 // paquet d'app, et un faux launchd qui lance, arrête et décrit l'agent `brigade.station` comme le vrai.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { jusqua, repertoireTemporaire } from "../../../runtime/test/outils.ts";
@@ -66,6 +67,19 @@ type Launched = { pid: number | undefined; plist: string; exit?: number | null }
 function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
   const agents = new Map<string, Launched>();
   const calls: string[] = [];
+  // Le `launchctl` que les process lancés ici trouvent dans leur PATH (l'hôte l'appelle lui-même) : il passe ses arguments au faux
+  // launchd par un socket, et rend sa réponse.
+  const bin = join(machine, "bin");
+  const socket = join(machine, "launchd.sock");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, "launchctl"), `#!${process.execPath}\nconst { connect } = require("node:net");\nconst c = connect(${JSON.stringify(socket)});\nlet out = "";\nc.on("data", (d) => { out += d; });\nc.on("end", () => { const r = JSON.parse(out); process.stdout.write(r.sortie); process.exit(r.code); });\nc.on("error", () => process.exit(111));\nc.end(JSON.stringify(process.argv.slice(2)));\n`);
+  chmodSync(join(bin, "launchctl"), 0o755);
+  const server = createServer({ allowHalfOpen: true }, (connection) => {
+    let said = "";
+    connection.on("data", (d) => { said += d; });
+    connection.on("end", () => void executer("launchctl", JSON.parse(said) as string[]).then((r) => connection.end(JSON.stringify(r))));
+  }).listen(socket);
+  t.after(() => void server.close());
   // `refuse` : launchd refuse de charger l'agent (« Bootstrap failed: 5: Input/output error », 30 novembre).
   // `exits` : le code de sortie de chaque instance que launchd a lancée — 0 quand l'hôte a trouvé la station tenue (host.ts).
   const state = { refuse: false, exits: [] as (number | null)[] };
@@ -74,7 +88,8 @@ function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
     const arguments_ = [...array.matchAll(/<string>([^<]*)<\/string>/g)].map((m) => (m[1] ?? "").replaceAll("&amp;", "&"));
     const env = Object.fromEntries([...readFileSync(plist, "utf8").matchAll(/<key>([A-Z_]+)<\/key>\s*<string>([^<]*)<\/string>/g)].map((m) => [m[1] ?? "", m[2] ?? ""]));
     const log = openSync(join(machine, "launchd.log"), "a");
-    const child = spawn(arguments_[0] ?? "", arguments_.slice(1), { detached: true, stdio: ["ignore", log, log], cwd, env: { ...process.env, ...CACHE_OF_COMPILATION, ...env } });
+    const child = spawn(arguments_[0] ?? "", arguments_.slice(1), { detached: true, stdio: ["ignore", log, log], cwd, env: { ...process.env, ...CACHE_OF_COMPILATION, ...env, PATH: `${bin}:${process.env.PATH}` } });
+    child.on("error", () => {});
     child.once("exit", (code) => state.exits.push(code));
     child.unref();
     return child.pid;
@@ -673,6 +688,70 @@ test("on Linux, the station mark holds a process only when it names it and the p
     writeFileSync(join(c.root, "app.pid"), "1\n");
     assert.equal((await holderOf(s, 1)).pid, undefined);
   }
+});
+
+// #4972 — l'hôte dont le `node` ou le runtime a disparu : tenu par launchd il s'en va (launchd le relance) ; que launchd ne tient
+// pas, il passe la station à l'hôte que launchd lance depuis le plist réécrit, puis s'en va.
+const fondLog = (c: ReturnType<typeof oneComputer>) => (existsSync(join(c.root, "fond.log")) ? readFileSync(join(c.root, "fond.log"), "utf8") : "");
+const killTheKitchen = (c: ReturnType<typeof oneComputer>) => process.kill((JSON.parse(readFileSync(join(c.root, "en-service"), "utf8")) as { pid: number }).pid, "SIGKILL");
+// Un hôte que personne ne gère : lancé comme l'app le lance, sa sortie dans fond.log.
+const runUnmanaged = async (c: ReturnType<typeof oneComputer>, b: { host: string; embedded: string }, extra: Record<string, string> = {}) => {
+  const log = openSync(join(c.root, "fond.log"), "a");
+  spawn(process.execPath, [b.host, c.root, b.embedded], { detached: true, stdio: ["ignore", log, log], cwd: join(c.machine, "cwd"), env: { ...process.env, ...CACHE_OF_COMPILATION, HOME: c.home, PATH: `${join(c.machine, "bin")}:${process.env.PATH}`, BRIGADE_HOTE_RELANCE_MS: "300", ...extra } }).unref();
+  await jusqua(() => holdingOfTheStation(c.root) !== undefined && existsSync(join(c.root, "en-service")), 20_000);
+  return holdingOfTheStation(c.root) ?? assert.fail("no host");
+};
+const writePlist = (c: ReturnType<typeof oneComputer>, b: { host: string; embedded: string }, node = process.execPath) => {
+  const strings = [node, b.host, c.root, b.embedded].map((a) => `<string>${a}</string>`).join("");
+  writeFileSync(plistOf(c), `<!-- ${BRAND} -->\n<array>${strings}</array><key>BRIGADE_STATION_DIR</key><string>${c.root}</string><key>HOME</key><string>${c.home}</string>\n`);
+};
+
+test("a host that launchd manages, whose runtime is gone, exits expecting launchd to restart it, and asks launchd for nothing", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4");
+  const oldPid = await c.runAsInstalled(old);
+  await jusqua(() => existsSync(join(c.root, "en-service")), 10_000);
+  const installed = c.bundle("Brigade.app", "1.4.0");
+  rmSync(old.app, { recursive: true });
+  c.launchd.calls.length = 0;
+  killTheKitchen(c);
+  await jusqua(() => !alive(oldPid), 30_000);
+  assert.match(readFileSync(join(c.machine, "launchd.log"), "utf8"), /launchd restarts it from its current definition/);
+  assert.deepEqual(c.launchd.calls.filter((call) => !call.startsWith("launchctl print")), [], "a managed host asks nothing of launchd");
+  assert.ok(existsSync(installed.host));
+});
+
+test("an unmanaged host whose runtime is gone hands the station to the host launchd starts from the current definition: never two kitchens, and the old host leaves", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4");
+  const oldPid = await runUnmanaged(c, old);
+  const oldKitchen = (JSON.parse(readFileSync(join(c.root, "en-service"), "utf8")) as { pid: number }).pid;
+  // La mise à jour remplace l'app pendant que l'hôte tourne : l'agent est réécrit, jamais chargé.
+  rmSync(old.app, { recursive: true });
+  const installed = c.bundle("Brigade.app", "1.4.0");
+  writePlist(c, installed);
+  killTheKitchen(c);
+  await jusqua(() => !alive(oldPid), 30_000);
+  const host = await jusqua(() => holdingOfTheStation(c.root) !== undefined && holdingOfTheStation(c.root) !== oldPid, 30_000).then(() => holdingOfTheStation(c.root) ?? assert.fail("no host"));
+  assert.equal(c.launchd.agents.get(LABEL)?.pid, host, "the host that holds the station is launchd's");
+  await assertRunsFrom(c, installed, oldPid);
+  assert.match(fondLog(c), /hands over to launchd/);
+  assert.equal(processesOf(`${process.execPath} ${old.embedded}`).length, 0, "no old kitchen");
+  assert.equal(processesOf(`${process.execPath} ${installed.embedded}`).length, 1, "one kitchen");
+  assert.ok(!alive(oldKitchen));
+});
+
+test("an unmanaged host whose runtime is gone, with launchd unable to start a host, keeps running and says why in fond.log", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4");
+  const oldPid = await runUnmanaged(c, old, { BRIGADE_HOTE_PASSAGE_MS: "1500" });
+  rmSync(old.app, { recursive: true });
+  writePlist(c, c.bundle("Brigade.app", "1.4.0"), join(c.machine, "no-node"));
+  killTheKitchen(c);
+  await jusqua(() => /could not be handed to launchd/.test(fondLog(c)), 30_000);
+  assert.match(fondLog(c), /did not take the station within/);
+  assert.ok(alive(oldPid), "the host keeps running");
+  await jusqua(() => holdingOfTheStation(c.root) === oldPid, 10_000);
 });
 
 // Le 30 novembre : l'app 1.5.1 remplace l'hôte, launchd refuse l'ancienne et la nouvelle définition, et un hôte tourne

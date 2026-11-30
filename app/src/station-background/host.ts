@@ -16,12 +16,14 @@
 //   retente d'elle-même (workstation/station.ts), cinq secondes d'abord — une mise à jour à chaud qui trouve encore l'ancienne
 //   station sur le répertoire démarre dès qu'elle est partie, sans geste du chef.
 import { utimesSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { takeTheStation, renderTheStation, HELD_BY } from "../workstation/station.ts";
 import { putBackTheProjects } from "../station-projects-put-back.ts";
 import { environmentOfTheStation, holdProcessOfStation, versionOfRuntime, type ProcessOfStation } from "../station-process/supervisor.ts";
 import { askPairing, writeStateOfBackground, type StateOfBackground } from "./background.ts";
-import { writeThePidForTheIcon } from "./registration.ts";
+import { plist, writeThePidForTheIcon } from "./registration.ts";
+import { handOverToLaunchd, launchdOf, runLaunchctl } from "./launchd.ts";
 import { identityOf, runningBinary } from "../../../runtime/src/restart-check.ts";
 
 const [, , root, embedded] = process.argv;
@@ -47,7 +49,9 @@ if (other !== undefined) {
 // Toute sortie la rend : « Quit the station », l'arrêt de launchd ou de la session, une station refusée.
 process.on("exit", () => renderTheStation(root, process.pid));
 // La station relancée sur une autre version la rend en passant : l'hôte, qui vit, la reprend.
+let handingOver = false;
 const keepTheBrand = () => {
+  if (handingOver) return;
   try {
     if (takeTheStation(root, process.pid) === undefined) {
       const now = new Date();
@@ -68,7 +72,7 @@ let station: ProcessOfStation | undefined;
 let finished = false;
 
 const note = () => {
-  if (station === undefined) return;
+  if (station === undefined || handingOver) return;
   const state: StateOfBackground = { pid: process.pid, etat: station.etat(), redemarrage: station.redemarrage(), motif: station.etat() === "refusee" ? last : null, version: versionOfRuntime(embedded) };
   const text = JSON.stringify(state);
   if (text !== written) {
@@ -82,7 +86,9 @@ const note = () => {
 };
 
 // Le `node` de l'app qu'une mise à jour a retiré ou renommé (#4400), ou son runtime (#4882) : chaque lancement échouerait en ENOENT,
-// sans dossier où travailler. L'hôte s'en va avec un code d'échec, launchd le relance depuis le plist que l'app a réécrit.
+// sans dossier où travailler. Tenu par launchd, l'hôte s'en va avec un code d'échec : launchd le relance depuis le plist que
+// l'app a réécrit. Que launchd ne tient pas (#4972), personne ne le relancerait : il passe la station à un hôte que launchd
+// tient, et ne part qu'une fois celui-ci en train de tourner ; sinon il reste, et dit pourquoi.
 // Les deux sont jugés sur le fichier et le dossier eux-mêmes, pas sur leur chemin : la mise à jour renomme l'app puis remet une
 // autre à la même place, et le chemin existe de nouveau.
 const binaryNow = runningBinary();
@@ -94,16 +100,44 @@ const isThere = (check: () => boolean) => {
     return false;
   }
 };
-const leaveWhenGone = () => {
+let handover: Promise<void> | undefined;
+let notBefore = 0;
+const leaveWhenGone = async () => {
   const gone = !isThere(() => identityOf(process.execPath) === binaryNow())
     ? process.execPath
     : !isThere(() => runtimeAtStart !== null && identityOf(runtime) === runtimeAtStart) ? runtime : undefined;
   if (gone === undefined) return;
-  tell(`brigade: the background station stops — its ${gone === process.execPath ? "node binary" : "runtime"} ${gone} no longer exists (the app was updated); launchd restarts it from its current definition`);
-  process.exit(1);
+  const what = `its ${gone === process.execPath ? "node binary" : "runtime"} ${gone} no longer exists (the app was updated)`;
+  const uid = process.getuid?.() ?? 0;
+  const managed = await launchdOf(runLaunchctl, uid, process.pid);
+  if (managed !== "unmanaged") {
+    tell(`brigade: the background station stops — ${what}; launchd restarts it from its current definition`);
+    process.exit(1);
+  }
+  if (Date.now() < notBefore) return;
+  handover ??= (async () => {
+    tell(`brigade: the background station hands over to launchd — ${what}, and launchd does not manage this host`);
+    handingOver = true;
+    const why = await handOverToLaunchd({
+      run: runLaunchctl, uid, plist: plist({ maison: process.env.HOME ?? homedir() }), pid: process.pid, root,
+      stop: async () => { await station?.arreter(); },
+      waitMs: Number(process.env.BRIGADE_HOTE_PASSAGE_MS) > 0 ? Number(process.env.BRIGADE_HOTE_PASSAGE_MS) : 30_000,
+    });
+    if (why === undefined) {
+      tell("brigade: the background station now runs under launchd — this host leaves");
+      process.exit(0);
+    }
+    tell(`brigade: the background station could not be handed to launchd (${why}) — this host keeps running`);
+    notBefore = Date.now() + 60_000;
+    handingOver = false;
+    keepTheBrand();
+    station = hold();
+    note();
+  })().finally(() => { handover = undefined; });
+  await handover;
 };
 
-station = holdProcessOfStation({
+const hold = () => holdProcessOfStation({
   node: process.execPath,
   embarque: embedded,
   versions,
@@ -121,14 +155,15 @@ station = holdProcessOfStation({
   // Le délai entre deux essais d'une station morte ou refusée : cinq secondes, sauf pour les tests qui ne l'attendent pas.
   ...(Number(process.env.BRIGADE_HOTE_RELANCE_MS) > 0 ? { relanceMs: Number(process.env.BRIGADE_HOTE_RELANCE_MS) } : {}),
   avantLancement: async () => {
-    leaveWhenGone();
+    await leaveWhenGone();
     await putBackTheProjects({ racine: root, dire: tell });
   },
   // La cuisine demande à repartir de l'app installée (#4882) : l'hôte relit où elle est — retirée, il s'en va.
-  installee: () => (leaveWhenGone(), undefined),
+  installee: () => (void leaveWhenGone(), undefined),
   surChangement: note,
   surIssue: note,
 });
+station = hold();
 note();
 // Ce que `fond.json` dit d'un redémarrage en cours change sans que la station s'arrête : relu chaque seconde.
 setInterval(note, 1_000);
