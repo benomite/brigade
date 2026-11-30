@@ -86,6 +86,24 @@ supervisor: its delivery (commit <sha>) could not be published 3 times in a row.
 attempt that succeeds resets the count. The supervisor looks for the cause and unparks the ticket only once it is fixed;
 unparked, the ticket publishes its kept delivery again, with no cook. The rules live in `runtime/src/kept-deliveries.ts`.
 
+A worktree git can no longer read (its folder is there, its git entry is gone) is repaired before the kitchen uses it, at
+the start of a cook and at its end, never reused as it is and never removed with `-B` onto the published branch (#5001).
+The kitchen checks `git status` in it; if that fails, the folder is set aside as `<worktree>.broken`, and a new worktree is
+added on the **local** branch when it holds commits that are not published (never pushed, or ahead of `origin/<branch>`):
+a local commit is never lost or moved off its branch. The files the broken folder held, uncommitted, are committed on top.
+Each step is written in `repairs/<n>.json` in the project's state, so a restart resumes where the repair stopped. At the end
+of a cook, the kitchen then delivers the kept work through `kept-deliveries.ts` with the cook's report, with no cook; with no
+report (under 40 characters), it sends the ticket back to a cook, with no try counted, only to write it from that commit.
+Before a cook, a ticket comment says the same. If the local and the published branch have both moved, nothing is
+overwritten: the ticket is parked `parked` for the supervisor, its comment names both commits, and the broken folder stays.
+If the new worktree does not start from the commit the broken folder was on, its files are not put back, because they would
+undo newer work. They stay beside the worktree (`<worktree>.broken-<time>`), and the ticket says so.
+
+The rules live in `runtime/src/worktree-repair.ts`.
+
+A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try
+lost, and the other tickets are reviewed in the meantime.
+
 The cook's report replaces the description of the pull request at each delivery, and the pass judges only that
 description. So a ticket sent back with its pull request still open is cooked with the previous report (#4920): its
 cook gets the ticket, then `agents/kitchen/cook-again.md` and the current description in a fenced block, marked as
