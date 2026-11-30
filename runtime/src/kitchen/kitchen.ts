@@ -4,7 +4,7 @@
 import { execFile } from "../sans-invite.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { decide, LABELS, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
+import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
 import { applyAgentActions, parseAgentActions, parseVerdict, prompts, type Prompts } from "./agents.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
@@ -41,7 +41,7 @@ const calibrationOf = (labels: readonly string[], fallback: { model: string; eff
   effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
 });
 const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
-const NO_CI_GRACE_MS = 10 * 60_000, NO_CI_TITLE = "Pull requests have no CI: their deliveries wait";
+const BASE_WAIT_MS = 15 * 60_000, NO_CI_GRACE_MS = 10 * 60_000, NO_CI_TITLE = "Pull requests have no CI: their deliveries wait";
 const NO_CI_BODY = "The kitchen's pull requests on this project have no check: it can tell no good delivery from a bad one, so it neither reviews nor merges them, and they wait.\n\nFix: a workflow on `pull_request` that plays the project's tests, with `permissions: contents: read` and no secret. This is the chef's decision: it can cost money on a private repository, and it runs the cooks' code.";
 
 export function openKitchen(options: KitchenOptions) {
@@ -60,6 +60,31 @@ export function openKitchen(options: KitchenOptions) {
   async function ciLogs(pr: number): Promise<string> {
     const logs = await act.failedLogs(pr).catch((error: Error) => [{ name: "CI logs", log: `unreadable: ${error.message}` }]);
     return logs.map((one) => `\n\n#### ${one.name}\n\n\`\`\`\`\n${mask(one.log).replaceAll("````", "` ` ` `")}\n\`\`\`\``).join("");
+  }
+
+  // The tests a ref's CI fails (`null`: its result is missing, unfinished or unreadable). A failing job that names no test counts as one test, unless it is the base's.
+  const failingOn = (ref: number | string) => act.failedLogs(ref, Infinity, Infinity).then((logs) => logs.flatMap((one) => {
+    const named = [...one.log.matchAll(/✖ (.+?) \(\d+(?:\.\d+)?ms\)$/gm)].map((found) => found[1] as string);
+    if (named.length === 0 && typeof ref === "string") throw new Error(`no test named in ${one.name}`);
+    return named.length > 0 ? named : [one.name];
+  })).catch(() => null);
+  const waitsFile = join(options.state, "base-waits.json");
+  // A red CI read against its base's: the tests only the ticket fails (none: as today), or `null` to wait (no try counted).
+  async function againstBase(issue: Issue, pr: PullRequest): Promise<string[] | null> {
+    const waits = (existsSync(waitsFile) ? JSON.parse(readFileSync(waitsFile, "utf8")) : {}) as Record<number, { since: number; said: string }>;
+    const keep = (entry?: { since: number; said: string }) => writeFileSync(waitsFile, JSON.stringify({ ...waits, [issue.number]: entry }));
+    const target = baseFor(issue), theirs = await failingOn(target), ours = (await failingOn(pr.number)) ?? [], wait = waits[issue.number];
+    if (theirs === null) return (late => (keep(late ? undefined : { said: "", ...wait, since: wait?.since || now() }), late ? [] : null))(now() - (wait?.since || now()) >= BASE_WAIT_MS);
+    if (theirs.length === 0 && wait?.said) {
+      // The base is green: the ticket takes it in and its CI runs again, no try counted. A conflict is left to its own turn.
+      const branch = issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), wt = await prepare(issue.number, target, true, branch);
+      await git(wt, ["merge", "--no-edit", `origin/${target}`]).then(() => git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]), () => git(wt, ["merge", "--abort"]));
+      return keep(), null;
+    }
+    const only = ours.filter((name) => !theirs.includes(name));
+    if (ours.length === 0 || only.length > 0) return keep(), only;
+    if (wait?.said !== ours.join()) await act.comment(issue.number, `The CI is red, but every failing test also fails on ${target}: ${ours.slice(0, 5).join(", ")}. No try is counted and no cook is sent: it waits for ${target} to be repaired.`);
+    return keep({ since: 0, said: ours.join() }), null;
   }
 
   async function sendBack(issue: Issue, reason: string, counts: boolean, details = "") {
@@ -108,8 +133,7 @@ export function openKitchen(options: KitchenOptions) {
     if (on.length > 0) {
       await act.appendToBody(issue.number, `Depends on ${on.join(", ")} (noted by its cook).`);
       await act.labels(issue.number, [], [LABELS.taken]);
-      log(`#${issue.number} waits for ${on.join(", ")}`);
-      return;
+      return log(`#${issue.number} waits for ${on.join(", ")}`);
     }
     const park = /^PARK:\s*(.+)$/m.exec(run.result);
     if (park !== null) {
@@ -151,8 +175,7 @@ export function openKitchen(options: KitchenOptions) {
     if (verdict === null || !verdict.merge) return toCook(`${REFUSED}${verdict === null ? "it gave no verdict" : verdict.reason}`, true);
     if (pr === undefined) return;
     // The CI read now, not when the pass started: red goes back to a cook, unfinished waits for the next pass.
-    if (pr.checks === "failure") return toCook(`the CI is red: ${pr.failing.slice(0, 5).join(", ")}`, true);
-    if (unjudged(pr)) return;
+    if (pr.checks === "failure" || unjudged(pr)) return;
     // The head the pass judged is the one merged, or the one the chef is asked about; only a failed merge goes back to a cook.
     const judged = (await git(run.worktree as string, ["rev-parse", "HEAD"])).trim();
     await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch((error: Error) => toCook(`the merge failed: ${error.message}`, false)) }, issue, pr.number, judged);
@@ -170,11 +193,14 @@ export function openKitchen(options: KitchenOptions) {
 
   async function execute(action: Action, issues: Map<number, Issue>, prs: Map<number, PullRequest>) {
     const issue = "issue" in action ? issues.get(action.issue) : undefined;
+    const red = action.kind === "send-back" || action.kind === "epic-child" ? prs.get("issue" in action ? action.issue : action.epic) : undefined;
+    if (red?.checks === "failure" && !red.conflicting) {
+      const only = await againstBase(issues.get(red.issue) as Issue, red);
+      if (only === null) return;
+      if (only.length > 0 && (action.kind === "send-back" || action.kind === "epic-child")) action = { ...action, reason: redReason({ failing: only }) };
+    }
     switch (action.kind) {
-      case "send-back": {
-        const pr = prs.get(action.issue);
-        return sendBack(issue as Issue, action.reason, action.counts, pr !== undefined && !pr.conflicting && pr.checks === "failure" ? await ciLogs(pr.number) : "");
-      }
+      case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" && !red.conflicting ? await ciLogs(red.number) : "");
       case "epic-child": return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log);
       case "requeue":
         await act.labels(action.issue, [], [LABELS.taken, LABELS.inPass]);
@@ -220,8 +246,7 @@ export function openKitchen(options: KitchenOptions) {
   let waited = new Map<number, string>();
   const logWaiting = (issues: readonly Issue[]) => {
     const open = new Set(issues.map((one) => one.number));
-    const now = new Map<number, string>();
-    for (const one of issues) if (one.labels.includes(LABELS.ready) && !one.labels.includes(LABELS.taken) && one.dependsOn.some((n) => open.has(n))) now.set(one.number, one.dependsOn.filter((n) => open.has(n)).map((n) => `#${n}`).join(", "));
+    const now = new Map(issues.filter((one) => one.labels.includes(LABELS.ready) && !one.labels.includes(LABELS.taken) && one.dependsOn.some((n) => open.has(n))).map((one) => [one.number, one.dependsOn.filter((n) => open.has(n)).map((n) => `#${n}`).join(", ")]));
     for (const [n, on] of now) if (waited.get(n) !== on) log(`#${n} is ready but waits for ${on}`);
     waited = now;
   };
@@ -303,9 +328,7 @@ export function openKitchen(options: KitchenOptions) {
       // A ticket in the open list is open; any other is read, and only a ticket read closed loses its worktree.
       ferme: async (ticket) => !openTickets.has(ticket) && (JSON.parse(await gh(["api", `repos/${repo}/issues/${ticket}`])) as { state?: string }).state === "closed",
       enCuisine: (ticket) => busy.has(ticket) || openTickets.has(ticket),
-      retirer: async (path) => {
-        await git(options.clone, ["worktree", "remove", "--force", path]);
-      },
+      retirer: (path) => git(options.clone, ["worktree", "remove", "--force", path]).then(() => {}),
       avertir: log,
     });
     for (const path of removed) log(`worktree ${path} removed: its ticket is closed`);

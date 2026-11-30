@@ -19,7 +19,8 @@ function fakeGh() {
   let next = 1;
   // `origin`: the bare repository a merge's head is checked against, as GitHub does with `--match-head-commit`.
   // `failCreates`: the next `gh pr create` calls that fail; `createdThenFails`: the next ones that open the PR, then fail.
-  const options = { files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, results: new Map<string, { sha: string; conclusion: string }>() };
+  // `base`: the check-runs of the base's head (none: its result is missing), each with its job's log.
+  const options = { base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, results: new Map<string, { sha: string; conclusion: string }>() };
   // A kitchen stopped in the middle of a turn: the first call `stopAt` names never returns.
   let stopAt: ((args: string[]) => boolean) | null = null;
   let stop = () => {};
@@ -36,10 +37,12 @@ function fakeGh() {
       return JSON.stringify([(i?.comments ?? []).map((body) => ({ user: { login: "chef" }, author_association: "OWNER", body }))]);
     }
     if (args[0] === "api" && /^repos\/o\/r\/pulls\/\d+$/.test(args[1] ?? "")) return JSON.stringify({ head: { sha: `sha${args[1]?.split("/").pop()}` } });
+    if (args[0] === "api" && args[1]?.includes("/commits/main/check-runs")) return JSON.stringify({ check_runs: options.base.map((run, i) => ({ ...run, html_url: `https://github.com/o/r/actions/runs/7/job/${900 + i}` })) });
     if (args[0] === "api" && args[1]?.includes("/check-runs")) {
       const pr = prs.find((p) => args[1]?.includes(`/commits/sha${p.number}/`)) as FakePr;
       return JSON.stringify({ check_runs: [{ name: "tests", conclusion: pr.checks.toLowerCase(), html_url: `https://github.com/o/r/actions/runs/7/job/${pr.number}` }] });
     }
+    if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 900) return options.base[Number(args[3]) - 900]?.log ?? "";
     // The runs of a branch's head commit (#4923): the result set for that very commit, none for any other.
     if (args[0] === "api" && args[1]?.includes("/actions/runs?branch=") && args[1].includes("head_sha=")) {
       const [, branch = "", sha = ""] = /branch=([^&]+)&head_sha=(\w+)/.exec(args[1]) ?? [];
@@ -1032,4 +1035,90 @@ test("an attempt that succeeds resets the count: the same commit fails again wit
   assert.equal(k.cooks(), 2, "the pass refused the first delivery: one more cook, which commits nothing new");
   assert.ok(!k.ticket.labels.includes("parked"), k.ticket.labels.join(","));
   assert.equal(k.fake.prs.length, 1);
+});
+
+// A red CI read against its base's (#4924): a real git origin, a clock, and a restart that is a new kitchen on the same state.
+const failLog = (...tests: string[]) => `${tests.map((name) => `tests\tRun tests\t2026-11-30T10:00:00Z ✖ ${name} (1.5ms)`).join("\n")}\n`;
+const MINUTE = 60_000;
+function redKitchen(ticketFails: string[], baseFails: string[] | null) {
+  const { root, clone, seed } = origin();
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["in-pass"]);
+  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", merged: false, log: failLog(...ticketFails) });
+  fake.options.base = baseFails === null ? [] : [{ name: "tests", conclusion: baseFails.length > 0 ? "failure" : "success", status: "completed", log: failLog(...baseFails) }];
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const launched: Kind[] = [];
+  const clock = { t: 1_000_000 };
+  const restart = () => openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env),
+    launch: (kind: Kind) => { launched.push(kind); throw new Error("no agent is launched"); },
+    places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => clock.t, log: () => {},
+  });
+  const ticket = fake.issues.get(issue) as FakeIssue;
+  return { fake, seed, clone, clock, ticket, launched, restart, kitchen: restart(), tried: () => ticket.labels.filter((label) => label.startsWith("try:")), sentBack: () => ticket.comments.filter((comment) => comment.startsWith("Sent back")) };
+}
+
+test("a red CI whose failing tests all fail on the base too loses no try, sends no cook, says so and names the tests; a restart does not say it again (#4924)", async () => {
+  const k = redKitchen(["a test", "b test"], ["a test", "b test", "c test"]);
+  await k.kitchen.turn();
+  await k.restart().turn();
+  assert.deepEqual(k.ticket.labels, ["in-pass"]);
+  assert.deepEqual(k.launched, []);
+  assert.equal(k.ticket.comments.length, 1, k.ticket.comments.join("\n"));
+  assert.match(k.ticket.comments[0] as string, /^The CI is red, but every failing test also fails on main: a test, b test\. No try is counted/);
+});
+
+test("a red CI with one test failing only on the ticket goes back to a cook, and the message names only that test (#4924)", async () => {
+  const k = redKitchen(["a test", "mine"], ["a test"]);
+  await k.kitchen.turn();
+  assert.deepEqual(k.tried(), ["try:1"]);
+  assert.equal(k.sentBack()[0]?.split("\n")[0], "Sent back to a cook (try 1/3): the CI is red: mine");
+});
+
+test("a base result missing or unfinished is waited for, then compared when it arrives (#4924)", async () => {
+  const k = redKitchen(["a test"], null);
+  await k.kitchen.turn();
+  assert.deepEqual([k.ticket.labels, k.ticket.comments], [["in-pass"], []]);
+  k.fake.options.base = [{ name: "tests", conclusion: "", status: "in_progress", log: "" }];
+  k.clock.t += 5 * MINUTE;
+  await k.kitchen.turn();
+  assert.deepEqual([k.ticket.labels, k.ticket.comments], [["in-pass"], []]);
+  k.fake.options.base = [{ name: "tests", conclusion: "failure", status: "completed", log: failLog("a test") }];
+  await k.kitchen.turn();
+  assert.deepEqual(k.ticket.labels, ["in-pass"]);
+  assert.match(k.ticket.comments.join("\n"), /every failing test also fails on main: a test/);
+  assert.deepEqual(k.launched, []);
+});
+
+test("a base result missing for 15 minutes is no longer waited for, restart or not: the ticket goes back to a cook as before (#4924)", async () => {
+  const k = redKitchen(["a test"], null);
+  await k.kitchen.turn();
+  k.clock.t += 14 * MINUTE;
+  await k.restart().turn();
+  assert.deepEqual(k.ticket.labels, ["in-pass"]);
+  k.clock.t += MINUTE;
+  await k.restart().turn();
+  assert.deepEqual(k.tried(), ["try:1"]);
+  assert.match(k.sentBack()[0] ?? "", /^Sent back to a cook \(try 1\/3\): the CI is red: tests/);
+});
+
+test("once the base is green, a waiting ticket takes it in and its CI runs again, with no try (#4924)", async () => {
+  const k = redKitchen(["a test"], ["a test"]);
+  await k.kitchen.turn();
+  assert.match(k.ticket.comments.join("\n"), /waits for main to be repaired/);
+  writeFileSync(join(k.seed, "fix.txt"), "fixed");
+  sh(k.seed, "add", "fix.txt");
+  sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "fix the base");
+  sh(k.seed, "push", "-q", "origin", "HEAD:main");
+  k.fake.options.base = [{ name: "tests", conclusion: "success", status: "completed", log: "" }];
+  await k.restart().turn();
+  // The branch moved, so its CI runs again.
+  k.fake.prs[0]!.running = true;
+  const origin = join(k.clone, "..", "origin.git");
+  assert.equal(sh(origin, "merge-base", "--is-ancestor", "refs/heads/main", "refs/heads/cook/1-github") === "", true);
+  assert.deepEqual(k.ticket.labels, ["in-pass"]);
+  assert.deepEqual([k.launched, k.sentBack()], [[], []]);
+  await k.kitchen.turn();
+  assert.deepEqual([k.ticket.labels, k.sentBack()], [["in-pass"], []]);
 });

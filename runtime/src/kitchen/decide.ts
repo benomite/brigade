@@ -63,6 +63,7 @@ export const LABELS = {
 
 // A delivery with no test verdict (CI unfinished, or none) is neither judged nor merged.
 export const unjudged = (pr: PullRequest) => pr.checks === "pending" || pr.checks === "none";
+export const redReason = ({ failing }: { failing: string[] }) => `the CI is red: ${failing.slice(0, 5).join(", ") || "a check failed"}${failing.length > 5 ? ` and ${failing.length - 5} more` : ""}`;
 export const TRIES_MAX = 3;
 const has = (issue: Issue, label: string) => issue.labels.includes(label);
 // The old process's waiting labels still mean parked.
@@ -100,7 +101,7 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
     }
     if (pr === undefined) actions.push({ kind: "requeue", issue: issue.number, reason: "it is in pass with no open pull request" });
     else if (pr.conflicting) actions.push({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
-    else if (pr.checks === "failure") actions.push({ kind: "send-back", issue: issue.number, reason: `the CI is red: ${pr.failing.slice(0, 5).join(", ") || "a check failed"}${pr.failing.length > 5 ? ` and ${pr.failing.length - 5} more` : ""}`, counts: true });
+    else if (pr.checks === "failure") actions.push({ kind: "send-back", issue: issue.number, reason: redReason(pr), counts: true });
     else if (!unjudged(pr) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
   }
 
@@ -136,4 +137,4 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 }
 
 export const epicBlock = (epic: Issue, pr: PullRequest | undefined, issues: readonly Issue[]): string =>
-  issues.some((one) => one.epic === epic.number) ? "" : pr?.conflicting === true ? "its branch conflicts with main" : pr?.checks === "failure" ? `the CI is red: ${pr.failing.slice(0, 5).join(", ") || "a check failed"}` : "";
+  issues.some((one) => one.epic === epic.number) ? "" : pr?.conflicting === true ? "its branch conflicts with main" : pr?.checks === "failure" ? redReason(pr) : "";
