@@ -6,14 +6,14 @@ import { join } from "node:path";
 import { isParked, LABELS, type Issue } from "./kitchen/decide.ts";
 import { branchOf, type Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
+import { carried, criteriaOf, fits, MIN_REPORT } from "./report-fit.ts";
 
 export const PUBLISH_ATTEMPTS_MAX = 3;
-const MIN_REPORT = 40; // under this many characters, a cook's last message is not a report
 // A push the remote refuses for what the branch holds (a hook, a rule, a branch that moved): only a cook changes it.
 const COOK_FIXES = /\[(?:remote )?rejected\]|hook declined|non-fast-forward|stale info|fetch first|conflict/i;
 
 // `pushed`: `head` is on the remote, only the pull request is left. `toCook`: a cook was sent to change the failure.
-export type KeptDelivery = { issue: number; head: string; base: string; report: string; attempts: number; error: string; pushed: boolean; toCook: boolean; parked: boolean };
+export type KeptDelivery = { issue: number; head: string; base: string; report: string; criteria?: number; attempts: number; error: string; pushed: boolean; toCook: boolean; parked: boolean };
 type Context = { dir: string; clone: string; git: Git; act: Gestures; mask: (raw: string) => string; log: (line: string) => void; toCook: (issue: Issue, reason: string) => Promise<void> };
 
 export function keptDeliveries({ dir, clone, git, act, mask, log, toCook }: Context) {
@@ -32,9 +32,14 @@ export function keptDeliveries({ dir, clone, git, act, mask, log, toCook }: Cont
     try {
       if (!pushed) await git(clone, ["push", "--quiet", "--force-with-lease", "origin", `${kept.head}:refs/heads/${branchOf(issue.number)}`]);
       pushed = true;
-      const unreached = await act.openPr(issue.number, kept.base, issue.title, kept.report.length < MIN_REPORT ? "" : kept.report);
+      // A report too short for its ticket does not replace a complete description already published (#5005).
+      const criteria = kept.criteria ?? 0;
+      const published = fits(kept.report, criteria) || criteria === 0 ? "" : await act.prBody(branchOf(issue.number)).catch(() => "");
+      const unfit = criteria > 0 && !fits(kept.report, criteria) && fits(published, criteria);
+      const short = kept.report.length < MIN_REPORT || unfit;
+      const unreached = await act.openPr(issue.number, kept.base, issue.title, short ? "" : kept.report);
       // A report that does not reach the description is said on the ticket, never left as a silent `Closes #N`.
-      const lost = kept.report.length < MIN_REPORT ? `delivered without a report (${kept.report.length} characters): the PR description stays as it is` : unreached;
+      const lost = kept.report.length < MIN_REPORT ? `delivered without a report (${kept.report.length} characters): the PR description stays as it is` : unfit ? `delivered with a report that does not answer all of its ticket's criteria (${kept.report.length} characters): the PR description, which does, stays as it is` : unreached;
       if (lost !== "") {
         log(`#${issue.number} ${lost}`);
         await act.comment(issue.number, `The kitchen: ${lost}.`).catch(() => "");
@@ -62,11 +67,12 @@ export function keptDeliveries({ dir, clone, git, act, mask, log, toCook }: Cont
 
   return {
     // A cook's committed work: kept first, then published. The same commit again keeps its count of failures.
-    deliver: async (issue: Issue, worktree: string, base: string, report: string) => {
+    deliver: async (issue: Issue, worktree: string, base: string, report: string, ticket = "") => {
       const head = (await git(worktree, ["rev-parse", "HEAD"])).trim();
       const old = read(issue.number);
       const same = old !== null && old.head === head;
-      const kept = { issue: issue.number, head, base, report: same && report.length < MIN_REPORT ? old.report : report, attempts: same ? old.attempts : 0, error: "", pushed: same && old.pushed, toCook: false, parked: false };
+      const criteria = criteriaOf(ticket);
+      const kept = { issue: issue.number, head, base, report: same ? carried(old.report, report, criteria) : report, criteria, attempts: same ? old.attempts : 0, error: "", pushed: same && old.pushed, toCook: false, parked: false };
       save(kept);
       justTried.add(issue.number);
       await publish(kept, issue);

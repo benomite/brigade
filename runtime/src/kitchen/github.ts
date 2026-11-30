@@ -159,7 +159,7 @@ export function gestures(gh: Gh, repo: string) {
     },
     // The PR of a finished epic, from its branch to the base (#4701).
     openEpicPr: (epic: number, base: string, title: string, body: string) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(body)),
-    prBody: async (pr: number): Promise<string> => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "body"])) as { body: string }).body,
+    prBody: async (pr: number | string): Promise<string> => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "body"])) as { body: string }).body,
     // The last lines of each failing Actions job's failed steps: the cook has no token to read them. A branch name stands for its head, whose result must be complete.
     failedLogs: async (pr: number | string, max = 5, lines = 40): Promise<Array<{ name: string; log: string }>> => {
       const sha = typeof pr === "string" ? pr : (JSON.parse(await gh(["api", `repos/${repo}/pulls/${pr}`])) as { head: { sha: string } }).head.sha;
