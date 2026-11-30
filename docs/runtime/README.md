@@ -22,7 +22,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/decide.ts` | The whole policy as one pure function: from GitHub's state and the running agents, the gestures of the turn |
 | `kitchen/github.ts` | What the kitchen reads and writes on GitHub, through `gh` |
 | `kitchen/agents.ts` | The agents' prompts and what their answers ask for |
-| `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again |
+| `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again. A run that ends while a turn is under way keeps its place until the next turn reads its outcome: nothing is launched over it (#4967) |
 | `kitchen/projects.ts` | The projects file |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone) |
 
@@ -141,6 +141,20 @@ the repository; a pull request headed `epic/<n>` belongs to epic `<n>` (#4697). 
 split one, and only when its group of epics holds no place, below) and splits it whole: up to 30 children, opened `fire` at the epic's priority, and the branch `epic/<n>` created from
 `main` before they open (#4700). The supervisor no longer splits epics. The design is in
 `docs/superpowers/specs/2026-11-27-epic-branches-design.md`, its plan in `docs/superpowers/plans/2026-11-27-epic-branches.md`.
+
+A split never makes a second level of epic (#4967; `runtime/src/split.ts`). A lone ticket, or an epic with no parent,
+splits as above. A ticket that is already a child (`Epic: #<n>` in its body) is replaced instead: its tickets open `fire`
+at its priority as children of `<n>` (`Epic: #<n>` then `Split from #<ticket>.` ending their bodies), so they are cooked
+and merged on `epic/<n>`; no `epic/<ticket>` branch is created and the ticket is never labelled `epic`. Every open ticket
+that depended on it then depends on all its replacements: a body that declares it gets `Depends on #a, #b: they replace
+#<ticket>.`, and a ticket "blocked by" it on GitHub gets a "blocked by" link to each replacement. Then the ticket gets
+`The kitchen's manager: split into #a, #b, children of #<n>: they replace this ticket, which closes.` and closes as not
+planned, last: until then everything that waited for it still waits, and its epic always has an open child. Closed as not
+planned, it never counts as work done, in the app's epic line or in the epic's pull request's list of children. A kitchen
+stopped in the middle replays the manager's answer at its next turn, before deciding anything: the replacements already
+opened (the latest issues of a trusted author ending on `Split from #<ticket>.`), the dependencies and links already
+there and the comment already posted are found again, never made twice. A nested epic split before #4967 keeps its
+`epic/<ticket>` branch: its children are merged on it and its own pull request goes to `main`, as before.
 
 **One epic at a time, plus one `prio:0` epic** (#5020). The kitchen takes new tickets from two epics at most: one
 ordinary epic and one `prio:0` epic (the epic's own `prio:<n>`). In each group, the place goes to an epic with an open
