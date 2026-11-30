@@ -24,6 +24,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/agents.ts` | The agents' prompts and what their answers ask for |
 | `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again |
 | `kitchen/projects.ts` | The projects file |
+| `final-answer.ts`, `reask.ts` | The agent's real final answer, read from its stream; the ask again when it cannot be told |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone) |
 
 **An agent's final answer ends it.** The relay (`relais.ts`) stops the agent's whole process tree as soon as the stream carries its `result`, and writes nothing after it: a background command that ends later cannot start another turn. Each role's instructions say it in one line: a command whose result you still need is waited for before the final answer, within the usual time limit (unchanged). Test: `runtime/test/kitchen/background-after-answer.test.ts`.
@@ -31,6 +32,12 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 `runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen.test.ts` counts them): a safeguard
 the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac-a-sable/kitchen-sandbox.ts`,
 `porte-journal.ts`), and the kitchen only calls it.
+
+## The agent's final answer
+
+`claude -p` answers once per turn, and a background command that ends after the final answer starts one more turn. The kitchen reads the real final answer (`final-answer.ts`) from what the stream says started each turn, never from the wording of the answers: a turn started by a task notification (`origin.kind` `task-notification`, or a `task_notification` system event) never replaces an earlier answer, unless the agent worked in it (a file written or edited, a commit) or its answer holds a line the kitchen reads (`VERDICT:`, `DEPENDS:`, `PARK:`, `DONE:`, a `json` block); then the newest complete answer counts. The rule is the same for the cook, the pass, the manager and the supervisor.
+
+When the stream cannot tell (a notification turn that only looked at something, or a turn nothing explains), nothing is delivered or refused: `reask.ts` asks the same agent again in its session (`--resume`) for its final answer only, with no try lost. After two asks the ticket is parked for the chef.
 
 The code the kitchen reaches stays under 10,000 lines: `runtime/test/kitchen/taille-du-code-atteint.test.ts` follows the imports from each entry point of the table below (and `kitchen/main.ts`), sums the lines of the files it reaches, and fails above the limit, printing the total and the biggest files.
 

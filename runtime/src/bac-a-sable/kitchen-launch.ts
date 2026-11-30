@@ -12,14 +12,14 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   const enclosure = kitchenEnclosure(place);
   if ("refused" in enclosure) return enclosure;
   return {
-    launch: (_kind, cwd, write, calibration, input) => {
+    launch: (_kind, cwd, write, calibration, input, session) => {
       // No BRIGADE_ variable and no GitHub token reach an agent: it reads its ticket from its input.
       const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, ...base } = cookEnvironment(place.env);
       const port = place.portOf();
       // On a station with gates, an agent never leaves without its project's.
       if (place.portsFile && port === null) throw new Error(`no network gate is open for ${place.project}: no agent leaves without one`);
       const env = environnementClaude({ ...base, ...(port === null ? {} : variablesDeRelais(port)) }, place.env);
-      const launch = enclosure.wrap(place.claude, argumentsClaude(calibration), cwd, write);
+      const launch = enclosure.wrap(place.claude, argumentsClaude(calibration, session), cwd, write);
       return { command: launch.commande, args: launch.args, input, cwd, env, secrets: {} };
     },
   };
