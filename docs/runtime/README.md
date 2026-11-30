@@ -97,8 +97,11 @@ ticket only, as before. Only the ticket's own pull request is read (headed by `c
 repository) and only when a writer of the repository or the kitchen's own account opened it; its secrets are masked
 and its Brigade markers made inert, as in the report the kitchen writes. A description that is not given, or cannot be
 read, is said in the kitchen's log, and the cook works as on a first delivery. A report that is empty or too short
-(under 40 characters) still leaves the description as it is, and the ticket says so. The rules live in
-`runtime/src/previous-report.ts`.
+(under 40 characters) still leaves the description as it is, and the ticket says so. Length alone does not decide
+more than that: a report that does not answer every numbered criterion of the ticket (`Criterion 2`, `2.` or `2)`)
+no longer replaces a kept report, nor a published description, that does; the kept report or the description stays
+and the ticket says so. A ticket with no numbered list keeps the length rule alone. The rule lives in
+`runtime/src/report-fit.ts`; the rest in `runtime/src/previous-report.ts`.
 
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
 with no check is neither reviewed nor merged and its ticket stays `in-pass`. The kitchen opens one `parked:chef` issue in
