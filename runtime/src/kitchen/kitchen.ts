@@ -13,7 +13,7 @@ import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../c
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts";
 import { masquerIdentifiants } from "../identifiants.ts";
 import { masqueDesSecrets } from "../masque.ts";
-import { removeWorktreesOfClosedTickets } from "../station/closed-worktrees.ts";
+import { goneEntries, removeGoneEntriesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
 import { worktreeRepair } from "../worktree-repair.ts";
@@ -109,10 +109,16 @@ export function openKitchen(options: KitchenOptions) {
   // A child goes to its epic's branch once it exists; an older epic without one still goes to the base.
   let epicBranches: number[] = [];
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
+  const inKitchen = () => new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])));
+  const closedOnGitHub = async (ticket: number) => (JSON.parse(await gh(["api", `repos/${repo}/issues/${ticket}`])) as { state?: string }).state === "closed";
+  const dropClosedEntries = (ferme: (ticket: number) => Promise<boolean>, enCuisine: (ticket: number) => boolean) =>
+    removeGoneEntriesOfClosedTickets({ dossier: options.worktrees, entries: () => goneEntries(git, options.clone), ferme, enCuisine: (ticket) => enCuisine(ticket) || inKitchen().has(ticket), retirer: (path) => git(options.clone, ["worktree", "remove", "--force", path]).then(() => {}), avertir: log });
   // The worktree of a ticket, on its branch, with the target merged in (a conflict is left to the cook); for a review, exactly the pushed delivery.
   async function prepare(issue: number, target: string, forReview = false, branch = branchOf(issue)): Promise<string> {
     const wt = worktreeOf(issue);
     await git(options.clone, ["fetch", "--quiet", "--prune", "origin"]);
+    // Only the entry of a closed ticket whose folder is gone leaves; this ticket's own gone entry goes in `repairs.ensure`, just before its worktree is recreated (#4999).
+    if (!existsSync(wt)) await dropClosedEntries(closedOnGitHub, (ticket) => ticket === issue);
     if ((await repairs.ensure(issue, wt, branch, target)) === "handled") throw new Error(`its worktree is broken and both branches moved: parked for the supervisor`);
     if (forReview) await git(wt, ["reset", "--hard", "--quiet", `origin/${branch}`]);
     else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(() => "");
@@ -317,16 +323,10 @@ export function openKitchen(options: KitchenOptions) {
   async function sweepClosedWorktrees(openTickets: Set<number>) {
     if (now() - lastSweep < WORKTREE_SWEEP_EVERY_MS) return;
     lastSweep = now();
-    const busy = new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])));
-    const removed = await removeWorktreesOfClosedTickets({
-      dossier: options.worktrees,
-      // A ticket in the open list is open; any other is read, and only a ticket read closed loses its worktree.
-      ferme: async (ticket) => !openTickets.has(ticket) && (JSON.parse(await gh(["api", `repos/${repo}/issues/${ticket}`])) as { state?: string }).state === "closed",
-      enCuisine: (ticket) => busy.has(ticket) || openTickets.has(ticket),
-      retirer: (path) => git(options.clone, ["worktree", "remove", "--force", path]).then(() => {}),
-      avertir: log,
-    });
-    for (const path of removed) log(`worktree ${path} removed: its ticket is closed`);
+    const busy = inKitchen();
+    // A ticket in the open list is open; any other is read, and only a ticket read closed loses its entry.
+    const removed = await dropClosedEntries(async (ticket) => !openTickets.has(ticket) && (await closedOnGitHub(ticket)), (ticket) => busy.has(ticket) || openTickets.has(ticket));
+    for (const path of removed) log(`worktree entry ${path} removed: its ticket is closed and its folder gone`);
   }
 
   return { turn };

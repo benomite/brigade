@@ -7,6 +7,7 @@ import { basename, dirname, join } from "node:path";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
+import { addTicketWorktree } from "./station/closed-worktrees.ts";
 
 const MIN_REPORT = 40; // under this many characters, a cook's last message is not a report
 type Step = "saved" | "added" | "restored";
@@ -31,19 +32,15 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
   const ancestor = (one: string, two: string) => git(clone, ["merge-base", "--is-ancestor", one, two]).then(() => true, () => false);
 
   // A new worktree on `branch`: from the local branch when it is ahead of the published one, else from the published
-  // one (or the target for a branch never pushed). A worktree left elsewhere on this branch would forbid ours.
+  // one (or the target for a branch never pushed). Never `git worktree prune`, never a `remove` of a folder that exists:
+  // `addTicketWorktree` removes only this worktree's own entry when its folder is gone, and takes a branch checked out
+  // in a folder that exists elsewhere without touching that folder (#4999).
   async function add(wt: string, branch: string, target: string) {
-    await git(clone, ["worktree", "prune"]);
-    const listed = await git(clone, ["worktree", "list", "--porcelain"]);
-    for (const block of listed.split("\n\n")) {
-      const path = /^worktree (.+)$/m.exec(block)?.[1];
-      if (path !== undefined && path !== wt && block.split("\n").includes(`branch refs/heads/${branch}`)) await git(clone, ["worktree", "remove", "--force", path]).catch(() => "");
-    }
     const local = await sha(`refs/heads/${branch}`), remote = await sha(`refs/remotes/origin/${branch}`);
-    if (local !== "" && remote !== "" && local !== remote && await ancestor(remote, local)) return git(clone, ["worktree", "add", "--force", wt, branch]);
-    if (local !== "" && remote === "" && !(await ancestor(local, `origin/${target}`))) return git(clone, ["worktree", "add", "--force", wt, branch]);
+    if (local !== "" && remote !== "" && local !== remote && await ancestor(remote, local)) return addTicketWorktree(git, clone, wt, branch, local);
+    if (local !== "" && remote === "" && !(await ancestor(local, `origin/${target}`))) return addTicketWorktree(git, clone, wt, branch, local);
     const published = (await git(clone, ["ls-remote", "--heads", "origin", branch])).trim() !== "";
-    return git(clone, ["worktree", "add", "--force", "-B", branch, wt, published ? `origin/${branch}` : `origin/${target}`]);
+    return addTicketWorktree(git, clone, wt, branch, published ? `origin/${branch}` : `origin/${target}`);
   }
 
   // The files of `aside` that differ from the commit the broken folder was on (`from`): only those are kept, so a file
