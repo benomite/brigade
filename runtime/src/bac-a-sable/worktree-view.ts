@@ -30,6 +30,14 @@ export function ownEntry(git: string, cwd: string): string | null {
   return text(join(git, "worktrees", entry, "gitdir")) === join(resolve(cwd), ".git") ? entry : null;
 }
 
+const realEntries = (git: string): string[] => {
+  try {
+    return readdirSync(join(git, "worktrees")).filter((name) => lstatSync(join(git, "worktrees", name)).isDirectory());
+  } catch {
+    return [];
+  }
+};
+
 // The mounts that put the view in place of the real `.git/worktrees`, after the view itself is mounted at `git`.
 export function worktreesMounts(git: string, vue: string, cwd: string, option: "--bind" | "--ro-bind"): string[] {
   const view = join(vue, "worktrees");
@@ -38,7 +46,15 @@ export function worktreesMounts(git: string, vue: string, cwd: string, option: "
   const own = ownEntry(git, cwd);
   // Made now: a read-only view could not take its mount point later.
   mkdirSync(own === null ? view : join(view, own), { recursive: true });
-  return [option, view, join(git, "worktrees"), ...(own === null ? [] : [option, join(git, "worktrees", own), join(git, "worktrees", own)])];
+  // The other entries are put back read-only: git must still see their HEAD and index (a `prune --expire=now` would
+  // delete the objects they stage), and can still neither remove nor change them.
+  const others = realEntries(git).filter((name) => name !== own);
+  for (const name of others) mkdirSync(join(view, name), { recursive: true });
+  return [
+    option, view, join(git, "worktrees"),
+    ...(own === null ? [] : [option, join(git, "worktrees", own), join(git, "worktrees", own)]),
+    ...others.flatMap((name) => ["--ro-bind", join(git, "worktrees", name), join(git, "worktrees", name)]),
+  ];
 }
 
 // Does a real entry of the clone already own this worktree? Then it is no agent's to remove.

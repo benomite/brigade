@@ -58,7 +58,7 @@ describe("les worktrees d'un agent sous la cloison", { concurrency: 4, skip: !ut
     const { etat, clone, a, b, entrees, agent, fin } = cuisine(t);
     const avant = entrees();
     const script = (moi: string, autre: string) =>
-      `set -e; git worktree prune; git worktree add -q --detach /tmp/cmp-${moi} HEAD; git -C /tmp/cmp-${moi} status --short; git worktree repair; git gc -q --prune=now || true; git prune --expire=now; git reflog expire --expire=now --all; git worktree prune; git worktree list >/dev/null; git worktree remove --force ${autre} || true; git worktree lock --reason x /tmp/cmp-${moi}; git worktree unlock /tmp/cmp-${moi}; git worktree move /tmp/cmp-${moi} /tmp/cmp-${moi}-bis`;
+      `set -e; git worktree prune || true; git worktree add -q --detach /tmp/cmp-${moi} HEAD; git -C /tmp/cmp-${moi} status --short; git worktree repair || true; git gc -q --prune=now || true; git prune --expire=now; git reflog expire --expire=now --all || true; git worktree prune || true; git worktree list >/dev/null; git worktree remove --force ${autre} || true; git worktree lock --reason x /tmp/cmp-${moi}; git worktree unlock /tmp/cmp-${moi}; git worktree move /tmp/cmp-${moi} /tmp/cmp-${moi}-bis`;
     await Promise.all([agent(a, script(`a${process.pid}`, b)), agent(b, script(`b${process.pid}`, a))]);
     // Ce que les agents ont fait des leurs : chacun a posé son worktree de comparaison, et ne voit que le sien.
     for (const moi of [`a${process.pid}`, `b${process.pid}`]) assert.ok(existsSync(`/tmp/cmp-${moi}-bis/LISEZMOI`));
@@ -72,6 +72,19 @@ describe("les worktrees d'un agent sous la cloison", { concurrency: 4, skip: !ut
       assert.deepEqual(readdirSync(join(viewOf(etat, cwd), "worktrees")), [cwd.endsWith("/a") ? "a" : "b"]);
     }
     assert.deepEqual(entrees(), avant);
+  });
+
+  test("un `prune --expire=now` d'un agent ne supprime pas les fichiers indexés d'un autre worktree", async (t) => {
+    const { b, agent, entrees } = cuisine(t);
+    writeFileSync(join(b, "neuf"), `contenu ${process.pid}\n`);
+    git(b, "add", "neuf");
+    const blob = git(b, "rev-parse", ":neuf").trim();
+    const avant = entrees();
+    await agent(join(b, "../a"), "git prune --expire=now; git gc -q --prune=now || true");
+    assert.deepEqual(Object.keys(entrees()), Object.keys(avant));
+    assert.equal(git(b, "cat-file", "-t", blob).trim(), "blob");
+    git(b, "commit", "-q", "-m", "neuf");
+    assert.equal(git(b, "show", "HEAD:neuf"), `contenu ${process.pid}`);
   });
 
   test("un agent qui réécrit son `.git` vers l'entrée d'un autre ne reçoit pas cette entrée", async (t) => {
