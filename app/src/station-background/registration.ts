@@ -53,6 +53,8 @@ export type System = {
 export type Registration = { par: "launchd" | "run" | "installeur" | "aucune" } | { refus: string };
 
 export const plist = (s: Pick<System, "maison">) => join(s.maison, "Library", "LaunchAgents", `${LABEL}.plist`);
+// Le plist est-il à l'app (absent, ou posé sous l'une de ses marques) ? Celui de l'installeur est laissé tel quel.
+export const plistIsTheApps = (written: string | undefined): boolean => written === undefined || [BRAND, ...OLD_BRANDS].some((brand) => written.includes(brand));
 const folderWindows = (localAppData: string | undefined) => (localAppData === undefined ? undefined : join(localAppData, "brigade-station"));
 const xml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const failure = (what: string, { code, sortie: output }: { code: number | null; sortie: string }) => `${what} (${code === null ? "it could not be run" : `exit code ${code}`})${output.trim() === "" ? "" : `: ${output.trim()}`}`;
@@ -144,7 +146,7 @@ export async function registerTheStationOfBackground(s: System, reload = false):
     } catch {
       written = undefined;
     }
-    if (written !== undefined && ![BRAND, ...OLD_BRANDS].some((brand) => written?.includes(brand))) return { par: "installeur" };
+    if (!plistIsTheApps(written)) return { par: "installeur" };
     const wanted = plistOfTheStation(s);
     const change = written !== wanted;
     try {
