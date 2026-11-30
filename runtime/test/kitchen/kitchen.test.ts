@@ -270,6 +270,21 @@ test("a ready ticket that waits is logged once over several turns, with what it 
   assert.deepEqual(lines.filter((line) => line.includes("waits for")).slice(1), [`#${waiter} is ready but waits for #${second}`]);
 });
 
+test("a ticket that waits for its epic's place says which epic it waits for, once, in the kitchen's log (#5020, 1)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kitchen-"));
+  const fake = fakeGh();
+  const first = fake.add("First epic", ["epic", "prio:1"]);
+  const second = fake.add("Second epic", ["epic", "prio:2"]);
+  fake.add("A child of the first", ["human"], `Epic: #${first}`);
+  fake.add("Another child of the first", ["fire", "prio:1"], `Epic: #${first}`);
+  const waiter = fake.add("A child of the second", ["fire", "prio:2"], `Epic: #${second}`);
+  const lines: string[] = [];
+  const kitchen = openKitchen({ repo: "o/r", base: "main", clone: root, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(process.env), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: "true", args: [], input, cwd, env: process.env, secrets: {} }), places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.deepEqual(lines.filter((line) => line.includes("waits for")), [`#${waiter} is ready but waits for epic #${first}`]);
+  assert.equal(fake.issues.get(waiter)?.labels.includes("taken"), false);
+});
+
 test("a ticket the manager gives no usable gesture is parked for the chef, not handed back to it every turn", async () => {
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const agent = join(root, "agent.sh");

@@ -19,6 +19,7 @@ import { keptDeliveries } from "../kept-deliveries.ts";
 import { worktreeRepair } from "../worktree-repair.ts";
 import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
+import { waitingLog } from "../waiting-log.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
 export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args, input) =>
@@ -233,14 +234,7 @@ export function openKitchen(options: KitchenOptions) {
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log);
   let labelled = false;
-  // A ready ticket that waits says so once, and again only when what it waits for changes.
-  let waited = new Map<number, string>();
-  const logWaiting = (issues: readonly Issue[]) => {
-    const open = new Set(issues.map((one) => one.number));
-    const now = new Map(issues.filter((one) => one.labels.includes(LABELS.ready) && !one.labels.includes(LABELS.taken) && one.dependsOn.some((n) => open.has(n))).map((one) => [one.number, one.dependsOn.filter((n) => open.has(n)).map((n) => `#${n}`).join(", ")]));
-    for (const [n, on] of now) if (waited.get(n) !== on) log(`#${n} is ready but waits for ${on}`);
-    waited = now;
-  };
+  const logWaiting = waitingLog(log);
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
   async function turn() {
     await publishAllowlist();
@@ -280,7 +274,7 @@ export function openKitchen(options: KitchenOptions) {
     const publishing = kept.waiting();
     await kept.retry(new Map(state.issues.map((issue) => [issue.number, issue])));
     await warnNoCi(state);
-    logWaiting(state.issues);
+    logWaiting(state.issues, state.prs);
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
     await keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log });
     await openFinishedEpics(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, log });

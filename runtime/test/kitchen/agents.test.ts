@@ -38,6 +38,12 @@ test("the manager's prompt asks for independent tickets and a reason for a chain
   assert.match(prompt, /chaîne/);
 });
 
+test("the manager's prompt keeps a bug one ticket, even with several criteria, and splits it only with a reason (#5020, 3)", () => {
+  const prompt = readFileSync(new URL("../../../agents/kitchen/manager.md", import.meta.url), "utf8");
+  assert.match(prompt, /Un bug reste un seul ticket\*\*, même avec plusieurs critères/);
+  assert.match(prompt, /que si un seul cook ne peut pas le corriger seul, et alors tu dis pourquoi/);
+});
+
 test("the manager's prompt has split tickets state the sourced numbers that shape the solution (#3517)", () => {
   const prompt = readFileSync(new URL("../../../agents/kitchen/manager.md", import.meta.url), "utf8");
   assert.match(prompt, /Les chiffres qui font la solution/);
