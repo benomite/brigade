@@ -11,7 +11,7 @@ import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 type FakeIssue = { number: number; title: string; body: string; labels: string[]; comments: string[]; closed: boolean };
-type FakePr = { number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; fresh?: boolean };
+type FakePr = { number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; fresh?: boolean; cancelled?: string[] };
 
 function fakeGh() {
   const issues = new Map<number, FakeIssue>();
@@ -45,8 +45,10 @@ function fakeGh() {
     }
     if (args[0] === "api" && args[1]?.includes("/check-runs")) {
       const pr = prs.find((p) => args[1]?.includes(`/commits/sha${p.number}/`)) as FakePr;
-      return JSON.stringify({ check_runs: [{ name: "tests", conclusion: pr.checks.toLowerCase(), html_url: `https://github.com/o/r/actions/runs/7/job/${pr.number}` }] });
+      const parts = (pr.cancelled ?? []).map((name, i) => ({ name, conclusion: "cancelled", html_url: `https://github.com/o/r/actions/runs/7/job/${1000 + i}` }));
+      return JSON.stringify({ check_runs: [{ name: "tests", conclusion: pr.checks.toLowerCase(), html_url: `https://github.com/o/r/actions/runs/7/job/${pr.number}` }, ...parts] });
     }
+    if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 1000) throw new Error("failed to get run log: cancelled");
     if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 950) return options.epicRuns[Number(args[3]) - 950]?.log ?? "";
     if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 900) return options.base[Number(args[3]) - 900]?.log ?? "";
     // The runs of a branch's head commit (#4923): the result set for that very commit, none for any other.
@@ -1116,6 +1118,24 @@ test("a red CI whose failing tests all fail on the base too loses no try, sends 
   assert.deepEqual(k.launched, []);
   assert.equal(k.ticket.comments.length, 1, k.ticket.comments.join("\n"));
   assert.match(k.ticket.comments[0] as string, /^The CI is red, but every failing test also fails on main: a test, b test\. No try is counted/);
+});
+
+test("parts cancelled by fail-fast are no failure, on the base or on the ticket: the base is read and the ticket's job names are no tests (#4935)", async () => {
+  const parts = ["tests (2/3)", "tests (3/3)"];
+  const k = redKitchen(["a test"], ["a test"]);
+  (k.fake.prs[0] as FakePr).cancelled = parts;
+  k.fake.options.base = [{ name: "tests (1/3)", conclusion: "failure", status: "completed", log: failLog("a test") }, ...parts.map((name) => ({ name, conclusion: "cancelled", status: "completed", log: "" }))];
+  await k.kitchen.turn();
+  assert.deepEqual(k.ticket.labels, ["in-pass"]);
+  assert.deepEqual(k.launched, []);
+  assert.match(k.ticket.comments.join("\n"), /every failing test also fails on main: a test\. /);
+  assert.doesNotMatch(k.ticket.comments.join("\n"), /tests \(/);
+  // With a test of its own, only that one is sent back.
+  const j = redKitchen(["a test", "mine"], ["a test"]);
+  (j.fake.prs[0] as FakePr).cancelled = parts;
+  j.fake.options.base = k.fake.options.base;
+  await j.kitchen.turn();
+  assert.equal(j.sentBack()[0]?.split("\n")[0], "Sent back to a cook (try 1/3): the CI is red: mine");
 });
 
 test("a red CI with one test failing only on the ticket goes back to a cook, and the message names only that test (#4924)", async () => {
