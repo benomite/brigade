@@ -57,7 +57,6 @@ let projects: string[] = [];
 let saidOne = "";
 let inProgress = false;
 
-// L'app : lancée, ou ramenée devant si elle tourne — elle ne garde qu'un process, et ramène sa fenêtre (entry.ts).
 function openTheApp(): void {
   const args = locations.facon === "installee" ? [] : [app.getAppPath()];
   const child = spawn(process.execPath, args, { detached: true, stdio: "ignore", windowsHide: false });

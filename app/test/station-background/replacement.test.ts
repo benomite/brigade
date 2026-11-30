@@ -372,8 +372,9 @@ test("a replacement that fails puts the old kitchen back when its files exist, s
   assert.ok(alive(relay), "the agent under its relay was not stopped");
   assert.equal(readFileSync(plistOf(c), "utf8"), oldPlist, "the agent's definition is the old one again");
   // Une ligne, avec la version qui tourne et la cause.
-  const line = lineOfTheOlderKitchen(c.root) ?? assert.fail("no line");
-  assert.match(line, /runs 1\.2\.4, older than the app's 1\.4\.0 — it could not be replaced: the new host did not take over/);
+  const line = lineOfTheOlderKitchen(c.root, "1.4.0") ?? assert.fail("no line");
+  assert.equal(line.line, "This computer's kitchen still runs 1.2.4. The update to 1.4.0 failed.");
+  assert.match(line.detail, /the new host did not take over/);
   assert.equal(readTheFailure(c.root)?.essais, 1);
   // Ouverture suivante : un seul nouvel essai, qui échoue de même.
   const before = bootouts(c);
@@ -391,7 +392,7 @@ test("a replacement that fails puts the old kitchen back when its files exist, s
   // Une mise à jour : un nouvel essai, qui réussit ; l'échec est oublié.
   const fixed = c.bundle("Brigade.app.3", "1.4.1");
   await open(fixed);
-  await jusqua(() => lineOfTheOlderKitchen(c.root) === undefined && readStateOfBackground(c.root)?.version === "1.4.1", 30_000);
+  await jusqua(() => lineOfTheOlderKitchen(c.root, "1.4.1") === undefined && readStateOfBackground(c.root)?.version === "1.4.1", 30_000);
   assert.ok(!existsSync(join(c.root, FAILURE)));
   assert.ok(alive(relay));
 });

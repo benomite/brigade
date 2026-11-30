@@ -20,7 +20,6 @@ import { FAILURE } from "./state.ts";
 export const EXE = "Brigade.exe";
 export const UNINSTALLER = "Uninstall Brigade.exe";
 
-// Pourquoi l'app ne pourrait pas se remplacer là où elle est — rien quand elle le peut.
 // `executable` : le `.exe` qui la joue (`process.execPath`).
 export function installabilityWindows(
   executable: string,
@@ -41,14 +40,10 @@ export function installabilityWindows(
 }
 
 export type OptionsInstallationWindows = {
-  // Le pid de l'app à attendre.
   pid: number;
-  // Le setup téléchargé et vérifié, et la version qu'il porte.
   installeur: string;
   version: string;
-  // Le dossier de l'app installée : celui de son `Brigade.exe`.
   app: string;
-  // Le dossier de la mise à jour, où écrire `echec.txt`.
   dossier: string;
   // Combien de fois, une demi-seconde d'écart, écarter le dossier de l'app avant d'y renoncer :
   // ce qu'elle a lancé (sa station, un terminal) peut le tenir encore un moment après elle.
@@ -179,7 +174,6 @@ export function launchInstallationWindows(options: OptionsInstallationWindows): 
   try {
     pid = Number(readFileSync(pidWritten, "utf8").trim());
   } catch {
-    // Rien d'écrit : le lanceur n'a rien lancé.
   }
   rmSync(pidWritten, { force: true });
   if (launcher.error !== undefined || launcher.status !== 0 || !Number.isSafeInteger(pid) || pid <= 0) throw new Error(`the installer could not be launched${launcher.error === undefined ? ` (PowerShell exited with ${launcher.status ?? launcher.signal})` : `: ${launcher.error.message}`}`);

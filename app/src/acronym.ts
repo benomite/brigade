@@ -11,7 +11,6 @@ export const ACRONYM_MAX = 3;
 
 const signs = (text: string): string[] => [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].map(({ segment }) => segment);
 
-// Pourquoi ce sigle écrit n'en est pas un — rien, s'il en est un.
 export function refusalOfAcronym(readOne: unknown): string | undefined {
   if (typeof readOne !== "string") return `“sigle” must be a string — the short label of its tile, ${ACRONYM_MAX} characters at most`;
   const written = readOne.trim();
@@ -22,7 +21,6 @@ export function refusalOfAcronym(readOne: unknown): string | undefined {
   return undefined;
 }
 
-// Un signe en capitale — sauf celui dont la capitale en ferait deux (`ß`).
 const top = (sign: string): string => {
   const capital = sign.toUpperCase();
   return [...capital].length === 1 ? capital : sign;

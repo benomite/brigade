@@ -1,14 +1,13 @@
 // @ts-check
-// Un projet dont la mise en place vient de passer, et qu'aucune station ne sert (ticket 3400, épique 3396) : sa page
-// demande aussitôt qui le sert. Sans cela, ses tickets `fire` attendent sur le rail sans que rien ne le dise.
-//   - Quand : la vue a lu le projet pas préparé pour Brigade (`checkRepoSetup`, ticket 2628), puis préparé — la PR de
-//     mise en place mergée (ticket 3170), ou « Set up for Brigade » fait d'ici. Une lecture prête d'emblée ne demande
-//     rien : rien n'a été mis en place sous les yeux du chef.
-//   - Pas si une station le sert déjà : rien n'est forcé. Tant que ce qui sert le projet n'est pas lu, rien n'est décidé.
-//   - Le choix est celui de « qui le cuit » (stations-tab/choice.js, ticket 3195) : cet ordinateur en tête, par le geste
-//     de Settings « projects this Mac serves » (`servirUnProjet`, projets-servis/) ; puis les stations du compte.
-//   - « not now » range la question : elle ne revient pas tant que l'app tourne.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
+// Un projet dont la mise en place vient de passer, et qu'aucune station ne sert : sa page demande aussitôt qui le sert.
+// Sans cela, ses tickets `fire` attendent sur le rail sans que rien ne le dise.
+// - Quand : la vue a lu le projet pas préparé pour Brigade (`checkRepoSetup`), puis préparé — la PR de mise en place
+// mergée, ou « Set up for Brigade » fait d'ici. Une lecture prête d'emblée ne demande rien.
+// - Pas si une station le sert déjà : rien n'est forcé. Tant que ce qui sert le projet n'est pas lu, rien n'est décidé.
+// - Le choix est celui de « qui le cuit » (stations-tab/choice.js, ticket 3195) : cet ordinateur en tête, par le geste
+// de Settings « projects this Mac serves » (`servirUnProjet`, projets-servis/) ; puis les stations du compte.
+// - « not now » range la question : elle ne revient pas tant que l'app tourne. Ce module ne touche pas `document` : il
+//   reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
 import { buttonAction } from "../bricks.js";
 import { AT_RETURN } from "../choice-station/choice-station.js";
@@ -42,7 +41,6 @@ export const SERVED_BY = (/** @type {string} */ name, /** @type {string} */ repo
 
 const NOT_READY = new Set(["manque", "en-route", "refus"]);
 
-// L'état des questions, projet par projet, le temps que l'app tourne. `rendre` : celle du projet a changé.
 /** @param {{ rendre: (project: string) => void }} options */
 export function holdTheRequestsOfStation({ rendre: render }) {
   /** @type {Map<string, State>} */
@@ -70,7 +68,6 @@ export function holdTheRequestsOfStation({ rendre: render }) {
       notReady.delete(project);
       if (!ecartes.has(project) && heldEntries.get(project) === undefined) set(project, { etape: "a-juger" });
     },
-    // Ce qui sert le projet est lu : `servi`, une station le sert — rien n'est demandé ; sinon, la question est posée.
     /** @param {string} project @param {boolean} served */
     juger(project, served) {
       if (heldEntries.get(project)?.etape !== "a-juger") return;
@@ -81,7 +78,6 @@ export function holdTheRequestsOfStation({ rendre: render }) {
       const before = heldEntries.get(project)?.etape;
       if (before === "question" || before === "refus") set(project, { etape: "enCours", cle: key });
     },
-    // Ce que le geste a rendu (`ajouterLaStation`, parcours-premier-projet/) : ajoutée, ou son refus en une ligne.
     /** @param {string} project @param {"ajoutee" | { ligne: string, detail: string } | string | object} rendered @param {{ nom: string, ici: boolean, absente: boolean }} chosenOne */
     choisi(project, rendered, chosenOne) {
       if (heldEntries.get(project)?.etape !== "enCours") return;
@@ -89,13 +85,11 @@ export function holdTheRequestsOfStation({ rendre: render }) {
       const refusal = typeof rendered === "object" && rendered !== null && "ligne" in rendered ? /** @type {{ ligne: string, detail?: string }} */ (rendered) : { ligne: String(rendered), detail: "" };
       set(project, { etape: "refus", ligne: refusal.ligne, detail: refusal.detail ?? "" });
     },
-    // « not now » : la question part, et ne revient pas tant que l'app tourne.
     /** @param {string} project */
     ecarter(project) {
       ecartes.add(project);
       set(project, undefined);
     },
-    // Servi, la confirmation lue : elle part.
     /** @param {string} project */
     fermer(project) {
       if (heldEntries.has(project)) set(project, undefined);
@@ -135,7 +129,6 @@ export function setTheRequestOfStation(doc, { depot: repository, etat: state, ch
   const later = buttonAction(doc, LATER, action.ecarter, { sorte: "discret" });
   const button = later.children?.[0];
   if (button !== undefined) button.disabled = inProgress !== undefined;
-  // Les machines, puis « not now » sur la même ligne ; un refus, dessous.
   const [list, ...below] = setTheChoice(doc, { choix: choice, ...(inProgress === undefined ? {} : { enCours: inProgress }), ...(refusal === undefined ? {} : { refus: refusal }) }, action.choisir);
   root.append(created(doc, "h2", "attendu", QUESTION(repository)), created(doc, "p", "phrase", NOBODY(repository)), actions(doc, [list, later]), ...below);
   return root;

@@ -4,7 +4,6 @@
 // de Node.
 
 
-// Ce que le chef remplit : ce qu'il attend, de qui, et le jour de la relance (`AAAA-MM-JJ`).
 export type Input = { quoi: string; qui: string; relance: string };
 
 const two = (n: number) => String(n).padStart(2, "0");

@@ -74,7 +74,6 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
     if (answer.status !== 200) throw new Refusal(`GitHub answered HTTP ${answer.status} on ${path.split("?")[0]}`);
     return answer.data;
   };
-  // Une liste, page après page, jusqu'à une page qui n'est pas pleine.
   const pages = async (path: string): Promise<Raw[]> => {
     const allEntries: Raw[] = [];
     for (let page = 1; page <= PAGES_AT_MOST; page++) {
@@ -92,7 +91,6 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
     // Les issues `parked:chef` que la lecture du rail a déjà listées ne se relisent pas (le budget GitHub de l'app, budget-github.ts).
     const alreadyListed = options.parqueesPourLeChef?.map(({ ticket, titre: title, url, creee: created, labels, assignes }): Raw => ({ number: ticket, title: title, html_url: url, created_at: created, labels: labels.map((name) => ({ name })), assignees: (assignes ?? []).map((login) => ({ login })) }));
     const listed = alreadyListed ?? (await pages(`/repos/${repository}/issues?state=open&labels=${LABEL_PARKED_CHEF}&sort=created&direction=asc`)).filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && labelsOf(issue).includes(LABEL_PARKED_CHEF));
-    // Une issue qui attend quelqu'un d'autre n'attend pas le chef.
     const parked = await Promise.all(listed.filter((issue) => !awaitingOneOther(labelsOf(issue))).map((issue) => comments(issue.number as number).then((readOnes) => ({ issue, lus: readOnes }))));
     const waits: WaitOfChef[] = parked.map(({ issue, lus: readOnes }) => {
       const assignes = list(issue.assignees).flatMap(({ login }) => (typeof login === "string" ? [login] : []));
@@ -108,7 +106,6 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
         chef,
       };
     });
-    // La plus ancienne d'abord, comme le bloc de la box.
     const instant = (iso: string) => Date.parse(iso);
     waits.sort((a, b) => instant(a.depuis) - instant(b.depuis) || a.ticket - b.ticket);
     return { lue: true, lu: readOne, attentes: waits, illisibles: [] };

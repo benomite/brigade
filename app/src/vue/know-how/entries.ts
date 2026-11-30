@@ -67,7 +67,6 @@ export function editEntry(text: string, line: number, newText: string): string {
   return lines.join("\n");
 }
 
-// The file without the entry at `line`: that one line removed, nothing else.
 export function removeEntry(text: string, line: number): string {
   const { lines } = lineToChange(text, line);
   lines.splice(line, 1);

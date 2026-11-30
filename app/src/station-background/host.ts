@@ -4,8 +4,7 @@
 //   node host.ts <répertoire de la station> <point d'entrée de la station livrée avec l'app>
 //
 // Il tient la station comme l'app la tenait (station-process/supervisor.ts, workstation/station.ts) : relancée cinq secondes
-// après sa mort, remplacée seule par une release que sa mise à jour a téléchargée, et les projets qu'une version d'avant avait
-// mis de côté remis (station-projects-put-back.ts). L'app qui quitte, redémarre ou se met à jour ne le touche pas : seul un arrêt
+// après sa mort, remplacée seule par une release que sa mise à jour a téléchargée. L'app qui quitte, redémarre ou se met à jour ne le touche pas : seul un arrêt
 // demandé à lui (SIGTERM, SIGINT — « Quit the station » de l'icône de fond, tray-background/system.ts) arrête la station.
 //
 // - **Un seul par ordinateur.** Il prend la marque `app.pid` de la station ; tenue par un autre process vivant, il le
@@ -18,7 +17,6 @@
 import { utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { takeTheStation, renderTheStation, HELD_BY } from "../workstation/station.ts";
-import { putBackTheProjects } from "../station-projects-put-back.ts";
 import { environmentOfTheStation, holdProcessOfStation, versionOfRuntime, type ProcessOfStation } from "../station-process/supervisor.ts";
 import { askPairing, writeStateOfBackground, type StateOfBackground } from "./background.ts";
 import { writeThePidForTheIcon } from "./registration.ts";
@@ -54,7 +52,6 @@ const keepTheBrand = () => {
       utimesSync(join(root, HELD_BY), now, now);
     }
   } catch {
-    // Reprise à la seconde suivante.
   }
 };
 setInterval(keepTheBrand, 500);
@@ -115,14 +112,12 @@ station = holdProcessOfStation({
     tell(line);
     if (line.trim() !== "") last = line.trim();
   },
-  // L'app ouverte tape le code ; la station relit sa réponse à l'essai suivant.
   appairer: async (code) => askPairing(root, code),
   reessaiMs: 10_000,
   // Le délai entre deux essais d'une station morte ou refusée : cinq secondes, sauf pour les tests qui ne l'attendent pas.
   ...(Number(process.env.BRIGADE_HOTE_RELANCE_MS) > 0 ? { relanceMs: Number(process.env.BRIGADE_HOTE_RELANCE_MS) } : {}),
   avantLancement: async () => {
     leaveWhenGone();
-    await putBackTheProjects({ racine: root, dire: tell });
   },
   // La cuisine demande à repartir de l'app installée (#4882) : l'hôte relit où elle est — retirée, il s'en va.
   installee: () => (leaveWhenGone(), undefined),
@@ -141,7 +136,6 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
       try {
         writeStateOfBackground(root, { pid: process.pid, etat: "arretee", redemarrage: null, motif: null });
       } catch {
-        // L'état ne s'écrit plus : le pid mort le dit déjà.
       }
       process.exit(0);
     });
