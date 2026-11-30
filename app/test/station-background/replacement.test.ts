@@ -821,13 +821,10 @@ test("an unmanaged host whose runtime is gone, with launchd unable to start a ho
   await jusqua(() => holdingOfTheStation(c.root) === oldPid, 10_000);
 });
 
-// Le 30 novembre : l'app 1.5.1 remplace l'hôte, launchd refuse l'ancienne et la nouvelle définition, et un hôte tourne
-// pourtant, que launchd ne tient pas. Le chemin : le remplacement refusé rend `{ refus }` (replacement.ts:322-326, 351), l'inscription
-// de l'app est donc un refus, et attached.ts:61-64 lance quand même l'hôte, détaché (`lancer`, background.ts launchTheBackground),
-// puisque seule une inscription `par: "launchd"` dispense l'app de le lancer. Quand launchd charge ensuite l'agent, son instance
-// trouve la station tenue et sort avec le code 0 (host.ts:43-46) : `SuccessfulExit: false`, launchd ne la relance pas.
-// Attendu à terme (#4973) : l'hôte qui tient la station est celui de l'agent launchd. Ce test échoue tant que ce n'est pas fait.
-test("a replacement that launchd refuses leaves the station to a host that launchd does not hold; launchd's own instance then ends with code 0", { skip: LINUX, todo: "an unmanaged host is not adopted yet (#4973)" }, async (t) => {
+// Le 30 novembre : l'app 1.5.1 remplace l'hôte, launchd refuse l'ancienne et la nouvelle définition. L'inscription de l'app est
+// alors un refus, et l'app ne lance jamais l'hôte hors de launchd (`launchTheBackground`) : elle repasse par launchd
+// (`relancerParLaunchd`). L'hôte qui tient la station est celui de l'agent.
+test("a replacement that launchd refuses never leaves the station to a host that launchd does not hold: the app starts it again through launchd", { skip: LINUX }, async (t) => {
   const c = oneComputer(t);
   const app = c.bundle("Brigade.app", "1.2.4");
   assert.deepEqual(await c.open(app), { par: "launchd" });
@@ -836,10 +833,19 @@ test("a replacement that launchd refuses leaves the station to a host that launc
   writeFileSync(join(app.app, "runtime", "package.json"), JSON.stringify({ name: "brigade-runtime", version: "1.4.0" }));
   c.launchd.state.refuse = true;
   const now = { ...app, version: "1.4.0" };
+  let launchedOutside = 0;
   const background = holdTheStationOfBackground({
     racine: c.root,
     inscrire: () => c.open(now, { attenteMs: 2_000 }),
-    lancer: () => launchTheBackground({ node: process.execPath, embarque: now.embedded, racine: c.root, env: { ...process.env, ...CACHE_OF_COMPILATION } }),
+    // launchd accepte de nouveau quand l'app repasse par lui.
+    relancerParLaunchd: () => {
+      c.launchd.state.refuse = false;
+      return c.open(now, { attenteMs: 2_000 });
+    },
+    lancer: () => {
+      launchedOutside += 1;
+      return launchTheBackground({ node: process.execPath, embarque: now.embedded, racine: c.root, env: { ...process.env, ...CACHE_OF_COMPILATION } });
+    },
     appairer: async () => ({ refus: "not paired" }),
     dire: () => {},
     attenteMs: 30_000,
@@ -847,19 +853,11 @@ test("a replacement that launchd refuses leaves the station to a host that launc
   t.after(() => background.fermer());
   await background.pret;
   assert.equal(readTheFailure(c.root)?.version, "1.4.0", "the replacement was refused and noted");
-  // launchd accepte de nouveau : son instance trouve la station tenue, et s'en va avec le code 0.
-  c.launchd.state.refuse = false;
+  assert.equal(launchedOutside, 0, "the host is never launched outside launchd");
   const host = holdingOfTheStation(c.root) ?? assert.fail("no host runs");
   assert.notEqual(host, oldPid);
-  const plist = join(c.home, "Library", "LaunchAgents", `${LABEL}.plist`);
-  c.launchd.state.exits.length = 0;
-  assert.equal((await c.launchd.executer("launchctl", ["bootstrap", "gui/501", plist])).code, 0);
-  await jusqua(() => c.launchd.state.exits.length > 0, 20_000);
-  assert.deepEqual(c.launchd.state.exits, [0], "launchd's instance found the station held and ended with code 0");
-  assert.match(readFileSync(join(c.machine, "launchd.log"), "utf8"), /already runs \(pid \d+\) — no second one is started/);
-  // Ce que le chef doit trouver : l'hôte qui tient la station est celui de l'agent.
   const printed = await c.launchd.executer("launchctl", ["print", `gui/501/${LABEL}`]);
-  assert.equal(Number(/pid = (\d+)/.exec(printed.sortie)?.[1]), holdingOfTheStation(c.root), "the host that holds the station is the one launchd holds (attached.ts:64 launched it outside launchd)");
+  assert.equal(Number(/pid = (\d+)/.exec(printed.sortie)?.[1]), host, "the host that holds the station is the one launchd holds");
 });
 
 // #4973 — l'app qui s'ouvre sur un hôte que launchd ne tient pas le passe sous launchd, sans arrêter les cooks ; un hôte que
