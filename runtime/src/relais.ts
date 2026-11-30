@@ -10,7 +10,9 @@
 // écrire ce que le cook dit, masqué ligne à ligne comme le faisait le
 // superviseur ; arrêter le cook quand on le lui demande (SIGTERM au relais :
 // SIGTERM au groupe du cook, puis SIGKILL passé la grâce) ; et, le cook mort,
-// tuer ce qui reste de son groupe avant d'écrire sa fin. C'est le seul à
+// tuer ce qui reste de son groupe avant d'écrire sa fin. Il arrête aussi le cook
+// dès que celui-ci rend sa réponse finale (`result`) : ses commandes en arrière-plan
+// ne doivent pas, en finissant, lui faire démarrer un tour de plus. C'est le seul à
 // signaler le groupe du cook : il sait, lui, quand ce groupe a cessé d'être le
 // sien.
 //
@@ -57,6 +59,13 @@ export function ecrireAtomique(fichier: string, contenu: string): void {
   const provisoire = `${fichier}.${process.pid}.tmp`;
   writeFileSync(provisoire, contenu);
   renameSync(provisoire, fichier);
+}
+
+// Une ligne du flux est-elle le `result` du cook ? Une ligne coupée ou qui n'est pas du JSON ne l'est pas.
+function estUnResultat(texte: string): boolean {
+  return texte.split("\n").some((ligne) => {
+    try { return (JSON.parse(ligne) as { type?: string }).type === "result"; } catch { return false; }
+  });
 }
 
 function relayer(consigne: ConsigneDuRelais): void {
@@ -130,12 +139,20 @@ function relayer(consigne: ConsigneDuRelais): void {
   }
 
   const fichiers = [createWriteStream(consigne.flux, { flags: "a" }), createWriteStream(`${consigne.flux}.stderr`, { flags: "a" })] as const;
-  const garder = (tube: Readable, fichier: WriteStream) => {
+  // Le cook a rendu sa réponse finale (`result`) : ses commandes en arrière-plan sont arrêtées avec lui, et rien de ce
+  // qui suit — le tour qu'une de ces commandes, en finissant, ferait démarrer — n'est écrit.
+  let reponseRendue = false;
+  const garder = (tube: Readable, fichier: WriteStream, flux: boolean) => {
     fichier.on("error", () => {});
     const lignes = lignesMasquees(
       masquer,
       (texte) => {
+        if (reponseRendue && flux) return;
         if (fichier.writable) fichier.write(texte);
+        if (flux && texte.includes('"type":"result"') && estUnResultat(texte)) {
+          reponseRendue = true;
+          arreter();
+        }
       },
       consigne.attenteMax,
     );
@@ -150,7 +167,7 @@ function relayer(consigne: ConsigneDuRelais): void {
     tube.on("end", clore);
     return clore;
   };
-  const clore = [garder(lance.stdout as Readable, fichiers[0]), garder(lance.stderr as Readable, fichiers[1])];
+  const clore = [garder(lance.stdout as Readable, fichiers[0], true), garder(lance.stderr as Readable, fichiers[1], false)];
 
   const conclure = (code: number | null, signal: string | null, erreur: string | null) => {
     if (mort) return;
