@@ -288,12 +288,14 @@ describe("la cloison", { concurrency: 8 }, () => {
     // À la place du `.git` : la vue, en écriture — `config` y est un vrai fichier, que `git` remplace à sa guise.
     assert.ok(paires(recu, "--bind").includes(`${vue} → ${git}`));
     assert.equal(readFileSync(join(vue, "config"), "utf8"), "[core]\n\tbare = false\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n");
-    assert.deepEqual(readdirSync(vue).sort(), ["config", "hooks"]);
+    assert.deepEqual(readdirSync(vue).sort(), ["config", "hooks", "worktrees"]);
     assert.deepEqual(readdirSync(join(vue, "hooks")), []);
     // Ni la vraie config ni les vrais hooks ne sont montés, sous aucune forme.
     assert.equal(recu.includes(join(git, "config")) || recu.includes(join(git, "hooks")), false);
-    // Les objets et les worktrees sont les vrais ; un fichier du vrai `.git` est rendu en lecture seule.
-    for (const nom of ["objects", "worktrees"]) assert.ok(paires(recu, "--bind").includes(`${join(git, nom)} → ${join(git, nom)}`));
+    // Les objets sont les vrais ; les worktrees, une vue (#4998) ; un fichier du vrai `.git` est rendu en lecture seule.
+    assert.ok(paires(recu, "--bind").includes(`${join(git, "objects")} → ${join(git, "objects")}`));
+    assert.ok(paires(recu, "--bind").includes(`${join(vue, "worktrees")} → ${join(git, "worktrees")}`));
+    assert.equal(recu.includes(`${join(git, "worktrees")} → ${join(git, "worktrees")}`), false);
     assert.ok(paires(recu, "--ro-bind").includes(`${join(git, "HEAD")} → ${join(git, "HEAD")}`));
     // `packed-refs` existe avant le lancement, donc monté lui aussi : né dans la vue, il emporterait la branche du cook.
     assert.ok(paires(recu, "--ro-bind").includes(`${join(git, "packed-refs")} → ${join(git, "packed-refs")}`));
@@ -308,7 +310,7 @@ describe("la cloison", { concurrency: 8 }, () => {
     writeFileSync(join(vue, "gc.log"), "");
     envelopper(cloison, { commande: "git", args: ["status"] }, { cwd: worktree, depot: "ecriture" });
     assert.equal(readFileSync(join(vue, "config"), "utf8"), "[core]\n\thooksPath = .husky\n");
-    assert.deepEqual(readdirSync(vue).sort(), ["config", "gc.log", "hooks"]);
+    assert.deepEqual(readdirSync(vue).sort(), ["config", "gc.log", "hooks", "worktrees"]);
     assert.equal(readFileSync(join(git, "config"), "utf8"), "[core]\n\tbare = false\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n");
 
     // Le worktree parti, sa vue part au lancement suivant.

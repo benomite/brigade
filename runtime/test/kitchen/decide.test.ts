@@ -31,6 +31,15 @@ test("a full pass does not block a take (#4460)", () => {
   assert.deepEqual(actions.filter((a) => a.kind === "take"), [{ kind: "take", issue: 3 }]);
 });
 
+test("a review that could not start leaves its place to the next ones, an epic's too (#5016, 2)", () => {
+  const issues = [issue(1, ["fire", "in-pass"]), issue(2, ["fire", "in-pass"]), issue(3, ["fire", "in-pass"]), issue(7, ["epic", "in-pass"])];
+  const prs = [pr(1), pr(2), pr(3), pr(7)];
+  const reviewed = (heldReviews: number[]) => decide(issues, prs, context({ running: { cooks: [], passes: [], manager: false, supervisor: true, heldReviews } })).flatMap((a) => (a.kind === "review" ? [a.issue] : []));
+  assert.deepEqual(reviewed([]), [1, 2]);
+  assert.deepEqual(reviewed([1, 2]), [3, 7]);
+  assert.deepEqual(reviewed([1, 2, 7]), [3]);
+});
+
 test("a red delivery goes back to a cook without a review, and counts a try", () => {
   const actions = decide([issue(1, ["fire", "in-pass"])], [pr(1, { checks: "failure", failing: ["runtime tests"] })], context());
   assert.deepEqual(actions, [{ kind: "send-back", issue: 1, reason: "the CI is red: runtime tests", counts: true }]);
@@ -108,4 +117,109 @@ test("a ticket whose delivery waits to be published is neither taken, requeued, 
   const issues = [issue(1, ["fire", "taken"]), issue(2, ["fire"]), issue(3, ["fire"])];
   const actions = decide(issues, [], context({ places: 1, running: { cooks: [], passes: [], manager: false, supervisor: true, publishing: [1, 2] } }));
   assert.deepEqual(actions.filter((a) => a.kind === "take" || a.kind === "requeue"), [{ kind: "take", issue: 3 }]);
+});
+
+// One epic at a time, plus one prio:0 epic (#5020).
+const takes = (actions: ReturnType<typeof decide>) => actions.flatMap((a) => (a.kind === "take" ? [a.issue] : [])).sort((a, b) => a - b);
+const child = (number: number, epic: number, labels: string[] = ["fire"], extra: Partial<Issue> = {}) => issue(number, labels, { epic, ...extra });
+
+test("new tickets come from two epics at most: the first ordinary one and the first prio:0 one, by priority then age; a ticket with no epic is not affected (#5020, 1)", () => {
+  const issues = [
+    issue(20, ["epic", "prio:2"], { split: true }), child(21, 20), child(22, 20),
+    issue(10, ["epic", "prio:2"], { split: true }), child(11, 10), child(12, 10),
+    issue(30, ["epic", "prio:1"], { split: true }), child(31, 30),
+    issue(40, ["epic", "prio:0"], { split: true }), child(41, 40),
+    issue(50, ["epic", "prio:0"], { split: true }), child(51, 50),
+    issue(60, ["fire", "prio:3"]),
+  ];
+  assert.deepEqual(takes(decide(issues, [], context({ places: 10 }))), [31, 41, 60]);
+  assert.deepEqual(takes(decide(issues.filter((one) => one.number !== 30 && one.number !== 31), [], context({ places: 10 }))), [11, 12, 41, 60]);
+});
+
+test("an epic already started keeps its place before a higher priority one, until it is closed or parked (#5020, 1)", () => {
+  const started = [issue(20, ["epic", "prio:3"], { split: true }), child(21, 20, ["fire", "taken"]), child(22, 20)];
+  const next = [issue(10, ["epic", "prio:1"], { split: true }), child(11, 10)];
+  const running = { cooks: [21], passes: [], manager: false, supervisor: true };
+  assert.deepEqual(takes(decide([...next, ...started], [], context({ places: 4, running }))), [22]);
+  // A child under way through its open pull request keeps the place too.
+  const sentBack = [issue(20, ["epic", "prio:3"], { split: true }), child(21, 20), child(22, 20)];
+  assert.deepEqual(takes(decide([...next, ...sentBack], [pr(21)], context({ places: 4 }))), [21, 22]);
+  // Between two children (21 merged and closed, 22 only ready), it keeps its place before a higher-priority epic with a child in pass.
+  const between = [issue(20, ["epic", "prio:3"], { split: true, children: [21, 22] }), child(22, 20)];
+  const inPass = [issue(10, ["epic", "prio:1"], { split: true, children: [11, 12] }), child(11, 10, ["fire", "in-pass"]), child(12, 10)];
+  assert.deepEqual(takes(decide([...inPass, ...between], [pr(11)], context({ places: 4 }))), [22]);
+  assert.deepEqual(takes(decide([...next, ...between], [], context({ places: 4 }))), [22]);
+  // Parked, the epic leaves its place; closed, it is no longer read.
+  const parked = [issue(20, ["epic", "prio:3", "parked:chef"], { split: true }), child(21, 20, ["fire", "taken"]), child(22, 20)];
+  assert.deepEqual(takes(decide([...next, ...parked], [], context({ places: 4, running }))), [11]);
+  assert.deepEqual(takes(decide([...next, child(21, 20, ["fire", "taken"]), child(22, 20)], [], context({ places: 4, running }))), [11, 22]);
+});
+
+test("children already being cooked or at the pass finish, whatever the place of their epic (#5020, 1)", () => {
+  const issues = [
+    issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire", "taken"]), child(12, 10),
+    // Epic 20 has no place: its child in pass is judged, its cook keeps its ticket, a child sent back with its pull request is cooked again; 24 waits.
+    issue(20, ["epic", "prio:2"], { split: true }), child(21, 20, ["fire", "in-pass"]), child(22, 20, ["fire", "taken"]), child(23, 20), child(24, 20),
+  ];
+  const actions = decide(issues, [pr(21), pr(23)], context({ places: 4, running: { cooks: [11, 22], passes: [], manager: false, supervisor: true } }));
+  assert.deepEqual(actions, [{ kind: "review", issue: 21, pr: 1021 }, { kind: "take", issue: 12 }, { kind: "take", issue: 23 }]);
+});
+
+test("an epic whose open children all wait (parked, human, or on a ticket outside the epic) leaves its place to the next one (#5020, 2)", () => {
+  const next = [issue(30, ["epic", "prio:2"], { split: true }), child(31, 30)];
+  const waiting = [issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire", "parked:chef"]), child(12, 10, ["fire", "human"]), child(13, 10, ["fire"], { dependsOn: [99] }), child(14, 10, ["fire"], { dependsOn: [11] }), issue(99, ["human"])];
+  assert.deepEqual(takes(decide([...waiting, ...next], [], context({ places: 4 }))), [31]);
+  // One child that can move, and the epic keeps its place.
+  assert.deepEqual(takes(decide([...waiting, child(15, 10), ...next], [], context({ places: 4 }))), [15]);
+  // With no open child, an epic waits for nothing of its own: the next one cooks.
+  assert.deepEqual(takes(decide([issue(10, ["epic", "prio:1", "in-pass"], { split: true }), ...next], [pr(10, { checks: "pending" })], context({ places: 4 }))), [31]);
+});
+
+test("the manager splits a new epic only when its group's place is free (#5020, 1)", () => {
+  const holder = [issue(10, ["epic", "prio:2"], { split: true }), child(11, 10, ["fire", "taken"])];
+  const running = { cooks: [11], passes: [], manager: false, supervisor: true };
+  assert.deepEqual(decide([...holder, issue(5, ["epic", "prio:1"])], [], context({ places: 1, running })), []);
+  assert.deepEqual(decide([...holder, issue(5, ["epic", "prio:1"]), issue(6, ["epic", "prio:0"])], [], context({ places: 1, running })), [{ kind: "manager", issues: [6] }]);
+  assert.deepEqual(decide([issue(10, ["epic", "prio:2"], { split: true }), child(11, 10, ["fire", "parked"]), issue(5, ["epic", "prio:1"])], [], context({ places: 1 })), [{ kind: "manager", issues: [5] }]);
+});
+
+test("a restarted kitchen reads the same state and gives the epics the same places, whatever order GitHub lists the tickets in (#5020, 4)", () => {
+  const issues = [
+    issue(10, ["epic", "prio:1"], { split: true }), child(11, 10), child(12, 10),
+    issue(20, ["epic", "prio:2"], { split: true }), child(21, 20, ["fire", "taken"]), child(22, 20), child(23, 20),
+    issue(30, ["epic", "prio:0"], { split: true }), child(31, 30),
+    issue(40, ["epic", "prio:0"], { split: true }), child(41, 40, ["fire", "in-pass"]), child(42, 40),
+    // As started as 20, at the same priority, but younger: 20 keeps the place.
+    issue(50, ["epic", "prio:2"], { split: true }), child(51, 50, ["fire", "taken"]), child(52, 50),
+  ];
+  const prs = [pr(41, { checks: "pending" })];
+  const turn = context({ places: 5, running: { cooks: [21, 51], passes: [], manager: false, supervisor: true } });
+  const first = decide(issues, prs, turn);
+  assert.deepEqual(takes(first), [22, 23, 42]);
+  assert.deepEqual(decide(issues, prs, turn), first);
+  assert.deepEqual(decide([...issues].reverse(), prs, turn), first);
+  assert.deepEqual(decide([...issues.slice(5), ...issues.slice(0, 5)], [...prs], turn), first);
+});
+
+test("the state of 30 November 2026: seven epics cooked at once, 17 open pull requests, four cooks; new takes come from two epics only (#5020, 4)", () => {
+  // Seven epics (five split from bugs), one at prio:0; each has children in pass (17 pull requests), four are taken, the rest are ready.
+  const epics = [4931, 4940, 4950, 4960, 4970, 4980, 4990];
+  const issues: Issue[] = [], prs: PullRequest[] = [];
+  epics.forEach((epic, e) => {
+    issues.push(issue(epic, ["epic", e === 4 ? "prio:0" : `prio:${1 + (e % 3)}`], { split: true }));
+    for (let c = 1; c <= 5; c++) {
+      const n = epic + c, inPass = c <= (e < 3 ? 3 : 2), taken = !inPass && c === 3 + (e < 3 ? 1 : 0) && e < 4;
+      issues.push(child(n, epic, ["fire", ...(inPass ? ["in-pass"] : taken ? ["taken"] : [])]));
+      if (inPass) prs.push(pr(n, { checks: "pending" }));
+    }
+  });
+  issues.push(issue(5000, ["fire", "prio:2"]));
+  assert.equal(prs.length, 17);
+  const cooks = issues.filter((one) => one.labels.includes("taken")).map((one) => one.number);
+  assert.equal(cooks.length, 4);
+  const actions = decide(issues, prs, context({ places: 8, running: { cooks, passes: [], manager: false, supervisor: true } }));
+  const epicOf = new Map(issues.map((one) => [one.number, one.epic]));
+  assert.deepEqual([...new Set(takes(actions).map((n) => epicOf.get(n)))], [4931, 4970, undefined]);
+  assert.deepEqual(takes(actions), [4936, 4973, 4974, 5000]);
+  assert.deepEqual(actions.filter((a) => a.kind !== "take"), [], "no cook is requeued, no pass is lost, no new epic is split");
 });
