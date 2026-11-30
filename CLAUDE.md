@@ -10,7 +10,7 @@ The kitchen serves its tickets on its own. **Every `chef-todo` without a product
 
 - **Language** : code, docs and issues are in English. The conversation with the chef is in French, and so is every dialogue with the agents. The word for each object is in `docs/glossary.md`.
 - **Acteurs** : the chef, the second (local) and the kitchen (runtime, manager, cooks, pass)
-- **Interface** : the project declares its tools (screenshots come from `scripts/capture-ecran/`), and a ticket states the tools it needs
+- **Interface** : the project declares its tools (screenshots come from `scripts/capture-ecran/`; the whole gallery, every scenario plus a page of components, is `node scripts/capture-ecran/capture.ts --gallery <dir>`, never committed), and a ticket states the tools it needs
 - **Branche d'intégration** : `main`
 - **Worktrees** : `<parent of the repo>/brigade-wt/<n>-<slug>` — a sibling of the repo, the parent is computed (`dirname "$(git rev-parse --show-toplevel)"`)
 - **Setup worktree** : `.claude/brigade/worktree-setup.sh <n> <WT>`

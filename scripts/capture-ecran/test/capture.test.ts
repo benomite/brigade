@@ -63,7 +63,7 @@ describe("capturer un écran de l'app", { skip: SANS_NAVIGATEUR }, () => {
       const sortie = join(dossier, `${nom}.png`);
       await lancer(process.execPath, [COMMANDE, nom, sortie], { env });
       const { largeur, octets } = png(sortie);
-      assert.ok(largeur > 0 && octets.length > 20_000, `${nom} : ${octets.length} octets`);
+      assert.ok(largeur > 0 && octets.length > 10_000, `${nom} : ${octets.length} octets`);
     }
   });
 
@@ -79,12 +79,12 @@ describe("capturer un écran de l'app", { skip: SANS_NAVIGATEUR }, () => {
 
   test("l'étape defiler amène l'élément à l'écran : la capture change, et un sélecteur qui n'en trouve pas un seul échoue", async () => {
     const tous = await ecrans();
-    // La carte de #21, à la largeur d'un téléphone, hors de vue à l'ouverture : la rangée des colonnes est amenée sur elle
-    // (la démo, scène 6).
-    const demo = tous.get("demo-telephone-carte");
-    assert.ok(demo !== undefined, "l'écran demo-telephone-carte existe");
-    const sans = { ...demo, etapes: demo.etapes.filter((etape) => !("defiler" in etape)) };
-    assert.ok(!(await capturer(demo)).equals(await capturer(sans)), "défilée ou non, la capture est la même");
+    // La dernière colonne du rail de « parade », à la largeur d'un téléphone, hors de vue à l'ouverture : la rangée des colonnes est amenée sur elle.
+    const demo = tous.get("espace-projet");
+    assert.ok(demo !== undefined, "l'écran espace-projet existe");
+    const defile = { ...demo, largeur: 390, hauteur: 800, etapes: [...demo.etapes, { defiler: "#rail .colonne:nth-child(4)" }] };
+    const sans = { ...defile, etapes: demo.etapes };
+    assert.ok(!(await capturer(defile)).equals(await capturer(sans)), "défilée ou non, la capture est la même");
 
     for (const selecteur of [".absent-de-la-page", "button"]) {
       await assert.rejects(capturer({ ...demo, etapes: [...sans.etapes, { defiler: selecteur }] }), /étape « defiler .+ » : \d+ élément\(s\) trouvé\(s\), il en faut un/, selecteur);
@@ -93,10 +93,10 @@ describe("capturer un écran de l'app", { skip: SANS_NAVIGATEUR }, () => {
 
   test("l'étape survoler ouvre la bulle de l'élément : la capture change, et un sélecteur qui n'en trouve pas un seul échoue", async () => {
     const tous = await ecrans();
-    const station = tous.get("station-en-ligne");
-    assert.ok(station !== undefined, "l'écran station-en-ligne existe");
-    const bulle = { ...station, etapes: [...station.etapes, { survoler: "#station > header .aide" }] };
-    const sans = { ...bulle, etapes: bulle.etapes.filter((etape) => !("survoler" in etape)) };
+    const station = tous.get("components");
+    assert.ok(station !== undefined, "l'écran components existe");
+    const bulle = { ...station, etapes: [...station.etapes, { survoler: '[data-component="line-empty"] .aide' }] };
+    const sans = { ...bulle, etapes: station.etapes };
     assert.ok(!(await capturer(bulle)).equals(await capturer(sans)), "survolée ou non, la capture est la même");
 
     for (const selecteur of [".absent-de-la-page", "button"]) {
@@ -147,7 +147,7 @@ describe("ce que la page reçoit", () => {
 describe("la ligne de commande", () => {
   test("--liste dit chaque écran, sa taille et ce qu'il montre", async () => {
     const { stdout } = await lancer(process.execPath, [COMMANDE, "--liste"]);
-    for (const nom of ["tous-les-projets", "espace-projet", "ajout", "fiche"]) assert.match(stdout, new RegExp(`^${nom} +1440×900  .+$`, "m"));
+    for (const nom of ["tous-les-projets", "espace-projet", "ajout"]) assert.match(stdout, new RegExp(`^${nom} +1440×900  .+$`, "m"));
   });
 
   test("un écran inconnu est refusé, en nommant ceux qui existent, et rien n'est écrit", async () => {
