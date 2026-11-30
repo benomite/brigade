@@ -30,6 +30,8 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac-a-sable/kitchen-sandbox.ts`,
 `porte-journal.ts`), and the kitchen only calls it.
 
+A git error when a cook ends is never read as "nothing delivered" (`runtime/src/unreadable-worktree.ts`): a worktree git cannot read (its `.git/worktrees/<name>` entry is gone, say) says nothing about the cook's work. The kitchen parks the ticket for the supervisor with a comment that carries git's own message; the cook is not blamed, no try is counted, no new cook is launched into the folder, and the local branch and the folder are kept as they are.
+
 The code the kitchen reaches stays under 10,000 lines: `runtime/test/kitchen/taille-du-code-atteint.test.ts` follows the imports from each entry point of the table below (and `kitchen/main.ts`), sums the lines of the files it reaches, and fails above the limit, printing the total and the biggest files.
 
 The rest of `runtime/src` is only what the kitchen imports, directly or not, and the programs the kitchen, the package's systemd units and `installer-station.sh` launch beside it. `runtime/test/kitchen/fermeture-des-imports.test.ts` fails when a

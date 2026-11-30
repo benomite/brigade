@@ -18,6 +18,7 @@ import { forget, listRuns, startRun, type Finished, type Kind, type Launch } fro
 import { keptDeliveries } from "../kept-deliveries.ts";
 import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
+import { inspectWorktree, parkUnreadable } from "../unreadable-worktree.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
 export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args, input) =>
@@ -142,12 +143,10 @@ export function openKitchen(options: KitchenOptions) {
       await act.comment(issue.number, `Parked for the chef by its cook: ${park[1]}`);
       return;
     }
-    // Work the cook left uncommitted is kept, not lost.
-    if ((await git(wt, ["status", "--porcelain"]).catch(() => "")).trim() !== "") {
-      await git(wt, ["add", "-A"]);
-      await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${issue.number} — work left uncommitted by the cook`]).catch(() => "");
-    }
-    const ahead = (await git(wt, ["rev-list", "--count", `origin/${baseFor(issue)}..HEAD`]).catch(() => "0")).trim();
+    // Work the cook left uncommitted is kept, not lost; a worktree git cannot read is not an empty one (#5000).
+    const seen = await inspectWorktree(git, wt, `origin/${baseFor(issue)}`, issue.number);
+    if ("unreadable" in seen) return parkUnreadable(act, issue, wt, seen.unreadable, mask, log);
+    const ahead = String(seen.ahead);
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
     const done = /^DONE:/m.exec(run.result);
     if (ahead === "0" && done !== null) {

@@ -1348,3 +1348,29 @@ for (const fresh of [false, true]) {
     assert.equal(r.cooks, 0, r.out());
   });
 }
+
+// A cook whose worktree's `.git/worktrees/<name>` entry is gone: git cannot read the folder, which says nothing about the work (#5000).
+test("a git error when a cook ends parks the ticket: no try, no new cook, the commit stays on its branch", async () => {
+  const { root, clone } = origin();
+  const broken = join(root, "broken.sh");
+  writeFileSync(broken, `#!/bin/sh
+cat >/dev/null
+echo work > feature.txt; git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work"
+rm -rf "$(git rev-parse --git-dir)"
+echo '{"type":"result","result":"Done: the work is committed, and this report is long enough to be one"}'
+`, { mode: 0o755 });
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: broken, args: [], input, cwd, env, secrets: {} }), places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  await until(() => fake.issues.get(issue)?.labels.includes("parked") === true, kitchen.turn);
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  const ticket = fake.issues.get(issue) as FakeIssue;
+  assert.deepEqual(ticket.labels.filter((label) => label !== "fire"), ["parked"], lines.join("\n"));
+  assert.match(ticket.comments.join("\n"), /cannot be read by git.*not a git repository/s);
+  assert.equal(lines.filter((line) => line.endsWith("taken")).length, 1, "no second cook");
+  assert.equal(lines.some((line) => /sent back|delivered$/.test(line)), false, lines.join("\n"));
+  assert.match(sh(clone, "log", "--format=%s", "cook/1-github"), /#1 — work/);
+  assert.equal(readdirSync(join(root, "wt")).length, 1, "the folder is kept");
+});
