@@ -4,8 +4,7 @@
 //   node host.ts <répertoire de la station> <point d'entrée de la station livrée avec l'app>
 //
 // Il tient la station comme l'app la tenait (station-process/supervisor.ts, workstation/station.ts) : relancée cinq secondes
-// après sa mort, remplacée seule par une release que sa mise à jour a téléchargée, et les projets qu'une version d'avant avait
-// mis de côté remis (station-projects-put-back.ts). L'app qui quitte, redémarre ou se met à jour ne le touche pas : seul un arrêt
+// après sa mort, remplacée seule par une release que sa mise à jour a téléchargée. L'app qui quitte, redémarre ou se met à jour ne le touche pas : seul un arrêt
 // demandé à lui (SIGTERM, SIGINT — « Quit the station » de l'icône de fond, tray-background/system.ts) arrête la station.
 //
 // - **Un seul par ordinateur.** Il prend la marque `app.pid` de la station ; tenue par un autre process vivant, il le
@@ -19,7 +18,6 @@ import { utimesSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { takeTheStation, renderTheStation, HELD_BY } from "../workstation/station.ts";
-import { putBackTheProjects } from "../station-projects-put-back.ts";
 import { environmentOfTheStation, holdProcessOfStation, versionOfRuntime, type ProcessOfStation } from "../station-process/supervisor.ts";
 import { askPairing, writeStateOfBackground, type StateOfBackground } from "./background.ts";
 import { plist, writeThePidForTheIcon } from "./registration.ts";
@@ -162,7 +160,6 @@ const hold = () => holdProcessOfStation({
   ...(Number(process.env.BRIGADE_HOTE_RELANCE_MS) > 0 ? { relanceMs: Number(process.env.BRIGADE_HOTE_RELANCE_MS) } : {}),
   avantLancement: async () => {
     await leaveWhenGone();
-    await putBackTheProjects({ racine: root, dire: tell });
   },
   // La cuisine demande à repartir de l'app installée (#4882) : l'hôte relit où elle est — retirée, il s'en va.
   installee: () => (void leaveWhenGone(), undefined),
