@@ -1,7 +1,6 @@
 // Ce que l'app sait de la saisie du second, sans lire son écran : de quoi dire s'il est libre — à son invite, saisie vide —
-// avant d'y faire partir un geste
-// direct (terminals.ts, `envoyer`). Relevé sur le vrai `claude` (2.1.296), dans un pty, le 2026-10-13 — une commande `!…`
-// écrite dans sa saisie :
+// avant d'y faire partir un geste direct (terminals.ts, `envoyer`). Relevé sur le vrai `claude` (2.1.296), dans un pty, le
+// 2026-10-13 — une commande `!…` écrite dans sa saisie :
 // - libre, suivie d'Entrée : elle s'exécute aussitôt, sa sortie s'affiche dans
 //   le fil, et le second en tire un court tour à lui (il la commente) ;
 // - occupé : elle n'est ni perdue ni exécutée, elle est mise en file, et part

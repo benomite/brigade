@@ -1,8 +1,6 @@
 // Ce qu'un bon du rail porte, outre son numéro, son état et son titre : ce que la file dit déjà du ticket — ce que la
-// cuisine en fait en ce moment,
-// qui le tient, depuis quand, son bail, ce qu'il brûle, ce qui le bloque. Rien n'y est compté ni déduit : chaque valeur est
-// un morceau de ce que la box a écrit.
-// Deux lectures y entrent :
+// cuisine en fait en ce moment, qui le tient, depuis quand, son bail, ce qu'il brûle, ce qui le bloque. Rien n'y est compté
+// ni déduit : chaque valeur est un morceau de ce que la box a écrit. Deux lectures y entrent :
 //   - `faits`, la forme : la station du cook en cours (`cooks`), et où elle cuit (`stations`) ;
 //   - `status`, du texte : la ligne du ticket sous la ligne `rail`, que la box écrit ainsi —
 //       `  #<ticket>  <état>  <priorité>  <détail>  <titre>`
@@ -35,9 +33,8 @@ export const placeOf = ({ distante: remote }: { distante: boolean }): string => 
 
 
 // L'état que `faits` donne est en français ; `status` l'écrit en anglais (docs/glossary.md, §4), en français avant : la
-// ligne commence par l'un ou l'autre.
-// C'est aussi la seule table des mots que l'app affiche pour un état (`motDEtat`) : la vue et le rail publié n'en gardent
-// aucune copie.
+// ligne commence par l'un ou l'autre. C'est aussi la seule table des mots que l'app affiche pour un état (`motDEtat`) : la
+// vue et le rail publié n'en gardent aucune copie.
 export const WORDS_OF_CARD: Readonly<Record<string, string>> = { pris: "taken", "en attente": "queued", "tests écrits": "tests written", "en pass": "in pass", servi: "served", BLOQUÉ: "BLOCKED", "86": "set aside", WAITING: "waiting", "base rouge": "base red" };
 export const WORDS_OF_KITCHEN: Readonly<Record<string, string>> = { ouverte: "open", retenue: "held", arrêtée: "stopped", éteinte: "off" };
 const IN_ENGLISH: Readonly<Record<string, string>> = { ...WORDS_OF_CARD, ...WORDS_OF_KITCHEN };

@@ -118,9 +118,9 @@ const tell = (channel: string, ...facts: unknown[]) => {
   if (window !== undefined && !window.isDestroyed()) window.webContents.send(channel, ...facts);
 };
 
-// Lancée depuis le dépôt, l'app ne regarde rien : son clone la met à jour. Ce qu'elle télécharge vit sous `mise-a-jour/`,
-// le même chemin sur un Mac et sous Windows : seuls l'installeur publié qu'elle lit et ce qui le joue sont du poste.
-// Vrai quand l'app se ferme pour s'installer : la station et ses cooks ne s'arrêtent pas avec elle (update-background/survival.ts, #3632).
+// Lancée depuis le dépôt, l'app ne regarde rien : son clone la met à jour. Ce qu'elle télécharge vit sous `mise-a-jour/`, le même chemin
+// sur un Mac et sous Windows : seuls l'installeur publié qu'elle lit et ce qui le joue sont du poste. Vrai quand l'app se ferme pour
+// s'installer : la station et ses cooks ne s'arrêtent pas avec elle (update-background/survival.ts, #3632).
 let quitForUpdate = false;
 const folderOfUpdate = join(dirname(pathConfiguration()), "mise-a-jour");
 const installer = installerOfWorkstation({ plateforme: platform, ressources: process.resourcesPath, executable: process.execPath, pid: process.pid, dossier: folderOfUpdate });
@@ -236,8 +236,7 @@ const standby = openStandbyOfBoard({
   },
 });
 // Ce qui se dessine (pastille de chaque projet, carte, rail, bannière d'arrêt) a sa veille, qui lit tous les projets : la barre est
-// toujours affichée.
-// Les questions du manager que le chef a répondues (answered.ts) quittent TODO pour WAITING sans attendre le manager.
+// toujours affichée. Les questions du manager que le chef a répondues (answered.ts) quittent TODO pour WAITING sans attendre le manager.
 const facts = holdFacts();
 // Chaque colonne du rail qui passe de cartes à aucune est dite (columns-emptied.ts, #2151) : sur la sortie d'erreur de
 // l'app, et dans `rail-columns.log`, à côté du fichier des projets — la lecture qui l'a fait s'y relit après coup.
@@ -266,9 +265,8 @@ function bringBack(): boolean {
 }
 // L'état de la cuisine hors de la fenêtre (menu-bar.ts) : une icône dans la barre des menus du Mac — la ligne « 3 cooking · 1 for you » à
 // côté —, dans la zone de notification de Windows — le nombre de questions peint dessus, la ligne au survol. Son menu liste les questions
-// qui attendent ; une question cliquée ramène la fenêtre sur sa carte. Le chef la retire dans Settings.
-// Quand la station de fond est installée, l'icône est tenue à côté d'elle, l'app fermée comme ouverte (tray-fond/) : l'app ne pose pas la
-// sienne.
+// qui attendent ; une question cliquée ramène la fenêtre sur sa carte. Le chef la retire dans Settings. Quand la station de fond est
+// installée, l'icône est tenue à côté d'elle, l'app fermée comme ouverte (tray-fond/) : l'app ne pose pas la sienne.
 const iconAtBackground = locations.facon === "installee" && stationOfBackgroundInstalled({ plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA });
 function entryOfMenu(entry: Entry): MenuItemConstructorOptions {
   switch (entry.genre) {
@@ -415,9 +413,8 @@ async function holdWhatProvidesThisComputer(seenOne: SeenOfStations): Promise<vo
   }
 }
 // Sur un ordinateur, l'app est une station (`role`), sous `station/` à côté du fichier des projets, qui tourne en fond sans dépendre de
-// l'app (station-fond/).
-// L'app installée l'inscrit à l'ouverture de session ; ouverte, elle la rejoint si elle tourne, la lance sinon, et l'appaire seule. Son
-// journal est `station/fond.log`.
+// l'app (station-fond/). L'app installée l'inscrit à l'ouverture de session ; ouverte, elle la rejoint si elle tourne, la lance sinon, et
+// l'appaire seule. Son journal est `station/fond.log`.
 const launchTheHost = (): void => {
   if (role.role === "station") launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env });
 };
@@ -446,8 +443,7 @@ function project(name: unknown): Project {
 
 ipcMain.handle("demarrage", () => ({ poste: { nom: nameOfWorkstation(), mac: isOneMac(platform) }, configuration: shownEntry(), palette: PALETTE, exemple: EXAMPLE, rubriques: HEADINGS, calibrage: { modeles: MODELS, efforts: EFFORTS }, stations: stations.vu(), projetsDesStations: projectsOfStations.vu(), accueil: home.vu(), miseAJour: update.vu() }));
 // Les couleurs d'un projet : la vue nomme le projet, le rôle — onglet ou accent — et une couleur de la palette, ou libre `#rrggbb`
-// (colors.ts).
-// Écrite, elle arrive par `surConfiguration`. Rend la raison, si elle ne l'a pas été.
+// (colors.ts). Écrite, elle arrive par `surConfiguration`. Rend la raison, si elle ne l'a pas été.
 ipcMain.handle("colorer", (_, name: unknown, role: unknown, color: unknown) => {
   const aims = declare(name);
   if (aims === undefined) return gone(name).refus;
@@ -463,8 +459,8 @@ ipcMain.handle("changerSigle", (_, name: unknown, acronym: unknown) => {
   const aims = declare(name);
   return aims === undefined ? gone(name).refus : tracking.changerSigle(aims.nom, acronym);
 });
-// L'ordre des projets : la vue nomme le projet glissé et la place où il est lâché. C'est l'ordre du fichier qui change (config.ts),
-// et il arrive par `surConfiguration`. Rend la raison, s'il ne l'a pas été.
+// L'ordre des projets : la vue nomme le projet glissé et la place où il est lâché. C'est l'ordre du fichier qui change (config.ts), et il
+// arrive par `surConfiguration`. Rend la raison, s'il ne l'a pas été.
 ipcMain.handle("ranger", (_, name: unknown, rank: unknown) => {
   const aims = declare(name);
   if (aims === undefined) return gone(name).refus;
@@ -511,8 +507,7 @@ ipcMain.handle("demander", (_, name: unknown, ticket: unknown) => {
 // chef, puis ceux que la table du chef permet pour son état, dont l'action est branchée, chacun avec son prix.
 ipcMain.handle("gestesDeFiche", (_, card: unknown) => actionsOfCard(card));
 // La question qu'une carte de T'attend pose, telle qu'écrite sur son issue (question.ts), lue par le `gh` du poste à l'ouverture de la
-// fiche.
-// Rien pour un ticket que le bloc `attend` ne nomme pas : seule une entrée qui t'attend se lit ainsi.
+// fiche. Rien pour un ticket que le bloc `attend` ne nomme pas : seule une entrée qui t'attend se lit ainsi.
 const settingsGh = () => ({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 30_000 });
 // « ask the second », au clic : `/brigade:ask <ticket> ` est écrit dans le second du projet, sans Entrée (discussion.ts) ; rien ne part sur
 // le tableau.

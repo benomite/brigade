@@ -1,9 +1,8 @@
 // Ce que l'app dessine : les faits qu'elle lit de GitHub dans une forme faite pour un programme (board/read.ts). L'app n'y déduit rien : un
 // état est un mot lu, un compteur un nombre lu. Une sortie qui n'est pas cette forme n'est pas dessinée — ce qui a été rendu se lit à sa
-// place. Une couleur ne se pose que sur un mot de la liste fermée : un mot inconnu s'affiche tel quel, sans couleur.
-// Le rail est le kanban de la cuisine (board/kitchen-board.ts), que la vue dessine tel quel ; TODO — ce que le chef peut trancher
-// maintenant — se range d'après `attend`, et les numéros en tête des lignes du bloc `attend` de `status` (awaiting.ts), qui dit le geste en
-// mots.
+// place. Une couleur ne se pose que sur un mot de la liste fermée : un mot inconnu s'affiche tel quel, sans couleur. Le rail est le kanban
+// de la cuisine (board/kitchen-board.ts), que la vue dessine tel quel ; TODO — ce que le chef peut trancher maintenant — se range d'après
+// `attend`, et les numéros en tête des lignes du bloc `attend` de `status` (awaiting.ts), qui dit le geste en mots.
 import { kitchenBoardRead, type KitchenBoard } from "./board/kitchen-board.ts";
 import { ticketsOf, saysOf, type Shown } from "./awaiting.ts";
 import { THE_CHEF, wordOfState, parkedOf, type Door } from "./slip.ts";
@@ -36,11 +35,10 @@ const WHO_M_AWAITING_OF_CHEF: Readonly<Record<string, string>> = {
 };
 const sentenceOfChef = (kind: string): string => WHO_M_AWAITING_OF_CHEF[kind] ?? `Waits for you: ${kind}.`;
 
-// Un ticket que le bloc `attend` nomme, et ce que `faits` en donne : son titre et l'adresse de son issue, nulle quand elle n'en
-// a pas. L'app n'en compose aucune.
-// Une carte qui attend un autre humain du projet que le compte connecté (vue/cards-assigned/) : TODO la replie sous « Awaiting others »,
-// avec `qui` elle attend (leurs
-// logins GitHub) : l'assignation ne retient personne, tout humain du projet l'ouvre et y répond.
+// Un ticket que le bloc `attend` nomme, et ce que `faits` en donne : son titre et l'adresse de son issue, nulle quand elle n'en a pas.
+// L'app n'en compose aucune. Une carte qui attend un autre humain du projet que le compte connecté (vue/cards-assigned/) : TODO la replie
+// sous « Awaiting others », avec `qui` elle attend (leurs logins GitHub) : l'assignation ne retient personne, tout humain du projet l'ouvre
+// et y répond.
 export type ExpectedOfOthers = Expected & { qui: string[] };
 export type Expected = { ticket: number; titre: string; url: string | null; chef?: CardOfChef; illisible?: string };
 
@@ -60,16 +58,13 @@ export type Facts = {
 };
 
 // Une carte de TODO : `ouvrable`, ce ticket s'ouvre sur son issue ; `attendu`, il attend une décision du chef ; `attend`, ce que le bloc
-// `attend` dit de lui, mot pour mot.
-// `ligne` : ce qui se passe, `signal` : ce qui demande l'attention (line-card.ts). `fiche` : l'en-tête de sa fiche, qu'un clic sur la carte
-// ouvre par-dessus le rail (card.ts).
-// `todo` : sur une carte du chef lue de GitHub, sa question et ses choix (card-todo.ts), que le chef tranche sur la carte même. `etape` :
-// la colonne de son étape.
+// `attend` dit de lui, mot pour mot. `ligne` : ce qui se passe, `signal` : ce qui demande l'attention (line-card.ts). `fiche` : l'en-tête
+// de sa fiche, qu'un clic sur la carte ouvre par-dessus le rail (card.ts). `todo` : sur une carte du chef lue de GitHub, sa question et ses
+// choix (card-todo.ts), que le chef tranche sur la carte même. `etape` : la colonne de son étape.
 export type Card = Partial<LineOfCard> & { ticket: number; titre?: string; ouvrable: boolean; attendu: boolean; attend: string[]; fiche: Header; todo?: CardOfTodo; chef?: CardOfChef; qui?: string[]; etape?: string } & Door;
 // `compte` : le nombre de ses cartes — ou `?`, pour TODO, tant que rien ne dit qui attend. `vide` : ce qui se lit à la place des cartes
-// quand il n'y en a pas.
-// `autres` : dans TODO, les cartes qui attendent un autre humain du projet, repliées sous « Awaiting others » après les siennes ; absent
-// quand il n'y en a aucune.
+// quand il n'y en a pas. `autres` : dans TODO, les cartes qui attendent un autre humain du projet, repliées sous « Awaiting others » après
+// les siennes ; absent quand il n'y en a aucune.
 export type Column = { nom: string; ton: string; compte: string; cartes: Card[]; vide: string; defile?: true; autres?: Card[] };
 // `attendLu` : l'heure de la lecture de `status` dont vient le bloc — absente, il n'a pas été pris.
 export type Rail = { colonnes: Column[]; hors: Card[]; aucunTicket?: true; attendLu?: string };
@@ -231,10 +226,9 @@ const blockEmpty = ({ bloc: block }: BlockRead) => /^(awaiting|attend)\s+(nothin
 const NOTHING_OF_READ = "not read: this station's runtime does not give `attend` in `facts`, and the `attend` block of the station's “status” step was not taken for this project. This is not “nothing awaits you” — the tickets stay in their columns";
 
 // La liste de ce qui attend le chef — TODO, « Awaiting you » —, que la vue ne dessine pas en colonne : elle en pose chaque carte, en rouge,
-// dans la colonne de son étape (`etape`).
-// Un ticket qui attend une décision du chef est dans TODO, et là seulement : c'est l'information qui décide d'un geste. Il y est dès que la
-// file le nomme — dans `attend`, que `faits` donne, ou en tête d'une ligne du bloc `attend` de `status`. TODO garde l'ordre du bloc, le
-// plus ancien d'abord, puis celui de `faits`.
+// dans la colonne de son étape (`etape`). Un ticket qui attend une décision du chef est dans TODO, et là seulement : c'est l'information
+// qui décide d'un geste. Il y est dès que la file le nomme — dans `attend`, que `faits` donne, ou en tête d'une ligne du bloc `attend` de
+// `status`. TODO garde l'ordre du bloc, le plus ancien d'abord, puis celui de `faits`.
 export function rail(facts: Facts, awaiting?: BlockRead): Rail {
   const ofOthers = new Map((facts.attendAutres ?? []).map((expected) => [expected.ticket, expected]));
   const saidOnes = new Map<number, string[]>();
@@ -334,9 +328,8 @@ export function holdFacts() {
       return receivedOne;
     },
     // Ce que `status` vient de rendre pour un projet, son bloc mis à part : s'il change ce qui est dessiné, les derniers faits du projet
-    // reviennent redessinés.
-    // Une lecture ratée retire tout de celle d'avant ; hors ligne, ou d'un tableau qui ne s'est pas lu, rien n'est retiré et rien ne se
-    // redessine.
+    // reviennent redessinés. Une lecture ratée retire tout de celle d'avant ; hors ligne, ou d'un tableau qui ne s'est pas lu, rien n'est
+    // retiré et rien ne se redessine.
     attendre(shownOne: Shown): Drawable | undefined {
       if (isMissedOfBoard(shownOne)) return undefined;
       const before = blocks.has(shownOne.projet);

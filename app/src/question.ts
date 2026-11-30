@@ -3,9 +3,8 @@
 // répondre en une phrase. Ce que le chef choisit ou écrit part sur l'issue, en commentaire, à son nom. Ni LLM, ni
 // reformulation. La demande au second (request.ts) reste à côté, pour les questions qui méritent une explication.
 // L'app lance le `gh` du poste — celui du chef, que le second utilise déjà (docs/app.md, « Le poste est une station
-// ») : la réponse est signée par lui.
-// Rien ne part sans le clic du chef — ni réponse d'office, ni choix par défaut —, et rien ne part sur une question
-// qui n'est plus celle qu'il a lue : l'issue est relue juste avant d'écrire.
+// ») : la réponse est signée par lui. Rien ne part sans le clic du chef — ni réponse d'office, ni choix par défaut
+// —, et rien ne part sur une question qui n'est plus celle qu'il a lue : l'issue est relue juste avant d'écrire.
 import { execFile, type ExecFileException } from "node:child_process";
 import { choiceOf, bodyOfChoice, type Choice } from "./choice-of-question.ts";
 import { count } from "./format.ts";

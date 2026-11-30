@@ -2,8 +2,8 @@
 // `tmux` manque —, sur ce poste. Fermer le terminal, ou l'app, ne fait que s'en détacher : la session tient, sa
 // commande en cours tourne toujours, et le rattachement la retrouve. Seule sa destruction y met fin. Ce module ne
 // lance rien qui tienne un terminal : il rend la commande qu'un pty lance (terminals.ts) — la même crée la session
-// ou s'y rattache.
-// Il lance lui-même la destruction, qui n'a pas besoin de terminal. Le second ne passe jamais par ici.
+// ou s'y rattache. Il lance lui-même la destruction, qui n'a pas besoin de terminal. Le second ne passe jamais par
+// ici.
 //
 // La session est réglée pour se comporter comme un terminal ordinaire : rien n'y capture la souris (la sélection,
 // la copie et le collage restent ceux de la vue), la molette remonte l'historique, aucun mode de copie n'est à

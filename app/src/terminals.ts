@@ -109,8 +109,7 @@ type Held = Terminal & {
 };
 
 // Ce qui ne s'écrit jamais dans un terminal à la place du chef : un retour à la ligne enverrait la commande, et tout autre
-// caractère de contrôle y est une touche.
-// Qui prépare une commande (actions.ts) la refuse par la même règle.
+// caractère de contrôle y est une touche. Qui prépare une commande (actions.ts) la refuse par la même règle.
 export const CONTROL = /[\x00-\x1f\x7f]/;
 export const WITHOUT_WRITE = "nothing is written: the command carries a control character, and a line break would have sent it — check “nom” of this project in the projects file";
 
@@ -274,9 +273,8 @@ export function openTerminals(options: {
   const preparation = options.preparation ?? setTheSetupInTemporary;
 
   // Le second reprend le fil de ce dossier si `claude` en a un, avec le rôle. Ce fil est la dernière conversation du dossier, pas
-  // forcément celle d'un second :
-  // la note le dit. Quand `claude --continue` sort en erreur, une session neuve part, une seule fois, avec le rôle.
-  // La file du projet, lue à chaque début de session et après chaque compaction (second/file.ts, déclaré par
+  // forcément celle d'un second : la note le dit. Quand `claude --continue` sort en erreur, une session neuve part, une seule
+  // fois, avec le rôle. La file du projet, lue à chaque début de session et après chaque compaction (second/file.ts, déclaré par
   // second/hook-of-the-file.ts).
   const theFile = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfTheFile({ node: options.node, gh: options.gh ?? "gh", cible: held.cible }));
 
@@ -305,10 +303,9 @@ export function openTerminals(options: {
 
   // Un bouton écrit sa commande dans le second du projet, et rien qui l'envoie : c'est le chef qui fait Entrée. L'app ne lit pas
   // le terminal — elle ne sait pas s'il était en train de taper, ni ce que `claude` affiche : devant un dialogue ou en mode vim,
-  // ce qui est écrit est pris pour des touches.
-  // La note ne promet donc pas que rien n'est parti. Un second qui ne tourne pas est lancé d'abord, et rien n'y est écrit. `dit` :
-  // ce que la note rend de ce qui est écrit, quand ce n'est pas une commande (request.ts), selon que le second était devant un
-  // dialogue.
+  // ce qui est écrit est pris pour des touches. La note ne promet donc pas que rien n'est parti. Un second qui ne tourne pas est
+  // lancé d'abord, et rien n'y est écrit. `dit` : ce que la note rend de ce qui est écrit, quand ce n'est pas une commande
+  // (request.ts), selon que le second était devant un dialogue.
   function register(project: Project, command: string, said?: (inFrontOneDialog: boolean) => string): Terminal {
     const second = secondOf(project);
     delete second.nonParti;
@@ -339,8 +336,8 @@ export function openTerminals(options: {
   // Un geste direct : sa commande part vraiment — écrite dans le second, puis envoyée par l'app — et sa sortie se lit dans son
   // fil. Elle ne part que d'un second dit libre (input.ts) : occupé, devant un dialogue, saisie entamée ou état inconnu, rien
   // n'est écrit, et le refus dit pourquoi (écrite dans un second occupé, elle serait mise en file et partirait seule, plus tard).
-  // L'Entrée n'est faite que sur preuve : `claude` s'est montré en mode shell.
-  // Sans preuve, la commande reste écrite, et la note dit que rien n'est parti.
+  // L'Entrée n'est faite que sur preuve : `claude` s'est montré en mode shell. Sans preuve, la commande reste écrite, et la note
+  // dit que rien n'est parti.
   function send(project: Project, command: string): Promise<Terminal | { refus: string }> {
     if (CONTROL.test(command)) return Promise.resolve({ refus: WITHOUT_WRITE });
     const second = secondOf(project);
@@ -465,10 +462,9 @@ export function openTerminals(options: {
     },
 
     // Tous les terminaux ouverts, de tous les projets, pour une vue qui se recharge : chacun y retrouve son onglet et ce qu'il
-    // avait écrit. Rien n'est lancé : un second
-    // qui tourne est rattaché tel quel, et ce qu'il écrit ensuite arrive par `surSortie`. Un second qui ne tourne plus a une note
-    // et de quoi le reprendre ; un second
-    // qui ne part pas (`empeche`) garde la sienne, et son « try again ».
+    // avait écrit. Rien n'est lancé : un second qui tourne est rattaché tel quel, et ce qu'il écrit ensuite arrive par
+    // `surSortie`. Un second qui ne tourne plus a une note et de quoi le reprendre ; un second qui ne part pas (`empeche`) garde
+    // la sienne, et son « try again ».
     ouverts(): Open[] {
       return [...heldOnes.values()].map((held) => {
         if (held.genre === "second" && held.pty === undefined && held.empeche === undefined) {
@@ -499,8 +495,7 @@ export function openTerminals(options: {
     },
 
     // Le chef ferme un shell : il quitte l'espace tout de suite, l'app l'oublie, et sa session est détruite. Rend la raison, quand
-    // elle n'a pas pu l'être : elle reste
-    // alors sur sa machine. Le second ne se ferme pas ainsi.
+    // elle n'a pas pu l'être : elle reste alors sur sa machine. Le second ne se ferme pas ainsi.
     async fermerShell(id: number): Promise<{ ferme: true } | { refus: string }> {
       const held = heldOnes.get(id);
       if (held === undefined || held.genre !== "shell") return { refus: "nothing was closed: this shell is no longer open" };
@@ -530,9 +525,8 @@ export function openTerminals(options: {
     },
 
     // La session qui prépare le dépôt, dans l'onglet du second : une conversation neuve, avec les instructions de la préparation
-    // dans son prompt système.
-    // Un second qui tourne déjà n'est pas remplacé : la demande d'une ligne qui nomme ces instructions y est écrite, comme par un
-    // bouton.
+    // dans son prompt système. Un second qui tourne déjà n'est pas remplacé : la demande d'une ligne qui nomme ces instructions y
+    // est écrite, comme par un bouton.
     setup(project: Project): Terminal {
       const second = secondOf(project);
       let instructions: string;

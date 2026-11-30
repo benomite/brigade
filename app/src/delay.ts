@@ -123,11 +123,10 @@ export async function readDelay(settings: Settings, folder: string, signal?: Abo
 
 export type State = "a-jour" | "en-retard" | "a-relancer" | "pas-lu";
 // Un clone lu. `id` : « app » pour le code de l'app, la racine du clone pour celui d'un projet — c'est
-// par lui que la vue demande la commande. `tete` : son état
-// en une ligne, sans l'heure. `commande` : ce qui met à jour le clone d'un projet, montré et écrit à la
-// demande ; rien, tant qu'il n'est pas en retard.
-// `bouton` : pour le code de l'app, en retard ou à relancer, ce que fait le clic — elle passe à la
-// nouvelle version, sans terminal.
+// par lui que la vue demande la commande. `tete` : son état en une ligne, sans l'heure. `commande` : ce
+// qui met à jour le clone d'un projet, montré et écrit à la demande ; rien, tant qu'il n'est pas en
+// retard. `bouton` : pour le code de l'app, en retard ou à relancer, ce que fait le clic — elle passe à
+// la nouvelle version, sans terminal.
 export type Clone = { id: string; etat: State; tete: string; lignes: string[]; commande?: string; bouton?: string };
 // Ce qui se pose en tête de « Tous les projets ». `a` : l'instant de la lecture.
 // `alerte` : ce que la barre en dit quel que soit l'écran — rien, tant que rien n'est périmé.
