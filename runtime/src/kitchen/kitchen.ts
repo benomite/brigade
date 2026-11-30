@@ -17,12 +17,12 @@ import { masqueDesSecrets } from "../masque.ts";
 import { worktreeSweeper } from "../worktree-sweep.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
+import { worktreeRepair } from "../worktree-repair.ts";
 import type { KitchenSettings } from "../design/review-file.ts";
 import { capturesGate, sketchesDelivery } from "../design/captures.ts";
 import { sketchesState } from "../design/decisions.ts";
 import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts";
-import { worktreeRepair } from "../worktree-repair.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { waitingLog } from "../waiting-log.ts";
 
@@ -51,7 +51,7 @@ const calibrationOf = (labels: readonly string[], fallback: { model: string; eff
   effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
 });
 const COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
-const REVIEW_RETRY_MS = 5 * 60_000, BASE_WAIT_MS = 15 * 60_000;
+const REVIEW_RETRY_MS = 5 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
@@ -88,8 +88,8 @@ export function openKitchen(options: KitchenOptions) {
 
   const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
-  const tries = epicTries(git, options.clone, commentsOf);
   const repairs = worktreeRepair({ dir: join(options.state, "repairs"), clone: options.clone, git, act, log, deliver: kept.deliver, toCook: (issue, reason) => sendBack(issue, reason, false) });
+  const tries = epicTries(git, options.clone, commentsOf);
   // A child goes to its epic's branch once it exists; an older epic without one still goes to the base.
   let epicBranches: number[] = [], openIssues: Issue[] = [];
   const gate = capturesGate({ git, base, settings, epicBranches: () => epicBranches, issues: () => openIssues, comments: commentsOf, tries, act, sendBack, log });
