@@ -15,6 +15,8 @@ import { masqueDesSecrets } from "../masque.ts";
 import { removeWorktreesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
+import type { KitchenSettings } from "../design/review-file.ts";
+import { warnNoCi } from "../no-ci.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
 export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args, input) =>
@@ -27,9 +29,9 @@ export type KitchenOptions = {
   gh: Gh; git: Git;
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
-  places: () => number; passPlaces?: number; riskPaths: () => string[];
-  // Who merges an epic's pull request: the pass (auto, the default) or the chef.
-  release?: () => "auto" | "chef";
+  places: () => number; passPlaces?: number;
+  // The base branch's settings (risk zones, who merges an epic's PR, design); null: kitchen.json cannot be read, so nothing is judged or merged.
+  settings?: () => KitchenSettings | null;
   // The kitchen's own secrets, masked by value in the CI logs it posts, as the relay masks an agent's.
   secrets?: Record<string, string>;
   prompts?: Prompts; supervisorEveryMs?: number; now?: () => number; log: (line: string) => void;
@@ -40,8 +42,6 @@ const calibrationOf = (labels: readonly string[], fallback: { model: string; eff
   effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
 });
 const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
-const NO_CI_GRACE_MS = 10 * 60_000, NO_CI_TITLE = "Pull requests have no CI: their deliveries wait";
-const NO_CI_BODY = "The kitchen's pull requests on this project have no check: it can tell no good delivery from a bad one, so it neither reviews nor merges them, and they wait.\n\nFix: a workflow on `pull_request` that plays the project's tests, with `permissions: contents: read` and no secret. This is the chef's decision: it can cost money on a private repository, and it runs the cooks' code.";
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
@@ -50,6 +50,7 @@ export function openKitchen(options: KitchenOptions) {
   const runs = join(options.state, "runs");
   const lastSupervisorFile = join(options.state, "supervisor.last");
   const now = options.now ?? Date.now;
+  const settings = options.settings ?? (() => ({ risk: [], release: "auto" as const, design: "auto" as const, screens: [] }));
   const worktreeOf = (issue: number) => join(options.worktrees, `${issue}-github`);
   mkdirSync(runs, { recursive: true });
   const maskSecrets = masqueDesSecrets(options.secrets ?? {});
@@ -152,13 +153,15 @@ export function openKitchen(options: KitchenOptions) {
     // The CI read now, not when the pass started: red goes back to a cook, unfinished waits for the next pass.
     if (pr.checks === "failure") return toCook(`the CI is red: ${pr.failing.slice(0, 5).join(", ")}`, true);
     if (unjudged(pr)) return;
+    // A pass that ended while kitchen.json cannot be read merges nothing: its ticket stays in-pass and is judged again.
+    if (settings() === null) return log(`#${issue.number} not merged: kitchen.json cannot be read`);
     // The head the pass judged is the one merged, or the one the chef is asked about; only a failed merge goes back to a cook.
     const judged = (await git(run.worktree as string, ["rev-parse", "HEAD"])).trim();
     await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch((error: Error) => toCook(`the merge failed: ${error.message}`, false)) }, issue, pr.number, judged);
   }
 
   // The chef's approval (chef-approval.ts): risk zones are judged at the epic's PR, never at its children's.
-  const chef = (issue: Issue): ChefKitchen => ({ act, git, clone: options.clone, base: baseFor(issue), branch: issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), zones: baseFor(issue) !== base ? [] : options.riskPaths(), chefRelease: options.release?.() === "chef", comments: async (n) => (await trustedComments(gh, repo, n)).map((one) => one.body), merge, log });
+  const chef = (issue: Issue): ChefKitchen => ({ act, git, clone: options.clone, base: baseFor(issue), branch: issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), zones: baseFor(issue) !== base ? [] : (settings()?.risk ?? []), chefRelease: settings()?.release === "chef", comments: async (n) => (await trustedComments(gh, repo, n)).map((one) => one.body), merge, log });
   async function merge(issue: Issue, pr: number, head: string) {
     await act.merge(pr, head);
     await act.labels(issue.number, [], [LABELS.inPass, LABELS.approved]).catch(() => "");
@@ -208,11 +211,6 @@ export function openKitchen(options: KitchenOptions) {
     }
   }
 
-  // A PR with no check once its CI had time to start: the project has none. One issue says so, in the project, while it is open.
-  async function warnNoCi(state: { issues: Issue[]; prs: PullRequest[] }) {
-    if (!state.prs.some((pr) => pr.checks === "none" && now() - (pr.since ?? now()) > NO_CI_GRACE_MS) || state.issues.some((one) => one.title === NO_CI_TITLE && one.labels.includes(LABELS.parkedChef))) return;
-    await act.open(NO_CI_TITLE, NO_CI_BODY, [LABELS.parkedChef]).then((n) => log(`#${n} opened: this project's pull requests have no CI`), (error: Error) => log(`the no-CI issue could not be opened — ${error.message}`));
-  }
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log);
   let labelled = false;
   // A ready ticket that waits says so once, and again only when what it waits for changes.
@@ -260,11 +258,12 @@ export function openKitchen(options: KitchenOptions) {
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
     const publishing = kept.waiting();
     await kept.retry(new Map(state.issues.map((issue) => [issue.number, issue])));
-    await warnNoCi(state);
+    await warnNoCi(state, { act, now, log });
     logWaiting(state.issues);
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
     await openFinishedEpics(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, log });
     const { running } = listRuns(runs);
+    const waiting = settings() === null;
     const actions = decide(state.issues, state.prs, {
       places: options.places(),
       passPlaces: options.passPlaces ?? 2,
@@ -278,7 +277,8 @@ export function openKitchen(options: KitchenOptions) {
       now: now(),
       lastSupervisor: lastSupervisor(),
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
-    });
+    // With kitchen.json unreadable no pass starts and no approved ticket is taken (its answer would merge); a cook still starts.
+    }).filter((action) => !waiting || !(action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved))));
     const issues = new Map(state.issues.map((issue) => [issue.number, issue]));
     for (const action of actions) {
       try {

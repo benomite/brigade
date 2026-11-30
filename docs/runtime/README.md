@@ -24,6 +24,9 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/agents.ts` | The agents' prompts and what their answers ask for |
 | `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again |
 | `kitchen/projects.ts` | The projects file |
+| `design/review-file.ts` | The design review's setting (`readSettings`), `review.json` and `sketches.json` (`parseReview`, `parseSketches`), the hash of what the chef sees, and the request and answer markers. No `node:` import: the app uses it too |
+| `design/settings-of-base.ts` | Reads `.brigade/kitchen.json` on the base branch: missing is `auto`, a failing Git command is unreadable (nothing merges), logged once |
+| `no-ci.ts` | The issue opened when a project's pull requests have no CI |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone) |
 
 `runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen.test.ts` counts them): a safeguard
@@ -60,6 +63,11 @@ What the project's base branch declares, read before each turn:
 
 - `.brigade/kitchen.json` — its risk zones, `{"risk": ["runtime/"]}`: a pull request that touches one waits for the
   chef's merge; `"release": "auto" | "chef"` says who merges an epic's pull request (default `auto`: the pass);
+  `"design": "auto" | "chef"` (default `auto`; an unknown value counts as `chef` and is logged) and `"screens": ["app/src/vue/"]`
+  (prefixes like `risk`) are the design review's setting, and in `auto` its checks are off. A file missing from the base
+  is the defaults. If Git cannot read the file, or its JSON is invalid, no pass starts and nothing merges in that project
+  (a cook still starts) until it is fixed; the reason is logged once. A pass that was running then merges nothing: its
+  ticket stays `in-pass` and is judged again (#4905);
 - `.claude/brigade/reseau` — its network allowlist, one host per line (see [`bac-a-sable.md`](bac-a-sable.md)). The
   kitchen publishes it to `<BRIGADE_STATION_DIR>/kitchen/<name>/network.json`, where the station's gate reads it.
 
