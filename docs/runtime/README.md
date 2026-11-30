@@ -56,7 +56,8 @@ One line per project in `<BRIGADE_STATION_DIR>/kitchen/projects`, read again at 
 - `PLACES` is the number of cooks at once (4 by default).
 - `CLONE` points at an existing clone; without it, the clone is `<BRIGADE_STATION_DIR>/<name>/depot`.
 - The project's state and its agents' runs go to `<BRIGADE_STATION_DIR>/kitchen/<name>/`. Its worktrees go beside its clone, on every platform: `<dirname of CLONE>/.brigade-worktrees/<name>/`, never under `BRIGADE_STATION_DIR` (on macOS the sandbox forbids a cook that folder, so it could not write in its worktree there).
-- A closed or merged ticket keeps no worktree: the kitchen sweeps the worktrees folder every ten minutes and removes those of closed tickets (not one in the kitchen, not one it cannot read). The station unit has a private `/tmp` (`PrivateTmp=yes`), emptied when the unit stops, and each package update restarts it.
+- An agent never gets the clone's real `.git/worktrees` as is, which all agents share: its sandbox hides the other worktrees' folders, so its own `git worktree prune`, `add`, `repair` or `gc` would take their entries for dead ones and remove them (#4998). Each agent gets a view of that folder (`runtime/src/bac-a-sable/worktree-view.ts`, mounted by `cloison.ts`): the entry of its own worktree is the real one (and only if that entry points back at this very worktree, whatever the agent wrote in its `.git` file), and the other agents' entries are mounted read-only, so git still sees their HEAD and index (a `git prune --expire=now` does not delete what they stage) but can neither remove nor change them. An agent can still `git worktree add` a comparison worktree: the entry lands in its view, never among the real ones. When the agent ends, the kitchen removes what it made there, with its folder when that is under its own worktree or a temporary folder and is not a worktree of the clone. The sandbox gets no other access.
+- The kitchen removes the worktree entry of a closed ticket whose folder is gone, and no other (#4999): never the entry of an open ticket (a folder that vanished, after a restart or an unmounted disk, is recreated when its ticket is prepared (in `worktree-repair.ts`, which the kitchen's preparation goes through): the kitchen first removes that ticket's own gone entry, since git refuses its branch "checked out" in a missing folder; a branch checked out in a folder that still exists elsewhere is taken by a detached worktree and `checkout --ignore-other-worktrees -B`, and that folder is not touched), never the entry of a folder that still exists, whether the ticket is closed or not. Preparing a ticket runs no `git worktree prune`, and removes nothing but those entries; every ten minutes the same rule sweeps the entries left behind (not one in the kitchen, not one it cannot read). The station unit has a private `/tmp` (`PrivateTmp=yes`), emptied when the unit stops, and each package update restarts it.
 
 What the project's base branch declares, read before each turn:
 
@@ -86,6 +87,24 @@ park the ticket `parked` for the supervisor, never `parked:chef`, with the exact
 supervisor: its delivery (commit <sha>) could not be published 3 times in a row.`) and one line in the kitchen's log; an
 attempt that succeeds resets the count. The supervisor looks for the cause and unparks the ticket only once it is fixed;
 unparked, the ticket publishes its kept delivery again, with no cook. The rules live in `runtime/src/kept-deliveries.ts`.
+
+A worktree git can no longer read (its folder is there, its git entry is gone) is repaired before the kitchen uses it, at
+the start of a cook and at its end, never reused as it is and never removed with `-B` onto the published branch (#5001).
+The kitchen checks `git status` in it; if that fails, the folder is set aside as `<worktree>.broken`, and a new worktree is
+added on the **local** branch when it holds commits that are not published (never pushed, or ahead of `origin/<branch>`):
+a local commit is never lost or moved off its branch. The files the broken folder held, uncommitted, are committed on top.
+Each step is written in `repairs/<n>.json` in the project's state, so a restart resumes where the repair stopped. At the end
+of a cook, the kitchen then delivers the kept work through `kept-deliveries.ts` with the cook's report, with no cook; with no
+report (under 40 characters), it sends the ticket back to a cook, with no try counted, only to write it from that commit.
+Before a cook, a ticket comment says the same. If the local and the published branch have both moved, nothing is
+overwritten: the ticket is parked `parked` for the supervisor, its comment names both commits, and the broken folder stays.
+If the new worktree does not start from the commit the broken folder was on, its files are not put back, because they would
+undo newer work. They stay beside the worktree (`<worktree>.broken-<time>`), and the ticket says so.
+
+The rules live in `runtime/src/worktree-repair.ts`.
+
+A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try
+lost, and the other tickets are reviewed in the meantime.
 
 The cook's report replaces the description of the pull request at each delivery, and the pass judges only that
 description. So a ticket sent back with its pull request still open is cooked with the previous report (#4920): its
