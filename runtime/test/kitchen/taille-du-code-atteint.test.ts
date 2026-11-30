@@ -1,3 +1,4 @@
+// gates: compte runtime/src/ docs/runtime/README.md
 // The code the kitchen reaches stays under 10,000 lines (#4777): from each entry point of the table of docs/runtime/README.md,
 // the relative imports are followed with the rules of fermeture-des-imports.test.ts, and the lines of the reached files are summed.
 import assert from "node:assert/strict";
