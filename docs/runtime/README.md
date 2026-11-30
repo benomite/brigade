@@ -22,7 +22,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/decide.ts` | The whole policy as one pure function: from GitHub's state and the running agents, the gestures of the turn |
 | `kitchen/github.ts` | What the kitchen reads and writes on GitHub, through `gh` |
 | `kitchen/agents.ts` | The agents' prompts and what their answers ask for |
-| `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again |
+| `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again. A run that ends while a turn is under way keeps its place until the next turn reads its outcome: nothing is launched over it (#4967) |
 | `kitchen/projects.ts` | The projects file |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone) |
 
@@ -138,9 +138,38 @@ All of it is read from the turn's one GraphQL query (each pull request's head, e
 the kitchen's own login): no new GitHub call at each turn. The rules live in `runtime/src/no-ci.ts`.
 The kitchen also reads each `epic`'s split state (a `The kitchen's manager: split into` comment, `Split by the manager into` before #4878) and the `epic/<n>` branches of
 the repository; a pull request headed `epic/<n>` belongs to epic `<n>` (#4697). With no uncalibrated ticket and a short rail, the manager is called on the top `epic` not yet split (never on a
-split one) and splits it whole: up to 30 children, opened `fire` at the epic's priority, and the branch `epic/<n>` created from
+split one, and only when its group of epics holds no place, below) and splits it whole: up to 30 children, opened `fire` at the epic's priority, and the branch `epic/<n>` created from
 `main` before they open (#4700). The supervisor no longer splits epics. The design is in
 `docs/superpowers/specs/2026-11-27-epic-branches-design.md`, its plan in `docs/superpowers/plans/2026-11-27-epic-branches.md`.
+
+A split never makes a second level of epic (#4967; `runtime/src/split.ts`). A lone ticket, or an epic with no parent,
+splits as above. A ticket that is already a child (`Epic: #<n>` in its body) is replaced instead: its tickets open `fire`
+at its priority as children of `<n>` (`Epic: #<n>` then `Split from #<ticket>.` ending their bodies), so they are cooked
+and merged on `epic/<n>`; no `epic/<ticket>` branch is created and the ticket is never labelled `epic`. Every open ticket
+that depended on it then depends on all its replacements: a body that declares it gets `Depends on #a, #b: they replace
+#<ticket>.`, and a ticket "blocked by" it on GitHub gets a "blocked by" link to each replacement. Then the ticket gets
+`The kitchen's manager: split into #a, #b, children of #<n>: they replace this ticket, which closes.` and closes as not
+planned, last: until then everything that waited for it still waits, and its epic always has an open child. Closed as not
+planned, it never counts as work done, in the app's epic line or in the epic's pull request's list of children. A kitchen
+stopped in the middle replays the manager's answer at its next turn, before deciding anything: the replacements already
+opened (the latest issues of a trusted author ending on `Split from #<ticket>.`), the dependencies and links already
+there and the comment already posted are found again, never made twice. A nested epic split before #4967 keeps its
+`epic/<ticket>` branch: its children are merged on it and its own pull request goes to `main`, as before.
+
+**One epic at a time, plus one `prio:0` epic** (#5020). The kitchen takes new tickets from two epics at most: one
+ordinary epic and one `prio:0` epic (the epic's own `prio:<n>`). In each group, the place goes to an epic with an open
+child that can move (taken, in pass, or free to take): first one with a child already closed (one of the tickets its
+split comment names is no longer open: it may be between two children, the last one merged and the next one only ready),
+then one whose work is under way (a child taken, in pass, or with an open pull request), so an epic already started keeps
+its place until it is closed or parked; otherwise the first by priority, then by age. An epic whose open children all wait (parked, `human`, or for a ticket outside the epic), or that
+has no open child left, holds no place and leaves it to the next one: the limit never stops the kitchen. A free child of
+another open epic is not taken, and the kitchen's log says once `#<n> is ready but waits for epic #<e>`, `<e>` being the
+epic that holds the place (or its own epic, parked, when none does). Children already cooked or in pass finish, a child
+sent back with its pull request still open is cooked again, and a ticket with no epic is not affected. The manager is
+called to split a new epic only when its group holds no place. Same state, same places: a restarted kitchen gives them to
+the same epics. The rule lives in `runtime/src/epic-places.ts`, read by `decide.ts` and by the waiting log
+(`runtime/src/waiting-log.ts`). On its side, the manager keeps a bug one ticket, even with several criteria: it splits a
+bug only if one cook cannot fix it alone, and says why (`agents/kitchen/manager.md`).
 
 A child (`Epic: #<n>` in its body) whose epic has an `epic/<n>` branch goes through the kitchen on that branch, not on
 the base: its cook starts from `origin/epic/<n>`, its pull request is opened with `--base epic/<n>`, the base merged
