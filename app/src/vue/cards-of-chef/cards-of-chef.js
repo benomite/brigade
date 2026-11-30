@@ -9,7 +9,7 @@
 import { priceSays, recommendationOf } from "../bricks.js";
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { APPROVE_SCREENS } from "../lexicon.js";
+import { OPEN_DESIGN } from "../lexicon.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../card-todo.ts").CardOfTodo} CardOfTodo */
@@ -106,9 +106,9 @@ export function setTheCard(doc, { carte: card, total, brouillon: draft, enRoute:
   body.append(created(doc, "span", "numero-de-carte", `#${card.ticket} · ${card.projet}`));
   if (todo.question !== null && todo.resume !== undefined) body.append(created(doc, "p", "mot-des-cartes", todo.resume));
   body.append(created(doc, "h1", undefined, todo.question ?? todo.resume ?? ""));
-  // A design review has no choice and no field: one button opens its full-screen view.
-  if (todo.design === "review" && review !== undefined) {
-    body.append(button(doc, APPROVE_SCREENS, review, { sorte: "recommande", grand: true }));
+  // A design request has no choice and no field: one button opens its full-screen view.
+  if (todo.design !== undefined && review !== undefined) {
+    body.append(button(doc, OPEN_DESIGN[todo.design], review, { sorte: "recommande", grand: true }));
     return [header(doc, total, back), body];
   }
   // La réponse recommandée, et pourquoi quand la carte le dit ; aucune quand le manager n'en recommande pas (ticket 3434).

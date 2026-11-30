@@ -23,7 +23,7 @@ import { buttonAction, priceSays, recommendationOf, hover } from "./bricks.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
 import { cardOfAnswer } from "./components/card-wait/card-wait.js";
 import { lineError } from "./components/line-error/line-error.js";
-import { APPROVE_SCREENS } from "./lexicon.js";
+import { OPEN_DESIGN } from "./lexicon.js";
 import { rowOfSecond } from "./todo-card/ask-at-second.js";
 import { blockOfAction, actionOfTheQuestion } from "./todo-card/action.js";
 
@@ -241,7 +241,7 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
     root.append(...head, reminder, or, ...onGithub, ...remains);
   } else if (readOnly) root.append(...head, ...onGithub, ...remains);
   // A design review has no choice and no field: one button opens its screen.
-  else if (card.design === "review" && actions.revue !== undefined) root.append(...head, buttonOfTheFamily(doc, APPROVE_SCREENS, actions.revue, { sorte: "recommande" }), ...onGithub, ...remains);
+  else if (card.design !== undefined && actions.revue !== undefined) root.append(...head, buttonOfTheFamily(doc, OPEN_DESIGN[card.design], actions.revue, { sorte: "recommande" }), ...onGithub, ...remains);
   else root.append(...head, choice, openTheField, sentence, ...onGithub, ...remains);
   if (inRoute) {
     const sending = created(doc, "span", IN_ROUTE);

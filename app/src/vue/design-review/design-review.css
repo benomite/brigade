@@ -35,3 +35,5 @@
 .revue-du-design[data-telephone="true"] .revue-scene { min-height: 320px; }
 .revue-du-design[data-telephone="true"] .revue-pages { justify-content: space-between; }
 .revue-du-design[data-telephone="true"] p { font-size: var(--taille-intertitre); }
+.revue-du-design[data-esquisses="true"] .revue-corps { grid-template-columns: 1fr; }
+.revue-volet figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pas-1); }

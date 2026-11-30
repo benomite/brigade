@@ -2081,7 +2081,7 @@ function setTheRail(project) {
   // boutons, numéro qui ouvre sa carte). Un projet en lecture seule : ses cartes se lisent, aucun bouton ne les tranche d'ici.
   const todo = setTheTodo(document, {
     cartes: whatAwaitingYou(columns),
-    ouvrir: (cardItem) => (cardItem.todo?.design === "review" ? void openDesign(project, cardItem.ticket, document.activeElement) : openCard(project, cardItem, setEntries.get(cardItem) ?? rail)),
+    ouvrir: (cardItem) => (cardItem.todo?.design !== undefined ? void openDesign(project, cardItem.ticket, document.activeElement) : openCard(project, cardItem, setEntries.get(cardItem) ?? rail)),
     ...(readOnlyOf(project) === undefined ? { gestes: { etat: (ticket, todo) => stateOfTheCard(project, ticket, todo), jouer: (ticket, kind, answer) => ACTIONS_OF_TODO[kind](project, ticket, answer) } } : {}),
     deplie: { get ouvert() { return unfoldsOf(project.nom).has("todo"); }, set ouvert(yes) { void (yes ? unfoldsOf(project.nom).add("todo") : unfoldsOf(project.nom).delete("todo")); } },
     ...(foldsOfTodo.get(project.nom) ?? foldsOfTodo.set(project.nom, { answered: new Map(), later: new Set() }).get(project.nom)),
@@ -2551,8 +2551,8 @@ const highlightOf = (name) => {
 async function openDesign(project, ticket, opener) {
   const read = () => brigade.readDesign(project.nom, ticket).catch((error) => ({ refused: sentenceOfRefusal(error) }));
   const seen = await read();
-  if ("refused" in seen || seen.kind !== "review") {
-    notWritten = `the design review was not opened: ${"refused" in seen ? seen.refused : "it shows no sketches yet"}`;
+  if ("refused" in seen) {
+    notWritten = `the design review was not opened: ${seen.refused}`;
     return show();
   }
   const close = () => {
@@ -2573,9 +2573,9 @@ async function openDesign(project, ticket, opener) {
     },
     retry: async () => {
       const again = await read();
-      if (!("refused" in again) && again.kind === "review") return view.update(again);
+      if (!("refused" in again)) return view.update(again);
       close();
-      notWritten = `the design review was not opened: ${"refused" in again ? again.refused : "it shows no sketches yet"}`;
+      notWritten = `the design review was not opened: ${again.refused}`;
       show();
     },
     close,

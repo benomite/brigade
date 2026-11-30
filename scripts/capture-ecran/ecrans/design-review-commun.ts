@@ -69,14 +69,14 @@ export const seen = (screens: DesignSeen extends infer S ? (S extends { kind: "r
   screens,
 });
 
-const FACTS: Facts = {
+const factsOf = (design: "review" | "sketches"): Facts => ({
   etat: "ouverte",
   lu: "2026-10-13T10:04:11.000Z",
   compteurs: { rail: 0, auTravail: 0, aLaPass: 0, attend: 1, livres24h: 0 },
   kitchenBoard: { columns: [] },
-  attend: [{ ticket: 41, titre: "Saved cards", url: URL_OF_THE_TICKET, chef: { sorte: "parked:chef", texte: "Review the design of PR #7\nProtected files: app/src/colors.ts", design: "review" } }],
-};
-const RENDU: Rendu = { facts: FACTS, status: ["project    parade", "kitchen    open", "", "rail       none", ""].join("\n"), station: "" };
+  attend: [{ ticket: 41, titre: "Saved cards", url: URL_OF_THE_TICKET, chef: { sorte: "parked:chef", texte: design === "review" ? "Review the design of PR #7\nProtected files: app/src/colors.ts" : "Choose a direction for the saved cards", design } }],
+});
+const renduOf = (design: "review" | "sketches"): Rendu => ({ facts: factsOf(design), status: ["project    parade", "kitchen    open", "", "rail       none", ""].join("\n"), station: "" });
 
 // The desktop start (parade open) or the phone's, with what `readDesign` and `answerDesign` give.
 export function donnees(design: unknown, phone = false, answer: unknown = { sent: true }): () => Donnees {
@@ -87,6 +87,6 @@ export function donnees(design: unknown, phone = false, answer: unknown = { sent
       readDesign: design,
       answerDesign: answer,
     },
-    envois: cuisine({ parade: RENDU }),
+    envois: cuisine({ parade: renduOf((design as { kind?: string })?.kind === "sketches" ? "sketches" : "review") }),
   });
 }

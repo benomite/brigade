@@ -1,6 +1,7 @@
 // @ts-check
 // The design review screen (spec 8.5): the chef sees each changed screen before and after, then approves them or sends
-// them back with a comment. Full screen over the app; on a phone, one image at a time. It decides nothing by itself:
+// them back with a comment. The same view shows sketches (spec 8.6): the chef chooses one, or asks for others. Full screen
+// over the app; on a phone, one image at a time. It decides nothing by itself:
 // `send` posts the one answer, `retry` reads the request again, `close` leaves with nothing sent.
 // Names, notes, reasons and the request's text are set as text, never as HTML. Built once, then only redrawn by
 // attributes: an element that holds the keyboard is never replaced. This module does not touch `document`: it receives
@@ -13,12 +14,17 @@ import { CANCEL, READING, RETRY } from "../lexicon.js";
 /** @typedef {{ createElement(tag: string): any }} Fabrique */
 /** @typedef {Extract<import("../../design-review/read-review.ts").DesignSeen, { kind: "review" }>} Review */
 /** @typedef {import("../../../../runtime/src/design/review-file.ts").DesignAnswer} DesignAnswer */
+/** @typedef {Extract<import("../../design-review/read-review.ts").DesignSeen, { kind: "sketches" }>} Sketches */
 /** @typedef {import("../../design-review/answer-design.ts").DesignSent} DesignSent */
 
 export const APPROVE = "Approve and merge";
 export const SEND_BACK = "Send back";
 export const ASK_FOR_A_CHANGE = "Ask for a change";
 export const BACK_TO_THE_PROJECT = "Back to the project";
+export const ASK_FOR_OTHERS = "Ask for other sketches";
+export const CHOOSE_A_SKETCH = "Choose a sketch";
+const SKETCHES_ARE = "These are sketches. Nothing is coded until you choose.";
+const RECOMMENDED = "Recommended";
 const BADGES = { changed: "Changed", new: "New screen", removed: "Removed" };
 const ONLY = { new: "New screen: there is no earlier image.", removed: "Removed screen: there is no new image." };
 const ROLES = { before: "Before", after: "After" };
@@ -40,11 +46,14 @@ const screens = (n) => `${n} ${n === 1 ? "screen" : "screens"}`;
 
 /**
  * @param {Fabrique} doc
- * @param {{ project: { name: string; accent: string }; seen: Review; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; close: () => void }} input
+ * @param {{ project: { name: string; accent: string }; seen: Review | Sketches; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; close: () => void }} input
  * @returns {any} the screen; `update(seen)` shows a newer version of the same request and keeps the comment
  */
 export function designReview(doc, { project, seen: first, phone, send, retry, close }) {
   let seen = first;
+  const sketch = first.kind === "sketches";
+  /** @type {"A" | "B" | "C" | null} */
+  let picked = null;
   let at = 0;
   let mode = phone ? "before" : "side";
   let zoom = { k: 1, x: 0, y: 0 };
@@ -56,7 +65,7 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   let last = null;
   /** @type {DesignAnswer["decision"] | null} */
   let done = null;
-  /** @type {{ index: number, role: string, pane: any, state: string }[]} */
+  /** @type {{ index: number, role: string, pane: any, state: string, letter?: string, pick?: any }[]} */
   let panes = [];
   /** @type {any[]} */
   let rows = [];
@@ -70,6 +79,7 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   };
   /** @param {string} text @param {() => void} action @param {"recommande" | "secondaire" | "discret"} [sorte] */
   const key = (text, action, sorte = "secondaire") => button(doc, text, action, { sorte, grand: phone });
+  const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
 
   const root = el("section", "revue-du-design");
   root.role = "dialog";
@@ -77,6 +87,7 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   root.setAttribute("aria-modal", "true");
   root.tabIndex = -1;
   root.dataset.telephone = String(phone);
+  root.dataset.esquisses = String(sketch);
   if (project.accent !== "") root.style.setProperty("--accent", project.accent);
 
   const head = el("header", "revue-tete");
@@ -87,6 +98,7 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   const pr = el("span", "revue-pr");
   const askedHead = el("h2", undefined, "What was asked");
   const asked = el("p", "revue-demande");
+  askedHead.hidden = asked.hidden = sketch;
 
   const list = el("nav", "revue-ecrans");
   list.ariaLabel = "Screens";
@@ -110,6 +122,7 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   pager.append(key("Previous", () => go(at - 1)), count, key("Next", () => go(at + 1)));
   const line = el("div", "revue-ligne");
   line.append(screenName, badge);
+  line.hidden = note.hidden = tabs.hidden = sketch;
   shell.append(line, note, why, tabs, stage, tools, pager);
   const body = el("div", "revue-corps");
   body.append(list, shell);
@@ -118,17 +131,17 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   const field = el("textarea", "revue-champ");
   field.rows = phone ? 6 : 3;
   field.ariaLabel = "Your comment for the kitchen";
-  field.placeholder = "What should change? Needed to send back.";
+  field.placeholder = sketch ? "A comment for the kitchen. Needed to ask for other sketches." : "What should change? Needed to send back.";
   const consent = el("p", "revue-accord");
   const status = el("div", "revue-etat");
-  const sendBack = key(SEND_BACK, () => void submit("send-back"));
-  const approve = key(APPROVE, () => void submit("approve"), "recommande");
-  const ask = key(ASK_FOR_A_CHANGE, () => ((asking = true), draw(), field.focus()));
+  const sendBack = sketch ? key(ASK_FOR_OTHERS, () => void submit("others")) : key(SEND_BACK, () => void submit("send-back"));
+  const approve = sketch ? key(CHOOSE_A_SKETCH, () => void submit("choose"), "recommande") : key(APPROVE, () => void submit("approve"), "recommande");
+  const ask = key(sketch ? "Add a comment" : ASK_FOR_A_CHANGE, () => ((asking = true), draw(), field.focus()));
   const foot = el("footer", "revue-pied");
   const asker = el("div", "revue-demande-plein");
-  const askerHead = el("h2", undefined, ASK_FOR_A_CHANGE);
+  const askerHead = el("h2", undefined, sketch ? "Your comment" : ASK_FOR_A_CHANGE);
   const askerKeys = el("div", "revue-gestes");
-  askerKeys.append(sendBack, key(CANCEL, () => ((asking = false), draw()), "discret"));
+  askerKeys.append(sendBack, key(sketch ? "Done" : CANCEL, () => ((asking = false), draw()), "discret"));
   asker.append(askerHead, field, askerKeys);
   const keys = el("div", "revue-gestes");
   keys.append(...(phone ? [ask, approve] : [sendBack, approve]));
@@ -144,6 +157,13 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   if (phone) root.append(asker);
 
   function fill() {
+    if (seen.kind === "sketches") {
+      title.textContent = seen.question;
+      pr.textContent = SKETCHES_ARE;
+      pr.title = seen.issueUrl;
+      reasons.hidden = consent.hidden = true;
+      return;
+    }
     title.textContent = seen.title;
     pr.textContent = `PR #${seen.request.pr}`;
     pr.title = seen.prUrl;
@@ -153,47 +173,63 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   }
 
   // One pane per image, all kept in the stage: the redraw only shows the ones of the screen and the view.
+  /** @param {number} index @param {string} role @param {import("../../design-review/read-review.ts").Picture} picture @param {string} alt @param {any} caption @param {string} [letter] */
+  function addPane(index, role, picture, alt, caption, letter) {
+    const pane = el("figure", "revue-volet");
+    const box = el("div", "revue-image");
+    const one = { index, role, pane, state: "loading", letter, pick: undefined };
+    /** @param {string} why */
+    const fail = (why) => {
+      one.state = "failed";
+      if (letter !== undefined && picked === letter) picked = null;
+      box.replaceChildren(lineError(doc, IMAGE_FAILED, why), key(RETRY, () => retry()));
+      draw();
+    };
+    box.append(el("span", "revue-attente", READING));
+    if ("error" in picture) fail(picture.error);
+    else {
+      const img = el("img");
+      img.alt = alt;
+      img.draggable = false;
+      img.addEventListener("load", () => {
+        one.state = "ready";
+        box.dataset.etat = "ready";
+        draw();
+      });
+      img.addEventListener("error", () => fail("The image data is not a picture."));
+      img.src = picture.data;
+      box.append(img);
+    }
+    pane.append(caption, box);
+    panes.push(one);
+    stage.append(pane);
+    return one;
+  }
+
   function build() {
     panes = [];
-    rows = seen.screens.map((screen, index) => {
-      const row = el("button", "revue-ecran");
-      row.type = "button";
-      if (phone) row.dataset.taille = "grand";
-      row.append(el("span", undefined, screen.name), el("span", "revue-badge", BADGES[kindOf(screen)]));
-      row.addEventListener("click", () => go(index));
-      for (const role of /** @type {const} */ (["before", "after"])) {
-        const picture = screen[role];
-        if (picture === null) continue;
-        const pane = el("figure", "revue-volet");
-        const box = el("div", "revue-image");
-        const one = { index, role, pane, state: "loading" };
-        /** @param {string} why */
-        const fail = (why) => {
-          one.state = "failed";
-          box.replaceChildren(lineError(doc, IMAGE_FAILED, why), key(RETRY, () => retry()));
-          draw();
-        };
-        box.append(el("span", "revue-attente", READING));
-        if ("error" in picture) fail(picture.error);
-        else {
-          const img = el("img");
-          img.alt = `${screen.name}, ${ROLES[role].toLowerCase()}`;
-          img.draggable = false;
-          img.addEventListener("load", () => {
-            one.state = "ready";
-            box.dataset.etat = "ready";
-            draw();
-          });
-          img.addEventListener("error", () => fail("The image data is not a picture."));
-          img.src = picture.data;
-          box.append(img);
+    stage.replaceChildren();
+    if (seen.kind === "sketches") {
+      rows = [];
+      seen.sketches.forEach(({ letter, name, reason, recommended, image }, index) => {
+        const caption = el("figcaption");
+        const pick = key(`${letter}. ${name}`, () => ((picked = letter), draw()));
+        caption.append(pick, el("p", undefined, reason), ...(recommended ? [el("span", "revue-badge", RECOMMENDED)] : []));
+        addPane(index, "image", image, `${letter}, ${name}`, caption, letter).pick = pick;
+      });
+    } else
+      rows = seen.screens.map((screen, index) => {
+        const row = el("button", "revue-ecran");
+        row.type = "button";
+        if (phone) row.dataset.taille = "grand";
+        row.append(el("span", undefined, screen.name), el("span", "revue-badge", BADGES[kindOf(screen)]));
+        row.addEventListener("click", () => go(index));
+        for (const role of /** @type {const} */ (["before", "after"])) {
+          const picture = screen[role];
+          if (picture !== null) addPane(index, role, picture, `${screen.name}, ${ROLES[role].toLowerCase()}`, el("figcaption", undefined, ROLES[role]));
         }
-        pane.append(el("figcaption", undefined, ROLES[role]), box);
-        panes.push(one);
-        stage.append(pane);
-      }
-      return row;
-    });
+        return row;
+      });
     list.replaceChildren(...rows);
   }
 
@@ -201,17 +237,18 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   const locked = () => sending || (notice !== null && notice.kind !== "changed");
 
   function draw() {
-    const screen = seen.screens[at];
-    if (screen === undefined) return;
-    const kind = kindOf(screen);
+    const screen = seen.kind === "review" ? seen.screens[at] : undefined;
+    if (pages()[at] === undefined) return;
+    const kind = screen === undefined ? "changed" : kindOf(screen);
     const pair = kind === "changed";
-    screenName.textContent = screen.name;
+    screenName.textContent = screen?.name ?? "";
     badge.textContent = BADGES[kind];
-    note.textContent = screen.note;
+    note.textContent = screen?.note ?? "";
     why.textContent = pair ? "" : ONLY[kind];
     why.hidden = pair;
-    count.textContent = `${at + 1} of ${seen.screens.length}`;
-    tools.hidden = list.hidden = phone;
+    count.textContent = `${at + 1} of ${pages().length}`;
+    tools.hidden = phone;
+    list.hidden = phone || sketch;
     pager.hidden = !phone;
     rows.forEach((row, index) => (row.ariaCurrent = index === at ? "true" : "false"));
     for (const tab of tabKeys) {
@@ -219,14 +256,19 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
       tab.ariaPressed = String(tab.dataset.mode === mode);
     }
     for (const one of panes) {
-      one.pane.hidden = one.index !== at || (pair && mode !== "side" && mode !== one.role);
+      one.pane.hidden = sketch ? phone && one.index !== at : one.index !== at || (pair && mode !== "side" && mode !== one.role);
+      if (one.pick !== undefined) {
+        one.pick.ariaPressed = String(one.letter === picked);
+        one.pick.disabled = locked() || one.state === "failed";
+      }
       one.pane.dataset.etat = one.state;
     }
     for (const [name, value] of [["zoom", String(zoom.k)], ["pan-x", `${zoom.x}px`], ["pan-y", `${zoom.y}px`]]) stage.style.setProperty(`--${name}`, String(value));
     const noText = field.value.trim() === "";
     field.disabled = locked();
     sendBack.disabled = locked() || noText;
-    approve.disabled = locked() || !ready();
+    approve.disabled = locked() || !(sketch ? panes.some(({ letter, state }) => letter === picked && state === "ready") : ready());
+    if (sketch) approve.textContent = picked === null ? CHOOSE_A_SKETCH : `Choose ${picked}`;
     ask.disabled = locked();
     asker.hidden = !asking;
     body.hidden = foot.hidden = done !== null;
@@ -236,7 +278,7 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
 
   /** @param {number} index */
   function go(index) {
-    if (index < 0 || index >= seen.screens.length) return;
+    if (index < 0 || index >= pages().length) return;
     at = index;
     zoom = { k: 1, x: 0, y: 0 };
     draw();
@@ -259,16 +301,21 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
     const again = key(notice.kind === "unknown" ? "Check and try again" : RETRY, () => void submit(last), "recommande");
     status.append(again);
     if (notice.kind === "notSent") {
-      status.append(key("Change my answer", () => ((notice = null), (asking = phone && last?.decision === "send-back"), say(), draw()), "discret"));
+      status.append(key("Change my answer", () => ((notice = null), (asking = phone && (last?.decision === "send-back" || last?.decision === "others")), say(), draw()), "discret"));
     }
     again.focus();
   }
 
-  /** @param {"approve" | "send-back" | DesignAnswer | null} what */
+  /** @param {"approve" | "send-back" | "choose" | "others" | DesignAnswer | null} what */
   async function submit(what) {
-    if (sending || what === null) return;
-    const { pr, images, change } = seen.request;
-    const answer = typeof what === "object" ? what : { decision: what, pr, images, change, text: field.value.trim() };
+    const text = field.value.trim();
+    if (sending || what === null || (what === "choose" && picked === null) || (what === "others" && text === "")) return;
+    const { images } = seen.request;
+    /** @type {DesignAnswer} */
+    const answer =
+      typeof what === "object" ? what
+      : seen.kind === "sketches" ? (what === "others" ? { decision: "others", images, text } : { decision: "choose", choice: /** @type {"A" | "B" | "C"} */ (picked), images, text })
+      : { decision: /** @type {"approve" | "send-back"} */ (what), pr: seen.request.pr, images, change: seen.request.change, text };
     last = answer;
     sending = true;
     notice = null;
@@ -285,8 +332,11 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
     sending = false;
     if ("sent" in sent) {
       done = answer.decision;
-      resultTitle.textContent = answer.decision === "approve" ? `${screens(seen.screens.length)} approved` : "Sent back to the kitchen";
-      resultText.textContent = answer.decision === "approve" ? `The kitchen merges ${seen.title} once its tests are green.` : "A cook gets your comment. The new screens will come back to you.";
+      [resultTitle.textContent, resultText.textContent] =
+        answer.decision === "choose" ? [`You chose ${answer.choice}`, "The kitchen builds it. You will see the finished screens before they are merged."]
+        : answer.decision === "others" ? ["New sketches requested", "A cook gets your comment and draws new sketches. Nothing is coded."]
+        : answer.decision === "approve" ? [`${screens(pages().length)} approved`, `The kitchen merges ${seen.kind === "review" ? seen.title : ""} once its tests are green.`]
+        : ["Sent back to the kitchen", "A cook gets your comment. The new screens will come back to you."];
     } else if ("changed" in sent) {
       notice = { kind: "changed", reason: "" };
       retry();
@@ -334,9 +384,10 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
     zoomBy(event.deltaY < 0 ? 1.2 : 1 / 1.2);
   });
 
-  root.update = (/** @type {Review} */ next) => {
+  root.update = (/** @type {Review | Sketches} */ next) => {
     seen = next;
-    at = Math.min(at, seen.screens.length - 1);
+    picked = null;
+    at = Math.min(at, pages().length - 1);
     fill();
     build();
     draw();
