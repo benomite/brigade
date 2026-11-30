@@ -17,7 +17,7 @@ import { masqueDesSecrets } from "../masque.ts";
 import { goneEntries, removeGoneEntriesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
-import { lostWork, worktreeRepair } from "../worktree-repair.ts";
+import { lostWork, resetToPublished, worktreeRepair } from "../worktree-repair.ts";
 import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { inspectWorktree, parkUnreadable } from "../unreadable-worktree.ts";
@@ -123,7 +123,7 @@ export function openKitchen(options: KitchenOptions) {
     // Only the entry of a closed ticket whose folder is gone leaves; this ticket's own gone entry goes in `repairs.ensure`, just before its worktree is recreated (#4999).
     if (!existsSync(wt)) await dropClosedEntries(closedOnGitHub, (ticket) => ticket === issue);
     if ((await repairs.ensure(issue, wt, branch, target)) === "handled") throw new Error(`its worktree is broken and both branches moved: parked for the supervisor`);
-    if (forReview) await git(wt, ["reset", "--hard", "--quiet", `origin/${branch}`]);
+    if (forReview) await resetToPublished(git, wt, branch);
     else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(() => "");
     return wt;
   }

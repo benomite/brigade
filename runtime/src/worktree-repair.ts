@@ -45,6 +45,18 @@ export async function lostWork(git: Git, clone: string, wt: string, branch: stri
   return !(await ownCheckout(git, wt)) && (await unpublished(git, clone, branch, target)) !== "";
 }
 
+// A review sees exactly the published delivery, but a local commit not yet published is never dropped by the reset (#5053):
+// it is published when it follows the published branch, and the ticket parks (an error) when both branches moved.
+export async function resetToPublished(git: Git, wt: string, branch: string): Promise<void> {
+  const remote = `origin/${branch}`;
+  const extra = (await git(wt, ["rev-list", "--count", `${remote}..HEAD`])).trim();
+  if (extra !== "0") {
+    if (!(await isAncestor(git, wt, remote, "HEAD"))) throw new Error(`its local branch holds commits not published and ${branch} moved: parked for the supervisor`);
+    await git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
+  }
+  await git(wt, ["reset", "--hard", "--quiet", remote]);
+}
+
 export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: Context) {
   mkdirSync(dir, { recursive: true });
   const file = (issue: number) => join(dir, `${issue}.json`);
