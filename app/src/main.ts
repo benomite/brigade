@@ -405,7 +405,7 @@ function tint(): void {
 // Les projets tels que l'app les montre, et les lit : ceux du fichier. Un projet qu'une station sert ailleurs que
 // sur cet ordinateur est lu du tableau de sa cuisine sur GitHub.
 const projects = () => tracking.configuration().projets;
-const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation) ?? null : null));
+const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation) ?? null : null), () => stationLocale?.arretee() ?? null);
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
 const knownOne = (name: unknown) => projects().find((candidate) => candidate.nom === name);
 // Le même, tel que le fichier le déclare.
@@ -503,6 +503,8 @@ ipcMain.handle("colorer", (_, name: unknown, role: unknown, color: unknown) => {
 });
 // L'état de la cuisine dans la barre des menus (menu-bar.ts) : allumé ou éteint, écrit dans le fichier des projets —
 // il revient par `surConfiguration`, et l'icône se pose ou se retire. Rend la raison, si rien n'a été écrit.
+// « Start it again » : un seul essai de plus pour la station de cet ordinateur. Rend la raison, s'il rate.
+ipcMain.handle("relancerLaStation", () => stationLocale?.relancer());
 ipcMain.handle("changerBarreDeMenus", (_, active: unknown) => tracking.changerBarreDeMenus(active));
 // Le sigle d'un projet, celui de sa case dans la barre (acronym.ts) : la vue nomme le projet et le sigle que le
 // chef a écrit — `null`, il le rend à celui que l'app tire de son nom. Écrit, il arrive par `surConfiguration`.
