@@ -184,6 +184,8 @@ const lookAtTheHost = (pid: number) => lookAtTheProcess(pid) ?? assert.fail(`pro
 // Après le remplacement : l'hôte et la cuisine tournent depuis l'app installée, à sa version, sur des chemins qui existent.
 async function assertRunsFrom(c: ReturnType<typeof oneComputer>, b: { app: string; version: string }, old: number) {
   await jusqua(() => holdingOfTheStation(c.root) !== undefined && holdingOfTheStation(c.root) !== old, 60_000);
+  // Le nouvel hôte tient la station avant d'avoir écrit sa version et sa cuisine : on attend les deux.
+  await jusqua(() => readStateOfBackground(c.root)?.version === b.version && existsSync(join(c.root, "en-service")) && (JSON.parse(readFileSync(join(c.root, "en-service"), "utf8")) as { version?: string }).version === b.version, 60_000);
   const host = holdingOfTheStation(c.root) ?? assert.fail("no host");
   assert.notEqual(host, old);
   assert.ok(!alive(old), "the old host is gone");
@@ -698,7 +700,8 @@ const killTheKitchen = (c: ReturnType<typeof oneComputer>) => process.kill((JSON
 const runUnmanaged = async (c: ReturnType<typeof oneComputer>, b: { host: string; embedded: string }, extra: Record<string, string> = {}) => {
   const log = openSync(join(c.root, "fond.log"), "a");
   spawn(process.execPath, [b.host, c.root, b.embedded], { detached: true, stdio: ["ignore", log, log], cwd: join(c.machine, "cwd"), env: { ...process.env, ...CACHE_OF_COMPILATION, HOME: c.home, PATH: `${join(c.machine, "bin")}:${process.env.PATH}`, BRIGADE_HOTE_RELANCE_MS: "300", ...extra } }).unref();
-  await jusqua(() => holdingOfTheStation(c.root) !== undefined && existsSync(join(c.root, "en-service")), 20_000);
+  // `fond.json` doit porter la version : sans elle l'hôte est jugé périmé (version inconnue) et l'app le remplace au lieu de l'adopter.
+  await jusqua(() => holdingOfTheStation(c.root) !== undefined && existsSync(join(c.root, "en-service")) && typeof readStateOfBackground(c.root)?.version === "string", 20_000);
   return holdingOfTheStation(c.root) ?? assert.fail("no host");
 };
 const writePlist = (c: ReturnType<typeof oneComputer>, b: { host: string; embedded: string }, node = process.execPath) => {
