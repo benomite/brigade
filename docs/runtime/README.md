@@ -26,11 +26,13 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/projects.ts` | The projects file |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone) |
 
-`runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen.test.ts` counts them): a safeguard A pull request that changes a file a size test counts (`// gates: compte <path>` in its header) plays it on the result of merging it into its base: the `taille` job of `tests.yml` runs `.claude/brigade/taille-de-la-fusion.sh` (#4952).
+`runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen.test.ts` counts them): a safeguard
 the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac-a-sable/kitchen-sandbox.ts`,
 `porte-journal.ts`), and the kitchen only calls it.
 
 The code the kitchen reaches stays under 10,000 lines: `runtime/test/kitchen/taille-du-code-atteint.test.ts` follows the imports from each entry point of the table below (and `kitchen/main.ts`), sums the lines of the files it reaches, and fails above the limit, printing the total and the biggest files.
+
+A pull request that changes a file a size test counts (`// gates: compte <path>` in its header) plays it on the result of merging it into its base: the `taille` job of `tests.yml` runs `.claude/brigade/taille-de-la-fusion.sh` (#4952).
 
 The rest of `runtime/src` is only what the kitchen imports, directly or not, and the programs the kitchen, the package's systemd units and `installer-station.sh` launch beside it. `runtime/test/kitchen/fermeture-des-imports.test.ts` fails when a
 file of `runtime/src` is not reached from `kitchen/main.ts`, an `ExecStart` of `runtime/paquet/systemd/` or the installer's Max connection (by an import, a `new URL("./x.ts", import.meta.url)` or a quoted sibling name):
