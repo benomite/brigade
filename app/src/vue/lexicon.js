@@ -39,3 +39,7 @@ export const READING = "Reading…";
 
 /** Ouvrir la revue des écrans d'une livraison, sur sa carte (design-review/). */
 export const APPROVE_SCREENS = "Approve screens";
+/** Ouvrir les esquisses d'une demande, sur sa carte. */
+export const CHOOSE_A_DIRECTION = "Choose a direction";
+/** Le bouton de la carte d'une demande de design, selon ce qu'elle montre. */
+export const OPEN_DESIGN = { review: APPROVE_SCREENS, sketches: CHOOSE_A_DIRECTION };

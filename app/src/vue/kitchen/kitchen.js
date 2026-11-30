@@ -6,7 +6,7 @@ import { answerSaid, seenOfTheCard } from "../card-todo.js";
 import { button } from "../components/button/button.js";
 import { parkedTodo } from "../parked/parked-todo.js";
 import { CHEF, chefRecords } from "../parked/records.js";
-import { APPROVE_SCREENS } from "../lexicon.js";
+import { OPEN_DESIGN } from "../lexicon.js";
 import { isRed } from "../todo/todo.js";
 
 /** @typedef {import("../../facts.ts").Card} Card */
@@ -60,7 +60,7 @@ export function actionsOfTodo(card, actions) {
   if (todo === undefined) return [];
   if (!["repos", "refus"].includes(seenOfTheCard(todo, actions.etat(card.ticket, todo)).vu)) return [];
   // A design review has no choice: its button opens the full-screen view.
-  if (todo.design === "review") return [{ texte: APPROVE_SCREENS, recommande: true, sorte: "repondre", ouvre: true }];
+  if (todo.design !== undefined) return [{ texte: OPEN_DESIGN[todo.design], recommande: true, sorte: "repondre", ouvre: true }];
   // Une carte qui ne se répond qu'en mots (`parked:chef`) : son bouton ouvre sa carte, où le chef écrit sa réponse.
   if (todo.choix.length === 0 && todo.repondre !== undefined) return [{ texte: todo.repondre, recommande: true, sorte: "repondre", ouvre: true }];
   const recommended = recommendationOf(todo)?.rang;

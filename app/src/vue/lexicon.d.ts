@@ -13,3 +13,5 @@ export declare const NOT_STILL: (chose: string) => string;
 export declare const READ_OF: (what: string) => string;
 export declare const READING: string;
 export declare const APPROVE_SCREENS: string;
+export declare const CHOOSE_A_DIRECTION: string;
+export declare const OPEN_DESIGN: { review: string; sketches: string };
