@@ -35,6 +35,9 @@ For people who run a station on a server.
 - [One station, being built](superpowers/specs/2026-11-27-one-station-design.md) — the design of epic #4245: one
   archive and one `install.sh` for Mac and Linux, a dedicated `brigade` account and the network gate on every
   station, the `brigade` operator command, the app without a kitchen.
+- [App design and design review](superpowers/specs/2026-11-29-app-design-and-review-design.md) — one source of
+  truth for the app's design, new screens, and the chef's design review; its
+  [plan](superpowers/plans/2026-11-29-app-design-and-review.md) lists the steps.
 
 ## Add a project and cook its first ticket
 
