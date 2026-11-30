@@ -288,7 +288,8 @@ export function openKitchen(options: KitchenOptions) {
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
     await keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log });
     await openFinishedEpics(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, log });
-    const { running } = listRuns(runs);
+    // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
+    const running = Object.values(listRuns(runs)).flat();
     const actions = decide(state.issues, state.prs, {
       places: options.places(),
       passPlaces: options.passPlaces ?? 2,

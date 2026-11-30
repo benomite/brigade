@@ -277,6 +277,28 @@ test("a ticket the manager gives no usable gesture is parked for the chef, not h
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 parked for the chef — the manager gave no usable gesture"]);
 });
 
+test("a manager that ends while the turn reads GitHub is not called again over it: its answer is read at the next turn (#4967, 6)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kitchen-"));
+  // The manager answers only once told to: the turn after its launch sees it running, then lets it end while it reads GitHub.
+  const go = join(root, "go").replaceAll("\\", "/");
+  const agent = join(root, "agent.sh");
+  writeFileSync(agent, `#!/bin/sh\ncat >/dev/null\nwhile [ ! -e '${go}' ]; do sleep 0.01; done\necho '{"type":"result","result":"none"}'\n`, { mode: 0o755 });
+  const fake = fakeGh();
+  const issue = fake.add("Something vague", []);
+  const run = join(root, "state", "runs", "manager");
+  const gh: Gh = async (args, input) => {
+    if (args[1] === "graphql" && existsSync(join(run, "meta.json")) && !existsSync(join(run, "end.json"))) {
+      writeFileSync(go, "");
+      for (let i = 0; i < 500 && !existsSync(join(run, "end.json")); i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    return fake.gh(args, input);
+  };
+  const lines: string[] = [];
+  const kitchen = openKitchen({ repo: "o/r", base: "main", clone: root, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(process.env), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env: process.env, secrets: {} }), places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  await until(() => fake.issues.get(issue)?.labels.includes("parked:chef") === true || lines.filter((line) => line.startsWith("manager called")).length > 1, kitchen.turn, 20);
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 parked for the chef — the manager gave no usable gesture"]);
+});
+
 // The fingerprint of a branch's own diff on `files`, computed apart from the kitchen: `git patch-id --verbatim`.
 const changeOn = (clone: string, branch: string, files: string[]) => {
   sh(clone, "fetch", "-q", "origin");
