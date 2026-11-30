@@ -11,7 +11,7 @@ import { holdingOfTheStation } from "../../src/workstation/station.ts";
 import { HOST, launchTheBackground, readStateOfBackground } from "../../src/station-background/background.ts";
 import { holdTheStationOfBackground } from "../../src/station-background/attached.ts";
 import { LABEL, type System } from "../../src/station-background/registration.ts";
-import { FAILURE, LOCK, holderOf, judgeTheHost, lineOfTheOlderKitchen, readTheFailure, lookAtTheProcess, openTheStation, replaceTheOldHost, underTheLock } from "../../src/station-background/replacement.ts";
+import { FAILURE, LOCK, adoptTheUnmanagedHost, holderOf, judgeTheHost, lineOfTheOlderKitchen, readTheFailure, lookAtTheProcess, openTheStation, replaceTheOldHost, underTheLock } from "../../src/station-background/replacement.ts";
 import { CACHE_OF_COMPILATION } from "../helpers/cache-of-compilation.ts";
 
 const LINUX: string | false = process.platform === "linux" ? false : "reads /proc";
@@ -944,4 +944,45 @@ test("when the new host does not take over, launchd's error 5 on the old kitchen
   assert.equal(c.launchd.slow.refusals.left, 0, "both refusals were met");
   assert.equal(c.launchd.agents.size, 1);
   assert.doesNotMatch(readTheFailure(c.root)?.pourquoi ?? "", /launchd refused the old kitchen/);
+});
+
+// #4975 — the rules of #4968 on Linux and Windows. A host there has no service manager: the replacement has nothing to wait for
+// (no launchd), an unmanaged host is the normal case so there is nothing to adopt, and a host whose files are gone exits
+// honestly and the app, not a manager, starts it again (the restart of a stopped kitchen is generic: restart.test.ts).
+test("on Linux, a host whose runtime is gone exits without waiting for a manager that does not exist, and the open app starts the installed host: one host, one kitchen (#4975)", { skip: LINUX }, async (t) => {
+  const c = oneComputerOfLinux(t);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4");
+  const log = openSync(join(c.root, "fond.log"), "a");
+  spawn(process.execPath, [old.host, c.root, old.embedded], { detached: true, stdio: ["ignore", log, log], cwd: join(c.machine, "cwd"), env: { ...process.env, ...CACHE_OF_COMPILATION, HOME: c.home, BRIGADE_HOTE_RELANCE_MS: "300" } }).unref();
+  await jusqua(() => holdingOfTheStation(c.root) !== undefined && existsSync(join(c.root, "en-service")) && typeof readStateOfBackground(c.root)?.version === "string", 20_000);
+  const oldPid = holdingOfTheStation(c.root) ?? assert.fail("no host");
+  rmSync(old.app, { recursive: true });
+  const installed = c.bundle("Brigade.app", "1.4.0");
+  killTheKitchen(c);
+  await jusqua(() => !alive(oldPid), 30_000);
+  assert.match(fondLog(c), /no service manager restarts it, the app starts it again from its current files/);
+  assert.doesNotMatch(fondLog(c), /launchd/);
+  assert.equal(holdingOfTheStation(c.root), undefined, "the old host gave the station back");
+  const station = holdTheStationOfBackground({ racine: c.root, inscrire: async () => ({ par: "aucune" }), lancer: c.launcher(installed), appairer: async () => ({ refus: "-" }), dire: () => {}, pasMs: 50, graceMs: 100, reessaiMs: 200, attenteMs: 20_000 });
+  t.after(() => station.fermer());
+  await assertRunsFrom(c, installed, oldPid);
+  assert.equal(processesOf(`${process.execPath} ${old.embedded}`).length, 0, "no old kitchen");
+  assert.equal(processesOf(`${process.execPath} ${installed.embedded}`).length, 1, "one kitchen");
+  assert.deepEqual(c.used, [], "no service manager is run");
+});
+
+test("on Linux and Windows, an app that opens on a running host at its own version adopts nothing: no launchctl, no stop (#4975)", { skip: LINUX }, async (t) => {
+  for (const platform of ["linux", "win32"] as const) {
+    const c = oneComputerOfLinux(t, platform);
+    const installed = c.bundle("Brigade.app", "1.4.0");
+    const pid = await c.runAsLaunched(installed);
+    await jusqua(() => readStateOfBackground(c.root)?.version === "1.4.0", 10_000);
+    const lines: string[] = [];
+    assert.equal(await adoptTheUnmanagedHost({ system: c.machine2(installed), version: "1.4.0", dire: (l) => lines.push(l) }), undefined);
+    await c.open(installed);
+    assert.equal(holdingOfTheStation(c.root), pid, `${platform}: the same host still holds the station`);
+    assert.deepEqual(c.used, [], `${platform}: no service manager is run`);
+    assert.deepEqual(lines, []);
+    process.kill(pid, "SIGKILL");
+  }
 });

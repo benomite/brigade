@@ -110,6 +110,12 @@ const leaveWhenGone = async () => {
   const what = `its ${gone === process.execPath ? "node binary" : "runtime"} ${gone} no longer exists (the app was updated)`;
   const uid = process.getuid?.() ?? 0;
   const managed = await launchdOf(runLaunchctl, uid, process.pid);
+  if (managed === "no-launchd") {
+    // Linux, Windows : aucun gestionnaire ne relance l'hôte, et il n'a rien à qui passer la main (#4975). Il s'en va sans l'attendre :
+    // l'app ouverte relance la station depuis ses fichiers d'aujourd'hui dans la minute (attached.ts), sinon l'ouverture de session ou de l'app.
+    tell(`brigade: the background station stops — ${what}; no service manager restarts it, the app starts it again from its current files`);
+    process.exit(0);
+  }
   if (managed !== "unmanaged") {
     tell(`brigade: the background station stops — ${what}; launchd restarts it from its current definition`);
     process.exit(1);
