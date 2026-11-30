@@ -1446,3 +1446,55 @@ echo '{"type":"result","result":"Done: the work is committed, and this report is
   assert.equal(ticket.labels.some((label) => label.startsWith("try:")), false, lines.join("\n"));
   assert.match(sh(clone, "log", "--format=%s", "cook/1-github"), /#1 — work/);
 });
+
+// The worktree of a cook sits inside the clone and its git entry is gone: git reads the folder as the clone itself, on `main`, with nothing ahead.
+// That is not "the cook delivered nothing" (#5002): no try is counted, and the unpublished commit is repaired and delivered.
+test("a broken worktree inside the clone, read as the clone, is repaired and delivered: its refusal counts no try (#5002)", async () => {
+  const { root, clone } = origin();
+  writeFileSync(join(clone, ".git", "info", "exclude"), ".wt\n");
+  const broken = join(root, "broken.sh");
+  writeFileSync(broken, `#!/bin/sh
+cat >/dev/null
+echo work > feature.txt; git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work"
+rm -rf "$(git rev-parse --git-dir)" .git
+echo '{"type":"result","result":"Done: the work is committed, and this report is long enough to be one"}'
+`, { mode: 0o755 });
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(clone, ".wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: broken, args: [], input, cwd, env, secrets: {} }), places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  await until(() => lines.some((line) => /in review/.test(line)), kitchen.turn);
+  const ticket = fake.issues.get(issue) as FakeIssue;
+  assert.equal(lines.some((line) => /delivered nothing|sent back/.test(line)), false, lines.join("\n"));
+  assert.equal(ticket.labels.some((label) => label.startsWith("try:")), false, lines.join("\n"));
+  assert.match(sh(clone, "log", "--format=%s", "cook/1-github"), /#1 — work/);
+});
+
+// Should the worktree still look sound when the cook ends (here: git's first answer on the folder lies once), a "delivered nothing" on a folder that is broken
+// with unpublished work on its branch is sent back with no try counted (#5002).
+test("a refusal 'the cook delivered nothing' from a broken worktree with unpublished work counts no try (#5002)", async () => {
+  const { root, clone } = origin();
+  writeFileSync(join(clone, ".git", "info", "exclude"), ".wt\n");
+  const broken = join(root, "broken.sh");
+  writeFileSync(broken, `#!/bin/sh
+cat >/dev/null
+echo work > feature.txt; git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work"
+rm -rf "$(git rev-parse --git-dir)" .git
+echo '{"type":"result","result":"Done: the work is committed, and this report is long enough to be one"}'
+`, { mode: 0o755 });
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const real = gitCli(env);
+  let lied = false;
+  const git: Git = async (cwd, args, input) => (args[0] === "rev-parse" && args[1] === "--show-toplevel" && cwd.startsWith(join(clone, ".wt")) && !lied ? ((lied = true), cwd) : real(cwd, args, input));
+  const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(clone, ".wt"), state: join(root, "state"), gh: fake.gh, git, launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: broken, args: [], input, cwd, env, secrets: {} }), places: () => 1, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  await until(() => lines.some((line) => /sent back/.test(line)), kitchen.turn);
+  const ticket = fake.issues.get(issue) as FakeIssue;
+  assert.match(lines.join("\n"), /#1 sent back — the cook delivered nothing/);
+  assert.equal(ticket.labels.some((label) => label.startsWith("try:")), false, ticket.labels.join(","));
+  assert.match(ticket.comments.join("\n"), /^Sent back to a cook: the cook delivered nothing/);
+  assert.match(sh(clone, "log", "--format=%s", "cook/1-github"), /#1 — work/);
+});

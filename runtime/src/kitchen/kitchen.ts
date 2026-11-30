@@ -16,7 +16,7 @@ import { masqueDesSecrets } from "../masque.ts";
 import { goneEntries, removeGoneEntriesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
-import { worktreeRepair } from "../worktree-repair.ts";
+import { lostWork, worktreeRepair } from "../worktree-repair.ts";
 import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { inspectWorktree, parkUnreadable } from "../unreadable-worktree.ts";
@@ -156,7 +156,7 @@ export function openKitchen(options: KitchenOptions) {
       startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket: await ticketText(gh, repo, issue.number), description: proof })));
       return log(`#${issue.number} already done, its proof is in review`);
     }
-    if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
+    if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, !(await lostWork(git, options.clone, wt, branchOf(issue.number), baseFor(issue))));
     await kept.deliver(issue, wt, baseFor(issue), mask(run.result).trim());
   }
 
