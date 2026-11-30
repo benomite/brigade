@@ -40,7 +40,7 @@ test("every push to epic/** plays the whole suite, a newer push cancels the olde
 });
 
 test("the workflow header says how to read an epic branch's result through the API (#4922)", () => {
-  const entete = lire("tests.yml").split("\nname: tests")[0];
+  const entete = lire("tests.yml").split("\nname: tests")[0] ?? assert.fail("no header");
   assert.match(entete, /commits\/<sha de tête de epic\/<n>>\/check-runs/);
   assert.match(entete, /tests runtime \(i\/16\)/);
 });
