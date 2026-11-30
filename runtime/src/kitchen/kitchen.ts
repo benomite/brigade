@@ -19,6 +19,7 @@ import { askAgain } from "../reask.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
 import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
+import { notificationFault } from "../notification-fault.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
 export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args, input) =>
@@ -174,7 +175,8 @@ export function openKitchen(options: KitchenOptions) {
     const epic = issue.labels.includes(LABELS.epic);
     const toCook = (reason: string, counts: boolean) => (epic ? epicChildOfAction(act, issue, reason, log) : sendBack(issue, reason, counts));
     if (epic && pr !== undefined) await userChangesInBody(gh, repo, pr.number, inert(run.result)).catch((error: Error) => log(`#${issue.number} user changes not added to PR #${pr.number} — ${error.message}`));
-    if (verdict === null || !verdict.merge) return toCook(`${REFUSED}${verdict === null ? "it gave no verdict" : verdict.reason}`, true);
+    // A report that was an answer to a notification (#4960) is the kitchen's fault: its refusal is not counted (#5006).
+    if (verdict === null || !verdict.merge) return notificationFault(join(options.state, "done"), issue.number, await act.prBody(run.pr).catch(() => "")) ? toCook(`the report was an answer to a background task's notification, not the cook's: ${verdict?.reason ?? "no verdict"}. This refusal is not counted`, false) : toCook(`${REFUSED}${verdict === null ? "it gave no verdict" : verdict.reason}`, true);
     if (pr === undefined) return;
     // The CI read now, not when the pass started: red goes back to a cook, unfinished waits for the next pass.
     if (pr.checks === "failure" || unjudged(pr)) return;
