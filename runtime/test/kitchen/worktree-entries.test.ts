@@ -57,7 +57,7 @@ function setup() {
     }
     assert.ok(existsSync(join(wt(n), ".git")), `worktree of #${n} prepared`);
   };
-  return { open, wt, worktree, known, knows, ticket, until };
+  return { clone, open, wt, worktree, known, knows, ticket, until };
 }
 
 test("the entry of an open ticket whose folder is gone stays while another ticket is prepared", async () => {
@@ -98,4 +98,24 @@ test("a restart of the kitchen between two steps loses no entry of an open ticke
   assert.ok(s.knows(1), "the open ticket's entry survives the restart");
   assert.ok(s.knows(3) && existsSync(s.wt(3)), "the existing folder survives the restart");
   assert.ok(s.knows(2) && s.knows(5));
+});
+
+test("the kitchen restarts and prepares the open ticket whose own entry stayed with its folder gone", async () => {
+  const s = setup();
+  s.ticket(1, ["fire"]);
+  s.worktree(1, false);
+  await s.until(s.open(), 1);
+  assert.ok(s.knows(1));
+});
+
+test("a ticket whose branch is checked out in a folder that still exists elsewhere is prepared, the folder untouched", async () => {
+  const s = setup();
+  s.ticket(6, ["fire"]);
+  const elsewhere = join(s.wt(6), "..", "elsewhere");
+  mkdirSync(join(s.wt(6), ".."), { recursive: true });
+  sh(s.clone, "worktree", "add", "-q", "-b", "cook/6-github", elsewhere, "origin/main");
+  await s.until(s.open(), 6);
+  assert.ok(existsSync(elsewhere), "the other folder stays");
+  assert.ok(s.known().some((p) => p.endsWith("elsewhere")));
+  assert.equal(sh(s.wt(6), "rev-parse", "--abbrev-ref", "HEAD").trim(), "cook/6-github");
 });

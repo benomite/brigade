@@ -23,6 +23,22 @@ export async function goneEntries(git: GitRun, clone: string, exists: (path: str
   });
 }
 
+// Crée le worktree d'un ticket sur sa branche (#4999). Sa propre entrée, si son dossier a disparu (redémarrage, disque démonté),
+// part d'abord : sans cela git refuse la branche « déjà extraite » dans un dossier absent. Si la branche est extraite dans un
+// dossier qui existe ailleurs, le worktree naît détaché puis prend la branche sans la garde de git : le dossier voisin n'est pas touché.
+export async function addTicketWorktree(git: GitRun, clone: string, wt: string, branch: string, start: string, exists: (path: string) => boolean = existsSync): Promise<void> {
+  if ((await goneEntries(git, clone, exists)).some((chemin) => resolve(chemin) === resolve(wt))) await git(clone, ["worktree", "remove", "--force", wt]);
+  try {
+    await git(clone, ["worktree", "add", "--force", "-B", branch, wt, start]);
+  } catch {
+    await git(clone, ["worktree", "add", "--detach", wt, start]);
+    await git(wt, ["checkout", "--quiet", "--ignore-other-worktrees", "-B", branch, start]).catch(async (erreur) => {
+      await git(clone, ["worktree", "remove", "--force", wt]).catch(() => "");
+      throw erreur;
+    });
+  }
+}
+
 export type ClosedWorktrees = {
   dossier: string;
   // Les chemins des entrées dont le dossier n'existe plus (`goneEntries`).

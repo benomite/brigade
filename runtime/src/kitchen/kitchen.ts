@@ -13,7 +13,7 @@ import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../c
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts";
 import { masquerIdentifiants } from "../identifiants.ts";
 import { masqueDesSecrets } from "../masque.ts";
-import { goneEntries, removeGoneEntriesOfClosedTickets } from "../station/closed-worktrees.ts";
+import { addTicketWorktree, goneEntries, removeGoneEntriesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
 import { previousReport } from "../previous-report.ts";
@@ -115,10 +115,10 @@ export function openKitchen(options: KitchenOptions) {
     const wt = worktreeOf(issue);
     await git(options.clone, ["fetch", "--quiet", "--prune", "origin"]);
     if (!existsSync(wt)) {
-      // Only the entry of a closed ticket whose folder is gone leaves; one on this branch elsewhere is overridden by --force (#4999).
+      // Only the entry of a closed ticket whose folder is gone leaves, and this ticket's own gone entry just before it is recreated (#4999).
       await dropClosedEntries(closedOnGitHub, (ticket) => ticket === issue);
       const remote = (await git(options.clone, ["ls-remote", "--heads", "origin", branch])).trim() !== "";
-      await git(options.clone, ["worktree", "add", "--force", "-B", branch, wt, remote ? `origin/${branch}` : `origin/${target}`]);
+      await addTicketWorktree(git, options.clone, wt, branch, remote ? `origin/${branch}` : `origin/${target}`);
     }
     if (forReview) await git(wt, ["reset", "--hard", "--quiet", `origin/${branch}`]);
     else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(() => "");
