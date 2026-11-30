@@ -736,25 +736,10 @@ main > header,
 #lu-onglet[data-etat] {
   padding-left: var(--pas-3);
 }
-[data-etat="pilotable"] {
-  color: var(--texte);
-}
-[data-etat="plus-pilotable"] {
-  color: var(--jaune);
-  border-left: 4px dashed var(--jaune);
-}
-[data-etat="inconnu"],
-[data-etat="sans-droit"],
-[data-etat="commande-manque"],
-[data-etat="node-inapte"] {
+[data-etat="inconnu"] {
   color: var(--jaune);
   border-left-color: var(--jaune);
 }
-[data-etat="pas-joint"] {
-  color: var(--rouge-clair);
-  border-left-color: var(--rouge);
-}
-[data-etat="sans-box"],
 [data-etat="en-cours"] {
   color: var(--discret);
 }
@@ -927,20 +912,6 @@ main > header,
 #projets .signal[data-etat="alerte"] {
   color: var(--fond);
   background: var(--rouge);
-}
-#projets .signal[data-etat="urgence"] {
-  min-width: 18px;
-  color: var(--fond);
-  background: var(--rouge);
-  box-shadow:
-    0 0 0 2px var(--barre),
-    0 0 0 4px var(--rouge-clair);
-}
-#projets .signal[data-etat="non-verifie"] {
-  color: var(--texte);
-  background: var(--barre);
-  border: 1px dotted var(--texte);
-  line-height: 12px;
 }
 .carte {
   display: flex;
@@ -1456,9 +1427,6 @@ td) {
 #alertes .lecture-seule > p {
   margin: 0;
 }
-#etat[data-lecture-seule] :is([data-bloc="plafonds-duree"], [data-bloc="closer"]) {
-  display: none !important;
-}
 #alertes .ligne > strong {
   flex: 1 1 auto;
   min-width: 0;
@@ -1695,62 +1663,8 @@ main > header {
   gap: var(--pas-2);
   padding: 0;
 }
-.bloc-du-projet[data-bloc="plafonds-duree"],
-.bloc-du-projet[data-bloc="closer"],
-.bloc-du-projet[data-bloc="de-tous-les-projets"] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-3);
-}
 .bloc-du-projet :is(p, table) {
   margin: 0;
-}
-.bloc-du-projet[data-bloc="temps-de-la-passe"] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-2);
-}
-[data-bloc="temps-de-la-passe"] .note {
-  font-size: var(--taille-corps);
-  color: var(--texte-doux);
-}
-#rail :is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie {
-  margin: 0;
-  padding: var(--pas-2) 0 0;
-  background: none;
-  border: 0;
-  border-top: 1px solid var(--trait-doux);
-  border-radius: 0;
-}
-:is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--pas-1) var(--pas-3);
-  list-style: none;
-  cursor: pointer;
-  font-size: var(--taille-corps);
-}
-:is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie > summary::before {
-  content: "";
-  border-left: 6px solid var(--discret);
-  border-top: 4px solid transparent;
-  border-bottom: 4px solid transparent;
-}
-:is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie[open] > summary::before {
-  transform: rotate(90deg);
-}
-:is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie > summary strong {
-  font-weight: 600;
-  color: var(--discret);
-}
-:is([data-bloc="plafonds-duree"], [data-bloc="closer"]) .replie > summary .resume {
-  color: var(--texte-doux);
-}
-[data-bloc="closer"] small {
-  color: var(--texte-doux);
-}
-[data-bloc="closer"] small {
-  font-size: var(--taille-corps);
 }
 #rail[data-onglet="stations"] > .bloc-du-projet > h3 {
   padding: var(--pas-3) var(--pas-4) 0;
