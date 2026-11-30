@@ -1,9 +1,9 @@
 // The kitchen reads each agent's real final answer, never an answer to a background task's notification (#5003).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { finalAnswer } from "../src/final-answer.ts";
 import { parseAgentActions, parseVerdict } from "../src/kitchen/agents.ts";
 import { listRuns } from "../src/kitchen/runs.ts";
@@ -70,7 +70,9 @@ test("a stream with one answer, or none, reads as before", () => {
 });
 
 const runDir = (stream: string, name = "cook-3") => {
-  const root = mkdtempSync(join(tmpdir(), "final-answer-"));
+  const base = mkdtempSync(join(tmpdir(), "final-answer-"));
+  after(() => rmSync(base, { recursive: true, force: true }));
+  const root = join(base, "runs");
   const dir = join(root, name);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "meta.json"), JSON.stringify({ kind: "cook", issue: 3, pr: null, started: 1, worktree: "/wt" }));
