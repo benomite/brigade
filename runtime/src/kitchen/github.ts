@@ -159,12 +159,13 @@ export function gestures(gh: Gh, repo: string) {
     // The PR of a finished epic, from its branch to the base (#4701).
     openEpicPr: (epic: number, base: string, title: string, body: string) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(body)),
     prBody: async (pr: number): Promise<string> => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "body"])) as { body: string }).body,
-    // The last lines of each failing Actions job's failed steps: the cook has no token to read them.
-    failedLogs: async (pr: number, max = 5, lines = 40): Promise<Array<{ name: string; log: string }>> => {
-      const sha = (JSON.parse(await gh(["api", `repos/${repo}/pulls/${pr}`])) as { head: { sha: string } }).head.sha;
-      const runs = (JSON.parse(await gh(["api", `repos/${repo}/commits/${sha}/check-runs?per_page=100`])) as { check_runs: Array<{ name: string; conclusion: string | null; html_url: string }> }).check_runs;
-      // `gates` only aggregates the other jobs. A job whose log can't be read is explained by its check-run annotations (the failing test and its assertion), unless it was only cancelled by another failure (#4724).
-      const entries = await Promise.all(runs.filter((check) => FAILED.has((check.conclusion ?? "").toUpperCase()) && check.name !== "gates").map(async (check): Promise<{ name: string; log: string } | null> => {
+    // The last lines of each failing Actions job's failed steps: the cook has no token to read them. A branch name stands for its head, whose result must be complete.
+    failedLogs: async (pr: number | string, max = 5, lines = 40): Promise<Array<{ name: string; log: string }>> => {
+      const sha = typeof pr === "string" ? pr : (JSON.parse(await gh(["api", `repos/${repo}/pulls/${pr}`])) as { head: { sha: string } }).head.sha;
+      const runs = (JSON.parse(await gh(["api", `repos/${repo}/commits/${sha}/check-runs?per_page=100`])) as { check_runs: Array<{ name: string; status?: string; conclusion: string | null; html_url: string }> }).check_runs;
+      if (typeof pr === "string" && (runs.length === 0 || runs.some((check) => check.status !== "completed"))) throw new Error(`the result of ${pr} is missing or unfinished`);
+      // `gates` only aggregates the other jobs. A job whose log can't be read is explained by its check-run annotations (the failing test and its assertion), unless it was only cancelled by another failure (#4724). A cancelled part (`fail-fast`) is no failure: it is not read (#4935).
+      const entries = await Promise.all(runs.filter((check) => FAILED.has((check.conclusion ?? "").toUpperCase()) && (check.conclusion ?? "").toUpperCase() !== "CANCELLED" && check.name !== "gates").map(async (check): Promise<{ name: string; log: string } | null> => {
         const job = /\/job\/(\d+)/.exec(check.html_url)?.[1]; if (job === undefined) return { name: check.name, log: `(no Actions log: ${check.html_url})` };
         const raw = await gh(["run", "view", "--job", job, ...r, "--log-failed"]).catch((error: Error) => error);
         if (typeof raw === "string") return { name: check.name, log: raw.trimEnd().split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, "").slice(0, 300)).slice(-lines).join("\n") }; // each line is `<job>\t<step>\t<text>`: only the text is kept

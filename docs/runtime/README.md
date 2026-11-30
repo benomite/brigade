@@ -122,6 +122,26 @@ child, `Epic #<n>: merge main into epic/<n>` (`fire`, the epic's priority). An `
 gets one such child too, and nothing else happens on that epic while a child is open: never a loop. `closeFinishedEpics`
 closes only the epics with no branch (#4701).
 
+A red CI is first read against its base's (`main`, or `epic/<n>` for a child: the checks of its head). The failing tests are
+the `✖ <name>` lines of the failed jobs' logs. If every failing test also fails on the base, the ticket loses no try and no
+cook is sent: it stays `in-pass`, its comment says so and names the tests, and it waits for the base to be repaired. Once the
+base's head is green, the kitchen merges it into the ticket's branch and pushes, so the CI runs again, with no try counted
+(a conflict goes back to a cook as any conflict does). If at least one test fails only on the ticket, it goes back to a cook as
+usual and the message names only those tests. When the base's result is missing, unfinished or unreadable (including a failed
+base job whose log names no test), the kitchen guesses nothing: it waits at most 15 minutes, then sends the ticket back as
+before. The waits are kept in `base-waits.json` in the project's state, so a restart does not reset the 15 minutes or repeat
+the comment (#4924).
+
+A red `epic/<n>` branch (#4923; `runtime/src/epic-ci.ts`): the kitchen reads the latest run of each workflow on the
+branch's head commit (`tests.yml` also plays on a `push` to `epic/**`, so the branch has a full result). Once every run
+is over and one is red, while `main` is green, the epic gets one child, `Epic #<n>: repair the red branch epic/<n>`, at
+`prio:0`, naming the failing jobs and their failing tests; it is cooked on `epic/<n>`. The open child is the only memory:
+no second one opens while it is open, restart or not. A red `main` keeps its own repair, and the epic waits for it.
+**Chosen: `main` is merged into the red branch when `main` turns green**, rather than a second repair ticket for the same
+failure: the fix already exists, so a cook would only redo it and conflict with it. The merge is pushed with no ticket; the
+new head is judged on its own result, and a ticket opens only if it is still red (or if the merge conflicts: the ticket
+then says to merge `main` too).
+
 An `in-pass` epic with no open child and a finished CI gets a pass on its PR, which judges the whole diff against the epic's
 "Done when" and writes `## What changes for the user`; the kitchen puts that section in the PR's body (a later pass
 replaces it). Approved, the PR is merged and `Closes #<n>` closes the epic, unless it touches a risk zone, or the

@@ -57,8 +57,8 @@ export function parseAgentActions(result: string): AgentAction[] {
   const last = [...result.matchAll(/```json\s*\n([\s\S]*?)\n\s*```/g)].at(-1)?.[1];
   if (last === undefined) return [];
   try {
-    const parsed = JSON.parse(last) as { actions?: unknown };
-    return Array.isArray(parsed.actions) ? (parsed.actions as AgentAction[]) : [];
+    const { actions } = JSON.parse(last) as { actions?: unknown };
+    return Array.isArray(actions) ? (actions as AgentAction[]) : [];
   } catch { return []; }
 }
 const MODELS = new Set(["sonnet", "opus", "haiku"]);
@@ -74,6 +74,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   // A pull request approved by the pass that waits for the chef's merge: no agent unparks or closes it (#4878).
   const held = (n: number) => [LABELS.approved, LABELS.parkedChef].every((label) => issues.get(n)?.labels.includes(label));
   const says = `The kitchen's ${who}: `;
+  const did = (n: number, what: string) => { acted.add(n); log(`${who}: #${n} ${what}`); };
   // Bounds on what one answer may create: a confused agent cannot flood the backlog.
   let opened = 0;
   for (const action of actions.slice(0, 20)) {
@@ -81,8 +82,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
       if ("calibrate" in action && known(action.calibrate) && MODELS.has(action.model) && EFFORTS.has(action.effort)) {
         const old = issues.get(action.calibrate)?.labels.filter((label) => label.startsWith("model:") || label.startsWith("effort:")) ?? [];
         await act.labels(action.calibrate, [LABELS.ready, `model:${action.model}`, `effort:${action.effort}`], old);
-        acted.add(action.calibrate);
-        log(`${who}: #${action.calibrate} calibrated ${action.model}/${action.effort}`);
+        did(action.calibrate, `calibrated ${action.model}/${action.effort}`);
       } else if ("split" in action && who === "manager" && known(action.split) && Array.isArray(action.tickets) && action.tickets.length > 0 && action.tickets.length <= 30) {
         // The epic's branch comes first: its children are cooked on it.
         await act.createBranch(epicBranch(action.split), base);
@@ -92,14 +92,12 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         for (const ticket of action.tickets) children.push(await act.open(ticket.title, `${siblingDependencies(ticket.body, children)}\n\nEpic: #${action.split}`, labels));
         await act.labels(action.split, [LABELS.epic], [LABELS.ready]);
         await act.comment(action.split, `${says}split into ${children.map((n) => `#${n}`).join(", ")}.`);
-        acted.add(action.split);
-        log(`${who}: #${action.split} split into ${children.join(", ")}`);
+        did(action.split, `split into ${children.join(", ")}`);
       } else if ("park" in action && known(action.park) && typeof action.reason === "string") {
         const forChef = who !== "supervisor" ? " for the chef" : "";
         await act.labels(action.park, [forChef ? LABELS.parkedChef : LABELS.parked]);
         await act.comment(action.park, `${says}Parked${forChef}: ${action.reason}`);
-        acted.add(action.park);
-        log(`${who}: #${action.park} parked${forChef}`);
+        did(action.park, `parked${forChef}`);
       } else if ("unpark" in action && known(action.unpark) && !held(action.unpark)) {
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]);
         log(`${who}: #${action.unpark} unparked`);
@@ -110,8 +108,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         log(`${who}: #${action.labels} labels +${add.join(",")} -${remove.join(",")}`);
       } else if ("close" in action && known(action.close) && !held(action.close) && typeof action.reason === "string") {
         await act.close(action.close, `${says}Closed: ${action.reason}`);
-        acted.add(action.close);
-        log(`${who}: #${action.close} closed`);
+        did(action.close, "closed");
       } else if ("comment" in action && known(action.comment) && typeof action.body === "string") {
         await act.comment(action.comment, `${says}${action.body}`);
       } else if ("open" in action && typeof action.open?.title === "string" && opened < 2) {
