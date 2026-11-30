@@ -12,3 +12,4 @@ export declare const NOT_REACHED: (what: string) => string;
 export declare const NOT_STILL: (chose: string) => string;
 export declare const READ_OF: (what: string) => string;
 export declare const READING: string;
+export declare const APPROVE_SCREENS: string;

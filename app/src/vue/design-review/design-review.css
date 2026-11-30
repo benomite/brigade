@@ -1,0 +1,207 @@
+/* The design review: full screen over the app, in the new tokens only. The project's color is --accent. */
+.revue-du-design {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-3);
+  padding: var(--pas-4) var(--pas-5);
+  overflow: auto;
+  color: var(--text);
+  background: var(--surface-page);
+}
+#revue-du-design[hidden] {
+  display: none;
+}
+.revue-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.revue-projet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pas-2);
+  color: var(--accent);
+}
+.revue-pastille {
+  width: var(--pas-3);
+  height: var(--pas-3);
+  background: var(--accent);
+}
+.revue-du-design h1 {
+  margin: 0;
+  font-size: var(--size-page);
+}
+.revue-du-design h2 {
+  margin: 0;
+  font-size: var(--taille-intertitre);
+}
+.revue-pr,
+.revue-note,
+.revue-compte,
+.revue-accord {
+  color: var(--text-muted);
+}
+.revue-demande,
+.revue-raisons {
+  margin: 0;
+  color: var(--text-soft);
+  white-space: pre-wrap;
+}
+.revue-corps {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  flex: 1;
+  gap: var(--pas-4);
+  min-height: 0;
+}
+.revue-ecrans {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-1);
+  overflow: auto;
+}
+.revue-ecran {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pas-1);
+  padding: var(--pas-2) var(--pas-3);
+  text-align: left;
+  border: 1px solid var(--line-list);
+  border-radius: var(--rayon-bouton);
+}
+.revue-ecran[aria-current="true"] {
+  background: var(--surface-selected);
+  border-color: var(--accent);
+}
+.revue-badge {
+  font-size: var(--taille-meta);
+  color: var(--text-muted);
+}
+.revue-vue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-2);
+  min-width: 0;
+}
+.revue-ligne,
+.revue-onglets,
+.revue-zoom,
+.revue-pages,
+.revue-gestes {
+  display: flex;
+  align-items: center;
+  gap: var(--pas-2);
+}
+.revue-ligne {
+  gap: var(--pas-3);
+}
+.revue-onglets [aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.revue-scene {
+  display: flex;
+  flex: 1;
+  gap: var(--pas-3);
+  min-height: 240px;
+  overflow: hidden;
+  touch-action: none;
+  background: var(--surface-second);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+.revue-volet {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--pas-1);
+  min-width: 0;
+  margin: 0;
+  padding: var(--pas-2);
+  color: var(--text-muted);
+}
+.revue-image {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: var(--pas-2);
+  overflow: hidden;
+}
+.revue-image img {
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(var(--pan-x, 0), var(--pan-y, 0)) scale(var(--zoom, 1));
+}
+.revue-image:not([data-etat="ready"]) img {
+  display: none;
+}
+.revue-image[data-etat="ready"] .revue-attente {
+  display: none;
+}
+.revue-pied {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-2);
+}
+.revue-champ {
+  width: 100%;
+  padding: var(--pas-2) var(--pas-3);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-control);
+  border-radius: var(--rayon-bouton);
+}
+.revue-gestes {
+  justify-content: flex-end;
+}
+.revue-du-design p {
+  margin: 0;
+}
+.revue-resultat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pas-3);
+}
+.revue-demande-plein {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-3);
+  padding: var(--pas-4);
+  background: var(--surface-page);
+}
+.revue-demande-plein .revue-champ {
+  flex: 1;
+  font-size: 16px;
+}
+.revue-du-design[data-telephone="true"] {
+  padding: var(--pas-3);
+}
+.revue-du-design[data-telephone="true"] .revue-corps {
+  display: flex;
+  flex-direction: column;
+}
+.revue-du-design[data-telephone="true"] .revue-scene {
+  min-height: 320px;
+}
+.revue-du-design[data-telephone="true"] .revue-pages {
+  justify-content: space-between;
+}
+.revue-du-design[data-telephone="true"] p {
+  font-size: 15px;
+}
+@media (max-width: 700px) {
+  .revue-corps {
+    display: flex;
+    flex-direction: column;
+  }
+}

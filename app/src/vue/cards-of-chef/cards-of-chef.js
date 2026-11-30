@@ -8,6 +8,7 @@
 import { priceSays, recommendationOf } from "../bricks.js";
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
+import { APPROVE_SCREENS } from "../lexicon.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../card-todo.ts").CardOfTodo} CardOfTodo */
@@ -98,9 +99,9 @@ export function setTheList(doc, { cartes: cards, ailleurs: elsewhere, avis: opin
 // d'autre n'est demandé. `refus` : ce qui a empêché l'envoi, en une ligne, le détail au survol ; la carte garde ses gestes.
 /**
  * @param {Fabrique} doc
- * @param {{ carte: Card, total: number, brouillon: string, enRoute: boolean, refus?: { dit: string, detail: string }, retour: () => void, ecrire: (text: string) => void, repondre: (answer: Answer) => void }} vue
+ * @param {{ carte: Card, total: number, brouillon: string, enRoute: boolean, refus?: { dit: string, detail: string }, retour: () => void, ecrire: (text: string) => void, repondre: (answer: Answer) => void, revue?: () => void }} vue
  */
-export function setTheCard(doc, { carte: card, total, brouillon: draft, enRoute: inRoute, refus: refusal, retour: back, ecrire: write, repondre: reply }) {
+export function setTheCard(doc, { carte: card, total, brouillon: draft, enRoute: inRoute, refus: refusal, retour: back, ecrire: write, repondre: reply, revue: review }) {
   const { todo } = card;
   const body = created(doc, "div", "corps-des-cartes");
   body.dataset.vu = "carte";
@@ -109,6 +110,11 @@ export function setTheCard(doc, { carte: card, total, brouillon: draft, enRoute:
   // recommandée ; les boutons. Le reste du commentaire est derrière « details », fermé.
   if (todo.question !== null && todo.resume !== undefined) body.append(created(doc, "p", "mot-des-cartes", todo.resume));
   body.append(created(doc, "h1", undefined, todo.question ?? todo.resume ?? ""));
+  // A design review has no choice and no field: one button opens its full-screen view.
+  if (todo.design === "review" && review !== undefined) {
+    body.append(button(doc, APPROVE_SCREENS, review, { sorte: "recommande", grand: true }));
+    return [header(doc, total, back), body];
+  }
   // La réponse recommandée, et pourquoi quand la carte le dit ; aucune quand le manager n'en recommande pas (ticket 3434).
   const recommended = recommendationOf(todo);
   if (recommended !== null) body.append(created(doc, "p", "mot-des-cartes recommandation", `${RECOMMENDED}: ${recommended.texte}${recommended.pourquoi === null ? "" : ` — ${recommended.pourquoi}`}`));
