@@ -18,8 +18,9 @@ export async function inspectWorktree(git: Git, wt: string, base: string, issue:
   }
 }
 
+// The comment first: a ticket seen parked always says why.
 export async function parkUnreadable(act: Gestures, issue: Issue, wt: string, why: string, mask: (raw: string) => string, log: (line: string) => void) {
-  await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
   await act.comment(issue.number, `Parked for the supervisor: the worktree ${wt} cannot be read by git, so what its cook delivered is unknown. No try is counted, no cook is sent into it, and its branch and folder are kept as they are. Git said: ${mask(why).slice(0, 600)}`);
+  await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
   log(`#${issue.number} parked — its worktree cannot be read: ${mask(why).slice(0, 200)}`);
 }
