@@ -35,7 +35,10 @@ function fakeGh() {
       const i = issues.get(Number(/issues\/(\d+)\/comments/.exec(args.at(-1) ?? "")?.[1]));
       return JSON.stringify([(i?.comments ?? []).map((body) => ({ user: { login: "chef" }, author_association: "OWNER", body }))]);
     }
-    if (args[0] === "api" && /^repos\/o\/r\/pulls\/\d+$/.test(args[1] ?? "")) return JSON.stringify({ head: { sha: `sha${args[1]?.split("/").pop()}` } });
+    if (args[0] === "api" && /^repos\/o\/r\/pulls\/\d+$/.test(args[1] ?? "")) {
+      const pr = prs.find((p) => String(p.number) === args[1]?.split("/").pop());
+      return JSON.stringify({ head: { sha: `sha${args[1]?.split("/").pop()}`, ref: pr?.head, repo: { full_name: "o/r" } }, body: pr?.body ?? "", author_association: "OWNER", user: { login: "chef" } });
+    }
     if (args[0] === "api" && args[1]?.includes("/check-runs")) {
       const pr = prs.find((p) => args[1]?.includes(`/commits/sha${p.number}/`)) as FakePr;
       return JSON.stringify({ check_runs: [{ name: "tests", conclusion: pr.checks.toLowerCase(), html_url: `https://github.com/o/r/actions/runs/7/job/${pr.number}` }] });
@@ -426,20 +429,20 @@ esac
   assert.equal(fake.prs[0]?.body, `Closes #${issue}\n\nCriterion 1: served, delivery 3\nToken [secret:GH_TOKEN] not shown\n`, lines.join("\n"));
 });
 
-async function deliverOnOpenPr(agentResult: string, lossyEdits: boolean) {
+async function deliverOnOpenPr(agentResult: string, lossyEdits: boolean, previous = "") {
   const { root, clone } = origin();
   const agent = join(root, "agent.sh");
   writeFileSync(agent, `#!/bin/sh
 input=$(cat)
 case "$input" in
-  *"Tu es un **cook**"*) echo work > feature.txt; git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work"; printf '%s\\n' '{"type":"result","result":"${agentResult}"}' ;;
+  *"Tu es un **cook**"*) printf '%s' "$input" > "${join(root, "cook-input").replaceAll("\\", "/")}"; echo work > feature.txt; git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work"; printf '%s\\n' '{"type":"result","result":"${agentResult}"}' ;;
   *"Tu es le **pass**"*) echo '{"type":"result","result":"VERDICT: refuse — again"}' ;;
 esac
 `, { mode: 0o755 });
   const fake = fakeGh();
   fake.options.lossyEdits = lossyEdits;
   const issue = fake.add("Report it", ["fire"]);
-  fake.prs.push({ number: 100, head: `cook/${issue}-github`, checks: "SUCCESS", merged: false, body: `Closes #${issue}\n` });
+  fake.prs.push({ number: 100, head: `cook/${issue}-github`, checks: "SUCCESS", merged: false, body: `Closes #${issue}\n${previous}` });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
   const kitchen = openKitchen({
@@ -448,7 +451,7 @@ esac
     places: () => 2, riskPaths: () => [], secrets: {}, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
   await until(() => lines.includes(`#${issue} delivered`), kitchen.turn);
-  return { fake, issue, lines };
+  return { fake, issue, lines, cookInput: readFileSync(join(root, "cook-input"), "utf8") };
 }
 
 test("a delivery without a report leaves the PR description as it is and says so on the ticket and in the log (#4574)", async () => {
@@ -463,6 +466,49 @@ test("a report that does not reach the PR description after `gh pr edit` is said
   assert.equal(fake.prs[0]?.body, `Closes #${issue}\n`);
   assert.match(fake.issues.get(issue)?.comments.join("\n") ?? "", /does not contain the report after `gh pr edit`/);
   assert.ok(lines.some((line) => line.includes("does not contain the report")), lines.join("\n"));
+});
+
+test("a ticket sent back once, then twice: each next cook reads the previous description, and each delivery puts its own complete report in the PR (#4920, 1, 2, 6)", async () => {
+  const { root, clone } = origin();
+  // Each cook keeps its input and reports its whole delivery; the pass refuses, so the ticket comes back.
+  const agent = join(root, "complete-agent.sh");
+  const inputs = join(root, "cook-input-").replaceAll("\\", "/");
+  writeFileSync(agent, `#!/bin/sh
+input=$(cat)
+case "$input" in
+  *"Tu es un **cook**"*) n=$(git rev-list --count HEAD); printf '%s' "$input" > "${inputs}$n"; date +%N > feature.txt; git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work"; printf '{"type":"result","result":"Criterion 1: served, complete report of delivery %s\\\\nCriterion 2: capture kept from the delivery before"}\\n' "$n" ;;
+  *"Tu es le **pass**"*) echo '{"type":"result","result":"VERDICT: refuse — the report is incomplete"}' ;;
+esac
+`, { mode: 0o755 });
+  const fake = fakeGh();
+  const issue = fake.add("Report it whole", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
+    places: () => 2, riskPaths: () => [], secrets: {}, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
+  });
+  const report = (n: number) => `Criterion 1: served, complete report of delivery ${n}\nCriterion 2: capture kept from the delivery before`;
+  const first = readFileSync(new URL("../../../agents/kitchen/cook.md", import.meta.url), "utf8").slice(0, 60);
+  const again = readFileSync(new URL("../../../agents/kitchen/cook-again.md", import.meta.url), "utf8").replace("{{pr}}", "100");
+  for (const n of [1, 2, 3]) {
+    await until(() => fake.prs[0]?.body === `Closes #${issue}\n\n${report(n)}\n`, kitchen.turn, 20);
+    assert.equal(fake.prs[0]?.body, `Closes #${issue}\n\n${report(n)}\n`, lines.join("\n"));
+    const input = readFileSync(`${inputs}${n}`, "utf8");
+    assert.ok(input.startsWith(first));
+    if (n === 1) assert.doesNotMatch(input, /# Le compte rendu de la livraison précédente/);
+    else assert.ok(input.endsWith(`${again}\n\n\`\`\`\`\n${report(n - 1)}\n\`\`\`\``), input);
+  }
+  assert.equal(fake.prs.length, 1, "the same pull request is kept");
+});
+
+test("a cook sent back that ends with no report leaves the previous description, and the ticket says so (#4920, 3)", async () => {
+  const { fake, issue, lines, cookInput } = await deliverOnOpenPr("fixed", false, "\nCriterion 1: served, the capture is docs/captures/1/before.png\n");
+  assert.match(cookInput, /````\nCriterion 1: served, the capture is docs\/captures\/1\/before\.png\n````$/);
+  assert.equal(fake.prs[0]?.body, `Closes #${issue}\n\nCriterion 1: served, the capture is docs/captures/1/before.png\n`);
+  assert.match(fake.issues.get(issue)?.comments.join("\n") ?? "", /delivered without a report \(5 characters\): the PR description stays as it is/);
+  assert.ok(lines.some((line) => line.includes("delivered without a report")), lines.join("\n"));
 });
 
 test("a red delivery goes back to a cook with the last lines of its failing check's log, secrets masked", async () => {
