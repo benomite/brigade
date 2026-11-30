@@ -45,7 +45,7 @@ const calibrationOf = (labels: readonly string[], fallback: { model: string; eff
   effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
 });
 const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
-const BASE_WAIT_MS = 15 * 60_000;
+const REVIEW_RETRY_MS = 5 * 60_000, BASE_WAIT_MS = 15 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
@@ -241,6 +241,7 @@ export function openKitchen(options: KitchenOptions) {
     for (const [n, on] of now) if (waited.get(n) !== on) log(`#${n} is ready but waits for ${on}`);
     waited = now;
   };
+  const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
   async function turn() {
     await publishAllowlist();
     if (!labelled) {
@@ -293,6 +294,7 @@ export function openKitchen(options: KitchenOptions) {
         manager: running.some((run) => run.kind === "manager"),
         supervisor: running.some((run) => run.kind === "supervisor"),
         publishing,
+        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])),
       },
       now: now(),
       lastSupervisor: lastSupervisor(),
@@ -303,6 +305,7 @@ export function openKitchen(options: KitchenOptions) {
       try {
         await execute(action, issues, new Map(state.prs.map((pr) => [pr.issue, pr])));
       } catch (error) {
+        if (action.kind === "review") reviewFailedAt.set(action.issue, now());
         log(`${action.kind}${"issue" in action ? ` #${action.issue}` : ""} failed — ${(error as Error).message}`);
       }
     }

@@ -4,12 +4,12 @@
 // vrai `bwrap`, mêmes montages que ceux d'un cook.
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 import { configCloison, envelopper } from "../../src/cloison.ts";
-import { endAgentWorktrees, viewOf } from "../../src/bac-a-sable/worktree-view.ts";
+import { endAgentWorktrees, viewOf, worktreesMounts } from "../../src/bac-a-sable/worktree-view.ts";
 import { ENV_GIT, git, repertoireTemporaire } from "../outils.ts";
 
 const BWRAP = "/usr/bin/bwrap";
@@ -43,6 +43,22 @@ function cuisine(t: TestContext) {
   const fin = (cwd: string) => endAgentWorktrees({ state: etat, clone, env }, cwd);
   return { racine, etat, clone, a: a as string, b: b as string, env, entrees, agent, fin };
 }
+
+// Sans `bwrap` : les montages seuls, sur toute machine.
+test("un lien laissé dans la vue à la place de l'entrée de l'agent est remplacé par un dossier, sa cible intacte (#5016, 3)", (t) => {
+  const racine = realpathSync(repertoireTemporaire(t)); // sur un Mac, le dossier temporaire est un lien
+  const [clone, a, vue, ailleurs] = ["depot", "a", "vue", "ailleurs"].map((nom) => join(racine, nom)) as [string, string, string, string];
+  for (const dossier of [clone, join(vue, "worktrees"), ailleurs]) mkdirSync(dossier, { recursive: true });
+  writeFileSync(join(ailleurs, "garde"), "à un autre\n");
+  git(clone, "init", "-q", "--initial-branch=main");
+  git(clone, "commit", "-q", "--allow-empty", "-m", "amorce");
+  git(clone, "worktree", "add", "-q", "--detach", a);
+  symlinkSync(ailleurs, join(vue, "worktrees/a"));
+  const montages = worktreesMounts(join(clone, ".git"), vue, a, "--bind");
+  assert.ok(lstatSync(join(vue, "worktrees/a")).isDirectory());
+  assert.deepEqual(readdirSync(ailleurs), ["garde"]);
+  assert.deepEqual(montages.slice(-2), [join(clone, ".git/worktrees/a"), join(clone, ".git/worktrees/a")]);
+});
 
 describe("les worktrees d'un agent sous la cloison", { concurrency: 4, skip: !utilisable && "needs a usable bwrap on Linux" }, () => {
   test("la cause : avec le vrai `.git/worktrees` monté, le `prune` d'un agent retire l'entrée d'un autre, dont il ne voit pas le dossier", async (t) => {

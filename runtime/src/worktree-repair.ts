@@ -10,7 +10,9 @@ import type { Git } from "./kitchen/kitchen.ts";
 
 const MIN_REPORT = 40; // under this many characters, a cook's last message is not a report
 type Step = "saved" | "added" | "restored";
-type Repair = { branch: string; aside: string; step: Step; report: string | null };
+// `from`: the local commit the broken folder was on. `restore`: the new worktree starts from that very commit, so the folder's
+// files can go back on it; on any other commit they would silently undo newer work (#5016).
+type Repair = { branch: string; aside: string; step: Step; report: string | null; from: string; restore?: boolean };
 type Context = {
   dir: string; clone: string; git: Git; act: Gestures; log: (line: string) => void;
   deliver: (issue: Issue, worktree: string, base: string, report: string) => Promise<void>;
@@ -63,7 +65,7 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
           await park(number, wt, aside, local, remote, branch);
           return "handled";
         }
-        repair = { branch, aside, step: "saved", report: finished?.report ?? null };
+        repair = { branch, aside, step: "saved", report: finished?.report ?? null, from: local };
         save(number, repair);
         log(`#${number} its worktree is broken, repaired from ${local === "" ? `origin/${target}` : `the local ${branch}`}`);
       }
@@ -72,16 +74,23 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
       if (existsSync(wt) && !existsSync(aside) && !(await readable(wt))) renameSync(wt, aside);
       if (repair.step === "saved") {
         if (!existsSync(wt)) await add(wt, branch, target);
-        save(number, repair = { ...repair, step: "added" });
+        const started = (await git(wt, ["rev-parse", "HEAD"])).trim();
+        save(number, repair = { ...repair, step: "added", restore: started === repair.from });
       }
       if (repair.step === "added") {
         // What the broken folder held, committed on the branch (the ignored files stay out).
-        if (existsSync(aside)) cpSync(aside, wt, { recursive: true, force: true, filter: (from) => !["node_modules", ".git"].includes(basename(from)) });
+        if (repair.restore && existsSync(aside)) cpSync(aside, wt, { recursive: true, force: true, filter: (from) => !["node_modules", ".git"].includes(basename(from)) });
         await git(wt, ["add", "-A"]);
         if ((await git(wt, ["status", "--porcelain"])).trim() !== "") await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${number} — work left uncommitted in the broken worktree`]);
         save(number, repair = { ...repair, step: "restored" });
       }
-      rmSync(aside, { recursive: true, force: true });
+      if (repair.restore) rmSync(aside, { recursive: true, force: true });
+      else if (existsSync(aside)) {
+        const keptAt = `${aside}-${Date.now()}`;
+        renameSync(aside, keptAt);
+        await act.comment(number, `The kitchen repaired this ticket's worktree, but its branch had moved since: the files of the broken folder were not put back. They are kept on the station, in \`${basename(keptAt)}\` beside the worktree.`).catch(() => "");
+        log(`#${number} the files of its broken worktree are kept in ${keptAt}: its branch had moved`);
+      }
       rmSync(file(number), { force: true });
       const report = repair.report ?? "";
       if (finished === undefined && repair.report === null) {

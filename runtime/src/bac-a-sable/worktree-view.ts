@@ -36,6 +36,7 @@ export function worktreesMounts(git: string, vue: string, cwd: string, option: "
   // A link left there by an agent would send the mount elsewhere.
   if (existsSync(view) && !lstatSync(view).isDirectory()) rmSync(view, { recursive: true, force: true });
   const own = ownEntry(git, cwd);
+  if (own !== null && existsSync(view) && readdirSync(view).includes(own) && !lstatSync(join(view, own)).isDirectory()) rmSync(join(view, own), { force: true });
   // Made now: a read-only view could not take its mount point later.
   mkdirSync(own === null ? view : join(view, own), { recursive: true });
   return [option, view, join(git, "worktrees"), ...(own === null ? [] : [option, join(git, "worktrees", own), join(git, "worktrees", own)])];
