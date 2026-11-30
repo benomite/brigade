@@ -15,22 +15,18 @@ import { footingGuard } from "../restart-check.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "./projects.ts";
 
 masquerLaConsole();
-const root = process.env.BRIGADE_STATION_DIR;
-if (!root) {
-  console.error("kitchen: BRIGADE_STATION_DIR is not set");
-  process.exit(2);
-}
+const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE_STATION_DIR is not set"), process.exit(2));
 const TURN_MS = Number(process.env.BRIGADE_KITCHEN_TURN_SECONDS || 60) * 1000;
 const claudeBin = process.env.BRIGADE_CLAUDE_BIN || "claude";
+const portsFile = process.env.BRIGADE_STATION_PORTES;
 
 // Before any git, gh or agent launch: a vanished working directory or binary restarts the kitchen (#4882).
 const footing = footingGuard((line) => console.log(`${new Date().toISOString()} kitchen: ${line}`));
 const log = (project: string) => (line: string) => console.log(`${new Date().toISOString()} ${project}: ${line}`);
 // The project's kitchen, or why it launches no agent.
 function kitchenOf(project: KitchenProject) {
-  const state = join(root as string, "kitchen", project.name);
+  const state = join(root, "kitchen", project.name);
   const git = footing.guarded(gitCli(process.env));
-  const portsFile = process.env.BRIGADE_STATION_PORTES;
   // Read at each launch: the gate may open the project's port after the kitchen started.
   const portOf = () => (portsFile && existsSync(portsFile) ? (lirePortes(portsFile).projets[project.name] ?? null) : null);
   let risk: string[] = [];
@@ -66,7 +62,6 @@ function kitchenOf(project: KitchenProject) {
 
 if (import.meta.main) {
   // On a station whose service may only reach localhost, the kitchen's own `gh` and `git` go through its gate too.
-  const portsFile = process.env.BRIGADE_STATION_PORTES;
   const stationPort = portsFile && existsSync(portsFile) ? lirePortes(portsFile).station : null;
   if (stationPort !== null) passerParLaPorte(stationPort);
   type Served = Exclude<ReturnType<typeof kitchenOf>, { refused: string }>;
@@ -78,11 +73,7 @@ if (import.meta.main) {
   const file = projectsFile(root);
   for (;;) {
     let projects: KitchenProject[] = [];
-    try {
-      projects = readProjects(readFileSync(file, "utf8"), root);
-    } catch (error) {
-      console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`);
-    }
+    try { projects = readProjects(readFileSync(file, "utf8"), root); } catch (error) { console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`); }
     footing.check();
     for (const project of projects) {
       try {

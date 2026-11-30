@@ -109,6 +109,16 @@ child, `Epic #<n>: merge main into epic/<n>` (`fire`, the epic's priority). An `
 gets one such child too, and nothing else happens on that epic while a child is open: never a loop. `closeFinishedEpics`
 closes only the epics with no branch (#4701).
 
+A red CI is first read against its base's (`main`, or `epic/<n>` for a child: the checks of its head). The failing tests are
+the `✖ <name>` lines of the failed jobs' logs. If every failing test also fails on the base, the ticket loses no try and no
+cook is sent: it stays `in-pass`, its comment says so and names the tests, and it waits for the base to be repaired. Once the
+base's head is green, the kitchen merges it into the ticket's branch and pushes, so the CI runs again, with no try counted
+(a conflict goes back to a cook as any conflict does). If at least one test fails only on the ticket, it goes back to a cook as
+usual and the message names only those tests. When the base's result is missing, unfinished or unreadable (including a failed
+base job whose log names no test), the kitchen guesses nothing: it waits at most 15 minutes, then sends the ticket back as
+before. The waits are kept in `base-waits.json` in the project's state, so a restart does not reset the 15 minutes or repeat
+the comment (#4924).
+
 An `in-pass` epic with no open child and a finished CI gets a pass on its PR, which judges the whole diff against the epic's
 "Done when" and writes `## What changes for the user`; the kitchen puts that section in the PR's body (a later pass
 replaces it). Approved, the PR is merged and `Closes #<n>` closes the epic, unless it touches a risk zone, or the
