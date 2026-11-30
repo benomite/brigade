@@ -2,6 +2,7 @@
 // navigateur sans tête, devant un faux pont et des données figées — ni `claude`, ni box, ni réseau.
 //   node scripts/capture-ecran/capture.ts <écran> <fichier.png>
 //   node scripts/capture-ecran/capture.ts --liste
+//   node scripts/capture-ecran/capture.ts --gallery <dossier>
 // Les écrans sont dans ecrans/ (`--liste` les donne). Le même écran, sur un code inchangé, donne le même PNG
 // à l'octet près : l'heure, le fuseau, la langue, la taille et les polices sont arrêtés.
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -18,6 +19,8 @@ const APP = resolve(ICI, "../../app");
 // requête qui la vise est servie depuis app/, sur le disque ; toute autre est refusée.
 const ORIGINE = "http://app.brigade.invalid";
 const PAGE = `${ORIGINE}/src/vue/index.html`;
+// Une page de ce dossier (`Ecran.page`) se lit sous cette racine, elle seule : rien d'autre d'ici n'est servi.
+const RACINE_DES_PAGES = "/page/";
 const DELAI_MS = 120_000;
 
 const TYPES: Record<string, string> = {
@@ -70,7 +73,7 @@ async function rendre(ecran: Ecran, taille: { largeur: number; hauteur: number }
   const chargee = new Promise<void>((resoudre) => (charge = resoudre));
   pilote.surEvenement((evenement) => {
     if (evenement.session !== sessionId) return;
-    if (evenement.methode === "Fetch.requestPaused") void servir(dire, evenement, accrocs);
+    if (evenement.methode === "Fetch.requestPaused") void servir(dire, evenement, accrocs, ecran.page);
     else if (evenement.methode === "Page.loadEventFired") charge();
     else if (evenement.methode === "Runtime.exceptionThrown") accrocs.exceptions.push(exception(evenement.params));
   });
@@ -82,7 +85,7 @@ async function rendre(ecran: Ecran, taille: { largeur: number; hauteur: number }
   await dire("Emulation.setLocaleOverride", { locale: "en-US" });
   await dire("Emulation.setFocusEmulationEnabled", { enabled: true });
   await dire("Page.addScriptToEvaluateOnNewDocument", { source: `window.__donnees = ${enJs(donnees)};\n${pont}` });
-  await dire("Page.navigate", { url: PAGE });
+  await dire("Page.navigate", { url: ecran.page === undefined ? PAGE : `${ORIGINE}${RACINE_DES_PAGES}${ecran.page}` });
   await chargee;
   const evaluer = async (expression: string): Promise<unknown> => {
     const { result, exceptionDetails } = (await dire("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })) as { result: { value?: unknown }; exceptionDetails?: Record<string, unknown> };
@@ -94,7 +97,7 @@ async function rendre(ecran: Ecran, taille: { largeur: number; hauteur: number }
     verifier(accrocs, apres);
   };
   await poser("au démarrage de la vue");
-  if (!((await evaluer("window.__capture.demandes.includes('demarrage')")) as boolean)) throw new Error("la vue n'a pas démarré : elle n'a jamais demandé `demarrage` au pont");
+  if (ecran.page === undefined && !((await evaluer("window.__capture.demandes.includes('demarrage')")) as boolean)) throw new Error("la vue n'a pas démarré : elle n'a jamais demandé `demarrage` au pont");
   for (const etape of ecran.etapes) {
     if ("glisser" in etape) {
       // Un glisser, comme le navigateur le rejoue : `dragstart` sur ce qui part, `dragover` sur ce qu'il survole — et, lâché,
@@ -163,19 +166,45 @@ async function rendre(ecran: Ecran, taille: { largeur: number; hauteur: number }
   return Buffer.from(data, "base64");
 }
 
+// La galerie : chaque écran (ou ceux de `names`) dans un PNG de `dir`, un à la fois, et un `index.html` qui les montre avec leur
+// nom et leur `dit`. Un écran qui accroche ne retient pas les autres : il est dans `failed`, avec sa raison.
+export async function gallery(dir: string, names?: readonly string[]): Promise<{ written: string[]; failed: { name: string; reason: string }[] }> {
+  const connus = await ecrans();
+  const written: string[] = [];
+  const failed: { name: string; reason: string }[] = [];
+  mkdirSync(dir, { recursive: true });
+  for (const name of names ?? [...connus.keys()]) {
+    const ecran = connus.get(name);
+    try {
+      if (ecran === undefined) throw new Error(`écran inconnu : ${name}`);
+      writeFileSync(join(dir, `${name}.png`), await capturer(ecran));
+      written.push(name);
+    } catch (erreur) {
+      failed.push({ name, reason: erreur instanceof Error ? erreur.message : String(erreur) });
+    }
+  }
+  const echapper = (texte: string) => texte.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const figures = written.map((name) => `<figure id="${echapper(name)}"><figcaption><h2>${echapper(name)}</h2><p>${echapper(connus.get(name)?.dit ?? "")}</p></figcaption><img src="${encodeURIComponent(name)}.png" alt="${echapper(name)}" loading="lazy"></figure>`);
+  const ratees = failed.map(({ name, reason }) => `<li><strong>${echapper(name)}</strong> <pre>${echapper(reason)}</pre></li>`);
+  const page = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Brigade gallery</title><style>body{color-scheme:dark;font:15px sans-serif;margin:24px}figure{margin:0 0 32px}img{max-width:100%;border:1px solid gray}pre{white-space:pre-wrap}</style></head><body>\n<h1>Brigade gallery</h1>\n${failed.length === 0 ? "" : `<h2>Failed</h2><ul>${ratees.join("")}</ul>\n`}${figures.join("\n")}\n</body></html>\n`;
+  writeFileSync(join(dir, "index.html"), page);
+  return { written, failed };
+}
+
 // Ce qu'une requête de la page reçoit : un fichier de app/, sous l'adresse de l'app — rien
 // d'autre. `refusee` : elle visait ailleurs, le réseau ; `absente` : un chemin hors de app/, ou
 // un fichier qui n'y est pas.
-export function fichierDe(adresse: string): { fichier: string } | { refusee: string } | { absente: string } {
+export function fichierDe(adresse: string, page?: string): { fichier: string } | { refusee: string } | { absente: string } {
   const url = new URL(adresse);
   if (url.origin !== ORIGINE) return { refusee: url.href };
+  if (page !== undefined && url.pathname === `${RACINE_DES_PAGES}${page}`) return { fichier: join(ICI, page) };
   const chemin = resolve(APP, `.${decodeURIComponent(url.pathname)}`);
   return chemin.startsWith(APP + sep) && statSync(chemin, { throwIfNoEntry: false })?.isFile() === true ? { fichier: chemin } : { absente: chemin };
 }
 
-async function servir(dire: (methode: string, params?: Record<string, unknown>) => Promise<unknown>, { params }: Evenement, accrocs: Accrocs): Promise<void> {
+async function servir(dire: (methode: string, params?: Record<string, unknown>) => Promise<unknown>, { params }: Evenement, accrocs: Accrocs, page?: string): Promise<void> {
   const requete = params.requestId as string;
-  const servi = fichierDe((params.request as { url: string }).url);
+  const servi = fichierDe((params.request as { url: string }).url, page);
   if ("refusee" in servi) {
     accrocs.refusees.push(servi.refusee);
     await dire("Fetch.failRequest", { requestId: requete, errorReason: "BlockedByClient" }).catch(() => undefined);
@@ -211,12 +240,20 @@ function verifier({ refusees, absentes, exceptions }: Accrocs, quand: string): v
 }
 
 // La ligne de commande.
-const USAGE = "usage : node scripts/capture-ecran/capture.ts <écran> <fichier.png> [--largeur <px>] [--hauteur <px>] [--densite <1|2>]\n        node scripts/capture-ecran/capture.ts --liste";
+const USAGE = "usage : node scripts/capture-ecran/capture.ts <écran> <fichier.png> [--largeur <px>] [--hauteur <px>] [--densite <1|2>]\n        node scripts/capture-ecran/capture.ts --liste\n        node scripts/capture-ecran/capture.ts --gallery <dossier> [écran…]";
 
 async function principal(args: string[]): Promise<number> {
   if (args[0] === "--liste") {
     for (const [nom, { dit, largeur, hauteur }] of await ecrans()) console.log(`${nom.padEnd(20)} ${largeur}×${hauteur}  ${dit}`);
     return 0;
+  }
+  if (args[0] === "--gallery") {
+    const dossier = args[1];
+    if (dossier === undefined || dossier === "" || dossier.startsWith("--") || args.slice(2).some((nom) => nom.startsWith("--"))) return refuser(USAGE);
+    const { written, failed } = await gallery(dossier, args.length > 2 ? args.slice(2) : undefined);
+    console.log(`${join(dossier, "index.html")} — ${written.length} écran(s) écrit(s)`);
+    for (const { name, reason } of failed) console.error(`${name} : ${reason}`);
+    return failed.length === 0 ? 0 : 1;
   }
   const libres: string[] = [];
   const tailles: { largeur?: number; hauteur?: number; densite?: number } = {};
