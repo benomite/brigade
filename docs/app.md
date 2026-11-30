@@ -18,6 +18,13 @@ the app. Closing the app stops nothing there, and stopping a kitchen does not cl
 survives an update of the app (`app/src/update-background/`). On a phone the app is a workstation: it drives, it does not
 cook (`app/src/workstation/role.ts`). Projects cook on the stations that serve them; the app reaches no other machine.
 
+**A host whose `node` binary or runtime is gone leaves according to who manages it** (`app/src/station-background/launchd.ts`, #4972).
+`launchdOf` says whether launchd's `brigade.station` agent holds this process. A managed host exits with code 1 and launchd
+restarts it from the plist the app rewrote. An unmanaged one would be restarted by nobody: it stops its station and gives back
+the station mark, has launchd (re)load the agent from its current plist, checks that the host launchd started runs and holds
+the station, and only then exits. If that host does not start, it keeps running, restarts its own station, and logs why in
+`fond.log` (retried after a minute). Without `launchctl` (Linux, Windows) it exits with code 1 as before.
+
 **An updated app replaces a host that runs older code** (`app/src/station-background/replacement.ts`). The host
 outlives app updates, so a fix never reaches a host started before it. When the app opens, it looks at the host that holds the
 station directory and calls it stale when its version (`fond.json`, written by hosts since #4883) is older than the app's or
