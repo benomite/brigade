@@ -1666,6 +1666,10 @@ main > header {
 .bloc-du-projet :is(p, table) {
   margin: 0;
 }
+[data-bloc="temps-de-la-passe"] .note {
+  font-size: var(--taille-corps);
+  color: var(--texte-doux);
+}
 #rail[data-onglet="stations"] > .bloc-du-projet > h3 {
   padding: var(--pas-3) var(--pas-4) 0;
 }

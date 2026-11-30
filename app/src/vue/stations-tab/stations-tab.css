@@ -148,8 +148,3 @@
   display: flex;
   flex-direction: column;
 }
-
-.note {
-  font-size: var(--taille-corps);
-  color: var(--texte-doux);
-}
