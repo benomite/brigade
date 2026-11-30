@@ -1,5 +1,5 @@
 // @ts-check
-// Le bouton de l'app (ticket 2916, maquette `Components.dc.html` de docs/maquettes/app/) : une seule famille, et
+// Le bouton de l'app (ticket 2916, docs/design.md) : une seule famille, et
 // chaque geste de chaque écran passe par ici. Quatre sortes — le recommandé, rempli de l'accent, un par endroit ; le
 // secondaire, pour tout autre geste ; le discret, pour renoncer, fermer, replier ; le danger, pour arrêter ou retirer —,
 // en 32 px de haut sur l'ordinateur, en 44 px à la largeur d'un téléphone et au premier lancement (`grand`, ou

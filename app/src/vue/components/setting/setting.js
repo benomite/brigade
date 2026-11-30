@@ -1,5 +1,5 @@
 // @ts-check
-// La rangée de réglage de l'app (ticket 2920, maquette `Components.dc.html` de docs/maquettes/app/) : chaque réglage de
+// La rangée de réglage de l'app (ticket 2920, docs/design.md) : chaque réglage de
 // chaque écran — Settings, l'onglet Stations, le bandeau de santé, la page d'une station — passe par ici. Une rangée dit
 // son nom et la marque de son niveau (levels.js), sa valeur en vigueur, son contrôle, puis, dessous, ce que le dernier
 // changement a rendu. Il n'y a pas de « Save » : un contrôle s'applique dès qu'il change (`change` d'un champ, d'une

@@ -1,5 +1,5 @@
 // @ts-check
-// La confirmation de l'app (ticket 2919, maquette `Components.dc.html` de docs/maquettes/app/) : un geste qui engage se
+// La confirmation de l'app (ticket 2919, docs/design.md) : un geste qui engage se
 // confirme en ligne, directement sous le bouton qui l'a demandé — jamais dans une fenêtre. Ce que le geste fait, sa ligne
 // de prix s'il coûte (une seule), les deux réponses. Sa peau est dans `confirmation.css`, à côté, qui ne nomme aucun écran :
 // un écran ne pose que sa place. Les boutons sont ceux de la famille unique (components/button).

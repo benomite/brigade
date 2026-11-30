@@ -1,4 +1,4 @@
-/* Le bon de l'app (ticket 2918, maquette de docs/maquettes/app/) : un ticket sur son papier, partout où un écran en montre un —
+/* Le bon de l'app (ticket 2918, docs/design.md) : un ticket sur son papier, partout où un écran en montre un —
    le rail, Cooks, la fiche. Ses règles ne nomment aucun écran : elles ne lisent que `.bon` et ses attributs
    (`data-hors`, `data-traine`). Son état est la pastille (components/pill), ses gestes les boutons (components/button). */
 .bon[data-hors] {
