@@ -15,6 +15,7 @@ import { masquerIdentifiants } from "../identifiants.ts";
 import { masqueDesSecrets } from "../masque.ts";
 import { removeWorktreesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
+import { askAgain } from "../reask.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
 import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
@@ -29,7 +30,7 @@ export type KitchenOptions = {
   repo: string; base: string; clone: string; worktrees: string; state: string;
   gh: Gh; git: Git;
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
-  launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
+  launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string, session?: string) => Launch;
   places: () => number; passPlaces?: number; riskPaths: () => string[];
   // Who merges an epic's pull request: the pass (auto, the default) or the chef.
   release?: () => "auto" | "chef";
@@ -262,7 +263,9 @@ export function openKitchen(options: KitchenOptions) {
       for (const run of listed.finished) {
         const issue = run.issue === null ? undefined : issues.get(run.issue);
         try {
-          if (run.kind === "cook") await onCookEnd(run, issue);
+          // Its real final answer cannot be told: it is asked again, nothing is delivered or refused (#5003).
+          if (run.session !== undefined) await askAgain(run, run.session, { runs, act, log, launch: (input, session) => options.launch(run.kind, run.worktree ?? options.clone, run.kind === "cook", run.kind === "cook" ? calibrationOf(issue?.labels ?? [], COOK) : JUDGE, input, session) });
+          else if (run.kind === "cook") await onCookEnd(run, issue);
           else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
           else {
             const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base });
@@ -276,7 +279,8 @@ export function openKitchen(options: KitchenOptions) {
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
         }
-        forget(run);
+        // An agent asked again keeps its folder: the new run took its place.
+        if (run.session === undefined) forget(run);
       }
       state = await readState(gh, repo);
     }

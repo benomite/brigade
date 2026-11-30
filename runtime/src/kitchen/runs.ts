@@ -5,11 +5,12 @@
 import { spawn } from "../sans-invite.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { finalAnswer } from "../final-answer.ts";
 import { ecrireAtomique, type ConsigneDuRelais, type FinDuRelais } from "../relais.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
-export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[] };
+export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[]; asked?: number };
 export type Run = RunMeta & { name: string; dir: string };
-export type Finished = Run & { end: FinDuRelais; result: string };
+export type Finished = Run & { end: FinDuRelais; result: string; session?: string };
 const RELAY = join(import.meta.dirname, "..", "relais.ts");
 export const runName = (kind: Kind, issue: number | null) => (issue === null ? kind : `${kind}-${issue}`);
 const files = (dir: string) => ({ meta: join(dir, "meta.json"), relay: join(dir, "relay.json"), stream: join(dir, "stream.jsonl"), pid: join(dir, "agent.pid"), end: join(dir, "end.json") });
@@ -23,18 +24,6 @@ function alive(dir: string, name: string): boolean {
     // A recycled pid must still be this relay; one still showing the kitchen's own cmdline is a relay not yet exec'd.
     try { const cmd = readFileSync(`/proc/${pid}/cmdline`, "utf8"); return cmd.split("\0").includes(name) || cmd === readFileSync("/proc/self/cmdline", "utf8"); } catch { return true; }
   } catch { return false; }
-}
-// The text the agent ended on: the `result` of its stream.
-export function resultOf(stream: string): string {
-  let result = "";
-  // A line that is no JSON (the agent was cut while writing it) is skipped; no stream: the agent never started.
-  for (const line of existsSync(stream) ? readFileSync(stream, "utf8").split("\n") : []) {
-    try {
-      const event = JSON.parse(line) as { type?: string; result?: string };
-      if (event.type === "result" && typeof event.result === "string") result = event.result;
-    } catch {}
-  }
-  return result;
 }
 export function listRuns(root: string): { running: Run[]; finished: Finished[] } {
   const running: Run[] = [];
@@ -52,7 +41,11 @@ export function listRuns(root: string): { running: Run[]; finished: Finished[] }
     // with the machine, and ended with nothing to say.
     const end = readJson<FinDuRelais>(files(dir).end) ?? (alive(dir, name) ? "running" : readJson<FinDuRelais>(files(dir).end));
     if (end === "running") running.push(run);
-    else finished.push({ ...run, end: end ?? { code: null, signal: null, erreur: "its relay is gone", masques: 0 }, result: end === null ? "" : resultOf(files(dir).stream) });
+    else {
+      // The agent's real final answer (#5003); `session` is set when it cannot be told, and the agent is asked again.
+      const answer = end === null || !existsSync(files(dir).stream) ? null : finalAnswer(readFileSync(files(dir).stream, "utf8"));
+      finished.push({ ...run, end: end ?? { code: null, signal: null, erreur: "its relay is gone", masques: 0 }, result: answer?.text ?? "", ...(answer?.unsure && answer.session !== undefined ? { session: answer.session } : {}) });
+    }
   }
   return { running, finished };
 }
