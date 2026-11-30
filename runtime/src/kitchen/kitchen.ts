@@ -159,7 +159,7 @@ export function openKitchen(options: KitchenOptions) {
       return log(`#${issue.number} already done, its proof is in review`);
     }
     if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
-    await kept.deliver(issue, wt, baseFor(issue), mask(run.result).trim());
+    await kept.deliver(issue, wt, baseFor(issue), mask(run.result).trim(), await ticketText(gh, repo, issue.number).catch(() => ""));
   }
 
   async function onPassEnd(run: Finished, issue: Issue | undefined, pr: PullRequest | undefined) {
