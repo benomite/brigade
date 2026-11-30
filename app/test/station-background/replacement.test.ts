@@ -64,10 +64,10 @@ type Launched = { pid: number | undefined; plist: string; exit?: number | null }
 // Le faux launchd : `bootstrap` lance ce que dit le plist, `bootout` arrête le seul process de l'agent (comme
 // `AbandonProcessGroup`), `print` dit son pid. Chaque appel est noté.
 // `removalMs` : le temps que launchd met à retirer un service après `bootout` (il y reste visible, sans process) ;
-// `refusals.left` : le nombre de `bootstrap` qu'il refuse d'abord, code 5 (#4971).
+// `refusals.left` : le nombre de `bootstrap` qu'il refuse d'abord, code 5, une fois `refusals.afterBootouts` `bootout` faits (#4971).
 function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
   const agents = new Map<string, Launched>();
-  const slow = { removalMs: 0, removedAt: undefined as number | undefined, refusals: { left: 0 } };
+  const slow = { removalMs: 0, removedAt: undefined as number | undefined, refusals: { left: 0, afterBootouts: 0 }, bootouts: 0 };
   const calls: string[] = [];
   // `refuse` : launchd refuse de charger l'agent (« Bootstrap failed: 5: Input/output error », 30 novembre).
   // `exits` : le code de sortie de chaque instance que launchd a lancée — 0 quand l'hôte a trouvé la station tenue (host.ts).
@@ -94,6 +94,7 @@ function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
     if (verb === "print") return agent === undefined ? { code: 113, sortie: "not found" } : { code: 0, sortie: `${LABEL} = {\n\tstate = running\n${alive(agent.pid) ? `\tpid = ${agent.pid}\n` : ""}}` };
     if (verb === "bootout") {
       if (agent === undefined) return { code: 113, sortie: "not loaded" };
+      slow.bootouts++;
       if (agent.pid !== undefined && alive(agent.pid)) {
         process.kill(agent.pid, "SIGTERM");
         await jusqua(() => !alive(agent.pid), 5_000);
@@ -104,7 +105,7 @@ function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
     }
     if (verb === "bootstrap") {
       if (agent !== undefined) return { code: 5, sortie: "already loaded" };
-      if (state.refuse || slow.refusals.left > 0) {
+      if (state.refuse || (slow.refusals.left > 0 && slow.bootouts >= slow.refusals.afterBootouts)) {
         slow.refusals.left--;
         return { code: 5, sortie: "Bootstrap failed: 5: Input/output error" };
       }
@@ -776,4 +777,39 @@ test("a replacement that launchd refuses leaves the station to a host that launc
   // Ce que le chef doit trouver : l'hôte qui tient la station est celui de l'agent.
   const printed = await c.launchd.executer("launchctl", ["print", `gui/501/${LABEL}`]);
   assert.equal(Number(/pid = (\d+)/.exec(printed.sortie)?.[1]), holdingOfTheStation(c.root), "the host that holds the station is the one launchd holds (attached.ts:64 launched it outside launchd)");
+});
+
+// #4971 — le retour à l'ancien hôte passe par la même attente et le même rejeu que le remplacement.
+test("when the new host does not take over, putting the old kitchen back waits until launchd removed the new agent (#4971)", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4");
+  await c.runAsInstalled(old);
+  await jusqua(() => readStateOfBackground(c.root)?.version === "1.2.4" && existsSync(join(c.root, "en-service")), 10_000);
+  const broken = c.bundle("Brigade.app", "1.4.0", undefined, BROKEN_KITCHEN);
+  c.launchd.slow.removalMs = 1_500;
+  c.launchd.calls.length = 0;
+  const result = await openTheStation({ system: c.system(broken), version: "1.4.0", dire: () => {}, attenteMs: 3_000 });
+  assert.ok("refus" in result && /did not take over/.test(result.refus), JSON.stringify(result));
+  assert.ok(holdingOfTheStation(c.root) !== undefined, "the old kitchen runs again");
+  const last = c.launchd.calls.map((call, i) => (call.startsWith("launchctl bootout") ? i : -1)).filter((i) => i >= 0).at(-1) ?? 0;
+  const afterLast = c.launchd.calls.slice(last);
+  assert.ok(afterLast.filter((call) => call.startsWith("launchctl print")).length >= 2, afterLast.join("\n"));
+  assert.equal(afterLast.filter((call) => call.startsWith("launchctl bootstrap")).length, 1, afterLast.join("\n"));
+  assert.equal(c.launchd.agents.size, 1);
+});
+
+test("when the new host does not take over, launchd's error 5 on the old kitchen is retried (#4971)", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const old = c.bundle("Brigade.app.ancienne.1", "1.2.4");
+  await c.runAsInstalled(old);
+  await jusqua(() => readStateOfBackground(c.root)?.version === "1.2.4" && existsSync(join(c.root, "en-service")), 10_000);
+  const broken = c.bundle("Brigade.app", "1.4.0", undefined, BROKEN_KITCHEN);
+  c.launchd.slow.refusals.left = 2;
+  c.launchd.slow.refusals.afterBootouts = 2;
+  const result = await openTheStation({ system: c.system(broken), version: "1.4.0", dire: () => {}, attenteMs: 3_000 });
+  assert.ok("refus" in result && /did not take over/.test(result.refus), JSON.stringify(result));
+  assert.ok(holdingOfTheStation(c.root) !== undefined, "the old kitchen runs again");
+  assert.equal(c.launchd.slow.refusals.left, 0, "both refusals were met");
+  assert.equal(c.launchd.agents.size, 1);
+  assert.doesNotMatch(readTheFailure(c.root)?.pourquoi ?? "", /launchd refused the old kitchen/);
 });

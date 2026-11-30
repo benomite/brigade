@@ -65,7 +65,7 @@ const TEMPORARY_REFUSAL = 5;
 const clock = (s: System) => ({ now: s.maintenant ?? Date.now, sleep: s.dormir ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))) });
 
 // Attend que launchd ait retiré l'agent (`print` ne le montre plus) ; `false` s'il y est encore à la fin de l'attente.
-async function removed(s: System, target: string): Promise<boolean> {
+export async function removed(s: System, target: string): Promise<boolean> {
   const { now, sleep } = clock(s);
   const end = now() + LAUNCHD_WAIT_MS;
   for (;;) {
@@ -77,7 +77,7 @@ async function removed(s: System, target: string): Promise<boolean> {
 
 // `bootstrap` du plist, un refus temporaire rejoué jusqu'à `LAUNCHD_WAIT_MS`. Avant chaque nouvel essai, un agent que le refus
 // aurait tout de même laissé chargé est retiré : jamais deux hôtes. Rend le dernier refus, ou rien.
-async function bootstrapped(s: System, domain: string, path: string): Promise<{ code: number | null; sortie: string } | undefined> {
+export async function bootstrapped(s: System, domain: string, path: string): Promise<{ code: number | null; sortie: string } | undefined> {
   const { now, sleep } = clock(s);
   const end = now() + LAUNCHD_WAIT_MS;
   for (;;) {
