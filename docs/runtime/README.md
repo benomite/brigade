@@ -108,6 +108,20 @@ split one) and splits it whole: up to 30 children, opened `fire` at the epic's p
 `main` before they open (#4700). The supervisor no longer splits epics. The design is in
 `docs/superpowers/specs/2026-11-27-epic-branches-design.md`, its plan in `docs/superpowers/plans/2026-11-27-epic-branches.md`.
 
+A split never makes a second level of epic (#4967; `runtime/src/split.ts`). A lone ticket, or an epic with no parent,
+splits as above. A ticket that is already a child (`Epic: #<n>` in its body) is replaced instead: its tickets open `fire`
+at its priority as children of `<n>` (`Epic: #<n>` then `Split from #<ticket>.` ending their bodies), so they are cooked
+and merged on `epic/<n>`; no `epic/<ticket>` branch is created and the ticket is never labelled `epic`. Every open ticket
+that depended on it then depends on all its replacements: a body that declares it gets `Depends on #a, #b: they replace
+#<ticket>.`, and a ticket "blocked by" it on GitHub gets a "blocked by" link to each replacement. Then the ticket gets
+`The kitchen's manager: split into #a, #b, children of #<n>: they replace this ticket, which closes.` and closes as not
+planned, last: until then everything that waited for it still waits, and its epic always has an open child. Closed as not
+planned, it never counts as work done, in the app's epic line or in the epic's pull request's list of children. A kitchen
+stopped in the middle replays the manager's answer at its next turn, before deciding anything: the replacements already
+opened (the latest issues of a trusted author ending on `Split from #<ticket>.`), the dependencies and links already
+there and the comment already posted are found again, never made twice. A nested epic split before #4967 keeps its
+`epic/<ticket>` branch: its children are merged on it and its own pull request goes to `main`, as before.
+
 A child (`Epic: #<n>` in its body) whose epic has an `epic/<n>` branch goes through the kitchen on that branch, not on
 the base: its cook starts from `origin/epic/<n>`, its pull request is opened with `--base epic/<n>`, the base merged
 into its worktree is `epic/<n>`, and a conflict with it goes back to a cook like a conflict with `main`. Once merged,

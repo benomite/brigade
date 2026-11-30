@@ -3,9 +3,9 @@
 // input and applies the few gestures an agent may ask for.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { epicBranch, siblingDependencies } from "../epics.ts";
+import { split } from "../split.ts";
 import { LABELS, type Issue } from "./decide.ts";
-import { ACCEPTED, type Gestures } from "./github.ts";
+import { ACCEPTED, type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
 export type Prompts = { dir: string };
 // Next to the runtime in a station's package, at the repository's root in a clone.
@@ -66,7 +66,7 @@ const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 // Labels an agent never sets or removes: the try count, trust and the pass's approval stay the kitchen's.
 const LOCKED = (label: string) => /^try:/.test(label) || label === ACCEPTED || label === LABELS.taken || label === LABELS.inPass || label === LABELS.approved;
 // Applies what an agent asked for, and says which tickets it acted on.
-export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string }): Promise<Set<number>> {
+export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string }): Promise<Set<number>> {
   const acted = new Set<number>();
   const { act, issues, log, who, base = "main" } = context;
   // An agent acts only on open, trusted tickets.
@@ -84,15 +84,8 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         await act.labels(action.calibrate, [LABELS.ready, `model:${action.model}`, `effort:${action.effort}`], old);
         did(action.calibrate, `calibrated ${action.model}/${action.effort}`);
       } else if ("split" in action && who === "manager" && known(action.split) && Array.isArray(action.tickets) && action.tickets.length > 0 && action.tickets.length <= 30) {
-        // The epic's branch comes first: its children are cooked on it.
-        await act.createBranch(epicBranch(action.split), base);
-        const children: number[] = [];
-        // A child is work the manager put on the rail: it is fired, at its parent's priority.
-        const labels = [LABELS.ready, ...(issues.get(action.split)?.labels.filter((label) => /^prio:\d+$/.test(label)) ?? [])];
-        for (const ticket of action.tickets) children.push(await act.open(ticket.title, `${siblingDependencies(ticket.body, children)}\n\nEpic: #${action.split}`, labels));
-        await act.labels(action.split, [LABELS.epic], [LABELS.ready]);
-        await act.comment(action.split, `${says}split into ${children.map((n) => `#${n}`).join(", ")}.`);
-        did(action.split, `split into ${children.join(", ")}`);
+        // A child of an epic is replaced by children of that epic; any other ticket becomes an epic (split.ts, #4967).
+        did(action.split, `split into ${(await split({ ...context, base, says }, issues.get(action.split) as Issue, action.tickets)).join(", ")}`);
       } else if ("park" in action && known(action.park) && typeof action.reason === "string") {
         const forChef = who !== "supervisor" ? " for the chef" : "";
         await act.labels(action.park, [forChef ? LABELS.parkedChef : LABELS.parked]);
