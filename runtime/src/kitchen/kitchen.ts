@@ -13,9 +13,10 @@ import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../c
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts";
 import { masquerIdentifiants } from "../identifiants.ts";
 import { masqueDesSecrets } from "../masque.ts";
-import { addTicketWorktree, goneEntries, removeGoneEntriesOfClosedTickets } from "../station/closed-worktrees.ts";
+import { goneEntries, removeGoneEntriesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
+import { worktreeRepair } from "../worktree-repair.ts";
 import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
 
@@ -30,6 +31,7 @@ export type KitchenOptions = {
   gh: Gh; git: Git;
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
+  ended?: (cwd: string) => void;
   places: () => number; passPlaces?: number; riskPaths: () => string[];
   // Who merges an epic's pull request: the pass (auto, the default) or the chef.
   release?: () => "auto" | "chef";
@@ -43,7 +45,7 @@ const calibrationOf = (labels: readonly string[], fallback: { model: string; eff
   effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
 });
 const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
-const BASE_WAIT_MS = 15 * 60_000;
+const REVIEW_RETRY_MS = 5 * 60_000, BASE_WAIT_MS = 15 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
@@ -103,6 +105,7 @@ export function openKitchen(options: KitchenOptions) {
   }
 
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false) });
+  const repairs = worktreeRepair({ dir: join(options.state, "repairs"), clone: options.clone, git, act, log, deliver: kept.deliver, toCook: (issue, reason) => sendBack(issue, reason, false) });
   // A child goes to its epic's branch once it exists; an older epic without one still goes to the base.
   let epicBranches: number[] = [];
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
@@ -114,12 +117,9 @@ export function openKitchen(options: KitchenOptions) {
   async function prepare(issue: number, target: string, forReview = false, branch = branchOf(issue)): Promise<string> {
     const wt = worktreeOf(issue);
     await git(options.clone, ["fetch", "--quiet", "--prune", "origin"]);
-    if (!existsSync(wt)) {
-      // Only the entry of a closed ticket whose folder is gone leaves, and this ticket's own gone entry just before it is recreated (#4999).
-      await dropClosedEntries(closedOnGitHub, (ticket) => ticket === issue);
-      const remote = (await git(options.clone, ["ls-remote", "--heads", "origin", branch])).trim() !== "";
-      await addTicketWorktree(git, options.clone, wt, branch, remote ? `origin/${branch}` : `origin/${target}`);
-    }
+    // Only the entry of a closed ticket whose folder is gone leaves; this ticket's own gone entry goes in `repairs.ensure`, just before its worktree is recreated (#4999).
+    if (!existsSync(wt)) await dropClosedEntries(closedOnGitHub, (ticket) => ticket === issue);
+    if ((await repairs.ensure(issue, wt, branch, target)) === "handled") throw new Error(`its worktree is broken and both branches moved: parked for the supervisor`);
     if (forReview) await git(wt, ["reset", "--hard", "--quiet", `origin/${branch}`]);
     else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(() => "");
     return wt;
@@ -128,6 +128,7 @@ export function openKitchen(options: KitchenOptions) {
   async function onCookEnd(run: Finished, issue: Issue | undefined) {
     if (issue === undefined || run.issue === null || run.worktree === null) return;
     const wt = run.worktree;
+    if ((await repairs.ensure(issue.number, wt, branchOf(issue.number), baseFor(issue), { issue, base: baseFor(issue), report: mask(run.result).trim() })) === "handled") return;
     // A ticket that must wait for others goes back to the backlog and waits on its own: no try, no question.
     const on = [...(/^DEPENDS:\s*(.+)$/m.exec(run.result)?.[1] ?? "").matchAll(/#(\d+)/g)].map((match) => `#${match[1]}`);
     if (on.length > 0) {
@@ -246,6 +247,7 @@ export function openKitchen(options: KitchenOptions) {
     for (const [n, on] of now) if (waited.get(n) !== on) log(`#${n} is ready but waits for ${on}`);
     waited = now;
   };
+  const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
   async function turn() {
     await publishAllowlist();
     if (!labelled) {
@@ -275,6 +277,7 @@ export function openKitchen(options: KitchenOptions) {
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
         }
+        if (run.worktree !== null) options.ended?.(run.worktree);
         forget(run);
       }
       state = await readState(gh, repo);
@@ -297,6 +300,7 @@ export function openKitchen(options: KitchenOptions) {
         manager: running.some((run) => run.kind === "manager"),
         supervisor: running.some((run) => run.kind === "supervisor"),
         publishing,
+        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])),
       },
       now: now(),
       lastSupervisor: lastSupervisor(),
@@ -307,6 +311,7 @@ export function openKitchen(options: KitchenOptions) {
       try {
         await execute(action, issues, new Map(state.prs.map((pr) => [pr.issue, pr])));
       } catch (error) {
+        if (action.kind === "review") reviewFailedAt.set(action.issue, now());
         log(`${action.kind}${"issue" in action ? ` #${action.issue}` : ""} failed — ${(error as Error).message}`);
       }
     }

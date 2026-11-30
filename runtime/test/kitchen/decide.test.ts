@@ -31,6 +31,15 @@ test("a full pass does not block a take (#4460)", () => {
   assert.deepEqual(actions.filter((a) => a.kind === "take"), [{ kind: "take", issue: 3 }]);
 });
 
+test("a review that could not start leaves its place to the next ones, an epic's too (#5016, 2)", () => {
+  const issues = [issue(1, ["fire", "in-pass"]), issue(2, ["fire", "in-pass"]), issue(3, ["fire", "in-pass"]), issue(7, ["epic", "in-pass"])];
+  const prs = [pr(1), pr(2), pr(3), pr(7)];
+  const reviewed = (heldReviews: number[]) => decide(issues, prs, context({ running: { cooks: [], passes: [], manager: false, supervisor: true, heldReviews } })).flatMap((a) => (a.kind === "review" ? [a.issue] : []));
+  assert.deepEqual(reviewed([]), [1, 2]);
+  assert.deepEqual(reviewed([1, 2]), [3, 7]);
+  assert.deepEqual(reviewed([1, 2, 7]), [3]);
+});
+
 test("a red delivery goes back to a cook without a review, and counts a try", () => {
   const actions = decide([issue(1, ["fire", "in-pass"])], [pr(1, { checks: "failure", failing: ["runtime tests"] })], context());
   assert.deepEqual(actions, [{ kind: "send-back", issue: 1, reason: "the CI is red: runtime tests", counts: true }]);
