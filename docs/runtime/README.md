@@ -26,7 +26,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/projects.ts` | The projects file |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone) |
 
-`runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen.test.ts` counts them): a safeguard
+`runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen.test.ts` counts them): a safeguard A pull request that changes a file a size test counts (`// gates: compte <path>` in its header) plays it on the result of merging it into its base: the `taille` job of `tests.yml` runs `.claude/brigade/taille-de-la-fusion.sh` (#4952).
 the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac-a-sable/kitchen-sandbox.ts`,
 `porte-journal.ts`), and the kitchen only calls it.
 
