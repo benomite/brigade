@@ -17,7 +17,7 @@ type OptionsStationOfBackground = {
   inscrire: () => Promise<Registration>;
   // Lance l'hôte, quand rien ne tourne et que l'ouverture de session ne l'a pas lancé.
   lancer: () => void | Promise<void>;
-  // Sur un Mac, où launchd tient la station : la relancer par lui (nouvelle inscription, `kickstart`), jamais en lançant l'hôte
+  // Fourni seulement sur un Mac, où launchd tient la station : la relancer par lui (nouvelle inscription, `kickstart`), jamais en lançant l'hôte
   // hors de launchd — il y tournerait sans que launchd le sache (la panne du 30 novembre).
   relancerParLaunchd?: () => Promise<Registration>;
   appairer: (code: string) => Promise<Pairing>;
@@ -135,7 +135,7 @@ export function holdTheStationOfBackground(options: OptionsStationOfBackground):
     if ("refus" in registration) tell(`brigade: this computer's station is not started at login — ${registration.refus}`);
     const byTheSession = "par" in registration && registration.par === "launchd";
     // Sur un Mac, une inscription refusée ne dispense pas de launchd : l'hôte n'est jamais lancé hors de lui.
-    const refusedOnAMac = "refus" in registration && process.platform === "darwin" && options.relancerParLaunchd !== undefined;
+    const refusedOnAMac = "refus" in registration && options.relancerParLaunchd !== undefined;
     byLaunchd = byTheSession || refusedOnAMac;
     const rendered = await joinOrLaunch({ racine: root, lancer: byTheSession ? () => {} : refusedOnAMac ? launchAgain : options.lancer, ...(options.attenteMs === undefined ? {} : { attenteMs: options.attenteMs }) });
     if ("rejointe" in rendered) tell(`brigade: this computer's station already runs in the background (pid ${rendered.rejointe}) — the app attaches to it`);
