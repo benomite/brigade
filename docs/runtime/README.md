@@ -142,6 +142,18 @@ failure: the fix already exists, so a cook would only redo it and conflict with 
 new head is judged on its own result, and a ticket opens only if it is still red (or if the merge conflicts: the ticket
 then says to merge `main` too).
 
+An open epic's branch keeps up with `main` (#4953; `runtime/src/epic-sync.ts`). When `main` is green and has moved since the
+kitchen last looked, and at most once an hour per epic, the kitchen merges `origin/main` into `epic/<n>` with a real merge
+commit (`--no-ff`) and pushes it. The last look (its time and `main`'s commit) is `epic-sync.json` in the project's state, so a
+restart keeps the hour; an epic with no entry (opened before this) is looked at once. An epic whose final pull request is open
+(at the pass, or `parked:chef`/`human`) is not changed by a clean merge. On a conflict nothing is pushed and the epic gets
+exactly one child, `Epic #<n>: merge main into epic/<n>`, at `prio:0`, naming the files in conflict; no second one opens while
+a child of that title (or, for an epic with a final pull request, any child) is open, restart or not. A ticket's branch is never
+touched: it takes the epic's branch in at its next usual step (the merge `prepare` does), with no try counted. Extra GitHub
+calls: none per epic; one `actions/runs` read of `main` (shared by every epic) each time an epic is due and `main` has a new
+commit, so at most one per hour while `main` is green, and one per turn while `main`'s CI is still running. The git fetch and
+push are not API calls.
+
 An `in-pass` epic with no open child and a finished CI gets a pass on its PR, which judges the whole diff against the epic's
 "Done when" and writes `## What changes for the user`; the kitchen puts that section in the PR's body (a later pass
 replaces it). Approved, the PR is merged and `Closes #<n>` closes the epic, unless it touches a risk zone, or the
