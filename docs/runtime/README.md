@@ -161,6 +161,11 @@ this repository's `.brigade/kitchen.json`.
 - **What agents cannot do.** No agent gesture adds or removes `approved`, nor unparks or closes a ticket that has
   `approved` and `parked:chef`, nor removes its `parked:chef`. On the chef's answer (the app removes `parked:chef`), the
   kitchen merges, sends the ticket back to a cook with the chef's words, or, on an epic, opens the child above.
+- **A closing is checked.** Every ticket the kitchen closes (supervisor, an accepted `DONE:` proof, an epic, a child
+  merged into its epic) is closed first, then its state is read back from GitHub; only a ticket read `closed` gets its
+  comment (`Closed: <reason>`). A closing refused, failed, or answered while the ticket stays open posts once
+  `The kitchen could not close this ticket: <reason>` (a retry that fails the same way posts nothing new) and is never
+  logged as closed (`runtime/src/checked-close.ts`, #4941).
 
 ## Where it runs
 
