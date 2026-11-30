@@ -9,17 +9,22 @@ import type { Git } from "./kitchen/kitchen.ts";
 
 export const repairTitle = (epic: number) => `Epic #${epic}: repair the red branch ${epicBranch(epic)}`;
 type Failure = { run: string; job: number; name: string };
-type Result = { state: "green" | "red" | "waiting"; failures: Failure[] };
+export type Result = { state: "green" | "red" | "waiting"; failures: Failure[] };
 type Run = { id: number; workflow_id: number; name: string; status: string; conclusion: string | null };
 
 // The result of the commit `sha` of a branch: its latest run of each workflow, all over; none yet, or one still running, is `waiting`.
-async function resultOf(gh: Gh, repo: string, branch: string, sha: string): Promise<Result> {
+export async function resultOf(gh: Gh, repo: string, branch: string, sha: string): Promise<Result> {
   const { workflow_runs } = JSON.parse(await gh(["api", `repos/${repo}/actions/runs?branch=${branch}&head_sha=${sha}&per_page=50`])) as { workflow_runs: Run[] };
   const latest = [...new Map([...workflow_runs].reverse().map((run) => [run.workflow_id, run])).values()];
   if (latest.length === 0 || latest.some((run) => run.status !== "completed")) return { state: "waiting", failures: [] };
   const red = latest.filter((run) => ["failure", "timed_out", "startup_failure"].includes(run.conclusion ?? ""));
   const jobs = await Promise.all(red.map(async (run) => (JSON.parse(await gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`])) as { jobs: Array<{ id: number; name: string; conclusion: string | null }> }).jobs.filter((job) => job.conclusion === "failure").map((job) => ({ run: run.name, job: job.id, name: job.name }))));
   return { state: red.length > 0 ? "red" : "green", failures: jobs.flat() };
+}
+
+// Whether any workflow has a run for the commit `sha` of a branch (#4954): none means nothing ever started one.
+export async function hasRun(gh: Gh, repo: string, branch: string, sha: string): Promise<boolean> {
+  return (JSON.parse(await gh(["api", `repos/${repo}/actions/runs?branch=${branch}&head_sha=${sha}&per_page=1`])) as { workflow_runs: Run[] }).workflow_runs.length > 0;
 }
 
 // What a failing job says: its failing test lines, else the last lines of its log.

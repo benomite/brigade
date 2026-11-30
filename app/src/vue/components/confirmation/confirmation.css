@@ -1,7 +1,5 @@
-/* La confirmation (ticket 2919, posée par confirmation.js) : en ligne, directement sous le geste qui l'a demandée, sur
-   toute la largeur de sa ligne, bordée de jaune — ce qu'il fait, son prix en une ligne, puis le « oui » recommandé et le
-   « non » discret. Rien n'en part sans un clic sur le « oui ». Aucune autre règle de la vue ne dessine une confirmation ;
-   un écran ne pose que sa place. */
+/* La confirmation : en ligne, directement sous le geste qui l'a demandée, bordée de jaune — ce qu'il fait, son prix,
+   puis le « oui » recommandé et le « non » discret. Rien n'en part sans un clic sur le « oui ». */
 .confirmation {
   flex: 1 1 100%;
   grid-column: 1 / -1;

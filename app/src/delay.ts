@@ -1,23 +1,16 @@
-// Le retard d'un clone sur son origine : l'app tourne sur le code d'un clone que
-// rien d'autre ne surveille, et un clone en retard, c'est une app qui montre moins
-// que ce qui est livré sans le dire. Elle le dit donc — combien de commits — pour
-// son propre code, et pour le clone d'un projet quand ce clone est celui de
-// brigade : en tête de « Tous les projets », avec l'heure de sa lecture.
+// Le retard d'un clone sur son origine : l'app tourne sur le code d'un clone que rien d'autre ne
+// surveille, et un clone en retard montre moins que ce qui est livré sans le dire. Elle dit donc combien
+// de commits — pour son propre code, et pour le clone d'un projet quand c'est celui de brigade : en tête
+// de « Tous les projets », avec l'heure de sa lecture.
 //
-// Lire n'écrit rien dans le clone. `git ls-remote` dit le commit de l'origine sans
-// rien rapatrier ; si le clone ne l'a pas, les commits qui manquent sont rapatriés
-// dans un dossier d'objets jetable, hors du clone (`GIT_OBJECT_DIRECTORY`), le temps
-// de les compter : ni objet, ni référence, ni FETCH_HEAD n'y est posé — `git status`
-// y dit après ce qu'il disait avant.
+// Lire n'écrit rien dans le clone. `git ls-remote` dit le commit de l'origine sans rien rapatrier ; si le
+// clone ne l'a pas, les commits qui manquent sont rapatriés dans un dossier d'objets jetable, hors du
+// clone (`GIT_OBJECT_DIRECTORY`), le temps de les compter : ni objet, ni référence, ni FETCH_HEAD n'y est
+// posé.
 //
-// Son propre code, l'app le met à jour elle-même (catch-up.ts) : à sa prochaine
-// ouverture, ou tout de suite au clic sur la ligne qui dit son retard — elle se relance
-// alors sur la nouvelle version. Ce module ne fait que dire ; il ne lance rien. Le clone
-// d'un projet, lui, reste au chef : à la demande, l'app écrit sa commande dans un shell,
-// sans l'envoyer — la règle de gestes.ts.
-//
-// Rien n'est veillé en continu : une lecture au démarrage, et à chaque retour à la
-// fenêtre, comme pour le fichier des projets.
+// Son propre code, l'app le met à jour elle-même (catch-up.ts) : à sa prochaine ouverture, ou au clic sur
+// la ligne qui dit son retard. Ce module ne fait que dire. Le clone d'un projet reste au chef : à la
+// demande, l'app écrit sa commande dans un shell, sans l'envoyer — la règle de gestes.ts.
 import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -84,7 +77,6 @@ export async function readUpstream(settings: Settings, folder: string, signal?: 
   return { racine: root, tete: head, branche: branch, distant, reference, suivie: tracked };
 }
 
-// Le commit de la branche suivie, tel que l'origine le dit maintenant — sans rien rapatrier.
 export async function announcementOf(settings: Settings, upstream: { distant: string; reference: string; suivie: string }, root: string, signal?: AbortSignal): Promise<{ la: string } | { raison: string }> {
   const { distant, reference, suivie: tracked } = upstream;
   const announcement = await git(settings, root, ["ls-remote", distant, reference], signal);
@@ -93,8 +85,6 @@ export async function announcementOf(settings: Settings, upstream: { distant: st
   return the === undefined ? { raison: `“${tracked}” no longer exists on the origin: the clone ${root} has nothing left to follow` } : { la: the };
 }
 
-// Lit le retard du clone où est ce dossier, sur la branche de l'origine qu'il suit. Rien
-// n'est écrit dans le clone ; ce qui ne se lit pas est une raison, jamais un zéro.
 export async function readDelay(settings: Settings, folder: string, signal?: AbortSignal): Promise<Read> {
   const upstream = await readUpstream(settings, folder, signal);
   if ("raison" in upstream) return upstream;
@@ -110,7 +100,6 @@ export async function readDelay(settings: Settings, folder: string, signal?: Abo
     if (ahead === undefined || delay === undefined) return { racine: root, tete: head, raison: `the commits between the clone ${root} and “${tracked}” could not be counted (\`git rev-list\`)${"dit" in account ? `: ${account.dit}` : ""}` };
     return { racine: root, branche: branch, suivie: tracked, tete: head, retard: Number(delay), avance: Number(ahead) };
   };
-  // Le clone a déjà ce commit — il a rapatrié sans s'y mettre, ou il est en avance : rien à rapatrier.
   if (!("dit" in (await git(settings, root, ["cat-file", "-e", `${the}^{commit}`], signal)))) return count();
 
   // Sinon ce qui manque est rapatrié à côté, pas dans le clone : ses objets sont lus, aucun n'y est posé.
@@ -132,13 +121,12 @@ export async function readDelay(settings: Settings, folder: string, signal?: Abo
   }
 }
 
-// L'état d'un clone, tel que la vue le pose : un mot par couleur.
 export type State = "a-jour" | "en-retard" | "a-relancer" | "pas-lu";
-// Un clone lu. `id` : « app » pour le code de l'app, la racine du clone pour celui d'un
-// projet — c'est par lui que la vue demande la commande. `tete` : son état en une ligne,
-// sans l'heure. `commande` : ce qui met à jour le clone d'un projet, montré et écrit à la
-// demande ; rien, tant qu'il n'est pas en retard. `bouton` : pour le code de l'app, en retard
-// ou à relancer, ce que fait le clic — elle passe à la nouvelle version, sans terminal.
+// Un clone lu. `id` : « app » pour le code de l'app, la racine du clone pour celui d'un projet — c'est
+// par lui que la vue demande la commande. `tete` : son état en une ligne, sans l'heure. `commande` : ce
+// qui met à jour le clone d'un projet, montré et écrit à la demande ; rien, tant qu'il n'est pas en
+// retard. `bouton` : pour le code de l'app, en retard ou à relancer, ce que fait le clic — elle passe à
+// la nouvelle version, sans terminal.
 export type Clone = { id: string; etat: State; tete: string; lignes: string[]; commande?: string; bouton?: string };
 // Ce qui se pose en tête de « Tous les projets ». `a` : l'instant de la lecture.
 // `alerte` : ce que la barre en dit quel que soit l'écran — rien, tant que rien n'est périmé.
@@ -147,7 +135,6 @@ export type Seen = { a: string; clones: Clone[]; alerte?: string };
 export const APP = "app";
 
 const commits = (count: number) => `${count} commit${count > 1 ? "s" : ""}`;
-// Un chemin tel que le shell du poste le rendra à `git` : entier, sans rien en exécuter.
 const path = (text: string) => (/^[A-Za-z0-9@%+=:,./_-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`);
 
 

@@ -53,6 +53,7 @@ function kitchenOf(project: KitchenProject) {
       secrets: Object.fromEntries(["GH_TOKEN", "GITHUB_TOKEN"].flatMap((name) => (process.env[name] ? [[name, process.env[name] as string]] : []))),
       log: log(project.name),
       launch: footing.guarded(launcher.launch),
+      ended: launcher.ended,
     }),
   };
 }

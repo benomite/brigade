@@ -36,7 +36,6 @@ import { refusalOf } from "../board/client.ts";
 // priorité (priority.ts, `clientDeLaPriorite`).
 export type ClientOfTheAnswer = { lire: CallGitHub; ecrire: (method: MethodOfWriting, path: string, body?: unknown) => Promise<AnswerGitHub> };
 
-// Le commentaire de la réponse : sa marque, puis le libellé du choix, ou le texte du chef.
 export const commentOfAnswer = (action: ActionOfChef, saidOne: string): string => `<!-- brigade:reponse gesture=${action} -->\n${saidOne}`;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -47,7 +46,6 @@ const object = (value: unknown): Record<string, unknown> => (typeof value === "o
 async function play(repository: string, ticket: number, client: ClientOfTheAnswer): Promise<string> {
   const issue = `/repos/${repository}/issues/${ticket}`;
   const withdrawn = await client.ecrire("DELETE", `${issue}/labels/${encodeURIComponent(LABEL_PARKED_CHEF)}`);
-  // Une issue qui ne le porte pas : rien à retirer.
   const removed = withdrawn.status === 200 ? [`\`${LABEL_PARKED_CHEF}\``] : [];
   if (withdrawn.status !== 200 && withdrawn.status !== 404) throw refusalOf(`the removal of \`${LABEL_PARKED_CHEF}\``, withdrawn);
   return removed.length === 0 ? "nothing else to change on the issue" : `${removed.join(" and ")} removed`;

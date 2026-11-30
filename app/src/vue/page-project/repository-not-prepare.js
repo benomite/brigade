@@ -1,13 +1,9 @@
 // @ts-check
-// L'avis d'un projet qui n'est pas préparé pour Brigade (ticket 2628, épique 2584) : sur sa page et dans son TODO, une
-// phrase — ce qui manque — et un seul bouton, le geste de l'ajout d'un projet (`runRepoSetup`). Un projet préparé n'a
-// rien de nouveau : aucun avis. Aucune commande de préparation n'est jamais montrée.
+// L'avis d'un projet qui n'est pas préparé pour Brigade : sur sa page et dans son TODO, une phrase — ce qui manque — et
+// un seul bouton, le geste de l'ajout d'un projet (`runRepoSetup`). Un projet préparé : aucun avis, aucune commande.
 //
-// Pendant la préparation, le bouton attend et l'avis dit qu'elle est en route ; ratée, il dit en une phrase pourquoi
-// et « Retry » est rendu. Réussie, l'avis s'en va sans recharger : la vue le retire à la lecture qui suit.
-//
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js) et ce que le clic appelle, et
-// rend des éléments. La vue tient l'état, projet par projet.
+// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js) et ce que le clic appelle. La vue
+// tient l'état, projet par projet.
 
 import { buttonAction, hover } from "./../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
@@ -44,7 +40,6 @@ export const TITLE = "this project is not set up for Brigade";
 /** @param {number} n @param {string} word */
 const account = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-// L'état qui suit la lecture de la préparation.
 /** @param {Preparation} check @returns {State} */
 export function afterTheRead(check) {
   return check.ready ? { etape: "prepare" } : { etape: "manque", verif: check };

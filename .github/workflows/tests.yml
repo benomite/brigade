@@ -97,6 +97,30 @@ jobs:
             sortie("tests", tests); sortie("types", types);
           ' "$sel" "$changes" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
+  # Les tests de taille (#4952) : sur toute PR, ceux qui comptent un fichier qu'elle change (`// gates: compte`),
+  # jouent sur le résultat de sa fusion dans sa base du moment (`main` ou `epic/<n>`), pas sur la branche seule :
+  # deux branches vertes chacune peuvent rompre une limite ensemble (#4945). Un check à part, quelle que soit la
+  # sélection des autres tests ; sans fichier compté changé, il sort tout de suite.
+  taille:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Base à jour
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: git fetch --no-tags origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+      - name: Tests de taille sur la fusion
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: .claude/brigade/taille-de-la-fusion.sh "origin/$BASE"
   # Les gates sans leurs suites : sans `package.json`, une zone n'a « aucun test à jouer » (ce n'est
   # pas un échec) et ses types ne partent pas. Les suites se jouent dans `tests`, les types dans `types`.
   # Ce contournement est fragile : il suppose que `gates.sh` traite une zone sans `package.json` comme
@@ -105,7 +129,7 @@ jobs:
   # Il attend `tests` et `types` (`always()` : même quand l'un échoue ou est annulé par `fail-fast`)
   # et est rouge si l'un d'eux n'est ni `success` ni `skipped` (aucune part : rien à jouer, #4607).
   gates:
-    needs: [plan, tests, types]
+    needs: [plan, tests, types, taille]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -122,6 +146,7 @@ jobs:
           test "${{ needs.plan.result }}" = success || { echo "plan : ${{ needs.plan.result }}" >&2; exit 1; }
           case "${{ needs.tests.result }}" in success|skipped) ;; *) false ;; esac || { echo "tests : ${{ needs.tests.result }}" >&2; exit 1; }
           case "${{ needs.types.result }}" in success|skipped) ;; *) false ;; esac || { echo "types : ${{ needs.types.result }}" >&2; exit 1; }
+          case "${{ needs.taille.result }}" in success|skipped) ;; *) false ;; esac || { echo "taille : ${{ needs.taille.result }}" >&2; exit 1; }
       - name: Gates (suites et types joués par les autres jobs)
         run: |
           rm runtime/package.json app/package.json

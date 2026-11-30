@@ -11,12 +11,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Ce que l'app pose avant de fermer pour une mise à jour.
 const SURVIVES = "survit-a-l-app";
-// Ce que la station écrit d'elle-même quand elle a démarré.
 const IN_SERVICE = "en-service";
 
-// L'entrée de la station est fermée : doit-elle continuer ? (l'enveloppe, `racine` : son répertoire)
 export const mustSurvive = (root: string | undefined): boolean => root !== undefined && root !== "" && existsSync(join(root, SURVIVES));
 
 export function leaveSurvive(root: string): void {
@@ -32,7 +29,6 @@ const alive = (pid: number): boolean => {
   }
 };
 
-// Quand le process `pid` a démarré (ms), ou `undefined` si le système ne le dit pas (`ps`, sous Linux et macOS).
 const startsA = (pid: number): number | undefined => {
   try {
     const seconds = Number(execFileSync("ps", ["-o", "etimes=", "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim());
@@ -59,7 +55,6 @@ export function resumeTheSurviving(root: string, isAlive: (pid: number) => boole
     const gone = starts(pid);
     return Number.isFinite(written) && gone !== undefined && gone <= written + MARGIN_MS ? pid : undefined;
   } catch {
-    // Pas de `en-service` lisible : la station n'a pas démarré jusqu'au bout, rien à reprendre.
     return undefined;
   }
 }
@@ -77,7 +72,6 @@ export async function stopTheSurviving(pid: number, guardMs: number, isAlive: (p
       try {
         process.kill(pid, "SIGKILL");
       } catch {
-        // Déjà partie.
       }
       return;
     }
