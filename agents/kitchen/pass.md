@@ -32,3 +32,5 @@ Termine ta réponse par une seule ligne, la dernière :
 
 - `VERDICT: merge`
 - ou `VERDICT: refuse — <ce que le cook doit corriger>`
+
+Une commande dont tu as encore besoin du résultat, tu l'attends avant ta réponse finale, dans la limite de temps actuelle : à ta réponse finale, la cuisine arrête tes commandes en arrière-plan.
