@@ -42,6 +42,7 @@ export async function removeGoneEntriesOfClosedTickets({ dossier, entries, ferme
   try {
     chemins = await entries();
   } catch (erreur) {
+    if (!existsSync(dossier)) return [];
     avertir(`brigade : the worktree entries could not be listed — ${erreur instanceof Error ? erreur.message : String(erreur)}`);
     return [];
   }

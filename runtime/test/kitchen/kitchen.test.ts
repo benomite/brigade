@@ -867,7 +867,7 @@ test("the kitchen stays under 1,000 lines", () => {
   assert.ok(lines < 1000, `${lines} lines`);
 });
 
-test("the worktree of a ticket closed without a merge is removed, the one of an open ticket stays (#4658)", async () => {
+test("the worktree folder of a closed ticket stays, and so does the one of an open ticket (#4658, #4999)", async () => {
   const { root, clone, agent } = origin();
   const fake = fakeGh();
   const closed = fake.add("Closed by hand", []);
@@ -883,9 +883,9 @@ test("the worktree of a ticket closed without a merge is removed, the one of an 
     places: () => 0, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
   await kitchen.turn();
-  assert.equal(existsSync(join(worktrees, `${closed}-github`)), false, lines.join("\n"));
+  assert.equal(existsSync(join(worktrees, `${closed}-github`)), true, lines.join("\n"));
   assert.equal(existsSync(join(worktrees, `${open}-github`)), true);
-  assert.equal(sh(clone, "worktree", "list", "--porcelain").includes(`${closed}-github`), false);
+  assert.equal(sh(clone, "worktree", "list", "--porcelain").includes(`${closed}-github`), true);
 });
 
 // A cook that proves its ticket is already done commits nothing and ends on `DONE:`; the pass answers `verdict`.
