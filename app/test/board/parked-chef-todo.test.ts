@@ -10,6 +10,10 @@ import { clientGitHub, type Send, type AnswerGitHub } from "../../src/board/clie
 import { tokenOfGh } from "../../src/board/token-gh.ts";
 import { type ClientOfTheAnswer } from "../../src/board-actions/answer-github.ts";
 import { WITHOUT_SH, fakeGhToken } from "./fake-gh-token.ts";
+import { designWaiting, parkedChefCard } from "../../src/board/parked-chef-github.ts";
+import { cardOfChefOfTodo } from "../../src/card-todo.ts";
+import { answerOnGithub } from "../../src/board-actions/answer-github.ts";
+import { requestMarker } from "../../../runtime/src/design/review-file.ts";
 
 const REPOSITORY = "acme/parade";
 const READ = "2026-11-26T09:00:00.000Z";
@@ -100,4 +104,33 @@ describe("#4474 : une issue `parked:chef` est une carte du TODO, et Answer la re
   });
 
 
+});
+
+// A design request (spec 8.4): the card only opens its view, with no Merge and no answer field, and a free answer is refused.
+describe("a design request's card", () => {
+  const request = { kind: "review" as const, pr: 12, head: "a".repeat(40), images: "b".repeat(64), change: "none" };
+  const asked = { id: 5, body: `Parked for the chef: the pass approved PR #12, but the screens need the chef.\n- [merge] Merge PR #12\n\n${requestMarker(request)}`, author_association: "OWNER", created_at: "2026-11-29T09:00:00Z" };
+
+  test("the card has no choice and no answer field, whatever the reasons say", async () => {
+    const card = parkedChefCard([asked]);
+    assert.equal(card.design, "review");
+    const shown = cardOfChefOfTodo(card);
+    assert.equal(shown?.design, "review");
+    assert.deepEqual(shown?.choix, []);
+    assert.equal(shown?.repondre, undefined);
+    assert.match(shown?.question ?? "", /Review the design of PR #12/);
+    const sent: string[] = [];
+    const client: ClientOfTheAnswer = { lire: async () => ({ status: 200, data: [] }), ecrire: async (method, path) => (sent.push(`${method} ${path}`), { status: 200, data: {} }) };
+    const refused = await answerOnGithub({ depot: REPOSITORY, ticket: 41, chef: card, reponse: { question: shown?.question ?? null, texte: "merge" }, client });
+    assert.ok("refus" in refused);
+    assert.deepEqual(sent, []);
+  });
+
+  test("an untrusted author, a quote, or a newer kitchen comment: nothing waits", () => {
+    assert.equal(designWaiting([{ ...asked, author_association: "NONE" }]), null);
+    assert.equal(designWaiting([{ ...asked, body: asked.body.split("\n").map((line) => `> ${line}`).join("\n") }]), null);
+    assert.equal(designWaiting([asked, { ...asked, id: 6, body: "Parked for the chef: the pass refused." }]), null);
+    assert.equal(parkedChefCard([asked, { ...asked, id: 6, body: "Parked for the chef: the pass refused." }]).design, undefined);
+    assert.equal(designWaiting([asked])?.id, 5);
+  });
 });

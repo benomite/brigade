@@ -5,7 +5,7 @@
 // (board-actions/answer-github.ts).
 
 // Ce que la vue pose sur une carte du chef : la sorte et le texte du commentaire.
-export type CardOfChef = { sorte: string; texte: string };
+export type CardOfChef = { sorte: string; texte: string; design?: "review" | "sketches" };
 
 // Les gestes qu'un choix de la carte joue : répondre, qui reprend le ticket, et merger la PR qu'il attend.
 export const ACTIONS_OF_CHEF = ["resume", "merge"] as const;

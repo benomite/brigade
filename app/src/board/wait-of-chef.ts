@@ -51,8 +51,9 @@ class Refusal extends Error {}
 class OutsideLine extends Error {}
 
 // La ligne d'une carte du chef : sa question, puis comment y répondre — un choix de la carte, ou ses propres mots.
-function lineOfTheCard({ sorte: kind, texte: said }: CardOfChef): string {
+function lineOfTheCard({ sorte: kind, texte: said, design }: CardOfChef): string {
   const { question, choix: choice } = shapeOfChef(said);
+  if (design !== undefined) return `${question} — on its Todo card: open the design ${design === "review" ? "review" : "sketches"}`;
   if (kind === KIND_PARKED_CHEF && question !== null && choice.length > 0) return `${question} — on its Todo card: ${choice.map(({ texte: wording }) => `“${wording}”`).join(" or ")} — or answer in your own words`;
   if (kind === KIND_PARKED_CHEF && question !== null) return `${question} — on its Todo card: Answer, in your own words — the ticket goes back on the rail`;
   const reply = choice.length === 0 ? "answer on its Todo card, in your own words" : `answer on its Todo card: ${choice.map(({ texte: wording }) => `“${wording}”`).join(" or ")} — or in your own words`;
