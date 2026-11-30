@@ -4,7 +4,7 @@
 // (board/client.ts, `clientGitHub`), par l'envoi que la plateforme donne — le HTTP natif de Capacitor sur le téléphone
 // (`parCapacitor`), github.com ne répondant pas à une WebView.
 //
-// Ce qui est lu, toutes les trente secondes et quand la vue le demande :
+// Ce qui est lu, toutes les soixante secondes et quand la vue le demande :
 //   - les projets du chef : ceux que l'app a demandés à ses stations, écrits sur GitHub dans le gist de chacune, sous son
 //     compte — `brigade-projets.json` (projects/request.ts, un nom et un dépôt par projet) et `brigade-selection.json`
 //     (stations-of-account.ts l'écrit, des dépôts, chacun nommé comme la station le nomme). Un même dépôt
@@ -43,6 +43,7 @@ import { clientGitHub, bodyRead, refusalOf, type CallGitHub, type Send, type Ans
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository, type BoardRead } from "./board/read.ts";
 import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
 import { FACTS, readOfBoard, STATUS } from "./board/rail.ts";
+import { holdTheBudgetGitHub, readingUnderBudget, ReadsInPause } from "./budget-github.ts";
 import { setTheTrace } from "./phone-connected.ts";
 
 // Le fichier du gist d'une station où l'app écrit sa sélection (stations-of-account.ts).
@@ -64,7 +65,7 @@ export type ProjectOfAccount = { nom: string; depot: string };
 export type Reason = { reason: "injoignable" | "oublie" | "inattendu"; said: string };
 export type ListRead = { a: string; lue: true } | ({ a: string; lue: false } & Reason);
 // Le téléphone, tel que la vue le reçoit : connecté à GitHub — le compte, nul quand il n'est pas dit —, sans station.
-export type PhoneGitHub = { github: { compte: string | null }; liste?: ListRead };
+export type PhoneGitHub = { github: { compte: string | null }; liste?: ListRead; pause?: { jusqua: string } };
 // Ce que la lecture dit à la vue, par le nom de son abonnement (app/src/vue/bridge.d.ts).
 export type Tell = {
   (channel: "surConfiguration", configuration: Shown, closed: number[]): void;
@@ -92,8 +93,8 @@ export type Options = {
   planifier?: (doIt: () => void, ms: number) => () => void;
 };
 
-// Le rythme du desktop : chaque projet est relu toutes les trente secondes.
-export const INTERVAL_MS = 30_000;
+// Le rythme du desktop : chaque projet est relu au plus une fois par minute.
+export const INTERVAL_MS = 60_000;
 const BY_PAGE = 100;
 const PAGES_AT_MOST = 30;
 
@@ -108,6 +109,21 @@ export function byCapacitor(request: (options: { url: string; method: "GET"; hea
     const etag = Object.entries(headers).find(([name]) => name.toLowerCase() === "etag")?.[1];
     return { status, data: typeof data === "string" ? bodyRead(data) : data, ...(typeof etag === "string" && etag !== "" ? { etag } : {}) };
   };
+}
+
+// La pause du desktop (budget-github.ts), pour une lecture qui ne vit qu'un instant — le sondage de quinze minutes,
+// une WebView neuve à chaque fois : `store` garde l'heure de reprise entre deux sondages. Rend nul, sans rien lire,
+// tant que la pause dure ; sinon `run` lit par un `appeler` sous le budget, et la pause qu'il pose est gardée.
+export async function underThePause<T>(options: { appeler: CallGitHub; store: { lire(): number; ecrire(until: number): void }; maintenant?: () => number }, run: (call: CallGitHub) => Promise<T>): Promise<T | null> {
+  const now = options.maintenant ?? Date.now;
+  if (now() < options.store.lire()) return null;
+  const budget = holdTheBudgetGitHub({ maintenant: now });
+  try {
+    return await run(budget.appeler(options.appeler));
+  } finally {
+    const until = budget.enPauseJusqua();
+    if (until !== null) options.store.ecrire(until);
+  }
 }
 
 class Refusal extends Error {
@@ -182,7 +198,9 @@ export function openTheReadGitHub(options: Options) {
       return () => clearTimeout(timer);
     });
   // Le seul chemin des demandes : l'API de GitHub. Les réponses gardées avec leur ETag, par dépôt — et une pour les gists.
-  const call = clientGitHub({ jeton: options.jeton, envoyer: options.envoyer });
+  // La pause du desktop (budget-github.ts) : pendant elle, aucune lecture ne part, et chaque projet garde son dernier rail.
+  const budget = holdTheBudgetGitHub({ maintenant: () => now().getTime() });
+  const call = budget.appeler(clientGitHub({ jeton: options.jeton, envoyer: options.envoyer }));
   const memories = new Map<string, MemoryOfReads>();
   const memory = (key: string): MemoryOfReads => memories.get(key) ?? memories.set(key, new Map()).get(key)!;
   const readTheGists = readConditional(call, memory(""));
@@ -213,7 +231,10 @@ export function openTheReadGitHub(options: Options) {
   let seenOnes: string[] = [];
 
   const configuration = (): Shown => forTheBar({ chemin: "GitHub — the projects your stations serve", projets: projects.map(projectOf) }, () => true);
-  const phone = (): PhoneGitHub => ({ github: { compte: options.compte ?? null }, ...(list === undefined ? {} : { liste: list }) });
+  const phone = (): PhoneGitHub => {
+    const until = budget.enPauseJusqua();
+    return { github: { compte: options.compte ?? null }, ...(list === undefined ? {} : { liste: list }), ...(until === null ? {} : { pause: { jusqua: new Date(until).toISOString() } }) };
+  };
   const tellTheHome = (seenOne: Home | undefined) => {
     if (seenOne !== undefined) tell("surAccueil", seenOne);
   };
@@ -244,17 +265,21 @@ export function openTheReadGitHub(options: Options) {
         tellTheHome(home.relire());
       }
     } catch (error) {
-      const motive: Reason = error instanceof Refusal ? error.motif : { reason: "injoignable", said: `GitHub could not be reached to list your projects: ${saysOf(error)}` };
-      list = { a, lue: false, ...motive };
+      // La pause n'est pas une panne : la liste garde ce qu'elle disait.
+      if (!(error instanceof ReadsInPause)) {
+        const motive: Reason = error instanceof Refusal ? error.motif : { reason: "injoignable", said: `GitHub could not be reached to list your projects: ${saysOf(error)}` };
+        list = { a, lue: false, ...motive };
+      }
     }
     tell("surTelephone", phone());
-    for (const project of projects) receive(project.nom, await readTheProject(project));
+    for (const project of projects) receive(project.nom, await readUnderThePause(project));
   }
+  const readUnderThePause = (project: ProjectOfAccount) => readingUnderBudget({ budget, depot: project.depot, dernier: () => last.get(project.nom), lire: () => readTheProject(project), maintenant: () => now().getTime() });
 
   // Ce que le desktop fait d'une lecture du rail : `facts` pour la barre et le rail, `status` pour l'écran affiché, et ce
   // qui est avant le rail pour l'espace ouvert.
   function receive(project: string, readOne: ReadOfBoardOfRepository): void {
-    if (readOne.lu) last.set(project, readOne);
+    if (readOne.lu && readOne.pause === undefined) last.set(project, readOne);
     if (factsRequest !== undefined) {
       const reading = readOfBoard(readOne, project, factsRequest, [FACTS]);
       tell("surFaits", facts.recevoir(reading));
