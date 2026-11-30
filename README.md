@@ -69,6 +69,23 @@ If one is missing, the welcome screen names it, says why brigade needs it and li
 
 You type almost no command: the app runs the tools it needs. What you still type is the GitHub code shown on the GitHub page (step 2), your repository as `owner/repo` (step 4), and your answers to the second (step 7). Every screen is described in **[docs/installation.md](docs/installation.md)**.
 
+## Who approves what people see
+
+`.brigade/kitchen.json` has two keys for the screens of a project:
+
+- `"design": "auto" | "chef"`. A missing key is `auto`; any other value counts as `chef` and the kitchen logs it.
+- `"screens": ["app/src/vue/"]`, the paths (prefixes, like `risk`) of the files that draw what people see. It matters only in `chef`; there, a missing or empty list means every delivery needs captures.
+
+| | `auto` (the default) | `chef` |
+|---|---|---|
+| Who decides a visible change | the pass, alone | the chef, in the app, after the CI and the pass |
+| Captures (`docs/captures/<ticket>/review.json` and its PNG files) | not asked | asked of each delivery that touches `screens`; missing or old ones go back to a cook as a try, never to the chef |
+| A choice between layouts | a cook decides, or asks a text question | a cook draws 2 or 3 sketches, and the chef picks one (or asks for others) before any code |
+| What the chef sees | nothing new | the review screen (before and after, side by side) or the sketch screen; they approve, send back with words, or choose |
+| An epic | merges as before | reviewed once, on its final PR; its children need no captures |
+
+The kitchen merges, the app never does: an approval merges only the delivery the chef saw, and a delivery that changed since goes back to the pass and is asked again. The rules are in [`docs/runtime/README.md`](docs/runtime/README.md), the screens in [`docs/app.md`](docs/app.md), the whole design in [the spec](docs/superpowers/specs/2026-11-29-app-design-and-review-design.md).
+
 ## Where brigade is going
 
 1. **Autonomy now:** you leave brigade running and it calls you only for a product or design choice.

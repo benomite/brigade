@@ -52,8 +52,12 @@ export async function readDesign({ repository, ticket, read }: { repository: str
     const waiting = designWaiting(await commentsOf(read, repository, ticket));
     if (waiting === null) throw new Refused("no design request waits on this ticket: it was answered or replaced");
     const { request, reasons } = waiting;
-    const folder = `docs/captures/${ticket}${request.kind === "sketches" ? "/sketches" : ""}`;
-    const listing = await read(`/repos/${repository}/contents/${folder}?ref=${request.head}`);
+    // A child of an epic draws its sketches in the epic's folder (spec 8.3); a ticket with no such folder, in its own.
+    const epic = request.kind === "sketches" ? /^Epic: #(\d+)/m.exec(String(object((await read(`/repos/${repository}/issues/${ticket}`)).data).body ?? ""))?.[1] : undefined;
+    const folders = request.kind === "review" ? [`docs/captures/${ticket}`] : [...(epic === undefined ? [] : [`docs/captures/${epic}/sketches`]), `docs/captures/${ticket}/sketches`];
+    let folder = folders[0] as string;
+    let listing = await read(`/repos/${repository}/contents/${folder}?ref=${request.head}`);
+    for (const other of folders.slice(1)) if (listing.status !== 200) (folder = other), (listing = await read(`/repos/${repository}/contents/${folder}?ref=${request.head}`));
     if (listing.status !== 200 || !Array.isArray(listing.data)) throw new Refused(`the folder ${folder} cannot be read at ${request.head.slice(0, 7)}`);
     const entries = new Map(listing.data.map(object).map((one) => [String(one.name), one]));
     // A file the request names: a plain PNG or JSON file of the folder, within the size limit, never a link.
