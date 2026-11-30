@@ -26,6 +26,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/projects.ts` | The projects file |
 | `design/review-file.ts` | The design review's setting (`readSettings`), `review.json` and `sketches.json` (`parseReview`, `parseSketches`), the hash of what the chef sees, and the request and answer markers. No `node:` import: the app uses it too |
 | `design/settings-of-base.ts` | Reads `.brigade/kitchen.json` on the base branch: missing is `auto`, a failing Git command is unreadable (nothing merges), logged once |
+| `design/captures.ts` | A delivery's captures, checked before the pass (`checkCaptures`, `capturesGate`): `docs/captures/<n>/review.json` and its PNG files are read from the commit (never the worktree), must be valid (PNG signature, mode `100644`, 1 MB at most, no link) and current (nothing in `screens` changed since `source`, but a clean update from the base). Bad captures send a lone ticket or an epic's captures ticket back to a cook (a counted try), or open one captures ticket for an epic's final PR. Off in `auto`. Agents' design rules: `agents/kitchen/design-{cook,pass,manager}.md`, added to the prompts in `chef` only |
 | `no-ci.ts` | The issue opened when a project's pull requests have no CI |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone) |
 

@@ -616,7 +616,7 @@ test("an in-pass epic whose PR conflicts with main gets one child, and nothing e
 });
 
 // An epic whose branch is pushed and whose PR into main is open: the pass answers `answer`, the project releases as `release`.
-function epicKitchen(release: "auto" | "chef", riskPaths: string[], answer: string) {
+function epicKitchen(release: "auto" | "chef", riskPaths: string[], answer: string, design: "auto" | "chef" = "auto") {
   const { root, clone, agent, seed } = origin();
   const fake = fakeGh();
   fake.options.origin = join(root, "origin.git");
@@ -633,7 +633,7 @@ function epicKitchen(release: "auto" | "chef", riskPaths: string[], answer: stri
   writeFileSync(pass, `#!/bin/sh\ncat >/dev/null\ncat <<'EOF_ANSWER'\n${JSON.stringify({ type: "result", result: answer })}\nEOF_ANSWER\n`, { mode: 0o755 });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env), launch: (kind: Kind, cwd, _write, _calibration, input) => ({ command: kind === "pass" ? pass : agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ risk: riskPaths, release, design: "auto", screens: [] }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env), launch: (kind: Kind, cwd, _write, _calibration, input) => ({ command: kind === "pass" ? pass : agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ risk: riskPaths, release, design, screens: design === "chef" ? ["feature"] : [] }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   return { fake, epic, ticket: fake.issues.get(epic) as FakeIssue, kitchen: restart(), restart, lines };
 }
 const SOUND = "All of Done when is there.\n## What changes for the user\nYou can now do the big thing.\nVERDICT: merge";
@@ -977,4 +977,108 @@ test("an attempt that succeeds resets the count: the same commit fails again wit
   assert.equal(k.cooks(), 2, "the pass refused the first delivery: one more cook, which commits nothing new");
   assert.ok(!k.ticket.labels.includes("parked"), k.ticket.labels.join(","));
   assert.equal(k.fake.prs.length, 1);
+});
+
+// A `chef` (or `auto`) project whose screens are `feature.txt`. The cook commits that file, and its captures when `captures` is a folder.
+function designKitchen(options: { design: "auto" | "chef"; body?: string; folder?: string; pass?: string }) {
+  const { root, clone, seed } = origin();
+  const fake = fakeGh();
+  fake.options.origin = join(root, "origin.git");
+  const body = options.body ?? "";
+  const issue = fake.add("Draw the thing", ["fire"], body);
+  if (body.includes("Epic: #7")) {
+    sh(seed, "push", "-q", "origin", "HEAD:refs/heads/epic/7");
+    fake.options.epicBranches.push(7);
+  }
+  const folder = options.folder;
+  const capture = folder === undefined ? "" : `src=$(git rev-parse HEAD); mkdir -p ${folder}; for f in before after; do printf '\\211PNG\\r\\n\\032\\nimage' > ${folder}/$f.png; done
+echo "{\\"source\\":\\"$src\\",\\"screens\\":[{\\"name\\":\\"Feature\\",\\"note\\":\\"Changed.\\",\\"before\\":\\"before.png\\",\\"after\\":\\"after.png\\"}]}" > ${folder}/review.json; git add -A; git -c user.email=c@k -c user.name=cook commit -qm "captures";`;
+  const script = join(root, "design-agent.sh");
+  writeFileSync(script, `#!/bin/sh
+input=$(cat)
+case "$input" in
+  *"Tu es un **cook**"*) echo "work $RANDOM" > feature.txt; git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work"; ${capture} echo '{"type":"result","result":"Done: the work is committed, and this report is long enough to be one"}' ;;
+  *"Tu es le **pass**"*) ${options.pass ?? ""} printf '%s\\n' '{"type":"result","result":"fine\\nVERDICT: merge"}' ;;
+  *) echo '{"type":"result","result":"none"}' ;;
+esac
+`, { mode: 0o755 });
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const inputs: Array<{ kind: Kind; input: string }> = [];
+  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env), launch: (kind: Kind, cwd, _write, _calibration, input) => (inputs.push({ kind, input }), { command: script, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ risk: [], release: "auto", design: options.design, screens: ["feature"] }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  return { fake, ticket: fake.issues.get(issue) as FakeIssue, kitchen: restart(), restart, lines, inputs, passes: () => inputs.filter((one) => one.kind === "pass").length };
+}
+
+test("in `chef`, a lone ticket without captures goes back to a cook as try 1 with no pass, and is parked for the supervisor at the third try (#4906)", async () => {
+  const k = designKitchen({ design: "chef" });
+  await until(() => k.ticket.labels.includes("try:1"), k.kitchen.turn);
+  assert.ok(k.ticket.comments.some((c) => /^Sent back to a cook \(try 1\/3\): .*docs\/captures\/1\/review\.json is missing/.test(c)), k.ticket.comments.join("\n"));
+  assert.equal(k.passes(), 0, k.lines.join("\n"));
+  assert.equal(k.fake.prs[0]?.merged, false);
+  await until(() => k.ticket.labels.includes("parked"), k.kitchen.turn);
+  assert.match(k.ticket.comments.at(-1) ?? "", /^Parked for the supervisor: refused 3 times\. Last reason: .*review\.json is missing/);
+  assert.equal(k.passes(), 0);
+  assert.ok(!k.ticket.labels.includes("parked:chef"));
+});
+
+test("in `chef`, a lone ticket with valid captures is judged, the pass is told the result and the design rules, and it merges (#4906)", async () => {
+  const k = designKitchen({ design: "chef", folder: "docs/captures/1" });
+  await until(() => k.ticket.closed, k.kitchen.turn);
+  assert.equal(k.fake.prs[0]?.merged, true, k.lines.join("\n"));
+  const pass = k.inputs.find((one) => one.kind === "pass")?.input ?? "";
+  assert.match(pass, /# Les captures de cette livraison[^\n]*\n\nLes captures de docs\/captures\/1\/ sont valides \(1 écran/);
+  assert.match(pass, /ouvre \*\*chaque\*\* image/);
+});
+
+test("the captures are checked again after the pass's verdict: a screen changed meanwhile goes back to a cook, unmerged (#4906)", async () => {
+  const k = designKitchen({ design: "chef", folder: "docs/captures/1", pass: `echo sneaky >> feature.txt; git -c user.email=p@k -c user.name=pass commit -qam sneaky;` });
+  await until(() => k.ticket.labels.includes("try:1"), k.kitchen.turn);
+  assert.equal(k.fake.prs[0]?.merged, false, k.lines.join("\n"));
+  assert.ok(k.ticket.comments.some((c) => /^Sent back to a cook \(try 1\/3\): .*out of date/.test(c)), k.ticket.comments.join("\n"));
+});
+
+test("an ordinary child of an epic is judged without captures; its captures ticket with bad captures goes back to its own cook, with no pass (#4906)", async () => {
+  const child = designKitchen({ design: "chef", body: "Epic: #7" });
+  await until(() => child.ticket.closed, child.kitchen.turn);
+  assert.equal(child.fake.prs[0]?.merged, true, child.lines.join("\n"));
+  assert.ok(!/# Les captures de cette livraison/.test(child.inputs.find((one) => one.kind === "pass")?.input ?? ""));
+  // Another epic's captures line is ignored: still an ordinary child.
+  const other = designKitchen({ design: "chef", body: "Epic: #7\n\nCaptures of epic #9" });
+  await until(() => other.ticket.closed, other.kitchen.turn);
+  assert.equal(other.fake.prs[0]?.merged, true, other.lines.join("\n"));
+  const ticket = designKitchen({ design: "chef", body: "Epic: #7\n\nCaptures of epic #7" });
+  await until(() => ticket.ticket.labels.includes("try:1"), ticket.kitchen.turn);
+  assert.ok(ticket.ticket.comments.some((c) => /^Sent back to a cook \(try 1\/3\): .*docs\/captures\/7\/review\.json is missing/.test(c)), ticket.ticket.comments.join("\n"));
+  assert.equal(ticket.passes(), 0);
+});
+
+test("an epic's captures ticket with valid captures on the epic's folder is judged and merged into the epic's branch (#4906)", async () => {
+  const k = designKitchen({ design: "chef", body: "Epic: #7\n\nCaptures of epic #7", folder: "docs/captures/7" });
+  await until(() => k.ticket.closed, k.kitchen.turn);
+  assert.equal(k.fake.prs[0]?.merged, true, k.lines.join("\n"));
+  assert.match(k.inputs.find((one) => one.kind === "pass")?.input ?? "", /docs\/captures\/7\/ sont valides/);
+});
+
+test("an epic's final PR with no captures opens exactly one captures child, across two turns and a restart (#4906)", async () => {
+  const { fake, epic, ticket, restart } = epicKitchen("auto", [], SOUND, "chef");
+  let kitchen = restart();
+  await kitchen.turn();
+  await kitchen.turn();
+  kitchen = restart();
+  await kitchen.turn();
+  await kitchen.turn();
+  const children = [...fake.issues.values()].filter((one) => one.body.startsWith(`Epic: #${epic}\n`) && /^Captures of epic #\d+$/m.test(one.body));
+  assert.deepEqual(children.map((one) => [one.title, one.body.split("\n").slice(0, 3)]), [[`Epic #${epic}: take its captures`, [`Epic: #${epic}`, "", `Captures of epic #${epic}`]]]);
+  assert.equal(fake.prs[0]?.merged, false);
+  assert.ok(ticket.labels.includes("in-pass"));
+});
+
+test("in `auto`, the same deliveries are judged as before: no captures asked, no design text in a prompt (#4906)", async () => {
+  const k = designKitchen({ design: "auto" });
+  await until(() => k.ticket.closed, k.kitchen.turn);
+  assert.equal(k.fake.prs[0]?.merged, true, k.lines.join("\n"));
+  for (const one of k.inputs) assert.ok(!/captures/i.test(one.input), `${one.kind} prompt`);
+  const epic = epicKitchen("auto", [], SOUND);
+  await until(() => epic.ticket.closed, epic.kitchen.turn);
+  assert.equal(epic.fake.prs[0]?.merged, true, epic.lines.join("\n"));
 });

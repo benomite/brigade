@@ -50,6 +50,10 @@ export async function openEpicChild(act: Opener, epic: Issue, title: string, bod
 export const epicChildOfAction = async (act: Opener, epic: Issue, reason: string, log: (line: string) => void) =>
   log(`#${epic.number} epic: child #${await openEpicChild(act, epic, `fix its pull request (${reason.slice(0, 50)})`, `The pull request of epic/${epic.number} cannot be merged: ${reason}. Fix it on the branch epic/${epic.number}.`, reason)} opened — ${reason}`);
 
+// The ticket that takes an epic's captures when its final PR has none, or old ones (spec 8.3); the caller opens only one at a time.
+export const openCapturesChild = (act: Opener, epic: Issue, reason: string): Promise<number> =>
+  openEpicChild(act, epic, "take its captures", `Captures of epic #${epic.number}\n\nTake the captures of epic #${epic.number}: ${reason}.`, reason);
+
 // The epic's own "Done when" section, up to the next heading.
 export const doneWhen = (body: string): string => {
   const lines = body.split("\n");
