@@ -57,7 +57,6 @@ function takeTheLock(root: string): (() => void) | undefined {
         try {
           if (Number.parseInt(readFileSync(file, "utf8"), 10) === process.pid) rmSync(file, { force: true });
         } catch {
-          // Déjà rendu.
         }
       };
     } catch (error) {
@@ -69,13 +68,11 @@ function takeTheLock(root: string): (() => void) | undefined {
       if (Number.isInteger(holder) && holder > 0 && alive(holder) && !old) return undefined;
       rmSync(file, { force: true });
     } catch {
-      // Rendu entre-temps : un nouvel essai.
     }
   }
   return undefined;
 }
 
-// Joue `work` sous le verrou, en attendant jusqu'à `waitMs` qu'une autre app le rende.
 export async function underTheLock<T>(root: string, work: () => Promise<T>, waitMs = 90_000): Promise<T> {
   const end = Date.now() + waitMs;
   for (;;) {
@@ -106,7 +103,6 @@ const attempt = <T>(read: () => T): T | undefined => {
 const readlink = (path: string) => attempt(() => readlinkSync(path));
 const readText = (path: string) => attempt(() => readFileSync(path, "utf8"));
 
-// Les arguments d'une ligne de commande Windows : séparés par des blancs, les guillemets groupent.
 const splitTheLine = (line: string): string[] => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2] ?? "");
 
 // Ce que le système dit d'un process : sa ligne de commande, son binaire, son script et son répertoire de travail. Rien quand
@@ -171,13 +167,11 @@ const readKitchen = (root: string): string | undefined => {
 
 type Options = {
   system: System;
-  // La version du runtime que cette app porte.
   version: string;
   dire: (line: string) => void;
   // Sous Linux et Windows : lance l'hôte de l'app installée (background.ts), une fois l'ancien arrêté.
   lancer?: () => void | Promise<void>;
   attenteMs?: number;
-  // Pour les tests : ce que le système dit d'un process.
   vu?: (pid: number) => Seen | undefined;
 };
 
@@ -285,7 +279,6 @@ async function stopTheHost(s: System, pid: number): Promise<string | undefined> 
       const parent = await s.executer("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${Math.trunc(said)}").ParentProcessId`]);
       if (Number.isInteger(said) && said > 0 && Number.parseInt(parent.sortie, 10) === pid) kitchen = said;
     } catch {
-      // Pas de cuisine reconnue : l'hôte seul est arrêté.
     }
     const stopped = await s.executer("taskkill", ["/PID", String(pid), "/F"]);
     if (stopped.code !== 0 && alive(pid)) return `the host (pid ${pid}) could not be stopped (exit code ${stopped.code})`;
@@ -412,7 +405,6 @@ export async function replaceTheOldHost(o: Options): Promise<string | undefined>
   }
 }
 
-// Relance l'ancien hôte arrêté par le remplacement ; rend ce qu'il faut ajouter à la cause de l'échec.
 async function startTheOldHostAgain(root: string, o: Options, seen: Seen | undefined, older: string): Promise<string> {
   const argv = seen?.argv;
   if (seen === undefined || argv === undefined || argv.length < 2) return " (the old host was stopped: it is not started again)";
@@ -498,7 +490,6 @@ async function failed(s: System, root: string, o: Options, f: { old: string | un
   return said;
 }
 
-// La station du nouvel hôte s'est dite en service, sous un pid vivant, à la version de l'app.
 function kitchenServes(root: string, version: string): boolean {
   const { version: said, pid } = readInService(root);
   return typeof said === "string" && compareVersions(said, version) >= 0 && typeof pid === "number" && alive(pid);

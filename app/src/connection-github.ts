@@ -1,12 +1,11 @@
-// Connecter cet ordinateur à GitHub, d'un bouton (#1434) : le geste est celui qu'il faut quand les stations du
-// chef ne se lisent pas, ou qu'un projet ne se clone pas, faute de compte — `gh auth login --web`, par le
-// `gh` de l'ordinateur, et rien d'autre ne parle à GitHub. L'app le lance sans terminal : `gh` dit
-// un code à usage unique et la page où le taper. L'app ouvre cette page dans le navigateur — ou
-// laisse `gh` l'ouvrir quand il attend Entrée pour le faire —, et la vue montre le code. La
-// connexion faite, ou ratée, la vue en est avertie, et relit les stations.
+// Connecter cet ordinateur à GitHub, d'un bouton : le geste est celui qu'il faut quand les stations du chef ne se lisent pas, ou
+// qu'un projet ne se clone pas, faute de compte — `gh auth login --web`, par le `gh` de l'ordinateur. L'app le lance sans
+// terminal : `gh` dit un code à usage unique et la page où le taper. L'app ouvre cette page dans le navigateur — ou laisse `gh`
+// l'ouvrir quand il attend Entrée —, et la vue montre le code. La connexion faite, ou ratée, la vue en est avertie, et relit les
+// stations.
 //
-// Un seul login à la fois : un second clic, pendant que le premier attend le chef, rend le même
-// code sans rien lancer de plus. Au-delà de la garde, le login est arrêté, et un clic le relance.
+// Un seul login à la fois : un second clic, pendant que le premier attend le chef, rend le même code. Au-delà de la garde, le
+// login est arrêté, et un clic le relance.
 import { execFile, spawn } from "node:child_process";
 
 // Ce que la vue montre une fois le login parti : le code à taper, et la page où le taper.
@@ -14,14 +13,11 @@ import { execFile, spawn } from "node:child_process";
 // sait — le pont du téléphone le dit (app/android/web/pont.js, le ticket 2500), `gh` ici non.
 export type Connected = { connecte: true; compte?: string | null };
 export type StartOfConnection = { code: string; page: string } | Connected | { refus: string; detail?: string };
-// Ce qu'il en est advenu : connecté, ou pourquoi pas.
 export type EndOfConnection = Connected | { refus: string; detail?: string };
 
 export type ConnectionOptions = {
-  // La commande de connexion (`signInToGitHub`), telle quelle : son premier mot est le `gh` de l'ordinateur.
   commande: () => Promise<string[]>;
   env: Record<string, string | undefined>;
-  // Ouvre une page dans le navigateur du chef.
   ouvrir: (address: string) => unknown;
   apres: (end: EndOfConnection) => void;
   gardeMs?: number;
@@ -41,7 +37,6 @@ const DETAIL_MAX = 2_000;
 const CODE = /\bcode\b[^\n]*?\b([A-Z0-9]{4}-[A-Z0-9]{4})\b/i;
 const PAGE = /(?:https?:\/\/)?[\w.-]+\/login\/device\b\S*/i;
 const ENTRY = /press enter/i;
-// Les couleurs que `gh` poserait malgré `NO_COLOR`.
 const COLORS = /\x1b\[[0-9;]*m/g;
 
 const lastLine = (text: string) =>
@@ -70,7 +65,6 @@ export function holdConnectionGitHub(options: ConnectionOptions): () => Promise<
         const guard = setTimeout(() => child.kill(), options.gardeMs ?? GUARD_MS);
         // `gh` lit Entrée sur son entrée : fermée trop tôt, l'écriture échoue — sans rien arrêter.
         child.stdin.on("error", () => undefined);
-        // `gh` en vie mais illisible : on le dit au lieu de tourner jusqu'à la garde.
         const reading = setTimeout(() => {
           if (start !== undefined) return;
           const detail = output.trim().slice(-DETAIL_MAX);
@@ -85,7 +79,6 @@ export function holdConnectionGitHub(options: ConnectionOptions): () => Promise<
           const vue = PAGE.exec(output)?.[0];
           if (code === undefined || vue === undefined) return;
           const page = /^https?:\/\//i.test(vue) ? vue : `https://${vue}`;
-          // Il attend Entrée pour ouvrir la page lui-même ; sinon, c'est l'app qui l'ouvre.
           if (ENTRY.test(output)) child.stdin.write("\n");
           else void Promise.resolve(options.ouvrir(page)).catch(() => undefined);
           clearTimeout(reading);
@@ -133,7 +126,6 @@ export const signInToGitHub = (gh: string): string[] => [gh, "auth", "login", "-
 // jugement d'un `gh` en échec (`failureOfGh`) — un `gh` sans compte n'est pas une panne, c'est l'étape à faire.
 export type AccountGitHub = { login: string } | { nonConnecte: true } | { refus: string; detail?: string; lien?: string };
 
-// Ce qu'un `gh` en échec veut dire : le compte à connecter, ou pourquoi GitHub ne se lit pas.
 type FailureOfGh = (gh: string, delayMs: number, error: { code?: string | number | null; killed?: boolean; message: string }, errors: string) => { state: "sign-in-required" } | { state: "unavailable"; cause: string; detail?: string; link?: string };
 export type OptionsOfAccount = { gh: string; env: Record<string, string | undefined>; echecDeGh?: FailureOfGh; delaiMs?: number };
 
@@ -154,7 +146,6 @@ export const failureOfGh: FailureOfGh = (_gh, _delayMs, error, errors) => {
 };
 
 const DELAY_OF_ACCOUNT_MS = 30_000;
-// Ce qui retient la lecture, en une phrase : le détail — ce que `gh` a écrit — reste au survol.
 const REASONS: Record<string, (gh: string, delayMs: number) => string> = {
   "gh-missing": (gh) => `The GitHub CLI (\`${gh}\`) is not installed on this computer, and brigade reads your GitHub account through it.`,
   timeout: (_, delayMs) => `GitHub gave no answer within ${Math.round(delayMs / 1000)} s, so your GitHub account could not be read.`,

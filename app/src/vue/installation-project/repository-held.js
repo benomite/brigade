@@ -1,12 +1,10 @@
 // @ts-check
-// Ce qui retient la cuisine d'un projet que sa principale devrait déjà servir (ticket 1119, épique
-// 1115), sous la ligne de ses stations : l'accès au dépôt refusé (ticket 1117) — une phrase, la raison puis
-// le geste du chef —, ou un worktree que sa cuisine ne parvient pas à préparer (ticket 1118) — la raison et
-// l'heure du prochain essai — ou, sans accès refusé, le refus de la station (ticket 1178) : pourquoi, et ce que le
-// chef fait. Chacun remplace la phrase rassurante « prepares it within a minute » : le
-// terminal de lancement n'est plus le seul endroit où le lire. Tout est lu par le process principal
-// (projets/demande.ts) ; le runtime efface l'état dès que le geste est fait, et la page, relue, revient
-// à son message. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js).
+// Ce qui retient la cuisine d'un projet que sa principale devrait déjà servir, sous la ligne de ses stations : l'accès
+// au dépôt refusé — une phrase, la raison puis le geste du chef —, ou un worktree que sa cuisine ne parvient pas à
+// préparer — la raison et l'heure du prochain essai — ou, sans accès refusé, le refus de la station : pourquoi, et ce
+// que le chef fait. Chacun remplace la phrase rassurante « prepares it within a minute ». Tout est lu par le process
+// principal (projets/demande.ts) ; le runtime efface l'état dès que le geste est fait, et la page, relue, revient à son
+// message. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js).
 
 import { buttonAction, sentence } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
@@ -43,7 +41,6 @@ function created(doc, balise, text) {
 export const COPY = "copy the command";
 export const COPIED = "copied";
 
-// La commande du geste : ce que le geste dit entre accents graves — sinon, tout le geste.
 /** @param {Access} access */
 export const commandOf = (access) => /`([^`]+)`/.exec(access.geste)?.[1] ?? access.geste;
 
@@ -82,7 +79,6 @@ function refusalSays(doc, refusal) {
 export const DETAILS = "details";
 export const OPEN_ON_GITHUB = "open it on GitHub";
 
-// L'écart entre deux essais, en mots : la station réessaie à chaque lecture, l'étape passe au vert seule.
 /** @param {number} seconds */
 export const retrySays = (seconds) => (seconds < 120 ? `${Math.max(1, Math.round(seconds))} s` : `${Math.round(seconds / 60)} min`);
 

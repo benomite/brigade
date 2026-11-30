@@ -1,16 +1,14 @@
-// Dire à l'app où sont les projets : un seul fichier, hors du dépôt, un nom et
-// un dossier par projet. C'est tout ce qui se règle. Le chef l'écrit à la main, le second
-// le lit : l'app n'y ajoute qu'un projet, dans la même forme — n'en retire qu'un projet, et n'y change
-// l'ordre des projets que lorsque le chef les range dans la barre. Elle y
-// écrit aussi les couleurs d'un projet (colors.ts) : celles qui lui manquent, et celles
-// que le chef choisit — et les préférences du chef lues dans son gist (settings-personal/sync.ts).
+// Dire à l'app où sont les projets : un seul fichier, hors du dépôt, un nom et un dossier par projet. Le chef
+// l'écrit à la main, le second le lit : l'app n'y ajoute qu'un projet, dans la même forme, n'en retire qu'un, et
+// n'y change l'ordre que lorsque le chef range la barre. Elle y écrit aussi les couleurs d'un projet (colors.ts) —
+// celles qui lui manquent, et celles que le chef choisit — et les préférences du chef lues dans son gist
+// (settings-personal/sync.ts).
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, sep } from "node:path";
 import { colorsRead, whole, isColor, ROLES, draw, type Colors, type Role } from "./colors.ts";
 import { refusalOfAcronym } from "./acronym.ts";
 
-// Le modèle et l'effort du manager et du reviewer d'un projet.
 export type ProjectCalibration = { manager: { modele: string; effort: string }; reviewer: { modele: string; effort: string } };
 
 // `refus` : ce projet reste dans la barre, mais ne s'ouvre pas — et dit pourquoi.
@@ -28,7 +26,6 @@ export type Project = { nom: string; dossier: string; depot?: string; base?: str
 // `barreDeMenus` : `false`, le chef a retiré l'état de la cuisine de la barre des menus du Mac et de la zone de
 // notification de Windows (menu-bar.ts, #3269) ; absent, il y est.
 export type Configuration = { chemin: string; projets: Project[]; refus?: string; nonRelu?: string; barreDeMenus?: boolean };
-// Un projet tel qu'il s'écrit dans le fichier.
 export type Declare = { nom: string; dossier: string; depot?: string; base?: string; calibrage?: ProjectCalibration };
 
 // Rien ici ne se recopie tel quel : chaque valeur dit ce qui la remplace.
@@ -121,7 +118,6 @@ export function createConfiguration(path: string): string | undefined {
     writeFileSync(path, written({ projets: [] }), { flag: "wx" });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") return refusal(error);
-    // Un lien pendant « existe » pour qui veut créer, et pour personne d'autre.
     if (!existsSync(path)) return refusal(new Error("it is a link to a file that does not exist"));
   }
   return undefined;
@@ -138,7 +134,6 @@ function open(path: string, home: string): Open {
   return created === undefined ? reread(path, home) : { refus: created };
 }
 
-// Le même, sans le créer : on ne retire rien d'un fichier qui n'existe pas.
 function reread(path: string, home: string): Open {
   let text: string;
   try {
@@ -174,7 +169,6 @@ function withProject(path: string, project: Declare, home: string): { neuf: stri
   return refusal === undefined ? { neuf: fresh } : { refus: refusal };
 }
 
-// Ajoute un projet à la suite des autres, et rend la raison s'il ne l'a pas été.
 // Ce que l'app n'y lit pas y reste.
 export function addProject(path: string, project: Declare, home = homedir()): string | undefined {
   const withIt = withProject(path, project, home);
@@ -219,7 +213,6 @@ export function colorProjects(path: string, home = homedir(), chance: () => numb
   if ("refus" in opened) return opened.refus;
   const heldEntries: Colors[] = opened.lue.projets.map(({ couleurs: colors }) => ({ ...colors }));
   if (heldEntries.every(whole)) return undefined;
-  // Le fichier a été compris : ses projets sont ceux qui ont été lus, dans le même ordre.
   for (const [rank, colors] of heldEntries.entries()) {
     if (whole(colors)) continue;
     const tint = draw(heldEntries.flatMap((other) => (other === colors ? [] : ROLES.map((role) => other[role]))), chance);

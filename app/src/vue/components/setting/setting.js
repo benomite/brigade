@@ -1,12 +1,9 @@
 // @ts-check
-// La rangée de réglage de l'app (ticket 2920, maquette `Components.dc.html` de docs/maquettes/app/) : chaque réglage de
-// chaque écran — Settings, l'onglet Stations, le bandeau de santé, la page d'une station — passe par ici. Une rangée dit
-// son nom et la marque de son niveau (levels.js), sa valeur en vigueur, son contrôle, puis, dessous, ce que le dernier
-// changement a rendu. Il n'y a pas de « Save » : un contrôle s'applique dès qu'il change (`change` d'un champ, d'une
-// liste, d'une case). Un réglage gardé dans le dépôt du projet (niveau « project ») ouvre une pull request quand il
-// change, et sa rangée le dit en une ligne, sous son contrôle. Sa peau est dans `setting.css`, à côté, qui ne nomme aucun
-// écran : un écran ne pose que sa place.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
+// La rangée de réglage de l'app : chaque réglage de chaque écran passe par ici. Une rangée dit son nom et la marque de
+// son niveau (levels.js), sa valeur en vigueur, son contrôle, puis, dessous, ce que le dernier changement a rendu. Pas
+// de « Save » : un contrôle s'applique dès qu'il change. Un réglage de niveau « project » ouvre une pull request quand
+// il change, et sa rangée le dit sous son contrôle. Peau : `setting.css`. Ce module ne touche pas `document` : il
+// reçoit de quoi créer un élément (un faux dans les tests).
 
 import { buttonAction } from "../../bricks.js";
 import { lineError } from "../line-error/line-error.js";
@@ -57,9 +54,8 @@ export function rowOfSetting(doc, { nom: name, cle: key, niveau: level, valeur: 
   return row;
 }
 
-// Ce que le dernier changement d'une rangée a rendu, sous elle — rien quand il n'a rien rendu. La PR ouverte se dit avec
-// le bouton qui l'ouvre ; un refus est la ligne d'erreur (components/line-error), son détail au survol, lue d'office aux
-// lecteurs d'écran : c'est l'échec du geste qu'on vient de faire.
+// Ce que le dernier changement d'une rangée a rendu, sous elle — rien s'il n'a rien rendu. La PR ouverte se dit avec le
+// bouton qui l'ouvre ; un refus est la ligne d'erreur (components/line-error), lue d'office aux lecteurs d'écran.
 /** @param {Fabrique} doc @param {Says | undefined} said @param {{ ouvrir?: (url: string) => void }} [gestes] @returns {any[]} */
 export function saysOfSetting(doc, said, { ouvrir: open } = {}) {
   if (said === undefined) return [];

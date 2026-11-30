@@ -16,7 +16,6 @@ export const withoutQuestion = (ticket: number) => `no question found on #${tick
 
 const number = (ticket: unknown): ticket is number => typeof ticket === "number" && Number.isSafeInteger(ticket) && ticket >= 1;
 
-// Une ligne : tout blanc et tout caractère de contrôle devient une espace.
 const oneLine = (text: string) => text.replace(/[\s\x00-\x1f\x7f]+/g, " ").trim();
 
 function wordsInText(words: readonly Word[]): string {
@@ -33,7 +32,6 @@ function wordsInText(words: readonly Word[]): string {
     .join("");
 }
 
-// Le texte d'un message rendu (markdown.ts), sans sa mise en forme.
 export function blocksInText(blocks: readonly Block[]): string {
   return oneLine(
     blocks
@@ -64,7 +62,6 @@ function lastUseful(discussion: Exclude<Discussion, { sans: string }>, question:
 // Le premier message de la passation, sur une ligne, sans Entrée : `/brigade:ask <N>` — le second lit l'issue —, puis
 // la question de la carte, puis ce que l'issue dit.
 export function handover(ticket: number, card: string | null, discussion: Discussion): string {
-  // Une question vide n'en est pas une.
   const question = card === null || oneLine(card) === "" ? null : oneLine(card);
   const setOne = question === null ? `${withoutQuestion(ticket)}.` : `“${question}”`;
   const parties = [`/brigade:ask ${ticket} I am handing you the TODO card of #${ticket}. Its question: ${setOne}`];
@@ -82,7 +79,6 @@ export function handover(ticket: number, card: string | null, discussion: Discus
   return parties.join(" ");
 }
 
-// Ce que la note du second dit quand la passation y est écrite (terminals.ts, `inscrire`).
 export function noteOfTheHandover(inFrontOneDialog = false): string {
   return inFrontOneDialog
     ? "the card is handed over in the second, which is waiting for an answer to a dialogue: these characters are keystrokes there — look at the second before pressing Enter"

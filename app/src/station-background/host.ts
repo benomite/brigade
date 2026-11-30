@@ -56,7 +56,6 @@ const keepTheBrand = () => {
       utimesSync(join(root, HELD_BY), now, now);
     }
   } catch {
-    // Reprise à la seconde suivante.
   }
 };
 setInterval(keepTheBrand, 500);
@@ -153,7 +152,6 @@ const hold = () => holdProcessOfStation({
     tell(line);
     if (line.trim() !== "") last = line.trim();
   },
-  // L'app ouverte tape le code ; la station relit sa réponse à l'essai suivant.
   appairer: async (code) => askPairing(root, code),
   reessaiMs: 10_000,
   // Le délai entre deux essais d'une station morte ou refusée : cinq secondes, sauf pour les tests qui ne l'attendent pas.
@@ -179,7 +177,6 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
       try {
         writeStateOfBackground(root, { pid: process.pid, etat: "arretee", redemarrage: null, motif: null });
       } catch {
-        // L'état ne s'écrit plus : le pid mort le dit déjà.
       }
       process.exit(0);
     });

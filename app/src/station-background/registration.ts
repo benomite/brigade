@@ -36,14 +36,12 @@ export type System = {
   localAppData: string | undefined;
   uid: number;
   executer: Run;
-  // Le `node` de l'app, l'hôte et ses deux arguments : ce que l'agent launchd joue.
   node: string;
   hote: string;
   racine: string;
   embarque: string;
   // Le PATH que la station reçoit de launchd, qui n'en donne pas d'autre que celui du système.
   chemin: string | undefined;
-  // Le binaire de l'app, que la valeur `Run` relance avec `--station-fond`.
   binaire: string;
   // Pour les tests : l'horloge de l'attente de launchd (`maintenant` en ms, `dormir` la fait avancer).
   maintenant?: () => number;

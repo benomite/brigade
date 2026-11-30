@@ -1,13 +1,11 @@
-/* Le bon de l'app (ticket 2918, maquette de docs/maquettes/app/) : un ticket sur son papier, partout où un écran en montre un —
-   le rail, Cooks, la fiche. Ses règles ne nomment aucun écran : elles ne lisent que `.bon` et ses attributs
-   (`data-hors`, `data-traine`). Son état est la pastille (components/pill), ses gestes les boutons (components/button). */
+/* Le bon de l'app : un ticket sur son papier, partout où un écran en montre un. Ses règles ne lisent que `.bon` et ses
+   attributs (`data-hors`, `data-traine`). */
 .bon[data-hors] {
   flex: 0 1 240px;
 }
-/* Un ticket, un bon : du papier sur le sombre, son numéro, son état, son titre. Sur le papier
-   une couleur d'état ne se lit pas en lettres : elle est dans la pastille, le mot est à l'encre.
-   Un mot que l'app ne connaît pas garde la pastille vide. Dans T'attend, sous le trait de coupe :
-   ce que le bloc `attend` dit du ticket, mot pour mot, dans ses blancs. */
+/* Un ticket, un bon : du papier sur le sombre. Sur le papier une couleur d'état ne se lit pas en lettres : elle est
+   dans la pastille, le mot est à l'encre. Dans T'attend, sous le trait de coupe : ce que le bloc `attend` dit du
+   ticket, mot pour mot, dans ses blancs. */
 .bon {
   display: flex;
   flex-direction: column;
@@ -49,7 +47,6 @@
   border: 1px solid var(--bon-trait);
   border-radius: var(--rayon-bouton);
 }
-/* Les deux lignes d'une carte : ce qui se passe, puis — rarement — ce qui demande l'attention. */
 .bon p.ligne-carte,
 .bon p.signal {
   padding-top: 0;
@@ -58,14 +55,15 @@
 .bon p.ligne-carte {
   color: var(--bon-encre);
 }
-/* Un `#N` de la ligne d'un ticket mis de côté (#2075) : un lien dans la phrase, comme le numéro de la carte. */
+/* Un `#N` de la ligne d'un ticket mis de côté : un lien dans la phrase, comme le numéro de la carte. */
 .bon p.ligne-carte button.lien-de-ligne {
   padding: 0;
   font: inherit;
   color: inherit;
   text-decoration: underline;
 }
-/* Une carte que plus aucun cook ne prendra (#3147) : son bord et sa première ligne la distinguent de celles qui attendent leur tour. */
+/* Une carte que plus aucun cook ne prendra : son bord et sa première ligne la distinguent de celles qui attendent leur
+   tour. */
 .bon[data-refus] {
   border-inline-start: 3px solid var(--bon-alerte, currentColor);
 }
@@ -124,9 +122,8 @@
   line-height: 1.45;
   color: var(--bon-discret);
 }
-/* Sur une carte de Taken ou de Pass, depuis combien de temps elle y est (#1811), au bout de sa ligne d'état ; l'âge
-   exact au survol. Bien plus longtemps que d'ordinaire, l'âge passe au rouge, et la carte porte un trait rouge à
-   gauche : elle se voit d'un coup d'œil dans sa colonne. */
+/* Sur une carte de Taken ou de Pass, depuis combien de temps elle y est, au bout de sa ligne d'état ; l'âge exact au
+   survol. Bien plus longtemps que d'ordinaire, l'âge passe au rouge et la carte porte un trait rouge à gauche. */
 .bon .age {
   margin-left: auto;
   padding: 0 var(--pas-2);
@@ -157,7 +154,6 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-/* Sa priorité, sous son numéro : une étiquette à l'encre discrète. */
 .bon > .prio {
   align-self: flex-start;
   padding: 0 var(--pas-2);
@@ -167,7 +163,6 @@
   border: 1px solid var(--bon-trait);
   border-radius: var(--rayon-pastille);
 }
-/* Sur la carte, sur son papier clair, sous ce qu'elle dit. */
 .bon .signaler {
   display: flex;
   margin-top: var(--pas-2);
