@@ -33,7 +33,6 @@ import { tokenOfGh } from "./board/token-gh.ts";
 import { keptReadsInFile } from "./board/kept-reads.ts";
 import { readingUnderBudget, holdTheBudgetGitHub } from "./budget-github.ts";
 import { holdTheQuotaGitHub, withTheQuota } from "./quota-github.ts";
-import { ticketOfTheBiggest } from "./spenders-of-token.ts";
 import { RELEASES_URL } from "./update/android.ts";
 import { FRESHNESS_MAX_OF_A_READ_MS } from "./vue/served/freshness.ts";
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository } from "./board/read.ts";
@@ -191,16 +190,6 @@ const accountConnected = holdTheLogin(() => readTheAccountGitHub({ gh: process.e
 // et toutes s'arrêtent quand GitHub dit le budget presque épuisé ou refuse pour dépassement — jusqu'à l'heure où il se remplit.
 const budgetGitHub = holdTheBudgetGitHub();
 const callUnderBudget = budgetGitHub.appeler(callGitHub);
-// Un ticket pour le plus gros dépensier du jeton, s'il a pris plus que sa part (#4620) : un par pause, sans réessai si GitHub refuse.
-// Le dépôt de Brigade, où ce ticket se pose.
-const REPOSITORY_OF_BRIGADE = "benomite/brigade";
-let pauseSignalled = 0;
-const signalTheBiggest = (report: Parameters<typeof ticketOfTheBiggest>[0], until: number): void => {
-  if (until === pauseSignalled) return;
-  pauseSignalled = until;
-  const ticket = ticketOfTheBiggest(report);
-  if (ticket !== null) void clientOfLabels.ecrire("POST", `/repos/${REPOSITORY_OF_BRIGADE}/issues`, { title: ticket.title, body: ticket.body, labels: ["product"] }).catch(() => undefined);
-};
 // Le quota du compte, pour la jauge de l'onglet Stations (#4645) : lu par `/rate_limit`, hors du budget — GitHub ne le compte
 // pas, et la pause ne le retient pas.
 const quotaOfAccount = holdTheQuotaGitHub({ appeler: callGitHub });
@@ -211,7 +200,6 @@ const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> 
 };
 const readTheBoardUnderBudget = (project: Project, repository: string): Promise<ReadOfBoardOfRepository> => {
   return readingUnderBudget({
-    signaler: signalTheBiggest,
     budget: budgetGitHub,
     depot: repository,
     dernier: () => boards.dernier(project.nom),
@@ -362,7 +350,7 @@ function tint(): void {
 // Les projets tels que l'app les montre : ceux du fichier. Un projet qu'une station sert ailleurs est lu du tableau de sa cuisine sur
 // GitHub.
 const projects = () => tracking.configuration().projets;
-const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation) ?? null : null));
+const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null));
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
 const knownOne = (name: unknown) => projects().find((candidate) => candidate.nom === name);
 const declare = (name: unknown) => tracking.configuration().projets.find((candidate) => candidate.nom === name);

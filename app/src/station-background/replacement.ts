@@ -92,13 +92,15 @@ export async function underTheLock<T>(root: string, work: () => Promise<T>, wait
 // `argv` : les arguments de la ligne de commande quand le système les sépare (Linux, Windows) — ce qui permet de relancer le process.
 export type Seen = { line: string; binary: string | undefined; script: string | undefined; cwd: string | undefined | null; argv?: string[] };
 
-const readlink = (path: string): string | undefined => {
+const attempt = <T>(read: () => T): T | undefined => {
   try {
-    return readlinkSync(path);
+    return read();
   } catch {
     return undefined;
   }
 };
+const readlink = (path: string) => attempt(() => readlinkSync(path));
+const readText = (path: string) => attempt(() => readFileSync(path, "utf8"));
 
 const splitTheLine = (line: string): string[] => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2] ?? "");
 
@@ -155,14 +157,12 @@ export function judgeTheHost(o: { racine: string; pid: number; launchdPid: numbe
   return motifs.length === 0 ? { quoi: "recent" } : { quoi: "perime", motifs };
 }
 
-function readKitchen(root: string): string | undefined {
-  try {
-    const { version } = JSON.parse(readFileSync(join(root, IN_SERVICE), "utf8")) as { version?: unknown };
-    return typeof version === "string" ? version : undefined;
-  } catch {
-    return undefined;
-  }
-}
+// Ce que la station dit d'elle dans `en-service` ; rien de lisible, rien de dit.
+const readInService = (root: string): { version?: unknown; pid?: unknown } => attempt(() => JSON.parse(readFileSync(join(root, IN_SERVICE), "utf8")) as { version?: unknown; pid?: unknown }) ?? {};
+const readKitchen = (root: string): string | undefined => {
+  const { version } = readInService(root);
+  return typeof version === "string" ? version : undefined;
+};
 
 type Options = {
   system: System;
@@ -242,18 +242,20 @@ export const FAILURE = "remplacement.echec";
 const TRIALS = 2;
 export type Failure = { version: string; essais: number; ancienne: string; pourquoi: string };
 
-export function readTheFailure(root: string): Failure | undefined {
-  try {
-    const f = JSON.parse(readFileSync(join(root, FAILURE), "utf8")) as Partial<Failure>;
-    return typeof f.version === "string" && typeof f.essais === "number" && typeof f.ancienne === "string" && typeof f.pourquoi === "string" ? { version: f.version, essais: f.essais, ancienne: f.ancienne, pourquoi: f.pourquoi } : undefined;
-  } catch {
-    return undefined;
-  }
-}
+export const readTheFailure = (root: string): Failure | undefined => {
+  const f = attempt(() => JSON.parse(readFileSync(join(root, FAILURE), "utf8")) as Partial<Failure>);
+  return typeof f?.version === "string" && typeof f.essais === "number" && typeof f.ancienne === "string" && typeof f.pourquoi === "string" ? { version: f.version, essais: f.essais, ancienne: f.ancienne, pourquoi: f.pourquoi } : undefined;
+};
 
-export function lineOfTheOlderKitchen(root: string): string | undefined {
+// La ligne que l'app montre tant que l'ancienne cuisine tourne : une phrase, et la cause de l'échec dans le détail. Elle n'est
+// vraie que si la cuisine en service est plus ancienne que l'app : à la version de l'app ou plus haut, l'échec est oublié ; une
+// version illisible n'est jamais dite ancienne (#4989).
+export function lineOfTheOlderKitchen(root: string, appVersion: string): { line: string; detail: string } | undefined {
   const f = readTheFailure(root);
-  return f === undefined ? undefined : `This computer's kitchen runs ${f.ancienne}, older than the app's ${f.version} — it could not be replaced: ${f.pourquoi}`;
+  const running = readKitchen(root);
+  if (f === undefined || running === undefined || !/^\d/.test(running)) return undefined;
+  if (compareVersions(running, appVersion) >= 0) return void forget(root);
+  return { line: `This computer's kitchen still runs ${running}. The update to ${appVersion} failed.`, detail: f.pourquoi };
 }
 
 const forget = (root: string) => rmSync(join(root, FAILURE), { force: true });
@@ -275,14 +277,7 @@ export async function replaceTheOldHost(o: Options): Promise<string | undefined>
     const held = await holderOf(s, pid);
     return judgeTheHost({ racine: root, pid, launchdPid: held.pid, ...(held.holder === undefined ? {} : { holder: held.holder }), version: o.version, ...(o.vu === undefined ? {} : { vu: o.vu }) });
   };
-  const old = (() => {
-    if (!mac) return undefined;
-    try {
-      return readFileSync(plist(s), "utf8");
-    } catch {
-      return undefined;
-    }
-  })();
+  const old = mac ? readText(plist(s)) : undefined;
   let older = "an unknown version";
   let loaded = false;
   let pid: number | undefined;
@@ -432,10 +427,6 @@ async function failed(s: System, root: string, o: Options, f: { old: string | un
 }
 
 function kitchenServes(root: string, version: string): boolean {
-  try {
-    const { version: said, pid } = JSON.parse(readFileSync(join(root, IN_SERVICE), "utf8")) as { version?: unknown; pid?: unknown };
-    return typeof said === "string" && compareVersions(said, version) >= 0 && typeof pid === "number" && alive(pid);
-  } catch {
-    return false;
-  }
+  const { version: said, pid } = readInService(root);
+  return typeof said === "string" && compareVersions(said, version) >= 0 && typeof pid === "number" && alive(pid);
 }

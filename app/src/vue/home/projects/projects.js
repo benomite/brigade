@@ -15,7 +15,7 @@ export const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
 /** @typedef {import("../../bricks.js").Fabrique} Fabrique */
 /** @typedef {"cooking" | "waiting" | "held" | "stuck" | "paused" | "idle" | "breaker"} StateOfProject */
 // `maintenant` : ce qui s'y passe, en une phrase (home.ts) ; `attend` : combien de décisions attendent le chef, absent quand aucune.
-/** @typedef {{ nom: string, etat: StateOfProject, stations: string[], maintenant: string, attend?: number, survol?: string }} ProjectOfBlock */
+/** @typedef {{ nom: string, etat: StateOfProject, stations: string[], maintenant: string, attend?: number, survol?: string, pasLues?: boolean }} ProjectOfBlock */
 /** @typedef {{ ouvrir(name: string): void, ajouter(): void, pastille?(said: string, your: string): any }} ActionsOfBlock */
 
 // Les quatre états, dans les mots de l'app, avec le ton de leur pastille (vue.css) : le chef attendu est jaune, un
@@ -56,6 +56,8 @@ export function nowOfTheLine(line) {
   return remains.length === 0 ? "no cook goes any more" : remains.join(SEPARATOR);
 }
 export const WITHOUT_STATION = "no station";
+// Les stations ne sont pas lues : ce n'est pas que le projet n'en a aucune.
+export const NOT_READ = "stations not read yet";
 export const ADD = ADD_ONE_PROJECT;
 export const AWAITING = "awaiting you";
 
@@ -63,7 +65,7 @@ export const AWAITING = "awaiting you";
 /** @param {Fabrique} doc @param {ProjectOfBlock} project @param {ActionsOfBlock} actions */
 function line(doc, project, actions) {
   const { dit: said, ton: your } = STATES[project.etat];
-  const stations = project.stations.length === 0 ? WITHOUT_STATION : project.stations.join(", ");
+  const stations = project.stations.length === 0 ? (project.pasLues === true ? NOT_READ : WITHOUT_STATION) : project.stations.join(", ");
   const root = doc.createElement("button");
   root.type = "button";
   root.className = "ligne";

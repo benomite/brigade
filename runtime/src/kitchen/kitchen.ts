@@ -16,7 +16,10 @@ import { masqueDesSecrets } from "../masque.ts";
 import { removeWorktreesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
+import { worktreeRepair } from "../worktree-repair.ts";
 import { previousReport } from "../previous-report.ts";
+import { noCiWatch } from "../no-ci.ts";
+import { waitingLog } from "../waiting-log.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
 export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args, input) =>
@@ -29,6 +32,7 @@ export type KitchenOptions = {
   gh: Gh; git: Git;
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
+  ended?: (cwd: string) => void;
   places: () => number; passPlaces?: number; riskPaths: () => string[];
   // Who merges an epic's pull request: the pass (auto, the default) or the chef.
   release?: () => "auto" | "chef";
@@ -42,8 +46,7 @@ const calibrationOf = (labels: readonly string[], fallback: { model: string; eff
   effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
 });
 const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
-const BASE_WAIT_MS = 15 * 60_000, NO_CI_GRACE_MS = 10 * 60_000, NO_CI_TITLE = "Pull requests have no CI: their deliveries wait";
-const NO_CI_BODY = "The kitchen's pull requests on this project have no check: it can tell no good delivery from a bad one, so it neither reviews nor merges them, and they wait.\n\nFix: a workflow on `pull_request` that plays the project's tests, with `permissions: contents: read` and no secret. This is the chef's decision: it can cost money on a private repository, and it runs the cooks' code.";
+const REVIEW_RETRY_MS = 5 * 60_000, BASE_WAIT_MS = 15 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
@@ -103,6 +106,7 @@ export function openKitchen(options: KitchenOptions) {
   }
 
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false) });
+  const repairs = worktreeRepair({ dir: join(options.state, "repairs"), clone: options.clone, git, act, log, deliver: kept.deliver, toCook: (issue, reason) => sendBack(issue, reason, false) });
   // A child goes to its epic's branch once it exists; an older epic without one still goes to the base.
   let epicBranches: number[] = [];
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
@@ -110,17 +114,7 @@ export function openKitchen(options: KitchenOptions) {
   async function prepare(issue: number, target: string, forReview = false, branch = branchOf(issue)): Promise<string> {
     const wt = worktreeOf(issue);
     await git(options.clone, ["fetch", "--quiet", "--prune", "origin"]);
-    if (!existsSync(wt)) {
-      await git(options.clone, ["worktree", "prune"]);
-      // A worktree left elsewhere on this branch (by an older kitchen) would forbid ours.
-      const listed = await git(options.clone, ["worktree", "list", "--porcelain"]);
-      for (const block of listed.split("\n\n")) {
-        const path = /^worktree (.+)$/m.exec(block)?.[1];
-        if (path !== undefined && block.split("\n").includes(`branch refs/heads/${branch}`)) await git(options.clone, ["worktree", "remove", "--force", path]).catch(() => "");
-      }
-      const remote = (await git(options.clone, ["ls-remote", "--heads", "origin", branch])).trim() !== "";
-      await git(options.clone, ["worktree", "add", "--force", "-B", branch, wt, remote ? `origin/${branch}` : `origin/${target}`]);
-    }
+    if ((await repairs.ensure(issue, wt, branch, target)) === "handled") throw new Error(`its worktree is broken and both branches moved: parked for the supervisor`);
     if (forReview) await git(wt, ["reset", "--hard", "--quiet", `origin/${branch}`]);
     else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(() => "");
     return wt;
@@ -129,6 +123,7 @@ export function openKitchen(options: KitchenOptions) {
   async function onCookEnd(run: Finished, issue: Issue | undefined) {
     if (issue === undefined || run.issue === null || run.worktree === null) return;
     const wt = run.worktree;
+    if ((await repairs.ensure(issue.number, wt, branchOf(issue.number), baseFor(issue), { issue, base: baseFor(issue), report: mask(run.result).trim() })) === "handled") return;
     // A ticket that must wait for others goes back to the backlog and waits on its own: no try, no question.
     const on = [...(/^DEPENDS:\s*(.+)$/m.exec(run.result)?.[1] ?? "").matchAll(/#(\d+)/g)].map((match) => `#${match[1]}`);
     if (on.length > 0) {
@@ -236,21 +231,11 @@ export function openKitchen(options: KitchenOptions) {
     }
   }
 
-  // A PR with no check once its CI had time to start: the project has none. One issue says so, in the project, while it is open.
-  async function warnNoCi(state: { issues: Issue[]; prs: PullRequest[] }) {
-    if (!state.prs.some((pr) => pr.checks === "none" && now() - (pr.since ?? now()) > NO_CI_GRACE_MS) || state.issues.some((one) => one.title === NO_CI_TITLE && one.labels.includes(LABELS.parkedChef))) return;
-    await act.open(NO_CI_TITLE, NO_CI_BODY, [LABELS.parkedChef]).then((n) => log(`#${n} opened: this project's pull requests have no CI`), (error: Error) => log(`the no-CI issue could not be opened — ${error.message}`));
-  }
+  const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log);
   let labelled = false;
-  // A ready ticket that waits says so once, and again only when what it waits for changes.
-  let waited = new Map<number, string>();
-  const logWaiting = (issues: readonly Issue[]) => {
-    const open = new Set(issues.map((one) => one.number));
-    const now = new Map(issues.filter((one) => one.labels.includes(LABELS.ready) && !one.labels.includes(LABELS.taken) && one.dependsOn.some((n) => open.has(n))).map((one) => [one.number, one.dependsOn.filter((n) => open.has(n)).map((n) => `#${n}`).join(", ")]));
-    for (const [n, on] of now) if (waited.get(n) !== on) log(`#${n} is ready but waits for ${on}`);
-    waited = now;
-  };
+  const logWaiting = waitingLog(log);
+  const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
   async function turn() {
     await publishAllowlist();
     if (!labelled) {
@@ -269,7 +254,7 @@ export function openKitchen(options: KitchenOptions) {
           if (run.kind === "cook") await onCookEnd(run, issue);
           else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
           else {
-            const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base });
+            const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo });
             // A ticket the manager gave no usable gesture would come back to it every turn: it waits for the chef instead.
             for (const n of (run.given ?? []).filter((one) => !acted.has(one) && issues.has(one))) {
               await act.labels(n, [LABELS.parkedChef]);
@@ -280,6 +265,7 @@ export function openKitchen(options: KitchenOptions) {
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
         }
+        if (run.worktree !== null) options.ended?.(run.worktree);
         forget(run);
       }
       state = await readState(gh, repo);
@@ -288,11 +274,12 @@ export function openKitchen(options: KitchenOptions) {
     const publishing = kept.waiting();
     await kept.retry(new Map(state.issues.map((issue) => [issue.number, issue])));
     await warnNoCi(state);
-    logWaiting(state.issues);
+    logWaiting(state.issues, state.prs);
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
     await keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log });
     await openFinishedEpics(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, log });
-    const { running } = listRuns(runs);
+    // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
+    const running = Object.values(listRuns(runs)).flat();
     const actions = decide(state.issues, state.prs, {
       places: options.places(),
       passPlaces: options.passPlaces ?? 2,
@@ -302,6 +289,7 @@ export function openKitchen(options: KitchenOptions) {
         manager: running.some((run) => run.kind === "manager"),
         supervisor: running.some((run) => run.kind === "supervisor"),
         publishing,
+        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])),
       },
       now: now(),
       lastSupervisor: lastSupervisor(),
@@ -312,6 +300,7 @@ export function openKitchen(options: KitchenOptions) {
       try {
         await execute(action, issues, new Map(state.prs.map((pr) => [pr.issue, pr])));
       } catch (error) {
+        if (action.kind === "review") reviewFailedAt.set(action.issue, now());
         log(`${action.kind}${"issue" in action ? ` #${action.issue}` : ""} failed — ${(error as Error).message}`);
       }
     }
