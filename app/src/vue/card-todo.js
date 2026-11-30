@@ -23,6 +23,7 @@ import { buttonAction, priceSays, recommendationOf, hover } from "./bricks.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
 import { cardOfAnswer } from "./components/card-wait/card-wait.js";
 import { lineError } from "./components/line-error/line-error.js";
+import { APPROVE_SCREENS } from "./lexicon.js";
 import { rowOfSecond } from "./todo-card/ask-at-second.js";
 import { blockOfAction, actionOfTheQuestion } from "./todo-card/action.js";
 
@@ -140,7 +141,7 @@ function created(doc, balise, text) {
  * @param {CardOfTodo} card
  * @param {State} state
  * @param {{ brouillon: string, cle: string, second?: { envoi: true } | { parti: string } | { refus: string }, lectureSeule?: boolean }} posees
- * @param {{ repondre: (answer: Answer) => void, ecrire: (text: string) => void, demander: () => void, copier?: (text: string) => Promise<unknown> | undefined, ouvrir?: () => void }} actions
+ * @param {{ repondre: (answer: Answer) => void, ecrire: (text: string) => void, demander: () => void, copier?: (text: string) => Promise<unknown> | undefined, ouvrir?: () => void, revue?: () => void }} actions
  */
 export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle: key, second, lectureSeule: readOnly = false }, actions) {
   const seenOne = seenOfTheCard(card, state);
@@ -239,6 +240,8 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
     or.append(created(doc, "span", seenOne.vu === "attente" ? QUEUED : PLAYED), hover(doc, seenOne.vu === "attente" ? QUEUED_DETAIL : seenOne.dit));
     root.append(...head, reminder, or, ...onGithub, ...remains);
   } else if (readOnly) root.append(...head, ...onGithub, ...remains);
+  // A design review has no choice and no field: one button opens its screen.
+  else if (card.design === "review" && actions.revue !== undefined) root.append(...head, buttonOfTheFamily(doc, APPROVE_SCREENS, actions.revue, { sorte: "recommande" }), ...onGithub, ...remains);
   else root.append(...head, choice, openTheField, sentence, ...onGithub, ...remains);
   if (inRoute) {
     const sending = created(doc, "span", IN_ROUTE);

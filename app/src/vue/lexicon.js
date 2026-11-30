@@ -36,3 +36,6 @@ export const READ_OF = (/** @type {string} */ what) => `Reading ${what}…`;
 
 /** Une lecture en cours dont l'objet est dit à côté (remplace « reading… »). */
 export const READING = "Reading…";
+
+/** Ouvrir la revue des écrans d'une livraison, sur sa carte (design-review/). */
+export const APPROVE_SCREENS = "Approve screens";
