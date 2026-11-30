@@ -42,8 +42,8 @@ export const closeMergedChild = async (act: Pick<Gestures, "close">, issue: Issu
 // One child for an epic whose branch cannot reach `main` by itself; the epic waits while it is open. The epic records why
 // in a comment: a refusal by the pass recorded there cancels the chef's earlier approvals (chef-approval.ts, #4878).
 type Opener = Pick<Gestures, "open" | "comment">;
-export async function openEpicChild(act: Opener, epic: Issue, title: string, body: string, why: string): Promise<number> {
-  const child = await act.open(`Epic #${epic.number}: ${title}`, `Epic: #${epic.number}\n\n${body}`, ["fire", ...epic.labels.filter((label) => /^prio:\d+$/.test(label))]);
+export async function openEpicChild(act: Opener, epic: Issue, title: string, body: string, why: string, priority = epic.labels.filter((label) => /^prio:\d+$/.test(label))): Promise<number> {
+  const child = await act.open(`Epic #${epic.number}: ${title}`, `Epic: #${epic.number}\n\n${body}`, ["fire", ...priority]);
   await act.comment(epic.number, `The kitchen: ${why}. Child #${child} is opened for it.`);
   return child;
 }

@@ -50,7 +50,7 @@ test("the manager's prompt has split tickets state the sourced numbers that shap
 
 test("an epic whose children are all closed is closed; one with an open child stays (#4672)", async () => {
   const closed: number[] = [];
-  const act = { close: async (n: number) => (closed.push(n), "") };
+  const act = { close: async (n: number) => void closed.push(n) };
   const issue = (number: number, labels: string[], epic?: number) => ({ number, title: "t", labels, trusted: true, dependsOn: [], epic });
   const comments = async () => [{ body: "Split by the manager into #11, #12." }];
   await closeFinishedEpics([issue(10, ["epic"])], comments, act, () => {});
@@ -157,7 +157,7 @@ test("the supervisor's prompt says to find the cause of a delivery that could no
 const PROMPTS = join(import.meta.dirname, "../../../agents/kitchen");
 const read = (name: string) => readFileSync(join(PROMPTS, `${name}.md`), "utf8");
 const inputs = {
-  cook: { issue: 4, base: "main", worktree: "/wt", ticket: "the ticket" },
+  cook: { issue: 4, base: "main", worktree: "/wt", ticket: "the ticket", pr: 0, previous: "" },
   pass: { issue: 4, base: "main", pr: 9, ticket: "the ticket", description: "the report", captures: "Cette livraison n'a pas besoin de captures." },
   manager: { tickets: ["one", "two"] },
 };

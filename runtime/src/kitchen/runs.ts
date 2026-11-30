@@ -27,18 +27,15 @@ function alive(dir: string, name: string): boolean {
 // The text the agent ended on: the `result` of its stream.
 export function resultOf(stream: string): string {
   let result = "";
-  try {
-    for (const line of readFileSync(stream, "utf8").split("\n")) {
-      if (!line.startsWith("{")) continue;
-      try { // A partial line (the agent was cut while writing it) is skipped.
-        const event = JSON.parse(line) as { type?: string; result?: string };
-        if (event.type === "result" && typeof event.result === "string") result = event.result;
-      } catch {}
-    }
-  } catch {} // No stream: the agent never started.
+  // A line that is no JSON (the agent was cut while writing it) is skipped; no stream: the agent never started.
+  for (const line of existsSync(stream) ? readFileSync(stream, "utf8").split("\n") : []) {
+    try {
+      const event = JSON.parse(line) as { type?: string; result?: string };
+      if (event.type === "result" && typeof event.result === "string") result = event.result;
+    } catch {}
+  }
   return result;
 }
-
 export function listRuns(root: string): { running: Run[]; finished: Finished[] } {
   const running: Run[] = [];
   const finished: Finished[] = [];
@@ -51,31 +48,23 @@ export function listRuns(root: string): { running: Run[]; finished: Finished[] }
       continue;
     }
     const run = { ...meta, name, dir };
-    const end = readJson<FinDuRelais>(files(dir).end);
-    if (end !== null) finished.push({ ...run, end, result: resultOf(files(dir).stream) });
-    else if (alive(dir, name)) running.push(run);
-    // Not alive: read its end again, a relay may have written it and exited since the first read. Still none: it died
+    // Not alive and no end yet: read it again, a relay may have written it and exited since the first read. Still none: it died
     // with the machine, and ended with nothing to say.
-    else {
-      const late = readJson<FinDuRelais>(files(dir).end);
-      finished.push(late !== null ? { ...run, end: late, result: resultOf(files(dir).stream) } : { ...run, end: { code: null, signal: null, erreur: "its relay is gone", masques: 0 }, result: "" });
-    }
+    const end = readJson<FinDuRelais>(files(dir).end) ?? (alive(dir, name) ? "running" : readJson<FinDuRelais>(files(dir).end));
+    if (end === "running") running.push(run);
+    else finished.push({ ...run, end: end ?? { code: null, signal: null, erreur: "its relay is gone", masques: 0 }, result: end === null ? "" : resultOf(files(dir).stream) });
   }
   return { running, finished };
 }
-
 // Done with a finished run: its directory moves to `done/`, so the next turn
 // does not see it again and its stream can still be read. The last 100 stay.
 export function forget(run: Run) {
   const done = join(run.dir, "..", "..", "done");
   mkdirSync(done, { recursive: true });
   renameSync(run.dir, join(done, `${run.started}-${run.name}`));
-  const kept = readdirSync(done).sort();
-  for (const old of kept.slice(0, Math.max(0, kept.length - 100))) rmSync(join(done, old), { recursive: true, force: true });
+  for (const old of readdirSync(done).sort().slice(0, -100)) rmSync(join(done, old), { recursive: true, force: true });
 }
-
 export type Launch = { command: string; args: string[]; input: string; cwd: string; env: NodeJS.ProcessEnv; secrets: Record<string, string> };
-
 export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: Launch): Run {
   const name = runName(meta.kind, meta.issue);
   const dir = join(root, name);
