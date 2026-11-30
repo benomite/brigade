@@ -60,8 +60,7 @@ export type OptionsStationLocale = {
   reessaiMs?: number;
   // Le temps laissé à la station pour s'arrêter, avant qu'elle soit tuée.
   gardeMs?: number;
-  // Joué avant chaque lancement du process de la station : ce qu'elle doit sentir de sa configuration
-  // (station-projects-put-back.ts). Il ne lève pas ; la station part quand il a fini.
+  // Joué avant chaque lancement du process de la station. Il ne lève pas ; la station part quand il a fini.
   avantLancement?: () => Promise<void>;
   // Le point d'entrée de l'app installée, relu quand la cuisine demande à repartir (#4882, code 75) : le chemin tenu en
   // mémoire peut être celui d'une copie de l'app que la mise à jour a retirée. Rien : celui qu'on tient reste.

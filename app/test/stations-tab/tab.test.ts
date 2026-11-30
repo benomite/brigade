@@ -102,6 +102,11 @@ describe("l'onglet Stations : une ligne en tête, une carte par station qui sert
     assert.match(top(vue).dessous("button").find(({ className }) => className === "aide")?.ariaLabel ?? "", /switch parade-box on, or start its brigade-station service there/);
     button(top(vue), TO_HERE).click();
     await repos();
+    // Le serveur peut encore le cuire (#4988) : d'abord le dire, puis demander confirmation.
+    assert.ok(!vue.appels.some(({ geste: action }) => action === "demenagerLaCuisine"));
+    const confirmation = tab(vue).dessous("section").find(({ className }) => className === "confirmation") ?? assert.fail("pas de confirmation");
+    (confirmation.dessous("button").find(({ textContent }) => /anyway/.test(textContent)) ?? assert.fail("pas de « oui »")).click();
+    await repos();
     assert.deepEqual(vue.dernier("demenagerLaCuisine"), ["parade", "gmac"]);
   });
 });
