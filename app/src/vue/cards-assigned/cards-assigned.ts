@@ -14,14 +14,11 @@ export const FILE_OF_PROJECT = ".claude/brigade/projet.json";
 // les trente secondes, par projet.
 const DURATION_OF_ACCOUNT_MS = 5 * 60_000;
 
-// Qui regarde, et qui est le chef du projet : `null` quand on ne le sait pas.
 export type Look = { login: string | null; chef: string | null };
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-// Une carte qui attend un autre que le compte connecté, et qui elle attend : ses assignés, ou le chef.
 export type WaitOfOthers<T> = { attente: T; qui: string[] };
-// Les cartes partagées pour `login`, chacune dans son ordre : les siennes, et celles qui attendent un autre humain.
 export type Share<T> = { siennes: T[]; autres: WaitOfOthers<T>[] };
 
 export function shareTheCards<T extends { assignes?: readonly string[] }>(waits: readonly T[], { login, chef }: Look): Share<T> {

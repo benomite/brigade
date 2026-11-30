@@ -17,10 +17,7 @@ export const DELAY_MS = 30_000;
 // (budget-github.ts les lit).
 export type AnswerGitHub = { status: number; data: unknown; etag?: string; limite?: LimitGitHub; reessayerApresMs?: number };
 export type LimitGitHub = { restant: number; total: number; repriseLe: number };
-// Un `GET` à l'API de GitHub, sur ce chemin (`/repos/…`). Lève quand rien n'a répondu.
-// `entetes` : ceux que la demande ajoute (`If-None-Match`).
 export type CallGitHub = (path: string, headers?: Record<string, string>) => Promise<AnswerGitHub>;
-// Ce que la plateforme fait de la demande composée : l'envoyer, et rendre la réponse. Lève quand rien n'a répondu.
 export type Send = (address: string, headers: Record<string, string>) => Promise<AnswerGitHub>;
 
 export type OptionsClient = {
@@ -39,7 +36,6 @@ export function clientGitHub({ jeton: token, envoyer: send }: OptionsClient): Ca
   };
 }
 
-// Un corps lu en JSON quand il en est un.
 export function bodyRead(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -58,7 +54,6 @@ function limitOf(headers: { get(name: string): string | null } | undefined): Lim
   return remaining === null || total === null || total === 0 || resumption === null ? null : { restant: remaining, total, repriseLe: resumption * 1000 };
 }
 
-// L'envoi par `fetch` — celui de Node sur le desktop. Abandonné passé `delaiMs`.
 export function byFetch(options: { fetch?: typeof fetch; delaiMs?: number } = {}): Send {
   const call = options.fetch ?? fetch;
   return async (address, headers) => {
@@ -82,7 +77,6 @@ export function byFetch(options: { fetch?: typeof fetch; delaiMs?: number } = {}
 // n'a répondu.
 export type Workstation = (address: string, headers: Record<string, string>, body: unknown) => Promise<AnswerGitHub>;
 
-// La première phrase de ce que GitHub dit d'un refus, sans son point.
 function messageOf(data: unknown): string | null {
   const message = typeof data === "object" && data !== null && "message" in data ? data.message : null;
   if (typeof message !== "string") return null;
@@ -90,14 +84,12 @@ function messageOf(data: unknown): string | null {
   return sentence === "" || sentence.length > 200 ? null : sentence;
 }
 
-// L'erreur d'une demande que GitHub refuse, en une phrase : `quoi` nomme ce qui était demandé.
 export function refusalOf(what: string, { status, data }: AnswerGitHub): Error {
   const message = messageOf(data);
   if (status === 401) return new Error(`GitHub refused the app's GitHub sign-in (HTTP 401)${message === null ? "" : `: ${message}`} — sign in to GitHub again`);
   return new Error(`GitHub refused ${what} (HTTP ${status})${message === null ? "" : `: ${message}`}`);
 }
 
-// Le `POST` par `fetch` — celui de Node sur le desktop. Abandonné passé `delaiMs`.
 export function postByFetch(options: { fetch?: typeof fetch; delaiMs?: number } = {}): Workstation {
   const call = options.fetch ?? fetch;
   const delay = options.delaiMs ?? DELAY_MS;

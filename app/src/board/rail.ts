@@ -1,21 +1,11 @@
-// La vue du rail d'un projet, nourrie de GitHub seul (#1694, épique #1692 ; #2061) : ses colonnes, ses cartes, sa file
-// TODO et l'état de sa cuisine se tirent des issues, des labels et des PR du dépôt du projet, lus par lecture.ts. Ni
-// tailnet, ni box jointe : il suffit que l'app soit connectée à GitHub.
+// La vue du rail d'un projet, nourrie de GitHub seul : colonnes, cartes, file TODO et état de la cuisine se tirent des
+// issues, labels et PR du dépôt, lus par lecture.ts. Il suffit que l'app soit connectée à GitHub.
 //
-// Ce module rend cette lecture sous la forme de ce que le rail lisait jusqu'ici sur la box — une lecture de la veille
-// (box.ts, `Lecture`) dont chaque sortie est celle de la commande qu'elle remplace — pour que ce qui la reçoit (facts.ts,
-// awaiting.ts, slip.ts, home.ts) dessine le même rail sans rien changer :
-//   - `facts`   l'objet `faits` de la lecture ;
-//   - `status`  ses rubriques, le bloc `awaiting` de ce qui attend le chef, et la ligne `rail` suivie de la ligne de
-//               chaque ticket (`lignesDuRail`) — ce que `status` écrit, sans ce qui ne se lit que sur la box.
-// Ce que GitHub ne porte pas (l'interrupteur du projet, que seul le journal de sa station tient ; ce qui est avant le
-// rail, the upstream reading : la cuisine n'en a pas, son Backlog est une colonne du kanban ; une commande composée
-// d'après d'autres sorties) n'est pas lu : la lecture échoue en `pasPublie`, et la vue n'en dit rien — ni nombre, ni
-// « pas lu » (#1770), jamais un rail vide.
-//
-// La veille du rail (`ouvrirVeilleDuTableau`) a l'usage de celle des box : ce qui est affiché, et les commandes à y
-// lire. Ses lectures passent par `tenirLecturesDuTableau`, qui ne demande à GitHub qu'une lecture à la fois par projet,
-// reprise par toutes les veilles tant qu'elle est fraîche. Aucun import de box.ts : rien ici ne peut lancer de commande.
+// Ce module rend cette lecture sous la forme que le rail lisait sur la box (box.ts, `Lecture`), pour que facts.ts,
+// awaiting.ts, slip.ts et home.ts dessinent le même rail : `facts` (l'objet `faits`) et `status` (ses rubriques, le bloc
+// `awaiting`, la ligne `rail` et celle de chaque ticket). Ce que GitHub ne porte pas n'est pas lu : la lecture échoue en
+// `pasPublie`, jamais un rail vide. Aucun import de box.ts : rien ici ne peut lancer de commande.
+// Les veilles du rail (`ouvrirVeilleDuTableau`) passent par `tenirLecturesDuTableau` : une lecture à la fois par projet.
 import { setTimeout as wait } from "node:timers/promises";
 import { FRESHNESS_MAX_OF_A_READ_MS, INTERVAL_OF_THE_STANDBY_MS } from "../vue/served/freshness.ts";
 import type { ReadOfBoardOfRepository, LineOfTheFile, HeadingOfBoard, BoardRead, PauseOfReads } from "./read.ts";
@@ -44,7 +34,6 @@ const line = (title: string, value: string) => `${title.padEnd(TITLE)}${value}`;
 const HEAD_AWAITING = "awaiting";
 const END_AWAITING = "end awaiting";
 
-// Une durée, comme `status` la dit en anglais.
 export function durationIn(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000));
   if (seconds < 60) return `${seconds} s`;
@@ -152,7 +141,6 @@ export function holdReadsOfBoard<P extends { nom: string }>(options: { lire: (pr
       readEntries.set(project.nom, { a: now(), lecture: reading });
       return reading;
     },
-    // La dernière lecture réussie de ce projet ; rien s'il n'a jamais été lu.
     dernier(name: unknown): BoardRead | undefined {
       if (typeof name !== "string") return undefined;
       // Après un redémarrage, la dernière lecture gardée sur disque (#4620) tient lieu de la dernière lue.

@@ -1,9 +1,8 @@
-// The project know-how file, read and changed from Settings (ticket 4239, epic 4135): `.brigade/know-how.md` of the project's
-// repository, on its integration branch, read on GitHub with the token of this computer's `gh`. Its entries are parsed by entries.ts. An entry
-// edited or removed is never written in place: the new file is proposed by a pull request towards the integration
-// branch (`proposerLeFichier`, caps-duration.ts, ticket 2920), which the pass reviews like any other change, and nothing
-// changes on the branch until it is merged. This module composes the requests; what carries them is given
-// (`ClientDeLaPriorite`).
+// The project know-how file, read and changed from Settings: `.brigade/know-how.md` of the project's repository, on its
+// integration branch, read on GitHub with the token of this computer's `gh`. Its entries are parsed by entries.ts. An
+// entry edited or removed is never written in place: the new file is proposed by a pull request towards the integration
+// branch (`proposerLeFichier`, caps-duration.ts), which the pass reviews like any other change. This module composes
+// the requests; what carries them is given (`ClientDeLaPriorite`).
 import { editEntry, entryText, KNOW_HOW_DIR, KNOW_HOW_FILE, parseKnowHow, removeEntry, type KnowHowEntry } from "./entries.ts";
 import { refusalOf } from "../../board/client.ts";
 import { proposeTheFile, type PrOpen } from "../../caps-duration.ts";
@@ -11,7 +10,6 @@ import type { ClientOfThePriority } from "../../priority.ts";
 import { PROPOSES } from "../../box.ts";
 import { NOT_REACHED } from "../lexicon.js";
 
-// A text file of the repository (`path`) on its branch: its text and its `sha`, or null when the branch does not have it.
 type MarkdownRead = { texte: string; sha: string } | { texte: null; sha: null };
 async function readTheMarkdown(client: ClientOfThePriority, repository: string, branch: string | null, path: string): Promise<MarkdownRead> {
   const readOne = await client.lire(`/repos/${repository}/contents/${path}${branch === null ? "" : `?ref=${encodeURIComponent(branch)}`}`);
@@ -64,7 +62,6 @@ export async function readTheKnowledge(client: ClientOfThePriority, repository: 
   return { entries, vide: entries.length === 0 };
 }
 
-// The change, as the screen sends it, or why it is not one.
 function changeOf(received: unknown): ChangeOfKnowledge {
   const { kind, line, text, avant: before, file } = typeof received === "object" && received !== null ? (received as Record<string, unknown>) : {};
   if (typeof line !== "number" || !Number.isSafeInteger(line)) throw new Error("the change names no entry");
@@ -110,7 +107,6 @@ export async function readTheKnowledgeOfProject<P>({ nom: name, projet: project,
   }
 }
 
-// The screen's change: the pull request opened, or why nothing was proposed.
 export async function changeTheKnowledge<P>({ nom: name, projet: project, depotDe: repositoryOf, brancheDe: branchOf, client, changement: change }: ProjectOfKnowledge<P> & { changement: unknown }): Promise<RenderedOfKnowledge> {
   if (project === undefined) return { refus: `nothing was done: “${String(name)}” is no longer in the projects file` };
   try {

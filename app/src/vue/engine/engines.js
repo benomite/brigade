@@ -1,10 +1,9 @@
 // @ts-check
-// Les moteurs d'une station (ticket 3746, épique 3518) : ce sur quoi ses cooks tournent — l'abonnement Claude, par défaut,
-// une clé d'API de Claude, ou Codex — et le moteur de secours, sur lequel ils passent quand le premier est à son plafond.
-// Le contrat est celui des réglages de la station, `engine` et `fallbackEngine`, aux valeurs `claude-subscription`,
-// `claude-api-key` et `codex`. Ce module tient leurs mots et lit l'état que le runtime publie d'une station (`facts`, son
-// champ `engine`) : le moteur choisi, celui sur lequel elle cuit, si c'est le secours, et jusqu'à quand le choisi est bloqué.
-// Il ne pose rien.
+// Les moteurs d'une station : ce sur quoi ses cooks tournent — l'abonnement Claude, par défaut, une clé d'API de
+// Claude, ou Codex — et le moteur de secours, sur lequel ils passent quand le premier est à son plafond. Le contrat est
+// celui des réglages de la station, `engine` et `fallbackEngine`, aux valeurs `claude-subscription`, `claude-api-key`
+// et `codex`. Ce module lit l'état que le runtime publie d'une station (`facts`, son champ `engine`) : le moteur
+// choisi, celui sur lequel elle cuit, si c'est le secours, et jusqu'à quand. Il ne pose rien.
 
 import { THIS_COMPUTER } from "../lexicon.js";
 
@@ -15,13 +14,11 @@ import { THIS_COMPUTER } from "../lexicon.js";
  * @typedef {{ choisi: Engine, actif: Engine, secours: boolean, jusqua: string | null }} Status
  */
 
-// Les trois moteurs, dans l'ordre où le chef les choisit : leur nom, et comment une phrase les dit.
 export const ENGINES = /** @type {const} */ ([
   { cle: "claude-subscription", nom: "Claude subscription", dit: "the subscription" },
   { cle: "claude-api-key", nom: "Claude API key", dit: "the API key" },
   { cle: "codex", nom: "Codex", dit: "Codex" },
 ]);
-// Sans réglage, la station cuit sur l'abonnement Claude.
 /** @type {Engine} */
 export const BY_DEFAULT = "claude-subscription";
 
@@ -51,7 +48,6 @@ export const nameOf = (key) => ENGINES.find((engine) => engine.cle === key)?.nom
 /** @param {string} key */
 const saysOf = (key) => ENGINES.find((engine) => engine.cle === key)?.dit ?? key;
 
-// L'heure jusqu'à laquelle le moteur choisi est bloqué, dite courte, en anglais ; rien, d'une heure illisible.
 /** @param {string | null} iso */
 function hourSaid(iso) {
   if (iso === null) return null;
@@ -60,8 +56,8 @@ function hourSaid(iso) {
   return new Date(instant).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-// La phrase de la carte quand la station cuit sur son secours : sur quoi, pourquoi, et jusqu'à quand — sans date lisible,
-// la phrase s'arrête au plafond.
+// La phrase de la carte quand la station cuit sur son secours : sur quoi, pourquoi, et jusqu'à quand (sans date
+// lisible, elle s'arrête au plafond).
 /** @param {Status} statut */
 export function sentenceOfFallback({ choisi: chosen, actif: active, jusqua: until }) {
   const when = hourSaid(until);
