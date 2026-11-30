@@ -945,3 +945,65 @@ test("when the new host does not take over, launchd's error 5 on the old kitchen
   assert.equal(c.launchd.agents.size, 1);
   assert.doesNotMatch(readTheFailure(c.root)?.pourquoi ?? "", /launchd refused the old kitchen/);
 });
+
+// #4976 — la matinée du 30 novembre 2026, du début à la fin, avec le faux launchd.
+test("the morning of 30 November: error 5 on both definitions, launchd's instance ends with code 0, then the update to 1.6.1 while a host runs: one kitchen that launchd manages, never two hosts", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const hosts = (b: { host: string }) => processesOf(`${b.host} ${c.root}`).filter((pid) => alive(pid));
+  // Avant 10:49 : l'app 1.5.0 est installée, son hôte est celui de launchd.
+  const app = c.bundle("Brigade.app", "1.5.0");
+  assert.deepEqual(await c.open(app), { par: "launchd" });
+  await jusqua(() => readStateOfBackground(c.root)?.version === "1.5.0" && existsSync(join(c.root, "relay.pid")), 10_000);
+  const before = holdingOfTheStation(c.root) ?? assert.fail("no host");
+  const relay = relayOf(c);
+  assert.equal(c.launchd.agents.get(LABEL)?.pid, before);
+  // 10:49 : l'app passe en 1.5.1, ouverte ; launchd refuse la nouvelle définition et l'ancienne, « Bootstrap failed: 5 ».
+  writeFileSync(join(app.app, "runtime", "package.json"), JSON.stringify({ name: "brigade-runtime", version: "1.5.1" }));
+  c.launchd.state.refuse = true;
+  const v151 = { ...app, version: "1.5.1" };
+  const background = holdTheStationOfBackground({
+    racine: c.root,
+    inscrire: () => c.open(v151, { attenteMs: 2_000 }),
+    lancer: () => launchTheBackground({ node: process.execPath, embarque: v151.embedded, racine: c.root, env: { ...process.env, ...CACHE_OF_COMPILATION } }),
+    appairer: async () => ({ refus: "not paired" }),
+    dire: () => {},
+    attenteMs: 10_000,
+  });
+  t.after(() => background.fermer());
+  await background.pret;
+  assert.match(readTheFailure(c.root)?.pourquoi ?? "", /exit code 5/);
+  assert.ok(c.launchd.calls.filter((call) => call.startsWith("launchctl bootstrap")).length >= 2, "refused for the new definition and for the old one");
+  // Un hôte tourne pourtant, lancé par l'app hors de launchd.
+  const unmanaged = await jusqua(() => holdingOfTheStation(c.root) !== undefined && holdingOfTheStation(c.root) !== before, 30_000).then(() => holdingOfTheStation(c.root) ?? assert.fail("no host"));
+  assert.ok(!alive(before));
+  assert.equal(c.launchd.agents.size, 0, "launchd holds nothing");
+  // Launchd accepte de nouveau : son instance trouve la station tenue et finit avec le code 0 ; le service est chargé, sans process.
+  c.launchd.state.refuse = false;
+  c.launchd.state.exits.length = 0;
+  assert.equal((await c.launchd.executer("launchctl", ["bootstrap", "gui/501", join(c.home, "Library", "LaunchAgents", `${LABEL}.plist`)])).code, 0);
+  await jusqua(() => c.launchd.state.exits.length > 0, 20_000);
+  assert.deepEqual(c.launchd.state.exits, [0]);
+  assert.match(readFileSync(join(c.machine, "launchd.log"), "utf8"), /already runs \(pid \d+\) — no second one is started/);
+  assert.equal(holdingOfTheStation(c.root), unmanaged, "the unmanaged host still holds the station");
+  assert.notEqual(c.launchd.agents.get(LABEL)?.pid, unmanaged);
+  background.fermer();
+  // 11:21 : la mise à jour en 1.6.1 retire l'app 1.5.1 pendant que l'hôte tourne ; l'app qui s'ouvre le passe sous launchd.
+  const v161 = c.bundle("Brigade.app.1.6.1", "1.6.1");
+  rmSync(app.app, { recursive: true });
+  let most = 0;
+  let mostKitchens = 0;
+  const sampler = setInterval(() => {
+    most = Math.max(most, hosts(v161).length);
+    mostKitchens = Math.max(mostKitchens, processesOf(`${process.execPath} ${v161.embedded}`).length);
+  }, 5);
+  t.after(() => clearInterval(sampler));
+  assert.deepEqual(await c.open(v161), { par: "launchd" });
+  await assertRunsFrom(c, v161, unmanaged);
+  clearInterval(sampler);
+  const host = holdingOfTheStation(c.root) ?? assert.fail("no host");
+  assert.equal(c.launchd.agents.get(LABEL)?.pid, host, "the host that runs is launchd's");
+  assert.ok(most <= 1 && mostKitchens <= 1, `never two hosts or two kitchens (saw ${most} hosts, ${mostKitchens} kitchens)`);
+  assert.equal(hosts(v161).length, 1);
+  assert.ok(alive(relay) && relayOf(c) === relay, "the cook's relay was never stopped");
+  assert.equal(readTheFailure(c.root), undefined, "the replacement succeeded: no failure is noted");
+});

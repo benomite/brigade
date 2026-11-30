@@ -65,6 +65,34 @@ way), so a new host whose kitchen fails does not keep the station and retry it i
 working directory (not judged on Windows, which does not say it) still exist and no other host holds the station. If those files
 are gone, nothing is launched and the cause says so (`the files of the old host are gone: it is not started again`).
 
+**After an update, the kitchen runs again by itself** (#4968; the morning of 30 November 2026 is replayed from start to end by one
+test with a fake launchd, `app/test/station-background/replacement.test.ts`). What the app does, in the order it happens:
+
+- **It waits, then retries.** After `bootout` the app waits until launchd has really removed the agent before it loads it again.
+  A refusal such as `Bootstrap failed: 5: Input/output error` is retried for up to 30 seconds, with no second host (#4971). If it
+  still fails, the old kitchen is put back the same way, and the failure is noted as above.
+- **It puts an unmanaged host under launchd.** A host that launchd does not hold (the app launched it while launchd refused, or
+  it outlived the agent) is stopped alone, without its cooks, and launchd starts the host of the current definition; the agent's
+  own instance used to end with code 0 because another host ran, and launchd did not start it again. There are never two hosts or
+  two kitchens, and the line of a refused replacement from before disappears (#4973).
+- **A host that expects a restart only does so when launchd holds it.** An unmanaged one hands over to launchd before it
+  exits (see above, #4972).
+- **It restarts within a minute.** With the app open, when no host runs and nobody stopped it, the app starts one within a minute
+  — through launchd on a Mac, never by launching the host outside it — and tries three times at most (#4974).
+- **It says when it cannot, and offers one action.** After three failures the app stops trying and shows one line,
+  `this computer's kitchen is stopped — <why>`, with `Start it again`, which tries once more and clears the line when it works.
+- **A kitchen a person stopped stays stopped.** `Quit the station` leaves a mark: the app never starts it again, says nothing, and
+  the replacement launches nothing.
+
+The same rules hold on Linux and Windows where the app launches the host itself (the restart within a minute, the line and
+`Start it again`, the stopped kitchen); there is no launchd, so waiting for the agent and the handover do not apply there. A
+trial with the real launchd on a Mac has not been made: only the fake launchd (`fakeLaunchd` in the test above) has run all of this.
+
+**What #4245 removes.** One station moves the kitchen out of the app: the app will no longer start, replace or restart a host, and
+`app/src/station-background/` (host, registration, replacement, the handover to launchd and the restart within a minute) goes with
+it, as do its fake launchd tests. The station's own service (`runtime/deploy/installer-station.sh`, `launchd`/`systemd` of
+`install.sh`) then does that work once, for the box and the Mac alike. Until then, do not rebuild any of it elsewhere.
+
 ## Where your projects are
 
 One file, outside any repository: `~/.config/brigade/app.json` (`BRIGADE_APP_CONFIG` moves it). Per project: a name, a

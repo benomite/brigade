@@ -265,6 +265,8 @@ export async function adoptTheUnmanagedHost(o: Options): Promise<string | undefi
     const now = holdingOfTheStation(root);
     if (now !== undefined && now !== pid && (await launchdOf(run, s.uid, now)) === "managed") {
       tell(`brigade: the background host is now under launchd (pid ${now})`);
+      // Il tourne depuis l'agent que cette app vient d'écrire : la ligne d'un remplacement refusé d'avant ne dit plus vrai.
+      forget(root);
       return undefined;
     }
     if (Date.now() >= end) return `the host launchd started did not take the station within ${Math.round(waitMs / 1000)} s`;
