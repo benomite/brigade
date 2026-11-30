@@ -22,6 +22,11 @@ export async function resultOf(gh: Gh, repo: string, branch: string, sha: string
   return { state: red.length > 0 ? "red" : "green", failures: jobs.flat() };
 }
 
+// Whether any workflow has a run for the commit `sha` of a branch (#4954): none means nothing ever started one.
+export async function hasRun(gh: Gh, repo: string, branch: string, sha: string): Promise<boolean> {
+  return (JSON.parse(await gh(["api", `repos/${repo}/actions/runs?branch=${branch}&head_sha=${sha}&per_page=1`])) as { workflow_runs: Run[] }).workflow_runs.length > 0;
+}
+
 // What a failing job says: its failing test lines, else the last lines of its log.
 async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask: (raw: string) => string): Promise<string> {
   const lines = await Promise.all(failures.slice(0, 5).map(async (one) => {

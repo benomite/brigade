@@ -156,6 +156,17 @@ calls: none per epic; one `actions/runs` read of `main` (shared by every epic) e
 commit, so at most one per hour while `main` is green, and one per turn while `main`'s CI is still running. The git fetch and
 push are not API calls.
 
+An epic branch with no full run for its latest commit is never waited on forever (#4954; same file). A branch made before #4919
+has the old `tests.yml`, with no `push` on `epic/**`, so it never gets a run. When the project has workflows on the branch
+(`.github/workflows/*.yml`) and none names `epic/**`, and `actions/runs` has no run for the branch's head commit, the kitchen
+notes the commit and when it first saw it (`epic-stale.json` in the project's state, so a restart keeps the 15 minutes). After 15
+minutes, with `main` green, it brings `main` in exactly as above (merge commit pushed; on a conflict nothing is pushed and one
+`prio:0` child opens), **whatever the once-an-hour limit says**. If the branch's new head (or, after a conflict, the same one) still
+has no run 15 minutes later, the kitchen logs it once, for that branch and commit (`logged` in the same file), not on every turn. A
+project with no workflow, a workflow with `epic/**`, a commit that has a run, or an epic with a final pull request behaves as before.
+Extra GitHub calls: one `actions/runs?per_page=1` read per epic per turn, only while its workflows lack `epic/**` and its head has
+no run yet (none for a project without workflows or a current workflow); the `main` read is the one above. Git reads are not calls.
+
 An `in-pass` epic with no open child and a finished CI gets a pass on its PR, which judges the whole diff against the epic's
 "Done when" and writes `## What changes for the user`; the kitchen puts that section in the PR's body (a later pass
 replaces it). Approved, the PR is merged and `Closes #<n>` closes the epic, unless it touches a risk zone, or the
