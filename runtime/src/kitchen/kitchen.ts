@@ -17,6 +17,7 @@ import { removeWorktreesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
 import { previousReport } from "../previous-report.ts";
+import { noCiWatch } from "../no-ci.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
 export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args, input) =>
@@ -42,8 +43,7 @@ const calibrationOf = (labels: readonly string[], fallback: { model: string; eff
   effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
 });
 const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
-const BASE_WAIT_MS = 15 * 60_000, NO_CI_GRACE_MS = 10 * 60_000, NO_CI_TITLE = "Pull requests have no CI: their deliveries wait";
-const NO_CI_BODY = "The kitchen's pull requests on this project have no check: it can tell no good delivery from a bad one, so it neither reviews nor merges them, and they wait.\n\nFix: a workflow on `pull_request` that plays the project's tests, with `permissions: contents: read` and no secret. This is the chef's decision: it can cost money on a private repository, and it runs the cooks' code.";
+const BASE_WAIT_MS = 15 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
@@ -236,11 +236,7 @@ export function openKitchen(options: KitchenOptions) {
     }
   }
 
-  // A PR with no check once its CI had time to start: the project has none. One issue says so, in the project, while it is open.
-  async function warnNoCi(state: { issues: Issue[]; prs: PullRequest[] }) {
-    if (!state.prs.some((pr) => pr.checks === "none" && now() - (pr.since ?? now()) > NO_CI_GRACE_MS) || state.issues.some((one) => one.title === NO_CI_TITLE && one.labels.includes(LABELS.parkedChef))) return;
-    await act.open(NO_CI_TITLE, NO_CI_BODY, [LABELS.parkedChef]).then((n) => log(`#${n} opened: this project's pull requests have no CI`), (error: Error) => log(`the no-CI issue could not be opened — ${error.message}`));
-  }
+  const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log);
   let labelled = false;
   // A ready ticket that waits says so once, and again only when what it waits for changes.
