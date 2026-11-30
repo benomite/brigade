@@ -1,12 +1,10 @@
 // Le registre des terminaux : un second par projet, et les shells ouverts à côté. Il vit dans le process principal — aucune vue ne
-// tient un pty :
-// changer d'espace, ou d'onglet, ne peut rien interrompre.
+// tient un pty : changer d'espace, ou d'onglet, ne peut rien interrompre.
 //
 // Un shell ouvert par « + shell » est persistant (persistence.ts) : il vit dans une session, sur la machine choisie (machines.ts),
-// et l'app s'en souvient
-// (memories.ts). Fermer l'app ne fait que s'en détacher ; seule sa fermeture par le chef détruit la session. Le shell qu'un geste
-// ouvre pour y écrire sa
-// commande, lui, finit avec l'app — comme, sous Windows, celui de « + shell » : il n'y a pas de session où le tenir.
+// et l'app s'en souvient (memories.ts). Fermer l'app ne fait que s'en détacher ; seule sa fermeture par le chef détruit la
+// session. Le shell qu'un geste ouvre pour y écrire sa commande, lui, finit avec l'app — comme, sous Windows, celui de « + shell »
+// : il n'y a pas de session où le tenir.
 import { accountOf, textBanner } from "./banner.ts";
 import type { Project } from "./config.ts";
 import { HERE, WITHOUT_SESSION } from "./platform.ts";
@@ -306,12 +304,11 @@ export function openTerminals(options: {
   }
 
   // Un bouton écrit sa commande dans le second du projet, et rien qui l'envoie : c'est le chef qui fait Entrée. L'app ne lit pas
-  // le terminal — elle ne sait
-  // pas s'il était en train de taper, ni ce que `claude` affiche : devant un dialogue ou en mode vim, ce qui est écrit est pris
-  // pour des touches.
-  // La note ne promet donc pas que rien n'est parti. Un second qui ne tourne pas est lancé d'abord, et rien n'y est écrit.
-  // `dit` : ce que la note rend de ce qui est écrit, quand ce n'est pas une commande
-  // (request.ts), selon que le second était devant un dialogue.
+  // le terminal — elle ne sait pas s'il était en train de taper, ni ce que `claude` affiche : devant un dialogue ou en mode vim,
+  // ce qui est écrit est pris pour des touches.
+  // La note ne promet donc pas que rien n'est parti. Un second qui ne tourne pas est lancé d'abord, et rien n'y est écrit. `dit` :
+  // ce que la note rend de ce qui est écrit, quand ce n'est pas une commande (request.ts), selon que le second était devant un
+  // dialogue.
   function register(project: Project, command: string, said?: (inFrontOneDialog: boolean) => string): Terminal {
     const second = secondOf(project);
     delete second.nonParti;
@@ -340,11 +337,9 @@ export function openTerminals(options: {
   }
 
   // Un geste direct : sa commande part vraiment — écrite dans le second, puis envoyée par l'app — et sa sortie se lit dans son
-  // fil. Elle ne part que d'un
-  // second dit libre (input.ts) : occupé, devant un dialogue, saisie entamée ou état inconnu, rien n'est écrit, et le refus dit
-  // pourquoi (écrite dans un
-  // second occupé, elle serait mise en file et partirait seule, plus tard). L'Entrée n'est faite que sur preuve : `claude` s'est
-  // montré en mode shell.
+  // fil. Elle ne part que d'un second dit libre (input.ts) : occupé, devant un dialogue, saisie entamée ou état inconnu, rien
+  // n'est écrit, et le refus dit pourquoi (écrite dans un second occupé, elle serait mise en file et partirait seule, plus tard).
+  // L'Entrée n'est faite que sur preuve : `claude` s'est montré en mode shell.
   // Sans preuve, la commande reste écrite, et la note dit que rien n'est parti.
   function send(project: Project, command: string): Promise<Terminal | { refus: string }> {
     if (CONTROL.test(command)) return Promise.resolve({ refus: WITHOUT_WRITE });

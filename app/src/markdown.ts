@@ -1,8 +1,7 @@
 // Le markdown d'une issue, rendu comme GitHub le montre — titres, listes, code, citations, liens, tableaux,
-// `<details>` — mais jamais en HTML : en un arbre de
-// blocs et de mots que la vue pose élément par élément, chaque texte par `textContent`. Rien de ce qui est
-// écrit sur l'issue ne s'exécute dans la vue : une
-// balise que ce module ne connaît pas se lit telle quelle, en texte. Les commentaires HTML — les marqueurs du
+// `<details>` — mais jamais en HTML : en un arbre de blocs et de mots que la vue pose élément par élément,
+// chaque texte par `textContent`. Rien de ce qui est écrit sur l'issue ne s'exécute dans la vue : une balise
+// que ce module ne connaît pas se lit telle quelle, en texte. Les commentaires HTML — les marqueurs du
 // runtime — sont retirés : GitHub ne les montre pas.
 // Un retour à la ligne dans un paragraphe en est un, comme dans les commentaires de GitHub. Seule une adresse
 // http(s) devient un lien.
