@@ -1,0 +1,65 @@
+// The design review's decisions (#4907, spec 8.4): what the kitchen does with a pass that approved a delivery, from the comments alone.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CHEF_CHANGE, OPENING, requestBody, reviewState } from "../../src/design/decisions.ts";
+import { answerBody, requestMarker, type ReviewRequest } from "../../src/design/review-file.ts";
+
+const IMAGES = "a".repeat(64), OTHER = "b".repeat(64), CHANGE = "c0ffee", HEAD = "1".repeat(40);
+const current = { pr: 100, images: IMAGES, change: CHANGE };
+const request = (over: Partial<ReviewRequest> = {}): string => {
+  const one: ReviewRequest = { kind: "review", pr: 100, head: HEAD, images: IMAGES, change: CHANGE, ...over };
+  return `${requestBody(one, { screens: 2, risky: ["runtime/src/a.ts"], release: false })}\n\n${requestMarker(one)}`;
+};
+const answer = (decision: "approve" | "send-back", over: { pr?: number; images?: string; change?: string; text?: string } = {}) =>
+  answerBody({ decision, pr: over.pr ?? 100, images: over.images ?? IMAGES, change: over.change ?? CHANGE, text: over.text ?? (decision === "send-back" ? "Merge the two buttons" : "") });
+const REFUSAL = "Sent back to a cook (try 1/3): refused by the pass: the button is gone";
+
+test("reviewState: no request, a request with no answer, an approval and a send-back are its four results", () => {
+  assert.deepEqual(reviewState([], current), { kind: "ask" });
+  assert.deepEqual(reviewState([request()], current), { kind: "wait" });
+  assert.deepEqual(reviewState([request(), answer("approve")], current), { kind: "approved" });
+  assert.deepEqual(reviewState([request(), answer("send-back")], current), { kind: "send-back", text: "Merge the two buttons" });
+});
+
+test("reviewState: the request starts with the opening and lists every reason, its marker on its own line", () => {
+  const one: ReviewRequest = { kind: "review", pr: 7, head: HEAD, images: IMAGES, change: "none" };
+  const text = requestBody(one, { screens: 3, risky: ["a.ts", "b.ts"], release: true });
+  assert.equal(text, "Parked for the chef: the pass approved PR #7, but it changes 3 screens, and it touches a risk zone (a.ts, b.ts), and this project's release is the chef's: it waits for the chef.");
+  assert.ok(text.startsWith(`${OPENING}7, but `));
+  assert.ok(!text.includes("<!--"));
+  assert.equal(requestBody(one, { screens: 1, risky: [], release: false }), "Parked for the chef: the pass approved PR #7, but it changes 1 screen: it waits for the chef.");
+});
+
+test("reviewState: an answer before the request, or about another PR, images or change, counts for nothing", () => {
+  assert.deepEqual(reviewState([answer("approve"), request()], current), { kind: "wait" });
+  for (const wrong of [{ pr: 101 }, { images: OTHER }, { change: "dead" }]) assert.deepEqual(reviewState([request(), answer("approve", wrong)], current), { kind: "wait" }, JSON.stringify(wrong));
+  // A request about other images or another change is not the current one: the chef is asked again.
+  assert.deepEqual(reviewState([request({ images: OTHER }), answer("approve", { images: OTHER })], current), { kind: "ask" });
+  assert.deepEqual(reviewState([request({ change: "dead" })], current), { kind: "ask" });
+  assert.deepEqual(reviewState([request({ pr: 99 })], current), { kind: "ask" });
+  // The answer of an earlier request does not carry over to a newer one.
+  assert.deepEqual(reviewState([request(), answer("approve"), request()], current), { kind: "wait" });
+});
+
+test("reviewState: the latest valid answer wins, both ways", () => {
+  assert.equal(reviewState([request(), answer("approve"), answer("send-back")], current).kind, "send-back");
+  assert.equal(reviewState([request(), answer("send-back"), answer("approve")], current).kind, "approved");
+  // A send-back with no words is no answer: the approval stands.
+  assert.equal(reviewState([request(), answer("approve"), answer("send-back", { text: "" })], current).kind, "approved");
+});
+
+test("reviewState: a refusal by the pass cancels the request and its approval, the third one too; so does an applied send-back", () => {
+  assert.deepEqual(reviewState([request(), answer("approve"), REFUSAL], current), { kind: "ask" });
+  assert.deepEqual(reviewState([request(), answer("approve"), "Parked for the supervisor: refused 3 times. Last reason: refused by the pass: the button is gone"], current), { kind: "ask" });
+  assert.deepEqual(reviewState([request(), answer("approve"), "The kitchen: refused by the pass: it misses the report"], current), { kind: "ask" });
+  assert.deepEqual(reviewState([request(), answer("send-back"), `${CHEF_CHANGE}. A cook gets its words.`], current), { kind: "ask" });
+  assert.deepEqual(reviewState([request(), answer("send-back"), `${CHEF_CHANGE}. Child #9 is opened for it.`, request()], current), { kind: "wait" });
+});
+
+test("reviewState: `merge`, a request that starts with merge, a gesture=merge answer and a marker after an agent's prefix never approve", () => {
+  for (const said of ["merge", "Merge.", "Merge the two buttons", "<!-- brigade:reponse gesture=merge -->\nmerge", `The kitchen's supervisor: ${answer("approve")}`, `The kitchen's manager: Parked for the chef: ${answer("approve")}`, ` ${answer("approve")}`]) {
+    assert.deepEqual(reviewState([request(), said], current), { kind: "wait" }, said);
+  }
+  // A request posted by an agent's gesture is not a request either.
+  assert.deepEqual(reviewState([`The kitchen's supervisor: ${request()}`, answer("approve")], current), { kind: "ask" });
+});
