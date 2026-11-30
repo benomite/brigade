@@ -677,7 +677,7 @@ test("on Linux, the station mark holds a process only when it names it and the p
 
 // Le 30 novembre : l'app 1.5.1 remplace l'hôte, launchd refuse l'ancienne et la nouvelle définition, et un hôte tourne
 // pourtant, que launchd ne tient pas. Le chemin : le remplacement refusé rend `{ refus }` (replacement.ts:322-326, 351), l'inscription
-// de l'app est donc un refus, et attached.ts:210-213 lance quand même l'hôte, détaché (`lancer`, background.ts launchTheBackground),
+// de l'app est donc un refus, et attached.ts:61-64 lance quand même l'hôte, détaché (`lancer`, background.ts launchTheBackground),
 // puisque seule une inscription `par: "launchd"` dispense l'app de le lancer. Quand launchd charge ensuite l'agent, son instance
 // trouve la station tenue et sort avec le code 0 (host.ts:43-46) : `SuccessfulExit: false`, launchd ne la relance pas.
 // Attendu à terme (#4973) : l'hôte qui tient la station est celui de l'agent launchd. Ce test échoue tant que ce n'est pas fait.
@@ -713,5 +713,5 @@ test("a replacement that launchd refuses leaves the station to a host that launc
   assert.match(readFileSync(join(c.machine, "launchd.log"), "utf8"), /already runs \(pid \d+\) — no second one is started/);
   // Ce que le chef doit trouver : l'hôte qui tient la station est celui de l'agent.
   const printed = await c.launchd.executer("launchctl", ["print", `gui/501/${LABEL}`]);
-  assert.equal(Number(/pid = (\d+)/.exec(printed.sortie)?.[1]), holdingOfTheStation(c.root), "the host that holds the station is the one launchd holds (attached.ts:213 launched it outside launchd)");
+  assert.equal(Number(/pid = (\d+)/.exec(printed.sortie)?.[1]), holdingOfTheStation(c.root), "the host that holds the station is the one launchd holds (attached.ts:64 launched it outside launchd)");
 });
