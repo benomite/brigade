@@ -1,23 +1,16 @@
-// La cuisine d'un projet, lue de GitHub seul (#2061) : ses issues, leurs labels et ses PR — rien d'autre. La cuisine garde
-// tout son état dans ses labels (runtime/src/kitchen/, #4482, #4507) ; deux stations qui servent le même projet ne
-// peuvent donc pas se contredire, et l'app lit ce que l'une et l'autre lisent :
+// La cuisine d'un projet, lue de GitHub seul : issues, labels et PR. La cuisine garde tout son état dans ses labels
+// (runtime/src/kitchen/) ; deux stations qui servent le même projet ne peuvent donc pas se contredire. L'app lit :
 //   - le kanban : chaque issue ouverte dans la colonne que ses labels disent, et ce qui a été servi dans la journée
 //     (kitchen-board.ts) ;
-//   - TODO : ce qui attend le chef (wait-of-chef.ts, #2460), ajouté par l'appelant (main.ts) — les issues `parked:chef`
-//     de la même liste.
-// Ce qui en sort a la forme que la vue du rail lit (board/rail.ts) : l'objet de `facts`, les rubriques et les lignes de
-// `status`.
-//
-// Ni la box ni une station ne sont jointes : rien d'autre que GitHub, par l'appel que la plateforme donne (client.ts).
-// Ce qui ne se lit pas le dit, jamais un rail vide : GitHub qui ne répond pas ou refuse — chaque fois un échec, et sa
-// raison en une phrase, que l'app montre telle quelle.
+//   - TODO : ce qui attend le chef (wait-of-chef.ts), ajouté par l'appelant (main.ts).
+// Ce qui en sort a la forme que lit la vue du rail (board/rail.ts). Ni box ni station : GitHub seul (client.ts) ; ce qui
+// ne se lit pas le dit, jamais un rail vide.
 import type { CallGitHub, AnswerGitHub } from "./client.ts";
 import { writingOnTheRepository } from "./writing.ts";
 import { readKitchenBoard, type KitchenBoard } from "./kitchen-board.ts";
 import { LABEL_PARKED_CHEF } from "./parked-chef-github.ts";
 import { readConditional, type MemoryOfReads } from "./rail-github.ts";
 
-// Une rubrique de `status` : son titre, et ses lignes.
 export type HeadingOfBoard = { titre: string; lignes: string[] };
 // La ligne `status` d'un ticket du rail, et sa priorité (`prio:<n>`, nulle sans).
 export type LineOfRail = { ticket: number; priorite: number | null; ligne: string };
@@ -25,7 +18,6 @@ export type LineOfRail = { ticket: number; priorite: number | null; ligne: strin
 // en tête de sa ligne (`#18`), son ticket, son titre, d'où elle vient (wait-of-chef.ts), l'instant où elle a commencé
 // d'attendre, et ce qui attend puis le geste du chef.
 export type LineOfTheFile = { nom: string; ticket: number | null; titre: string | null; quoi: string; depuis: string; ligne: string };
-// L'objet de `facts`, tel que la vue du rail le lit (facts.ts, `comprendre`).
 export type FactsPublished = { [field: string]: unknown };
 // Ce que fait le cook d'un ticket (vue/activity-of-cook.js) : ce que GitHub en dit — la station qui le tient, depuis sa
 // prise, et sa PR. Ni ses gestes, ni ses tours, ni ses tokens : seul le journal de sa station les porte.
@@ -48,9 +40,7 @@ export type BoardRead = {
   lu: true;
   // Posée par la pause du budget (budget-github.ts, #4620) sur le rail gardé qu'elle rend : la lecture n'est pas neuve, GitHub la retient jusque-là.
   pause?: PauseOfReads;
-  // `<owner>/<repo>`.
   depot: string;
-  // L'heure de la lecture : les durées que ses lignes disent se comptent jusqu'à elle.
   luLe: string;
   // Les rubriques de `status` que GitHub dit : le rail et les cooks.
   cuisine: { rubriques: HeadingOfBoard[] };
@@ -79,7 +69,6 @@ export type BoardNotRead = { lu: false; depot: string; luLe: string; raison: str
 export type ReadOfBoardOfRepository = BoardRead | BoardNotRead;
 
 export type OptionsOfRead = {
-  // `<owner>/<repo>` : le dépôt du projet.
   depot: string;
   appeler: CallGitHub;
   maintenant?: () => Date;

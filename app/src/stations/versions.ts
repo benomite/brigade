@@ -7,7 +7,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-// `depuisLe` : nul tant que l'app n'a pas vu la version changer.
 export type VersionVue = { version: string; depuisLe: string | null };
 export type VersionsViews = { lire(): Record<string, VersionVue>; ecrire(views: Record<string, VersionVue>): void };
 
@@ -43,7 +42,6 @@ export function versionsInFile(path: string, tell: (line: string) => void = (lin
 export function followTheVersions(memory: VersionsViews | undefined) {
   const views = memory?.lire() ?? {};
   return {
-    // La date à laquelle l'app a vu cette station passer à `version`, ou nulle. Note la version vue.
     vue(id: string, version: string, instant: number): string | null {
       const before = views[id];
       if (before?.version === version) return before.depuisLe;

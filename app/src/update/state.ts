@@ -43,8 +43,6 @@ export type StateOfUpdate =
   | { etat: "installation"; version: string; nouvelle: string }
   | { etat: "erreur"; version: string; raison: string; nouvelle?: string };
 
-// Une version téléchargée et vérifiée, telle que `prete.json` la garde : son numéro, et le chemin de
-// son installeur — le .dmg sur un Mac, le setup .exe sous Windows.
 export type Ready = { version: string; installeur: string };
 
 export const READY = "prete.json";
@@ -55,17 +53,13 @@ export const FAILURE = "echec.txt";
 export type Download = (published: Published, file: string, progress: (receivedOnes: number) => void, signal: AbortSignal) => Promise<void>;
 
 export type OptionsUpdate = {
-  // La version de l'app qui tourne.
   version: string;
-  // Pourquoi l'app ne se met pas à jour par là — rien quand elle le fait (l'app installée).
   inactive?: string;
   flux: Flux;
   dossier: string;
-  // Pourquoi l'app ne pourrait pas se remplacer (installation.ts) — rien quand elle le peut.
   installable(): string | undefined;
   // Lance l'installeur de cette version, qui attend que l'app soit fermée ; lève s'il ne part pas.
   installer(ready: Ready): void;
-  // Ferme l'app, après « installer maintenant ».
   quitter(): void;
   surEtat(state: StateOfUpdate): void;
   telecharger?: Download;
@@ -132,7 +126,6 @@ export function downloadByFetch(silenceMs: number): Download {
   };
 }
 
-// Le sha512 d'un fichier, en base64, lu par morceaux.
 async function fingerprint(file: string): Promise<string> {
   const hash = createHash("sha512");
   for await (const piece of createReadStream(file)) hash.update(piece as Buffer);
@@ -163,7 +156,6 @@ export function holdUpdate(options: OptionsUpdate): Update {
     options.surEtat(nouvel);
   };
 
-  // Ce qu'a laissé une session précédente : la version prête, si elle tient encore.
   const readReady = (): Ready | undefined => {
     try {
       const readEntry = JSON.parse(readFileSync(ready, "utf8")) as Partial<Ready>;
@@ -174,7 +166,6 @@ export function holdUpdate(options: OptionsUpdate): Update {
       return undefined;
     }
   };
-  // Tout ce que le dossier porte, sauf ce qu'on garde.
   const empty = (except: string[] = []) => {
     if (!existsSync(folder)) return;
     for (const name of readdirSync(folder)) if (!except.includes(name)) rmSync(join(folder, name), { recursive: true, force: true });
@@ -272,7 +263,6 @@ export function holdUpdate(options: OptionsUpdate): Update {
     vu: () => state,
     auLancement() {
       if (state.etat === "inactive") return false;
-      // L'installeur précédent a échoué : l'app rouverte le dit, et repart propre.
       let fails: string | undefined;
       try {
         fails = readFileSync(failure, "utf8").trim().split("\n")[0];
@@ -287,7 +277,6 @@ export function holdUpdate(options: OptionsUpdate): Update {
       }
       const readEntry = readReady();
       if (readEntry === undefined || compareVersions(readEntry.version, version) <= 0) {
-        // Rien de prêt, ou une version déjà là : ce qui traîne ne sert plus.
         empty();
         return false;
       }
