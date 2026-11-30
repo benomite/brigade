@@ -2,7 +2,7 @@
 // (#5001), never removed with `-B` onto the published branch: that would leave a local commit on no branch. The repair
 // starts from the local branch when it holds unpublished commits, keeps the files the broken folder held, and writes each
 // step in `<state>/repairs/<n>.json`, so a restart resumes it. Both branches moved: nothing is overwritten, the ticket parks.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
@@ -22,23 +22,45 @@ type Context = {
 // What the caller does next: `ok` goes on, `handled` means the repair delivered, sent back or parked the ticket.
 export type Repaired = "ok" | "handled";
 
+const shaOf = (git: Git, clone: string, ref: string) => git(clone, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).then((out) => out.trim(), () => "");
+const isAncestor = (git: Git, clone: string, one: string, two: string) => git(clone, ["merge-base", "--is-ancestor", one, two]).then(() => true, () => false);
+
+// A folder is the ticket's own checkout only when git's top level is that folder: a worktree whose entry is gone, inside
+// another repository, is read as that repository (its HEAD, its clean state), and says nothing about the cook's work (#5002).
+export async function ownCheckout(git: Git, wt: string): Promise<boolean> {
+  try { return realpathSync((await git(wt, ["rev-parse", "--show-toplevel"])).trim()) === realpathSync(wt); } catch { return false; }
+}
+
+// The local commit of `branch` that exists nowhere else (not on its published branch, nor on the target), or "".
+async function unpublished(git: Git, clone: string, branch: string, target: string): Promise<string> {
+  const local = await shaOf(git, clone, `refs/heads/${branch}`), remote = await shaOf(git, clone, `refs/remotes/origin/${branch}`);
+  if (local === "") return "";
+  if (remote === "") return (await isAncestor(git, clone, local, `origin/${target}`)) ? "" : local;
+  return local !== remote && (await isAncestor(git, clone, remote, local)) ? local : "";
+}
+
+// A refusal "the cook delivered nothing" is the cook's only when its worktree is sound: broken, with unpublished work on its
+// local branch, the work is merely not seen, and the refusal must not count (#5002).
+export async function lostWork(git: Git, clone: string, wt: string, branch: string, target: string): Promise<boolean> {
+  return !(await ownCheckout(git, wt)) && (await unpublished(git, clone, branch, target)) !== "";
+}
+
 export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: Context) {
   mkdirSync(dir, { recursive: true });
   const file = (issue: number) => join(dir, `${issue}.json`);
   const save = (issue: number, repair: Repair) => writeFileSync(file(issue), JSON.stringify(repair));
   const read = (issue: number): Repair | null => { try { return JSON.parse(readFileSync(file(issue), "utf8")) as Repair; } catch { return null; } };
-  const readable = (wt: string) => git(wt, ["status", "--porcelain"]).then(() => true, () => false);
-  const sha = (ref: string) => git(clone, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).then((out) => out.trim(), () => "");
-  const ancestor = (one: string, two: string) => git(clone, ["merge-base", "--is-ancestor", one, two]).then(() => true, () => false);
+  const readable = (wt: string) => git(wt, ["status", "--porcelain"]).then(() => ownCheckout(git, wt), () => false);
+  const sha = (ref: string) => shaOf(git, clone, ref);
+  const ancestor = (one: string, two: string) => isAncestor(git, clone, one, two);
 
   // A new worktree on `branch`: from the local branch when it is ahead of the published one, else from the published
   // one (or the target for a branch never pushed). Never `git worktree prune`, never a `remove` of a folder that exists:
   // `addTicketWorktree` removes only this worktree's own entry when its folder is gone, and takes a branch checked out
   // in a folder that exists elsewhere without touching that folder (#4999).
   async function add(wt: string, branch: string, target: string) {
-    const local = await sha(`refs/heads/${branch}`), remote = await sha(`refs/remotes/origin/${branch}`);
-    if (local !== "" && remote !== "" && local !== remote && await ancestor(remote, local)) return addTicketWorktree(git, clone, wt, branch, local);
-    if (local !== "" && remote === "" && !(await ancestor(local, `origin/${target}`))) return addTicketWorktree(git, clone, wt, branch, local);
+    const local = await unpublished(git, clone, branch, target);
+    if (local !== "") return addTicketWorktree(git, clone, wt, branch, local);
     const published = (await git(clone, ["ls-remote", "--heads", "origin", branch])).trim() !== "";
     return addTicketWorktree(git, clone, wt, branch, published ? `origin/${branch}` : `origin/${target}`);
   }

@@ -101,6 +101,11 @@ overwritten: the ticket is parked `parked` for the supervisor, its comment names
 If the new worktree does not start from the commit the broken folder was on, its files are not put back, because they would
 undo newer work. They stay beside the worktree (`<worktree>.broken-<time>`), and the ticket says so.
 
+A folder is read as sound only when git's top level is that folder: a worktree whose entry and `.git` file are both gone,
+inside the clone, is read by git as the clone itself (on the base, nothing ahead), and is repaired like any broken one (#5002).
+A refusal "the cook delivered nothing" counts no try when the worktree is broken and its local branch holds unpublished
+commits (`lostWork`); any other "delivered nothing" counts as before.
+
 The rules live in `runtime/src/worktree-repair.ts`.
 
 A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try
