@@ -125,6 +125,27 @@ test("a published branch that only the remote moved is taken from the remote, as
   assert.equal(sh(t.wt, "rev-parse", "HEAD"), remote);
 });
 
+test("a broken folder older than the published branch never goes back over it: its files stay aside, and the ticket says where (#5016)", async () => {
+  const t = setup();
+  const other = join(t.root, "other");
+  sh(t.root, "clone", "-q", t.origin, other);
+  sh(other, "checkout", "-q", "-b", "cook/5001", "origin/main");
+  writeFileSync(join(other, "a.txt"), "newer\n");
+  const remote = t.commit(other, "remote.txt");
+  sh(other, "push", "-q", "origin", "cook/5001");
+  sh(t.clone, "fetch", "-q", "origin");
+  writeFileSync(join(t.wt, "wip.txt"), "wip");
+  t.breakIt();
+  assert.equal(await t.ensure(), "ok");
+  assert.equal(sh(t.wt, "rev-parse", "HEAD"), remote, "nothing is committed on top");
+  assert.equal(sh(t.wt, "status", "--porcelain"), "");
+  assert.equal(readFileSync(join(t.wt, "a.txt"), "utf8"), "newer\n");
+  const kept = readdirSync(t.root).filter((one) => one.startsWith("wt.broken-"));
+  assert.equal(kept.length, 1);
+  assert.equal(readFileSync(join(t.root, kept[0]!, "wip.txt"), "utf8"), "wip");
+  assert.ok(t.said.comments.some((body) => body.includes(kept[0]!)), t.said.comments.join("\n"));
+});
+
 for (const [name, fails] of [["adding the worktree", "worktree"], ["committing the kept files", "commit"]] as const) {
   test(`a restart of the kitchen while ${name} resumes the repair where it stopped`, async () => {
     const t = setup();
@@ -168,7 +189,10 @@ for (const [name, moved] of [["the remote", "remote"], ["the target", "target"]]
     t.breakIt();
     await t.ensure();
     assert.equal(readFileSync(join(t.wt, "a.txt"), "utf8"), "published\n");
-    assert.equal(readFileSync(join(t.wt, "wip.txt"), "utf8"), "wip");
+    assert.equal(existsSync(join(t.wt, "wip.txt")), false, "the new worktree starts elsewhere: the old files stay aside");
     assert.equal(sh(t.wt, "show", "HEAD:a.txt"), "published");
+    assert.equal(sh(t.wt, "status", "--porcelain"), "");
+    const kept = readdirSync(t.root).filter((one) => one.startsWith("wt.broken-"));
+    assert.equal(readFileSync(join(t.root, kept[0]!, "wip.txt"), "utf8"), "wip");
   });
 }

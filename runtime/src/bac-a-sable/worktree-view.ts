@@ -44,6 +44,7 @@ export function worktreesMounts(git: string, vue: string, cwd: string, option: "
   // A link left there by an agent would send the mount elsewhere.
   if (existsSync(view) && !lstatSync(view).isDirectory()) rmSync(view, { recursive: true, force: true });
   const own = ownEntry(git, cwd);
+  if (own !== null && existsSync(view) && readdirSync(view).includes(own) && !lstatSync(join(view, own)).isDirectory()) rmSync(join(view, own), { force: true });
   // Made now: a read-only view could not take its mount point later.
   mkdirSync(own === null ? view : join(view, own), { recursive: true });
   // The other entries are put back read-only: git must still see their HEAD and index (a `prune --expire=now` would

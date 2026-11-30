@@ -96,7 +96,13 @@ of a cook, the kitchen then delivers the kept work through `kept-deliveries.ts` 
 report (under 40 characters), it sends the ticket back to a cook, with no try counted, only to write it from that commit.
 Before a cook, a ticket comment says the same. If the local and the published branch have both moved, nothing is
 overwritten: the ticket is parked `parked` for the supervisor, its comment names both commits, and the broken folder stays.
+If the new worktree does not start from the commit the broken folder was on, its files are not put back, because they would
+undo newer work. They stay beside the worktree (`<worktree>.broken-<time>`), and the ticket says so.
+
 The rules live in `runtime/src/worktree-repair.ts`.
+
+A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try
+lost, and the other tickets are reviewed in the meantime.
 
 The cook's report replaces the description of the pull request at each delivery, and the pass judges only that
 description. So a ticket sent back with its pull request still open is cooked with the previous report (#4920): its
