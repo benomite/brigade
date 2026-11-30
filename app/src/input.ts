@@ -1,7 +1,6 @@
-// Ce que l'app sait de la saisie du second, sans lire son écran : de quoi dire
-// s'il est libre — à son invite, saisie vide — avant d'y faire partir un geste
-// direct (terminals.ts, `envoyer`). Relevé sur le vrai `claude` (2.1.296), dans
-// un pty, le 2026-10-13 — une commande `!…` écrite dans sa saisie :
+// Ce que l'app sait de la saisie du second, sans lire son écran : de quoi dire s'il est libre — à son invite, saisie vide —
+// avant d'y faire partir un geste direct (terminals.ts, `envoyer`). Relevé sur le vrai `claude` (2.1.296), dans un pty, le
+// 2026-10-13 — une commande `!…` écrite dans sa saisie :
 // - libre, suivie d'Entrée : elle s'exécute aussitôt, sa sortie s'affiche dans
 //   le fil, et le second en tire un court tour à lui (il la commente) ;
 // - occupé : elle n'est ni perdue ni exécutée, elle est mise en file, et part
@@ -31,7 +30,6 @@ import { join, sep } from "node:path";
 // Ce que `claude` affiche sous sa saisie quand elle est en mode shell.
 export const PROOF = "! for shell mode";
 
-// Le fichier où le second écrit ses tours, une ligne par crochet.
 export type Turns = { chemin: string; lire(): string; vider(): void };
 
 const TOUR = "tour";
@@ -45,14 +43,12 @@ export function settingsFile(path: string, separator: string = sep): string {
   return JSON.stringify({ hooks: hooksOfTurns(path, separator) });
 }
 
-// Ces trois crochets, seuls : le second les reçoit dans ses réglages, avec les autres (second/launch.ts).
 export function hooksOfTurns(path: string, separator: string = sep) {
   const readOne = separator === "\\" ? path.replaceAll("\\", "/") : path;
   const hook = (word: string) => [{ hooks: [{ type: "command" as const, command: `printf '${word}\\n' >> '${readOne.replaceAll("'", `'\\''`)}'` }] }];
   return { UserPromptSubmit: hook(TOUR), PreToolUse: hook(TOUR), Stop: hook(END) };
 }
 
-// Les fichiers des tours, un par second, dans un dossier temporaire que l'app retire en fermant.
 export function openTurns(root: string = tmpdir()) {
   const folder = mkdtempSync(join(root, "brigade-app-"));
   return {
@@ -60,7 +56,6 @@ export function openTurns(root: string = tmpdir()) {
       const path = join(folder, `second-${id}.tours`);
       return {
         chemin: path,
-        // Pas encore écrit, ou retiré : le second n'a rien dit.
         lire: () => {
           try {
             return readFileSync(path, "utf8");
@@ -75,7 +70,6 @@ export function openTurns(root: string = tmpdir()) {
   };
 }
 
-// Ce que le geste direct dit quand il ne part pas : pourquoi le second n'est pas dit libre.
 export const SAYS = {
   demarre: "the second has not finished any turn since it launched: it is starting up — or its hooks tell the app nothing, so the app cannot know it is free",
   occupe: "the second is busy: it is mid-turn",
@@ -103,13 +97,11 @@ const atWork = (title: string | undefined) => title !== undefined && WORK.some((
 // le focus pris ou rendu, la place du curseur, ce qu'il est, ses couleurs. Le chef n'a rien tapé.
 const ANSWERS = /^(?:\x1b\[[IO]|\x1b\[[?>]?[\d;]*(?:[Rcnt]|\$y)|\x1b\[\?[\d;]*u|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\)+$/;
 
-// `lireTours` : ce que le second a écrit de ses tours depuis son lancement.
 export function followInput(readTurns: () => string) {
   let title: string | undefined;
   let remains = "";
   // Qui a laissé la saisie entamée : le chef, par une touche qui n'est pas Entrée ; l'app, par un texte écrit sans l'envoyer.
   let started: "chef" | "app" | undefined;
-  // L'app a fait Entrée, et `claude` ne s'est pas encore montré au travail : les tours qu'il avait dits jusque-là.
   let route: number | undefined;
   // L'app a écrit une commande, et attend la preuve du mode shell : ce qui est sorti depuis, et qui prévenir.
   let wait: { vu: string; surIssue(proof: boolean): void } | undefined;
@@ -120,13 +112,11 @@ export function followInput(readTurns: () => string) {
     const expected = wait;
     if (expected === undefined) return;
     wait = undefined;
-    // Sans preuve, la commande est quelque part dans ce que le second montre : sa saisie n'est plus dite vide.
     if (!proof) started ??= "app";
     expected.surIssue(proof);
   }
 
   return {
-    // Ce que le second affiche, tel que le pty le rend.
     sortie(data: string): void {
       const readOne = remains + data;
       for (const [, last = ""] of readOne.matchAll(TITLE)) {
@@ -140,16 +130,13 @@ export function followInput(readTurns: () => string) {
       if (wait.vu.includes(PROOF)) conclude(true);
     },
 
-    // Ce que la vue écrit dans le second : les touches du chef — et les réponses de son terminal, qui n'en sont pas.
     frappe(data: string): void {
       if (ANSWERS.test(data)) return;
-      // Le chef a repris la main avant la preuve : l'Entrée de l'app n'est plus à faire.
       conclude(false);
       // Une Entrée seule envoie la saisie, ou ne fait rien d'une saisie vide : elle est vide après.
       started = data === "\r" ? undefined : "chef";
     },
 
-    // L'app vient d'écrire un texte dans la saisie, sans l'envoyer (terminals.ts, `inscrire`).
     entamer(): void {
       started ??= "app";
     },
@@ -159,10 +146,8 @@ export function followInput(readTurns: () => string) {
       wait = { vu: "", surIssue: onIssue };
     },
 
-    // La preuve n'est pas venue : l'app renonce à son Entrée.
     renoncer: () => conclude(false),
 
-    // L'app a fait Entrée sur sa commande.
     parti(): void {
       route = turns().length;
     },
@@ -170,7 +155,6 @@ export function followInput(readTurns: () => string) {
     etat(): State {
       const saidOnes = turns();
       const last = saidOnes.at(-1);
-      // Un tour s'est dit depuis l'Entrée de l'app : sa commande a tourné, même si le titre n'en a rien montré.
       if (route !== undefined && saidOnes.length > route) route = undefined;
       const refusal = (said: string): State => ({ libre: false, dit: said });
       if (last !== TOUR && last !== END) return refusal(SAYS.demarre);

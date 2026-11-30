@@ -1,32 +1,25 @@
-// La lecture des projets sur le téléphone, de GitHub seul (#2501, épique #2498) : avec la session GitHub du chef (le
-// ticket 2500, le jeton du coffre du téléphone), l'app Android lit l'état de chaque cuisine sur GitHub, comme le desktop
-// — aucune station n'est jointe, aucune adresse de station n'est demandée. Toutes les demandes partent à l'API de GitHub
-// (board/client.ts, `clientGitHub`), par l'envoi que la plateforme donne — le HTTP natif de Capacitor sur le téléphone
-// (`parCapacitor`), github.com ne répondant pas à une WebView.
+// La lecture des projets sur le téléphone, de GitHub seul : avec la session GitHub du chef (le jeton du coffre du
+// téléphone), l'app Android lit l'état de chaque cuisine sur GitHub, comme le desktop — aucune station n'est jointe. Toutes
+// les demandes partent à l'API de GitHub (board/client.ts, `clientGitHub`) par l'envoi que la plateforme donne — le HTTP
+// natif de Capacitor sur le téléphone (`parCapacitor`), github.com ne répondant pas à une WebView.
 //
 // Ce qui est lu, toutes les trente secondes et quand la vue le demande :
-//   - les projets du chef : ceux que l'app a demandés à ses stations, écrits sur GitHub dans le gist de chacune, sous son
-//     compte — `brigade-projets.json` (projects/request.ts, un nom et un dépôt par projet) et `brigade-selection.json`
-//     (stations-of-account.ts l'écrit, des dépôts, chacun nommé comme la station le nomme). Un même dépôt
-//     n'est qu'un projet ; rangés par nom ;
-//   - le rail et TODO de chacun : la lecture même du desktop (main.ts, `lireLeTableau`) — `lireLeTableauDuDepot`, puis
-//     ce qui attend le chef (`avecCeQuiAttendLeChef`), partagé pour le compte connecté (vue/cards-assigned/), en
-//     lectures conditionnelles dont un 304 ne coûte rien.
-// Ce qui en est fait est ce que fait le desktop, par les mêmes modules : `facts` passe par `tenirFaits` et devient le
-// rail et ses cartes ; `status`, son bloc `attend` mis à part (`mettreAPart`), passe par `attendre` et pose TODO ; la
-// lignes de l'accueil, l'activité des cooks et, dans l'espace d'un projet, ce qui est avant le rail
-// suivent. La vue reçoit donc d'un projet ce que le desktop reçoit du même, à la même lecture de GitHub.
+//   - les projets du chef : `brigade-projets.json` (projects/request.ts) et `brigade-selection.json` (stations-of-account.ts),
+//     écrits dans le gist de chaque station sous son compte. Un même dépôt n'est qu'un projet ; rangés par nom ;
+//   - le rail et TODO de chacun : la lecture même du desktop (main.ts, `lireLeTableau`), partagée pour le compte connecté
+//     (vue/cards-assigned/), en lectures conditionnelles dont un 304 ne coûte rien.
+// Les mêmes modules en font ce que fait le desktop : `facts` passe par `tenirFaits` et devient le rail et ses cartes ;
+// `status`, son bloc `attend` mis à part (`mettreAPart`), passe par `attendre` et pose TODO ; l'accueil, l'activité des
+// cooks et ce qui précède le rail suivent.
 //
-// Ce qui ne se lit pas se dit, jamais un écran vide : la liste qui ne se lit pas garde les projets connus — ceux de la
-// dernière liste lue, que le pont garde —, et `liste` dit pourquoi : GitHub pas joint (`injoignable`), la session GitHub
-// refusée (`oublie`, se reconnecter), ou un autre refus (`inattendu`). Le rail d'un projet qui ne se lit pas est l'échec
-// que le desktop montre, sa raison en une phrase. Un projet sans rien — ni ticket, ni attente — est un rail vide lu, et
-// « nothing awaits the chef ».
+// Ce qui ne se lit pas se dit, jamais un écran vide : la liste qui ne se lit pas garde les projets connus (ceux de la
+// dernière liste lue, que le pont garde), et `liste` dit pourquoi : GitHub pas joint (`injoignable`), session refusée
+// (`oublie`, se reconnecter), ou autre refus (`inattendu`). Le rail d'un projet qui ne se lit pas est l'échec que le
+// desktop montre ; un projet sans rien est un rail vide lu, et « nothing awaits the chef ».
 //
-// Et les gestes du chef (#2502) : ce que la vue écrit — répondre à une carte de TODO, reprendre, mettre en suspens —
-// s'écrit sur GitHub par les gestes du téléphone (actions-github-phone.ts, le code d'écriture du desktop), sur ce que
-// la dernière lecture de chaque projet a lu : son dépôt, son dernier rail lu, la carte du chef d'un ticket. Une écriture
-// que GitHub a prise relance la lecture, qui la montre ; aucune station n'est jointe pour l'écrire.
+// Les gestes du chef — répondre à une carte de TODO, reprendre, mettre en suspens — s'écrivent sur GitHub par les gestes du
+// téléphone (actions-github-phone.ts), sur ce que la dernière lecture de chaque projet a lu. Une écriture que GitHub a
+// prise relance la lecture, qui la montre.
 import { holdHome, type Home } from "./home.ts";
 import { putAside } from "./awaiting.ts";
 import { forTheBar, type Shown } from "./bar.ts";
@@ -45,9 +38,7 @@ import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
 import { FACTS, readOfBoard, STATUS } from "./board/rail.ts";
 import { setTheTrace } from "./phone-connected.ts";
 
-// Le fichier du gist d'une station où l'app écrit sa sélection (stations-of-account.ts).
 const FILE_SELECTION = "brigade-selection.json";
-// Les dépôts d'une sélection, aucun quand elle ne se lit pas.
 function repositoriesSelected(raw: string): string[] {
   try {
     const { brigade, repositories } = (JSON.parse(raw) ?? {}) as { brigade?: unknown; repositories?: unknown };
@@ -57,15 +48,12 @@ function repositoriesSelected(raw: string): string[] {
   }
 }
 
-// Un projet du chef, tel que GitHub le dit : son nom, et son dépôt `<owner>/<repo>`.
 export type ProjectOfAccount = { nom: string; depot: string };
 // La dernière lecture de la liste : lue, ou ce qui l'a empêchée — un motif, et ce que GitHub ou le réseau en a dit. La
 // forme est celle de la liste du téléphone appairé (vue/bridge.d.ts, `ListeDuTelephone`), ses motifs ceux que GitHub donne.
 export type Reason = { reason: "injoignable" | "oublie" | "inattendu"; said: string };
 export type ListRead = { a: string; lue: true } | ({ a: string; lue: false } & Reason);
-// Le téléphone, tel que la vue le reçoit : connecté à GitHub — le compte, nul quand il n'est pas dit —, sans station.
 export type PhoneGitHub = { github: { compte: string | null }; liste?: ListRead };
-// Ce que la lecture dit à la vue, par le nom de son abonnement (app/src/vue/bridge.d.ts).
 export type Tell = {
   (channel: "surConfiguration", configuration: Shown, closed: number[]): void;
   (channel: "surFaits", receivedOne: Drawable): void;
@@ -74,14 +62,12 @@ export type Tell = {
 };
 
 export type Options = {
-  // Le jeton GitHub du chef — celui du coffre du téléphone ; nul sans lui, et GitHub dit ce qu'il refuse.
   jeton: () => Promise<string | null>;
   // Ce qui porte une demande à l'API de GitHub (`parCapacitor` sur le téléphone).
   envoyer: Send;
   // Ce qui porte une écriture à l'API de GitHub (`ecritureParCapacitor` sur le téléphone) : sans lui, aucun geste ne part.
   ecrire?: SendGitHub;
   dire: Tell;
-  // Le compte GitHub sous lequel le téléphone est connecté, quand il est su.
   compte?: string | null;
   // Les projets de la dernière liste lue, gardés par le pont : le téléphone les montre avant de relire, et quand la liste
   // ne se lit pas.
@@ -92,7 +78,6 @@ export type Options = {
   planifier?: (doIt: () => void, ms: number) => () => void;
 };
 
-// Le rythme du desktop : chaque projet est relu toutes les trente secondes.
 export const INTERVAL_MS = 30_000;
 const BY_PAGE = 100;
 const PAGES_AT_MOST = 30;
@@ -151,7 +136,6 @@ export async function readTheProjectsOfAccount(call: CallGitHub): Promise<Projec
   const bySelection: string[] = [];
   for (const id of gists) {
     const answer = await call(`/gists/${encodeURIComponent(id)}`);
-    // Supprimé entre la liste et sa lecture : il ne porte plus rien.
     if (answer.status === 404) continue;
     const gist = dataOf(answer, "a gist of your stations");
     if (gist instanceof Refusal) throw gist;
@@ -169,7 +153,6 @@ export async function readTheProjectsOfAccount(call: CallGitHub): Promise<Projec
   return [...projects.values()].sort((a, b) => a.nom.localeCompare(b.nom) || a.depot.localeCompare(b.depot));
 }
 
-// Un projet du chef, tel que la barre le reçoit : son nom, son dépôt. Aucun dossier : rien n'est ouvert sur le téléphone.
 const projectOf = ({ nom: name, depot: repository }: ProjectOfAccount): Project => ({ nom: name, dossier: "", depot: repository });
 
 export function openTheReadGitHub(options: Options) {
@@ -203,7 +186,6 @@ export function openTheReadGitHub(options: Options) {
       await setTheTrace({ client: clientOfThePriority({ jeton: options.jeton, appeler: readTheGists, envoyer: options.ecrire }), maintenant: now });
       drawn = true;
     } catch {
-      // Rien de posé : la lecture suivante réessaie, et la liste des projets n'en dépend pas.
     }
   };
   // Les demandes de la vue : celle des faits (la barre), celle de l'écran affiché, les projets dont il lit `status`, et
@@ -218,19 +200,16 @@ export function openTheReadGitHub(options: Options) {
     if (seenOne !== undefined) tell("surAccueil", seenOne);
   };
 
-  // La lecture du desktop pour un projet : son rail, puis ce qui attend le chef. Ne lève pas.
   async function readTheProject({ depot: repository }: ProjectOfAccount): Promise<ReadOfBoardOfRepository> {
     try {
       const readOne = await readTheBoardOfRepository({ depot: repository, appeler: call, memoire: memory(repository), maintenant: now });
       const reader = readConditional(call, memory(repository));
-      // Les cartes du compte connecté, et celles d'un autre humain sous « Awaiting others », comme au desktop (#2985).
       return await withWhatAwaitingTheChef(readOne, reader, shareOfCardsAssigned({ appeler: reader, depot: repository, login: async () => options.compte ?? null }));
     } catch (error) {
       return { lu: false, depot: repository, luLe: now().toISOString(), raison: `The rail of ${repository} was not read from GitHub: ${saysOf(error)}.` };
     }
   }
 
-  // Une lecture de la liste, puis du rail de chaque projet — ceux qu'elle a lus, ou les connus quand elle ne se lit pas.
   async function readAll(): Promise<void> {
     const a = now().toISOString();
     try {
@@ -301,7 +280,6 @@ export function openTheReadGitHub(options: Options) {
     return read();
   }
 
-  // Les gestes du chef, écrits sur GitHub avec le même jeton : rien ne part sans `ecrire`.
   const withoutWriting: SendGitHub = async () => {
     throw new Error("this phone has nothing to write to GitHub with");
   };
@@ -312,7 +290,6 @@ export function openTheReadGitHub(options: Options) {
     depot: (project) => projects.find(({ nom: name }) => name === project)?.depot,
     dernier: (project) => last.get(project),
     chef: (project, ticket) => facts.chef(project, ticket),
-    // La prochaine lecture va à GitHub tout de suite, et montre l'écriture.
     ecrit: () => void read(),
   });
 
@@ -320,14 +297,12 @@ export function openTheReadGitHub(options: Options) {
     configuration,
     telephone: phone,
     gestes: actions,
-    // La barre est posée : son rail est lu.
     faits(request: number): Promise<void> {
       factsRequest = request;
       return read();
     },
     tous: (request: number) => lookThe(projects.map(({ nom: name }) => name), request),
     regarder: (project: string, request: number) => lookThe([project], request),
-    // « réessayer maintenant » : GitHub est relu tout de suite.
     relire: () => read(),
     // Un lien de la ligne d'un projet en lecture seule (ticket 3163) : la page, pour le seul dépôt que sa dernière lecture
     // dit en lecture seule — rien sinon.
