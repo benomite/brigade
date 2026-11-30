@@ -20,6 +20,9 @@ import type { Pairing } from "../stations/stations.ts";
 const STATE_OF_BACKGROUND = "fond.json";
 const PAIRING = "fond-appairage.json";
 export const LOG = "fond.log";
+// Posée par « Quit the station » (tray-background/system.ts) : une personne a arrêté la station, l'app ne la relance pas.
+// Elle s'efface dès qu'une station tourne de nouveau.
+export const STOPPED_BY_A_PERSON = "arret-demande";
 // Le point d'entrée de l'hôte, joué par `node`.
 export const HOST = join(import.meta.dirname, "host.ts");
 

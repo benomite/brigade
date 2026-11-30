@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isOneMac } from "../platform.ts";
 import { REGISTERED_BY_THE_APP } from "../station-background/registration.ts";
+import { STOPPED_BY_A_PERSON } from "../station-background/background.ts";
 
 const LABEL_OF_THE_STATION = "brigade.station";
 const LABEL_OF_BACKGROUND = "brigade.tray-fond";
@@ -68,6 +69,8 @@ type System = {
   // L'icône qui tourne est d'une autre version que l'app (`fondPerime`) : launchd ne la relance pas d'elle-même après
   // une mise à jour, et elle garderait le code d'avant (#4071).
   fondPerime?: boolean;
+  // Le répertoire de la station : « Quit the station » y pose que c'est une personne qui l'arrête, pour que l'app ne la relance pas.
+  racine?: string;
 };
 
 const plist = (s: Pick<System, "maison">) => join(s.maison, "Library", "LaunchAgents", `${LABEL_OF_BACKGROUND}.plist`);
@@ -194,6 +197,14 @@ const pidRead = (file: string): number | undefined => {
 // échoué, une ligne par chose — vide quand tout est passé. Sur un Mac, l'agent de l'icône part en dernier : son
 // `bootout` arrête ce process-ci.
 export async function quitTheStation(s: System): Promise<string[]> {
+  if (s.racine !== undefined) {
+    try {
+      mkdirSync(s.racine, { recursive: true });
+      writeFileSync(join(s.racine, STOPPED_BY_A_PERSON), "");
+    } catch (error) {
+      return [`the station's stop could not be noted in ${s.racine} — the app may start it again: ${error instanceof Error ? error.message : String(error)}`];
+    }
+  }
   if (isOneMac(s.plateforme)) {
     const domain = `gui/${s.uid}`;
     const station = await s.executer("launchctl", ["bootout", `${domain}/${LABEL_OF_THE_STATION}`]);
