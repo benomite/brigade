@@ -8,7 +8,7 @@ import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, t
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
 import { applyAgentActions, DEFAULT_DIR, parseAgentActions, parseVerdict, prompts, type Prompts } from "./agents.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
-import { baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, openFinishedEpics, userChangesInBody } from "../epics.ts";
+import { baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, openFinishedEpics, userChangesInBody } from "../epics.ts";
 import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts";
 import { masquerIdentifiants } from "../identifiants.ts";
@@ -17,7 +17,8 @@ import { worktreeSweeper } from "../worktree-sweep.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
 import type { KitchenSettings } from "../design/review-file.ts";
-import { capturesGate } from "../design/captures.ts";
+import { capturesGate, sketchesDelivery } from "../design/captures.ts";
+import { sketchesState } from "../design/decisions.ts";
 import { warnNoCi } from "../no-ci.ts";
 import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts";
@@ -80,11 +81,14 @@ export function openKitchen(options: KitchenOptions) {
     log(`#${issue.number} sent back — ${reason}`);
   }
 
-  const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false) });
+  const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
+  const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
+  const tries = epicTries(git, options.clone, commentsOf);
   // A child goes to its epic's branch once it exists; an older epic without one still goes to the base.
   let epicBranches: number[] = [], openIssues: Issue[] = [];
-  const gate = capturesGate({ git, base, settings, epicBranches: () => epicBranches, issues: () => openIssues, act, sendBack, log });
+  const gate = capturesGate({ git, base, settings, epicBranches: () => epicBranches, issues: () => openIssues, comments: commentsOf, tries, act, sendBack, log });
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
+  const sketching = sketchesDelivery({ git, baseFor, epicBranches: () => epicBranches, comments: commentsOf, sendBack, deliver: (issue, wt, target, sketches) => kept.deliver(issue, wt, target, "", sketches) });
   const againstBase = redAgainstBase({ act, git, state: options.state, now, baseFor, prepare });
   // The worktree of a ticket, on its branch, with the target merged in (a conflict is left to the cook); for a review, exactly the pushed delivery.
   async function prepare(issue: number, target: string, forReview = false, branch = branchOf(issue)): Promise<string> {
@@ -137,6 +141,9 @@ export function openKitchen(options: KitchenOptions) {
       startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket: await ticketText(gh, repo, issue.number), description: proof })));
       return log(`#${issue.number} already done, its proof is in review`);
     }
+    // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6).
+    const sketches = settings()?.design === "chef" ? /^SKETCHES:[ \t]*(.+)$/m.exec(run.result) : null;
+    if (ahead !== "0" && sketches !== null) return sketching(issue, wt, sketches[1] as string);
     if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
     await kept.deliver(issue, wt, baseFor(issue), mask(run.result).trim());
   }
@@ -151,7 +158,7 @@ export function openKitchen(options: KitchenOptions) {
       return log(`#${issue.number} closed, already done`);
     }
     const epic = issue.labels.includes(LABELS.epic);
-    const toCook = (reason: string, counts: boolean) => (epic ? epicChildOfAction(act, issue, reason, log) : sendBack(issue, reason, counts));
+    const toCook = (reason: string, counts: boolean) => (epic ? epicChildOfAction(act, issue, reason, log, counts ? tries : undefined) : sendBack(issue, reason, counts));
     if (epic && pr !== undefined) await userChangesInBody(gh, repo, pr.number, inert(run.result)).catch((error: Error) => log(`#${issue.number} user changes not added to PR #${pr.number} — ${error.message}`));
     if (verdict === null || !verdict.merge) return toCook(`${REFUSED}${verdict === null ? "it gave no verdict" : verdict.reason}`, true);
     if (pr === undefined) return;
@@ -166,7 +173,7 @@ export function openKitchen(options: KitchenOptions) {
   }
 
   // The chef's approval (chef-approval.ts): risk zones are judged at the epic's PR, never at its children's.
-  const chef = (issue: Issue): ChefKitchen => ({ act, git, clone: options.clone, base: baseFor(issue), branch: issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), zones: baseFor(issue) !== base ? [] : (settings()?.risk ?? []), chefRelease: settings()?.release === "chef", design: baseFor(issue) === base && settings()?.design === "chef" ? settings() : null, comments: async (n) => (await trustedComments(gh, repo, n)).map((one) => one.body), merge, log });
+  const chef = (issue: Issue): ChefKitchen => ({ act, git, clone: options.clone, base: baseFor(issue), branch: issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), zones: baseFor(issue) !== base ? [] : (settings()?.risk ?? []), chefRelease: settings()?.release === "chef", design: baseFor(issue) === base && settings()?.design === "chef" ? settings() : null, comments: commentsOf, merge, log });
   async function merge(issue: Issue, pr: number, head: string) {
     await act.merge(pr, head);
     await act.labels(issue.number, [], [LABELS.inPass, LABELS.approved]).catch(() => "");
@@ -185,7 +192,7 @@ export function openKitchen(options: KitchenOptions) {
     }
     switch (action.kind) {
       case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" && !red.conflicting ? await ciLogs(red.number) : "");
-      case "epic-child": return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log);
+      case "epic-child": return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log, red?.checks === "failure" && !red.conflicting ? tries : undefined);
       case "requeue":
         await act.labels(action.issue, [], [LABELS.taken, LABELS.inPass]);
         return log(`#${action.issue} back on the rail — ${action.reason}`);
@@ -193,6 +200,8 @@ export function openKitchen(options: KitchenOptions) {
         // A ticket the chef answered: merged on an approval of this very change, judged again, or cooked with the chef's words.
         const pr = prs.get(action.issue);
         if (pr !== undefined && issue?.labels.includes(LABELS.approved) && (await onChefAnswer(chef(issue), issue, pr, issues))) return;
+        // An answer that is not the chef's, for these sketches, has no effect: the ticket waits for the chef again.
+        if (settings()?.design === "chef" && sketchesState(await commentsOf(action.issue)).kind === "asked") return act.labels(action.issue, [LABELS.parkedChef]);
         await act.labels(action.issue, [LABELS.taken]);
         const wt = await prepare(action.issue, baseFor(issue));
         const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, ticket: await ticketText(gh, repo, action.issue), pr: pr?.number ?? 0, previous: pr === undefined ? "" : await previousReport({ gh, repo, mask, log }, action.issue, pr.number) });

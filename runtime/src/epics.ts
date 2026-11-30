@@ -1,6 +1,6 @@
 // An epic the manager split stays open after its children close, and a child that depends on it would wait for ever:
 // the kitchen closes it once every child is closed (#4672).
-import type { Issue, PullRequest } from "./kitchen/decide.ts";
+import { LABELS, triesOf, TRIES_MAX, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Gh } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
@@ -47,8 +47,35 @@ export async function openEpicChild(act: Opener, epic: Issue, title: string, bod
   await act.comment(epic.number, `The kitchen: ${why}. Child #${child} is opened for it.`);
   return child;
 }
-export const epicChildOfAction = async (act: Opener, epic: Issue, reason: string, log: (line: string) => void) =>
+// `tries`: this reason counts as one try of the epic's final PR (spec 8.3), once per head; at the third no child opens.
+export async function epicChildOfAction(act: Opener & Pick<Gestures, "labels">, epic: Issue, reason: string, log: (line: string) => void, tries?: EpicTries): Promise<void> {
+  if (tries !== undefined && (await countEpicTry(act, epic, reason, await tries.head(epic.number), await tries.comments(epic.number))) === "parked") return log(`#${epic.number} epic parked for the supervisor after ${TRIES_MAX} tries — ${reason}`);
   log(`#${epic.number} epic: child #${await openEpicChild(act, epic, `fix its pull request (${reason.slice(0, 50)})`, `The pull request of epic/${epic.number} cannot be merged: ${reason}. Fix it on the branch epic/${epic.number}.`, reason)} opened — ${reason}`);
+}
+
+// What an epic's tries need: the head of its branch now, and its trusted comments (oldest first), where each counted head is written.
+export type EpicTries = { head: (epic: number) => Promise<string>; comments: (epic: number) => Promise<string[]> };
+export const epicTries = (git: Git, clone: string, comments: EpicTries["comments"]): EpicTries => ({
+  head: async (epic) => (await git(clone, ["fetch", "--quiet", "origin"]), (await git(clone, ["rev-parse", `origin/${epicBranch(epic)}`])).trim()),
+  comments,
+});
+
+// One try of an epic's final PR, in its own `try:N` label: a pass refusal, a red CI, missing or old captures. A head already written in
+// a comment of the epic counts once, so a turn read again or a restart adds nothing. The third parks the epic for the supervisor.
+// A conflict and the chef's send-back never come here.
+const TRY_COMMENT = /^The kitchen: try (\d+)\/\d+ of this epic's pull request, at ([0-9a-f]{40,64}): /;
+export async function countEpicTry(act: Pick<Gestures, "labels" | "comment">, epic: Issue, reason: string, head: string, comments: readonly string[]): Promise<"again" | "parked"> {
+  const seen = comments.map((body) => TRY_COMMENT.exec(body)).find((found) => found !== null && found[2] === head);
+  const tries = seen === undefined || seen === null ? triesOf(epic.labels) + 1 : Number(seen[1]);
+  if (seen === undefined) await act.comment(epic.number, `The kitchen: try ${tries}/${TRIES_MAX} of this epic's pull request, at ${head}: ${reason}.`);
+  if (tries !== triesOf(epic.labels)) await act.labels(epic.number, [`try:${tries}`], epic.labels.filter((label) => /^try:\d+$/.test(label)));
+  if (tries < TRIES_MAX) return "again";
+  if (!epic.labels.includes(LABELS.parked)) {
+    await act.labels(epic.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
+    await act.comment(epic.number, `Parked for the supervisor: refused ${tries} times. Last reason: ${reason}`);
+  }
+  return "parked";
+}
 
 // The ticket that takes an epic's captures when its final PR has none, or old ones (spec 8.3); the caller opens only one at a time.
 export const openCapturesChild = (act: Opener, epic: Issue, reason: string): Promise<number> =>

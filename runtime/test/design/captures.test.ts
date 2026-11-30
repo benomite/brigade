@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { capturesOfBody, checkCaptures } from "../../src/design/captures.ts";
+import { capturesOfBody, checkCaptures, checkChosen, checkSketches } from "../../src/design/captures.ts";
 import { reviewHash, type KitchenSettings } from "../../src/design/review-file.ts";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 
@@ -196,4 +196,105 @@ test("`Captures of epic #N` counts alone on its line, outside quotes and code bl
   assert.equal(capturesOfBody("Captures of epic #12  \r\nDepends on #3"), 12);
   for (const body of ["> Captures of epic #7", "```\nCaptures of epic #7\n```", "    Captures of epic #7", "Take Captures of epic #7 please", "Captures of epic #7 and more", "captures of epic #7", ""]) assert.equal(capturesOfBody(body), undefined, body);
   assert.equal(capturesOfBody("```\nx\n```\nCaptures of epic #8"), 8);
+});
+
+// Sketches (#4908, spec 8.6): a round read from the commit, in `docs/captures/<n>/sketches`.
+const SKETCHES = `${FOLDER}/sketches`;
+const sketchesJson = (over: object = {}) => JSON.stringify({ question: "Which layout?", sketches: [
+  { letter: "A", name: "Rows", image: "a.png", reason: "Plain.", recommended: false },
+  { letter: "B", name: "Cards", image: "b.png", reason: "Roomy.", recommended: true },
+], ...over });
+const round = (files: Record<string, string | Buffer> = {}) => ({ [`${SKETCHES}/sketches.json`]: sketchesJson(), [`${SKETCHES}/a.png`]: PNG, [`${SKETCHES}/b.png`]: PNG, ...files });
+const sketchCheck = (r: ReturnType<typeof repo>) => checkSketches({ git, cwd: r.dir, head: r.sh("rev-parse", "HEAD"), base: "main", folder: SKETCHES });
+const badSketch = (result: object, word: RegExp) => assert.match((result as { bad?: string }).bad ?? JSON.stringify(result), word);
+
+test("two valid sketches give the sketches and the hash of what the chef sees; a different image gives another hash", async () => {
+  const r = repo();
+  r.commit("sketches", round());
+  const first = await sketchCheck(r) as { sketches: { question: string; sketches: unknown[] }; images: string };
+  assert.equal(first.sketches.question, "Which layout?");
+  assert.equal(first.sketches.sketches.length, 2);
+  assert.match(first.images, /^[0-9a-f]{64}$/);
+  r.commit("another picture", { [`${SKETCHES}/a.png`]: Buffer.concat([PNG, Buffer.from("more")]) });
+  assert.notEqual(((await sketchCheck(r)) as { images: string }).images, first.images);
+});
+
+test("sketches: code changed beside them, a missing, invalid or one-sketch file, a stray file or a non-PNG are each refused", async () => {
+  const r = repo();
+  r.commit("sketches and code", { ...round(), "src/code.txt": "y\n" });
+  badSketch(await sketchCheck(r), /src\/code\.txt is changed beside the sketches/);
+  const missing = repo();
+  missing.commit("nothing", { [`${SKETCHES}/a.png`]: PNG });
+  badSketch(await sketchCheck(missing), /sketches\.json is missing/);
+  const one = repo();
+  one.commit("one", round({ [`${SKETCHES}/sketches.json`]: JSON.stringify({ question: "Q?", sketches: [{ letter: "A", name: "Rows", image: "a.png", reason: "", recommended: true }] }) }));
+  badSketch(await sketchCheck(one), /sketches\.json is invalid: 2 or 3 sketches are needed/);
+  const stray = repo();
+  stray.commit("stray", round({ [`${SKETCHES}/notes.txt`]: "hi" }));
+  badSketch(await sketchCheck(stray), /notes\.txt is not an image named by sketches\.json/);
+  const text = repo();
+  text.commit("not a png", round({ [`${SKETCHES}/b.png`]: "<svg/>" }));
+  badSketch(await sketchCheck(text), /b\.png is not a PNG image/);
+  const gone = repo();
+  gone.commit("an image missing", { [`${SKETCHES}/sketches.json`]: sketchesJson(), [`${SKETCHES}/a.png`]: PNG });
+  badSketch(await sketchCheck(gone), /b\.png is missing/);
+});
+
+test("sketches: an image over 1 MB, a link and an executable are refused", async () => {
+  const big = repo();
+  big.commit("big", round({ [`${SKETCHES}/b.png`]: Buffer.concat([PNG, Buffer.alloc(1_048_576)]) }));
+  badSketch(await sketchCheck(big), /b\.png is over 1 MB/);
+  const link = repo();
+  link.commit("link", round());
+  link.sh("rm", "-q", `${SKETCHES}/b.png`);
+  symlinkSync("a.png", join(link.dir, `${SKETCHES}/b.png`));
+  link.sh("add", "-A");
+  link.sh("commit", "-qm", "b becomes a link");
+  badSketch(await sketchCheck(link), /b\.png is not a regular file/);
+  const exe = repo();
+  exe.commit("exe", round());
+  chmodSync(join(exe.dir, `${SKETCHES}/b.png`), 0o755);
+  exe.sh("add", "-A");
+  exe.sh("commit", "-qm", "b is executable");
+  badSketch(await sketchCheck(exe), /b\.png is not a regular file \(mode 100755/);
+});
+
+test("sketches: a new round replaces the older one in its folder; a file of the older round left behind is refused", async () => {
+  const r = repo();
+  r.commit("round one", round());
+  r.sh("rm", "-q", `${SKETCHES}/b.png`);
+  r.commit("round two", { [`${SKETCHES}/sketches.json`]: sketchesJson({ sketches: [
+    { letter: "A", name: "Rows", image: "a.png", reason: "Plain.", recommended: true },
+    { letter: "B", name: "Tabs", image: "c.png", reason: "Dense.", recommended: false },
+  ] }), [`${SKETCHES}/c.png`]: PNG });
+  assert.ok("images" in (await sketchCheck(r)));
+  r.commit("an old image comes back", { [`${SKETCHES}/b.png`]: PNG });
+  badSketch(await sketchCheck(r), /b\.png is not an image named by sketches\.json/);
+});
+
+test("after a choice: a `sketches/` folder left is refused; an epic's choice ticket needs direction.md and a PNG direction.png, which the epic's captures ignore", async () => {
+  const r = repo();
+  const chosen = (direction: boolean) => checkChosen({ git, cwd: r.dir, head: r.sh("rev-parse", "HEAD"), folder: FOLDER, direction });
+  r.commit("sketches still there", round());
+  assert.match((await chosen(false)) ?? "", /docs\/captures\/7\/sketches\/ is still there/);
+  r.sh("rm", "-rq", SKETCHES);
+  r.commit("sketches removed");
+  assert.equal(await chosen(false), null);
+  assert.match((await chosen(true)) ?? "", /direction\.md is missing/);
+  r.commit("md only", { [`${FOLDER}/direction.md`]: "Cards, as the chef wrote: \"B\".\n" });
+  assert.match((await chosen(true)) ?? "", /direction\.png is missing/);
+  r.commit("not a png", { [`${FOLDER}/direction.png`]: "<svg/>" });
+  assert.match((await chosen(true)) ?? "", /direction\.png is not a PNG image/);
+  r.commit("big", { [`${FOLDER}/direction.png`]: Buffer.concat([PNG, Buffer.alloc(1_048_576)]) });
+  assert.match((await chosen(true)) ?? "", /direction\.png is over 1 MB/);
+  r.commit("both", { [`${FOLDER}/direction.png`]: PNG });
+  assert.equal(await chosen(true), null);
+  r.commit("empty md", { [`${FOLDER}/direction.md`]: "  \n" });
+  assert.match((await chosen(true)) ?? "", /direction\.md is empty/);
+  // The epic's final review counts neither as a capture.
+  r.commit("direction back and captures", { [`${FOLDER}/direction.md`]: "B.\n", ...r.captures("0".repeat(40)) });
+  const source = r.sh("rev-parse", "HEAD");
+  r.commit("captures of the head", r.captures(source));
+  const result = await r.check({ ...chef, screens: ["app/vue/"] }, true);
+  assert.equal(result.kind, "review", JSON.stringify(result));
 });
