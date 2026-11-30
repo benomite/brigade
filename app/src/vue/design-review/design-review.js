@@ -25,6 +25,11 @@ const ROLES = { before: "Before", after: "After" };
 const MODES = [["side", "Side by side"], ...Object.entries(ROLES)];
 const IMAGE_FAILED = "This image could not be read.";
 const MOST = 6;
+const LINES = {
+  changed: "The delivery changed while you were looking. Here is the new version.",
+  notSent: "Nothing was sent. Your answer is still here.",
+  unknown: "GitHub did not confirm your answer. It may have been sent.",
+};
 const TYPING = ["INPUT", "TEXTAREA"];
 
 /** @param {Review["screens"][number]} screen */
@@ -126,13 +131,8 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   askerKeys.append(sendBack, key(CANCEL, () => ((asking = false), draw()), "discret"));
   asker.append(askerHead, field, askerKeys);
   const keys = el("div", "revue-gestes");
-  if (phone) {
-    keys.append(ask, approve);
-    foot.append(reasons, consent, status, keys);
-  } else {
-    keys.append(sendBack, approve);
-    foot.append(reasons, field, consent, status, keys);
-  }
+  keys.append(...(phone ? [ask, approve] : [sendBack, approve]));
+  foot.append(reasons, ...(phone ? [] : [field]), consent, status, keys);
 
   const result = el("section", "revue-resultat");
   result.role = "status";
@@ -222,9 +222,7 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
       one.pane.hidden = one.index !== at || (pair && mode !== "side" && mode !== one.role);
       one.pane.dataset.etat = one.state;
     }
-    stage.style.setProperty("--zoom", String(zoom.k));
-    stage.style.setProperty("--pan-x", `${zoom.x}px`);
-    stage.style.setProperty("--pan-y", `${zoom.y}px`);
+    for (const [name, value] of [["zoom", String(zoom.k)], ["pan-x", `${zoom.x}px`], ["pan-y", `${zoom.y}px`]]) stage.style.setProperty(`--${name}`, String(value));
     const noText = field.value.trim() === "";
     field.disabled = locked();
     sendBack.disabled = locked() || noText;
@@ -255,12 +253,7 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
     status.replaceChildren();
     if (sending) status.append(el("p", undefined, "Sending your answer…"));
     if (notice === null) return;
-    const lines = {
-      changed: "The delivery changed while you were looking. Here is the new version.",
-      notSent: "Nothing was sent. Your answer is still here.",
-      unknown: "GitHub did not confirm your answer. It may have been sent.",
-    };
-    status.append(lineError(doc, lines[notice.kind], "", { classe: "revue-refus", alerte: true }));
+    status.append(lineError(doc, LINES[notice.kind], "", { classe: "revue-refus", alerte: true }));
     if (notice.kind === "changed") return;
     status.append(el("p", "revue-raison", notice.reason));
     const again = key(notice.kind === "unknown" ? "Check and try again" : RETRY, () => void submit(last), "recommande");
@@ -274,8 +267,8 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   /** @param {"approve" | "send-back" | DesignAnswer | null} what */
   async function submit(what) {
     if (sending || what === null) return;
-    const request = seen.request;
-    const answer = typeof what === "object" ? what : { decision: what, pr: request.pr, images: request.images, change: request.change, text: field.value.trim() };
+    const { pr, images, change } = seen.request;
+    const answer = typeof what === "object" ? what : { decision: what, pr, images, change, text: field.value.trim() };
     last = answer;
     sending = true;
     notice = null;
@@ -317,9 +310,7 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
       if (all.length === 0 || (!out && !(event.shiftKey ? event.target === first : event.target === final))) return;
       event.preventDefault();
       (event.shiftKey && !out ? final : first).focus();
-    } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      if (!TYPING.includes(event.target?.tagName)) go(at + (event.key === "ArrowRight" ? 1 : -1));
-    }
+    } else if ((event.key === "ArrowRight" || event.key === "ArrowLeft") && !TYPING.includes(event.target?.tagName)) go(at + (event.key === "ArrowRight" ? 1 : -1));
   });
   // Zoom: the wheel, two fingers, buttons; one pointer moves the image. A pair shares one zoom and one position.
   /** @type {Map<number, { x: number, y: number }>} */
