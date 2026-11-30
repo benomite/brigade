@@ -5,7 +5,8 @@
 // simulée : aucun test n'attend l'horloge.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { spendersOfToken, ticketOfTheBiggest } from "../src/spenders-of-token.ts";
+import { readdirSync, readFileSync } from "node:fs";
+import { spendersOfToken } from "../src/spenders-of-token.ts";
 import { readingUnderBudget, ReadsInPause, PAUSE_WITHOUT_HOUR_MS, refusalForOverrun, holdTheBudgetGitHub, type BudgetGitHub } from "../src/budget-github.ts";
 import { withWhatAwaitingTheChef } from "../src/board/wait-of-chef.ts";
 import { byFetch, type CallGitHub, type LimitGitHub, type AnswerGitHub } from "../src/board/client.ts";
@@ -357,28 +358,71 @@ test("at the old cadence (a read every 5 s), the cards' reads kept by their labe
   assert.ok(counted < 2_500, `${counted} counted requests in the busy hour`);
 });
 
-describe("who spent the chef's token this hour (#4620)", () => {
-  test("the report splits what GitHub counts, and names the app as the biggest spender above half", () => {
-    const report = spendersOfToken({ spent: 4_458, app: 3_000 });
-    assert.match(report.sentence, /the app 3000, the Mac station's runtime and the agents' `gh` 1458/);
-    assert.deepEqual(report.biggest, { who: "the app", count: 3_000 });
-    assert.match(ticketOfTheBiggest(report)?.title ?? "", /^The app spends more than its share/);
+describe("who spent the chef's token this hour, over GitHub's own hour (#4620, #4979)", () => {
+  const RESET = Date.parse("2026-11-30T10:43:00.000Z");
+  // Une réponse de GitHub à l'heure qui repart à `repriseLe`, avec `restant` des 5 000.
+  const answerOf = (status: number, restant: number, repriseLe: number, extra: Partial<AnswerGitHub> = {}): AnswerGitHub => ({ status, data: {}, limite: { restant, total: 5_000, repriseLe }, ...extra });
+  const reportUnder = async (budget: BudgetGitHub, clock: { t: number }) => {
+    const readEntry = await readingUnderBudget({ budget, depot: "chef/parade", lire: async () => assert.fail("en pause"), dernier: () => undefined, maintenant: () => clock.t });
+    return readEntry.lu ? "" : readEntry.raison;
+  };
+
+  test("the 591 of 26 of #4979: the app's count starts again with GitHub's hour, and the report never shows the impossible share", async () => {
+    const clock = { t: RESET - 50 * MINUTE };
+    const budget = holdTheBudgetGitHub({ maintenant: () => clock.t });
+    for (let i = 0; i < 591; i += 1, clock.t += 5_000) await budget.appeler(async () => answerOf(200, 4_000, RESET))("/x", {});
+    // 10:47 : l'heure de GitHub est repartie à 10:43 ; un refus secondaire (`retry-after`) pose la pause, 26 dépensées.
+    clock.t = RESET + 4 * MINUTE;
+    await budget.appeler(async () => answerOf(403, 4_974, RESET + HOUR, { reessayerApresMs: 5 * MINUTE }))("/x", {});
+    const told = await reportUnder(budget, clock);
+    assert.match(told, /of 26 requests GitHub counts: the app 1, the Mac station's runtime and the agents' `gh` 25\./);
+    assert.doesNotMatch(told, /591/);
+    // Les mêmes nombres, s'ils arrivaient au rapport, ne donnent aucune part.
+    assert.equal(spendersOfToken({ github: { count: 26, repriseLe: RESET + HOUR }, app: { count: 591, repriseLe: RESET + HOUR } }).app, null);
+    assert.match(spendersOfToken({ github: { count: 26, repriseLe: RESET + HOUR }, app: { count: 591, repriseLe: RESET + HOUR } }).sentence, /cannot be told/);
+    assert.match(spendersOfToken({ github: { count: 26, repriseLe: RESET + HOUR }, app: { count: 20, repriseLe: RESET } }).sentence, /cannot be told: the app's count and GitHub's \(26 requests\) cover different hours/);
   });
 
-  test("with the station's runtime told apart from the agents' gh, the biggest is named; within its share, no ticket", () => {
-    const heavy = spendersOfToken({ spent: 4_000, app: 500, station: 3_000 });
-    assert.deepEqual(heavy.spenders.map(({ who, count }) => [who, count]), [["the app", 500], ["the Mac station's runtime", 3_000], ["the agents' `gh`", 500]]);
-    assert.equal(heavy.biggest?.who, "the Mac station's runtime");
-    assert.equal(ticketOfTheBiggest(spendersOfToken({ spent: 4_000, app: 1_500, station: 1_500 })), null);
+  test("an hour changes between two readings: the second reading's report counts the new hour only, and a late answer of the old hour does not enter it", async () => {
+    const clock = { t: RESET - 2 * MINUTE };
+    const budget = holdTheBudgetGitHub({ maintenant: () => clock.t });
+    for (let i = 0; i < 5; i += 1) await budget.appeler(async () => answerOf(200, 4_500, RESET))("/x", {});
+    clock.t = RESET + MINUTE;
+    for (let i = 0; i < 2; i += 1) await budget.appeler(async () => answerOf(200, 4_990, RESET + HOUR))("/x", {});
+    await budget.appeler(async () => answerOf(200, 4_400, RESET))("/x", {});
+    await budget.appeler(async () => answerOf(200, 900, RESET + HOUR))("/x", {});
+    assert.match(await reportUnder(budget, clock), /of 4100 requests GitHub counts: the app 3, the Mac station's runtime and the agents' `gh` 4097\./);
   });
 
-  test("a pause says who spent, and signals the report once per read under it", async () => {
+  test("a late answer of the old hour that pauses the reads: the periods differ, the report says it cannot tell", async () => {
+    const clock = { t: RESET + MINUTE };
+    const budget = holdTheBudgetGitHub({ maintenant: () => clock.t });
+    await budget.appeler(async () => answerOf(200, 4_990, RESET + HOUR))("/x", {});
+    await budget.appeler(async () => answerOf(429, 0, RESET, { reessayerApresMs: MINUTE }))("/x", {});
+    assert.match(await reportUnder(budget, clock), /Who spent the token this hour cannot be told: the app's count and GitHub's \(5000 requests\) cover different hours\./);
+  });
+
+  test("a normal hour: the app's counted requests (not its 304s) against what GitHub counts, the rest to the others", async () => {
     const clock = { t: Date.parse("2026-11-27T15:48:00.000Z") };
     const budget = holdTheBudgetGitHub({ maintenant: () => clock.t });
-    await budget.appeler(async () => ({ status: 200, data: {}, limite: { restant: 734, total: 5_000, repriseLe: clock.t + 39 * 60_000 } }))("/x", {});
-    const signalled: unknown[] = [];
-    const readEntry = await readingUnderBudget({ budget, depot: "chef/parade", lire: async () => assert.fail("en pause"), dernier: () => undefined, maintenant: () => clock.t, signaler: (report) => signalled.push(report.biggest) });
-    assert.match(readEntry.lu ? "" : readEntry.raison, /Who spent the token this hour, of 4266 requests GitHub counts: the app 1, /);
-    assert.equal(signalled.length, 1);
+    const reset = clock.t + 39 * MINUTE;
+    for (let i = 0; i < 4; i += 1) await budget.appeler(async () => answerOf(i % 2 === 0 ? 200 : 304, 1_500, reset))("/x", {});
+    await budget.appeler(async () => answerOf(200, 734, reset))("/x", {});
+    const told = await reportUnder(budget, clock);
+    assert.match(told, /Something else uses the quota on this account: GitHub counts 4266 requests spent, the app only 3\./);
+    assert.match(told, /Who spent the token this hour, of 4266 requests GitHub counts: the app 3, the Mac station's runtime and the agents' `gh` 4263\./);
+    assert.deepEqual(budget.resteDuCompte(), { restant: 734, total: 5_000 });
+  });
+
+  test("no path of the app opens an issue about its own measures", () => {
+    const root = new URL("../src/", import.meta.url);
+    const sources = (readdirSync(root, { recursive: true }) as string[]).filter((path) => /\.(ts|js|cjs|mjs)$/.test(path));
+    assert.ok(sources.length > 100, `${sources.length} sources read`);
+    const opening = sources.filter((path) => {
+      const text = readFileSync(new URL(path, root), "utf8");
+      // Un `POST` sur la liste des issues d'un dépôt crée une issue ; `gh issue create` aussi.
+      return /"POST",\s*`[^`]*\/issues`/.test(text) || /["']issue["'],\s*["']create["']/.test(text) || /more than its share/.test(text);
+    });
+    assert.deepEqual(opening, []);
   });
 });
