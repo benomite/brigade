@@ -62,8 +62,11 @@ type Launched = { pid: number | undefined; plist: string };
 
 // Le faux launchd : `bootstrap` lance ce que dit le plist, `bootout` arrête le seul process de l'agent (comme
 // `AbandonProcessGroup`), `print` dit son pid. Chaque appel est noté.
+// `removalMs` : le temps que launchd met à retirer un service après `bootout` (il y reste visible, sans process) ;
+// `refusals.left` : le nombre de `bootstrap` qu'il refuse d'abord, code 5 (#4971).
 function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
   const agents = new Map<string, Launched>();
+  const slow = { removalMs: 0, removedAt: undefined as number | undefined, refusals: { left: 0 } };
   const calls: string[] = [];
   const start = (plist: string) => {
     const array = /<array>([\s\S]*?)<\/array>/.exec(readFileSync(plist, "utf8"))?.[1] ?? "";
@@ -78,6 +81,10 @@ function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
     calls.push([command, ...args].join(" "));
     const [verb = "", target = "", plist = ""] = args;
     assert.equal(command, "launchctl");
+    if (slow.removedAt !== undefined && Date.now() >= slow.removedAt) {
+      agents.delete(LABEL);
+      slow.removedAt = undefined;
+    }
     const agent = agents.get(LABEL);
     if (verb === "print") return agent === undefined ? { code: 113, sortie: "not found" } : { code: 0, sortie: `${LABEL} = {\n\tstate = running\n${alive(agent.pid) ? `\tpid = ${agent.pid}\n` : ""}}` };
     if (verb === "bootout") {
@@ -86,11 +93,15 @@ function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
         process.kill(agent.pid, "SIGTERM");
         await jusqua(() => !alive(agent.pid), 5_000);
       }
-      agents.delete(LABEL);
+      if (slow.removalMs > 0) slow.removedAt = Date.now() + slow.removalMs;
+      else agents.delete(LABEL);
       return { code: 0, sortie: "" };
     }
     if (verb === "bootstrap") {
-      if (agent !== undefined) return { code: 5, sortie: "already loaded" };
+      if (agent !== undefined || slow.refusals.left > 0) {
+        slow.refusals.left--;
+        return { code: 5, sortie: "Bootstrap failed: 5: Input/output error" };
+      }
       agents.set(LABEL, { pid: start(plist), plist });
       return { code: 0, sortie: "" };
     }
@@ -105,7 +116,7 @@ function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
   t.after(() => {
     for (const agent of agents.values()) if (alive(agent.pid)) process.kill(agent.pid ?? 0, "SIGKILL");
   });
-  return { executer, calls, agents, start };
+  return { executer, calls, agents, start, slow };
 }
 
 // Tous les process dont la ligne de commande contient `text`.
@@ -214,6 +225,57 @@ test("a host that carries this code but runs 1.2.4 in an app updated in place (s
   await c.open({ ...app, version: "1.4.0" });
   await assertRunsFrom(c, { app: app.app, version: "1.4.0" }, oldPid);
   assert.ok(c.launchd.calls.some((call) => call.startsWith("launchctl bootout")));
+});
+
+// Un hôte de 1.2.4 qui tourne, et la 1.4.0 installée qui doit le remplacer.
+async function oldHostAndNewApp(c: ReturnType<typeof oneComputer>) {
+  const old = c.bundle("Brigade.app.ancienne.2", "1.2.4");
+  const oldPid = await c.runAsInstalled(old);
+  await jusqua(() => readStateOfBackground(c.root)?.version === "1.2.4", 10_000);
+  rmSync(old.app, { recursive: true });
+  return { oldPid, installed: c.bundle("Brigade.app", "1.4.0") };
+}
+
+test("launchd takes time to remove the agent after bootout: the replacement waits until it is gone, then bootstraps once (#4971)", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const { oldPid, installed } = await oldHostAndNewApp(c);
+  c.launchd.slow.removalMs = 1_500;
+  c.launchd.calls.length = 0;
+  assert.deepEqual(await c.open(installed), { par: "launchd" });
+  await assertRunsFrom(c, installed, oldPid);
+  const bootstraps = c.launchd.calls.filter((call) => call.startsWith("launchctl bootstrap"));
+  assert.equal(bootstraps.length, 1, c.launchd.calls.join("\n"));
+  const afterBootout = c.launchd.calls.slice(c.launchd.calls.findIndex((call) => call.startsWith("launchctl bootout")));
+  assert.ok(afterBootout.filter((call) => call.startsWith("launchctl print")).length >= 2, "it looked until the agent was gone");
+  assert.equal(processesOf(join(installed.app, "app")).filter((pid) => alive(pid)).length > 0, true);
+});
+
+test("launchd refuses bootstrap with error 5 a few times: the replacement retries and one host runs (#4971)", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const { oldPid, installed } = await oldHostAndNewApp(c);
+  c.launchd.slow.refusals.left = 3;
+  c.launchd.calls.length = 0;
+  assert.deepEqual(await c.open(installed), { par: "launchd" });
+  await assertRunsFrom(c, installed, oldPid);
+  assert.equal(c.launchd.calls.filter((call) => call.startsWith("launchctl bootstrap")).length, 4, c.launchd.calls.join("\n"));
+  assert.equal(c.launchd.agents.size, 1);
+});
+
+test("launchd refuses bootstrap with error 5 for more than 30 seconds (fake clock): the replacement fails as before, remplacement.echec gives the last error, no host runs twice (#4971)", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t);
+  const { installed } = await oldHostAndNewApp(c);
+  c.launchd.slow.refusals.left = Number.POSITIVE_INFINITY;
+  const clock = { at: 0 };
+  const system = { ...c.system(installed), maintenant: () => clock.at, dormir: async (ms: number) => { clock.at += ms; } };
+  const result = await openTheStation({ system, version: "1.4.0", dire: () => {}, attenteMs: 1_000 });
+  assert.ok("refus" in result, JSON.stringify(result));
+  assert.match(result.refus, /Bootstrap failed: 5: Input\/output error/);
+  assert.ok(clock.at >= 30_000 && clock.at < 31_000, `retried for ${clock.at} ms`);
+  const failure = readTheFailure(c.root);
+  assert.equal(failure?.essais, 1);
+  assert.match(failure?.pourquoi ?? "", /exit code 5/);
+  assert.equal(c.launchd.agents.size, 0, "nothing loaded: no host");
+  assert.equal(processesOf(join(installed.app, "app")).filter((pid) => alive(pid)).length, 0, "no new host");
 });
 
 test("a host at the app's own version whose copy of the app was removed (script and working directory gone) is replaced", { skip: LINUX }, async (t) => {
