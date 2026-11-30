@@ -19,7 +19,6 @@ import { refusalOf } from "./board/client.ts";
 export const FILE = ".claude/brigade/projet.json";
 
 
-// Ce qu'une proposition a ouvert : la PR, son adresse et son numéro.
 export type PrOpen = { pr: string; numero: number };
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);

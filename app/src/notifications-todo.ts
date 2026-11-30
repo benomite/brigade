@@ -17,14 +17,11 @@ import { readWhatAwaitingTheChef, type WaitOfChef } from "./board/wait-of-chef.t
 import { readTheProjectsOfAccount, type ProjectOfAccount } from "./read-github-phone.ts";
 
 
-// Ce que la mémoire retient d'une carte notifiée.
 export type Notified = { id: number; projet: string; depot: string; ticket: number; question: string };
 export type NotifiedEntries = Record<string, Notified>;
 // Les ports peuvent être asynchrones : le pont de l'app les passe au natif, la page du sondage les a de plain-pied.
 type Can<T> = T | Promise<T>;
 export type Memory = { lire(): Can<NotifiedEntries>; ecrire(notified: NotifiedEntries): Can<void> };
-// Une notification du système : son identifiant (stable pour une carte), son texte — le projet et la question —, et la
-// carte qu'un toucher ouvre.
 export type Notification = { id: number; titre: string; texte: string; projet: string; ticket: number };
 export type Notifier = { montrer(notification: Notification): Can<void>; retirer(id: number): Can<void> };
 
@@ -45,7 +42,6 @@ export function identifierOf(key: string): number {
   return (h >>> 1) || 1;
 }
 
-// La question qu'une entrée de TODO pose : celle de sa carte, à défaut le début de sa ligne.
 export function questionOf({ chef, ligne: line }: WaitOfChef): string {
   return (chef === undefined ? null : questionOfChef(chef)) ?? line.split(" — ")[0] ?? line;
 }
@@ -54,7 +50,6 @@ export function notificationOf(project: string, ticket: number, question: string
   return { id: identifierOf(`${project}#${ticket}`), titre: "A card awaits you", texte: `${project} — ${question}`, projet: project, ticket };
 }
 
-// Un sondage : GitHub est lu, chaque nouvelle carte notifie, chaque carte qui n'attend plus est retirée.
 export async function probe({ appeler: call, memoire: memory, notifier: notify, projets: projects }: Options): Promise<Probe> {
   let readOnes: ProjectOfAccount[];
   try {
@@ -73,7 +68,6 @@ export async function probe({ appeler: call, memoire: memory, notifier: notify, 
     await notify.retirer(card.id);
     removed++;
   };
-  // Un projet que la liste ne porte plus n'attend plus rien.
   const repositories = new Set(readOnes.map(({ depot: repository }) => repository.toLowerCase()));
   for (const [key, card] of Object.entries(kept)) if (!repositories.has(card.depot.toLowerCase())) await remove(key);
   let failure: string | undefined;
@@ -109,7 +103,6 @@ export async function probe({ appeler: call, memoire: memory, notifier: notify, 
   return failure === undefined ? { lu: true, notifiees: notified, retirees: removed } : { lu: false, raison: failure };
 }
 
-// Le chef vient de répondre à la carte de ce ticket, dans l'app : sa notification disparaît tout de suite.
 export async function cardAnswered({ memoire: memory, notifier: notify }: Pick<Options, "memoire" | "notifier">, project: string, ticket: number): Promise<number> {
   const kept = await memory.lire();
   let removed = 0;

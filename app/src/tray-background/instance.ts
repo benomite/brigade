@@ -60,7 +60,6 @@ export function heldBy(file: string, itself: number = process.pid, isHolding: (p
   return isHolding(pid) ? pid : undefined;
 }
 
-// Prend la place si elle est libre ; rend le pid de celui qui la tient sinon.
 export function takeThePlace(file: string, itself: number = process.pid, isHolding?: (pid: number) => boolean): number | undefined {
   const holding = heldBy(file, itself, isHolding);
   if (holding !== undefined) return holding;

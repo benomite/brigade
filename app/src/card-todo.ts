@@ -2,11 +2,6 @@
 // runtime/src/kitchen/), une question du manager — porte une seule question,
 // ses choix. La carte du rail la montre telle quelle : la question, un bouton
 // par choix, un champ pour répondre en texte libre.
-//
-// Un clic sur un choix, ou le texte envoyé, est la réponse du chef : elle est lue ici (`reponseLue`). Aucune box ne lit
-// plus de tableau de la cuisine (#2061) : seule la carte du chef lue de GitHub (#2434, `carteDuChefDeTodo`) se répond, sur
-// son issue, par le `gh` du chef (board-actions/answer-github.ts). La vue nomme le ticket, la question qu'elle montre, et
-// le rang du choix ou le texte.
 import { LENGTH_MAX } from "./discussion.ts";
 import { KIND_PARKED_CHEF } from "./board/parked-chef-github.ts";
 import { shapeOfChef, type CardOfChef } from "./board/todo-github.ts";
@@ -21,9 +16,6 @@ export type CardRead = { type: string; question: string | null; choix: ChoiceRea
 // qui la donnait n'est plus écrit (#2061).
 export type SendSeen = { commentaire: number; reponse: string; le: string } & ({ etat: "attente" } | { etat: "joue"; dit: string } | { etat: "refuse"; dit: string; raison: string });
 
-// La carte telle que la vue la pose : sa sorte, ce qui se passe, sa question — nulle sur une carte à un
-// seul geste —, ses choix — chacun avec son prix, qui passe au survol —, le prix d'une réponse en texte
-// libre.
 export type ChoiceOfCard = { texte: string; prix: string };
 // `contexte` : ce que le commentaire d'une carte du chef lue de GitHub dit après sa question (#2434) — absent ailleurs.
 // `repondre` : le libellé du bouton de la réponse libre, quand ce n'est pas « send » ; `surGithub` : la carte a son bouton
@@ -40,20 +32,16 @@ export type Answer = { question: string | null } & ({ choix: number } | { texte:
 // est de lui, ou d'une réponse plus récente.
 export type Rendered = { repondue: true; dit: string; commentaire?: number } | { refus: string; detail: string };
 
-// Une carte du chef lue de GitHub (#2434, board/todo-github.ts) : l'app joue elle-même le geste sur GitHub, par le `gh`
-// du chef (board-actions/answer-github.ts) — aucune box, aucune station ne le joue.
 const POSTED = "your answer is posted on the issue from your GitHub account";
 const PRICE_ON_GITHUB: Readonly<Record<string, string>> = {
   resume: `${POSTED}, and the app removes what holds the ticket: it resumes exactly where it was and its cook reads your answer`,
   merge: `${POSTED}, and the app removes \`parked:chef\`: your answer goes to the kitchen, which merges the PR if it is still the change you were shown`,
 };
-// Answer, sur la carte d'un ticket parqué pour le chef par la nouvelle cuisine (#4474).
 const PRICE_PARKED_CHEF = `${POSTED}, and the app removes \`parked:chef\`: the ticket goes back on the rail, and its cook reads your answer`;
 
 // La carte du chef dans la forme de toute carte de TODO : sa question, un bouton par choix — chacun son prix —, le champ
 // libre, qui joue `resume`, et ce que le commentaire dit d'autre. Rien pour une issue sans commentaire marqué, ni pour un
 // commentaire vide : il n'y a rien à quoi répondre.
-// La question d'une carte du chef telle que le chef la lit.
 export function questionOfChef({ texte: text }: CardOfChef): string | null {
   return shapeOfChef(text).question;
 }
@@ -73,7 +61,6 @@ export function cardOfChefOfTodo(card: CardOfChef): CardOfTodo | undefined {
   if (question === null) return undefined;
   // Un ticket que la nouvelle cuisine parque pour le chef (#4474) : ce qu'elle en dit, un seul geste — Answer, qui poste le
   // texte du chef et retire `parked:chef` —, et « Open on GitHub ». Aucun choix : le commentaire de la cuisine n'en propose pas.
-  // Une PR que la passe approuve et qui touche une zone à risque (#4489) a son choix `merge`.
   // A design request has no choice and no answer field: the card only opens its view.
   if (card.design !== undefined) return { sorte: kind, question, ...(context === "" ? {} : { contexte: context }), choix: [], prixDuTexte: "", surGithub: true, design: card.design };
   if (kind === KIND_PARKED_CHEF) {
@@ -90,7 +77,6 @@ export function cardOfChefOfTodo(card: CardOfChef): CardOfTodo | undefined {
   };
 }
 
-// La même carte telle que la réponse du chef se contrôle (`reponseLue`) : sa question et ses choix, chacun son geste.
 export function cardReadOfChef({ sorte: kind, texte: text }: CardOfChef): CardRead | undefined {
   const { question, choix: choice } = shapeOfChef(text);
   return question === null ? undefined : { type: kind, question, choix: choice };
@@ -99,7 +85,6 @@ export function cardReadOfChef({ sorte: kind, texte: text }: CardOfChef): CardRe
 const text = (value: unknown): value is string => typeof value === "string";
 const object = (value: unknown): Record<string, unknown> | undefined => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined);
 
-// La réponse du chef dite en mots : le texte du choix qu'il a pris, ou ce qu'il a écrit.
 export const answerSaid = (choice: readonly { texte: string }[], answer: { choix: number } | { texte: string }): string =>
   "choix" in answer ? (choice[answer.choix - 1]?.texte ?? `choice ${answer.choix}`) : answer.texte;
 

@@ -22,7 +22,6 @@ const LABEL_OF_BACKGROUND = "brigade.tray-fond";
 const KEY_RUN = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const VALUE_RUN = "brigade-tray";
 export const ARGUMENT = "--tray-fond";
-// Les données de l'icône, dans celles de l'app (process.ts), et la version qu'elle y écrit en démarrant.
 export const FOLDER_OF_BACKGROUND = "tray-fond";
 const VERSION_OF_BACKGROUND = "version";
 
@@ -41,10 +40,8 @@ export function backgroundStale(folderOfTheApp: string, version: string): boolea
   }
 }
 
-// Une commande du système, lancée une fois : son code de sortie (null : elle n'a pas pu partir) et ce qu'elle a écrit.
 type Run = (command: string, args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
 
-// Celle du système : la commande lancée sans shell, ses deux sorties lues ensemble.
 export const run: Run = (command, args) =>
   new Promise((resolve) => {
     let output = "";
@@ -57,12 +54,9 @@ export const run: Run = (command, args) =>
 
 type System = {
   plateforme: NodeJS.Platform;
-  // Le dossier de l'utilisateur (`~`) et, sous Windows, `%LOCALAPPDATA%`.
   maison: string;
   localAppData: string | undefined;
-  // `id -u` : le domaine launchd de la session, `gui/<uid>`.
   uid: number;
-  // Le binaire de l'app, que l'icône relance avec `--tray-fond`.
   binaire: string;
   executer: Run;
   // L'icône qui tourne est d'une autre version que l'app (`fondPerime`) : launchd ne la relance pas d'elle-même après

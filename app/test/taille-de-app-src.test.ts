@@ -1,3 +1,4 @@
+// gates: compte app/src/
 // app/src stays under 30,000 lines (#4804): every file under it is counted like the kitchen's code (#4777),
 // a trailing newline ends the last line instead of starting another. Binary assets (fonts, images) are excluded.
 import assert from "node:assert/strict";

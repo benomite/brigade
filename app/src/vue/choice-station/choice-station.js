@@ -21,12 +21,10 @@ export const RECOMMENDED = "recommended";
 export const BRING_BACK = (name, computer) =>
   computer ? `open Brigade on ${name}, or log in there: its station starts with your session` : `switch ${name} on, or start its brigade-station service there: it starts with the machine`;
 
-// La ligne d'une station hors ligne : depuis quand (« offline for 22 min », tel que sa lecture le dit), puis son geste.
 /** @param {string} since @param {string} name @param {boolean} computer */
 export const OUTSIDE_LINE_SINCE = (since, name, computer) => `${since.charAt(0).toUpperCase()}${since.slice(1)}: ${BRING_BACK(name, computer)}`;
 
 
-// Choisie hors ligne : ce que la page en dit, en clair.
 /** @param {string} name @param {string} project */
 export const AT_RETURN = (name, project) => `${name} is offline: it takes ${project} when it comes back.`;
 

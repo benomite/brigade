@@ -17,11 +17,9 @@ import type { Failure, Reading, Output } from "./box.ts";
 // n'attend ».
 export type Shown = { projet: string; demande: number; a: string } & ({ attend: string | undefined; sorties: Output[] } | Failure);
 
-// Où le bloc commence et où il finit dans le texte, saut de ligne final compris.
 function edge(text: string): { debut: number; fin: number } | undefined {
   const starts: number[] = [];
   const ends: number[] = [];
-  // Le bord que chaque borne retenue porte : 0 pour `attend`, 1 pour `awaiting`.
   const formatsStarts: number[] = [];
   const formatsEnds: number[] = [];
   for (let departure = 0; departure < text.length; ) {
@@ -62,8 +60,6 @@ export type Expected = { ticket: number; ligne: string; suite: string[] };
 // Deux espaces, `#`, des chiffres, puis deux espaces ou la fin de la ligne :
 // la tête qu'écrit `status` pour un ticket. C'est la seule forme lue dans le bloc.
 const HEAD_OF_TICKET = /^ {2}#(\d+)(?: {2}(.*))?$/;
-// Une entrée est à deux espaces de retrait ; ce qui est plus en retrait qu'elle
-// la précise.
 const SUITE = /^ {3}/;
 
 // Les tickets du bloc, dans son ordre — le plus ancien d'abord. Une ligne sans
@@ -73,7 +69,6 @@ const SUITE = /^ {3}/;
 // qu'elle suit, jamais au ticket d'avant.
 export function ticketsOf(block: string): Expected[] {
   const readOnes: Expected[] = [];
-  // L'entrée dont les lignes plus en retrait sont la suite : celle d'un ticket, ou aucune.
   let current: Expected | undefined;
   for (const line of block.split("\n")) {
     if (SUITE.test(line)) {
@@ -89,6 +84,4 @@ export function ticketsOf(block: string): Expected[] {
   return readOnes;
 }
 
-// Ce que le bloc dit d'un ticket pour une entrée : sa ligne et ce qui la précise,
-// d'un seul tenant, mot pour mot — ni rogné, ni remis en forme.
 export const saysOf = ({ ligne: line, suite }: Expected): string => [line, ...suite].join("\n");

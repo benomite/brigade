@@ -1,12 +1,9 @@
 // @ts-check
-// « Stop cooking here » sur l'onglet Stations d'un projet (ticket 3402) : la station ne sert plus le projet, par le geste
-// que l'app a pour elle, puis ce qui en résulte, en une ligne — le projet retiré, ou pourquoi rien n'a changé. Jamais un
-// bouton qui s'en va sans rien changer : ce que le geste rend est relu, et un projet encore servi le dit.
-//
-// Cet ordinateur : sa station n'a qu'une liste, sa configuration, que le process principal écrit (`retirerIci`). Aucun autre
-// geste : rien ne part, la ligne dit pourquoi.
-//
-// Ce module ne touche ni `document` ni le pont : la vue lui donne ce qu'elle a lu et les gestes.
+// « Stop cooking here » sur l'onglet Stations d'un projet : la station ne sert plus le projet, par le geste que l'app a
+// pour elle, puis ce qui en résulte en une ligne — le projet retiré, ou pourquoi rien n'a changé. Ce que le geste rend
+// est relu : un projet encore servi le dit. Cet ordinateur : sa station n'a qu'une liste, sa configuration, que le
+// process principal écrit (`retirerIci`). Ce module ne touche ni `document` ni le pont : la vue lui donne ce qu'elle a
+// lu et les gestes.
 
 /** @typedef {{ refus: string, detail?: string }} Refusal */
 /** @typedef {{ depots: string[] } | Refusal} ListWritten */
