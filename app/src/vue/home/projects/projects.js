@@ -1,9 +1,8 @@
 // @ts-check
 // Le bloc « Projects » de l'accueil (ticket 2639, épique 2497) : une ligne par projet, qui dit d'un coup d'œil où il en
 // est — il cuit, il attend le chef, il est retenu, il est au repos — et les stations qui le cuisinent ; tout un clic
-// l'ouvre. Sous la liste, « Add a project » lance le parcours d'ajout unique (parcours-projet/, épique 2473) : ce
-// bloc ne le refait pas, il appelle son point d'entrée (`ajouter`). Une liste vide se dit en une ligne, et le bouton
-// reste ; un projet sans station le dit.
+// l'ouvre. Sous la liste, « Add a project » lance le parcours d'ajout unique (parcours-projet/) : ce
+// bloc ne le refait pas, il appelle son point d'entrée (`ajouter`).
 //
 // Ce module ne touche pas `document` : la vue lui donne une fabrique (bricks.js), les tests un faux.
 
@@ -31,11 +30,10 @@ export const STATES = {
   // La pause de quota GitHub du compte (pause-quota/, ticket 3482) : rien n'y est en panne, il reprend seul.
   paused: { dit: "paused", ton: "bleu" },
   idle: { dit: "idle", ton: "gris" },
-  // La cuisine retenue par son disjoncteur (ticket 3602) : la cause que la ligne de l'accueil porte déjà (home.ts, `causes`)
-  // devient l'état du projet, en place de « stuck » quand son rail est aussi bloqué.
+  // La cuisine retenue par son disjoncteur : sa cause (home.ts, `causes`) devient l'état, en place de « stuck » si le
+  // rail est bloqué.
   breaker: { dit: "held: breaker open", ton: "rouge" },
 };
-// La ligne d'un projet dont le disjoncteur est ouvert (home.ts, `causes`).
 const BREAKER_OPEN = /^breaker open$/;
 // Les parties de la ligne, telles que l'accueil les joint (home.ts, `ligneDeProjet`).
 const SEPARATOR = " · ";
@@ -61,8 +59,7 @@ export const WITHOUT_STATION = "no station";
 export const ADD = ADD_ONE_PROJECT;
 export const AWAITING = "awaiting you";
 
-// Une ligne : la pastille, le nom, l'état, ce qui s'y passe, ce qui attend le chef — et la flèche. Les stations se lisent
-// dans le nom accessible de la ligne. Un seul bouton, donc un seul clic.
+// Les stations se lisent dans le nom accessible de la ligne. Un seul bouton, donc un seul clic.
 /** @param {Fabrique} doc @param {ProjectOfBlock} project @param {ActionsOfBlock} actions */
 function line(doc, project, actions) {
   const { dit: said, ton: your } = STATES[project.etat];
@@ -103,10 +100,8 @@ function line(doc, project, actions) {
   return root;
 }
 
-// Les lignes seules, pour l'accueil qui pose le bouton d'ajout lui-même.
 /** @param {Fabrique} doc @param {ProjectOfBlock[]} projects @param {ActionsOfBlock} actions */
 export const linesOfProjects = (doc, projects, actions) => projects.map((project) => line(doc, project, actions));
 
-// Le bouton d'ajout : il lance le parcours d'ajout unique (épique 2473).
 /** @param {Fabrique} doc @param {ActionsOfBlock} actions @param {boolean} no */
 export const buttonOfAddition = (doc, actions, no) => buttonAction(doc, ADD, () => actions.ajouter(), { recommande: no });
