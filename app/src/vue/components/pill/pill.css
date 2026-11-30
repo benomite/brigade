@@ -1,4 +1,4 @@
-/* La pastille de l'app (ticket 2917, maquette de docs/maquettes/app/) : posée par pill.js, qui seul choisit la forme
+/* La pastille de l'app (ticket 2917, docs/design.md) : posée par pill.js, qui seul choisit la forme
    et le ton. Aucune autre règle de la vue ne dessine une pastille ; un écran ne pose que sa place (marges, rangée). */
 
 /* Une couleur par ton. Un mot qui n'est pas d'un ton garde le marqueur vide et le texte nu. */

@@ -1,5 +1,5 @@
 // @ts-check
-// La pastille de l'app (ticket 2917, maquette de docs/maquettes/app/) : l'état d'un ticket, dit de la même façon sur
+// La pastille de l'app (ticket 2917, docs/design.md) : l'état d'un ticket, dit de la même façon sur
 // chaque écran. Six états — queued, taken, in pass, awaiting you, waiting, served —, chacun sa forme et sa couleur, fixées
 // ici et dans `pill.css` : la couleur ne porte jamais seule l'information. Un écran ne choisit qu'un état et un mot ;
 // il ne dessine pas la pastille.

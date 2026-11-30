@@ -26,6 +26,24 @@ export const STATES: readonly { nom: string; valeur: string }[] = [
   { nom: "gray", valeur: "#7a808a" },
 ];
 
+// Le crème qui dit « un humain doit agir », et l'encre posée sur une couleur de projet : comme tokens.css.
+export const HUMAN = "#f3efe6";
+export const INK = "#0f0e0c";
+// Le contraste WCAG 2 de deux couleurs `#rrggbb` : de 1 à 21.
+export function contrast(one: string, other: string): number {
+  const light = (color: string) => {
+    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((rank) => {
+      const channel = Number.parseInt(color.slice(rank, rank + 2), 16) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [high, low] = [light(one), light(other)].sort((a, b) => b - a) as [number, number];
+  return (high + 0.05) / (low + 0.05);
+}
+const LIKENESSES = [...STATES, { nom: "cream", valeur: HUMAN }];
+export const READABLE = 4.5; // le contraste d'où le texte posé sur une couleur de projet est lisible
+
 // Deux teintes de la palette sont au moins à cet écart l'une de l'autre, et de chaque couleur d'état.
 export const DISTINCT = 15;
 // Une couleur libre plus près que ça d'une couleur d'état, ou de celle d'un autre projet, se le voit dire.
@@ -143,20 +161,22 @@ export function choice(role: unknown, color: unknown): { role: Role; valeur: str
 const NAMES_OF_ROLES: Record<Role, string> = { onglet: "tab", accent: "accent" };
 
 // Ce qu'une couleur libre d'un projet a de trop proche, rôle par rôle, en une ligne : la couleur
-// d'état ou celle d'un autre projet la plus proche, à moins de PROCHES. Une teinte de la palette
+// d'état ou celle d'un autre projet la plus proche, à moins de CLOSE, ou qui rend le texte de ses boutons difficile à lire. Une teinte de la palette
 // n'en dit rien — elle est loin des couleurs d'état, et la partager est un choix. La couleur reste :
 // la ligne le dit, elle ne retire rien.
 export function close(project: { nom: string; couleurs?: Colors }, projects: readonly { nom: string; couleurs?: Colors }[]): Partial<Record<Role, string>> | undefined {
   const neighbors = [
-    ...STATES.map(({ nom: name, valeur: value }) => ({ dit: `${name}, a state color`, valeur: value })),
+    ...LIKENESSES.map(({ nom: name, valeur: value }) => ({ dit: `${name}, a ${name === "cream" ? "color that asks for a human" : "state color"}`, valeur: value })),
     ...projects.filter(({ nom: name }) => name !== project.nom).flatMap(({ nom: name, couleurs: colors }) => ROLES.flatMap((role) => (colors?.[role] === undefined ? [] : [{ dit: `the ${NAMES_OF_ROLES[role]} of ${name}`, valeur: colors[role] }]))),
   ];
   const saidOnes: Partial<Record<Role, string>> = {};
   for (const role of ROLES) {
     const value = project.couleurs?.[role];
     if (value === undefined || PALETTE.some((tint) => tint.valeur === value)) continue;
+    const dim = contrast(INK, value) < READABLE ? "text on its buttons will be hard to read" : undefined;
     const more = neighbors.map((voisine) => ({ ...voisine, ecart: gap(value, voisine.valeur) })).sort((one, other) => one.ecart - other.ecart)[0];
-    if (more !== undefined && more.ecart < CLOSE) saidOnes[role] = `close to ${more.dit} — kept anyway`;
+    const said = [more !== undefined && more.ecart < CLOSE ? `close to ${more.dit}` : undefined, dim].filter(Boolean);
+    if (said.length > 0) saidOnes[role] = `${said.join(", ")} — kept anyway`;
   }
   return Object.keys(saidOnes).length === 0 ? undefined : saidOnes;
 }

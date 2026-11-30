@@ -1,4 +1,4 @@
-// Le lexique de l'app (docs/maquettes/app/, section Lexicon de Main.dc.html ; ticket 2910) : un mot par chose, sur tous les écrans.
+// Le lexique de l'app (app/src/vue/lexicon.js ; ticket 2910) : un mot par chose, sur tous les écrans.
 // Les mots qu'il a remplacés ne reviennent dans aucune chaîne de la vue, et ceux qu'il retient viennent de src/vue/lexicon.js.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";

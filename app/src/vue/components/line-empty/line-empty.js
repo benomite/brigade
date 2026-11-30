@@ -1,5 +1,5 @@
 // @ts-check
-// La ligne vide de l'app (ticket 2919, maquette `Components.dc.html` de docs/maquettes/app/) : quand il n'y a rien à
+// La ligne vide de l'app (ticket 2919, docs/design.md) : quand il n'y a rien à
 // montrer, l'écran le dit en une seule ligne, discrète, et ne dessine rien d'autre. Chaque écran qui n'a rien à dire passe
 // par ici ; sa peau est dans `line-empty.css`, à côté, qui ne lit que `data-ligne="vide"` et ne nomme aucun écran.
 // `classe` : le crochet que la vue et ses tests gardent pour retrouver la ligne (il ne porte aucune règle) ; `balise` : `li`

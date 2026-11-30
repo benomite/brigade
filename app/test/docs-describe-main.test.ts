@@ -1,4 +1,4 @@
-// Les dossiers marketing, maquettes, tutoriels et logo de docs/ ne décrivent que ce qui existe sur main (ticket 4585) :
+// Les dossiers marketing, tutoriels et logo de docs/ ne décrivent que ce qui existe sur main (ticket 4585) :
 // ni l'ancien rail, ni l'arrêt de la cuisine, ni les garde-fous de l'ancien runtime, ni le label `sensitive`.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -6,7 +6,7 @@ import { join, relative } from "node:path";
 import { test } from "node:test";
 
 const ROOT = join(import.meta.dirname, "..", "..");
-const FOLDERS = ["docs/marketing", "docs/maquettes", "docs/tutoriels", "docs/logo"];
+const FOLDERS = ["docs/marketing", "docs/tutoriels", "docs/logo"];
 
 function files(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? files(join(folder, entry.name)) : [join(folder, entry.name)]));

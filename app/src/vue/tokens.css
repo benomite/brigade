@@ -1,6 +1,6 @@
 /* Les jetons de la peau : les couleurs, les polices, les tailles de texte, les pas d'espacement et les arrondis de
    l'app, et rien d'autre. C'est le seul endroit où une couleur de la peau s'écrit — vue.css et vue.js n'en nomment
-   que les variables, et le terminal lit les siennes ici. Chaque couleur est celle de la maquette (docs/maquettes/app/).
+   que les variables, et le terminal lit les siennes ici. Les règles de leur emploi sont dans docs/design.md.
    Seules les couleurs d'un projet viennent d'ailleurs, du fichier des projets : --teinte, et --accent dans
    son espace. */
 
@@ -113,6 +113,27 @@
   --rayon-bouton: 8px;
   --rayon-bon: 4px;
   --rayon-pastille: 999px;
+
+  /* Les jetons du design (docs/design.md), à côté des anciens : seuls les nouveaux écrans les nomment. */
+  --surface-page: #151310;
+  --surface-bar: #0f0e0c;
+  --surface-second: #0c0b09;
+  --surface-raised: #211e1a;
+  --surface-card: #2a2620;
+  --surface-selected: #35302a;
+  --line: #35302a;
+  --line-list: #39342c;
+  --line-control: #7a6a59;
+  --line-human: #d8d2c6;
+  --text: #f0ebe2;
+  --text-soft: #d6cfc3;
+  --text-muted: #bdb5a8;
+  --ink-on-project: #0f0e0c;
+  --human: #f3efe6;
+  --human-ink: #1b1c1e;
+  --size-page: 28px;
+  --radius-card: 6px;
+  --pas-6: 32px;
 
   color-scheme: dark;
 }

@@ -1,5 +1,5 @@
 // @ts-check
-// Le bon de l'app (ticket 2918, maquette `Components.dc.html` de docs/maquettes/app/) : un ticket sur son papier, le même
+// Le bon de l'app (ticket 2918, docs/design.md) : un ticket sur son papier, le même
 // partout où un écran en montre un — le rail, Cooks, la fiche. Il pose le bon et sa tête : le numéro du ticket, puis son
 // état dit par la pastille (components/pill). Ce qui s'y ajoute — étiquettes, titre, phrases, gestes — reste à l'écran
 // qui le pose, avec les boutons de components/button ; sa peau est dans `slip.css`, à côté, qui ne nomme aucun écran.
