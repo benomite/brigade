@@ -32,6 +32,8 @@ the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac
 
 The code the kitchen reaches stays under 10,000 lines: `runtime/test/kitchen/taille-du-code-atteint.test.ts` follows the imports from each entry point of the table below (and `kitchen/main.ts`), sums the lines of the files it reaches, and fails above the limit, printing the total and the biggest files.
 
+A pull request that changes a file a size test counts (`// gates: compte <path>` in its header) plays it on the result of merging it into its base: the `taille` job of `tests.yml` runs `.claude/brigade/taille-de-la-fusion.sh` (#4952).
+
 The rest of `runtime/src` is only what the kitchen imports, directly or not, and the programs the kitchen, the package's systemd units and `installer-station.sh` launch beside it. `runtime/test/kitchen/fermeture-des-imports.test.ts` fails when a
 file of `runtime/src` is not reached from `kitchen/main.ts`, an `ExecStart` of `runtime/paquet/systemd/` or the installer's Max connection (by an import, a `new URL("./x.ts", import.meta.url)` or a quoted sibling name):
 
@@ -204,6 +206,29 @@ no second one opens while it is open, restart or not. A red `main` keeps its own
 failure: the fix already exists, so a cook would only redo it and conflict with it. The merge is pushed with no ticket; the
 new head is judged on its own result, and a ticket opens only if it is still red (or if the merge conflicts: the ticket
 then says to merge `main` too).
+
+An open epic's branch keeps up with `main` (#4953; `runtime/src/epic-sync.ts`). When `main` is green and has moved since the
+kitchen last looked, and at most once an hour per epic, the kitchen merges `origin/main` into `epic/<n>` with a real merge
+commit (`--no-ff`) and pushes it. The last look (its time and `main`'s commit) is `epic-sync.json` in the project's state, so a
+restart keeps the hour; an epic with no entry (opened before this) is looked at once. An epic whose final pull request is open
+(at the pass, or `parked:chef`/`human`) is not changed by a clean merge. On a conflict nothing is pushed and the epic gets
+exactly one child, `Epic #<n>: merge main into epic/<n>`, at `prio:0`, naming the files in conflict; no second one opens while
+a child of that title (or, for an epic with a final pull request, any child) is open, restart or not. A ticket's branch is never
+touched: it takes the epic's branch in at its next usual step (the merge `prepare` does), with no try counted. Extra GitHub
+calls: none per epic; one `actions/runs` read of `main` (shared by every epic) each time an epic is due and `main` has a new
+commit, so at most one per hour while `main` is green, and one per turn while `main`'s CI is still running. The git fetch and
+push are not API calls.
+
+An epic branch with no full run for its latest commit is never waited on forever (#4954; same file). A branch made before #4919
+has the old `tests.yml`, with no `push` on `epic/**`, so it never gets a run. When the project has workflows on the branch
+(`.github/workflows/*.yml`) and none names `epic/**`, and `actions/runs` has no run for the branch's head commit, the kitchen
+notes the commit and when it first saw it (`epic-stale.json` in the project's state, so a restart keeps the 15 minutes). After 15
+minutes, with `main` green, it brings `main` in exactly as above (merge commit pushed; on a conflict nothing is pushed and one
+`prio:0` child opens), **whatever the once-an-hour limit says**. If the branch's new head (or, after a conflict, the same one) still
+has no run 15 minutes later, the kitchen logs it once, for that branch and commit (`logged` in the same file), not on every turn. A
+project with no workflow, a workflow with `epic/**`, a commit that has a run, or an epic with a final pull request behaves as before.
+Extra GitHub calls: one `actions/runs?per_page=1` read per epic per turn, only while its workflows lack `epic/**` and its head has
+no run yet (none for a project without workflows or a current workflow); the `main` read is the one above. Git reads are not calls.
 
 An `in-pass` epic with no open child and a finished CI gets a pass on its PR, which judges the whole diff against the epic's
 "Done when" and writes `## What changes for the user`; the kitchen puts that section in the PR's body (a later pass

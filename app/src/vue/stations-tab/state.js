@@ -43,7 +43,7 @@ import { THIS_COMPUTER } from "../lexicon.js";
  * @typedef {{ etat: "cuit", vert: true, stations: string[] }
  *   | { etat: "deplacement", vert: false, de: string, vers: string, attend: string, depuis: number, bloque: string | null }
  *   | { etat: "eteint", vert: false, dit: string, releve: string, servi: boolean }
- *   | { etat: "hors-ligne", vert: false, station: string, ici: boolean, sorte: Kind, dit: string }
+ *   | { etat: "hors-ligne", vert: false, station: string, ici: boolean, sorte: Kind, dit: string, illisible: boolean }
  *   | { etat: "redemarre", vert: false, station: string, dit: string }
  *   | { etat: "personne", vert: false, fire?: number }} Top
  */
@@ -177,7 +177,7 @@ export function topOf({ servantes: servingOnes, deplacement: displacement, maint
   const relaunch = servingOnes.find(({ etat: state }) => state === "redemarre");
   if (relaunch !== undefined) return { etat: "redemarre", vert: false, station: relaunch.nom, dit: relaunch.dit };
   const absent = servingOnes.find(({ etat: state }) => state !== "demarre");
-  if (absent !== undefined) return { etat: "hors-ligne", vert: false, station: absent.nom, ici: absent.ici, sorte: absent.sorte, dit: absent.dit };
+  if (absent !== undefined) return { etat: "hors-ligne", vert: false, station: absent.nom, ici: absent.ici, sorte: absent.sorte, dit: absent.dit, illisible: absent.etat === "illisible" && !absent.ici };
   return { etat: "personne", vert: false, ...(fire === undefined ? {} : { fire }) };
 }
 
@@ -198,6 +198,12 @@ export const RESTARTS = (version) => `restarting: update to ${version}`;
 /** @param {string} station @param {string} said */
 export const IN_RESTART = (station, said) => `${station} cooks this project, it is ${said}`;
 export const NOBODY = "No station cooks this project";
+// Le serveur où le projet est réglé pour cuire, dont l'état n'est pas lu : ce n'est ni « hors ligne » ni « personne ».
+/** @param {string} server */
+export const SET_TO_COOK_ON = (server) => `Set to cook on ${server}. Its state has not been read.`;
+// Cet ordinateur choisi pour un projet réglé pour cuire sur un serveur : il peut encore y cuire, il faut l'y retirer avant.
+/** @param {string} server @param {string} project */
+export const MAY_STILL_COOK = (server, project) => `${server} may still cook ${project}: it must be removed there before ${THIS_COMPUTER} cooks it.`;
 // Le projet éteint : la phrase de la bande, celle de la tête du rail, en tête de ligne.
 /** @param {string} said */
 export const OFF = (said) => `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
@@ -212,6 +218,7 @@ export function sentenceOfTop(top) {
   if (top.etat === "cuit") return COOKED_BY(top.stations);
   if (top.etat === "deplacement") return IN_DISPLACEMENT(top.de, top.vers, top.attend, top.depuis);
   if (top.etat === "eteint") return OFF(top.dit);
+  if (top.etat === "hors-ligne" && top.illisible) return SET_TO_COOK_ON(top.station);
   if (top.etat === "hors-ligne") return OUTSIDE_LINE(top.station, top.dit);
   if (top.etat === "redemarre") return IN_RESTART(top.station, top.dit);
   return top.fire === undefined ? NOBODY : `${NOBODY} · ${FIRE_QUEUED(top.fire)}`;
