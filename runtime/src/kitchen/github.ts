@@ -15,7 +15,7 @@ export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) 
     child.stdin?.end(input ?? "");
   });
 
-const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+export const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 export const ACCEPTED = "accepted";
 export const branchOf = (issue: number) => `cook/${issue}-github`;
 export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];

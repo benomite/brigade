@@ -15,7 +15,8 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
   // Read at each launch: a prompt changed on the base branch acts at the next agent.
   const role = (name: string, values: Record<string, string | number> = {}) => fill(readFileSync(join(options.dir, `${name}.md`), "utf8"), values);
   return {
-    cook: (input: { issue: number; base: string; worktree: string; ticket: string }) => [role("cook", input), "# Ton ticket", input.ticket].join("\n\n"),
+    // A ticket sent back gets the report of its open pull request, and how to make its own one complete report (#4920).
+    cook: (input: { issue: number; base: string; worktree: string; ticket: string; pr: number; previous: string }) => [role("cook", input), "# Ton ticket", input.ticket, ...(input.previous === "" ? [] : [role("cook-again", input), input.previous])].join("\n\n"),
     pass: (input: { issue: number; base: string; pr: number; ticket: string; description: string }) =>
       [role("pass", input), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
     manager: (input: { tickets: string[] }) => [role("manager"), "# Les prochains tickets", ...input.tickets].join("\n\n"),
