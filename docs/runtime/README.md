@@ -158,9 +158,10 @@ there and the comment already posted are found again, never made twice. A nested
 
 **One epic at a time, plus one `prio:0` epic** (#5020). The kitchen takes new tickets from two epics at most: one
 ordinary epic and one `prio:0` epic (the epic's own `prio:<n>`). In each group, the place goes to an epic with an open
-child that can move (taken, in pass, or free to take): first one whose work is under way (a child taken, in pass, or with
-an open pull request), so an epic already started keeps its place until it is closed or parked; otherwise the first by
-priority, then by age. An epic whose open children all wait (parked, `human`, or for a ticket outside the epic), or that
+child that can move (taken, in pass, or free to take): first one with a child already closed (one of the tickets its
+split comment names is no longer open: it may be between two children, the last one merged and the next one only ready),
+then one whose work is under way (a child taken, in pass, or with an open pull request), so an epic already started keeps
+its place until it is closed or parked; otherwise the first by priority, then by age. An epic whose open children all wait (parked, `human`, or for a ticket outside the epic), or that
 has no open child left, holds no place and leaves it to the next one: the limit never stops the kitchen. A free child of
 another open epic is not taken, and the kitchen's log says once `#<n> is ready but waits for epic #<e>`, `<e>` being the
 epic that holds the place (or its own epic, parked, when none does). Children already cooked or in pass finish, a child

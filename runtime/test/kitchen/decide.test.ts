@@ -144,6 +144,11 @@ test("an epic already started keeps its place before a higher priority one, unti
   // A child under way through its open pull request keeps the place too.
   const sentBack = [issue(20, ["epic", "prio:3"], { split: true }), child(21, 20), child(22, 20)];
   assert.deepEqual(takes(decide([...next, ...sentBack], [pr(21)], context({ places: 4 }))), [21, 22]);
+  // Between two children (21 merged and closed, 22 only ready), it keeps its place before a higher-priority epic with a child in pass.
+  const between = [issue(20, ["epic", "prio:3"], { split: true, children: [21, 22] }), child(22, 20)];
+  const inPass = [issue(10, ["epic", "prio:1"], { split: true, children: [11, 12] }), child(11, 10, ["fire", "in-pass"]), child(12, 10)];
+  assert.deepEqual(takes(decide([...inPass, ...between], [pr(11)], context({ places: 4 }))), [22]);
+  assert.deepEqual(takes(decide([...next, ...between], [], context({ places: 4 }))), [22]);
   // Parked, the epic leaves its place; closed, it is no longer read.
   const parked = [issue(20, ["epic", "prio:3", "parked:chef"], { split: true }), child(21, 20, ["fire", "taken"]), child(22, 20)];
   assert.deepEqual(takes(decide([...next, ...parked], [], context({ places: 4, running }))), [11]);

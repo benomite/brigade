@@ -53,7 +53,7 @@ test("a `gh` that exits before reading its input is a failed call, not a crash o
   await assert.rejects(ghCli(gh, process.env)(["api", "graphql"], "x".repeat(4 * 1024 * 1024)), /gh api graphql: refused/);
 });
 
-test("readState tells a split epic and lists the epic branches; an epic branch maps to its issue (#4697)", async () => {
+test("readState tells a split epic and the children it names, and lists the epic branches; an epic branch maps to its issue (#4697, #5020)", async () => {
   const node = (number: number, labels: string[], comments: string[]) => ({ number, title: "t", body: "", authorAssociation: "OWNER", labels: { nodes: labels.map((name) => ({ name })) }, comments: { nodes: comments.map((body) => ({ body })) } });
   const answer = { data: { repository: {
     issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node(7, ["epic"], ["hello", "Split by the manager into #8."]), node(9, ["epic"], [])] },
@@ -62,6 +62,7 @@ test("readState tells a split epic and lists the epic branches; an epic branch m
   } } };
   const state = await readState(async () => JSON.stringify(answer), "o/r");
   assert.deepEqual(state.issues.map((one) => one.split), [true, undefined]);
+  assert.deepEqual(state.issues.map((one) => one.children), [[8], undefined]);
   assert.deepEqual(state.epicBranches, [7]);
   assert.equal(state.prs[0]?.issue, 7);
   assert.equal(issueOfBranch("epic/12"), "12");

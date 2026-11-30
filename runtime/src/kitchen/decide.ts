@@ -16,6 +16,8 @@ export type Issue = {
   epic?: number;
   // An epic the manager split (a `Split by the manager into` comment).
   split?: boolean;
+  // The tickets its split comment names: one no longer open is closed: the epic has started (#5020).
+  children?: number[];
   // Who opened it and how many comments it has: the kitchen closes only its own alert nobody answered (no-ci.ts).
   author?: string; comments?: number;
 };
