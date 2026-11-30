@@ -1,7 +1,10 @@
-// La passation d'une carte de TODO au second : « ask the second », sur la carte, écrit dans le second du projet un premier message tout prêt — le numéro de
-// l'issue, la question de la carte (ou « no question found on #N »), et ce que l'issue dit : son titre et son dernier message utile. C'est l'Entrée du chef qui
-// le fait partir (terminals.ts, `inscrire`). Le message tient sur une ligne : un retour à la ligne y serait une Entrée. L'issue est lue de GitHub par le poste
-// (card-github.ts, `discussionDeGitHub`) ; une issue illisible ne retient pas la passation : le message dit qu'elle n'a pas été lue, et pourquoi.
+// La passation d'une carte de TODO au second (ticket 3133, épique 3128) : « ask the second », sur la carte, écrit dans le
+// second du projet un premier message tout prêt — le numéro de l'issue, la question de la carte (ou « no question found
+// on #N »), et ce que l'issue dit : son titre et son dernier message utile. Le chef ne colle rien ; c'est son Entrée qui
+// le fait partir, comme pour tout ce que l'app écrit dans le second (terminals.ts, `inscrire`).
+// Le message tient sur une ligne : un retour à la ligne y serait une Entrée. L'issue est lue de GitHub par le poste
+// (card-github.ts, `discussionDeGitHub`) ; une issue illisible ne retient pas la passation : le message dit qu'elle n'a
+// pas été lue, et pourquoi, sans rien inventer à sa place.
 import type { Project } from "./config.ts";
 import type { Discussion } from "./discussion.ts";
 import type { Block, Word } from "./markdown.ts";
@@ -13,7 +16,6 @@ export const withoutQuestion = (ticket: number) => `no question found on #${tick
 
 const number = (ticket: unknown): ticket is number => typeof ticket === "number" && Number.isSafeInteger(ticket) && ticket >= 1;
 
-// Une ligne : tout blanc et tout caractère de contrôle devient une espace.
 const oneLine = (text: string) => text.replace(/[\s\x00-\x1f\x7f]+/g, " ").trim();
 
 function wordsInText(words: readonly Word[]): string {
@@ -30,7 +32,6 @@ function wordsInText(words: readonly Word[]): string {
     .join("");
 }
 
-// Le texte d'un message rendu (markdown.ts), sans sa mise en forme.
 export function blocksInText(blocks: readonly Block[]): string {
   return oneLine(
     blocks
@@ -61,7 +62,6 @@ function lastUseful(discussion: Exclude<Discussion, { sans: string }>, question:
 // Le premier message de la passation, sur une ligne, sans Entrée : `/brigade:ask <N>` — le second lit l'issue —, puis
 // la question de la carte, puis ce que l'issue dit.
 export function handover(ticket: number, card: string | null, discussion: Discussion): string {
-  // Une question vide n'en est pas une.
   const question = card === null || oneLine(card) === "" ? null : oneLine(card);
   const setOne = question === null ? `${withoutQuestion(ticket)}.` : `“${question}”`;
   const parties = [`/brigade:ask ${ticket} I am handing you the TODO card of #${ticket}. Its question: ${setOne}`];
@@ -79,7 +79,6 @@ export function handover(ticket: number, card: string | null, discussion: Discus
   return parties.join(" ");
 }
 
-// Ce que la note du second dit quand la passation y est écrite (terminals.ts, `inscrire`).
 export function noteOfTheHandover(inFrontOneDialog = false): string {
   return inFrontOneDialog
     ? "the card is handed over in the second, which is waiting for an answer to a dialogue: these characters are keystrokes there — look at the second before pressing Enter"

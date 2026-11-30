@@ -1,37 +1,36 @@
-// Où l'app trouve ce qu'elle lance hors d'elle : le runtime de la station de la machine, le `node` qui le joue, et le clone de son propre code.
+// Où l'app trouve ce qu'elle lance hors d'elle : le runtime de la station de la machine, le `node` qui le joue, et
+// le clone de son propre code.
 // Deux façons d'être lancée, et seulement deux :
 //
-// - **Depuis le dépôt** (`npm --prefix app start`) : le runtime est à côté de l'app dans son clone, et le `node` est celui qui a joué `npm start` —
+// - **Depuis le dépôt** (`npm --prefix app start`) : le runtime est à côté de l'app dans son clone, et le `node`
+// est celui qui a joué `npm start` —
 //   Electron n'en est pas un. L'app lit le retard de son clone, et se met à jour par lui (delay.ts, catch-up.ts).
-// - **Installée** (le .dmg, app/packaging/) : tout est dans le paquet — `Contents/Resources/` porte l'app (`app/`), le runtime (`runtime/`), le `node`
-//   qui le joue (`node/bin/brigade-node`). Ni clone, ni `node`, ni `npm` à chercher : rien ne s'y lit du retard, rien ne s'y met à jour par `git`.
+// - **Installée** (le .dmg, app/packaging/) : tout est dans le paquet — `Contents/Resources/` porte l'app
+// (`app/`), le runtime (`runtime/`), le `node`
+//   qui le joue (`node/bin/brigade-node`). Ni clone, ni `node`, ni `npm` à chercher : rien ne s'y lit du retard,
+// rien ne s'y met à jour par `git`.
 //
-// Ouverte depuis le Finder, une app ne reçoit que le PATH du système : `claude`, `gh` et le `git` d'Homebrew n'y sont pas, et la station n'y cuirait rien.
-// L'app installée prend donc le PATH du shell de connexion du chef, comme un terminal, et y ajoute le dossier de son `node`.
-//
-// Le fichier des projets et le répertoire de la station ne dépendent pas de cette façon : ce sont ceux de `~/.config/brigade/` (config.ts).
+// Ouverte depuis le Finder, une app ne reçoit que le PATH du système : `claude`, `gh` et le `git` d'Homebrew n'y
+// sont pas, et la station n'y cuirait rien.
+// L'app installée prend donc le PATH du shell de connexion du chef, comme un terminal, et y ajoute le dossier de
+// son `node`.
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 
 export type Locations = {
-  // `installee` : l'app du .dmg, `depot` : celle du clone.
   facon: "depot" | "installee";
   // Le dossier du runtime : son point d'entrée de station, la cuisine, y est sous `src/kitchen/main.ts`.
   runtime: string;
-  // Le `node` qui joue la station.
   node: string;
-  // Le dossier de l'app dans son clone, dont le retard se lit ; aucun pour l'app installée.
   clone: string | undefined;
 };
 
 export type OptionsLocations = {
   // `process.resourcesPath` d'Electron : le `Contents/Resources` du paquet qui joue l'app.
   ressources: string;
-  // Le dossier des sources de l'app (`app/src`), là où tourne son process principal.
   src: string;
   env: Record<string, string | undefined>;
-  // Le vrai chemin d'un dossier, liens résolus.
   reel?: (path: string) => string;
 };
 
@@ -68,7 +67,6 @@ export function locationsOf(options: OptionsLocations): Locations {
   return {
     facon: "depot",
     runtime: join(options.src, "..", "..", "runtime"),
-    // Le `node` de `npm start` : Electron n'en est pas un.
     node: env.BRIGADE_NODE_BIN || env.npm_node_execpath || "node",
     clone: join(options.src, ".."),
   };
@@ -86,7 +84,6 @@ export type OptionsPath = {
   env: Record<string, string | undefined>;
   maison: string;
   plateforme: string;
-  // Le PATH du shell de connexion du chef, ou rien s'il ne s'est pas lu.
   duShell(): string | undefined;
 };
 

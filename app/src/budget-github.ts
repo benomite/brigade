@@ -1,16 +1,19 @@
-// Le budget GitHub de l'app : elle lit GitHub avec le jeton du `gh` du chef — 5 000 demandes par heure, que le `gh` du chef dépense aussi. Six projets ouverts
-// toute la journée, l'app seule doit rester loin dessous (au plus 1 000 demandes comptées par heure). Trois freins, posés sur la lecture du rail (main.ts) :
-//   - les lectures conditionnelles : l'ETag gardé repart en `If-None-Match`, et un 304 ne coûte rien (board/rail-github.ts, `lectureConditionnelle`) ;
+// Le budget GitHub de l'app (#3007, épique #2994) : l'app lit GitHub avec le jeton du `gh` du chef — 5 000 demandes
+// par heure, que le `gh` du chef dépense aussi. Six projets ouverts toute la journée, l'app seule doit rester loin
+// dessous (au plus 1 000 demandes comptées par heure). Trois freins, posés sur la lecture du rail (main.ts) :
+//   - les lectures conditionnelles : l'ETag gardé repart en `If-None-Match`, et un 304 ne coûte rien
+//     (board/rail-github.ts, `lectureConditionnelle`) ;
 //   - les veilles lancées ensemble ne font qu'une lecture par projet (board/rail.ts, `fraicheurMs`, plafonnée à 55 s : vue/served/freshness.ts) ;
-//   - la pause, ici : quand ce que GitHub dit rester du budget (`x-ratelimit-remaining`) passe sous 20 % de son total, ou qu'il refuse une demande pour
-//     dépassement, plus aucune lecture ne part, pour aucun projet, jusqu'à l'heure où le budget se remplit (`x-ratelimit-reset`, ou `retry-after`).
-//     Chaque projet garde alors son dernier rail lu.
-// Le compteur dit ce que l'app a demandé dans la dernière heure : toutes les demandes parties, et celles que GitHub compte (tout sauf un 304).
+//   - la pause, ici : quand ce que GitHub dit rester du budget (`x-ratelimit-remaining`) passe sous 20 % de son total,
+//     ou qu'il refuse une demande pour dépassement, plus aucune lecture ne part, pour aucun projet, jusqu'à l'heure où
+//     il dit que le budget se remplit (`x-ratelimit-reset`, ou `retry-after`). Chaque projet garde alors son dernier
+//     rail lu.
+// Le compteur dit ce que l'app a demandé dans la dernière heure : toutes les demandes parties, et celles que GitHub
+// compte (tout sauf un 304).
 import { spendersOfToken, type SpendersOfToken } from "./spenders-of-token.ts";
 import type { CallGitHub, AnswerGitHub } from "./board/client.ts";
 import type { ReadOfBoardOfRepository, BoardRead, BoardNotRead, PauseOfReads } from "./board/read.ts";
 
-// Sous cette part du budget, les lectures s'arrêtent : le reste est au chef.
 export const THRESHOLD_OF_BUDGET = 0.2;
 // La pause quand GitHub ne dit pas quand reprendre — ni `retry-after`, ni `x-ratelimit-reset` à venir : une minute,
 // ce que GitHub demande d'attendre au moins après un refus ; la réponse suivante redit où en est le budget.
@@ -19,7 +22,6 @@ export const PAUSE_WITHOUT_HOUR_MS = 60_000;
 export const PART_OF_THE_APP_MINIMAL = 0.25;
 const HOUR_MS = 3_600_000;
 
-// Une demande que la pause retient : elle ne part pas.
 export class ReadsInPause extends Error {
   readonly jusqua: number;
   constructor(until: number) {
@@ -46,11 +48,8 @@ export function holdTheBudgetGitHub(options: { maintenant?: () => number; seuil?
   const threshold = options.seuil ?? THRESHOLD_OF_BUDGET;
   let resumption = 0;
   let why = "";
-  // Ce que GitHub dit dépensé sur le budget quand la pause en cours a été posée ; absent s'il ne le dit pas.
   let spending: number | null = null;
-  // Le reste et le total que GitHub disait quand la pause a été posée (#4620) ; absents s'il ne les dit pas.
   let remaining: { restant: number; total: number } | null = null;
-  // L'instant de chaque demande partie dans la dernière heure, et de chacune que GitHub a comptée.
   const parties: number[] = [];
   const counted: number[] = [];
   const purge = (instants: number[], a: number) => {
@@ -92,26 +91,21 @@ export function holdTheBudgetGitHub(options: { maintenant?: () => number; seuil?
         return answer;
       };
     },
-    // L'heure où les lectures reprennent ; nulle quand elles ne sont pas en pause.
     enPauseJusqua(): number | null {
       return now() < resumption ? resumption : null;
     },
-    // Les demandes de la dernière heure : parties, et comptées par GitHub (tout sauf un 304).
     demandesDeLaDerniereHeure(): { parties: number; comptees: number } {
       const a = now();
       purge(parties, a);
       purge(counted, a);
       return { parties: parties.length, comptees: counted.length };
     },
-    // Ce que GitHub dit dépensé quand la pause a été posée ; nul hors pause, ou s'il ne le dit pas.
     depenseDuCompte(): number | null {
       return now() < resumption ? spending : null;
     },
-    // Ce que GitHub dit rester du budget, et son total, quand la pause a été posée ; nul hors pause, ou s'il ne le dit pas.
     resteDuCompte(): { restant: number; total: number } | null {
       return now() < resumption ? remaining : null;
     },
-    // La raison de la pause en cours, en une phrase ; vide hors pause.
     raison(): string {
       return now() < resumption ? why : "";
     },

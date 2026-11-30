@@ -1,8 +1,10 @@
-// La copie locale d'un projet, quand le chef l'ouvre depuis « Add a project » : l'app reprend une copie qui existe — le dossier qu'elle connaît déjà, puis celui
-// qu'elle gère pour ce projet —, ou clone le dépôt dans ce dossier, par le `gh` de l'ordinateur, en HTTPS, à côté de sa place puis renommé : un clone interrompu
-// ne laisse rien là où l'ouverture suivante chercherait une copie. Le dossier géré : `<racine>/<nom du projet>`, la racine étant `BRIGADE_PROJECTS_DIR`, à défaut
-// `~/Brigade`. Chaque étape est dite (`progres`) ; un échec est un état, jamais une exception. Et ce que `claude auth status` dit de la session Claude Code de
-// cet ordinateur, avant que la cuisine démarre.
+// La copie locale d'un projet, quand le chef l'ouvre depuis « Add a project » (#1429) : l'app reprend une copie qui existe
+// — le dossier qu'elle connaît déjà, puis celui qu'elle gère pour ce projet —, ou clone le dépôt dans ce dossier, par le
+// `gh` de l'ordinateur, en HTTPS, à côté de sa place puis renommé : un clone interrompu ne laisse rien là où l'ouverture
+// suivante chercherait une copie. Le dossier géré : `<racine>/<nom du projet>`, la racine étant `BRIGADE_PROJECTS_DIR`, à
+// défaut `~/Brigade`. Chaque étape est dite (`progres`) ; un échec est un état, jamais une exception.
+//
+// Et ce que `claude auth status` dit de la session Claude Code de cet ordinateur (#4057), avant que la cuisine démarre.
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -12,7 +14,6 @@ import type { LocalCopy, Progress } from "./first-launch.ts";
 
 type Failed = Extract<LocalCopy, { state: "failed" }>;
 type CauseOfFailure = Failed["cause"];
-// Ce que `claude auth status` dit de la session de cet ordinateur.
 export type Session = "connectee" | "absente" | "introuvable" | "inconnue";
 
 export type OptionsOfCopy = { repository: string; project?: string; folder?: string; progres?: (step: Progress) => void; gh: string; git: string; env: NodeJS.ProcessEnv; delaiMs?: number };
@@ -45,7 +46,6 @@ const originOf = (repository: string, address: string) => {
 const originOfFolder = (git: string, folder: string, env: NodeJS.ProcessEnv) =>
   new Promise<string | null>((render) => void execFile(git, ["-C", folder, "remote", "get-url", "origin"], { env, timeout: 60_000, encoding: "utf8" }, (error, output) => render(error === null ? String(output).trim() : null)));
 
-// Ce que tient ce dossier : rien, une copie du dépôt, ou autre chose — et quoi.
 async function holds(git: string, folder: string, repository: string, env: NodeJS.ProcessEnv): Promise<"nothing" | "copy" | string> {
   if (!existsSync(folder)) return "nothing";
   if (!statSync(folder).isDirectory()) return "a file";
@@ -78,7 +78,6 @@ function cloneBeside(gh: string, repository: string, beside: string, env: NodeJS
   });
 }
 
-// Ouvre la copie locale du projet : la reprend, ou la clone.
 export async function openTheLocalCopy(options: OptionsOfCopy): Promise<LocalCopy> {
   const { repository, gh, git } = options;
   const project = options.project ?? repository.split("/")[1] ?? repository;

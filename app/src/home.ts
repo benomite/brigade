@@ -1,13 +1,25 @@
-// L'accueil : la vue d'ensemble de brigade — une ligne par projet, une par station, et en bas une ligne de santé, Max et GitHub. On n'y agit pas :
-// un clic sur une ligne ouvre sa page, où tout se décide. Chaque ligne dit ce qui s'y passe en quelques mots de l'app, avec sa pastille — jamais une
+// L'accueil : la vue d'ensemble de brigade — une ligne par projet, une par station, et en bas une ligne de santé, Max et GitHub. On n'y
+// agit
+// pas :
+// un clic sur une ligne ouvre sa page, où tout se décide. Chaque ligne dit ce qui s'y passe en quelques mots de l'app, avec sa pastille
+// —
+// jamais une
 // commande, jamais le texte d'une erreur : ce qu'elle tait se lit au survol, dans les mots de l'app aussi.
 //
-// Un projet : rouge quand il est bloqué — base rouge, cuisine arrêtée ou retenue, runtime éteint, box injoignable ; jaune quand une décision attend le chef ;
-// vert sinon ; gris tant que rien n'en est lu. Sa phrase dit, dans cet ordre, ce qui bloque, ce qui attend le chef — combien, depuis quand —, puis ce qui cuit ;
-// et, quand la fiabilité de ses cooks a dérivé, d'un mot : « drifting ». Une station : son état (« online », « offline for 12 min »), ses cooks, et les
+// Un projet : rouge quand il est bloqué — base rouge, cuisine arrêtée ou retenue, runtime éteint, box injoignable ; jaune quand une
+// décision
+// attend le chef ;
+// vert sinon ; gris tant que rien n'en est lu. Sa phrase dit, dans cet ordre, ce qui bloque, ce qui attend le chef — combien, depuis
+// quand
+// —, puis ce qui cuit ;
+// et, quand la fiabilité de ses cooks a dérivé, d'un mot : « drifting ». Une station : son état (« online », « offline for 12 min
+// »), ses
+// cooks, et les
 // projets qu'elle porte ; sa machine et sa version ne se lisent qu'au survol.
 //
-// Ce module ne lance rien : il dit, d'après ce que les veilles ont déjà lu — `faits` de chaque projet, son `status` quand il est lu, les stations et leurs
+// Ce module ne lance rien : il dit, d'après ce que les veilles ont déjà lu — `faits` de chaque projet, son `status` quand il est lu,
+// les
+// stations et leurs
 // projets sur GitHub. Un état qui n'a pas été lu n'est jamais dit sain.
 import type { Shown } from "./awaiting.ts";
 import type { Reading } from "./box.ts";
@@ -17,7 +29,6 @@ import { COMMAND as FACTS, understand, isOutsideLine, type Facts } from "./facts
 // Les tons des pastilles de la peau (vue.css) : vert, jaune — l'orange de la maquette —, rouge, gris ; bleu, le calme d'une
 // pause.
 export type Your = "vert" | "jaune" | "rouge" | "gris" | "bleu";
-// Une ligne de l'accueil : ce qu'elle dit, sa pastille, et ce qui se lit au survol.
 // `attend` : combien de décisions attendent le chef, absent quand aucune (la pastille « N awaiting you » de l'accueil, #2912).
 export type LineOfProject = { nom: string; ton: Your; dit: string; survol: string; attend?: number };
 export type Home = { projets: LineOfProject[] };
@@ -26,7 +37,6 @@ export type ProjectOfTheHome = { nom: string };
 // Ce que la dernière lecture de `faits` a donné d'un projet : ses faits, une box qui n'a pas été
 // jointe, ou une box jointe qui n'a pas rendu ce que l'app lit.
 export type ReadFacts = { a: string } & ({ faits: Facts } | { injoignable: true } | { illisible: true });
-// Le dernier `status` lu d'un projet, son bloc `attend` mis à part.
 export type StatusRead = { texte: string; attend?: string };
 
 const s = (howMany: number) => (howMany > 1 ? "s" : "");
@@ -42,7 +52,6 @@ const since = (awaiting: string | undefined): string | undefined => {
   return duration === undefined ? undefined : inEnglish(duration.trim());
 };
 
-// Ce qui attend le chef : combien de décisions, depuis quand.
 function awaiting(facts: Facts, status: StatusRead | undefined): string[] {
   const howMany = facts.compteurs.attend;
   if (howMany === 0) return [];
@@ -50,7 +59,6 @@ function awaiting(facts: Facts, status: StatusRead | undefined): string[] {
   return [`${howMany} decision${s(howMany)} await${howMany === 1 ? "s" : ""} you${duration === undefined ? "" : `, for ${duration}`}`];
 }
 
-// Ce qui cuit : les tickets au travail, sinon ce qui est à la pass.
 function cooked(facts: Facts): string[] {
   if (facts.compteurs.auTravail > 0) return [`${facts.compteurs.auTravail} cooking`];
   return facts.compteurs.aLaPass > 0 ? [`${facts.compteurs.aLaPass} at the pass`] : [];
@@ -86,7 +94,6 @@ export function holdHome({ projets: projects }: OptionsHome) {
   let said: string | undefined;
 
   const seenOne = (): Home => ({ projets: projects().map((project) => lineOfProject(project, facts.get(project.nom), statuses.get(project.nom))) });
-  // L'accueil, s'il a changé depuis le dernier rendu.
   const change = (): Home | undefined => {
     const fresh = seenOne();
     const text = JSON.stringify(fresh);
@@ -97,9 +104,7 @@ export function holdHome({ projets: projects }: OptionsHome) {
 
   return {
     vu: seenOne,
-    // Le fichier des projets a changé : leurs lignes suivent.
     relire: change,
-    // Une lecture de `faits`.
     // Hors ligne (#1818), la ligne garde ce qui a été lu en dernier : sa station n'y est pour rien.
     faits(reading: Reading): Home | undefined {
       const { projet: project, a } = reading;
@@ -119,12 +124,10 @@ export function holdHome({ projets: projects }: OptionsHome) {
       else statuses.set(shownOne.projet, { texte: text, ...(shownOne.attend === undefined ? {} : { attend: shownOne.attend }) });
       return change();
     },
-    // La veille de `status` ne lit plus que ces projets : le `status` des autres n'est plus rafraîchi.
     veiller(readOnes: readonly string[]): Home | undefined {
       for (const project of statuses.keys()) if (!readOnes.includes(project)) statuses.delete(project);
       return change();
     },
-    // La barre est reposée : `faits` va être relu pour chacun.
     oublier(): Home | undefined {
       facts.clear();
       return change();

@@ -1,8 +1,13 @@
-// La question qui t'attend, posée telle quelle : sur la fiche d'un ticket de T'attend, l'app lit son issue et, si le manager y a posé une question, la montre
-// mot pour mot — ses choix (a / b / c) en boutons, un champ pour répondre en une phrase. Ce que le chef choisit ou écrit part sur l'issue, en commentaire, à
-// son nom. Ni LLM, ni reformulation. La demande au second (request.ts) reste à côté, pour les questions qui méritent une explication.
-// L'app lance le `gh` du poste — celui du chef, que le second utilise déjà (docs/app.md, « Le poste est une station ») : la réponse est signée par lui.
-// Rien ne part sans le clic du chef — ni réponse d'office, ni choix par défaut —, et rien ne part sur une question qui n'est plus celle qu'il a lue :
+// La question qui t'attend, posée telle quelle : sur la fiche d'un ticket de T'attend, l'app lit son issue et, si
+// le manager y a posé une question, la montre
+// mot pour mot — ses choix (a / b / c) en boutons, un champ pour répondre en une phrase. Ce que le chef choisit ou
+// écrit part sur l'issue, en commentaire, à
+// son nom. Ni LLM, ni reformulation. La demande au second (request.ts) reste à côté, pour les questions qui
+// méritent une explication.
+// L'app lance le `gh` du poste — celui du chef, que le second utilise déjà (docs/app.md, « Le poste est une station
+// ») : la réponse est signée par lui.
+// Rien ne part sans le clic du chef — ni réponse d'office, ni choix par défaut —, et rien ne part sur une question
+// qui n'est plus celle qu'il a lue :
 // l'issue est relue juste avant d'écrire.
 import { execFile, type ExecFileException } from "node:child_process";
 import { choiceOf, bodyOfChoice, type Choice } from "./choice-of-question.ts";
@@ -19,7 +24,6 @@ export const MARKER_QUESTION = "<!-- brigade:question -->";
 // question n'est prise que d'eux — le marqueur se recopie, pas le droit d'écrire sur le dépôt.
 const OF_TRUST = ["OWNER", "MEMBER", "COLLABORATOR"];
 
-// Le `gh` du poste, et le délai passé lequel il est arrêté.
 export type Settings = { gh: string; delaiMs: number };
 
 // Un commentaire de l'issue, tel que `gh` le rend : qui, quand, son adresse, son texte.
@@ -65,7 +69,6 @@ export function questionOf(comments: readonly Comment[]): Question | undefined {
   const text = withoutMarkers(setOne.corps);
   const after = comments.slice(rank + 1);
   const since = after.map(({ auteur: writer, a, url, corps: body }) => ({ auteur: writer, a, url, corps: withoutMarkers(body) }));
-  // Ce que le manager lit comme une réponse : un commentaire de confiance qui n'est pas de lui.
   const answeredOne = since[after.findIndex(({ association, corps: body }) => OF_TRUST.includes(association) && !body.includes(MARKER_MANAGER))];
   return {
     url: setOne.url,
@@ -79,7 +82,6 @@ export function questionOf(comments: readonly Comment[]): Question | undefined {
   };
 }
 
-// Ce que `gh` a rendu, brut.
 type Output = { erreur: ExecFileException | null; sortie: string; erreurs: string };
 // `gh` lancé une fois. Sans terminal, il ne demande rien : `GH_PROMPT_DISABLED`.
 export function launch(settings: Settings, args: string[], entry?: string): Promise<Output> {
@@ -87,13 +89,11 @@ export function launch(settings: Settings, args: string[], entry?: string): Prom
     const child = execFile(settings.gh, args, { windowsHide: true, timeout: settings.delaiMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } }, (error, output, errors) =>
       resolve({ erreur: error, sortie: output, erreurs: errors }),
     );
-    // Un `gh` absent ferme son entrée avant qu'on y écrive : l'erreur est celle de son lancement.
     child.stdin?.on("error", () => {});
     child.stdin?.end(entry ?? "");
   });
 }
 
-// Ce qu'un `gh` en échec a dit, et la ligne lancée.
 export function failure(settings: Settings, args: string[], { erreur: error, sortie: output, erreurs: errors }: Output & { erreur: ExecFileException }): string {
   const launches = `$ ${settings.gh} ${args.join(" ")}`;
   if (error.code === "ENOENT") return `${launches} — \`${settings.gh}\` is not on this computer: the app reads and answers the issue with your own \`gh\``;
@@ -102,7 +102,6 @@ export function failure(settings: Settings, args: string[], { erreur: error, sor
   return `${launches}${said === "" ? "" : `\n${said}`}\n→ ${suite}`;
 }
 
-// Les commentaires de l'issue, tels que `gh` les rend — ou en quoi sa sortie n'en a pas la forme.
 function commentsOf(output: string): Comment[] | string {
   let readOne: unknown;
   try {
@@ -122,7 +121,6 @@ function commentsOf(output: string): Comment[] | string {
   return taken;
 }
 
-// L'issue à cette adresse, lue par `gh` : la question du manager qu'elle porte, s'il y en a une.
 export async function readQuestion(settings: Settings, address: string, now = () => new Date()): Promise<Read> {
   const args = ["issue", "view", address, "--json", "comments"];
   const rendered = await launch(settings, args);
@@ -135,7 +133,6 @@ export async function readQuestion(settings: Settings, address: string, now = ()
   return question === undefined ? { a, aucune: true } : { a, question };
 }
 
-// Ce que le chef répond, lu tel que la vue l'envoie — ou pourquoi rien ne part.
 function answerOf(answer: unknown): Answer | { refus: string } {
   const { question, choix: choice, texte: text, vu: seenOne } = (answer ?? {}) as Record<string, unknown>;
   if (typeof question !== "string" || question === "") return { refus: "nothing was posted: the view did not say which question it answers" };
@@ -161,7 +158,6 @@ export async function reply(settings: Settings, address: string, sent: unknown):
   const readEntry = await readQuestion(settings, address);
   if ("sans" in readEntry) return { poste: false, refus: `nothing was posted: the issue was not read again before writing — ${readEntry.sans}`, lue: readEntry };
   if (!("question" in readEntry) || readEntry.question.url !== answer.question) return { poste: false, refus: "nothing was posted: the question on the issue is no longer the one you read — here it is as it stands", lue: readEntry };
-  // Répondue ailleurs pendant que le chef lisait — sur GitHub, par le second — : il le lit avant que rien ne parte.
   const newOnes = newOf(readEntry.question, answer.vu);
   const answeredOne = readEntry.question.repondue;
   if (answeredOne !== undefined && newOnes.includes(answeredOne)) return { poste: false, refus: `nothing was posted: ${answeredOne.auteur} answered the question on the issue since you read it — here is what was written; post yours only if it adds something`, lue: readEntry };

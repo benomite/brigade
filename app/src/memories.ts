@@ -1,7 +1,11 @@
-// Ce que l'app se rappelle des shells persistants ouverts (persistence.ts), d'une ouverture à l'autre : pour chaque projet, chaque shell — son rang, sa session,
-// sa machine — et le dernier rang donné. C'est ce qui les fait revenir, rattachés à leur session, quand l'app rouvre. Un shell fermé pour de bon en sort ; fermer
-// l'app n'en retire rien. Un fichier à côté du fichier des projets, que l'app est seule à écrire. Ce qui ne s'y lit pas — un fichier abîmé, une entrée d'une autre
-// forme — est oublié plutôt que de bloquer l'app : au pire, un shell ne revient pas, et sa session reste sur sa machine.
+// Ce que l'app se rappelle des shells persistants ouverts (persistence.ts), d'une ouverture à l'autre : pour
+// chaque projet, chaque shell — son rang, sa session,
+// sa machine — et le dernier rang donné. C'est ce qui les fait revenir, rattachés à leur session, quand l'app
+// rouvre. Un shell fermé pour de bon en sort ; fermer
+// l'app n'en retire rien. Un fichier à côté du fichier des projets, que l'app est seule à écrire. Ce qui ne s'y
+// lit pas — un fichier abîmé, une entrée d'une autre
+// forme — est oublié plutôt que de bloquer l'app : au pire, un shell ne revient pas, et sa session reste sur sa
+// machine.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { NAME_OF_SESSION, type Target } from "./persistence.ts";

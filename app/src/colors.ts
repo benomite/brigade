@@ -1,19 +1,22 @@
-// Les couleurs d'un projet : celle de son onglet, dans la barre, et celle de son accent, dans son espace — pour qu'un projet se reconnaisse d'un coup d'œil.
-// Tirées pour lui quand il entre dans le fichier des projets, écrites dans ce fichier, et réglables depuis l'app. Elles ne touchent jamais aux couleurs
-// d'état de la peau (vert, jaune, rouge, bleu, gris) : une alerte se lit pareil dans tous les projets. La palette s'en tient loin, et une couleur libre qui
+// Les couleurs d'un projet : celle de son onglet, dans la barre, et celle de son accent, dans son espace — pour
+// qu'un projet se reconnaisse d'un coup d'œil.
+// Tirées pour lui quand il entre dans le fichier des projets, écrites dans ce fichier, et réglables depuis
+// l'app. Elles ne touchent jamais aux couleurs
+// d'état de la peau (vert, jaune, rouge, bleu, gris) : une alerte se lit pareil dans tous les projets. La
+// palette s'en tient loin, et une couleur libre qui
 // s'en approche se le voit dire.
 //
-// La palette vit ici, et non dans vue/tokens.css : une couleur de projet est une donnée du fichier des projets, que le chef peut écrire à la main (`#rrggbb`).
+// La palette vit ici, et non dans vue/tokens.css : une couleur de projet est une donnée du fichier des projets,
+// que le chef peut écrire à la main (`#rrggbb`).
 //
-// Ce qui se ressemble se mesure : l'écart ΔE CIEDE2000 entre deux couleurs telles qu'affichées sur le fond de l'app (`--fond`). Elles sont opaques :
+// Ce qui se ressemble se mesure : l'écart ΔE CIEDE2000 entre deux couleurs telles qu'affichées sur le fond de
+// l'app (`--fond`). Elles sont opaques :
 // l'écart se prend sur leur valeur.
 
 export const ROLES = ["onglet", "accent"] as const;
 export type Role = (typeof ROLES)[number];
-// Ce que le fichier dit d'un projet : chacune peut manquer — elle est alors tirée (config.ts).
 export type Colors = { [R in Role]?: string };
 
-// Les couleurs d'état de la peau, telles que vue/tokens.css les écrit, et le nom qu'un avertissement leur donne.
 export const STATES: readonly { nom: string; valeur: string }[] = [
   { nom: "green", valeur: "#6cc28a" },
   { nom: "yellow", valeur: "#e9c46a" },
@@ -50,7 +53,6 @@ export const PALETTE: readonly { nom: string; valeur: string }[] = [
   { nom: "olive", valeur: "#8f8f3c" },
 ];
 
-// Un projet a ses deux couleurs : aucune n'est à tirer.
 export const whole = (colors: Colors | undefined): boolean => ROLES.every((role) => colors?.[role] !== undefined);
 
 // Une couleur s'écrit `#rrggbb` : c'est la forme que l'app écrit, et la seule qu'elle lise.
@@ -76,7 +78,6 @@ export function lab(color: string): [number, number, number] {
 }
 
 const DEGREE = Math.PI / 180;
-// La formule elle-même, sur deux couleurs CIELAB, avec kL = kC = kH = 1.
 export function gapLab([l1, a1, b1]: readonly number[], [l2, a2, b2]: readonly number[]): number {
   const [L1 = 0, A1 = 0, B1 = 0, L2 = 0, A2 = 0, B2 = 0] = [l1, a1, b1, l2, a2, b2];
   const seventh = (c: number) => Math.sqrt(c ** 7 / (c ** 7 + 25 ** 7));
@@ -111,7 +112,6 @@ export function draw(taken: readonly (string | undefined)[], chance: () => numbe
   return (free[Math.min(free.length - 1, Math.floor(chance() * free.length))] ?? PALETTE[0]!).valeur;
 }
 
-// Ce que le fichier dit des couleurs d'un projet — ou pourquoi il ne se lit pas.
 export function colorsRead(readOne: unknown): Colors | string | undefined {
   if (readOne === undefined) return undefined;
   if (typeof readOne !== "object" || readOne === null || Array.isArray(readOne)) return `“couleurs” must be an object — { "onglet": "#rrggbb", "accent": "#rrggbb" }`;

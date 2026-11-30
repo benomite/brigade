@@ -1,8 +1,11 @@
-// Le registre des terminaux : un second par projet, et les shells ouverts à côté. Il vit dans le process principal — aucune vue ne tient un pty :
+// Le registre des terminaux : un second par projet, et les shells ouverts à côté. Il vit dans le process principal — aucune vue ne
+// tient un pty :
 // changer d'espace, ou d'onglet, ne peut rien interrompre.
 //
-// Un shell ouvert par « + shell » est persistant (persistence.ts) : il vit dans une session, sur la machine choisie (machines.ts), et l'app s'en souvient
-// (memories.ts). Fermer l'app ne fait que s'en détacher ; seule sa fermeture par le chef détruit la session. Le shell qu'un geste ouvre pour y écrire sa
+// Un shell ouvert par « + shell » est persistant (persistence.ts) : il vit dans une session, sur la machine choisie (machines.ts),
+// et l'app s'en souvient
+// (memories.ts). Fermer l'app ne fait que s'en détacher ; seule sa fermeture par le chef détruit la session. Le shell qu'un geste
+// ouvre pour y écrire sa
 // commande, lui, finit avec l'app — comme, sous Windows, celui de « + shell » : il n'y a pas de session où le tenir.
 import { accountOf, textBanner } from "./banner.ts";
 import type { Project } from "./config.ts";
@@ -36,15 +39,14 @@ export type Launch = {
   env?: Record<string, string>;
 };
 
-// Un outil qui manque au second : son nom, pourquoi il en a besoin, la phrase qui dit comment l'obtenir sur ce poste, et la page qui l'explique.
+// Un outil qui manque au second : son nom, pourquoi il en a besoin, la phrase qui dit comment l'obtenir sur ce poste, et la page
+// qui l'explique.
 export type ToolMissing = { tool: string; reason: string; install: string; link: string };
-// Un outil tel que le plan du second l'a vu : là, ou ce qui manque.
 type ToolSeen = { tool: string; present: true } | ({ present: false } & ToolMissing);
 // Le plan du second, tel que main.ts le donne : ce qui lance `claude`, ou pourquoi il ne part pas.
 type PlanOfSecond =
   | { state: "ready"; launch: { command: string; args: string[]; verbatim: boolean; env: Record<string, string> }; missing: readonly string[]; reason?: string; tools: readonly ToolSeen[] }
   | { state: "cannot-start"; reason: string; tools?: readonly ToolSeen[] };
-// Ce que le plan du second dit de lui, en une phrase, et chaque outil qui manque (#1435).
 export type SaysOfSecond = { reason: string; tools: ToolMissing[] };
 
 // Ce que la vue montre d'un terminal. `note` est ce que l'app en dit — c'est là
@@ -75,7 +77,6 @@ export type Terminal = {
   scrollsSession?: true;
 };
 
-// Un terminal tel qu'une vue rechargée le retrouve (#3159) : ce qu'elle en montre, et ce qu'il a écrit — la fin seulement.
 export type Open = { terminal: Terminal; ecrit: string };
 
 // Ce que l'app garde de ce qu'un terminal a écrit, pour une vue qui se recharge : le dernier million de caractères. Au
@@ -84,7 +85,6 @@ export const HELD = 1_000_000;
 
 export type Terminals = ReturnType<typeof openTerminals>;
 
-// Les outils que le plan dit absents, avec ce qui les obtient — rien d'autre de ce qu'il a vu.
 const missing = (tools: readonly ToolSeen[]): ToolMissing[] =>
   tools.flatMap((seenOne) => (seenOne.present ? [] : [{ tool: seenOne.tool, reason: seenOne.reason, install: seenOne.install, link: seenOne.link }]));
 
@@ -94,7 +94,6 @@ const missing = (tools: readonly ToolSeen[]): ToolMissing[] =>
 // `ici` : le bandeau d'un shell persistant tel qu'il est quand sa machine répond.
 type Held = Terminal & {
   dossier: string;
-  // Le projet tel que la file se lit : son nom, et son dépôt GitHub quand le fichier des projets le donne.
   cible: { nom: string; depot?: string; base?: string };
   colonnes: number;
   lignes: number;
@@ -103,7 +102,6 @@ type Held = Terminal & {
   saisie?: Input;
   persistant?: { rang: number; session: Session };
   ici?: string;
-  // Ce qu'il a écrit depuis son ouverture, relancements compris — comme le terminal de la vue, qui le garde aussi.
   ecrit: string;
   // Le défilement de la session d'un shell persistant : ce qui part vers elle, dans l'ordre — un défilement, puis ce
   // que le chef tape —, les lignes qui attendent le prochain, et si son historique a pu être remonté depuis la dernière frappe.
@@ -112,7 +110,8 @@ type Held = Terminal & {
   inHistory?: boolean;
 };
 
-// Ce qui ne s'écrit jamais dans un terminal à la place du chef : un retour à la ligne enverrait la commande, et tout autre caractère de contrôle y est une touche.
+// Ce qui ne s'écrit jamais dans un terminal à la place du chef : un retour à la ligne enverrait la commande, et tout autre
+// caractère de contrôle y est une touche.
 // Qui prépare une commande (actions.ts) la refuse par la même règle.
 export const CONTROL = /[\x00-\x1f\x7f]/;
 export const WITHOUT_WRITE = "nothing is written: the command carries a control character, and a line break would have sent it — check “nom” of this project in the projects file";
@@ -150,12 +149,9 @@ export function openTerminals(options: {
   // Pose les instructions de la session qui prépare un dépôt (setup/setup.ts) et rend leur chemin. Par défaut, dans un
   // dossier temporaire, avec le runtime à côté de l'app et le `node` du PATH.
   preparation?(): string;
-  // Le compte de ce poste, pour le bandeau d'un shell. Par défaut : celui de la session ouverte.
   compte?(target: Target): string;
   detruire?(session: Session): Promise<{ detruite: true } | { erreur: string }>;
-  // Fait défiler la session d'un shell persistant (persistence.ts, `scroll`) : > 0 remonte, < 0 redescend, 0 en sort.
   scroll?(session: Session, lines: number): Promise<void>;
-  // Le plan du second, tel que main.ts le donne : ce qui lance `claude` sur ce poste, ou pourquoi il ne part pas. Sans lui, `claude` est lancé par son nom.
   planDuSecond?(folder: string, args: readonly string[]): PlanOfSecond;
 }) {
   const heldOnes = new Map<number, Held>();
@@ -201,7 +197,8 @@ export function openTerminals(options: {
     return held;
   }
 
-  // Le second ne part pas : sa note dit pourquoi, et la vue montre à la place du terminal chaque outil qui manque. Une touche — ou « try again » — refait le plan.
+  // Le second ne part pas : sa note dit pourquoi, et la vue montre à la place du terminal chaque outil qui manque. Une touche — ou
+  // « try again » — refait le plan.
   function prevent(held: Held, reason: string, tools: readonly ToolSeen[] = []): void {
     held.pty = undefined;
     held.saisie = undefined;
@@ -217,12 +214,11 @@ export function openTerminals(options: {
     delete held.empeche;
     delete held.manque;
     delete held.aReprendre;
-    // Un second dit ses tours à l'app par ses crochets, dans un fichier qui repart vide avec lui —
-    // les réglages suivent ce qui est lancé.
     const turns = held.genre === "second" ? options.tours?.(held.id) : undefined;
     const all =
       typeof args === "function" ? args(turns === undefined ? {} : hooksOfTurns(turns.chemin)) : turns === undefined ? args : [...args, "--settings", settingsFile(turns.chemin)];
-    // Le second part comme le runtime le dit : le `claude` que le PATH donne, et sous Windows ce qui le lance — ou il ne part pas, et dit pourquoi.
+    // Le second part comme le runtime le dit : le `claude` que le PATH donne, et sous Windows ce qui le lance — ou il ne part pas,
+    // et dit pourquoi.
     let launching: Pick<Launch, "commande" | "args" | "verbatim" | "env"> = { commande: command, args: all };
     if (held.genre === "second" && options.planDuSecond !== undefined) {
       const plan = options.planDuSecond(held.dossier, all);
@@ -237,7 +233,6 @@ export function openTerminals(options: {
     try {
       held.pty = open(held, launching, input, launches, onEnd);
     } catch (error) {
-      // Un lancement refusé — un programme introuvable, un pty qui ne s'ouvre pas — se dit : jamais un onglet muet.
       const why = String(error instanceof Error ? error.message : error).replace(/[.\s]+$/, "");
       if (held.genre === "second") return prevent(held, `The second cannot start: launching ${launching.commande} failed (${why}).`);
       held.pty = undefined;
@@ -264,7 +259,6 @@ export function openTerminals(options: {
         // Et pour un pty que l'app a remplacé : la fin de l'ancien ne dit rien du nouveau.
         if (closes || heldOnes.get(held.id) !== held || held.lances !== launches) return;
         held.pty = undefined;
-        // Une commande que l'app y avait écrite ne partira plus.
         input?.renoncer();
         onEnd(code);
         options.surEtat(shows(held));
@@ -281,7 +275,8 @@ export function openTerminals(options: {
   const TITLE_OTHER = "Claude";
   const preparation = options.preparation ?? setTheSetupInTemporary;
 
-  // Le second reprend le fil de ce dossier si `claude` en a un, avec le rôle. Ce fil est la dernière conversation du dossier, pas forcément celle d'un second :
+  // Le second reprend le fil de ce dossier si `claude` en a un, avec le rôle. Ce fil est la dernière conversation du dossier, pas
+  // forcément celle d'un second :
   // la note le dit. Quand `claude --continue` sort en erreur, une session neuve part, une seule fois, avec le rôle.
   // La file du projet, lue à chaque début de session et après chaque compaction (second/file.ts, déclaré par
   // second/hook-of-the-file.ts).
@@ -310,8 +305,10 @@ export function openTerminals(options: {
     });
   }
 
-  // Un bouton écrit sa commande dans le second du projet, et rien qui l'envoie : c'est le chef qui fait Entrée. L'app ne lit pas le terminal — elle ne sait
-  // pas s'il était en train de taper, ni ce que `claude` affiche : devant un dialogue ou en mode vim, ce qui est écrit est pris pour des touches.
+  // Un bouton écrit sa commande dans le second du projet, et rien qui l'envoie : c'est le chef qui fait Entrée. L'app ne lit pas
+  // le terminal — elle ne sait
+  // pas s'il était en train de taper, ni ce que `claude` affiche : devant un dialogue ou en mode vim, ce qui est écrit est pris
+  // pour des touches.
   // La note ne promet donc pas que rien n'est parti. Un second qui ne tourne pas est lancé d'abord, et rien n'y est écrit.
   // `dit` : ce que la note rend de ce qui est écrit, quand ce n'est pas une commande
   // (request.ts), selon que le second était devant un dialogue.
@@ -342,9 +339,12 @@ export function openTerminals(options: {
     return shows(second);
   }
 
-  // Un geste direct : sa commande part vraiment — écrite dans le second, puis envoyée par l'app — et sa sortie se lit dans son fil. Elle ne part que d'un
-  // second dit libre (input.ts) : occupé, devant un dialogue, saisie entamée ou état inconnu, rien n'est écrit, et le refus dit pourquoi (écrite dans un
-  // second occupé, elle serait mise en file et partirait seule, plus tard). L'Entrée n'est faite que sur preuve : `claude` s'est montré en mode shell.
+  // Un geste direct : sa commande part vraiment — écrite dans le second, puis envoyée par l'app — et sa sortie se lit dans son
+  // fil. Elle ne part que d'un
+  // second dit libre (input.ts) : occupé, devant un dialogue, saisie entamée ou état inconnu, rien n'est écrit, et le refus dit
+  // pourquoi (écrite dans un
+  // second occupé, elle serait mise en file et partirait seule, plus tard). L'Entrée n'est faite que sur preuve : `claude` s'est
+  // montré en mode shell.
   // Sans preuve, la commande reste écrite, et la note dit que rien n'est parti.
   function send(project: Project, command: string): Promise<Terminal | { refus: string }> {
     if (CONTROL.test(command)) return Promise.resolve({ refus: WITHOUT_WRITE });
@@ -363,7 +363,6 @@ export function openTerminals(options: {
       const guard = setTimeout(input.renoncer, options.delaiPreuveMs ?? 5_000);
       input.ecrit((proof) => {
         clearTimeout(guard);
-        // Le second arrêté entre-temps a sa propre note, et plus de saisie.
         if (second.pty !== pty) {
           second.nonParti = true;
           return render(shows(second));
@@ -382,7 +381,6 @@ export function openTerminals(options: {
     });
   }
 
-  // Un shell de ce poste, sans session : il finit avec l'app, ou quand le chef y tape `exit`.
   function shellHere(project: Project, note: string): Held {
     const rank = rankNew(project.nom);
     const held = hold(project, "shell", `shell ${rank}`);
@@ -455,7 +453,6 @@ export function openTerminals(options: {
     held.pty?.tuer();
   }
 
-  // Les shells dont l'app se souvient pour ce projet, rattachés à leur session, dans l'ordre de leurs rangs.
   function comeBack(project: Project): void {
     const remembered = [...(reminder()[project.nom]?.shells ?? [])].sort((a, b) => a.rang - b.rang);
     for (const { rang: rank, session, cible: target } of remembered) if (persistentHere) attach(project, { rang: rank, session: { nom: session, cible: target } }, "persistent shell, reattached");
@@ -472,8 +469,10 @@ export function openTerminals(options: {
       return of(project.nom).map(shows);
     },
 
-    // Tous les terminaux ouverts, de tous les projets, pour une vue qui se recharge : chacun y retrouve son onglet et ce qu'il avait écrit. Rien n'est lancé : un second
-    // qui tourne est rattaché tel quel, et ce qu'il écrit ensuite arrive par `surSortie`. Un second qui ne tourne plus a une note et de quoi le reprendre ; un second
+    // Tous les terminaux ouverts, de tous les projets, pour une vue qui se recharge : chacun y retrouve son onglet et ce qu'il
+    // avait écrit. Rien n'est lancé : un second
+    // qui tourne est rattaché tel quel, et ce qu'il écrit ensuite arrive par `surSortie`. Un second qui ne tourne plus a une note
+    // et de quoi le reprendre ; un second
     // qui ne part pas (`empeche`) garde la sienne, et son « try again ».
     ouverts(): Open[] {
       return [...heldOnes.values()].map((held) => {
@@ -486,8 +485,6 @@ export function openTerminals(options: {
       });
     },
 
-    // Les pages que les seconds ont nommées pour obtenir un outil qui manque (#1435) : seules celles-là s'ouvrent
-    // depuis leur colonne.
     pagesDesOutils(): Set<string> {
       return new Set([...heldOnes.values()].flatMap(({ empeche: prevents, manque: lack }) => [...(prevents?.tools ?? []), ...(lack?.tools ?? [])].map(({ link }) => link)));
     },
@@ -506,7 +503,8 @@ export function openTerminals(options: {
       return shows(attach(project, { rang: rank, session }, "persistent shell"));
     },
 
-    // Le chef ferme un shell : il quitte l'espace tout de suite, l'app l'oublie, et sa session est détruite. Rend la raison, quand elle n'a pas pu l'être : elle reste
+    // Le chef ferme un shell : il quitte l'espace tout de suite, l'app l'oublie, et sa session est détruite. Rend la raison, quand
+    // elle n'a pas pu l'être : elle reste
     // alors sur sa machine. Le second ne se ferme pas ainsi.
     async fermerShell(id: number): Promise<{ ferme: true } | { refus: string }> {
       const held = heldOnes.get(id);
@@ -536,8 +534,10 @@ export function openTerminals(options: {
       return shows(held);
     },
 
-    // La session qui prépare le dépôt, dans l'onglet du second : une conversation neuve, avec les instructions de la préparation dans son prompt système.
-    // Un second qui tourne déjà n'est pas remplacé : la demande d'une ligne qui nomme ces instructions y est écrite, comme par un bouton.
+    // La session qui prépare le dépôt, dans l'onglet du second : une conversation neuve, avec les instructions de la préparation
+    // dans son prompt système.
+    // Un second qui tourne déjà n'est pas remplacé : la demande d'une ligne qui nomme ces instructions y est écrite, comme par un
+    // bouton.
     setup(project: Project): Terminal {
       const second = secondOf(project);
       let instructions: string;
@@ -612,7 +612,6 @@ export function openTerminals(options: {
       held.pty?.redimensionner(columns, lines);
     },
 
-    // Le projet a quitté la liste : ses terminaux sont arrêtés. Rend leurs numéros.
     quitter(project: string): number[] {
       return of(project).map((held) => {
         heldOnes.delete(held.id);
