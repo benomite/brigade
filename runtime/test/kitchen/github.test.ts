@@ -53,7 +53,7 @@ test("a `gh` that exits before reading its input is a failed call, not a crash o
   await assert.rejects(ghCli(gh, process.env)(["api", "graphql"], "x".repeat(4 * 1024 * 1024)), /gh api graphql: refused/);
 });
 
-test("readState tells a split epic and lists the epic branches; an epic branch maps to its issue (#4697)", async () => {
+test("readState tells a split epic and the children it names, and lists the epic branches; an epic branch maps to its issue (#4697, #5020)", async () => {
   const node = (number: number, labels: string[], comments: string[]) => ({ number, title: "t", body: "", authorAssociation: "OWNER", labels: { nodes: labels.map((name) => ({ name })) }, comments: { nodes: comments.map((body) => ({ body })) } });
   const answer = { data: { repository: {
     issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node(7, ["epic"], ["hello", "Split by the manager into #8."]), node(9, ["epic"], [])] },
@@ -62,6 +62,7 @@ test("readState tells a split epic and lists the epic branches; an epic branch m
   } } };
   const state = await readState(async () => JSON.stringify(answer), "o/r");
   assert.deepEqual(state.issues.map((one) => one.split), [true, undefined]);
+  assert.deepEqual(state.issues.map((one) => one.children), [[8], undefined]);
   assert.deepEqual(state.epicBranches, [7]);
   assert.equal(state.prs[0]?.issue, 7);
   assert.equal(issueOfBranch("epic/12"), "12");
@@ -122,4 +123,18 @@ test("every text the kitchen posts has its Brigade markers made inert, but for t
   calls.length = 0;
   await act.merge(100, "1234abcd");
   assert.deepEqual(calls[0]?.args, ["pr", "merge", "100", "-R", "o/r", "--merge", "--delete-branch", "--match-head-commit", "1234abcd"]);
+});
+
+test("readState reads who the kitchen is, each issue's author and comment count, and each PR's head, in its one query (#4981)", async () => {
+  const answer = { data: { viewer: { login: "kitchen" }, repository: {
+    issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ number: 4980, title: "t", body: "", author: { login: "kitchen" }, authorAssociation: "OWNER", labels: { nodes: [] }, comments: { totalCount: 0, nodes: [] } }] },
+    pullRequests: { nodes: [{ number: 4956, headRefName: "cook/4907-github", headRefOid: "abc123", mergeable: "MERGEABLE", commits: { nodes: [] } }] },
+    refs: { nodes: [] },
+  } } };
+  const calls: string[][] = [];
+  const state = await readState(async (args) => (calls.push(args), JSON.stringify(answer)), "o/r");
+  assert.equal(calls.length, 1);
+  assert.equal(state.viewer, "kitchen");
+  assert.deepEqual([state.issues[0]?.author, state.issues[0]?.comments], ["kitchen", 0]);
+  assert.deepEqual([state.prs[0]?.head, state.prs[0]?.checks], ["abc123", "none"]);
 });

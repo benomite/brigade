@@ -38,6 +38,12 @@ test("the manager's prompt asks for independent tickets and a reason for a chain
   assert.match(prompt, /chaîne/);
 });
 
+test("the manager's prompt keeps a bug one ticket, even with several criteria, and splits it only with a reason (#5020, 3)", () => {
+  const prompt = readFileSync(new URL("../../../agents/kitchen/manager.md", import.meta.url), "utf8");
+  assert.match(prompt, /Un bug reste un seul ticket\*\*, même avec plusieurs critères/);
+  assert.match(prompt, /que si un seul cook ne peut pas le corriger seul, et alors tu dis pourquoi/);
+});
+
 test("the manager's prompt has split tickets state the sourced numbers that shape the solution (#3517)", () => {
   const prompt = readFileSync(new URL("../../../agents/kitchen/manager.md", import.meta.url), "utf8");
   assert.match(prompt, /Les chiffres qui font la solution/);
@@ -46,6 +52,13 @@ test("the manager's prompt has split tickets state the sourced numbers that shap
   assert.match(prompt, /solution la plus simple/);
   assert.match(prompt, /n'a pas cette ligne/);
   assert.match(prompt, /jamais une raison de parquer/);
+});
+
+test("the manager's prompt says what a split child becomes: children of its epic, on its branch, never an epic of its own (#4967, 4)", () => {
+  const prompt = readFileSync(new URL("../../../agents/kitchen/manager.md", import.meta.url), "utf8");
+  assert.match(prompt, /\*\*Découper l'enfant d'une épique\*\* : un ticket qui porte déjà `Epic: #N` dans son corps ne devient jamais une épique, et n'a pas de branche à lui/);
+  assert.match(prompt, /Ses tickets deviennent des enfants de #N, cuits et fusionnés sur `epic\/N`/);
+  assert.match(prompt, /dépend de tous ses remplaçants ; puis la cuisine le ferme, remplacé/);
 });
 
 test("an epic whose children are all closed is closed; one with an open child stays (#4672)", async () => {

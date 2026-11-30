@@ -10,7 +10,7 @@ import { PALETTE } from "../src/colors.ts";
 import { holdFacts, type Drawable } from "../src/facts.ts";
 import { HEADINGS } from "../src/tabs.ts";
 import { EFFORTS, MODELS } from "../src/projects/projects.ts";
-import { NO_STATION } from "../src/vue/cooks/without-station.js";
+import { NOBODY as NO_STATION } from "../src/vue/stations-tab/state.js";
 import { holdReadsOfBoard } from "../src/board/rail.ts";
 import { keptReadsInFile } from "../src/board/kept-reads.ts";
 import { holdTheBudgetGitHub, readingUnderBudget } from "../src/budget-github.ts";

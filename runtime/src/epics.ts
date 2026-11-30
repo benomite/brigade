@@ -84,8 +84,9 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
         continue;
       }
       await git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
-      const raw = JSON.parse(await gh(["issue", "list", "-R", repo, "--state", "all", "--limit", "100", "--search", `"Epic: #${epic.number}" in:body`, "--json", "number,title,body"])) as Array<{ number: number; title: string; body: string }>;
-      const children = raw.filter((one) => new RegExp(`^Epic: #${epic.number}\\b`, "m").test(one.body)).map((one) => `- #${one.number} — ${one.title}`);
+      const raw = JSON.parse(await gh(["issue", "list", "-R", repo, "--state", "all", "--limit", "100", "--search", `"Epic: #${epic.number}" in:body`, "--json", "number,title,body,stateReason"])) as Array<{ number: number; title: string; body: string; stateReason?: string }>;
+      // A ticket closed as not planned (one replaced by its split, #4967) is no work of the epic.
+      const children = raw.filter((one) => new RegExp(`^Epic: #${epic.number}\\b`, "m").test(one.body) && one.stateReason !== "NOT_PLANNED").map((one) => `- #${one.number} — ${one.title}`);
       const body = (await gh(["api", `repos/${repo}/issues/${epic.number}`]).then((out) => (JSON.parse(out) as { body: string | null }).body ?? ""));
       await act.openEpicPr(epic.number, base, epic.title, [`Closes #${epic.number}`, doneWhen(body), children.length > 0 ? `## Children\n\n${children.join("\n")}` : ""].filter((part) => part !== "").join("\n\n"));
       await act.labels(epic.number, ["in-pass"]);
