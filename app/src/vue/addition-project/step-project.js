@@ -1,8 +1,8 @@
 // @ts-check
 // L'étape « projet » du parcours d'ajout : le chef choisit le dépôt à ajouter parmi ceux de son compte et de ses
 // organisations — `gh api /user/repos` les rend tous —, filtrés par un champ de recherche, ou colle une URL GitHub ou
-// `owner/repo` : n'importe quel dépôt, y compris public.
-// Tout est lu par le process principal : ce module reçoit `resoudre` et `ajouter`, et une fabrique d'éléments (bricks.js) sans toucher `document`.
+// `owner/repo` : n'importe quel dépôt, y compris public. Tout est lu par le process principal : ce module reçoit
+// `resoudre` et `ajouter`, et une fabrique d'éléments (bricks.js) sans toucher `document`.
 
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */

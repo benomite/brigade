@@ -1,5 +1,6 @@
-/* La ligne d'erreur : une ligne, dite en mots, à l'encre rouge claire ; son détail est dans le survol. Ce qui la fait dire pareil partout
-   (encre, corps, mise en ligne) est `!important` : la règle d'un écran, plus précise, ne la change pas. */
+/* La ligne d'erreur : une ligne, dite en mots, à l'encre rouge claire ; son détail est dans le survol. Ce qui la fait
+   dire pareil partout (encre, corps, mise en ligne) est `!important` : la règle d'un écran, plus précise, ne la change
+   pas. */
 [data-ligne="erreur"] {
   display: flex !important;
   flex-wrap: nowrap !important;
@@ -33,8 +34,8 @@
   border: 1.5px solid var(--rouge);
   border-radius: var(--rayon-pastille);
 }
-/* Sur le papier clair d'un bon, l'encre rouge claire ne se lit pas : la ligne y prend le rouge plein, sans le trait de coupe
-   ni le retrait des paragraphes du bon. */
+/* Sur le papier clair d'un bon, l'encre rouge claire ne se lit pas : la ligne y prend le rouge plein, sans le trait de
+   coupe ni le retrait des paragraphes du bon. */
 .bon [data-ligne="erreur"] {
   padding-top: 0;
   color: var(--rouge) !important;

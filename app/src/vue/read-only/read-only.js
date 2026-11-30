@@ -1,7 +1,7 @@
 // @ts-check
-// La ligne d'un projet en lecture seule : le compte GitHub de cet ordinateur ne peut pas écrire dans son dépôt. Elle se pose en tête
-// du projet et dit en mots simples pourquoi aucun geste n'y est offert ; deux liens : obtenir l'écriture, ou forker le dépôt.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément.
+// La ligne d'un projet en lecture seule : le compte GitHub de cet ordinateur ne peut pas écrire dans son dépôt. Elle se
+// pose en tête du projet et dit en mots simples pourquoi aucun geste n'y est offert ; deux liens : obtenir l'écriture,
+// ou forker le dépôt. Ce module ne touche pas `document` : il reçoit de quoi créer un élément.
 
 import { button } from "../components/button/button.js";
 

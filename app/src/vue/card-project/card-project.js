@@ -1,14 +1,14 @@
 // @ts-check
 // La fiche du projet sous Settings : ce que le projet déclare — les huit articles de la table « The project sheet » de
-// docs/superpowers/specs/2026-11-24-simplified-process.md —, lu dans `.brigade/fiche-projet.json` de son dossier, changé ici par le chef.
-// Un article est un texte (une ligne) ou une liste de textes (une ligne chacun) : il garde sa forme d'une écriture à l'autre.
-// « Save » écrit le fichier entier, les clés que l'écran ne montre pas comprises ; un article requis laissé vide — the cook's work,
-// stages, served — est refusé en le nommant, et rien n'est écrit. Un projet sans fiche le dit en une ligne, sans rien créer (le runtime
-// écrit ses valeurs par défaut). Une fiche illisible, ou dont un article n'a pas la forme, le dit en une ligne, le détail au survol,
-// et n'offre aucun champ : rien ne l'écrase.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et de quoi lire et écrire un
-// fichier du projet, le chemin relatif à son dossier — `lire` rend `null`, ou rejette avec le code `ENOENT`, quand le
-// fichier n'y est pas.
+// docs/superpowers/specs/2026-11-24-simplified-process.md —, lu dans `.brigade/fiche-projet.json` de son dossier,
+// changé ici par le chef. Un article est un texte (une ligne) ou une liste de textes (une ligne chacun) : il garde sa
+// forme d'une écriture à l'autre. « Save » écrit le fichier entier, les clés que l'écran ne montre pas comprises ; un
+// article requis laissé vide — the cook's work, stages, served — est refusé en le nommant, et rien n'est écrit. Un
+// projet sans fiche le dit en une ligne, sans rien créer (le runtime écrit ses valeurs par défaut). Une fiche
+// illisible, ou dont un article n'a pas la forme, le dit en une ligne, le détail au survol, et n'offre aucun champ :
+// rien ne l'écrase. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et de quoi
+// lire et écrire un fichier du projet, le chemin relatif à son dossier — `lire` rend `null`, ou rejette avec le code
+// `ENOENT`, quand le fichier n'y est pas.
 
 import { hover } from "../bricks.js";
 import { button } from "../components/button/button.js";
@@ -100,7 +100,8 @@ function articlesEmpty(card) {
   return ARTICLES.filter(({ cle: key, requis: required }) => required && /** @type {string | string[]} */ (card[key]).length === 0);
 }
 
-// Un article : son nom et son aide au survol, puis son champ — une ligne pour un texte, une zone pour une liste, « one per line » dessous.
+// Un article : son nom et son aide au survol, puis son champ — une ligne pour un texte, une zone pour une liste, « one
+// per line » dessous.
 /** @param {Fabrique} doc @param {(typeof ARTICLES)[number]} article @param {unknown} value */
 function setOneArticle(doc, article, value) {
   const row = created(doc, "div");

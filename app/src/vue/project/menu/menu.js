@@ -1,6 +1,7 @@
 // @ts-check
-// Le menu de la page d'un projet : Rail · Stations · Agents · Know-how · Settings. Rail, Stations, Agents et Know-how sont les onglets que le projet retient ; Settings s'ouvre par-dessus, comme une page.
-// Ce module ne touche pas `document` : la vue pose les boutons.
+// Le menu de la page d'un projet : Rail · Stations · Agents · Know-how · Settings. Rail, Stations, Agents et Know-how
+// sont les onglets que le projet retient ; Settings s'ouvre par-dessus, comme une page. Ce module ne touche pas
+// `document` : la vue pose les boutons.
 
 export const RAIL = "rail";
 export const STATIONS = "stations";

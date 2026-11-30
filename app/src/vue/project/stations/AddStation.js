@@ -1,8 +1,10 @@
 // @ts-check
-// Donner le projet à une station depuis son onglet Stations, sans passer par l'accueil : le choix « Choose who cooks it » de l'onglet (stations-tab/).
-// Cet ordinateur y est le premier choix ; puis les stations appairées du compte à qui le projet n'est pas encore choisi. Cet ordinateur ajoute le projet à la liste de sa station (`servirUnProjet`) ;
-// une station appairée le reçoit dans sa sélection (`choisirLesProjets`, stations-of-account.js). « Add a station » l'ouvre aussi quand d'autres le cuisent déjà.
-// `tenirLAjoutDeStation` garde l'état du choix et ses gestes ; l'onglet le dessine (stations-tab/choice.js). Ce module ne touche pas `document`.
+// Donner le projet à une station depuis son onglet Stations, sans passer par l'accueil : le choix « Choose who cooks it
+// » de l'onglet (stations-tab/). Cet ordinateur y est le premier choix ; puis les stations appairées du compte à qui le
+// projet n'est pas encore choisi. Cet ordinateur ajoute le projet à la liste de sa station (`servirUnProjet`) ; une
+// station appairée le reçoit dans sa sélection (`choisirLesProjets`, stations-of-account.js). « Add a station » l'ouvre
+// aussi quand d'autres le cuisent déjà. `tenirLAjoutDeStation` garde l'état du choix et ses gestes ; l'onglet le
+// dessine (stations-tab/choice.js). Ce module ne touche pas `document`.
 
 
 /** @typedef {import("../../projects-served/projects-served.js").ReadOfProjectsServed} ReadOfProjectsServed */

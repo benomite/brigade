@@ -1,8 +1,9 @@
 // @ts-check
-// Les moteurs d'une station : ce sur quoi ses cooks tournent — l'abonnement Claude, par défaut, une clé d'API de Claude, ou Codex — et le
-// moteur de secours, sur lequel ils passent quand le premier est à son plafond. Le contrat est celui des réglages de la station, `engine`
-// et `fallbackEngine`, aux valeurs `claude-subscription`, `claude-api-key` et `codex`. Ce module lit l'état que le runtime publie
-// d'une station (`facts`, son champ `engine`) : le moteur choisi, celui sur lequel elle cuit, si c'est le secours, et jusqu'à quand. Il ne pose rien.
+// Les moteurs d'une station : ce sur quoi ses cooks tournent — l'abonnement Claude, par défaut, une clé d'API de
+// Claude, ou Codex — et le moteur de secours, sur lequel ils passent quand le premier est à son plafond. Le contrat est
+// celui des réglages de la station, `engine` et `fallbackEngine`, aux valeurs `claude-subscription`, `claude-api-key`
+// et `codex`. Ce module lit l'état que le runtime publie d'une station (`facts`, son champ `engine`) : le moteur
+// choisi, celui sur lequel elle cuit, si c'est le secours, et jusqu'à quand. Il ne pose rien.
 
 import { THIS_COMPUTER } from "../lexicon.js";
 
@@ -55,7 +56,8 @@ function hourSaid(iso) {
   return new Date(instant).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-// La phrase de la carte quand la station cuit sur son secours : sur quoi, pourquoi, et jusqu'à quand (sans date lisible, elle s'arrête au plafond).
+// La phrase de la carte quand la station cuit sur son secours : sur quoi, pourquoi, et jusqu'à quand (sans date
+// lisible, elle s'arrête au plafond).
 /** @param {Status} statut */
 export function sentenceOfFallback({ choisi: chosen, actif: active, jusqua: until }) {
   const when = hourSaid(until);

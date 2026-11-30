@@ -1,7 +1,8 @@
 // @ts-check
-// L'interrupteur de l'app : tout geste marche / arrêt passe par ici. Une glissière et son mot, verte à droite si allumé, grise à gauche si éteint, en pointillés quand rien ne l'a dit :
-// alors il ne bascule rien, ce n'est pas « éteint ». Un clic appelle `changer` avec l'état voulu. Peau : `switch.css`.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
+// L'interrupteur de l'app : tout geste marche / arrêt passe par ici. Une glissière et son mot, verte à droite si
+// allumé, grise à gauche si éteint, en pointillés quand rien ne l'a dit : alors il ne bascule rien, ce n'est pas «
+// éteint ». Un clic appelle `changer` avec l'état voulu. Peau : `switch.css`. Ce module ne touche pas `document` : il
+// reçoit de quoi créer un élément (un faux dans les tests).
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 

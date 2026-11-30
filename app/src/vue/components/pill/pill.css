@@ -83,7 +83,8 @@
   border-color: var(--texte);
 }
 
-/* La pilule : le mot d'état, arrondi, son marqueur à gauche — pour les six états d'un ticket (`data-pastille`) comme pour une station ou un projet (`pilule`). */
+/* La pilule : le mot d'état, arrondi, son marqueur à gauche — pour les six états d'un ticket (`data-pastille`) comme
+   pour une station ou un projet (`pilule`). */
 .pilule,
 [data-pastille] {
   display: inline-flex;

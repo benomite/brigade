@@ -1,7 +1,7 @@
 // @ts-check
-// Le bon de l'app : un ticket sur son papier, le même partout où un écran en montre un. Il pose le bon et sa tête : le numéro, puis son état dit par la pastille.
-// Ce qui s'y ajoute reste à l'écran qui le pose ; peau : `slip.css`.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
+// Le bon de l'app : un ticket sur son papier, le même partout où un écran en montre un. Il pose le bon et sa tête : le
+// numéro, puis son état dit par la pastille. Ce qui s'y ajoute reste à l'écran qui le pose ; peau : `slip.css`. Ce
+// module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
 
 import { pill } from "../pill/pill.js";
 

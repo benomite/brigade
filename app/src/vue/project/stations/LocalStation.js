@@ -1,10 +1,13 @@
 // @ts-check
-// La station locale : sur l'onglet Stations, dans « Details » de la carte de cet ordinateur (stations-tab/). Ce que la station de cet ordinateur a de plus que les autres : ses dossiers —
-// le clone du projet et les worktrees de ses cooks —, son bac à sable — les tickets ordinaires qu'elle y prend, et combien de cooks à la fois — et sa connexion à Claude.
-// Une autre station n'en montre que sa connexion à Claude, telle qu'elle la publie (`connexionALaStation`).
-// Chaque réglage est une rangée de components/setting. Un contrôle s'applique dès qu'il change (pas de « Save ») : tant que le changement est en route, sa rangée le dit
-// et les contrôles du bac à sable attendent ; refusé, le refus se lit sous elle, et le contrôle, relu, revient à la valeur en vigueur. Tous vivent sur cette machine : aucun n'ouvre de PR.
-// Le bac à sable se règle comme sous « this machine » dans Settings, la connexion se refait par le login de la panne de la station.
+// La station locale : sur l'onglet Stations, dans « Details » de la carte de cet ordinateur (stations-tab/). Ce que la
+// station de cet ordinateur a de plus que les autres : ses dossiers — le clone du projet et les worktrees de ses cooks
+// —, son bac à sable — les tickets ordinaires qu'elle y prend, et combien de cooks à la fois — et sa connexion à
+// Claude. Une autre station n'en montre que sa connexion à Claude, telle qu'elle la publie (`connexionALaStation`).
+// Chaque réglage est une rangée de components/setting. Un contrôle s'applique dès qu'il change (pas de « Save ») : tant
+// que le changement est en route, sa rangée le dit et les contrôles du bac à sable attendent ; refusé, le refus se lit
+// sous elle, et le contrôle, relu, revient à la valeur en vigueur. Tous vivent sur cette machine : aucun n'ouvre de PR.
+// Le bac à sable se règle comme sous « this machine » dans Settings, la connexion se refait par le login de la panne de
+// la station.
 //
 // Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js), l'état lu et les gestes.
 

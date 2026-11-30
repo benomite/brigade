@@ -1,5 +1,6 @@
-/* La rangée de réglage : la même ligne pour chaque réglage — son nom et la marque de son niveau, sa valeur, son contrôle. Dessous, sur toute la largeur :
-   la ligne d'un réglage gardé dans le dépôt, puis ce que le dernier changement a rendu. Sur un écran étroit, nom, valeur et contrôle passent l'un sous l'autre. */
+/* La rangée de réglage : la même ligne pour chaque réglage — son nom et la marque de son niveau, sa valeur, son
+   contrôle. Dessous, sur toute la largeur : la ligne d'un réglage gardé dans le dépôt, puis ce que le dernier
+   changement a rendu. Sur un écran étroit, nom, valeur et contrôle passent l'un sous l'autre. */
 .reglage {
   display: grid;
   grid-template-columns: minmax(120px, 220px) minmax(0, 260px) minmax(0, 1fr);
@@ -81,7 +82,8 @@
 .reglage.tete > .valeur {
   grid-column: 2 / -1;
 }
-/* Ce qui suit les trois colonnes (ligne du dépôt, résultat du changement, confirmation) prend la largeur après le nom. */
+/* Ce qui suit les trois colonnes (ligne du dépôt, résultat du changement, confirmation) prend la largeur après le nom.
+   */
 .reglage > :nth-child(n + 4) {
   grid-column: 2 / -1;
 }

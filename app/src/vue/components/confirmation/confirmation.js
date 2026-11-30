@@ -1,7 +1,8 @@
 // @ts-check
-// La confirmation de l'app : un geste qui engage se confirme en ligne, directement sous le bouton qui l'a demandé — jamais dans une fenêtre.
-// Ce que le geste fait, sa ligne de prix s'il coûte (une seule), les deux réponses. Boutons : components/button ; peau : `confirmation.css`.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
+// La confirmation de l'app : un geste qui engage se confirme en ligne, directement sous le bouton qui l'a demandé —
+// jamais dans une fenêtre. Ce que le geste fait, sa ligne de prix s'il coûte (une seule), les deux réponses. Boutons :
+// components/button ; peau : `confirmation.css`. Ce module ne touche pas `document` : il reçoit de quoi créer un
+// élément (un faux dans les tests).
 
 import { priceSays, hover } from "../../bricks.js";
 import { button } from "../button/button.js";

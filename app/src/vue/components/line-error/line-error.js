@@ -1,7 +1,8 @@
 // @ts-check
-// La ligne d'erreur de l'app : un échec se dit en une seule ligne (« historique indisponible »), jamais le détail, qui est au survol. Peau : `line-error.css`.
-// `ligne` : la phrase, ou un élément déjà posé. `classe` : le crochet que la vue et ses tests gardent (il ne porte aucune règle) ; `alerte` : lue d'office aux lecteurs d'écran.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
+// La ligne d'erreur de l'app : un échec se dit en une seule ligne (« historique indisponible »), jamais le détail, qui
+// est au survol. Peau : `line-error.css`. `ligne` : la phrase, ou un élément déjà posé. `classe` : le crochet que la
+// vue et ses tests gardent (il ne porte aucune règle) ; `alerte` : lue d'office aux lecteurs d'écran. Ce module ne
+// touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
 
 import { hover } from "../../bricks.js";
 

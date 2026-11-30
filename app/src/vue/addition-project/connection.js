@@ -1,7 +1,7 @@
 // @ts-check
-// La connexion de cet ordinateur à GitHub, d'un bouton : le code à taper sur la page ouverte, ou pourquoi elle n'a pas abouti.
-// Une phrase y garde ses mots entre accents graves en code, son détail au survol.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
+// La connexion de cet ordinateur à GitHub, d'un bouton : le code à taper sur la page ouverte, ou pourquoi elle n'a pas
+// abouti. Une phrase y garde ses mots entre accents graves en code, son détail au survol. Ce module ne touche pas
+// `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
 import { buttonAction, sentence } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";

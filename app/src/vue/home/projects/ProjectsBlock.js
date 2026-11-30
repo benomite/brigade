@@ -1,5 +1,6 @@
 // @ts-check
-// Le bloc des projets de l'accueil : son titre avec « Add a project » à sa droite, et dessous une ligne par projet, posée par `poserAccueil`.
+// Le bloc des projets de l'accueil : son titre avec « Add a project » à sa droite, et dessous une ligne par projet,
+// posée par `poserAccueil`.
 //
 // Il ne touche pas `document` : la vue lui donne une fabrique (bricks.js) et le contenu à poser.
 

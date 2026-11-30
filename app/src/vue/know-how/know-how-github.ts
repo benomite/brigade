@@ -1,7 +1,8 @@
-// The project know-how file, read and changed from Settings: `.brigade/know-how.md` of the project's repository, on its integration branch,
-// read on GitHub with the token of this computer's `gh`. Its entries are parsed by entries.ts. An entry edited or removed is never written in
-// place: the new file is proposed by a pull request towards the integration branch (`proposerLeFichier`, caps-duration.ts), which the pass
-// reviews like any other change. This module composes the requests; what carries them is given (`ClientDeLaPriorite`).
+// The project know-how file, read and changed from Settings: `.brigade/know-how.md` of the project's repository, on its
+// integration branch, read on GitHub with the token of this computer's `gh`. Its entries are parsed by entries.ts. An
+// entry edited or removed is never written in place: the new file is proposed by a pull request towards the integration
+// branch (`proposerLeFichier`, caps-duration.ts), which the pass reviews like any other change. This module composes
+// the requests; what carries them is given (`ClientDeLaPriorite`).
 import { editEntry, entryText, KNOW_HOW_DIR, KNOW_HOW_FILE, parseKnowHow, removeEntry, type KnowHowEntry } from "./entries.ts";
 import { refusalOf } from "../../board/client.ts";
 import { proposeTheFile, type PrOpen } from "../../caps-duration.ts";

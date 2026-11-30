@@ -1,6 +1,7 @@
 // @ts-check
-// Le temps que met un projet à servir son premier ticket, sur sa page : de son ajout à la station au premier ticket servi (`delai` du suivi).
-// Tant qu'aucun ticket n'est servi, le temps court — compté ici depuis l'ajout ; une fois servi, la durée est figée. Pas de délai publié, pas de ligne. Ne touche pas `document` (bricks.js).
+// Le temps que met un projet à servir son premier ticket, sur sa page : de son ajout à la station au premier ticket
+// servi (`delai` du suivi). Tant qu'aucun ticket n'est servi, le temps court — compté ici depuis l'ajout ; une fois
+// servi, la durée est figée. Pas de délai publié, pas de ligne. Ne touche pas `document` (bricks.js).
 
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */

@@ -1,7 +1,7 @@
 // @ts-check
-// La carte d'attente de l'app : le bon d'un ticket qui attend le chef, et la carte de réponse posée dessous — ce qui se passe, la question,
-// un bouton par choix, un champ pour répondre. Bâtie sur components/slip, pill et button ; peau : `card-wait.css`.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
+// La carte d'attente de l'app : le bon d'un ticket qui attend le chef, et la carte de réponse posée dessous — ce qui se
+// passe, la question, un bouton par choix, un champ pour répondre. Bâtie sur components/slip, pill et button ; peau :
+// `card-wait.css`. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
 
 import { slip } from "../slip/slip.js";
 import { pill } from "../pill/pill.js";

@@ -1,10 +1,10 @@
 // @ts-check
-// Ce qui attend le chef n'est pas une colonne : c'est une propriété d'un ticket. Une carte reste dans la colonne de son étape
-// (facts.ts, puis le plan de la cuisine), avec la peau noire et rouge de la carte d'attente, en tête ; les rouges viennent d'abord,
-// et N, leur nombre, est le compte de l'accueil et de l'onglet du projet. Le process principal range ce qui attend le chef dans une
-// liste à part, « Awaiting you » (facts.ts) : la vue n'en fait jamais une colonne. Ce qui attend sans être un ticket du rail — le dépôt
-// pas préparé, une réponse gardée — se pose sous les colonnes.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
+// Ce qui attend le chef n'est pas une colonne : c'est une propriété d'un ticket. Une carte reste dans la colonne de son
+// étape (facts.ts, puis le plan de la cuisine), avec la peau noire et rouge de la carte d'attente, en tête ; les rouges
+// viennent d'abord, et N, leur nombre, est le compte de l'accueil et de l'onglet du projet. Le process principal range
+// ce qui attend le chef dans une liste à part, « Awaiting you » (facts.ts) : la vue n'en fait jamais une colonne. Ce
+// qui attend sans être un ticket du rail — le dépôt pas préparé, une réponse gardée — se pose sous les colonnes. Ce
+// module ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
 
 /** @typedef {import("../../facts.ts").Card} Card */
 /** @typedef {import("../../facts.ts").Column} Column */

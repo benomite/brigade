@@ -1,10 +1,10 @@
 // @ts-check
-// La ligne d'une version plus haute, en tête de l'app sur un Mac, sous Windows et sur Android : « Brigade 1.4.0 is running
-// — 1.5.0 is out », puis où en est la mise à jour de l'app installée — `downloading 1.5.0, 40 %`, `1.5.0 is downloaded: it
-// installs at the next launch`, `installing 1.5.0 — the app relaunches itself…`, avec « Update now » tant qu'elle n'est pas
-// lancée —, ou, quand elle ne se fait pas d'elle-même (une release sans `latest-mac.yml`, une mise à jour en échec,
-// Android), le lien « Download » du paquet de ce poste — .dmg, .exe ou .apk —, jamais la page des releases. Elle reste
-// tant que l'app ne tourne pas sur la dernière version. Sans version plus haute, rien n'est posé.
+// La ligne d'une version plus haute, en tête de l'app sur un Mac, sous Windows et sur Android : « Brigade 1.4.0 is
+// running — 1.5.0 is out », puis où en est la mise à jour de l'app installée — `downloading 1.5.0, 40 %`, `1.5.0 is
+// downloaded: it installs at the next launch`, `installing 1.5.0 — the app relaunches itself…`, avec « Update now »
+// tant qu'elle n'est pas lancée —, ou, quand elle ne se fait pas d'elle-même (une release sans `latest-mac.yml`, une
+// mise à jour en échec, Android), le lien « Download » du paquet de ce poste — .dmg, .exe ou .apk —, jamais la page des
+// releases. Elle reste tant que l'app ne tourne pas sur la dernière version. Sans version plus haute, rien n'est posé.
 //
 // Ce que la ligne montre vient du process principal — l'avis (update/opinion.ts) et l'état de la mise à jour
 // (mise-a-jour/etat.ts) : la vue ne lit pas GitHub. Ce module ne touche pas `document` et n'ouvre rien : il reçoit de

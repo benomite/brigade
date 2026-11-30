@@ -1,5 +1,5 @@
-/* La confirmation : en ligne, directement sous le geste qui l'a demandée, bordée de jaune — ce qu'il fait, son prix, puis le « oui » recommandé et le « non » discret.
-   Rien n'en part sans un clic sur le « oui ». */
+/* La confirmation : en ligne, directement sous le geste qui l'a demandée, bordée de jaune — ce qu'il fait, son prix,
+   puis le « oui » recommandé et le « non » discret. Rien n'en part sans un clic sur le « oui ». */
 .confirmation {
   flex: 1 1 100%;
   grid-column: 1 / -1;

@@ -1,8 +1,9 @@
 // @ts-check
-// La pastille de l'app : l'état d'un ticket, dit de la même façon sur chaque écran. Six états, chacun sa forme et sa couleur, fixées
-// ici et dans `pill.css` : la couleur ne porte jamais seule l'information.
-// Le ton est celui de facts.ts (couleur de chaque colonne et mot d'état) : rien n'est déduit d'autre. Le marqueur seul (`marque`) sert aussi à un projet, une station.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
+// La pastille de l'app : l'état d'un ticket, dit de la même façon sur chaque écran. Six états, chacun sa forme et sa
+// couleur, fixées ici et dans `pill.css` : la couleur ne porte jamais seule l'information. Le ton est celui de facts.ts
+// (couleur de chaque colonne et mot d'état) : rien n'est déduit d'autre. Le marqueur seul (`marque`) sert aussi à un
+// projet, une station. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les
+// tests).
 
 /** @typedef {"queued" | "taken" | "pass" | "awaiting" | "waiting" | "served"} State */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */

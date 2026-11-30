@@ -1,5 +1,6 @@
-/* L'onglet Stations d'un projet : la ligne du haut, le choix de station, une carte par station qui sert le projet. Les jetons de l'app
-   seulement ; la pastille, la confirmation, la ligne vide et le pli « Details » sont ceux de leurs composants. */
+/* L'onglet Stations d'un projet : la ligne du haut, le choix de station, une carte par station qui sert le projet. Les
+   jetons de l'app seulement ; la pastille, la confirmation, la ligne vide et le pli « Details » sont ceux de leurs
+   composants. */
 #rail .onglet-des-stations {
   display: flex;
   flex-direction: column;

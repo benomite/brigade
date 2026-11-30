@@ -1,9 +1,11 @@
-/* Le bon de l'app : un ticket sur son papier, partout où un écran en montre un. Ses règles ne lisent que `.bon` et ses attributs (`data-hors`, `data-traine`). */
+/* Le bon de l'app : un ticket sur son papier, partout où un écran en montre un. Ses règles ne lisent que `.bon` et ses
+   attributs (`data-hors`, `data-traine`). */
 .bon[data-hors] {
   flex: 0 1 240px;
 }
-/* Un ticket, un bon : du papier sur le sombre. Sur le papier une couleur d'état ne se lit pas en lettres : elle est dans la pastille, le mot est à l'encre.
-   Dans T'attend, sous le trait de coupe : ce que le bloc `attend` dit du ticket, mot pour mot, dans ses blancs. */
+/* Un ticket, un bon : du papier sur le sombre. Sur le papier une couleur d'état ne se lit pas en lettres : elle est
+   dans la pastille, le mot est à l'encre. Dans T'attend, sous le trait de coupe : ce que le bloc `attend` dit du
+   ticket, mot pour mot, dans ses blancs. */
 .bon {
   display: flex;
   flex-direction: column;
@@ -60,7 +62,8 @@
   color: inherit;
   text-decoration: underline;
 }
-/* Une carte que plus aucun cook ne prendra : son bord et sa première ligne la distinguent de celles qui attendent leur tour. */
+/* Une carte que plus aucun cook ne prendra : son bord et sa première ligne la distinguent de celles qui attendent leur
+   tour. */
 .bon[data-refus] {
   border-inline-start: 3px solid var(--bon-alerte, currentColor);
 }
@@ -119,8 +122,8 @@
   line-height: 1.45;
   color: var(--bon-discret);
 }
-/* Sur une carte de Taken ou de Pass, depuis combien de temps elle y est, au bout de sa ligne d'état ; l'âge exact au survol.
-   Bien plus longtemps que d'ordinaire, l'âge passe au rouge et la carte porte un trait rouge à gauche. */
+/* Sur une carte de Taken ou de Pass, depuis combien de temps elle y est, au bout de sa ligne d'état ; l'âge exact au
+   survol. Bien plus longtemps que d'ordinaire, l'âge passe au rouge et la carte porte un trait rouge à gauche. */
 .bon .age {
   margin-left: auto;
   padding: 0 var(--pas-2);

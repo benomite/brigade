@@ -1,8 +1,9 @@
 // @ts-check
-// Ce qui bloque un projet, sur sa page : tous ses blocages, tels que sa principale les publie (`blocages` du suivi), une ligne chacun. Ce qui est bloqué en une phrase,
-// pourquoi dessous ; le geste, quand l'app sait le faire, en bouton ; sinon un lien qui nomme la page exacte. Ce qu'une commande a dit reste replié derrière « details ».
-// Ce module ne connaît aucun blocage : la vue lui donne les gestes qu'elle sait faire, par l'identifiant d'action que le runtime publie — sans geste connu, le blocage se montre sans bouton, et le dit.
-// Il ne touche pas `document` (bricks.js).
+// Ce qui bloque un projet, sur sa page : tous ses blocages, tels que sa principale les publie (`blocages` du suivi),
+// une ligne chacun. Ce qui est bloqué en une phrase, pourquoi dessous ; le geste, quand l'app sait le faire, en bouton
+// ; sinon un lien qui nomme la page exacte. Ce qu'une commande a dit reste replié derrière « details ». Ce module ne
+// connaît aucun blocage : la vue lui donne les gestes qu'elle sait faire, par l'identifiant d'action que le runtime
+// publie — sans geste connu, le blocage se montre sans bouton, et le dit. Il ne touche pas `document` (bricks.js).
 
 import { buttonAction, hover } from "../bricks.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";

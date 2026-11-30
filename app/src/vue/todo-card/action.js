@@ -1,7 +1,8 @@
 // @ts-check
-// Le geste d'une carte de TODO : quand la carte demande au chef un geste à faire lui-même (« Gesture for the chef: From a machine with GitHub
-// access, run: gh issue create … »), il se lit en entier — à la ligne, jamais coupé — et un bouton « copy » met la commande exacte dans le
-// presse-papiers. Sans geste, ni ce bloc ni ce bouton. Ce module ne touche pas `document` : il reçoit de quoi créer un élément et de quoi copier.
+// Le geste d'une carte de TODO : quand la carte demande au chef un geste à faire lui-même (« Gesture for the chef: From
+// a machine with GitHub access, run: gh issue create … »), il se lit en entier — à la ligne, jamais coupé — et un
+// bouton « copy » met la commande exacte dans le presse-papiers. Sans geste, ni ce bloc ni ce bouton. Ce module ne
+// touche pas `document` : il reçoit de quoi créer un élément et de quoi copier.
 
 import { button } from "../components/button/button.js";
 

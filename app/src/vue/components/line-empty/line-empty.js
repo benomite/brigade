@@ -1,7 +1,8 @@
 // @ts-check
-// La ligne vide de l'app : quand il n'y a rien à montrer, l'écran le dit en une seule ligne discrète ; peau dans `line-empty.css`.
-// `classe` : le crochet que la vue et ses tests gardent pour retrouver la ligne (il ne porte aucune règle) ; `balise` : `li` ou `dd` selon la place ; `detail` : au survol.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
+// La ligne vide de l'app : quand il n'y a rien à montrer, l'écran le dit en une seule ligne discrète ; peau dans
+// `line-empty.css`. `classe` : le crochet que la vue et ses tests gardent pour retrouver la ligne (il ne porte aucune
+// règle) ; `balise` : `li` ou `dd` selon la place ; `detail` : au survol. Ce module ne touche pas `document` : il
+// reçoit de quoi créer un élément (un faux dans les tests).
 
 import { hover } from "../../bricks.js";
 

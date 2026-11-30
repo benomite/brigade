@@ -30,7 +30,8 @@ export const STATES = {
   // La pause de quota GitHub du compte (pause-quota/, ticket 3482) : rien n'y est en panne, il reprend seul.
   paused: { dit: "paused", ton: "bleu" },
   idle: { dit: "idle", ton: "gris" },
-  // La cuisine retenue par son disjoncteur : sa cause (home.ts, `causes`) devient l'état, en place de « stuck » si le rail est bloqué.
+  // La cuisine retenue par son disjoncteur : sa cause (home.ts, `causes`) devient l'état, en place de « stuck » si le
+  // rail est bloqué.
   breaker: { dit: "held: breaker open", ton: "rouge" },
 };
 const BREAKER_OPEN = /^breaker open$/;

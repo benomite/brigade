@@ -1,15 +1,17 @@
 // @ts-check
 // Les projets que la station de cet ordinateur sert, sous cette machine — un bloc que Settings ne montre plus : il
 // attend, caché, avec ce qui était sous « This machine ». La station n'en a qu'une liste, sa configuration ; l'écran la
-// lit par le process principal, sans la changer : un projet s'ajoute ou se retire de cette liste sur son onglet Stations.
+// lit par le process principal, sans la changer : un projet s'ajoute ou se retire de cette liste sur son onglet
+// Stations.
 //
 // Une ligne d'en-tête dit ce que sert cet ordinateur — et, à l'installation, qu'il n'en sert aucun : la liste est vide,
-// et la station ne prend aucun ticket. Puis une ligne par projet de l'app : son nom, son dépôt, `served` ou
-// `not served` — chaque ligne est la rangée de réglage de l'app (components/setting, ticket 2920), sans contrôle. Un
-// projet dont l'app ne connaît pas le dépôt le dit au survol. Un dépôt de la liste qu'aucun projet de l'app ne porte
-// garde sa ligne, `served` : le chef voit tout ce qui cuit ici.
+// et la station ne prend aucun ticket. Puis une ligne par projet de l'app : son nom, son dépôt, `served` ou `not
+// served` — chaque ligne est la rangée de réglage de l'app (components/setting, ticket 2920), sans contrôle. Un projet
+// dont l'app ne connaît pas le dépôt le dit au survol. Un dépôt de la liste qu'aucun projet de l'app ne porte garde sa
+// ligne, `served` : le chef voit tout ce qui cuit ici.
 //
-// Ni `tenirLesProjetsServis` ni `poserLesProjetsServis` ne touche `document` : la vue leur donne une fabrique (bricks.js).
+// Ni `tenirLesProjetsServis` ni `poserLesProjetsServis` ne touche `document` : la vue leur donne une fabrique
+// (bricks.js).
 
 import { hover } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";

@@ -1,5 +1,6 @@
 // @ts-check
-// L'avis « pas préparé pour Brigade » sous les colonnes, à côté du TODO — pas un ticket : le même avis et le même bouton que sur la page du projet (page-project/repository-not-prepare.js).
+// L'avis « pas préparé pour Brigade » sous les colonnes, à côté du TODO — pas un ticket : le même avis et le même
+// bouton que sur la page du projet (page-project/repository-not-prepare.js).
 
 import { setOpinionOfRepository } from "../page-project/repository-not-prepare.js";
 

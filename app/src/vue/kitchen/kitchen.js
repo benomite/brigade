@@ -49,8 +49,9 @@ export function lineParked(doc, parked) {
 const READ_ONLY = "read-only: nothing is decided from here";
 
 /**
- * Les boutons d'une carte du TODO, ceux de sa carte : un par choix d'une question — le recommandé plein d'accent —, tant que sa réponse n'est pas partie d'ici.
- * Aucun sur une carte qui ne se tranche qu'en mots : un clic sur son entrée ouvre sa carte et son champ.
+ * Les boutons d'une carte du TODO, ceux de sa carte : un par choix d'une question — le recommandé plein d'accent —,
+ * tant que sa réponse n'est pas partie d'ici. Aucun sur une carte qui ne se tranche qu'en mots : un clic sur son entrée
+ * ouvre sa carte et son champ.
  * @param {Card} card @param {ActionsOfTodo} actions @returns {ActionOfTodo[]}
  */
 export function actionsOfTodo(card, actions) {
@@ -64,11 +65,13 @@ export function actionsOfTodo(card, actions) {
 }
 
 /**
- * Le TODO du chef, en une ligne au-dessus des colonnes : « 2 wait for you ». Un clic montre une entrée par ticket parked pour lui
- * (parked/) : numéro et titre (un clic ouvre sa carte), ce qui lui est demandé, qui, jusqu'à quand, ses boutons. Rien quand rien ne l'attend.
- * `deplie` garde d'un rendu à l'autre qu'il est ouvert ; sans `gestes` (lecture seule), pas de bouton. `answered` et `later` gardent les entrées
- * répondues d'ici (repliées sur la réponse) et celles remises à plus tard : une carte partie du TODO les quitte, une réponse refusée rend ses boutons.
- * @param {Fabrique} doc @param {{ cartes: readonly Card[], ouvrir: (card: Card) => void, gestes?: ActionsOfTodo, deplie: { ouvert: boolean }, answered?: Map<number, string>, later?: Set<number> }} todo
+ * Le TODO du chef, en une ligne au-dessus des colonnes : « 2 wait for you ». Un clic montre une entrée par ticket
+ * parked pour lui (parked/) : numéro et titre (un clic ouvre sa carte), ce qui lui est demandé, qui, jusqu'à quand, ses
+ * boutons. Rien quand rien ne l'attend. `deplie` garde d'un rendu à l'autre qu'il est ouvert ; sans `gestes` (lecture
+ * seule), pas de bouton. `answered` et `later` gardent les entrées répondues d'ici (repliées sur la réponse) et celles
+ * remises à plus tard : une carte partie du TODO les quitte, une réponse refusée rend ses boutons.
+ * @param {Fabrique} doc @param {{ cartes: readonly Card[], ouvrir: (card: Card) => void, gestes?: ActionsOfTodo,
+ * deplie: { ouvert: boolean }, answered?: Map<number, string>, later?: Set<number> }} todo
  */
 export function setTheTodo(doc, { cartes: cards, ouvrir: open, gestes: actions, deplie: unfolded, answered = new Map(), later = new Set() }) {
   const present = new Set(cards.map(({ ticket }) => ticket));

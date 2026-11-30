@@ -1,5 +1,6 @@
-// Le panneau du second : à droite de l'espace du projet, ouvert par défaut. Un bouton le replie ; son bord gauche se tire — jamais sous 280 px, jamais assez large pour laisser moins de 640 px au rail.
-// Largeur et état replié sont retenus par projet dans le stockage de la vue. Sur un écran étroit, il est un onglet : ni bord ni bouton.
+// Le panneau du second : à droite de l'espace du projet, ouvert par défaut. Un bouton le replie ; son bord gauche se
+// tire — jamais sous 280 px, jamais assez large pour laisser moins de 640 px au rail. Largeur et état replié sont
+// retenus par projet dans le stockage de la vue. Sur un écran étroit, il est un onglet : ni bord ni bouton.
 
 import { button } from "../../components/button/button.js";
 

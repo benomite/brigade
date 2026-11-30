@@ -1,6 +1,6 @@
 // @ts-check
-// Where the Agents tab's agents come from: the bridge's `agentsAtWork`, answered from GitHub (the board's `taken` and `in-pass` tickets).
-// The view calls it through the `source` object at each use: a test puts a fake in its place.
+// Where the Agents tab's agents come from: the bridge's `agentsAtWork`, answered from GitHub (the board's `taken` and
+// `in-pass` tickets). The view calls it through the `source` object at each use: a test puts a fake in its place.
 
 /** @typedef {{ agent: string, ticket: number | null, since: string | null, station: string | null }} AgentAtWork */
 /** @typedef {{ agents: AgentAtWork[] }} AgentsAtWork */

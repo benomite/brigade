@@ -1,8 +1,9 @@
 // @ts-check
-// Le moteur sur la carte d'une station : une ligne qui dit le moteur choisi — « engine: Claude subscription » — et, quand ses cooks
-// cuisent sur le secours, une seconde, en jaune (« cooking on the API key: the subscription's cap is reached until … »).
-// Le moteur choisi vient de l'état publié par le runtime (engines.js, `statutLu`) ; à défaut, pour la station de cet ordinateur, de son
-// réglage. Rien de lu : la carte ne dit aucun moteur. Ce module ne touche pas `document` : il reçoit de quoi créer un élément.
+// Le moteur sur la carte d'une station : une ligne qui dit le moteur choisi — « engine: Claude subscription » — et,
+// quand ses cooks cuisent sur le secours, une seconde, en jaune (« cooking on the API key: the subscription's cap is
+// reached until … »). Le moteur choisi vient de l'état publié par le runtime (engines.js, `statutLu`) ; à défaut, pour
+// la station de cet ordinateur, de son réglage. Rien de lu : la carte ne dit aucun moteur. Ce module ne touche pas
+// `document` : il reçoit de quoi créer un élément.
 
 import { brand } from "../components/pill/pill.js";
 import { WORDS, nameOf, sentenceOfFallback } from "./engines.js";

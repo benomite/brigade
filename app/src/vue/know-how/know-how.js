@@ -1,10 +1,11 @@
 // @ts-check
-// The project know-how, a section of Settings: the entries of `.brigade/know-how.md` of the project's repository — the lessons its cooks
-// keep for the next ones (agents/kitchen/cook.md) —, grouped by section, `Conventions`, `Pitfalls`, `Tools` first, each with its source ticket.
-// The chef edits an entry or removes it: the change is proposed by a pull request on the integration branch (know-how-github.ts), and the
-// list keeps what is in force until it is merged. A missing file, or one without an entry, says so in one line.
-// Held by `tenirLeSavoir`: reads the file when shown — at most once a minute —, keeps what the chef types, drawn again after each gesture.
-// This module does not touch `document`: it receives what creates an element.
+// The project know-how, a section of Settings: the entries of `.brigade/know-how.md` of the project's repository — the
+// lessons its cooks keep for the next ones (agents/kitchen/cook.md) —, grouped by section, `Conventions`, `Pitfalls`,
+// `Tools` first, each with its source ticket. The chef edits an entry or removes it: the change is proposed by a pull
+// request on the integration branch (know-how-github.ts), and the list keeps what is in force until it is merged. A
+// missing file, or one without an entry, says so in one line. Held by `tenirLeSavoir`: reads the file when shown — at
+// most once a minute —, keeps what the chef types, drawn again after each gesture. This module does not touch
+// `document`: it receives what creates an element.
 
 import { hover } from "../bricks.js";
 import { button } from "../components/button/button.js";

@@ -1,6 +1,7 @@
-// Le quota GitHub du compte, tel que `facts` le porte (`quotaGithub`) : l'app le lit de GitHub (quota-github.ts). `parStationEtProjet` absent :
-// pas de détail. Présent mais mal formé, il se lit quand même : un nombre qui n'en est pas un devient NaN, que le quota dit « unavailable »
-// plutôt que d'inventer un chiffre ; une ligne d'usage mal formée est omise.
+// Le quota GitHub du compte, tel que `facts` le porte (`quotaGithub`) : l'app le lit de GitHub (quota-github.ts).
+// `parStationEtProjet` absent : pas de détail. Présent mais mal formé, il se lit quand même : un nombre qui n'en est
+// pas un devient NaN, que le quota dit « unavailable » plutôt que d'inventer un chiffre ; une ligne d'usage mal formée
+// est omise.
 export type CallOfQuota = { station: string; projet: string; typeAppel: string; nombre: number };
 export type QuotaGithub = { limite: string; pauseJusqua: string | null; utilise: number; maximum: number; renouvellement: string | null; parStationEtProjet?: CallOfQuota[] };
 

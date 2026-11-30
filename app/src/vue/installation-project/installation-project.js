@@ -1,13 +1,13 @@
 // @ts-check
 // Un projet dont la mise en place vient de passer, et qu'aucune station ne sert : sa page demande aussitôt qui le sert.
 // Sans cela, ses tickets `fire` attendent sur le rail sans que rien ne le dise.
-//   - Quand : la vue a lu le projet pas préparé pour Brigade (`checkRepoSetup`), puis préparé — la PR de mise en place
-//     mergée, ou « Set up for Brigade » fait d'ici. Une lecture prête d'emblée ne demande rien.
-//   - Pas si une station le sert déjà : rien n'est forcé. Tant que ce qui sert le projet n'est pas lu, rien n'est décidé.
-//   - Le choix est celui de « qui le cuit » (stations-tab/choice.js, ticket 3195) : cet ordinateur en tête, par le geste
-//     de Settings « projects this Mac serves » (`servirUnProjet`, projets-servis/) ; puis les stations du compte.
-//   - « not now » range la question : elle ne revient pas tant que l'app tourne.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
+// - Quand : la vue a lu le projet pas préparé pour Brigade (`checkRepoSetup`), puis préparé — la PR de mise en place
+// mergée, ou « Set up for Brigade » fait d'ici. Une lecture prête d'emblée ne demande rien.
+// - Pas si une station le sert déjà : rien n'est forcé. Tant que ce qui sert le projet n'est pas lu, rien n'est décidé.
+// - Le choix est celui de « qui le cuit » (stations-tab/choice.js, ticket 3195) : cet ordinateur en tête, par le geste
+// de Settings « projects this Mac serves » (`servirUnProjet`, projets-servis/) ; puis les stations du compte.
+// - « not now » range la question : elle ne revient pas tant que l'app tourne. Ce module ne touche pas `document` : il
+//   reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
 import { buttonAction } from "../bricks.js";
 import { AT_RETURN } from "../choice-station/choice-station.js";

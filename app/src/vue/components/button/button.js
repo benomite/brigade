@@ -1,8 +1,9 @@
 // @ts-check
-// Le bouton de l'app : une seule famille, chaque geste de chaque écran passe par ici. Quatre sortes — le recommandé, rempli de l'accent, un par endroit ; le
-// secondaire ; le discret, pour renoncer, fermer, replier ; le danger, pour arrêter ou retirer —, en 32 px sur l'ordinateur, 44 px sur téléphone et au premier lancement (`grand`, ou `data-boutons="grands"`).
-// La classe `recommande` reste sur le recommandé : c'est par elle que la vue et ses tests le reconnaissent.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
+// Le bouton de l'app : une seule famille, chaque geste de chaque écran passe par ici. Quatre sortes — le recommandé,
+// rempli de l'accent, un par endroit ; le secondaire ; le discret, pour renoncer, fermer, replier ; le danger, pour
+// arrêter ou retirer —, en 32 px sur l'ordinateur, 44 px sur téléphone et au premier lancement (`grand`, ou
+// `data-boutons="grands"`). La classe `recommande` reste sur le recommandé : c'est par elle que la vue et ses tests le
+// reconnaissent. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
 
 /** @typedef {"recommande" | "secondaire" | "discret" | "danger"} Kind */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */

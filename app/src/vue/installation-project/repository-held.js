@@ -1,10 +1,10 @@
 // @ts-check
-// Ce qui retient la cuisine d'un projet que sa principale devrait déjà servir, sous la ligne de ses stations : l'accès au
-// dépôt refusé — une phrase, la raison puis le geste du chef —, ou un worktree que sa cuisine ne parvient pas à préparer —
-// la raison et l'heure du prochain essai — ou, sans accès refusé, le refus de la station : pourquoi, et ce que le chef
-// fait. Chacun remplace la phrase rassurante « prepares it within a minute ». Tout est lu par le process principal
-// (projets/demande.ts) ; le runtime efface l'état dès que le geste est fait, et la page, relue, revient à son message.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js).
+// Ce qui retient la cuisine d'un projet que sa principale devrait déjà servir, sous la ligne de ses stations : l'accès
+// au dépôt refusé — une phrase, la raison puis le geste du chef —, ou un worktree que sa cuisine ne parvient pas à
+// préparer — la raison et l'heure du prochain essai — ou, sans accès refusé, le refus de la station : pourquoi, et ce
+// que le chef fait. Chacun remplace la phrase rassurante « prepares it within a minute ». Tout est lu par le process
+// principal (projets/demande.ts) ; le runtime efface l'état dès que le geste est fait, et la page, relue, revient à son
+// message. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js).
 
 import { buttonAction, sentence } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";

@@ -1,5 +1,5 @@
-/* La ligne vide : une ligne, à l'encre discrète, coupée d'une ellipse. Ce qui la fait dire pareil partout (encre, corps, italique) est `!important` :
-   la règle d'un écran, plus précise, ne la change pas. */
+/* La ligne vide : une ligne, à l'encre discrète, coupée d'une ellipse. Ce qui la fait dire pareil partout (encre,
+   corps, italique) est `!important` : la règle d'un écran, plus précise, ne la change pas. */
 [data-ligne="vide"] {
   min-width: 0;
   margin: 0;

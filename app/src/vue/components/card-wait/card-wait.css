@@ -1,5 +1,7 @@
-/* La carte « Awaiting you » : le bon qui attend le chef, avec la carte de réponse dessous. `.bon[data-carte="attente"]` la tient ; pastille de components/pill, boutons de components/button. */
-/* La carte de TODO : sous le trait de coupe, la question en entier ; un bouton par choix ; puis le champ du texte libre et son « send ». Bordée d'accent à gauche : c'est à toi. */
+/* La carte « Awaiting you » : le bon qui attend le chef, avec la carte de réponse dessous. `.bon[data-carte="attente"]`
+   la tient ; pastille de components/pill, boutons de components/button. */
+/* La carte de TODO : sous le trait de coupe, la question en entier ; un bouton par choix ; puis le champ du texte libre
+   et son « send ». Bordée d'accent à gauche : c'est à toi. */
 .bon .carte-todo {
   display: flex;
   flex-direction: column;
@@ -65,7 +67,8 @@
   font-size: var(--taille-meta);
   color: var(--bon-discret);
 }
-/* Répondue : la réponse rappelée, puis où elle en est. Envoyée et en attente de la cuisine, le bord de la carte bat doucement ; jouée, il s'éteint. */
+/* Répondue : la réponse rappelée, puis où elle en est. Envoyée et en attente de la cuisine, le bord de la carte bat
+   doucement ; jouée, il s'éteint. */
 .bon .carte-todo p.reponse-envoyee {
   padding-top: 0;
   font-family: var(--police-interface);
@@ -104,8 +107,9 @@
   color: var(--rouge);
   border-top: 0;
 }
-/* La forme unique de toute carte de TODO : en tête, ce qui se passe, en deux phrases au plus. Une carte à un seul geste n'a pas de question : son bouton, plein, est le geste attendu.
-   « ask the second » ferme la carte : un bouton secondaire, sous les choix. */
+/* La forme unique de toute carte de TODO : en tête, ce qui se passe, en deux phrases au plus. Une carte à un seul geste
+   n'a pas de question : son bouton, plein, est le geste attendu. « ask the second » ferme la carte : un bouton
+   secondaire, sous les choix. */
 .bon .carte-todo p.resume-carte {
   padding-top: 0;
   font-family: var(--police-interface);
@@ -160,7 +164,8 @@
 .bon .carte-todo p.secondaire > span.refus {
   color: var(--rouge);
 }
-/* Qui attend le chef, dans la colonne de son étape : le ticket n'est pas un bon mais la carte chaude (fond « ce qui t'attend », trait, arrondi) ; réponse recommandée pleine d'accent, autres choix en boutons ordinaires. */
+/* Qui attend le chef, dans la colonne de son étape : le ticket n'est pas un bon mais la carte chaude (fond « ce qui
+   t'attend », trait, arrondi) ; réponse recommandée pleine d'accent, autres choix en boutons ordinaires. */
 .bon[data-carte="attente"] {
   gap: var(--pas-2);
   padding: var(--pas-3);
@@ -234,8 +239,9 @@
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
-/* Dans une colonne pleine de cartes rouges (le rail pose `todo-plein` sur chaque carte), la carte se fait compacte : question à la taille du corps, champ sur une ligne avec « send »,
-   sans la ligne de sa sorte quand la carte pose sa question. Sans question, la ligne reste : elle est tout ce que la carte dit. */
+/* Dans une colonne pleine de cartes rouges (le rail pose `todo-plein` sur chaque carte), la carte se fait compacte :
+   question à la taille du corps, champ sur une ligne avec « send », sans la ligne de sa sorte quand la carte pose sa
+   question. Sans question, la ligne reste : elle est tout ce que la carte dit. */
 @container todo-plein (min-width: 0px) {
   .bon[data-carte="attente"] .carte-todo {
     gap: var(--pas-1);

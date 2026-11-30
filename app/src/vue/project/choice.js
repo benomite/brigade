@@ -1,8 +1,10 @@
 // @ts-check
-// Ce qui manque à la station pour les tests d'un projet, sur sa page : une carte par besoin que sa principale publie en attente (`choix` du suivi) — ce qui manque en une phrase,
-// pourquoi dessous, et ses issues, chacune un bouton avec ce qui en suit : le cuire sur une station qui l'a, le fournir sur celle-ci, adapter les tests. Un clic retient l'issue ; la carte part dès qu'elle est écrite.
-// Aucun choix en attente, aucune carte. La carte dit ce que le blocage du besoin disait (même clé, `need:<besoin>`) : la ligne du blocage ne se répète pas dessous.
-// Ce module ne connaît aucun besoin ni aucune issue. Il ne touche pas `document` (bricks.js).
+// Ce qui manque à la station pour les tests d'un projet, sur sa page : une carte par besoin que sa principale publie en
+// attente (`choix` du suivi) — ce qui manque en une phrase, pourquoi dessous, et ses issues, chacune un bouton avec ce
+// qui en suit : le cuire sur une station qui l'a, le fournir sur celle-ci, adapter les tests. Un clic retient l'issue ;
+// la carte part dès qu'elle est écrite. Aucun choix en attente, aucune carte. La carte dit ce que le blocage du besoin
+// disait (même clé, `need:<besoin>`) : la ligne du blocage ne se répète pas dessous. Ce module ne connaît aucun besoin
+// ni aucune issue. Il ne touche pas `document` (bricks.js).
 
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */

@@ -1,16 +1,24 @@
 // @ts-check
-// L'onglet Stations d'un projet : qui le cuit, est-ce que ça marche, comment le changer. Ce module tient ce que l'onglet dit,
-// sans rien poser : la vue lui donne ce qu'elle a lu, il rend un état.
-//   - Les stations qui servent le projet : celles que sa cuisson nomme (cooking.ts) — une qui le refuse comprise : sa carte dit
-//     pourquoi elle ne le cuit pas —, et celles qui le disent dans leur document sur GitHub (`StationVue.projets`, stations/stations.ts).
-//     Une station qui ne le sert pas n'est nommée que comme l'origine d'un déménagement en cours. Celle de cet ordinateur le sert
-//     quand sa liste de projets servis porte son dépôt (projets-servis/) : une cuisine qui tourne ici pour le projet sans qu'il
-//     soit sur la liste ne le cuit pas, quoi que dise sa ligne de cuisson.
-//   - La ligne du haut, dans exactement un de cinq états : `cuit` (une station en ligne le cuit, ou attend son prochain ticket),
-//     `deplacement` (un déménagement de sa cuisine en route), `eteint` (le projet est éteint : rien n'y cuit, quoi que disent ses
-//     stations), `hors-ligne` (celles qui le servent sont toutes hors ligne), `personne` (aucune ne le sert). Seul `cuit` est vert.
-//   - Le déménagement suivi : celui que les stations publient (projects.ts, `demenagementDe`), sinon celui que le chef vient
-//     de demander d'ici, tant que la station visée ne le sert pas. Pas fini au bout d'une minute, il dit ce qui le bloque.
+// L'onglet Stations d'un projet : qui le cuit, est-ce que ça marche, comment le changer. Ce module tient ce que
+// l'onglet dit, sans rien poser : la vue lui donne ce qu'elle a lu, il rend un état.
+// - Les stations qui servent le projet : celles que sa cuisson nomme (cooking.ts) — une qui le refuse comprise : sa
+//   carte dit
+// pourquoi elle ne le cuit pas —, et celles qui le disent dans leur document sur GitHub (`StationVue.projets`,
+// stations/stations.ts).
+// Une station qui ne le sert pas n'est nommée que comme l'origine d'un déménagement en cours. Celle de cet ordinateur
+// le sert
+// quand sa liste de projets servis porte son dépôt (projets-servis/) : une cuisine qui tourne ici pour le projet sans
+// qu'il
+// soit sur la liste ne le cuit pas, quoi que dise sa ligne de cuisson.
+// - La ligne du haut, dans exactement un de cinq états : `cuit` (une station en ligne le cuit, ou attend son prochain
+//   ticket),
+// `deplacement` (un déménagement de sa cuisine en route), `eteint` (le projet est éteint : rien n'y cuit, quoi que
+// disent ses
+// stations), `hors-ligne` (celles qui le servent sont toutes hors ligne), `personne` (aucune ne le sert). Seul `cuit`
+// est vert.
+// - Le déménagement suivi : celui que les stations publient (projects.ts, `demenagementDe`), sinon celui que le chef
+//   vient
+// de demander d'ici, tant que la station visée ne le sert pas. Pas fini au bout d'une minute, il dit ce qui le bloque.
 
 import { durationInClear } from "../project/delay.js";
 import { THIS_COMPUTER } from "../lexicon.js";
@@ -19,8 +27,9 @@ import { THIS_COMPUTER } from "../lexicon.js";
 /** @typedef {import("../../projects/projects.ts").MoveInProgress} MoveInProgress */
 
 /** @typedef {"ici" | "box" | "ordinateur"} Kind */
-// Son état à l'instant : en ligne, hors ligne (son `dit` dit depuis quand), illisible, qui refuse le projet, qui démarre — la station où
-// la cuisine déménage, tant qu'elle ne la sert pas encore — ou qui redémarre : celle de cet ordinateur, dont la mise à jour remplace le process, n'est pas hors ligne.
+// Son état à l'instant : en ligne, hors ligne (son `dit` dit depuis quand), illisible, qui refuse le projet, qui
+// démarre — la station où la cuisine déménage, tant qu'elle ne la sert pas encore — ou qui redémarre : celle de cet
+// ordinateur, dont la mise à jour remplace le process, n'est pas hors ligne.
 /** @typedef {"en-ligne" | "hors-ligne" | "illisible" | "refuse" | "demarre" | "redemarre"} StateOfStation */
 /**
  * Une station qui sert le projet, telle que sa carte la montre : son état et ses mots (`dit`) ; `note` : ce qui la retient
@@ -68,20 +77,22 @@ export const NOT_ANNOUNCED = "not signed in yet";
 
 /**
  * Les stations qui servent le projet, une carte chacune, cet ordinateur d'abord :
- *   - celles que sa cuisson nomme (`lignes`, cooking.ts — ses `facts`, ou ses stations sur GitHub), sauf celles qui le
- *     refusent : en ligne quand elles prennent ses tickets, sinon hors ligne ;
- *   - puis les stations appairées qui disent le servir dans leur document sur GitHub (`StationVue.projets`) ;
- *   - puis celles que le projet déclare (`declarees`, le contrôle de son installation) et que rien d'autre ne nomme :
- *     elles ne se sont pas encore annoncées ;
- *   - enfin la station où sa cuisine déménage (`vers`), qui démarre tant qu'elle ne le sert pas.
- * Une station appairée dite hors ligne l'est, quoi que dise la cuisson. `ici` : le projet cuit sur ce poste — sa station
- * de la box est celle de cet ordinateur (config.ts, `ici`). `lu` : l'instant de la lecture de la cuisson, d'où se compte
- * depuis quand une ligne s'est tue (à défaut, `maintenant`).
- * `iciSert` : ce que la liste de la station de cet ordinateur dit du projet, lue sur ce disque ; indéfinie si elle ne l'est pas. Elle fait
- * foi pour cet ordinateur : sans le projet, pas de carte ; avec lui, une carte, au nom de sa station (`hote`, à défaut).
- * `redemarre` : la version que la mise à jour de la station de cet ordinateur vise tant qu'elle la redémarre : sa carte dit
- * « restarting » à la place — elle n'est pas hors ligne, elle se relance.
- * @param {{ projet: string, stations?: readonly StationVue[], declarees?: readonly { nom: string, distante: boolean }[], locale?: string | null, ici?: boolean, vers?: string, maintenant: number, lu?: number, iciSert?: boolean, hote?: string, redemarre?: string }} lu
+ * - celles que sa cuisson nomme (`lignes`, cooking.ts — ses `facts`, ou ses stations sur GitHub), sauf celles qui le
+ * refusent : en ligne quand elles prennent ses tickets, sinon hors ligne ;
+ * - puis les stations appairées qui disent le servir dans leur document sur GitHub (`StationVue.projets`) ;
+ * - puis celles que le projet déclare (`declarees`, le contrôle de son installation) et que rien d'autre ne nomme :
+ * elles ne se sont pas encore annoncées ;
+ * - enfin la station où sa cuisine déménage (`vers`), qui démarre tant qu'elle ne le sert pas. Une station appairée
+ *   dite hors ligne l'est, quoi que dise la cuisson. `ici` : le projet cuit sur ce poste — sa station de la box est
+ *   celle de cet ordinateur (config.ts, `ici`). `lu` : l'instant de la lecture de la cuisson, d'où se compte depuis
+ *   quand une ligne s'est tue (à défaut, `maintenant`). `iciSert` : ce que la liste de la station de cet ordinateur dit
+ *   du projet, lue sur ce disque ; indéfinie si elle ne l'est pas. Elle fait foi pour cet ordinateur : sans le projet,
+ *   pas de carte ; avec lui, une carte, au nom de sa station (`hote`, à défaut). `redemarre` : la version que la mise à
+ *   jour de la station de cet ordinateur vise tant qu'elle la redémarre : sa carte dit « restarting » à la place — elle
+ *   n'est pas hors ligne, elle se relance.
+ * @param {{ projet: string, stations?: readonly StationVue[], declarees?: readonly { nom: string, distante: boolean
+ * }[], locale?: string | null, ici?: boolean, vers?: string, maintenant: number, lu?: number, iciSert?: boolean, hote?:
+ * string, redemarre?: string }} lu
  * @returns {Serving[]}
  */
 export function servingOf({ projet: project, stations = [], declarees: declaredEntries = [], locale, ici: here = false, vers: to, maintenant: now, lu: readOne = now, iciSert: hereServes, hote: host = THIS_COMPUTER, redemarre: restarts }) {

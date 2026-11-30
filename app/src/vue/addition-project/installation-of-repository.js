@@ -1,11 +1,12 @@
 // @ts-check
-// Le dépôt choisi dans le parcours d'ajout est-il prêt pour brigade ? Le parcours le vérifie (`checkRepoSetup`) et le dit :
-//   - prêt : la phrase, et le parcours continue comme avant, sans geste de plus ;
-//   - pas prêt : ce qui manque — ses bindings, ses labels, ou les deux, leur liste au survol — et un seul bouton qui
-//     le prépare (`runRepoSetup`) : le chef ne voit ni ne tape jamais de commande de préparation ;
-//   - en cours : une phrase, aucun bouton ;
-//   - échoué : une phrase, la raison au survol, et « try again ».
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend un élément.
+// Le dépôt choisi dans le parcours d'ajout est-il prêt pour brigade ? Le parcours le vérifie (`checkRepoSetup`) et le
+// dit :
+// - prêt : la phrase, et le parcours continue comme avant, sans geste de plus ;
+// - pas prêt : ce qui manque — ses bindings, ses labels, ou les deux, leur liste au survol — et un seul bouton qui
+// le prépare (`runRepoSetup`) : le chef ne voit ni ne tape jamais de commande de préparation ;
+// - en cours : une phrase, aucun bouton ;
+// - échoué : une phrase, la raison au survol, et « try again ». Ce module ne touche pas `document` : il reçoit de quoi
+//   créer un élément (bricks.js), et rend un élément.
 
 import { RETRY } from "../lexicon.js";
 

@@ -1,9 +1,8 @@
 // @ts-check
-// Les enregistrements parked (spec 2026-11-24-simplified-process, règle 13) : ce que le TODO du chef lit de chaque ticket,
-// et rien d'autre : le ticket, qui il attend, pour quoi, jusqu'à quand — une date ou un fait —, et l'étape où il en était.
-// Ils se lisent dans les cartes que facts.ts rend (`parque`) ; ce qui attend le chef, c'est le plan de la cuisine
-// (`ceQuiTAttend`) qui le dit : la vue n'en tire pas d'autre chemin.
-// Ce module ne touche pas `document`.
+// Les enregistrements parked (spec 2026-11-24-simplified-process, règle 13) : ce que le TODO du chef lit de chaque
+// ticket, et rien d'autre : le ticket, qui il attend, pour quoi, jusqu'à quand — une date ou un fait —, et l'étape où
+// il en était. Ils se lisent dans les cartes que facts.ts rend (`parque`) ; ce qui attend le chef, c'est le plan de la
+// cuisine (`ceQuiTAttend`) qui le dit : la vue n'en tire pas d'autre chemin. Ce module ne touche pas `document`.
 
 /** @typedef {import("../../facts.ts").Card} Card */
 // `title` : le titre du ticket, quand sa carte le dit.

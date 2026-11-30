@@ -1,9 +1,10 @@
 // @ts-check
-// The kanban of a project on the new kitchen: the six columns the main process reads from the GitHub labels alone (board/kitchen-board.ts) —
-// Backlog, Ready, Cooking, Pass, Parked, Served —, drawn in place of the plan of the kitchen (kitchen/kitchen.js). A card is its voucher
-// (components/slip): its number opens its issue, its title, its try count (`try:N`), how long it has been in its column (how long it took,
-// when served), the lines its pull request adds and removes, and that pull request, which opens on GitHub. No station: the kitchen writes none.
-// This module does not touch `document`: it receives what creates an element — the view gives its own, the tests a fake.
+// The kanban of a project on the new kitchen: the six columns the main process reads from the GitHub labels alone
+// (board/kitchen-board.ts) — Backlog, Ready, Cooking, Pass, Parked, Served —, drawn in place of the plan of the kitchen
+// (kitchen/kitchen.js). A card is its voucher (components/slip): its number opens its issue, its title, its try count
+// (`try:N`), how long it has been in its column (how long it took, when served), the lines its pull request adds and
+// removes, and that pull request, which opens on GitHub. No station: the kitchen writes none. This module does not
+// touch `document`: it receives what creates an element — the view gives its own, the tests a fake.
 
 import { cardWait } from "../components/card-wait/card-wait.js";
 import { slip } from "../components/slip/slip.js";

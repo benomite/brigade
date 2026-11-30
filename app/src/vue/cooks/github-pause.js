@@ -1,6 +1,7 @@
 // @ts-check
-// La ligne que la page d'un projet pose au-dessus du rail quand l'app retient ses lectures pour le quota GitHub : ce qui est retenu,
-// ce qui reste, et quand la lecture reprend — « GitHub quota: 0 of 5,000 left — reading resumes at 17:27 », à l'heure locale du chef.
+// La ligne que la page d'un projet pose au-dessus du rail quand l'app retient ses lectures pour le quota GitHub : ce
+// qui est retenu, ce qui reste, et quand la lecture reprend — « GitHub quota: 0 of 5,000 left — reading resumes at
+// 17:27 », à l'heure locale du chef.
 
 /** @param {string} iso */
 const hourOf = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });

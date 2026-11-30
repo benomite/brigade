@@ -2,7 +2,8 @@
 // L'avis d'un projet qui n'est pas préparé pour Brigade : sur sa page et dans son TODO, une phrase — ce qui manque — et
 // un seul bouton, le geste de l'ajout d'un projet (`runRepoSetup`). Un projet préparé : aucun avis, aucune commande.
 //
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js) et ce que le clic appelle. La vue tient l'état, projet par projet.
+// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js) et ce que le clic appelle. La vue
+// tient l'état, projet par projet.
 
 import { buttonAction, hover } from "./../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
