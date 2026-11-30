@@ -54,6 +54,7 @@ One line per project in `<BRIGADE_STATION_DIR>/kitchen/projects`, read again at 
 - `PLACES` is the number of cooks at once (4 by default).
 - `CLONE` points at an existing clone; without it, the clone is `<BRIGADE_STATION_DIR>/<name>/depot`.
 - The project's state and its agents' runs go to `<BRIGADE_STATION_DIR>/kitchen/<name>/`. Its worktrees go beside its clone, on every platform: `<dirname of CLONE>/.brigade-worktrees/<name>/`, never under `BRIGADE_STATION_DIR` (on macOS the sandbox forbids a cook that folder, so it could not write in its worktree there).
+- An agent never sees the clone's real `.git/worktrees`, which all agents share: its sandbox hides the other worktrees' folders, so its own `git worktree prune`, `add`, `repair` or `gc` would take their entries for dead ones and remove them (#4998). Each agent gets a view of that folder (`runtime/src/bac-a-sable/worktree-view.ts`, mounted by `cloison.ts`): empty, but for the entry of its own worktree, which is the real one (and only if that entry points back at this very worktree, whatever the agent wrote in its `.git` file). An agent can still `git worktree add` a comparison worktree: the entry lands in its view, never among the real ones. When the agent ends, the kitchen removes what it made there, with its folder when that is under its own worktree or a temporary folder and is not a worktree of the clone. The sandbox gets no other access.
 - A closed or merged ticket keeps no worktree: the kitchen sweeps the worktrees folder every ten minutes and removes those of closed tickets (not one in the kitchen, not one it cannot read). The station unit has a private `/tmp` (`PrivateTmp=yes`), emptied when the unit stops, and each package update restarts it.
 
 What the project's base branch declares, read before each turn:
@@ -85,6 +86,24 @@ supervisor: its delivery (commit <sha>) could not be published 3 times in a row.
 attempt that succeeds resets the count. The supervisor looks for the cause and unparks the ticket only once it is fixed;
 unparked, the ticket publishes its kept delivery again, with no cook. The rules live in `runtime/src/kept-deliveries.ts`.
 
+A worktree git can no longer read (its folder is there, its git entry is gone) is repaired before the kitchen uses it, at
+the start of a cook and at its end, never reused as it is and never removed with `-B` onto the published branch (#5001).
+The kitchen checks `git status` in it; if that fails, the folder is set aside as `<worktree>.broken`, and a new worktree is
+added on the **local** branch when it holds commits that are not published (never pushed, or ahead of `origin/<branch>`):
+a local commit is never lost or moved off its branch. The files the broken folder held, uncommitted, are committed on top.
+Each step is written in `repairs/<n>.json` in the project's state, so a restart resumes where the repair stopped. At the end
+of a cook, the kitchen then delivers the kept work through `kept-deliveries.ts` with the cook's report, with no cook; with no
+report (under 40 characters), it sends the ticket back to a cook, with no try counted, only to write it from that commit.
+Before a cook, a ticket comment says the same. If the local and the published branch have both moved, nothing is
+overwritten: the ticket is parked `parked` for the supervisor, its comment names both commits, and the broken folder stays.
+If the new worktree does not start from the commit the broken folder was on, its files are not put back, because they would
+undo newer work. They stay beside the worktree (`<worktree>.broken-<time>`), and the ticket says so.
+
+The rules live in `runtime/src/worktree-repair.ts`.
+
+A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try
+lost, and the other tickets are reviewed in the meantime.
+
 The cook's report replaces the description of the pull request at each delivery, and the pass judges only that
 description. So a ticket sent back with its pull request still open is cooked with the previous report (#4920): its
 cook gets the ticket, then `agents/kitchen/cook-again.md` and the current description in a fenced block, marked as
@@ -99,9 +118,24 @@ read, is said in the kitchen's log, and the cook works as on a first delivery. A
 `runtime/src/previous-report.ts`.
 
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
-with no check (ten minutes after it opened, so that a CI which has not started is not mistaken for none) is neither
-reviewed nor merged and its ticket stays `in-pass`; the kitchen opens one `parked:chef` issue in that project saying how
-to add one (a workflow on `pull_request` that plays the tests, `permissions: contents: read`, no secret).
+with no check is neither reviewed nor merged and its ticket stays `in-pass`. The kitchen opens one `parked:chef` issue in
+that project saying how to add one (a workflow on `pull_request` that plays the tests, `permissions: contents: read`, no
+secret), and only when no CI can still be on its way (#4981):
+- the ten minutes a CI has to start run from when the pull request's **current head** was pushed, not from when the pull
+  request opened: an older pull request delivered again gets ten new minutes. GitHub's query gives no push time, and a
+  commit's own date can be long before its push, so the kitchen counts from the first turn it saw that head, a time
+  kept in `<state>/no-ci.json` across restarts;
+- a pull request that conflicts is never read as "this project has no CI" (GitHub may start no check on it); when the
+  conflict is gone, its head gets ten new minutes;
+- a late head with no check opens nothing while a pull request of the project has had a check in the last 24 hours (also
+  kept in `no-ci.json`): the kitchen logs it once per head, and does not ask the chef;
+- one such issue at most is open: a project that really has no CI gets exactly one, restarts included.
+
+An alert that is no longer true closes by itself: as soon as a pull request of the project has a check, the kitchen
+closes its own alert with one line, `Closed by the kitchen: PR #<n> has a check, so this project has a CI and this
+alert no longer holds.` It closes only an issue with that title opened by its own account, and never one with a comment.
+All of it is read from the turn's one GraphQL query (each pull request's head, each issue's author and comment count,
+the kitchen's own login): no new GitHub call at each turn. The rules live in `runtime/src/no-ci.ts`.
 The kitchen also reads each `epic`'s split state (a `The kitchen's manager: split into` comment, `Split by the manager into` before #4878) and the `epic/<n>` branches of
 the repository; a pull request headed `epic/<n>` belongs to epic `<n>` (#4697). With no uncalibrated ticket and a short rail, the manager is called on the top `epic` not yet split (never on a
 split one) and splits it whole: up to 30 children, opened `fire` at the epic's priority, and the branch `epic/<n>` created from

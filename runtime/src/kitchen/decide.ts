@@ -15,6 +15,8 @@ export type Issue = {
   epic?: number;
   // An epic the manager split (a `Split by the manager into` comment).
   split?: boolean;
+  // Who opened it and how many comments it has: the kitchen closes only its own alert nobody answered (no-ci.ts).
+  author?: string; comments?: number;
 };
 
 export type PullRequest = {
@@ -24,12 +26,13 @@ export type PullRequest = {
   // The failing checks by name, when `checks` is "failure".
   failing: string[];
   conflicting: boolean;
-  // When it was opened (ms): a CI that has not started yet is not a project with no CI.
-  since?: number;
+  // Its head commit: a new head gets its own ten minutes to start a CI (no-ci.ts).
+  head?: string;
 };
 
 // `publishing`: tickets whose finished delivery waits to be published (kept-deliveries.ts): never taken, never requeued.
-export type Running = { cooks: number[]; passes: number[]; manager: boolean; supervisor: boolean; publishing?: number[] };
+// `heldReviews`: reviews that just failed to start; they take no place of the pass until they are tried again (#5016).
+export type Running = { cooks: number[]; passes: number[]; manager: boolean; supervisor: boolean; publishing?: number[]; heldReviews?: number[] };
 type Context = {
   places: number;
   passPlaces: number;
@@ -84,7 +87,7 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
   const open = new Set(issues.map((issue) => issue.number));
   const cooking = new Set(context.running.cooks);
   const publishing = new Set(context.running.publishing ?? []);
-  const reviewing = new Set(context.running.passes);
+  const reviewing = new Set(context.running.passes), held = new Set(context.running.heldReviews ?? []);
   const prOf = new Map(prs.map((pr) => [pr.issue, pr]));
 
   // The pass: every delivery whose CI is complete is judged; a red or
@@ -96,13 +99,13 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
     const pr = prOf.get(issue.number);
     if (has(issue, LABELS.epic)) {
       if (epicBlock(issue, pr, issues) !== "") actions.push({ kind: "epic-child", epic: issue.number, reason: epicBlock(issue, pr, issues) });
-      else if (pr !== undefined && !unjudged(pr) && !issues.some((one) => one.epic === issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
+      else if (pr !== undefined && !unjudged(pr) && !issues.some((one) => one.epic === issue.number) && !held.has(issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
       continue;
     }
     if (pr === undefined) actions.push({ kind: "requeue", issue: issue.number, reason: "it is in pass with no open pull request" });
     else if (pr.conflicting) actions.push({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
     else if (pr.checks === "failure") actions.push({ kind: "send-back", issue: issue.number, reason: redReason(pr), counts: true });
-    else if (!unjudged(pr) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
+    else if (!unjudged(pr) && !held.has(issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
   }
 
   // An approved pull request waiting for the chef's merge that stops being mergeable goes back to a cook (#4492).

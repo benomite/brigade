@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { openKitchen, gitCli } from "../../src/kitchen/kitchen.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
-type FakeIssue = { number: number; title: string; body: string; labels: string[]; comments: string[]; closed: boolean };
-type FakePr = { number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; fresh?: boolean; cancelled?: string[] };
+type FakeIssue = { number: number; title: string; body: string; labels: string[]; comments: string[]; closed: boolean; author?: string };
+type FakePr = { number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; sha?: string; cancelled?: string[] };
 
 function fakeGh() {
   const issues = new Map<number, FakeIssue>();
@@ -69,14 +69,15 @@ function fakeGh() {
     if (args[0] === "api") {
       return JSON.stringify({
         data: {
+          viewer: { login: "kitchen" },
           repository: {
             refs: { nodes: options.epicBranches.map((n) => ({ name: String(n) })) },
             issues: {
               pageInfo: { hasNextPage: false, endCursor: null },
-              nodes: [...issues.values()].filter((i) => !i.closed).map((i) => ({ number: i.number, title: i.title, body: i.body, authorAssociation: "OWNER", labels: { nodes: i.labels.map((name) => ({ name })) }, comments: { nodes: i.comments.map((body) => ({ body })) } })),
+              nodes: [...issues.values()].filter((i) => !i.closed).map((i) => ({ number: i.number, title: i.title, body: i.body, author: { login: i.author ?? "chef" }, authorAssociation: "OWNER", labels: { nodes: i.labels.map((name) => ({ name })) }, comments: { totalCount: i.comments.length, nodes: i.comments.map((body) => ({ body })) } })),
             },
             pullRequests: {
-              nodes: prs.filter((p) => !p.merged).map((p) => ({ number: p.number, headRefName: p.head, mergeable: p.conflicting === true ? "CONFLICTING" : "MERGEABLE", createdAt: p.fresh === true ? new Date().toISOString() : "2020-01-01T00:00:00Z", commits: { nodes: [{ commit: { checkSuites: { nodes: p.noCi === true ? [] : [{ status: p.running === true ? "IN_PROGRESS" : "COMPLETED", app: { slug: "github-actions" } }, { status: "QUEUED", app: { slug: "claude" } }] }, statusCheckRollup: p.noCi === true ? null : { state: p.checks, contexts: { nodes: [{ __typename: "CheckRun", name: "tests", status: "COMPLETED", conclusion: p.checks }] } } } }] } })),
+              nodes: prs.filter((p) => !p.merged).map((p) => ({ number: p.number, headRefName: p.head, headRefOid: p.sha ?? `sha${p.number}`, mergeable: p.conflicting === true ? "CONFLICTING" : "MERGEABLE", commits: { nodes: [{ commit: { checkSuites: { nodes: p.noCi === true ? [] : [{ status: p.running === true ? "IN_PROGRESS" : "COMPLETED", app: { slug: "github-actions" } }, { status: "QUEUED", app: { slug: "claude" } }] }, statusCheckRollup: p.noCi === true ? null : { state: p.checks, contexts: { nodes: [{ __typename: "CheckRun", name: "tests", status: "COMPLETED", conclusion: p.checks }] } } } }] } })),
             },
           },
         },
@@ -99,7 +100,7 @@ function fakeGh() {
     }
     if (args[0] === "issue" && args[1] === "create") {
       const number = next++;
-      issues.set(number, { number, title: flag("--title"), body: input ?? "", labels: flag("--label").split(",").filter(Boolean), comments: [], closed: false });
+      issues.set(number, { number, title: flag("--title"), body: input ?? "", labels: flag("--label").split(",").filter(Boolean), comments: [], closed: false, author: "kitchen" });
       return `https://github.com/o/r/issues/${number}\n`;
     }
     if (args[0] === "issue" && args[1] === "close") {
@@ -208,6 +209,49 @@ test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and
   assert.equal(fake.issues.get(issue)?.closed, true, lines.join("\n"));
   assert.equal(sh(clone, "fetch", "-q", "origin") === "" && sh(clone, "ls-tree", "--name-only", "origin/cook/1-github").includes("feature.txt"), true);
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
+});
+
+test("two reviews that never start do not stop a third one, and are tried again 5 minutes later (#5016, 2)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const [first, second, third] = ["First", "Second", "Third"].map((title) => fake.add(title, ["fire"])) as [number, number, number];
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  let clock = Date.now();
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env),
+    launch: (kind: Kind, cwd, _write, _calibration, input) => {
+      if (kind === "pass" && [first, second].some((n) => basename(cwd) === `${n}-github`)) throw new Error("not a git repository");
+      return { command: agent, args: [], input, cwd, env, secrets: {} };
+    },
+    places: () => 3, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => clock, log: (line) => lines.push(line),
+  });
+  const failures = (n: number) => lines.filter((line) => line.startsWith(`review #${n} failed`)).length;
+  await until(() => fake.issues.get(third)?.closed === true && failures(first) > 0 && failures(second) > 0, kitchen.turn);
+  assert.equal(fake.issues.get(third)?.closed, true, lines.join("\n"));
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.deepEqual([failures(first), failures(second)], [1, 1], "held for 5 minutes");
+  clock += 5 * 60_000;
+  await kitchen.turn();
+  assert.deepEqual([failures(first), failures(second)], [2, 2], "tried again");
+  for (const n of [first, second]) assert.deepEqual(fake.issues.get(n)?.labels.filter((label) => /^try:|parked/.test(label)), [], "no try lost");
+});
+
+test("the kitchen tells the launcher each agent with a worktree has ended, once it has read its result (#4998, 3)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const ended: string[] = [];
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
+    ended: (cwd) => ended.push(cwd),
+    places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
+  });
+  await until(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
+  assert.ok(ended.length >= 2, "the cook and the pass");
+  assert.deepEqual([...new Set(ended)], [join(root, "wt", "1-github")]);
 });
 
 test("a ready ticket that waits is logged once over several turns, with what it waits for, and again when that changes", async () => {
@@ -922,24 +966,32 @@ test("a refused proof counts a try and sends the ticket back to a cook (#4822)",
   assert.match(ticket.comments.join("\n"), /^Sent back to a cook \(try 1\/3\): refused by the pass: /m);
 });
 
-// A project with no CI: its deliveries wait, and the project is told once (#4821).
-const noCiKitchen = (fake: ReturnType<typeof fakeGh>, root: string, clone: string, agent: string) => {
+// A project with no CI: its deliveries wait, and the project is told once (#4821). The ten minutes a CI has to start
+// run from when the kitchen first saw a PR's head, never from when the PR opened (#4981): `clock` is the kitchen's time.
+const noCiKitchen = (fake: ReturnType<typeof fakeGh>, root: string, clone: string, agent: string, clock = { t: Date.parse("2026-11-30T10:00:00Z") }, lines: string[] = []) => {
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
-  return openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => undefined });
+  return openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => clock.t, log: (line) => lines.push(line) });
 };
 const noCiIssues = (fake: ReturnType<typeof fakeGh>) => [...fake.issues.values()].filter((i) => i.title.startsWith("Pull requests have no CI"));
+const NO_CI_TITLE = "Pull requests have no CI: their deliveries wait";
 
 test("two PRs with no check wait over several turns and a restart: no review, no merge, no try, a single issue in the project; a green check lets the pass judge", async () => {
   const { root, clone, agent, seed } = origin();
   const fake = fakeGh();
+  const clock = { t: Date.parse("2026-11-30T10:00:00Z") };
   const first = fake.add("One", ["fire", "in-pass"]);
   fake.add("Two", ["fire", "in-pass"]);
   sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github", "HEAD:refs/heads/cook/2-github");
   fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true }, { number: 101, head: "cook/2-github", checks: "SUCCESS", merged: false, noCi: true });
-  let kitchen = noCiKitchen(fake, root, clone, agent);
-  for (let i = 0; i < 3; i++) await kitchen.turn();
-  kitchen = noCiKitchen(fake, root, clone, agent);
+  let kitchen = noCiKitchen(fake, root, clone, agent, clock);
+  await kitchen.turn();
+  clock.t += 11 * MINUTE;
   for (let i = 0; i < 2; i++) await kitchen.turn();
+  kitchen = noCiKitchen(fake, root, clone, agent, clock);
+  for (let i = 0; i < 2; i++) await kitchen.turn();
+  clock.t += 2 * 24 * 60 * MINUTE;
+  kitchen = noCiKitchen(fake, root, clone, agent, clock);
+  await kitchen.turn();
   assert.equal(noCiIssues(fake).length, 1);
   assert.deepEqual(noCiIssues(fake)[0]?.labels, ["parked:chef"]);
   assert.equal(fake.prs.some((p) => p.merged), false);
@@ -951,14 +1003,84 @@ test("two PRs with no check wait over several turns and a restart: no review, no
   assert.equal(fake.prs[1]?.merged, false);
 });
 
-test("a PR whose CI has not started yet opens no issue", async () => {
+test("an old PR whose new head has no check yet opens no issue for ten minutes from when its head was first seen, even after a restart (#4981)", async () => {
   const { root, clone, agent } = origin();
   const fake = fakeGh();
+  const clock = { t: Date.parse("2026-11-30T10:00:00Z") };
   fake.add("One", ["fire", "in-pass"]);
-  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true, fresh: true });
-  const kitchen = noCiKitchen(fake, root, clone, agent);
-  for (let i = 0; i < 2; i++) await kitchen.turn();
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true });
+  await noCiKitchen(fake, root, clone, agent, clock).turn();
+  clock.t += 9 * MINUTE;
+  await noCiKitchen(fake, root, clone, agent, clock).turn();
+  // Its cook delivers again: a new head, ten new minutes.
+  fake.prs[0]!.sha = "second";
+  await noCiKitchen(fake, root, clone, agent, clock).turn();
+  clock.t += 9 * MINUTE;
+  await noCiKitchen(fake, root, clone, agent, clock).turn();
   assert.equal(noCiIssues(fake).length, 0);
+  // Ten minutes after the kitchen first saw the head, kept across the restarts: the project has no CI.
+  clock.t += 2 * MINUTE;
+  await noCiKitchen(fake, root, clone, agent, clock).turn();
+  assert.equal(noCiIssues(fake).length, 1);
+});
+
+test("a conflicting PR with no check is never read as a project with no CI; once it stops conflicting it gets its ten minutes again (#4981)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const clock = { t: Date.parse("2026-11-30T10:00:00Z") };
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true, conflicting: true });
+  const kitchen = noCiKitchen(fake, root, clone, agent, clock);
+  for (let i = 0; i < 3; i++, clock.t += 30 * MINUTE) await kitchen.turn();
+  assert.equal(noCiIssues(fake).length, 0);
+  fake.prs[0]!.conflicting = false;
+  await kitchen.turn();
+  clock.t += 9 * MINUTE;
+  await kitchen.turn();
+  assert.equal(noCiIssues(fake).length, 0);
+  clock.t += 2 * MINUTE;
+  await kitchen.turn();
+  assert.equal(noCiIssues(fake).length, 1);
+});
+
+// 30 November 2026, 10:54:37 UTC: #4907 is delivered again on PR 4956, opened 22 minutes before, whose new head has no
+// check yet; the five other open PRs have theirs. The kitchen opened #4980, "Pull requests have no CI", for the chef.
+test("the kitchen replays #4980: an older PR delivered again asks the chef nothing while its project's PRs have checks, and the wrong alert closes itself (#4981)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const clock = { t: Date.parse("2026-11-30T10:54:27Z") };
+  const lines: string[] = [];
+  for (const n of [4951, 4952, 4953, 4954, 4955, 4956]) fake.prs.push({ number: n, head: `cook/${n - 49}-github`, checks: "SUCCESS", merged: false, running: n !== 4956 });
+  const kitchen = noCiKitchen(fake, root, clone, agent, clock, lines);
+  await kitchen.turn();
+  clock.t += 10_000;
+  Object.assign(fake.prs[5]!, { sha: "redelivered", noCi: true });
+  await kitchen.turn();
+  clock.t += 11 * MINUTE;
+  await kitchen.turn();
+  await kitchen.turn();
+  assert.equal(noCiIssues(fake).length, 0);
+  assert.deepEqual(lines.filter((line) => line.startsWith("PR #")), ["PR #4956 has no check ten minutes after its head was pushed, but PR #4951 had one: the project has a CI, the chef is not asked"]);
+  // Once every other PR is merged, the memory of a recent check still holds, also after a restart.
+  for (const pr of fake.prs.slice(0, 5)) pr.merged = true;
+  for (let i = 0; i < 2; i++) await noCiKitchen(fake, root, clone, agent, clock, lines).turn();
+  assert.equal(noCiIssues(fake).length, 0);
+  // #4980 as the kitchen opened it, beside two it must leave alone: one the kitchen did not open, one someone answered.
+  const alert = fake.add(NO_CI_TITLE, ["parked:chef"]);
+  fake.issues.get(alert)!.author = "kitchen";
+  const theirs = fake.add(NO_CI_TITLE, ["parked:chef"]);
+  const answered = fake.add(NO_CI_TITLE, ["parked:chef"]);
+  Object.assign(fake.issues.get(answered)!, { author: "kitchen", comments: ["We are adding one."] });
+  await kitchen.turn();
+  assert.equal(fake.issues.get(alert)?.closed, false, "no PR has a check: the alert is still true");
+  fake.prs[5]!.noCi = false;
+  await kitchen.turn();
+  await kitchen.turn();
+  assert.equal(fake.issues.get(alert)?.closed, true);
+  assert.deepEqual(fake.issues.get(alert)?.comments, ["Closed by the kitchen: PR #4956 has a check, so this project has a CI and this alert no longer holds."]);
+  assert.ok(lines.includes(`#${alert} closed: PR #4956 has a check, this project has a CI`), lines.join("\n"));
+  assert.equal(fake.issues.get(theirs)?.closed, false);
+  assert.equal(fake.issues.get(answered)?.closed, false);
+  assert.deepEqual(fake.issues.get(answered)?.comments, ["We are adding one."]);
 });
 
 // A delivery the kitchen cannot publish (#4880): the cook commits once and never again, the pass refuses.
