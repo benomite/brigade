@@ -211,6 +211,49 @@ test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
 });
 
+test("two reviews that never start do not stop a third one, and are tried again 5 minutes later (#5016, 2)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const [first, second, third] = ["First", "Second", "Third"].map((title) => fake.add(title, ["fire"])) as [number, number, number];
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  let clock = Date.now();
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env),
+    launch: (kind: Kind, cwd, _write, _calibration, input) => {
+      if (kind === "pass" && [first, second].some((n) => cwd.endsWith(`/${n}-github`))) throw new Error("not a git repository");
+      return { command: agent, args: [], input, cwd, env, secrets: {} };
+    },
+    places: () => 3, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => clock, log: (line) => lines.push(line),
+  });
+  const failures = (n: number) => lines.filter((line) => line.startsWith(`review #${n} failed`)).length;
+  await until(() => fake.issues.get(third)?.closed === true && failures(first) > 0 && failures(second) > 0, kitchen.turn);
+  assert.equal(fake.issues.get(third)?.closed, true, lines.join("\n"));
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.deepEqual([failures(first), failures(second)], [1, 1], "held for 5 minutes");
+  clock += 5 * 60_000;
+  await kitchen.turn();
+  assert.deepEqual([failures(first), failures(second)], [2, 2], "tried again");
+  for (const n of [first, second]) assert.deepEqual(fake.issues.get(n)?.labels.filter((label) => /^try:|parked/.test(label)), [], "no try lost");
+});
+
+test("the kitchen tells the launcher each agent with a worktree has ended, once it has read its result (#4998, 3)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const ended: string[] = [];
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
+    ended: (cwd) => ended.push(cwd),
+    places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
+  });
+  await until(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
+  assert.ok(ended.length >= 2, "the cook and the pass");
+  assert.deepEqual([...new Set(ended)], [join(root, "wt", "1-github")]);
+});
+
 test("a ready ticket that waits is logged once over several turns, with what it waits for, and again when that changes", async () => {
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const fake = fakeGh();
