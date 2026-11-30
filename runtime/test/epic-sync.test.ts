@@ -55,7 +55,7 @@ test("main is green and moved: it is merged into the epic's branch with a real m
   await k.turn([epicIssue()]);
   assert.equal(k.parents("epic/7"), 2, "a merge commit has two parents");
   sh(k.work, "merge-base", "--is-ancestor", "origin/main", "origin/epic/7");
-  assert.equal(count(k.world.opened), 0);
+  assert.equal(k.world.opened.length, 0);
 });
 
 test("an epic branch that main only moved past still gets a merge commit, not a fast-forward (#4953)", async () => {
@@ -124,7 +124,7 @@ test("a conflict pushes nothing and opens one prio:0 child naming the files; no 
   const issues = [epicIssue()];
   await k.turn(issues);
   assert.equal(k.sha("refs/heads/epic/7"), before, "nothing is pushed");
-  assert.equal(count(k.world.opened), 1);
+  assert.equal(k.world.opened.length, 1);
   assert.deepEqual(k.world.opened[0]?.labels, ["fire", "prio:0"]);
   assert.equal(k.world.opened[0]?.title, syncTitle(7, "main"));
   assert.match(k.world.opened[0]?.body ?? "", /`clash`/);
@@ -133,13 +133,9 @@ test("a conflict pushes nothing and opens one prio:0 child naming the files; no 
   await k.turn(issues); // the same process: its own child is in the list
   const fresh: Issue[] = [epicIssue(), { number: 21, title: syncTitle(7, "main"), labels: ["fire", "prio:0"], trusted: true, dependsOn: [], epic: 7 }];
   await k.turn(fresh); // a restart: the open child is read back from GitHub
-  assert.equal(count(k.world.opened), 1, "one child while it is open");
+  assert.equal(k.world.opened.length, 1, "one child while it is open");
   assert.equal(k.sha("refs/heads/epic/7"), before);
 });
-
-function count(a: readonly unknown[]): number {
-  return a.length;
-}
 
 const QUIET = [{ labels: ["in-pass"], prs: [{ issue: 7 }] }, { labels: ["parked:chef", "approved"], prs: [{ issue: 7 }] }, { labels: ["in-pass"], prs: [] }, { labels: ["human"], prs: [] }];
 for (const quiet of QUIET) test(`a final pull request at the pass or waiting for the chef (${quiet.labels.join()}) is not changed by a clean merge, but a conflict still opens its child (#4953)`, async () => {
@@ -148,19 +144,19 @@ for (const quiet of QUIET) test(`a final pull request at the pass or waiting for
     const before = k.sha("refs/heads/epic/7");
     await k.turn([epicIssue(quiet.labels)], quiet.prs);
     assert.equal(k.sha("refs/heads/epic/7"), before, quiet.labels.join());
-    assert.equal(count(k.world.opened), 0);
+    assert.equal(k.world.opened.length, 0);
     k.world.now += 2 * SYNC_EVERY_MS;
     k.epicClashes();
     k.mainMoves("clash", "main side");
     await k.turn([epicIssue(quiet.labels)], quiet.prs);
     assert.equal(k.sha("refs/heads/epic/7"), sh(k.work, "ls-remote", "origin", "refs/heads/epic/7").split("\t")[0]);
-    assert.equal(count(k.world.opened), 1, "the conflict is said");
-    assert.deepEqual(k.world.opened[0]?.labels, ["fire", "prio:0"]);
+    assert.equal(k.world.opened.length, 1, "the conflict is said");
+    assert.deepEqual(k.world.opened.at(0)?.labels, ["fire", "prio:0"]);
     // The epic's own pass already opened a child for the conflict: no second one.
     k.world.now += 2 * SYNC_EVERY_MS;
     k.mainMoves("again");
     await k.turn([epicIssue(quiet.labels), { number: 30, title: "Epic #7: fix its pull request (conflicts)", labels: ["fire"], trusted: true, dependsOn: [], epic: 7 }], quiet.prs);
-    assert.equal(count(k.world.opened), 1);
+    assert.equal(k.world.opened.length, 1);
 });
 
 test("without a label, an open final pull request alone keeps the branch as it is (#4953)", async () => {
