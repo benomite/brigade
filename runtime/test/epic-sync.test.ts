@@ -55,7 +55,7 @@ test("main is green and moved: it is merged into the epic's branch with a real m
   await k.turn([epicIssue()]);
   assert.equal(k.parents("epic/7"), 2, "a merge commit has two parents");
   sh(k.work, "merge-base", "--is-ancestor", "origin/main", "origin/epic/7");
-  assert.deepEqual(k.world.opened, []);
+  assert.equal(k.world.opened.length, 0);
 });
 
 test("an epic branch that main only moved past still gets a merge commit, not a fast-forward (#4953)", async () => {
@@ -144,7 +144,7 @@ for (const quiet of QUIET) test(`a final pull request at the pass or waiting for
     const before = k.sha("refs/heads/epic/7");
     await k.turn([epicIssue(quiet.labels)], quiet.prs);
     assert.equal(k.sha("refs/heads/epic/7"), before, quiet.labels.join());
-    assert.deepEqual(k.world.opened, []);
+    assert.equal(k.world.opened.length, 0);
     k.world.now += 2 * SYNC_EVERY_MS;
     k.epicClashes();
     k.mainMoves("clash", "main side");
