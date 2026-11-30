@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { jusqua, repertoireTemporaire } from "../../../runtime/test/outils.ts";
 import { holdingOfTheStation } from "../../src/workstation/station.ts";
-import { HOST, readStateOfBackground } from "../../src/station-background/background.ts";
+import { HOST, launchTheBackground, readStateOfBackground } from "../../src/station-background/background.ts";
+import { holdTheStationOfBackground } from "../../src/station-background/attached.ts";
 import { LABEL, type System } from "../../src/station-background/registration.ts";
 import { FAILURE, LOCK, holderOf, judgeTheHost, lineOfTheOlderKitchen, readTheFailure, lookAtTheProcess, openTheStation, replaceTheOldHost, underTheLock } from "../../src/station-background/replacement.ts";
 import { CACHE_OF_COMPILATION } from "../helpers/cache-of-compilation.ts";
@@ -58,19 +59,23 @@ setInterval(() => { const now = new Date(); try { writeFileSync(join(root, "app.
 process.on("SIGTERM", () => { kitchen.kill(); rmSync(join(root, "app.pid"), { force: true }); process.exit(0); });
 `;
 
-type Launched = { pid: number | undefined; plist: string };
+type Launched = { pid: number | undefined; plist: string; exit?: number | null };
 
 // Le faux launchd : `bootstrap` lance ce que dit le plist, `bootout` arrête le seul process de l'agent (comme
 // `AbandonProcessGroup`), `print` dit son pid. Chaque appel est noté.
 function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
   const agents = new Map<string, Launched>();
   const calls: string[] = [];
+  // `refuse` : launchd refuse de charger l'agent (« Bootstrap failed: 5: Input/output error », 30 novembre).
+  // `exits` : le code de sortie de chaque instance que launchd a lancée — 0 quand l'hôte a trouvé la station tenue (host.ts).
+  const state = { refuse: false, exits: [] as (number | null)[] };
   const start = (plist: string) => {
     const array = /<array>([\s\S]*?)<\/array>/.exec(readFileSync(plist, "utf8"))?.[1] ?? "";
     const arguments_ = [...array.matchAll(/<string>([^<]*)<\/string>/g)].map((m) => (m[1] ?? "").replaceAll("&amp;", "&"));
     const env = Object.fromEntries([...readFileSync(plist, "utf8").matchAll(/<key>([A-Z_]+)<\/key>\s*<string>([^<]*)<\/string>/g)].map((m) => [m[1] ?? "", m[2] ?? ""]));
     const log = openSync(join(machine, "launchd.log"), "a");
     const child = spawn(arguments_[0] ?? "", arguments_.slice(1), { detached: true, stdio: ["ignore", log, log], cwd, env: { ...process.env, ...CACHE_OF_COMPILATION, ...env } });
+    child.once("exit", (code) => state.exits.push(code));
     child.unref();
     return child.pid;
   };
@@ -91,6 +96,7 @@ function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
     }
     if (verb === "bootstrap") {
       if (agent !== undefined) return { code: 5, sortie: "already loaded" };
+      if (state.refuse) return { code: 5, sortie: "Bootstrap failed: 5: Input/output error" };
       agents.set(LABEL, { pid: start(plist), plist });
       return { code: 0, sortie: "" };
     }
@@ -105,7 +111,7 @@ function fakeLaunchd(t: TestContext, machine: string, cwd: string) {
   t.after(() => {
     for (const agent of agents.values()) if (alive(agent.pid)) process.kill(agent.pid ?? 0, "SIGKILL");
   });
-  return { executer, calls, agents, start };
+  return { executer, calls, agents, start, state };
 }
 
 // Tous les process dont la ligne de commande contient `text`.
@@ -667,4 +673,45 @@ test("on Linux, the station mark holds a process only when it names it and the p
     writeFileSync(join(c.root, "app.pid"), "1\n");
     assert.equal((await holderOf(s, 1)).pid, undefined);
   }
+});
+
+// Le 30 novembre : l'app 1.5.1 remplace l'hôte, launchd refuse l'ancienne et la nouvelle définition, et un hôte tourne
+// pourtant, que launchd ne tient pas. Le chemin : le remplacement refusé rend `{ refus }` (replacement.ts:322-326, 351), l'inscription
+// de l'app est donc un refus, et attached.ts:61-64 lance quand même l'hôte, détaché (`lancer`, background.ts launchTheBackground),
+// puisque seule une inscription `par: "launchd"` dispense l'app de le lancer. Quand launchd charge ensuite l'agent, son instance
+// trouve la station tenue et sort avec le code 0 (host.ts:43-46) : `SuccessfulExit: false`, launchd ne la relance pas.
+// Attendu à terme (#4973) : l'hôte qui tient la station est celui de l'agent launchd. Ce test échoue tant que ce n'est pas fait.
+test("a replacement that launchd refuses leaves the station to a host that launchd does not hold; launchd's own instance then ends with code 0", { skip: LINUX, todo: "an unmanaged host is not adopted yet (#4973)" }, async (t) => {
+  const c = oneComputer(t);
+  const app = c.bundle("Brigade.app", "1.2.4");
+  assert.deepEqual(await c.open(app), { par: "launchd" });
+  await jusqua(() => readStateOfBackground(c.root)?.version === "1.2.4" && existsSync(join(c.root, "relay.pid")), 10_000);
+  const oldPid = holdingOfTheStation(c.root) ?? assert.fail("no host");
+  writeFileSync(join(app.app, "runtime", "package.json"), JSON.stringify({ name: "brigade-runtime", version: "1.4.0" }));
+  c.launchd.state.refuse = true;
+  const now = { ...app, version: "1.4.0" };
+  const background = holdTheStationOfBackground({
+    racine: c.root,
+    inscrire: () => c.open(now, { attenteMs: 2_000 }),
+    lancer: () => launchTheBackground({ node: process.execPath, embarque: now.embedded, racine: c.root, env: { ...process.env, ...CACHE_OF_COMPILATION } }),
+    appairer: async () => ({ refus: "not paired" }),
+    dire: () => {},
+    attenteMs: 30_000,
+  });
+  t.after(() => background.fermer());
+  await background.pret;
+  assert.equal(readTheFailure(c.root)?.version, "1.4.0", "the replacement was refused and noted");
+  // launchd accepte de nouveau : son instance trouve la station tenue, et s'en va avec le code 0.
+  c.launchd.state.refuse = false;
+  const host = holdingOfTheStation(c.root) ?? assert.fail("no host runs");
+  assert.notEqual(host, oldPid);
+  const plist = join(c.home, "Library", "LaunchAgents", `${LABEL}.plist`);
+  c.launchd.state.exits.length = 0;
+  assert.equal((await c.launchd.executer("launchctl", ["bootstrap", "gui/501", plist])).code, 0);
+  await jusqua(() => c.launchd.state.exits.length > 0, 20_000);
+  assert.deepEqual(c.launchd.state.exits, [0], "launchd's instance found the station held and ended with code 0");
+  assert.match(readFileSync(join(c.machine, "launchd.log"), "utf8"), /already runs \(pid \d+\) — no second one is started/);
+  // Ce que le chef doit trouver : l'hôte qui tient la station est celui de l'agent.
+  const printed = await c.launchd.executer("launchctl", ["print", `gui/501/${LABEL}`]);
+  assert.equal(Number(/pid = (\d+)/.exec(printed.sortie)?.[1]), holdingOfTheStation(c.root), "the host that holds the station is the one launchd holds (attached.ts:64 launched it outside launchd)");
 });
