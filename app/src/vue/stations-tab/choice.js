@@ -23,9 +23,10 @@ import { OUTSIDE_LINE_SINCE } from "../choice-station/choice-station.js";
 export const HERE = "ici";
 
 // Les choix de « qui le cuit » : cet ordinateur — s'il a une station (`ici`), son nom d'hôte (`hote`) après lui —, recommandé.
-/** @param {{ ici: boolean, hote?: string, maintenant?: number }} offerts @returns {Choice[]} */
-export function choiceOfStation({ ici: here, hote: host = "" }) {
-  return here ? [{ cle: HERE, nom: THIS_COMPUTER, horsLigne: false, recommande: true, ...(host === "" ? {} : { hote: host }) }] : [];
+// Jamais recommandé quand le projet est réglé pour cuire sur un serveur (`serveur`).
+/** @param {{ ici: boolean, hote?: string, serveur?: string }} offerts @returns {Choice[]} */
+export function choiceOfStation({ ici: here, hote: host = "", serveur: server }) {
+  return here ? [{ cle: HERE, nom: THIS_COMPUTER, horsLigne: false, recommande: server === undefined, ...(host === "" ? {} : { hote: host }) }] : [];
 }
 
 // Les choix d'un déménagement : les stations où la cuisine peut aller, cet ordinateur d'abord — « this computer », son nom

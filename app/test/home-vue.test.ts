@@ -15,6 +15,7 @@ import { HEADINGS } from "../src/tabs.ts";
 import type { Seen as SeenOfCode } from "../src/delay.ts";
 import type { SeenOfProjects } from "../src/projects/projects.ts";
 import type { SeenOfStations } from "../src/stations/stations.ts";
+import { NOT_READ, WITHOUT_STATION } from "../src/vue/home/projects/projects.js";
 import { type Fake, playTheVue, repos } from "./helpers/false-vue.ts";
 
 const A = "2026-10-16T12:00:00.000Z";
@@ -107,6 +108,15 @@ test("la vue jouée ne retient pas le process : ses minuteries n'ajoutent rien d
   const before = heldEntries();
   await theHome();
   assert.equal(heldEntries(), before);
+});
+
+test("l'accueil ne dit pas « no station » tant que les stations ne sont pas lues ; lues et sans station, il le dit", async () => {
+  const label = async (stations?: SeenOfStations) => {
+    const vue = await playTheVue({ demarrage: () => startup(HOME, undefined, stations), espace: () => [] });
+    return theLines(vue.element("accueil-projets"))[0]?.ariaLabel?.split(" — ").at(-1);
+  };
+  assert.equal(await label(), NOT_READ);
+  assert.equal(await label({ stations: [], projets: [] } as unknown as SeenOfStations), WITHOUT_STATION);
 });
 
 test("le bloc Projects de l'accueil : un seul bouton par ligne, son état et ses stations ; « Add a project » ouvre l'écran d'ajout", async () => {

@@ -22,7 +22,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/decide.ts` | The whole policy as one pure function: from GitHub's state and the running agents, the gestures of the turn |
 | `kitchen/github.ts` | What the kitchen reads and writes on GitHub, through `gh` |
 | `kitchen/agents.ts` | The agents' prompts and what their answers ask for |
-| `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again |
+| `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again. A run that ends while a turn is under way keeps its place until the next turn reads its outcome: nothing is launched over it (#4967) |
 | `kitchen/projects.ts` | The projects file |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone) |
 
@@ -33,6 +33,8 @@ the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac
 A git error when a cook ends is never read as "nothing delivered" (`runtime/src/unreadable-worktree.ts`): a worktree git cannot read says nothing about the cook's work. One whose `.git/worktrees/<name>` entry is gone is first repaired from the local branch and delivered (#5001); when git still fails after that, the kitchen parks the ticket for the supervisor with a comment that carries git's own message; the cook is not blamed, no try is counted, no new cook is launched into the folder, and the local branch and the folder are kept as they are.
 
 The code the kitchen reaches stays under 10,000 lines: `runtime/test/kitchen/taille-du-code-atteint.test.ts` follows the imports from each entry point of the table below (and `kitchen/main.ts`), sums the lines of the files it reaches, and fails above the limit, printing the total and the biggest files.
+
+A pull request that changes a file a size test counts (`// gates: compte <path>` in its header) plays it on the result of merging it into its base: the `taille` job of `tests.yml` runs `.claude/brigade/taille-de-la-fusion.sh` (#4952).
 
 The rest of `runtime/src` is only what the kitchen imports, directly or not, and the programs the kitchen, the package's systemd units and `installer-station.sh` launch beside it. `runtime/test/kitchen/fermeture-des-imports.test.ts` fails when a
 file of `runtime/src` is not reached from `kitchen/main.ts`, an `ExecStart` of `runtime/paquet/systemd/` or the installer's Max connection (by an import, a `new URL("./x.ts", import.meta.url)` or a quoted sibling name):
@@ -124,6 +126,13 @@ read, is said in the kitchen's log, and the cook works as on a first delivery. A
 (under 40 characters) still leaves the description as it is, and the ticket says so. The rules live in
 `runtime/src/previous-report.ts`.
 
+Every criterion has its test, but the cook breaks the code on purpose, and says so in its short report, only for code that
+decides a merge, an approval or security, or that could lose work or data; elsewhere, only when its ticket asks (#5040). A
+proof missing from the report is never enough for the pass to refuse: it first checks the criterion from the code, the tests
+and the green CI, and refuses a real fault, a test that proves nothing, or an important criterion nobody can check, and that
+serious code's missing proof when it cannot check it itself. The rules live in `agents/kitchen/cook.md` and
+`agents/kitchen/pass.md`.
+
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
 with no check is neither reviewed nor merged and its ticket stays `in-pass`. The kitchen opens one `parked:chef` issue in
 that project saying how to add one (a workflow on `pull_request` that plays the tests, `permissions: contents: read`, no
@@ -145,9 +154,38 @@ All of it is read from the turn's one GraphQL query (each pull request's head, e
 the kitchen's own login): no new GitHub call at each turn. The rules live in `runtime/src/no-ci.ts`.
 The kitchen also reads each `epic`'s split state (a `The kitchen's manager: split into` comment, `Split by the manager into` before #4878) and the `epic/<n>` branches of
 the repository; a pull request headed `epic/<n>` belongs to epic `<n>` (#4697). With no uncalibrated ticket and a short rail, the manager is called on the top `epic` not yet split (never on a
-split one) and splits it whole: up to 30 children, opened `fire` at the epic's priority, and the branch `epic/<n>` created from
+split one, and only when its group of epics holds no place, below) and splits it whole: up to 30 children, opened `fire` at the epic's priority, and the branch `epic/<n>` created from
 `main` before they open (#4700). The supervisor no longer splits epics. The design is in
 `docs/superpowers/specs/2026-11-27-epic-branches-design.md`, its plan in `docs/superpowers/plans/2026-11-27-epic-branches.md`.
+
+A split never makes a second level of epic (#4967; `runtime/src/split.ts`). A lone ticket, or an epic with no parent,
+splits as above. A ticket that is already a child (`Epic: #<n>` in its body) is replaced instead: its tickets open `fire`
+at its priority as children of `<n>` (`Epic: #<n>` then `Split from #<ticket>.` ending their bodies), so they are cooked
+and merged on `epic/<n>`; no `epic/<ticket>` branch is created and the ticket is never labelled `epic`. Every open ticket
+that depended on it then depends on all its replacements: a body that declares it gets `Depends on #a, #b: they replace
+#<ticket>.`, and a ticket "blocked by" it on GitHub gets a "blocked by" link to each replacement. Then the ticket gets
+`The kitchen's manager: split into #a, #b, children of #<n>: they replace this ticket, which closes.` and closes as not
+planned, last: until then everything that waited for it still waits, and its epic always has an open child. Closed as not
+planned, it never counts as work done, in the app's epic line or in the epic's pull request's list of children. A kitchen
+stopped in the middle replays the manager's answer at its next turn, before deciding anything: the replacements already
+opened (the latest issues of a trusted author ending on `Split from #<ticket>.`), the dependencies and links already
+there and the comment already posted are found again, never made twice. A nested epic split before #4967 keeps its
+`epic/<ticket>` branch: its children are merged on it and its own pull request goes to `main`, as before.
+
+**One epic at a time, plus one `prio:0` epic** (#5020). The kitchen takes new tickets from two epics at most: one
+ordinary epic and one `prio:0` epic (the epic's own `prio:<n>`). In each group, the place goes to an epic with an open
+child that can move (taken, in pass, or free to take): first one with a child already closed (one of the tickets its
+split comment names is no longer open: it may be between two children, the last one merged and the next one only ready),
+then one whose work is under way (a child taken, in pass, or with an open pull request), so an epic already started keeps
+its place until it is closed or parked; otherwise the first by priority, then by age. An epic whose open children all wait (parked, `human`, or for a ticket outside the epic), or that
+has no open child left, holds no place and leaves it to the next one: the limit never stops the kitchen. A free child of
+another open epic is not taken, and the kitchen's log says once `#<n> is ready but waits for epic #<e>`, `<e>` being the
+epic that holds the place (or its own epic, parked, when none does). Children already cooked or in pass finish, a child
+sent back with its pull request still open is cooked again, and a ticket with no epic is not affected. The manager is
+called to split a new epic only when its group holds no place. Same state, same places: a restarted kitchen gives them to
+the same epics. The rule lives in `runtime/src/epic-places.ts`, read by `decide.ts` and by the waiting log
+(`runtime/src/waiting-log.ts`). On its side, the manager keeps a bug one ticket, even with several criteria: it splits a
+bug only if one cook cannot fix it alone, and says why (`agents/kitchen/manager.md`).
 
 A child (`Epic: #<n>` in its body) whose epic has an `epic/<n>` branch goes through the kitchen on that branch, not on
 the base: its cook starts from `origin/epic/<n>`, its pull request is opened with `--base epic/<n>`, the base merged
@@ -182,6 +220,29 @@ no second one opens while it is open, restart or not. A red `main` keeps its own
 failure: the fix already exists, so a cook would only redo it and conflict with it. The merge is pushed with no ticket; the
 new head is judged on its own result, and a ticket opens only if it is still red (or if the merge conflicts: the ticket
 then says to merge `main` too).
+
+An open epic's branch keeps up with `main` (#4953; `runtime/src/epic-sync.ts`). When `main` is green and has moved since the
+kitchen last looked, and at most once an hour per epic, the kitchen merges `origin/main` into `epic/<n>` with a real merge
+commit (`--no-ff`) and pushes it. The last look (its time and `main`'s commit) is `epic-sync.json` in the project's state, so a
+restart keeps the hour; an epic with no entry (opened before this) is looked at once. An epic whose final pull request is open
+(at the pass, or `parked:chef`/`human`) is not changed by a clean merge. On a conflict nothing is pushed and the epic gets
+exactly one child, `Epic #<n>: merge main into epic/<n>`, at `prio:0`, naming the files in conflict; no second one opens while
+a child of that title (or, for an epic with a final pull request, any child) is open, restart or not. A ticket's branch is never
+touched: it takes the epic's branch in at its next usual step (the merge `prepare` does), with no try counted. Extra GitHub
+calls: none per epic; one `actions/runs` read of `main` (shared by every epic) each time an epic is due and `main` has a new
+commit, so at most one per hour while `main` is green, and one per turn while `main`'s CI is still running. The git fetch and
+push are not API calls.
+
+An epic branch with no full run for its latest commit is never waited on forever (#4954; same file). A branch made before #4919
+has the old `tests.yml`, with no `push` on `epic/**`, so it never gets a run. When the project has workflows on the branch
+(`.github/workflows/*.yml`) and none names `epic/**`, and `actions/runs` has no run for the branch's head commit, the kitchen
+notes the commit and when it first saw it (`epic-stale.json` in the project's state, so a restart keeps the 15 minutes). After 15
+minutes, with `main` green, it brings `main` in exactly as above (merge commit pushed; on a conflict nothing is pushed and one
+`prio:0` child opens), **whatever the once-an-hour limit says**. If the branch's new head (or, after a conflict, the same one) still
+has no run 15 minutes later, the kitchen logs it once, for that branch and commit (`logged` in the same file), not on every turn. A
+project with no workflow, a workflow with `epic/**`, a commit that has a run, or an epic with a final pull request behaves as before.
+Extra GitHub calls: one `actions/runs?per_page=1` read per epic per turn, only while its workflows lack `epic/**` and its head has
+no run yet (none for a project without workflows or a current workflow); the `main` read is the one above. Git reads are not calls.
 
 An `in-pass` epic with no open child and a finished CI gets a pass on its PR, which judges the whole diff against the epic's
 "Done when" and writes `## What changes for the user`; the kitchen puts that section in the PR's body (a later pass
