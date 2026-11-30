@@ -202,6 +202,8 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "app/src/board/rail-github.ts",
     "app/src/board/read.ts",
     "app/src/board/writing.ts",
+    // The design request's marker, no I/O and no `node:` module (spec 8.4).
+    "runtime/src/design/review-file.ts",
     // Les labels de la cuisine, sans import.
     "runtime/src/kitchen/decide.ts",
     // La règle des dépendances, la même que la cuisine, sans import (ticket 4837).

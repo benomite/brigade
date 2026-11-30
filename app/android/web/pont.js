@@ -338,6 +338,12 @@ const connus = {
     if (rendu?.repondue === true) void retirerLaNotification(projet, ticket);
     return rendu;
   },
+  readDesign: (/** @type {string} */ projet, /** @type {number} */ ticket) => avecLesGestes((gestes) => gestes.readDesign(projet, ticket), { refused: SANS_GITHUB }),
+  answerDesign: async (/** @type {string} */ projet, /** @type {number} */ ticket, /** @type {unknown} */ reponse) => {
+    const envoye = /** @type {any} */ (await avecLesGestes((gestes) => gestes.answerDesign(projet, ticket, reponse), { notSent: SANS_GITHUB }));
+    if (envoye?.sent === true) void retirerLaNotification(projet, ticket);
+    return envoye;
+  },
   // La connexion à GitHub oubliée — le jeton du coffre, le compte et ses projets. La vue revient à l'écran de
   // connexion à GitHub.
   oublierLeTelephone: async () => {

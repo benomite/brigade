@@ -317,6 +317,7 @@ test("les lectures du pont sont posées à côté de la vue, sans types ni modul
   poserLaVue(await demarrageDuPont(), www);
   const poses = poserLesModules(www);
   assert.ok(!poses.includes("android/lecture.js") && poses.includes("src/read-github-phone.js") && poses.includes("src/actions-github-phone.js"));
+  assert.ok(poses.some((path) => path.endsWith("design/review-file.js")) && poses.includes("src/design-review/answer-design.js"), poses.join(" "));
   assert.ok(poses.includes("src/facts.js") && poses.includes("src/awaiting.js") && poses.includes("src/home.js"));
   for (const pose of poses.filter((path) => path.endsWith(".js"))) {
     const code = readFileSync(join(www, pose), "utf8");

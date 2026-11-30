@@ -1,0 +1,49 @@
+// A fake GitHub for a design request: one folder at `HEAD`, its blobs, the ticket's comments, and the writes the app makes.
+import { requestMarker, type DesignRequest } from "../../../runtime/src/design/review-file.ts";
+import type { AnswerGitHub } from "../../src/board/client.ts";
+import type { ClientOfTheAnswer } from "../../src/board-actions/answer-github.ts";
+
+export const HEAD = "a".repeat(40);
+export const TICKET = 77;
+export const png = (n: number) => Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n]);
+export type FakeFile = { sha: string; content: Buffer | string; type?: string; size?: number };
+export type FakeComment = { id: number; body: string; author_association: string; created_at: string };
+export type Mode = "ok" | "timeout" | "accepted-then-timeout" | number;
+
+let repositories = 0;
+export function world(options: { files: Record<string, FakeFile>; sketches?: boolean; comments?: FakeComment[]; body?: string }) {
+  // One repository per world: what the app keeps by blob ID never leaks from a test to the next.
+  const repository = `acme/parade-${++repositories}`;
+  const folder = `docs/captures/${TICKET}${options.sketches === true ? "/sketches" : ""}`;
+  const comments = options.comments ?? [];
+  const calls: { method: string; path: string; body?: unknown }[] = [];
+  const state = { blobFails: new Set<string>(), post: "ok" as Mode, remove: "ok" as Mode, hidden: false };
+  const ok = (data: unknown, status = 200): AnswerGitHub => ({ status, data });
+  const read = async (path: string): Promise<AnswerGitHub> => {
+    calls.push({ method: "GET", path });
+    if (path.startsWith(`/repos/${repository}/issues/${TICKET}/comments`)) return ok(state.hidden ? comments.filter((one) => one.id < 0) : comments);
+    if (path === `/repos/${repository}/issues/${TICKET}`) return ok({ title: "Saved cards", body: options.body ?? "Intro.\n\n## Acceptance criteria\n- Cards are saved.\n\n## Notes\nnone" });
+    if (path === `/repos/${repository}/contents/${folder}?ref=${HEAD}`) return ok(Object.entries(options.files).map(([name, file]) => ({ name, type: file.type ?? "file", sha: file.sha, size: file.size ?? Buffer.from(file.content).length })));
+    const blob = /\/git\/blobs\/([0-9a-f]+)$/.exec(path)?.[1];
+    const file = Object.values(options.files).find((one) => one.sha === blob);
+    if (path.startsWith(`/repos/${repository}/git/blobs/`) && file !== undefined) {
+      if (state.blobFails.has(file.sha)) throw new Error("GitHub gave no answer");
+      return ok({ encoding: "base64", content: Buffer.from(file.content).toString("base64").replace(/(.{60})/g, "$1\n") });
+    }
+    return ok({ message: "Not Found" }, 404);
+  };
+  const write = async (method: string, path: string, body?: unknown): Promise<AnswerGitHub> => {
+    calls.push({ method, path, body });
+    const posting = method === "POST";
+    const mode = posting ? state.post : state.remove;
+    if (posting && (mode === "ok" || mode === "accepted-then-timeout")) comments.push({ id: 900 + comments.length, body: (body as { body: string }).body, author_association: "OWNER", created_at: "2026-11-29T10:00:00Z" });
+    if (mode === "timeout" || mode === "accepted-then-timeout") throw new Error("GitHub gave no answer within 30 s");
+    if (typeof mode === "number") return ok({ message: "no" }, mode);
+    return posting ? ok({ id: comments[comments.length - 1]?.id }, 201) : ok([], 200);
+  };
+  const client: ClientOfTheAnswer = { lire: read, ecrire: write as ClientOfTheAnswer["ecrire"] };
+  return { repository, folder, comments, calls, state, read, client, writes: () => calls.filter((one) => one.method !== "GET") };
+}
+
+export const comment = (id: number, body: string, author_association = "OWNER"): FakeComment => ({ id, body, author_association, created_at: "2026-11-29T09:00:00Z" });
+export const requestComment = (id: number, request: DesignRequest, reasons = "Parked for the chef: the pass approved PR #12, but the chef approves screens.") => comment(id, `${reasons}\n\n${requestMarker(request)}`);
