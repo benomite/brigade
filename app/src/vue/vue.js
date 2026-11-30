@@ -2,60 +2,21 @@
 // La vue : elle montre, elle ne tient rien. Les pty vivent dans le process
 // principal ; ici, un xterm par terminal, gardé tant que l'app est ouverte —
 // changer d'espace ou d'onglet ne fait que cacher l'un et montrer l'autre.
-// Au centre de l'espace, le rail : c'est la vue centrale, en cinq colonnes — TODO n'en est pas une (ticket 3458). Chaque carte y
-// tient en deux lignes — une phrase qui dit ce qui se passe, un signal s'il faut l'attention — ;
-// ce que la file dit du ticket en plus (qui le tient, depuis quand, son bail) est dans sa fiche. En haut, les onglets de pages — Rail, Stations,
-// Settings, Log : chacune la sortie d'une commande, lue tant qu'elle est affichée — ; une
-// page s'ouvre par-dessus le rail, et fermée, le rend tel qu'il était. À droite, en permanence,
-// les terminaux : le second, et à côté de lui les shells. Un shell montré ne remplace pas le
-// second — son onglet le rend, avec sa conversation. Ce qu'un clic écrit dans le second s'y lit,
-// sans que le centre change. Et dans
-// le panneau, ce que `status` dit du projet, telle quelle. Ce qui est un tableau à
-// états est dessiné — une pastille par projet dans la barre, la carte de projet,
-// le rail, la bannière d'arrêt — depuis les faits que la box rend comme des
-// faits, et que le process principal a déjà mis en forme (facts.ts) : la vue
-// pose un mot, un nombre, une couleur nommée, elle n'en calcule aucun. Sur ce qui se lit, les
-// gestes du chef, chacun collé à l'état qu'il change, sous l'une de trois formes :
+// Au centre de l'espace, le rail en cinq colonnes (TODO n'en est pas une) ; en haut, les onglets de pages
+// (Rail, Stations, Settings, Log), ouvertes par-dessus le rail ; à droite, en permanence, les terminaux :
+// le second et ses shells. Ce qu'un clic écrit dans le second s'y lit, sans que le centre change.
+// Les faits arrivent déjà mis en forme par le process principal (facts.ts) : la vue pose un mot, un nombre,
+// une couleur nommée, elle n'en calcule aucun. Elle ne sait pas ce qu'est un ticket : elle nomme un geste,
+// jamais une commande (actions.ts, request.ts). Deux formes de geste :
 //   - direct : sa commande part dans le second au clic, s'il est libre, et sa sortie s'y lit ;
 //   - avec jugement : une demande en prose s'écrit dans le second, et rien ne l'envoie — c'est
 //     l'Entrée du chef qui la fait partir, jamais un clic.
-// Ce qui part se décide dans le process principal (actions.ts,
-// request.ts) : la vue nomme un geste, jamais une commande. La vue n'y lit rien —
-// elle ne sait pas ce qu'est un ticket. Ce qui attend le chef lui arrive déjà
-// mis à part (awaiting.ts) : elle le pose en tête, quel que soit l'onglet.
-// Settings (tickets 1700, 2494) ne tient que les réglages du projet, dans un seul groupe, une
-// ligne par réglage : son nom, sa valeur en vigueur, un seul contrôle.
-// La barre est faite d'icônes : « Tous les projets » en tête — l'accueil, la vue d'ensemble de
-// brigade : une ligne par projet, une par station, et la ligne de santé, dites par le process
-// principal (home.ts) ; on n'y agit pas, un clic sur une ligne ouvre sa page, et « Cost » celle
-// des coûts de tous les projets (ticket 1022) —, le nom de chaque projet, et
-// en pied le « + » : l'écran d'ajout, où un projet s'installe sur sa box et se déclare
-// dans l'app d'un seul geste. Ce qui manque à un champ, ce qui part vers la box et ce
-// qu'elle en a rendu se décident dans le process principal (installation.ts) : la vue
-// recueille, signale le champ qu'on lui nomme, et pose ce qu'on lui rend.
-// L'installation guidée et la vérification de l'installation ne sont plus dans la vue (ticket 1700) : l'app n'a besoin
-// que d'une connexion GitHub. Le retrait du projet est une ligne de Settings, dans le groupe du projet : le retirer de l'app, qui
-// n'envoie rien à sa station, après un « yes » — ce qui se refuse et ce qui s'en dit se décident dans retrait.ts.
-// La page d'un worktree servi n'est plus nulle part dans l'app (ticket 1846) : le chef suit ce que fait le cook, sur la
-// fiche de son ticket (activity-of-cook.js), et sa PR, et essaie l'app construite une fois mergée.
-// Posé dans le conteneur caché de ce qui était sous cette machine, et au survol de « T », le code de l'app lui-même : à jour, ou en retard sur
-// l'origine de son clone — et de combien de commits —, avec l'heure de sa lecture ; de même
-// pour le clone d'un projet qui est celui de brigade. En retard, un bouton écrit `git pull`
-// dans un shell, et n'envoie rien : l'app ne met rien à jour. Ce qui se lit, ce qui s'en dit
-// et ce qui s'écrit se décident dans retard.ts.
-// Chaque projet a ses deux couleurs, tirées à son ajout et écrites avec lui dans le fichier des
-// projets (colors.ts) : celle de son onglet teint sa case dans la barre, celle de son accent
-// remplace l'accent de la peau tant que son espace est affiché. Elles se changent sous Paramètres,
-// parmi la palette que le process principal donne ; ce qui s'écrit se décide là-bas. Les couleurs
-// d'état — vert, jaune, rouge, bleu, gris — n'en dépendent jamais.
-// La peau, enfin : la vue n'écrit ni couleur ni police — elles sont dans tokens.css, et le terminal
-// y lit les siennes. Elle dit seulement ce qu'un texte est : ce qui se recopie tel quel (`exact`),
-// ce que l'app dit elle-même (`propos`), et — tout le reste d'un `pre` — ce que la box a rendu,
-// posé mot pour mot.
+// Ce qui attend le chef lui arrive déjà mis à part (awaiting.ts) : elle le pose en tête, quel que soit l'onglet.
+// La peau : la vue n'écrit ni couleur ni police — elles sont dans tokens.css, et le terminal y lit les siennes.
+// Elle dit seulement ce qu'un texte est : ce qui se recopie tel quel (`exact`), et — tout le reste d'un `pre` —
+// ce que la box a rendu, posé mot pour mot.
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as Xterm } from "@xterm/xterm";
-// Les briques communes (bricks.js) : une même chose se dit partout de la même façon — le prix
-// d'un geste dans son survol, une lecture qui manque en une ligne, une confirmation qui dit son prix.
 import { holdBanner } from "./update/banner.js";
 import { setConnected, setTheListGitHub, holdConnectionGitHub } from "./connection-github.js";
 import { setTheProjectsServed, holdTheProjectsServed } from "./projects-served/projects-served.js";
