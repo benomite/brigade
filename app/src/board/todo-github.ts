@@ -4,10 +4,8 @@
 // sans choix se lit comme une question libre ; sa réponse joue `resume`. La réponse part du `gh` du chef
 // (board-actions/answer-github.ts).
 
-// Ce que la vue pose sur une carte du chef : la sorte et le texte du commentaire.
 export type CardOfChef = { sorte: string; texte: string };
 
-// Les gestes qu'un choix de la carte joue : répondre, qui reprend le ticket, et merger la PR qu'il attend.
 export const ACTIONS_OF_CHEF = ["resume", "merge"] as const;
 export type ActionOfChef = (typeof ACTIONS_OF_CHEF)[number];
 export type ChoiceOfChef = { texte: string; suite: ActionOfChef };

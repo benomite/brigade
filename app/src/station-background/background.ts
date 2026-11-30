@@ -20,7 +20,6 @@ import type { Pairing } from "../stations/stations.ts";
 const STATE_OF_BACKGROUND = "fond.json";
 const PAIRING = "fond-appairage.json";
 export const LOG = "fond.log";
-// Le point d'entrée de l'hôte, joué par `node`.
 export const HOST = join(import.meta.dirname, "host.ts");
 
 // `version` : celle du runtime que l'hôte a été lancé avec — absente chez un hôte d'avant #4883, dont la version est inconnue.
@@ -40,7 +39,6 @@ export function writeStateOfBackground(root: string, state: StateOfBackground): 
   writeOfAHit(join(root, STATE_OF_BACKGROUND), state);
 }
 
-// Ce que l'hôte a écrit de lui, ou rien : absent, illisible ou mal formé, rien n'en est déduit.
 export function readStateOfBackground(root: string): StateOfBackground | null {
   try {
     const readOne = JSON.parse(readFileSync(join(root, STATE_OF_BACKGROUND), "utf8")) as Partial<StateOfBackground>;
@@ -52,7 +50,6 @@ export function readStateOfBackground(root: string): StateOfBackground | null {
 }
 
 type OptionsLaunch = {
-  // Le `node` qui joue l'hôte, et le point d'entrée de la station livrée avec l'app.
   node: string;
   embarque: string;
   racine: string;
@@ -71,7 +68,6 @@ export function launchTheBackground(options: OptionsLaunch): void {
       try {
         writeFileSync(log, `brigade: this computer's background station could not be launched — ${error.message} (\`${options.node}\`)\n`, { flag: "a" });
       } catch {
-        // Le journal ne s'écrit plus : l'attente dit que rien n'a démarré.
       }
     });
     host.unref();

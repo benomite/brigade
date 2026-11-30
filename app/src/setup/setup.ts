@@ -12,13 +12,10 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-// Ce que l'app porte de la préparation : il est dans `src/`, que le paquet porte entier.
 export const OWN = import.meta.dirname;
 export const INSTRUCTIONS = "instructions.md";
 export const SCRIPT = "init.sh";
-// Le catalogue des labels que le script lit, posé à côté de lui.
 export const CATALOG_OF_LABELS = "labels.tsv";
-// Le dossier où l'app pose la préparation rendue, à côté du fichier des projets.
 export const FOLDER = "setup";
 
 // Le premier message de la session, sur une ligne : il la met en route, les instructions disent le reste.

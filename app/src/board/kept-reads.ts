@@ -29,7 +29,6 @@ export function keptReadsInFile(path: string): KeptReads {
         writeFileSync(`${path}.tmp`, JSON.stringify(all));
         renameSync(`${path}.tmp`, path);
       } catch {
-        // Rien de gardé : le rail se relira.
       }
     },
   };

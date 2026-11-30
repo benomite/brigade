@@ -31,20 +31,16 @@ export const workstationOf = (platform: string): Workstation | undefined => (isO
 export type Opinion = { version: string; courante: string; url: string; indice?: Hint };
 
 export type OptionsOpinion = {
-  // The version of the running app.
   version: string;
   poste: Workstation;
   depot?: string;
   api?: string;
-  // How long each read may take.
   delaiMs?: number;
   fetch?: typeof fetch;
 };
 
-// At most this many tags tried, highest first, before saying there is nothing.
 const TRIALS = 3;
 
-// The download URL of the package of a release for this device, among its assets.
 export function linkOfPackage(release: unknown, workstation: Workstation): string | undefined {
   const assets = (release as { assets?: unknown } | null)?.assets;
   if (!Array.isArray(assets)) return undefined;

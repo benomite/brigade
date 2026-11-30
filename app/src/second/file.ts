@@ -27,7 +27,6 @@ export const DELAY_MS = 30_000;
 // se lit. `horsLigne` : GitHub n'a pas été joint du tout.
 export type Reading = { lue: true; depot: string; lu: string; texte: string } | { lue: false; raison: string; horsLigne?: true; sansDepot?: true };
 
-// Ce que le crochet dit au second — la file, ou pourquoi elle n'est pas lue, dans les mots de role.md.
 export function contextOfTheFile(target: Target, reading: Reading): string {
   const header = `The project's queue, read by the app at the start of this session (or after a compaction) from GitHub only — the issues of the project, their labels and their comments, not the Kitchen board: what awaits the chef, the same items as the app's Todo, each with its question and its gesture, in the \`awaiting\` block of \`brigade ${target.nom} status\`. This is your reading: do not run it again.`;
   const not = (sentence: string, suite = "") => `${header}\n\n${sentence}${suite === "" ? "" : `\n${suite}`}`;
@@ -71,7 +70,6 @@ export function callByGh(gh: string, delayMs: number = DELAY_MS): CallGitHub {
     });
 }
 
-// Ce qui attend le chef dans ce dépôt, lu comme le TODO de l'app le lit, rendu dans le bloc `awaiting`.
 export async function readTheFile(call: CallGitHub, repository: string, now: () => Date = () => new Date()): Promise<Reading> {
   const instant = now();
   const readEntry = await readWhatAwaitingTheChef({ depot: repository, appeler: call, maintenant: () => instant });
