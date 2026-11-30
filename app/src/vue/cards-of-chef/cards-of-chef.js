@@ -1,5 +1,5 @@
 // @ts-check
-// Les cartes qui attendent le chef, à la largeur d'un téléphone (maquette `Phone.dc.html` de docs/maquettes/app/) : sur
+// Les cartes qui attendent le chef, à la largeur d'un téléphone : sur
 // un téléphone, le chef ne fait que répondre à des cartes. L'app s'ouvre sur leur liste ; un toucher ouvre la carte,
 // dont chaque réponse part par le geste de la carte de TODO (`card-todo.js`, `repondre`) ; envoyée, l'écran dit « Sent
 // to the kitchen. ». Trois vues : la liste, la carte, l'envoi. Les boutons sont ceux de la famille (components/button),
