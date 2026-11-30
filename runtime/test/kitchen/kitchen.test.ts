@@ -1228,6 +1228,28 @@ test("a send-back on an epic opens exactly one child with the chef's words, afte
   assert.equal(designRequests(ticket).length, 1);
 });
 
+test("a lone ticket stopped before it recorded its send-back is still asked again once the pass approves a new version (#4907)", async () => {
+  const k = reviewed({ labels: ["fire", "try:1"] });
+  await until(() => waitsForChef(k.ticket), k.kitchen.turn);
+  chefAnswers(k.ticket, "send-back", "Merge the two buttons");
+  const forget = () => { k.ticket.comments = k.ticket.comments.filter((one) => !one.startsWith("The kitchen: the chef asked for a change")); };
+  await until(() => k.inputs.filter((one) => one.kind === "cook").length === 2, async () => { await k.kitchen.turn(); forget(); });
+  await until(() => designRequests(k.ticket).length === 2 && waitsForChef(k.ticket), async () => { await k.kitchen.turn(); forget(); });
+  assert.equal(designRequests(k.ticket).length, 2, k.lines.join("\n"));
+  assert.equal(mergedAt(k), false, k.lines.join("\n"));
+});
+
+test("a sent-back epic, approved again by the pass with the same images and files, gets a second request (#4907)", async () => {
+  const { fake, epic, ticket, kitchen, lines } = epicKitchen("auto", ["feature"], SOUND, "chef", true);
+  await until(() => waitsForChef(ticket), kitchen.turn);
+  chefAnswers(ticket, "send-back", "Merge the two buttons");
+  await until(() => [...fake.issues.values()].some((one) => one.body.startsWith(`Epic: #${epic}\n`)), kitchen.turn);
+  for (const one of fake.issues.values()) if (one.body.startsWith(`Epic: #${epic}\n`)) one.closed = true;
+  await until(() => designRequests(ticket).length === 2 && waitsForChef(ticket), kitchen.turn);
+  assert.equal(designRequests(ticket).length, 2, lines.join("\n"));
+  assert.equal(fake.prs[0]?.merged, false, lines.join("\n"));
+});
+
 test("an epic with release: chef gets one request covering its screens, its protected files and the release (#4907)", async () => {
   const { fake, ticket, kitchen, lines } = epicKitchen("chef", ["feature"], SOUND, "chef", true);
   await until(() => waitsForChef(ticket), kitchen.turn);
