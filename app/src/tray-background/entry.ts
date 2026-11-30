@@ -18,7 +18,6 @@ import { readTheCommand, sameProcess, takeThePlace } from "./instance.ts";
 import { ARGUMENT, run, backgroundStale, registerTheBackground, stationOfBackgroundInstalled } from "./system.ts";
 
 if (process.argv.includes(ARGUMENT_BACKGROUND)) {
-  // La station de fond, lancée à l'ouverture de session de Windows (station-background/registration.ts).
   await import("../station-background/startup.ts");
 } else if (process.argv.includes(ARGUMENT)) {
   await import("./process.ts");
