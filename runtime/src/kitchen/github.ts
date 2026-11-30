@@ -23,22 +23,22 @@ export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(bra
 import { dependenciesOf, dependsOn } from "./dependencies.ts";
 export { dependsOn };
 const QUERY = `query($owner: String!, $name: String!, $cursor: String) {
-  repository(owner: $owner, name: $name) {
+  viewer { login } repository(owner: $owner, name: $name) {
     issues(states: OPEN, first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: ASC}) {
       pageInfo { hasNextPage endCursor }
-      nodes { number title body authorAssociation labels(first: 30) { nodes { name } } blockedBy(first: 20) { nodes { number state } } comments(last: 5) { nodes { body } } }
+      nodes { number title body author { login } authorAssociation labels(first: 30) { nodes { name } } blockedBy(first: 20) { nodes { number state } } comments(last: 5) { totalCount nodes { body } } }
     }
     refs(refPrefix: "refs/heads/epic/", first: 100) { nodes { name } }
     pullRequests(states: OPEN, first: 100) {
-      nodes { number headRefName mergeable createdAt commits(last: 1) { nodes { commit { checkSuites(first: 20) { nodes { status app { slug } } } statusCheckRollup { state contexts(first: 60) { nodes {
+      nodes { number headRefName headRefOid mergeable commits(last: 1) { nodes { commit { checkSuites(first: 20) { nodes { status app { slug } } } statusCheckRollup { state contexts(first: 60) { nodes {
         __typename ... on CheckRun { name conclusion status } ... on StatusContext { context state } } } } } } } }
     }
   }
 }`;
 type Context = { __typename: string; name?: string; conclusion?: string | null; status?: string; context?: string; state?: string };
 type Suite = { status: string; app: { slug: string } | null };
-type RawPr = { number: number; headRefName: string; mergeable: string; createdAt: string; commits: { nodes: Array<{ commit: { checkSuites?: { nodes: Suite[] }; statusCheckRollup: { state: string; contexts: { nodes: Context[] } } | null } }> } };
-type RawIssue = { number: number; title: string; body: string; authorAssociation: string; labels: { nodes: Array<{ name: string }> }; blockedBy?: { nodes: Array<{ number: number; state: string }> }; comments?: { nodes: Array<{ body: string }> } };
+type RawPr = { number: number; headRefName: string; headRefOid?: string; mergeable: string; commits: { nodes: Array<{ commit: { checkSuites?: { nodes: Suite[] }; statusCheckRollup: { state: string; contexts: { nodes: Context[] } } | null } }> } };
+type RawIssue = { number: number; title: string; body: string; author?: { login: string } | null; authorAssociation: string; labels: { nodes: Array<{ name: string }> }; blockedBy?: { nodes: Array<{ number: number; state: string }> }; comments?: { totalCount?: number; nodes: Array<{ body: string }> } };
 
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR"]);
 
@@ -56,31 +56,33 @@ export function checksOf(rollup: { state: string; contexts: { nodes: Context[] }
   return failing.length > 0 ? { checks: "failure", failing } : { checks: "success", failing: [] };
 }
 
-export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]; prs: PullRequest[]; epicBranches: number[] }> {
+export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]; prs: PullRequest[]; epicBranches: number[]; viewer?: string }> {
   const [owner, name] = repo.split("/");
   const issues: Issue[] = [];
   let prs: PullRequest[] = [];
-  let epicBranches: number[] = [];
+  let epicBranches: number[] = [], viewer: string | undefined;
   let cursor: string | null = null;
   do {
     const args = ["api", "graphql", "-f", `query=${QUERY}`, "-F", `owner=${owner}`, "-F", `name=${name}`];
     if (cursor !== null) args.push("-F", `cursor=${cursor}`);
-    const data = JSON.parse(await gh(args)).data.repository;
+    const { repository: data, viewer: you } = JSON.parse(await gh(args)).data;
+    viewer ??= you?.login;
     for (const raw of data.issues.nodes as RawIssue[]) {
       const labels = raw.labels.nodes.map((label) => label.name);
-      issues.push({ number: raw.number, title: raw.title, labels, trusted: TRUSTED.has(raw.authorAssociation) || labels.includes(ACCEPTED), split: labels.includes("epic") && (raw.comments?.nodes ?? []).some((one) => /^(?:The kitchen's manager: split|Split by the manager) into /.test(one.body)) ? true : undefined, epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
+      const said = labels.includes("epic") ? (raw.comments?.nodes ?? []).find((one) => /^(?:The kitchen's manager: split|Split by the manager) into /.test(one.body)) : undefined;
+      issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, trusted: TRUSTED.has(raw.authorAssociation) || labels.includes(ACCEPTED), split: said === undefined ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
     }
     if (cursor === null) {
       epicBranches = ((data.refs?.nodes ?? []) as Array<{ name: string }>).map((ref) => Number(ref.name)).filter(Number.isInteger);
       prs = (data.pullRequests.nodes as RawPr[]).flatMap((raw) => {
         const issue = issueOfBranch(raw.headRefName);
         if (issue === undefined) return [];
-        return [{ number: raw.number, issue: Number(issue), conflicting: raw.mergeable === "CONFLICTING", since: Date.parse(raw.createdAt), ...checksOf(raw.commits.nodes[0]?.commit.statusCheckRollup ?? null, raw.commits.nodes[0]?.commit.checkSuites?.nodes) }];
+        return [{ number: raw.number, issue: Number(issue), conflicting: raw.mergeable === "CONFLICTING", head: raw.headRefOid, ...checksOf(raw.commits.nodes[0]?.commit.statusCheckRollup ?? null, raw.commits.nodes[0]?.commit.checkSuites?.nodes) }];
       });
     }
     cursor = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
   } while (cursor !== null);
-  return { issues, prs, epicBranches };
+  return { issues, prs, epicBranches, viewer };
 }
 
 // The ticket as an agent may read it: its title and body, and only the

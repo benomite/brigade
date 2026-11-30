@@ -66,6 +66,8 @@ import { linesOfEngine } from "../engine/CardEngine.js";
  * lecture?: boolean,
  * quiCuit?: boolean,
  * quota?: import("../stations-quota/stations-quota.js").QuotaGithub,
+ * serveur?: string,
+ * avertir?: string,
  * moteurIci?: string, }} SeenOfTheTab
  */
 /**
@@ -74,6 +76,8 @@ import { linesOfEngine } from "../engine/CardEngine.js";
  *   deplacer(): void,
  *   versIci(): void,
  *   cuireIci(): void,
+ *   confirmerIci(): void,
+ *   renoncerIci(): void,
  *   choisir(choice: Choice): void,
  *   annuler(): void,
  *   arreter(id: string): void,
@@ -143,12 +147,18 @@ function lineOfTop(doc, seenOne, actions) {
   }
   // Les gestes : le cuire ici d'un clic, ou choisir qui le cuit ; ou, rien ne cuisant, le déménager ici d'un clic — vers une
   // autre station, c'est le geste de sa carte. Un choix ouvert les remplace, comme le panneau de « Add a server ».
+  // Cet ordinateur choisi pour un projet réglé pour cuire sur un serveur : il le dit, puis demande confirmation.
+  if (seenOne.avertir !== undefined) {
+    line.append(confirmationOfAction(doc, { titre: seenOne.avertir, oui: YES("cook it here anyway"), non: CANCEL }, { oui: actions.confirmerIci, non: actions.renoncerIci }));
+    return line;
+  }
   if (seenOne.choix !== undefined || seenOne.lecture === true) return line;
   const here = top.etat === "personne" && seenOne.cuireIci === true;
+  const recommendHere = seenOne.serveur === undefined;
   const buttons = [
-    ...(here ? [buttonAction(doc, COOK_HERE, actions.cuireIci, { recommande: true })] : []),
-    ...((top.etat === "personne" || (top.etat === "eteint" && !top.servi)) && seenOne.quiCuit === true ? [buttonAction(doc, CHOOSE, actions.choisirQuiCuit, { recommande: !here })] : []),
-    ...(top.etat === "hors-ligne" && seenOne.versIci === true ? [buttonAction(doc, TO_HERE, actions.versIci, { recommande: true })] : []),
+    ...(here ? [buttonAction(doc, COOK_HERE, actions.cuireIci, { recommande: recommendHere })] : []),
+    ...((top.etat === "personne" || (top.etat === "eteint" && !top.servi)) && seenOne.quiCuit === true ? [buttonAction(doc, CHOOSE, actions.choisirQuiCuit, { recommande: !here || !recommendHere })] : []),
+    ...(top.etat === "hors-ligne" && seenOne.versIci === true ? [buttonAction(doc, TO_HERE, actions.versIci, { recommande: recommendHere })] : []),
     ...((top.etat === "cuit" || top.etat === "hors-ligne" || (top.etat === "eteint" && top.servi)) && seenOne.quiCuit === true ? [buttonAction(doc, ADD, actions.choisirQuiCuit)] : []),
   ];
   if (buttons.length > 0) {

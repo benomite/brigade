@@ -2,6 +2,7 @@
 // and which agents run, the gestures of this turn. No memory: a restarted
 // kitchen reads the same state and decides the same thing.
 // Spec: docs/superpowers/specs/2026-11-26-agents-in-prompts.md.
+import { epicPlaces, groupOf } from "../epic-places.ts";
 export type Checks = "pending" | "success" | "failure" | "none";
 export type Issue = {
   number: number;
@@ -15,6 +16,10 @@ export type Issue = {
   epic?: number;
   // An epic the manager split (a `Split by the manager into` comment).
   split?: boolean;
+  // The tickets its split comment names: one no longer open is closed: the epic has started (#5020).
+  children?: number[];
+  // Who opened it and how many comments it has: the kitchen closes only its own alert nobody answered (no-ci.ts).
+  author?: string; comments?: number;
 };
 
 export type PullRequest = {
@@ -24,12 +29,13 @@ export type PullRequest = {
   // The failing checks by name, when `checks` is "failure".
   failing: string[];
   conflicting: boolean;
-  // When it was opened (ms): a CI that has not started yet is not a project with no CI.
-  since?: number;
+  // Its head commit: a new head gets its own ten minutes to start a CI (no-ci.ts).
+  head?: string;
 };
 
 // `publishing`: tickets whose finished delivery waits to be published (kept-deliveries.ts): never taken, never requeued.
-export type Running = { cooks: number[]; passes: number[]; manager: boolean; supervisor: boolean; publishing?: number[] };
+// `heldReviews`: reviews that just failed to start; they take no place of the pass until they are tried again (#5016).
+export type Running = { cooks: number[]; passes: number[]; manager: boolean; supervisor: boolean; publishing?: number[]; heldReviews?: number[] };
 type Context = {
   places: number;
   passPlaces: number;
@@ -65,18 +71,18 @@ export const LABELS = {
 export const unjudged = (pr: PullRequest) => pr.checks === "pending" || pr.checks === "none";
 export const redReason = ({ failing }: { failing: string[] }) => `the CI is red: ${failing.slice(0, 5).join(", ") || "a check failed"}${failing.length > 5 ? ` and ${failing.length - 5} more` : ""}`;
 export const TRIES_MAX = 3;
-const has = (issue: Issue, label: string) => issue.labels.includes(label);
+export const has = (issue: Issue, label: string) => issue.labels.includes(label);
 // The old process's waiting labels still mean parked.
 const LEGACY_PARKED = new Set(["waiting", "chef-todo", "blocked-on-human"]);
 export const isParked = (issue: Issue) => issue.labels.some((label) => label === LABELS.parked || label.startsWith(`${LABELS.parked}:`) || LEGACY_PARKED.has(label));
 export const triesOf = (labels: readonly string[]): number => Math.max(0, ...labels.filter((label) => /^try:\d+$/.test(label)).map((label) => Number(label.slice(4))));
-const priority = (issue: Issue): number => {
+export const priority = (issue: Issue): number => {
   const label = issue.labels.find((name) => /^prio:\d+$/.test(name));
   return label === undefined ? 9 : Number(label.slice(5));
 };
 export const byPriorityThenAge = (a: Issue, b: Issue) => priority(a) - priority(b) || a.number - b.number;
 // In the backlog and free to move: no agent holds it, nothing waits on it.
-const free = (issue: Issue, open: ReadonlySet<number>) =>
+export const free = (issue: Issue, open: ReadonlySet<number>) =>
   issue.trusted && !has(issue, LABELS.taken) && !has(issue, LABELS.inPass) && !isParked(issue) && !has(issue, LABELS.idea) && !has(issue, LABELS.epic) && !has(issue, LABELS.human) && issue.dependsOn.every((n) => !open.has(n));
 
 export function decide(issues: readonly Issue[], prs: readonly PullRequest[], context: Context): Action[] {
@@ -84,7 +90,7 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
   const open = new Set(issues.map((issue) => issue.number));
   const cooking = new Set(context.running.cooks);
   const publishing = new Set(context.running.publishing ?? []);
-  const reviewing = new Set(context.running.passes);
+  const reviewing = new Set(context.running.passes), held = new Set(context.running.heldReviews ?? []);
   const prOf = new Map(prs.map((pr) => [pr.issue, pr]));
 
   // The pass: every delivery whose CI is complete is judged; a red or
@@ -96,13 +102,13 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
     const pr = prOf.get(issue.number);
     if (has(issue, LABELS.epic)) {
       if (epicBlock(issue, pr, issues) !== "") actions.push({ kind: "epic-child", epic: issue.number, reason: epicBlock(issue, pr, issues) });
-      else if (pr !== undefined && !unjudged(pr) && !issues.some((one) => one.epic === issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
+      else if (pr !== undefined && !unjudged(pr) && !issues.some((one) => one.epic === issue.number) && !held.has(issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
       continue;
     }
     if (pr === undefined) actions.push({ kind: "requeue", issue: issue.number, reason: "it is in pass with no open pull request" });
     else if (pr.conflicting) actions.push({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
     else if (pr.checks === "failure") actions.push({ kind: "send-back", issue: issue.number, reason: redReason(pr), counts: true });
-    else if (!unjudged(pr) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
+    else if (!unjudged(pr) && !held.has(issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
   }
 
   // An approved pull request waiting for the chef's merge that stops being mergeable goes back to a cook (#4492).
@@ -120,15 +126,16 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
     if (has(issue, LABELS.taken) && !cooking.has(issue.number) && !publishing.has(issue.number)) actions.push({ kind: "requeue", issue: issue.number, reason: "its cook is gone" });
   }
 
-  // Takes: the top of the backlog, while places are free.
-  const ready = issues.filter((issue) => has(issue, LABELS.ready) && free(issue, open) && !publishing.has(issue.number)).sort(byPriorityThenAge);
+  // Takes: the top of the backlog, while places are free, from the epics that hold a place (#5020).
+  const epics = epicPlaces(issues, prs);
+  const ready = issues.filter((issue) => has(issue, LABELS.ready) && free(issue, open) && !publishing.has(issue.number) && !epics.waits.has(issue.number)).sort(byPriorityThenAge);
   const places = Math.max(0, context.places - cooking.size);
   for (const issue of ready.slice(0, places)) actions.push({ kind: "take", issue: issue.number });
 
   // The manager calibrates, splits or parks the next ones when few are ready.
   const uncalibrated = issues.filter((issue) => !has(issue, LABELS.ready) && free(issue, open)).sort(byPriorityThenAge);
-  // With nothing left to calibrate, it splits the top epic not yet split, whole (never a split one).
-  const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea)).sort(byPriorityThenAge);
+  // With nothing left to calibrate, it splits the top epic not yet split, whole (never a split one), when its group's place is free.
+  const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea) && epics.holder[groupOf(issue)] === undefined).sort(byPriorityThenAge);
   const asked = uncalibrated.length > 0 ? uncalibrated.slice(0, 5) : unsplit.slice(0, 1);
   if (!context.running.manager && ready.length - places < context.places && asked.length > 0) actions.push({ kind: "manager", issues: asked.map((issue) => issue.number) });
 
@@ -138,3 +145,4 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
 export const epicBlock = (epic: Issue, pr: PullRequest | undefined, issues: readonly Issue[]): string =>
   issues.some((one) => one.epic === epic.number) ? "" : pr?.conflicting === true ? "its branch conflicts with main" : pr?.checks === "failure" ? redReason(pr) : "";
+
