@@ -1,10 +1,8 @@
-// La copie locale d'un projet, quand le chef l'ouvre depuis « Add a project » (#1429) : l'app reprend une copie qui existe
-// — le dossier qu'elle connaît déjà, puis celui qu'elle gère pour ce projet —, ou clone le dépôt dans ce dossier, par le
-// `gh` de l'ordinateur, en HTTPS, à côté de sa place puis renommé : un clone interrompu ne laisse rien là où l'ouverture
-// suivante chercherait une copie. Le dossier géré : `<racine>/<nom du projet>`, la racine étant `BRIGADE_PROJECTS_DIR`, à
-// défaut `~/Brigade`. Chaque étape est dite (`progres`) ; un échec est un état, jamais une exception.
-//
-// Et ce que `claude auth status` dit de la session Claude Code de cet ordinateur (#4057), avant que la cuisine démarre.
+// La copie locale d'un projet, quand le chef l'ouvre depuis « Add a project » : l'app reprend une copie qui existe — le dossier qu'elle connaît déjà, puis celui
+// qu'elle gère pour ce projet —, ou clone le dépôt dans ce dossier, par le `gh` de l'ordinateur, en HTTPS, à côté de sa place puis renommé : un clone interrompu
+// ne laisse rien là où l'ouverture suivante chercherait une copie. Le dossier géré : `<racine>/<nom du projet>`, la racine étant `BRIGADE_PROJECTS_DIR`, à défaut
+// `~/Brigade`. Chaque étape est dite (`progres`) ; un échec est un état, jamais une exception. Et ce que `claude auth status` dit de la session Claude Code de
+// cet ordinateur, avant que la cuisine démarre.
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";

@@ -1,17 +1,10 @@
-// Les shells persistants : un shell de l'app ouvert dans une session qui lui
-// survit — `tmux`, ou `screen` là où `tmux` manque —, sur ce poste. Fermer le terminal, ou l'app, ne fait que s'en
-// détacher : la session tient, sa commande en cours tourne toujours, et le
-// rattachement la retrouve telle qu'elle est. Seule sa destruction y met fin.
+// Les shells persistants : un shell de l'app ouvert dans une session qui lui survit — `tmux`, ou `screen` là où `tmux` manque —, sur ce poste. Fermer le
+// terminal, ou l'app, ne fait que s'en détacher : la session tient, sa commande en cours tourne toujours, et le rattachement la retrouve. Seule sa destruction
+// y met fin. Ce module ne lance rien qui tienne un terminal : il rend la commande qu'un pty lance (terminals.ts) — la même crée la session ou s'y rattache.
+// Il lance lui-même la destruction, qui n'a pas besoin de terminal. Le second ne passe jamais par ici.
 //
-// Ce module ne lance rien qui tienne un terminal : il rend la commande qu'un pty
-// lance (terminals.ts) — la même crée la session ou s'y rattache. Il lance
-// lui-même la destruction, qui n'a pas besoin de terminal.
-//
-// La session est réglée pour se comporter comme un terminal ordinaire : rien n'y
-// capture la souris (la sélection, la copie et le collage restent ceux de la vue), la molette
-// remonte l'historique, aucun mode de copie n'est à apprendre, et aucune touche n'est prise par le
-// multiplexeur.
-// Le second ne passe jamais par ici.
+// La session est réglée pour se comporter comme un terminal ordinaire : rien n'y capture la souris (la sélection, la copie et le collage restent ceux de la
+// vue), la molette remonte l'historique, aucun mode de copie n'est à apprendre, et aucune touche n'est prise par le multiplexeur.
 import { execFile, type ExecFileException } from "node:child_process";
 import { createHash } from "node:crypto";
 

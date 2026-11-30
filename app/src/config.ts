@@ -1,9 +1,6 @@
-// Dire à l'app où sont les projets : un seul fichier, hors du dépôt, un nom et
-// un dossier par projet. C'est tout ce qui se règle. Le chef l'écrit à la main, le second
-// le lit : l'app n'y ajoute qu'un projet, dans la même forme — n'en retire qu'un projet, et n'y change
-// l'ordre des projets que lorsque le chef les range dans la barre. Elle y
-// écrit aussi les couleurs d'un projet (colors.ts) : celles qui lui manquent, et celles
-// que le chef choisit — et les préférences du chef lues dans son gist (settings-personal/sync.ts).
+// Dire à l'app où sont les projets : un seul fichier, hors du dépôt, un nom et un dossier par projet. Le chef l'écrit à la main, le second le lit : l'app n'y
+// ajoute qu'un projet, dans la même forme, n'en retire qu'un, et n'y change l'ordre que lorsque le chef range la barre. Elle y écrit aussi les couleurs d'un
+// projet (colors.ts) — celles qui lui manquent, et celles que le chef choisit — et les préférences du chef lues dans son gist (settings-personal/sync.ts).
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, sep } from "node:path";

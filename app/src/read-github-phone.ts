@@ -1,32 +1,21 @@
-// La lecture des projets sur le téléphone, de GitHub seul (#2501, épique #2498) : avec la session GitHub du chef (le
-// ticket 2500, le jeton du coffre du téléphone), l'app Android lit l'état de chaque cuisine sur GitHub, comme le desktop
-// — aucune station n'est jointe, aucune adresse de station n'est demandée. Toutes les demandes partent à l'API de GitHub
-// (board/client.ts, `clientGitHub`), par l'envoi que la plateforme donne — le HTTP natif de Capacitor sur le téléphone
-// (`parCapacitor`), github.com ne répondant pas à une WebView.
+// La lecture des projets sur le téléphone, de GitHub seul : avec la session GitHub du chef (le jeton du coffre du téléphone), l'app Android lit l'état
+// de chaque cuisine sur GitHub, comme le desktop — aucune station n'est jointe. Toutes les demandes partent à l'API de GitHub (board/client.ts, `clientGitHub`)
+// par l'envoi que la plateforme donne — le HTTP natif de Capacitor sur le téléphone (`parCapacitor`), github.com ne répondant pas à une WebView.
 //
 // Ce qui est lu, toutes les trente secondes et quand la vue le demande :
-//   - les projets du chef : ceux que l'app a demandés à ses stations, écrits sur GitHub dans le gist de chacune, sous son
-//     compte — `brigade-projets.json` (projects/request.ts, un nom et un dépôt par projet) et `brigade-selection.json`
-//     (stations-of-account.ts l'écrit, des dépôts, chacun nommé comme la station le nomme). Un même dépôt
-//     n'est qu'un projet ; rangés par nom ;
-//   - le rail et TODO de chacun : la lecture même du desktop (main.ts, `lireLeTableau`) — `lireLeTableauDuDepot`, puis
-//     ce qui attend le chef (`avecCeQuiAttendLeChef`), partagé pour le compte connecté (vue/cards-assigned/), en
-//     lectures conditionnelles dont un 304 ne coûte rien.
-// Ce qui en est fait est ce que fait le desktop, par les mêmes modules : `facts` passe par `tenirFaits` et devient le
-// rail et ses cartes ; `status`, son bloc `attend` mis à part (`mettreAPart`), passe par `attendre` et pose TODO ; la
-// lignes de l'accueil, l'activité des cooks et, dans l'espace d'un projet, ce qui est avant le rail
-// suivent. La vue reçoit donc d'un projet ce que le desktop reçoit du même, à la même lecture de GitHub.
+//   - les projets du chef : `brigade-projets.json` (projects/request.ts) et `brigade-selection.json` (stations-of-account.ts), écrits dans le gist de
+//     chaque station sous son compte. Un même dépôt n'est qu'un projet ; rangés par nom ;
+//   - le rail et TODO de chacun : la lecture même du desktop (main.ts, `lireLeTableau`), partagée pour le compte connecté (vue/cards-assigned/),
+//     en lectures conditionnelles dont un 304 ne coûte rien.
+// Les mêmes modules en font ce que fait le desktop : `facts` passe par `tenirFaits` et devient le rail et ses cartes ; `status`, son bloc `attend` mis à part
+// (`mettreAPart`), passe par `attendre` et pose TODO ; l'accueil, l'activité des cooks et ce qui précède le rail suivent.
 //
-// Ce qui ne se lit pas se dit, jamais un écran vide : la liste qui ne se lit pas garde les projets connus — ceux de la
-// dernière liste lue, que le pont garde —, et `liste` dit pourquoi : GitHub pas joint (`injoignable`), la session GitHub
-// refusée (`oublie`, se reconnecter), ou un autre refus (`inattendu`). Le rail d'un projet qui ne se lit pas est l'échec
-// que le desktop montre, sa raison en une phrase. Un projet sans rien — ni ticket, ni attente — est un rail vide lu, et
-// « nothing awaits the chef ».
+// Ce qui ne se lit pas se dit, jamais un écran vide : la liste qui ne se lit pas garde les projets connus (ceux de la dernière liste lue, que le pont garde),
+// et `liste` dit pourquoi : GitHub pas joint (`injoignable`), session refusée (`oublie`, se reconnecter), ou autre refus (`inattendu`). Le rail d'un projet
+// qui ne se lit pas est l'échec que le desktop montre ; un projet sans rien est un rail vide lu, et « nothing awaits the chef ».
 //
-// Et les gestes du chef (#2502) : ce que la vue écrit — répondre à une carte de TODO, reprendre, mettre en suspens —
-// s'écrit sur GitHub par les gestes du téléphone (actions-github-phone.ts, le code d'écriture du desktop), sur ce que
-// la dernière lecture de chaque projet a lu : son dépôt, son dernier rail lu, la carte du chef d'un ticket. Une écriture
-// que GitHub a prise relance la lecture, qui la montre ; aucune station n'est jointe pour l'écrire.
+// Les gestes du chef — répondre à une carte de TODO, reprendre, mettre en suspens — s'écrivent sur GitHub par les gestes du téléphone (actions-github-phone.ts),
+// sur ce que la dernière lecture de chaque projet a lu. Une écriture que GitHub a prise relance la lecture, qui la montre.
 import { holdHome, type Home } from "./home.ts";
 import { putAside } from "./awaiting.ts";
 import { forTheBar, type Shown } from "./bar.ts";

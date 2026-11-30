@@ -1,12 +1,9 @@
-// La carte de TODO (#1281, épique #1277) : une carte du chef lue de GitHub — un ticket parqué pour lui (`parked:chef`,
-// runtime/src/kitchen/), une question du manager — porte une seule question,
-// ses choix. La carte du rail la montre telle quelle : la question, un bouton
-// par choix, un champ pour répondre en texte libre.
+// La carte de TODO : une carte du chef lue de GitHub — un ticket parqué pour lui (`parked:chef`, runtime/src/kitchen/), une question du manager — porte
+// une seule question, ses choix. La carte du rail la montre telle quelle : la question, un bouton par choix, un champ pour répondre en texte libre.
 //
-// Un clic sur un choix, ou le texte envoyé, est la réponse du chef : elle est lue ici (`reponseLue`). Aucune box ne lit
-// plus de tableau de la cuisine (#2061) : seule la carte du chef lue de GitHub (#2434, `carteDuChefDeTodo`) se répond, sur
-// son issue, par le `gh` du chef (board-actions/answer-github.ts). La vue nomme le ticket, la question qu'elle montre, et
-// le rang du choix ou le texte.
+// Un clic sur un choix, ou le texte envoyé, est la réponse du chef : elle est lue ici (`reponseLue`). Seule la carte du chef lue de GitHub
+// (`carteDuChefDeTodo`) se répond, sur son issue, par le `gh` du chef (board-actions/answer-github.ts). La vue nomme le ticket, la question qu'elle
+// montre, et le rang du choix ou le texte.
 import { LENGTH_MAX } from "./discussion.ts";
 import { KIND_PARKED_CHEF } from "./board/parked-chef-github.ts";
 import { shapeOfChef, type CardOfChef } from "./board/todo-github.ts";
@@ -16,9 +13,7 @@ import { shapeOfChef, type CardOfChef } from "./board/todo-github.ts";
 export type ChoiceRead = { texte: string; suite: string };
 export type CardRead = { type: string; question: string | null; choix: ChoiceRead[] };
 
-// La dernière réponse du chef à la carte, que la vue sait montrer (vue/card-todo.js, #1841) : son commentaire, la
-// réponse dite en mots, son heure, et ce que la box en a fait. Aucune lecture ne la porte plus : le tableau de la cuisine
-// qui la donnait n'est plus écrit (#2061).
+// La dernière réponse du chef à la carte, que la vue sait montrer (vue/card-todo.js) : son commentaire, la réponse dite en mots, son heure, et ce que la box en a fait.
 export type SendSeen = { commentaire: number; reponse: string; le: string } & ({ etat: "attente" } | { etat: "joue"; dit: string } | { etat: "refuse"; dit: string; raison: string });
 
 // La carte telle que la vue la pose : sa sorte, ce qui se passe, sa question — nulle sur une carte à un

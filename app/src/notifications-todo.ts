@@ -1,16 +1,13 @@
-// La notification d'une carte de TODO (#2747, épique #2498) : l'app Android prévient le chef quand une carte lui est
-// posée, sans qu'il ait ouvert l'app. Une carte de TODO se reconnaît au signal même que l'app lit pour la dessiner
-// (board/wait-of-chef.ts, `lireCeQuiAttendLeChef`) : aucun nouveau marquage sur GitHub, et tout le reste — une autre
-// issue, un commentaire, un label, un statut — n'est pas une entrée de cette lecture, donc ne dit rien.
+// La notification d'une carte de TODO : l'app Android prévient le chef quand une carte lui est posée, sans qu'il ait ouvert l'app. Une carte de TODO se
+// reconnaît au signal même que l'app lit pour la dessiner (board/wait-of-chef.ts, `lireCeQuiAttendLeChef`) : aucun nouveau marquage sur GitHub, et tout le
+// reste — une autre issue, un commentaire, un label, un statut — ne dit rien.
 //
-// Ce module ne lance rien et ne touche à rien du téléphone : il lit GitHub par l'`appeler` qu'on lui donne, retient ce
-// qui a été notifié par la `memoire` qu'on lui donne (elle survit au redémarrage de l'app), et montre ou retire une
-// notification par le `notifier` qu'on lui donne. Sur le téléphone, un job périodique d'Android (SondeWorker.java, toutes
-// les quinze minutes, sans serveur de brigade) rejoue ce module dans une WebView sans écran (android/web/sonde.html).
+// Ce module ne lance rien et ne touche à rien du téléphone : il lit GitHub par l'`appeler` qu'on lui donne, retient ce qui a été notifié par la `memoire`
+// qu'on lui donne (elle survit au redémarrage de l'app), et montre ou retire une notification par le `notifier`. Sur le téléphone, un job périodique d'Android
+// (SondeWorker.java, toutes les quinze minutes) rejoue ce module dans une WebView sans écran (android/web/sonde.html).
 //
-// Une carte notifie une fois : elle est retenue par son dépôt, son ticket et sa question. Elle est retirée — sa
-// notification disparaît — quand le chef y répond dans l'app (`carteRepondue`), ou quand la lecture suivante ne la porte
-// plus (répondue sur GitHub). Un projet dont la lecture échoue ne retire rien : « rien n'est lu » n'est pas « répondu ».
+// Une carte notifie une fois : elle est retenue par son dépôt, son ticket et sa question. Elle est retirée quand le chef y répond dans l'app (`carteRepondue`),
+// ou quand la lecture suivante ne la porte plus (répondue sur GitHub). Un projet dont la lecture échoue ne retire rien : « rien n'est lu » n'est pas « répondu ».
 import { questionOfChef } from "./card-todo.ts";
 import type { CallGitHub } from "./board/client.ts";
 import { readWhatAwaitingTheChef, type WaitOfChef } from "./board/wait-of-chef.ts";

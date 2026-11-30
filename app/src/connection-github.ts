@@ -1,12 +1,9 @@
-// Connecter cet ordinateur à GitHub, d'un bouton (#1434) : le geste est celui qu'il faut quand les stations du
-// chef ne se lisent pas, ou qu'un projet ne se clone pas, faute de compte — `gh auth login --web`, par le
-// `gh` de l'ordinateur, et rien d'autre ne parle à GitHub. L'app le lance sans terminal : `gh` dit
-// un code à usage unique et la page où le taper. L'app ouvre cette page dans le navigateur — ou
-// laisse `gh` l'ouvrir quand il attend Entrée pour le faire —, et la vue montre le code. La
-// connexion faite, ou ratée, la vue en est avertie, et relit les stations.
+// Connecter cet ordinateur à GitHub, d'un bouton : le geste est celui qu'il faut quand les stations du chef ne se lisent pas, ou qu'un projet ne se clone pas,
+// faute de compte — `gh auth login --web`, par le `gh` de l'ordinateur. L'app le lance sans terminal : `gh` dit un code à usage unique et la page où le taper.
+// L'app ouvre cette page dans le navigateur — ou laisse `gh` l'ouvrir quand il attend Entrée —, et la vue montre le code. La connexion faite, ou ratée,
+// la vue en est avertie, et relit les stations.
 //
-// Un seul login à la fois : un second clic, pendant que le premier attend le chef, rend le même
-// code sans rien lancer de plus. Au-delà de la garde, le login est arrêté, et un clic le relance.
+// Un seul login à la fois : un second clic, pendant que le premier attend le chef, rend le même code. Au-delà de la garde, le login est arrêté, et un clic le relance.
 import { execFile, spawn } from "node:child_process";
 
 // Ce que la vue montre une fois le login parti : le code à taper, et la page où le taper.

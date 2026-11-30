@@ -1,23 +1,15 @@
-// Où l'app trouve ce qu'elle lance hors d'elle : le runtime de la station de la machine, le
-// `node` qui le joue, et le clone de son propre code. Deux façons d'être lancée, et seulement
-// deux :
+// Où l'app trouve ce qu'elle lance hors d'elle : le runtime de la station de la machine, le `node` qui le joue, et le clone de son propre code.
+// Deux façons d'être lancée, et seulement deux :
 //
-// - **Depuis le dépôt** (`npm --prefix app start`) : le runtime est à côté de l'app dans son
-//   clone, et le `node` est celui qui a joué `npm start` — Electron n'en est pas un. L'app lit le
-//   retard de son clone, et se met à jour par lui (delay.ts, catch-up.ts).
-// - **Installée** (le .dmg, app/packaging/) : tout est dans le paquet de l'app —
-//   `Contents/Resources/` porte l'app (`app/`), le runtime (`runtime/`), le `node` qui le joue
-//   (`node/bin/brigade-node`). Il n'y a ni clone, ni `node`, ni `npm` à chercher sur la machine : rien
-//   ne s'y lit du retard d'un clone, rien ne s'y met à jour par `git`.
+// - **Depuis le dépôt** (`npm --prefix app start`) : le runtime est à côté de l'app dans son clone, et le `node` est celui qui a joué `npm start` —
+//   Electron n'en est pas un. L'app lit le retard de son clone, et se met à jour par lui (delay.ts, catch-up.ts).
+// - **Installée** (le .dmg, app/packaging/) : tout est dans le paquet — `Contents/Resources/` porte l'app (`app/`), le runtime (`runtime/`), le `node`
+//   qui le joue (`node/bin/brigade-node`). Ni clone, ni `node`, ni `npm` à chercher : rien ne s'y lit du retard, rien ne s'y met à jour par `git`.
 //
-// Ouverte depuis le Finder, une app ne reçoit pas le PATH du chef : seulement celui du système.
-// `claude`, `gh` — et le `git` d'Homebrew — n'y sont pas, et la station n'y cuirait rien. L'app
-// installée prend donc le PATH du shell de connexion du chef, comme un terminal l'aurait, et y
-// ajoute le dossier de son `node` : ce que la station lance trouve un `node` même sur une machine
-// qui n'en a pas.
+// Ouverte depuis le Finder, une app ne reçoit que le PATH du système : `claude`, `gh` et le `git` d'Homebrew n'y sont pas, et la station n'y cuirait rien.
+// L'app installée prend donc le PATH du shell de connexion du chef, comme un terminal, et y ajoute le dossier de son `node`.
 //
-// Le fichier des projets et le répertoire de la station ne dépendent pas de cette façon : ce
-// sont ceux de `~/.config/brigade/`, quelle que soit l'app qui les lit (config.ts).
+// Le fichier des projets et le répertoire de la station ne dépendent pas de cette façon : ce sont ceux de `~/.config/brigade/` (config.ts).
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";

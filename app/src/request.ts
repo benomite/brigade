@@ -6,8 +6,7 @@
 // phrase, sans Entrée (terminals.ts, `inscrire`).
 import { CONTROL } from "./terminals.ts";
 
-// Pas de contrôle de ce que la file a dit, et pas de `!` ni de `/` en tête : la phrase
-// commence par une lettre, le second ne la prend pour aucune commande.
+// Pas de `!` ni de `/` en tête : la phrase commence par une lettre, le second ne la prend pour aucune commande.
 export const REFUSAL_CONTROL = "nothing is written: what the queue says about this ticket carries a control character, and a line break would have sent the request";
 export const REFUSAL_CONTROL_TICKET = "nothing is written: what the station says about this ticket carries a control character, and a line break would have sent the request";
 

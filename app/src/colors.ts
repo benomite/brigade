@@ -1,16 +1,12 @@
-// Les couleurs d'un projet : celle de son onglet, dans la barre, et celle de son accent, dans son
-// espace — pour qu'un projet se reconnaisse d'un coup d'œil, sans lire son nom. Tirées pour lui
-// quand il entre dans le fichier des projets, écrites dans ce fichier, et réglables depuis l'app.
-// Elles ne touchent jamais aux couleurs d'état de la peau (vert, jaune, rouge, bleu, gris) : une
-// alerte se lit pareil dans tous les projets. La palette s'en tient loin, et une couleur libre qui
+// Les couleurs d'un projet : celle de son onglet, dans la barre, et celle de son accent, dans son espace — pour qu'un projet se reconnaisse d'un coup d'œil.
+// Tirées pour lui quand il entre dans le fichier des projets, écrites dans ce fichier, et réglables depuis l'app. Elles ne touchent jamais aux couleurs
+// d'état de la peau (vert, jaune, rouge, bleu, gris) : une alerte se lit pareil dans tous les projets. La palette s'en tient loin, et une couleur libre qui
 // s'en approche se le voit dire.
 //
-// La palette vit ici, et non dans vue/tokens.css : une couleur de projet est une donnée du fichier
-// des projets, que le chef peut écrire à la main (`#rrggbb`) — la peau ne fait que la poser.
+// La palette vit ici, et non dans vue/tokens.css : une couleur de projet est une donnée du fichier des projets, que le chef peut écrire à la main (`#rrggbb`).
 //
-// Ce qui se ressemble se mesure (ticket 1106) : l'écart ΔE CIEDE2000 entre deux couleurs telles
-// qu'affichées sur le fond de l'app (`--fond`). Elles sont opaques : affichées, elles restent
-// elles-mêmes, et l'écart se prend sur leur valeur.
+// Ce qui se ressemble se mesure : l'écart ΔE CIEDE2000 entre deux couleurs telles qu'affichées sur le fond de l'app (`--fond`). Elles sont opaques :
+// l'écart se prend sur leur valeur.
 
 export const ROLES = ["onglet", "accent"] as const;
 export type Role = (typeof ROLES)[number];
@@ -67,7 +63,6 @@ export function gap(one: string, other: string): number {
   return gapLab(lab(one), lab(other));
 }
 
-// Une couleur `#rrggbb` en CIELAB (D65).
 export function lab(color: string): [number, number, number] {
   const [r, v, b] = [1, 3, 5].map((rank) => {
     const channel = Number.parseInt(color.slice(rank, rank + 2), 16) / 255;

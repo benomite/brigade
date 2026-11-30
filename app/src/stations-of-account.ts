@@ -1,6 +1,5 @@
-// Les stations enregistrées sous le compte GitHub du chef (#1706, épique #1702), telles que leurs gists les disent, et ce
-// que chaque station a fait d'un dépôt choisi pour elle (#1790, épique #1785) : elle sert seule, elle a rejoint la cuisine
-// d'une autre, ou elle refuse en une phrase. Les écrans qui les montrent lisent ces formes.
+// Les stations enregistrées sous le compte GitHub du chef, telles que leurs gists les disent, et ce que chaque station a fait d'un dépôt choisi pour elle :
+// elle sert seule, elle a rejoint la cuisine d'une autre, ou elle refuse en une phrase. Les écrans qui les montrent lisent ces formes.
 import type { HeldByGitHub } from "./station-freshness.ts";
 
 // Une station telle que son gist la dit : `id`, son gist ; `account`, le propriétaire du gist ; `selection`, les dépôts que

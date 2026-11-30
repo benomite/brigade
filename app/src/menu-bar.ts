@@ -1,13 +1,10 @@
-// L'état de la cuisine hors de la fenêtre (#3269) : une icône dans la barre des menus du Mac, dans la zone de
-// notification de Windows. Elle dit d'un coup d'œil combien de cooks cuisent et combien de questions attendent le chef
-// — « 3 cooking · 1 for you » —, son clic liste ces questions, et le clic sur l'une ouvre l'app sur sa carte. Le chef
-// la retire dans Settings (`barreDeMenus` du fichier des projets, config.ts).
+// L'état de la cuisine hors de la fenêtre : une icône dans la barre des menus du Mac, dans la zone de notification de Windows. Elle dit combien de cooks
+// cuisent et combien de questions attendent le chef — « 3 cooking · 1 for you » —, son clic liste ces questions, et le clic sur l'une ouvre l'app sur sa carte.
+// Le chef la retire dans Settings (`barreDeMenus` du fichier des projets, config.ts).
 //
-// Ce module ne lit rien de neuf : il compte sur les derniers `faits` que la veille de l'app a déjà lus de chaque projet
-// (facts.ts) — les cooks d'un projet comme l'accueil les compte (home.ts, `cuit`), et les entrées de son `attend`,
-// ce que TODO pose. Un projet dont rien n'est encore lu n'est compté pour rien : la ligne dit combien ne le sont pas,
-// et ne dit jamais « 0 » d'une cuisine qu'elle n'a pas lue. Il ne touche pas à Electron : ce qui pose l'icône lui est
-// donné (`creer`), le process principal le branche.
+// Ce module ne lit rien de neuf : il compte sur les derniers `faits` que la veille de l'app a lus de chaque projet (facts.ts) — les cooks comme l'accueil les
+// compte (home.ts, `cuit`), et les entrées de `attend`, ce que TODO pose. Un projet dont rien n'est lu n'est compté pour rien : la ligne dit combien ne le sont
+// pas, et ne dit jamais « 0 » d'une cuisine qu'elle n'a pas lue. Il ne touche pas à Electron : ce qui pose l'icône lui est donné (`creer`).
 import type { Facts } from "./facts.ts";
 import { shapeOfChef } from "./board/todo-github.ts";
 
