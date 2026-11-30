@@ -1,9 +1,7 @@
 // @ts-check
-// Le bon de l'app (ticket 2918, maquette `Components.dc.html` de docs/maquettes/app/) : un ticket sur son papier, le même
-// partout où un écran en montre un — le rail, Cooks, la fiche. Il pose le bon et sa tête : le numéro du ticket, puis son
-// état dit par la pastille (components/pill). Ce qui s'y ajoute — étiquettes, titre, phrases, gestes — reste à l'écran
-// qui le pose, avec les boutons de components/button ; sa peau est dans `slip.css`, à côté, qui ne nomme aucun écran.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
+// Le bon de l'app : un ticket sur son papier, le même partout où un écran en montre un. Il pose le bon et sa tête : le
+// numéro, puis son état dit par la pastille. Ce qui s'y ajoute reste à l'écran qui le pose ; peau : `slip.css`. Ce
+// module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
 
 import { pill } from "../pill/pill.js";
 

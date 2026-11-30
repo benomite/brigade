@@ -1,12 +1,12 @@
 // @ts-check
-// Le quota GitHub affiché du compte, en tête de l'onglet Stations (ticket 3483, épique 3475) : combien est utilisé sur
-// combien, quand la fenêtre se renouvelle, et — d'un clic — ce qui l'use : les appels de la dernière heure, par station et
-// par projet, du plus gros utilisateur au plus petit. Elle vire à l'orange quand le quota est près de manquer, avant toute
-// pause : ni le jaune de la pause, ni le rouge d'une panne. `quotaGithub` vient des faits, que l'app lit de GitHub (quota-github.ts, ticket 4645) :
-// `{ limite: 'core' | 'ecriture', pauseJusqua, utilise, maximum, renouvellement, parStationEtProjet?: [{ station, projet, typeAppel, nombre }] }` —
-// sans `parStationEtProjet`, rien ne dit qui l'use : l'affichage n'a pas de détail.
-// Rien n'y est cru sur parole : un compte qui ne se lit pas (maximum absent ou nul, utilisé illisible) se dit en une ligne, sans
-// chiffre inventé. Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js).
+// Le quota GitHub affiché du compte, en tête de l'onglet Stations : combien est utilisé sur combien, quand la fenêtre
+// se renouvelle, et — d'un clic — les appels de la dernière heure, par station et par projet, du plus gros utilisateur
+// au plus petit. Elle vire à l'orange quand le quota est près de manquer, avant toute pause : ni le jaune de la pause,
+// ni le rouge d'une panne. `quotaGithub` vient des faits, que l'app lit de GitHub (quota-github.ts) : `{ limite: 'core'
+// | 'ecriture', pauseJusqua, utilise, maximum, renouvellement, parStationEtProjet?: [{ station, projet, typeAppel,
+// nombre }] }`. Rien n'y est cru sur parole : un compte qui ne se lit pas (maximum absent ou nul, utilisé illisible) se
+// dit en une ligne, sans chiffre inventé. Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique
+// (bricks.js).
 
 import { folded } from "../bricks.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
@@ -15,14 +15,12 @@ import { lineEmpty } from "../components/line-empty/line-empty.js";
 /** @typedef {{ station: string, projet: string, typeAppel: string, nombre: number }} Call */
 /** @typedef {{ limite: string, pauseJusqua?: string | null, utilise: number, maximum: number, renouvellement?: string | null, parStationEtProjet?: readonly Call[] }} QuotaGithub */
 
-// Au-delà de cette part utilisée, l'affichage prévient.
 export const THRESHOLD_OF_ALERT = 0.8;
 export const TITLE = "GitHub quota";
 export const WITHOUT_DATA = "No GitHub calls recorded over the last hour.";
 export const UNREADABLE = "GitHub quota unreadable";
 export const DETAIL = "Calls over the last hour";
 export const DETAIL_RESUME = "per station and per project";
-// Chaque limite en clair.
 const LIMITS = /** @type {Record<string, string>} */ ({ core: "reads and writes", ecriture: "writes" });
 
 const numberFinished = (/** @type {unknown} */ n) => typeof n === "number" && Number.isFinite(n);
@@ -30,7 +28,6 @@ const numberFinished = (/** @type {unknown} */ n) => typeof n === "number" && Nu
 const hourHM = (/** @type {string} */ iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
 const instant = (/** @type {unknown} */ v) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : undefined);
 
-// Ce que le quota dit, d'après `quotaGithub` : la part utilisée (0 à 1), le ton, la ligne — ou rien qui se lise.
 /** @param {QuotaGithub} quota */
 export function readOfQuota(quota) {
   const { utilise, maximum } = quota;
@@ -47,7 +44,6 @@ export function readOfQuota(quota) {
   };
 }
 
-// Les appels de la dernière heure, du plus gros utilisateur au plus petit — les lignes qui ne se lisent pas sont omises.
 /** @param {readonly Call[]} calls */
 export function linesOfTheUsage(calls) {
   return calls
@@ -63,10 +59,8 @@ function created(doc, balise, text) {
   return pose;
 }
 
-// Le détail que le chef a ouvert reste ouvert d'une lecture à l'autre : l'onglet se repose à chaque lecture.
 let detailOpen = false;
 
-// La affiche, et son détail replié.
 /** @param {Fabrique} doc @param {QuotaGithub} quota */
 export function setTheQuota(doc, quota) {
   const root = created(doc, "section");
