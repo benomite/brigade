@@ -27,7 +27,7 @@ import { compareVersions } from "../station-process/supervisor.ts";
 import { holdingOfTheStation } from "../workstation/station.ts";
 import { readStateOfBackground } from "./background.ts";
 import { launchdOf } from "./launchd.ts";
-import { LABEL, plist, plistIsTheApps, registerTheStationOfBackground, type Registration, type System } from "./registration.ts";
+import { LABEL, bootstrapped, plist, plistIsTheApps, removed, registerTheStationOfBackground, type Registration, type System } from "./registration.ts";
 
 export const LOCK = "remplacement.verrou";
 const IN_SERVICE = "en-service";
@@ -472,13 +472,18 @@ async function failed(s: System, root: string, o: Options, f: { old: string | un
   try {
     const present = (await s.executer("launchctl", ["print", `${domain}/${LABEL}`])).code === 0;
     const stoppedByAPerson = f.loaded && !present;
-    if (present) await s.executer("launchctl", ["bootout", `${domain}/${LABEL}`]);
+    let gone = true;
+    if (present) {
+      await s.executer("launchctl", ["bootout", `${domain}/${LABEL}`]);
+      gone = await removed(s, `${domain}/${LABEL}`);
+    }
     const files = f.old === undefined ? [] : filesOf(f.old);
     if (stoppedByAPerson) o.dire("brigade: a person stopped the station while it was replaced — it is not started again");
+    else if (!gone) said += " (and launchd did not remove the new agent: the old kitchen is not started again)";
     else if (f.old !== undefined && files.length >= 4 && files.every((file) => existsSync(file))) {
       writeFileSync(plist(s), f.old);
-      const back = await s.executer("launchctl", ["bootstrap", domain, plist(s)]);
-      if (back.code !== 0) said += ` (and launchd refused the old kitchen: ${back.sortie.trim()})`;
+      const back = await bootstrapped(s, domain, plist(s));
+      if (back !== undefined) said += ` (and launchd refused the old kitchen: ${back.sortie.trim()})`;
       else {
         const end = Date.now() + (o.attenteMs ?? 60_000);
         while (holdingOfTheStation(root) === undefined && Date.now() < end) await sleep(200);
