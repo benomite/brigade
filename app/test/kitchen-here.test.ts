@@ -2,7 +2,7 @@
 // dans sa configuration —, et l'app le sait ici. Le lieu vivant est celui de la station, jamais `app.json` : une cuisine qui arrive sur
 // cet ordinateur est lue dès la lecture suivante. Aucun test n'attend une durée — il attend une lecture.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
@@ -20,8 +20,8 @@ function trial(t: TestContext) {
   const serve = (...lines: string[]) => {
     rmSync(station, { recursive: true, force: true });
     if (lines.length === 0) return;
-    mkdirSync(station, { recursive: true });
-    writeFileSync(join(station, "projets"), `${lines.join("\n")}\n`);
+    mkdirSync(join(station, "kitchen"), { recursive: true });
+    writeFileSync(join(station, "kitchen", "projects"), `${lines.join("\n")}\n`);
   };
   const changes: (readonly string[])[] = [];
   const kitchens = holdKitchensHere({ locale, surChangement: (servedOnes) => changes.push(servedOnes) });
@@ -34,11 +34,35 @@ describe("où cuit un projet : la configuration de la station de cet ordinateur"
     const root = mkdtempSync(join(tmpdir(), "brigade-app-servis-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     assert.deepEqual(servedBy(root), []);
+    mkdirSync(join(root, "kitchen"));
     writeFileSync(
-      join(root, "projets"),
-      ["# projet  dépôt  branche", "", "mirrorlab  BOBL-tech/mirrorlab  main", "  espace benomite/espace main BRIGADE_SECRETS_FILE=/srv/x.env", "orphelin benomite/orphelin", "# brigade:debut", "mirrorlab autre/x main"].join("\n"),
+      join(root, "kitchen", "projects"),
+      ["# projet  dépôt  branche", "", "mirrorlab  BOBL-tech/mirrorlab  main", "  espace benomite/espace main PLACES=2", "orphelin", "# brigade:debut", "mirrorlab autre/x main"].join("\n"),
     );
     assert.deepEqual(servedBy(root), ["mirrorlab", "espace"]);
+  });
+
+  test("#4969 : les deux fichiers disent autre chose — seul `kitchen/projects` compte, et `projets` reste intact", (t) => {
+    const { servir: serve, cuisines: kitchens, station } = trial(t);
+    serve("hote-only benomite/x main");
+    const old = "mac-only benomite/y main\n";
+    writeFileSync(join(station, "projets"), old);
+    assert.equal(kitchens.ici("mac-only"), false);
+    assert.equal(kitchens.ici("hote-only"), true);
+    assert.equal(readFileSync(join(station, "projets"), "utf8"), old);
+  });
+
+  test("aucun module de app/src ne lit le vieux fichier `projets` de la station", () => {
+    const readers: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else if (/\.(ts|js)$/.test(entry.name) && /(?:join|resolve)\([^)]*,\s*"projets"\s*\)|CONFIGURATION\s*=\s*"projets"/.test(readFileSync(path, "utf8"))) readers.push(path);
+      }
+    };
+    walk(join(import.meta.dirname, "..", "src"));
+    assert.deepEqual(readers, []);
   });
 
   test("le lieu vivant est celui de la station : servi ici, un projet se lit ici ; sinon, nulle part", (t) => {
