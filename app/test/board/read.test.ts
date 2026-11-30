@@ -202,7 +202,8 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "app/src/board/rail-github.ts",
     "app/src/board/read.ts",
     "app/src/board/writing.ts",
-    // Les labels de la cuisine, sans import.
+    // Les labels de la cuisine, et les places des épiques qu'elle lit (ticket 5020), sans E/S.
+    "runtime/src/epic-places.ts",
     "runtime/src/kitchen/decide.ts",
     // La règle des dépendances, la même que la cuisine, sans import (ticket 4837).
     "runtime/src/kitchen/dependencies.ts",
