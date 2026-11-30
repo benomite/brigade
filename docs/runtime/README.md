@@ -99,9 +99,24 @@ read, is said in the kitchen's log, and the cook works as on a first delivery. A
 `runtime/src/previous-report.ts`.
 
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
-with no check (ten minutes after it opened, so that a CI which has not started is not mistaken for none) is neither
-reviewed nor merged and its ticket stays `in-pass`; the kitchen opens one `parked:chef` issue in that project saying how
-to add one (a workflow on `pull_request` that plays the tests, `permissions: contents: read`, no secret).
+with no check is neither reviewed nor merged and its ticket stays `in-pass`. The kitchen opens one `parked:chef` issue in
+that project saying how to add one (a workflow on `pull_request` that plays the tests, `permissions: contents: read`, no
+secret), and only when no CI can still be on its way (#4981):
+- the ten minutes a CI has to start run from when the pull request's **current head** was pushed, not from when the pull
+  request opened: an older pull request delivered again gets ten new minutes. GitHub's query gives no push time, and a
+  commit's own date can be long before its push, so the kitchen counts from the first turn it saw that head, a time
+  kept in `<state>/no-ci.json` across restarts;
+- a pull request that conflicts is never read as "this project has no CI" (GitHub may start no check on it); when the
+  conflict is gone, its head gets ten new minutes;
+- a late head with no check opens nothing while a pull request of the project has had a check in the last 24 hours (also
+  kept in `no-ci.json`): the kitchen logs it once per head, and does not ask the chef;
+- one such issue at most is open: a project that really has no CI gets exactly one, restarts included.
+
+An alert that is no longer true closes by itself: as soon as a pull request of the project has a check, the kitchen
+closes its own alert with one line, `Closed by the kitchen: PR #<n> has a check, so this project has a CI and this
+alert no longer holds.` It closes only an issue with that title opened by its own account, and never one with a comment.
+All of it is read from the turn's one GraphQL query (each pull request's head, each issue's author and comment count,
+the kitchen's own login): no new GitHub call at each turn. The rules live in `runtime/src/no-ci.ts`.
 The kitchen also reads each `epic`'s split state (a `The kitchen's manager: split into` comment, `Split by the manager into` before #4878) and the `epic/<n>` branches of
 the repository; a pull request headed `epic/<n>` belongs to epic `<n>` (#4697). With no uncalibrated ticket and a short rail, the manager is called on the top `epic` not yet split (never on a
 split one) and splits it whole: up to 30 children, opened `fire` at the epic's priority, and the branch `epic/<n>` created from
