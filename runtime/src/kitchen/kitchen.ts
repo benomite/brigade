@@ -30,6 +30,7 @@ export type KitchenOptions = {
   gh: Gh; git: Git;
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
+  ended?: (cwd: string) => void;
   places: () => number; passPlaces?: number; riskPaths: () => string[];
   // Who merges an epic's pull request: the pass (auto, the default) or the chef.
   release?: () => "auto" | "chef";
@@ -276,6 +277,7 @@ export function openKitchen(options: KitchenOptions) {
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
         }
+        if (run.worktree !== null) options.ended?.(run.worktree);
         forget(run);
       }
       state = await readState(gh, repo);
