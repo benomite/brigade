@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { listRuns, resultOf, startRun } from "../../src/kitchen/runs.ts";
+import { finalAnswer } from "../../src/final-answer.ts";
+import { listRuns, startRun } from "../../src/kitchen/runs.ts";
 import { ENV_ENFANT, jusqua, repertoireTemporaire } from "../outils.ts";
 
 test("a background command ending after the final answer starts no new turn", async (t) => {
@@ -25,7 +26,7 @@ echo '{"type":"result","result":"second answer"}'
   await jusqua(() => listRuns(root).finished.length === 1);
   const [run] = listRuns(root).finished;
   const stream = readFileSync(join(run!.dir, "stream.jsonl"), "utf8");
-  assert.equal(resultOf(join(run!.dir, "stream.jsonl")), "final answer");
+  assert.equal(finalAnswer(stream).text, "final answer");
   assert.ok(!stream.includes("second"), stream);
   // Its background command did not outlive it.
   assert.ok(!existsSync(late));
