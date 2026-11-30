@@ -260,7 +260,7 @@ export function openKitchen(options: KitchenOptions) {
           if (run.kind === "cook") await onCookEnd(run, issue);
           else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
           else {
-            const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base });
+            const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo });
             // A ticket the manager gave no usable gesture would come back to it every turn: it waits for the chef instead.
             for (const n of (run.given ?? []).filter((one) => !acted.has(one) && issues.has(one))) {
               await act.labels(n, [LABELS.parkedChef]);
@@ -284,7 +284,8 @@ export function openKitchen(options: KitchenOptions) {
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
     await keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log });
     await openFinishedEpics(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, log });
-    const { running } = listRuns(runs);
+    // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
+    const running = Object.values(listRuns(runs)).flat();
     const actions = decide(state.issues, state.prs, {
       places: options.places(),
       passPlaces: options.passPlaces ?? 2,
