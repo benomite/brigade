@@ -155,3 +155,20 @@ test("a branch already published, with one more commit only locally, keeps that 
   assert.equal(sh(t.clone, "rev-parse", "cook/5001"), local);
   assert.equal(sh(t.wt, "rev-parse", "HEAD"), local);
 });
+
+for (const [name, moved] of [["the remote", "remote"], ["the target", "target"]] as const) {
+  test(`a tracked file changed on ${name} is not reverted by the files the broken folder held`, async () => {
+    const t = setup();
+    const other = join(t.root, "other");
+    sh(t.root, "clone", "-q", t.origin, other);
+    if (moved === "remote") { sh(other, "checkout", "-q", "-b", "cook/5001", "origin/main"); writeFileSync(join(other, "a.txt"), "published\n"); sh(other, "commit", "-qam", "published"); sh(other, "push", "-q", "origin", "cook/5001"); }
+    else { writeFileSync(join(other, "a.txt"), "published\n"); sh(other, "commit", "-qam", "published"); sh(other, "push", "-q", "origin", "main"); }
+    sh(t.clone, "fetch", "-q", "origin");
+    writeFileSync(join(t.wt, "wip.txt"), "wip");
+    t.breakIt();
+    await t.ensure();
+    assert.equal(readFileSync(join(t.wt, "a.txt"), "utf8"), "published\n");
+    assert.equal(readFileSync(join(t.wt, "wip.txt"), "utf8"), "wip");
+    assert.equal(sh(t.wt, "show", "HEAD:a.txt"), "published");
+  });
+}

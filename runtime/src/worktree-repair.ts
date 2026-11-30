@@ -2,15 +2,15 @@
 // (#5001), never removed with `-B` onto the published branch: that would leave a local commit on no branch. The repair
 // starts from the local branch when it holds unpublished commits, keeps the files the broken folder held, and writes each
 // step in `<state>/repairs/<n>.json`, so a restart resumes it. Both branches moved: nothing is overwritten, the ticket parks.
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 
 const MIN_REPORT = 40; // under this many characters, a cook's last message is not a report
 type Step = "saved" | "added" | "restored";
-type Repair = { branch: string; aside: string; step: Step; report: string | null };
+type Repair = { branch: string; aside: string; step: Step; from?: string; report: string | null };
 type Context = {
   dir: string; clone: string; git: Git; act: Gestures; log: (line: string) => void;
   deliver: (issue: Issue, worktree: string, base: string, report: string) => Promise<void>;
@@ -44,6 +44,19 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
     return git(clone, ["worktree", "add", "--force", "-B", branch, wt, published ? `origin/${branch}` : `origin/${target}`]);
   }
 
+  // The files of `aside` that differ from the commit the broken folder was on (`from`): only those are kept, so a file
+  // the new worktree took from a moved remote or target is never reverted to its old content.
+  async function changed(aside: string, from: string | undefined): Promise<string[]> {
+    const known = new Map<string, string>();
+    if (from !== undefined && from !== "") for (const line of (await git(clone, ["ls-tree", "-r", from])).split("\n")) { const m = /^\d+ blob (\w+)\t(.+)$/.exec(line); if (m !== null) known.set(m[2] as string, m[1] as string); }
+    const files = (readdirSync(aside, { recursive: true, withFileTypes: true }) as { name: string; parentPath: string; isFile: () => boolean }[])
+      .filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(aside.length + 1))
+      .filter((path) => !path.split("/").some((part) => part === "node_modules" || part === ".git"));
+    const out: string[] = [];
+    for (const path of files) if (known.get(path) !== (await git(clone, ["hash-object", "--", join(aside, path)])).trim()) out.push(path);
+    return out;
+  }
+
   async function park(issue: number, wt: string, aside: string, local: string, remote: string, branch: string) {
     await act.labels(issue, [LABELS.parked], [LABELS.taken, LABELS.inPass]);
     await act.comment(issue, `Parked for the supervisor: the worktree of this ticket is broken, and the local branch \`${branch}\` (commit ${local}) and the published one (commit ${remote}) have both moved. Nothing was overwritten: both commits are kept, and the broken folder stays at \`${aside}\`. Choose which one the ticket continues from.`);
@@ -63,7 +76,8 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
           await park(number, wt, aside, local, remote, branch);
           return "handled";
         }
-        repair = { branch, aside, step: "saved", report: finished?.report ?? null };
+        const from = local !== "" ? local : remote !== "" ? remote : await sha(`origin/${target}`);
+        repair = { branch, aside, step: "saved", from, report: finished?.report ?? null };
         save(number, repair);
         log(`#${number} its worktree is broken, repaired from ${local === "" ? `origin/${target}` : `the local ${branch}`}`);
       }
@@ -76,7 +90,7 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
       }
       if (repair.step === "added") {
         // What the broken folder held, committed on the branch (the ignored files stay out).
-        if (existsSync(aside)) cpSync(aside, wt, { recursive: true, force: true, filter: (from) => !["node_modules", ".git"].includes(basename(from)) });
+        if (existsSync(aside)) for (const path of await changed(aside, repair.from)) { mkdirSync(dirname(join(wt, path)), { recursive: true }); copyFileSync(join(aside, path), join(wt, path)); }
         await git(wt, ["add", "-A"]);
         if ((await git(wt, ["status", "--porcelain"])).trim() !== "") await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${number} — work left uncommitted in the broken worktree`]);
         save(number, repair = { ...repair, step: "restored" });
