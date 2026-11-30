@@ -1,5 +1,5 @@
 // @ts-check
-// La carte d'attente de l'app (ticket 2918, maquette `Components.dc.html` et `Project.dc.html` de docs/maquettes/app/) : le
+// La carte d'attente de l'app (ticket 2918, docs/design.md) : le
 // bon d'un ticket qui attend le chef, rouge dans la colonne de son étape (ticket 3458), sur le fond chaud de ce qui l'attend, et la carte de réponse posée dessous
 // — ce qui se passe, la question, un bouton par choix, un champ pour répondre dans ses mots. Elle est bâtie sur le bon
 // (components/slip), la pastille « awaiting you » (components/pill) et les boutons (components/button) : elle ne dessine

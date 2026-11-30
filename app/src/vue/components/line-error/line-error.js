@@ -1,5 +1,5 @@
 // @ts-check
-// La ligne d'erreur de l'app (ticket 2919, maquette `Components.dc.html` de docs/maquettes/app/) : une lecture ou un geste
+// La ligne d'erreur de l'app (ticket 2919, docs/design.md) : une lecture ou un geste
 // qui échoue se dit en une seule ligne (« historique indisponible »), jamais le détail ; ce que la box, le réseau ou `gh`
 // a répondu est au survol. Chaque écran passe par ici ; sa peau est dans `line-error.css`, à côté, qui ne lit que
 // `data-ligne="erreur"` et ne nomme aucun écran.

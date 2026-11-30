@@ -1,6 +1,5 @@
 // @ts-check
-// Les cartes qui attendent le chef, à la largeur d'un téléphone (ticket 2915, épique 2897, maquette `Phone.dc.html` de
-// docs/maquettes/app/) : sur un téléphone, le chef ne fait que répondre à des cartes. L'app s'ouvre sur leur liste ; un
+// Les cartes qui attendent le chef, à la largeur d'un téléphone (ticket 2915, épique 2897, docs/design.md) : sur un téléphone, le chef ne fait que répondre à des cartes. L'app s'ouvre sur leur liste ; un
 // toucher ouvre la carte, dont chaque réponse part par le geste de la carte de TODO (`card-todo.js`, `repondre`) ; envoyée,
 // l'écran dit « Sent to the kitchen. ». Trois vues, dans cet ordre : la liste, la carte, l'envoi.
 // Les boutons sont ceux de la famille (components/button), en 44 px à cette largeur ; la peau est dans `cards-of-chef.css`.

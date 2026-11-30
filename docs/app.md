@@ -207,7 +207,7 @@ written into the project's `.claude/`. It runs `claude --continue`, or `claude` 
 Each project has a **tab color** (its tile) and an **accent color** (its space), drawn from a palette of sixteen colors
 no two of which look alike, nor like a state color (`app/src/colors.ts`, `app/test/colors.test.ts`). They are drawn when the
 project enters the file and written to `app.json` (`couleurs`). Settings changes them with the palette or `other…`, and a
-color of your own that looks too much like another is said and kept.
+color of your own that looks too much like another, like the cream that asks for a human, or that makes the text on its buttons hard to read, is said and kept.
 
 ## The kitchen's state in the menu bar and the notification area
 
@@ -238,10 +238,10 @@ added from a computer.
 
 ## The skin
 
-One visual language, dark, dressing the frame and never the content (`app/src/vue/tokens.css`).
+One visual language, dark, dressing the frame and never the content (`app/src/vue/tokens.css`). The rules are in `docs/design.md`: the app is the design reference, and the old mockups are gone. The new design tokens (`--surface-*`, `--line*`, `--text*`, `--human*`, `--size-page`, `--radius-card`) sit beside the old ones; only new screens use them.
 
 - **Tokens**: every color, text size, spacing step and radius is a variable of `tokens.css`; nothing else writes one
-  (`app/test/scales.test.ts`, `app/test/skin.test.ts`).
+  (`app/test/scales.test.ts`, `app/test/skin.test.ts`), and every `var(--x)` without a fallback is defined.
 - **One button family** (`app/src/vue/components/button/`): recommended, secondary, quiet, danger; 32 px tall on a computer, 44
   px on a narrow screen. A tab, a tile, a switch and a row that opens an issue are not buttons of the family.
 - **Vouchers and the awaiting card** (`app/src/vue/components/slip/`, `app/src/vue/components/card-wait/`): a ticket is a
