@@ -235,6 +235,10 @@ chef's projects, rail and TODO from GitHub alone, with no station (`app/src/read
 (`app/src/actions-github-phone.ts`), and a background poll every 15 minutes notifies a new card that awaits the chef, once,
 and dismisses it when answered (`app/src/notifications-todo.ts`, `app/android/`). The phone adds no project: a project is
 added from a computer.
+The phone reads each project at most once a minute, like the desktop, and follows the desktop's quota pause
+(`app/src/budget-github.ts`): once GitHub says the quota is used up until a time, no read leaves before it, whether it is
+automatic or started by opening the app, each project keeps its last rail, and the view gets the time. The 15-minute
+background poll keeps the same pause between its runs (`underThePause`, `app/android/web/sonde.html`).
 
 ## The skin
 
