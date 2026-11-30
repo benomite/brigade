@@ -2,7 +2,7 @@
 // stations ; un clic ouvre le projet ; « Add a project » lance le parcours d'ajout. Joué devant un faux document.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { ADD, AWAITING, STATES, WITHOUT_STATION, stateOfTheLine, buttonOfAddition, linesOfProjects, nowOfTheLine, type ProjectOfBlock } from "../../src/vue/home/projects/projects.js";
+import { ADD, AWAITING, STATES, NOT_READ, WITHOUT_STATION, stateOfTheLine, buttonOfAddition, linesOfProjects, nowOfTheLine, type ProjectOfBlock } from "../../src/vue/home/projects/projects.js";
 import { Fake } from "../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
@@ -25,6 +25,11 @@ const PROJECTS: ProjectOfBlock[] = [
 ];
 
 describe("le bloc Projects de l'accueil", () => {
+  test("des stations pas lues ne sont pas dites « no station » ; lues et vides, si", () => {
+    const label = (pasLues: boolean) => lines(setTheProjects(doc, [{ nom: "x", etat: "idle", stations: [], maintenant: "", pasLues }], actions()))[0]?.ariaLabel?.split(" — ").at(-1);
+    assert.equal(label(true), NOT_READ);
+    assert.equal(label(false), WITHOUT_STATION);
+  });
   test("une ligne par projet, avec son état parmi les quatre et ses stations", () => {
     const block = setTheProjects(doc, PROJECTS, actions());
     assert.deepEqual(lines(block).map((l) => l.children.map(text).filter((t) => t !== "")), [

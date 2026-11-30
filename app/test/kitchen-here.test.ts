@@ -37,9 +37,9 @@ describe("où cuit un projet : la configuration de la station de cet ordinateur"
     mkdirSync(join(root, "kitchen"));
     writeFileSync(
       join(root, "kitchen", "projects"),
-      ["# projet  dépôt  branche", "", "mirrorlab  BOBL-tech/mirrorlab  main", "  espace benomite/espace main PLACES=2", "orphelin", "# brigade:debut", "mirrorlab autre/x main"].join("\n"),
+      ["# projet  dépôt  branche", "", "mirrorlab  BOBL-tech/mirrorlab  main", "  espace benomite/espace main PLACES=2", "orphelin", "deux benomite/deux", "# brigade:debut", "mirrorlab autre/x main"].join("\n"),
     );
-    assert.deepEqual(servedBy(root), ["mirrorlab", "espace"]);
+    assert.deepEqual(servedBy(root), ["mirrorlab", "espace", "deux"]);
   });
 
   test("#4969 : les deux fichiers disent autre chose — seul `kitchen/projects` compte, et `projets` reste intact", (t) => {

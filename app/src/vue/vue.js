@@ -2705,7 +2705,7 @@ function setHome() {
       const todo = accountOfTodo(project.nom);
       todosOfTheHome.set(project.nom, todo);
       const awaiting = todo ?? line.attend;
-      return { nom: project.nom, etat: stateOfTheLine(line), stations, maintenant: nowOfTheLine(line), ...(awaiting === undefined ? {} : { attend: awaiting }), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
+      return { nom: project.nom, etat: stateOfTheLine(line), stations, ...(stationsViews === undefined ? { pasLues: true } : {}), maintenant: nowOfTheLine(line), ...(awaiting === undefined ? {} : { attend: awaiting }), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
     }),
     actionsOfBlock,
   );
