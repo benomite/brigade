@@ -13,7 +13,6 @@ const doc = { createElement: (balise: string) => new Fake(balise) };
 type Tree = { balise: string; classe: string; donnees: Record<string, string>; texte: string; enfants: Tree[] };
 const tree = (pose: Fake): Tree => ({ balise: pose.balise, classe: pose.className, donnees: { ...pose.dataset }, texte: pose.children.length === 0 ? pose.textContent : "", enfants: pose.children.map(tree) });
 
-const NOW = Date.parse("2026-11-11T12:00:00.000Z");
 const recordedOne = (id: string, name: string, available: boolean, platform = "linux") => ({
   id,
   name,
@@ -32,7 +31,7 @@ const vue = (id: string, name: string, state: StationVue["etat"], machine: strin
 describe("le choix de station, une seule pièce (#3195)", () => {
 
   test("un choix qui s'écrit grise les boutons et le dit sur sa ligne ; un refus se dit en une ligne", () => {
-    const choice = choiceOfStation({ ici: true,  maintenant: NOW });
+    const choice = choiceOfStation({ ici: true });
     const [list, refusal] = setTheChoice(doc as never, { choix: choice, enCours: HERE, refus: { ligne: "nothing was written: GitHub refused", detail: "403" } }, () => {}) as unknown as Fake[];
     assert.equal(list?.dessous("button")[0]?.disabled, true);
     assert.match(list?.textContent ?? "", /Saving…/);
