@@ -10,7 +10,7 @@ import { HEADINGS } from "../src/tabs.ts";
 import { calibrationRecommended, EFFORTS, machineProposed, MODELS, type ProjectSeen, type SeenOfProjects } from "../src/projects/projects.ts";
 import type { StationVue, SeenOfStations } from "../src/stations/stations.ts";
 import { choiceOfStation } from "../src/vue/stations-tab/choice.js";
-import { MAY_STILL_COOK, NOBODY, SET_TO_COOK_ON, TO_HERE } from "../src/vue/stations-tab/state.js";
+import { COOK_HERE, MAY_STILL_COOK, NOBODY, SET_TO_COOK_ON, TO_HERE } from "../src/vue/stations-tab/state.js";
 import { type Fake, type Played, playTheVue, openTab, repos } from "./helpers/false-vue.ts";
 
 const A = "2026-11-11T10:00:00.000Z";
@@ -93,13 +93,25 @@ describe("cet ordinateur, pour un projet réglé pour cuire sur un serveur", () 
     assert.equal(choiceOfStation({ ici: true })[0]?.recommande, true);
   });
 
+  test("les boutons « Cook it on this computer » / « To here » : recommandés sans serveur, pas avec un serveur", async () => {
+    const tabOf = async (seen: SeenOfProjects) => {
+      const vue = await page({ stations: [MAC], seen, here: true });
+      await openTab(vue, "Stations");
+      return vue.element("rail").children.find(({ dataset }) => dataset.bloc === "stations-tab") ?? assert.fail();
+    };
+    const without = await tabOf(seenOf({ ...NOWHERE, cuireIci: true } as ProjectSeen));
+    assert.equal(buttonOf(without, COOK_HERE).dataset.bouton, "recommande");
+    const withServer = await tabOf(seenOf(ON_THE_SERVER));
+    assert.notEqual(buttonOf(withServer, TO_HERE).dataset.bouton, "recommande");
+  });
+
   test("le choisir malgré tout : d'abord le serveur peut encore le cuire, il faut l'y retirer — puis une confirmation, qui seule écrit", async () => {
     const served: string[] = [];
     const vue = await page({ stations: [MAC], seen: seenOf(ON_THE_SERVER), answers: { demenagerLaCuisine: () => ({ demenage: { projet: "parade", de: "hote", vers: "macbook" } }), servirUnProjet: (repository: string) => (served.push(repository), { depot: repository }) } });
     await openTab(vue, "Stations");
     const tab = vue.element("rail").children.find(({ dataset }) => dataset.bloc === "stations-tab") ?? assert.fail();
     const toHere = buttonOf(tab, TO_HERE);
-    assert.ok(!/recommande/.test(toHere.parentElement?.className ?? ""), "pas recommandé");
+    assert.notEqual(toHere.dataset.bouton, "recommande", "pas recommandé");
     toHere.click();
     await repos();
     const warned = vue.element("rail").dessous("section").find(({ className }) => className === "confirmation") ?? assert.fail("pas de confirmation");
