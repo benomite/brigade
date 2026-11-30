@@ -338,7 +338,7 @@ test("la lecture posée se charge sans rien de Node, comme dans la WebView", asy
   const www = join(folder(t), "www");
   poserLaVue(await demarrageDuPont(), www);
   const load = spawnSync(process.execPath, ["--input-type=module", "-e", 'const lu = process.argv[1]; delete globalThis.process; import(lu).then((module) => console.log(Object.keys(module).sort().join(" ")), (erreur) => console.log(`KO ${erreur.message}`))', pathToFileURL(join(www, "src", "read-github-phone.js")).href], { encoding: "utf8" });
-  assert.equal(load.stdout.trim(), "INTERVAL_MS byCapacitor openTheReadGitHub readTheProjectsOfAccount", load.stderr);
+  assert.equal(load.stdout.trim(), "INTERVAL_MS byCapacitor openTheReadGitHub readTheProjectsOfAccount underThePause", load.stderr);
 });
 
 test("l'enveloppe native n'appaire plus : ni lecteur de QR ni lien `brigade://pair` ; le navigateur du pont, et aucun http en clair", () => {
