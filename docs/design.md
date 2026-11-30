@@ -50,3 +50,7 @@ The size depends on importance, never on the column. Inside a card: the title, t
 - Text is checked on each surface it lands on, and a project color is checked on at least a dark one (cobalt), a pale one (peach, mint) and the others by the palette test.
 - The docs it makes wrong are updated in the same delivery: `docs/app.md` and `docs/glossary.md`.
 - Each new check is proved by breaking the code it guards, and the report says how.
+
+## 6. Where the design is decided
+
+The reasoning behind these rules is in `docs/superpowers/specs/2026-11-29-app-design-and-review-design.md`, and the order of work in `docs/superpowers/plans/2026-11-29-app-design-and-review.md`.
