@@ -295,6 +295,17 @@ test("the GitHub requests of the epics do not grow with the number of cards", as
   assert.equal(await counted(3), await counted(40));
 });
 
+test("a child the kitchen split counts for nothing, closed as not planned; each of its replacements counts once (#4967, 3)", async () => {
+  // #11 was split into #12 (merged and closed) and #13 (open): the epic has two children, one done.
+  const call: CallGitHub = async (path) => {
+    if (path.startsWith(`/repos/${REPOSITORY}/issues?state=open`)) return ok([epicIssue(10), issue(13, ["fire"], { body: "Second half.\n\nEpic: #10\nSplit from #11." })]);
+    if (path.startsWith("/search/issues")) return ok({ items: [{ number: 11, state: "closed", state_reason: "not_planned", body: "All of it.\n\nEpic: #10" }, { number: 12, state: "closed", state_reason: "completed", body: "First half.\n\nEpic: #10\nSplit from #11." }] });
+    return ok([]);
+  };
+  const { board } = await readKitchenBoard({ depot: REPOSITORY, appeler: call, now: NOW.getTime() });
+  assert.deepEqual([board.epics?.[0]?.children, board.epics?.[0]?.done, board.epics?.[0]?.ready], [2, 1, 1]);
+});
+
 test("kitchenBoardRead keeps rejecting a malformed epic", () => {
   const good = boardOf({ issues: [epicIssue(10), child(11, 10)], openPrs: [], closedPrs: [], now: NOW.getTime() });
   assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(good))), { kitchenBoard: good });

@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { forTheBar } from "../src/bar.ts";
+import { header } from "../src/card.ts";
 import { EXAMPLE } from "../src/config.ts";
 import { PALETTE } from "../src/colors.ts";
 
@@ -50,37 +51,68 @@ async function open(runs: boolean, rank: number): Promise<Played> {
 // Ce que la page de l'espace dit au centre : le rail, ou la ligne qui le remplace.
 const center = (vue: Played) => vue.element("rail");
 
+const CARD = { ticket: 12, etat: "servi", ton: "vert", titre: "Validation SIRET", fiche: header({ titre: "Validation SIRET" }), ouvrable: true, attendu: true, pr: true, attend: ["livraison verte, non mergée"], dit: [] };
+// Un rail lu sur GitHub (#4969), tel que la lecture le rend.
+const RAIL_READ = (request: number) =>
+  ({
+    projet: "parade",
+    demande: request,
+    a: new Date().toISOString(),
+    tableau: {
+      etat: "ouverte",
+      ton: "vert",
+      arretee: false,
+      tick: "dernier tick il y a 12 s",
+      compteurs: [{ libelle: "rail", nombre: 1 }],
+      cooks: { enCours: [], vide: "aucun cook en cours" },
+      evenement: "rien",
+      rail: { colonnes: [{ nom: "Validation SIRET", ton: "rouge", compte: "1", cartes: [CARD], vide: "aucun ticket" }], hors: [], attendLu: new Date().toISOString() },
+    },
+  }) as never;
+
+const drawn = (vue: Played) => center(vue).children.some(({ balise }) => balise === "div");
+
 describe("la page d'un projet qui cuit ici, station arrêtée", () => {
-  test("une seule ligne dit que la station de cet ordinateur ne tourne pas — ni page vide, ni rail, ni carte", async () => {
+  test("rien de lu : la seule ligne dit que la station de cet ordinateur ne tourne pas — ni page vide, ni carte", async () => {
     const vue = await open(false, 1);
 
     assert.equal(center(vue).hidden, false);
-    assert.equal(center(vue).textContent, LINE);
-    assert.equal(center(vue).children.length, 1);
+    assert.ok(center(vue).textContent.startsWith(LINE), center(vue).textContent);
     assert.ok(!vue.poses().some(({ id }) => id === "carte"));
-    assert.ok(!vue.poses().some(({ id }) => id === "lu-cuisine" || id === "lecture-cuisine"));
+    assert.ok(!drawn(vue));
   });
 
-  test("la station démarre : la configuration reposée enlève la ligne, et le rail reprend sa place — l'app n'est pas relancée", async () => {
+  test("#4969 : le rail lu sur GitHub reste montré, la ligne est au-dessus — elle ne le remplace jamais", async () => {
     const vue = await open(false, 1);
-    assert.equal(center(vue).textContent, LINE);
+    vue.dire("surFaits", RAIL_READ(vue.dernier("faits")[0] as number));
+    await repos();
 
+    const [first] = center(vue).children;
+    assert.equal(first?.textContent, LINE);
+    assert.ok(drawn(vue), "le rail lu est posé sous la ligne");
+  });
+
+  test("la station démarre : la ligne s'en va, le rail reste — l'app n'est pas relancée", async () => {
+    const vue = await open(false, 1);
+    vue.dire("surFaits", RAIL_READ(vue.dernier("faits")[0] as number));
     vue.dire("surConfiguration", forTheBar(CONFIGURATION, served, here, () => true), []);
     await repos();
 
-    assert.equal(center(vue).hidden, false);
     assert.doesNotMatch(center(vue).textContent, /not running/);
-    assert.match(center(vue).textContent, /first read of/);
+    assert.ok(drawn(vue), "le rail reste posé");
   });
 
-  test("la station s'arrête sous une page ouverte : la ligne revient", async () => {
+  test("la station s'arrête sous une page ouverte : la ligne revient au-dessus du rail", async () => {
     const vue = await open(true, 1);
+    vue.dire("surFaits", RAIL_READ(vue.dernier("faits")[0] as number));
+    await repos();
     assert.doesNotMatch(center(vue).textContent, /not running/);
 
     vue.dire("surConfiguration", forTheBar(CONFIGURATION, served, here, () => false), []);
     await repos();
 
-    assert.equal(center(vue).textContent, LINE);
+    assert.equal(center(vue).children[0]?.textContent, LINE);
+    assert.ok(drawn(vue), "le rail reste posé");
   });
 
   test("un projet servi par une autre station ne porte jamais la ligne, station arrêtée ou non", async () => {
