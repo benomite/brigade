@@ -15,6 +15,8 @@ export type Issue = {
   epic?: number;
   // An epic the manager split (a `Split by the manager into` comment).
   split?: boolean;
+  // Who opened it and how many comments it has: the kitchen closes only its own alert nobody answered (no-ci.ts).
+  author?: string; comments?: number;
 };
 
 export type PullRequest = {
@@ -24,8 +26,8 @@ export type PullRequest = {
   // The failing checks by name, when `checks` is "failure".
   failing: string[];
   conflicting: boolean;
-  // When it was opened (ms): a CI that has not started yet is not a project with no CI.
-  since?: number;
+  // Its head commit: a new head gets its own ten minutes to start a CI (no-ci.ts).
+  head?: string;
 };
 
 // `publishing`: tickets whose finished delivery waits to be published (kept-deliveries.ts): never taken, never requeued.
