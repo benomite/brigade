@@ -203,7 +203,7 @@ export const NOBODY = "No station cooks this project";
 export const SET_TO_COOK_ON = (server) => `Set to cook on ${server}. Its state has not been read.`;
 // Cet ordinateur choisi pour un projet réglé pour cuire sur un serveur : il peut encore y cuire, il faut l'y retirer avant.
 /** @param {string} server @param {string} project */
-export const MAY_STILL_COOK = (server, project) => `${server} may still cook ${project}: it must be removed there before this computer cooks it.`;
+export const MAY_STILL_COOK = (server, project) => `${server} may still cook ${project}: it must be removed there before ${THIS_COMPUTER} cooks it.`;
 // Le projet éteint : la phrase de la bande, celle de la tête du rail, en tête de ligne.
 /** @param {string} said */
 export const OFF = (said) => `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
