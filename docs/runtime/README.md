@@ -27,6 +27,8 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `final-answer.ts`, `reask.ts` | The agent's real final answer, read from its stream; the ask again when it cannot be told |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone) |
 
+**An agent's final answer ends it.** The relay (`relais.ts`) stops the agent's whole process tree as soon as the stream carries its `result`, and writes nothing after it: a background command that ends later cannot start another turn. Each role's instructions say it in one line: a command whose result you still need is waited for before the final answer, within the usual time limit (unchanged). Test: `runtime/test/kitchen/background-after-answer.test.ts`.
+
 `runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen.test.ts` counts them): a safeguard
 the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac-a-sable/kitchen-sandbox.ts`,
 `porte-journal.ts`), and the kitchen only calls it.
