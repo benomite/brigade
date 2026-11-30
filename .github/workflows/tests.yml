@@ -1,12 +1,20 @@
 # Les gates entières, sur GitHub Actions (#1004) : sur une PR se jouent tous les tests que le
 # changement touche — ceux que la station qui cuisine a joués avant de livrer (#2565) —, et sur `main`
-# après un merge, la suite entière (le diff y est vide). La pass attend ces checks avant de merger. Le dépôt est public : les runners de GitHub n'y coûtent rien.
+# après un merge, la suite entière (le diff y est vide). Il en va de même de chaque push sur une branche
+# `epic/**` (#4922) : la suite entière, les mêmes checks et les mêmes parts que sur `main`, pour qu'un échec
+# qui y atterrit se voie sur le commit qui l'a posé, pas sur les enfants suivants. Une PR dont la base est
+# `epic/**` garde son CI court, planifié par `tests-touches.mjs`. La pass attend ces checks avant de merger. Le dépôt est public : les runners de GitHub n'y coûtent rien.
 #
 # #4607 : une PR ne lance que le CI que son diff demande. Le job `plan` lit le diff (`tests-touches.mjs`) et
 # donne à `tests` et à `types` leur matrice : une zone dont aucun test n'est touché n'a aucune part, une
 # zone dont aucun fichier n'a changé n'a pas de contrôle de types, et le nombre de parts suit le nombre de
 # fichiers à jouer, plafonné (3 pour le runtime, 2 pour l'app : au plus 8 jobs par PR, `plan` et `gates`
-# compris). Sur `main`, tout se joue, en 16 + 3 parts. Windows ne joue que sur `main` (runtime-windows.yml).
+# compris). Sur `main` et sur `epic/**`, tout se joue, en 16 + 3 parts. Windows ne joue que sur `main` (runtime-windows.yml).
+#
+# Lire le résultat d'une branche d'epic, comme celui de `main`, par l'API : les check runs de son commit de tête,
+#   gh api repos/<dépôt>/commits/<sha de tête de epic/<n>>/check-runs
+# Leurs noms disent ce qui a cassé : `tests runtime (i/16)`, `tests app (i/3)`, `types (runtime)`, `types (app)`,
+# `gates` ; les annotations d'un check `tests …` rouge portent les tests en échec et leur erreur.
 #
 # Chaque check rend son verdict en moins de 60 s après le démarrage de son job (#2086) : la suite est
 # coupée en parts qui courent en parallèle, une part rouge arrête les autres (`fail-fast`), les
@@ -18,14 +26,14 @@
 name: tests
 
 # Une branche de cook ne déclenche ce workflow qu'en tête d'une PR ouverte (`pull_request`) : aucun `push`
-# hors de `main`. La station n'y pousse qu'une livraison pour la pass, une fois ses gates vertes (#3996).
+# hors de `main` et de `epic/**`. La station n'y pousse qu'une livraison pour la pass, une fois ses gates vertes (#3996).
 # Le travail d'un cook qui n'est pas une livraison — arrêté sur une question, sauvé avant une relance — est
 # garé sous `refs/brigade/parked/<branche>` : ni une branche, ni la tête d'une PR, il ne déclenche rien.
 on:
   pull_request:
     branches: [main, "epic/**"]
   push:
-    branches: [main]
+    branches: [main, "epic/**"]
   workflow_dispatch:
 
 permissions:
@@ -35,6 +43,8 @@ concurrency:
   group: tests-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   # PR branches: one group per ref, a new push replaces the old run. main: one group per
   # commit (a group keeps only one pending run), so every merge gets its verdict.
+  # epic/**: one group per branch (`github.ref`), and a push cancels the older run (#4922): the run of the
+  # newest commit is never cancelled, so the branch's head always gets a full result.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
