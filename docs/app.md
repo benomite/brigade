@@ -23,7 +23,8 @@ cook (`app/src/workstation/role.ts`). Projects cook on the stations that serve t
 restarts it from the plist the app rewrote. An unmanaged one would be restarted by nobody: it stops its station and gives back
 the station mark, has launchd (re)load the agent from its current plist, checks that the host launchd started runs and holds
 the station, and only then exits. If that host does not start, it keeps running, restarts its own station, and logs why in
-`fond.log` (retried after a minute). Without `launchctl` (Linux, Windows) it exits with code 1 as before.
+`fond.log` (retried after a minute). Without `launchctl` (Linux, Windows) no manager restarts it and none can take the station: it exits with code 0
+and says so in `fond.log`, and the open app starts the installed host within a minute (#4975, below).
 
 **An updated app replaces a host that runs older code** (`app/src/station-background/replacement.ts`). The host
 outlives app updates, so a fix never reaches a host started before it. When the app opens, it looks at the host that holds the
@@ -44,6 +45,16 @@ replacement starts nothing. Per platform:
 | **Linux** (desktop) | nothing: the host has no service manager, the app launches it detached (`background.ts`) and it outlives the app | the station mark `app.pid` must name the process and the process must be the user's; it gets the signal that `Quit the station` sends (`SIGTERM`), which stops its kitchen and not the relays, then the app launches the host of the installed app |
 | **Windows** | the `Run` value `brigade-station` starts it at logon, and the app launches it when none runs | the station mark must name the process; `taskkill` stops the host, then its kitchen (the process named in `en-service`, only if the host is its parent), never the relays, then the app launches the host of the installed app |
 | **Phone** (Android) | no host: it drives, it does not cook | nothing is looked at, stopped or added |
+
+**The rules of the Mac outage of 30 November 2026 (#4968) on Linux and Windows** (#4975): *Wait for launchd and retry error 5*
+(#4971) does not apply, the host has no service manager: the replacement stops the host, waits for it to be gone (Linux:
+`SIGTERM` up to 30 s; Windows: `taskkill`) and launches the installed one under the lock, which already means one host.
+*An unmanaged host never exits expecting a restart* (#4972) applies in its honest form: nothing can take over, so the host
+exits and the open app restarts it. *Adopting an unmanaged host* (#4973) does not apply: an unmanaged host is the normal state
+there, and `adoptTheUnmanagedHost` returns at once off a Mac. *Restarting a stopped kitchen* (#4974) applies unchanged
+(`attached.ts` launches the host itself when launchd does not hold it): within a minute, three tries, then the line and
+`Start it again`; `Quit the station` writes the stop mark on every platform, so a stopped kitchen stays stopped. With the app
+closed, a Linux host stays stopped until the app opens, and a Windows host until the next logon (the `Run` value).
 
 On Linux and Windows no systemd unit or scheduled task is added: the host never had one, and adding a login start is a product
 choice, not a replacement. In every case the host that comes back is waited for a minute, and its pid, version and kitchen are

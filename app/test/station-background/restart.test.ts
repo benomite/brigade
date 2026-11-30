@@ -144,3 +144,17 @@ test("sur un Mac, l'app n'y touche pas pendant un redémarrage vers une release"
   assert.equal(launches.length, 0);
   assert.equal(station.arretee(), undefined);
 });
+
+test("« Quit the station » pose la marque de l'arrêt demandé sur Linux et sous Windows aussi : la cuisine n'y est pas relancée (#4975)", async (t) => {
+  for (const plateforme of ["linux", "win32"] as const) {
+    const { root, station, launches, stop } = app(t, { value: true });
+    await station.pret;
+    await jusqua(() => station.tourne(), 2_000);
+    const run = async () => ({ code: 0, sortie: "" });
+    await quitTheStation({ plateforme, maison: "/home/x", localAppData: undefined, uid: 1000, binaire: "/a", executer: run, racine: root });
+    stop();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(launches.length, 0, plateforme);
+    assert.equal(station.arretee(), undefined, plateforme);
+  }
+});
