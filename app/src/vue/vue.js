@@ -666,11 +666,6 @@ function vue(id) {
 
 const ofCurrent = () => [...views.values()].filter(({ terminal }) => terminal.projet === current?.nom);
 const active = () => (current === undefined ? undefined : leaves.get(current.nom));
-// La lecture suivie : celle de la page ouverte par-dessus — Settings ne lit rien ; sans page, aucune.
-const readEntry = () => {
-  const openOne = active();
-  return openOne === PARAMETERS ? undefined : openOne;
-};
 // L'onglet de la conversation est montré (écran étroit) : le second prend la place du centre. Une page ouverte
 // par-dessus — Settings, le journal — le couvre, comme elle couvre Rail.
 const conversationShown = () => current !== undefined && active() === undefined && tabOf(current) === CONVERSATION;
@@ -988,17 +983,6 @@ function exact(balise, text) {
   return created;
 }
 
-// Ce que l'app dit elle-même, sur plusieurs lignes : ses mots, dans la police de l'interface et
-// sans cadre — le cadre et le monospace d'un `pre` restent à ce que la box a rendu.
-/** @param {string} text */
-function propos(text) {
-  const created = block("pre", text);
-  created.className = "propos";
-  return created;
-}
-
-// Le geste que l'app nomme quand une box jointe ne lui répond pas comme elle
-// l'attend. Elle ne sait pas pourquoi : ce qu'elle a obtenu est affiché au-dessus.
 // Ce qui se dit, au survol, d'une lecture de GitHub qui n'a pas rendu la file sur le téléphone.
 const AT_PHONE = "GitHub was reached, and did not give this project's queue as the app expects. This phone tries again every 30 s.";
 
@@ -3009,33 +2993,6 @@ function draw() {
   if (current === undefined) return;
   setTheBand(current);
   setRail(current);
-}
-
-// Rien ne reste de ce qui était affiché — ni d'un autre projet, ni de celui-ci :
-// jusqu'à la première lecture, il n'y a rien à lire.
-/** @param {Project} project @param {HTMLElement} head @param {HTMLElement} body */
-function wait(project, head, body) {
-  if (project.sansStation === true) {
-    // Station arrêtée : rien n'est lu. La ligne est celle du rail (poserRail), qui cède la place au
-    // rail, à la file et aux cartes dès que la station tourne (la configuration est reposée).
-    head.dataset.etat = "sans-station";
-    head.textContent = "";
-    body.replaceChildren();
-  } else if (!itselfLit(project)) {
-    head.dataset.etat = "sans-station";
-    head.textContent = "no read";
-    body.replaceChildren(
-      lineError(
-        document,
-        `“${project.nom}” does not say where its station is: nothing is read`,
-        `Its station is not named in ${configuration.chemin}. The app re-reads this file as soon as it changes.`,
-      ),
-    );
-  } else {
-    head.dataset.etat = "en-cours";
-    head.textContent = "first read in progress…";
-    body.replaceChildren();
-  }
 }
 
 // L'écran affiché — un projet, une station, une page de l'app, l'ajout, ou l'accueil —, retenu le temps de la session de
