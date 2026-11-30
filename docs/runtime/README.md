@@ -28,6 +28,8 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `design/settings-of-base.ts` | Reads `.brigade/kitchen.json` on the base branch: missing is `auto`, a failing Git command is unreadable (nothing merges), logged once |
 | `design/captures.ts` | A delivery's captures, checked before the pass (`checkCaptures`, `capturesGate`): `docs/captures/<n>/review.json` and its PNG files are read from the commit (never the worktree), must be valid (PNG signature, mode `100644`, 1 MB at most, no link) and current (nothing in `screens` changed since `source`, but a clean update from the base). Bad captures send a lone ticket or an epic's captures ticket back to a cook (a counted try), or open one captures ticket for an epic's final PR. Off in `auto`. Agents' design rules: `agents/kitchen/design-{cook,pass,manager}.md`, added to the prompts in `chef` only |
 | `no-ci.ts` | The issue opened when a project's pull requests have no CI |
+| `red-against-base.ts` | A red CI read against its base's: the tests only the ticket fails, or a wait for the base with no try counted (#4924) |
+| `worktree-sweep.ts` | Every ten minutes, removes the worktrees of closed tickets (#4658) |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone) |
 
 The design review's spec is [`2026-11-29-app-design-and-review-design.md`](../superpowers/specs/2026-11-29-app-design-and-review-design.md), its plan [`2026-11-29-app-design-and-review.md`](../superpowers/plans/2026-11-29-app-design-and-review.md).
