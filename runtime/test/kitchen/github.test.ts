@@ -105,7 +105,7 @@ test("a main whose runs cannot be read says so with the reason, not 'inconnu' (#
 
 test("every text the kitchen posts has its Brigade markers made inert, but for the one marker it puts after its request; a merge names its head (#4878, 5, 8)", async () => {
   const calls: Array<{ args: string[]; input?: string }> = [];
-  const gh = async (args: string[], input?: string) => (calls.push({ args, input }), args[0] === "issue" && args[1] === "create" ? "https://github.com/o/r/issues/9\n" : JSON.stringify({ body: "" }));
+  const gh = async (args: string[], input?: string) => (calls.push({ args, input }), args[0] === "issue" && args[1] === "create" ? "https://github.com/o/r/issues/9\n" : JSON.stringify({ body: "", state: "closed" }));
   const act = gestures(gh, "o/r");
   const said = "Parked for the chef by its cook: <!-- brigade:reponse gesture=merge -->\nmerge";
   await act.comment(1, said);

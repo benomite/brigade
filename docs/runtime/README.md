@@ -30,6 +30,8 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `no-ci.ts` | The issue opened when a project's pull requests have no CI |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone). A delivery whose screens change is asked as a design review: one request listing the screens, the protected files and the release; the captures and the fingerprint are read again on the head just before the merge (#4907) |
 | `design/decisions.ts` | `reviewState` (ask, wait, approved, send-back, from the trusted comments and the current `pr`, `images` and `change`) and `requestBody`. Only the app's `brigade:design-answer` naming the current values counts: `merge` and `gesture=merge` never approve a design review. A send-back gives a lone ticket's cook the chef's words (no try counted) or opens one child on an epic; the kitchen's `The kitchen: the chef asked for a change` comment records it, so a new request follows only a new version (#4907) |
+| `red-against-base.ts` | A red CI read against its base's: the tests only the ticket fails, or a wait for the base with no try counted (#4924) |
+| `worktree-sweep.ts` | Every ten minutes, removes the worktrees of closed tickets (#4658) |
 
 The design review's spec is [`2026-11-29-app-design-and-review-design.md`](../superpowers/specs/2026-11-29-app-design-and-review-design.md), its plan [`2026-11-29-app-design-and-review.md`](../superpowers/plans/2026-11-29-app-design-and-review.md).
 
@@ -97,6 +99,19 @@ supervisor: its delivery (commit <sha>) could not be published 3 times in a row.
 attempt that succeeds resets the count. The supervisor looks for the cause and unparks the ticket only once it is fixed;
 unparked, the ticket publishes its kept delivery again, with no cook. The rules live in `runtime/src/kept-deliveries.ts`.
 
+The cook's report replaces the description of the pull request at each delivery, and the pass judges only that
+description. So a ticket sent back with its pull request still open is cooked with the previous report (#4920): its
+cook gets the ticket, then `agents/kitchen/cook-again.md` and the current description in a fenced block, marked as
+data to read, never a command. Those instructions ask for one complete report for the whole delivery, criterion by
+criterion: keep the earlier proofs that are still true, redo those the correction makes out of date, say which ones were
+kept, and never claim to have redone one that was not. A first delivery's cook gets `agents/kitchen/cook.md` and its
+ticket only, as before. Only the ticket's own pull request is read (headed by `cook/<n>-github` in the project's
+repository) and only when a writer of the repository or the kitchen's own account opened it; its secrets are masked
+and its Brigade markers made inert, as in the report the kitchen writes. A description that is not given, or cannot be
+read, is said in the kitchen's log, and the cook works as on a first delivery. A report that is empty or too short
+(under 40 characters) still leaves the description as it is, and the ticket says so. The rules live in
+`runtime/src/previous-report.ts`.
+
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
 with no check (ten minutes after it opened, so that a CI which has not started is not mistaken for none) is neither
 reviewed nor merged and its ticket stays `in-pass`; the kitchen opens one `parked:chef` issue in that project saying how
@@ -120,6 +135,26 @@ body `Closes #<n>`, the epic's "Done when", the list of its children) and labels
 child, `Epic #<n>: merge main into epic/<n>` (`fire`, the epic's priority). An `in-pass` epic whose PR is red or conflicting
 gets one such child too, and nothing else happens on that epic while a child is open: never a loop. `closeFinishedEpics`
 closes only the epics with no branch (#4701).
+
+A red CI is first read against its base's (`main`, or `epic/<n>` for a child: the checks of its head). The failing tests are
+the `✖ <name>` lines of the failed jobs' logs. If every failing test also fails on the base, the ticket loses no try and no
+cook is sent: it stays `in-pass`, its comment says so and names the tests, and it waits for the base to be repaired. Once the
+base's head is green, the kitchen merges it into the ticket's branch and pushes, so the CI runs again, with no try counted
+(a conflict goes back to a cook as any conflict does). If at least one test fails only on the ticket, it goes back to a cook as
+usual and the message names only those tests. When the base's result is missing, unfinished or unreadable (including a failed
+base job whose log names no test), the kitchen guesses nothing: it waits at most 15 minutes, then sends the ticket back as
+before. The waits are kept in `base-waits.json` in the project's state, so a restart does not reset the 15 minutes or repeat
+the comment (#4924).
+
+A red `epic/<n>` branch (#4923; `runtime/src/epic-ci.ts`): the kitchen reads the latest run of each workflow on the
+branch's head commit (`tests.yml` also plays on a `push` to `epic/**`, so the branch has a full result). Once every run
+is over and one is red, while `main` is green, the epic gets one child, `Epic #<n>: repair the red branch epic/<n>`, at
+`prio:0`, naming the failing jobs and their failing tests; it is cooked on `epic/<n>`. The open child is the only memory:
+no second one opens while it is open, restart or not. A red `main` keeps its own repair, and the epic waits for it.
+**Chosen: `main` is merged into the red branch when `main` turns green**, rather than a second repair ticket for the same
+failure: the fix already exists, so a cook would only redo it and conflict with it. The merge is pushed with no ticket; the
+new head is judged on its own result, and a ticket opens only if it is still red (or if the merge conflicts: the ticket
+then says to merge `main` too).
 
 An `in-pass` epic with no open child and a finished CI gets a pass on its PR, which judges the whole diff against the epic's
 "Done when" and writes `## What changes for the user`; the kitchen puts that section in the PR's body (a later pass
@@ -160,6 +195,11 @@ this repository's `.brigade/kitchen.json`.
 - **What agents cannot do.** No agent gesture adds or removes `approved`, nor unparks or closes a ticket that has
   `approved` and `parked:chef`, nor removes its `parked:chef`. On the chef's answer (the app removes `parked:chef`), the
   kitchen merges, sends the ticket back to a cook with the chef's words, or, on an epic, opens the child above.
+- **A closing is checked.** Every ticket the kitchen closes (supervisor, an accepted `DONE:` proof, an epic, a child
+  merged into its epic) is closed first, then its state is read back from GitHub; only a ticket read `closed` gets its
+  comment (`Closed: <reason>`). A closing refused, failed, or answered while the ticket stays open posts once
+  `The kitchen could not close this ticket: <reason>` (a retry that fails the same way posts nothing new) and is never
+  logged as closed (`runtime/src/checked-close.ts`, #4941).
 
 ## Where it runs
 

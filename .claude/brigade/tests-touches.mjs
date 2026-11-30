@@ -33,10 +33,18 @@
 // Un package.json de zone dont seuls les scripts ont changé, hors `test` qui
 // règle la suite, ne règle rien d'entier — une commande ajoutée ne rejoue pas
 // les deux suites (#1611) : il touche les tests qui lisent un package.json.
+// Un fichier ajouté, renommé ou retiré touche le test qui en liste le dossier (#4921) :
+// celui qui cite un dossier ancêtre du fichier (`"docs/superpowers"`), comme
+// `runtime/test/docs.test.ts` ; une simple modification d'une page n'y change rien. « Ajouté »
+// se lit à la souche (absent d'elle ; sans souche, le doute le tient pour ajouté), « retiré » sur le disque.
+// Un fichier que le téléphone embarque touche le test du paquet qui le pose (#4921) : les modules
+// que `poserLesModules` de `app/packaging/android.ts` prend en entrée (les `join(APP, "src", …)` qu'il
+// nomme) et, de proche en proche, ce qu'ils importent dans `app/src/` et `runtime/src/`, la vue d'`app/src/vue/`
+// et ce que le paquet importe lui-même — rien à tenir à la main : ce que le paquet nomme fait la liste.
 // Ce qu'il était se lit à la souche : `--souche <commit>`, sinon celle des
 // gates — l'ancêtre commun avec la branche d'intégration.
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { posix } from "node:path";
 
 // Des chemins en `/` partout, sous Windows aussi : ceux que git donne, et ceux
@@ -192,6 +200,28 @@ for (const [f, texte] of textes) {
   aretes.set(f, vers);
 }
 
+// Ce que le téléphone embarque (#4921) : pour chaque paquet qui pose des modules
+// (`export function poserLesModules`), ses entrées — les `join(APP, "src", …)` qu'il nomme et ce qu'il
+// importe — suivies à travers `app/src/` et `runtime/src/` comme `poserLesModules` les suit (sans les
+// imports de type), plus la vue qu'il pose. Un test qui importe ce paquet est touché par chacun.
+const EMBARQUES = new Map();
+for (const [paquet, texte] of textes) {
+  if (sousTest(paquet) || !/export function poserLesModules\b/.test(texte)) continue;
+  const app = paquet.split("/")[0];
+  const pile = [...texte.matchAll(/join\(APP,\s*((?:"[^"]+",?\s*)+)\)/g)].map((m) => normalize(join(app, ...[...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1])))).filter((f) => connus.has(f));
+  for (const [, cible] of texte.replace(IMPORT_DE_TYPE, "").matchAll(IMPORT)) pile.push(normalize(join(dirname(paquet), cible)));
+  const vus = new Set();
+  while (pile.length > 0) {
+    const f = pile.pop();
+    if (vus.has(f) || !connus.has(f) || sousTest(f)) continue;
+    vus.add(f);
+    for (const [, cible] of textes.get(f).replace(IMPORT_DE_TYPE, "").matchAll(IMPORT)) pile.push(normalize(join(dirname(f), cible)));
+  }
+  for (const f of fichiers) if (f.startsWith(`${app}/src/vue/`)) vus.add(f);
+  EMBARQUES.set(paquet, vus);
+}
+for (const [f, vers] of aretes) for (const g of [...vers]) for (const e of EMBARQUES.get(g) ?? []) if (e !== f) vers.add(e);
+
 // La fermeture d'un test, mémorisée par fichier.
 const fermetures = new Map();
 function fermeture(depart) {
@@ -217,13 +247,31 @@ const autres = modifies.filter((m) => !connus.has(normalize(m)) && !scriptsSeuls
 // dans ses commentaires, sans les lire.
 // Le dossier cité seul, fin de chaîne comprise : `docs/runtime.md` ne cite pas `docs/runtime`.
 const citeLeDossier = (t, dossier) => new RegExp(`${dossier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?["'\`]`).test(t);
+// Ajouté (absent de la souche) ou retiré (absent du disque) : le doute, sans souche, le tient pour ajouté.
+const deLaSouche = souche ?? soucheDesGates();
+const neufOuRetire = (m) => {
+  if (!existsSync(m)) return true;
+  if (!deLaSouche) return true;
+  try {
+    git("cat-file", "-e", `${deLaSouche}:${m}`);
+    return false;
+  } catch {
+    return true;
+  }
+};
+const ancetres = (m) => {
+  const dossiers = [];
+  for (let d = dirname(m); d.includes("/") && !d.startsWith(".claude/"); d = dirname(d)) dossiers.push(d);
+  return dossiers;
+};
+const listeLesDossiers = (t, m) => neufOuRetire(m) && ancetres(m).some((d) => citeLeDossier(t, d));
 const cites = (f) => sousTest(f) && autres.some((m) => {
     const t = textes.get(f);
     // Un helper qui lit tout un dossier (`docs/runtime`) le cite sans nommer ses pages.
     // `.claude/brigade` n'en est pas un : les tests le créent dans leurs faux
     // worktrees, et nomment le script du dépôt qu'ils jouent (#1611).
     const dossier = dirname(m);
-    return t.includes(m) || t.includes(basename(m)) || (dossier.includes("/") && !dossier.startsWith(".claude/") && citeLeDossier(t, dossier));
+    return listeLesDossiers(t, m) || t.includes(m) || t.includes(basename(m)) || (dossier.includes("/") && !dossier.startsWith(".claude/") && citeLeDossier(t, dossier));
   });
 const codeModifie = new Set(modifies.map(normalize).filter((m) => connus.has(m)));
 // Des scripts changés touchent ce qui peut les lire : tout fichier qui nomme
