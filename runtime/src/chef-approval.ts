@@ -84,7 +84,6 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   const n = issue.number, zones = scope(k, issue);
   const { risky, change } = await changeOf(k.git, k.clone, k.base, head, zones);
   const seen = await captures(k, issue, head);
-  if (seen?.kind === "bad") return k.log(`#${n} not merged: ${seen.reason}`);
   if (seen?.kind === "review") {
     const request = { kind: "review", pr, head, images: seen.images, change: change || "none" } as const;
     const state = reviewState(await k.comments(n), request);
