@@ -3,6 +3,7 @@
 // plain `gh` commands. Only text from trusted authors leaves this module; every text it posts has its markers made inert.
 import { execFile } from "../sans-invite.ts";
 import { inert } from "../chef-approval.ts";
+import { closeChecked } from "../checked-close.ts";
 import type { Checks, Issue, PullRequest } from "./decide.ts";
 
 export type Gh = (args: string[], input?: string) => Promise<string>;
@@ -121,7 +122,8 @@ export function gestures(gh: Gh, repo: string) {
         await edit();
       });
     },
-    close: (issue: number, body: string, reason = "not planned") => gh(["issue", "close", String(issue), ...r, "--reason", reason, "--comment", inert(body)]),
+    // Closed, read back closed, then commented; a closing that fails says why on the ticket and throws (#4941).
+    close: (issue: number, body: string, reason = "not planned") => closeChecked(gh, repo, issue, body, reason),
     // A branch from the head of another; one that already exists is left as it is.
     createBranch: async (name: string, from: string) => {
       const sha = (JSON.parse(await gh(["api", `repos/${repo}/git/ref/heads/${from}`])) as { object: { sha: string } }).object.sha;

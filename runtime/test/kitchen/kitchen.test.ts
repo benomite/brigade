@@ -89,7 +89,6 @@ function fakeGh() {
     if (args[0] === "issue" && args[1] === "close") {
       const i = issues.get(n) as FakeIssue;
       i.closed = true;
-      i.comments.push(flag("--comment"));
       return "";
     }
     if (args[0] === "pr" && args[1] === "create") {
