@@ -20,7 +20,7 @@ function fakeGh() {
   // `origin`: the bare repository a merge's head is checked against, as GitHub does with `--match-head-commit`.
   // `failCreates`: the next `gh pr create` calls that fail; `createdThenFails`: the next ones that open the PR, then fail.
   // `base`: the check-runs of the base's head (none: its result is missing), each with its job's log.
-  const options = { base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, results: new Map<string, { sha: string; conclusion: string }>() };
+  const options = { base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, results: new Map<string, { sha: string; conclusion: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }> };
   // A kitchen stopped in the middle of a turn: the first call `stopAt` names never returns.
   let stopAt: ((args: string[]) => boolean) | null = null;
   let stop = () => {};
@@ -38,10 +38,13 @@ function fakeGh() {
     }
     if (args[0] === "api" && /^repos\/o\/r\/pulls\/\d+$/.test(args[1] ?? "")) return JSON.stringify({ head: { sha: `sha${args[1]?.split("/").pop()}` } });
     if (args[0] === "api" && args[1]?.includes("/commits/main/check-runs")) return JSON.stringify({ check_runs: options.base.map((run, i) => ({ ...run, html_url: `https://github.com/o/r/actions/runs/7/job/${900 + i}` })) });
+    // The check-runs of an epic branch's head, each with its job's log (#4925).
+    if (args[0] === "api" && args[1]?.includes("/commits/epic/") && args[1].includes("/check-runs")) return JSON.stringify({ check_runs: options.epicRuns.map((run, i) => ({ ...run, html_url: `https://github.com/o/r/actions/runs/7/job/${950 + i}` })) });
     if (args[0] === "api" && args[1]?.includes("/check-runs")) {
       const pr = prs.find((p) => args[1]?.includes(`/commits/sha${p.number}/`)) as FakePr;
       return JSON.stringify({ check_runs: [{ name: "tests", conclusion: pr.checks.toLowerCase(), html_url: `https://github.com/o/r/actions/runs/7/job/${pr.number}` }] });
     }
+    if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 950) return options.epicRuns[Number(args[3]) - 950]?.log ?? "";
     if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 900) return options.base[Number(args[3]) - 900]?.log ?? "";
     // The runs of a branch's head commit (#4923): the result set for that very commit, none for any other.
     if (args[0] === "api" && args[1]?.includes("/actions/runs?branch=") && args[1].includes("head_sha=")) {
@@ -1122,3 +1125,82 @@ test("once the base is green, a waiting ticket takes it in and its CI runs again
   await k.kitchen.turn();
   assert.deepEqual([k.ticket.labels, k.sentBack()], [["in-pass"], []]);
 });
+
+// 30 November 2026 (#4925): a failure gets onto an epic's branch, and two of its tickets are delivered with a CI that has only that failure.
+// `fresh`: each turn is a new kitchen on the same state, as after a restart.
+async function replay30November(fresh: boolean) {
+  const { root, clone, agent, seed } = origin();
+  const bare = join(root, "origin.git");
+  const fake = fakeGh();
+  fake.options.origin = bare;
+  const epic = fake.add("Big thing", ["epic", "prio:2"]);
+  const [a, b] = [fake.add("First", ["in-pass"], `Epic: #${epic}`), fake.add("Second", ["in-pass"], `Epic: #${epic}`)];
+  (fake.issues.get(epic) as FakeIssue).comments.push(`Split by the manager into #${a}, #${b}.`);
+  const commit = (message: string, file: string) => {
+    writeFileSync(join(seed, file), message);
+    sh(seed, "add", file);
+    sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", message);
+  };
+  sh(seed, "checkout", "-q", "-b", `epic/${epic}`);
+  commit("epic work", "feature.txt");
+  sh(seed, "push", "-q", "origin", `HEAD:refs/heads/epic/${epic}`);
+  fake.options.epicBranches.push(epic);
+  for (const [i, n] of [a, b].entries()) {
+    sh(seed, "checkout", "-q", "-B", `cook/${n}-github`, `epic/${epic}`);
+    commit(`work ${n}`, `work-${n}.txt`);
+    sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}-github`);
+    fake.prs.push({ number: 100 + i, head: `cook/${n}-github`, checks: "FAILURE", merged: false, base: `epic/${epic}`, log: failLog("the failure that is on the branch") });
+  }
+  // The branch is red with that one failure, and main is green.
+  const head = (branch: string) => sh(bare, "rev-parse", `refs/heads/${branch}`).trim();
+  fake.options.results.set("main", { sha: head("main"), conclusion: "success" });
+  fake.options.results.set(`epic/${epic}`, { sha: head(`epic/${epic}`), conclusion: "failure" });
+  fake.options.epicRuns = [{ name: "tests", conclusion: "failure", status: "completed", log: failLog("the failure that is on the branch") }];
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [], launched: Kind[] = [];
+  let places = 0;
+  const open = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env), launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push(kind), { command: agent, args: [], input, cwd, env, secrets: {} }), places: () => places, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  let kitchen = open();
+  const turn = async () => void (await (fresh ? (kitchen = open()) : kitchen).turn());
+  const tickets = () => [a, b].map((n) => fake.issues.get(n) as FakeIssue);
+  const repairs = () => [...fake.issues.values()].filter((one) => one.title.includes("repair the red branch"));
+  const tries = () => tickets().flatMap((one) => one.labels.filter((label) => label.startsWith("try:")));
+  const out = () => lines.join("\n");
+
+  for (let i = 0; i < 3; i++) await turn();
+  const waiting = { repairs: repairs().map((one) => [one.labels, one.body.startsWith(`Epic: #${epic}\n`)]), tries: tries(), launched: [...launched], parked: tickets().flatMap((one) => one.labels.filter((label) => label !== "in-pass")) };
+
+  // The repair is merged on the branch, and the branch is green.
+  sh(seed, "checkout", "-q", `epic/${epic}`);
+  commit("the repair", "repair.txt");
+  sh(seed, "push", "-q", "origin", `HEAD:refs/heads/epic/${epic}`);
+  (repairs()[0] as FakeIssue).closed = true;
+  fake.options.results.set(`epic/${epic}`, { sha: head(`epic/${epic}`), conclusion: "success" });
+  fake.options.epicRuns = [{ name: "tests", conclusion: "success", status: "completed", log: "" }];
+  await turn();
+  const tookIn = [a, b].map((n) => sh(bare, "merge-base", "--is-ancestor", `refs/heads/epic/${epic}`, `refs/heads/cook/${n}-github`) === "");
+  // Their CI runs again on the new heads, and is green.
+  for (const pr of fake.prs) pr.running = true;
+  await turn();
+  for (const pr of fake.prs) Object.assign(pr, { running: false, checks: "SUCCESS" });
+  places = 2;
+  await until(() => fake.prs.every((pr) => pr.merged), turn);
+  return { waiting, tookIn, tries: tries(), repairs: repairs(), cooks: launched.filter((kind) => kind === "cook").length, merged: fake.prs.map((pr) => pr.merged), tickets: tickets(), out };
+}
+
+for (const fresh of [false, true]) {
+  test(`${fresh ? "a restarted kitchen, at each turn" : "the kitchen"} replays 30 November: a failure on the epic branch costs its two tickets no try, one repair ticket opens, and once repaired both merge (#4925)`, async () => {
+    const r = await replay30November(fresh);
+    // 1, 2: two red tickets whose CI has only the branch's failure: no try, no cook, one repair at prio:0 as a child of the epic.
+    assert.deepEqual(r.waiting.tries, [], r.out());
+    assert.deepEqual(r.waiting.parked, [], r.out());
+    assert.deepEqual(r.waiting.launched, [], r.out());
+    assert.deepEqual(r.waiting.repairs, [[["fire", "prio:0"], true]], r.out());
+    // 3: the repair merged and the branch green, both take it in, their CI runs again, both merge, still with no try.
+    assert.deepEqual(r.tookIn, [true, true], r.out());
+    assert.deepEqual(r.merged, [true, true], r.out());
+    assert.deepEqual(r.tries, [], r.out());
+    assert.equal(r.repairs.length, 1, r.out());
+    assert.equal(r.cooks, 0, r.out());
+  });
+}
