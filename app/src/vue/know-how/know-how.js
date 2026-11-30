@@ -1,11 +1,11 @@
 // @ts-check
-// The project know-how, a section of Settings (ticket 4239, epic 4135): the entries of `.brigade/know-how.md` of the project's
-// repository — the lessons its cooks keep for the next ones (agents/kitchen/cook.md) —, grouped by section, `Conventions`,
-// `Pitfalls`, `Tools` first, each with its source ticket. The chef edits the text of an entry or removes it: the change
-// is proposed by a pull request on the integration branch (know-how-github.ts), which the pass reviews, and the list
-// keeps what is in force until it is merged. A missing file, or one without an entry, says so in one line.
-// The section is held by `tenirLeSavoir`: it reads the file when shown — at most once a minute —, keeps what the chef
-// types, and is drawn again after each gesture. This module does not touch `document`: it receives what creates an element.
+// The project know-how, a section of Settings: the entries of `.brigade/know-how.md` of the project's repository — the
+// lessons its cooks keep for the next ones (agents/kitchen/cook.md) —, grouped by section, `Conventions`, `Pitfalls`,
+// `Tools` first, each with its source ticket. The chef edits an entry or removes it: the change is proposed by a pull
+// request on the integration branch (know-how-github.ts), and the list keeps what is in force until it is merged. A
+// missing file, or one without an entry, says so in one line. Held by `tenirLeSavoir`: reads the file when shown — at
+// most once a minute —, keeps what the chef types, drawn again after each gesture. This module does not touch
+// `document`: it receives what creates an element.
 
 import { hover } from "../bricks.js";
 import { button } from "../components/button/button.js";
@@ -19,8 +19,6 @@ import { READ_OF, NOT_REACHED, NOT_STILL } from "../lexicon.js";
 /** @typedef {import("./know-how-github.ts").ChangeOfKnowledge} Change */
 /** @typedef {import("./know-how-github.ts").RenderedOfKnowledge} Rendered */
 /** @typedef {import("./know-how-github.ts").KnowledgeEntry} Entry */
-// What the screen holds of one entry, by its line: the text being typed (an edit open), the change on its way, what the
-// last one returned.
 /** @typedef {{ edition?: string, enCours?: "edit" | "remove", dit?: { pr: string, numero: number, kind: "edit" | "remove" } | { refus: string, detail?: string } }} State */
 
 const TITLE = "Project know-how";
@@ -33,7 +31,6 @@ const WITHOUT_TICKET = "no source ticket";
 const OUTSIDE_SECTION = "Outside any section";
 const IN_PROGRESS = "opening the pull request…";
 const EDITION = "Enter proposes the new text, Escape cancels";
-// The sections of the file, in its order: the three it is made of, then any other the file has, in its order.
 const SECTIONS = ["Conventions", "Pitfalls", "Tools"];
 
 /** @param {Fabrique} doc @param {string} balise @param {string} [text] */
@@ -43,7 +40,6 @@ function created(doc, balise, text) {
   return pose;
 }
 
-// The entries by section, the file's three sections first.
 /** @param {readonly Entry[]} entries @returns {[string, Entry[]][]} */
 function bySection(entries) {
   /** @type {Map<string, Entry[]>} */
@@ -59,7 +55,6 @@ const keyOf = (entry) => (entry.file === undefined || entry.file === ".brigade/k
 /** @param {Entry} entry */
 const fileOf = (entry) => (entry.file === undefined || entry.file === ".brigade/know-how.md" ? {} : { file: entry.file });
 
-// What the last change of an entry says under it: on its way, the pull request opened, or the refusal.
 /** @param {Fabrique} doc @param {State | undefined} state @param {(url: string) => void} open */
 function saysOfTheEntry(doc, state, open) {
   if (state?.enCours !== undefined) return saysOfSetting(doc, { enCours: IN_PROGRESS });
@@ -68,7 +63,6 @@ function saysOfTheEntry(doc, state, open) {
   return saysOfSetting(doc, said);
 }
 
-// One entry: its text and its source ticket, then Edit and Remove — or, its edit open, the field holding its text.
 /**
  * @param {Fabrique} doc @param {Entry} entry @param {State | undefined} state
  * @param {{ editer: (entry: Entry) => void, taper: (entry: Entry, text: string) => void, annuler: (entry: Entry) => void, changer: (changeEntry: Change) => void, ouvrir: (url: string) => void }} gestes
@@ -129,8 +123,6 @@ function setTheEntry(doc, entry, state, { editer: edit, taper: type, annuler: ca
   return item;
 }
 
-// The section: its title, then — while unread, a line; unreadable, the error line; empty, the empty line — the entries by
-// section of the file.
 /**
  * @param {Fabrique} doc
  * @param {{ lecture?: Reading, etats?: ReadonlyMap<number | string, State>, editer?: (entry: Entry) => void, taper?: (entry: Entry, text: string) => void, annuler?: (entry: Entry) => void, changer?: (changeEntry: Change) => void, ouvrir?: (url: string) => void }} [options]

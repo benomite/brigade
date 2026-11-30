@@ -33,7 +33,6 @@ import { tokenOfGh } from "./board/token-gh.ts";
 import { keptReadsInFile } from "./board/kept-reads.ts";
 import { readingUnderBudget, holdTheBudgetGitHub } from "./budget-github.ts";
 import { holdTheQuotaGitHub, withTheQuota } from "./quota-github.ts";
-import { ticketOfTheBiggest } from "./spenders-of-token.ts";
 import { RELEASES_URL } from "./update/android.ts";
 import { FRESHNESS_MAX_OF_A_READ_MS } from "./vue/served/freshness.ts";
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository } from "./board/read.ts";
@@ -88,8 +87,6 @@ import { openTerminals } from "./terminals.ts";
 // paquet de l'app installée (locations.ts). Installée, l'app prend le PATH du shell de
 // connexion du chef avant de rien lancer : ouverte depuis le Finder, elle n'a que celui du système.
 const locations = locationsOf({ ressources: process.resourcesPath, src: import.meta.dirname, env: process.env });
-// Ce qui dépend de la plateforme de ce poste — son nom à l'écran, son shell, ses sessions — vient
-// d'un seul module (platform.ts) : le reste de l'app est le même code sur un Mac et sous Windows.
 const platform = process.platform;
 const shellHere = shellOfWorkstation(platform, process.env);
 const path = pathOf({ emplacements: locations, env: process.env, maison: homedir(), plateforme: platform, duShell: () => (platform === "win32" ? undefined : readPathOfShell(shellHere.commande, 10_000)) });
@@ -102,7 +99,6 @@ const role = roleOf({ plateforme: platform, runtime: locations.runtime, env: pro
 // Le répertoire de la station de cet ordinateur : `station/`, à côté du fichier des projets.
 const rootOfTheStation = process.env.BRIGADE_STATION_DIR || join(dirname(pathConfiguration()), "station");
 // L'icône de la barre des menus ne se pose qu'une fois l'app prête : avant, Electron n'en crée pas
-// (`poserLaBarreDeMenus`, plus bas). Déclaré ici : ce qui suit la redit dès qu'il change.
 let barReady = false;
 // Où cuit chaque projet (workstation/kitchen-here.ts) : un projet que la station de cet ordinateur sert
 // se lit ici, par son geste ; les autres sont lus du tableau de leur cuisine sur GitHub.
@@ -116,7 +112,6 @@ const kitchens = holdKitchensHere({
     setTheMenuBar();
   },
 });
-// Un projet dont quelque chose se lit : tous — le tableau de sa cuisine se lit de GitHub, qu'une station le dise servi ou non.
 const readable = (_project: Project) => true;
 
 let window: BrowserWindow | undefined;
@@ -124,17 +119,13 @@ const tell = (channel: string, ...facts: unknown[]) => {
   if (window !== undefined && !window.isDestroyed()) window.webContents.send(channel, ...facts);
 };
 
-// L'app installée se tient à jour sur les versions publiées (mise-a-jour/) : elle regarde au
-// lancement puis tous les quarts d'heure (#2431), télécharge la nouvelle, et l'installe au geste du
-// chef ou à son lancement suivant. Lancée depuis le dépôt, elle ne regarde rien : son clone la met à jour.
-// Ce qu'elle télécharge vit à côté du fichier des projets, sous `mise-a-jour/`. Le même chemin sur
-// un Mac et sous Windows : seuls l'installeur publié qu'elle lit et ce qui le joue sont du poste.
-// Vrai quand l'app se ferme pour s'installer : la station et ses cooks ne s'arrêtent pas avec elle (update-background/survival.ts, #3632).
+// Lancée depuis le dépôt, l'app ne regarde rien : son clone la met à jour. Ce qu'elle télécharge vit sous `mise-a-jour/`, le même chemin
+// sur un Mac et sous Windows : seuls l'installeur publié qu'elle lit et ce qui le joue sont du poste. Vrai quand l'app se ferme pour
+// s'installer : la station et ses cooks ne s'arrêtent pas avec elle (update-background/survival.ts, #3632).
 let quitForUpdate = false;
 const folderOfUpdate = join(dirname(pathConfiguration()), "mise-a-jour");
 const installer = installerOfWorkstation({ plateforme: platform, ressources: process.resourcesPath, executable: process.execPath, pid: process.pid, dossier: folderOfUpdate });
-// Un quart d'heure, et non plus six heures (#2431) : une version publiée le matin se voit dans la matinée. Les deux
-// vérifications ensemble lisent l'API de GitHub au plus trois fois par quart d'heure, loin de ses 60 lectures par heure.
+// Les deux vérifications ensemble lisent l'API de GitHub au plus trois fois par quart d'heure, loin de ses 60 lectures par heure.
 const CADENCE_OF_VERSIONS_MS = 15 * 60 * 1000;
 const update = holdUpdate({
   version: app.getVersion(),
@@ -150,15 +141,9 @@ const update = holdUpdate({
   },
   surEtat: (state) => tell("miseAJour", state),
 });
-// Une version téléchargée lors d'une session précédente s'installe avant que rien ne démarre : sa
-// station n'est pas lancée, sa fenêtre ne s'ouvre pas — l'app se ferme, l'installeur la rouvre sur
-// la nouvelle version.
 const installedAtLaunch = update.auLancement();
-// La ligne d'une version plus haute (#1528, #2431, update/opinion.ts) : sur l'app installée d'un Mac ou d'un PC, la
-// plus haute version publiée au-dessus de celle qui tourne, avec le lien direct de son paquet — relue au lancement, puis
-// tous les quarts d'heure. Rien ne l'écarte, et une lecture qui ne trouve rien (GitHub muet) ne la retire pas : la
-// version qui tourne ne change pas tant que l'app tourne, une version plus haute connue le reste. Lancée depuis le
-// dépôt, l'app ne regarde rien : son clone la met à jour.
+// La ligne d'une version plus haute (update/opinion.ts), sur l'app installée seulement : relue au lancement puis tous les quarts d'heure.
+// Une lecture qui ne trouve rien (GitHub muet) ne la retire pas.
 const workstationOfTheOpinion = locations.facon === "installee" ? workstationOf(platform) : undefined;
 let opinionOfVersion: Promise<OpinionOfVersion | undefined> = Promise.resolve(undefined);
 const checkTheVersion = () => {
@@ -169,15 +154,12 @@ const checkTheVersion = () => {
 };
 let verificationsOfVersion: ReturnType<typeof setInterval> | undefined;
 
-// Chaque second dit ses tours à l'app, par ses crochets, dans un fichier à lui (input.ts) :
-// c'est d'après eux qu'un geste direct part, ou dit qu'il ne peut pas.
-// Les shells persistants ouverts sont retenus à côté du fichier des projets (memories.ts) :
-// rouverte, l'app les rattache à leur session.
+// Les tours de chaque second (input.ts), d'après lesquels un geste direct part ; les shells persistants ouverts (memories.ts), que l'app
+// rouverte rattache à leur session.
 const turns = openTurns();
 const terminals = openTerminals({
   ouvrirPty: openPty,
   tours: turns.de,
-  // Le second part par le `claude` que le PATH donne.
   planDuSecond: (folder, args) => ({ state: "ready", launch: { command: process.env.BRIGADE_CLAUDE_BIN || "claude", args: [...args], verbatim: false, folder: folder, env: {} }, missing: [], tools: [] }),
   souvenirs: memoriesInFile(join(dirname(pathConfiguration()), "shells.json")),
   node: locations.node,
@@ -185,7 +167,6 @@ const terminals = openTerminals({
   preparation: () => setTheSetup(join(dirname(pathConfiguration()), FOLDER_OF_SETUP)),
   // La file que le second lit à son ouverture vient de GitHub seul, par le `gh` du poste (second/file.ts, #2460).
   gh: process.env.BRIGADE_GH_BIN || "gh",
-  // La même doublure que le runtime : jamais posée hors des essais.
   claude: process.env.BRIGADE_CLAUDE_BIN || "claude",
   shell: shellHere.commande,
   argsDuShell: shellHere.args,
@@ -194,39 +175,23 @@ const terminals = openTerminals({
   surEtat: (terminal) => tell("etat", terminal),
 });
 
-// La vue du rail d'un projet — ses colonnes, ses cartes, sa file TODO, l'état de sa cuisine, sa bande — se lit des
-// issues, des labels et des PR de son dépôt sur GitHub (#1694, #2061, board/read.ts), avec le jeton du `gh` de ce
-// poste : ni tailnet, ni box jointe, ni tableau de la cuisine — aucun runtime n'en écrit plus. Les veilles du rail, des
-// faits et de l'amont lisent toutes cette même lecture, une à la fois par projet, reprise par chacune tant qu'elle a
-// moins d'une minute. Le dépôt d'un projet est son `depot`, ou celui de l'`origin` de son dossier. GitHub se lit
-// pour tout projet, quelle que soit la station qui le sert — que l'app la connaisse ou non (#2076) ; un projet qui ne
-// se lit pas dit pourquoi.
+// Le rail d'un projet — colonnes, cartes, file TODO, état de la cuisine, bande — se lit des issues, labels et PR de son dépôt
+// (board/read.ts), avec le jeton du `gh` du poste, quelle que soit la station qui le sert. Les veilles du rail, des faits et de l'amont
+// partagent une lecture par projet, reprise tant qu'elle a moins d'une minute. Le dépôt est son `depot`, ou celui de l'`origin` de son
+// dossier ; un projet qui ne se lit pas dit pourquoi.
 const callGitHub = clientGitHub({ jeton: tokenOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 10_000 }), envoyer: byFetch() });
 const repositoryOfProject = async (project: Project) => project.depot ?? (await repositoryOfTheOrigin(process.env.BRIGADE_GIT_BIN || "git", project.dossier)) ?? project.nom;
-// Le kanban — chaque issue dans la colonne que ses labels disent (board/kitchen-board.ts) — et TODO — ce qui attend le
-// chef, la lecture même que le second relaie à son ouverture (board/wait-of-chef.ts, #2460) : relus à chaque lecture (au
-// plus une fois par minute, ou aussitôt après un geste, qui oublie la lecture), par des lectures conditionnelles dont un
-// 304 ne coûte rien.
+// Le kanban (board/kitchen-board.ts) et TODO, ce qui attend le chef (board/wait-of-chef.ts) : relus au plus une fois par minute, ou
+// aussitôt après un geste, par des lectures conditionnelles dont un 304 ne coûte rien.
 const memoriesOfRail = new Map<string, MemoryOfReads>();
 const memoryOfRail = (repository: string): MemoryOfReads => memoriesOfRail.get(repository) ?? memoriesOfRail.set(repository, new Map()).get(repository)!;
 // Le compte GitHub de cet ordinateur, pour les cartes de TODO qui l'attendent (#2761, vue/cards-assigned/) : celles
 // qui attendent un autre humain se replient sous « Awaiting others » (#2985).
 const accountConnected = holdTheLogin(() => readTheAccountGitHub({ gh: process.env.BRIGADE_GH_BIN || "gh", env: process.env }));
-// Ces lectures restent loin du budget horaire du jeton du chef (budget-github.ts, #3007) : les relectures d'un rail inchangé sont des 304 que GitHub ne compte pas,
-// et toutes s'arrêtent, chaque projet gardant son dernier rail, quand GitHub dit le budget
-// presque épuisé ou refuse pour dépassement — jusqu'à l'heure où il se remplit.
+// Ces lectures restent loin du budget horaire du jeton du chef (budget-github.ts) : un rail inchangé est un 304 que GitHub ne compte pas,
+// et toutes s'arrêtent quand GitHub dit le budget presque épuisé ou refuse pour dépassement — jusqu'à l'heure où il se remplit.
 const budgetGitHub = holdTheBudgetGitHub();
 const callUnderBudget = budgetGitHub.appeler(callGitHub);
-// Un ticket pour le plus gros dépensier du jeton, s'il a pris plus que sa part (#4620) : un par pause, sans réessai si GitHub refuse.
-// Le dépôt de Brigade, où ce ticket se pose.
-const REPOSITORY_OF_BRIGADE = "benomite/brigade";
-let pauseSignalled = 0;
-const signalTheBiggest = (report: Parameters<typeof ticketOfTheBiggest>[0], until: number): void => {
-  if (until === pauseSignalled) return;
-  pauseSignalled = until;
-  const ticket = ticketOfTheBiggest(report);
-  if (ticket !== null) void clientOfLabels.ecrire("POST", `/repos/${REPOSITORY_OF_BRIGADE}/issues`, { title: ticket.title, body: ticket.body, labels: ["product"] }).catch(() => undefined);
-};
 // Le quota du compte, pour la jauge de l'onglet Stations (#4645) : lu par `/rate_limit`, hors du budget — GitHub ne le compte
 // pas, et la pause ne le retient pas.
 const quotaOfAccount = holdTheQuotaGitHub({ appeler: callGitHub });
@@ -237,7 +202,6 @@ const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> 
 };
 const readTheBoardUnderBudget = (project: Project, repository: string): Promise<ReadOfBoardOfRepository> => {
   return readingUnderBudget({
-    signaler: signalTheBiggest,
     budget: budgetGitHub,
     depot: repository,
     dernier: () => boards.dernier(project.nom),
@@ -256,20 +220,13 @@ const standby = openStandbyOfBoard({
   lire: boards.lire,
   surLecture: (reading) => {
     const shownOne = putAside(reading);
-    // Le rail se dessine aussi de ce `status` : son bloc dit en mots ce qui attend le chef, et sa
-    // ligne `rail` ce que chaque carte porte du ticket.
     const redraws = facts.attendre(shownOne);
     if (redraws !== undefined) tellTheFacts(redraws);
-    // Et l'accueil : ce qui bloque un projet, et depuis quand ses décisions attendent.
     tellTheHome(home.status(shownOne));
   },
 });
-// Ce qui se dessine — la pastille de chaque projet dans la barre, sa carte, son rail,
-// sa bannière d'arrêt — a la sienne aussi, et elle lit tous les projets, quel que soit
-// l'écran : la barre est toujours affichée. Une box qui ne rend pas `faits` (un runtime
-// plus ancien) le dit là où ils se dessinent, et `status` reste lisible à côté.
-// Les questions du manager que le chef a répondues (answered.ts) : leur carte quitte TODO pour
-// WAITING sans attendre le manager.
+// Ce qui se dessine (pastille de chaque projet, carte, rail, bannière d'arrêt) a sa veille, qui lit tous les projets : la barre est
+// toujours affichée. Les questions du manager que le chef a répondues (answered.ts) quittent TODO pour WAITING sans attendre le manager.
 const facts = holdFacts();
 // Chaque colonne du rail qui passe de cartes à aucune est dite (columns-emptied.ts, #2151) : sur la sortie d'erreur de
 // l'app, et dans `rail-columns.log`, à côté du fichier des projets — la lecture qui l'a fait s'y relit après coup.
@@ -283,13 +240,11 @@ function tellTheFacts(receivedOne: Drawable): void {
   if ("tableau" in receivedOne) dropTheVue(receivedOne.projet, receivedOne.tableau);
   tell("faits", receivedOne);
 }
-// L'accueil (home.ts) : une ligne par projet, une par station, et la ligne de santé — redessiné à
-// chaque lecture qui le change, de `faits`, de `status` ou des stations sur GitHub.
+// L'accueil (home.ts) : une ligne par projet, une par station, et la ligne de santé.
 const home = holdHome({ projets: () => projects().map((project) => ({ nom: project.nom })) });
 function tellTheHome(seenOne: Home | undefined): void {
   if (seenOne !== undefined) tell("accueil", seenOne);
 }
-// Ramener la fenêtre au premier plan : rend faux quand il n'y en a plus.
 function bringBack(): boolean {
   if (window === undefined || window.isDestroyed()) return false;
   if (window.isMinimized()) window.restore();
@@ -298,13 +253,10 @@ function bringBack(): boolean {
   app.focus({ steal: true });
   return true;
 }
-// L'état de la cuisine hors de la fenêtre (menu-bar.ts, #3269) : une icône dans la barre des menus du Mac — la ligne
-// « 3 cooking · 1 for you » à côté d'elle —, dans la zone de notification de Windows — le nombre de questions peint
-// dessus, la ligne au survol. Son menu liste les questions qui attendent ; une question cliquée ramène la fenêtre sur sa
-// carte (`ouvrirCarte`, que la vue ouvre comme une notification touchée sur le téléphone). Elle compte sur les derniers
-// `faits` lus de chaque projet qui se lit, et se redit à chaque lecture ; le chef la retire dans Settings.
-// Quand la station de fond est installée, l'icône est tenue à côté d'elle, l'app fermée comme ouverte (tray-fond/, #3631) :
-// l'app ne pose pas la sienne, pour qu'il n'y en ait qu'une.
+// L'état de la cuisine hors de la fenêtre (menu-bar.ts) : une icône dans la barre des menus du Mac — la ligne « 3 cooking · 1 for you » à
+// côté —, dans la zone de notification de Windows — le nombre de questions peint dessus, la ligne au survol. Son menu liste les questions
+// qui attendent ; une question cliquée ramène la fenêtre sur sa carte. Le chef la retire dans Settings. Quand la station de fond est
+// installée, l'icône est tenue à côté d'elle, l'app fermée comme ouverte (tray-fond/) : l'app ne pose pas la sienne.
 const iconAtBackground = locations.facon === "installee" && stationOfBackgroundInstalled({ plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA });
 function entryOfMenu(entry: Entry): MenuItemConstructorOptions {
   switch (entry.genre) {
@@ -321,12 +273,10 @@ function entryOfMenu(entry: Entry): MenuItemConstructorOptions {
   }
 }
 const menuBar = holdMenuBar({
-  // L'icône unique dit l'état de la station avec les comptes, qu'elle soit posée par l'app ou par la station de fond (#4079).
   ligne: (projects) => lineOfBackground(projects, stateOfTheStation(projects)),
   creer: () => {
     const image = nativeImage.createFromPath(ICON_OF_THE_BAR);
     if (image.isEmpty()) throw new Error(`its icon could not be read: ${ICON_OF_THE_BAR}`);
-    // Une seule icône dans la barre (#4079) : si celle de la station de fond la tient, cela lève `PlaceTenue`, et l'app la pose à sa lecture suivante.
     const icon = createTheIcon(image, platform);
     return {
       poser: (line, questions) => icon.ligne(image, { infobulle: "brigade", ligne: line, questions }),
@@ -387,14 +337,9 @@ const tracking = followConfiguration({
   chemin: pathConfiguration(),
   surChangement: (configuration, gone) => {
     tell("configuration", shownEntry(), gone.flatMap((name) => terminals.quitter(name)));
-    // Un clone de brigade a pu entrer dans la liste, ou en sortir.
-    // L'accueil a une ligne par projet du fichier, tel qu'il est maintenant.
     tellTheHome(home.relire());
-    // La barre des menus aussi — et le chef l'a peut-être allumée ou éteinte.
     setTheMenuBar();
-    // Un projet qui vient d'y entrer — ajouté depuis l'app, ou écrit à la main — reçoit ses
-    // couleurs : écrites, elles reviennent ici par une relecture, qui n'a plus rien à tirer. Un
-    // fichier qui n'a pas pu être relu attend de l'être : l'app n'y écrit rien.
+    // Un projet qui vient d'entrer reçoit ses couleurs ; écrites, elles reviennent par une relecture, qui n'a plus rien à tirer.
     if (configuration.nonRelu === undefined && !configuration.projets.every(({ couleurs: colors }) => whole(colors))) tint();
   },
 });
@@ -404,25 +349,23 @@ function tint(): void {
   const refusal = tracking.colorer();
   if (refusal !== undefined) console.error(`brigade: the project colors could not be written — ${refusal}`);
 }
-// Les projets tels que l'app les montre, et les lit : ceux du fichier. Un projet qu'une station sert ailleurs que
-// sur cet ordinateur est lu du tableau de sa cuisine sur GitHub.
+// Les projets tels que l'app les montre : ceux du fichier. Un projet qu'une station sert ailleurs est lu du tableau de sa cuisine sur
+// GitHub.
 const projects = () => tracking.configuration().projets;
-const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation) ?? null : null));
+const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null));
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
 const knownOne = (name: unknown) => projects().find((candidate) => candidate.nom === name);
-// Le même, tel que le fichier le déclare.
 const declare = (name: unknown) => tracking.configuration().projets.find((candidate) => candidate.nom === name);
 
-// Les projets de ses stations, sous elles : ceux qu'il leur a ajoutés depuis l'app, écrits et relus
-// dans le gist de chacune (projects/projects.ts) — relus à chaque lecture des stations.
+// Les projets de ses stations, sous elles : écrits et relus dans le gist de chacune (projects/projects.ts), à chaque lecture des stations.
 const projectsOfStations = holdProjects({
   github: githubOfStations({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 30_000 }),
   stations: () => stations.vu()?.stations,
   depots: repositoriesOfChef({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 30_000 }),
   // La station de cet ordinateur : c'est elle que la page d'un projet appelle « this computer ».
   locale: () => (role.role === "station" ? localGist(rootOfTheStation) : null),
-  // Le dépôt et la branche d'un projet, lus par `git` dans son clone sur cet ordinateur (#1306, addition.ts) : une
-  // station de plus les en prend quand la première ne les dit pas.
+  // Le dépôt et la branche d'un projet, lus par `git` dans son clone ici (addition.ts) : une station de plus les en prend quand la première
+  // ne les dit pas.
   leClone: async (name) => {
     const folder = projects().find((project) => project.nom === name)?.dossier;
     if (folder === undefined) return null;
@@ -433,9 +376,8 @@ const projectsOfStations = holdProjects({
     tell("projetsDesStations", seenOne);
   },
 });
-// Les stations du chef, sur « Tous les projets » : celles qu'il a appairées, lues sur GitHub par
-// le `gh` du poste toutes les trente secondes (stations/stations.ts). L'app ne joint aucune
-// station : c'est GitHub qui porte ce que chacune dit d'elle.
+// Les stations que le chef a appairées, sur « Tous les projets » : lues sur GitHub par le `gh` du poste toutes les trente secondes
+// (stations/stations.ts).
 const stations = holdStations({
   versions: versionsInFile(join(dirname(pathConfiguration()), "versions-vues.json")),
   github: githubOfStations({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 30_000 }),
@@ -445,8 +387,8 @@ const stations = holdStations({
     void holdWhatProvidesThisComputer(seenOne);
   },
 });
-// Ce que la station de cet ordinateur fournit (stations/provides.ts, #1757) : `macos` sur un Mac. Son appairage le
-// porte : écrit quand l'app l'appaire, et réécrit si une station appairée avant ne le dit pas.
+// Ce que la station de cet ordinateur fournit (stations/provides.ts) : `macos` sur un Mac, écrit à l'appairage et réécrit si une station
+// appairée avant ne le dit pas.
 const whatProvidesHere = async () => whatProvidesThisComputer(process.platform, []);
 let providesHeld = false;
 async function holdWhatProvidesThisComputer(seenOne: SeenOfStations): Promise<void> {
@@ -456,15 +398,13 @@ async function holdWhatProvidesThisComputer(seenOne: SeenOfStations): Promise<vo
   try {
     if (await stations.tenirCeQuElleFournit(here, await whatProvidesHere())) console.error("brigade: this computer's station now says on GitHub what it provides");
   } catch (error) {
-    // Le gist n'a pas pu s'écrire : la lecture suivante réessaie.
     providesHeld = false;
     console.error(`brigade: what this computer's station provides could not be written on GitHub — ${error instanceof Error ? error.message : String(error)}`);
   }
 }
-// Sur un ordinateur, l'app est une station (`role`) : la station de la machine — la même que celle d'un serveur —, sous
-// `station/` à côté du fichier des projets, tourne en fond, sans dépendre de l'app (station-fond/, #3630). L'app
-// installée l'inscrit à l'ouverture de session ; ouverte, elle la rejoint si elle tourne, la lance sinon, et l'appaire
-// seule, par le geste du champ de la home. Ce que la station dit va à son journal (`station/fond.log`).
+// Sur un ordinateur, l'app est une station (`role`), sous `station/` à côté du fichier des projets, qui tourne en fond sans dépendre de
+// l'app (station-fond/). L'app installée l'inscrit à l'ouverture de session ; ouverte, elle la rejoint si elle tourne, la lance sinon, et
+// l'appaire seule. Son journal est `station/fond.log`.
 const launchTheHost = (): void => {
   if (role.role === "station") launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env });
 };
@@ -476,11 +416,9 @@ const stationLocale =
           locations.facon === "installee"
             ? openTheStation({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: role.principal, chemin: process.env.PATH, binaire: process.execPath }, version: versionOfRuntime(role.principal), dire: (line) => console.error(line), lancer: launchTheHost }).then((registration) => (tell("configuration", shownEntry(), []), registration))
             : { par: "aucune" },
-        // Le `node` de `npm start`, ou celui du paquet de l'app installée : Electron n'en est pas un.
         lancer: () => launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env }),
         dire: (line) => console.error(line),
         appairer: async (code) => stations.appairer(code, await whatProvidesHere()),
-        // Lancée ou arrêtée : la page d'un projet qui cuit ici le dit, ou cesse de le dire.
         surChangement: () => tell("configuration", shownEntry(), []),
       })
     : undefined;
@@ -494,9 +432,8 @@ function project(name: unknown): Project {
 }
 
 ipcMain.handle("demarrage", () => ({ poste: { nom: nameOfWorkstation(), mac: isOneMac(platform) }, configuration: shownEntry(), palette: PALETTE, exemple: EXAMPLE, rubriques: HEADINGS, calibrage: { modeles: MODELS, efforts: EFFORTS }, stations: stations.vu(), projetsDesStations: projectsOfStations.vu(), accueil: home.vu(), miseAJour: update.vu() }));
-// Les couleurs d'un projet : la vue nomme le projet, le rôle — onglet ou accent — et une couleur
-// de la palette, par son nom, ou une couleur libre `#rrggbb` (colors.ts). Écrite, elle arrive par
-// `surConfiguration`, avec ce qu'elle a de trop proche. Rend la raison, si elle ne l'a pas été.
+// Les couleurs d'un projet : la vue nomme le projet, le rôle — onglet ou accent — et une couleur de la palette, ou libre `#rrggbb`
+// (colors.ts). Écrite, elle arrive par `surConfiguration`. Rend la raison, si elle ne l'a pas été.
 ipcMain.handle("colorer", (_, name: unknown, role: unknown, color: unknown) => {
   const aims = declare(name);
   if (aims === undefined) return gone(name).refus;
@@ -506,24 +443,22 @@ ipcMain.handle("colorer", (_, name: unknown, role: unknown, color: unknown) => {
 // L'état de la cuisine dans la barre des menus (menu-bar.ts) : allumé ou éteint, écrit dans le fichier des projets —
 // il revient par `surConfiguration`, et l'icône se pose ou se retire. Rend la raison, si rien n'a été écrit.
 ipcMain.handle("changerBarreDeMenus", (_, active: unknown) => tracking.changerBarreDeMenus(active));
-// Le sigle d'un projet, celui de sa case dans la barre (acronym.ts) : la vue nomme le projet et le sigle que le
-// chef a écrit — `null`, il le rend à celui que l'app tire de son nom. Écrit, il arrive par `surConfiguration`.
-// Rend la raison, s'il ne l'a pas été.
+// Le sigle d'un projet (acronym.ts) : la vue nomme le projet et le sigle écrit — `null`, il revient à celui tiré du nom. Rend la raison,
+// s'il ne l'a pas été.
 ipcMain.handle("changerSigle", (_, name: unknown, acronym: unknown) => {
   const aims = declare(name);
   return aims === undefined ? gone(name).refus : tracking.changerSigle(aims.nom, acronym);
 });
-// L'ordre des projets : la vue nomme le projet glissé dans la barre et la place où il a été lâché.
-// C'est l'ordre du fichier qui change (config.ts) : rangé, il arrive par `surConfiguration` — la
-// barre et « Tous les projets » le prennent alors. Rend la raison, s'il ne l'a pas été.
+// L'ordre des projets : la vue nomme le projet glissé et la place où il est lâché. C'est l'ordre du fichier qui change (config.ts), et il
+// arrive par `surConfiguration`. Rend la raison, s'il ne l'a pas été.
 ipcMain.handle("ranger", (_, name: unknown, rank: unknown) => {
   const aims = declare(name);
   if (aims === undefined) return gone(name).refus;
   return typeof rank === "number" ? tracking.ranger(aims.nom, rank) : `nothing was done: “${String(rank)}” is not a place in the bar`;
 });
 const gone = (name: unknown) => ({ refus: `nothing was done: “${String(name)}” is no longer in the projects file` });
-// Retirer un projet : la vue nomme le projet, ce qu'il en advient se décide dans retrait.ts. « Retirer de l'app »
-// n'écrit que le fichier des projets — rien ne part vers sa station.
+// Retirer un projet : la vue le nomme, ce qu'il en advient se décide dans retrait.ts ; « Retirer de l'app » n'écrit que le fichier des
+// projets.
 ipcMain.handle("retrait", (_, name: unknown) => {
   const aims = declare(name);
   return aims === undefined ? undefined : removals.etat(aims);
@@ -538,21 +473,17 @@ ipcMain.handle("terminauxOuverts", () => terminals.ouverts());
 // « + shell » : les machines où ouvrir un shell (machines.ts) — ce poste. La vue n'en reçoit que l'identifiant et le titre.
 const machinesOfProject = (aims: Project) => machinesOf();
 ipcMain.handle("machines", (_, name: unknown) => machinesOfProject(project(name)).map(({ id, titre: title }) => ({ id, titre: title })));
-// La vue rend la machine choisie, par son identifiant : le shell s'y ouvre dans une session neuve,
-// que l'app retient. Une machine qui n'est plus proposée n'ouvre rien.
+// La vue rend la machine choisie, par son identifiant : le shell s'y ouvre dans une session neuve, que l'app retient ; une machine qui
+// n'est plus proposée n'ouvre rien.
 ipcMain.handle("shell", (_, name: unknown, machine: unknown) => {
   const aims = project(name);
   const chosenOne = machineChosen(machinesOfProject(aims), machine);
   return chosenOne === undefined ? { refus: `nothing was opened: “${String(machine)}” is not among the machines this project offers any more` } : terminals.ouvrir(aims, chosenOne.cible);
 });
-// Fermer un shell pour de bon : il quitte l'espace, et sa session est détruite sur sa machine.
 ipcMain.handle("fermerShell", (_, id: unknown) => (typeof id === "number" ? terminals.fermerShell(id) : { refus: "nothing was closed: no shell is named" }));
 // Une carte de T'attend : une demande en prose est écrite dans le second, qui est affiché, et rien
 // ne l'envoie. La vue nomme le projet et le ticket ; la phrase se compose ici (request.ts) de ce que
 // le bloc `attend` en dit — jamais d'un texte venu de la vue. Rien pour un ticket que le bloc ne nomme pas.
-// Depuis la fiche d'un ticket qui ne t'attend pas (#639), la phrase se compose de ce que les
-// derniers faits en donnent — son mot d'état, son titre —, ou, d'une issue à venir, de son seul
-// numéro. Rien pour un ticket qu'aucune lecture ne porte.
 ipcMain.handle("demander", (_, name: unknown, ticket: unknown) => {
   const aims = project(name);
   if (typeof ticket !== "number") return undefined;
@@ -562,18 +493,14 @@ ipcMain.handle("demander", (_, name: unknown, ticket: unknown) => {
   const written = said !== undefined ? requestOf(aims.nom, ticket, said.lignes, said.titre) : requestOnTheTicket(aims.nom, ticket, gives?.etat, gives?.titre);
   return "refus" in written ? written : terminals.inscrire(aims, written.demande, noteOfTheRequest);
 });
-// Les gestes de la fiche d'un ticket, à cet instant (card-actions.ts) : d'après la carte cliquée,
-// ceux qui tranchent ce qu'on attend du chef, puis ceux que la table du chef permet pour son état,
-// dont l'action est branchée, chacun avec son prix.
+// Les gestes de la fiche d'un ticket, à cet instant (card-actions.ts) : d'après la carte cliquée, ceux qui tranchent ce qu'on attend du
+// chef, puis ceux que la table du chef permet pour son état, dont l'action est branchée, chacun avec son prix.
 ipcMain.handle("gestesDeFiche", (_, card: unknown) => actionsOfCard(card));
-// La question qu'une carte de T'attend pose, telle qu'elle est écrite sur son issue (question.ts) :
-// l'issue est lue par le `gh` du poste — celui du chef —, à l'ouverture de sa fiche. La vue nomme le
-// projet et le ticket ; l'adresse est celle que la box a rendue (facts.ts). Rien pour un ticket que
-// le bloc `attend` ne nomme pas : seule une entrée qui t'attend se lit ainsi.
+// La question qu'une carte de T'attend pose, telle qu'écrite sur son issue (question.ts), lue par le `gh` du poste à l'ouverture de la
+// fiche. Rien pour un ticket que le bloc `attend` ne nomme pas : seule une entrée qui t'attend se lit ainsi.
 const settingsGh = () => ({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 30_000 });
-// « ask the second », au clic : `/brigade:ask <ticket> ` est écrit dans le second du projet, sans Entrée — le chef tape
-// sa question à la suite (discussion.ts). Rien ne part sur le tableau ni sur la box, quelle que soit la station du
-// projet.
+// « ask the second », au clic : `/brigade:ask <ticket> ` est écrit dans le second du projet, sans Entrée (discussion.ts) ; rien ne part sur
+// le tableau.
 ipcMain.handle("demanderAuSecond", (_, name: unknown, ticket: unknown) => {
   const aims = knownOne(name);
   return aims === undefined ? { refus: gone(name).refus } : askAtSecond((command) => terminals.inscrire(aims, command, noteOfTheQuestion), aims, ticket);
@@ -586,8 +513,8 @@ ipcMain.handle("passerAuSecond", (_, name: unknown, ticket: unknown, question: u
   const read = async (number: number) => discussionOfGitHub(settingsGh(), await repositoryOfProject(aims), number);
   return passAtSecond((message) => terminals.inscrire(aims, message, noteOfTheHandover), read, aims, ticket, question);
 });
-// Le titre d'une issue que la box ne donne pas (hors rail) : lu par le `gh` du poste, à l'adresse que
-// la box a rendue pour ce ticket — jamais une adresse venue de la vue.
+// Le titre d'une issue que la box ne donne pas (hors rail) : lu par le `gh` du poste, à l'adresse que la box a rendue pour ce ticket —
+// jamais une adresse venue de la vue.
 ipcMain.handle("lireTitre", (_, name: unknown, ticket: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined) return undefined;
@@ -599,10 +526,8 @@ ipcMain.handle("depotsDuChef", () => projectsOfStations.depots());
 // Un dépôt quelconque, lu par son nom — public et pas au chef compris : sa branche par défaut, ou le refus.
 const readTheRepository = readOneRepository({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 30_000 });
 ipcMain.handle("lireUnDepot", (_, repository: unknown) => readTheRepository(repository));
-// Les dossiers de la cuisine de cet ordinateur pour un projet (#2489) : où elle garde son clone — celui que sa ligne du
-// fichier des projets de la cuisine nomme, ou celui qu'elle prend sans lui (runtime/src/kitchen/projects.ts) —, et où elle
-// pose les worktrees de ses cooks (runtime/src/kitchen/main.ts). Ils se lisent, ils ne se changent pas. Un téléphone n'a
-// pas de station.
+// Les dossiers de la cuisine de cet ordinateur pour un projet : son clone (runtime/src/kitchen/projects.ts) et les worktrees de ses cooks
+// (runtime/src/kitchen/main.ts). Ils se lisent, ils ne se changent pas. Un téléphone n'a pas de station.
 ipcMain.handle("dossiersDeLaStation", async (_, name: unknown): Promise<FoldersOfTheStation> => {
   if (role.role !== "station") return { refus: "this device runs no station" };
   if (typeof name !== "string" || name === "") return { refus: "its folders could not be read", detail: `${String(name)} is not a project name` };
@@ -614,8 +539,8 @@ ipcMain.handle("dossiersDeLaStation", async (_, name: unknown): Promise<FoldersO
     return { refus: "its folders could not be read", detail: error instanceof Error ? error.message : String(error) };
   }
 });
-// Les dossiers et la porte réseau de la station de cet ordinateur, changés depuis sa page (#2644) : lus et écrits dans un
-// fichier de cette machine (settings-of-the-station.ts). Un téléphone n'a pas de station.
+// Les dossiers et la porte réseau de la station de cet ordinateur, changés depuis sa page : lus et écrits dans un fichier de cette machine
+// (settings-of-the-station.ts). Un téléphone n'a pas de station.
 const fileOfSettingsOfTheStation = join(dirname(pathConfiguration()), "station-reglages.json");
 // Le bac à sable est « off » dès qu'un projet cuisiné ici a reçu « continuer sans » (suivi publié par la principale).
 const withoutSandbox = () => (projectsOfStations.vu()?.projets ?? []).some((project) => project.onboarding?.sansBacASable === true && project.suiviPar?.id === projectsOfStations.vu()?.locale);
@@ -633,8 +558,8 @@ ipcMain.handle("autoriserSurGitHub", (_, url: unknown) => {
     () => false,
   );
 });
-// La connexion à GitHub, par le geste du `gh` de ce poste (connection-github.ts). Le runtime est à côté de l'app, du
-// dépôt comme du paquet (locations.ts) : seule la cuisine s'y lit (runtime/src/kitchen/).
+// La connexion à GitHub, par le geste du `gh` de ce poste (connection-github.ts) ; seule la cuisine se lit dans le runtime
+// (runtime/src/kitchen/).
 const ghHere = process.env.BRIGADE_GH_BIN || "gh";
 const ofRuntime = <M>(...path: string[]) => import(pathToFileURL(join(locations.runtime, "src", ...path)).href) as Promise<M>;
 // Les pages qu'un échec a nommées — installer `gh`, la version Android : seules celles-là s'ouvrent depuis l'écran.
@@ -648,8 +573,8 @@ const connectionGitHub = holdConnectionGitHub({
     tell("connexionGitHub", end);
   },
 });
-// Le compte GitHub que le `gh` de cet ordinateur tient, pour « Add a project » (#2475, #3181, connection-github.ts) —
-// relu par la vue au bout d'une connexion, et donc d'un changement de compte.
+// Le compte GitHub que le `gh` de cet ordinateur tient, pour « Add a project » (connection-github.ts) — relu par la vue après une
+// connexion.
 ipcMain.handle("compteGitHub", async () => {
   const readOne = await readTheAccountGitHub({ gh: ghHere, env: process.env });
   if ("lien" in readOne && readOne.lien !== undefined) pagesOfFirst.add(readOne.lien);
@@ -659,9 +584,8 @@ const holdThePage = <T extends { link?: string }>(rendered: T): T => {
   if (rendered.link !== undefined) pagesOfFirst.add(rendered.link);
   return rendered;
 };
-// Un projet ouvert d'un clic, depuis « Add a project » (first-launch.ts, #1434) : sa copie reprise ou clonée par le `gh`
-// de ce poste (local-copy.ts, #1429) — chaque étape part à la vue —, puis ajouté au fichier des projets, une fois Claude
-// Code connecté sur cet ordinateur (#4057).
+// Un projet ouvert d'un clic depuis « Add a project » (first-launch.ts) : sa copie reprise ou clonée par le `gh` (local-copy.ts), chaque
+// étape partant à la vue, puis ajouté au fichier des projets, une fois Claude Code connecté sur cet ordinateur.
 const openOneProjectOfAStation = openOfAStation({
   ouvrirLaCopie: (options) => openTheLocalCopy({ ...options, gh: ghHere, git: process.env.BRIGADE_GIT_BIN || "git", env: process.env }),
   lireLaBase: async (folder) => (await readClone(process.env.BRIGADE_GIT_BIN || "git", folder)).base,
@@ -674,15 +598,15 @@ ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown
   const opening = await openOneProjectOfAStation(name, repository, base);
   return opening.state === "failed" && "link" in opening ? holdThePage(opening) : opening;
 });
-// Les projets que la cuisine de cet ordinateur sert (#2359) : les dépôts de son fichier des projets
-// (runtime/src/kitchen/projects.ts). Ils s'y écrivent sur la station, avec leur clone : l'app ne l'écrit pas.
+// Les projets que la cuisine de cet ordinateur sert : les dépôts de son fichier des projets (runtime/src/kitchen/projects.ts), écrits sur
+// la station avec leur clone ; l'app ne les écrit pas.
 ipcMain.handle("projetsServis", async () => {
   if (role.role !== "station") return undefined;
   const { projectsOfTheKitchen } = await ofRuntime<typeof import("../../runtime/src/kitchen/projects.ts")>("kitchen", "projects.ts");
   return { depots: projectsOfTheKitchen(rootOfTheStation).map(({ repo }) => repo) };
 });
-// « This computer » sur un projet (#4568) : sa ligne entre dans le fichier des projets de la cuisine de cet ordinateur
-// (serve-here.ts), que la station relit seule. Le retirer ne se fait pas d'ici.
+// « This computer » sur un projet : sa ligne entre dans le fichier des projets de la cuisine de cet ordinateur (serve-here.ts), que la
+// station relit seule. Le retirer ne se fait pas d'ici.
 ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown) => {
   if (role.role !== "station") return { refus: "this device has no kitchen to serve a project" };
   if (served !== true) return { refus: "a project is given back to the box from its own Stations tab, not from this computer's list" };
@@ -707,7 +631,6 @@ ipcMain.handle("seConnecterAGitHub", async () => {
   if ("page" in start) pagesOfFirst.add(start.page);
   return start;
 });
-// Et celles qui disent comment obtenir un outil qui manque au second (#1435), depuis sa colonne.
 ipcMain.handle("ouvrirLaPage", (_, url: unknown) => {
   if (typeof url !== "string" || !(pagesOfFirst.has(url) || terminals.pagesDesOutils().has(url))) return false;
   return shell.openExternal(url).then(
@@ -715,8 +638,8 @@ ipcMain.handle("ouvrirLaPage", (_, url: unknown) => {
     () => false,
   );
 });
-// Les labels d'une issue, lus et changés depuis une fiche (priority.ts, actions-github.ts), et le commentaire du chef,
-// avec le jeton du `gh` de ce poste.
+// Les labels d'une issue, lus et changés depuis une fiche (priority.ts, actions-github.ts), et le commentaire du chef, avec le jeton du
+// `gh` de ce poste.
 const clientOfLabels = clientOfThePriority({ jeton: tokenOfGh({ gh: ghHere, delaiMs: 10_000 }), appeler: callGitHub, envoyer: sendByFetch() });
 const branchOfProject = (project: Project) => project.base ?? projectsOfStations.vu()?.projets.find(({ nom: name }) => name === project.nom)?.base ?? null;
 // Le savoir-faire du projet, sous Settings (#4239, vue/know-how/) : `.brigade/know-how.md` lu sur sa branche
@@ -735,15 +658,14 @@ const kitchenOfProject = (name: unknown) => {
   const kitchen = aims === undefined ? undefined : kitchens.cuisineDe(aims);
   return { vise: aims, lu: aims === undefined || kitchen === undefined ? undefined : { nom: aims.nom, cuisine: kitchen } };
 };
-// Les agents au travail que lit l'onglet Agents (ticket 4569) : le kanban de GitHub (`taken`, `in-pass`), rien d'autre
-// (team-of-the-box.ts).
+// Les agents au travail que lit l'onglet Agents : le kanban de GitHub (`taken`, `in-pass`), rien d'autre (team-of-the-box.ts).
 ipcMain.handle("agentsAtWork", (_, name: unknown) => {
   const { vise: aims, lu: readOne } = kitchenOfProject(name);
   if (aims === undefined) throw new Error(`${String(name)} is no longer in the projects file`);
   return readTheAgents({ station: hostname(), cooksHere: readOne !== undefined, board: () => boards.lire(aims), now: Date.now });
 });
-// La fiche du projet, sous Settings (#4240) : `.brigade/fiche-projet.json`, lue et écrite dans le dossier du projet sur ce
-// poste (vue/card-project/card-project-folder.ts).
+// La fiche du projet, sous Settings : `.brigade/fiche-projet.json`, lue et écrite dans le dossier du projet sur ce poste
+// (vue/card-project/card-project-folder.ts).
 ipcMain.handle("lireUnFichierDuProjet", (_, name: unknown, path: unknown) => readInTheProject(knownOne(name), path));
 ipcMain.handle("ecrireUnFichierDuProjet", (_, name: unknown, path: unknown, text: unknown) => writeInTheProject(knownOne(name), path, text));
 ipcMain.handle("ouvrirLaProposition", (_, url: unknown) => {
@@ -753,9 +675,9 @@ ipcMain.handle("ouvrirLaProposition", (_, url: unknown) => {
     () => false,
   );
 });
-// La mise à jour de l'app installée (update/state.ts) : son état, la vérification que la vue
-// demande, et « installer maintenant » — l'app se ferme et rien n'est rendu, ou elle dit pourquoi
-// elle reste sur sa version. Depuis le dépôt, l'état dit qu'elle ne se met pas à jour par là.
+// La mise à jour de l'app installée (update/state.ts) : son état, la vérification que la vue demande, et « installer maintenant » — l'app
+// se ferme et rien n'est rendu, ou elle dit pourquoi elle reste sur sa version. Depuis le dépôt, l'état dit qu'elle ne se met pas à jour
+// par là.
 ipcMain.handle("miseAJour", () => update.vu());
 ipcMain.handle("installerMiseAJour", () => update.installerMaintenant());
 // La ligne d'une version plus haute : le dernier avis, et son lien ouvert dans le navigateur — celui de l'avis, et lui seul.
@@ -767,9 +689,8 @@ ipcMain.handle("telechargerVersion", async (_, url: unknown) => {
     () => false,
   );
 });
-// La réponse du chef à une carte de TODO (card-todo.ts) : la carte du chef lue de GitHub (#2434) — sa réponse est postée
-// sur son issue et son geste joué par l'app même, par le jeton du `gh` de ce poste (board-actions/answer-github.ts) —, ni
-// tableau, ni box. Toute autre carte ne se répond plus de l'app (#2061) : rien ne part, et la phrase dit pourquoi.
+// La réponse du chef à une carte de TODO (card-todo.ts) : sa réponse est postée sur son issue par le jeton du `gh` de ce poste
+// (board-actions/answer-github.ts).
 ipcMain.handle("repondreCarte", async (_, name: unknown, ticket: unknown, answer: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined) return undefined;
@@ -791,8 +712,8 @@ ipcMain.handle("answerDesign", async (_, name: unknown, ticket: unknown, answer:
   if ("sent" in sent || "unknown" in sent) boards.oublier();
   return sent;
 });
-// Les deux liens de la ligne d'un projet en lecture seule (ticket 3163) : la page n'est ouverte que pour le dépôt que la
-// dernière lecture du projet dit en lecture seule (board/read.ts, `lectureSeule`).
+// Les deux liens de la ligne d'un projet en lecture seule : la page n'est ouverte que pour le dépôt que la dernière lecture dit en lecture
+// seule (board/read.ts, `lectureSeule`).
 ipcMain.handle("ouvrirLectureSeule", (_, name: unknown, page: unknown) => {
   const url = knownOne(name) === undefined ? undefined : pageOfFacts(boards.dernier(name)?.faits, page);
   if (url === undefined) return false;
@@ -803,28 +724,24 @@ ipcMain.handle("ouvrirLectureSeule", (_, name: unknown, page: unknown) => {
 });
 // Un projet refusé n'a pas d'espace, mais sa box se lit quand même.
 ipcMain.on("regarder", (_, name: unknown, request: number) => (see = () => look(projects().filter((candidate) => candidate.nom === name), ["status"], request))());
-// « Tous les projets » : le `status` de chacun — ce qui bloque un projet, depuis quand ses décisions
-// attendent, une station saturée : ce que l'accueil dit en une ligne et que `faits` ne porte pas.
+// « Tous les projets » : le `status` de chacun — ce que l'accueil dit en une ligne et que `faits` ne porte pas.
 ipcMain.on("tous", (_, request: number) => (see = () => look(projects(), ["status"], request))());
-// La vue a posé sa barre — au démarrage, puis à chaque changement du fichier des projets.
 ipcMain.on("faits", (_, request: number) => {
   facts.oublier();
   tellTheHome(home.oublier());
   factsWatch.regarder(projects(), [COMMAND], request);
 });
-// « réessayer maintenant » (#728) : le tableau est relu tout de suite, sur GitHub — pas la lecture
-// d'il y a quelques secondes —, sans effacer ce qui en était tenu.
+// « réessayer maintenant » : le tableau est relu tout de suite, sur GitHub — pas la lecture d'il y a quelques secondes —, sans effacer ce
+// qui en était tenu.
 ipcMain.on("relireBox", (_, request: number) => {
   boards.oublier();
   factsWatch.regarder(projects(), [COMMAND], request);
 });
-// Les tickets `fire` d'un projet, lus sur GitHub par le `gh` du poste (fire.ts) : ce que la box ne
-// disant plus rien, le rail sait encore. Jamais par la box — c'est justement elle qui ne répond pas.
-// Les adresses que GitHub a rendues pour ces tickets : un numéro de la liste s'ouvre par elles, la box ne les dit plus.
+// Les tickets `fire` d'un projet, lus sur GitHub par le `gh` du poste (fire.ts), jamais par la box, qui est justement ce qui ne répond pas.
+// Les adresses que GitHub a rendues pour ces tickets : un numéro de la liste s'ouvre par elles.
 const adressesOfFire = new Map<string, Map<number, string>>();
-// Un ticket du rail s'ouvre sur son issue, dans le navigateur du poste : la vue nomme le
-// projet et le ticket, l'adresse est celle que la box a rendue (facts.ts) — ou, pour une issue
-// qui n'est pas encore sur le rail, celle que la lecture de l'amont a donnée (upstream.ts). Rend si elle a été ouverte.
+// Un ticket du rail s'ouvre sur son issue, dans le navigateur : la vue nomme le projet et le ticket, l'adresse est celle que la box a
+// rendue (facts.ts) ou, hors rail, celle que la lecture de l'amont a donnée (upstream.ts). Rend si elle a été ouverte.
 ipcMain.handle("ouvrirIssue", (_, name: unknown, ticket: unknown) => {
   const address = facts.adresse(name, ticket) ?? (typeof ticket === "number" ? (adressesOfFire.get(String(name))?.get(ticket)) : undefined);
   return address === undefined ? false : shell.openExternal(address).then(
@@ -832,8 +749,8 @@ ipcMain.handle("ouvrirIssue", (_, name: unknown, ticket: unknown) => {
     () => false,
   );
 });
-// Un ticket de Livré s'ouvre aussi sur sa PR mergée : l'adresse est celle que la box a donnée
-// pour lui (facts.ts). Rend si elle a été ouverte.
+// Un ticket de Livré s'ouvre aussi sur sa PR mergée : l'adresse est celle que la box a donnée pour lui (facts.ts). Rend si elle a été
+// ouverte.
 ipcMain.handle("ouvrirPr", (_, name: unknown, ticket: unknown) => {
   const address = facts.pr(name, ticket);
   return address === undefined ? false : shell.openExternal(address).then(
@@ -841,8 +758,8 @@ ipcMain.handle("ouvrirPr", (_, name: unknown, ticket: unknown) => {
     () => false,
   );
 });
-// La PR du cook d'un ticket s'ouvre depuis sa fiche (#1846) : la vue nomme le projet et le ticket, l'adresse est celle
-// que la dernière lecture de GitHub donne pour son cook. Rend si elle a été ouverte.
+// La PR du cook d'un ticket s'ouvre depuis sa fiche : l'adresse est celle que la dernière lecture de GitHub donne pour son cook. Rend si
+// elle a été ouverte.
 ipcMain.handle("ouvrirPrDuCook", (_, name: unknown, ticket: unknown) => {
   const address = boards.dernier(name)?.activites.find((activity) => activity.ticket === ticket)?.pr?.url;
   return address === undefined || URL.parse(address)?.protocol !== "https:"
@@ -882,9 +799,8 @@ app.on("will-quit", () => {
     }
   }
 });
-// Revenir à l'app relit le fichier : le chef revient de son éditeur, et la
-// veille du fichier n'a pas à être seule à le savoir. Et le retard des clones : il
-// revient peut-être d'un `git pull`, ou d'une heure pendant laquelle on a livré.
+// Revenir à l'app relit le fichier — le chef revient de son éditeur — et le retard des clones : il revient peut-être d'un `git pull`, ou
+// d'une heure pendant laquelle on a livré.
 app.on("browser-window-focus", () => {
   tracking.relire();
 });
@@ -897,7 +813,6 @@ if (platform === "win32") app.setAppUserModelId(process.execPath);
 // Pas d'`await` au premier niveau : Electron n'annonce « prêt » qu'une fois ce
 // module chargé en entier — l'attendre ici, c'est ne jamais démarrer.
 void app.whenReady().then(() => {
-  // L'installeur attend que l'app soit fermée pour la remplacer.
   if (installedAtLaunch) return app.quit();
   // Mac installé : le .app porte son icône. Sous `npm start`, on pose celle de brigade à la main.
   // Windows : l'exécutable garde l'icône d'Electron, la fenêtre reçoit donc toujours la sienne — le
@@ -907,7 +822,6 @@ void app.whenReady().then(() => {
   const iconWindows = app.isPackaged ? join(dirname(process.execPath), "Brigade.ico") : icon;
   // Sur un Mac, le .dmg est empaqueté (son exécutable s'appelle Brigade) : l'icône du Dock est celle de son bundle.
   if (isOneMac(platform) && !app.isPackaged) setTheIconOfDock(iconDock, (path) => app.dock?.setIcon(path));
-  // L'entrée d'aide : les Discussions du dépôt (#3258).
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuOfTheApp((url) => shell.openExternal(url), isOneMac(platform))));
   window = new BrowserWindow({
     ...(platform === "win32" ? { icon: iconWindows } : {}),
@@ -921,20 +835,15 @@ void app.whenReady().then(() => {
     backgroundColor: "#121418",
     webPreferences: { preload: join(import.meta.dirname, "preload.cjs") },
   });
-  // L'icône de la barre des menus, avec ce qui est déjà lu ; chaque lecture de `faits` la redit ensuite.
   barReady = true;
   setTheMenuBar();
-  // La première vérification des versions publiées, puis une tous les quarts d'heure.
   update.demarrer();
-  // Et celle de la ligne d'une version plus haute, à la même cadence.
   checkTheVersion();
   verificationsOfVersion = setInterval(checkTheVersion, CADENCE_OF_VERSIONS_MS);
-  // Les projets déclarés avant que les couleurs existent reçoivent les leurs, une fois.
   tint();
   return window.loadFile(join(import.meta.dirname, "vue/index.html"));
 }).catch((error: unknown) => {
   // Un démarrage qui échoue ne reste pas muet : le chef lit en une phrase que la fenêtre ne s'ouvre pas, et quoi faire (#4071).
-  // Le détail, qu'il ne saurait lire, va au journal.
   console.error(`brigade: the window could not be shown — ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
   dialog.showErrorBox("brigade could not start", `Brigade could not show its window, so quit it and open it again, and if it still does not show, download it again from ${RELEASES_URL} and reinstall it.`);
   app.quit();

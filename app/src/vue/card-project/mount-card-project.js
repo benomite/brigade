@@ -1,5 +1,4 @@
 // @ts-check
-// La fiche du projet sous Settings (ticket 4240) : l'écran de card-project.js, monté pour le projet ouvert, par le pont.
 
 import { openCardProject } from "./card-project.js";
 

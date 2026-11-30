@@ -10,7 +10,6 @@
 // démarre, et la vue propose « log in » ; la cuisine démarre une fois le chef connecté, à l'ouverture suivante.
 import type { Configuration, Declare } from "./config.ts";
 
-// Le geste qui connecte le `gh` de cet ordinateur : la commande à lancer, telle quelle.
 export type Connection = { id: "github-sign-in"; label: string; command: string[] };
 // Un projet qu'une station porte, et la station appairée du chef, telle que son gist la dit.
 export type ProjectCarried = { name: string; repository: string | null };
@@ -19,13 +18,11 @@ export type StationsOfChef =
   | { state: "listed"; stations: StationPaired[]; unreadable: Array<{ id: string; reason: string }>; reason?: string }
   | { state: "sign-in-required"; reason: string; action: Connection }
   | { state: "unavailable"; cause: "gh-missing" | "network" | "timeout" | "rate-limit" | "github"; reason: string; link?: string; detail?: string };
-// La copie locale d'un dépôt : ouverte, ou pourquoi elle ne l'est pas ; et chaque étape de son ouverture.
 export type CauseOfFailure = "git-missing" | "gh-missing" | "sign-in-required" | "access-denied" | "repository-missing" | "network" | "timeout" | "folder-taken" | "invalid" | "unknown";
 export type LocalCopy =
   | { state: "open"; project: string; repository: string; folder: string; cloned: boolean }
   | { state: "failed"; project: string; repository: string; cause: CauseOfFailure; reason: string; link?: string; action?: Connection; detail?: string };
 export type Progress = { stage: "looking" | "reusing" | "cloning"; sentence: string; folder?: string; percent?: number };
-// Ce que `claude auth status` dit de la session de cet ordinateur.
 export type Session = "connectee" | "absente" | "introuvable" | "inconnue";
 
 // Ce que l'ouverture d'un projet rend à la vue : la copie du runtime — ouverte, ou pourquoi elle ne
@@ -36,7 +33,6 @@ export type Opening =
   | { state: "failed"; project: string; repository: string; cause: "not-added" | "busy"; reason: string; detail?: string }
   | { state: "login"; project: string; repository: string; cause: "login"; reason: string };
 
-// La connexion de Claude Code sur cet ordinateur, dite comme la station la publie (stations/document.ts).
 export type ConnectionClaude = "connectee" | "perdue" | "inconnue";
 
 // Ce que `claude auth status` a dit (`Session`), en connexion : seul un « non » net la dit
@@ -52,16 +48,12 @@ export const claudeOf = (env: NodeJS.ProcessEnv): string => env.BRIGADE_CLAUDE_B
 export const NOT_CONNECTED = (projectName: string) => `Claude Code is not logged in on this computer: log in, and ${projectName} starts cooking.`;
 
 export type OptionsOfOpen = {
-  // L'opération du runtime, chargée depuis son dossier (locations.ts).
   ouvrirLaCopie: (options: { repository: string; project?: string; folder?: string; progres?: (step: Progress) => void }) => Promise<LocalCopy>;
   // La branche d'intégration que l'origine de la copie désigne (addition.ts, `lireClone`), quand GitHub n'en a pas donné.
   lireLaBase: (folder: string) => Promise<string | undefined>;
   configuration: () => Configuration;
-  // Rend la raison, si le projet n'a pas été ajouté (tracking.ts).
   ajouter: (projectName: Declare) => string | undefined;
-  // Chaque étape de la copie, pour la vue.
   progres: (repo: string, step: Progress) => void;
-  // Claude Code est-il connecté sur cet ordinateur (`connexionDeLaSession`) — demandé avant que la cuisine démarre.
   connexionClaude: () => Promise<ConnectionClaude>;
 };
 
@@ -71,7 +63,6 @@ const text = (value: unknown): value is string => typeof value === "string" && v
 // fichier a déjà, la copie reprend son dossier ; sinon elle est faite, puis le projet y est ajouté.
 // `base` : la branche par défaut que GitHub a donnée du dépôt. Ne lève pas : un échec est un état.
 export function openOfAStation(options: OptionsOfOpen): (name: unknown, repo: unknown, base?: unknown) => Promise<Opening> {
-  // Une ouverture à la fois : un clone en cours ne se double pas d'un second.
   let inProgress: string | undefined;
   let connected = false;
   return async (name, repo, data) => {

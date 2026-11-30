@@ -1,6 +1,6 @@
 // An epic the manager split stays open after its children close, and a child that depends on it would wait for ever:
 // the kitchen closes it once every child is closed (#4672).
-import type { Issue, PullRequest } from "./kitchen/decide.ts";
+import { LABELS, triesOf, TRIES_MAX, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Gh } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
@@ -42,13 +42,44 @@ export const closeMergedChild = async (act: Pick<Gestures, "close">, issue: Issu
 // One child for an epic whose branch cannot reach `main` by itself; the epic waits while it is open. The epic records why
 // in a comment: a refusal by the pass recorded there cancels the chef's earlier approvals (chef-approval.ts, #4878).
 type Opener = Pick<Gestures, "open" | "comment">;
-export async function openEpicChild(act: Opener, epic: Issue, title: string, body: string, why: string): Promise<number> {
-  const child = await act.open(`Epic #${epic.number}: ${title}`, `Epic: #${epic.number}\n\n${body}`, ["fire", ...epic.labels.filter((label) => /^prio:\d+$/.test(label))]);
+export async function openEpicChild(act: Opener, epic: Issue, title: string, body: string, why: string, priority = epic.labels.filter((label) => /^prio:\d+$/.test(label))): Promise<number> {
+  const child = await act.open(`Epic #${epic.number}: ${title}`, `Epic: #${epic.number}\n\n${body}`, ["fire", ...priority]);
   await act.comment(epic.number, `The kitchen: ${why}. Child #${child} is opened for it.`);
   return child;
 }
-export const epicChildOfAction = async (act: Opener, epic: Issue, reason: string, log: (line: string) => void) =>
+// `tries`: this reason counts as one try of the epic's final PR (spec 8.3), once per head; at the third no child opens.
+export async function epicChildOfAction(act: Opener & Pick<Gestures, "labels">, epic: Issue, reason: string, log: (line: string) => void, tries?: EpicTries): Promise<void> {
+  if (tries !== undefined && (await countEpicTry(act, epic, reason, await tries.head(epic.number), await tries.comments(epic.number))) === "parked") return log(`#${epic.number} epic parked for the supervisor after ${TRIES_MAX} tries — ${reason}`);
   log(`#${epic.number} epic: child #${await openEpicChild(act, epic, `fix its pull request (${reason.slice(0, 50)})`, `The pull request of epic/${epic.number} cannot be merged: ${reason}. Fix it on the branch epic/${epic.number}.`, reason)} opened — ${reason}`);
+}
+
+// What an epic's tries need: the head of its branch now, and its trusted comments (oldest first), where each counted head is written.
+export type EpicTries = { head: (epic: number) => Promise<string>; comments: (epic: number) => Promise<string[]> };
+export const epicTries = (git: Git, clone: string, comments: EpicTries["comments"]): EpicTries => ({
+  head: async (epic) => (await git(clone, ["fetch", "--quiet", "origin"]), (await git(clone, ["rev-parse", `origin/${epicBranch(epic)}`])).trim()),
+  comments,
+});
+
+// One try of an epic's final PR, in its own `try:N` label: a pass refusal, a red CI, missing or old captures. A head already written in
+// a comment of the epic counts once, so a turn read again or a restart adds nothing. The third parks the epic for the supervisor.
+// A conflict and the chef's send-back never come here.
+const TRY_COMMENT = /^The kitchen: try (\d+)\/\d+ of this epic's pull request, at ([0-9a-f]{40,64}): /;
+export async function countEpicTry(act: Pick<Gestures, "labels" | "comment">, epic: Issue, reason: string, head: string, comments: readonly string[]): Promise<"again" | "parked"> {
+  const seen = comments.map((body) => TRY_COMMENT.exec(body)).find((found) => found !== null && found[2] === head);
+  const tries = seen === undefined || seen === null ? triesOf(epic.labels) + 1 : Number(seen[1]);
+  if (seen === undefined) await act.comment(epic.number, `The kitchen: try ${tries}/${TRIES_MAX} of this epic's pull request, at ${head}: ${reason}.`);
+  if (tries !== triesOf(epic.labels)) await act.labels(epic.number, [`try:${tries}`], epic.labels.filter((label) => /^try:\d+$/.test(label)));
+  if (tries < TRIES_MAX) return "again";
+  if (!epic.labels.includes(LABELS.parked)) {
+    await act.labels(epic.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
+    await act.comment(epic.number, `Parked for the supervisor: refused ${tries} times. Last reason: ${reason}`);
+  }
+  return "parked";
+}
+
+// The ticket that takes an epic's captures when its final PR has none, or old ones (spec 8.3); the caller opens only one at a time.
+export const openCapturesChild = (act: Opener, epic: Issue, reason: string): Promise<number> =>
+  openEpicChild(act, epic, "take its captures", `Captures of epic #${epic.number}\n\nTake the captures of epic #${epic.number}: ${reason}.`, reason);
 
 // The epic's own "Done when" section, up to the next heading.
 export const doneWhen = (body: string): string => {
@@ -84,8 +115,9 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
         continue;
       }
       await git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
-      const raw = JSON.parse(await gh(["issue", "list", "-R", repo, "--state", "all", "--limit", "100", "--search", `"Epic: #${epic.number}" in:body`, "--json", "number,title,body"])) as Array<{ number: number; title: string; body: string }>;
-      const children = raw.filter((one) => new RegExp(`^Epic: #${epic.number}\\b`, "m").test(one.body)).map((one) => `- #${one.number} — ${one.title}`);
+      const raw = JSON.parse(await gh(["issue", "list", "-R", repo, "--state", "all", "--limit", "100", "--search", `"Epic: #${epic.number}" in:body`, "--json", "number,title,body,stateReason"])) as Array<{ number: number; title: string; body: string; stateReason?: string }>;
+      // A ticket closed as not planned (one replaced by its split, #4967) is no work of the epic.
+      const children = raw.filter((one) => new RegExp(`^Epic: #${epic.number}\\b`, "m").test(one.body) && one.stateReason !== "NOT_PLANNED").map((one) => `- #${one.number} — ${one.title}`);
       const body = (await gh(["api", `repos/${repo}/issues/${epic.number}`]).then((out) => (JSON.parse(out) as { body: string | null }).body ?? ""));
       await act.openEpicPr(epic.number, base, epic.title, [`Closes #${epic.number}`, doneWhen(body), children.length > 0 ? `## Children\n\n${children.join("\n")}` : ""].filter((part) => part !== "").join("\n\n"));
       await act.labels(epic.number, ["in-pass"]);

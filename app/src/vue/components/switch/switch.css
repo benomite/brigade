@@ -1,5 +1,4 @@
-/* L'interrupteur (ticket 2914, posé par switch.js) : la glissière du marche / arrêt, la même partout — l'espace du projet,
-   une rangée de réglage. Aucun écran ne la redessine. */
+/* L'interrupteur : la glissière du marche / arrêt, la même partout. */
 .bascule {
   display: inline-flex;
   align-items: center;

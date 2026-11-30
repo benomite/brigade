@@ -1,0 +1,124 @@
+// #4952: the line-limit tests run on every pull request that changes a file they count, on the result of merging it into its base.
+// #4911 took app/src to 30,323 lines and `taille-de-app-src.test.ts` was not picked (it reads the folder, imports nothing, and the
+// closure stops at product code); #4945: two merges, each green alone, took runtime/src/kitchen/ to 1,001 lines.
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { git, repertoireTemporaire } from "../outils.ts";
+
+const RACINE = join(import.meta.dirname, "../../..");
+const SELECTION = join(RACINE, ".claude/brigade/tests-touches.mjs");
+const APP_TEST = "app/test/taille-de-app-src.test.ts";
+const CUISINE_TEST = "runtime/test/kitchen/taille-de-la-cuisine.test.ts";
+const ATTEINT_TEST = "runtime/test/kitchen/taille-du-code-atteint.test.ts";
+const SCRIPTS = [".claude/brigade/tests-touches.mjs", ".claude/brigade/taille-de-la-fusion.sh"];
+
+function projet(t: TestContext): string {
+  const racine = join(repertoireTemporaire(t), "projet");
+  const poser = (fichier: string, contenu: string) => {
+    mkdirSync(dirname(join(racine, fichier)), { recursive: true });
+    writeFileSync(join(racine, fichier), contenu);
+  };
+  for (const reel of [APP_TEST, CUISINE_TEST, ATTEINT_TEST, ...SCRIPTS]) {
+    mkdirSync(dirname(join(racine, reel)), { recursive: true });
+    copyFileSync(join(RACINE, reel), join(racine, reel));
+  }
+  poser("runtime/test/decoy.test.ts", "");
+  poser("app/test/decoy.test.ts", "");
+  poser("app/test/decoy2.test.ts", "");
+  poser("app/src/a.ts", "export const a = 1;\n");
+  poser("runtime/src/kitchen/a.ts", "export const a = 1;\n");
+  git(racine, "init", "-q", "-b", "main");
+  git(racine, "add", "-A");
+  git(racine, "commit", "-q", "-m", "projet d'essai");
+  return racine;
+}
+
+function selection(racine: string, modifies: string[], ...options: string[]): string[] {
+  return execFileSync("node", [SELECTION, "--souche", "HEAD", ...options], { cwd: racine, input: modifies.join("\n"), encoding: "utf8" }).split("\n").filter(Boolean);
+}
+
+const lignes = (n: number) => "export const x = 1;\n".repeat(n);
+
+function livrer(racine: string, branche: string, fichier: string, n: number): void {
+  git(racine, "checkout", "-q", "-b", branche, "main");
+  mkdirSync(dirname(join(racine, fichier)), { recursive: true });
+  writeFileSync(join(racine, fichier), lignes(n));
+  git(racine, "add", "-A");
+  git(racine, "commit", "-q", "-m", branche);
+}
+
+function fusion(racine: string, base: string) {
+  // Not inside the outer `node --test`: its context would make the inner run report success.
+  const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+  return spawnSync("bash", [".claude/brigade/taille-de-la-fusion.sh", base], { cwd: racine, encoding: "utf8", env });
+}
+
+test("a file under app/src picks the app size test, whatever else is selected; a file under runtime/src/ the reached-code test", (t) => {
+  const racine = projet(t);
+  assert.deepEqual(selection(racine, ["app/src/vue/new.ts"]), ["runtime rien", "app fichiers test/taille-de-app-src.test.ts"]);
+  assert.deepEqual(selection(racine, ["app/src/mod.ts", "app/test/decoy.test.ts"]), ["runtime rien", "app fichiers test/decoy.test.ts test/taille-de-app-src.test.ts"]);
+  assert.deepEqual(selection(racine, ["runtime/src/old/gone.ts"]), ["runtime fichiers test/kitchen/taille-du-code-atteint.test.ts", "app rien"]);
+  assert.deepEqual(selection(racine, ["runtime/src/kitchen/mod.ts"]), ["runtime fichiers test/kitchen/taille-de-la-cuisine.test.ts test/kitchen/taille-du-code-atteint.test.ts", "app rien"]);
+  assert.deepEqual(selection(racine, ["docs/app.md"]), ["runtime rien", "app rien"]);
+});
+
+test("--compte lists only the tests that count a changed file", (t) => {
+  const racine = projet(t);
+  assert.deepEqual(selection(racine, ["app/src/mod.ts", "app/test/decoy.test.ts"], "--compte"), [APP_TEST]);
+  assert.deepEqual(selection(racine, ["docs/app.md"], "--compte"), []);
+});
+
+test("two branches that each respect a limit and break it together turn the check red (app/src, 30,000 lines)", (t) => {
+  const racine = projet(t);
+  livrer(racine, "a", "app/src/a-big.ts", 16_000);
+  livrer(racine, "b", "app/src/b-big.ts", 16_000);
+  git(racine, "checkout", "-q", "a");
+  const seule = fusion(racine, "main");
+  assert.equal(seule.status, 0, `a alone is under the limit: ${seule.stdout}${seule.stderr}`);
+  git(racine, "checkout", "-q", "b");
+  git(racine, "update-ref", "refs/heads/base", "a");
+  const ensemble = fusion(racine, "base");
+  assert.notEqual(ensemble.status, 0, ensemble.stdout);
+  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 32\d{3} lines, above 30000/);
+});
+
+test("two branches that each respect a limit and break it together turn the check red (runtime/src/kitchen/, 1,000 lines)", (t) => {
+  const racine = projet(t);
+  livrer(racine, "a", "runtime/src/kitchen/a-big.ts", 600);
+  livrer(racine, "b", "runtime/src/kitchen/b-big.ts", 600);
+  git(racine, "update-ref", "refs/heads/base", "a");
+  git(racine, "checkout", "-q", "b");
+  const ensemble = fusion(racine, "base");
+  assert.notEqual(ensemble.status, 0, ensemble.stdout);
+  assert.match(ensemble.stdout + ensemble.stderr, /1201 lines/);
+});
+
+test("the check is green when the merge stays under the limit, and has nothing to play when no counted file changes", (t) => {
+  const racine = projet(t);
+  livrer(racine, "a", "app/src/a-big.ts", 100);
+  livrer(racine, "b", "app/src/b-big.ts", 100);
+  git(racine, "update-ref", "refs/heads/base", "a");
+  git(racine, "checkout", "-q", "b");
+  assert.equal(fusion(racine, "base").status, 0);
+  livrer(racine, "c", "docs/page.md", 3);
+  const rien = fusion(racine, "main");
+  assert.equal(rien.status, 0);
+  assert.match(rien.stdout, /aucun fichier compté/);
+});
+
+test("a global file changed alongside a counted one does not excuse the size tests: still red when the merge breaks the limit", (t) => {
+  const racine = projet(t);
+  assert.deepEqual(selection(racine, ["app/src/mod.ts", "app/package-lock.json"], "--compte"), [APP_TEST]);
+  livrer(racine, "a", "app/src/a-big.ts", 16_000);
+  livrer(racine, "b", "app/src/b-big.ts", 16_000);
+  writeFileSync(join(racine, "app/package-lock.json"), "{}\n");
+  git(racine, "add", "-A");
+  git(racine, "commit", "-q", "-m", "lock");
+  git(racine, "update-ref", "refs/heads/base", "a");
+  const ensemble = fusion(racine, "base");
+  assert.notEqual(ensemble.status, 0, ensemble.stdout);
+  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 32\d{3} lines, above 30000/);
+});

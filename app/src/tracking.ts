@@ -72,16 +72,10 @@ export function followConfiguration(options: {
   return {
     configuration: (): Configuration => heldOne,
     relire: reread,
-    // Rend la raison, si le projet n'a pas été ajouté.
     ajouter: (project: Declare) => write(() => addProject(path, project, home)),
-    // Tire et écrit les couleurs qui manquent aux projets du fichier — rien, s'il n'en manque
-    // aucune. Rend la raison, si elles ne l'ont pas été.
     colorer: (chance?: () => number) => write(() => colorProjects(path, home, chance)),
-    // Change la couleur d'onglet ou d'accent d'un projet. Rend la raison, si elle ne l'a pas été.
     changerCouleur: (name: string, role: Role, color: string) => write(() => changeColor(path, name, role, color, home)),
-    // Change le sigle d'un projet dans la barre — `null` le rend à celui que l'app tire de son nom. Rend la raison, s'il ne l'a pas été.
     changerSigle: (name: string, acronym: unknown) => write(() => changeAcronym(path, name, acronym, home)),
-    // Montre ou retire l'état de la cuisine de la barre des menus (menu-bar.ts). Rend la raison, si rien n'a été écrit.
     changerBarreDeMenus: (active: unknown) => write(() => changeMenuBar(path, active, home)),
     // Retire un projet du fichier, et rien d'autre : `surChangement` le dit parti. Rend la raison, s'il ne l'a pas été.
     retirer: (name: string) => write(() => removeProject(path, name, home)),

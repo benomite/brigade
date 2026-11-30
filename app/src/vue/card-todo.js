@@ -1,26 +1,23 @@
 // @ts-check
-// La carte de TODO (ticket 1281, épique 1277), sur le bon d'un ticket qui t'attend, dans la forme
-// unique de toute carte de TODO (épique 1764, ticket 1767), dans cet ordre : ce qui se passe, en deux
-// phrases au plus ; la question ; un bouton par choix ;
-// un champ pour répondre dans tes mots, avec son bouton « send » ; et, dessous, « ask the second ».
+// La carte de TODO, sur le bon d'un ticket qui t'attend, dans l'ordre : ce qui se passe, en deux
+// phrases au plus ; la question ; un bouton par choix ; un champ pour répondre dans tes mots,
+// avec son bouton « send » ; et, dessous, « ask the second ».
 // Une carte à un seul geste — merger à la main une livraison verte — n'a rien à demander : son bouton,
-// sans question. Le premier choix est la réponse recommandée, le seul bouton plein d'accent (ticket 2922) — ou celui que la
-// carte d'un écart du manager recommande, avec pourquoi, et aucun quand il n'en recommande pas (ticket 3434) ; le champ
-// d'une carte qui a ses choix est replié derrière « answer in my own words ». Un clic sur un choix est la réponse : rien d'autre n'est demandé, ni confirmation
-// ni second clic ; son prix est au survol. Le texte part par son bouton — Entrée ne l'envoie pas.
-// « Ask the second » n'est jamais un des choix ni le seul chemin : il passe la carte au second — son numéro, sa question,
-// ce que son issue dit (ticket 3133) —, pour quand la carte ne se comprend pas.
+// sans question. Le premier choix est la réponse recommandée, le seul bouton plein d'accent — ou celui que la
+// carte d'un écart du manager recommande, avec pourquoi, et aucun quand il n'en recommande pas ; le champ
+// d'une carte qui a ses choix est replié derrière « answer in my own words ». Un clic sur un choix est la
+// réponse : ni confirmation ni second clic ; son prix est au survol. Le texte part par son bouton — Entrée ne l'envoie pas.
+// « Ask the second » n'est jamais un des choix ni le seul chemin : il passe la carte au second — son numéro,
+// sa question, ce que son issue dit —, pour quand la carte ne se comprend pas.
 //
-// Répondue, la carte reste là où elle est, et dit où en est sa réponse (ticket 1841) : envoyée, en attente de
-// la cuisine — la réponse rappelée, les choix et le champ retirés, le bord de la carte qui bat doucement
-// comme le haut du rail pendant une lecture (ticket 1818), sans autre phrase ; puis jouée par la cuisine, ou
-// pas jouée et pourquoi, ses choix rendus. Ce qu'elle en dit vient du tableau de la cuisine
-// (`CarteDeTodo.envoi`, tiré de ses commentaires) : une app redémarrée relit les mêmes, et la carte ne
-// redevient jamais sans réponse.
+// Répondue, la carte reste là où elle est et dit où en est sa réponse : envoyée, en attente de la cuisine
+// — la réponse rappelée, les choix et le champ retirés, le bord de la carte qui bat doucement —, puis jouée
+// par la cuisine, ou pas jouée et pourquoi, ses choix rendus. Ce qu'elle en dit vient du tableau de la
+// cuisine (`CarteDeTodo.envoi`, tiré de ses commentaires) : une app redémarrée relit les mêmes.
 //
-// Tout est rangé dans le process principal (app/src/card-todo.ts) : la carte pose. La réponse part
-// par lui aussi (`rail choose` ou `rail answer` sur la box). Ce module tient le geste en route —
-// `Etat` — et ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js) et ce que chaque geste appelle, et rend un élément.
+// Tout est rangé dans le process principal (app/src/card-todo.ts), et la réponse part par lui aussi
+// (`rail choose` ou `rail answer` sur la box). Ce module tient le geste en route — `Etat` — et ne touche
+// pas `document` : il reçoit de quoi créer un élément (bricks.js) et ce que chaque geste appelle, et rend un élément.
 
 import { buttonAction, priceSays, recommendationOf, hover } from "./bricks.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
