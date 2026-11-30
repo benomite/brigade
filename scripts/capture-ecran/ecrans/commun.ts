@@ -43,6 +43,8 @@ export type Ecran = {
   hauteur: number;
   // Les clics qui mènent du démarrage de l'app à l'écran, dans l'ordre ; la page se pose après chacun.
   etapes: Etape[];
+  // Une page de scripts/capture-ecran/ à rendre à la place de l'app (la galerie des composants) : ni démarrage de la vue, ni étapes.
+  page?: string;
   donnees(): Donnees;
 };
 

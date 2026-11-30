@@ -5,6 +5,7 @@
 // (board-actions/answer-github.ts). Rien n'est lu du runtime d'avant : l'issue et ses commentaires, sur GitHub.
 import type { CardOfChef } from "./todo-github.ts";
 import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
+import { readRequest, requestMarker, type DesignRequest } from "../../../runtime/src/design/review-file.ts";
 
 export const LABEL_PARKED_CHEF = LABELS.parkedChef;
 export const KIND_PARKED_CHEF = "parked-chef";
@@ -15,7 +16,7 @@ const OF_THE_KITCHEN = /^\s*(?:The kitchen's \w+: )?Parked for the chef\b/;
 // Sans commentaire de la cuisine — le label posé à la main : la carte le dit, et demande quand même.
 const WITHOUT_WHY = "Parked for the chef, with no kitchen comment that says why: read the issue, then answer.";
 
-type Comment = { body?: unknown; created_at?: unknown; author_association?: unknown };
+export type Comment = { id?: unknown; body?: unknown; created_at?: unknown; author_association?: unknown };
 
 // Le dernier commentaire de la cuisine qui dit pourquoi le ticket est parqué, et quand ; nul s'il n'y en a aucun.
 export function whyParked(comments: readonly Comment[]): { texte: string; le: string | null } | null {
@@ -30,7 +31,7 @@ export function whyParked(comments: readonly Comment[]): { texte: string; le: st
 // ses fichiers ; sa marque, sur sa dernière ligne (la PR et l'empreinte du changement montré), ne se montre pas.
 const OF_THE_RISK_ZONE = /^\s*The pass approves PR #(\d+), but /;
 const MARK = /\n*<!-- brigade:merge-request [^>]*-->\s*$/;
-const isTrusted = ({ body, author_association }: Comment) => typeof body === "string" && OF_TRUST.includes(String(author_association));
+export const isTrusted = ({ body, author_association }: Comment) => typeof body === "string" && OF_TRUST.includes(String(author_association));
 
 // Le dernier commentaire de la cuisine qui attend le chef : la PR à merger et son texte ; nul si le dernier mot de la cuisine
 // est un autre (« Parked for the chef », renvoi) ou s'il n'y en a pas.
@@ -40,9 +41,21 @@ export function riskZoneWaiting(comments: readonly Comment[]): { pr: number; tex
   return found === null || last === undefined ? null : { pr: Number(found[1]), texte: (last.body as string).replace(MARK, "").trim() };
 }
 
+// A design request (spec 8.4, 8.6): the last kitchen comment, if it carries the request marker alone on its line. A later kitchen
+// comment replaces it; a comment from an untrusted author never counts. `id`: the request's comment, which an answer follows.
+export function designWaiting(comments: readonly Comment[]): { request: DesignRequest; reasons: string; id: number } | null {
+  const last = [...comments].reverse().find((one) => isTrusted(one) && (OF_THE_RISK_ZONE.test(one.body as string) || OF_THE_KITCHEN.test(one.body as string) || readRequest(one.body as string) !== null));
+  const request = last === undefined ? null : readRequest(last.body as string);
+  if (last === undefined || request === null || typeof last.id !== "number") return null;
+  const reasons = (last.body as string).split(/\r?\n/).filter((line) => line.trimEnd() !== requestMarker(request)).join("\n").trim();
+  return { request, reasons, id: last.id };
+}
+
 // La carte d'une issue `parked:chef` : ce que la cuisine en dit, ou `SANS_POURQUOI`. Une PR qui attend le chef pour une zone
-// à risque a son geste : Merge.
+// à risque a son geste : Merge. A design request has a card that only opens its view.
 export function parkedChefCard(comments: readonly Comment[]): CardOfChef {
+  const design = designWaiting(comments);
+  if (design !== null) return { sorte: KIND_PARKED_CHEF, design: design.request.kind, texte: `${design.request.kind === "review" ? `Review the design of PR #${design.request.pr}` : "Choose a design direction"}\n${design.reasons}` };
   const risk = riskZoneWaiting(comments);
   if (risk !== null) return { sorte: KIND_PARKED_CHEF, texte: `${risk.texte}\n- [merge] Merge PR #${risk.pr}` };
   return { sorte: KIND_PARKED_CHEF, texte: whyParked(comments)?.texte ?? WITHOUT_WHY };

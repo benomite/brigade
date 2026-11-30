@@ -145,6 +145,18 @@ kitchen's order, priority then age; a card shows its number (opening the issue),
   `parked:chef`, and nothing else. The app never calls GitHub's merge, on the desktop or the phone: the kitchen merges,
   if the pull request is still the change the chef was shown, and the app says `answer sent to the kitchen`, never that it
   was merged (#4878). The request's marker line (`<!-- brigade:merge-request … -->`) is not shown on the card. Cards assigned to someone else are under `Awaiting others`
+  A design request (`<!-- brigade:design-review … -->` for a delivery's screens, `<!-- brigade:design-sketches … -->` for
+  sketches, only in a project whose `.brigade/kitchen.json` says `"design": "chef"`) has a card with no choice and no answer
+  field: it only opens the design view. The app reads the request's folder `docs/captures/<ticket>/` (and `sketches/`) through
+  the GitHub API, in the project's own repository at the request's `head`, never from a URL found in text: each file must be a
+  plain PNG of 1 MB or less (a link, a renamed text file or a name outside the folder is refused), and the app computes the
+  `images` hash again from the blob IDs and refuses to show a request whose hash differs (`app/src/design-review/read-review.ts`,
+  `readDesign`). Blobs are kept by ID; an image that cannot be read says so and is retried alone. The answer is one comment, exactly
+  the marker of `answerBody` and the chef's words, then `parked:chef` removed (`app/src/design-review/answer-design.ts`,
+  `answerDesign`). It first reads the comments again: if the request changed, nothing is posted (`changed`). It never merges. After
+  a timeout, `postOnce` (`app/src/board-actions/post-once.ts`) reads the comments after the request: the same body is the comment
+  posted, and nothing posted twice; a body not found is `unknown`, because GitHub may show a comment late, and `notSent` is only a
+  clear refusal (a 4xx). A retry reads first; if the comment is there and only the label failed, it removes the label alone.
   (`app/src/vue/cards-assigned/`). The TODO line above the columns says `2 wait for you` and unfolds; its entries answer to
   the keys `1`–`5` and Enter.
 - **A ticket's sheet** opens on a click: priority, the issue, its PR, what its cook is doing as GitHub says it, and

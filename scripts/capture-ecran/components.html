@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>components</title>
+    <!-- The gallery's page of components: the real modules and styles of app/src/vue/components/, each in all its states.
+         A folder of components/ with no section here fails scripts/capture-ecran/test/gallery.test.ts. -->
+    <link rel="stylesheet" href="/src/vue/tokens.css" />
+    <link rel="stylesheet" href="/src/vue/components/button/button.css" />
+    <link rel="stylesheet" href="/src/vue/components/pill/pill.css" />
+    <link rel="stylesheet" href="/src/vue/components/slip/slip.css" />
+    <link rel="stylesheet" href="/src/vue/components/card-wait/card-wait.css" />
+    <link rel="stylesheet" href="/src/vue/components/confirmation/confirmation.css" />
+    <link rel="stylesheet" href="/src/vue/components/line-empty/line-empty.css" />
+    <link rel="stylesheet" href="/src/vue/components/line-error/line-error.css" />
+    <link rel="stylesheet" href="/src/vue/components/switch/switch.css" />
+    <link rel="stylesheet" href="/src/vue/components/setting/setting.css" />
+    <link rel="stylesheet" href="/src/vue/vue.css" />
+    <style>
+      body { background: var(--surface-page); display: block; height: auto; padding: 24px; overflow: visible; }
+      h1 { font-size: 20px; margin: 0 0 16px; }
+      section[data-component] { margin: 0 0 24px; padding: 16px; background: var(--surface-raised); border-radius: var(--radius-card); max-width: 760px; }
+      section[data-component] > h2 { font: 600 13px "JetBrains Mono", monospace; margin: 0 0 12px; }
+      .state { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; flex-wrap: wrap; }
+      .state > small { width: 140px; color: var(--text-muted); font-size: 11px; flex: none; }
+      ul { list-style: none; margin: 0; padding: 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Components</h1>
+    <div id="components">
+      <section data-component="button"><h2>button</h2></section>
+      <section data-component="card-wait"><h2>card-wait</h2></section>
+      <section data-component="confirmation"><h2>confirmation</h2></section>
+      <section data-component="line-empty"><h2>line-empty</h2></section>
+      <section data-component="line-error"><h2>line-error</h2></section>
+      <section data-component="pill"><h2>pill</h2></section>
+      <section data-component="setting"><h2>setting</h2></section>
+      <section data-component="slip"><h2>slip</h2></section>
+      <section data-component="switch"><h2>switch</h2></section>
+    </div>
+    <script type="module">
+      import { button, KINDS } from "/src/vue/components/button/button.js";
+      import { cardOfAnswer, cardWait } from "/src/vue/components/card-wait/card-wait.js";
+      import { confirmationOfAction } from "/src/vue/components/confirmation/confirmation.js";
+      import { lineEmpty } from "/src/vue/components/line-empty/line-empty.js";
+      import { lineError } from "/src/vue/components/line-error/line-error.js";
+      import { brand, pill, SHAPES, STATES } from "/src/vue/components/pill/pill.js";
+      import { rowOfSetting, saysOfSetting } from "/src/vue/components/setting/setting.js";
+      import { slip } from "/src/vue/components/slip/slip.js";
+      import { toggleSwitch } from "/src/vue/components/switch/switch.js";
+
+      const none = () => {};
+      // One labelled state of a component, in its section.
+      const show = (name, label, ...elements) => {
+        const row = document.createElement("div");
+        row.className = "state";
+        const caption = document.createElement("small");
+        caption.textContent = label;
+        row.append(caption, ...elements);
+        document.querySelector(`[data-component="${name}"]`).append(row);
+      };
+      const list = (...items) => {
+        const created = document.createElement("ul");
+        created.append(...items);
+        return created;
+      };
+
+      for (const kind of KINDS) {
+        show("button", kind, button(document, "Answer", none, { sorte: kind }), button(document, "Large", none, { sorte: kind, grand: true }), button(document, "Cut short", none, { sorte: kind, coupe: true }));
+      }
+      const disabled = button(document, "Disabled", none);
+      disabled.disabled = true;
+      show("button", "disabled", disabled);
+
+      show("card-wait", "waiting", list(cardWait(document, { numero: "#41", mot: "waiting", etat: "waiting" })));
+      show("card-wait", "expected", list(cardWait(document, { numero: "#42", mot: "queued", etat: "queued", attendu: true })));
+      show("card-wait", "outside", list(cardWait(document, { numero: "#43", mot: "served", etat: "served", hors: true })));
+      const answer = cardOfAnswer(document, { sorte: "question" });
+      answer.textContent = "A question for the chef";
+      const resolved = cardOfAnswer(document, { sorte: "question", resolue: true });
+      resolved.textContent = "A question already answered";
+      show("card-wait", "answer", answer);
+      show("card-wait", "answer, resolved", resolved);
+
+      const choices = [{ libelle: "Use the box", dit: "the box cooks it", partir: none }, { libelle: "Use this computer", dit: "this computer cooks it", partir: none }];
+      show("confirmation", "yes / no", confirmationOfAction(document, { titre: "Stop the kitchen?", phrase: "Tickets in progress are set aside.", oui: "Stop", non: "Keep going" }, { oui: none, non: none }));
+      show("confirmation", "with a price", confirmationOfAction(document, { titre: "Send it to the kitchen?", phrase: "About 3 dollars of cooking.", aide: "An estimate from past tickets", oui: "Send", non: "Cancel" }, { oui: none, non: none }));
+      show("confirmation", "choices", confirmationOfAction(document, { titre: "Who cooks it?", phrase: "Pick a station.", choix: choices, non: "Cancel" }, { non: none }));
+      show("confirmation", "choices, beside", confirmationOfAction(document, { titre: "Who cooks it?", phrase: "Pick a station.", choix: choices, non: "Cancel", aCote: true }, { non: none }));
+
+      show("line-empty", "plain", lineEmpty(document, "Nothing here yet."));
+      show("line-empty", "with a detail", lineEmpty(document, "No ticket is waiting.", { detail: "A ticket shows up when the kitchen needs you." }));
+
+      show("line-error", "plain", lineError(document, "The board is not available."));
+      show("line-error", "with a detail", lineError(document, "The board is not available.", "GitHub answered 502"));
+      show("line-error", "alert", lineError(document, "The change was refused.", "", { alerte: true }));
+
+      for (const state of STATES) show("pill", state, pill(document, state, state));
+      show("pill", "no state", pill(document, undefined, "unknown"));
+      for (const tone of Object.keys(SHAPES)) show("pill", `marker ${tone}`, brand(document, tone));
+      show("pill", "marker, empty", brand(document, undefined));
+
+      const field = document.createElement("input");
+      field.value = "opus";
+      const level = document.createElement("span");
+      level.dataset.niveau = "project";
+      level.textContent = " project";
+      const kept = rowOfSetting(document, { nom: "Model", cle: "model", niveau: level, valeur: ["opus"], controle: [field] });
+      const plain = rowOfSetting(document, { nom: "Effort", cle: "effort", valeur: ["high"], controle: [toggleSwitch(document, { texte: "on", allume: true, libelle: "Effort" }, none)] });
+      show("setting", "row, kept in the repository", kept);
+      show("setting", "row, plain", plain);
+      const says = [
+        ["says, pull request", { pr: "https://github.com/example/parade/pull/7", numero: 7, valeur: "sonnet" }],
+        ["says, done", { fait: "Applied." }],
+        ["says, in progress", { enCours: "Saving." }],
+        ["says, refused", { refus: "The change was refused.", detail: "No write access" }],
+      ];
+      for (const [label, said] of says) show("setting", label, ...saysOfSetting(document, said));
+
+      for (const [label, slipped] of [
+        ["number only", { numero: "#51" }],
+        ["with a state", { numero: "#52", mot: "in pass", etat: "pass" }],
+        ["outside", { numero: "#53", mot: "queued", etat: "queued", hors: true }],
+      ]) show("slip", label, list(slip(document, slipped)));
+
+      show("switch", "on", toggleSwitch(document, { texte: "on", allume: true, libelle: "Sound" }, none));
+      show("switch", "off", toggleSwitch(document, { texte: "off", allume: false, libelle: "Sound" }, none));
+      show("switch", "unknown", toggleSwitch(document, { texte: "unknown", allume: undefined, libelle: "Sound" }, none));
+      show("switch", "waiting", toggleSwitch(document, { texte: "waiting", allume: true, libelle: "Sound", actif: false }, none));
+    </script>
+  </body>
+</html>
