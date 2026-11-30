@@ -36,7 +36,6 @@ export function resultOf(stream: string): string {
   }
   return result;
 }
-
 export function listRuns(root: string): { running: Run[]; finished: Finished[] } {
   const running: Run[] = [];
   const finished: Finished[] = [];
@@ -57,7 +56,6 @@ export function listRuns(root: string): { running: Run[]; finished: Finished[] }
   }
   return { running, finished };
 }
-
 // Done with a finished run: its directory moves to `done/`, so the next turn
 // does not see it again and its stream can still be read. The last 100 stay.
 export function forget(run: Run) {
@@ -66,9 +64,7 @@ export function forget(run: Run) {
   renameSync(run.dir, join(done, `${run.started}-${run.name}`));
   for (const old of readdirSync(done).sort().slice(0, -100)) rmSync(join(done, old), { recursive: true, force: true });
 }
-
 export type Launch = { command: string; args: string[]; input: string; cwd: string; env: NodeJS.ProcessEnv; secrets: Record<string, string> };
-
 export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: Launch): Run {
   const name = runName(meta.kind, meta.issue);
   const dir = join(root, name);
