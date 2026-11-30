@@ -89,7 +89,7 @@ Code: `app/src/vue/addition-project/`, `app/src/vue/page-project/`, `app/src/vue
 
 The app opens on **All projects** (the round **T** tile): one row per project with its state (cooking, waiting for the
 chef, held, idle), what is going on in one sentence, and an `N awaiting you` pill; one click opens the project
-(`app/src/home.ts`, `app/src/vue/home/projects/`). Every row is read from the project's board on GitHub (a `taken` card says `N cooking`): the home never says `no station`, and the tab bar's small word next to Stations is `cooking` when a card is taken, `stopped` when this computer's station is not running, and nothing otherwise — never `offline`. Under it, **Awaiting you** gathers the chef's cards from all projects,
+(`app/src/home.ts`, `app/src/vue/home/projects/`). Every row is read from the project's board on GitHub (a `taken` card says `N cooking`): the home never says `no station` while the stations are not read (it says `stations not read yet`), and the tab bar's small word next to Stations is `cooking` when a card is taken, `stopped` when this computer's station is not running, and nothing otherwise — never `offline`. Under it, **Awaiting you** gathers the chef's cards from all projects,
 each with its question and choices (`app/src/vue/cards-of-chef/`). With no project, the home offers the GitHub connection
 and **Add a project**.
 
@@ -114,7 +114,11 @@ The rail is read from the project's GitHub repository alone, with this computer'
 conditional reads (`app/src/board/read.ts`, `app/src/board/kitchen-board.ts`). It draws the kitchen's labels in columns:
 **Backlog**, **Ready**, **Cooking**, **Pass**, **Parked**, **Served** (merged in the last 24 hours). Each column is in the
 kitchen's order, priority then age; a card shows its number (opening the issue), its title, `parked for the chef`,
-`try N/3` and its PR.
+`try N/3` and its PR. **A rail that was read is always shown**, whatever the state of any station: when the kitchen that cooks
+the project is stopped, one line above it says `this computer's station is not running`; it never replaces the rail. With no rail
+read, the page says the same sentence as the Stations tab: `No station cooks this project` only when the stations were read and
+name none, `Set to cook on <server>. Its state has not been read.` when the project is set to cook on a server whose state is
+unknown (or what the server says when it is), and a plain `has not been read yet` when the stations themselves are not read.
 
 - **Epics** (#4827): with at least one open epic (label `epic`), one compact line per epic sits above the columns
   (`epicLines`, `app/src/vue/kitchen-board/kitchen-board.js`, read from `epics` of `app/src/board/kitchen-board.ts`). It
@@ -158,12 +162,17 @@ kitchen's order, priority then age; a card shows its number (opening the issue),
 ### Stations
 
 One line at the top says who cooks the project and whether it works (`Cooked by <station> · online`, a move in progress,
-`<station> is offline`, `No station cooks this project`), then one card per station that serves it with its state, its
+`<station> is offline`, `Set to cook on <server>. Its state has not been read.`, `No station cooks this project`), then one card per station that serves it with its state, its
 engine, and what it holds (`app/src/vue/stations-tab/`). Gestures: `Cook it on this computer`, `Choose who cooks it`, `Add
 a station`, `Stop cooking here` (this computer's list, `app/src/serve-here.ts`), and `Details` (the clone and worktrees
 folders, the Claude connection). `Move to another station` is offered but refused: the runtime no longer carries a move
 (#4712). A gauge shows the account's GitHub quota (`app/src/quota-github.ts`). Stations are read from their gists under your
-GitHub account every 30 seconds (`app/src/stations/`).
+GitHub account every 30 seconds (`app/src/stations/`). What this computer cooks comes **only** from
+`<station dir>/kitchen/projects` (`app/src/workstation/kitchen-here.ts`, also read by the menu bar): no module of `app/src` reads
+the old `<station dir>/projets` file, which the app neither changes nor deletes (`app/test/kitchen-here.test.ts`). `this computer`
+is never the recommended choice for a project set to cook on a server; choosing it anyway first says that the server may still
+cook the project and that it must be removed there before, then asks for a confirmation. Home, the rail, Stations, the menu bar
+and the phone say the same thing (`app/test/station-truth.test.ts`).
 
 ### Agents
 

@@ -81,7 +81,7 @@ import { setRepositoryHeld } from "./installation-project/repository-held.js";
 import { mountTheCardProject } from "./card-project/mount-card-project.js";
 import { levelOf, LEVELS_SAID } from "./levels.js";
 import { lineOfAlert } from "./stations-of-cooking.js";
-import { displacementTracking, isOneComputer, topOf, servingOf, ONE_MINUTE_MS } from "./stations-tab/state.js";
+import { displacementTracking, isOneComputer, topOf, servingOf, sentenceOfTop, MAY_STILL_COOK, ONE_MINUTE_MS } from "./stations-tab/state.js";
 import { choiceOfDisplacement } from "./stations-tab/choice.js";
 import { keyOf, OR_DISPLACE, setTheTabOfStations, WHO_COOKED as WHO_COOKED_TAB, WHO_OF_OTHER } from "./stations-tab/stations-tab.js";
 import { BY_DEFAULT as ENGINE_BY_DEFAULT } from "./engine/engines.js";
@@ -93,7 +93,6 @@ import { setTheRequestOfStation, holdTheRequestsOfStation, addTheStation } from 
 import { repositoryPastesBy, NOT_ONE_REPOSITORY } from "./addition-project/step-project.js";
 import { buttonOfAddition, stateOfTheLine, linesOfProjects, nowOfTheLine } from "./home/projects/projects.js";
 import { tellTheRead, setTheRead } from "./rail-read-stale.js";
-import { NO_STATION } from "./cooks/without-station.js";
 import { setThePause } from "./cooks/github-pause.js";
 import { waitExhausted, RAIL_NOT_READ } from "./wait-of-rail.js";
 import { AGENTS, MENU, KNOW_HOW, STATIONS } from "./project/menu/menu.js";
@@ -160,10 +159,15 @@ const brigade = window.brigade;
 const gesture = (_project, command) => `the station's “${command.split(" ").filter((m, i, all) => !all.slice(0, i + 1).some((t) => /^[-<]/.test(t))).join(" ")}” step`;
 // Ce qui se lit d'un projet : une station le sert (`servi`) — ou cet ordinateur, quand c'est sa station
 // qui fait tourner sa cuisine (`ici`, workstation/kitchen-here.ts).
-// Tant que la station de cet ordinateur ne tourne pas (`sansStation`), rien n'en est lu : la page
-// ne dit que cela, en une ligne (attendre).
+// Un rail lu sur GitHub se montre toujours : la station de cet ordinateur arrêtée (`sansStation`) ne s'écrit qu'au-dessus.
 /** @param {Project} project */
-const itselfLit = (project) => (project.servi === true || project.ici === true) && project.sansStation !== true;
+const itselfLit = (project) => project.servi === true || project.ici === true;
+// Le serveur où le projet est réglé pour cuire — pas cet ordinateur —, tel que ses stations le disent ; sinon rien.
+/** @param {Project} project */
+function serverOf(project) {
+  const or = orCooked(project, kitchenOf(project).stations);
+  return or !== undefined && !or.ici && or.nom !== "" ? or : undefined;
+}
 /** @param {string} name */
 const projectOf = (name) => configuration.projets.find((project) => project.nom === name);
 
@@ -493,7 +497,7 @@ function readTheFacts(reread = true) {
 // Le haut du rail du projet affiché bat tant que sa lecture est en cours : rien d'autre n'est reposé.
 /** @param {Project} project */
 function markRead(project) {
-  if (inRead.has(project.nom) && itselfLit(project) && project.sansStation !== true) rail.dataset.lecture = "";
+  if (inRead.has(project.nom) && itselfLit(project)) rail.dataset.lecture = "";
   else delete rail.dataset.lecture;
 }
 /** @type {Map<string, import("./page-project/repository-not-prepare.js").State>} */
@@ -1677,6 +1681,13 @@ function labelOfStation(project) {
   if (howMany("taken") > 0) return { dit: "cooking", survol: `${howMany("taken")} ticket${howMany("taken") === 1 ? "" : "s"} taken, read on GitHub` };
   return undefined;
 }
+// Ce que dit la page d'un projet dont aucun rail n'est lu : la même phrase que l'onglet Stations — « No station cooks this
+// project » seulement quand les stations sont lues et n'en nomment aucune.
+/** @param {Project} project */
+function sayOfNoRail(project) {
+  if (stationsViews === undefined || projectsSeen === undefined) return "the rail is not read: which station cooks this project has not been read yet";
+  return sentenceOfTop(topOfProject(project, Date.now()).haut);
+}
 // L'étiquette que l'onglet porte, par projet : une lecture qui la change repose les onglets.
 /** @type {Map<string, string | undefined>} */
 const labelsOfStation = new Map();
@@ -1775,14 +1786,25 @@ function topOfProject(project, now) {
   const seenOfProject = projectsSeen?.projets.find(({ nom: name }) => name === project.nom);
   const { base, lues: readEntries, locale, tenu: held } = readOfServing(project, now);
   const stations = base.stations;
-  const without = servingOf(base);
+  const server = serverOf(project);
+  const without = servingOf({ ...base, ...(server === undefined ? {} : { declarees: [{ nom: server.nom, distante: true }] }) });
   const displacement = displacementTracking({ publie: seenOfProject?.demenagement, demande: displacementsRequests.get(project.nom), servantes: without, stations });
   if (displacement === null) displacementsRequests.delete(project.nom);
-  const servingOnes = displacement === null ? without : servingOf({ ...base, vers: displacement.vers });
+  const servingOnes = displacement === null ? without : servingOf({ ...base, ...(server === undefined ? {} : { declarees: [{ nom: server.nom, distante: true }] }), vers: displacement.vers });
   // Les tickets `fire` qui attendent : le compteur « rail » de son tableau, lu ; sinon, la ligne n'en dit rien.
   const fire = held !== undefined && "tableau" in held ? held.tableau.compteurs.find(({ libelle: wording }) => wording === "rail")?.nombre : undefined;
   const top = topOf({ servantes: servingOnes, deplacement: displacement, maintenant: now, ...(fire === undefined ? {} : { fire }) });
   return { vuDuProjet: seenOfProject, lues: readEntries, locale, tenu: held, stations, servantes: servingOnes, deplacement: displacement, haut: top };
+}
+
+// Cet ordinateur choisi pour un projet réglé pour cuire sur un serveur : d'abord le dire, puis demander confirmation.
+/** @type {{ projet: string, serveur: string, partir: () => void } | undefined} */
+let warnedHere;
+/** @param {Project} project @param {{ nom: string } | undefined} server @param {() => void} go */
+function guardHere(project, server, go) {
+  if (server === undefined) return go();
+  warnedHere = { projet: project.nom, serveur: server.nom, partir: go };
+  restTheTabStations();
 }
 
 /** @param {Project} project */
@@ -1794,6 +1816,7 @@ function tabOfStations(project) {
 
   // Le déménagement de sa cuisine : offert, vers quelles stations, ou pourquoi pas (`deplacementDe`, plus bas).
   const or = orCooked(project, kitchenOf(project).stations);
+  const server = serverOf(project);
   const inProgress = seenOfProject?.demenagement ?? null;
   const movable = displacementOf(project, or, inProgress, stationsViews !== undefined && projectsSeen !== undefined);
   const moveChoice = choiceOfDisplacement(movable.destinations, { locale, ordinateur: isOneComputer });
@@ -1813,7 +1836,7 @@ function tabOfStations(project) {
   if (!reading && move?.projet === project.nom && or !== undefined) {
     choice = { titre: OR_DISPLACE(project.nom, or.ici && or.nom === "" ? WORKSTATION.nom : or.nom), choix: moveChoice, deplacement: true, ...(move.vers === undefined ? {} : { enCours: move.vers }) };
   } else if (!reading && addition !== undefined && stateOfTheAddition.ouvert) {
-    const offered = choiceOfStation({ ici: addition.donnees.iciOffert, hote: itsOwnHere?.nom ?? "" });
+    const offered = choiceOfStation({ ici: addition.donnees.iciOffert, hote: itsOwnHere?.nom ?? "", serveur: server?.nom });
     choice = { titre: servingOnes.length > 0 ? WHO_OF_OTHER(project.nom) : WHO_COOKED_TAB(project.nom), choix: offered, deplacement: false, ...(stateOfTheAddition.enCours === undefined ? {} : { enCours: stateOfTheAddition.enCours }), ...(stateOfTheAddition.refus === undefined ? {} : { refus: stateOfTheAddition.refus }) };
   }
 
@@ -1844,6 +1867,8 @@ function tabOfStations(project) {
       ramener: broughtBack,
       versIci: toHere,
       cuireIci: cookHere,
+      ...(server === undefined ? {} : { serveur: server.nom }),
+      ...(warnedHere?.projet === project.nom ? { avertir: MAY_STILL_COOK(warnedHere.serveur, project.nom) } : {}),
       servantes: servingOnes,
       enCuisson: false,
       ...(choice === undefined ? {} : { choix: choice }),
@@ -1862,17 +1887,32 @@ function tabOfStations(project) {
       deplacer: () => openTheChoiceOfMachine(),
       versIci: () => {
         if (toHereByDisplacement && locale !== null && or !== undefined) {
-          move = { projet: project.nom, part: false };
-          return void relocate(project, locale, { nomme: itsOwnHere?.nom ?? WORKSTATION.nom, depuis: or.nom, garder: false });
+          return guardHere(project, server, () => {
+            move = { projet: project.nom, part: false };
+            void relocate(project, locale, { nomme: itsOwnHere?.nom ?? WORKSTATION.nom, depuis: or.nom, garder: false });
+          });
         }
         if (addition === undefined) return;
-        addition.gestes.ouvrir();
-        addition.gestes.servirIci();
+        guardHere(project, server, () => {
+          addition.gestes.ouvrir();
+          addition.gestes.servirIci();
+        });
       },
       cuireIci: () => {
         if (addition === undefined) return;
-        addition.gestes.ouvrir();
-        addition.gestes.servirIci();
+        guardHere(project, server, () => {
+          addition.gestes.ouvrir();
+          addition.gestes.servirIci();
+        });
+      },
+      confirmerIci: () => {
+        const go = warnedHere?.partir;
+        warnedHere = undefined;
+        go?.();
+      },
+      renoncerIci: () => {
+        warnedHere = undefined;
+        restTheTabStations();
       },
       choisir: (oneOf) => {
         if (move?.projet === project.nom && or !== undefined) {
@@ -1880,7 +1920,7 @@ function tabOfStations(project) {
           return void relocate(project, oneOf.cle, { nomme: station?.nom ?? oneOf.nom, depuis: or.ici && or.nom === "" ? WORKSTATION.nom : or.nom, garder: oneOf.cle === or.id });
         }
         if (addition === undefined) return;
-        if (oneOf.cle === HERE) return addition.gestes.servirIci();
+        if (oneOf.cle === HERE) return guardHere(project, server, () => addition.gestes.servirIci());
       },
       annuler: () => {
         if (move?.projet === project.nom) {
@@ -2072,8 +2112,9 @@ function setTheRail(project) {
   // tête avec ses cartes et leurs gestes (ticket 2076). Hors ligne, le signe seul, comme pour tout rail (ticket 1818).
   const ofBoard = (held !== undefined && "tableau" in held) || outsideLine !== undefined;
   // Le quota de GitHub retient la lecture, sans rail gardé : ce n'est pas qu'aucune station ne sert le projet.
-  if (!ofBoard && held !== undefined && "pause" in held && held.pause !== undefined && project.sansStation !== true) return rail.replaceChildren(setThePause(document, held.pause));
-  if (!itselfLit(project) && project.sansStation !== true && !ofBoard) return rail.replaceChildren(block("h3", NO_STATION));
+  if (!ofBoard && held !== undefined && "pause" in held && held.pause !== undefined) return rail.replaceChildren(setThePause(document, held.pause));
+  const stopped = project.sansStation === true ? [block("p", STATION_STOPPED)] : [];
+  if (!ofBoard && !itselfLit(project)) return rail.replaceChildren(block("h3", sayOfNoRail(project)));
   // Sur Rail, en tête, la ligne qui dit ce qui y demande un geste (ticket 1185).
   // Le bon posé pour chaque carte, celles des stations comprises (ticket 1270) : celui de la fiche ouverte y reprend
   // le clavier.
@@ -2081,10 +2122,7 @@ function setTheRail(project) {
   const setEntries = new Map();
   setCooking(project);
   /** @param {(HTMLElement | string)[]} poses */
-  const set = (...poses) => rail.replaceChildren(...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [block("p", project.cuisineAncienne)]), ...poses);
-  // Cuisine d'un projet servi ici, station arrêtée : rien n'est lu, la page dit pourquoi en une ligne — sur l'un et
-  // l'autre onglet.
-  if (project.sansStation === true) return rail.replaceChildren(block("h3", STATION_STOPPED));
+  const set = (...poses) => rail.replaceChildren(...stopped, ...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [block("p", project.cuisineAncienne)]), ...poses);
   // Hors ligne sans rien de lu avant : le signe seul, sans erreur ni rail vide (ticket 1818).
   if (outsideLine !== undefined && (held === undefined || !("tableau" in held))) return set(signOutsideLine(outsideLine));
   // Ce que dit le rail qui n'est pas lu : la carte du projet le dit déjà, sur Cooks.
@@ -2661,12 +2699,13 @@ function setHome() {
       /** @type {import("../home.ts").LineOfProject} */
       const expected = { nom: project.nom, ton: "gris", dit: "first read in progress…", survol: "" };
       const line = lines.get(project.nom) ?? expected;
-      const stations = (stationsViews?.stations ?? []).filter(({ projets: projects }) => projects.includes(project.nom)).map(({ nom: name }) => name);
+      const server = serverOf(project)?.nom;
+      const stations = [...(stationsViews?.stations ?? []).filter(({ projets: projects }) => projects.includes(project.nom)).map(({ nom: name }) => name), ...(server === undefined ? [] : [server])].filter((name, rank, all) => all.indexOf(name) === rank);
       // Ce qui attend le chef : le compte de « TODO (N) » quand son rail est lu, sinon celui du process principal.
       const todo = accountOfTodo(project.nom);
       todosOfTheHome.set(project.nom, todo);
       const awaiting = todo ?? line.attend;
-      return { nom: project.nom, etat: stateOfTheLine(line), stations, maintenant: nowOfTheLine(line), ...(awaiting === undefined ? {} : { attend: awaiting }), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
+      return { nom: project.nom, etat: stateOfTheLine(line), stations, ...(stationsViews === undefined ? { pasLues: true } : {}), maintenant: nowOfTheLine(line), ...(awaiting === undefined ? {} : { attend: awaiting }), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
     }),
     actionsOfBlock,
   );
@@ -3015,13 +3054,7 @@ function draw() {
 // jusqu'à la première lecture, il n'y a rien à lire.
 /** @param {Project} project @param {HTMLElement} head @param {HTMLElement} body */
 function wait(project, head, body) {
-  if (project.sansStation === true) {
-    // Station arrêtée : rien n'est lu. La ligne est celle du rail (poserRail), qui cède la place au
-    // rail, à la file et aux cartes dès que la station tourne (la configuration est reposée).
-    head.dataset.etat = "sans-station";
-    head.textContent = "";
-    body.replaceChildren();
-  } else if (!itselfLit(project)) {
+  if (!itselfLit(project)) {
     head.dataset.etat = "sans-station";
     head.textContent = "no read";
     body.replaceChildren(
