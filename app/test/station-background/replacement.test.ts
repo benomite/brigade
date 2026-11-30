@@ -275,6 +275,8 @@ test("a process that holds the station but is not its host is never stopped, nor
   await c.launchd.executer("launchctl", ["bootstrap", "gui/501", plist]);
   const heldBy = c.launchd.agents.get(LABEL)?.pid ?? assert.fail("not loaded");
   writeFileSync(join(c.root, "app.pid"), `${heldBy}\n`);
+  // Sous charge, la ligne de commande d'un process qui vient de naître n'est pas encore lisible : on l'attend.
+  await jusqua(() => lookAtTheProcess(heldBy) !== undefined, 10_000);
   c.launchd.calls.length = 0;
   const lines: string[] = [];
   await replaceTheOldHost({ system: c.system(app), version: "1.4.0", dire: (l) => lines.push(l) });
@@ -574,6 +576,7 @@ test("on Linux, a process that holds the station but is not its host is never st
   const stranger = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", c.root], { stdio: "ignore" });
   t.after(() => stranger.kill("SIGKILL"));
   writeFileSync(join(c.root, "app.pid"), `${stranger.pid}\n`);
+  await jusqua(() => lookAtTheProcess(stranger.pid ?? 0) !== undefined, 10_000);
   const lines: string[] = [];
   let launched = 0;
   await replaceTheOldHost({ system: c.machine2(app), version: "1.5.0", dire: (l) => lines.push(l), lancer: () => void launched++ });
