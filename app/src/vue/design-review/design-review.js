@@ -92,7 +92,7 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   const why = el("p", "revue-pourquoi");
   const tabs = el("div", "revue-onglets");
   const tabKeys = MODES.filter(([id]) => !phone || id !== "side").map(([id, text]) => {
-    const tab = key(text, () => ((mode = String(id)), draw()));
+    const tab = key(String(text), () => ((mode = String(id)), draw()));
     tab.dataset.mode = String(id);
     return tab;
   });
@@ -158,6 +158,7 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
     rows = seen.screens.map((screen, index) => {
       const row = el("button", "revue-ecran");
       row.type = "button";
+      if (phone) row.dataset.taille = "grand";
       row.append(el("span", undefined, screen.name), el("span", "revue-badge", BADGES[kindOf(screen)]));
       row.addEventListener("click", () => go(index));
       for (const role of /** @type {const} */ (["before", "after"])) {

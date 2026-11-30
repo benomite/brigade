@@ -73,6 +73,9 @@
   border: 1px solid var(--line-list);
   border-radius: var(--rayon-bouton);
 }
+.revue-ecran[data-taille="grand"] {
+  min-height: 44px;
+}
 .revue-ecran[aria-current="true"] {
   background: var(--surface-selected);
   border-color: var(--accent);
@@ -181,7 +184,7 @@
 }
 .revue-demande-plein .revue-champ {
   flex: 1;
-  font-size: 16px;
+  font-size: var(--taille-intertitre);
 }
 .revue-du-design[data-telephone="true"] {
   padding: var(--pas-3);
@@ -197,11 +200,5 @@
   justify-content: space-between;
 }
 .revue-du-design[data-telephone="true"] p {
-  font-size: 15px;
-}
-@media (max-width: 700px) {
-  .revue-corps {
-    display: flex;
-    flex-direction: column;
-  }
+  font-size: var(--taille-intertitre);
 }

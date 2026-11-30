@@ -59,10 +59,10 @@ export function actionsOfTodo(card, actions) {
   const { todo } = card;
   if (todo === undefined) return [];
   if (!["repos", "refus"].includes(seenOfTheCard(todo, actions.etat(card.ticket, todo)).vu)) return [];
-  // Une carte qui ne se répond qu'en mots (`parked:chef`) : son bouton ouvre sa carte, où le chef écrit sa réponse.
-  if (todo.choix.length === 0 && todo.repondre !== undefined) return [{ texte: todo.repondre, recommande: true, sorte: "repondre", ouvre: true }];
   // A design review has no choice: its button opens the full-screen view.
   if (todo.design === "review") return [{ texte: APPROVE_SCREENS, recommande: true, sorte: "repondre", ouvre: true }];
+  // Une carte qui ne se répond qu'en mots (`parked:chef`) : son bouton ouvre sa carte, où le chef écrit sa réponse.
+  if (todo.choix.length === 0 && todo.repondre !== undefined) return [{ texte: todo.repondre, recommande: true, sorte: "repondre", ouvre: true }];
   const recommended = recommendationOf(todo)?.rang;
   return todo.choix.map(({ texte: text }, rank) => ({ texte: text, recommande: rank + 1 === recommended, sorte: "repondre", reponse: { question: todo.question, choix: rank + 1 } }));
 }
