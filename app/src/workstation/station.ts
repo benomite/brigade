@@ -27,11 +27,9 @@ import type { Pairing } from "../stations/stations.ts";
 
 // Ce que la station écrit quand elle attend d'être appairée — sa ligne, sur un serveur comme ici.
 const CODE_SHOWS = /tape ce code dans l'app : ([0-9A-Z]{4}-[0-9A-Z]{4})/;
-// Le code de sortie d'une station qui refuse de démarrer.
 const REFUSAL = 2;
 // Le code de sortie de la cuisine qui a perdu son dossier ou son binaire (runtime/src/restart-check.ts, #4882).
 const RESTART = 75;
-// Le plus long délai entre deux essais d'une station qui refuse de démarrer.
 const REFUSAL_MAX_MS = 300_000;
 // Pendant la première minute d'échecs, le délai ne grandit pas : une mise à jour à chaud démarre dans la minute.
 const REFUSAL_FLAT_MS = 60_000;
@@ -42,23 +40,17 @@ const ENVELOPE = join(import.meta.dirname, "envelope.ts");
 export type StateStationLocale = "demarree" | "relancee" | "tenue-ailleurs" | "refusee" | "arretee";
 
 export type OptionsStationLocale = {
-  // Le `node` qui la joue, et son point d'entrée.
   node: string;
   principal: string;
-  // Son répertoire : `BRIGADE_STATION_DIR`.
   racine: string;
-  // L'environnement de l'app, que la station hérite — et chacun de ses projets.
   env: Record<string, string | undefined>;
   dire: (line: string) => void;
-  // Le geste du chef qui tape un code sur la home.
   appairer: (code: string) => Promise<Pairing>;
-  // Le pid de l'app qui la tient.
   pid?: number;
   relanceMs?: number;
   // Combien de temps les essais d'une station refusée restent à `relanceMs`, avant que leur délai ne double (60 s).
   platMs?: number;
   reessaiMs?: number;
-  // Le temps laissé à la station pour s'arrêter, avant qu'elle soit tuée.
   gardeMs?: number;
   // Joué avant chaque lancement du process de la station : ce qu'elle doit sentir de sa configuration
   // (station-projects-put-back.ts). Il ne lève pas ; la station part quand il a fini.
@@ -119,7 +111,6 @@ export function takeTheStation(root: string, pid: number): number | undefined {
     const readOne = Number.parseInt(readFileSync(heldOne, "utf8"), 10);
     if (readOne === pid) return undefined;
     if (brandAlive(heldOne, readOne)) return readOne;
-    // Un process parti sans rendre la station : sa marque ne tient plus rien.
     rmSync(heldOne, { force: true });
   }
   return undefined;
@@ -143,7 +134,6 @@ export function renderTheStation(root: string, pid: number): void {
   try {
     if (Number.parseInt(readFileSync(heldOne, "utf8"), 10) === pid) rmSync(heldOne, { force: true });
   } catch {
-    // Déjà rendue.
   }
 }
 
@@ -168,7 +158,6 @@ export function holdStationLocale(options: OptionsStationLocale): StationLocale 
   let holding: number | undefined;
   // Le pid d'une station qu'une app fermée pour sa mise à jour a laissée en route, et que celle-ci a reprise.
   let resumption: number | undefined;
-  // Le code que la station affiche, tant qu'il n'est pas appairé.
   let code: string | null = null;
   let last = "";
   let launched = 0;
@@ -199,7 +188,6 @@ export function holdStationLocale(options: OptionsStationLocale): StationLocale 
 
   const runs = () => child !== undefined || resumption !== undefined || state === "tenue-ailleurs";
   let said = false;
-  // Dit le changement de `tourne()`, une seule fois par changement.
   const report = () => {
     const now = runs();
     if (now === said) return;

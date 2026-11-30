@@ -176,14 +176,12 @@ const readOneChoice = (readOne: unknown): Choice[] => {
   if (status === "chosen" && sentence(selected)) return [{ id, need, message, cause, options: issues, status, selected, selectedAt: date(selectedAt) ?? "" }];
   return [];
 };
-// Les sélections que l'app a écrites, relues telles quelles : une clé et une issue, en texte.
 const readSelections = (readOne: unknown): Selections => (readOne === null || typeof readOne !== "object" || Array.isArray(readOne) ? {} : Object.fromEntries(Object.entries(readOne as Record<string, unknown>).filter((entry): entry is [string, string] => sentence(entry[0]) && sentence(entry[1]))));
 const calibrated = (readOne: unknown): Calibrated => {
   const { modele: model, effort } = (readOne ?? {}) as Record<string, unknown>;
   return { modele: text(model) ? model : "", effort: text(effort) ? effort : "" };
 };
 
-// Le fichier que l'app écrit dans le gist d'une station.
 export function documentOfRequest(projects: readonly ProjectRequest[]): string {
   return `${JSON.stringify({ brigade: "projets", format: FORMAT, projets: projects }, null, 2)}\n`;
 }
@@ -242,7 +240,6 @@ const readJoin = (readOne: unknown): Join | null => {
   return null;
 };
 
-// Le délai publié d'un projet : l'instant d'ajout, et, servi, l'instant et la durée figée. Illisible : rien.
 function readDelay(readOne: unknown): Delay | null {
   const { ajouteLe: addsThe, serviLe: servedAt, duree: duration } = (readOne ?? {}) as Record<string, unknown>;
   const adds = date(addsThe);
@@ -267,7 +264,6 @@ function readTime(readOne: unknown): TimePublished | null {
   };
 }
 
-// Ce que la station a écrit de ses projets demandés. Absent ou illisible : rien encore.
 export function readTracking(raw: string | undefined): TrackingOfProject[] {
   if (raw === undefined) return [];
   try {
@@ -375,7 +371,6 @@ export function readOnboarding(raw: string | undefined): Record<string, Onboardi
   }
 }
 
-// Ce qu'une station dit d'un déménagement, ou null.
 export function readToggle(readEntry: unknown): Toggle | null {
   const { de: of, vers: to, demandeLe: requestThe, etape: step } = (readEntry ?? {}) as Record<string, unknown>;
   return nameOfStation(of) && nameOfStation(to) && date(requestThe) !== null && text(step) && STEPS.includes(step) ? { de: of, vers: to, demandeLe: requestThe as string, etape: step as StepOfToggle } : null;
