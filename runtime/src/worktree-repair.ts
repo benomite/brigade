@@ -45,6 +45,19 @@ export async function lostWork(git: Git, clone: string, wt: string, branch: stri
   return !(await ownCheckout(git, wt)) && (await unpublished(git, clone, branch, target)) !== "";
 }
 
+// A review sees exactly the published delivery, but a local commit not yet published is never dropped by the reset (#5053):
+// it is published when it follows the published branch; when both branches moved, nothing is touched and both commits are returned.
+export async function resetToPublished(git: Git, wt: string, branch: string): Promise<{ local: string; remote: string } | null> {
+  const remote = `origin/${branch}`;
+  const extra = (await git(wt, ["rev-list", "--count", `${remote}..HEAD`])).trim();
+  if (extra !== "0") {
+    if (!(await isAncestor(git, wt, remote, "HEAD"))) return { local: (await git(wt, ["rev-parse", "HEAD"])).trim(), remote: (await git(wt, ["rev-parse", remote])).trim() };
+    await git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
+  }
+  await git(wt, ["reset", "--hard", "--quiet", remote]);
+  return null;
+}
+
 export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: Context) {
   mkdirSync(dir, { recursive: true });
   const file = (issue: number) => join(dir, `${issue}.json`);
@@ -85,6 +98,15 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
   }
 
   return {
+    // The reset of a review: when it would drop a local commit because the published branch moved too, the ticket parks.
+    resetForReview: async (number: number, wt: string, branch: string): Promise<Repaired> => {
+      const moved = await resetToPublished(git, wt, branch);
+      if (moved === null) return "ok";
+      await act.labels(number, [LABELS.parked], [LABELS.taken, LABELS.inPass]);
+      await act.comment(number, `Parked for the supervisor: the local branch \`${branch}\` (commit ${moved.local}) holds work that is not published, and the published one (commit ${moved.remote}) has moved too. Nothing was overwritten: both commits are kept. Choose which one the ticket continues from.`);
+      log(`#${number} parked for the supervisor: ${branch} moved both locally (${moved.local}) and on the remote (${moved.remote})`);
+      return "handled";
+    },
     // Checks that git reads `wt` and repairs it when not. `finished` is given at the end of a cook (its issue, base and
     // report); without it a cook is launched next.
     ensure: async (number: number, wt: string, branch: string, target: string, finished?: { issue: Issue; base: string; report: string }): Promise<Repaired> => {
