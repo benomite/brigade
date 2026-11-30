@@ -119,6 +119,13 @@ read, is said in the kitchen's log, and the cook works as on a first delivery. A
 (under 40 characters) still leaves the description as it is, and the ticket says so. The rules live in
 `runtime/src/previous-report.ts`.
 
+Every criterion has its test, but the cook breaks the code on purpose, and says so in its short report, only for code that
+decides a merge, an approval or security, or that could lose work or data; elsewhere, only when its ticket asks (#5040). A
+proof missing from the report is never enough for the pass to refuse: it first checks the criterion from the code, the tests
+and the green CI, and refuses a real fault, a test that proves nothing, or an important criterion nobody can check, and that
+serious code's missing proof when it cannot check it itself. The rules live in `agents/kitchen/cook.md` and
+`agents/kitchen/pass.md`.
+
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
 with no check is neither reviewed nor merged and its ticket stays `in-pass`. The kitchen opens one `parked:chef` issue in
 that project saying how to add one (a workflow on `pull_request` that plays the tests, `permissions: contents: read`, no
