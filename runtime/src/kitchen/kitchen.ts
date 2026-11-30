@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
 import { applyAgentActions, parseAgentActions, parseVerdict, prompts, type Prompts } from "./agents.ts";
+import { keepEpicBranchesGreen } from "../epic-ci.ts";
 import { baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, openFinishedEpics, userChangesInBody } from "../epics.ts";
 import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts";
@@ -73,10 +74,7 @@ export function openKitchen(options: KitchenOptions) {
     const waits = (existsSync(waitsFile) ? JSON.parse(readFileSync(waitsFile, "utf8")) : {}) as Record<number, { since: number; said: string }>;
     const keep = (entry?: { since: number; said: string }) => writeFileSync(waitsFile, JSON.stringify({ ...waits, [issue.number]: entry }));
     const target = baseFor(issue), theirs = await failingOn(target), ours = (await failingOn(pr.number)) ?? [], wait = waits[issue.number];
-    if (theirs === null) {
-      const since = wait?.since || now(), late = now() - since >= BASE_WAIT_MS;
-      return keep(late ? undefined : { said: "", ...wait, since }), late ? [] : null;
-    }
+    if (theirs === null) return (late => (keep(late ? undefined : { said: "", ...wait, since: wait?.since || now() }), late ? [] : null))(now() - (wait?.since || now()) >= BASE_WAIT_MS);
     if (theirs.length === 0 && wait?.said) {
       // The base is green: the ticket takes it in and its CI runs again, no try counted. A conflict is left to its own turn.
       const branch = issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), wt = await prepare(issue.number, target, true, branch);
@@ -291,6 +289,7 @@ export function openKitchen(options: KitchenOptions) {
     await warnNoCi(state);
     logWaiting(state.issues);
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
+    await keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log });
     await openFinishedEpics(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, log });
     const { running } = listRuns(runs);
     const actions = decide(state.issues, state.prs, {

@@ -119,6 +119,16 @@ base job whose log names no test), the kitchen guesses nothing: it waits at most
 before. The waits are kept in `base-waits.json` in the project's state, so a restart does not reset the 15 minutes or repeat
 the comment (#4924).
 
+A red `epic/<n>` branch (#4923; `runtime/src/epic-ci.ts`): the kitchen reads the latest run of each workflow on the
+branch's head commit (`tests.yml` also plays on a `push` to `epic/**`, so the branch has a full result). Once every run
+is over and one is red, while `main` is green, the epic gets one child, `Epic #<n>: repair the red branch epic/<n>`, at
+`prio:0`, naming the failing jobs and their failing tests; it is cooked on `epic/<n>`. The open child is the only memory:
+no second one opens while it is open, restart or not. A red `main` keeps its own repair, and the epic waits for it.
+**Chosen: `main` is merged into the red branch when `main` turns green**, rather than a second repair ticket for the same
+failure: the fix already exists, so a cook would only redo it and conflict with it. The merge is pushed with no ticket; the
+new head is judged on its own result, and a ticket opens only if it is still red (or if the merge conflicts: the ticket
+then says to merge `main` too).
+
 An `in-pass` epic with no open child and a finished CI gets a pass on its PR, which judges the whole diff against the epic's
 "Done when" and writes `## What changes for the user`; the kitchen puts that section in the PR's body (a later pass
 replaces it). Approved, the PR is merged and `Closes #<n>` closes the epic, unless it touches a risk zone, or the

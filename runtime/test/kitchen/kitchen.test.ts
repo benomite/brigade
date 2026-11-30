@@ -20,7 +20,7 @@ function fakeGh() {
   // `origin`: the bare repository a merge's head is checked against, as GitHub does with `--match-head-commit`.
   // `failCreates`: the next `gh pr create` calls that fail; `createdThenFails`: the next ones that open the PR, then fail.
   // `base`: the check-runs of the base's head (none: its result is missing), each with its job's log.
-  const options = { base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0 };
+  const options = { base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, results: new Map<string, { sha: string; conclusion: string }>() };
   // A kitchen stopped in the middle of a turn: the first call `stopAt` names never returns.
   let stopAt: ((args: string[]) => boolean) | null = null;
   let stop = () => {};
@@ -43,6 +43,14 @@ function fakeGh() {
       return JSON.stringify({ check_runs: [{ name: "tests", conclusion: pr.checks.toLowerCase(), html_url: `https://github.com/o/r/actions/runs/7/job/${pr.number}` }] });
     }
     if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 900) return options.base[Number(args[3]) - 900]?.log ?? "";
+    // The runs of a branch's head commit (#4923): the result set for that very commit, none for any other.
+    if (args[0] === "api" && args[1]?.includes("/actions/runs?branch=") && args[1].includes("head_sha=")) {
+      const [, branch = "", sha = ""] = /branch=([^&]+)&head_sha=(\w+)/.exec(args[1]) ?? [];
+      const one = options.results.get(branch);
+      return JSON.stringify({ workflow_runs: one?.sha === sha ? [{ id: 7, workflow_id: 1, name: "tests", status: "completed", conclusion: one.conclusion }] : [] });
+    }
+    if (args[0] === "api" && args[1] === "repos/o/r/actions/runs/7/jobs?per_page=100") return JSON.stringify({ jobs: [{ id: 99, name: "tests runtime (1/3)", conclusion: "failure" }, { id: 98, name: "gates", conclusion: "success" }] });
+    if (args[0] === "run" && args[3] === "99") return "tests runtime\tRun\tnot ok 1 - the epic's own test\ntests runtime\tRun\tok 2 - fine\n";
     if (args[0] === "run" && args[1] === "view") return (prs.find((p) => String(p.number) === args[3]) as FakePr).log ?? "";
     if (args[0] === "api" && args[1]?.startsWith("repos/o/r/actions/runs?branch=main")) return JSON.stringify({ workflow_runs: [{ workflow_id: 1, name: "tests", event: "workflow_dispatch", conclusion: "failure", updated_at: "2026-11-27T12:00:00Z" }] });
     if (args[0] === "api" && args[1]?.startsWith("repos/o/r/commits?sha=main")) return JSON.stringify([{ commit: { committer: { date: "2026-11-27T11:00:00Z" } } }]);
@@ -704,6 +712,102 @@ test("on an epic, a chef's answer that asks for a change opens exactly one child
   assert.ok(ticket.labels.includes("in-pass"), ticket.labels.join(","));
   assert.ok(!ticket.labels.includes("approved"));
   assert.equal(fake.prs[0]?.merged, false);
+});
+
+// An epic whose branch holds its own work and has one child open (so its PR is not opened): `result` plays the CI of a head commit (#4923).
+function redEpic() {
+  const { root, clone, agent, seed } = origin();
+  const fake = fakeGh();
+  fake.options.origin = join(root, "origin.git");
+  const epic = fake.add("Big thing", ["epic", "prio:2"]);
+  fake.add("Some work", ["fire"], `Epic: #${epic}`);
+  sh(seed, "checkout", "-q", "-b", `epic/${epic}`);
+  writeFileSync(join(seed, "feature.txt"), "epic work");
+  sh(seed, "add", "feature.txt");
+  sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "epic work");
+  sh(seed, "push", "-q", "origin", `HEAD:refs/heads/epic/${epic}`);
+  fake.options.epicBranches.push(epic);
+  const result = (branch: string, conclusion: string) => fake.options.results.set(branch, { sha: sh(join(root, "origin.git"), "rev-parse", `refs/heads/${branch}`).trim(), conclusion });
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 0, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const repairs = () => [...fake.issues.values()].filter((one) => one.title.includes("repair the red branch"));
+  return { fake, epic, seed, root, result, kitchen: restart(), restart, lines, repairs, main: () => sh(join(root, "origin.git"), "rev-parse", "refs/heads/main").trim() };
+}
+
+test("a red epic branch on a green main opens one repair ticket at prio:0, a child of the epic, naming the failing tests (#4923, 1)", async () => {
+  const { fake, epic, result, kitchen, repairs, lines } = redEpic();
+  result("main", "success");
+  result("epic/" + epic, "failure");
+  await kitchen.turn();
+  assert.equal(repairs().length, 1, lines.join("\n"));
+  const [ticket] = repairs() as [FakeIssue];
+  assert.equal(ticket.title, `Epic #${epic}: repair the red branch epic/${epic}`);
+  assert.deepEqual(ticket.labels, ["fire", "prio:0"]);
+  assert.match(ticket.body, new RegExp(`^Epic: #${epic}\\n`));
+  assert.match(ticket.body, /not ok 1 - the epic's own test/);
+  assert.ok(!ticket.body.includes("ok 2 - fine"));
+  assert.ok(fake.issues.get(epic)?.comments.some((one) => one.includes(`Child #${ticket.number} is opened`)));
+});
+
+test("a second red result opens no second ticket while the first is open; a new red one opens another once it is closed (#4923, 2)", async () => {
+  const { epic, result, kitchen, repairs, fake } = redEpic();
+  result("main", "success");
+  result("epic/" + epic, "failure");
+  await kitchen.turn();
+  await kitchen.turn();
+  await kitchen.turn();
+  assert.equal(repairs().length, 1);
+  (repairs()[0] as FakeIssue).closed = true;
+  await kitchen.turn();
+  assert.equal(repairs().length, 2, "the first one is closed: the branch is still red");
+  assert.equal(fake.issues.size, 4);
+});
+
+test("a restarted kitchen opens no second repair ticket (#4923, 2)", async () => {
+  const { epic, result, kitchen, restart, repairs } = redEpic();
+  result("main", "success");
+  result("epic/" + epic, "failure");
+  await kitchen.turn();
+  await restart().turn();
+  await restart().turn();
+  assert.equal(repairs().length, 1);
+});
+
+test("a green or unfinished epic branch opens nothing; a red one waits while main is red (#4923, 1, 3)", async () => {
+  const { epic, result, kitchen, repairs, fake } = redEpic();
+  await kitchen.turn();
+  result("epic/" + epic, "success");
+  result("main", "success");
+  await kitchen.turn();
+  result("epic/" + epic, "failure");
+  result("main", "failure");
+  await kitchen.turn();
+  assert.equal(repairs().length, 0);
+  assert.equal(fake.issues.size, 2, "main's own repair stays the supervisor's");
+});
+
+test("a fix merged on main reaches the red epic branch once main is green, and opens no repair ticket (#4923, 4)", async () => {
+  const { fake, epic, seed, root, result, kitchen, repairs, main, lines } = redEpic();
+  // The epic was cut from a red main; the fix lands on main afterwards.
+  result("main", "failure");
+  result("epic/" + epic, "failure");
+  await kitchen.turn();
+  assert.equal(repairs().length, 0);
+  sh(seed, "checkout", "-q", "main");
+  writeFileSync(join(seed, "fix.txt"), "the fix");
+  sh(seed, "add", "fix.txt");
+  sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "the fix");
+  sh(seed, "push", "-q", "origin", "HEAD:main");
+  result("main", "success");
+  await kitchen.turn();
+  const bare = join(root, "origin.git");
+  assert.equal(sh(bare, "merge-base", "--is-ancestor", main(), `refs/heads/epic/${epic}`), "", lines.join("\n"));
+  assert.equal(repairs().length, 0);
+  assert.ok(sh(bare, "ls-tree", "--name-only", `refs/heads/epic/${epic}`).includes("fix.txt"));
+  await kitchen.turn();
+  assert.equal(repairs().length, 0, "the new head has no result yet");
+  assert.equal(fake.issues.size, 2);
 });
 
 test("the kitchen stays under 1,000 lines", () => {
