@@ -9,11 +9,11 @@ import type { Git } from "./kitchen/kitchen.ts";
 
 export const repairTitle = (epic: number) => `Epic #${epic}: repair the red branch ${epicBranch(epic)}`;
 type Failure = { run: string; job: number; name: string };
-type Result = { state: "green" | "red" | "waiting"; failures: Failure[] };
+export type Result = { state: "green" | "red" | "waiting"; failures: Failure[] };
 type Run = { id: number; workflow_id: number; name: string; status: string; conclusion: string | null };
 
 // The result of the commit `sha` of a branch: its latest run of each workflow, all over; none yet, or one still running, is `waiting`.
-async function resultOf(gh: Gh, repo: string, branch: string, sha: string): Promise<Result> {
+export async function resultOf(gh: Gh, repo: string, branch: string, sha: string): Promise<Result> {
   const { workflow_runs } = JSON.parse(await gh(["api", `repos/${repo}/actions/runs?branch=${branch}&head_sha=${sha}&per_page=50`])) as { workflow_runs: Run[] };
   const latest = [...new Map([...workflow_runs].reverse().map((run) => [run.workflow_id, run])).values()];
   if (latest.length === 0 || latest.some((run) => run.status !== "completed")) return { state: "waiting", failures: [] };
