@@ -29,6 +29,8 @@ export type Bridge = {
   // (menu-bar.ts, ticket 3269). Rend la raison, si rien n'a été écrit. Écrit, il arrive par `surConfiguration`. Pas sur le téléphone.
   changerBarreDeMenus?(active: boolean): Promise<string | undefined>;
   iconeDeFond?(): Promise<string>;
+  // « Start it again » : un essai de plus pour la station de cet ordinateur, quand l'app a cessé de la relancer. Rend la raison, s'il rate.
+  relancerLaStation?(): Promise<string | undefined>;
   // Range un projet à la place `rang` de la barre, comptée depuis zéro parmi les projets : les autres
   // se décalent. Rend la raison, s'il ne l'a pas été. Rangé, le nouvel ordre arrive par `surConfiguration`.
   ranger(project: string, rank: number): Promise<string | undefined>;
