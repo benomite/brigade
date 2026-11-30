@@ -7,9 +7,10 @@ import { jusqua, repertoireTemporaire } from "../../../runtime/test/outils.ts";
 import { renderTheStation, takeTheStation, holdingOfTheStation } from "../../src/workstation/station.ts";
 import { holdTheStationOfBackground } from "../../src/station-background/attached.ts";
 import { quitTheStation } from "../../src/tray-background/system.ts";
+import { writeStateOfBackground } from "../../src/station-background/background.ts";
 import { forTheBar } from "../../src/bar.ts";
 
-function app(t: TestContext, works: { value: boolean }) {
+function app(t: TestContext, works: { value: boolean }, launchd?: { calls: number[]; refus?: string }) {
   const root = repertoireTemporaire(t);
   const launches: number[] = [];
   const lines: string[] = [];
@@ -17,7 +18,17 @@ function app(t: TestContext, works: { value: boolean }) {
   assert.equal(takeTheStation(root, process.pid), undefined);
   const station = holdTheStationOfBackground({
     racine: root,
-    inscrire: async () => ({ par: "aucune" }),
+    inscrire: async () => ({ par: launchd === undefined ? "aucune" : "launchd" }),
+    ...(launchd === undefined
+      ? {}
+      : {
+          relancerParLaunchd: async () => {
+            launchd.calls.push(Date.now());
+            if (launchd.refus !== undefined) return { refus: launchd.refus };
+            if (works.value) takeTheStation(root, process.pid);
+            return { par: "launchd" as const };
+          },
+        }),
     lancer: () => {
       launches.push(Date.now());
       if (works.value) takeTheStation(root, process.pid);
@@ -97,4 +108,39 @@ test("la barre porte la ligne de la cuisine arrêtée sur les projets qui cuisen
   assert.equal(a?.cuisineArretee, "this computer's kitchen is stopped — x");
   assert.equal(b?.cuisineArretee, undefined);
   assert.equal(forTheBar(configuration, () => true, () => true, () => false).projets[0]?.cuisineArretee, undefined);
+});
+
+test("sur un Mac, la relance passe par launchd et ne lance jamais l'hôte elle-même : automatique comme « Start it again »", async (t) => {
+  const calls: number[] = [];
+  const works = { value: true };
+  const { root, station, launches, stop } = app(t, works, { calls });
+  // launchd lance l'hôte à l'inscription : ici, l'hôte est tenu avant que l'app ne regarde.
+  takeTheStation(root, process.pid);
+  await station.pret;
+  await jusqua(() => station.tourne(), 2_000);
+  stop();
+  await jusqua(() => calls.length === 1 && station.tourne(), 3_000);
+  assert.equal(launches.length, 0, "l'hôte n'est pas lancé hors de launchd");
+  stop();
+  works.value = false;
+  await jusqua(() => station.arretee() !== undefined, 3_000);
+  assert.equal(launches.length, 0);
+  works.value = true;
+  assert.equal(await station.relancer(), undefined);
+  assert.equal(launches.length, 0, "« Start it again » passe aussi par launchd");
+  assert.ok(calls.length >= 4);
+});
+
+test("sur un Mac, l'app n'y touche pas pendant un redémarrage vers une release", async (t) => {
+  const calls: number[] = [];
+  const { root, station, launches, stop } = app(t, { value: true }, { calls });
+  takeTheStation(root, process.pid);
+  await station.pret;
+  await jusqua(() => station.tourne(), 2_000);
+  writeStateOfBackground(root, { pid: process.pid, etat: "demarree", redemarrage: "9.9.9", motif: null });
+  stop();
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert.equal(calls.length, 0);
+  assert.equal(launches.length, 0);
+  assert.equal(station.arretee(), undefined);
 });

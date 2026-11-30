@@ -5,7 +5,7 @@
 // cooks avec elle.
 import type { StateStationLocale } from "../workstation/station.ts";
 import { holdingOfTheStation } from "../workstation/station.ts";
-import { rmSync, existsSync } from "node:fs";
+import { rmSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Pairing } from "../stations/stations.ts";
 import type { Registration } from "./registration.ts";
@@ -17,6 +17,9 @@ type OptionsStationOfBackground = {
   inscrire: () => Promise<Registration>;
   // Lance l'hôte, quand rien ne tourne et que l'ouverture de session ne l'a pas lancé.
   lancer: () => void | Promise<void>;
+  // Sur un Mac, où launchd tient la station : la relancer par lui (nouvelle inscription, `kickstart`), jamais en lançant l'hôte
+  // hors de launchd — il y tournerait sans que launchd le sache (la panne du 30 novembre).
+  relancerParLaunchd?: () => Promise<Registration>;
   appairer: (code: string) => Promise<Pairing>;
   dire: (line: string) => void;
   // La station tourne, ou ne tourne plus.
@@ -62,13 +65,27 @@ export function holdTheStationOfBackground(options: OptionsStationOfBackground):
   let failures = 0;
   let trying = false;
   let gaveUp: string | undefined;
+  let byLaunchd = false;
   const marker = join(root, STOPPED_BY_A_PERSON);
+  const launchAgain = async (): Promise<void> => {
+    if (!byLaunchd || options.relancerParLaunchd === undefined) return options.lancer();
+    const registered = await options.relancerParLaunchd();
+    if ("refus" in registered) throw new Error(registered.refus);
+  };
+  // Un redémarrage vers une release est en cours (l'hôte l'a écrit il y a moins d'une minute) : launchd relance l'hôte, l'app attend.
+  const restarting = (): boolean => {
+    try {
+      return readStateOfBackground(root)?.redemarrage != null && Date.now() - statSync(join(root, "fond.json")).mtimeMs < 60_000;
+    } catch {
+      return false;
+    }
+  };
 
   // Un essai : la station est lancée et attendue. Rend la raison s'il rate.
   const attempt = async (): Promise<string | undefined> => {
     trying = true;
     try {
-      const rendered = await joinOrLaunch({ racine: root, lancer: options.lancer, ...(options.attenteMs === undefined ? {} : { attenteMs: options.attenteMs }) });
+      const rendered = await joinOrLaunch({ racine: root, lancer: launchAgain, ...(options.attenteMs === undefined ? {} : { attenteMs: options.attenteMs }) });
       if ("refus" in rendered) return rendered.refus;
       tell(`brigade: this computer's station started again in the background (pid ${"lancee" in rendered ? rendered.lancee : rendered.rejointe})`);
       return undefined;
@@ -88,6 +105,7 @@ export function holdTheStationOfBackground(options: OptionsStationOfBackground):
   // Rien ne tourne et personne ne l'a arrêtée : au bout de `graceMs`, l'app la relance, trois fois au plus.
   const startAgain = () => {
     const now = Date.now();
+    if (restarting()) downSince = now;
     downSince ??= now;
     if (trying || gaveUp !== undefined || existsSync(marker) || now - downSince < (options.graceMs ?? 10_000) || now < nextAt) return;
     void attempt().then((why) => (why === undefined ? undefined : failed(why)), (error: unknown) => failed(error instanceof Error ? error.message : String(error)));
@@ -116,6 +134,7 @@ export function holdTheStationOfBackground(options: OptionsStationOfBackground):
     const registration = await options.inscrire().catch((error: unknown): Registration => ({ refus: error instanceof Error ? error.message : String(error) }));
     if ("refus" in registration) tell(`brigade: this computer's station is not started at login — ${registration.refus}`);
     const byTheSession = "par" in registration && registration.par === "launchd";
+    byLaunchd = byTheSession;
     const rendered = await joinOrLaunch({ racine: root, lancer: byTheSession ? () => {} : options.lancer, ...(options.attenteMs === undefined ? {} : { attenteMs: options.attenteMs }) });
     if ("rejointe" in rendered) tell(`brigade: this computer's station already runs in the background (pid ${rendered.rejointe}) — the app attaches to it`);
     else if ("lancee" in rendered) tell(`brigade: this computer's station started in the background (pid ${rendered.lancee}) — it keeps running when the app quits`);
