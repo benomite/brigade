@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { FICHIER_DU_JETON } from "./jeton-claude.ts";
 import { InvalidConfig } from "./invalid-config.ts";
+import { viewOf, worktreesMounts } from "./bac-a-sable/worktree-view.ts";
 
 export type Lancement = { commande: string; args: string[] };
 
@@ -238,7 +239,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
     for (const nom of readdirSync(vues)) {
       if (!existsSync(decodeURIComponent(nom))) rmSync(join(vues, nom), { recursive: true, force: true });
     }
-    const vue = join(vues, encodeURIComponent(resolve(cwd)));
+    const vue = viewOf(lieux.repertoireEtat, cwd);
     mkdirSync(vue, { recursive: true });
     let entrees: string[] = [];
     try {
@@ -246,7 +247,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
       // pas. Né dans la vue, il emporterait avec elle les références qu'un
       // `git pack-refs` du cook y aurait rangées — sa propre branche.
       if (!existsSync(join(git, "packed-refs"))) writeFileSync(join(git, "packed-refs"), "", { flag: "a" });
-      entrees = readdirSync(git).filter((nom) => nom !== "config" && nom !== "hooks");
+      entrees = readdirSync(git).filter((nom) => nom !== "config" && nom !== "hooks" && nom !== "worktrees");
     } catch {
       // Pas encore de clone : la vue seule.
     }
@@ -274,6 +275,8 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
       // Un répertoire du vrai `.git` est rendu tel quel ; un fichier (`HEAD`,
       // `packed-refs`), en lecture seule : monté, il ne se remplace pas.
       ...entrees.flatMap((nom) => lie(estUn(join(git, nom), "isDirectory") ? option : "--ro-bind", join(git, nom))),
+      // Pas les vrais worktrees du clone : une vue où seule l'entrée de ce worktree est la vraie (#4998).
+      ...worktreesMounts(git, vue, cwd, option),
       ...(ecrit ? [] : ["--remount-ro", git]),
       ...lie(option, cwd),
     ];

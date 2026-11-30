@@ -36,7 +36,7 @@ function repo() {
 const gitCli: Git = async (cwd, args) => execFileSync("git", ["-c", "user.email=s@s", "-c", "user.name=s", "-C", cwd, ...args], { stdio: "pipe" }).toString();
 const epic = { ...ticket, number: 7, title: "Big thing", labels: ["epic", "prio:2"], split: true };
 
-function setup(ahead: boolean, conflict = false) {
+function setup(ahead: boolean, conflict = false, listed: Array<{ number: number; title: string; body: string; stateReason?: string }> = [{ number: 8, title: "First", body: "Epic: #7\n\nx" }, { number: 9, title: "Other epic's", body: "Epic: #70\n\nx" }]) {
   const { root, clone, sh, commit } = repo();
   sh(clone, "checkout", "-q", "-b", "epic/7");
   if (ahead) commit("feature", "epic", "child work");
@@ -53,7 +53,7 @@ function setup(ahead: boolean, conflict = false) {
   const recorded: Array<[number, string]> = [];
   const gh: Gh = async (args) => {
     calls.push(args);
-    if (args[0] === "issue" && args[1] === "list") return JSON.stringify([{ number: 8, title: "First", body: "Epic: #7\n\nx" }, { number: 9, title: "Other epic's", body: "Epic: #70\n\nx" }]);
+    if (args[0] === "issue" && args[1] === "list") return JSON.stringify(listed);
     return JSON.stringify({ body: "Intro\n\n## Done when\n\n- it works\n\n## Notes\n\nmore" });
   };
   const act = {
@@ -76,6 +76,16 @@ test("an epic with a branch, no open child and the branch ahead of main gets its
   sh(clone, "fetch", "-q", "origin");
   assert.equal(sh(clone, "rev-list", "--count", "origin/main..origin/epic/7").trim(), "2", "the branch holds main's merge and its own work");
   assert.equal(sh(clone, "merge-base", "--is-ancestor", "origin/main", "origin/epic/7"), "");
+});
+
+test("an epic's pull request lists each replacement of a split child once, and never the child it replaced (#4967, 3)", async () => {
+  const { deps, prs } = setup(true, false, [
+    { number: 8, title: "Too big", body: "Epic: #7", stateReason: "NOT_PLANNED" },
+    { number: 10, title: "Part one", body: "x\n\nEpic: #7\nSplit from #8.", stateReason: "COMPLETED" },
+    { number: 11, title: "Part two", body: "x\n\nEpic: #7\nSplit from #8.", stateReason: "COMPLETED" },
+  ]);
+  await openFinishedEpics({ issues: [epic], prs: [], epicBranches: [7] }, deps);
+  assert.match(prs[0] as string, /\n## Children\n\n- #10 — Part one\n- #11 — Part two$/);
 });
 
 test("a conflict with main opens one child and no PR, and the epic records it (#4701, #4878)", async () => {
