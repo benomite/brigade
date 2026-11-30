@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
-import { applyAgentActions, parseAgentActions, parseVerdict, prompts, type Prompts } from "./agents.ts";
+import { applyAgentActions, DEFAULT_DIR, parseAgentActions, parseVerdict, prompts, type Prompts } from "./agents.ts";
 import { baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, openFinishedEpics, userChangesInBody } from "../epics.ts";
 import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts";
@@ -16,6 +16,7 @@ import { removeWorktreesOfClosedTickets } from "../station/closed-worktrees.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts";
 import type { KitchenSettings } from "../design/review-file.ts";
+import { capturesGate } from "../design/captures.ts";
 import { warnNoCi } from "../no-ci.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
@@ -46,11 +47,11 @@ const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
   const act = gestures(gh, repo);
-  const text = prompts(options.prompts);
   const runs = join(options.state, "runs");
   const lastSupervisorFile = join(options.state, "supervisor.last");
   const now = options.now ?? Date.now;
   const settings = options.settings ?? (() => ({ risk: [], release: "auto" as const, design: "auto" as const, screens: [] }));
+  const text = prompts({ ...(options.prompts ?? { dir: DEFAULT_DIR }), design: () => settings()?.design ?? "auto" });
   const worktreeOf = (issue: number) => join(options.worktrees, `${issue}-github`);
   mkdirSync(runs, { recursive: true });
   const maskSecrets = masqueDesSecrets(options.secrets ?? {});
@@ -78,7 +79,8 @@ export function openKitchen(options: KitchenOptions) {
 
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false) });
   // A child goes to its epic's branch once it exists; an older epic without one still goes to the base.
-  let epicBranches: number[] = [];
+  let epicBranches: number[] = [], openIssues: Issue[] = [];
+  const gate = capturesGate({ git, base, settings, epicBranches: () => epicBranches, issues: () => openIssues, act, sendBack, log });
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
   // The worktree of a ticket, on its branch, with the target merged in (a conflict is left to the cook); for a review, exactly the pushed delivery.
   async function prepare(issue: number, target: string, forReview = false, branch = branchOf(issue)): Promise<string> {
@@ -157,6 +159,7 @@ export function openKitchen(options: KitchenOptions) {
     if (settings() === null) return log(`#${issue.number} not merged: kitchen.json cannot be read`);
     // The head the pass judged is the one merged, or the one the chef is asked about; only a failed merge goes back to a cook.
     const judged = (await git(run.worktree as string, ["rev-parse", "HEAD"])).trim();
+    if ((await gate(issue, run.worktree as string)) === null) return;
     await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch((error: Error) => toCook(`the merge failed: ${error.message}`, false)) }, issue, pr.number, judged);
   }
 
@@ -193,7 +196,9 @@ export function openKitchen(options: KitchenOptions) {
       }
       case "review": {
         const wt = await prepare(action.issue, baseFor(issue), true, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : undefined);
-        const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await ticketText(gh, repo, action.issue), description: await act.prBody(action.pr) });
+        const captures = await gate(issue as Issue, wt);
+        if (captures === null) return;
+        const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await ticketText(gh, repo, action.issue), description: await act.prBody(action.pr), captures });
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
         return log(`#${action.issue} in review (PR #${action.pr})`);
       }
@@ -231,6 +236,7 @@ export function openKitchen(options: KitchenOptions) {
     const listed = listRuns(runs);
     let state = await readState(gh, repo);
     epicBranches = state.epicBranches;
+    openIssues = state.issues;
     if (listed.finished.length > 0) {
       const issues = new Map(state.issues.map((issue) => [issue.number, issue]));
       const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
