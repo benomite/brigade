@@ -112,6 +112,30 @@ function auDelaDeLaSouche() {
     return false;
   }
 }
+// Le code des deux zones : un test de l'une lit souvent l'autre.
+const fichiers = ZONES.flatMap((zone) => lister(zone));
+const connus = new Set(fichiers);
+const parNom = new Map();
+for (const f of fichiers) {
+  const n = basename(f);
+  parNom.set(n, [...(parNom.get(n) ?? []), f]);
+}
+const textes = new Map(fichiers.map((f) => [f, readFileSync(f, "utf8")]));
+
+// Les tests qui comptent du code par dossier (#4952) : un test de taille lit `app/src` en le parcourant, sans rien
+// importer, et le code du produit est une feuille de la fermeture — #4911 portait `app/src` à 30 323 lignes pour une
+// limite de 30 000 sans que le test soit touché. Il l'écrit en tête : `// gates: compte <chemin> ...`, des préfixes ;
+// un fichier modifié, ajouté ou retiré sous l'un d'eux le touche. `--compte` ne sort que ceux-là, un par ligne
+// (`<zone>/test/…`) : la CI les joue sur toute PR, sur le résultat de sa fusion dans sa base. Lu avant les sorties
+// `tout`/`rien` : un fichier global changé avec eux ne les dispense pas de jouer.
+const COMPTE = /^\/\/ gates: compte (.+)$/m;
+const compte = (t) => COMPTE.exec(textes.get(t).slice(0, 4000))?.[1].trim().split(/\s+/) ?? [];
+const compteModifie = (t) => compte(t).some((p) => modifies.some((m) => normalize(m).startsWith(p)));
+if (process.argv.includes("--compte")) {
+  for (const t of fichiers) if (t.endsWith(".test.ts") && compteModifie(t)) console.log(t);
+  process.exit(0);
+}
+
 if (modifies.length === 0 && auDelaDeLaSouche()) {
   for (const zone of ZONES) console.log(`${zone} rien`);
   process.exit(0);
@@ -157,29 +181,6 @@ function lister(dossier, vus = []) {
     else if (st?.isFile() && CODE.test(nom)) vus.push(normalize(chemin));
   }
   return vus;
-}
-
-// Le code des deux zones : un test de l'une lit souvent l'autre.
-const fichiers = ZONES.flatMap((zone) => lister(zone));
-const connus = new Set(fichiers);
-const parNom = new Map();
-for (const f of fichiers) {
-  const n = basename(f);
-  parNom.set(n, [...(parNom.get(n) ?? []), f]);
-}
-const textes = new Map(fichiers.map((f) => [f, readFileSync(f, "utf8")]));
-
-// Les tests qui comptent du code par dossier (#4952) : un test de taille lit `app/src` en le parcourant, sans rien
-// importer, et le code du produit est une feuille de la fermeture — #4911 portait `app/src` à 30 323 lignes pour une
-// limite de 30 000 sans que le test soit touché. Il l'écrit en tête : `// gates: compte <chemin> ...`, des préfixes ;
-// un fichier modifié, ajouté ou retiré sous l'un d'eux le touche. `--compte` ne sort que ceux-là, un par ligne
-// (`<zone>/test/…`) : la CI les joue sur toute PR, sur le résultat de sa fusion dans sa base.
-const COMPTE = /^\/\/ gates: compte (.+)$/m;
-const compte = (t) => COMPTE.exec(textes.get(t).slice(0, 4000))?.[1].trim().split(/\s+/) ?? [];
-const compteModifie = (t) => compte(t).some((p) => modifies.some((m) => normalize(m).startsWith(p)));
-if (process.argv.includes("--compte")) {
-  for (const t of fichiers) if (t.endsWith(".test.ts") && compteModifie(t)) console.log(t);
-  process.exit(0);
 }
 
 // Les arêtes d'un fichier : ses imports relatifs résolus, et, pour un test, tout

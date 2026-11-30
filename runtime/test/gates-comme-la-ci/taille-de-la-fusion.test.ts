@@ -108,3 +108,17 @@ test("the check is green when the merge stays under the limit, and has nothing t
   assert.equal(rien.status, 0);
   assert.match(rien.stdout, /aucun fichier compté/);
 });
+
+test("a global file changed alongside a counted one does not excuse the size tests: still red when the merge breaks the limit", (t) => {
+  const racine = projet(t);
+  assert.deepEqual(selection(racine, ["app/src/mod.ts", "app/package-lock.json"], "--compte"), [APP_TEST]);
+  livrer(racine, "a", "app/src/a-big.ts", 16_000);
+  livrer(racine, "b", "app/src/b-big.ts", 16_000);
+  writeFileSync(join(racine, "app/package-lock.json"), "{}\n");
+  git(racine, "add", "-A");
+  git(racine, "commit", "-q", "-m", "lock");
+  git(racine, "update-ref", "refs/heads/base", "a");
+  const ensemble = fusion(racine, "base");
+  assert.notEqual(ensemble.status, 0, ensemble.stdout);
+  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 32\d{3} lines, above 30000/);
+});
