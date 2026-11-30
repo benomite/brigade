@@ -99,7 +99,7 @@ describe("cet ordinateur, pour un projet réglé pour cuire sur un serveur", () 
     await openTab(vue, "Stations");
     const tab = vue.element("rail").children.find(({ dataset }) => dataset.bloc === "stations-tab") ?? assert.fail();
     const toHere = buttonOf(tab, TO_HERE);
-    assert.ok(!/recommande/.test(toHere.parent?.className ?? ""), "pas recommandé");
+    assert.ok(!/recommande/.test(toHere.parentElement?.className ?? ""), "pas recommandé");
     toHere.click();
     await repos();
     const warned = vue.element("rail").dessous("section").find(({ className }) => className === "confirmation") ?? assert.fail("pas de confirmation");
