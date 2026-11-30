@@ -44,8 +44,8 @@ function cuisine(t: TestContext) {
   return { racine, etat, clone, a: a as string, b: b as string, env, entrees, agent, fin };
 }
 
-// Sans `bwrap` : les montages seuls, sur toute machine.
-test("un lien laissé dans la vue à la place de l'entrée de l'agent est remplacé par un dossier, sa cible intacte (#5016, 3)", (t) => {
+// Sans `bwrap` : les montages seuls, sur toute machine sauf Windows, où cette cloison n'existe pas.
+test("un lien laissé dans la vue à la place de l'entrée de l'agent est remplacé par un dossier, sa cible intacte (#5016, 3)", { skip: process.platform === "win32" && "the sandbox is bwrap, which exists only on Linux" }, (t) => {
   const racine = realpathSync(repertoireTemporaire(t)); // sur un Mac, le dossier temporaire est un lien
   const [clone, a, vue, ailleurs] = ["depot", "a", "vue", "ailleurs"].map((nom) => join(racine, nom)) as [string, string, string, string];
   for (const dossier of [clone, join(vue, "worktrees"), ailleurs]) mkdirSync(dossier, { recursive: true });

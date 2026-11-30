@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { openKitchen, gitCli } from "../../src/kitchen/kitchen.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
@@ -221,7 +221,7 @@ test("two reviews that never start do not stop a third one, and are tried again 
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env),
     launch: (kind: Kind, cwd, _write, _calibration, input) => {
-      if (kind === "pass" && [first, second].some((n) => cwd.endsWith(`/${n}-github`))) throw new Error("not a git repository");
+      if (kind === "pass" && [first, second].some((n) => basename(cwd) === `${n}-github`)) throw new Error("not a git repository");
       return { command: agent, args: [], input, cwd, env, secrets: {} };
     },
     places: () => 3, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => clock, log: (line) => lines.push(line),
