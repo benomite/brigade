@@ -17,7 +17,7 @@
 //   la tient (`app.pid`) : un second ne lance pas une deuxième station, et le dit.
 //
 // Ce que la station dit passe par `dire` : le journal de la station de fond.
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { dirname, join } from "node:path";
@@ -29,6 +29,8 @@ import type { Pairing } from "../stations/stations.ts";
 const CODE_SHOWS = /tape ce code dans l'app : ([0-9A-Z]{4}-[0-9A-Z]{4})/;
 // Le code de sortie d'une station qui refuse de démarrer.
 const REFUSAL = 2;
+// Le code de sortie de la cuisine qui a perdu son dossier ou son binaire (runtime/src/restart-check.ts, #4882).
+const RESTART = 75;
 // Le plus long délai entre deux essais d'une station qui refuse de démarrer.
 const REFUSAL_MAX_MS = 300_000;
 // Pendant la première minute d'échecs, le délai ne grandit pas : une mise à jour à chaud démarre dans la minute.
@@ -61,6 +63,9 @@ export type OptionsStationLocale = {
   // Joué avant chaque lancement du process de la station : ce qu'elle doit sentir de sa configuration
   // (station-projects-put-back.ts). Il ne lève pas ; la station part quand il a fini.
   avantLancement?: () => Promise<void>;
+  // Le point d'entrée de l'app installée, relu quand la cuisine demande à repartir (#4882, code 75) : le chemin tenu en
+  // mémoire peut être celui d'une copie de l'app que la mise à jour a retirée. Rien : celui qu'on tient reste.
+  installee?: () => string | undefined;
   // La station vient de se lancer, ou de s'arrêter : `tourne()` a changé.
   surChangement?: () => void;
 };
@@ -167,6 +172,7 @@ export function holdStationLocale(options: OptionsStationLocale): StationLocale 
   let code: string | null = null;
   let last = "";
   let launched = 0;
+  let principal = options.principal;
   // Les démarrages refusés ou impossibles qui se suivent : le délai du suivant double.
   let flat = 0;
   const flatMs = options.platMs ?? REFUSAL_FLAT_MS;
@@ -280,14 +286,25 @@ export function holdStationLocale(options: OptionsStationLocale): StationLocale 
   };
 
   const start = () => {
-    const launches = spawn(options.node, [ENVELOPE, options.principal], {
-      // Sous Windows, une app sans console qui lance `node` lui en ouvrirait une : elle reste cachée.
-      windowsHide: true,
-      // Le dossier du runtime, comme pour le service d'un serveur.
-      cwd: dirname(dirname(dirname(options.principal))),
-      env: { ...options.env, BRIGADE_STATION_DIR: root },
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+    let launches: ChildProcessWithoutNullStreams;
+    try {
+      launches = spawn(options.node, [ENVELOPE, principal], {
+        // Sous Windows, une app sans console qui lance `node` lui en ouvrirait une : elle reste cachée.
+        windowsHide: true,
+        // Le dossier du runtime, comme pour le service d'un serveur.
+        cwd: dirname(dirname(dirname(principal))),
+        env: { ...options.env, BRIGADE_STATION_DIR: root },
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+    } catch (error) {
+      // `spawn` lève de façon synchrone (ETXTBSY quand une mise à jour écrit le node) : un lancement raté comme les autres.
+      const delay = delayAfterFailure();
+      tell(`brigade: this computer's station could not be launched — ${message(error)} (\`${options.node}\`); trying again in ${durationSaid(delay)}`);
+      state = "refusee";
+      render();
+      later(launch, delay);
+      return;
+    }
     child = launches;
     state = launched++ === 0 ? "demarree" : "relancee";
     report();
@@ -328,6 +345,11 @@ export function holdStationLocale(options: OptionsStationLocale): StationLocale 
       launches.once("close", (output, signal) => {
         if (output === REFUSAL) return fail(`refused to start — ${last}`);
         restart();
+        if (output === RESTART) {
+          // Le dossier ou le binaire de la cuisine a disparu : elle repart du runtime de l'app installée, relu, et non du chemin tenu.
+          principal = options.installee?.() ?? principal;
+          return finish(`brigade: this computer's station asked to restart from the installed app — relaunched from ${principal} in ${Math.round(relaunchMs / 1000)} s`, true);
+        }
         finish(`brigade: this computer's station stopped (${signal ?? `code ${output}`}) — relaunched in ${Math.round(relaunchMs / 1000)} s`, true);
       });
     });

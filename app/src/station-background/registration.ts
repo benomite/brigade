@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { isOneMac } from "../platform.ts";
 import { LOG } from "./background.ts";
 
-const LABEL = "brigade.station";
+export const LABEL = "brigade.station";
 export const ARGUMENT_BACKGROUND = "--station-fond";
 const KEY_RUN = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const VALUE_RUN = "brigade-station";
@@ -30,7 +30,7 @@ const OLD_BRANDS = ["Written by the brigade app (app/src/station-fond/inscriptio
 
 type Run = (command: string, args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
 
-type System = {
+export type System = {
   plateforme: NodeJS.Platform;
   maison: string;
   localAppData: string | undefined;
@@ -49,7 +49,7 @@ type System = {
 
 export type Registration = { par: "launchd" | "run" | "installeur" | "aucune" } | { refus: string };
 
-const plist = (s: Pick<System, "maison">) => join(s.maison, "Library", "LaunchAgents", `${LABEL}.plist`);
+export const plist = (s: Pick<System, "maison">) => join(s.maison, "Library", "LaunchAgents", `${LABEL}.plist`);
 const folderWindows = (localAppData: string | undefined) => (localAppData === undefined ? undefined : join(localAppData, "brigade-station"));
 const xml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const failure = (what: string, { code, sortie: output }: { code: number | null; sortie: string }) => `${what} (${code === null ? "it could not be run" : `exit code ${code}`})${output.trim() === "" ? "" : `: ${output.trim()}`}`;
@@ -95,7 +95,8 @@ ${env.map(([key = "", value = ""]) => `    <key>${key}</key>\n    <string>${xml(
 
 // Inscrit la station de fond à l'ouverture de session. `par` dit ce qui la tient : launchd (l'agent est chargé et
 // lancé — l'hôte démarre de lui-même), la valeur `Run` (l'app lance l'hôte cette fois-ci), l'installeur, ou rien.
-export async function registerTheStationOfBackground(s: System): Promise<Registration> {
+// `reload` : l'agent chargé est rechargé même si son plist n'a pas changé — le remplacement de l'hôte (replacement.ts).
+export async function registerTheStationOfBackground(s: System, reload = false): Promise<Registration> {
   if (isOneMac(s.plateforme)) {
     const path = plist(s);
     let written: string | undefined;
@@ -120,7 +121,7 @@ export async function registerTheStationOfBackground(s: System): Promise<Registr
     // est lancé. Un plist réécrit est rechargé (bootout puis bootstrap, #4400) : launchd garde sinon l'ancienne définition
     // (un `node` renommé par la mise à jour) jusqu'à la prochaine ouverture de session.
     if ((await s.executer("launchctl", ["print", `${domain}/${LABEL}`])).code === 0) {
-      if (change) {
+      if (change || reload) {
         const unload = await s.executer("launchctl", ["bootout", `${domain}/${LABEL}`]);
         if (unload.code !== 0) return { refus: failure(`launchd did not unload the station's agent ${domain}/${LABEL}`, unload) };
         const reloads = await s.executer("launchctl", ["bootstrap", domain, path]);

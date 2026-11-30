@@ -15,13 +15,14 @@
 // - **Une station qui refuse de démarrer** (code 2) ne le fait pas partir (#3701) : l'hôte l'écrit dans `fond.json` et la
 //   retente d'elle-même (workstation/station.ts), cinq secondes d'abord — une mise à jour à chaud qui trouve encore l'ancienne
 //   station sur le répertoire démarre dès qu'elle est partie, sans geste du chef.
-import { existsSync, utimesSync } from "node:fs";
+import { utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { takeTheStation, renderTheStation, HELD_BY } from "../workstation/station.ts";
 import { putBackTheProjects } from "../station-projects-put-back.ts";
-import { environmentOfTheStation, holdProcessOfStation, type ProcessOfStation } from "../station-process/supervisor.ts";
+import { environmentOfTheStation, holdProcessOfStation, versionOfRuntime, type ProcessOfStation } from "../station-process/supervisor.ts";
 import { askPairing, writeStateOfBackground, type StateOfBackground } from "./background.ts";
 import { writeThePidForTheIcon } from "./registration.ts";
+import { identityOf, runningBinary } from "../../../runtime/src/restart-check.ts";
 
 const [, , root, embedded] = process.argv;
 if (root === undefined || root === "" || embedded === undefined || embedded === "") {
@@ -68,7 +69,7 @@ let finished = false;
 
 const note = () => {
   if (station === undefined) return;
-  const state: StateOfBackground = { pid: process.pid, etat: station.etat(), redemarrage: station.redemarrage(), motif: station.etat() === "refusee" ? last : null };
+  const state: StateOfBackground = { pid: process.pid, etat: station.etat(), redemarrage: station.redemarrage(), motif: station.etat() === "refusee" ? last : null, version: versionOfRuntime(embedded) };
   const text = JSON.stringify(state);
   if (text !== written) {
     try {
@@ -78,6 +79,28 @@ const note = () => {
       tell(`brigade: the background station could not write its state (${root}) — ${message(error)}`);
     }
   }
+};
+
+// Le `node` de l'app qu'une mise à jour a retiré ou renommé (#4400), ou son runtime (#4882) : chaque lancement échouerait en ENOENT,
+// sans dossier où travailler. L'hôte s'en va avec un code d'échec, launchd le relance depuis le plist que l'app a réécrit.
+// Les deux sont jugés sur le fichier et le dossier eux-mêmes, pas sur leur chemin : la mise à jour renomme l'app puis remet une
+// autre à la même place, et le chemin existe de nouveau.
+const binaryNow = runningBinary();
+const runtimeAtStart = (() => { try { return identityOf(runtime); } catch { return null; } })();
+const isThere = (check: () => boolean) => {
+  try {
+    return check();
+  } catch {
+    return false;
+  }
+};
+const leaveWhenGone = () => {
+  const gone = !isThere(() => identityOf(process.execPath) === binaryNow())
+    ? process.execPath
+    : !isThere(() => runtimeAtStart !== null && identityOf(runtime) === runtimeAtStart) ? runtime : undefined;
+  if (gone === undefined) return;
+  tell(`brigade: the background station stops — its ${gone === process.execPath ? "node binary" : "runtime"} ${gone} no longer exists (the app was updated); launchd restarts it from its current definition`);
+  process.exit(1);
 };
 
 station = holdProcessOfStation({
@@ -98,14 +121,11 @@ station = holdProcessOfStation({
   // Le délai entre deux essais d'une station morte ou refusée : cinq secondes, sauf pour les tests qui ne l'attendent pas.
   ...(Number(process.env.BRIGADE_HOTE_RELANCE_MS) > 0 ? { relanceMs: Number(process.env.BRIGADE_HOTE_RELANCE_MS) } : {}),
   avantLancement: async () => {
-    // Le `node` de l'app qu'une mise à jour a retiré ou renommé (#4400) : chaque lancement échouerait en ENOENT. L'hôte
-    // s'en va avec un code d'échec, launchd le relance depuis le plist que l'app a réécrit.
-    if (!existsSync(process.execPath)) {
-      tell(`brigade: the background station stops — its node binary ${process.execPath} no longer exists (the app was updated); launchd restarts it from its current definition`);
-      process.exit(1);
-    }
+    leaveWhenGone();
     await putBackTheProjects({ racine: root, dire: tell });
   },
+  // La cuisine demande à repartir de l'app installée (#4882) : l'hôte relit où elle est — retirée, il s'en va.
+  installee: () => (leaveWhenGone(), undefined),
   surChangement: note,
   surIssue: note,
 });

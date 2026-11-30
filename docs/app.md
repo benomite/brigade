@@ -18,6 +18,46 @@ the app. Closing the app stops nothing there, and stopping a kitchen does not cl
 survives an update of the app (`app/src/update-background/`). On a phone the app is a workstation: it drives, it does not
 cook (`app/src/workstation/role.ts`). Projects cook on the stations that serve them; the app reaches no other machine.
 
+**An updated app replaces a host that runs older code** (`app/src/station-background/replacement.ts`). The host
+outlives app updates, so a fix never reaches a host started before it. When the app opens, it looks at the host that holds the
+station directory and calls it stale when its version (`fond.json`, written by hosts since #4883) is older than the app's or
+unknown, when its kitchen (`en-service`) is older, or when its binary, its script or its working directory no longer exists
+(the copy of the app an update removed; Windows does not say a working directory, so it is not judged there). Before it
+touches a process it checks that it is this station's host: its command runs `station-background/host.ts` on this station
+directory, and what holds the host says it holds that pid; a process it cannot identify is never stopped. Only the host's
+process (and its kitchen) stops: agents under their relays keep running, and the new kitchen collects their results. The
+replacement and the login-item registration run under a lock on the station directory (`remplacement.verrou`, holding its
+pid): an app opened twice at once replaces once, and the lock of an app that quit in the middle is taken over, so there are
+never two hosts or two kitchens. With no host running, because a person stopped the station (`Quit the station`), the
+replacement starts nothing. Per platform:
+
+| Platform | What holds the host | How a stale host is replaced |
+| --- | --- | --- |
+| **macOS** | the launchd agent `brigade.station` (`~/Library/LaunchAgents`) | the plist is rewritten and the agent unloaded and loaded again; launchd must say the agent holds that pid |
+| **Linux** (desktop) | nothing: the host has no service manager, the app launches it detached (`background.ts`) and it outlives the app | the station mark `app.pid` must name the process and the process must be the user's; it gets the signal that `Quit the station` sends (`SIGTERM`), which stops its kitchen and not the relays, then the app launches the host of the installed app |
+| **Windows** | the `Run` value `brigade-station` starts it at logon, and the app launches it when none runs | the station mark must name the process; `taskkill` stops the host, then its kitchen (the process named in `en-service`, only if the host is its parent), never the relays, then the app launches the host of the installed app |
+| **Phone** (Android) | no host: it drives, it does not cook | nothing is looked at, stopped or added |
+
+On Linux and Windows no systemd unit or scheduled task is added: the host never had one, and adding a login start is a product
+choice, not a replacement. In every case the host that comes back is waited for a minute, and its pid, version and kitchen are
+checked before the app says it runs the new version.
+
+**When the replacement fails, the old kitchen keeps running** (`replacement.ts`, #4885). If launchd refuses the new agent or the
+new host does not take over within the minute, the app stops the failing agent and loads the old definition again: the kitchen
+that was running starts again, when the files of its agent (`node`, host, kitchen) still exist, and the agents under their relays
+are not stopped. If those files are gone, nothing is started again and the failing agent stays unloaded, so launchd never loops
+on it. A kitchen that a person stopped while it was replaced (the agent is no longer loaded) is not started again. The failure
+is written to `remplacement.echec` (app version, tries, the version that still runs, the cause) and the project page of this
+computer shows one line while that kitchen runs: `This computer's kitchen runs 1.2.4, older than the app's 1.4.0 — it could not
+be replaced: <cause>`. The app does not retry in a loop: it tries once more at the next opening, then stops trying until the
+app is updated (a new version starts again at one try); a replacement that succeeds clears the note.
+
+On Linux and Windows the same holds for the host: the app keeps the command line of the old host before it stops it, and when the
+replacement fails afterwards it first stops the new host that holds the station (identified as the old one was, stopped the same
+way), so a new host whose kitchen fails does not keep the station and retry it in a loop, then launches the old host again, detached, from that command line, if its binary, its script and its
+working directory (not judged on Windows, which does not say it) still exist and no other host holds the station. If those files
+are gone, nothing is launched and the cause says so (`the files of the old host are gone: it is not started again`).
+
 ## Where your projects are
 
 One file, outside any repository: `~/.config/brigade/app.json` (`BRIGADE_APP_CONFIG` moves it). Per project: a name, a
