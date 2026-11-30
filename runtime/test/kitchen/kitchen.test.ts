@@ -2,7 +2,7 @@
 // that holds issues and pull requests in memory, and a fake agent.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -1348,3 +1348,62 @@ for (const fresh of [false, true]) {
     assert.equal(r.cooks, 0, r.out());
   });
 }
+
+// A refusal caused by the fault of #4960 (#5006): the pass refused a description that held only the answer to a notification.
+const FAULT_REAL = "Criterion 1: served, tests green.\nCriterion 2: done.";
+const FAULT_REACTION = "Rien à faire : cette notification n'a aucun effet sur le travail.";
+const faultStream = [
+  { type: "assistant", message: { content: [{ type: "text", text: "working" }] } },
+  { type: "result", result: FAULT_REAL, session_id: "s" },
+  { type: "user", origin: { kind: "task-notification" }, message: { role: "user", content: "<task-notification>a background command stopped</task-notification>" } },
+  { type: "assistant", message: { content: [{ type: "text", text: FAULT_REACTION }] } },
+  { type: "result", result: FAULT_REACTION, session_id: "s" },
+].map((event) => JSON.stringify(event)).join("\n");
+
+// The kitchen's state holds the run files of a cook (or none), and the PR of the ticket holds `description`: the pass refuses.
+async function refusedWith(description: string, stream: string | null) {
+  const { root, clone, seed } = origin();
+  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  const agent = join(root, "refusing-agent.sh");
+  writeFileSync(agent, `#!/bin/sh
+input=$(cat)
+case "$input" in
+  *"Tu es le **pass**"*) echo '{"type":"result","result":"VERDICT: refuse — the report shows no test for criterion 2"}' ;;
+  *) echo '{"type":"result","result":"none"}' ;;
+esac
+`, { mode: 0o755 });
+  const state = join(root, "state");
+  if (stream !== null) {
+    mkdirSync(join(state, "done", "1000-cook-1"), { recursive: true });
+    writeFileSync(join(state, "done", "1000-cook-1", "stream.jsonl"), stream);
+  }
+  const fake = fakeGh();
+  const issue = fake.add("Report it whole", ["in-pass"]);
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, body: `Closes #${issue}\n\n${description}\n` });
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state, gh: fake.gh, git: gitCli(env),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
+    places: () => 2, riskPaths: () => [], secrets: {}, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
+  });
+  const ticket = fake.issues.get(issue) as FakeIssue;
+  await until(() => ticket.comments.some((comment) => comment.startsWith("Sent back")), kitchen.turn, 20);
+  return ticket;
+}
+
+test("a refusal of a description that is the answer to a notification is not counted, whatever its wording (#5006, 1)", async () => {
+  const ticket = await refusedWith(FAULT_REACTION, faultStream);
+  assert.match(ticket.comments.find((comment) => comment.startsWith("Sent back")) ?? "", /^Sent back to a cook: the report was an answer to a background task's notification/);
+  assert.ok(!ticket.labels.some((label) => label.startsWith("try:")), ticket.labels.join(","));
+  // Another wording of the answer to the notification: the stream decides, not the words.
+  const other = faultStream.replaceAll(FAULT_REACTION, "Nothing to do, this changes nothing.");
+  assert.ok(!(await refusedWith("Nothing to do, this changes nothing.", other)).labels.some((label) => label.startsWith("try:")));
+});
+
+test("a real report refused on its content still counts, with or without the fault in its stream (#5006, 1)", async () => {
+  // The kitchen delivered the real report: the notification's answer after it is not what the pass refused.
+  assert.ok((await refusedWith(FAULT_REAL, faultStream)).labels.includes("try:1"));
+  // A description that is not the notification's answer, and no run files kept.
+  assert.ok((await refusedWith(FAULT_REACTION, null)).labels.includes("try:1"));
+  assert.ok((await refusedWith(FAULT_REACTION, faultStream.split("\n").slice(0, 2).join("\n"))).labels.includes("try:1"));
+});

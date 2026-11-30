@@ -65,7 +65,7 @@ test("a refusal is never replaced by an older merge, nor the reverse", () => {
 });
 
 test("a stream with one answer, or none, reads as before", () => {
-  assert.deepEqual(finalAnswer(""), { text: "", unsure: false });
+  assert.deepEqual(finalAnswer(""), { text: "", unsure: false, late: "" });
   assert.equal(finalAnswer(lines("{broken", result("a"), '{"type":"res')).text, "a");
 });
 

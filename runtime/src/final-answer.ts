@@ -1,7 +1,8 @@
 // The text an agent really ended on, read from its stream (#5003). `claude -p` answers once per turn, and a background
 // command that ends after the final answer starts one more turn: its answer reacts to the notification and must never
 // replace the report. What decides is what the stream says started each turn, never the wording of the answers.
-export type Answer = { text: string; unsure: boolean; session?: string };
+// `late`: the answer to a notification that came after the real final answer, "" if none (the fault of #4960, which an older kitchen delivered as the report).
+export type Answer = { text: string; unsure: boolean; late: string; session?: string };
 type Event = { type?: string; subtype?: string; result?: string; session_id?: string; origin?: { kind?: string }; message?: { content?: unknown } };
 type Block = { type?: string; name?: string; input?: { command?: unknown } };
 // A line or block the kitchen reads from an answer: VERDICT:, DEPENDS:, PARK:, DONE: or the JSON of the manager and the supervisor.
@@ -25,7 +26,7 @@ function startOf(turn: Event[]): "notification" | "own" | "unknown" {
 const tools = (turn: Event[]) => turn.filter((event) => event.type === "assistant").flatMap(blocksOf).filter((block) => block.type === "tool_use");
 const worked = (turn: Event[]) => tools(turn).some((block) => WRITES.has(block.name ?? "") || (block.name === "Bash" && typeof block.input?.command === "string" && WRITING_COMMAND.test(block.input.command)));
 export function finalAnswer(stream: string): Answer {
-  const answer: Answer = { text: "", unsure: false };
+  const answer: Answer = { text: "", unsure: false, late: "" };
   let turn: Event[] = [];
   let first = true;
   for (const line of stream.split("\n")) {
@@ -39,8 +40,9 @@ export function finalAnswer(stream: string): Answer {
     const counts = started === "own" || (started === "notification" && (worked(turn) || READ_BY_KITCHEN.test(event.result)));
     // A notification turn that only looked (read an output, ran a check) may be a late final answer: the agent is asked.
     const looked = started === "notification" && !counts && tools(turn).length > 0;
-    if (counts) { answer.text = event.result; answer.unsure = false; }
-    else if (started === "unknown" || looked) answer.unsure = true;
+    if (counts) { answer.text = event.result; answer.unsure = false; answer.late = ""; }
+    else if (started === "notification") answer.late = event.result;
+    if (!counts && (started === "unknown" || looked)) answer.unsure = true;
     first = false;
     turn = [];
   }
