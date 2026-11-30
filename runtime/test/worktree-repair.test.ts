@@ -217,4 +217,5 @@ test("a review with nothing to lose resets and does not park", async () => {
   sh(t.wt, "push", "-q", "origin", "cook/5001"); sh(t.clone, "fetch", "-q");
   assert.equal(await t.make().resetForReview(5001, t.wt, "cook/5001"), "ok");
   assert.deepEqual(t.said.labels, []);
+  assert.equal(sh(t.wt, "rev-parse", "HEAD"), sh(t.wt, "rev-parse", "origin/cook/5001"));
 });

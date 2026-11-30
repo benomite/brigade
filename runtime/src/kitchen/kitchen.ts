@@ -123,8 +123,9 @@ export function openKitchen(options: KitchenOptions) {
     // Only the entry of a closed ticket whose folder is gone leaves; this ticket's own gone entry goes in `repairs.ensure`, just before its worktree is recreated (#4999).
     if (!existsSync(wt)) await dropClosedEntries(closedOnGitHub, (ticket) => ticket === issue);
     if ((await repairs.ensure(issue, wt, branch, target)) === "handled") throw new Error(`its worktree is broken and both branches moved: parked for the supervisor`);
-    if (forReview && (await repairs.resetForReview(issue, wt, branch)) === "handled") throw new Error(`its local branch holds unpublished commits and ${branch} moved: parked for the supervisor`);
-    else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(() => "");
+    if (forReview) {
+      if ((await repairs.resetForReview(issue, wt, branch)) === "handled") throw new Error(`its local branch holds unpublished commits and ${branch} moved: parked for the supervisor`);
+    } else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(() => "");
     return wt;
   }
 
