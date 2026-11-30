@@ -1,7 +1,5 @@
-// Le panneau du second (ticket 2923, épique 2913) : à droite de l'espace du projet, ouvert par défaut. Un seul bouton
-// le replie et le déplie ; son bord gauche se tire pour changer sa largeur — jamais sous 280 px, jamais assez large pour
-// laisser moins de 640 px au rail. Sa largeur et son état replié sont retenus par projet, d'une même écriture dans le
-// stockage de la vue, et reposés au lancement suivant. Sur un écran étroit, il est un onglet : ni bord ni bouton.
+// Le panneau du second : à droite de l'espace du projet, ouvert par défaut. Un bouton le replie ; son bord gauche se tire — jamais sous 280 px, jamais assez large pour laisser moins de 640 px au rail.
+// Largeur et état replié sont retenus par projet dans le stockage de la vue. Sur un écran étroit, il est un onglet : ni bord ni bouton.
 
 import { button } from "../../components/button/button.js";
 

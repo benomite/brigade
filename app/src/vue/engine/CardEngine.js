@@ -1,10 +1,8 @@
 // @ts-check
-// Le moteur sur la carte d'une station, dans l'onglet Stations (ticket 3746, épique 3518) : une ligne qui dit le moteur
-// choisi — « engine: Claude subscription » — et, quand ses cooks cuisent sur le moteur de secours, une seconde, en jaune,
-// qui dit sur lequel, pourquoi et jusqu'à quand (« cooking on the API key: the subscription's cap is reached until … »).
-// Le moteur choisi vient de l'état que le runtime publie de la station (engines.js, `statutLu`) ; à défaut, pour la station
-// de cet ordinateur, de son réglage. Rien de lu : la carte ne dit aucun moteur — elle n'en invente pas.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément.
+// Le moteur sur la carte d'une station : une ligne qui dit le moteur choisi — « engine: Claude subscription » — et, quand ses cooks
+// cuisent sur le secours, une seconde, en jaune (« cooking on the API key: the subscription's cap is reached until … »).
+// Le moteur choisi vient de l'état publié par le runtime (engines.js, `statutLu`) ; à défaut, pour la station de cet ordinateur, de son
+// réglage. Rien de lu : la carte ne dit aucun moteur. Ce module ne touche pas `document` : il reçoit de quoi créer un élément.
 
 import { brand } from "../components/pill/pill.js";
 import { WORDS, nameOf, sentenceOfFallback } from "./engines.js";
@@ -21,7 +19,6 @@ function withIt(doc, balise, text, classe) {
   return pose;
 }
 
-// Les lignes du moteur d'une station : aucune quand rien n'en est connu.
 /** @param {Fabrique} doc @param {EngineKnown | undefined} knownOne @returns {any[]} */
 export function linesOfEngine(doc, knownOne) {
   const chosen = knownOne?.statut?.choisi ?? knownOne?.choisi;

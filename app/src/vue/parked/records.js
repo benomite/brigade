@@ -1,9 +1,8 @@
 // @ts-check
-// Les enregistrements parked (ticket 4281, épique 4129 ; spec 2026-11-24-simplified-process, règle 13) : ce que le TODO du
-// chef lit de chaque ticket, et rien d'autre. Un enregistrement : le ticket, qui il attend — une personne, ou le chef —,
-// pour quoi, jusqu'à quand — une date ou un fait —, et l'étape où le ticket en était. Ils se lisent ici dans les cartes
-// que facts.ts rend (ticket 4238, `parque`) ; ce qui attend le chef, c'est le plan de la cuisine qui le dit (ticket 4261,
-// `ceQuiTAttend`) : la vue n'en tire pas d'autre chemin.
+// Les enregistrements parked (spec 2026-11-24-simplified-process, règle 13) : ce que le TODO du chef lit de chaque ticket,
+// et rien d'autre : le ticket, qui il attend, pour quoi, jusqu'à quand — une date ou un fait —, et l'étape où il en était.
+// Ils se lisent dans les cartes que facts.ts rend (`parque`) ; ce qui attend le chef, c'est le plan de la cuisine
+// (`ceQuiTAttend`) qui le dit : la vue n'en tire pas d'autre chemin.
 // Ce module ne touche pas `document`.
 
 /** @typedef {import("../../facts.ts").Card} Card */
@@ -24,6 +23,5 @@ const dayOf = (until) => (until === null || until === undefined ? null : (INSTAN
 export const chefRecords = (cards) =>
   cards.map(({ ticket, parque: parked, etape: step, titre: title }) => ({ ticket, who: CHEF, what: parked?.quoi ?? null, until: dayOf(parked?.jusqua), step: step ?? null, ...(title === undefined ? {} : { title: title }) }));
 
-// Ce qui attend le chef : les enregistrements dont « who » est lui, et aucun autre.
 /** @param {readonly ParkedRecord[]} records @param {string} chef */
 export const waitingFor = (records, chef) => records.filter(({ who }) => who === chef);

@@ -1,9 +1,7 @@
 // @ts-check
-// « ask the second », sur toute carte de TODO (ticket 3133, épique 3128) — avec ou sans geste, avec ou sans question :
-// un clic passe la carte au second du projet. Le process principal y écrit un premier message tout prêt — le numéro de
-// l'issue, la question de la carte, ce que son issue dit (handover-second.ts) —, sans Entrée : le chef ne colle rien,
-// il lit et fait Entrée. Un bouton secondaire, sous tout le reste : la carte se tranche sans lui. Il attend pendant que
-// la demande part, puis dit où elle en est, ou pourquoi rien n'est écrit.
+// « ask the second », sur toute carte de TODO : un clic passe la carte au second du projet. Le process principal y écrit un premier message
+// tout prêt (numéro de l'issue, question de la carte, ce que dit l'issue : handover-second.ts), sans Entrée. Bouton secondaire, sous tout le reste ;
+// il attend que la demande parte, puis dit où elle en est, ou pourquoi rien n'est écrit.
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément et le geste du clic.
 
 import { button } from "../components/button/button.js";

@@ -1,9 +1,7 @@
 // @ts-check
-// Les projets que la station de cet ordinateur sert (ticket 2359, épique 2356), sous cette machine — un bloc que Settings
-// ne montre plus depuis le ticket 2494 : il attend, caché, avec ce qui était sous « This machine ». La
-// station n'en a qu'une liste, sa configuration (ticket 3402) ; l'écran
-// la lit par le process principal, sans la changer : un projet s'ajoute ou se retire de cette liste sur son onglet
-// Stations (project/stations/).
+// Les projets que la station de cet ordinateur sert, sous cette machine — un bloc que Settings ne montre plus : il
+// attend, caché, avec ce qui était sous « This machine ». La station n'en a qu'une liste, sa configuration ; l'écran la
+// lit par le process principal, sans la changer : un projet s'ajoute ou se retire de cette liste sur son onglet Stations.
 //
 // Une ligne d'en-tête dit ce que sert cet ordinateur — et, à l'installation, qu'il n'en sert aucun : la liste est vide,
 // et la station ne prend aucun ticket. Puis une ligne par projet de l'app : son nom, son dépôt, `served` ou
@@ -11,8 +9,7 @@
 // projet dont l'app ne connaît pas le dépôt le dit au survol. Un dépôt de la liste qu'aucun projet de l'app ne porte
 // garde sa ligne, `served` : le chef voit tout ce qui cuit ici.
 //
-// `tenirLesProjetsServis` garde l'état de l'écran ; `poserLesProjetsServis` le dessine. Ni l'un ni l'autre ne touche
-// `document` : la vue leur donne une fabrique (bricks.js).
+// Ni `tenirLesProjetsServis` ni `poserLesProjetsServis` ne touche `document` : la vue leur donne une fabrique (bricks.js).
 
 import { hover } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
@@ -56,14 +53,13 @@ export function refusalSays(refusal) {
   return { ligne: `nothing was written: ${line.replace(/^brigade: /, "")}`, detail: suite.join(" — ") };
 }
 
-// L'état de l'écran. `rendre` : l'état a changé, l'écran se redessine.
 /** @param {{ pont: BridgeOfProjectsServed, rendre: () => void }} options */
 export function holdTheProjectsServed({ pont: bridge, rendre: render }) {
   /** @type {StateOfProjectsServed | undefined} */
   let state;
   let tour = 0;
 
-  // La liste que la station tient. Une lecture qui ne rend rien : pas de station ici, l'écran se retire.
+  // Une lecture qui ne rend rien : pas de station ici, l'écran se retire.
   async function read() {
     const itsOwn = ++tour;
     if (typeof bridge.projetsServis !== "function") {
@@ -90,8 +86,6 @@ export function holdTheProjectsServed({ pont: bridge, rendre: render }) {
   };
 }
 
-// Les lignes de l'écran : une par projet de l'app, dans l'ordre de l'app, puis une par dépôt de la liste qu'aucun
-// projet ne porte.
 /** @param {readonly ProjectOfTheApp[]} projects @param {readonly string[]} repositories */
 export function linesOfProjects(projects, repositories) {
   const servedOnes = new Set(repositories.map(key));
@@ -116,7 +110,6 @@ function created(doc, balise, text) {
   return element;
 }
 
-// L'écran : la ligne d'en-tête — ce que sert cet ordinateur, ou qu'il n'en sert aucun —, puis une ligne par projet.
 /** @param {Fabrique} doc @param {{ etat: StateOfProjectsServed, projets: readonly ProjectOfTheApp[], ici: string }} quoi */
 export function setTheProjectsServed(doc, { etat: state, projets: projects, ici: here }) {
   const root = created(doc, "div");
@@ -138,7 +131,6 @@ export function setTheProjectsServed(doc, { etat: state, projets: projects, ici:
   if (repositories === undefined) return root;
 
   for (const line of linesOfProjects(projects, repositories)) {
-    // Le dépôt d'un projet de l'app se lit à côté de son nom ; un dépôt hors de l'app est son nom.
     /** @type {any} */
     let repositorySays;
     if (!line.horsDeLApp && line.depot !== null) {

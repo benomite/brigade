@@ -1,11 +1,10 @@
 // @ts-check
-// L'écran « Add a project » (ticket 3181) : il ne fait que choisir le dépôt. La liste des dépôts du compte GitHub de cet
-// ordinateur — les siens et ceux de ses organisations, les plus récemment poussés d'abord (`depotsDuChef`, projects/github.ts) —,
-// un champ qui la filtre, et de quoi coller le lien ou le `owner/name` d'un dépôt public qui n'est pas à lui. Rien n'est
-// tapé pour les siens : un clic sur l'un l'ouvre — sa copie reprise ou clonée par le runtime, le projet ajouté à la colonne
-// de gauche (first-launch.ts) —, et la vue passe à sa page. Ni dossier, ni branche : celle d'intégration est la
-// branche par défaut que GitHub donne du dépôt. Rien ne se dit en erreur avant un geste : sans compte connecté, l'écran
-// n'a que le bouton de la connexion ; un collage qui n'est pas un dépôt se dit après lui.
+// L'écran « Add a project » : il ne fait que choisir le dépôt. La liste des dépôts du compte GitHub de cet ordinateur —
+// les siens et ceux de ses organisations, les plus récemment poussés d'abord (`depotsDuChef`, projects/github.ts) —, un
+// champ qui la filtre, et de quoi coller le lien ou le `owner/name` d'un dépôt public qui n'est pas à lui. Un clic sur l'un
+// l'ouvre — sa copie reprise ou clonée par le runtime, le projet ajouté à la colonne de gauche (first-launch.ts) —, et la
+// vue passe à sa page. Ni dossier, ni branche : celle d'intégration est la
+// branche par défaut que GitHub donne du dépôt.
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
 import { buttonAction, sentence } from "../bricks.js";
@@ -53,7 +52,6 @@ import { filter } from "./step-project.js";
 
 /** @typedef {import("./connection.js").Connection} Connection */
 export const OPENING_OF = (/** @type {string} */ project) => `Opening ${project}…`;
-// Le geste qui connecte Claude Code sur cet ordinateur.
 export const ITSELF_CONNECT_A_CLAUDE = "log in";
 export const PROJECT_MISSING = "Type the project to work on: its GitHub repository, `owner/repo`.";
 export const ACCOUNT_MISSING = "Connect to GitHub above, or type the project as `owner/repo`: a name alone does not say whose it is.";
@@ -83,7 +81,6 @@ function created(doc, balise, text) {
   return pose;
 }
 
-// L'écran, d'après ce que la vue tient.
 /** @param {Fabrique} doc @param {StateOfTheAddition} state @param {ActionsOfTheAddition} action */
 export function setTheScreenOfAddition(doc, state, action) {
   const root = created(doc, "section");
@@ -148,7 +145,6 @@ export function setTheScreenOfAddition(doc, state, action) {
     root.append(search, list);
   }
 
-  // Un dépôt public qui n'est pas au chef : son lien ou son nom, collé.
   const pastes = created(doc, "input");
   pastes.type = "text";
   pastes.className = "colle";
@@ -191,8 +187,8 @@ export function readTheProject(account, project) {
   return name === "" ? { refus: PROJECT_UNREADABLE } : { depot: complete, nom: name };
 }
 
-// Où en est le projet qu'un clic ouvre — sa copie en cours, ou ce qui l'a empêchée, avec ses gestes. Sous sa station, ou
-// sous le formulaire quand il vient de là (station vide) — ou sous la liste de l'écran « Add a project » (addition.js).
+// Où en est le projet qu'un clic ouvre — sa copie en cours, ou ce qui l'a empêchée, avec ses gestes. Sous sa station, le
+// formulaire (station vide) ou la liste de « Add a project ».
 /**
  * @param {Fabrique} doc @param {Opening} opening @param {{ connexion?: Connection }} state
  * @param {{ ouvrir: (station: string, project: string, repository: string, base?: string) => void, seConnecter: () => void, seConnecterAClaude?: () => void, ouvrirLaPage: (url: string) => void }} action

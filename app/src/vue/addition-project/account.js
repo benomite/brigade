@@ -1,11 +1,8 @@
 // @ts-check
-// Le compte GitHub de cet ordinateur (ticket 2475), tel que son `gh` le tient (`compteGitHub`, connection-github.ts) —
-// jamais tapé. Connecté, le premier lancement le dit, « connected » et « Connected to GitHub as … » (le login en
-// évidence), et offre d'en changer en petit lien discret ; sans compte, il n'y a qu'un bouton, « connect to GitHub » ; illisible, il dit pourquoi en une phrase, son détail au survol, avec la
-// page qui le lève et « read again ». L'écran « Add a project » (addition.js, ticket 3181) n'en pose que la connexion qui
-// manque, ou pourquoi il ne se lit pas : connecté, il ne dit pas le compte, qui se change dans les réglages.
-// Changer de compte, c'est se connecter d'un autre dans le navigateur, par le même geste que la connexion ; au bout, le
-// compte est relu (`tenirLeCompte`, `apresLaConnexion`) : l'écran dit celui que l'ordinateur tient désormais.
+// Le compte GitHub de cet ordinateur, tel que son `gh` le tient (`compteGitHub`, connection-github.ts) — jamais tapé.
+// Connecté, le premier lancement le dit (« Connected to GitHub as … », login en évidence) et offre d'en changer en petit
+// lien discret ; sans compte, un bouton « connect to GitHub » ; illisible, une phrase, son détail au survol, la page qui
+// le lève et « read again ». L'écran « Add a project » (addition.js) n'en pose que la connexion qui manque, ou pourquoi il ne se lit pas : connecté, il ne dit pas le compte, qui se change dans les réglages.
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
 import { buttonAction, sentence } from "../bricks.js";

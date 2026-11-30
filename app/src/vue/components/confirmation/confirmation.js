@@ -1,9 +1,7 @@
 // @ts-check
-// La confirmation de l'app (ticket 2919, maquette `Components.dc.html` de docs/maquettes/app/) : un geste qui engage se
-// confirme en ligne, directement sous le bouton qui l'a demandé — jamais dans une fenêtre. Ce que le geste fait, sa ligne
-// de prix s'il coûte (une seule), les deux réponses. Sa peau est dans `confirmation.css`, à côté, qui ne nomme aucun écran :
-// un écran ne pose que sa place. Les boutons sont ceux de la famille unique (components/button).
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
+// La confirmation de l'app : un geste qui engage se confirme en ligne, directement sous le bouton qui l'a demandé — jamais dans une fenêtre.
+// Ce que le geste fait, sa ligne de prix s'il coûte (une seule), les deux réponses. Boutons : components/button ; peau : `confirmation.css`.
+// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (un faux dans les tests).
 
 import { priceSays, hover } from "../../bricks.js";
 import { button } from "../button/button.js";

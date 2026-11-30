@@ -1,11 +1,8 @@
 // @ts-check
-// L'étape « projet » du parcours d'ajout (ticket 2476, épique 2473) : le chef choisit le dépôt à
-// ajouter parmi ceux de son compte et de ses organisations — `gh api /user/repos` les rend tous —,
-// filtrés par un champ de recherche, ou colle une URL GitHub ou `owner/repo` : n'importe quel dépôt,
-// y compris public et qui n'est pas à lui. Choisi ou résolu, le dépôt est ajouté et le parcours passe
-// à la suite. Ce qui n'est pas un dépôt se dit en une phrase, et rien n'est ajouté.
-// Tout est lu par le process principal : ce module reçoit `resoudre` et `ajouter`, ne touche pas
-// `document` — il reçoit de quoi créer un élément (bricks.js) — et rend des éléments.
+// L'étape « projet » du parcours d'ajout : le chef choisit le dépôt à ajouter parmi ceux de son compte et de ses
+// organisations — `gh api /user/repos` les rend tous —, filtrés par un champ de recherche, ou colle une URL GitHub ou
+// `owner/repo` : n'importe quel dépôt, y compris public.
+// Tout est lu par le process principal : ce module reçoit `resoudre` et `ajouter`, et une fabrique d'éléments (bricks.js) sans toucher `document`.
 
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
@@ -37,7 +34,6 @@ export function repositoryPastesBy(text) {
   return `${shape[1]}/${shape[2]}`;
 }
 
-// Les dépôts dont le nom contient la recherche, sans égard à la casse ; vide, tous.
 /** @param {readonly Repository[]} repositories @param {string} search */
 export function filter(repositories, search) {
   const wanted = search.trim().toLowerCase();

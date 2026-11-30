@@ -1,5 +1,4 @@
-/* Le quota GitHub affiché (ticket 3483, stations-quota/) : une ligne, une barre, son détail replié. Normale en vert ;
-   orange quand le quota est près de manquer — ni le jaune de la pause, ni le rouge d'une panne. Jetons de l'app seulement. */
+/* Le quota GitHub affiché : une ligne, une barre, son détail replié. Vert ; orange près de manquer — ni le jaune de la pause, ni le rouge d'une panne. Jetons de l'app seulement. */
 .quota-github {
   display: flex;
   flex-direction: column;

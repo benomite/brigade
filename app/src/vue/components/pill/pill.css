@@ -1,5 +1,4 @@
-/* La pastille de l'app (ticket 2917, maquette de docs/maquettes/app/) : posée par pill.js, qui seul choisit la forme
-   et le ton. Aucune autre règle de la vue ne dessine une pastille ; un écran ne pose que sa place (marges, rangée). */
+/* La pastille de l'app : posée par pill.js, qui seul choisit la forme et le ton. */
 
 /* Une couleur par ton. Un mot qui n'est pas d'un ton garde le marqueur vide et le texte nu. */
 [data-ton="vert"] {
@@ -21,7 +20,6 @@
   --ton: var(--gris);
 }
 
-/* Le marqueur : un disque de 10 px, à la couleur du ton. */
 .pastille {
   display: inline-block;
   flex: none;
@@ -85,8 +83,7 @@
   border-color: var(--texte);
 }
 
-/* La pilule : le mot d'état, arrondi, son marqueur à gauche. Une seule forme, pour les six états d'un ticket
-   (`data-pastille`) comme pour le mot d'état d'une station ou d'un projet (`pilule`). */
+/* La pilule : le mot d'état, arrondi, son marqueur à gauche — pour les six états d'un ticket (`data-pastille`) comme pour une station ou un projet (`pilule`). */
 .pilule,
 [data-pastille] {
   display: inline-flex;

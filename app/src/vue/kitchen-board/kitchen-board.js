@@ -1,9 +1,8 @@
 // @ts-check
-// The kanban of a project on the new kitchen (ticket 4482): the six columns the main process reads from the GitHub labels alone
-// (board/kitchen-board.ts) — Backlog, Ready, Cooking, Pass, Parked, Served —, drawn in place of the plan of the kitchen
-// (kitchen/kitchen.js). A card is its voucher (components/slip): its number opens its issue, its title, its try count when a
-// refusal was counted (`try:N`), how long it has been in its column (how long it took, when served), the lines its pull
-// request adds and removes, and that pull request, which opens on GitHub. No station: the kitchen writes none on GitHub.
+// The kanban of a project on the new kitchen: the six columns the main process reads from the GitHub labels alone (board/kitchen-board.ts) —
+// Backlog, Ready, Cooking, Pass, Parked, Served —, drawn in place of the plan of the kitchen (kitchen/kitchen.js). A card is its voucher
+// (components/slip): its number opens its issue, its title, its try count (`try:N`), how long it has been in its column (how long it took,
+// when served), the lines its pull request adds and removes, and that pull request, which opens on GitHub. No station: the kitchen writes none.
 // This module does not touch `document`: it receives what creates an element — the view gives its own, the tests a fake.
 
 import { cardWait } from "../components/card-wait/card-wait.js";
@@ -44,7 +43,6 @@ const EMPTY = {
   served: "nothing served in the last 24 h",
 };
 
-// A duration, short: "<1 min", "42 min", "3 h", "2 d".
 /** @param {number} ms */
 export const shortDuration = (ms) => {
   const minutes = Math.floor(ms / 60_000);
@@ -69,19 +67,16 @@ const link = (doc, text, title, gesture) => {
   return made;
 };
 
-// An epic's title without its prefix (`Epic: `, `#N — `), cut short enough for a card's line.
 /** @param {string} title */
 const shortTitle = (title) => {
   const bare = title.replace(/^epic\s*[:—-]\s*/i, "").replace(/^#\d+\s*[—-]\s*/, "");
   return bare.length > 28 ? `${bare.slice(0, 27)}…` : bare;
 };
 
-// One card: its number, which opens its issue; its title; its tries and its pull request on one line, when it has either.
 /** @param {Fabrique} doc @param {BoardCard} card @param {string} column @param {BoardGestures} gestures @param {Map<number, BoardEpic>} epics */
 function boardCard(doc, card, column, gestures, epics) {
   const number = link(doc, `#${card.ticket}`, `open issue #${card.ticket} on GitHub`, () => gestures.openIssue(card.ticket));
   number.className = "ticket mono";
-  // A card parked for the chef is red, as on the old rail (ticket 3458): the same card as `cardWait` draws there.
   const voucher = card.forTheChef === true ? cardWait(doc, { numero: number }) : slip(doc, { numero: number });
   voucher.dataset.ticket = String(card.ticket);
   voucher.append(block(doc, "strong", card.title));
@@ -102,7 +97,6 @@ function boardCard(doc, card, column, gestures, epics) {
     }
   }
   if (card.waitsFor !== undefined && card.waitsFor.length > 0) {
-    // What the kitchen holds this card back for (#4837): the open tickets it waits for, each a link to its issue.
     const waits = block(doc, "span", "waits for ");
     waits.dataset.attente = "";
     waits.title = "the kitchen holds this card back until these tickets close";
@@ -142,7 +136,6 @@ function boardCard(doc, card, column, gestures, epics) {
   return voucher;
 }
 
-// The grid of the six columns, in the order the reading gives them.
 /** @param {Fabrique} doc @param {KitchenBoard} board @param {BoardGestures} gestures */
 export function kitchenBoardGrid(doc, board, gestures) {
   const epics = new Map((board.epics ?? []).map((epic) => [epic.number, epic]));
@@ -156,7 +149,6 @@ export function kitchenBoardGrid(doc, board, gestures) {
       column.dataset.ton = your;
       column.dataset.colonne = title;
       if (key === "served") column.dataset.defile = "";
-      // As on the old rail (vue.js): a red card marks its column, and a column with a card for the chef is in view when the board opens.
       const red = cards.some(isRed);
       if (red) column.dataset.attend = "";
       if (red) column.dataset.actif = "";
@@ -175,7 +167,6 @@ export function kitchenBoardGrid(doc, board, gestures) {
   return grid;
 }
 
-// The cards of the epic `current` are marked, and its line; nothing is hidden and nothing is counted again (ticket 4827).
 /** @param {any} grid @param {any} lines @param {number | undefined} current */
 function mark(grid, lines, current) {
   for (const column of grid.children) for (const list of column.children) if (list.balise === "ol") for (const one of list.children) {
@@ -213,7 +204,6 @@ export function epicCounts(epic) {
 // Above the columns, one compact line per open epic: its title, `done/total`, how many are ready, cooking, in the pass and
 // parked, whether its pull request is open (and its "What changes for the user"), and its TODO card when it waits for the
 // chef. A click on the line highlights the epic's cards in `grid`, a second one clears it; `highlight` keeps it across redraws.
-// Nothing when no epic is open: the board is what it was.
 /** @param {Fabrique} doc @param {KitchenBoard} board @param {any} grid @param {EpicGestures} gestures @param {Highlight} highlight */
 export function epicLines(doc, board, grid, gestures, highlight) {
   const epics = board.epics ?? [];
@@ -235,7 +225,6 @@ export function epicLines(doc, board, grid, gestures, highlight) {
       });
       name.className = "epopee-titre";
       line.append(block(doc, "span", `#${epic.number}`), name);
-      // With no child there is no progress to show: no `0/0`, the line says why (ticket 4835).
       if (epic.children > 0) {
         const progress = block(doc, "span", `${epic.done}/${epic.children}`);
         progress.className = "epopee-avance mono";

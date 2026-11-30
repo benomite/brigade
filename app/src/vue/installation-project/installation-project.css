@@ -1,6 +1,3 @@
-/* Un projet dont la mise en place vient de passer, qu'aucune station ne sert (ticket 3400, installation-projet/) : au-dessus
-   du rail, la question — quelle station le sert —, sa raison en une phrase, un bouton par machine, cet ordinateur en tête,
-   et « not now ». */
 #installation-projet {
   padding: var(--pas-3) var(--pas-4) 0;
 }

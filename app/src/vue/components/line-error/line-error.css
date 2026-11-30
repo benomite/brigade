@@ -1,6 +1,5 @@
-/* La ligne d'erreur (ticket 2919, posée par line-error.js) : une ligne, dite en mots, à l'encre rouge claire ; son détail
-   est dans le survol qui la suit. Aucune autre règle de la vue ne dessine une erreur ; un écran ne pose que sa place. Ce qui
-   la fait dire pareil partout (encre, corps, mise en ligne) est `!important` : la règle d'un écran, plus précise, ne la change pas. */
+/* La ligne d'erreur : une ligne, dite en mots, à l'encre rouge claire ; son détail est dans le survol. Ce qui la fait dire pareil partout
+   (encre, corps, mise en ligne) est `!important` : la règle d'un écran, plus précise, ne la change pas. */
 [data-ligne="erreur"] {
   display: flex !important;
   flex-wrap: nowrap !important;

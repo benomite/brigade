@@ -1,22 +1,16 @@
 // @ts-check
-// TODO n'est pas une colonne (ticket 3458) : ce qui attend le chef est une propriété d'un ticket, pas une place sur le rail.
-// Une carte qui attend le chef reste dans la colonne de son étape — celle que facts.ts lui donne, puis celle du plan de la
-// cuisine (cuisine/, ticket 4238) —, avec la peau
-// noire et rouge de la carte d'attente, en tête de sa colonne. La colonne dit où est le ticket, la couleur dit qui le
-// tient. Il n'y a plus de filtre (ticket 3523) : les cartes rouges viennent d'abord dans leur colonne, et N, le nombre de
-// cartes rouges, est le compte de l'accueil et de l'onglet du projet.
-// Le process principal range ce qui attend le chef dans une liste à part, « Awaiting you » (facts.ts) : la vue n'en fait
-// jamais une colonne. Ce qui attend le chef sans être un ticket du rail — le dépôt pas préparé, une réponse gardée — se
-// pose sous les colonnes.
+// Ce qui attend le chef n'est pas une colonne : c'est une propriété d'un ticket. Une carte reste dans la colonne de son étape
+// (facts.ts, puis le plan de la cuisine), avec la peau noire et rouge de la carte d'attente, en tête ; les rouges viennent d'abord,
+// et N, leur nombre, est le compte de l'accueil et de l'onglet du projet. Le process principal range ce qui attend le chef dans une
+// liste à part, « Awaiting you » (facts.ts) : la vue n'en fait jamais une colonne. Ce qui attend sans être un ticket du rail — le dépôt
+// pas préparé, une réponse gardée — se pose sous les colonnes.
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
 
 /** @typedef {import("../../facts.ts").Card} Card */
 /** @typedef {import("../../facts.ts").Column} Column */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
-// La liste de ce qui attend le chef, telle que le process principal la nomme (facts.ts).
 export const LIST_OF_CHEF = "Awaiting you";
-// La colonne d'une carte qui attend le chef sans étape connue : un ticket pas encore pris est sur le rail.
 const ON_THE_RAIL = "On the rail";
 
 // Une carte rouge : elle est parked, et c'est le chef qu'elle attend (tickets 4238, 4261) — rien d'autre. Ce qu'attend un
@@ -24,7 +18,6 @@ const ON_THE_RAIL = "On the rail";
 /** @param {Card} card */
 export const isRed = (card) => card.parque?.chef === true;
 
-// La colonne d'une carte qui attend le chef : celle de son étape, si le rail l'a ; sinon On the rail.
 /** @param {Card} card @param {readonly string[]} names */
 export const columnOf = (card, names) => (card.etape !== undefined && names.includes(card.etape) ? card.etape : ON_THE_RAIL);
 

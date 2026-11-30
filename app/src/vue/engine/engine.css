@@ -1,5 +1,4 @@
-/* Le moteur sur la carte d'une station (moteur/, ticket 3746) : la ligne du moteur choisi, discrète, comme ce qu'elle est ;
-   la phrase du secours, à hauteur du texte, avec sa marque jaune. */
+/* Le moteur sur la carte d'une station : la ligne du moteur choisi, discrète ; la phrase du secours, à hauteur du texte, avec sa marque jaune. */
 .carte-de-station .moteur-de-la-carte {
   margin: 0;
   font-size: var(--taille-corps);

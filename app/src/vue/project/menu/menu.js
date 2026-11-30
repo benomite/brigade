@@ -1,8 +1,6 @@
 // @ts-check
-// Le menu de la page d'un projet (ticket 2485, épique 2484, ticket 2921) : Rail · Stations · Agents · Know-how · Settings. Rail, Stations,
-// Agents (ticket 4224) et Know-how (ticket 4570) sont les onglets que le projet retient ; Settings s'ouvre par-dessus, comme une page. La santé de la cuisine et le temps des
-// tickets ne sont plus un onglet, ni une ligne du rail (tickets 3013, 3523). Ce module ne touche
-// pas `document` : la vue pose les boutons.
+// Le menu de la page d'un projet : Rail · Stations · Agents · Know-how · Settings. Rail, Stations, Agents et Know-how sont les onglets que le projet retient ; Settings s'ouvre par-dessus, comme une page.
+// Ce module ne touche pas `document` : la vue pose les boutons.
 
 export const RAIL = "rail";
 export const STATIONS = "stations";

@@ -3,9 +3,7 @@ import type { ClientOfThePriority } from "../../priority.ts";
 import { refusalOf } from "../../board/client.ts";
 import type { Input } from "./input.ts";
 
-// Le label d'un ticket parqué (`parked`).
 export const LABEL_PARKED = LABELS_OF_ACTIONS.cuisine;
-// Ce que son déparquage fait de lui.
 export const AT_THE_ARRIVAL = "it resumes exactly where it was";
 
 
@@ -40,10 +38,9 @@ const number = (ticket: unknown): ticket is number => typeof ticket === "number"
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
-// Parquer un ticket (tickets 4262, 4129) : son commentaire de parking, puis le label `parked`, écrits sur l'issue de
-// `ticket`, sur tout dépôt, sans box. C'est le seul chemin de l'app qui le parque : « waiting for… », « Wait for … » d'une
-// carte du manager (board-actions/answer-github.ts, ticket 3434) et le second (second/parking.ts) le jouent. Un
-// commentaire posté dont le label est refusé se dit tel : le ticket n'est pas parqué.
+// Parquer un ticket : son commentaire de parking, puis le label `parked`, écrits sur l'issue de `ticket`, sur tout dépôt, sans box. C'est le seul
+// chemin de l'app qui le parque : « waiting for… », « Wait for … » d'une carte du manager (board-actions/answer-github.ts) et le second
+// (second/parking.ts) le jouent. Un commentaire posté dont le label est refusé se dit tel : le ticket n'est pas parqué.
 export async function park(repository: string, ticket: number, readEntry: Input, today: Date, client: ClientOfThePriority): Promise<Written> {
   const [an, month, day] = readEntry.relance.split("-").map(Number);
   const body = brandOfWait(readEntry, new Date(an ?? 0, (month ?? 1) - 1, day ?? 1));

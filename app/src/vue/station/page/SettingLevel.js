@@ -1,9 +1,7 @@
 // @ts-check
-// La marque du niveau d'un réglage (ticket 1310, puis 2641, épique 2497) : « this machine », « project » ou « you »,
-// posée à côté du réglage — par chaque section de la page d'une station, et partout ailleurs par `niveauDe`
-// (levels.js), qui la demande ici à partir de la clé du réglage. Les mots et le survol de chaque niveau ne se disent
-// qu'ici, pour que le niveau se dise partout de la même façon. Ce module ne touche pas `document` : il reçoit de quoi
-// créer un élément.
+// La marque du niveau d'un réglage : « this machine », « project » ou « you », posée à côté du réglage — par chaque section de la page
+// d'une station, et partout ailleurs par `niveauDe` (levels.js). Les mots et le survol de chaque niveau ne se disent qu'ici. Ce module
+// ne touche pas `document` : il reçoit de quoi créer un élément.
 
 /** @typedef {import("../../bricks.js").Fabrique} Fabrique */
 /** @typedef {"project" | "machine" | "you"} Level */

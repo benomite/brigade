@@ -1,8 +1,7 @@
 // @ts-check
-// Les cartes qui attendent le chef, à la largeur d'un téléphone (ticket 2915, épique 2897, maquette `Phone.dc.html` de
-// docs/maquettes/app/) : sur un téléphone, le chef ne fait que répondre à des cartes. L'app s'ouvre sur leur liste ; un
-// toucher ouvre la carte, dont chaque réponse part par le geste de la carte de TODO (`card-todo.js`, `repondre`) ; envoyée,
-// l'écran dit « Sent to the kitchen. ». Trois vues, dans cet ordre : la liste, la carte, l'envoi.
+// Les cartes qui attendent le chef, à la largeur d'un téléphone (maquette `Phone.dc.html` de docs/maquettes/app/) : sur un téléphone, le chef ne
+// fait que répondre à des cartes. L'app s'ouvre sur leur liste ; un toucher ouvre la carte, dont chaque réponse part par le geste de la carte de
+// TODO (`card-todo.js`, `repondre`) ; envoyée, l'écran dit « Sent to the kitchen. ». Trois vues : la liste, la carte, l'envoi.
 // Les boutons sont ceux de la famille (components/button), en 44 px à cette largeur ; la peau est dans `cards-of-chef.css`.
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
 
@@ -31,7 +30,6 @@ export const NOTHING_N_AWAITING = "Nothing awaits you.";
 /** @param {number} n */
 export const account = (n) => `${n} ${n === 1 ? "card" : "cards"}`;
 
-// Ce que la carte demande, en quelques mots : le genre de sa question, et ses choix.
 /** @param {CardOfTodo} todo */
 export function kindOfTheCard({ sorte: kind, choix: choice, question }) {
   const options = `${choice.length} ${choice.length === 1 ? "option" : "options"}`;
@@ -42,7 +40,6 @@ export function kindOfTheCard({ sorte: kind, choix: choice, question }) {
   return `${kind === "design" ? "Design choice" : "Product choice"} · ${options}`;
 }
 
-// Ce que le reste de l'app fait, en une ligne sous la liste : combien de projets cuisent, quand la vue le sait.
 /** @param {number} cook */
 export const ELSEWHERE = (cook) => `Elsewhere: ${cook} ${cook === 1 ? "project" : "projects"} cooking.`;
 
@@ -54,7 +51,6 @@ function created(doc, balise, classe, text) {
   return pose;
 }
 
-// L'en-tête : « Awaiting you » et le nombre de cartes ; une flèche en 44 px ramène à la liste hors de la liste.
 /** @param {Fabrique} doc @param {number} cards @param {(() => void) | undefined} back */
 function header(doc, cards, back) {
   const head = created(doc, "header", "entete-des-cartes");
@@ -106,8 +102,6 @@ export function setTheCard(doc, { carte: card, total, brouillon: draft, enRoute:
   const body = created(doc, "div", "corps-des-cartes");
   body.dataset.vu = "carte";
   body.append(created(doc, "span", "numero-de-carte", `#${card.ticket} · ${card.projet}`));
-  // À première vue, dans l'ordre de la carte du bureau (ticket 3086) : ce qui se passe, en une ligne ; la question ; la réponse
-  // recommandée ; les boutons. Le reste du commentaire est derrière « details », fermé.
   if (todo.question !== null && todo.resume !== undefined) body.append(created(doc, "p", "mot-des-cartes", todo.resume));
   body.append(created(doc, "h1", undefined, todo.question ?? todo.resume ?? ""));
   // La réponse recommandée, et pourquoi quand la carte le dit ; aucune quand le manager n'en recommande pas (ticket 3434).
@@ -148,7 +142,6 @@ export function setTheCard(doc, { carte: card, total, brouillon: draft, enRoute:
   return Object.assign([header(doc, total, back), body], { saisie: input });
 }
 
-// L'envoi : la coche, « Sent to the kitchen. », et où en est le projet. `reste` : les cartes qui l'attendent encore sur lui.
 /** @param {Fabrique} doc @param {{ ticket: number, projet: string, reste: number, total: number, retour: () => void }} vue */
 export function setTheSend(doc, { ticket, projet: project, reste: remains, total, retour: back }) {
   const body = created(doc, "div", "corps-des-cartes");
