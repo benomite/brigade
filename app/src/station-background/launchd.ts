@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { holdingOfTheStation, renderTheStation } from "../workstation/station.ts";
-import { LABEL } from "./registration.ts";
+import { LABEL, LAUNCHD_WAIT_MS, bootstrapped, removed, type System } from "./registration.ts";
 
 export type Launchctl = (args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
 
@@ -41,15 +41,18 @@ const alive = (pid: number) => {
 export async function handOverToLaunchd(o: { run: Launchctl; uid: number; plist: string; pid: number; root: string; stop: () => Promise<void>; waitMs: number }): Promise<string | undefined> {
   const domain = `gui/${o.uid}`;
   const target = `${domain}/${LABEL}`;
+  const system = { executer: (_: string, args: readonly string[]) => o.run(args) } as unknown as System;
   if (!existsSync(o.plist)) return `the definition of the agent ${o.plist} does not exist`;
   await o.stop();
   renderTheStation(o.root, o.pid);
   if ((await o.run(["print", target])).code === 0) {
     const unloaded = await o.run(["bootout", target]);
     if (unloaded.code !== 0) return `launchd did not unload the agent ${target} (${unloaded.code === null ? "launchctl could not be run" : `exit code ${unloaded.code}`}): ${unloaded.sortie.trim()}`;
+    // `bootout` rend la main avant que launchd ait retiré le service : `bootstrap` y est refusé (code 5) tant qu'il y est.
+    if (!(await removed(system, target))) return `launchd did not remove the agent ${target} within ${LAUNCHD_WAIT_MS / 1000} s`;
   }
-  const loaded = await o.run(["bootstrap", domain, o.plist]);
-  if (loaded.code !== 0) return `launchd refused the agent ${o.plist} (${loaded.code === null ? "launchctl could not be run" : `exit code ${loaded.code}`}): ${loaded.sortie.trim()}`;
+  const loaded = await bootstrapped(system, domain, o.plist);
+  if (loaded !== undefined) return `launchd refused the agent ${o.plist} (${loaded.code === null ? "launchctl could not be run" : `exit code ${loaded.code}`}): ${loaded.sortie.trim()}`;
   const end = Date.now() + o.waitMs;
   while (Date.now() < end) {
     const pid = pidOfTheAgent(await o.run(["print", target]));

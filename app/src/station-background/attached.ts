@@ -134,8 +134,10 @@ export function holdTheStationOfBackground(options: OptionsStationOfBackground):
     const registration = await options.inscrire().catch((error: unknown): Registration => ({ refus: error instanceof Error ? error.message : String(error) }));
     if ("refus" in registration) tell(`brigade: this computer's station is not started at login — ${registration.refus}`);
     const byTheSession = "par" in registration && registration.par === "launchd";
-    byLaunchd = byTheSession;
-    const rendered = await joinOrLaunch({ racine: root, lancer: byTheSession ? () => {} : options.lancer, ...(options.attenteMs === undefined ? {} : { attenteMs: options.attenteMs }) });
+    // Sur un Mac, une inscription refusée ne dispense pas de launchd : l'hôte n'est jamais lancé hors de lui.
+    const refusedOnAMac = "refus" in registration && process.platform === "darwin" && options.relancerParLaunchd !== undefined;
+    byLaunchd = byTheSession || refusedOnAMac;
+    const rendered = await joinOrLaunch({ racine: root, lancer: byTheSession ? () => {} : refusedOnAMac ? launchAgain : options.lancer, ...(options.attenteMs === undefined ? {} : { attenteMs: options.attenteMs }) });
     if ("rejointe" in rendered) tell(`brigade: this computer's station already runs in the background (pid ${rendered.rejointe}) — the app attaches to it`);
     else if ("lancee" in rendered) tell(`brigade: this computer's station started in the background (pid ${rendered.lancee}) — it keeps running when the app quits`);
     else tell(`brigade: this computer's station is not running — ${rendered.refus}`);
