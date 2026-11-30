@@ -165,6 +165,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   a timeout, `postOnce` (`app/src/board-actions/post-once.ts`) reads the comments after the request: the same body is the comment
   posted, and nothing posted twice; a body not found is `unknown`, because GitHub may show a comment late, and `notSent` is only a
   clear refusal (a 4xx). A retry reads first; if the comment is there and only the label failed, it removes the label alone.
+  A child of an epic keeps its sketches in the epic's folder (`docs/captures/<epic>/sketches/`, found by the `Epic: #N` line of its body, then its own folder), as the kitchen writes them. `runtime/test/design/circuit.test.ts` runs the kitchen and these two functions on one fake GitHub, for each delivery of the design review.
   (`app/src/vue/cards-assigned/`). The TODO line above the columns says `2 wait for you` and unfolds; its entries answer to
   the keys `1`–`5` and Enter.
 - **A ticket's sheet** opens on a click: priority, the issue, its PR, what its cook is doing as GitHub says it, and
