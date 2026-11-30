@@ -63,8 +63,8 @@ export function openKitchen(options: KitchenOptions) {
     return logs.map((one) => `\n\n#### ${one.name}\n\n\`\`\`\`\n${mask(one.log).replaceAll("````", "` ` ` `")}\n\`\`\`\``).join("");
   }
 
-  // The tests a ref's CI fails (`null`: its result is missing, unfinished or unreadable). A failing job that names no test counts as one test, unless it is the base's.
-  const failingOn = (ref: number | string) => act.failedLogs(ref, Infinity, Infinity).then((logs) => logs.flatMap((one) => {
+  // The tests a ref's CI fails (`null`: its result is missing, unfinished or unreadable). A failing job that names no test counts as one test, unless it is the base's; a part with an empty log (cancelled by `fail-fast`) counts for none (#4935).
+  const failingOn = (ref: number | string) => act.failedLogs(ref, Infinity, Infinity).then((logs) => logs.filter((one) => one.log.trim() !== "").flatMap((one) => {
     const named = [...one.log.matchAll(/✖ (.+?) \(\d+(?:\.\d+)?ms\)$/gm)].map((found) => found[1] as string);
     if (named.length === 0 && typeof ref === "string") throw new Error(`no test named in ${one.name}`);
     return named.length > 0 ? named : [one.name];
