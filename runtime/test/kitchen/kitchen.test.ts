@@ -1656,7 +1656,7 @@ function sketchKitchen(options: { body?: string; folder?: string; draw?: string;
   writeFileSync(join(k.root, "design-agent.sh"), `#!/bin/sh
 input=$(cat)
 case "$input" in
-  *"Tu es un **cook**"*) if printf %s "$input" | grep -q "decision=choose"; then ${build} printf '%s\\n' '{"type":"result","result":"${options.buildResult ?? "Done: the chosen direction is built, and this report is long enough"}"}'; else ${draw} printf '%s\\n' '{"type":"result","result":"${options.result ?? SKETCH_RESULT}"}'; fi ;;
+  *"Tu es un **cook**"*) if printf %s "$input" | grep -q "choice=B -->"; then ${build} printf '%s\\n' '{"type":"result","result":"${options.buildResult ?? "Done: the chosen direction is built, and this report is long enough"}"}'; else ${draw} printf '%s\\n' '{"type":"result","result":"${options.result ?? SKETCH_RESULT}"}'; fi ;;
   *"Tu es le **pass**"*) printf '%s\\n' '{"type":"result","result":"fine\\nVERDICT: merge"}' ;;
   *) echo '{"type":"result","result":"none"}' ;;
 esac

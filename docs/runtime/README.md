@@ -26,10 +26,10 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/projects.ts` | The projects file |
 | `design/review-file.ts` | The design review's setting (`readSettings`), `review.json` and `sketches.json` (`parseReview`, `parseSketches`), the hash of what the chef sees, and the request and answer markers. No `node:` import: the app uses it too |
 | `design/settings-of-base.ts` | Reads `.brigade/kitchen.json` on the base branch: missing is `auto`, a failing Git command is unreadable (nothing merges), logged once |
-| `design/captures.ts` | A delivery's captures, checked before the pass (`checkCaptures`, `capturesGate`): `docs/captures/<n>/review.json` and its PNG files are read from the commit (never the worktree), must be valid (PNG signature, mode `100644`, 1 MB at most, no link) and current (nothing in `screens` changed since `source`, but a clean update from the base). Bad captures send a lone ticket or an epic's captures ticket back to a cook (a counted try), or open one captures ticket for an epic's final PR. Off in `auto`. Agents' design rules: `agents/kitchen/design-{cook,pass,manager}.md`, added to the prompts in `chef` only |
+| `design/captures.ts` | A delivery's captures, checked before the pass (`checkCaptures`, `capturesGate`): `docs/captures/<n>/review.json` and its PNG files are read from the commit (never the worktree), must be valid (PNG signature, mode `100644`, 1 MB at most, no link) and current (nothing in `screens` changed since `source`, but a clean update from the base). Bad captures send a lone ticket or an epic's captures ticket back to a cook (a counted try), or open one captures ticket for an epic's final PR. Off in `auto`. Agents' design rules: `agents/kitchen/design-{cook,pass,manager}.md`, added to the prompts in `chef` only. In `chef` it also checks a round of sketches (`checkSketches`: `docs/captures/<n>/sketches/` holds `sketches.json` and the PNG files it names, and nothing else differs from the base) and what a delivery leaves after a choice (`checkChosen`: no `sketches/` folder; an epic's choice ticket also `direction.md` and `direction.png`, which the epic's captures ignore), and counts an epic's final PR without captures as one of its tries (#4908) |
 | `no-ci.ts` | The issue opened when a project's pull requests have no CI |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone). A delivery whose screens change is asked as a design review: one request listing the screens, the protected files and the release; the captures and the fingerprint are read again on the head just before the merge (#4907) |
-| `design/decisions.ts` | `reviewState` (ask, wait, approved, send-back, from the trusted comments and the current `pr`, `images` and `change`) and `requestBody`. Only the app's `brigade:design-answer` naming the current values counts: `merge` and `gesture=merge` never approve a design review. A send-back gives a lone ticket's cook the chef's words (no try counted) or opens one child on an epic; the kitchen's `The kitchen: the chef asked for a change` comment records it, so a new request follows only a new version (#4907) |
+| `design/decisions.ts` | `reviewState` (ask, wait, approved, send-back, from the trusted comments and the current `pr`, `images` and `change`) and `requestBody`. Only the app's `brigade:design-answer` naming the current values counts: `merge` and `gesture=merge` never approve a design review. A send-back gives a lone ticket's cook the chef's words (no try counted) or opens one child on an epic; the kitchen's `The kitchen: the chef asked for a change` comment records it, so a new request follows only a new version (#4907). `sketchesState` reads a round of sketches: asked, chosen (with the chef's words) or others; only an answer naming the latest request's `images` counts (#4908) |
 | `red-against-base.ts` | A red CI read against its base's: the tests only the ticket fails, or a wait for the base with no try counted (#4924) |
 | `worktree-sweep.ts` | Every ten minutes, removes the worktrees of closed tickets (#4658) |
 
@@ -99,6 +99,15 @@ supervisor: its delivery (commit <sha>) could not be published 3 times in a row.
 attempt that succeeds resets the count. The supervisor looks for the cause and unparks the ticket only once it is fixed;
 unparked, the ticket publishes its kept delivery again, with no cook. The rules live in `runtime/src/kept-deliveries.ts`.
 
+A round of sketches (`chef` projects only, spec 8.6) is kept the same way, as another kind of delivery: a cook's last line
+`SKETCHES: <question>` counts when the question is the one of `sketches.json` and the checked files are the only change
+(`design/captures.ts`; any other case is a counted send-back). The kitchen pushes the branch, opens no pull request, posts
+`Parked for the chef: choose a direction. <question>` with the `brigade:design-sketches` marker, adds `parked:chef`, then
+removes `taken`; after a failure or a restart it finishes only what is missing, and three failures in a row park the ticket
+for the supervisor as above. An answer changes no `try:` label: `others` allows a new round, `choose` is read by the next
+cook with the ticket's comments; a delivery that still has `sketches/`, or a further `SKETCHES:` after a choice, goes back to
+a cook as a counted try. An answer for older images has no effect: the ticket waits for the chef again.
+
 The cook's report replaces the description of the pull request at each delivery, and the pass judges only that
 description. So a ticket sent back with its pull request still open is cooked with the previous report (#4920): its
 cook gets the ticket, then `agents/kitchen/cook-again.md` and the current description in a fenced block, marked as
@@ -135,6 +144,13 @@ body `Closes #<n>`, the epic's "Done when", the list of its children) and labels
 child, `Epic #<n>: merge main into epic/<n>` (`fire`, the epic's priority). An `in-pass` epic whose PR is red or conflicting
 gets one such child too, and nothing else happens on that epic while a child is open: never a loop. `closeFinishedEpics`
 closes only the epics with no branch (#4701).
+
+An epic's final PR has the three-try limit of a ticket (#4908, `runtime/src/epics.ts`, in `auto` too). A pass refusal, a red
+CI (not a conflict), or missing or old captures adds one to the epic's own `try:<n>`, once for each PR head: the kitchen
+writes `The kitchen: try <n>/3 of this epic's pull request, at <head>: <reason>` on the epic and reads it back, so a turn
+read again or a restart counts nothing more. At the third the epic gets `parked` (for the supervisor) and no child opens.
+The chef's send-backs and conflicts do not count. A captures ticket that fails three times is parked itself, and none opens
+while it is open.
 
 A red CI is first read against its base's (`main`, or `epic/<n>` for a child: the checks of its head). The failing tests are
 the `✖ <name>` lines of the failed jobs' logs. If every failing test also fails on the base, the ticket loses no try and no

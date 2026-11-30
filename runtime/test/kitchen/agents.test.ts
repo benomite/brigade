@@ -191,3 +191,14 @@ test("the design prompts say what the spec's 8.3 asks of each role", () => {
   assert.match(read("design-manager"), /Captures of epic #/);
   assert.match(read("design-manager"), /dépend de \*\*tous\*\* les autres/);
 });
+
+test("the design prompts say what the spec's 8.6 asks of each role: when to draw sketches, to stop at SKETCHES:, and the two direction files (#4908)", () => {
+  assert.match(read("design-cook"), /nouvel écran\*\* ou un \*\*vrai changement de direction/);
+  assert.match(read("design-cook"), /`SKETCHES: <la question>`/);
+  assert.match(read("design-cook"), /Tu t'arrêtes là/);
+  assert.match(read("design-cook"), /retire le dossier `sketches\/`/);
+  assert.match(read("design-cook"), /docs\/captures\/<numéro de l'epic>\/direction\.md/);
+  assert.match(read("design-manager"), /premier ticket du découpage est le ticket de choix/);
+  assert.match(read("design-manager"), /nomme les deux fichiers\*\*[^\n]*direction\.md[^\n]*direction\.png/);
+  assert.match(read("design-pass"), /direction\.md` et `direction\.png`[^\n]*pas des captures/);
+});
