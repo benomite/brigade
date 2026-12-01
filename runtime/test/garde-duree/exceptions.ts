@@ -169,5 +169,6 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved, then a change inside a protected file already listed: nothing merges, the pass judges it, and the chef is asked again (#4907)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "a send-back on a lone ticket merges nothing, gives the cook the chef's exact words and keeps the try label; a new version can be asked again (#4907)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "a lone ticket stopped before it recorded its send-back is still asked again once the pass approves a new version (#4907)" },
+  { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved, then a clean update from the base: the pass judges the new commit and it merges without asking again (#4907, #5124)" },
   { file: "test/kitchen/kitchen-sketches.test.ts", test: "an epic's final PR with no captures counts one try and opens one captures ticket; that ticket failing three times is parked itself, and no second one opens (#4908, 2)" },
 ];
