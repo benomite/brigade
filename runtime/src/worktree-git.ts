@@ -22,12 +22,14 @@ export const gitLimits = (env: NodeJS.ProcessEnv = process.env): GitLimits => {
 const NETWORK = new Set(["fetch", "push", "pull", "ls-remote", "clone"]);
 export const limitOf = (args: readonly string[], limits: GitLimits): number => (NETWORK.has(args.find((arg) => !arg.startsWith("-")) ?? "") ? limits.network : limits.local);
 
-// A command stopped at its limit says nothing of the ticket: it counts no try, parks nothing, and its work is read again later.
-export class GitTimeout extends Error {}
-export const timedOut = (error: unknown): boolean => error instanceof GitTimeout;
-// A failure taken for an answer (`false`, "", "0"), unless the command was stopped at its limit: that one is thrown again.
+// A failure that says nothing of the ticket: it counts no try, parks nothing, and its work is read again later. A command
+// stopped at its limit is one, and so will be a project's lock this station does not hold (#5149).
+export class Undecided extends Error {}
+export class GitTimeout extends Undecided {}
+export const timedOut = (error: unknown): boolean => error instanceof Undecided;
+// A failure taken for an answer (`false`, "", "0"), unless it is undecided: that one is thrown again.
 export const unlessTimedOut = <T>(answer: (error: Error) => T) => (error: Error): T => {
-  if (error instanceof GitTimeout) throw error;
+  if (timedOut(error)) throw error;
   return answer(error);
 };
 
@@ -82,10 +84,10 @@ function holdsLink(folder: string): boolean {
   });
 }
 
-// Plain files and folders only, looked at without opening a file.
-const onlyPlain = (path: string): boolean => {
+// Plain files, folders and sockets (git's file watcher's, #5111) only, looked at without opening a file.
+export const onlyPlain = (path: string): boolean => {
   const found = look(path);
-  return found === undefined || found.isFile() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
+  return found === undefined || found.isFile() || found.isSocket() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
 };
 
 // Before git can read the worktrees' entries (#5100): an entry that holds anything else (a link, a pipe) is removed, links
@@ -157,7 +159,8 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimi
       child.stdout.on("data", (chunk: Buffer) => ((size += chunk.length) > 64 * 1024 * 1024 ? (stop(child), end(new Error(`git ${args[0]}: its output is over 64 MB`))) : out.push(chunk)));
       child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
       child.on("error", (error) => end(new Error(`git ${args[0]}: ${error.message}`)));
-      child.on("close", (code, signal) => end(code === 0 ? null : new Error(`git ${args[0]}: ${Buffer.concat(err).toString().trim() || `exited with ${code ?? signal}`}`)));
+      // A failure keeps what git printed: `merge-tree` writes its tree even on a conflict (design/captures.ts).
+      child.on("close", (code, signal) => end(code === 0 ? null : Object.assign(new Error(`git ${args[0]}: ${Buffer.concat(err).toString().trim() || `exited with ${code ?? signal}`}`), { stdout: Buffer.concat(out).toString(encoding) })));
       child.stdin.on("error", () => {}).end(input, encoding);
     });
   // Read once, in the clone, whose configuration no agent writes: its common folder, whether it fetches the objects it lacks

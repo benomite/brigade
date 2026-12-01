@@ -7,7 +7,7 @@ import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, t
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
 import { SplitStopped } from "../split.ts";
 import { temporaryErrors } from "../github-temporary.ts";
-import { applyAgentActions, DEFAULT_DIR, parseAgentActions, prompts, type Applied, type Prompts } from "./agents.ts";
+import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
 import { syncEpicBranches } from "../epic-sync.ts";
@@ -27,10 +27,11 @@ import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
+import { managerRetries } from "../manager-retries.ts";
 import { waitingLog } from "../waiting-log.ts";
 import { readDelivery } from "../delivery-read.ts";
-const readApplied = (file: string): Applied | undefined => { try { return JSON.parse(readFileSync(file, "utf8")) as Applied; } catch { return undefined; } };
-const SPLIT_TRIES = 5; // turns a stopped split is replayed before its ticket is parked (#5136)
+import { ciLogsOf } from "../ci-logs.ts";
+import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts";
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
@@ -69,11 +70,7 @@ export function openKitchen(options: KitchenOptions) {
   const maskSecrets = masqueDesSecrets(options.secrets ?? {});
   const mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
   const lastSupervisor = () => (existsSync(lastSupervisorFile) ? Number(readFileSync(lastSupervisorFile, "utf8")) || 0 : 0);
-  // The failing checks' last log lines, for a cook that has no token to read them.
-  async function ciLogs(pr: number): Promise<string> {
-    const logs = await act.failedLogs(pr).catch((error: Error) => [{ name: "CI logs", log: `unreadable: ${error.message}` }]);
-    return logs.map((one) => `\n\n#### ${one.name}\n\n\`\`\`\`\n${mask(one.log).replaceAll("````", "` ` ` `")}\n\`\`\`\``).join("");
-  }
+  const ciLogs = ciLogsOf(act, mask);
 
   async function sendBack(issue: Issue, reason: string, counts: boolean, details = "") {
     const tries = triesOf(issue.labels) + (counts ? 1 : 0);
@@ -90,6 +87,7 @@ export function openKitchen(options: KitchenOptions) {
   }
 
   const redTry = ciTries({ file: join(options.state, "ci-tries.json"), gh, repo, act, log });
+  const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
   const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
   const repairs = worktreeRepair({ dir: join(options.state, "repairs"), clone: options.clone, git, act, log, deliver: kept.deliver, toCook: (issue, reason) => sendBack(issue, reason, false) });
@@ -99,14 +97,13 @@ export function openKitchen(options: KitchenOptions) {
   const gate = capturesGate({ git, clone: options.clone, base, settings, epicBranches: () => epicBranches, issues: () => openIssues, comments: commentsOf, tries, act, sendBack, log });
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
   const sketching = sketchesDelivery({ git, clone: options.clone, baseFor, epicBranches: () => epicBranches, comments: commentsOf, sendBack, deliver: (issue, wt, target, sketches) => kept.deliver(issue, wt, target, "", sketches) });
-  const againstBase = redAgainstBase({ act, git, state: options.state, now, baseFor, prepare });
+  const againstBase = redAgainstBase({ act, git, state: options.state, base, now, baseFor, prepare });
   // The worktree of a ticket, on its branch, with the target merged in (a conflict is left to the cook); for a review, exactly the pushed delivery.
   async function prepare(issue: number, target: string, forReview = false, branch = branchOf(issue)): Promise<string> {
     const wt = worktreeOf(issue);
     await git(options.clone, ["fetch", "--quiet", "--prune", "origin"]);
-    if ((await repairs.ensure(issue, wt, branch, target)) === "handled") throw new Error(`its worktree is broken and both branches moved: parked for the supervisor`);
-    if (forReview) await git(wt, ["reset", "--hard", "--quiet", `origin/${branch}`]);
-    else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(unlessTimedOut(() => ""));
+    if ((await repairs.ensure(issue, wt, branch, target)) === "handled" || (forReview && (await repairs.reset(issue, wt, branch)) === "handled")) throw new Error(`its worktree could not be used as it is: parked for the supervisor`);
+    if (!forReview) await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(unlessTimedOut(() => ""));
     return wt;
   }
 
@@ -145,9 +142,13 @@ export function openKitchen(options: KitchenOptions) {
       startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket: await ticketText(gh, repo, issue.number), description: proof })));
       return log(`#${issue.number} already done, its proof is in review`);
     }
-    // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6).
-    const sketches = settings()?.design === "chef" ? parseSketchesQuestion(run.result) : null;
-    if (ahead !== "0" && sketches !== null) return sketching(issue, wt, sketches);
+    // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6); while kitchen.json cannot be read, the run waits for it (#5107).
+    const sketches = parseSketchesQuestion(run.result);
+    if (ahead !== "0" && sketches !== null && settings() === null) {
+      if (!waited.has(run.name)) log(`#${issue.number} sketches wait: kitchen.json cannot be read`);
+      return (waited.add(run.name), "wait");
+    }
+    if (ahead !== "0" && sketches !== null && settings()?.design === "chef") return sketching(issue, wt, sketches);
     if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
     await kept.deliver(issue, wt, baseFor(issue), mask(run.result).trim());
   }
@@ -242,6 +243,7 @@ export function openKitchen(options: KitchenOptions) {
   const logWaiting = waitingLog(log);
   const onTemporary = temporaryErrors({ act, log });
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
+  const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once (#5107)
   async function turn() {
     await checkServed(git, options.clone);
     await publishAllowlist();
@@ -259,31 +261,15 @@ export function openKitchen(options: KitchenOptions) {
       for (const run of listed.finished) {
         const issue = run.issue === null ? undefined : issues.get(run.issue);
         try {
-          if (run.kind === "cook") await onCookEnd(run, issue);
+          if (run.kind === "cook") { if ((await onCookEnd(run, issue)) === "wait") continue; }
           else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
           else {
-            const file = join(run.dir, "applied.json");
-            const failed = new Map<number, string>();
-            const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo, resume: readApplied(file), failed, save: (applied) => writeFileSync(file, JSON.stringify(applied)) });
-            const later = await onTemporary(failed, acted);
-            // A ticket the manager gave no usable gesture would come back to it every turn: it waits for the chef instead.
-            for (const n of (run.given ?? []).filter((one) => !acted.has(one) && !later.has(one) && issues.has(one))) {
-              await act.labels(n, [LABELS.parkedChef]);
-              await act.comment(n, `Parked for the chef: the manager gave no usable gesture for it. Its last words: ${run.result.slice(-800) || "none"}`);
-              log(`#${n} parked for the chef — the manager gave no usable gesture`);
-            }
+            await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(actions, { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save }), onTemporary, managerRetry, issues });
           }
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing (#5100)
-          if (error instanceof SplitStopped) {
-            // A stopped split is finished from what exists at the next turn (#5136), a few times: then its ticket waits for the supervisor and the run is forgotten.
-            const file = join(run.dir, "applied.json"), applied = readApplied(file) ?? { done: 0, acted: [], tries: 0 };
-            applied.tries += 1; writeFileSync(file, JSON.stringify(applied));
-            if (applied.tries < SPLIT_TRIES) continue;
-            await act.labels(error.issue, [LABELS.parked]).catch(() => {}); await act.comment(error.issue, `The kitchen's manager: Parked: its split stopped ${SPLIT_TRIES} times (${error.message.slice(0, 300)}).`).catch(() => {});
-            log(`#${error.issue} parked — its split stopped ${SPLIT_TRIES} times`);
-          }
+          if (error instanceof SplitStopped && (await replayStoppedSplit(run.dir, error, { act, log }))) continue;
         }
         if (run.worktree !== null) options.ended?.(run.worktree);
         forget(run);
