@@ -53,7 +53,7 @@ test("a second reading makes no new blob call", async () => {
 
 test("sketches are read at the fixed hash, from the sketches folder", async () => {
   const sketches = { question: "Which?", sketches: [{ letter: "A", name: "One", image: "a.png", reason: "r", recommended: true }, { letter: "B", name: "Two", image: "b.png", reason: "r2", recommended: false }] };
-  const w = world({ sketches: true, files: { "sketches.json": json(sketches, "c2"), "a.png": { sha: "b1", content: png(1) }, "b.png": { sha: "b2", content: png(2) } }, comments: [requestComment(5, { kind: "sketches", head: HEAD, images: HASH_SKETCHES }, "Parked for the chef: a direction is needed.")] });
+  const w = world({ sketches: true, files: { "sketches.json": json(sketches, "c2"), "a.png": { sha: "b1", content: png(1) }, "b.png": { sha: "b2", content: png(2) } }, comments: [requestComment(5, { kind: "sketches", head: HEAD, images: HASH_SKETCHES })] });
   const seen = await readDesign({ repository: w.repository, ticket: TICKET, read: w.read });
   assert.ok("kind" in seen && seen.kind === "sketches", JSON.stringify(seen));
   if (seen.kind !== "sketches") return;
