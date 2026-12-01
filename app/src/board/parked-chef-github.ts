@@ -5,7 +5,7 @@
 // (board-actions/answer-github.ts). Rien n'est lu du runtime d'avant : l'issue et ses commentaires, sur GitHub.
 import type { CardOfChef } from "./todo-github.ts";
 import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
-import { requestMarker, type DesignRequest } from "../../../runtime/src/design/review-file.ts";
+import { readRequest, requestMarker, type DesignRequest } from "../../../runtime/src/design/review-file.ts";
 import { standingRequest } from "../../../runtime/src/design/decisions.ts";
 
 export const LABEL_PARKED_CHEF = LABELS.parkedChef;
