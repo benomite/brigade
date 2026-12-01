@@ -413,7 +413,7 @@ test("captures made old by a commit or a merge after them are `later`; captures 
 });
 
 test("a `merge-base` or a `merge-tree` stopped at its time limit is no answer: the check throws it, never calls the captures old (#5100, #5107)", async () => {
-  const stopped = (command: string): Git => (cwd, args, input) => (args[0] === command ? Promise.reject(new GitTimeout(`git ${command}: stopped after 120 s, its time limit`)) : git(cwd, args, input));
+  const stopped = (command: string): Git => (cwd, args, input, bytes) => (args[0] === command ? Promise.reject(new GitTimeout(`git ${command}: stopped after 120 s, its time limit`)) : git(cwd, args, input, bytes));
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "one\ntwo\nbranch\n" });
   r.commit("captures", r.captures(source));
