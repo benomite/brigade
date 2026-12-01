@@ -142,6 +142,9 @@ export type Bridge = {
   agentsAtWork?(project: string): Promise<unknown>;
   // La réponse du chef à la carte de TODO d'un ticket (card-todo.ts) : un choix par son rang, ou son texte. Rien pour un projet sans box.
   repondreCarte(project: string, ticket: number, answer: import("../card-todo.ts").Answer): Promise<import("../card-todo.ts").Rendered | undefined>;
+  // A design request's images and questions, and the chef's answer: one comment, never a merge (design-review/).
+  readDesign(project: string, ticket: number): Promise<import("../design-review/read-review.ts").DesignSeen | { refused: string }>;
+  answerDesign(project: string, ticket: number, answer: import("../../../runtime/src/design/review-file.ts").DesignAnswer): Promise<import("../design-review/answer-design.ts").DesignSent>;
   // Un lien de la ligne d'un projet en lecture seule (ticket 3163, vue/read-only/) : comment obtenir l'écriture sur son
   // dépôt, ou le forker — ouvert pour le seul dépôt que la dernière lecture dit en lecture seule (read-only.ts).
   ouvrirLectureSeule?(project: string, page: import("../read-only.ts").PageOfTheReadOnly): Promise<boolean>;

@@ -1,5 +1,5 @@
 // @ts-check
-// Les cartes qui attendent le chef, à la largeur d'un téléphone (maquette `Phone.dc.html` de docs/maquettes/app/) : sur
+// Les cartes qui attendent le chef, à la largeur d'un téléphone : sur
 // un téléphone, le chef ne fait que répondre à des cartes. L'app s'ouvre sur leur liste ; un toucher ouvre la carte,
 // dont chaque réponse part par le geste de la carte de TODO (`card-todo.js`, `repondre`) ; envoyée, l'écran dit « Sent
 // to the kitchen. ». Trois vues : la liste, la carte, l'envoi. Les boutons sont ceux de la famille (components/button),
@@ -9,6 +9,7 @@
 import { priceSays, recommendationOf } from "../bricks.js";
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
+import { OPEN_DESIGN } from "../lexicon.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../card-todo.ts").CardOfTodo} CardOfTodo */
@@ -96,15 +97,20 @@ export function setTheList(doc, { cartes: cards, ailleurs: elsewhere, avis: opin
 // d'autre n'est demandé. `refus` : ce qui a empêché l'envoi, en une ligne, le détail au survol ; la carte garde ses gestes.
 /**
  * @param {Fabrique} doc
- * @param {{ carte: Card, total: number, brouillon: string, enRoute: boolean, refus?: { dit: string, detail: string }, retour: () => void, ecrire: (text: string) => void, repondre: (answer: Answer) => void }} vue
+ * @param {{ carte: Card, total: number, brouillon: string, enRoute: boolean, refus?: { dit: string, detail: string }, retour: () => void, ecrire: (text: string) => void, repondre: (answer: Answer) => void, revue?: () => void }} vue
  */
-export function setTheCard(doc, { carte: card, total, brouillon: draft, enRoute: inRoute, refus: refusal, retour: back, ecrire: write, repondre: reply }) {
+export function setTheCard(doc, { carte: card, total, brouillon: draft, enRoute: inRoute, refus: refusal, retour: back, ecrire: write, repondre: reply, revue: review }) {
   const { todo } = card;
   const body = created(doc, "div", "corps-des-cartes");
   body.dataset.vu = "carte";
   body.append(created(doc, "span", "numero-de-carte", `#${card.ticket} · ${card.projet}`));
   if (todo.question !== null && todo.resume !== undefined) body.append(created(doc, "p", "mot-des-cartes", todo.resume));
   body.append(created(doc, "h1", undefined, todo.question ?? todo.resume ?? ""));
+  // A design request has no choice and no field: one button opens its full-screen view.
+  if (todo.design !== undefined && review !== undefined) {
+    body.append(button(doc, OPEN_DESIGN[todo.design], review, { sorte: "recommande", grand: true }));
+    return [header(doc, total, back), body];
+  }
   // La réponse recommandée, et pourquoi quand la carte le dit ; aucune quand le manager n'en recommande pas (ticket 3434).
   const recommended = recommendationOf(todo);
   if (recommended !== null) body.append(created(doc, "p", "mot-des-cartes recommandation", `${RECOMMENDED}: ${recommended.texte}${recommended.pourquoi === null ? "" : ` — ${recommended.pourquoi}`}`));

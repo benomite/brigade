@@ -4,7 +4,11 @@
 import { LABELS, unjudged, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
-import { openEpicChild } from "./epics.ts";
+import { freeRed, openEpicChild } from "./epics.ts";
+import { checkCaptures, type Captures } from "./design/captures.ts";
+import { CHEF_CHANGE, CHEF_WHY, REFUSAL, REFUSED, requestBody, reviewState } from "./design/decisions.ts";
+import { requestMarker as designMarker, type KitchenSettings } from "./design/review-file.ts";
+export { REFUSED };
 
 // A Brigade marker (`<!-- brigade:… -->`) in a text an agent wrote is made inert: it shows, and never counts.
 export const inert = (text: string): string => text.replace(/<!--(?=[\s-]*brigade:)/gi, "&lt;!--");
@@ -25,9 +29,6 @@ export const REQUEST = (pr: number) => `The pass approves PR #${pr}, but `;
 export const requestMarker = (pr: number, change: string) => `\n\n<!-- brigade:merge-request pr=${pr} change=${change} -->`;
 const REQUEST_LINE = /^The pass approves PR #(\d+), but /;
 const MARKER_LINE = /\n<!-- brigade:merge-request pr=(\d+) change=([0-9a-f]+|empty) -->\s*$/;
-// A refusal by the pass, in the kitchen's words: sent back, parked for the supervisor, or recorded on an epic.
-export const REFUSED = "refused by the pass: ";
-const REFUSAL = /^(?:Sent back to a cook \(try \d+\/\d+\)|Parked for the supervisor: refused \d+ times\. Last reason|The kitchen): refused by the pass: /;
 // The kitchen's own comments, its agents' gestures included (`The kitchen's <role>: `): never an answer.
 const KITCHEN = /^(?:The kitchen(?::|'s )|The pass approves PR #|Sent back to a cook|Parked |Already done|Merged into |Closed by the kitchen|Split by the manager into )/;
 
@@ -61,47 +62,80 @@ export async function changeOf(git: Git, clone: string, base: string, head: stri
 }
 
 // What the kitchen gives: its gestures, its clone, the pull request's base and branch, the risk zones that apply to it
-// (none for an epic's child), the project's release, the trusted comments of a ticket, and its own merge of a head.
+// (none for an epic's child), the project's release, the design review's settings (`null`: off, or an epic's child), the trusted
+// comments of a ticket, and its own merge of a head.
 export type ChefKitchen = {
-  act: Pick<Gestures, "labels" | "comment" | "open">; git: Git; clone: string; base: string; branch: string; zones: readonly string[]; chefRelease: boolean;
+  act: Pick<Gestures, "labels" | "comment" | "open">; git: Git; clone: string; base: string; branch: string; zones: readonly string[]; chefRelease: boolean; design?: KitchenSettings | null;
   comments: (issue: number) => Promise<string[]>; merge: (issue: Issue, pr: number, head: string) => Promise<void>; log: (line: string) => void;
 };
 const scope = (k: ChefKitchen, issue: Issue) => (issue.labels.includes(LABELS.epic) && k.chefRelease ? null : k.zones);
+// The captures of the exact head, read again from the commit (spec 8.3): `null` when the design review is off for this ticket.
+const captures = (k: ChefKitchen, issue: Issue, head: string): Promise<Captures | null> =>
+  !k.design ? Promise.resolve(null) : checkCaptures({ git: k.git, cwd: k.clone, head, base: `origin/${k.base}`, folder: `docs/captures/${issue.number}`, settings: k.design });
+const headOf = async (k: ChefKitchen): Promise<string> => {
+  await k.git(k.clone, ["fetch", "--quiet", "origin"]);
+  return (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim();
+};
 
 // The pass approved `head` of `pr`: merged, unless it needs the chef and the chef did not approve this very change. Then the
 // request is posted before the labels: a kitchen stopped between the two finds it standing, and only puts the labels.
+// A delivery whose screens change is asked as a design review (decisions.ts), with every other reason in the same request.
 export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string): Promise<void> {
-  const zones = scope(k, issue);
+  const n = issue.number, zones = scope(k, issue);
   const { risky, change } = await changeOf(k.git, k.clone, k.base, head, zones);
-  const asked = risky.length > 0 || zones === null ? lastRequest(await k.comments(issue.number)) : undefined;
+  const seen = await captures(k, issue, head);
+  if (seen?.kind === "review") {
+    const request = { kind: "review", pr, head, images: seen.images, change: change || "none" } as const;
+    const state = reviewState(await k.comments(n), request);
+    if (state.kind === "approved") return k.merge(issue, pr, head);
+    const protectedFiles = zones === null ? (await changeOf(k.git, k.clone, k.base, head, k.zones)).risky : risky;
+    // A send-back still standing here is stale: the pass approved a version after it, and the chef is asked about that one.
+    if (state.kind === "ask" || state.kind === "send-back") await k.act.comment(n, requestBody(request, { screens: seen.review.screens.length, risky: protectedFiles, release: zones === null }), `\n\n${designMarker(request)}`);
+    return k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
+  }
+  const asked = risky.length > 0 || zones === null ? lastRequest(await k.comments(n)) : undefined;
   if (asked === undefined || chefApproved(asked, pr, change)) return k.merge(issue, pr, head);
   const why = risky.length > 0 ? `it touches a risk zone (${risky.slice(0, 5).join(", ")})` : "this project's release is the chef's";
-  if (asked?.pr !== pr || asked.change !== change || asked.answer !== undefined) await k.act.comment(issue.number, `${REQUEST(pr)}${why}: it waits for the chef to merge it.`, requestMarker(pr, change));
-  await k.act.labels(issue.number, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
+  if (asked?.pr !== pr || asked.change !== change || asked.answer !== undefined) await k.act.comment(n, `${REQUEST(pr)}${why}: it waits for the chef to merge it.`, requestMarker(pr, change));
+  await k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
 }
 
 // A ticket the chef answered (`approved`, no longer `parked:chef`): true when the kitchen is done with it for this turn,
 // false when a cook takes it (the chef asked for a change: the cook reads the answer in the ticket).
 export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest, open: ReadonlyMap<number, Issue>): Promise<boolean> {
   const n = issue.number, epic = issue.labels.includes(LABELS.epic);
-  const asked = lastRequest(await k.comments(n));
-  const approves = asked?.pr === pr.number && asked.answer?.approves === true;
+  const comments = await k.comments(n);
+  const asked = lastRequest(comments);
+  // The exact head merged, and what the chef was shown, read again just before the merge (GitHub refuses it if the branch moved since).
+  const head = await headOf(k);
+  const { change } = await changeOf(k.git, k.clone, k.base, head, scope(k, issue));
+  const seen = await captures(k, issue, head);
+  const state = seen?.kind === "review" ? reviewState(comments, { pr: pr.number, images: seen.images, change: change || "none" }) : null;
+  const again = async () => {
+    k.log(`#${n} is not the change the chef approved: the pass judges it again`);
+    await k.act.labels(n, [LABELS.inPass], [LABELS.approved]);
+    return true;
+  };
+  // A version whose screens changed, or whose captures are bad or gone, is for the pass and the captures check to judge again.
+  if (state?.kind === "ask" || (seen !== null && seen.kind !== "review" && asked === null)) return again();
+  const approves = state === null ? asked?.pr === pr.number && asked.answer?.approves === true : state.kind === "approved";
   if (approves && unjudged(pr)) return true;
-  if (approves && !pr.conflicting && pr.checks !== "failure") {
-    // Just before the merge, on the exact head merged (GitHub refuses it if the branch moved since).
-    await k.git(k.clone, ["fetch", "--quiet", "origin"]);
-    const head = (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim();
-    if ((await changeOf(k.git, k.clone, k.base, head, scope(k, issue))).change !== asked?.change) {
-      k.log(`#${n} is not the change the chef approved: the pass judges it again`);
-      await k.act.labels(n, [LABELS.inPass], [LABELS.approved]);
-      return true;
-    }
+  // A red CI after an approval: a design review is judged again; any other goes as on main, at no try (#5105): a lone ticket to
+  // a cook, an epic to the pass, whose child for it counts nothing (epics.ts `freeRed`).
+  const red = approves && pr.checks === "failure";
+  if (red && state !== null) return again();
+  if (red && epic && !comments.includes(freeRed(head))) await k.act.comment(n, freeRed(head));
+  const words = state?.kind === "send-back" ? state.text : state === null && asked?.answer !== undefined && !asked.answer.approves ? asked.answer.text : undefined;
+  if (approves && !red && !pr.conflicting) {
+    if (state === null && change !== asked?.change) return again();
     if (await k.merge(issue, pr.number, head).then(() => true, (error: Error) => (k.log(`#${n} could not be merged as the chef answered, a cook brings it up to date — ${error.message}`), false))) return true;
-  } else if (epic && asked?.answer !== undefined && !asked.answer.approves) {
+  } else if (epic && words !== undefined) {
     // One child with the chef's exact words: a child already open for this answer (a restart) is not opened again.
-    const title = `the chef's answer on PR #${asked.pr}`;
-    if (![...open.values()].some((one) => one.epic === n && one.title === `Epic #${n}: ${title}`)) await openEpicChild(k.act, issue, title, `The chef answered the merge request of PR #${asked.pr}:\n\n${asked.answer.text}`, "the chef asked for a change");
+    const title = `the chef's answer on PR #${pr.number}`;
+    if (![...open.values()].some((one) => one.epic === n && one.title === `Epic #${n}: ${title}`)) await openEpicChild(k.act, issue, title, `The chef answered the merge request of PR #${pr.number}:\n\n${words}`, CHEF_WHY);
   }
   await k.act.labels(n, epic ? [LABELS.inPass] : [], [LABELS.approved]);
+  // A lone ticket's send-back is recorded once its labels are right: a new request can follow only a new version.
+  if (!epic && state?.kind === "send-back") await k.act.comment(n, `${CHEF_CHANGE}. A cook gets its words.`);
   return epic;
 }

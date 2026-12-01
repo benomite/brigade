@@ -1,0 +1,57 @@
+# Design rules
+
+The app is the design reference. Values live in code and are never copied here: `app/src/vue/tokens.css` for the skin, `app/src/colors.ts` for project colors, `app/src/vue/components/` for patterns. No other file writes a color, text size, spacing or radius (`app/test/skin.test.ts`). A pattern used on two screens is a component. The old mockups are gone; this page is enough to build from.
+
+## 1. Color: each one has one job
+
+**The color says which project you are in. Cream says a human must act.** Color is never the only signal: a shape or a word goes with it.
+
+| Use | Token or source |
+|---|---|
+| Project | `--teinte` (its tile in the left bar, from the `onglet` color) and `--accent` (its space: the line above its space and its second, its name, the line under the open tab, the recommended button) |
+| A human must act | `--human` with `--human-ink`, filling large cards. The question at the top of a project has only a `--line-human` outline |
+| Unusual, still handled by the kitchen | the state yellow, always with a triangle and text |
+| Everything else | neutral surfaces, lines and text. Columns have no color |
+
+- Red is for errors and for removing something. The other state colors stay where a component gives them a meaning, never on board cards.
+- Outside a project, the accent is close to cream: on Home it only marks focus and the selected item. Cream fills only cards and count pills that need a human.
+- Surfaces, from deepest: `--surface-second`, `--surface-bar`, `--surface-page`, `--surface-raised`, `--surface-card`, `--surface-selected`. Lines: `--line`, `--line-list` in lists, `--line-control` around secondary buttons and fields. Text: `--text`, `--text-soft`, `--text-muted`. Text on a project color: `--ink-on-project`.
+- A project name is text in its color only on the page, left-bar and second surfaces. On a raised, medium or selected surface some palette colors are too dark to read, so the name is normal text with a square of the project color beside it.
+- Contrast: every text token reads at 4.5:1 or more on every surface, and so does `--ink-on-project` on every palette color, which is also at least `DISTINCT` away from cream (`app/test/skin.test.ts`). A custom project color close to cream is warned about; so is one under which the ink is hard to read. It is kept either way (`app/src/colors.ts`).
+
+## 2. Type and space
+
+Archivo for the interface; JetBrains Mono only for what is copied as is (ticket numbers, paths, commands). Desktop text uses the `--taille-*` sizes, plus `--size-page` for a page's main sentence. On a phone, body text is at least 15px, 13px only for context lines, fields 16px, targets at least 44px. Spacing uses the `--pas-*` steps, and radius `--radius-card` for cards and `--rayon-bouton` for buttons, fields and blocks.
+
+## 3. One card, three sizes
+
+The size depends on importance, never on the column. Inside a card: the title, the key fact if there is one, then a small context line.
+
+| Size | When | Look |
+|---|---|---|
+| Large | A human must act, in any column | Cream, full title, one action: `Answer`, `Choose a direction`, `Approve screens`, `Review and merge` or `See what to do` |
+| Medium | The ticket is moving or can be taken | Card surface, two-line title, key fact if there is one |
+| Small | A record: served, set aside, held by another ticket, or not ready | No background, a thin line, one-line title, one context line |
+
+- In each column, large cards come first, then medium, then small. Within a size, the kitchen's order stays. Every ticket keeps a card and is counted.
+- At most one key fact is highlighted, the first that applies: human action; last try (yellow); longer than usual (yellow); urgent; try number; PR and changed lines; time.
+- A card never shows a CI state. Its action leads to the question or the full-screen review; it does not repeat the answer buttons.
+
+## 4. States and words
+
+- A state is told by its shape before its color (`app/src/vue/components/pill/`). A state word the app does not know is shown as is, with no color.
+- One word per thing, from `app/src/vue/lexicon.js`; a view imports it and never copies it (`app/test/lexicon.test.ts`). Interface text has no em dash.
+- Names, notes, questions and reasons are shown as text, never as markup.
+
+## 5. What a visual change must deliver
+
+- The change uses tokens and components. A new value goes into `tokens.css` or `colors.ts`, with its contrast checked, and a pattern used twice becomes a component.
+- The gallery shows every screen and every component in all its states: `node scripts/capture-ecran/capture.ts --gallery <dir>` writes the PNGs and an `index.html` beside them (exit 1 if a scenario fails). It is generated on demand, never committed; a component folder with no section on its page (`scripts/capture-ecran/components.html`) fails the tests.
+- Before and after captures of every screen it touches, taken with `scripts/capture-ecran/` at 1440px and at 390px for a screen that has a phone layout. A screen the change should not touch must give the same PNG, byte for byte.
+- Text is checked on each surface it lands on, and a project color is checked on at least a dark one (cobalt), a pale one (peach, mint) and the others by the palette test.
+- The docs it makes wrong are updated in the same delivery: `docs/app.md` and `docs/glossary.md`.
+- Each new check is proved by breaking the code it guards, and the report says how.
+
+## 6. Where the design is decided
+
+The reasoning behind these rules is in `docs/superpowers/specs/2026-11-29-app-design-and-review-design.md`, and the order of work in `docs/superpowers/plans/2026-11-29-app-design-and-review.md`.

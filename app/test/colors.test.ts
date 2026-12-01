@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { forTheBar } from "../src/bar.ts";
 import { addProject, changeColor, colorProjects, EXAMPLE, readConfiguration, type Project } from "../src/config.ts";
-import { choice, colorsRead, DISTINCT, gap, gapLab, STATES, PALETTE, CLOSE, close, ROLES, draw } from "../src/colors.ts";
+import { choice, colorsRead, contrast, DISTINCT, HUMAN, INK, READABLE, gap, gapLab, STATES, PALETTE, CLOSE, close, ROLES, draw } from "../src/colors.ts";
 
 import { EFFORTS, MODELS } from "../src/projects/projects.ts";
 import { HEADINGS } from "../src/tabs.ts";
@@ -32,17 +32,6 @@ function file(t: TestContext, content: unknown): { racine: string; chemin: strin
   return { racine: root, chemin: path };
 }
 const readOne = (path: string) => JSON.parse(readFileSync(path, "utf8")) as { projets: { nom: string; couleurs?: Record<string, string> }[] };
-
-// La luminance relative d'une couleur `#rrggbb`, et le contraste de deux (WCAG 2) : de quoi dire
-// qu'une teinte se lit sur le fond sombre, et sous le texte foncé d'une case choisie.
-const luminance = (color: string) => {
-  const [r = 0, v = 0, b = 0] = [1, 3, 5].map((rank) => Number.parseInt(color.slice(rank, rank + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * v + 0.0722 * b;
-};
-const contrast = (one: string, other: string) => {
-  const [claire, sombre] = [luminance(one), luminance(other)].sort((a, b) => b - a) as [number, number];
-  return (claire + 0.05) / (sombre + 0.05);
-};
 
 describe("la palette", () => {
   const tokens = tokensOf(readFileSync(join(VUE, "tokens.css"), "utf8"));
@@ -132,20 +121,31 @@ describe("la palette", () => {
     assert.match((choice("onglet", "#fff") as { refus: string }).refus, /^“#fff” is neither in the palette/);
   });
 
+  test("le crème d'« un humain doit agir » est trop proche pour une couleur libre ; une encre illisible se le voit dire ; la palette n'en dit rien", () => {
+    const only = (color: string) => close({ nom: "parade", couleurs: { onglet: color } }, []);
+    assert.equal(HUMAN, "#f3efe6");
+    assert.equal(INK, "#0f0e0c");
+    assert.deepEqual(only(HUMAN), { onglet: "close to cream, a color that asks for a human — kept anyway" });
+    assert.ok(contrast(INK, "#222222") < READABLE);
+    assert.deepEqual(only("#222222"), { onglet: "text on its buttons will be hard to read" + " — kept anyway" });
+    for (const { valeur: value } of PALETTE) assert.equal(only(value), undefined, value);
+    assert.equal(only("#b08fd0"), undefined);
+  });
+
   test(`une couleur libre à ΔE < ${CLOSE} d'une couleur d'état ou de celle d'un autre projet se le voit dire, en nommant laquelle — et reste`, () => {
-    const fanfare = { nom: "fanfare", couleurs: { onglet: "#3c5a8f", accent: "#f2994a" } };
+    const fanfare = { nom: "fanfare", couleurs: { onglet: "#e08fbf", accent: "#f2994a" } };
     // Près du vert d'état, sur l'onglet ; près de l'onglet de fanfare, sur l'accent.
-    const parade = { nom: "parade", couleurs: { onglet: "#70c08c", accent: "#3e5d92" } };
-    assert.ok(gap("#70c08c", "#6cc28a") < CLOSE && gap("#3e5d92", "#3c5a8f") < CLOSE);
+    const parade = { nom: "parade", couleurs: { onglet: "#70c08c", accent: "#e292c1" } };
+    assert.ok(gap("#70c08c", "#6cc28a") < CLOSE && gap("#e292c1", "#e08fbf") < CLOSE);
     assert.deepEqual(close(parade, [parade, fanfare]), { onglet: "close to green, a state color — kept anyway", accent: "close to the tab of fanfare — kept anyway" });
     // La plus proche est nommée : le jaune, plutôt que l'accent d'un autre un peu plus loin.
     const yellow = { nom: "parade", couleurs: { onglet: "#e8c56c" } };
     assert.deepEqual(close(yellow, [yellow, { nom: "cantine", couleurs: { accent: "#e5c070" } }]), { onglet: "close to yellow, a state color — kept anyway" });
     // Loin de tout : rien à dire. Une teinte de la palette n'en dit rien, même portée par un autre.
-    assert.equal(close({ nom: "parade", couleurs: { onglet: "#123456", accent: "#ffffff" } }, [fanfare]), undefined);
+    assert.equal(close({ nom: "parade", couleurs: { onglet: "#c98a7a", accent: "#b08fd0" } }, [fanfare]), undefined);
     assert.equal(close({ nom: "parade", couleurs: { onglet: "#f2994a" } }, [fanfare]), undefined);
     // Ses propres couleurs ne comptent pas : un projet n'est pas trop près de lui-même.
-    assert.equal(close({ nom: "fanfare", couleurs: { onglet: "#3c5a8f", accent: "#3e5d92" } }, [fanfare]), undefined);
+    assert.equal(close({ nom: "fanfare", couleurs: { onglet: "#e08fbf", accent: "#e292c1" } }, [fanfare]), undefined);
     assert.equal(close({ nom: "nue" }, [fanfare]), undefined);
   });
 });
@@ -203,15 +203,15 @@ describe("les couleurs dans le fichier des projets", () => {
     const old = [
       { nom: "a", dossier: "/", couleurs: { onglet: "#4fc7b5", accent: "#d9b98a" } },
       { nom: "b", dossier: "/", couleurs: { onglet: "#8a84f0", accent: "#d77ee0" } },
-      { nom: "c", dossier: "/", couleurs: { onglet: "#123456" } },
+      { nom: "c", dossier: "/", couleurs: { onglet: "#b08fd0" } },
     ];
     const { racine: root, chemin: path } = file(t, { projets: old });
     assert.equal(colorProjects(path, root, always(0)), undefined);
     const writtenOnes = readOne(path).projets;
     assert.deepEqual(writtenOnes.slice(0, 2), old.slice(0, 2));
-    assert.equal(writtenOnes[2]?.couleurs?.onglet, "#123456");
+    assert.equal(writtenOnes[2]?.couleurs?.onglet, "#b08fd0");
     assert.equal(writtenOnes[2]?.couleurs?.accent, VALUES[0]);
-    assert.deepEqual(readConfiguration(path).projets.map(({ couleurs: colors }) => colors?.onglet), ["#4fc7b5", "#8a84f0", "#123456"]);
+    assert.deepEqual(readConfiguration(path).projets.map(({ couleurs: colors }) => colors?.onglet), ["#4fc7b5", "#8a84f0", "#b08fd0"]);
   });
 
   test("rien ne manque : rien n'est écrit — et un fichier que l'app n'a pas compris n'est pas touché", (t) => {
@@ -358,13 +358,13 @@ describe("les couleurs dans la vue", () => {
   });
 
   test("un choix refusé le dit sous les couleurs ; une couleur libre se montre au bout de la palette, pressée, sans geste", async () => {
-    const vue = await play([{ ...PARADE, couleurs: { onglet: "#123456" } }], () => "ce fichier n'a pas pu être écrit : EACCES");
+    const vue = await play([{ ...PARADE, couleurs: { onglet: "#b08fd0" } }], () => "ce fichier n'a pas pu être écrit : EACCES");
     caseOf(vue, 1).click();
     await repos();
     await openRead(vue, "Settings");
     const own = pills(vue, 0).at(-1);
-    assert.equal(own?.style.getPropertyValue("--teinte"), "#123456");
-    assert.equal(own?.title, "tab, in the bar: #123456, your own color");
+    assert.equal(own?.style.getPropertyValue("--teinte"), "#b08fd0");
+    assert.equal(own?.title, "tab, in the bar: #b08fd0, your own color");
     assert.equal(own?.ariaPressed, "true");
     assert.equal(own?.disabled, true);
     assert.equal(pills(vue, 0).length, PALETTE.length + 1);
@@ -392,10 +392,10 @@ describe("les couleurs dans la vue", () => {
     tab.declencher("change");
     await repos();
     assert.deepEqual(vue.dernier("colorer"), ["parade", "onglet", "#70c08c"]);
-    accentFree.value = "#123456";
+    accentFree.value = "#b08fd0";
     accentFree.declencher("change");
     await repos();
-    assert.deepEqual(vue.dernier("colorer"), ["parade", "accent", "#123456"]);
+    assert.deepEqual(vue.dernier("colorer"), ["parade", "accent", "#b08fd0"]);
   });
 
   test("trop proche d'une couleur d'état ou d'un autre projet, une couleur libre reste, et une ligne sous sa rangée dit laquelle", async () => {

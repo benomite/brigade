@@ -55,7 +55,8 @@ async function play(repository: string, ticket: number, client: ClientOfTheAnswe
 // Rien ne part pour une carte inconnue, changée, ni une réponse vide. Le commentaire posté, un geste que GitHub refuse se
 // dit : la réponse est écrite, le geste est à faire sur GitHub.
 export async function answerOnGithub({ depot: repository, ticket, chef, reponse: answer, client, maintenant: now = new Date() }: { depot: string; ticket: unknown; chef: CardOfChef | undefined; reponse: unknown; client: ClientOfTheAnswer; maintenant?: Date }): Promise<Rendered> {
-  const known = chef === undefined ? undefined : cardReadOfChef(chef);
+  // A design request is answered through its own view (answer-design.ts), never by a free comment.
+  const known = chef === undefined || chef.design !== undefined ? undefined : cardReadOfChef(chef);
   const readEntry = answerRead(known, ticket, answer);
   if ("refus" in readEntry) return readEntry;
   const chosen = "choix" in readEntry ? known?.choix[readEntry.choix - 1] : undefined;

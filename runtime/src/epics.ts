@@ -1,6 +1,6 @@
 // An epic the manager split stays open after its children close, and a child that depends on it would wait for ever:
 // the kitchen closes it once every child is closed (#4672).
-import type { Issue, PullRequest } from "./kitchen/decide.ts";
+import { isParked, LABELS, triesOf, TRIES_MAX, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Gh } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
@@ -48,8 +48,60 @@ export async function openEpicChild(act: Opener, epic: Issue, title: string, bod
   await act.comment(epic.number, `The kitchen: ${why}. Child #${child} is opened for it.`);
   return child;
 }
-export const epicChildOfAction = async (act: Opener, epic: Issue, reason: string, log: (line: string) => void) =>
+// `tries`: this reason counts as one try of the epic's final PR (spec 8.3), once per head; at the third no child opens.
+export async function epicChildOfAction(act: Opener & Pick<Gestures, "labels">, epic: Issue, reason: string, log: (line: string) => void, tries?: EpicTries): Promise<void> {
+  if (tries !== undefined && (await countEpicTry(act, epic, reason, await tries.head(epic.number), await tries.comments(epic.number))) === "parked") return log(`#${epic.number} epic parked for the supervisor after ${TRIES_MAX} tries — ${reason}`);
   log(`#${epic.number} epic: child #${await openEpicChild(act, epic, `fix its pull request (${reason.slice(0, 50)})`, `The pull request of epic/${epic.number} cannot be merged: ${reason}. Fix it on the branch epic/${epic.number}.`, reason)} opened — ${reason}`);
+}
+
+// What an epic's tries need: the head of its branch now, and its trusted comments (oldest first), where each counted head is written.
+export type EpicTries = { head: (epic: number) => Promise<string>; comments: (epic: number) => Promise<string[]> };
+export const epicTries = (git: Git, clone: string, comments: EpicTries["comments"]): EpicTries => ({
+  head: async (epic) => (await git(clone, ["fetch", "--quiet", "origin"]), (await git(clone, ["rev-parse", `origin/${epicBranch(epic)}`])).trim()),
+  comments,
+});
+
+// One try of an epic's final PR, in its own `try:N` label: a pass refusal, a red CI, missing or old captures. A head already written in
+// a comment of the epic counts once, so a turn read again or a restart adds nothing. The third parks the epic for the supervisor.
+// A conflict and the chef's send-back never come here; nor does the red CI of a head the chef approved (`FREE_RED`). Only the
+// comments after the epic's last return to the pass (`BACK`) count: its tries start again from zero (#5105).
+const TRY_COMMENT = /^The kitchen: try (\d+)\/\d+ of this epic's pull request, at ([0-9a-f]{40,64}): /;
+const FREE_RED = /^The kitchen: the CI of this epic's pull request is red at ([0-9a-f]{40,64}) after the chef approved it/;
+export const freeRed = (head: string) => `The kitchen: the CI of this epic's pull request is red at ${head} after the chef approved it: it goes back to the pass, and this red costs no try.`;
+const BACK = /^The kitchen: this epic is unparked with its pull request open/;
+export async function countEpicTry(act: Pick<Gestures, "labels" | "comment">, epic: Issue, reason: string, head: string, all: readonly string[]): Promise<"again" | "parked"> {
+  const comments = all.slice(all.findLastIndex((body) => BACK.test(body)) + 1);
+  if (reason.startsWith("the CI is red") && comments.some((body) => FREE_RED.exec(body)?.[1] === head)) return "again";
+  const seen = comments.map((body) => TRY_COMMENT.exec(body)).find((found) => found !== null && found[2] === head);
+  const tries = seen === undefined || seen === null ? triesOf(epic.labels) + 1 : Number(seen[1]);
+  if (seen === undefined) await act.comment(epic.number, `The kitchen: try ${tries}/${TRIES_MAX} of this epic's pull request, at ${head}: ${reason}.`);
+  if (tries !== triesOf(epic.labels)) await act.labels(epic.number, [`try:${tries}`], epic.labels.filter((label) => /^try:\d+$/.test(label)));
+  if (tries < TRIES_MAX) return "again";
+  if (!epic.labels.includes(LABELS.parked)) {
+    await act.labels(epic.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
+    await act.comment(epic.number, `Parked for the supervisor: refused ${tries} times. Last reason: ${reason}`);
+  }
+  return "parked";
+}
+
+// An epic parked at its third try loses `in-pass`; unparked with its pull request still open, nothing else would move it: it goes
+// back to the pass, its tries from zero. The comment comes first: a kitchen stopped before the labels writes both again (#5105).
+export async function backToThePass(state: { issues: Issue[]; prs: Array<{ issue: number }> }, act: Pick<Gestures, "labels" | "comment">, log: (line: string) => void): Promise<void> {
+  const still = (one: Issue) => isParked(one) || one.labels.some((label) => label === LABELS.inPass || label === LABELS.approved || label === LABELS.taken || label === LABELS.human);
+  for (const epic of state.issues.filter((one) => one.trusted && one.labels.includes(LABELS.epic) && state.prs.some((pr) => pr.issue === one.number) && !still(one))) {
+    try {
+      await act.comment(epic.number, "The kitchen: this epic is unparked with its pull request open: it goes back to the pass, and its tries start again from zero.");
+      await act.labels(epic.number, [LABELS.inPass], epic.labels.filter((label) => /^try:\d+$/.test(label)));
+      log(`#${epic.number} epic back in the pass, its tries from zero`);
+    } catch (error) {
+      log(`#${epic.number} epic not put back in the pass — ${(error as Error).message}`);
+    }
+  }
+}
+
+// The ticket that takes an epic's captures when its final PR has none, or old ones (spec 8.3); the caller opens only one at a time.
+export const openCapturesChild = (act: Opener, epic: Issue, reason: string): Promise<number> =>
+  openEpicChild(act, epic, "take its captures", `Captures of epic #${epic.number}\n\nTake the captures of epic #${epic.number}: ${reason}.`, reason);
 
 // The epic's own "Done when" section, up to the next heading.
 export const doneWhen = (body: string): string => {

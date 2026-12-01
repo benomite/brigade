@@ -4,7 +4,8 @@
 // sans choix se lit comme une question libre ; sa réponse joue `resume`. La réponse part du `gh` du chef
 // (board-actions/answer-github.ts).
 
-export type CardOfChef = { sorte: string; texte: string };
+// Ce que la vue pose sur une carte du chef : la sorte et le texte du commentaire.
+export type CardOfChef = { sorte: string; texte: string; design?: "review" | "sketches" };
 
 export const ACTIONS_OF_CHEF = ["resume", "merge"] as const;
 export type ActionOfChef = (typeof ACTIONS_OF_CHEF)[number];

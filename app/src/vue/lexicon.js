@@ -1,5 +1,4 @@
-// Le lexique de l'app : un mot par chose, sur tous les écrans (maquette `docs/maquettes/app/`, section Lexicon de
-// Main.dc.html ; épique 2897, ticket 2910). Toute vue qui montre l'un de ces mots l'importe d'ici, et n'en déclare pas de
+// Le lexique de l'app : un mot par chose, sur tous les écrans (épique 2897, ticket 2910). Toute vue qui montre l'un de ces mots l'importe d'ici, et n'en déclare pas de
 // copie : `test/lexicon.test.ts` échoue si un mot que le lexique a remplacé revient dans une chaîne d'une vue.
 
 /** L'ordinateur sur lequel l'app tourne (remplace « this machine », « this Mac », « this PC »). */
@@ -37,3 +36,10 @@ export const READ_OF = (/** @type {string} */ what) => `Reading ${what}…`;
 
 /** Une lecture en cours dont l'objet est dit à côté (remplace « reading… »). */
 export const READING = "Reading…";
+
+/** Ouvrir la revue des écrans d'une livraison, sur sa carte (design-review/). */
+export const APPROVE_SCREENS = "Approve screens";
+/** Ouvrir les esquisses d'une demande, sur sa carte. */
+export const CHOOSE_A_DIRECTION = "Choose a direction";
+/** Le bouton de la carte d'une demande de design, selon ce qu'elle montre. */
+export const OPEN_DESIGN = { review: APPROVE_SCREENS, sketches: CHOOSE_A_DIRECTION };

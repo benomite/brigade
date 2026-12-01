@@ -29,6 +29,7 @@ import { cardWait, cardOfAnswer } from "./components/card-wait/card-wait.js";
 import { shapeOf, brand as brandOfPill } from "./components/pill/pill.js";
 import { holdTheAgents } from "./agents/agents.js";
 import { keepTheKeyboard } from "./keep-the-keyboard.js";
+import { designReview } from "./design-review/design-review.js";
 import { ELSEWHERE, setTheCard as setTheCardOfChef, setTheList as setTheListOfCards, setTheSend } from "./cards-of-chef/cards-of-chef.js";
 import { afterRendered as afterTheCard, FIELD_OF_CARD, detailsOfCard, setCardOfTodo, REPOS as CARD_AT_REST, seenOfTheCard } from "./card-todo.js";
 import { rowOfSecond } from "./todo-card/ask-at-second.js";
@@ -136,6 +137,8 @@ const element = (id) => /** @type {T} */ (document.getElementById(id));
 const bar = element("projets");
 const all = element("tous");
 const cardsOfChef = element("cartes-du-chef");
+const reviewOfDesign = element("revue-du-design");
+const frameOfApp = element("cadre");
 const principal = /** @type {HTMLElement} */ (document.querySelector("main"));
 const band = element("alertes");
 const stop = element("arret");
@@ -2080,7 +2083,7 @@ function setTheRail(project) {
   // boutons, numéro qui ouvre sa carte). Un projet en lecture seule : ses cartes se lisent, aucun bouton ne les tranche d'ici.
   const todo = setTheTodo(document, {
     cartes: whatAwaitingYou(columns),
-    ouvrir: (cardItem) => openCard(project, cardItem, setEntries.get(cardItem) ?? rail),
+    ouvrir: (cardItem) => (cardItem.todo?.design !== undefined ? void openDesign(project, cardItem.ticket, document.activeElement) : openCard(project, cardItem, setEntries.get(cardItem) ?? rail)),
     ...(readOnlyOf(project) === undefined ? { gestes: { etat: (ticket, todo) => stateOfTheCard(project, ticket, todo), jouer: (ticket, kind, answer) => ACTIONS_OF_TODO[kind](project, ticket, answer) } } : {}),
     deplie: { get ouvert() { return unfoldsOf(project.nom).has("todo"); }, set ouvert(yes) { void (yes ? unfoldsOf(project.nom).add("todo") : unfoldsOf(project.nom).delete("todo")); } },
     ...(foldsOfTodo.get(project.nom) ?? foldsOfTodo.set(project.nom, { answered: new Map(), later: new Set() }).get(project.nom)),
@@ -2327,6 +2330,7 @@ function setTheCardOfTodo(project, ticket, todo) {
       demander: () => void askAtSecond(project, ticket, () => brigade.passerAuSecond(project.nom, ticket, todo.question)),
       copier: (text) => navigator.clipboard?.writeText(text),
       ouvrir: () => void openIssue(project, ticket),
+      revue: () => void openDesign(project, ticket, document.activeElement),
     },
   );
 }
@@ -2391,6 +2395,7 @@ function setTheCardsOfChef() {
         questionsOfDrafts.set(key, readEntry.todo.question ?? readEntry.todo.resume ?? null);
       },
       repondre: (answer) => void answerAtTheCard(project, ticket, answer),
+      revue: () => void openDesign(project, ticket, document.activeElement),
     });
     cardsOfChef.replaceChildren(...setOne);
     renderTheField();
@@ -2542,6 +2547,46 @@ const highlightOf = (name) => {
   highlightsOf.set(name, held);
   return held;
 };
+
+// The design review (design-review/): full screen over the app, which is inert behind it. Closing sends nothing and gives the keyboard back to the card that opened it.
+/** @param {Project} project @param {number} ticket @param {Element | null} opener */
+async function openDesign(project, ticket, opener) {
+  const read = () => brigade.readDesign(project.nom, ticket).catch((error) => ({ refused: sentenceOfRefusal(error) }));
+  const seen = await read();
+  if ("refused" in seen) {
+    notWritten = `the design review was not opened: ${seen.refused}`;
+    return show();
+  }
+  const close = () => {
+    reviewOfDesign.replaceChildren();
+    reviewOfDesign.hidden = true;
+    frameOfApp.inert = false;
+    const back = /** @type {any} */ (opener !== null && (rail.contains(opener) || cardsOfChef.contains(opener)) ? opener : rail);
+    back.focus?.();
+  };
+  const view = designReview(document, {
+    project: { name: project.nom, accent: project.couleurs?.accent ?? "" },
+    seen,
+    phone: narrow(),
+    send: async (answer) => {
+      const sent = await brigade.answerDesign(project.nom, ticket, answer);
+      if ("sent" in sent) readTheFacts();
+      return sent;
+    },
+    retry: async () => {
+      const again = await read();
+      if (!("refused" in again)) return view.update(again);
+      close();
+      notWritten = `the design review was not opened: ${again.refused}`;
+      show();
+    },
+    close,
+  });
+  reviewOfDesign.replaceChildren(view);
+  reviewOfDesign.hidden = false;
+  frameOfApp.inert = true;
+  view.focus();
+}
 
 /** @param {Project} project @param {number} ticket */
 async function openIssue(project, ticket) {

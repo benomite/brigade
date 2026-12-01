@@ -44,6 +44,8 @@ import { actionsOfCard } from "./card-actions.ts";
 import { clientOfThePriority, sendByFetch } from "./priority.ts";
 import { changeTheKnowledge, readTheKnowledgeOfProject } from "./vue/know-how/know-how-github.ts";
 import { answerOnGithub } from "./board-actions/answer-github.ts";
+import { readDesign } from "./design-review/read-review.ts";
+import { answerDesign } from "./design-review/answer-design.ts";
 import { repositoryOfTheOrigin, readClone } from "./addition.ts";
 import { readTheAccountGitHub, holdConnectionGitHub, signInToGitHub } from "./connection-github.ts";
 import { pathOf, locationsOf, readPathOfShell } from "./locations.ts";
@@ -698,6 +700,18 @@ ipcMain.handle("repondreCarte", async (_, name: unknown, ticket: unknown, answer
   const rendered = await answerOnGithub({ depot: await repositoryOfProject(aims), ticket, chef, reponse: answer, client: clientOfLabels });
   if ("repondue" in rendered) boards.oublier();
   return rendered;
+});
+// A design request (spec 8.4): its images are read from the project's own repository, and the answer is one comment, never a merge.
+ipcMain.handle("readDesign", async (_, name: unknown, ticket: unknown) => {
+  const aims = knownOne(name);
+  return aims === undefined || typeof ticket !== "number" ? { refused: "this project or ticket is not known" } : readDesign({ repository: await repositoryOfProject(aims), ticket, read: clientOfLabels.lire });
+});
+ipcMain.handle("answerDesign", async (_, name: unknown, ticket: unknown, answer: unknown) => {
+  const aims = knownOne(name);
+  if (aims === undefined || typeof ticket !== "number") return { notSent: "nothing was sent: this project or ticket is not known" };
+  const sent = await answerDesign({ repository: await repositoryOfProject(aims), ticket, answer: answer as Parameters<typeof answerDesign>[0]["answer"], client: clientOfLabels });
+  if ("sent" in sent || "unknown" in sent) boards.oublier();
+  return sent;
 });
 // Les deux liens de la ligne d'un projet en lecture seule : la page n'est ouverte que pour le dépôt que la dernière lecture dit en lecture
 // seule (board/read.ts, `lectureSeule`).

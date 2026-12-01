@@ -199,6 +199,19 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   `parked:chef`, and nothing else. The app never calls GitHub's merge, on the desktop or the phone: the kitchen merges,
   if the pull request is still the change the chef was shown, and the app says `answer sent to the kitchen`, never that it
   was merged (#4878). The request's marker line (`<!-- brigade:merge-request … -->`) is not shown on the card. Cards assigned to someone else are under `Awaiting others`
+  A design request (`<!-- brigade:design-review … -->` for a delivery's screens, `<!-- brigade:design-sketches … -->` for
+  sketches, only in a project whose `.brigade/kitchen.json` says `"design": "chef"`) has a card with no choice and no answer
+  field: its one button, `Approve screens`, opens the design view (`app/src/vue/design-review/`, #4911): full screen over the app, which is inert behind it; Esc and `Close` send nothing and give the keyboard back to the card. Side by side first, one image at a time on a phone; `Approve and merge` is on once every image is loaded, `Send back` needs a comment; names, notes and reasons are shown as text only. A sketches request (`Choose a direction`, #4912) opens the same view: the question, `These are sketches. Nothing is coded until you choose.`, then 2 or 3 sketches side by side (one at a time on a phone, with previous and next) with their letter, name, reason and `Recommended`; nothing is selected at first; `Choose a sketch` is off until a sketch whose image loaded is picked, then says `Choose B` and sends `choose` with the letter and the optional comment once; `Ask for other sketches` needs a comment and sends `others`; the results are `You chose B` and `New sketches requested`. The app reads the request's folder `docs/captures/<ticket>/` (and `sketches/`) through
+  the GitHub API, in the project's own repository at the request's `head`, never from a URL found in text: each file must be a
+  plain PNG of 1 MB or less (a link, a renamed text file or a name outside the folder is refused), and the app computes the
+  `images` hash again from the blob IDs and refuses to show a request whose hash differs (`app/src/design-review/read-review.ts`,
+  `readDesign`). Blobs are kept by ID; an image that cannot be read says so and is retried alone. The answer is one comment, exactly
+  the marker of `answerBody` and the chef's words, then `parked:chef` removed (`app/src/design-review/answer-design.ts`,
+  `answerDesign`). It first reads the comments again: if the request changed, nothing is posted (`changed`). It never merges. After
+  a timeout, `postOnce` (`app/src/board-actions/post-once.ts`) reads the comments after the request: the same body is the comment
+  posted, and nothing posted twice; a body not found is `unknown`, because GitHub may show a comment late, and `notSent` is only a
+  clear refusal (a 4xx). A retry reads first; if the comment is there and only the label failed, it removes the label alone.
+  A child of an epic keeps its sketches in the epic's folder (`docs/captures/<epic>/sketches/`, found by the `Epic: #N` line of its body, then its own folder), as the kitchen writes them. `runtime/test/design/circuit.test.ts` runs the kitchen and these two functions on one fake GitHub, for each delivery of the design review.
   (`app/src/vue/cards-assigned/`). The TODO line above the columns says `2 wait for you` and unfolds; its entries answer to
   the keys `1`–`5` and Enter.
 - **A ticket's sheet** opens on a click: priority, the issue, its PR, what its cook is doing as GitHub says it, and
@@ -266,7 +279,7 @@ written into the project's `.claude/`. It runs `claude --continue`, or `claude` 
 Each project has a **tab color** (its tile) and an **accent color** (its space), drawn from a palette of sixteen colors
 no two of which look alike, nor like a state color (`app/src/colors.ts`, `app/test/colors.test.ts`). They are drawn when the
 project enters the file and written to `app.json` (`couleurs`). Settings changes them with the palette or `other…`, and a
-color of your own that looks too much like another is said and kept.
+color of your own that looks too much like another, like the cream that asks for a human, or that makes the text on its buttons hard to read, is said and kept.
 
 ## The kitchen's state in the menu bar and the notification area
 
@@ -294,13 +307,17 @@ chef's projects, rail and TODO from GitHub alone, with no station (`app/src/read
 (`app/src/actions-github-phone.ts`), and a background poll every 15 minutes notifies a new card that awaits the chef, once,
 and dismisses it when answered (`app/src/notifications-todo.ts`, `app/android/`). The phone adds no project: a project is
 added from a computer.
+The phone reads each project at most once a minute, like the desktop, and follows the desktop's quota pause
+(`app/src/budget-github.ts`): once GitHub says the quota is used up until a time, no read leaves before it, whether it is
+automatic or started by opening the app, each project keeps its last rail, and the view gets the time. The 15-minute
+background poll keeps the same pause between its runs (`underThePause`, `app/android/web/sonde.html`).
 
 ## The skin
 
-One visual language, dark, dressing the frame and never the content (`app/src/vue/tokens.css`).
+One visual language, dark, dressing the frame and never the content (`app/src/vue/tokens.css`). The rules are in `docs/design.md`: the app is the design reference, and the old mockups are gone. The new design tokens (`--surface-*`, `--line*`, `--text*`, `--human*`, `--size-page`, `--radius-card`) sit beside the old ones; only new screens use them.
 
 - **Tokens**: every color, text size, spacing step and radius is a variable of `tokens.css`; nothing else writes one
-  (`app/test/scales.test.ts`, `app/test/skin.test.ts`).
+  (`app/test/scales.test.ts`, `app/test/skin.test.ts`), and every `var(--x)` without a fallback is defined.
 - **One button family** (`app/src/vue/components/button/`): recommended, secondary, quiet, danger; 32 px tall on a computer, 44
   px on a narrow screen. A tab, a tile, a switch and a row that opens an issue are not buttons of the family.
 - **Vouchers and the awaiting card** (`app/src/vue/components/slip/`, `app/src/vue/components/card-wait/`): a ticket is a

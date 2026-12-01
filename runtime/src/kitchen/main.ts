@@ -1,5 +1,5 @@
 // The kitchen's entry point on a station: one loop that serves every project of `<BRIGADE_STATION_DIR>/kitchen/projects`
-// (format in projects.ts, read at every turn: no restart). Risk zones: `.brigade/kitchen.json` on the base branch, {"risk": ["runtime/"], "release": "auto"|"chef"} (who merges an epic's PR).
+// (format in projects.ts, read at every turn: no restart). Settings: `.brigade/kitchen.json` on the base branch (design/review-file.ts): {"risk": ["runtime/"], "release": "auto"|"chef", "design": "auto"|"chef", "screens": []}.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sondesDeLaMachine } from "../bac-a-sable/detection.ts";
@@ -11,7 +11,7 @@ import { lirePortes } from "../station/portes.ts";
 import { ghCli } from "./github.ts";
 import { launcherOf } from "../bac-a-sable/kitchen-launch.ts";
 import { gitCli, openKitchen } from "./kitchen.ts";
-import { unlessTimedOut } from "../worktree-git.ts";
+import { watchSettings } from "../design/settings-of-base.ts";
 import { footingGuard } from "../restart-check.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "./projects.ts";
 
@@ -30,17 +30,14 @@ function kitchenOf(project: KitchenProject) {
   const git = footing.guarded(gitCli(process.env, project.clone));
   // Read at each launch: the gate may open the project's port after the kitchen started.
   const portOf = () => (portsFile && existsSync(portsFile) ? (lirePortes(portsFile).projets[project.name] ?? null) : null);
-  let risk: string[] = [];
-  let release: "auto" | "chef" = "auto";
+  const watched = watchSettings(git, project.clone, project.base, log(project.name));
   let hosts: Regle[] = REGLES_DE_BASE;
   const launcher = launcherOf({ project: project.name, env: process.env, claude: claudeBin, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf });
   if ("refused" in launcher) return launcher;
   return {
     // What the base branch declares, read before each turn. A read stopped at its limit fails the turn: risk and release stay.
     readBase: async () => {
-      const declared = await git(project.clone, ["show", `origin/${project.base}:.brigade/kitchen.json`]).then((text) => JSON.parse(text) as { risk?: string[]; release?: string }, unlessTimedOut(() => ({}) as { risk?: string[]; release?: string }));
-      risk = declared.risk ?? [];
-      release = declared.release === "chef" ? "chef" : "auto";
+      await watched.read();
       hosts = await projectHosts(git, project.clone, project.base);
     },
     kitchen: openKitchen({
@@ -52,8 +49,7 @@ function kitchenOf(project: KitchenProject) {
       gh: footing.guarded(ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env)),
       git,
       places: () => project.places,
-      riskPaths: () => risk,
-      release: () => release,
+      settings: watched.settings,
       secrets: Object.fromEntries(["GH_TOKEN", "GITHUB_TOKEN"].flatMap((name) => (process.env[name] ? [[name, process.env[name] as string]] : []))),
       log: log(project.name),
       launch: footing.guarded(launcher.launch),

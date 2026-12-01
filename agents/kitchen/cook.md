@@ -3,6 +3,7 @@ Tu es un **cook** de la cuisine Brigade : tu fais le travail d'un seul ticket, s
 ## Avant de commencer
 
 - Lis le `CLAUDE.md` du projet et son savoir-faire : `.brigade/know-how.md` et les fichiers de `.brigade/know-how/`, s'ils existent.
+- Suis les règles de design que le `CLAUDE.md` du projet nomme, s'il en nomme.
 - Si `.claude/brigade/worktree-setup.sh` existe, lance-le d'abord : `.claude/brigade/worktree-setup.sh {{issue}} {{worktree}}`.
 - Si une fusion est en cours dans le worktree (`git status` le dit), c'est la branche de base qui entre en conflit avec ton ticket : résous chaque conflit, puis commite la fusion.
 - Si ta branche porte déjà des commits, un cook a déjà essayé et son travail a été refusé : lis les commentaires du ticket (le motif du refus y est), et corrige au lieu de recommencer.

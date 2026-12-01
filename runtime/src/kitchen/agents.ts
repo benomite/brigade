@@ -7,19 +7,23 @@ import { split } from "../split.ts";
 import { LABELS, type Issue } from "./decide.ts";
 import { ACCEPTED, type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
-export type Prompts = { dir: string };
+import type { Design } from "../design/review-file.ts";
+export type Prompts = { dir: string; design?: () => Design };
 // Next to the runtime in a station's package, at the repository's root in a clone.
-const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";
+export const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";
 const fill = (template: string, values: Record<string, string | number>) => template.replace(/\{\{(\w+)\}\}/g, (all, key: string) => (key in values ? String(values[key]) : all));
 export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
   // Read at each launch: a prompt changed on the base branch acts at the next agent.
   const role = (name: string, values: Record<string, string | number> = {}) => fill(readFileSync(join(options.dir, `${name}.md`), "utf8"), values);
+  // Only a `chef` project's agents read the design rules (`design-<role>.md`, spec 8.1); in `auto` a prompt is its role's file and its input.
+  const design = (name: string, values: Record<string, string | number> = {}) => (options.design?.() === "chef" ? [role(`design-${name}`, values)] : []);
   return {
     // A ticket sent back gets the report of its open pull request, and how to make its own one complete report (#4920).
-    cook: (input: { issue: number; base: string; worktree: string; ticket: string; pr: number; previous: string }) => [role("cook", input), "# Ton ticket", input.ticket, ...(input.previous === "" ? [] : [role("cook-again", input), input.previous])].join("\n\n"),
-    pass: (input: { issue: number; base: string; pr: number; ticket: string; description: string }) =>
-      [role("pass", input), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
-    manager: (input: { tickets: string[] }) => [role("manager"), "# Les prochains tickets", ...input.tickets].join("\n\n"),
+    cook: (input: { issue: number; base: string; worktree: string; ticket: string; pr: number; previous: string }) => [role("cook", input), ...design("cook", input), "# Ton ticket", input.ticket, ...(input.previous === "" ? [] : [role("cook-again", input), input.previous])].join("\n\n"),
+    // `captures`: what the kitchen found in the delivery's captures (design only), told to the pass.
+    pass: (input: { issue: number; base: string; pr: number; ticket: string; description: string; captures?: string }) =>
+      [role("pass", input), ...design("pass", input), ...(options.design?.() === "chef" && input.captures ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
+    manager: (input: { tickets: string[] }) => [role("manager"), ...design("manager"), "# Les prochains tickets", ...input.tickets].join("\n\n"),
     supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[] }) =>
       [
         role("supervisor"), "# La branche principale", `maintenant : ${new Date(input.now).toISOString()}\n${input.main}`, "# Les tickets garés (`parked`), leur dernier commentaire de la cuisine", input.parked.join("\n\n") || "aucun", "# Les tickets ouverts",

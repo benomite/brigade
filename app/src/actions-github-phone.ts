@@ -19,6 +19,9 @@ import { bodyRead, type CallGitHub } from "./board/client.ts";
 import type { BoardRead } from "./board/read.ts";
 import type { CardOfChef } from "./board/todo-github.ts";
 import { answerOnGithub } from "./board-actions/answer-github.ts";
+import { readDesign } from "./design-review/read-review.ts";
+import { answerDesign } from "./design-review/answer-design.ts";
+import type { DesignAnswer } from "../../runtime/src/design/review-file.ts";
 
 export type Options = {
   // Le jeton GitHub du chef — celui du coffre du téléphone ; nul sans lui, et GitHub dit ce qu'il refuse.
@@ -61,6 +64,18 @@ export function openTheActionsGitHub(options: Options) {
       const rendered = await answerOnGithub({ depot: repository, ticket, chef, reponse: answer, client });
       if ("repondue" in rendered) options.ecrit?.(project);
       return rendered;
+    },
+    // A design request: the same two functions as the desktop, with the phone's client.
+    async readDesign(project: string, ticket: number) {
+      const repository = options.depot(project);
+      return repository === undefined ? { refused: WITHOUT_REPOSITORY(project) } : readDesign({ repository, ticket, read: options.appeler });
+    },
+    async answerDesign(project: string, ticket: number, answer: DesignAnswer) {
+      const repository = options.depot(project);
+      if (repository === undefined) return { notSent: WITHOUT_REPOSITORY(project) };
+      const sent = await answerDesign({ repository, ticket, answer, client });
+      if ("sent" in sent || "unknown" in sent) options.ecrit?.(project);
+      return sent;
     },
   };
 }

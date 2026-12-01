@@ -7,6 +7,10 @@ import { execFile, spawn, type ChildProcess } from "./sans-invite.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
 
+// The only commands the kitchen runs in a ticket's worktree, each written first (#5090): any other is refused before git
+// starts. What reads a delivery's commits runs in the clone.
+export const WORKTREE_COMMANDS: ReadonlySet<string> = new Set(["status", "add", "commit", "diff", "merge", "reset", "rev-list", "rev-parse", "push"]);
+
 // How long a git command of the kitchen may run (#5100): one that never ends would stop every project of the station. Two
 // minutes, as the old runtime gave; a command that waits on the remote gets five times as long. `BRIGADE_GIT_LIMIT_SECONDS`
 // (a test's) sets the first.
@@ -183,6 +187,7 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimi
     // A folder git does not read as a repository has no entries: the command says what it lacks.
     if (resolve(cwd) === resolve(clone)) await facts().then(({ common }) => removeUnplainEntries(common), unlessTimedOut(() => {}));
     else {
+      if (!WORKTREE_COMMANDS.has(args[0] ?? "")) throw new Error(`git ${args[0]}: the kitchen does not run this command in a worktree, only ${[...WORKTREE_COMMANDS].join(", ")}`);
       const { common, ownConfig } = await facts();
       removeUnplainEntries(common);
       entry = entryOf(common, cwd);

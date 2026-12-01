@@ -66,7 +66,6 @@ test("a host added to .claude/brigade/reseau on the base is allowed by the proje
       throw new Error("no agent in this test");
     },
     places: () => 2,
-    riskPaths: () => [],
     supervisorEveryMs: Number.MAX_SAFE_INTEGER,
     log: (line) => lines.push(line),
   });

@@ -15,7 +15,7 @@ import { demarrageDuPont, poserLaVue, poserLesModules } from "../packaging/andro
 import type { Home } from "../src/home.ts";
 import { putAside } from "../src/awaiting.ts";
 import { holdFacts, type Drawable, type Board } from "../src/facts.ts";
-import { INTERVAL_MS, readTheProjectsOfAccount, openTheReadGitHub, byCapacitor, type ProjectOfAccount, type PhoneGitHub } from "../src/read-github-phone.ts";
+import { INTERVAL_MS, underThePause, readTheProjectsOfAccount, openTheReadGitHub, byCapacitor, type ProjectOfAccount, type PhoneGitHub } from "../src/read-github-phone.ts";
 import { withWhatAwaitingTheChef } from "../src/board/wait-of-chef.ts";
 import { API_GITHUB, clientGitHub, type Send, type AnswerGitHub } from "../src/board/client.ts";
 import { readTheBoardOfRepository } from "../src/board/read.ts";
@@ -95,7 +95,7 @@ function github(world: World = WORLD, refuse: (path: string) => AnswerGitHub | E
 
 // Le téléphone connecté à GitHub : sa lecture ouverte sur ce GitHub, et chaque envoi à la vue noté par canal. Rien n'est
 // replanifié : la lecture suivante part quand le test la demande.
-function phone({ envoyer: send, connus: knownOnes = [] }: { envoyer: Send; connus?: ProjectOfAccount[] }) {
+function phone({ envoyer: send, connus: knownOnes = [], maintenant: clock = now }: { envoyer: Send; connus?: ProjectOfAccount[]; maintenant?: () => Date }) {
   const receivedOnes: Record<string, unknown[][]> = {};
   const guards: ProjectOfAccount[][] = [];
   const scheduled: number[] = [];
@@ -105,7 +105,7 @@ function phone({ envoyer: send, connus: knownOnes = [] }: { envoyer: Send; connu
     compte: "chef",
     connus: knownOnes,
     garder: (projects) => guards.push(projects),
-    maintenant: now,
+    maintenant: clock,
     planifier: (_do, ms) => (scheduled.push(ms), () => undefined),
     dire: ((channel: string, ...args: unknown[]) => void (receivedOnes[channel] ??= []).push(args)) as Parameters<typeof openTheReadGitHub>[0]["dire"],
   });
@@ -257,7 +257,7 @@ describe("le téléphone connecté à GitHub lit ses projets, leur rail et leur 
     assert.deepEqual(such()?.liste, { a: READ, lue: false, reason: "inattendu", said: "GitHub refused the list of your gists, where your stations keep your projects (HTTP 500)" });
   });
 
-  test("une lecture à la fois, la suivante trente secondes après", async () => {
+  test("une lecture à la fois, la suivante soixante secondes après", async () => {
     const { envoyer: send, demandes: requests } = github();
     const { lecture: reading, planifiees: scheduled } = phone({ envoyer: send });
     await Promise.all([reading.faits(1), reading.relire(), reading.relire()]);
@@ -302,7 +302,7 @@ describe("ce que le téléphone envoie et lit de GitHub", () => {
     t.after(() => rmSync(www, { recursive: true, force: true }));
     poserLesModules(www, APP, join(APP, "src", "read-github-phone.ts"));
     const load = spawnSync(process.execPath, ["--input-type=module", "-e", 'const lu = process.argv[1]; delete globalThis.process; import(lu).then((module) => console.log(Object.keys(module).sort().join(" ")), (erreur) => console.log(`KO ${erreur.message}`))', pathToFileURL(join(www, "src", "read-github-phone.js")).href], { encoding: "utf8" });
-    assert.equal(load.stdout.trim(), "INTERVAL_MS byCapacitor openTheReadGitHub readTheProjectsOfAccount", load.stderr);
+    assert.equal(load.stdout.trim(), "INTERVAL_MS byCapacitor openTheReadGitHub readTheProjectsOfAccount underThePause", load.stderr);
   });
 });
 
@@ -468,5 +468,71 @@ describe("l'app Android lit ses projets sur GitHub par son pont, aucune station 
     // L'échec que le desktop montre d'un rail que GitHub ne rend pas : hors ligne, depuis la dernière lecture tentée.
     await until(() => /offline since/.test(vue.element("rail").textContent));
     assert.deepEqual(http().filter((url) => !url.startsWith(`${API_GITHUB}/`)), []);
+  });
+});
+
+describe("le téléphone lit GitHub au rythme du desktop (#4909)", () => {
+  const T = Date.parse(READ) + 20 * 60_000;
+  // GitHub dit le quota épuisé jusqu'à `T` tant que `limited` est vrai ; chaque demande qui part est notée.
+  function limitedGitHub() {
+    let limited = false;
+    const { envoyer: inner, demandes: requests } = github(WORLD, () => (limited ? { status: 403, data: { message: "API rate limit exceeded" }, limite: { restant: 0, total: 5000, repriseLe: T } } : undefined));
+    return { envoyer: inner, demandes: requests, limit: () => (limited = true), free: () => (limited = false) };
+  }
+  const clockAt = (at: { ms: number }) => () => new Date(at.ms);
+
+  test("au plus une lecture automatique d'un projet par soixante secondes", async () => {
+    assert.equal(INTERVAL_MS, 60_000);
+    const { envoyer: send } = github();
+    const { lecture: reading, planifiees: scheduled } = phone({ envoyer: send });
+    await reading.faits(1);
+    assert.deepEqual(scheduled, [60_000]);
+  });
+
+  test("le quota épuisé jusqu'à T : aucune lecture ne part avant T, automatique ou à l'ouverture, une part après ; la vue reçoit T", async () => {
+    const at = { ms: Date.parse(READ) };
+    const github = limitedGitHub();
+    const { lecture: reading, tel: such, rail } = phone({ envoyer: github.envoyer, maintenant: clockAt(at) });
+    await reading.faits(1);
+    const before = github.demandes.length;
+    github.limit();
+    at.ms += 60_000;
+    await reading.relire();
+    const refused = github.demandes.length;
+    assert.ok(refused > before, "the refused read left");
+    assert.equal(such()?.pause?.jusqua, new Date(T).toISOString());
+    assert.equal(rail("parade") !== undefined && (rail("parade") as { pause?: { jusqua: string } }).pause?.jusqua, new Date(T).toISOString());
+    // Pendant la pause : un relevé automatique, puis l'ouverture de l'app (`faits`, `tous`) — rien ne part.
+    at.ms += 60_000;
+    await reading.relire();
+    await reading.tous(2);
+    await reading.faits(3);
+    assert.equal(github.demandes.length, refused);
+    // La pause finie, une lecture part.
+    github.free();
+    at.ms = T;
+    await reading.relire();
+    assert.ok(github.demandes.length > refused);
+    assert.equal(such()?.pause, undefined);
+  });
+
+  test("le sondage de quinze minutes suit la même pause", async () => {
+    let until = 0;
+    let at = Date.parse(READ);
+    const github = limitedGitHub();
+    const store = { lire: () => until, ecrire: (value: number) => (until = value) };
+    const call = clientGitHub({ jeton: async () => TOKEN, envoyer: github.envoyer });
+    const run = (appeler: Parameters<Parameters<typeof underThePause>[1]>[0]) => appeler("/gists?per_page=100&page=1");
+    github.limit();
+    await underThePause({ appeler: call, store, maintenant: () => at }, run);
+    assert.equal(until, T);
+    const sent = github.demandes.length;
+    at += 15 * 60_000;
+    assert.equal(await underThePause({ appeler: call, store, maintenant: () => at }, run), null);
+    assert.equal(github.demandes.length, sent);
+    github.free();
+    at = T;
+    assert.notEqual(await underThePause({ appeler: call, store, maintenant: () => at }, run), null);
+    assert.ok(github.demandes.length > sent);
   });
 });

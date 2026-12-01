@@ -5,12 +5,14 @@
 // La vue est jouée telle qu'elle est, devant un faux document (helpers/false-vue.ts) : ni
 // Electron, ni navigateur. Ce qui se peint ne s'y voit pas — les règles de vue.css sont lues à part.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { forTheBar } from "../src/bar.ts";
 import { EXAMPLE } from "../src/config.ts";
-import { PALETTE } from "../src/colors.ts";
+import { contrast, HUMAN, INK, PALETTE, READABLE, STATES } from "../src/colors.ts";
+import { DISTINCT, gap } from "../src/colors.ts";
 import { type Drawable } from "../src/facts.ts";
 import { header } from "../src/card.ts";
 import { EFFORTS, MODELS } from "../src/projects/projects.ts";
@@ -21,7 +23,6 @@ import { type Fake, tokensOf, playTheVue, type Answers, repos } from "./helpers/
 
 const ROOT = join(import.meta.dirname, "../..");
 const VUE = join(ROOT, "app/src/vue");
-const MOCKUPS = join(ROOT, "docs/maquettes/app");
 const read = (file: string) => readFileSync(join(VUE, file), "utf8");
 const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 // Comments of a .js/.ts/.html file: a string is skipped whole, so a `//` inside "https://…" opens no comment.
@@ -30,7 +31,7 @@ const withoutCodeComments = (code: string) =>
 const withoutAnyComments = (file: string, text: string) => (file.endsWith(".css") ? withoutComments(text) : withoutCodeComments(text));
 
 // Les fichiers de la vue qui se lisent — tout sauf les polices, qui sont des binaires, et leurs licences.
-const files = (readdirSync(VUE, { recursive: true }) as string[]).filter((file) => /\.(css|js|html|ts)$/.test(file)).sort();
+const files = (readdirSync(VUE, { recursive: true }) as string[]).map((file) => file.replaceAll("\\", "/")).filter((file) => /\.(css|js|html|ts)$/.test(file)).sort();
 
 // Une feuille de style, règle par règle : ses sélecteurs, ses déclarations. Les feuilles de la
 // vue n'ont ni règle imbriquée ni `@media` : une accolade ouvre une règle, la suivante la ferme.
@@ -100,7 +101,7 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
     assert.ok(named.length > 100, "vue.css ne nomme presque aucune variable");
     for (const name of new Set(named)) assert.ok(tokens.has(name) || name === "--ton", `« ${name} » n'est pas dans tokens.css`);
     // Et aucune n'y dort : ce qui est posé sert.
-    for (const name of tokens.keys()) assert.ok(named.includes(name), `« ${name} » est dans tokens.css, et rien ne la nomme`);
+    for (const name of tokens.keys()) assert.ok(named.includes(name) || NEW_TOKENS.includes(name), `« ${name} » est dans tokens.css, et rien ne la nomme`);
   });
 
   test("tokens.css ne pose une couleur qu'une fois, sur la racine, et rien d'autre ne s'y peint", () => {
@@ -128,26 +129,107 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
   });
 });
 
-describe("la palette est celle de la maquette", () => {
-  // Les six planches du 2026-11-08 (#2907) font foi : docs/maquettes/app/README.md.
-  const mockup = readdirSync(MOCKUPS).filter((f) => f.endsWith(".dc.html")).map((planche) => readFileSync(join(MOCKUPS, planche), "utf8").toLowerCase()).join("\n");
-  // Les jetons que les planches n'écrivent pas : un jeton de l'ancienne maquette qu'elles n'ont pas repris (#2909), et l'accent hors projet, un blanc cassé que la maquette ne dessine pas (#3780).
-  const OUTSIDE_MOCKUP = new Set(["--attend-trait-doux", "--accent"]);
+// Les jetons du design (docs/design.md), posés à côté des anciens : aucun écran existant ne les nomme encore.
+const NEW_TOKENS = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected", "--line", "--line-list", "--line-control", "--line-human", "--text", "--text-soft", "--text-muted", "--ink-on-project", "--human", "--human-ink", "--size-page", "--radius-card", "--pas-6"];
+const SURFACES = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected"];
 
-  test("chaque couleur de tokens.css est une couleur que la maquette écrit — aucune n'est inventée", () => {
-    for (const [name, value] of colors) if (!OUTSIDE_MOCKUP.has(name)) assert.ok(new RegExp(`${value}\\b`).test(mockup), `${name}: ${value} n'est dans aucune planche de la maquette`);
-  });
+// Chaque `var(--x)` sans repli : où elle est nommée, par fichier, et ce qui la pose (une règle CSS, ou la vue par `setProperty`).
+function undefinedVariables(sources: Map<string, string>): string[] {
+  const defined = new Set<string>();
+  for (const [file, text] of sources) {
+    const code = withoutAnyComments(file, text);
+    for (const [, name = ""] of code.matchAll(/(--[a-z0-9-]+)\s*:/g)) defined.add(name);
+    for (const [, name = ""] of code.matchAll(/setProperty\(\s*["'`](--[a-z0-9-]+)/g)) defined.add(name);
+  }
+  return [...sources].flatMap(([file, text]) =>
+    [...new Set([...withoutAnyComments(file, text).matchAll(/var\(\s*(--[a-z0-9-]+)\s*\)/g)].map(([, name = ""]) => name))].filter((name) => !defined.has(name)).map((name) => `${file}: ${name}`),
+  );
+}
 
-  test("les rôles sont les siens : le fond, la barre, la carte, le trait, le texte, l'accent, les quatre états", () => {
-    // Relus dans les planches, là où elles les posent.
-    // L'accent hors projet (#3780) est un blanc cassé que la maquette n'écrit pas : l'orange y était celui des projets.
-    assert.match(mockup, /body\{margin:0;background:#121418\}/);
-    assert.match(mockup, /color: #ece9e3; font-family: archivo, system-ui, sans-serif/);
-    assert.match(mockup, /background: #f3efe6; color: #1b1c1e; border-radius: 4px;/);
-    const roles = { "--fond": "#121418", "--carte": "#1a1d22", "--trait": "#2e333b", "--barre": "#0e1013", "--trait-doux": "#23272d", "--texte": "#ece9e3", "--vert": "#6cc28a", "--jaune": "#e9c46a", "--rouge": "#ee6b5b", "--accent": "#ece6dc", "--bleu": "#7fb2f0", "--bon": "#f3efe6", "--bon-encre": "#1b1c1e" };
+describe("les jetons du design", () => {
+  test("les rôles ont les valeurs du design, et le crème et l'encre de colors.ts sont ceux des jetons", () => {
+    const roles = { "--surface-page": "#151310", "--surface-bar": "#0f0e0c", "--surface-second": "#0c0b09", "--surface-raised": "#211e1a", "--surface-card": "#2a2620", "--surface-selected": "#35302a", "--line": "#35302a", "--line-list": "#39342c", "--line-control": "#7a6a59", "--line-human": "#d8d2c6", "--text": "#f0ebe2", "--text-soft": "#d6cfc3", "--text-muted": "#bdb5a8", "--ink-on-project": "#0f0e0c", "--human": "#f3efe6", "--human-ink": "#1b1c1e", "--size-page": "28px", "--radius-card": "6px", "--pas-6": "32px" };
+    assert.deepEqual(Object.keys(roles), NEW_TOKENS);
     for (const [name, value] of Object.entries(roles)) assert.equal(tokens.get(name), value, name);
+    assert.equal(HUMAN, tokens.get("--human"));
+    assert.equal(INK, tokens.get("--ink-on-project"));
+    // Les anciens gardent leurs valeurs.
+    const old = { "--fond": "#121418", "--carte": "#1a1d22", "--trait": "#2e333b", "--barre": "#0e1013", "--trait-doux": "#23272d", "--texte": "#ece9e3", "--vert": "#6cc28a", "--jaune": "#e9c46a", "--rouge": "#ee6b5b", "--accent": "#ece6dc", "--bleu": "#7fb2f0", "--bon": "#f3efe6", "--bon-encre": "#1b1c1e" };
+    for (const [name, value] of Object.entries(old)) assert.equal(tokens.get(name), value, name);
     assert.equal(tokens.get("--rayon-carte"), "10px");
     assert.equal(tokens.get("--rayon-bon"), "4px");
+  });
+
+  test("chaque texte se lit (contraste d'au moins 4,5) sur chacun des six fonds, et l'encre du crème sur lui", () => {
+    for (const text of ["--text", "--text-soft", "--text-muted"]) {
+      for (const surface of SURFACES) assert.ok(contrast(tokens.get(text) ?? "", tokens.get(surface) ?? "") >= READABLE, `${text} sur ${surface} : ${contrast(tokens.get(text) ?? "", tokens.get(surface) ?? "").toFixed(2)}`);
+    }
+    assert.ok(contrast(tokens.get("--human-ink") ?? "", tokens.get("--human") ?? "") >= READABLE);
+  });
+
+  test("chaque couleur de la palette se lit sous l'encre (4,5) et se distingue du crème (DISTINCT)", () => {
+    for (const { nom: name, valeur: value } of PALETTE) {
+      assert.ok(contrast(INK, value) >= READABLE, `${name} : ${contrast(INK, value).toFixed(2)}`);
+      assert.ok(gap(HUMAN, value) >= DISTINCT, `${name} : ${gap(HUMAN, value).toFixed(1)} du crème`);
+    }
+  });
+
+  test("le contraste est celui du WCAG 2 : 21 du noir au blanc, 1 d'une couleur à elle-même, dans les deux sens", () => {
+    assert.equal(Math.round(contrast("#000000", "#ffffff")), 21);
+    assert.equal(contrast("#4579eb", "#4579eb"), 1);
+    assert.equal(contrast(INK, "#ffffff"), contrast("#ffffff", INK));
+  });
+});
+
+describe("chaque variable nommée sans repli est posée", () => {
+  const sources = new Map(files.filter((file) => /\.(css|js)$/.test(file)).map((file) => [file, read(file)]));
+
+  test("dans la vue, aucune `var(--x)` sans repli ne manque", () => {
+    assert.ok(sources.size > 20 && sources.has("cards-of-chef/cards-of-chef.css"), [...sources.keys()].join(", "));
+    assert.deepEqual(undefinedVariables(sources), []);
+  });
+
+  test("retirer --pas-6 fait échouer le contrôle, en nommant cards-of-chef.css", () => {
+    const broken = new Map(sources);
+    broken.set("tokens.css", read("tokens.css").replace(/\s*--pas-6:[^;]*;/, ""));
+    assert.deepEqual(undefinedVariables(broken), ["cards-of-chef/cards-of-chef.css: --pas-6"]);
+  });
+
+  test("une variable posée par la vue (setProperty) ou avec un repli n'est pas manquante", () => {
+    const some = new Map([["a.js", 'el.style.setProperty("--teinte", c);'], ["a.css", "p { color: var(--teinte); margin: var(--ailleurs, 4px); } /* var(--oublie) */"]]);
+    assert.deepEqual(undefinedVariables(some), []);
+    assert.deepEqual(undefinedVariables(new Map([["b.css", "p { margin: var(--ailleurs); }"]])), ["b.css: --ailleurs"]);
+  });
+});
+
+describe("les valeurs ne s'écrivent qu'à un endroit", () => {
+  test("hors de la vue, seul colors.ts écrit une couleur de projet ou d'état", () => {
+    const written = [...PALETTE.map(({ valeur: value }) => value), ...STATES.map(({ valeur: value }) => value)];
+    const src = join(ROOT, "app/src");
+    const others = (readdirSync(src, { recursive: true }) as string[]).map((file) => file.replaceAll("\\", "/")).filter((file) => /\.(ts|js|css|html)$/.test(file) && !file.startsWith("vue/") && file !== "colors.ts");
+    assert.ok(others.length > 20, `${others.length} fichiers`);
+    for (const file of others) {
+      const code = withoutAnyComments(file, readFileSync(join(src, file), "utf8")).toLowerCase();
+      assert.deepEqual(written.filter((color) => code.includes(color)), [], `${file} écrit une couleur de projet ou d'état`);
+    }
+  });
+});
+
+describe("la source du design", () => {
+  const tracked = () => execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter((file) => file !== "" && existsSync(join(ROOT, file)));
+  const gone = "docs/maquettes" + "/app";
+
+  test("aucun fichier suivi hors de docs/superpowers/ ne nomme l'ancienne maquette, et le dossier n'existe plus", () => {
+    assert.equal(existsSync(join(ROOT, gone)), false);
+    const named = tracked().filter((file) => !file.startsWith("docs/superpowers/") && !/\.(png|woff2|ico|icns|gz|zip)$/.test(file) && readFileSync(join(ROOT, file), "utf8").includes(gone));
+    assert.deepEqual(named, []);
+  });
+
+  test("docs/design.md existe, tient en 150 lignes, et nomme les jetons sans en copier les valeurs", () => {
+    const text = readFileSync(join(ROOT, "docs/design.md"), "utf8");
+    assert.ok(text.trimEnd().split("\n").length <= 150, `${text.trimEnd().split("\n").length} lignes`);
+    for (const name of ["tokens.css", "colors.ts", "components/"]) assert.ok(text.includes(name), name);
+    assert.deepEqual(text.match(COLOR) ?? [], [], "design.md copie une valeur de couleur");
   });
 });
 

@@ -1,0 +1,9 @@
+{
+  "source": "6888377a2f62844859e3b5c1b698f9160a70b71e",
+  "screens": [
+    { "name": "Design review, desktop", "note": "New screen: before and after side by side, the screens listed on the left, a comment box and the two answers.", "before": null, "after": "review-desktop.png" },
+    { "name": "Design review, phone", "note": "New screen: one image at a time, Before and After, targets of 44px.", "before": null, "after": "review-phone.png" },
+    { "name": "Sketch choice, desktop", "note": "New screen: the sketches side by side, none selected until the chef picks one.", "before": null, "after": "sketches-desktop.png" },
+    { "name": "Sketch choice, phone", "note": "New screen: one sketch at a time, with Previous and Next.", "before": null, "after": "sketches-phone.png" }
+  ]
+}

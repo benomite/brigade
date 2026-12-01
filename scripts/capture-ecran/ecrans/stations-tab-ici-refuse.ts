@@ -4,7 +4,7 @@ import { BOX, CONFIE, MAC, ongletDesStations } from "./stations-tab-commun.ts";
 import type { Ecran } from "./commun.ts";
 
 export const AJOUTER = { cliquer: ".haut-des-stations .gestes .action:last-child button" };
-export const CE_MAC = { cliquer: ".choix-des-stations button.recommande" };
+export const CE_MAC = { cliquer: ".choix-de-station button" };
 
 export const depart = (dit: string, reponse: unknown, servisIci: string[]): Ecran => {
   const base = ongletDesStations(dit, { stations: [BOX, MAC], projet: CONFIE, cuit: true, servisIci });

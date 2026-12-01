@@ -12,7 +12,7 @@ const VUE = join(import.meta.dirname, "../src/vue");
 const read = (file: string) => readFileSync(join(VUE, file), "utf8");
 
 // Les feuilles de la vue, sous-dossiers compris — sauf tokens.css, le seul endroit où une valeur s'écrit.
-const sheets = (readdirSync(VUE, { recursive: true }) as string[]).filter((file) => file.endsWith(".css") && file !== "tokens.css").sort();
+const sheets = (readdirSync(VUE, { recursive: true }) as string[]).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".css") && file !== "tokens.css").sort();
 
 const PROPERTIES = /(?<![\w-])(font-size|padding(?:-[a-z-]+)?|gap|row-gap|column-gap|margin(?:-[a-z-]+)?|border(?:-[a-z]+)*-radius)\s*:\s*([^;}]*)/g;
 // Un nombre non nul suivi d'une unité de longueur absolue ou relative à la racine ou à la fenêtre.
@@ -46,8 +46,8 @@ describe("les échelles : tailles, pas et arrondis sont des jetons", () => {
     });
   });
 
-  test("tokens.css pose cinq pas d'espacement, de 4 à 24", () => {
-    assert.deepEqual(family("--pas-"), { "--pas-1": "4px", "--pas-2": "8px", "--pas-3": "12px", "--pas-4": "16px", "--pas-5": "24px" });
+  test("tokens.css pose six pas d'espacement, de 4 à 32", () => {
+    assert.deepEqual(family("--pas-"), { "--pas-1": "4px", "--pas-2": "8px", "--pas-3": "12px", "--pas-4": "16px", "--pas-5": "24px", "--pas-6": "32px" });
   });
 
   test("tokens.css pose les arrondis 10, 8 et 4, et le rond complet de la pastille", () => {

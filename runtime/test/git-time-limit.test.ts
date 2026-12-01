@@ -188,7 +188,7 @@ test("a push stopped at its limit is no attempt: the delivery is kept, never par
   writeFileSync(join(t.wt, "b.txt"), "b\n");
   sh(t.wt, "add", "-A"); sh(t.wt, "commit", "-qm", "b");
   const said: string[] = [];
-  const kept = keptDeliveries({ dir: join(t.root, "kept"), clone: t.clone, git: gitCli({ ...env, GIT_SSH_COMMAND: ssh.program }, t.clone, { local: 1500, network: 100 }), mask: (raw) => raw, log: (line) => said.push(line), act: { labels: async (...args: unknown[]) => void said.push(JSON.stringify(args)), comment: async (_n: number, body: string) => void said.push(body) } as never, toCook: async () => void said.push("to cook") });
+  const kept = keptDeliveries({ dir: join(t.root, "kept"), clone: t.clone, git: gitCli({ ...env, GIT_SSH_COMMAND: ssh.program }, t.clone, { local: 1500, network: 100 }), mask: (raw) => raw, log: (line) => said.push(line), act: { labels: async (...args: unknown[]) => void said.push(JSON.stringify(args)), comment: async (_n: number, body: string) => void said.push(body) } as never, toCook: async () => void said.push("to cook"), comments: async () => [] });
   const issue = { number: 1, title: "t", labels: ["taken"] } as unknown as Issue;
   for (let i = 0; i < 4; i++) await kept.deliver(issue, t.wt, "main", "Done: a report long enough to be the description of its PR.");
   const left = JSON.parse(readFileSync(join(t.root, "kept", "1.json"), "utf8")) as { attempts: number; parked: boolean; toCook: boolean; head: string; error: string };
@@ -230,20 +230,25 @@ for (const declared of [".brigade/kitchen.json", ".claude/brigade/reseau"]) {
     writeFileSync(join(station, "kitchen", "projects"), "chef acme/chef main\n");
     mkdirSync(join(station, "chef", "depot"), { recursive: true });
     sh(join(station, "chef", "depot"), "init", "-q");
-    // A git whose `show` of this file never ends; every other command is the real git's.
+    // The base exists and declares nothing, so the one read that stops is the only trouble of the turn.
+    mkdirSync(join(station, "chef", "depot", ".brigade"));
+    writeFileSync(join(station, "chef", "depot", ".brigade", "kitchen.json"), "{}\n");
+    sh(join(station, "chef", "depot"), "add", "-A"); sh(join(station, "chef", "depot"), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base");
+    sh(join(station, "chef", "depot"), "update-ref", "refs/remotes/origin/main", "HEAD");
+    // A git whose `show` (or `ls-tree`) of this file never ends; every other command is the real git's.
     const bin = join(station, "bin");
     mkdirSync(bin);
     const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
-    writeFileSync(join(bin, "git"), `#!/bin/sh\nfor arg; do case "$arg" in *:${declared}) exec sleep 1000;; esac; done\nexec '${real}' "$@"\n`, { mode: 0o755 });
+    writeFileSync(join(bin, "git"), `#!/bin/sh\nfor arg; do case "$arg" in *:${declared}|${declared}) exec sleep 1000;; esac; done\nexec '${real}' "$@"\n`, { mode: 0o755 });
     const kitchen = spawn(process.execPath, [MAIN], { env: { ...env, PATH: `${bin}:${process.env.PATH}`, HOME: repertoireTemporaire(t), BRIGADE_STATION_DIR: station, BRIGADE_KITCHEN_TURN_SECONDS: "0.05", BRIGADE_GIT_LIMIT_SECONDS: "0.1", BRIGADE_CLAUDE_BIN: FAUX_CLAUDE, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: station, BRIGADE_GH_BIN: gh.bin }, stdio: ["ignore", "pipe", "pipe"] });
     t.after(() => void kitchen.kill("SIGKILL"));
     let said = "";
     kitchen.stdout.on("data", (chunk: Buffer) => (said += chunk.toString()));
     kitchen.stderr.on("data", (chunk: Buffer) => (said += chunk.toString()));
-    const failed = new RegExp(`chef: turn failed — git show origin/main:${declared.replaceAll(".", "\\.")} \\(in [^\\n]*chef.depot\\): stopped after 0\\.1 s, its time limit\\n`, "g");
+    const failed = new RegExp(`chef: turn failed — git (?:show origin/main:|ls-tree origin/main )${declared.replaceAll(".", "\\.")} \\(in [^\\n]*chef.depot\\): stopped after 0\\.1 s, its time limit\\n`, "g");
     await jusqua(() => (said.match(failed) ?? []).length >= 2 || gh.appels().length > 0);
     // No turn ran: GitHub was never asked anything, so no PR merged under a release fallen back to `auto`.
     assert.deepEqual(gh.appels(), [], said);
-    assert.doesNotMatch(said, /chef: (?!turn failed — git show)/, said);
+    assert.doesNotMatch(said, /chef: (?!turn failed — git (?:show|ls-tree))/, said);
   });
 }

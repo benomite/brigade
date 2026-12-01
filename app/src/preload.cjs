@@ -79,6 +79,8 @@ const bridge = {
   // Les stations enregistrées sous le compte GitHub du chef (ticket 1706), et les projets que chacune sert, écrits dans
   // son gist.
   repondreCarte: (project, ticket, answer) => ipcRenderer.invoke("repondreCarte", project, ticket, answer),
+  readDesign: (project, ticket) => ipcRenderer.invoke("readDesign", project, ticket),
+  answerDesign: (project, ticket, answer) => ipcRenderer.invoke("answerDesign", project, ticket, answer),
   ouvrirLectureSeule: (project, page) => ipcRenderer.invoke("ouvrirLectureSeule", project, page),
   regarder: (project, request) => ipcRenderer.send("regarder", project, request),
   tous: (request) => ipcRenderer.send("tous", request),

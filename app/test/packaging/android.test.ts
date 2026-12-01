@@ -317,6 +317,7 @@ test("les lectures du pont sont posées à côté de la vue, sans types ni modul
   poserLaVue(await demarrageDuPont(), www);
   const poses = poserLesModules(www);
   assert.ok(!poses.includes("android/lecture.js") && poses.includes("src/read-github-phone.js") && poses.includes("src/actions-github-phone.js"));
+  assert.ok(poses.some((path) => path.endsWith("design/review-file.js")) && poses.includes("src/design-review/answer-design.js"), poses.join(" "));
   assert.ok(poses.includes("src/facts.js") && poses.includes("src/awaiting.js") && poses.includes("src/home.js"));
   for (const pose of poses.filter((path) => path.endsWith(".js"))) {
     const code = readFileSync(join(www, pose), "utf8");
@@ -338,7 +339,7 @@ test("la lecture posée se charge sans rien de Node, comme dans la WebView", asy
   const www = join(folder(t), "www");
   poserLaVue(await demarrageDuPont(), www);
   const load = spawnSync(process.execPath, ["--input-type=module", "-e", 'const lu = process.argv[1]; delete globalThis.process; import(lu).then((module) => console.log(Object.keys(module).sort().join(" ")), (erreur) => console.log(`KO ${erreur.message}`))', pathToFileURL(join(www, "src", "read-github-phone.js")).href], { encoding: "utf8" });
-  assert.equal(load.stdout.trim(), "INTERVAL_MS byCapacitor openTheReadGitHub readTheProjectsOfAccount", load.stderr);
+  assert.equal(load.stdout.trim(), "INTERVAL_MS byCapacitor openTheReadGitHub readTheProjectsOfAccount underThePause", load.stderr);
 });
 
 test("l'enveloppe native n'appaire plus : ni lecteur de QR ni lien `brigade://pair` ; le navigateur du pont, et aucun http en clair", () => {

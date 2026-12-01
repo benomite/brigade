@@ -33,6 +33,7 @@ Les autres gestes :
 | Lister les écrans | `node scripts/capture-ecran/capture.ts --liste` |
 | Une capture à 2x (pixels de l'écran, `--densite 1` par défaut) | `… capture.ts tous-les-projets /tmp/x.png --densite 2` |
 | Une autre taille de fenêtre | `… capture.ts tous-les-projets /tmp/x.png --largeur 1280 --hauteur 800` |
+| La galerie : tous les écrans, plus la page des composants (`components`), et un `index.html` (sort en 1 si un écran accroche, jamais commitée) | `… capture.ts --gallery /tmp/galerie [écran…]` |
 | Tests | `npm --prefix scripts/capture-ecran test` |
 | Contrôle de types | `npm --prefix scripts/capture-ecran run typecheck` |
 

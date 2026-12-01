@@ -21,7 +21,7 @@ export const COMMAND = "facts";
 function chefRead(raw: unknown): CardOfChef | undefined {
   const readOne = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : undefined;
   if (typeof readOne?.sorte !== "string" || typeof readOne.texte !== "string") return undefined;
-  return { sorte: readOne.sorte, texte: readOne.texte };
+  return { sorte: readOne.sorte, texte: readOne.texte, ...(readOne.design === "review" || readOne.design === "sketches" ? { design: readOne.design } : {}) };
 }
 // Ce qu'une carte du chef attend de lui, en une phrase, selon sa sorte ; une sorte que l'app ne connaît pas est dite telle quelle.
 const WHO_M_AWAITING_OF_CHEF: Readonly<Record<string, string>> = {

@@ -10,14 +10,14 @@ The kitchen serves its tickets on its own. **Every `chef-todo` without a product
 
 - **Language** : code, docs and issues are in English. The conversation with the chef is in French, and so is every dialogue with the agents. The word for each object is in `docs/glossary.md`.
 - **Acteurs** : the chef, the second (local) and the kitchen (runtime, manager, cooks, pass)
-- **Interface** : the project declares its tools (screenshots come from `scripts/capture-ecran/`), and a ticket states the tools it needs
+- **Interface** : the project declares its tools (screenshots come from `scripts/capture-ecran/`; the whole gallery, every scenario plus a page of components, is `node scripts/capture-ecran/capture.ts --gallery <dir>`, never committed), and a ticket states the tools it needs
 - **Branche d'intégration** : `main`
 - **Worktrees** : `<parent of the repo>/brigade-wt/<n>-<slug>` — a sibling of the repo, the parent is computed (`dirname "$(git rev-parse --show-toplevel)"`)
 - **Setup worktree** : `.claude/brigade/worktree-setup.sh <n> <WT>`
 - **Gates** : `.claude/brigade/gates.sh <WT>`, then `/code-review`
 - **Zones de fichiers** : three product zones, with different rules.
   - **Runtime** — `runtime/`: TypeScript run by Node 26, with its own `package.json`. A runtime issue writes here.
-  - **App** — `app/`: the desktop app (Electron, xterm.js, node-pty), TypeScript with no build, with its own `package.json`. An app issue writes here and adds **nothing** to the runtime: the app runs the commands that exist. `app/src/vue/` (the skin) is interface work: its ticket states the tools it needs (screenshots, via the project tool list). The mockup is in `docs/maquettes/app/`; an app ticket names the screen it serves.
+  - **App** — `app/`: the desktop app (Electron, xterm.js, node-pty), TypeScript with no build, with its own `package.json`. An app issue writes here and adds **nothing** to the runtime: the app runs the commands that exist. `app/src/vue/` (the skin) is interface work: its ticket states the tools it needs (screenshots, via the project tool list). The design rules are in `docs/design.md`; an app ticket names the screen it serves.
   - **Common** — `scripts/` (release tooling), `docs/`, `.claude/brigade/` (gates and worktree setup).
 - **Dev local** :
   - **Runtime** — Node 26, no build. Tests: the gates (`.claude/brigade/gates.sh <WT>`), never a whole suite (the CI runs it). Type check: `npm --prefix runtime run typecheck` (the setup installs its dependencies). Start: `BRIGADE_STATION_DIR=<a folder> npm --prefix runtime start` runs the kitchen (`runtime/src/kitchen/main.ts`) on the projects of `<folder>/kitchen/projects`. **To read: `docs/runtime/README.md`, then only your part's page.** **Started this way, it is a real kitchen: `start` launches real cooks on the Max quota, with no permission prompt.** The tests drive a fake `claude` (`BRIGADE_CLAUDE_BIN`) and use no quota.

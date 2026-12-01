@@ -14,6 +14,8 @@ export type Issue = {
   dependsOn: number[];
   // The epic it was split from (`Epic: #N` in its body).
   epic?: number;
+  // The epic whose captures this ticket takes (a `Captures of epic #N` line in its body).
+  capturesOf?: number;
   // An epic the manager split (a `Split by the manager into` comment).
   split?: boolean;
   // The tickets its split comment names: one no longer open is closed: the epic has started (#5020).
