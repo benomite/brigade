@@ -150,7 +150,39 @@ test("no agent gesture adds or removes `approved`, nor unparks or closes a PR ap
       { unpark: 6 },
     ], { act, issues, log: () => {}, who });
   }
-  assert.deepEqual(done, ["labels #5 +prio:1 -", "labels #6 + -", "labels #6 + -parked:chef,parked", "labels #5 +prio:1 -", "labels #6 + -", "labels #6 + -parked:chef,parked"]);
+  assert.deepEqual(done, ["labels #5 +prio:1 -", "labels #6 + -parked:chef,parked", "labels #5 +prio:1 -", "labels #6 + -parked:chef,parked"]);
+});
+
+test("a refused label change is logged with its ticket and label, never as an empty `labels + -`; the allowed labels of the request still change (#5175, 2)", async () => {
+  const { act, done } = recorder();
+  const issues = new Map([[5172, { number: 5172, title: "t", labels: ["fire", "in-pass", "try:2"], trusted: true, dependsOn: [] }], [7, { number: 7, title: "u", labels: ["fire"], trusted: true, dependsOn: [] }]]);
+  for (const who of ["supervisor", "manager"]) {
+    const lines: string[] = [];
+    await applyAgentActions([{ labels: 5172, remove: ["in-pass"] }, { labels: 7, add: ["prio:1", "taken", "approved", "accepted", "try:3"], remove: ["epic"] }], { act, issues, log: (line) => lines.push(line), who });
+    assert.deepEqual(lines, [`${who}: #5172 label change refused, the kitchen keeps in-pass`, `${who}: #7 labels +prio:1 -epic`, `${who}: #7 label change refused, the kitchen keeps taken, approved, accepted, try:3`]);
+  }
+  // 4: no locked label ever reaches GitHub; the request with nothing allowed calls nothing.
+  assert.deepEqual(done, ["labels #7 +prio:1 -epic", "labels #7 +prio:1 -epic"]);
+});
+
+test("when a label change is refused, the agent's comments on that ticket in the same answer are not posted, before or after it; others are (#5175, 3)", async () => {
+  const { act, done } = recorder();
+  const issues = new Map([[5172, { number: 5172, title: "t", labels: ["fire", "in-pass"], trusted: true, dependsOn: [] }], [8, { number: 8, title: "v", labels: ["fire"], trusted: true, dependsOn: [] }]]);
+  const lines: string[] = [];
+  await applyAgentActions([
+    { comment: 5172, body: "I removed `in-pass` so a cook takes it again" }, { labels: 5172, add: ["prio:1"], remove: ["in-pass"] }, { comment: 5172, body: "Unblocked." }, { comment: 8, body: "Looks stuck." },
+  ], { act, issues, log: (line) => lines.push(line), who: "supervisor" });
+  assert.deepEqual(done, ["labels #5172 +prio:1 -", "comment #8: The kitchen's supervisor: Looks stuck."]);
+  assert.equal(lines.filter((line) => line === "supervisor: #5172 comment not posted, its label change was refused").length, 2);
+});
+
+test("the supervisor's and the manager's prompts list the labels they cannot change (#5175, 1)", () => {
+  for (const role of ["supervisor", "manager"]) {
+    const prompt = readFileSync(join(import.meta.dirname, `../../../agents/kitchen/${role}.md`), "utf8");
+    const line = prompt.split("\n").find((one) => one.startsWith("- **Les labels de la cuisine**")) ?? "";
+    for (const label of ["in-pass", "taken", "approved", "accepted", "try:N", "parked:chef"]) assert.ok(line.includes(`\`${label}\``), `${role}: ${label}`);
+    assert.match(line, /ne sont pas publiés/);
+  }
 });
 
 test("the supervisor's prompt no longer asks it to repair `approved` or `parked:chef` on a PR that waits for the chef's merge (#4878, 9)", () => {

@@ -34,6 +34,8 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `red-against-base.ts` | A red CI read against its base's: the tests only the ticket fails, or a wait for the base with no try counted (#4924) |
 | `worktree-sweep.ts` | Every ten minutes, removes the worktrees of closed tickets (#4658) |
 | `lock/station-id.ts` | The station's own random ID (`stationId`), which its projects' lock will name (#5148). It lives in `<BRIGADE_STATION_DIR>/kitchen/station-id.json` (`{"format":1,"id":"<32 hex>","machine":"<64 hex>"\|null}`, mode `0600`), created once and whole, so a restart or two first starts at once keep one ID. `machine` is a SHA-256 of what identifies the computer (Linux: `/etc/machine-id`; macOS: `IOPlatformUUID`; Windows: none), never sent anywhere nor logged: a station folder copied to another computer gets a new ID, and the old file is kept as `station-id.copied-<time>.json`, with one log line. A computer that cannot be identified, on either side, keeps the ID. An unreadable or invalid file (broken JSON, an invalid ID, a link, a folder) is an error, never replaced by a new ID. The kitchen reads it when it starts: a problem is logged once, and every project is still served. `lock/` is a risk zone |
+| `lock/lock.ts` | A project's lock (#5149): `readLock` reads `refs/brigade/station` on GitHub with `git ls-remote`, `moveLock` moves it with a lease on the exact commit read, and `markOf` gives the commit that names a holder. See "One station per project" |
+| `lock/project-lock.ts` | What a station knows of one project's lock (`projectLock`): taken if it has never existed, `held`, `elsewhere`, `stopped` or `unknown`, logged when it changes (#5149) |
 
 The design review's spec is [`2026-11-29-app-design-and-review-design.md`](../superpowers/specs/2026-11-29-app-design-and-review-design.md), its plan [`2026-11-29-app-design-and-review.md`](../superpowers/plans/2026-11-29-app-design-and-review.md). The whole circuit (sketches, review, send-back, epic, `auto`) is run by `runtime/test/design/circuit.test.ts` on one fake GitHub shared with the app's `readDesign` and `answerDesign`; the fake (`runtime/test/support/fake-kitchen.ts`) is the kitchen tests' own.
 
@@ -299,7 +301,9 @@ base's head is green, the kitchen merges it into the ticket's branch and pushes,
 usual and the message names only those tests. When the base's result is missing, unfinished or unreadable (including a failed
 base job whose log names no test), the kitchen guesses nothing: it waits at most 15 minutes, then sends the ticket back as
 before. The waits are kept in `base-waits.json` in the project's state, so a restart does not reset the 15 minutes or repeat
-the comment (#4924).
+the comment (#4924). The ticket that repairs that base never waits for it: the repair ticket of a red `epic/<n>`, or a
+`repair-main` ticket on `main`, goes back to a cook with its failing tests and counts a try, then parks after the last as any
+ticket; one already waiting when the station is updated goes back at its next turn (#5174).
 
 A red CI counts one try per commit (#5088; `runtime/src/ci-tries.ts`). The commit a try was counted for is kept in
 `ci-tries.json` in the project's state, so a restart keeps it. A cook that delivers that same commit again, unchanged,
@@ -390,11 +394,42 @@ this repository's `.brigade/kitchen.json`.
 - **What agents cannot do.** No agent gesture adds or removes `approved`, nor unparks or closes a ticket that has
   `approved` and `parked:chef`, nor removes its `parked:chef`. On the chef's answer (the app removes `parked:chef`), the
   kitchen merges, sends the ticket back to a cook with the chef's words, or, on an epic, opens the child above.
+- **A refused label change is said.** No agent sets or removes `in-pass`, `taken`, `approved`, `accepted` or a `try:N`
+  (and `parked:chef` as above); the supervisor's and the manager's prompts list them. A `labels` gesture asking for one
+  still makes its other changes, and logs `<role>: #N label change refused, the kitchen keeps <labels>`, never an empty
+  `labels + -`. That agent's `comment` gestures on the same ticket in the same answer are not posted
+  (`<role>: #N comment not posted, its label change was refused`), so no comment says the change was made (#5175).
 - **A closing is checked.** Every ticket the kitchen closes (supervisor, an accepted `DONE:` proof, an epic, a child
   merged into its epic) is closed first, then its state is read back from GitHub; only a ticket read `closed` gets its
   comment (`Closed: <reason>`). A closing refused, failed, or answered while the ticket stays open posts once
   `The kitchen could not close this ticket: <reason>` (a retry that fails the same way posts nothing new) and is never
   logged as closed (`runtime/src/checked-close.ts`, #4941).
+
+## One station per project
+
+Only one station at a time should work on a project. Its **lock** is a git reference in the project's repository on
+GitHub, `refs/brigade/station`, never a branch or a tag. It points to a commit that holds only its holder: a station's
+random ID (`lock/station-id.ts`) or `stopped`. That commit is the same on every machine (`markOf`, computed with no git
+and no network): an empty tree, `brigade <brigade@localhost>` at `1000000000 +0000`, and the message
+`brigade station <holder>`. A repository that uses SHA-256 is not supported: its lock is unknown.
+
+- **Read:** `git ls-remote origin` only, no GitHub API call. Only the lock on GitHub counts, never a local reference. A
+  lock that cannot be read (no network, an answer that cannot be read) is an error, never a free lock.
+- **Moved:** `git push --force-with-lease=refs/brigade/station:<the commit read, or empty if it has never existed>`. Of
+  two stations that take a free lock at once, exactly one gets it; a station with an old view changes nothing. A refused
+  push reads the lock again: if it changed, nothing more is done; if not, it is an error. The lock is **never deleted**:
+  an empty or invalid holder or reading is refused before any push.
+- **Taken:** before each project's turn, the kitchen reads its lock (`projectLock`). It takes it only if it has never
+  existed; after that, only its holder or the user moves it. A problem with the station's ID makes the lock `unknown`,
+  and no lock moves.
+- **Reported:** in the station's log, only when it changes — `the lock is held by this station`, `the lock is held by
+  another station; this station still cooks (not enforced yet)`, `the lock says the project is stopped; …` or
+  `the lock is unknown: <reason>; …` — and in `en-service`, as `"locks": {"<project>": "held" | "elsewhere" |
+  "stopped" | "unknown"}`, without the reason, which stays in the log. A reader older than this field ignores it.
+
+**Nothing is enforced yet** (part A of [`2026-12-01-one-station-lock.md`](../superpowers/plans/2026-12-01-one-station-lock.md)):
+every project's turn runs as before, whatever its lock says — held by another station, refused by the repository's
+rules, or unknown. Part B will make a station that does not hold the lock act on nothing for that project.
 
 ## Where it runs
 
@@ -405,7 +440,7 @@ this repository's `.brigade/kitchen.json`.
 | Windows | `installer-station.ps1` starts it. No sandbox is available there: the kitchen launches no agent, and says why in the station's log |
 
 Once started, the kitchen writes `<BRIGADE_STATION_DIR>/en-service` (its version, its pid, since when, the projects
-it serves) and rewrites it when that changes: the station's update keeps a new version only when the kitchen says it
+it serves, and each one's lock) and rewrites it when that changes: the station's update keeps a new version only when the kitchen says it
 is in service on it, and the app reads it too. Stopping the kitchen stops no agent: each one finishes under its relay,
 and the next kitchen takes it back (`KillMode=process`).
 
