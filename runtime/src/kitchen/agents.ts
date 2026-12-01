@@ -60,6 +60,10 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   const known = (n: unknown): n is number => typeof n === "number" && issues.get(n)?.trusted === true;
   // A pull request approved by the pass that waits for the chef's merge: no agent unparks or closes it (#4878).
   const held = (n: number) => [LABELS.approved, LABELS.parkedChef].every((label) => issues.get(n)?.labels.includes(label));
+  // A label the kitchen keeps is refused, and said: the agent's comments on that ticket are not posted, so none says it changed (#5175).
+  const refuse = (n: number, label: string) => LOCKED(label) || (label === LABELS.parkedChef && held(n));
+  const refusedOf = (action: AgentAction) => ("labels" in action && known(action.labels) ? [...(action.add ?? []), ...(action.remove ?? [])].filter((label) => refuse(action.labels, label)) : []);
+  const refused = new Set(actions.slice(0, 20).flatMap((action) => (refusedOf(action).length > 0 ? [(action as { labels: number }).labels] : [])));
   const says = `The kitchen's ${who}: `;
   const did = (n: number, what: string) => { acted.add(n); log(`${who}: #${n} ${what}`); };
   // Bounds on what one answer may create: a confused agent cannot flood the backlog.
@@ -82,13 +86,15 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]);
         log(`${who}: #${action.unpark} unparked`);
       } else if ("labels" in action && known(action.labels)) {
-        const add = (action.add ?? []).filter((label) => !LOCKED(label));
-        const remove = (action.remove ?? []).filter((label) => !LOCKED(label) && !(label === LABELS.parkedChef && held(action.labels)));
-        await act.labels(action.labels, add, remove);
-        log(`${who}: #${action.labels} labels +${add.join(",")} -${remove.join(",")}`);
+        const allowed = (labels: string[] = []) => labels.filter((label) => !refuse(action.labels, label));
+        const [add, remove] = [allowed(action.add), allowed(action.remove)];
+        if (add.length + remove.length > 0) { await act.labels(action.labels, add, remove); log(`${who}: #${action.labels} labels +${add.join(",")} -${remove.join(",")}`); }
+        if (refusedOf(action).length > 0) log(`${who}: #${action.labels} label change refused, the kitchen keeps ${refusedOf(action).join(", ")}`);
       } else if ("close" in action && known(action.close) && !held(action.close) && typeof action.reason === "string") {
         await act.close(action.close, `${says}Closed: ${action.reason}`);
         did(action.close, "closed");
+      } else if ("comment" in action && refused.has(action.comment)) {
+        log(`${who}: #${action.comment} comment not posted, its label change was refused`);
       } else if ("comment" in action && known(action.comment) && typeof action.body === "string") {
         await act.comment(action.comment, `${says}${action.body}`);
       } else if ("open" in action && typeof action.open?.title === "string" && opened < 2) {
