@@ -72,7 +72,7 @@ export async function readDesign({ repository, ticket, read }: { repository: str
         kept.set(key, one.content.replace(/\s/g, ""));
       }
       const base64 = kept.get(key) as string;
-      return { bytes: Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)), base64 };
+      return { bytes: Buffer.from(base64, "base64"), base64 };
     };
     let parsed;
     try {

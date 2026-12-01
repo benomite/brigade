@@ -21,7 +21,7 @@ const inside = (path: string, prefixes: readonly string[]) => prefixes.some((pre
 type Entry = { mode: string; type: string; blob: string };
 type Run = (...args: string[]) => Promise<string>;
 // A blob's bytes, one character each.
-const bytesOf = async (git: Git, cwd: string, blob: string) => Uint8Array.from(await git(cwd, ["cat-file", "blob", blob], undefined, true), (char) => char.charCodeAt(0));
+const bytesOf = async (git: Git, cwd: string, blob: string) => Buffer.from(await git(cwd, ["cat-file", "blob", blob], undefined, true), "latin1");
 // A description file (a regular file of 1 MB at most), or why not.
 async function textOf(run: Run, folder: string, name: string, file: Entry | undefined): Promise<{ text: string } | { bad: string }> {
   if (file === undefined) return { bad: `${folder}/${name} is missing` };
