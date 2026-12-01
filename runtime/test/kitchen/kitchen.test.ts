@@ -827,6 +827,8 @@ test("a red epic branch on a green main opens one repair ticket at prio:0, a chi
   assert.match(ticket.body, new RegExp(`^Epic: #${epic}\\n`));
   assert.match(ticket.body, /not ok 1 - the epic's own test/);
   assert.ok(!ticket.body.includes("ok 2 - fine"));
+  // The duration guard's failure comes with its lines: the slow test and the limit (#5088).
+  assert.match(ticket.body, /✖ garde de durée \(#2129\)[^\n]*\n[^\n]*le test « slow » dure 3010 ms, la limite est 2000 ms/);
   assert.ok(fake.issues.get(epic)?.comments.some((one) => one.includes(`Child #${ticket.number} is opened`)));
 });
 
@@ -1754,6 +1756,78 @@ test("once the base is green, a waiting ticket takes it in and its CI runs again
   assert.deepEqual([k.launched, k.sentBack()], [[], []]);
   await k.kitchen.turn();
   assert.deepEqual([k.ticket.labels, k.sentBack()], [["in-pass"], []]);
+});
+
+// 1 December 2026 (#5088): #5083 was delivered three times with the same commit, 2e31f21, whose CI ran once and failed on
+// the duration guard. The job's log could not be read (Forbidden): its annotations, as GitHub gave them, are the cause.
+const GUARD = "✖ garde de durée (#2129) : aucun test ne dure plus de 2 s\n  - test/kitchen/kitchen.test.ts : le test « a pass that ends while the CI's workflow still runs does not merge: the PR waits for the next pass, once the workflow is over (#4589) » dure 12733 ms, la limite est 2000 ms\n";
+const PASSED = Array.from({ length: 30 }, (_, i) => `✔ a repair test that passed ${i} (183.961602ms)\nwarning: You appear to have cloned an empty repository.`).join("\n");
+const NOTES_5083 = [
+  { path: ".github", start_line: 2, annotation_level: "warning", message: "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4." },
+  { path: ".github", start_line: 491, annotation_level: "failure", message: "Process completed with exit code 1." },
+  { path: ".github", start_line: 450, annotation_level: "failure", message: `${PASSED}\nℹ tests 349\nℹ pass 349\nℹ fail 0\nℹ duration_ms 63561.503912\n\n${GUARD}` },
+];
+function replay5083() {
+  const k = redKitchen([], []);
+  const pr = k.fake.prs[0] as FakePr;
+  Object.assign(pr, { sha: "2e31f21e80414cd27ac94f4e0dddc2dc4635e913", notes: NOTES_5083 });
+  // Its cook delivers the same commit again: the ticket is back in pass, its pull request's head has not moved.
+  const deliverAgain = () => void (k.ticket.labels = ["in-pass", ...k.tried()]);
+  return { ...k, pr, deliverAgain };
+}
+const hasGuardLines = (text: string) => /✖ garde de durée \(#2129\)/.test(text) && /le test « a pass that ends while the CI's workflow still runs .* » dure 12733 ms, la limite est 2000 ms/.test(text);
+
+test("#5083 replayed: one failed CI on one commit, delivered again, counts one try, runs its failed jobs once more, then parks for the supervisor with the cause (#5088)", async () => {
+  const k = replay5083();
+  await k.kitchen.turn();
+  // The first delivery: one try, and the cook reads the duration guard's lines, the slow test and the limit, not the warning.
+  assert.deepEqual(k.tried(), ["try:1"]);
+  assert.equal(k.sentBack().length, 1);
+  assert.ok(hasGuardLines(k.sentBack()[0] as string), k.sentBack().join("\n"));
+  assert.doesNotMatch(k.sentBack()[0] as string, /Node\.js 20 is deprecated/);
+  // The second delivery, same commit: no new try, no cook, its failed jobs run again once.
+  k.deliverAgain();
+  await k.restart().turn();
+  assert.deepEqual([k.tried(), k.sentBack().length, k.ticket.labels.includes("in-pass")], [["try:1"], 1, true]);
+  assert.deepEqual(k.fake.options.reruns, ["7 --failed -R o/r"]);
+  assert.match(k.ticket.comments.at(-1) ?? "", /^Delivered again with the same commit 2e31f21, whose CI already failed and counted one try: no try is counted/);
+  // A turn that still reads the old attempt waits for the new one.
+  await k.restart().turn();
+  assert.deepEqual([k.ticket.labels, k.fake.options.reruns.length, k.ticket.comments.length], [["in-pass", "try:1"], 1, 2]);
+  // The jobs run again fail again: parked for the supervisor, never the chef, with the cause; still one try.
+  k.pr.job = 500;
+  await k.restart().turn();
+  assert.ok(k.ticket.labels.includes("parked") && !k.ticket.labels.includes("parked:chef") && !k.ticket.labels.includes("in-pass"), k.ticket.labels.join());
+  assert.deepEqual([k.tried(), k.sentBack().length, k.fake.options.reruns.length, k.launched], [["try:1"], 1, 1, []]);
+  const parked = k.ticket.comments.at(-1) ?? "";
+  assert.match(parked, /^Parked for the supervisor: commit 2e31f21 was delivered again unchanged after its CI failed, and its failed jobs failed again when run once more\./);
+  assert.ok(hasGuardLines(parked), parked);
+});
+
+test("a commit delivered again whose failed jobs pass when run once more is judged by the pass, with no try counted; a new commit counts its own try (#5088)", async () => {
+  const k = replay5083();
+  await k.kitchen.turn();
+  k.deliverAgain();
+  await k.kitchen.turn();
+  Object.assign(k.pr, { job: 500, checks: "SUCCESS" });
+  await k.kitchen.turn();
+  assert.deepEqual([k.tried(), k.launched], [["try:1"], ["pass"]]);
+  // Its cook then pushes a new commit, still red: that one counts.
+  Object.assign(k.pr, { sha: "3f42a00", checks: "FAILURE" });
+  k.deliverAgain();
+  await k.restart().turn();
+  assert.deepEqual([k.tried(), k.sentBack().length, k.fake.options.reruns.length], [["try:2"], 2, 1]);
+});
+
+test("a commit delivered again whose failed jobs cannot run again is parked for the supervisor with the reason, never the chef (#5088)", async () => {
+  const k = replay5083();
+  k.fake.options.failReruns = true;
+  await k.kitchen.turn();
+  k.deliverAgain();
+  await k.kitchen.turn();
+  assert.ok(k.ticket.labels.includes("parked") && !k.ticket.labels.includes("parked:chef"), k.ticket.labels.join());
+  assert.deepEqual(k.tried(), ["try:1"]);
+  assert.match(k.ticket.comments.at(-1) ?? "", /^Parked for the supervisor: commit 2e31f21 .* its failed jobs could not run again \(.*HTTP 403/);
 });
 
 // 30 November 2026 (#4925): a failure gets onto an epic's branch, and two of its tickets are delivered with a CI that has only that failure.
