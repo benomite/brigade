@@ -15,7 +15,7 @@ import type { CallGitHub } from "./client.ts";
 import type { IssueParkedForTheChef, ReadOfBoardOfRepository, LineOfTheFile, BoardRead } from "./read.ts";
 import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
 import { blockAwaiting } from "./rail.ts";
-import { parkedChefCard, LABEL_PARKED_CHEF, whyParked, KIND_PARKED_CHEF } from "./parked-chef-github.ts";
+import { parkedChefCard, LABEL_PARKED_CHEF, askedAt, KIND_PARKED_CHEF } from "./parked-chef-github.ts";
 import { shapeOfChef, type CardOfChef } from "./todo-github.ts";
 
 const { parked: LABEL_PARKED } = LABELS;
@@ -25,11 +25,14 @@ const BY_PAGE = 100;
 const PAGES_AT_MOST = 10;
 // Une entrée : son ticket, depuis quand elle attend, sa ligne — sa question, puis son geste —, et ce que sa carte de TODO
 // en fait. `quoi` : d'où elle vient — une carte.
+// `depuis` (#4951) : quand la demande que la carte pose a été postée (`askedAt`) ; sans demande de la cuisine — le label posé
+// à la main —, quand `parked:chef` a été posé, si la lecture du kanban le sait déjà ; sinon nul : aucune durée ne se dit.
+// La création de l'issue n'est jamais une attente.
 export type WaitOfChef = {
   ticket: number;
   titre: string;
   url: string;
-  depuis: string;
+  depuis: string | null;
   quoi: "carte";
   ligne: string;
   chef?: CardOfChef;
@@ -84,11 +87,11 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
     return allEntries;
   };
   const comments = (number: number) => pages(`/repos/${repository}/issues/${number}/comments`);
-  const created = (issue: Raw) => date(issue.created_at) ?? new Date(0).toISOString();
 
   try {
     const readOne = (options.maintenant ?? (() => new Date()))().toISOString();
     // Les issues `parked:chef` que la lecture du rail a déjà listées ne se relisent pas (le budget GitHub de l'app, budget-github.ts).
+    const labelled = new Map(options.parqueesPourLeChef?.map(({ ticket, etiquetee }) => [ticket, etiquetee ?? null]));
     const alreadyListed = options.parqueesPourLeChef?.map(({ ticket, titre: title, url, creee: created, labels, assignes }): Raw => ({ number: ticket, title: title, html_url: url, created_at: created, labels: labels.map((name) => ({ name })), assignees: (assignes ?? []).map((login) => ({ login })) }));
     const listed = alreadyListed ?? (await pages(`/repos/${repository}/issues?state=open&labels=${LABEL_PARKED_CHEF}&sort=created&direction=asc`)).filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && labelsOf(issue).includes(LABEL_PARKED_CHEF));
     const parked = await Promise.all(listed.filter((issue) => !awaitingOneOther(labelsOf(issue))).map((issue) => comments(issue.number as number).then((readOnes) => ({ issue, lus: readOnes }))));
@@ -100,14 +103,15 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
         titre: text(issue.title),
         url: text(issue.html_url) || `https://github.com/${repository}/issues/${issue.number}`,
         ...(assignes.length === 0 ? {} : { assignes }),
-        depuis: whyParked(readOnes)?.le ?? created(issue),
+        depuis: askedAt(readOnes) ?? date(labelled.get(issue.number as number)),
         quoi: "carte",
         ligne: lineOfTheCard(chef),
         chef,
       };
     });
-    const instant = (iso: string) => Date.parse(iso);
-    waits.sort((a, b) => instant(a.depuis) - instant(b.depuis) || a.ticket - b.ticket);
+    // La plus ancienne d'abord ; une entrée sans durée connue, en dernier.
+    const instant = (iso: string | null) => (iso === null ? Infinity : Date.parse(iso));
+    waits.sort((a, b) => (instant(a.depuis) === instant(b.depuis) ? 0 : instant(a.depuis) - instant(b.depuis)) || a.ticket - b.ticket);
     return { lue: true, lu: readOne, attentes: waits, illisibles: [] };
   } catch (error) {
     const said = (error instanceof Error ? error.message : String(error)).split("\n")[0]?.replace(/[.\s]+$/, "") ?? "";

@@ -1,6 +1,9 @@
 # One station: the app coordinates, the stations cook
 
-Date: 2026-11-27. Decided with the chef in conversation (#4245); this document is the design to plan from.
+**Replaced on 1 December 2026** by [Shared configuration](2026-12-01-shared-config-design.md), with the chef's
+agreement. Do not plan from this document, and never merge `epic/4245`. The new design says what is kept.
+
+Date: 2026-11-27. Decided with the chef in conversation (#4245). It was the design to plan from.
 
 ## Why
 

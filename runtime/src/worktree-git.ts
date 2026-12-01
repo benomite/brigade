@@ -83,7 +83,7 @@ function holdsLink(folder: string): boolean {
 }
 
 // Plain files and folders only, looked at without opening a file.
-const onlyPlain = (path: string): boolean => {
+export const onlyPlain = (path: string): boolean => {
   const found = look(path);
   return found === undefined || found.isFile() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
 };
@@ -157,7 +157,8 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimi
       child.stdout.on("data", (chunk: Buffer) => ((size += chunk.length) > 64 * 1024 * 1024 ? (stop(child), end(new Error(`git ${args[0]}: its output is over 64 MB`))) : out.push(chunk)));
       child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
       child.on("error", (error) => end(new Error(`git ${args[0]}: ${error.message}`)));
-      child.on("close", (code, signal) => end(code === 0 ? null : new Error(`git ${args[0]}: ${Buffer.concat(err).toString().trim() || `exited with ${code ?? signal}`}`)));
+      // A failure keeps what git printed: `merge-tree` writes its tree even on a conflict (design/captures.ts).
+      child.on("close", (code, signal) => end(code === 0 ? null : Object.assign(new Error(`git ${args[0]}: ${Buffer.concat(err).toString().trim() || `exited with ${code ?? signal}`}`), { stdout: Buffer.concat(out).toString(encoding) })));
       child.stdin.on("error", () => {}).end(input, encoding);
     });
   // Read once, in the clone, whose configuration no agent writes: its common folder, whether it fetches the objects it lacks
