@@ -1,7 +1,8 @@
 // A ticket's worktree that git can no longer read (its folder is there, its git entry is gone) is repaired before use
 // (#5001), never removed with `-B` onto the published branch: that would leave a local commit on no branch. The repair
 // starts from the local branch when it holds unpublished commits, keeps the files the broken folder held, and writes each
-// step in `<state>/repairs/<n>.json`, so a restart resumes it. Both branches moved: nothing is overwritten, the ticket parks.
+// step in `<state>/repairs/<n>.json`, so a restart resumes it. Both branches moved: nothing is overwritten, the ticket parks,
+// at the start of a repair, when it resumes, whenever a worktree is added, and before a review (#5103).
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { copyInside } from "./copy-inside.ts";
@@ -36,9 +37,35 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
   const sha = (ref: string) => git(clone, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).then((out) => out.trim(), unlessTimedOut(() => ""));
   const ancestor = (one: string, two: string) => git(clone, ["merge-base", "--is-ancestor", one, two]).then(() => true, unlessTimedOut(() => false));
 
-  // A new worktree on `branch`: from the local branch when it is ahead of the published one, else from the published
-  // one (or the target for a branch never pushed). A worktree left elsewhere on this branch would forbid ours.
-  async function add(wt: string, branch: string, target: string) {
+  const tree = (ref: string) => git(clone, ["rev-parse", "--verify", "--quiet", `${ref}^{tree}`]).then((out) => out.trim(), unlessTimedOut(() => ""));
+  // Does `one` hold work that `other` lacks? Not when it is behind it, nor when merging it into `other` changes nothing: a
+  // branch that only took in the same base changes holds nothing of its own. A merge that conflicts holds work.
+  const holdsMore = async (one: string, other: string) => {
+    if (await ancestor(one, other)) return false;
+    if (await ancestor(other, one)) return true;
+    const merged = await git(clone, ["merge-tree", "--write-tree", other, one]).then((out) => out.split("\n")[0]?.trim() ?? "", unlessTimedOut(() => ""));
+    return merged === "" || merged !== (await tree(other));
+  };
+  // The local and the published branch, when both hold work the other lacks; null otherwise.
+  async function moved(branch: string) {
+    const local = await sha(`refs/heads/${branch}`), remote = await sha(`refs/remotes/origin/${branch}`);
+    return local !== "" && remote !== "" && (await holdsMore(local, remote)) && (await holdsMore(remote, local)) ? { local, remote } : null;
+  }
+
+  async function park(issue: number, reason: string) {
+    await act.labels(issue, [LABELS.parked], [LABELS.taken, LABELS.inPass]);
+    await act.comment(issue, `Parked for the supervisor: ${reason}`);
+    log(`#${issue} parked for the supervisor: ${reason}`);
+    return "handled" as const;
+  }
+  const bothMoved = (issue: number, wt: string, branch: string, { local, remote }: { local: string; remote: string }) => park(issue, `the local branch \`${branch}\` (commit ${local}) and the published one (commit ${remote}) have both moved. Nothing was overwritten: both commits are kept${existsSync(`${wt}.broken`) ? `, and the broken folder of its worktree stays at \`${wt}.broken\`` : ""}. Choose which one the ticket continues from.`);
+
+  // A new worktree on `branch`: from the local branch when it holds work the published one lacks, else from the published
+  // one (or the target for a branch never pushed). Both moved: nothing is created. Another worktree on this branch would
+  // forbid ours: beside it, its folder and its work are kept and the ticket parks; anywhere else, only its entry is removed.
+  async function add(issue: number, wt: string, branch: string, target: string): Promise<Repaired> {
+    const both = await moved(branch);
+    if (both !== null) return bothMoved(issue, wt, branch, both);
     const entries = join(resolve(clone, (await git(clone, ["rev-parse", "--git-common-dir"])).trim()), "worktrees"), own = basename(wt);
     const forget = (left: (name: string) => boolean) => { for (const name of existsSync(entries) ? readdirSync(entries) : []) if (left(name)) rmSync(join(entries, name), { recursive: true, force: true }); };
     // Its folder is gone: an entry left under its name, even locked or naming another folder, would keep the branch (#5078).
@@ -47,21 +74,20 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
     const listed = await git(clone, ["worktree", "list", "--porcelain"]);
     for (const block of listed.split("\n\n")) {
       const path = /^worktree (.+)$/m.exec(block)?.[1];
-      if (path !== undefined && path !== wt && beside(path, wt) && block.split("\n").includes(`branch refs/heads/${branch}`)) await git(clone, ["worktree", "remove", "--force", path]).catch(() => "");
+      if (path !== undefined && path !== wt && beside(path, wt) && existsSync(path) && block.split("\n").includes(`branch refs/heads/${branch}`)) {
+        return park(issue, `another worktree, \`${basename(path)}\` beside this ticket's, is on its branch \`${branch}\`, so the kitchen cannot add the ticket's own. Nothing was removed: that folder and its work are kept. Commit or move what it holds, then remove it.`);
+      }
     }
     // Anywhere else, the folder an entry names is never removed: only the entry is, so that the branch is free.
     forget((name) => { try { return plain(join(entries, name, "HEAD")) === `ref: refs/heads/${branch}`; } catch { return false; } });
     const local = await sha(`refs/heads/${branch}`), remote = await sha(`refs/remotes/origin/${branch}`);
-    if (local !== "" && remote !== "" && local !== remote && await ancestor(remote, local)) return git(clone, ["worktree", "add", "--force", wt, branch]);
-    if (local !== "" && remote === "" && !(await ancestor(local, `origin/${target}`))) return git(clone, ["worktree", "add", "--force", wt, branch]);
-    const published = (await git(clone, ["ls-remote", "--heads", "origin", branch])).trim() !== "";
-    return git(clone, ["worktree", "add", "--force", "-B", branch, wt, published ? `origin/${branch}` : `origin/${target}`]);
-  }
-
-  async function park(issue: number, wt: string, aside: string, local: string, remote: string, branch: string) {
-    await act.labels(issue, [LABELS.parked], [LABELS.taken, LABELS.inPass]);
-    await act.comment(issue, `Parked for the supervisor: the worktree of this ticket is broken, and the local branch \`${branch}\` (commit ${local}) and the published one (commit ${remote}) have both moved. Nothing was overwritten: both commits are kept, and the broken folder stays at \`${aside}\`. Choose which one the ticket continues from.`);
-    log(`#${issue} parked for the supervisor: its worktree is broken and ${branch} moved both locally (${local}) and on the remote (${remote})`);
+    const fromLocal = local !== "" && (remote === "" ? !(await ancestor(local, `origin/${target}`)) : local !== remote && !(await holdsMore(remote, local)));
+    if (fromLocal) await git(clone, ["worktree", "add", "--force", wt, branch]);
+    else {
+      const published = (await git(clone, ["ls-remote", "--heads", "origin", branch])).trim() !== "";
+      await git(clone, ["worktree", "add", "--force", "-B", branch, wt, published ? `origin/${branch}` : `origin/${target}`]);
+    }
+    return "ok";
   }
 
   return {
@@ -70,13 +96,10 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
     ensure: async (number: number, wt: string, branch: string, target: string, finished?: { issue: Issue; base: string; report: string }): Promise<Repaired> => {
       let repair = read(number);
       if (repair === null) {
-        if (!existsSync(wt)) return add(wt, branch, target).then(() => "ok" as const);
+        if (!existsSync(wt)) return add(number, wt, branch, target);
         if (await readable(wt)) return "ok";
-        const aside = `${wt}.broken`, local = await sha(`refs/heads/${branch}`), remote = await sha(`refs/remotes/origin/${branch}`);
-        if (local !== "" && remote !== "" && !(await ancestor(local, remote)) && !(await ancestor(remote, local))) {
-          await park(number, wt, aside, local, remote, branch);
-          return "handled";
-        }
+        const aside = `${wt}.broken`, local = await sha(`refs/heads/${branch}`), both = await moved(branch);
+        if (both !== null) return bothMoved(number, wt, branch, both);
         repair = { branch, aside, step: "saved", report: finished?.report ?? null, from: local };
         save(number, repair);
         log(`#${number} its worktree is broken, repaired from ${local === "" ? `origin/${target}` : `the local ${branch}`}`);
@@ -85,7 +108,8 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
       const { aside } = repair;
       if (existsSync(wt) && !existsSync(aside) && !(await readable(wt))) renameSync(wt, aside);
       if (repair.step === "saved") {
-        if (!existsSync(wt)) await add(wt, branch, target);
+        // A restart may find the branches moved since: the check is made again before the worktree is added.
+        if (!existsSync(wt) && (await add(number, wt, branch, target)) === "handled") return "handled";
         const started = (await git(wt, ["rev-parse", "HEAD"])).trim();
         save(number, repair = { ...repair, step: "added", restore: started === repair.from });
       }
@@ -118,6 +142,14 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
       }
       await deliver(finished.issue, wt, finished.base, report);
       return "handled";
+    },
+    // Before a review, the worktree goes back to the published delivery: never while the local branch holds work of its own
+    // and the published one moved too.
+    reset: async (number: number, wt: string, branch: string): Promise<Repaired> => {
+      const both = await moved(branch);
+      if (both !== null) return bothMoved(number, wt, branch, both);
+      await git(wt, ["reset", "--hard", "--quiet", `origin/${branch}`]);
+      return "ok";
     },
   };
 }

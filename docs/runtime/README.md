@@ -121,12 +121,17 @@ of a cook, the kitchen then delivers the kept work through `kept-deliveries.ts` 
 report (under 40 characters), it sends the ticket back to a cook, with no try counted, only to write it from that commit.
 Before a cook, a ticket comment says the same. If the local and the published branch have both moved, nothing is
 overwritten: the ticket is parked `parked` for the supervisor, its comment names both commits, and the broken folder stays.
+This is checked before any ticket's worktree is added (its folder gone or broken), again when a repair resumes after a
+restart, and before a review resets the worktree to the published branch (#5103). A branch moves only with work of its own:
+one whose new commits, merged into the other, change nothing (it only took in the same base changes) does not count, and
+the worktree starts from the other one, the local branch when both hold the same.
 If the new worktree does not start from the commit the broken folder was on, its files are not put back, because they would
 undo newer work. They stay beside the worktree (`<worktree>.broken-<time>`), and the ticket says so.
 
 The rules live in `runtime/src/worktree-repair.ts`. Files are put back by `runtime/src/copy-inside.ts`, which writes only
 inside the new worktree: a link is copied as it is, never followed, and permissions are kept (#5078).
-A repair removes only folders beside the ticket's own; anywhere else, only the git entry is removed.
+A repair never removes another worktree's folder. One beside the ticket's, on its branch, is kept with its work, and the
+ticket is parked `parked` for the supervisor with the reason (#5103); anywhere else, only the git entry is removed.
 
 The kitchen's git runs outside the agents' sandbox, so it follows strict rules, all in `runtime/src/worktree-git.ts` (#5078).
 In a ticket's worktree, the clone's repository is imposed, after a check that the worktree is one of the clone's and that
