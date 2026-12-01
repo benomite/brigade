@@ -406,6 +406,15 @@ this repository's `.brigade/kitchen.json`.
   still makes its other changes, and logs `<role>: #N label change refused, the kitchen keeps <labels>`, never an empty
   `labels + -`. That agent's `comment` gestures on the same ticket in the same answer are not posted
   (`<role>: #N comment not posted, its label change was refused`), so no comment says the change was made (#5175).
+- **A cook's or the pass's answer survives a temporary GitHub error (#5154).** While the kitchen applies a finished cook's or
+  pass's answer (a send-back, a park, a dependency, a proof, a delivery, a merge, a closing), each gesture that lands is
+  written in the run's `gestures.json`. A temporary error keeps the run: at the next turn, restarted or not, the answer is
+  applied again and every gesture already written is skipped, so no comment, try, pull request or merge is made twice; a
+  comment, closing or merge GitHub did before answering with the error is found on GitHub, not done again. A ticket sent
+  back gets its reason posted **before** its labels and its try change. After 3 such turns in a row, the ticket is
+  `parked` for the supervisor (never `parked:chef`, no `try:` counted), with a comment that names the error; the answer
+  stays kept, holds its ticket but no cook's place, and is applied again once the ticket is unparked. The rules live in
+  `runtime/src/kept-answers.ts`.
 - **A closing is checked.** Every ticket the kitchen closes (supervisor, an accepted `DONE:` proof, an epic, a child
   merged into its epic) is closed first, then its state is read back from GitHub; only a ticket read `closed` gets its
   comment (`Closed: <reason>`). A closing refused, failed, or answered while the ticket stays open posts once
