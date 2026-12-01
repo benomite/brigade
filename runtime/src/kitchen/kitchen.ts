@@ -26,6 +26,7 @@ import { redAgainstBase } from "../red-against-base.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
 import { managerRetries } from "../manager-retries.ts";
+import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts";
 import { readDelivery } from "../delivery-read.ts";
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
@@ -88,6 +89,7 @@ export function openKitchen(options: KitchenOptions) {
 
   const redTry = ciTries({ file: join(options.state, "ci-tries.json"), gh, repo, act, log });
   const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
+  const lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log });
   const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
   const repairs = worktreeRepair({ dir: join(options.state, "repairs"), clone: options.clone, git, act, log, deliver: kept.deliver, toCook: (issue, reason) => sendBack(issue, reason, false) });
@@ -155,6 +157,9 @@ export function openKitchen(options: KitchenOptions) {
 
   async function onPassEnd(run: Finished, issue: Issue | undefined, pr: PullRequest | undefined) {
     if (issue === undefined || !issue.labels.includes(LABELS.inPass)) return;
+    // A pass that could run no command judged nothing: its answer is not used (#5156).
+    if (shellLost(join(run.dir, "stream.jsonl"))) return lostShell.lost(issue);
+    lostShell.ran(issue.number);
     const verdict = parseVerdict(run.result);
     if (run.pr === null) {
       if (verdict === null || !verdict.merge) return sendBack(issue, `${REFUSED}the proof that it is already done was refused: ${verdict === null ? "the pass gave no verdict" : verdict.reason}`, true);
