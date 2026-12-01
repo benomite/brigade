@@ -6,9 +6,7 @@ import { inert } from "../chef-approval.ts";
 import { closeChecked } from "../checked-close.ts";
 import { failureLines } from "../failure-lines.ts";
 import type { Checks, Issue, PullRequest } from "./decide.ts";
-
 export type Gh = (args: string[], input?: string) => Promise<string>;
-
 export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) =>
   new Promise((resolve, reject) => {
     const child = execFile(bin, args, { env, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => (error ? reject(new Error(`gh ${args.slice(0, 3).join(" ")}: ${stderr.trim() || error.message}`)) : resolve(stdout)));
@@ -16,7 +14,6 @@ export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) 
     child.stdin?.on("error", () => {});
     child.stdin?.end(input ?? "");
   });
-
 export const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 export const ACCEPTED = "accepted";
 export const branchOf = (issue: number) => `cook/${issue}-github`;
@@ -41,9 +38,7 @@ type Context = { __typename: string; name?: string; conclusion?: string | null; 
 type Suite = { status: string; app: { slug: string } | null };
 type RawPr = { number: number; headRefName: string; headRefOid?: string; mergeable: string; commits: { nodes: Array<{ commit: { checkSuites?: { nodes: Suite[] }; statusCheckRollup: { state: string; contexts: { nodes: Context[] } } | null } }> } };
 type RawIssue = { number: number; title: string; body: string; author?: { login: string } | null; authorAssociation: string; labels: { nodes: Array<{ name: string }> }; blockedBy?: { nodes: Array<{ number: number; state: string }> }; comments?: { totalCount?: number; nodes: Array<{ body: string }> } };
-
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR"]);
-
 // A workflow still running is pending even when every check it has created so far is green: jobs that wait on
 // another job's output (a planned matrix) appear only later (#4589 was merged red that way). Other apps' suites
 // can stay queued forever, so only GitHub Actions' count.

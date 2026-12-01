@@ -266,6 +266,16 @@ export function lignesChangees(diff: string): Map<string, Set<number>> {
   return parFichier;
 }
 
+// Les lignes de HEAD changées dans les deux diffs : les deux se lisent en numéros de HEAD (#5188).
+export function lignesCommunes(a: Map<string, Set<number>>, b: Map<string, Set<number>>): Map<string, Set<number>> {
+  const communes = new Map<string, Set<number>>();
+  for (const [fichier, lignes] of a) {
+    const autres = b.get(fichier);
+    if (autres) communes.set(fichier, new Set([...lignes].filter((l) => autres.has(l))));
+  }
+  return communes;
+}
+
 const DECLARATION = /^\s*(?:test|it|describe)(?:\.\w+)?\s*\(/;
 
 // Ce test est-il touché par ces lignes ? Il s'étend de la ligne où son titre est écrit à la veille de la
