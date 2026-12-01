@@ -124,6 +124,9 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   });
   tabs.append(...tabKeys);
   const stage = el("div", "revue-scene");
+  stage.tabIndex = 0;
+  stage.role = "group";
+  stage.ariaLabel = "Image. Plus and minus zoom, 0 fits, the arrows move a zoomed image, Escape fits it.";
   const tools = el("div", "revue-zoom");
   tools.append(key("Zoom in", () => zoomBy(1.5)), key("Zoom out", () => zoomBy(1 / 1.5)), key("Fit", () => ((zoom = { k: 1, x: 0, y: 0 }), draw())));
   const pager = el("div", "revue-pages");
@@ -285,6 +288,9 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     body.hidden = foot.hidden = done !== null;
     result.hidden = done === null;
     root.dataset.envoi = String(sending);
+    // A control that took the keyboard and is now hidden or off must not leave it on nothing: the dialog takes it back.
+    const on = root.getRootNode?.()?.activeElement;
+    if (on !== null && on !== undefined && on !== root && root.contains(on) && !usable(on)) root.focus();
   }
 
   /** @param {number} index */
@@ -357,15 +363,19 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     if (done !== null) result.querySelectorAll("button")[0]?.focus();
   }
 
+  /** @param {any} one */
+  const usable = (one) => {
+    for (let up = one; up !== null && up !== root; up = up.parentElement) if (up.hidden || up.disabled) return false;
+    return true;
+  };
+
   field.addEventListener("input", draw);
   // Keys: Esc leaves, Tab stays inside, the arrows change screen unless the chef is typing.
   root.addEventListener("keydown", (/** @type {any} */ event) => {
     if (event.key === "Escape") return close();
     if (event.key === "Tab") {
-      const all = root.querySelectorAll("button, textarea").filter((/** @type {any} */ one) => {
-        for (let up = one; up !== null && up !== root; up = up.parentElement) if (up.hidden || up.disabled) return false;
-        return true;
-      });
+      // The phone's comment page covers the screen: the keyboard stays on it.
+      const all = [...(phone && asking ? asker : root).querySelectorAll("button, textarea, [tabindex='0']")].filter(usable);
       const [first, final] = [all[0], all[all.length - 1]];
       const out = !all.includes(event.target);
       if (all.length === 0 || (!out && !(event.shiftKey ? event.target === first : event.target === final))) return;
@@ -390,6 +400,19 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     else if (zoom.k > 1) ((zoom = { ...zoom, x: zoom.x + now.x - was.x, y: zoom.y + now.y - was.y }), draw());
   });
   for (const end of ["pointerup", "pointercancel"]) stage.addEventListener(end, (/** @type {any} */ event) => void pointers.delete(event.pointerId));
+  // The same by keyboard: + and - zoom, 0 fits, the arrows move a zoomed image (at 1 they change screen, as everywhere).
+  stage.addEventListener("keydown", (/** @type {any} */ event) => {
+    /** @type {Record<string, [number, number]>} */
+    const steps = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] };
+    const step = Object.hasOwn(steps, event.key) ? steps[event.key] : undefined;
+    if (event.key === "+" || event.key === "=") zoomBy(1.5);
+    else if (event.key === "-") zoomBy(1 / 1.5);
+    else if (event.key === "0" || (event.key === "Escape" && zoom.k > 1)) ((zoom = { k: 1, x: 0, y: 0 }), draw());
+    else if (step !== undefined && zoom.k > 1) ((zoom = { ...zoom, x: zoom.x + step[0], y: zoom.y + step[1] }), draw());
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
   stage.addEventListener("wheel", (/** @type {any} */ event) => {
     event.preventDefault();
     zoomBy(event.deltaY < 0 ? 1.2 : 1 / 1.2);
