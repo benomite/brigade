@@ -266,3 +266,117 @@ test("a worktree whose entry holds a link is repaired, and its files are kept (#
   assert.equal(readFileSync(outside, "utf8"), "kept");
   assert.equal(sh(t.wt, "show", "HEAD:wip.txt"), "wip");
 });
+
+// Both branches moved, or another worktree holds the branch (#5103): nothing is overwritten, nothing is removed.
+function publishFromElsewhere(t: ReturnType<typeof setup>, change: (other: string) => void) {
+  const other = join(t.root, "elsewhere");
+  if (!existsSync(other)) sh(t.root, "clone", "-q", t.origin, other);
+  sh(other, "fetch", "-q", "origin");
+  const published = sh(other, "ls-remote", "--heads", "origin", "cook/5001") !== "";
+  sh(other, "checkout", "-q", "-B", "cook/5001", published ? "origin/cook/5001" : "origin/main");
+  change(other);
+  sh(other, "push", "-q", "origin", "cook/5001");
+  sh(t.clone, "fetch", "-q", "origin");
+  return sh(other, "rev-parse", "HEAD");
+}
+const parkedWithBoth = (t: ReturnType<typeof setup>, local: string, remote: string) => {
+  assert.deepEqual(t.said.labels, [["parked", "-", "taken", "in-pass"]]);
+  assert.match(t.said.comments.join("\n"), new RegExp(`${local}[\\s\\S]*${remote}`));
+  assert.equal(sh(t.clone, "rev-parse", "cook/5001"), local);
+};
+
+test("the folder gone and both branches moved: no worktree is added, the local commit stays on its branch, the ticket parks (#5103)", async () => {
+  const t = setup();
+  const local = t.commit(t.wt, "local.txt");
+  const remote = publishFromElsewhere(t, (other) => void t.commit(other, "remote.txt"));
+  rmSync(t.wt, { recursive: true });
+  assert.equal(await t.ensure(), "handled");
+  parkedWithBoth(t, local, remote);
+  assert.equal(existsSync(t.wt), false);
+});
+
+test("a repair that resumes after a restart checks the branches again before adding the worktree (#5103)", async () => {
+  const t = setup();
+  const local = t.commit(t.wt, "local.txt");
+  writeFileSync(join(t.wt, "wip.txt"), "wip");
+  t.breakIt();
+  const real = gitCli(env, t.clone);
+  const crashing = worktreeRepair({ dir: join(t.state, "repairs"), clone: t.clone, log: () => {}, act: { comment: async () => "" } as never, deliver: async () => {}, toCook: async () => {}, git: async (cwd, args, input) => { if (args[0] === "worktree") throw new Error("kitchen stopped"); return real(cwd, args, input); } });
+  await assert.rejects(t.ensure(crashing, { issue, base: "main", report: REPORT }), /kitchen stopped/);
+  const remote = publishFromElsewhere(t, (other) => void t.commit(other, "remote.txt"));
+  assert.equal(await t.ensure(t.make(), { issue, base: "main", report: "" }), "handled");
+  parkedWithBoth(t, local, remote);
+  assert.match(t.said.comments.join("\n"), /wt\.broken/);
+  assert.equal(readFileSync(join(`${t.wt}.broken`, "wip.txt"), "utf8"), "wip");
+  assert.deepEqual(t.said.delivered, []);
+});
+
+test("before a review, both branches moved: the worktree is not reset, the ticket parks (#5103)", async () => {
+  const t = setup();
+  const local = t.commit(t.wt, "local.txt");
+  const remote = publishFromElsewhere(t, (other) => void t.commit(other, "remote.txt"));
+  assert.equal(await t.make().reset(5001, t.wt, "cook/5001"), "handled");
+  parkedWithBoth(t, local, remote);
+  assert.equal(sh(t.wt, "rev-parse", "HEAD"), local);
+});
+
+test("before a review, a published branch that only the remote moved is checked out as it is (#5103)", async () => {
+  const t = setup();
+  const remote = publishFromElsewhere(t, (other) => void t.commit(other, "remote.txt"));
+  assert.equal(await t.make().reset(5001, t.wt, "cook/5001"), "ok");
+  assert.equal(sh(t.wt, "rev-parse", "HEAD"), remote);
+  assert.deepEqual(t.said.labels, []);
+});
+
+// Both sides took in the same change of main, each with a merge of its own; `own` adds a commit of the cook's on the local side.
+function sameBase(own: boolean) {
+  const t = setup();
+  t.commit(t.wt, "work.txt");
+  sh(t.wt, "push", "-q", "origin", "cook/5001");
+  const main = join(t.root, "main");
+  sh(t.root, "clone", "-q", t.origin, main);
+  t.commit(main, "base.txt");
+  sh(main, "push", "-q", "origin", "main");
+  sh(t.clone, "fetch", "-q", "origin");
+  sh(t.wt, "merge", "-q", "--no-edit", "-m", "local merge", "origin/main");
+  if (own) t.commit(t.wt, "own.txt");
+  const remote = publishFromElsewhere(t, (other) => sh(other, "merge", "-q", "--no-edit", "-m", "remote merge", "origin/main"));
+  return { t, local: sh(t.wt, "rev-parse", "HEAD"), remote };
+}
+
+test("a branch that only took in the same base changes does not count as moved, before an add or a review (#5103)", async () => {
+  const { t, local, remote } = sameBase(false);
+  assert.notEqual(local, remote);
+  assert.equal(await t.make().reset(5001, t.wt, "cook/5001"), "ok");
+  assert.equal(sh(t.wt, "rev-parse", "HEAD"), remote);
+  rmSync(t.wt, { recursive: true });
+  assert.equal(await t.ensure(), "ok");
+  assert.equal(sh(t.wt, "branch", "--show-current"), "cook/5001");
+  assert.deepEqual(t.said.labels, []);
+});
+
+test("a published branch that only took in the base changes never takes the place of local work (#5103)", async () => {
+  const { t, local } = sameBase(true);
+  rmSync(t.wt, { recursive: true });
+  assert.equal(await t.ensure(), "ok");
+  assert.equal(sh(t.wt, "rev-parse", "HEAD"), local);
+  assert.equal(sh(t.clone, "rev-parse", "cook/5001"), local);
+  assert.deepEqual(t.said.labels, []);
+});
+
+for (const how of ["gone", "broken"] as const) test(`another worktree beside the ticket's, on its branch, keeps its folder and its work, and the ticket parks (its own ${how}) (#5103)`, async () => {
+  const t = setup();
+  const local = t.commit(t.wt, "local.txt");
+  sh(t.wt, "checkout", "-q", "--detach");
+  const other = join(t.root, "other");
+  sh(t.clone, "worktree", "add", "-q", other, "cook/5001");
+  writeFileSync(join(other, "wip.txt"), "wip");
+  if (how === "gone") rmSync(t.wt, { recursive: true });
+  else rmSync(join(t.clone, ".git", "worktrees", "wt"), { recursive: true });
+  assert.equal(await t.ensure(), "handled");
+  assert.deepEqual(t.said.labels, [["parked", "-", "taken", "in-pass"]]);
+  assert.match(t.said.comments.join("\n"), /`other`[\s\S]*cook\/5001/);
+  assert.equal(readFileSync(join(other, "wip.txt"), "utf8"), "wip");
+  assert.equal(sh(other, "status", "--porcelain"), "?? wip.txt");
+  assert.equal(sh(other, "rev-parse", "HEAD"), local);
+});

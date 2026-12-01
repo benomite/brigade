@@ -5,6 +5,7 @@
 import { spawn } from "../sans-invite.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { finalAnswer } from "../final-answer.ts";
 import { ecrireAtomique, type ConsigneDuRelais, type FinDuRelais } from "../relais.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
 export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[] };
@@ -24,17 +25,17 @@ function alive(dir: string, name: string): boolean {
     try { const cmd = readFileSync(`/proc/${pid}/cmdline`, "utf8"); return cmd.split("\0").includes(name) || cmd === readFileSync("/proc/self/cmdline", "utf8"); } catch { return true; }
   } catch { return false; }
 }
-// The text the agent ended on: the `result` of its stream.
+// The text the agent ended on, from the `result` of each of its turns (final-answer.ts).
 export function resultOf(stream: string): string {
-  let result = "";
+  const answers: string[] = [];
   // A line that is no JSON (the agent was cut while writing it) is skipped; no stream: the agent never started.
   for (const line of existsSync(stream) ? readFileSync(stream, "utf8").split("\n") : []) {
     try {
       const event = JSON.parse(line) as { type?: string; result?: string };
-      if (event.type === "result" && typeof event.result === "string") result = event.result;
+      if (event.type === "result" && typeof event.result === "string") answers.push(event.result);
     } catch {}
   }
-  return result;
+  return finalAnswer(answers);
 }
 export function listRuns(root: string): { running: Run[]; finished: Finished[] } {
   const running: Run[] = [];

@@ -8,6 +8,7 @@ import { LABELS, type Issue } from "./decide.ts";
 import { ACCEPTED, type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
 import type { Design } from "../design/review-file.ts";
+import { parseActions } from "../final-answer.ts";
 export type Prompts = { dir: string; design?: () => Design };
 // Next to the runtime in a station's package, at the repository's root in a clone.
 export const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";
@@ -37,17 +38,6 @@ const lastActivity = (run: Run, now: number): number => {
   const stream = join(run.dir, "stream.jsonl");
   return Math.round((now - (existsSync(stream) ? statSync(stream).mtimeMs : run.started)) / 60_000);
 };
-export type Verdict = { merge: true } | { merge: false; reason: string };
-export function parseVerdict(result: string): Verdict | null {
-  const last = result.trim().split("\n").filter((line) => line.trim().startsWith("VERDICT:")).at(-1)?.trim();
-  if (last === undefined) return null;
-  if (/^VERDICT:\s*merge\b/i.test(last)) return { merge: true };
-  const refused = /^VERDICT:\s*refuse\b\s*[—:-]?\s*(.*)$/i.exec(last);
-  if (refused === null) return null;
-  // The reason is the whole answer when the verdict line alone says little.
-  const reason = (refused[1] ?? "").trim();
-  return { merge: false, reason: reason.length >= 20 ? reason : result.trim().slice(-1500) };
-}
 export type AgentAction =
   | { calibrate: number; model: string; effort: string }
   | { split: number; tickets: Array<{ title: string; body: string }> }
@@ -57,14 +47,7 @@ export type AgentAction =
   | { comment: number; body: string }
   | { close: number; reason: string }
   | { open: { title: string; body: string; labels?: string[] } };
-export function parseAgentActions(result: string): AgentAction[] {
-  const last = [...result.matchAll(/```json\s*\n([\s\S]*?)\n\s*```/g)].at(-1)?.[1];
-  if (last === undefined) return [];
-  try {
-    const { actions } = JSON.parse(last) as { actions?: unknown };
-    return Array.isArray(actions) ? (actions as AgentAction[]) : [];
-  } catch { return []; }
-}
+export const parseAgentActions = (result: string): AgentAction[] => (parseActions(result) ?? []) as AgentAction[];
 const MODELS = new Set(["sonnet", "opus", "haiku"]);
 const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 // Labels an agent never sets or removes: the try count, trust and the pass's approval stay the kitchen's.
