@@ -57,9 +57,11 @@ test("reviewState: a refusal by the pass cancels the request and its approval, t
 });
 
 test("reviewState: `merge`, a request that starts with merge, a gesture=merge answer and a marker after an agent's prefix never approve", () => {
-  for (const said of ["merge", "Merge.", "Merge the two buttons", "<!-- brigade:reponse gesture=merge -->\nmerge", `The kitchen's supervisor: ${answer("approve")}`, `The kitchen's manager: Parked for the chef: ${answer("approve")}`, ` ${answer("approve")}`]) {
+  for (const said of ["merge", "Merge.", "Merge the two buttons", "<!-- brigade:reponse gesture=merge -->\nmerge", `The kitchen's supervisor: ${answer("approve")}`, ` ${answer("approve")}`]) {
     assert.deepEqual(reviewState([request(), said], current), { kind: "wait" }, said);
   }
+  // A parking by an agent is a newer request to the chef: it replaces the review request (#5129).
+  assert.deepEqual(reviewState([request(), `The kitchen's manager: Parked for the chef: ${answer("approve")}`], current), { kind: "ask" });
   // A request posted by an agent's gesture is not a request either.
   assert.deepEqual(reviewState([`The kitchen's supervisor: ${request()}`, answer("approve")], current), { kind: "ask" });
 });

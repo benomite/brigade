@@ -5,7 +5,8 @@
 // (board-actions/answer-github.ts). Rien n'est lu du runtime d'avant : l'issue et ses commentaires, sur GitHub.
 import type { CardOfChef } from "./todo-github.ts";
 import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
-import { readRequest, requestMarker, type DesignRequest } from "../../../runtime/src/design/review-file.ts";
+import { requestMarker, type DesignRequest } from "../../../runtime/src/design/review-file.ts";
+import { standingRequest } from "../../../runtime/src/design/decisions.ts";
 
 export const LABEL_PARKED_CHEF = LABELS.parkedChef;
 export const KIND_PARKED_CHEF = "parked-chef";
@@ -41,14 +42,16 @@ export function riskZoneWaiting(comments: readonly Comment[]): { pr: number; tex
   return found === null || last === undefined ? null : { pr: Number(found[1]), texte: (last.body as string).replace(MARK, "").trim() };
 }
 
-// A design request (spec 8.4, 8.6): the last kitchen comment, if it carries the request marker alone on its line. A later kitchen
-// comment replaces it; a comment from an untrusted author never counts. `id`: the request's comment, which an answer follows.
-export function designWaiting(comments: readonly Comment[]): { request: DesignRequest; reasons: string; id: number } | null {
-  const last = [...comments].reverse().find((one) => isTrusted(one) && (OF_THE_RISK_ZONE.test(one.body as string) || OF_THE_KITCHEN.test(one.body as string) || readRequest(one.body as string) !== null));
-  const request = last === undefined ? null : readRequest(last.body as string);
-  if (last === undefined || request === null || typeof last.id !== "number") return null;
-  const reasons = (last.body as string).split(/\r?\n/).filter((line) => line.trimEnd() !== requestMarker(request)).join("\n").trim();
-  return { request, reasons, id: last.id };
+// A design request (spec 8.4, 8.6): the one that stands as the kitchen reads it (`standingRequest`, #5129), among trusted comments. A
+// newer request to the chef replaces it. `id`: the request's comment, which an answer follows; `answer`: the latest valid answer to it.
+export function designWaiting(comments: readonly Comment[]): { request: DesignRequest; reasons: string; id: number; answer: { id: number; body: string } | null } | null {
+  const trusted = comments.filter(isTrusted);
+  const standing = standingRequest(trusted.map(({ body }) => body as string));
+  const asked = standing === null ? undefined : trusted[standing.at];
+  if (standing === null || asked === undefined || typeof asked.id !== "number") return null;
+  const said = standing.answer === null ? undefined : trusted[standing.answer.at];
+  const reasons = (asked.body as string).split(/\r?\n/).filter((line) => line.trimEnd() !== requestMarker(standing.request)).join("\n").trim();
+  return { request: standing.request, reasons, id: asked.id, answer: said === undefined || typeof said.id !== "number" ? null : { id: said.id, body: said.body as string } };
 }
 
 // La carte d'une issue `parked:chef` : ce que la cuisine en dit, ou `SANS_POURQUOI`. Une PR qui attend le chef pour une zone
