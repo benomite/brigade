@@ -6,12 +6,14 @@ import type { Issue } from "../kitchen/decide.ts";
 import type { Gestures } from "../kitchen/github.ts";
 import { countEpicTry, openCapturesChild, type EpicTries } from "../epics.ts";
 import { sketchesState } from "./decisions.ts";
+import { unlessTimedOut } from "../worktree-git.ts";
 
 export type Captures =
   | { kind: "not-needed" }
   | { kind: "no-change"; reason: string }
   | { kind: "review"; review: Review; images: string }
-  | { kind: "bad"; reason: string };
+  // `later`: out of date only because of a change made after the captures were taken.
+  | { kind: "bad"; reason: string; later?: true };
 
 const MAX_BYTES = 1_048_576;
 // `git` hands its output back as UTF-8 text: the signature's first byte, 0x89, reads as U+FFFD; the other seven are exact.
@@ -82,23 +84,37 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
     blobs.set(name, (files.get(name) as Entry).blob);
   }
 
-  // Current: nothing in `screens` has changed since `source`, but what a clean update from the base brought.
-  const stale = (what: string) => bad(`the captures are out of date: ${what}; take them again from a new commit and put its SHA in "source"`);
-  if (!(await run("merge-base", "--is-ancestor", review.source, head).then(() => true, () => false))) return stale(`"source" ${review.source} is not a commit of this branch`);
-  const since = (await run("rev-list", "--parents", `${review.source}..${head}`, `^${base}`)).split("\n").filter(Boolean).map((line) => line.split(" ") as [string, ...string[]]);
+  const why = await staleAt(run, review.source, head, base, touches);
+  if (why !== null) {
+    // Current at the commit that last wrote `review.json`, old only since: a change made after them, that whoever took them could not see (#5107).
+    const taken = (await run("log", "-1", "--format=%H", head, "--", `${folder}/review.json`)).trim();
+    const later = taken !== "" && (await staleAt(run, review.source, taken, base, touches)) === null;
+    return { kind: "bad", reason: `the captures are out of date: ${why}; take them again from a new commit and put its SHA in "source"`, ...(later ? { later } : {}) };
+  }
+  return review.screens.length === 0 ? { kind: "no-change", reason: review.reason as string } : { kind: "review", review, images: await reviewHash(review, blobs) };
+}
+
+// Why captures of `source` are out of date at `head`, or `null`: something in `screens` changed since, beyond what a clean update
+// from the base brought. A git stopped at its time limit is no answer: it is thrown (#5100).
+async function staleAt(run: Run, source: string, head: string, base: string, touches: (path: string) => boolean): Promise<string | null> {
+  if (!(await run("merge-base", "--is-ancestor", source, head).then(() => true, unlessTimedOut(() => false)))) return `"source" ${source} is not a commit of this branch`;
+  const since = (await run("rev-list", "--parents", `${source}..${head}`, `^${base}`)).split("\n").filter(Boolean).map((line) => line.split(" ") as [string, ...string[]]);
   for (const [commit, ...parents] of since) {
     if (parents.length === 1) {
       const paths = (await run("diff-tree", "-r", "--no-renames", "--name-only", "--no-commit-id", "-z", commit)).split("\0").filter(Boolean);
-      if (paths.some(touches)) return stale(`commit ${commit.slice(0, 10)} changes ${paths.find(touches)}`);
-    } else {
-      // A merge counts when it is exactly what a clean `git merge` of its parents gives, under `screens`.
-      const merged = parents.length === 2 ? await run("merge-tree", "--write-tree", parents[0] as string, parents[1] as string).then((out) => out.split("\n")[0] as string, () => null) : null;
-      const paths = merged === null ? [] : (await run("diff-tree", "-r", "--no-renames", "--name-only", "-z", merged, `${commit}^{tree}`)).split("\0").filter(Boolean);
-      if (merged === null) return stale(`merge ${commit.slice(0, 10)} was not a clean merge of its parents`);
-      if (paths.some(touches)) return stale(`merge ${commit.slice(0, 10)} changes ${paths.find(touches)} beyond a clean merge`);
+      if (paths.some(touches)) return `commit ${commit.slice(0, 10)} changes ${paths.find(touches)}`;
+      continue;
     }
+    // A merge counts when, under `screens`, it is exactly what `git merge` of its parents gives, with no conflict there: on a conflict
+    // `merge-tree` still writes its tree, then the conflicted paths. One resolved outside `screens` changes nothing on screen (#5107).
+    const out = parents.length === 2 ? await run("merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", parents[0] as string, parents[1] as string).catch(unlessTimedOut((error: Error & { stdout?: string }) => error.stdout ?? "")) : "";
+    const [merged = "", ...conflicts] = out.split("\0").filter(Boolean);
+    if (!/^[0-9a-f]{40,64}$/.test(merged)) return `merge ${commit.slice(0, 10)} was not a clean merge of its parents`;
+    if (conflicts.some(touches)) return `merge ${commit.slice(0, 10)} was not a clean merge of its parents: it resolves a conflict in ${conflicts.find(touches)}`;
+    const paths = (await run("diff-tree", "-r", "--no-renames", "--name-only", "-z", merged, `${commit}^{tree}`)).split("\0").filter(Boolean);
+    if (paths.some(touches)) return `merge ${commit.slice(0, 10)} changes ${paths.find(touches)} beyond a clean merge`;
   }
-  return review.screens.length === 0 ? { kind: "no-change", reason: review.reason as string } : { kind: "review", review, images: await reviewHash(review, blobs) };
+  return null;
 }
 
 // A round of sketches (spec 8.6), read from the commit like captures: it changes nothing outside its folder, `sketches.json` is valid,
@@ -177,14 +193,16 @@ export function capturesGate(deps: { git: Git; clone: string; base: string; sett
         return null;
       }
     }
-    if (child && issue.capturesOf !== issue.epic) return "";
+    // Only a trusted ticket of the epic is its captures ticket (#5107): any other child takes none.
+    if (child && (issue.capturesOf !== issue.epic || !issue.trusted)) return "";
     const result = await checkCaptures({ git: deps.git, cwd: deps.clone, head, base: `origin/${child ? `epic/${n}` : deps.base}`, folder: `docs/captures/${n}`, settings, required: child });
     if (result.kind === "bad") {
       if (!issue.labels.includes("epic")) await deps.sendBack(issue, result.reason, true);
-      else if (!deps.issues().some((one) => one.capturesOf === issue.number)) {
-        // A try of the epic's own, counted once for this head: at the third it is parked and no captures ticket opens.
-        if ((await countEpicTry(deps.act, issue, result.reason, head, await deps.tries.comments(issue.number))) === "parked") deps.log(`#${issue.number} epic parked for the supervisor after 3 tries — ${result.reason}`);
-        else deps.log(`#${issue.number} epic: captures child #${await openCapturesChild(deps.act, issue, result.reason)} opened — ${result.reason}`);
+      else if (!deps.issues().some((one) => one.trusted && one.epic === issue.number && one.capturesOf === issue.number)) {
+        // A try of the epic's own, counted once for this head: at the third it is parked and no captures ticket opens. Captures made old
+        // by a change after them (one the chef, the pass or a conflict asked for) cost no try: they are taken again (#5107).
+        if (result.later !== true && (await countEpicTry(deps.act, issue, result.reason, head, await deps.tries.comments(issue.number))) === "parked") deps.log(`#${issue.number} epic parked for the supervisor after 3 tries — ${result.reason}`);
+        else deps.log(`#${issue.number} epic: captures child #${await openCapturesChild(deps.act, issue, result.reason)} opened${result.later === true ? ", at no try" : ""} — ${result.reason}`);
       }
       return null;
     }

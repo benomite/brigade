@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
-import { applyAgentActions, DEFAULT_DIR, parseAgentActions, parseVerdict, prompts, type Prompts } from "./agents.ts";
+import { applyAgentActions, DEFAULT_DIR, parseAgentActions, prompts, type Prompts } from "./agents.ts";
+import { parseDepends, parseDone, parsePark, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
 import { syncEpicBranches } from "../epic-sync.ts";
 import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, openFinishedEpics, userChangesInBody } from "../epics.ts";
@@ -24,7 +25,9 @@ import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
+import { managerRetries } from "../manager-retries.ts";
 import { waitingLog } from "../waiting-log.ts";
+import { readDelivery } from "../delivery-read.ts";
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
@@ -84,6 +87,7 @@ export function openKitchen(options: KitchenOptions) {
   }
 
   const redTry = ciTries({ file: join(options.state, "ci-tries.json"), gh, repo, act, log });
+  const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
   const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
   const repairs = worktreeRepair({ dir: join(options.state, "repairs"), clone: options.clone, git, act, log, deliver: kept.deliver, toCook: (issue, reason) => sendBack(issue, reason, false) });
@@ -98,9 +102,8 @@ export function openKitchen(options: KitchenOptions) {
   async function prepare(issue: number, target: string, forReview = false, branch = branchOf(issue)): Promise<string> {
     const wt = worktreeOf(issue);
     await git(options.clone, ["fetch", "--quiet", "--prune", "origin"]);
-    if ((await repairs.ensure(issue, wt, branch, target)) === "handled") throw new Error(`its worktree is broken and both branches moved: parked for the supervisor`);
-    if (forReview) await git(wt, ["reset", "--hard", "--quiet", `origin/${branch}`]);
-    else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(unlessTimedOut(() => ""));
+    if ((await repairs.ensure(issue, wt, branch, target)) === "handled" || (forReview && (await repairs.reset(issue, wt, branch)) === "handled")) throw new Error(`its worktree could not be used as it is: parked for the supervisor`);
+    if (!forReview) await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(unlessTimedOut(() => ""));
     return wt;
   }
 
@@ -109,38 +112,43 @@ export function openKitchen(options: KitchenOptions) {
     const wt = run.worktree;
     if ((await repairs.ensure(issue.number, wt, branchOf(issue.number), baseFor(issue), { issue, base: baseFor(issue), report: mask(run.result).trim() })) === "handled") return;
     // A ticket that must wait for others goes back to the backlog and waits on its own: no try, no question.
-    const on = [...(/^DEPENDS:\s*(.+)$/m.exec(run.result)?.[1] ?? "").matchAll(/#(\d+)/g)].map((match) => `#${match[1]}`);
+    const on = parseDepends(run.result);
     if (on.length > 0) {
       await act.appendToBody(issue.number, `Depends on ${on.join(", ")} (noted by its cook).`);
       await act.labels(issue.number, [], [LABELS.taken]);
       return log(`#${issue.number} waits for ${on.join(", ")}`);
     }
-    const park = /^PARK:\s*(.+)$/m.exec(run.result);
+    const park = parsePark(run.result);
     if (park !== null) {
       await act.labels(issue.number, [LABELS.parkedChef], [LABELS.taken]);
-      await act.comment(issue.number, `Parked for the chef by its cook: ${park[1]}`);
+      await act.comment(issue.number, `Parked for the chef by its cook: ${park}`);
       return;
     }
-    // Work the cook left uncommitted is kept, not lost.
-    if ((await git(wt, ["status", "--porcelain"]).catch(unlessTimedOut(() => ""))).trim() !== "") {
-      await git(wt, ["add", "-A"]);
-      await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${issue.number} — work left uncommitted by the cook`]).catch(unlessTimedOut((error: Error) => log(`#${issue.number} the work its cook left was not committed — ${error.message}`)));
-      // Still staged: a delivery would leave it out, and its review would then discard it.
-      if ((await git(wt, ["diff", "--cached", "--name-only"])).trim() !== "") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
+    const read = await readDelivery(git, wt, issue.number, baseFor(issue), log);
+    if (read.kind === "staged") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
+    // What git cannot read is never "nothing delivered": no try, no cook, the branch and its worktree kept (#5102).
+    if (read.kind === "unreadable") {
+      await act.labels(issue.number, [LABELS.parked], [LABELS.taken]);
+      await act.comment(issue.number, `Parked for the supervisor: git cannot tell what its cook delivered, and its branch and worktree are kept. ${mask(read.reason)}`);
+      return log(`#${issue.number} parked for the supervisor — git cannot tell what its cook delivered: ${mask(read.reason)}`);
     }
-    const ahead = (await git(wt, ["rev-list", "--count", `origin/${baseFor(issue)}..HEAD`]).catch(unlessTimedOut(() => "0"))).trim();
+    const ahead = String(read.ahead);
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
-    const done = /^DONE:/m.exec(run.result);
+    const done = parseDone(run.result);
     if (ahead === "0" && done !== null) {
-      const proof = mask(run.result.slice(done.index)).trim();
+      const proof = mask(done).trim();
       await act.comment(issue.number, `Already done, according to its cook:\n\n${proof}`);
       await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);
       startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket: await ticketText(gh, repo, issue.number), description: proof })));
       return log(`#${issue.number} already done, its proof is in review`);
     }
-    // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6).
-    const sketches = settings()?.design === "chef" ? /^SKETCHES:[ \t]*(.+)$/m.exec(run.result) : null;
-    if (ahead !== "0" && sketches !== null) return sketching(issue, wt, sketches[1] as string);
+    // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6); while kitchen.json cannot be read, the run waits for it (#5107).
+    const sketches = parseSketchesQuestion(run.result);
+    if (ahead !== "0" && sketches !== null && settings() === null) {
+      if (!waited.has(run.name)) log(`#${issue.number} sketches wait: kitchen.json cannot be read`);
+      return (waited.add(run.name), "wait");
+    }
+    if (ahead !== "0" && sketches !== null && settings()?.design === "chef") return sketching(issue, wt, sketches);
     if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
     await kept.deliver(issue, wt, baseFor(issue), mask(run.result).trim());
   }
@@ -236,6 +244,7 @@ export function openKitchen(options: KitchenOptions) {
   let labelled = false;
   const logWaiting = waitingLog(log);
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
+  const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once (#5107)
   async function turn() {
     await checkServed(git, options.clone);
     await publishAllowlist();
@@ -253,16 +262,12 @@ export function openKitchen(options: KitchenOptions) {
       for (const run of listed.finished) {
         const issue = run.issue === null ? undefined : issues.get(run.issue);
         try {
-          if (run.kind === "cook") await onCookEnd(run, issue);
+          if (run.kind === "cook") { if ((await onCookEnd(run, issue)) === "wait") continue; }
           else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
           else {
             const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo });
-            // A ticket the manager gave no usable gesture would come back to it every turn: it waits for the chef instead.
-            for (const n of (run.given ?? []).filter((one) => !acted.has(one) && issues.has(one))) {
-              await act.labels(n, [LABELS.parkedChef]);
-              await act.comment(n, `Parked for the chef: the manager gave no usable gesture for it. Its last words: ${run.result.slice(-800) || "none"}`);
-              log(`#${n} parked for the chef — the manager gave no usable gesture`);
-            }
+            // A ticket the manager gave no usable gesture is asked once more, then parked for the supervisor (#5137).
+            if (run.given !== undefined) await managerRetry(run.given, run.given.filter((one) => !acted.has(one) && issues.has(one)), run.result);
           }
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);

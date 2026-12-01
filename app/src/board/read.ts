@@ -17,7 +17,7 @@ export type LineOfRail = { ticket: number; priorite: number | null; ligne: strin
 // Une ligne de la file du chef, comme le bloc `awaiting` de `status` l'écrit (rail.ts, `blocAwaiting`) : ce qui la nomme
 // en tête de sa ligne (`#18`), son ticket, son titre, d'où elle vient (wait-of-chef.ts), l'instant où elle a commencé
 // d'attendre, et ce qui attend puis le geste du chef.
-export type LineOfTheFile = { nom: string; ticket: number | null; titre: string | null; quoi: string; depuis: string; ligne: string };
+export type LineOfTheFile = { nom: string; ticket: number | null; titre: string | null; quoi: string; depuis: string | null; ligne: string };
 export type FactsPublished = { [field: string]: unknown };
 // Ce que fait le cook d'un ticket (vue/activity-of-cook.js) : ce que GitHub en dit — la station qui le tient, depuis sa
 // prise, et sa PR. Ni ses gestes, ni ses tours, ni ses tokens : seul le journal de sa station les porte.
@@ -55,7 +55,9 @@ export type BoardRead = {
   // lit sans une lecture de plus (wait-of-chef.ts). Absent quand cette liste n'a pas été lue.
   parqueesPourLeChef?: IssueParkedForTheChef[];
 };
-export type IssueParkedForTheChef = { ticket: number; titre: string; url: string; creee: string | null; labels: string[]; assignes?: string[] };
+// `etiquetee` : quand `parked:chef` a été posé, tel que le kanban l'a lu de la timeline de sa carte — pour une attente sans
+// demande de la cuisine (wait-of-chef.ts, #4951).
+export type IssueParkedForTheChef = { ticket: number; titre: string; url: string; creee: string | null; labels: string[]; assignes?: string[]; etiquetee?: string };
 // Ce que `facts` porte d'un dépôt où le compte GitHub de l'app ne peut pas écrire (#3163) : la vue ouvre alors le projet en
 // lecture seule, sans aucun geste, et le dit en une ligne.
 export type ReadOnly = { depot: string };
@@ -163,7 +165,8 @@ export async function readTheBoardOfRepository({ depot: repository, appeler: cal
     const { board, open } = await readKitchenBoard({ depot: repository, appeler: tracking, now: readThe.getTime(), ...(memory === undefined ? {} : { kept: keptOfTheCards(memory) }) });
     readOne = withTheKanban(empty(repository, readThe.toISOString()), board);
     // TODO lit ses issues `parked:chef` de la liste déjà lue.
-    parkedForTheChef = open.filter(({ labels }) => labels.includes(LABEL_PARKED_CHEF));
+    const putIn = new Map((board.columns.find(({ key }) => key === "parked")?.cards ?? []).flatMap(({ ticket, durationMs }) => (durationMs === undefined ? [] : [[ticket, new Date(readThe.getTime() - durationMs).toISOString()] as const])));
+    parkedForTheChef = open.filter(({ labels }) => labels.includes(LABEL_PARKED_CHEF)).map((issue) => { const etiquetee = putIn.get(issue.ticket); return etiquetee === undefined ? issue : { ...issue, etiquetee }; });
   } catch (error) {
     const said = (error instanceof Error ? error.message : String(error)).trim().split("\n")[0]?.replace(/[.\s]+$/, "") ?? "";
     if (injoint) return failure(`GitHub could not be reached to read the rail of ${repository}${said === "" ? "" : `: ${said}`}.`, true);
