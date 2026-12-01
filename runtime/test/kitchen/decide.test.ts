@@ -183,6 +183,10 @@ test("an epic keeps its place until it is closed or parked, even when its open c
   const final = [issue(10, ["epic", "prio:1", "in-pass"], { split: true, children: [11] }), ...next];
   assert.deepEqual(takes(decide(final, [pr(10, { checks: "pending" })], context({ places: 4 }))), []);
   assert.deepEqual(takes(decide([...final, child(15, 10)], [pr(10, { conflicting: true })], context({ places: 4 }))), [15]);
+  // Its final pull request open, it comes before an older epic whose work is under way, which finishes its started work.
+  const older = [issue(5, ["epic", "prio:1"], { split: true }), child(6, 5, ["fire", "taken"]), child(7, 5)];
+  const fixing = [issue(10, ["epic", "prio:1", "in-pass"], { split: true }), child(15, 10)];
+  assert.deepEqual(takes(decide([...older, ...fixing], [pr(10, { conflicting: true })], context({ places: 4, running: { cooks: [6], passes: [], manager: false, supervisor: true } }))), [15]);
   // Parked, it leaves the place.
   assert.deepEqual(takes(decide([issue(10, ["epic", "prio:1", "parked"], { split: true }), child(15, 10), ...next], [], context({ places: 4 }))), [31]);
 });
