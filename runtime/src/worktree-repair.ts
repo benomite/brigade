@@ -2,8 +2,10 @@
 // (#5001), never removed with `-B` onto the published branch: that would leave a local commit on no branch. The repair
 // starts from the local branch when it holds unpublished commits, keeps the files the broken folder held, and writes each
 // step in `<state>/repairs/<n>.json`, so a restart resumes it. Both branches moved: nothing is overwritten, the ticket parks.
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { copyInside } from "./copy-inside.ts";
+import { plain } from "./worktree-git.ts";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
@@ -21,6 +23,9 @@ type Context = {
 // What the caller does next: `ok` goes on, `handled` means the repair delivered, sent back or parked the ticket.
 export type Repaired = "ok" | "handled";
 
+// Is `path` a folder in the same one as `wt`, links resolved?
+const beside = (path: string, wt: string): boolean => { try { return realpathSync.native(dirname(path)) === realpathSync.native(dirname(wt)); } catch { return false; } };
+
 export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: Context) {
   mkdirSync(dir, { recursive: true });
   const file = (issue: number) => join(dir, `${issue}.json`);
@@ -33,12 +38,18 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
   // A new worktree on `branch`: from the local branch when it is ahead of the published one, else from the published
   // one (or the target for a branch never pushed). A worktree left elsewhere on this branch would forbid ours.
   async function add(wt: string, branch: string, target: string) {
+    const entries = join(resolve(clone, (await git(clone, ["rev-parse", "--git-common-dir"])).trim()), "worktrees"), own = basename(wt);
+    const forget = (left: (name: string) => boolean) => { for (const name of existsSync(entries) ? readdirSync(entries) : []) if (left(name)) rmSync(join(entries, name), { recursive: true, force: true }); };
+    // Its folder is gone: an entry left under its name, even locked or naming another folder, would keep the branch (#5078).
+    forget((name) => name.startsWith(own) && /^\d*$/.test(name.slice(own.length)));
     await git(clone, ["worktree", "prune"]);
     const listed = await git(clone, ["worktree", "list", "--porcelain"]);
     for (const block of listed.split("\n\n")) {
       const path = /^worktree (.+)$/m.exec(block)?.[1];
-      if (path !== undefined && path !== wt && block.split("\n").includes(`branch refs/heads/${branch}`)) await git(clone, ["worktree", "remove", "--force", path]).catch(() => "");
+      if (path !== undefined && path !== wt && beside(path, wt) && block.split("\n").includes(`branch refs/heads/${branch}`)) await git(clone, ["worktree", "remove", "--force", path]).catch(() => "");
     }
+    // Anywhere else, the folder an entry names is never removed: only the entry is, so that the branch is free.
+    forget((name) => { try { return plain(join(entries, name, "HEAD")) === `ref: refs/heads/${branch}`; } catch { return false; } });
     const local = await sha(`refs/heads/${branch}`), remote = await sha(`refs/remotes/origin/${branch}`);
     if (local !== "" && remote !== "" && local !== remote && await ancestor(remote, local)) return git(clone, ["worktree", "add", "--force", wt, branch]);
     if (local !== "" && remote === "" && !(await ancestor(local, `origin/${target}`))) return git(clone, ["worktree", "add", "--force", wt, branch]);
@@ -79,9 +90,9 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
       }
       if (repair.step === "added") {
         // What the broken folder held, committed on the branch (the ignored files stay out).
-        if (repair.restore && existsSync(aside)) cpSync(aside, wt, { recursive: true, force: true, filter: (from) => !["node_modules", ".git"].includes(basename(from)) });
+        if (repair.restore && existsSync(aside)) copyInside(aside, wt, ["node_modules", ".git"]);
         await git(wt, ["add", "-A"]);
-        if ((await git(wt, ["status", "--porcelain"])).trim() !== "") await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${number} — work left uncommitted in the broken worktree`]);
+        if ((await git(wt, ["diff", "--cached", "--name-only"])).trim() !== "") await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${number} — work left uncommitted in the broken worktree`]);
         save(number, repair = { ...repair, step: "restored" });
       }
       if (repair.restore) rmSync(aside, { recursive: true, force: true });
