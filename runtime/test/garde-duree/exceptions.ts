@@ -162,4 +162,5 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/support/windows.ts", garde: "timeout: 60_000" },
   { file: "test/sandbox/installation.test.ts", test: "le cook rejoue `pnpm install --frozen-lockfile` sur un node_modules déjà installé, sans « Operation not permitted »" },
   { file: "test/kitchen/kitchen.test.ts", test: "approved while the CI runs: it waits, then merges once the CI is green; red, a cook gets the failure (#4907)" },
+  { file: "test/kitchen/kitchen.test.ts", test: "approved, then a clean update from the base: the pass judges the new commit and it merges without asking again (#4907, #5124)" },
 ];
