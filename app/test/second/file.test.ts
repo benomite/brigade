@@ -86,8 +86,8 @@ const github: CallGitHub = async (path) => ({ status: 200, data: answerA(path) }
 
 // Le bloc `awaiting` que l'app et le second en lisent, bords compris.
 const BLOCK = [
-  "awaiting   2 decisions await the chef — the oldest for 4 d",
-  "  #8  for 4 d  The pass approves PR #8, but it touches the pass's own rules: merge it yourself. — on its Todo card: “Merge PR #8” — or answer in your own words  Ticket 8",
+  "awaiting   2 decisions await the chef — the oldest for 3 h 00",
+  "  #8  for 3 h 00  The pass approves PR #8, but it touches the pass's own rules: merge it yourself. — on its Todo card: “Merge PR #8” — or answer in your own words  Ticket 8",
   "  #20  for 2 h 00  Parked for the chef: which token does the box use for the registry? — on its Todo card: Answer, in your own words — the ticket goes back on the rail  Ticket 20",
   "end awaiting",
 ].join("\n");
