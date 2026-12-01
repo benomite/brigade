@@ -1,0 +1,585 @@
+// The kitchen with no CI, a failed push, and the design review (split from kitchen.test.ts, #5168).
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { test } from "node:test";
+import { openKitchen, gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gestures } from "../../src/kitchen/github.ts";
+import { AGENT, fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
+import { applyAgentActions } from "../../src/kitchen/agents.ts";
+import { answerBody, readRequest, type ReviewRequest } from "../../src/design/review-file.ts";
+import { GitTimeout } from "../../src/worktree-git.ts";
+import { ENV_GIT } from "../outils.ts";
+import type { Gh } from "../../src/kitchen/github.ts";
+import type { Kind } from "../../src/kitchen/runs.ts";
+import { epicKitchen, SOUND, designKitchen } from "../support/kitchen-scenes.ts";
+
+const MINUTE = 60_000;
+
+// A project with no CI: its deliveries wait, and the project is told once (#4821). The ten minutes a CI has to start
+// run from when the kitchen first saw a PR's head, never from when the PR opened (#4981): `clock` is the kitchen's time.
+const noCiKitchen = (fake: ReturnType<typeof fakeGh>, root: string, clone: string, agent: string, clock = { t: Date.parse("2026-11-30T10:00:00Z") }, lines: string[] = []) => {
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  return openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => clock.t, log: (line) => lines.push(line) });
+};
+const noCiIssues = (fake: ReturnType<typeof fakeGh>) => [...fake.issues.values()].filter((i) => i.title.startsWith("Pull requests have no CI"));
+const NO_CI_TITLE = "Pull requests have no CI: their deliveries wait";
+
+test("two PRs with no check wait over several turns and a restart: no review, no merge, no try, a single issue in the project; a green check lets the pass judge", async () => {
+  const { root, clone, agent, seed } = origin();
+  const fake = fakeGh();
+  const clock = { t: Date.parse("2026-11-30T10:00:00Z") };
+  const first = fake.add("One", ["fire", "in-pass"]);
+  fake.add("Two", ["fire", "in-pass"]);
+  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github", "HEAD:refs/heads/cook/2-github");
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true }, { number: 101, head: "cook/2-github", checks: "SUCCESS", merged: false, noCi: true });
+  let kitchen = noCiKitchen(fake, root, clone, agent, clock);
+  await kitchen.turn();
+  clock.t += 11 * MINUTE;
+  for (let i = 0; i < 2; i++) await kitchen.turn();
+  kitchen = noCiKitchen(fake, root, clone, agent, clock);
+  for (let i = 0; i < 2; i++) await kitchen.turn();
+  clock.t += 2 * 24 * 60 * MINUTE;
+  kitchen = noCiKitchen(fake, root, clone, agent, clock);
+  await kitchen.turn();
+  assert.equal(noCiIssues(fake).length, 1);
+  assert.deepEqual(noCiIssues(fake)[0]?.labels, ["parked:chef"]);
+  assert.equal(fake.prs.some((p) => p.merged), false);
+  assert.deepEqual(fake.issues.get(first)?.labels, ["fire", "in-pass"]);
+  assert.equal(fake.issues.get(first)?.closed, false);
+  fake.prs[0]!.noCi = false;
+  await until(() => fake.prs[0]?.merged === true, kitchen.turn);
+  assert.equal(fake.prs[0]?.merged, true);
+  assert.equal(fake.prs[1]?.merged, false);
+});
+
+test("an old PR whose new head has no check yet opens no issue for ten minutes from when its head was first seen, even after a restart (#4981)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const clock = { t: Date.parse("2026-11-30T10:00:00Z") };
+  fake.add("One", ["fire", "in-pass"]);
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true });
+  await noCiKitchen(fake, root, clone, agent, clock).turn();
+  clock.t += 9 * MINUTE;
+  await noCiKitchen(fake, root, clone, agent, clock).turn();
+  // Its cook delivers again: a new head, ten new minutes.
+  fake.prs[0]!.sha = "second";
+  await noCiKitchen(fake, root, clone, agent, clock).turn();
+  clock.t += 9 * MINUTE;
+  await noCiKitchen(fake, root, clone, agent, clock).turn();
+  assert.equal(noCiIssues(fake).length, 0);
+  // Ten minutes after the kitchen first saw the head, kept across the restarts: the project has no CI.
+  clock.t += 2 * MINUTE;
+  await noCiKitchen(fake, root, clone, agent, clock).turn();
+  assert.equal(noCiIssues(fake).length, 1);
+});
+
+test("a conflicting PR with no check is never read as a project with no CI; once it stops conflicting it gets its ten minutes again (#4981)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const clock = { t: Date.parse("2026-11-30T10:00:00Z") };
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true, conflicting: true });
+  const kitchen = noCiKitchen(fake, root, clone, agent, clock);
+  for (let i = 0; i < 3; i++, clock.t += 30 * MINUTE) await kitchen.turn();
+  assert.equal(noCiIssues(fake).length, 0);
+  fake.prs[0]!.conflicting = false;
+  await kitchen.turn();
+  clock.t += 9 * MINUTE;
+  await kitchen.turn();
+  assert.equal(noCiIssues(fake).length, 0);
+  clock.t += 2 * MINUTE;
+  await kitchen.turn();
+  assert.equal(noCiIssues(fake).length, 1);
+});
+
+// 30 November 2026, 10:54:37 UTC: #4907 is delivered again on PR 4956, opened 22 minutes before, whose new head has no
+// check yet; the five other open PRs have theirs. The kitchen opened #4980, "Pull requests have no CI", for the chef.
+test("the kitchen replays #4980: an older PR delivered again asks the chef nothing while its project's PRs have checks, and the wrong alert closes itself (#4981)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const clock = { t: Date.parse("2026-11-30T10:54:27Z") };
+  const lines: string[] = [];
+  for (const n of [4951, 4952, 4953, 4954, 4955, 4956]) fake.prs.push({ number: n, head: `cook/${n - 49}-github`, checks: "SUCCESS", merged: false, running: n !== 4956 });
+  const kitchen = noCiKitchen(fake, root, clone, agent, clock, lines);
+  await kitchen.turn();
+  clock.t += 10_000;
+  Object.assign(fake.prs[5]!, { sha: "redelivered", noCi: true });
+  await kitchen.turn();
+  clock.t += 11 * MINUTE;
+  await kitchen.turn();
+  await kitchen.turn();
+  assert.equal(noCiIssues(fake).length, 0);
+  assert.deepEqual(lines.filter((line) => line.startsWith("PR #")), ["PR #4956 has no check ten minutes after its head was pushed, but PR #4951 had one: the project has a CI, the chef is not asked"]);
+  // Once every other PR is merged, the memory of a recent check still holds, also after a restart.
+  for (const pr of fake.prs.slice(0, 5)) pr.merged = true;
+  for (let i = 0; i < 2; i++) await noCiKitchen(fake, root, clone, agent, clock, lines).turn();
+  assert.equal(noCiIssues(fake).length, 0);
+  // #4980 as the kitchen opened it, beside two it must leave alone: one the kitchen did not open, one someone answered.
+  const alert = fake.add(NO_CI_TITLE, ["parked:chef"]);
+  fake.issues.get(alert)!.author = "kitchen";
+  const theirs = fake.add(NO_CI_TITLE, ["parked:chef"]);
+  const answered = fake.add(NO_CI_TITLE, ["parked:chef"]);
+  Object.assign(fake.issues.get(answered)!, { author: "kitchen", comments: ["We are adding one."] });
+  await kitchen.turn();
+  assert.equal(fake.issues.get(alert)?.closed, false, "no PR has a check: the alert is still true");
+  fake.prs[5]!.noCi = false;
+  await kitchen.turn();
+  await kitchen.turn();
+  assert.equal(fake.issues.get(alert)?.closed, true);
+  assert.deepEqual(fake.issues.get(alert)?.comments, ["Closed by the kitchen: PR #4956 has a check, so this project has a CI and this alert no longer holds."]);
+  assert.ok(lines.includes(`#${alert} closed: PR #4956 has a check, this project has a CI`), lines.join("\n"));
+  assert.equal(fake.issues.get(theirs)?.closed, false);
+  assert.equal(fake.issues.get(answered)?.closed, false);
+  assert.deepEqual(fake.issues.get(answered)?.comments, ["We are adding one."]);
+});
+
+// A delivery the kitchen cannot publish (#4880): the cook commits once and never again, the pass refuses.
+const ONCE_AGENT = `#!/bin/sh
+input=$(cat)
+case "$input" in
+  *"Tu es un **cook**"*) git log --format=%s | grep -q "work" || { echo work > feature.txt; echo key > secret.txt; git add feature.txt secret.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work"; }; echo '{"type":"result","result":"Criterion 1: served, with a report long enough to be one"}' ;;
+  *"Tu es le **pass**"*) echo '{"type":"result","result":"VERDICT: refuse — the pass refuses this delivery, for the test"}' ;;
+  *) echo '{"type":"result","result":"none"}' ;;
+esac
+`;
+function keptKitchen() {
+  const { root, clone } = origin();
+  const agent = join(root, "once.sh");
+  writeFileSync(agent, ONCE_AGENT, { mode: 0o755 });
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const launched: Kind[] = [];
+  let pushes = 0;
+  const git = gitCli(env, clone);
+  // A restarted kitchen is a new one on the same state.
+  const restart = () => openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh,
+    git: (cwd, args, input) => ((pushes += args[0] === "push" ? 1 : 0), git(cwd, args, input)),
+    launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push(kind), { command: agent, args: [], input, cwd, env, secrets: {} }),
+    places: () => 1, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
+  });
+  return { root, clone, fake, ticket: fake.issues.get(issue) as FakeIssue, lines, restart, cooks: () => launched.filter((kind) => kind === "cook").length, pushes: () => pushes };
+}
+
+test("a delivery whose push fails is kept with its report, then pushed by the kitchen after a restart, with no other cook (#4880, 1)", async () => {
+  const k = keptKitchen();
+  sh(k.clone, "remote", "set-url", "--push", "origin", join(k.root, "unreachable.git"));
+  const kitchen = k.restart();
+  await until(() => k.lines.some((line) => line.includes("not published")), kitchen.turn, 20);
+  assert.match(k.lines.join("\n"), /#1 not published \(attempt 1\/3\), retried without a cook — git push: /);
+  assert.ok(k.ticket.labels.includes("taken"), k.ticket.labels.join(","));
+  sh(k.clone, "config", "--unset", "remote.origin.pushurl");
+  await k.restart().turn();
+  assert.equal(k.fake.prs.length, 1, k.lines.join("\n"));
+  assert.equal(k.fake.prs[0]?.body, "Closes #1\n\nCriterion 1: served, with a report long enough to be one\n");
+  assert.ok(k.ticket.labels.includes("in-pass") && !k.ticket.labels.includes("taken"), k.ticket.labels.join(","));
+  assert.equal(k.cooks(), 1);
+  assert.ok(!k.ticket.comments.some((comment) => comment.startsWith("Sent back")), k.ticket.comments.join("\n"));
+});
+
+test("a push that worked and a pull request that failed: the retry only opens the pull request (#4880, 2)", async () => {
+  const k = keptKitchen();
+  k.fake.options.failCreates = 1;
+  const kitchen = k.restart();
+  await until(() => k.lines.some((line) => line.includes("not published")), kitchen.turn, 20);
+  assert.equal(k.fake.prs.length, 0);
+  assert.equal(k.pushes(), 1);
+  await kitchen.turn();
+  assert.equal(k.fake.prs.length, 1, k.lines.join("\n"));
+  assert.equal(k.pushes(), 1, "the branch is not pushed again");
+  assert.ok(sh(k.clone, "ls-remote", "origin", "refs/heads/cook/1-github").startsWith(sh(k.clone, "rev-parse", "cook/1-github").trim()));
+  assert.ok(k.ticket.labels.includes("in-pass"), k.ticket.labels.join(","));
+  assert.equal(k.cooks(), 1);
+});
+
+test("a pull request opened although `gh pr create` failed is the one the retry uses: never a second one (#4880, 2)", async () => {
+  const k = keptKitchen();
+  k.fake.options.createdThenFails = 1;
+  const kitchen = k.restart();
+  await until(() => k.lines.some((line) => line.includes("not published")), kitchen.turn, 20);
+  assert.equal(k.fake.prs.length, 1);
+  await kitchen.turn();
+  assert.equal(k.fake.prs.length, 1, k.lines.join("\n"));
+  assert.match(k.fake.prs[0]?.body ?? "", /Criterion 1: served/);
+  assert.ok(k.ticket.labels.includes("in-pass"), k.ticket.labels.join(","));
+  assert.equal(k.cooks(), 1);
+});
+
+test("a push only a cook can fix goes to a cook with the reason; coming back with no new commit, it is parked at the third failure (#4880, 3)", async () => {
+  const k = keptKitchen();
+  writeFileSync(join(k.root, "origin.git", "hooks", "pre-receive"), `#!/bin/sh\nwhile read old new ref; do\n  if git cat-file -e "$new:secret.txt" 2>/dev/null; then echo "secret.txt may not be pushed"; exit 1; fi\ndone\n`, { mode: 0o755 });
+  const kitchen = k.restart();
+  await until(() => k.ticket.labels.includes("parked"), kitchen.turn, 20);
+  const sentBack = k.ticket.comments.filter((comment) => comment.startsWith("Sent back to a cook: its delivery could not be pushed, and only a cook can change that"));
+  assert.equal(sentBack.length, 2, k.ticket.comments.join("\n"));
+  assert.match(sentBack[0] ?? "", /\(attempt 1\/3\): git push: .*secret\.txt may not be pushed[\s\S]*pre-receive hook declined/);
+  assert.match(sentBack[1] ?? "", /\(attempt 2\/3\)/);
+  assert.equal(k.cooks(), 3);
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.equal(k.cooks(), 3);
+  assert.ok(!k.ticket.labels.includes("parked:chef"), k.ticket.labels.join(","));
+  assert.match(k.ticket.comments.at(-1) ?? "", /^Parked for the supervisor: its delivery \(commit [0-9a-f]{40}\) could not be published 3 times in a row\.[\s\S]*secret\.txt may not be pushed/);
+});
+
+test("a `gh pr create` that always fails: one cook over ten turns and a restart, parked for the supervisor with the exact error, logged once; unparked, it is published with no cook (#4880, 4, 5, 6)", async () => {
+  const k = keptKitchen();
+  k.fake.options.failCreates = Number.POSITIVE_INFINITY;
+  let kitchen = k.restart();
+  await until(() => k.lines.some((line) => line.includes("not published")), kitchen.turn, 20);
+  for (let i = 0; i < 10; i++) {
+    if (i === 5) kitchen = k.restart();
+    await kitchen.turn();
+  }
+  assert.equal(k.cooks(), 1, k.lines.join("\n"));
+  assert.ok(k.ticket.labels.includes("parked") && !k.ticket.labels.includes("parked:chef") && !k.ticket.labels.includes("taken"), k.ticket.labels.join(","));
+  assert.match(k.ticket.comments.at(-1) ?? "", /^Parked for the supervisor: its delivery \(commit [0-9a-f]{40}\) could not be published 3 times in a row\. It is kept: once unparked, the ticket publishes it again, with no cook\. The error:\n\n````\ngh pr create -R: failed to run git: fatal: Unable to read current working directory\n````$/);
+  assert.deepEqual(k.lines.filter((line) => line.includes("parked")), ["#1 parked for the supervisor: its delivery could not be published 3 times — gh pr create -R: failed to run git: fatal: Unable to read current working directory"]);
+  assert.equal(k.lines.filter((line) => line.includes("not published")).length, 2);
+  k.fake.options.failCreates = 0;
+  k.ticket.labels = k.ticket.labels.filter((label) => label !== "parked");
+  await kitchen.turn();
+  assert.ok(k.lines.includes("#1 unparked: its kept delivery is published again, with no cook"), k.lines.join("\n"));
+  assert.equal(k.fake.prs.length, 1);
+  assert.ok(k.ticket.labels.includes("in-pass"), k.ticket.labels.join(","));
+  assert.equal(k.cooks(), 1);
+});
+
+test("an attempt that succeeds resets the count: the same commit fails again without being parked (#4880, 4)", async () => {
+  const k = keptKitchen();
+  k.fake.options.failCreates = 2;
+  const kitchen = k.restart();
+  await until(() => k.lines.includes("#1 delivered"), kitchen.turn, 20);
+  k.fake.options.failCreates = 1;
+  await until(() => k.lines.filter((line) => line === "#1 delivered").length === 2, kitchen.turn, 20);
+  assert.equal(k.lines.filter((line) => line === "#1 delivered").length, 2, k.lines.join("\n"));
+  assert.equal(k.cooks(), 2, "the pass refused the first delivery: one more cook, which commits nothing new");
+  assert.ok(!k.ticket.labels.includes("parked"), k.ticket.labels.join(","));
+  assert.equal(k.fake.prs.length, 1);
+});
+
+
+test("in `chef`, a lone ticket without captures goes back to a cook as try 1 with no pass, and is parked for the supervisor at the third try (#4906)", async () => {
+  const k = designKitchen({ design: "chef" });
+  await until(() => k.ticket.labels.includes("try:1"), k.kitchen.turn);
+  assert.ok(k.ticket.comments.some((c) => /^Sent back to a cook \(try 1\/3\): .*docs\/captures\/1\/review\.json is missing/.test(c)), k.ticket.comments.join("\n"));
+  assert.equal(k.passes(), 0, k.lines.join("\n"));
+  assert.equal(k.fake.prs[0]?.merged, false);
+  await until(() => k.ticket.labels.includes("parked"), k.kitchen.turn);
+  assert.match(k.ticket.comments.at(-1) ?? "", /^Parked for the supervisor: refused 3 times\. Last reason: .*review\.json is missing/);
+  assert.equal(k.passes(), 0);
+  assert.ok(!k.ticket.labels.includes("parked:chef"));
+});
+
+test("in `chef`, a lone ticket with valid captures is judged, the pass is told the result and the design rules, and the chef is asked (#4906, #4907)", async () => {
+  const k = designKitchen({ design: "chef", folder: "docs/captures/1" });
+  await until(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn);
+  assert.equal(k.fake.prs[0]?.merged, false, k.lines.join("\n"));
+  const pass = k.inputs.find((one) => one.kind === "pass")?.input ?? "";
+  assert.match(pass, /# Les captures de cette livraison[^\n]*\n\nLes captures de docs\/captures\/1\/ sont valides \(1 écran/);
+  assert.match(pass, /ouvre \*\*chaque\*\* image/);
+});
+
+test("the captures are checked again after the pass's verdict: a screen changed meanwhile goes back to a cook, unmerged (#4906)", async () => {
+  const k = designKitchen({ design: "chef", folder: "docs/captures/1", pass: `echo sneaky >> feature.txt; git -c user.email=p@k -c user.name=pass commit -qam sneaky;` });
+  await until(() => k.ticket.labels.includes("try:1"), k.kitchen.turn);
+  assert.equal(k.fake.prs[0]?.merged, false, k.lines.join("\n"));
+  assert.ok(k.ticket.comments.some((c) => /^Sent back to a cook \(try 1\/3\): .*out of date/.test(c)), k.ticket.comments.join("\n"));
+});
+
+test("an ordinary child of an epic is judged without captures; its captures ticket with bad captures goes back to its own cook, with no pass (#4906)", async () => {
+  const child = designKitchen({ design: "chef", body: "Epic: #7" });
+  await until(() => child.ticket.closed, child.kitchen.turn);
+  assert.equal(child.fake.prs[0]?.merged, true, child.lines.join("\n"));
+  assert.ok(!/# Les captures de cette livraison/.test(child.inputs.find((one) => one.kind === "pass")?.input ?? ""));
+  // Another epic's captures line is ignored: still an ordinary child.
+  const other = designKitchen({ design: "chef", body: "Epic: #7\n\nCaptures of epic #9" });
+  await until(() => other.ticket.closed, other.kitchen.turn);
+  assert.equal(other.fake.prs[0]?.merged, true, other.lines.join("\n"));
+  const ticket = designKitchen({ design: "chef", body: "Epic: #7\n\nCaptures of epic #7" });
+  await until(() => ticket.ticket.labels.includes("try:1"), ticket.kitchen.turn);
+  assert.ok(ticket.ticket.comments.some((c) => /^Sent back to a cook \(try 1\/3\): .*docs\/captures\/7\/review\.json is missing/.test(c)), ticket.ticket.comments.join("\n"));
+  assert.equal(ticket.passes(), 0);
+});
+
+test("an epic's captures ticket with valid captures on the epic's folder is judged and merged into the epic's branch (#4906)", async () => {
+  const k = designKitchen({ design: "chef", body: "Epic: #7\n\nCaptures of epic #7", folder: "docs/captures/7" });
+  await until(() => k.ticket.closed, k.kitchen.turn);
+  assert.equal(k.fake.prs[0]?.merged, true, k.lines.join("\n"));
+  assert.match(k.inputs.find((one) => one.kind === "pass")?.input ?? "", /docs\/captures\/7\/ sont valides/);
+});
+
+test("an epic's final PR with no captures opens exactly one captures child, across two turns and a restart (#4906)", async () => {
+  const { fake, epic, ticket, restart } = epicKitchen("auto", [], SOUND, "chef");
+  let kitchen = restart();
+  await kitchen.turn();
+  await kitchen.turn();
+  kitchen = restart();
+  await kitchen.turn();
+  await kitchen.turn();
+  const children = [...fake.issues.values()].filter((one) => one.body.startsWith(`Epic: #${epic}\n`) && /^Captures of epic #\d+$/m.test(one.body));
+  assert.deepEqual(children.map((one) => [one.title, one.body.split("\n").slice(0, 3)]), [[`Epic #${epic}: take its captures`, [`Epic: #${epic}`, "", `Captures of epic #${epic}`]]]);
+  assert.equal(fake.prs[0]?.merged, false);
+  assert.ok(ticket.labels.includes("in-pass"));
+});
+
+test("an epic's captures made old by a change merged after them, as a chef's, a pass's or a conflict's child does, cost no try: one captures child takes them again before the next review (#5107, 1)", async () => {
+  const { fake, epic, ticket, kitchen, lines, seed } = epicKitchen("auto", [], SOUND, "chef", true);
+  writeFileSync(join(seed, "feature.txt"), "the change the chef asked for");
+  sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qam", "Epic #1: the chef's answer (#9)");
+  sh(seed, "push", "-q", "origin", `HEAD:refs/heads/epic/${epic}`);
+  await until(() => [...fake.issues.values()].some((one) => one.number !== epic), kitchen.turn);
+  await kitchen.turn();
+  const children = [...fake.issues.values()].filter((one) => one.number !== epic);
+  assert.deepEqual(children.map((one) => one.title), [`Epic #${epic}: take its captures`], lines.join("\n"));
+  assert.deepEqual(ticket.labels.filter((label) => /^try:|^parked/.test(label)), []);
+  assert.equal(ticket.comments.some((body) => /try \d\/3/.test(body)), false, ticket.comments.join("\n"));
+  assert.ok(lines.some((line) => /captures child #\d+ opened, at no try — the captures are out of date: commit \w+ changes feature\.txt/.test(line)), lines.join("\n"));
+  assert.equal(lines.some((line) => line.includes("in review")), false);
+});
+
+test("a cook's sketches wait while kitchen.json cannot be read: no delivery, no try, said once; once it is read, they go to the chef (#5107, 3)", async () => {
+  const { root, clone } = origin();
+  const fake = fakeGh();
+  fake.options.origin = join(root, "origin.git");
+  const issue = fake.add("Choose the layout", ["fire"]);
+  writeFileSync(join(root, "sketches.json"), JSON.stringify({ question: "Which layout?", sketches: [{ letter: "A", name: "Rows", image: "a.png", reason: "Plain.", recommended: false }, { letter: "B", name: "Cards", image: "b.png", reason: "Roomy.", recommended: true }] }));
+  writeFileSync(join(root, "sketch.png"), Buffer.from("\x89PNG\r\n\x1a\nimage", "latin1"));
+  const from = root.replaceAll("\\", "/"), folder = "docs/captures/1/sketches", cook = join(root, "sketching-cook.sh");
+  writeFileSync(cook, `#!/bin/sh\ncat >/dev/null\nmkdir -p ${folder}\ncp "${from}/sketches.json" ${folder}/\nfor f in a b; do cp "${from}/sketch.png" ${folder}/$f.png; done\ngit add -A; git -c user.email=c@k -c user.name=cook commit -qm sketches\nprintf '%s\\n' '{"type":"result","result":"Two sketches are committed.\\nSKETCHES: Which layout?"}'\n`, { mode: 0o755 });
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  let readable = false;
+  const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: cook, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => (readable ? { risk: [], release: "auto", design: "chef", screens: [] } : null), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  await until(() => lines.some((line) => line.includes("sketches wait")), kitchen.turn);
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  const ticket = fake.issues.get(issue) as FakeIssue;
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 sketches wait: kitchen.json cannot be read"]);
+  assert.equal(fake.prs.length, 0);
+  assert.deepEqual(ticket.labels.filter((label) => /^try:|^parked/.test(label)), []);
+  assert.ok(ticket.labels.includes("taken"), ticket.labels.join(","));
+  readable = true;
+  await until(() => ticket.labels.includes("parked:chef"), kitchen.turn);
+  assert.equal(fake.prs.length, 0, lines.join("\n"));
+  assert.ok(ticket.comments.some((body) => body.startsWith("Parked for the chef: choose a direction. Which layout?")), ticket.comments.join("\n"));
+  assert.deepEqual(ticket.labels.filter((label) => /^try:/.test(label)), []);
+});
+
+test("in `auto`, the same deliveries are judged as before: no captures asked, no design text in a prompt (#4906)", async () => {
+  const k = designKitchen({ design: "auto" });
+  await until(() => k.ticket.closed, k.kitchen.turn);
+  assert.equal(k.fake.prs[0]?.merged, true, k.lines.join("\n"));
+  for (const one of k.inputs) assert.ok(!/captures/i.test(one.input), `${one.kind} prompt`);
+  const epic = epicKitchen("auto", [], SOUND);
+  await until(() => epic.ticket.closed, epic.kitchen.turn);
+  assert.equal(epic.fake.prs[0]?.merged, true, epic.lines.join("\n"));
+});
+
+// The design review's request, approval and send-back (#4907).
+const OPENING = "Parked for the chef: the pass approved PR #";
+const designRequests = (ticket: FakeIssue) => ticket.comments.filter((body) => body.startsWith(OPENING));
+const lastRequest = (ticket: FakeIssue) => [...ticket.comments].reverse().map(readRequest).find((one) => one?.kind === "review") as ReviewRequest;
+const waitsForChef = (ticket: FakeIssue) => ticket.labels.includes("parked:chef") && ticket.labels.includes("approved");
+// What the app does: the answer, then `parked:chef` lifted.
+function chefAnswers(ticket: FakeIssue, decision: "approve" | "send-back", text = "") {
+  const request = lastRequest(ticket);
+  ticket.comments.push(answerBody({ decision, pr: request.pr, images: request.images, change: request.change, text }));
+  ticket.labels = ticket.labels.filter((label) => label !== "parked:chef");
+}
+const PROTECTED = 'mkdir -p protected; echo one > protected/a.txt; git add protected;';
+const reviewed = (extra: Parameters<typeof designKitchen>[0] extends infer O ? Partial<O> : never = {}) => designKitchen({ design: "chef", folder: "docs/captures/1", risk: ["protected/"], cook: PROTECTED, ...extra });
+const mergedAt = (k: { fake: ReturnType<typeof fakeGh> }) => k.fake.prs[0]?.merged === true;
+// A commit on the delivery's branch, as the chef would see it change after answering.
+function moveBranch(k: { seed: string }, files: Record<string, string | Buffer>) {
+  sh(k.seed, "fetch", "-q", "origin");
+  sh(k.seed, "checkout", "-q", "-B", "moved", "origin/cook/1-github");
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(join(k.seed, name, ".."), { recursive: true });
+    writeFileSync(join(k.seed, name), content);
+  }
+  sh(k.seed, "add", "-A");
+  sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "moved");
+  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+}
+
+test("a lone ticket that changes a screen and a protected file gets one request listing both; approved, it merges with no new pass (#4907)", async () => {
+  const k = reviewed();
+  await until(() => waitsForChef(k.ticket), k.kitchen.turn);
+  assert.equal(designRequests(k.ticket).length, 1, k.ticket.comments.join("\n---\n"));
+  const text = designRequests(k.ticket)[0] as string;
+  assert.match(text, /^Parked for the chef: the pass approved PR #100, but it changes 1 screen, and it touches a risk zone \(protected\/a\.txt\): it waits for the chef\.\n\n<!-- brigade:design-review pr=100 head=[0-9a-f]{40} images=[0-9a-f]{64} change=[0-9a-f]+ -->$/);
+  // `merge` and a request that starts with merge do not approve it.
+  k.ticket.comments.push("merge", "Merge the two buttons", "<!-- brigade:reponse gesture=merge -->\nmerge");
+  for (let i = 0; i < 3; i++) await k.kitchen.turn();
+  assert.equal(mergedAt(k), false);
+  chefAnswers(k.ticket, "approve");
+  await until(() => k.ticket.closed, k.kitchen.turn);
+  assert.equal(mergedAt(k), true, k.lines.join("\n"));
+  assert.equal(k.passes(), 1);
+  assert.equal(designRequests(k.ticket).length, 1);
+});
+
+test("approved, then a clean update from the base: it merges without asking again (#4907)", async () => {
+  const k = reviewed();
+  await until(() => waitsForChef(k.ticket), k.kitchen.turn);
+  chefAnswers(k.ticket, "approve");
+  writeFileSync(join(k.seed, "NEWS"), "main moved");
+  sh(k.seed, "add", "NEWS");
+  sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "main moves");
+  sh(k.seed, "push", "-q", "origin", "HEAD:main");
+  sh(k.seed, "fetch", "-q", "origin");
+  sh(k.seed, "checkout", "-q", "-B", "updated", "origin/cook/1-github");
+  sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "merge", "-q", "--no-edit", "origin/main");
+  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  await until(() => k.ticket.closed, k.kitchen.turn);
+  assert.equal(mergedAt(k), true, k.lines.join("\n"));
+  assert.equal(k.passes(), 1);
+  assert.equal(designRequests(k.ticket).length, 1);
+});
+
+for (const [what, files] of [
+  ["a changed image", { "docs/captures/1/after.png": Buffer.from("\x89PNG\r\n\x1a\nanother image", "latin1") }],
+  ["a new protected file", { "protected/b.txt": "two" }],
+  ["a change inside a protected file already listed", { "protected/a.txt": "changed" }],
+] as const) {
+  test(`approved, then ${what}: nothing merges, the pass judges it, and the chef is asked again (#4907)`, async () => {
+    const k = reviewed();
+    await until(() => waitsForChef(k.ticket), k.kitchen.turn);
+    chefAnswers(k.ticket, "approve");
+    moveBranch(k, files);
+    await until(() => designRequests(k.ticket).length === 2 && waitsForChef(k.ticket), k.kitchen.turn);
+    assert.equal(mergedAt(k), false, k.lines.join("\n"));
+    assert.equal(k.passes(), 2);
+    assert.notEqual(designRequests(k.ticket)[0]?.split("\n").at(-1), designRequests(k.ticket)[1]?.split("\n").at(-1));
+    chefAnswers(k.ticket, "approve");
+    await until(() => k.ticket.closed, k.kitchen.turn);
+    assert.equal(mergedAt(k), true, k.lines.join("\n"));
+  });
+}
+
+test("approved while the CI runs: it waits, then merges once the CI is green; red, a cook gets the failure (#4907)", async () => {
+  const k = reviewed();
+  await until(() => waitsForChef(k.ticket), k.kitchen.turn);
+  (k.fake.prs[0] as FakePr).running = true;
+  chefAnswers(k.ticket, "approve");
+  for (let i = 0; i < 3; i++) await k.kitchen.turn();
+  assert.equal(mergedAt(k), false);
+  (k.fake.prs[0] as FakePr).running = false;
+  await until(() => k.ticket.closed, k.kitchen.turn);
+  assert.equal(mergedAt(k), true, k.lines.join("\n"));
+  const red = reviewed();
+  await until(() => waitsForChef(red.ticket), red.kitchen.turn);
+  (red.fake.prs[0] as FakePr).checks = "FAILURE";
+  chefAnswers(red.ticket, "approve");
+  await until(() => red.ticket.labels.includes("try:1"), red.kitchen.turn);
+  assert.equal(mergedAt(red), false);
+  assert.ok(red.ticket.comments.some((one) => /^Sent back to a cook \(try 1\/3\): the CI is red/.test(one)), red.ticket.comments.join("\n---\n"));
+});
+
+test("a send-back on a lone ticket merges nothing, gives the cook the chef's exact words and keeps the try label; a new version can be asked again (#4907)", async () => {
+  const k = reviewed({ labels: ["fire", "try:1"] });
+  await until(() => waitsForChef(k.ticket), k.kitchen.turn);
+  chefAnswers(k.ticket, "send-back", "Merge the two buttons");
+  await until(() => k.inputs.filter((one) => one.kind === "cook").length === 2, k.kitchen.turn);
+  assert.equal(mergedAt(k), false);
+  assert.match(k.inputs.filter((one) => one.kind === "cook")[1]?.input ?? "", /Merge the two buttons/);
+  assert.deepEqual(k.ticket.labels.filter((label) => /^try:/.test(label)), ["try:1"]);
+  assert.equal(k.ticket.comments.filter((one) => one.startsWith("The kitchen: the chef asked for a change")).length, 1);
+  // The cook's new version has the same images and the same protected files: the pass approves it, and the chef is asked again.
+  await until(() => designRequests(k.ticket).length === 2 && waitsForChef(k.ticket), k.kitchen.turn);
+  assert.equal(mergedAt(k), false);
+  assert.deepEqual(k.ticket.labels.filter((label) => /^try:/.test(label)), ["try:1"]);
+});
+
+test("a send-back on an epic opens exactly one child with the chef's words, after two turns and a restart (#4907)", async () => {
+  const { fake, epic, ticket, kitchen, restart, lines } = epicKitchen("auto", ["feature"], SOUND, "chef", true);
+  await until(() => waitsForChef(ticket), kitchen.turn);
+  assert.equal(designRequests(ticket).length, 1, lines.join("\n"));
+  chefAnswers(ticket, "send-back", "Merge the two buttons");
+  await kitchen.turn();
+  await kitchen.turn();
+  const again = restart();
+  await again.turn();
+  await again.turn();
+  const children = [...fake.issues.values()].filter((one) => one.body.startsWith(`Epic: #${epic}\n`));
+  assert.deepEqual(children.map((one) => one.body), [`Epic: #${epic}\n\nThe chef answered the merge request of PR #50:\n\nMerge the two buttons`], lines.join("\n"));
+  assert.equal(fake.prs[0]?.merged, false);
+  assert.ok(ticket.labels.includes("in-pass") && !ticket.labels.includes("approved"));
+  assert.equal(designRequests(ticket).length, 1);
+});
+
+test("a lone ticket stopped before it recorded its send-back is still asked again once the pass approves a new version (#4907)", async () => {
+  const k = reviewed({ labels: ["fire", "try:1"] });
+  await until(() => waitsForChef(k.ticket), k.kitchen.turn);
+  chefAnswers(k.ticket, "send-back", "Merge the two buttons");
+  const forget = () => { k.ticket.comments = k.ticket.comments.filter((one) => !one.startsWith("The kitchen: the chef asked for a change")); };
+  await until(() => k.inputs.filter((one) => one.kind === "cook").length === 2, async () => { await k.kitchen.turn(); forget(); });
+  await until(() => designRequests(k.ticket).length === 2 && waitsForChef(k.ticket), async () => { await k.kitchen.turn(); forget(); });
+  assert.equal(designRequests(k.ticket).length, 2, k.lines.join("\n"));
+  assert.equal(mergedAt(k), false, k.lines.join("\n"));
+});
+
+test("a sent-back epic, approved again by the pass with the same images and files, gets a second request (#4907)", async () => {
+  const { fake, epic, ticket, kitchen, lines } = epicKitchen("auto", ["feature"], SOUND, "chef", true);
+  await until(() => waitsForChef(ticket), kitchen.turn);
+  chefAnswers(ticket, "send-back", "Merge the two buttons");
+  await until(() => [...fake.issues.values()].some((one) => one.body.startsWith(`Epic: #${epic}\n`)), kitchen.turn);
+  for (const one of fake.issues.values()) if (one.body.startsWith(`Epic: #${epic}\n`)) one.closed = true;
+  await until(() => designRequests(ticket).length === 2 && waitsForChef(ticket), kitchen.turn);
+  assert.equal(designRequests(ticket).length, 2, lines.join("\n"));
+  assert.equal(fake.prs[0]?.merged, false, lines.join("\n"));
+});
+
+test("an epic with release: chef gets one request covering its screens, its protected files and the release (#4907)", async () => {
+  const { fake, ticket, kitchen, lines } = epicKitchen("chef", ["feature"], SOUND, "chef", true);
+  await until(() => waitsForChef(ticket), kitchen.turn);
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.equal(designRequests(ticket).length, 1, lines.join("\n"));
+  assert.match(designRequests(ticket)[0] as string, /^Parked for the chef: the pass approved PR #50, but it changes 1 screen, and it touches a risk zone \(feature\.txt\), and this project's release is the chef's: it waits for the chef\./);
+  chefAnswers(ticket, "approve");
+  await until(() => fake.prs[0]?.merged === true, kitchen.turn);
+  assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
+});
+
+test("`no-change`, accepted by the pass, with no other reason: it merges and the chef is not asked (#4907)", async () => {
+  const k = designKitchen({ design: "chef", folder: "docs/captures/1", noChange: true });
+  await until(() => k.ticket.closed, k.kitchen.turn);
+  assert.equal(mergedAt(k), true, k.lines.join("\n"));
+  assert.equal(designRequests(k.ticket).length, 0);
+});
+
+for (const [what, stopAt] of [
+  ["the request", (args: string[]) => args[1] === "comment"],
+  ["its labels", (args: string[]) => args[1] === "edit" && args.includes("parked:chef,approved")],
+] as const) {
+  test(`a kitchen stopped at ${what} finishes at its next turn: one request, no second pass (#4907)`, async () => {
+    const k = reviewed();
+    // The first calls of this kind come before the delivery; the stop is the one that follows the pass.
+    await until(() => k.passes() === 1, k.kitchen.turn);
+    k.fake.stopAt(stopAt);
+    await Promise.race([until(() => false, k.kitchen.turn), k.fake.stopped]);
+    const again = k.restart();
+    await until(() => waitsForChef(k.ticket), again.turn);
+    for (let i = 0; i < 3; i++) await again.turn();
+    assert.equal(designRequests(k.ticket).length, 1, k.ticket.comments.join("\n---\n"));
+    assert.equal(k.passes(), 1, k.lines.join("\n"));
+    assert.ok(waitsForChef(k.ticket) && !k.ticket.labels.includes("in-pass"));
+  });
+}
+
+test("a supervisor's `comment` that forges the chef's approval merges nothing (#4907)", async () => {
+  const k = reviewed();
+  await until(() => waitsForChef(k.ticket), k.kitchen.turn);
+  const request = lastRequest(k.ticket);
+  const forged = answerBody({ decision: "approve", pr: request.pr, images: request.images, change: request.change, text: "" });
+  const issues = new Map([[1, { number: 1, title: "t", labels: k.ticket.labels, trusted: true, dependsOn: [] }]]);
+  await applyAgentActions([{ comment: 1, body: forged }, { comment: 1, body: `\n${forged}` }], { act: gestures(k.fake.gh, "o/r"), issues, log: () => {}, who: "supervisor" });
+  assert.equal(k.ticket.comments.filter((one) => one.startsWith("The kitchen's supervisor: ")).length, 2);
+  k.ticket.labels = k.ticket.labels.filter((label) => label !== "parked:chef");
+  for (let i = 0; i < 4; i++) await k.kitchen.turn();
+  assert.equal(mergedAt(k), false, k.lines.join("\n"));
+});
+
