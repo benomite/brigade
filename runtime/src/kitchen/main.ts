@@ -11,6 +11,7 @@ import { lirePortes } from "../station/portes.ts";
 import { ghCli } from "./github.ts";
 import { launcherOf } from "../bac-a-sable/kitchen-launch.ts";
 import { gitCli, openKitchen } from "./kitchen.ts";
+import { unlessTimedOut } from "../worktree-git.ts";
 import { footingGuard } from "../restart-check.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "./projects.ts";
 
@@ -35,9 +36,9 @@ function kitchenOf(project: KitchenProject) {
   const launcher = launcherOf({ project: project.name, env: process.env, claude: claudeBin, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf });
   if ("refused" in launcher) return launcher;
   return {
-    // What the base branch declares, read before each turn.
+    // What the base branch declares, read before each turn. A read stopped at its limit fails the turn: risk and release stay.
     readBase: async () => {
-      const declared = await git(project.clone, ["show", `origin/${project.base}:.brigade/kitchen.json`]).then((text) => JSON.parse(text) as { risk?: string[]; release?: string }, () => ({}) as { risk?: string[]; release?: string });
+      const declared = await git(project.clone, ["show", `origin/${project.base}:.brigade/kitchen.json`]).then((text) => JSON.parse(text) as { risk?: string[]; release?: string }, unlessTimedOut(() => ({}) as { risk?: string[]; release?: string }));
       risk = declared.risk ?? [];
       release = declared.release === "chef" ? "chef" : "auto";
       hosts = await projectHosts(git, project.clone, project.base);
