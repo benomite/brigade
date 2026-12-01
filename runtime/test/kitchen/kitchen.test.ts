@@ -208,7 +208,7 @@ test("a ticket that waits for its epic's place says which epic it waits for, onc
   assert.equal(fake.issues.get(waiter)?.labels.includes("taken"), false);
 });
 
-test("a ticket the manager gives no usable gesture is parked for the chef, not handed back to it every turn", async () => {
+test("a ticket the manager gives no usable gesture twice is parked for the supervisor, never for the chef, not handed back to it every turn (#5137, 2)", async () => {
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const agent = join(root, "agent.sh");
   writeFileSync(agent, AGENT, { mode: 0o755 });
@@ -228,8 +228,10 @@ test("a ticket the manager gives no usable gesture is parked for the chef, not h
     supervisorEveryMs: Number.MAX_SAFE_INTEGER,
     log: (line) => lines.push(line),
   });
-  await until(() => fake.issues.get(issue)?.labels.includes("parked:chef") === true, kitchen.turn);
-  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 parked for the chef — the manager gave no usable gesture"]);
+  await until(() => fake.issues.get(issue)?.labels.includes("parked") === true, kitchen.turn);
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 asked of the manager once more — it gave no usable gesture", "manager called on #1", "#1 parked for the supervisor — the manager gave no usable gesture, twice"]);
+  assert.equal(fake.issues.get(issue)?.labels.includes("parked:chef"), false);
+  assert.match(fake.issues.get(issue)?.comments.at(-1) ?? "", /^Parked for the supervisor: the manager gave no usable gesture for it, twice\. Its last words: none$/);
 });
 
 test("a manager that ends while the turn reads GitHub is not called again over it: its answer is read at the next turn (#4967, 6)", async () => {
@@ -250,8 +252,8 @@ test("a manager that ends while the turn reads GitHub is not called again over i
   };
   const lines: string[] = [];
   const kitchen = openKitchen({ repo: "o/r", base: "main", clone: root, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(process.env, root), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env: process.env, secrets: {} }), places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
-  await until(() => fake.issues.get(issue)?.labels.includes("parked:chef") === true || lines.filter((line) => line.startsWith("manager called")).length > 1, kitchen.turn, 20);
-  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 parked for the chef — the manager gave no usable gesture"]);
+  await until(() => lines.some((line) => line.startsWith("#1 asked")) || lines.filter((line) => line.startsWith("manager called")).length > 1, kitchen.turn, 20);
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 asked of the manager once more — it gave no usable gesture", "manager called on #1"]);
 });
 
 // The fingerprint of a branch's own diff on `files`, computed apart from the kitchen: `git patch-id --verbatim`.
