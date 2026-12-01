@@ -111,6 +111,16 @@ test("an answer the app has already posted, and that still stands, is not posted
   assert.equal(thread.length, 3);
 });
 
+// A choice already made outlives a later parking for the kitchen, which builds it; the app no longer shows the round, and an answer to it
+// after the parking counts for neither.
+test("a direction chosen, then a parking: the app shows no round and says changed, the kitchen keeps the choice", async () => {
+  const thread = comments([asked(sketches), answerBody(choose("A", "As drawn")), "Parked for the chef by its cook: which wording?"]);
+  assert.equal(designWaiting(thread), null);
+  assert.deepEqual(await answerDesign({ repository: "acme/parade", ticket: TICKET, answer: others("Warmer colours"), client: github(thread) }), { changed: true });
+  assert.equal(thread.length, 3);
+  assert.equal(await kitchenReads(thread, sketches), "choose A: As drawn");
+});
+
 test("decisions.ts, which the app imports, imports nothing but review-file.ts", () => {
   const text = readFileSync(join(import.meta.dirname, "../../src/design/decisions.ts"), "utf8");
   assert.deepEqual([...text.matchAll(/^import .* from ["']([^"']+)["']/gm)].map(([, from]) => from), ["./review-file.ts"]);

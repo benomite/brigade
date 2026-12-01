@@ -42,14 +42,14 @@ export type SketchesState =
   | { kind: "others"; text: string };
 
 // `comments`: trusted ones only, oldest first. An answer before the request, or for older images, has no effect; the latest
-// valid answer to the latest request stands. It changes no try.
+// valid answer to the latest request stands. A choice already made outlives a newer request to the chef (#5129). It changes no try.
 export function sketchesState(comments: readonly string[]): SketchesState {
-  const standing = standingRequest(comments);
-  if (standing?.request.kind !== "sketches") return { kind: "none" };
-  const answer = standing.answer?.value;
+  const { sketches } = readThread(comments);
+  if (sketches?.request.kind !== "sketches") return { kind: "none" };
+  const answer = sketches.answer?.value;
   if (answer?.decision === "choose") return { kind: "chosen", choice: answer.choice, text: answer.text };
   if (answer?.decision === "others") return { kind: "others", text: answer.text };
-  return { kind: "asked", head: standing.request.head, images: standing.request.images };
+  return { kind: "asked", head: sketches.request.head, images: sketches.request.images };
 }
 
 // Any other request to the chef: a parking, by the kitchen or one of its agents, or a risk zone's merge request (chef-approval.ts).
@@ -62,17 +62,28 @@ type Standing = { request: DesignRequest; at: number; answer: { value: DesignAns
 // request too; a round of sketches outlives them, since the cook builds the direction chosen. An answer counts when it names the
 // request's PR, images and change (a review) or its images (sketches); the latest that does stands, an invalid one changes nothing.
 export function standingRequest(comments: readonly string[]): Standing | null {
-  let standing: Standing | null = null;
+  return readThread(comments).standing;
+}
+
+// The same reading, which also keeps the latest round of sketches for the kitchen (`sketchesState`): a newer request replaces a round
+// still waiting, but a round the chef already answered keeps its answer, closed to later ones, for the cook builds the direction chosen.
+function readThread(comments: readonly string[]): { standing: Standing | null; sketches: Standing | null } {
+  let standing: Standing | null = null, sketches: Standing | null = null;
   for (const [at, body] of comments.entries()) {
     const found = readRequest(body);
-    if ((found?.kind === "review" && body.startsWith(OPENING)) || (found?.kind === "sketches" && body.startsWith(SKETCHES_OPENING))) standing = { request: found, at, answer: null };
-    else if (OTHER_REQUEST.test(body) || (standing?.request.kind === "review" && (REFUSAL.test(body) || body.startsWith(CHEF_CHANGE)))) standing = null;
+    if ((found?.kind === "review" && body.startsWith(OPENING)) || (found?.kind === "sketches" && body.startsWith(SKETCHES_OPENING))) {
+      standing = { request: found, at, answer: null };
+      if (found.kind === "sketches" || sketches?.answer === null) sketches = found.kind === "sketches" ? standing : null;
+    } else if (OTHER_REQUEST.test(body)) {
+      standing = null;
+      if (sketches?.answer === null) sketches = null;
+    } else if (standing?.request.kind === "review" && (REFUSAL.test(body) || body.startsWith(CHEF_CHANGE))) standing = null;
     else if (standing !== null) {
       const answer = readAnswer(body);
       if (answer !== null && answers(standing.request, answer)) standing.answer = { value: answer, at };
     }
   }
-  return standing;
+  return { standing, sketches };
 }
 
 const answers = (request: DesignRequest, answer: DesignAnswer): boolean =>

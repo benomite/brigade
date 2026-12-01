@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { capturesGate, capturesOfBody, checkCaptures, checkChosen, checkSketches, sketchesDelivery } from "../../src/design/captures.ts";
-import { reviewHash, type KitchenSettings } from "../../src/design/review-file.ts";
+import { SKETCHES_OPENING } from "../../src/design/decisions.ts";
+import { answerBody, requestMarker, reviewHash, type KitchenSettings } from "../../src/design/review-file.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
 const FOLDER = "docs/captures/7";
@@ -323,4 +324,26 @@ test("the captures gate and a delivery of sketches run git in the worktree only 
   assert.deepEqual(delivered, ["worktree: Which layout?"]);
   assert.deepEqual(d.calls.filter((call) => !call.startsWith("clone: ")), ["worktree: rev-parse HEAD"]);
   assert.ok(d.calls.length > 3, d.calls.join("\n"));
+});
+
+// #5129: a newer request to the chef replaces a round of sketches still waiting, never a choice already made.
+test("an epic's choice ticket: a choice, then its cook parks for the chef; a delivery without direction.md goes back, and sketches are not asked again", async () => {
+  const r = repo();
+  const images = "a".repeat(64);
+  const thread = [
+    `${SKETCHES_OPENING}Which layout?\n\n${requestMarker({ kind: "sketches", head: "1".repeat(40), images })}`,
+    answerBody({ decision: "choose", choice: "B", images, text: "B, with a larger title" }),
+    "Parked for the chef by its cook: which wording for the empty list?",
+  ];
+  r.commit("sketches", round());
+  const issue = { number: 8, title: "t", labels: [], trusted: true, dependsOn: [], epic: 7 };
+  const sent: string[] = [];
+  const sketching = sketchesDelivery({ git, clone: r.dir, baseFor: () => "main", epicBranches: () => [7], comments: async () => thread, sendBack: async (_issue, reason) => { sent.push(reason); }, deliver: async () => { sent.push("sketches delivered"); } });
+  await sketching(issue, r.dir, "Which layout?");
+  assert.deepEqual(sent, ["the chef already chose direction B: build it and remove the sketches folder; sketches are asked again only if the chef asked for others"]);
+  r.sh("rm", "-rq", SKETCHES);
+  r.commit("the direction built, without direction.md", { "src/code.txt": "y\n" });
+  const gate = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], issues: () => [], comments: async () => thread, tries: { head: async () => "", comments: async () => [] }, act: { open: async () => 0, comment: async () => "", labels: async () => {} }, sendBack: async (_issue, reason) => { sent.push(reason); }, log: () => {} });
+  assert.equal(await gate(issue, r.dir), null);
+  assert.match(sent[1] ?? "", /docs\/captures\/7\/direction\.md is missing/);
 });

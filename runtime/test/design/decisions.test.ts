@@ -98,3 +98,16 @@ test("sketchesState: a new round cancels the older answer; the latest valid answ
   const forged: DesignAnswer = { decision: "choose", choice: "A", images: IMAGES, text: "" };
   assert.equal(sketchesState([sketchesRequest(), REFUSAL, answerBody(forged)]).kind, "chosen");
 });
+
+// #5129: a newer request to the chef replaces a round still waiting, but a choice already made outlives it, closed to later answers.
+test("sketchesState: a parking or a review request replaces a round still waiting, never a direction already chosen", () => {
+  const parked = "Parked for the chef by its cook: which wording?";
+  assert.deepEqual(sketchesState([sketchesRequest(), parked]), { kind: "none" });
+  assert.deepEqual(sketchesState([sketchesRequest(), request()]), { kind: "none" });
+  assert.deepEqual(sketchesState([sketchesRequest(), choose("B."), parked]), { kind: "chosen", choice: "B", text: "B." });
+  assert.deepEqual(sketchesState([sketchesRequest(), choose("B."), request(), answer("approve")]), { kind: "chosen", choice: "B", text: "B." });
+  assert.deepEqual(reviewState([sketchesRequest(), choose("B."), request(), answer("approve")], current), { kind: "approved" });
+  // The round is no longer the chef's question: an answer to it after the parking does not count.
+  assert.deepEqual(sketchesState([sketchesRequest(), choose("B."), parked, others()]), { kind: "chosen", choice: "B", text: "B." });
+  assert.deepEqual(sketchesState([sketchesRequest(), others(), parked]), { kind: "others", text: "Warmer colours" });
+});
