@@ -347,7 +347,7 @@ test("a cook's sketches wait while kitchen.json cannot be read: no delivery, no 
   fake.options.origin = join(root, "origin.git");
   const issue = fake.add("Choose the layout", ["fire"]);
   writeFileSync(join(root, "sketches.json"), JSON.stringify({ question: "Which layout?", sketches: [{ letter: "A", name: "Rows", image: "a.png", reason: "Plain.", recommended: false }, { letter: "B", name: "Cards", image: "b.png", reason: "Roomy.", recommended: true }] }));
-  writeFileSync(join(root, "sketch.png"), Buffer.from("\x89PNG\r\n\x1a\nimage", "latin1"));
+  writeFileSync(join(root, "sketch.png"), Buffer.from("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01image", "latin1"));
   const from = root.replaceAll("\\", "/"), folder = "docs/captures/1/sketches", cook = join(root, "sketching-cook.sh");
   writeFileSync(cook, `#!/bin/sh\ncat >/dev/null\nmkdir -p ${folder}\ncp "${from}/sketches.json" ${folder}/\nfor f in a b; do cp "${from}/sketch.png" ${folder}/$f.png; done\ngit add -A; git -c user.email=c@k -c user.name=cook commit -qm sketches\nprintf '%s\\n' '{"type":"result","result":"Two sketches are committed.\\nSKETCHES: Which layout?"}'\n`, { mode: 0o755 });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
@@ -441,7 +441,7 @@ test("approved, then a clean update from the base: it merges without asking agai
 });
 
 for (const [what, files] of [
-  ["a changed image", { "docs/captures/1/after.png": Buffer.from("\x89PNG\r\n\x1a\nanother image", "latin1") }],
+  ["a changed image", { "docs/captures/1/after.png": Buffer.from("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01another image", "latin1") }],
   ["a new protected file", { "protected/b.txt": "two" }],
   ["a change inside a protected file already listed", { "protected/a.txt": "changed" }],
 ] as const) {

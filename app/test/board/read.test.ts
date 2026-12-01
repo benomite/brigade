@@ -205,6 +205,7 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     // The design request standing, read as the kitchen reads it (#5129), no I/O.
     "runtime/src/design/decisions.ts",
     // The design request's marker, no I/O and no `node:` module (spec 8.4).
+    "runtime/src/design/limits.ts",
     "runtime/src/design/review-file.ts",
     // Les labels de la cuisine, et les places des épiques qu'elle lit (ticket 5020), sans E/S.
     "runtime/src/epic-places.ts",

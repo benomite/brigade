@@ -24,10 +24,10 @@ export function reviewState(comments: readonly string[], current: { pr: number; 
 
 // The text of the request, every reason that applies; its marker goes on its own line through the `marker` of the comment gesture.
 export function requestBody(request: ReviewRequest, reasons: { screens: number; risky: readonly string[]; release: boolean }): string {
-  const files = reasons.risky.slice(0, 5).map((file) => file.replace(/\s+/g, " ")).join(", ");
+  const files = reasons.risky.map((file) => file.replace(/\s+/g, " ")).join(", ");
   const why = [
     ...(reasons.screens > 0 ? [`it changes ${reasons.screens} screen${reasons.screens === 1 ? "" : "s"}`] : []),
-    ...(reasons.risky.length > 0 ? [`it touches a risk zone (${files}${reasons.risky.length > 5 ? ` and ${reasons.risky.length - 5} more` : ""})`] : []),
+    ...(reasons.risky.length > 0 ? [`it touches a risk zone (${files})`] : []),
     ...(reasons.release ? ["this project's release is the chef's"] : []),
   ];
   return `${OPENING}${request.pr}, but ${why.join(", and ")}: it waits for the chef.`;

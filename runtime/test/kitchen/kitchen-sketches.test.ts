@@ -22,7 +22,7 @@ const SKETCH_RESULT = `Two sketches are committed.\\nSKETCHES: Which layout?`;
 // A cook that draws a round of sketches, or, once it reads a `choose` answer in its ticket, builds the chosen direction.
 function sketchKitchen(options: { body?: string; folder?: string; draw?: string; result?: string; build?: string; buildResult?: string; design?: "auto" | "chef" } = {}) {
   const folder = options.folder ?? "docs/captures/1";
-  const draw = options.draw ?? `mkdir -p ${folder}/sketches; rm -f ${folder}/sketches/*.png; for f in a b; do printf '\\211PNG\\r\\n\\032\\n%s' "$(git rev-list --count HEAD)$f" > ${folder}/sketches/$f.png; done; echo '${SKETCH_JSON}' > ${folder}/sketches/sketches.json; git add -A; git -c user.email=c@k -c user.name=cook commit -qm sketches;`;
+  const draw = options.draw ?? `mkdir -p ${folder}/sketches; rm -f ${folder}/sketches/*.png; for f in a b; do printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR\\0\\0\\0\\1\\0\\0\\0\\1%s' "$(git rev-list --count HEAD)$f" > ${folder}/sketches/$f.png; done; echo '${SKETCH_JSON}' > ${folder}/sketches/sketches.json; git add -A; git -c user.email=c@k -c user.name=cook commit -qm sketches;`;
   const build = options.build ?? `echo built > code.txt; git rm -rq ${folder}/sketches; git add -A; git -c user.email=c@k -c user.name=cook commit -qm build;`;
   const k = designKitchen({ design: options.design ?? "chef", ...(options.body === undefined ? {} : { body: options.body }) });
   writeFileSync(join(k.root, "design-agent.sh"), `#!/bin/sh
@@ -95,10 +95,10 @@ test("sketches: a push that always fails runs exactly one cook, is retried witho
 });
 
 const SEND_BACKS: Array<[string, Parameters<typeof sketchKitchen>[0], RegExp]> = [
-  ["code changed beside the sketches", { draw: `echo more > code.txt; mkdir -p docs/captures/1/sketches; for f in a b; do printf '\\211PNG\\r\\n\\032\\n' > docs/captures/1/sketches/$f.png; done; echo '${SKETCH_JSON}' > docs/captures/1/sketches/sketches.json; git add -A; git -c user.email=c@k -c user.name=cook commit -qm sketches;` }, /code\.txt is changed beside the sketches/],
+  ["code changed beside the sketches", { draw: `echo more > code.txt; mkdir -p docs/captures/1/sketches; for f in a b; do printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR\\0\\0\\0\\1\\0\\0\\0\\1' > docs/captures/1/sketches/$f.png; done; echo '${SKETCH_JSON}' > docs/captures/1/sketches/sketches.json; git add -A; git -c user.email=c@k -c user.name=cook commit -qm sketches;` }, /code\.txt is changed beside the sketches/],
   ["a question that differs", { result: "Two sketches.\\nSKETCHES: Which colour?" }, /the question of the SKETCHES line is not the one of sketches\.json/],
-  ["one sketch only", { draw: `mkdir -p docs/captures/1/sketches; printf '\\211PNG\\r\\n\\032\\n' > docs/captures/1/sketches/a.png; echo '{"question":"Which layout?","sketches":[{"letter":"A","name":"Rows","image":"a.png","reason":"","recommended":true}]}' > docs/captures/1/sketches/sketches.json; git add -A; git -c user.email=c@k -c user.name=cook commit -qm sketches;` }, /2 or 3 sketches are needed/],
-  ["a file that is not a PNG", { draw: `mkdir -p docs/captures/1/sketches; printf '<svg/>' > docs/captures/1/sketches/a.png; printf '\\211PNG\\r\\n\\032\\n' > docs/captures/1/sketches/b.png; echo '${SKETCH_JSON}' > docs/captures/1/sketches/sketches.json; git add -A; git -c user.email=c@k -c user.name=cook commit -qm sketches;` }, /a\.png is not a PNG image/],
+  ["one sketch only", { draw: `mkdir -p docs/captures/1/sketches; printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR\\0\\0\\0\\1\\0\\0\\0\\1' > docs/captures/1/sketches/a.png; echo '{"question":"Which layout?","sketches":[{"letter":"A","name":"Rows","image":"a.png","reason":"","recommended":true}]}' > docs/captures/1/sketches/sketches.json; git add -A; git -c user.email=c@k -c user.name=cook commit -qm sketches;` }, /2 or 3 sketches are needed/],
+  ["a file that is not a PNG", { draw: `mkdir -p docs/captures/1/sketches; printf '<svg/>' > docs/captures/1/sketches/a.png; printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR\\0\\0\\0\\1\\0\\0\\0\\1' > docs/captures/1/sketches/b.png; echo '${SKETCH_JSON}' > docs/captures/1/sketches/sketches.json; git add -A; git -c user.email=c@k -c user.name=cook commit -qm sketches;` }, /a\.png is not a PNG image/],
 ];
 for (const [name, options, reason] of SEND_BACKS) {
   test(`sketches: ${name} goes back to a cook as try 1, with no request and no PR (#4908, 1)`, async () => {
@@ -145,7 +145,7 @@ test("sketches: after a choice, a delivery that still has `sketches/` goes back 
   await until(() => left.ticket.labels.includes("try:1"), left.kitchen.turn, 20);
   assert.match(left.ticket.comments.find((body) => body.startsWith("Sent back to a cook (try 1/3)")) ?? "", /docs\/captures\/1\/sketches\/ is still there/);
   assert.equal(left.fake.prs[0]?.merged, false);
-  const again = sketchKitchen({ build: `printf '\\211PNG\\r\\n\\032\\n%s' "more" > docs/captures/1/sketches/a.png; git add -A; git -c user.email=c@k -c user.name=cook commit -qm more;`, buildResult: "Built.\\nSKETCHES: Which layout?" });
+  const again = sketchKitchen({ build: `printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR\\0\\0\\0\\1\\0\\0\\0\\1%s' "more" > docs/captures/1/sketches/a.png; git add -A; git -c user.email=c@k -c user.name=cook commit -qm more;`, buildResult: "Built.\\nSKETCHES: Which layout?" });
   await until(again.waits, again.kitchen.turn, 20);
   again.answer("choose");
   await until(() => again.ticket.labels.includes("try:1"), again.kitchen.turn, 20);
@@ -153,7 +153,7 @@ test("sketches: after a choice, a delivery that still has `sketches/` goes back 
   assert.equal(again.asked().length, 1);
 });
 
-const DIRECTION = `printf '\\211PNG\\r\\n\\032\\n' > docs/captures/7/direction.png; echo 'B: cards, "keep the title big".' > docs/captures/7/direction.md;`;
+const DIRECTION = `printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR\\0\\0\\0\\1\\0\\0\\0\\1' > docs/captures/7/direction.png; echo 'B: cards, "keep the title big".' > docs/captures/7/direction.md;`;
 test("sketches: an epic's choice ticket merges on epic/<n> with direction.md and direction.png, and a sibling's worktree has both (#4908, 1)", async () => {
   const k = sketchKitchen({ body: "Epic: #7", folder: "docs/captures/7", build: `${DIRECTION} echo built > code.txt; git rm -rq docs/captures/7/sketches; git add -A; git -c user.email=c@k -c user.name=cook commit -qm build;` });
   await until(k.waits, k.kitchen.turn, 20);
