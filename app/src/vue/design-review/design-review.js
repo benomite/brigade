@@ -391,7 +391,9 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   for (const end of ["pointerup", "pointercancel"]) stage.addEventListener(end, (/** @type {any} */ event) => void pointers.delete(event.pointerId));
   // The same by keyboard: + and - zoom, 0 fits, the arrows move a zoomed image (at 1 they change screen, as everywhere).
   stage.addEventListener("keydown", (/** @type {any} */ event) => {
-    const step = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[/** @type {"ArrowLeft"} */ (event.key)];
+    /** @type {Record<string, [number, number]>} */
+    const steps = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] };
+    const step = Object.hasOwn(steps, event.key) ? steps[event.key] : undefined;
     if (event.key === "+" || event.key === "=") zoomBy(1.5);
     else if (event.key === "-") zoomBy(1 / 1.5);
     else if (event.key === "0" || (event.key === "Escape" && zoom.k > 1)) ((zoom = { k: 1, x: 0, y: 0 }), draw());
