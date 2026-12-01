@@ -2,6 +2,9 @@
 // chef sees, and the markers the kitchen and the app write in comments. The app imports this file too: it uses no `node:` module, only web APIs.
 
 import { LIMITS, misleading } from "./limits.ts";
+// The app reads the same limits through this file (the kitchen imports it; the app names no other file of the old runtime).
+export { pngProblem, visible } from "./limits.ts";
+export { LIMITS } from "./limits.ts";
 
 export type Design = "auto" | "chef";
 export type KitchenSettings = { risk: string[]; release: "auto" | "chef"; design: Design; screens: string[]; warning?: string };
