@@ -11,6 +11,12 @@ import { TRUSTED, trustedComments, type Gestures, type Gh } from "./kitchen/gith
 
 export type SplitContext = { act: Gestures; gh?: Gh; repo?: string; base: string; says: string; issues: ReadonlyMap<number, Issue> };
 
+// The latest issues (not pull requests) of a trusted author.
+async function recentIssues(gh: Gh, repo: string): Promise<Array<{ number: number; body: string | null }>> {
+  const recent = JSON.parse(await gh(["api", `repos/${repo}/issues?state=all&sort=created&direction=desc&per_page=100`])) as Array<{ number: number; body: string | null; author_association: string; pull_request?: unknown }>;
+  return recent.filter((one) => one.pull_request === undefined && TRUSTED.has(one.author_association));
+}
+
 // Opens the split's tickets and returns their numbers, in the manager's order.
 export async function split(context: SplitContext, issue: Issue, tickets: ReadonlyArray<{ title: string; body: string }>): Promise<number[]> {
   const { act, says } = context;
@@ -19,8 +25,10 @@ export async function split(context: SplitContext, issue: Issue, tickets: Readon
   if (issue.epic === undefined) {
     // The epic's branch comes first: its children are cooked on it.
     await act.createBranch(epicBranch(issue.number), context.base);
-    const children: number[] = [];
-    for (const ticket of tickets) children.push(await act.open(ticket.title, `${siblingDependencies(ticket.body, children)}\n\nEpic: #${issue.number}`, labels));
+    // A split retried after a temporary GitHub error finds the children already opened (`Epic: #<n>`, trusted author) and opens only the missing ones.
+    const { gh, repo } = context;
+    const children = gh === undefined || repo === undefined ? [] : (await recentIssues(gh, repo)).filter((one) => new RegExp(`^Epic: #${issue.number}$`, "m").test(one.body ?? "")).map((one) => one.number).sort((a, b) => a - b);
+    for (const ticket of tickets.slice(children.length)) children.push(await act.open(ticket.title, `${siblingDependencies(ticket.body, children)}\n\nEpic: #${issue.number}`, labels));
     await act.labels(issue.number, [LABELS.epic], [LABELS.ready]);
     await act.comment(issue.number, `${says}split into ${children.map((n) => `#${n}`).join(", ")}.`);
     return children;
@@ -30,8 +38,7 @@ export async function split(context: SplitContext, issue: Issue, tickets: Readon
   const api = async <T>(path: string): Promise<T> => JSON.parse(await gh(["api", `repos/${repo}/${path}`])) as T;
   const n = issue.number, from = new RegExp(`^Split from #${n}\\.$`, "m");
   // The replacements a stopped kitchen already opened: the latest issues of a trusted author whose body ends on `Split from #<n>.`.
-  const recent = await api<Array<{ number: number; body: string | null; author_association: string; pull_request?: unknown }>>("issues?state=all&sort=created&direction=desc&per_page=100");
-  const opened = recent.filter((one) => one.pull_request === undefined && TRUSTED.has(one.author_association) && from.test(one.body ?? "")).map((one) => one.number).sort((a, b) => a - b);
+  const opened = (await recentIssues(gh, repo)).filter((one) => from.test(one.body ?? "")).map((one) => one.number).sort((a, b) => a - b);
   for (const ticket of tickets.slice(opened.length)) opened.push(await act.open(ticket.title, `${siblingDependencies(ticket.body, opened)}\n\nEpic: #${issue.epic}\nSplit from #${n}.`, labels));
   const replacements = opened.map((one) => `#${one}`).join(", ");
   for (const waiting of [...context.issues.values()].filter((one) => one.dependsOn.includes(n) && one.number !== n && !opened.includes(one.number))) {

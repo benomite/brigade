@@ -6,7 +6,9 @@ import { test } from "node:test";
 import { openKitchen, gitCli } from "../../src/kitchen/kitchen.ts";
 import { TEMPORARY_LIMIT } from "../../src/github-temporary.ts";
 import { fakeGh, origin, until } from "../support/fake-kitchen.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import { gestures, type Gh } from "../../src/kitchen/github.ts";
+import { split } from "../../src/split.ts";
+import type { Issue } from "../../src/kitchen/decide.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 const ERROR = "gh issue edit: GraphQL: Something went wrong while executing your query. (updateIssue)";
@@ -45,4 +47,20 @@ test("a temporary GitHub error that lasts: the ticket is parked for the supervis
   assert.deepEqual(ticket?.labels.filter((label) => label.startsWith("parked") || label.startsWith("try:")), ["parked"], lines.join("\n"));
   assert.equal(lines.filter((line) => line.startsWith("manager called")).length, TEMPORARY_LIMIT, lines.join("\n"));
   assert.match(ticket?.comments.at(-1) ?? "", /Parked for the supervisor: .*Something went wrong while executing your query/);
+});
+
+test("a lone ticket's split that fails on the 2nd child is retried: each child exists exactly once", async () => {
+  const fake = fakeGh();
+  const lone = fake.add("Big", []);
+  let creates = 0, refused = false;
+  const gh: Gh = async (args, input) => {
+    if (args[0] === "issue" && args[1] === "create") { creates += 1; if (creates === 2 && !refused) { refused = true; throw new Error(ERROR); } }
+    return fake.gh(args, input);
+  };
+  const context = { act: gestures(gh, "o/r"), gh, repo: "o/r", base: "main", says: "", issues: new Map([[lone, { number: lone, labels: [] } as unknown as Issue]]) };
+  const tickets = [{ title: "A", body: "a" }, { title: "B", body: "b" }, { title: "C", body: "c" }];
+  await assert.rejects(split(context, context.issues.get(lone) as Issue, tickets), /Something went wrong/);
+  const children = await split(context, context.issues.get(lone) as Issue, tickets);
+  assert.equal(children.length, 3);
+  assert.deepEqual([...fake.issues.values()].map((one) => one.title), ["Big", "A", "B", "C"]);
 });
