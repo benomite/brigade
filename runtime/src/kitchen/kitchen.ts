@@ -25,6 +25,7 @@ import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
+import { managerRetries } from "../manager-retries.ts";
 import { waitingLog } from "../waiting-log.ts";
 import { readDelivery } from "../delivery-read.ts";
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
@@ -86,6 +87,7 @@ export function openKitchen(options: KitchenOptions) {
   }
 
   const redTry = ciTries({ file: join(options.state, "ci-tries.json"), gh, repo, act, log });
+  const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
   const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
   const repairs = worktreeRepair({ dir: join(options.state, "repairs"), clone: options.clone, git, act, log, deliver: kept.deliver, toCook: (issue, reason) => sendBack(issue, reason, false) });
@@ -257,12 +259,8 @@ export function openKitchen(options: KitchenOptions) {
           else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
           else {
             const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo });
-            // A ticket the manager gave no usable gesture would come back to it every turn: it waits for the chef instead.
-            for (const n of (run.given ?? []).filter((one) => !acted.has(one) && issues.has(one))) {
-              await act.labels(n, [LABELS.parkedChef]);
-              await act.comment(n, `Parked for the chef: the manager gave no usable gesture for it. Its last words: ${run.result.slice(-800) || "none"}`);
-              log(`#${n} parked for the chef — the manager gave no usable gesture`);
-            }
+            // A ticket the manager gave no usable gesture is asked once more, then parked for the supervisor (#5137).
+            if (run.given !== undefined) await managerRetry(run.given, run.given.filter((one) => !acted.has(one) && issues.has(one)), run.result);
           }
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);

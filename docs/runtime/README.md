@@ -250,6 +250,14 @@ the same epics. The rule lives in `runtime/src/epic-places.ts`, read by `decide.
 (`runtime/src/waiting-log.ts`). On its side, the manager keeps a bug one ticket, even with several criteria: it splits a
 bug only if one cook cannot fix it alone, and says why (`agents/kitchen/manager.md`).
 
+**An unusable answer from the manager** (#5137; `runtime/src/manager-retries.ts`). When the manager's answer gives no
+usable gesture for a ticket it was called on, the kitchen logs `#<n> asked of the manager once more — it gave no usable
+gesture` and the ticket, still uncalibrated, goes to the manager again. If that answer is not usable either, the ticket
+is parked `parked` for the supervisor, never `parked:chef`, with `Parked for the supervisor: the manager gave no usable
+gesture for it, twice. Its last words: …`. The tickets asked once more are kept in `manager-retries.json` in the
+project's state, so a restart between the two answers keeps the count; a ticket the manager answers starts again from
+zero. The manager can still park a ticket for the chef with its own gesture.
+
 A child (`Epic: #<n>` in its body) whose epic has an `epic/<n>` branch goes through the kitchen on that branch, not on
 the base: its cook starts from `origin/epic/<n>`, its pull request is opened with `--base epic/<n>`, the base merged
 into its worktree is `epic/<n>`, and a conflict with it goes back to a cook like a conflict with `main`. Once merged,
