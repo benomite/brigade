@@ -32,7 +32,7 @@ function repo() {
     sh("commit", "-qm", message);
   };
   sh("init", "-q", "-b", "main");
-  commit("seed", { "README": "hi\n", "app/vue/card.txt": "one\ntwo\nthree\n", "app/vue/list.txt": "a\n", "src/code.txt": "x\n" });
+  commit("seed", { "README": "hi\n", "app/vue/card.txt": "one\ntwo\nthree\n", "app/vue/list.txt": "a\n", "src/code.txt": "x\n", "src/big.txt": "1\n2\n3\n4\n5\n" });
   sh("checkout", "-q", "-b", "feature");
   const review = (source: string, extra: object = {}) => JSON.stringify({ source, screens: [{ name: "Card", note: "Shows the error.", before: "before.png", after: "after.png" }], ...extra });
   const captures = (source: string, files: Record<string, string | Buffer> = {}) => ({ [`${FOLDER}/review.json`]: review(source), [`${FOLDER}/before.png`]: PNG, [`${FOLDER}/after.png`]: PNG, ...files });
@@ -323,4 +323,42 @@ test("the captures gate and a delivery of sketches run git in the worktree only 
   assert.deepEqual(delivered, ["worktree: Which layout?"]);
   assert.deepEqual(d.calls.filter((call) => !call.startsWith("clone: ")), ["worktree: rev-parse HEAD"]);
   assert.ok(d.calls.length > 3, d.calls.join("\n"));
+});
+
+test("every add, change, delete and rename under `screens` needs captures, whatever side of a rename is in it (#5123)", async () => {
+  const touching: Record<string, (r: ReturnType<typeof repo>) => void> = {
+    add: (r) => r.commit("add", { "app/vue/new.txt": "n\n" }),
+    change: (r) => r.commit("change", { "app/vue/card.txt": "changed\n" }),
+    delete: (r) => (r.sh("rm", "-q", "app/vue/list.txt"), r.sh("commit", "-qm", "delete")),
+    "rename out of screens": (r) => (r.sh("mv", "app/vue/card.txt", "src/card.txt"), r.sh("commit", "-qm", "move")),
+    "rename into screens": (r) => (r.sh("mv", "src/code.txt", "app/vue/code.txt"), r.sh("commit", "-qm", "move")),
+    "rename out with a content change": (r) => (r.sh("mv", "app/vue/card.txt", "src/card.txt"), r.write("src/card.txt", "one\ntwo\nthree\nfour\n"), r.sh("add", "-A"), r.sh("commit", "-qm", "move")),
+    "rename into with a content change": (r) => (r.sh("mv", "src/big.txt", "app/vue/big.txt"), r.write("app/vue/big.txt", "1\n2\n3\n4\n5\n6\n"), r.sh("add", "-A"), r.sh("commit", "-qm", "move")),
+  };
+  for (const [name, make] of Object.entries(touching)) {
+    const r = repo();
+    make(r);
+    bad(await r.check(), new RegExp(`${FOLDER}/review.json is missing`));
+    assert.notEqual((await r.check()).kind, "not-needed", name);
+  }
+  // A rename wholly outside `screens` needs nothing.
+  const outside = repo();
+  outside.sh("mv", "src/code.txt", "src/other.txt");
+  outside.sh("commit", "-qm", "move");
+  assert.deepEqual(await outside.check(), { kind: "not-needed" });
+});
+
+test("captures taken before a rename or a delete under `screens` are out of date (#5123)", async () => {
+  for (const make of [
+    (r: ReturnType<typeof repo>) => (r.sh("mv", "app/vue/card.txt", "src/card.txt"), r.sh("commit", "-qm", "move")),
+    (r: ReturnType<typeof repo>) => (r.sh("mv", "src/code.txt", "app/vue/code.txt"), r.sh("commit", "-qm", "move")),
+    (r: ReturnType<typeof repo>) => (r.sh("rm", "-q", "app/vue/list.txt"), r.sh("commit", "-qm", "delete")),
+  ]) {
+    const r = repo();
+    const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
+    r.commit("captures", r.captures(source));
+    assert.equal((await r.check()).kind, "review");
+    make(r);
+    bad(await r.check(), /out of date/);
+  }
 });
