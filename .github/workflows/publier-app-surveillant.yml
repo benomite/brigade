@@ -1,0 +1,58 @@
+# Surveille publier-app quand elle a fini (#5196). Deux trous que le run ne peut pas boucher lui-même :
+# - GitHub annule le job `mac` quand aucun runner macos-15 ne lui est donné (`runner_name` vide,
+#   aucune étape jouée, annulé après 15 minutes). Un tel run n'est relancé qu'ici : une seule fois, par
+#   `gh run rerun --failed`, qui ne rejoue que les jobs échoués ou annulés et ceux qui en dépendent.
+# - Quand GitHub annule ainsi un job, le job `alerter` du même run est sauté malgré son `always()` :
+#   le run est vu comme annulé. L'alerte du chef se pose donc ici, dans un run à part.
+name: publier-app-surveillant
+
+on:
+  workflow_run:
+    workflows: [publier-app]
+    types: [completed]
+
+permissions:
+  actions: write
+  issues: write
+
+jobs:
+  surveiller:
+    if: github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Relancer un run sans runner, sinon alerter le chef
+        run: |
+          set -euo pipefail
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100")
+          # Un job annulé sans runner assigné : GitHub n'a pas trouvé de machine.
+          sans_runner=$(jq '[.jobs[] | select(.conclusion == "cancelled" and ((.runner_name // "") == ""))] | length' <<< "$jobs")
+          alerte_posee=$(jq '[.jobs[] | select(.name == "alerter" and .conclusion == "success")] | length' <<< "$jobs")
+          # Ne jamais relancer un run plus vieux que le dernier de la branche : sa publication écraserait
+          # la release d'un commit plus récent. Dans ce cas on alerte au lieu de relancer.
+          dernier_sha=$(gh run list --workflow publier-app.yml --branch "$RUN_BRANCH" --limit 1 --json headSha --jq '.[0].headSha // empty')
+          if [ "$sans_runner" -gt 0 ] && [ "$ATTEMPT" -eq 1 ] && [ "$dernier_sha" = "$RUN_SHA" ]; then
+            gh run rerun "$RUN_ID" --failed
+            echo "No runner was assigned to a job: rerun of run $RUN_ID requested." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$alerte_posee" -gt 0 ]; then
+            echo "The alerter job of the run already reported it." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          liste=$(jq -r '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "- `\(.name)`: \(.conclusion)" + (if (.runner_name // "") == "" then " (no runner was assigned)" else "" end)' <<< "$jobs")
+          titre="publier-app: the app was not published, a build failed or got no runner"
+          corps=$(printf 'The run %s (attempt %s) did not publish the app.\n\n%s\n\nNo app reaches a user until a run publishes it.' "$RUN_URL" "$ATTEMPT" "$liste")
+          ouverte=$(gh issue list --state open --search 'publier-app: in:title' --json number,title --jq '[.[] | select(.title | startswith("publier-app: "))][0].number // empty')
+          if [ -n "$ouverte" ]; then
+            gh issue comment "$ouverte" --body "$corps"
+          else
+            gh issue create --title "$titre" --body "$corps"
+          fi
