@@ -83,7 +83,7 @@ function holdsLink(folder: string): boolean {
 }
 
 // Plain files and folders only, looked at without opening a file.
-const onlyPlain = (path: string): boolean => {
+export const onlyPlain = (path: string): boolean => {
   const found = look(path);
   return found === undefined || found.isFile() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
 };
