@@ -82,10 +82,10 @@ function holdsLink(folder: string): boolean {
   });
 }
 
-// Plain files and folders only, looked at without opening a file.
+// Plain files, folders and sockets (git's file watcher's, #5111) only, looked at without opening a file.
 export const onlyPlain = (path: string): boolean => {
   const found = look(path);
-  return found === undefined || found.isFile() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
+  return found === undefined || found.isFile() || found.isSocket() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
 };
 
 // Before git can read the worktrees' entries (#5100): an entry that holds anything else (a link, a pipe) is removed, links

@@ -159,8 +159,9 @@ a finished agent whose outcome it stopped is read again at the next turn. A read
 the release and the hosts are never taken as absent, so no PR merges without the chef.
 
 Before any git command, in the clone or in a worktree, every entry of `.git/worktrees` is checked without opening a file.
-An entry holding anything other than plain files and folders (a link, a pipe), or that is itself a link, is removed
-without following links; its worktree is then repaired as above, so its files are kept. A file or an entry that another
+An entry holding anything other than plain files, folders and sockets (a link, a pipe), or that is itself a link, is removed
+without following links, even while its agent is at work; its worktree is then repaired as above, so its files are kept.
+A socket, which git's file watcher (`core.fsmonitor`) puts there, is kept, and git runs beside it (#5111). A file or an entry that another
 git takes away while they are checked (a lock let go of, a worktree removed) is no link: nothing is removed for it. What an agent sees of the entries
 (`runtime/src/bac-a-sable/worktree-view.ts`) is read only from plain files.
 
