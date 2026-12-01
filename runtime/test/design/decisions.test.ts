@@ -99,6 +99,14 @@ test("sketchesState: a new round cancels the older answer; the latest valid answ
   assert.equal(sketchesState([sketchesRequest(), REFUSAL, answerBody(forged)]).kind, "chosen");
 });
 
+test("the request lists every protected file, not the first five", () => {
+  const one: ReviewRequest = { kind: "review", pr: 7, head: HEAD, images: IMAGES, change: "none" };
+  const risky = Array.from({ length: 9 }, (_, i) => `runtime/src/file-${i}.ts`);
+  const text = requestBody(one, { screens: 0, risky, release: false });
+  for (const file of risky) assert.ok(text.includes(file), `${file} is missing from: ${text}`);
+  assert.doesNotMatch(text, /more\)/);
+});
+
 // #5129: a newer request to the chef replaces a round still waiting, but a choice already made outlives it, closed to later answers.
 test("sketchesState: a parking or a review request replaces a round still waiting, never a direction already chosen", () => {
   const parked = "Parked for the chef by its cook: which wording?";

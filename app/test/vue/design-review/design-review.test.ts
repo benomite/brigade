@@ -34,14 +34,15 @@ const screens = () => [
 const seenOf = (list: object[] = screens()) =>
   ({ kind: "review", request: { kind: "review", pr: 7, head: HEAD, images: IMAGES, change: "none" }, title: "Saved cards", asked: "Show the saved cards.", prUrl: "https://github.com/acme/parade/pull/7", reasons: "Protected files: app/src/colors.ts", screens: list }) as never;
 
-function mount(over: { seen?: unknown; phone?: boolean; send?: (answer: unknown) => Promise<unknown> } = {}) {
-  const log = { sent: [] as unknown[], retries: 0, closes: 0 };
+function mount(over: { repository?: string; seen?: unknown; phone?: boolean; send?: (answer: unknown) => Promise<unknown> } = {}) {
+  const log = { sent: [] as unknown[], retries: 0, closes: 0, opened: 0 };
   const view = designReview(doc, {
-    project: { name: "parade", accent: "#f2994a" },
+    project: { name: "parade", accent: "#f2994a", repository: over.repository ?? "acme/parade" },
     seen: (over.seen ?? seenOf()) as never,
     phone: over.phone === true,
     send: (async (answer: unknown) => (log.sent.push(answer), over.send === undefined ? { sent: true } : over.send(answer))) as never,
     retry: () => void log.retries++,
+    openPr: () => void log.opened++,
     close: () => void log.closes++,
   }) as Fake;
   return { view, log };
@@ -364,5 +365,55 @@ describe("from a GitHub request to the opened view", () => {
     by(list, "Approve screens").click();
     await repos();
     assert.equal(vue.element("revue-du-design").children[0]?.dataset.telephone, "true");
+  });
+});
+
+describe("a failed reading and the pull request link", () => {
+  test("a failed new reading keeps the comment and the review, and shows the error beside them", () => {
+    const { view } = mount();
+    loadAll(view);
+    type(view, "Make the title bigger");
+    (view as unknown as { failed(reason: string): void }).failed("GitHub answered HTTP 502");
+    assert.equal(field(view).value, "Make the title bigger");
+    assert.match(view.textContent, /GitHub answered HTTP 502/);
+    assert.match(view.textContent, /Card form/);
+    assert.equal(view.dessous("figure").length, 4);
+    assert.equal(by(view, "Send back").disabled, false);
+  });
+
+  test("a good reading afterwards clears the error and still keeps the comment", () => {
+    const { view } = mount();
+    type(view, "keep me");
+    const live = view as unknown as { failed(r: string): void; update(s: unknown): void };
+    live.failed("HTTP 502");
+    live.update(seenOf());
+    assert.doesNotMatch(view.textContent, /HTTP 502/);
+    assert.equal(field(view).value, "keep me");
+  });
+
+  test("the PR is a link built from the repository and the number, which opens safely", () => {
+    const { view } = mount();
+    const link = view.dessous("a")[0] as unknown as { href: string; rel: string; target: string; hidden: boolean; textContent: string };
+    assert.equal(link.href, "https://github.com/acme/parade/pull/7");
+    assert.equal(link.rel, "noopener noreferrer");
+    assert.equal(link.target, "_blank");
+    assert.equal(link.hidden, false);
+    assert.equal(link.textContent, "PR #7");
+  });
+
+  test("a click on the PR link does not navigate: the bridge opens it", () => {
+    const { view, log } = mount();
+    let prevented = 0;
+    view.dessous("a")[0]?.declencher("click", { preventDefault: () => void prevented++ });
+    assert.equal(prevented, 1);
+    assert.equal(log.opened, 1);
+  });
+
+  test("the address never comes from the review's own text, and no link without a sound repository", () => {
+    const evil = { ...(seenOf() as object), prUrl: "https://evil.example/x" } as never;
+    const link = (view: Fake) => view.dessous("a")[0] as unknown as { href?: string; hidden: boolean };
+    assert.equal(link(mount({ seen: evil }).view).href, "https://github.com/acme/parade/pull/7");
+    assert.equal(link(mount({ repository: "" }).view).hidden, true);
+    assert.equal(link(mount({ repository: "a/b/../../evil" }).view).hidden, true);
   });
 });

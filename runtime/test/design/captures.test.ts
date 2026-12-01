@@ -12,10 +12,20 @@ import { GitTimeout } from "../../src/worktree-git.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 
 const FOLDER = "docs/captures/7";
-const PNG = Buffer.concat([Buffer.from([0x89]), Buffer.from("PNG\r\n\x1a\n"), Buffer.from("fake image data")]);
+const png = (width: number, height: number, size = 0) => {
+  const header = Buffer.alloc(24);
+  Buffer.from([0x89]).copy(header);
+  header.write("PNG\r\n\x1a\n", 1, "latin1");
+  header.writeUInt32BE(13, 8);
+  header.write("IHDR", 12);
+  header.writeUInt32BE(width, 16);
+  header.writeUInt32BE(height, 20);
+  return Buffer.concat([header, Buffer.alloc(Math.max(0, size - 24), 1)]);
+};
+const PNG = png(300, 200);
 const chef: KitchenSettings = { risk: [], release: "auto", design: "chef", screens: ["app/vue/"] };
 // Each call is given the clone it runs in.
-const git: Git = (cwd, args, input) => gitCli(process.env, cwd)(cwd, args, input);
+const git: Git = (cwd, args, input, bytes) => gitCli(process.env, cwd)(cwd, args, input, bytes);
 
 // A real repository: `main` with a screen file, and a branch `feature` that changes it.
 function repo() {
@@ -108,6 +118,38 @@ test("text renamed .png, a link, an executable, an image over 1 MB and a missing
   r.sh("rm", "-q", "-f", `${FOLDER}/after.png`);
   r.sh("commit", "-qm", "gone");
   bad(await r.check(), /docs\/captures\/7\/after\.png is missing/);
+});
+
+test("the sides are read from the PNG header: 4096 by 4096 is accepted; 4097, a zero side or a header cut short is refused, naming the file", async () => {
+  const r = repo();
+  const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
+  const put = (name: string, bytes: Buffer) => r.commit(name, r.captures(source, { [`${FOLDER}/after.png`]: bytes }));
+  put("limit", png(4096, 4096));
+  assert.equal((await r.check()).kind, "review");
+  put("wide", png(4097, 10));
+  bad(await r.check(), /docs\/captures\/7\/after\.png is a PNG of 4097x10 pixels/);
+  put("tall", png(10, 4097));
+  bad(await r.check(), /4097/);
+  put("flat", png(0, 10));
+  bad(await r.check(), /0x10/);
+  put("cut", PNG.subarray(0, 20));
+  bad(await r.check(), /after\.png is not a PNG image/);
+});
+
+test("review.json over 1 MB is refused before it is read; at 1 MB exactly it is read; text hiding or too long is invalid", async () => {
+  const r = repo();
+  const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
+  const text = r.review(source);
+  r.commit("exact", r.captures(source, { [`${FOLDER}/review.json`]: text + " ".repeat(1_048_576 - text.length) }));
+  assert.equal((await r.check()).kind, "review");
+  r.commit("long", r.captures(source, { [`${FOLDER}/review.json`]: text + " ".repeat(1_048_577 - text.length) }));
+  bad(await r.check(), /review\.json is over 1 MB/);
+  r.commit("zero-width", r.captures(source, { [`${FOLDER}/review.json`]: r.review(source, { screens: [{ name: "Card\u200b", note: "n", before: null, after: "after.png" }] }) }));
+  bad(await r.check(), /review\.json is invalid/, /U\+200B/);
+  r.commit("rtl", r.captures(source, { [`${FOLDER}/review.json`]: r.review(source, { screens: [{ name: "Card", note: "gpj.exe\u202e", before: null, after: "after.png" }] }) }));
+  bad(await r.check(), /U\+202E/);
+  r.commit("wordy", r.captures(source, { [`${FOLDER}/review.json`]: r.review(source, { screens: [{ name: "Card", note: "x".repeat(2001), before: null, after: "after.png" }] }) }));
+  bad(await r.check(), /2001 characters: at most 2000/);
 });
 
 test("a later commit in `screens` makes the captures old; one outside `screens` does not; new captures with a new source are accepted", async () => {
@@ -306,7 +348,7 @@ test("the captures gate and a delivery of sketches run git in the worktree only 
     const wt = join(mkdtempSync(join(tmpdir(), "captures-wt-")), "7-github");
     r.sh("worktree", "add", "-q", "--detach", wt, "HEAD");
     const calls: string[] = [];
-    const recorded: Git = (cwd, args, input) => (calls.push(`${cwd === wt ? "worktree" : cwd === r.dir ? "clone" : cwd}: ${args.join(" ")}`), gitCli(process.env, r.dir)(cwd, args, input));
+    const recorded: Git = (cwd, args, input, bytes) => (calls.push(`${cwd === wt ? "worktree" : cwd === r.dir ? "clone" : cwd}: ${args.join(" ")}`), gitCli(process.env, r.dir)(cwd, args, input, bytes));
     return { wt, calls, git: recorded };
   };
   const r = repo();
@@ -394,7 +436,7 @@ test("captures made old by a commit or a merge after them are `later`; captures 
 });
 
 test("a `merge-base` or a `merge-tree` stopped at its time limit is no answer: the check throws it, never calls the captures old (#5100, #5107)", async () => {
-  const stopped = (command: string): Git => (cwd, args, input) => (args[0] === command ? Promise.reject(new GitTimeout(`git ${command}: stopped after 120 s, its time limit`)) : git(cwd, args, input));
+  const stopped = (command: string): Git => (cwd, args, input, bytes) => (args[0] === command ? Promise.reject(new GitTimeout(`git ${command}: stopped after 120 s, its time limit`)) : git(cwd, args, input, bytes));
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "one\ntwo\nbranch\n" });
   r.commit("captures", r.captures(source));

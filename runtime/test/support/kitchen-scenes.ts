@@ -86,7 +86,7 @@ export function epicKitchen(release: "auto" | "chef", riskPaths: string[], answe
   if (withCaptures) {
     const folder = join(seed, "docs/captures", String(epic));
     mkdirSync(folder, { recursive: true });
-    for (const name of ["before.png", "after.png"]) writeFileSync(join(folder, name), Buffer.from("\x89PNG\r\n\x1a\nimage", "latin1"));
+    for (const name of ["before.png", "after.png"]) writeFileSync(join(folder, name), Buffer.from("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01image", "latin1"));
     writeFileSync(join(folder, "review.json"), JSON.stringify({ source: sh(seed, "rev-parse", "HEAD").trim(), screens: [{ name: "Feature", note: "Changed.", before: "before.png", after: "after.png" }] }));
     sh(seed, "add", "-A");
     sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "captures");
@@ -116,7 +116,7 @@ export function designKitchen(options: { design: "auto" | "chef"; body?: string;
   }
   const folder = options.folder;
   const screens = options.noChange === true ? `[],\\"reason\\":\\"Only a rename.\\"` : `[{\\"name\\":\\"Feature\\",\\"note\\":\\"Changed.\\",\\"before\\":\\"before.png\\",\\"after\\":\\"after.png\\"}]`;
-  const capture = folder === undefined ? "" : `src=$(git rev-parse HEAD); mkdir -p ${folder}; for f in before after; do printf '\\211PNG\\r\\n\\032\\nimage' > ${folder}/$f.png; done
+  const capture = folder === undefined ? "" : `src=$(git rev-parse HEAD); mkdir -p ${folder}; for f in before after; do printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR\\0\\0\\0\\1\\0\\0\\0\\1image' > ${folder}/$f.png; done
 echo "{\\"source\\":\\"$src\\",\\"screens\\":${screens}}" > ${folder}/review.json; git add -A; git -c user.email=c@k -c user.name=cook commit -qm "captures";`;
   const script = join(root, "design-agent.sh");
   writeFileSync(script, `#!/bin/sh

@@ -10,6 +10,8 @@ import { before, describe, test } from "node:test";
 import { answerDesign } from "../../../app/src/design-review/answer-design.ts";
 import { readDesign, type DesignSeen } from "../../../app/src/design-review/read-review.ts";
 import type { CallGitHub } from "../../../app/src/board/client.ts";
+// A PNG signature and IHDR header of a 1x1 image: what the limits read.
+const HEADER = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010000", "hex");
 import { gitCli, openKitchen } from "../../src/kitchen/kitchen.ts";
 import { readRequest, type DesignAnswer } from "../../src/design/review-file.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
@@ -19,7 +21,7 @@ import { fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../suppo
 const COOK = `#!/bin/sh
 input=$(cat)
 n=\${PWD##*/}; n=\${n%%-*}
-png() { printf '\\211PNG\\r\\n\\032\\n%s' "$(date +%s%N)"; }
+png() { printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR\\0\\0\\0\\1\\0\\0\\0\\1%s' "$(date +%s%N)"; }
 commit() { git add -A; git -c user.email=c@k -c user.name=cook commit -qm "$1"; }
 captures() { src=$(git rev-parse HEAD); mkdir -p "$1"; png > "$1/before.png"; png > "$1/after.png"
   echo "{\\"source\\":\\"$src\\",\\"screens\\":[{\\"name\\":\\"Feature\\",\\"note\\":\\"Changed.\\",\\"before\\":\\"before.png\\",\\"after\\":\\"after.png\\"}]}" > "$1/review.json"; commit captures; }
@@ -239,7 +241,7 @@ inSteps("circuit 4: the images change between the reading and the answer: `chang
     // The branch moves on with another image, the pass approves it, and the kitchen asks again.
     sh(c.seed, "fetch", "-q", "origin");
     sh(c.seed, "checkout", "-q", "-B", "moved", "origin/cook/1-github");
-    writeFileSync(join(c.seed, "docs/captures/1/after.png"), Buffer.from("\x89PNG\r\n\x1a\nanother image", "latin1"));
+    writeFileSync(join(c.seed, "docs/captures/1/after.png"), Buffer.concat([HEADER, Buffer.from("another image")]));
     sh(c.seed, "add", "-A");
     sh(c.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "moved");
     sh(c.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
@@ -281,7 +283,7 @@ function epicOf(c: ReturnType<typeof circuit>, taken: boolean, laterChange = fal
   if (taken) {
     writeFileSync(join(seed, "feature.txt"), "epic work");
     mkdirSync(join(seed, `docs/captures/${epic}`), { recursive: true });
-    for (const name of ["before.png", "after.png"]) writeFileSync(join(seed, `docs/captures/${epic}/${name}`), Buffer.from(`\x89PNG\r\n\x1a\n${name}`, "latin1"));
+    for (const name of ["before.png", "after.png"]) writeFileSync(join(seed, `docs/captures/${epic}/${name}`), Buffer.concat([HEADER, Buffer.from(name)]));
     sh(seed, "add", "-A");
     sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "epic work");
     writeFileSync(join(seed, `docs/captures/${epic}/review.json`), JSON.stringify({ source: sh(seed, "rev-parse", "HEAD").trim(), screens: [{ name: "Feature", note: "Changed.", before: "before.png", after: "after.png" }] }));

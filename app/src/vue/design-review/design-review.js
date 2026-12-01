@@ -46,10 +46,10 @@ const screens = (n) => `${n} ${n === 1 ? "screen" : "screens"}`;
 
 /**
  * @param {Fabrique} doc
- * @param {{ project: { name: string; accent: string }; seen: Review | Sketches; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; close: () => void }} input
- * @returns {any} the screen; `update(seen)` shows a newer version of the same request and keeps the comment
+ * @param {{ project: { name: string; accent: string; repository?: string }; seen: Review | Sketches; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; openPr: () => void; close: () => void }} input
+ * @returns {any} the screen; `update(seen)` shows a newer version of the same request and keeps the comment; `failed(reason)` shows a failed new reading beside what is on screen
  */
-export function designReview(doc, { project, seen: first, phone, send, retry, close }) {
+export function designReview(doc, { project, seen: first, phone, send, retry, openPr, close }) {
   let seen = first;
   const sketch = first.kind === "sketches";
   /** @type {"A" | "B" | "C" | null} */
@@ -79,7 +79,10 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   };
   /** @param {string} text @param {() => void} action @param {"recommande" | "secondaire" | "discret"} [sorte] */
   const key = (text, action, sorte = "secondaire") => button(doc, text, action, { sorte, grand: phone });
-  const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
+  // The address is built here from the repository and the PR number, never from text of the review.
+/** @param {number} number */
+const prAddress = (number) => (/^[\w.-]+\/[\w.-]+$/.test(project.repository ?? "") && Number.isSafeInteger(number) && number > 0 ? `https://github.com/${project.repository}/pull/${number}` : "");
+const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
 
   const root = el("section", "revue-du-design");
   root.role = "dialog";
@@ -96,6 +99,17 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   head.append(name, key("Close", () => close(), "discret"));
   const title = el("h1");
   const pr = el("span", "revue-pr");
+  const prLink = el("a", "revue-pr-lien");
+  prLink.target = "_blank";
+  prLink.rel = "noopener noreferrer";
+  prLink.hidden = true;
+  // The click stays in the app: the bridge opens the PR in the browser.
+  prLink.addEventListener("click", (/** @type {any} */ event) => {
+    event.preventDefault();
+    openPr();
+  });
+  pr.append(prLink);
+  const readError = el("div", "revue-lecture");
   const askedHead = el("h2", undefined, "What was asked");
   const asked = el("p", "revue-demande");
   askedHead.hidden = asked.hidden = sketch;
@@ -115,6 +129,9 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   });
   tabs.append(...tabKeys);
   const stage = el("div", "revue-scene");
+  stage.tabIndex = 0;
+  stage.role = "group";
+  stage.ariaLabel = "Image. Plus and minus zoom, 0 fits, the arrows move a zoomed image, Escape fits it.";
   const tools = el("div", "revue-zoom");
   tools.append(key("Zoom in", () => zoomBy(1.5)), key("Zoom out", () => zoomBy(1 / 1.5)), key("Fit", () => ((zoom = { k: 1, x: 0, y: 0 }), draw())));
   const pager = el("div", "revue-pages");
@@ -153,20 +170,22 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   const resultText = el("p");
   result.append(resultTitle, resultText, key(BACK_TO_THE_PROJECT, () => close(), "recommande"));
 
-  root.append(head, title, pr, askedHead, asked, body, foot, result);
+  root.append(head, title, pr, readError, askedHead, asked, body, foot, result);
   if (phone) root.append(asker);
 
   function fill() {
     if (seen.kind === "sketches") {
       title.textContent = seen.question;
       pr.textContent = SKETCHES_ARE;
-      pr.title = seen.issueUrl;
       reasons.hidden = consent.hidden = true;
       return;
     }
     title.textContent = seen.title;
-    pr.textContent = `PR #${seen.request.pr}`;
-    pr.title = seen.prUrl;
+    const address = prAddress(seen.request.pr);
+    prLink.textContent = `PR #${seen.request.pr}`;
+    prLink.hidden = address === "";
+    if (address !== "") prLink.href = address;
+    pr.replaceChildren(prLink);
     asked.textContent = seen.asked;
     reasons.textContent = seen.reasons;
     consent.textContent = `${seen.screens.length === 1 ? "This approves the screen." : `This approves the ${seen.screens.length} screens.`} If one changes before the merge, you will see it again.`;
@@ -274,6 +293,9 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
     body.hidden = foot.hidden = done !== null;
     result.hidden = done === null;
     root.dataset.envoi = String(sending);
+    // A control that took the keyboard and is now hidden or off must not leave it on nothing: the dialog takes it back.
+    const on = root.getRootNode?.()?.activeElement;
+    if (on !== null && on !== undefined && on !== root && root.contains(on) && !usable(on)) root.focus();
   }
 
   /** @param {number} index */
@@ -346,15 +368,19 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
     if (done !== null) result.querySelectorAll("button")[0]?.focus();
   }
 
+  /** @param {any} one */
+  const usable = (one) => {
+    for (let up = one; up !== null && up !== root; up = up.parentElement) if (up.hidden || up.disabled) return false;
+    return true;
+  };
+
   field.addEventListener("input", draw);
   // Keys: Esc leaves, Tab stays inside, the arrows change screen unless the chef is typing.
   root.addEventListener("keydown", (/** @type {any} */ event) => {
     if (event.key === "Escape") return close();
     if (event.key === "Tab") {
-      const all = root.querySelectorAll("button, textarea").filter((/** @type {any} */ one) => {
-        for (let up = one; up !== null && up !== root; up = up.parentElement) if (up.hidden || up.disabled) return false;
-        return true;
-      });
+      // The phone's comment page covers the screen: the keyboard stays on it.
+      const all = [...(phone && asking ? asker : root).querySelectorAll("button, textarea, [tabindex='0']")].filter(usable);
       const [first, final] = [all[0], all[all.length - 1]];
       const out = !all.includes(event.target);
       if (all.length === 0 || (!out && !(event.shiftKey ? event.target === first : event.target === final))) return;
@@ -379,6 +405,19 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
     else if (zoom.k > 1) ((zoom = { ...zoom, x: zoom.x + now.x - was.x, y: zoom.y + now.y - was.y }), draw());
   });
   for (const end of ["pointerup", "pointercancel"]) stage.addEventListener(end, (/** @type {any} */ event) => void pointers.delete(event.pointerId));
+  // The same by keyboard: + and - zoom, 0 fits, the arrows move a zoomed image (at 1 they change screen, as everywhere).
+  stage.addEventListener("keydown", (/** @type {any} */ event) => {
+    /** @type {Record<string, [number, number]>} */
+    const steps = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] };
+    const step = Object.hasOwn(steps, event.key) ? steps[event.key] : undefined;
+    if (event.key === "+" || event.key === "=") zoomBy(1.5);
+    else if (event.key === "-") zoomBy(1 / 1.5);
+    else if (event.key === "0" || (event.key === "Escape" && zoom.k > 1)) ((zoom = { k: 1, x: 0, y: 0 }), draw());
+    else if (step !== undefined && zoom.k > 1) ((zoom = { ...zoom, x: zoom.x + step[0], y: zoom.y + step[1] }), draw());
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
   stage.addEventListener("wheel", (/** @type {any} */ event) => {
     event.preventDefault();
     zoomBy(event.deltaY < 0 ? 1.2 : 1 / 1.2);
@@ -386,11 +425,15 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
 
   root.update = (/** @type {Review | Sketches} */ next) => {
     seen = next;
+    readError.replaceChildren();
     picked = null;
     at = Math.min(at, pages().length - 1);
     fill();
     build();
     draw();
+  };
+  root.failed = (/** @type {string} */ reason) => {
+    readError.replaceChildren(lineError(doc, `The request could not be read again: ${reason}. What you see is the last version.`, "", { classe: "revue-refus", alerte: true }));
   };
   fill();
   build();
