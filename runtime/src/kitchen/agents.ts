@@ -9,6 +9,7 @@ import { ACCEPTED, type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
 import type { Design } from "../design/review-file.ts";
 import { parseActions } from "../final-answer.ts";
+import { isTemporary } from "../github-temporary.ts";
 export type Prompts = { dir: string; design?: () => Design };
 // Next to the runtime in a station's package, at the repository's root in a clone.
 export const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";
@@ -55,7 +56,7 @@ const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 // Labels an agent never sets or removes: the try count, trust and the pass's approval stay the kitchen's.
 const LOCKED = (label: string) => /^try:/.test(label) || label === ACCEPTED || label === LABELS.taken || label === LABELS.inPass || label === LABELS.approved;
 // Applies what an agent asked for, and says which tickets it acted on.
-export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string; resume?: Applied; save?: (applied: Applied) => void }): Promise<Set<number>> {
+export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string; resume?: Applied; save?: (applied: Applied) => void; failed?: Map<number, string> }): Promise<Set<number>> {
   const acted = new Set<number>(context.resume?.acted);
   const { act, issues, log, who, base = "main" } = context;
   // An agent acts only on open, trusted tickets.
@@ -105,6 +106,9 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
       }
     } catch (error) {
       if (error instanceof SplitStopped) { saved(); throw error; } // the kitchen replays the rest of the answer at its next turn (#5136)
+      // A temporary GitHub error: the ticket is told apart, to be retried later (#5135).
+      const n = Object.values(action).find((value) => typeof value === "number");
+      if (isTemporary(error) && typeof n === "number") context.failed?.set(n, (error as Error).message);
       log(`${who}: gesture failed — ${(error as Error).message}`);
     }
     index += 1;

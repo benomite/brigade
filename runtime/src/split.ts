@@ -14,6 +14,12 @@ import { TRUSTED, trustedComments, type Gestures, type Gh } from "./kitchen/gith
 
 export type SplitContext = { act: Gestures; gh?: Gh; repo?: string; base: string; says: string; issues: ReadonlyMap<number, Issue> };
 
+// The latest issues (not pull requests) of a trusted author.
+async function recentIssues(gh: Gh, repo: string): Promise<Array<{ number: number; body: string | null }>> {
+  const recent = JSON.parse(await gh(["api", `repos/${repo}/issues?state=all&sort=created&direction=desc&per_page=100`])) as Array<{ number: number; body: string | null; author_association: string; pull_request?: unknown }>;
+  return recent.filter((one) => one.pull_request === undefined && TRUSTED.has(one.author_association));
+}
+
 // A split that could not be finished: nothing is lost, the kitchen replays it.
 export class SplitStopped extends Error {
   issue: number;
@@ -23,8 +29,7 @@ export class SplitStopped extends Error {
 // The children a stopped split already opened: the latest issues of a trusted author whose body ends on `Split from #<n>.`, in order.
 async function opened(gh: Gh, repo: string, n: number): Promise<number[]> {
   const from = new RegExp(`^Split from #${n}\\.$`, "m");
-  const recent = JSON.parse(await gh(["api", `repos/${repo}/issues?state=all&sort=created&direction=desc&per_page=100`])) as Array<{ number: number; body: string | null; author_association: string; pull_request?: unknown }>;
-  return recent.filter((one) => one.pull_request === undefined && TRUSTED.has(one.author_association) && from.test(one.body ?? "")).map((one) => one.number).sort((a, b) => a - b);
+  return (await recentIssues(gh, repo)).filter((one) => from.test(one.body ?? "")).map((one) => one.number).sort((a, b) => a - b);
 }
 
 // Opens the split's tickets and returns their numbers, in the manager's order.

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
 import { SplitStopped } from "../split.ts";
+import { temporaryErrors } from "../github-temporary.ts";
 import { applyAgentActions, DEFAULT_DIR, parseAgentActions, prompts, type Applied, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
@@ -28,6 +29,7 @@ import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
 import { waitingLog } from "../waiting-log.ts";
 import { readDelivery } from "../delivery-read.ts";
+const readApplied = (file: string): Applied | undefined => { try { return JSON.parse(readFileSync(file, "utf8")) as Applied; } catch { return undefined; } };
 const SPLIT_TRIES = 5; // turns a stopped split is replayed before its ticket is parked (#5136)
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
@@ -238,6 +240,7 @@ export function openKitchen(options: KitchenOptions) {
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log);
   let labelled = false;
   const logWaiting = waitingLog(log);
+  const onTemporary = temporaryErrors({ act, log });
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
   async function turn() {
     await checkServed(git, options.clone);
@@ -260,11 +263,11 @@ export function openKitchen(options: KitchenOptions) {
           else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
           else {
             const file = join(run.dir, "applied.json");
-            let resume: Applied | undefined;
-            try { resume = JSON.parse(readFileSync(file, "utf8")) as Applied; } catch {}
-            const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo, resume, save: (applied) => writeFileSync(file, JSON.stringify(applied)) });
+            const failed = new Map<number, string>();
+            const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo, resume: readApplied(file), failed, save: (applied) => writeFileSync(file, JSON.stringify(applied)) });
+            const later = await onTemporary(failed, acted);
             // A ticket the manager gave no usable gesture would come back to it every turn: it waits for the chef instead.
-            for (const n of (run.given ?? []).filter((one) => !acted.has(one) && issues.has(one))) {
+            for (const n of (run.given ?? []).filter((one) => !acted.has(one) && !later.has(one) && issues.has(one))) {
               await act.labels(n, [LABELS.parkedChef]);
               await act.comment(n, `Parked for the chef: the manager gave no usable gesture for it. Its last words: ${run.result.slice(-800) || "none"}`);
               log(`#${n} parked for the chef — the manager gave no usable gesture`);
@@ -275,14 +278,10 @@ export function openKitchen(options: KitchenOptions) {
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing (#5100)
           if (error instanceof SplitStopped) {
             // A stopped split is finished from what exists at the next turn (#5136), a few times: then its ticket waits for the supervisor and the run is forgotten.
-            const file = join(run.dir, "applied.json");
-            let applied: Applied = { done: 0, acted: [], tries: 0 };
-            try { applied = JSON.parse(readFileSync(file, "utf8")) as Applied; } catch {}
-            applied.tries += 1;
-            writeFileSync(file, JSON.stringify(applied));
+            const file = join(run.dir, "applied.json"), applied = readApplied(file) ?? { done: 0, acted: [], tries: 0 };
+            applied.tries += 1; writeFileSync(file, JSON.stringify(applied));
             if (applied.tries < SPLIT_TRIES) continue;
-            await act.labels(error.issue, [LABELS.parked]).catch(() => {});
-            await act.comment(error.issue, `The kitchen's manager: Parked: its split stopped ${SPLIT_TRIES} times (${error.message.slice(0, 300)}).`).catch(() => {});
+            await act.labels(error.issue, [LABELS.parked]).catch(() => {}); await act.comment(error.issue, `The kitchen's manager: Parked: its split stopped ${SPLIT_TRIES} times (${error.message.slice(0, 300)}).`).catch(() => {});
             log(`#${error.issue} parked — its split stopped ${SPLIT_TRIES} times`);
           }
         }
