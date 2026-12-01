@@ -46,8 +46,8 @@ const screens = (n) => `${n} ${n === 1 ? "screen" : "screens"}`;
 
 /**
  * @param {Fabrique} doc
- * @param {{ project: { name: string; accent: string }; seen: Review | Sketches; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; close: () => void }} input
- * @returns {any} the screen; `update(seen)` shows a newer version of the same request and keeps the comment
+ * @param {{ project: { name: string; accent: string; repository?: string }; seen: Review | Sketches; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; close: () => void }} input
+ * @returns {any} the screen; `update(seen)` shows a newer version of the same request and keeps the comment; `failed(reason)` shows a failed new reading beside what is on screen
  */
 export function designReview(doc, { project, seen: first, phone, send, retry, close }) {
   let seen = first;
@@ -79,7 +79,10 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   };
   /** @param {string} text @param {() => void} action @param {"recommande" | "secondaire" | "discret"} [sorte] */
   const key = (text, action, sorte = "secondaire") => button(doc, text, action, { sorte, grand: phone });
-  const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
+  // The address is built here from the repository and the PR number, never from text of the review.
+/** @param {number} number */
+const prAddress = (number) => (/^[\w.-]+\/[\w.-]+$/.test(project.repository ?? "") && Number.isSafeInteger(number) && number > 0 ? `https://github.com/${project.repository}/pull/${number}` : "");
+const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
 
   const root = el("section", "revue-du-design");
   root.role = "dialog";
@@ -96,6 +99,12 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   head.append(name, key("Close", () => close(), "discret"));
   const title = el("h1");
   const pr = el("span", "revue-pr");
+  const prLink = el("a", "revue-pr-lien");
+  prLink.target = "_blank";
+  prLink.rel = "noopener noreferrer";
+  prLink.hidden = true;
+  pr.append(prLink);
+  const readError = el("div", "revue-lecture");
   const askedHead = el("h2", undefined, "What was asked");
   const asked = el("p", "revue-demande");
   askedHead.hidden = asked.hidden = sketch;
@@ -153,20 +162,22 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
   const resultText = el("p");
   result.append(resultTitle, resultText, key(BACK_TO_THE_PROJECT, () => close(), "recommande"));
 
-  root.append(head, title, pr, askedHead, asked, body, foot, result);
+  root.append(head, title, pr, readError, askedHead, asked, body, foot, result);
   if (phone) root.append(asker);
 
   function fill() {
     if (seen.kind === "sketches") {
       title.textContent = seen.question;
       pr.textContent = SKETCHES_ARE;
-      pr.title = seen.issueUrl;
       reasons.hidden = consent.hidden = true;
       return;
     }
     title.textContent = seen.title;
-    pr.textContent = `PR #${seen.request.pr}`;
-    pr.title = seen.prUrl;
+    const address = prAddress(seen.request.pr);
+    prLink.textContent = `PR #${seen.request.pr}`;
+    prLink.hidden = address === "";
+    if (address !== "") prLink.href = address;
+    pr.replaceChildren(prLink);
     asked.textContent = seen.asked;
     reasons.textContent = seen.reasons;
     consent.textContent = `${seen.screens.length === 1 ? "This approves the screen." : `This approves the ${seen.screens.length} screens.`} If one changes before the merge, you will see it again.`;
@@ -386,11 +397,15 @@ export function designReview(doc, { project, seen: first, phone, send, retry, cl
 
   root.update = (/** @type {Review | Sketches} */ next) => {
     seen = next;
+    readError.replaceChildren();
     picked = null;
     at = Math.min(at, pages().length - 1);
     fill();
     build();
     draw();
+  };
+  root.failed = (/** @type {string} */ reason) => {
+    readError.replaceChildren(lineError(doc, `The request could not be read again: ${reason}. What you see is the last version.`, "", { classe: "revue-refus", alerte: true }));
   };
   fill();
   build();
