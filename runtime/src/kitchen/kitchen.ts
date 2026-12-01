@@ -7,6 +7,7 @@ import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, t
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
 import { SplitStopped } from "../split.ts";
 import { temporaryErrors } from "../github-temporary.ts";
+import { keptAnswers, unlessTemporary } from "../kept-answers.ts";
 import { applyAgentActions, DEFAULT_DIR, parseAgentActions, prompts, type Applied, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
@@ -29,8 +30,7 @@ import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
 import { waitingLog } from "../waiting-log.ts";
 import { readDelivery } from "../delivery-read.ts";
-const readApplied = (file: string): Applied | undefined => { try { return JSON.parse(readFileSync(file, "utf8")) as Applied; } catch { return undefined; } };
-const SPLIT_TRIES = 5; // turns a stopped split is replayed before its ticket is parked (#5136)
+const SPLIT_TRIES = 5, readApplied = (file: string): Applied | undefined => { try { return JSON.parse(readFileSync(file, "utf8")) as Applied; } catch { return undefined; } }; // SPLIT_TRIES: turns a stopped split is replayed before its ticket is parked (#5136)
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
@@ -58,7 +58,7 @@ const REVIEW_RETRY_MS = 5 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
-  const act = gestures(gh, repo);
+  const answers = keptAnswers({ act: gestures(gh, repo), gh, repo, log }), act = answers.act;
   const runs = join(options.state, "runs");
   const lastSupervisorFile = join(options.state, "supervisor.last");
   const now = options.now ?? Date.now;
@@ -78,14 +78,15 @@ export function openKitchen(options: KitchenOptions) {
   async function sendBack(issue: Issue, reason: string, counts: boolean, details = "") {
     const tries = triesOf(issue.labels) + (counts ? 1 : 0);
     const old = issue.labels.filter((label) => /^try:\d+$/.test(label));
+    // The reason first, then the labels and the try: a cook never starts on a refused ticket without it (#5154).
     if (counts && tries >= TRIES_MAX) {
-      await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
       await act.comment(issue.number, `Parked for the supervisor: refused ${tries} times. Last reason: ${reason}${details}`);
+      await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
       return log(`#${issue.number} parked for the supervisor after ${tries} tries — ${reason}`);
     }
     const waiting = issue.labels.includes(LABELS.approved) ? [LABELS.parkedChef, LABELS.approved] : [];
-    await act.labels(issue.number, counts ? [`try:${tries}`] : [], [LABELS.inPass, LABELS.taken, ...waiting, ...(counts ? old : [])]);
     await act.comment(issue.number, `Sent back to a cook${counts ? ` (try ${tries}/${TRIES_MAX})` : ""}: ${reason}${details}`);
+    await act.labels(issue.number, counts ? [`try:${tries}`] : [], [LABELS.inPass, LABELS.taken, ...waiting, ...(counts ? old : [])]);
     log(`#${issue.number} sent back — ${reason}`);
   }
 
@@ -139,10 +140,10 @@ export function openKitchen(options: KitchenOptions) {
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
     const done = parseDone(run.result);
     if (ahead === "0" && done !== null) {
-      const proof = mask(done).trim();
+      const proof = mask(done).trim(), ticket = await ticketText(gh, repo, issue.number); // read first: once in pass, nothing that can fail is left before its pass (#5154)
       await act.comment(issue.number, `Already done, according to its cook:\n\n${proof}`);
       await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);
-      startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket: await ticketText(gh, repo, issue.number), description: proof })));
+      startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket, description: proof })));
       return log(`#${issue.number} already done, its proof is in review`);
     }
     // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6).
@@ -173,16 +174,16 @@ export function openKitchen(options: KitchenOptions) {
     // The head the pass judged is the one merged, or the one the chef is asked about; only a failed merge goes back to a cook.
     const judged = (await git(run.worktree as string, ["rev-parse", "HEAD"])).trim();
     if ((await gate(issue, run.worktree as string)) === null) return;
-    await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch((error: Error) => toCook(`the merge failed: ${error.message}`, false)) }, issue, pr.number, judged);
+    await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch(unlessTemporary((error) => toCook(`the merge failed: ${error.message}`, false))) }, issue, pr.number, judged);
   }
 
   // The chef's approval (chef-approval.ts): risk zones are judged at the epic's PR, never at its children's.
   const chef = (issue: Issue): ChefKitchen => ({ act, git, clone: options.clone, base: baseFor(issue), branch: issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), zones: baseFor(issue) !== base ? [] : (settings()?.risk ?? []), chefRelease: settings()?.release === "chef", design: baseFor(issue) === base && settings()?.design === "chef" ? settings() : null, comments: commentsOf, merge, log });
   async function merge(issue: Issue, pr: number, head: string) {
     await act.merge(pr, head);
-    await act.labels(issue.number, [], [LABELS.inPass, LABELS.approved]).catch(() => "");
+    await closeMergedChild(act, issue).catch(unlessTemporary((error) => log(`#${issue.number} not closed — ${error.message}`)));
+    await act.labels(issue.number, [], [LABELS.inPass, LABELS.approved]).catch(unlessTemporary(() => ""));
     await git(options.clone, ["worktree", "remove", "--force", worktreeOf(issue.number)]).catch(() => "");
-    await closeMergedChild(act, issue).catch((error: Error) => log(`#${issue.number} not closed — ${error.message}`));
     log(`#${issue.number} merged (PR #${pr})`);
   }
 
@@ -259,8 +260,7 @@ export function openKitchen(options: KitchenOptions) {
       for (const run of listed.finished) {
         const issue = run.issue === null ? undefined : issues.get(run.issue);
         try {
-          if (run.kind === "cook") await onCookEnd(run, issue);
-          else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
+          if (run.kind === "cook" || run.kind === "pass") { if (!(await answers.apply(run, issue, () => (run.kind === "cook" ? onCookEnd(run, issue) : onPassEnd(run, issue, prs.get(run.issue as number) ?? answers.merged(run)))))) continue; } // kept on a temporary GitHub error (#5154)
           else {
             const file = join(run.dir, "applied.json");
             const failed = new Map<number, string>();
@@ -301,18 +301,18 @@ export function openKitchen(options: KitchenOptions) {
     await openFinishedEpics(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, log });
     await backToThePass(state, act, log);
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
-    const running = Object.values(listRuns(runs)).flat();
+    const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held);
     const waiting = settings() === null;
     const actions = decide(state.issues, state.prs, {
       places: options.places(),
       passPlaces: options.passPlaces ?? 2,
       running: {
-        cooks: running.filter((run) => run.kind === "cook").map((run) => run.issue as number),
-        passes: running.filter((run) => run.kind === "pass").map((run) => run.issue as number),
+        cooks: running.filter((run) => run.kind === "cook" && !held.includes(run)).map((run) => run.issue as number),
+        passes: running.filter((run) => run.kind === "pass" && !held.includes(run)).map((run) => run.issue as number),
         manager: running.some((run) => run.kind === "manager"),
         supervisor: running.some((run) => run.kind === "supervisor"),
-        publishing,
-        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])),
+        publishing: [...publishing, ...held.map((run) => run.issue as number)],
+        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(held.map((run) => run.issue as number)),
       },
       now: now(),
       lastSupervisor: lastSupervisor(),

@@ -1,0 +1,167 @@
+// A cook's or the pass's answer survives a temporary GitHub error (#5154): each GitHub call the kitchen makes while it applies
+// an answer (onCookEnd, onPassEnd, sendBack) is stopped in turn, then let through, with and without a restart between the two.
+// The end is the one of a kitchen GitHub never stopped: no comment, try, pull request or merge twice, no reason missing.
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { gitCli, openKitchen } from "../../src/kitchen/kitchen.ts";
+import { TEMPORARY_LIMIT } from "../../src/github-temporary.ts";
+import type { Gh } from "../../src/kitchen/github.ts";
+import type { Kind } from "../../src/kitchen/runs.ts";
+import { fakeGh, origin, sh, until } from "../support/fake-kitchen.ts";
+
+// `back`: the answer sends the ticket back to a cook.
+type Setup = { labels: string[]; kind: Kind; result: string; pr?: boolean; work?: boolean; epic?: boolean; back?: boolean };
+// Each answer, and the GitHub calls its application makes when GitHub answers them all.
+const ANSWERS: Array<[string, Setup, string[]]> = [
+  ["a cook that delivered nothing is sent back", { labels: ["fire", "taken"], kind: "cook", back: true, result: "I found nothing to change in this ticket, sorry." }, ["issue comment 1", "issue edit 1"]],
+  ["a cook that parks its ticket for the chef", { labels: ["fire", "taken"], kind: "cook", result: "A question.\nPARK: which colour should the button be?" }, ["issue edit 1", "issue comment 1"]],
+  ["a cook whose ticket depends on another", { labels: ["fire", "taken"], kind: "cook", result: "It needs the other one first.\nDEPENDS: #2" }, ["api repos/o/r/issues/1", "issue edit 1", "issue edit 1"]],
+  ["a cook that proves its ticket already done", { labels: ["fire", "taken"], kind: "cook", result: "DONE: the feature is already there, see README" }, ["api repos/o/r/issues/1", "api repos/o/r/issues/1/comments?per_page=100", "issue comment 1", "issue edit 1"]],
+  ["a cook's delivery", { labels: ["fire", "taken"], kind: "cook", work: true, result: "Done: the work is committed, and this report is long enough to be one" }, ["pr create", "issue edit 1"]],
+  ["the pass's refusal", { labels: ["fire", "in-pass"], kind: "pass", pr: true, back: true, result: "VERDICT: refuse — the tests of the second criterion are missing" }, ["issue comment 1", "issue edit 1"]],
+  ["the pass's third refusal parks the ticket", { labels: ["fire", "in-pass", "try:2"], kind: "pass", pr: true, back: true, result: "VERDICT: refuse — the tests of the second criterion are missing" }, ["issue comment 1", "issue edit 1"]],
+  ["the pass's approval", { labels: ["fire", "in-pass"], kind: "pass", pr: true, work: true, result: "fine\nVERDICT: merge" }, ["pr merge 100", "issue edit 1"]],
+  ["the pass's approval of an epic's child", { labels: ["fire", "in-pass"], kind: "pass", pr: true, work: true, epic: true, result: "fine\nVERDICT: merge" }, ["pr merge 100", "issue close 1", "api repos/o/r/issues/1", "issue comment 1", "issue edit 1"]],
+  ["the pass's acceptance of a proof", { labels: ["fire", "in-pass"], kind: "pass", result: "the proof holds\nVERDICT: merge" }, ["issue close 1", "api repos/o/r/issues/1", "issue comment 1", "issue edit 1"]],
+];
+
+const ERROR = "gh: HTTP 502: Bad Gateway";
+const callOf = (args: string[]) => (args[0] === "api" ? `api ${args.find((one) => one.startsWith("repos/"))}` : args.slice(0, 3).filter((one) => !one.startsWith("-")).join(" "));
+
+// A finished run as its relay leaves it, on ticket #1 (#2 is the ticket it may depend on, #3 the epic of a child).
+function answer(setup: Setup) {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  fake.add("Add a feature", [...setup.labels], setup.epic ? "Epic: #3" : "");
+  fake.add("The other one", []);
+  if (setup.epic) {
+    fake.add("The epic", ["epic"]);
+    fake.options.epicBranches = [3];
+    sh(clone, "push", "-q", "origin", "origin/main:refs/heads/epic/3");
+    sh(clone, "fetch", "-q", "origin");
+  }
+  const base = setup.epic ? "epic/3" : "main";
+  const worktree = join(root, "wt", "1-github");
+  if (setup.kind === "cook" || setup.work) sh(clone, "worktree", "add", "-q", "-B", "cook/1-github", worktree, `origin/${base}`);
+  if (setup.work) {
+    writeFileSync(join(worktree, "feature.txt"), "work");
+    sh(worktree, "add", "feature.txt");
+    sh(worktree, "-c", "user.email=c@k", "-c", "user.name=cook", "commit", "-qm", "#1 — work");
+    if (setup.kind === "pass") sh(worktree, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  }
+  if (setup.pr) fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base });
+  const dir = join(root, "state", "runs", `${setup.kind}-1`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "meta.json"), JSON.stringify({ kind: setup.kind, issue: 1, pr: setup.pr ? 100 : null, started: 1, worktree: setup.kind === "cook" || setup.work ? worktree : null }));
+  writeFileSync(join(dir, "stream.jsonl"), `${JSON.stringify({ type: "result", result: setup.result })}\n`);
+  writeFileSync(join(dir, "end.json"), JSON.stringify({ code: 0, signal: null, erreur: null, masques: 0 }));
+  // `stop`: the call of the application (counted from 1) GitHub answers with a temporary error in the first turn, with its
+  // retry in place; `landed`: GitHub does it before answering so. `refuse`: the calls it refuses every time. `calls`: the
+  // application's calls in the first turn, between its two readings of the state.
+  const calls: string[] = [], lines: string[] = [];
+  const control = { stop: 0, landed: false, places: 0, launches: 0, merges: 0, refuse: (_args: string[], _input?: string) => false };
+  let reads = 0, refused = "";
+  const answered = async (args: string[], input?: string) => {
+    const out = await fake.gh(args, input);
+    if (args[0] === "pr" && args[1] === "merge") control.merges += 1;
+    return out;
+  };
+  const gh: Gh = async (args, input) => {
+    const key = JSON.stringify([args, input]);
+    if (args[1] === "graphql") reads += 1;
+    else if (reads === 1 && args[0] !== "label" && key === refused) throw new Error(ERROR);
+    else if (reads === 1 && args[0] !== "label" && calls.push(callOf(args)) === control.stop) {
+      calls.push("refused");
+      refused = key;
+      if (control.landed) await answered(args, input);
+      throw new Error(ERROR);
+    }
+    if (control.refuse(args, input)) throw new Error(ERROR);
+    return answered(args, input);
+  };
+  const open = () => openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(process.env, clone),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => (control.launches += 1, { command: agent, args: [], input, cwd, env: process.env, secrets: {} }),
+    places: () => control.places, passPlaces: 0, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
+  });
+  const runs = () => readdirSync(join(root, "state", "runs")).filter((name) => name === `${setup.kind}-1`);
+  const kept = () => (existsSync(join(root, "state", "kept")) ? readdirSync(join(root, "state", "kept")) : []);
+  // What GitHub holds once the answer is applied; a closed ticket's labels no longer matter.
+  const end = () => ({
+    issues: [...fake.issues.values()].map((one) => ({ number: one.number, closed: one.closed, labels: one.closed ? [] : [...one.labels].sort(), body: one.body, comments: one.comments.filter((body) => !body.startsWith("The kitchen could not close this ticket")) })),
+    prs: fake.prs.map((pr) => ({ number: pr.number, merged: pr.merged })),
+    launches: control.launches,
+    merges: control.merges,
+  });
+  return { fake, calls, lines, control, open, runs, kept, end, ticket: () => fake.issues.get(1) as NonNullable<ReturnType<typeof fake.issues.get>> };
+}
+
+const finished = (a: ReturnType<typeof answer>) => a.runs().length === 0 && a.kept().length === 0;
+type End = ReturnType<ReturnType<typeof answer>["end"]>;
+const baselines = new Map<string, Promise<End>>();
+const baseline = (name: string, setup: Setup): Promise<End> => {
+  if (!baselines.has(name)) baselines.set(name, (async () => {
+    const a = answer(setup);
+    const kitchen = a.open();
+    await until(() => finished(a), kitchen.turn, 10);
+    return a.end();
+  })());
+  return baselines.get(name) as Promise<End>;
+};
+
+for (const [name, setup, calls] of ANSWERS) {
+  test(`${name}: its application makes these GitHub calls (#5154, 4)`, async () => {
+    const a = answer(setup);
+    await a.open().turn();
+    assert.deepEqual(a.calls, calls, a.lines.join("\n"));
+    assert.ok(finished(a) || setup.work === true, a.lines.join("\n"));
+  });
+  for (const [i, call] of calls.entries()) {
+    // A comment or a merge GitHub may do and still answer with an error.
+    for (const [restart, landed] of [[false, false], [true, false], ...(/^(issue comment|pr merge)/.test(call) ? [[false, true], [true, true]] : [])]) {
+      test(`${name}: GitHub ${landed ? "does" : "refuses"} call ${i + 1} of ${calls.length} (${call})${landed ? " but answers with an error" : ""}, then lets it through${restart ? " after a restart" : ""}: applied once, nothing twice (#5154, 1, 2, 4)`, async () => {
+        const a = answer(setup);
+        a.control.stop = i + 1;
+        a.control.landed = landed === true;
+        let kitchen = a.open();
+        await kitchen.turn();
+        assert.deepEqual(a.calls.slice(0, i + 2), [...calls.slice(0, i + 1), "refused"], a.lines.join("\n"));
+        const ticket = a.ticket();
+        // The reason of a send-back comes first: no try and no label moves without it.
+        if (setup.back && !ticket.comments.some((body) => /^(Sent back to a cook|Parked for the supervisor: refused)/.test(body))) assert.deepEqual(ticket.labels, setup.labels, a.lines.join("\n"));
+        assert.ok(!ticket.labels.includes("parked:chef") || /PARK:/.test(setup.result), a.lines.join("\n"));
+        if (restart) kitchen = a.open();
+        await until(() => finished(a), kitchen.turn, 10);
+        assert.deepEqual(a.end(), await baseline(name, setup), a.lines.join("\n"));
+      });
+    }
+  }
+}
+
+test("an error that lasts parks the ticket for the supervisor with no try, keeps the answer, frees its place; unparked, the answer is applied once (#5154, 3)", async () => {
+  const a = answer(ANSWERS[0]?.[1] as Setup);
+  a.control.refuse = (args, input) => args[1] === "comment" && input?.startsWith("Sent back") === true;
+  a.control.places = 1;
+  const other = a.fake.issues.get(2) as NonNullable<ReturnType<typeof a.fake.issues.get>>;
+  other.labels.push("fire");
+  const kitchen = a.open();
+  // Kept, the answer holds its cook's place: the other ticket waits.
+  for (let i = 1; i < TEMPORARY_LIMIT; i++) await kitchen.turn();
+  const ticket = a.ticket();
+  assert.deepEqual([ticket.labels, other.labels, a.runs()], [["fire", "taken"], ["fire"], ["cook-1"]], a.lines.join("\n"));
+  await kitchen.turn();
+  assert.deepEqual(ticket.labels.filter((label) => label.startsWith("parked") || label.startsWith("try:")), ["parked"], a.lines.join("\n"));
+  assert.match(ticket.comments.at(-1) ?? "", new RegExp(`^Parked for the supervisor: GitHub answered with a temporary error ${TEMPORARY_LIMIT} times in a row while the kitchen applied its cook's answer\\. The answer is kept: .*HTTP 502`));
+  // Parked, it holds no place: the other ticket goes on, its own ticket is neither requeued nor taken.
+  assert.deepEqual([a.runs(), other.labels, ticket.labels.includes("taken")], [["cook-1"], ["fire", "taken"], true], a.lines.join("\n"));
+  for (let i = 0; i < 2; i++) await kitchen.turn();
+  assert.deepEqual([a.runs(), ticket.comments.filter((body) => body.startsWith("Parked for the supervisor")).length], [["cook-1"], 1]);
+  // The supervisor unparks it once GitHub answers again: the cook's answer is applied, as try 1.
+  a.control.refuse = () => false;
+  ticket.labels = ticket.labels.filter((label) => label !== "parked");
+  await until(() => a.runs().length === 0, kitchen.turn, 10);
+  assert.deepEqual(ticket.labels.filter((label) => label.startsWith("parked") || label.startsWith("try:") || label === "taken"), ["try:1"], a.lines.join("\n"));
+  assert.equal(ticket.comments.filter((body) => body.startsWith("Sent back to a cook (try 1/3): the cook delivered nothing")).length, 1, ticket.comments.join("\n---\n"));
+});

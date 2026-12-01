@@ -380,6 +380,15 @@ this repository's `.brigade/kitchen.json`.
   close, comment) with a temporary error (`runtime/src/github-temporary.ts`), the gesture did not happen and the ticket
   goes back to its agent at a later turn; no `try:` is counted. After 3 such errors in a row on one ticket it is `parked`
   (for the supervisor) with a comment that names the GitHub error.
+- **A cook's or the pass's answer survives a temporary GitHub error (#5154).** While the kitchen applies a finished cook's or
+  pass's answer (a send-back, a park, a dependency, a proof, a delivery, a merge, a closing), each gesture that lands is
+  written in the run's `gestures.json`. A temporary error keeps the run: at the next turn, restarted or not, the answer is
+  applied again and every gesture already written is skipped, so no comment, try, pull request or merge is made twice; a
+  comment, closing or merge GitHub did before answering with the error is found on GitHub, not done again. A ticket sent
+  back gets its reason posted **before** its labels and its try change. After 3 such turns in a row, the ticket is
+  `parked` for the supervisor (never `parked:chef`, no `try:` counted), with a comment that names the error; the answer
+  stays kept, holds its ticket but no cook's place, and is applied again once the ticket is unparked. The rules live in
+  `runtime/src/kept-answers.ts`.
 - **A closing is checked.** Every ticket the kitchen closes (supervisor, an accepted `DONE:` proof, an epic, a child
   merged into its epic) is closed first, then its state is read back from GitHub; only a ticket read `closed` gets its
   comment (`Closed: <reason>`). A closing refused, failed, or answered while the ticket stays open posts once
