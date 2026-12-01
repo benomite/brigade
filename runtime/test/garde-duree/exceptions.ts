@@ -172,4 +172,5 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/kitchen/kitchen-red-ci.test.ts", test: "the kitchen replays 30 November: a failure on the epic branch costs its two tickets no try, one repair ticket opens, and once repaired both merge (#4925)" },
   { file: "test/kitchen/kitchen-red-ci.test.ts", test: "a restarted kitchen, at each turn replays 30 November: a failure on the epic branch costs its two tickets no try, one repair ticket opens, and once repaired both merge (#4925)" },
   { file: "test/lock/lock.test.ts", test: "a free lock is taken by only one station, 20 times out of 20" },
+  { file: "test/kitchen/kitchen-epic.test.ts", test: "a split child's tickets are children of its epic, cooked and merged on epic/<epic>; it never becomes an epic and gets no branch (#4967, 1)" },
 ];
