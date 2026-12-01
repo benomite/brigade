@@ -96,7 +96,8 @@ test("tries are read from the try:N labels", () => {
 });
 
 test("with nothing to calibrate and a short rail, the manager is called on the top unsplit epic, never a split one (#4700)", () => {
-  const unsplit = decide([issue(8, ["epic", "prio:2"]), issue(9, ["epic", "prio:1"]), issue(7, ["epic"], { split: true })], [], context());
+  // The split #7 is prio:0: it holds its own group's place (#5167), not that of #8 and #9.
+  const unsplit = decide([issue(8, ["epic", "prio:2"]), issue(9, ["epic", "prio:1"]), issue(7, ["epic", "prio:0"], { split: true })], [], context());
   assert.deepEqual(unsplit, [{ kind: "manager", issues: [9] }]);
   assert.deepEqual(decide([issue(7, ["epic"], { split: true })], [], context()), []);
   assert.deepEqual(decide([issue(9, ["epic", "parked:chef"])], [], context()), []);
@@ -166,14 +167,43 @@ test("children already being cooked or at the pass finish, whatever the place of
   assert.deepEqual(actions, [{ kind: "review", issue: 21, pr: 1021 }, { kind: "take", issue: 12 }, { kind: "take", issue: 23 }]);
 });
 
-test("an epic whose open children all wait (parked, human, or on a ticket outside the epic) leaves its place to the next one (#5020, 2)", () => {
+// The kitchen's waiting log for a state, line by line.
+const waitsOf = (issues: Issue[], prs: PullRequest[] = []) => {
+  const lines: string[] = [];
+  waitingLog((line) => lines.push(line))(issues, prs);
+  return lines;
+};
+
+test("an epic keeps its place until it is closed or parked, even when its open children all wait or none is open (#5167, 2)", () => {
   const next = [issue(30, ["epic", "prio:2"], { split: true }), child(31, 30)];
   const waiting = [issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire", "parked:chef"]), child(12, 10, ["fire", "human"]), child(13, 10, ["fire"], { dependsOn: [99] }), child(14, 10, ["fire"], { dependsOn: [11] }), issue(99, ["human"])];
-  assert.deepEqual(takes(decide([...waiting, ...next], [], context({ places: 4 }))), [31]);
-  // One child that can move, and the epic keeps its place.
-  assert.deepEqual(takes(decide([...waiting, child(15, 10), ...next], [], context({ places: 4 }))), [15]);
-  // With no open child, an epic waits for nothing of its own: the next one cooks.
-  assert.deepEqual(takes(decide([issue(10, ["epic", "prio:1", "in-pass"], { split: true }), ...next], [pr(10, { checks: "pending" })], context({ places: 4 }))), [31]);
+  assert.deepEqual(takes(decide([...waiting, ...next], [], context({ places: 4 }))), []);
+  assert.deepEqual(waitsOf([...waiting, ...next]), ["#13 is ready but waits for #99", "#14 is ready but waits for #11", "#31 is ready but waits for epic #10"]);
+  // Its final pull request open and no child left, it keeps it too; a child that fixes that pull request starts.
+  const final = [issue(10, ["epic", "prio:1", "in-pass"], { split: true, children: [11] }), ...next];
+  assert.deepEqual(takes(decide(final, [pr(10, { checks: "pending" })], context({ places: 4 }))), []);
+  assert.deepEqual(takes(decide([...final, child(15, 10)], [pr(10, { conflicting: true })], context({ places: 4 }))), [15]);
+  // Its final pull request open, it comes before an older epic whose work is under way, which finishes its started work.
+  const older = [issue(5, ["epic", "prio:1"], { split: true }), child(6, 5, ["fire", "taken"]), child(7, 5)];
+  const fixing = [issue(10, ["epic", "prio:1", "in-pass"], { split: true }), child(15, 10)];
+  assert.deepEqual(takes(decide([...older, ...fixing], [pr(10, { conflicting: true })], context({ places: 4, running: { cooks: [6], passes: [], manager: false, supervisor: true } }))), [15]);
+  // Parked, it leaves the place.
+  assert.deepEqual(takes(decide([issue(10, ["epic", "prio:1", "parked"], { split: true }), child(15, 10), ...next], [], context({ places: 4 }))), [31]);
+});
+
+test("two epics never wait for each other: a ticket of another epic that a child of the holder waits for starts (#5167, 2)", () => {
+  // 10 holds the place; its child 11 waits for 21, a child of 20; 21 waits for 22. Both start; 23 waits for 10.
+  const issues = [
+    issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire"], { dependsOn: [21] }), child(12, 10, ["fire", "taken"]),
+    issue(20, ["epic", "prio:2"], { split: true }), child(21, 20, ["fire"], { dependsOn: [22] }), child(22, 20), child(23, 20),
+  ];
+  const running = { cooks: [12], passes: [], manager: false, supervisor: true };
+  assert.deepEqual(takes(decide(issues, [], context({ places: 4, running }))), [22]);
+  assert.deepEqual(waitsOf(issues), ["#11 is ready but waits for #21", "#21 is ready but waits for #22", "#23 is ready but waits for epic #10"]);
+  // A child that waits for a whole epic: every child of that epic starts.
+  const onEpic = issues.map((one) => (one.number === 11 ? child(11, 10, ["fire"], { dependsOn: [20] }) : one.number === 21 ? child(21, 20) : one));
+  assert.deepEqual(takes(decide(onEpic, [], context({ places: 4, running }))), [21, 22, 23]);
+  assert.deepEqual(waitsOf(onEpic), ["#11 is ready but waits for #20"]);
 });
 
 // 1 December 2026: #5078 merged, the final pull requests of epics #4995 (prio:0) and #4902 (prio:1), approved and waiting
@@ -213,7 +243,54 @@ test("the manager splits a new epic only when its group's place is free (#5020, 
   const running = { cooks: [11], passes: [], manager: false, supervisor: true };
   assert.deepEqual(decide([...holder, issue(5, ["epic", "prio:1"])], [], context({ places: 1, running })), []);
   assert.deepEqual(decide([...holder, issue(5, ["epic", "prio:1"]), issue(6, ["epic", "prio:0"])], [], context({ places: 1, running })), [{ kind: "manager", issues: [6] }]);
-  assert.deepEqual(decide([issue(10, ["epic", "prio:2"], { split: true }), child(11, 10, ["fire", "parked"]), issue(5, ["epic", "prio:1"])], [], context({ places: 1 })), [{ kind: "manager", issues: [5] }]);
+  // An epic whose only child is parked still holds its place (#5167); parked itself, it frees it.
+  assert.deepEqual(decide([issue(10, ["epic", "prio:2"], { split: true }), child(11, 10, ["fire", "parked"]), issue(5, ["epic", "prio:1"])], [], context({ places: 1 })), []);
+  assert.deepEqual(decide([issue(10, ["epic", "prio:2", "parked"], { split: true }), child(11, 10), issue(5, ["epic", "prio:1"])], [], context({ places: 1 })), [{ kind: "manager", issues: [5] }]);
+});
+
+// 1 December 2026 at 16:14 UTC: three prio:1 epics open at once, each split from a lone ticket. The final pull request of
+// #5106 (#5159) conflicts with main and #5163 fixes it; #5108 merges main (#5161), #5130 cooks #5154 and merges main (#5158).
+// #3527 is parked.
+const firstDecember = (extra: Issue[] = []) => [
+  issue(3527, ["epic", "prio:1", "parked"], { split: true }),
+  issue(5106, ["epic", "prio:1", "in-pass", "try:1"], { split: true, children: [5123, 5124] }), child(5163, 5106, ["fire", "prio:1"]),
+  issue(5108, ["epic", "prio:1"], { split: true, children: [5125, 5126, 5127] }), child(5161, 5108, ["fire", "prio:1"]),
+  issue(5130, ["epic", "prio:1"], { split: true, children: [5135, 5136] }), child(5154, 5130, ["fire", "prio:1", "taken"]), child(5158, 5130, ["fire", "prio:1"]),
+  ...extra,
+];
+const finalPr = pr(5106, { number: 5159, conflicting: true }), childPr = pr(5154, { checks: "pending" });
+const firstDecemberPrs = [finalPr, childPr];
+
+test("the state of 1 December 2026: #5106, whose final pull request is open, keeps the place, the ticket that fixes it starts, and the others finish one at a time (#5167, 2, 3, 4)", () => {
+  const running = { cooks: [5154], passes: [], manager: false, supervisor: true };
+  const actions = decide(firstDecember(), firstDecemberPrs, context({ places: 4, running }));
+  assert.deepEqual(takes(actions), [5163]);
+  assert.deepEqual(actions.filter((a) => a.kind !== "take"), [], "#5154 keeps its cook, no epic is closed, split again or asked of the manager");
+  assert.deepEqual(waitsOf(firstDecember(), firstDecemberPrs), ["#5161 is ready but waits for epic #5106", "#5158 is ready but waits for epic #5106"]);
+  // Before #5163 opened (15:39 to 16:02), #5106 had no open child: it kept the place all the same, and #5161 waited.
+  const before = firstDecember().filter((one) => one.number !== 5163);
+  assert.deepEqual(takes(decide(before, [pr(5106, { number: 5159, checks: "pending" }), childPr], context({ places: 4, running }))), []);
+  // #5106 merged and closed: the place goes to the older #5108, and #5130's cook finishes #5154; then #5130 has it.
+  const after = before.filter((one) => one.number !== 5106);
+  assert.deepEqual(takes(decide(after, [childPr], context({ places: 4, running }))), [5161]);
+  assert.deepEqual(takes(decide(after.filter((one) => one.epic !== 5108 && one.number !== 5108), [childPr], context({ places: 4, running }))), [5158]);
+  // The same state read again, or listed in another order, gives the same places.
+  assert.deepEqual(decide([...firstDecember()].reverse(), firstDecemberPrs, context({ places: 4, running })), actions);
+});
+
+test("a ticket that waits to be split is not asked of the manager while its group's place is taken, then first once it is free (#5167, 1)", () => {
+  // #5108, a lone ticket the manager wanted to split while #5106 was open, waits labelled `epic`, not split.
+  const waiting = issue(5108, ["epic", "prio:1"]);
+  const fresh = issue(5200, ["prio:1"]);
+  const turn = context({ places: 2, running: { cooks: [5154], passes: [], manager: false, supervisor: true } });
+  const manager = (actions: ReturnType<typeof decide>) => actions.filter((a) => a.kind === "manager");
+  const open = firstDecember().filter((one) => one.number !== 5108 && one.epic !== 5108).concat(waiting, fresh);
+  assert.deepEqual(manager(decide(open, firstDecemberPrs, turn)), [{ kind: "manager", issues: [5200] }]);
+  assert.deepEqual(manager(decide(open.filter((one) => one !== fresh), firstDecemberPrs, turn)), [], "never asked each turn while it waits");
+  // A prio:0 epic keeps its own place: one waiting to be split there is asked at once.
+  assert.deepEqual(manager(decide([...firstDecember(), issue(5201, ["epic", "prio:0"])], firstDecemberPrs, turn)), [{ kind: "manager", issues: [5201] }]);
+  // Every prio:1 epic closed or parked: it is asked first, before the tickets to calibrate.
+  assert.deepEqual(decide([issue(3527, ["epic", "prio:1", "parked"], { split: true }), waiting, fresh], [], context({ places: 1 })), [{ kind: "manager", issues: [5108, 5200] }]);
 });
 
 test("a restarted kitchen reads the same state and gives the epics the same places, whatever order GitHub lists the tickets in (#5020, 4)", () => {

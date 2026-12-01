@@ -243,18 +243,29 @@ all its children exist; the replaced ticket's rewiring and closing likewise. A n
 `epic/<ticket>` branch: its children are merged on it and its own pull request goes to `main`, as before.
 
 **One epic at a time, plus one `prio:0` epic** (#5020). The kitchen takes new tickets from two epics at most: one
-ordinary epic and one `prio:0` epic (the epic's own `prio:<n>`). In each group, the place goes to an epic with an open
-child that can move (taken, in pass, or free to take): first one with a child already closed (one of the tickets its
-split comment names is no longer open: it may be between two children, the last one merged and the next one only ready),
-then one whose work is under way (a child taken, in pass, or with an open pull request), so an epic already started keeps
-its place until it is closed or parked; otherwise the first by priority, then by age. An epic whose open children all wait (parked, `human`, or for a ticket outside the epic), or that
-has no open child left, holds no place and leaves it to the next one: the limit never stops the kitchen. A parked epic
-holds none either, except one approved and waiting for the chef's merge (`parked:chef` and `approved`): its pull request
-may conflict with the base, and the child that fixes it must not wait for its own epic (#5082). A free child of
+ordinary epic and one `prio:0` epic (the epic's own `prio:<n>`). An epic holds its group's place from its split until it
+is closed or parked, even while its open children all wait or none is open (#5167): the place never moves before an epic
+is finished. When several are open (as when this rule came in), the place goes first to the one whose final pull request
+is open, so the tickets that fix that pull request start; then to one with a child already closed (one of the tickets its
+split comment names is no longer open: it may be between two children); then to one whose work is under way (a child
+taken, in pass, or with an open pull request); otherwise the first by priority, then by age. The others finish one at a
+time, never closed or split again. A parked epic holds none (#3527, say), except one approved and waiting for the chef's
+merge (`parked:chef` and `approved`): its pull request may conflict with the base, and the child that fixes it must not
+wait for its own epic (#5082). An epic not yet split holds none: it waits for the place, never for itself. A free child of
 another open epic is not taken, and the kitchen's log says once `#<n> is ready but waits for epic #<e>`, `<e>` being the
-epic that holds the place (or its own epic, parked, when none does). Children already cooked or in pass finish, a child
-sent back with its pull request still open is cooked again, and a ticket with no epic is not affected. The manager is
-called to split a new epic only when its group holds no place. Same state, same places: a restarted kitchen gives them to
+epic that holds the place (or its own epic, parked, when none does), unless a child of the epic that holds the place
+waits for it (its `Depends on`, followed, and every child of an epic it names): two epics never wait for each other.
+A nested epic split before #4967 is work of its parent: its children never wait for that parent.
+Children already cooked or in pass finish, a child sent back with its pull request still open is cooked again, and a
+ticket with no epic is not affected. While an epic of its group is unfinished, the manager cannot make another lone
+ticket an epic (`runtime/src/split.ts`): a split it answers for one whose split has not started (no `Split from #<n>.`
+child yet) opens nothing; the ticket is labelled `epic`, not split, with the comment `The kitchen's manager: this ticket
+must be split, but epic #<e> of its group is not finished: it waits as an epic, and is split once that epic is closed or
+parked.` The rest of the same answer sees a lone ticket it split as an epic of its group, so a second one waits too. A
+split already started finishes, and a child of an epic is still split inside its epic. The manager is called on an epic
+not yet split only when its group holds no place, and then first, before the tickets to calibrate: a waiting one is not
+asked again each turn. Its prompt tells it to calibrate a ticket one cook can do rather than split it: an epic not
+split that the manager calibrates loses its `epic` label (`runtime/src/kitchen/agents.ts`), and a cook takes it like any ticket. Same state, same places: a restarted kitchen gives them to
 the same epics. The rule lives in `runtime/src/epic-places.ts`, read by `decide.ts` and by the waiting log
 (`runtime/src/waiting-log.ts`). On its side, the manager keeps a bug one ticket, even with several criteria: it splits a
 bug only if one cook cannot fix it alone, and says why (`agents/kitchen/manager.md`).
