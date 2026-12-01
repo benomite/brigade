@@ -40,7 +40,7 @@ const lastActivity = (run: Run, now: number): number => {
   return Math.round((now - (existsSync(stream) ? statSync(stream).mtimeMs : run.started)) / 60_000);
 };
 // How far an answer was applied: the gestures done, the tickets acted on, the turns a stopped split was replayed.
-export type Applied = { done: number; acted: number[]; tries: number };
+export type Applied = { done: number; acted: number[]; tries: number; failed?: Array<[number, string]> };
 export type AgentAction =
   | { calibrate: number; model: string; effort: string }
   | { split: number; tickets: Array<{ title: string; body: string }> }
@@ -57,7 +57,8 @@ const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 const LOCKED = (label: string) => /^try:/.test(label) || label === ACCEPTED || label === LABELS.taken || label === LABELS.inPass || label === LABELS.approved;
 // Applies what an agent asked for, and says which tickets it acted on.
 export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string; resume?: Applied; save?: (applied: Applied) => void; failed?: Map<number, string> }): Promise<Set<number>> {
-  const acted = new Set<number>(context.resume?.acted);
+  const acted = new Set<number>(context.resume?.acted); // temporary errors of earlier turns are kept, to be retried:
+  for (const [n, message] of context.resume?.failed ?? []) context.failed?.set(n, message);
   const { act, issues, log, who, base = "main" } = context;
   // An agent acts only on open, trusted tickets.
   const known = (n: unknown): n is number => typeof n === "number" && issues.get(n)?.trusted === true;
@@ -65,11 +66,10 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   const held = (n: number) => [LABELS.approved, LABELS.parkedChef].every((label) => issues.get(n)?.labels.includes(label));
   const says = `The kitchen's ${who}: `;
   const did = (n: number, what: string) => { acted.add(n); log(`${who}: #${n} ${what}`); };
-  // Bounds on what one answer may create: a confused agent cannot flood the backlog.
-  let opened = 0;
+  let opened = 0; // bounds on what one answer may create: a confused agent cannot flood the backlog
   // A replay starts after the gestures already done (#5136): none of them is done twice.
-  const saved = () => context.save?.({ done: index, acted: [...acted], tries: context.resume?.tries ?? 0 });
   let index = context.resume?.done ?? 0;
+  const saved = () => context.save?.({ done: index, acted: [...acted], tries: context.resume?.tries ?? 0, failed: [...(context.failed ?? [])] });
   for (const action of actions.slice(0, 20).slice(index)) {
     try {
       if ("calibrate" in action && known(action.calibrate) && MODELS.has(action.model) && EFFORTS.has(action.effort)) {
