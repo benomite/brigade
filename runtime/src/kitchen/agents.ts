@@ -3,7 +3,7 @@
 // input and applies the few gestures an agent may ask for.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { split } from "../split.ts";
+import { split, SplitStopped } from "../split.ts";
 import { LABELS, type Issue } from "./decide.ts";
 import { ACCEPTED, type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
@@ -99,6 +99,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         log(`${who}: gesture ignored — ${JSON.stringify(action).slice(0, 200)}`);
       }
     } catch (error) {
+      if (error instanceof SplitStopped) throw error; // the kitchen replays the answer at its next turn (#5136)
       log(`${who}: gesture failed — ${(error as Error).message}`);
     }
   }

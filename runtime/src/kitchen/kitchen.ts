@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
+import { SplitStopped } from "../split.ts";
 import { applyAgentActions, DEFAULT_DIR, parseAgentActions, prompts, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
@@ -267,7 +268,7 @@ export function openKitchen(options: KitchenOptions) {
           }
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
-          if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing (#5100)
+          if (timedOut(error) || error instanceof SplitStopped) continue; // read again next turn: a git stopped at its limit decides nothing (#5100); a stopped split is finished from what exists (#5136)
         }
         if (run.worktree !== null) options.ended?.(run.worktree);
         forget(run);
