@@ -3,6 +3,7 @@
 // computed again from the blob IDs read: if it differs from the request's, nothing is shown.
 import type { CallGitHub } from "../board/client.ts";
 import { designWaiting, type Comment } from "../board/parked-chef-github.ts";
+import { LIMITS, pngProblem, visible } from "../../../runtime/src/design/limits.ts";
 import { parseReview, parseSketches, reviewHash, sketchesHash, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/design/review-file.ts";
 
 export type Picture = { data: string } | { error: string }; // data: "data:image/png;base64,…"
@@ -10,10 +11,7 @@ export type DesignSeen =
   | { kind: "review"; request: ReviewRequest; title: string; asked: string; prUrl: string; reasons: string; screens: { name: string; note: string; before: Picture | null; after: Picture | null }[] }
   | { kind: "sketches"; request: SketchesRequest; question: string; issueUrl: string; sketches: { letter: "A" | "B" | "C"; name: string; reason: string; recommended: boolean; image: Picture }[] };
 
-const MAX_BYTES = 1_048_576;
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const BLOB = /^[0-9a-f]{1,64}$/;
-const ASKED_MAX = 2_000;
 // Blobs (base64) by repository and blob ID: a blob never changes, so a second reading calls nothing.
 const kept = new Map<string, string>();
 class Refused extends Error {}
@@ -38,7 +36,7 @@ function askedOf(body: string): string {
   const at = lines.findIndex((line) => /^\W*acceptance criteria\b/i.test(line));
   const rest = at === -1 ? lines : lines.slice(at + 1);
   const end = at === -1 ? -1 : rest.findIndex((line) => /^#{1,6}\s/.test(line));
-  return (end === -1 ? rest : rest.slice(0, end)).join("\n").trim().slice(0, ASKED_MAX);
+  return (end === -1 ? rest : rest.slice(0, end)).join("\n").trim().slice(0, LIMITS.text);
 }
 
 export async function readDesign({ repository, ticket, read }: { repository: string; ticket: number; read: CallGitHub }): Promise<DesignSeen | { refused: string }> {
@@ -63,7 +61,7 @@ export async function readDesign({ repository, ticket, read }: { repository: str
     // A file the request names: a plain PNG or JSON file of the folder, within the size limit, never a link.
     const entryOf = (name: string) => {
       const one = entries.get(name);
-      if (one === undefined || one.type !== "file" || typeof one.sha !== "string" || !BLOB.test(one.sha) || typeof one.size !== "number" || one.size > MAX_BYTES) throw new Refused(`${name} is missing, not a plain file, or larger than 1 MB`);
+      if (one === undefined || one.type !== "file" || typeof one.sha !== "string" || !BLOB.test(one.sha) || typeof one.size !== "number" || one.size > (name.endsWith(".json") ? LIMITS.reviewBytes : LIMITS.imageBytes)) throw new Refused(`${name} is missing, not a plain file, or larger than 1 MB`);
       return one.sha;
     };
     const blob = async (sha: string): Promise<{ bytes: Uint8Array; base64: string }> => {
@@ -98,13 +96,14 @@ export async function readDesign({ repository, ticket, read }: { repository: str
       } catch (error) {
         return { error: `${name} cannot be read: ${(error as Error).message}` };
       }
-      if (loaded.bytes.length > MAX_BYTES || !PNG.every((byte, i) => loaded.bytes[i] === byte)) throw new Refused(`${name} is not a PNG of 1 MB or less`);
+      const problem = pngProblem(loaded.bytes);
+      if (problem !== null) throw new Refused(`${name} is ${problem}`);
       return { data: `data:image/png;base64,${loaded.base64}` };
     };
     if ("screens" in parsed) {
       const issue = await get(`/repos/${repository}/issues/${ticket}`);
       const screens = await Promise.all(parsed.screens.map(async (one) => ({ name: one.name, note: one.note, before: await picture(one.before), after: await picture(one.after) })));
-      return { kind: "review", request: request as ReviewRequest, title: String(issue.title ?? ""), asked: askedOf(String(issue.body ?? "")), prUrl: `https://github.com/${repository}/pull/${(request as ReviewRequest).pr}`, reasons, screens };
+      return { kind: "review", request: request as ReviewRequest, title: visible(String(issue.title ?? "")), asked: visible(askedOf(String(issue.body ?? ""))), prUrl: `https://github.com/${repository}/pull/${(request as ReviewRequest).pr}`, reasons: visible(reasons), screens };
     }
     const sketches = await Promise.all(parsed.sketches.map(async (one) => ({ letter: one.letter, name: one.name, reason: one.reason, recommended: one.recommended, image: (await picture(one.image)) as Picture })));
     return { kind: "sketches", request: request as SketchesRequest, question: parsed.question, issueUrl: `https://github.com/${repository}/issues/${ticket}`, sketches };

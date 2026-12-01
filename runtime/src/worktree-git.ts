@@ -5,7 +5,8 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync 
 import { basename, join, resolve } from "node:path";
 import { execFile, spawn, type ChildProcess } from "./sans-invite.ts";
 
-export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
+// `bytes`: the output is given byte for byte, one character per byte (for a binary file), not read as UTF-8.
+export type Git = (cwd: string, args: string[], input?: string, bytes?: boolean) => Promise<string>;
 
 // The only commands the kitchen runs in a ticket's worktree, each written first (#5090): any other is refused before git
 // starts. What reads a delivery's commits runs in the clone.
@@ -182,7 +183,7 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimi
     rmSync(file, { recursive: true, force: true });
   }
 
-  return async (cwd, args, input) => {
+  return async (cwd, args, input, bytes = false) => {
     const place: NodeJS.ProcessEnv = {};
     let entry: string | null = null;
     // A folder git does not read as a repository has no entries: the command says what it lacks.
@@ -207,7 +208,7 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimi
       if (staged === "") throw new Error("git commit: nothing to commit");
     }
     const adds = args.join(" ") === "add -A";
-    if (!adds && (command !== "merge" || args.includes("--abort"))) return run(cwd, args, place, input);
+    if (!adds && (command !== "merge" || args.includes("--abort"))) return run(cwd, args, place, input, bytes);
     const submodules = (await run(cwd, ["ls-files", "--stage", "-z"], place, "", true)).split("\0").filter((line) => line.startsWith("160000 ")).map((line) => line.slice(line.indexOf("\t") + 1));
     // `add` and `merge` have no such option. `add` leaves the submodules out; a merge that could open one is its cook's.
     if (adds) return run(cwd, ["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"], place, [":/", ...submodules.map((path) => `:(top,literal,exclude)${path}`)].join("\0"), true);

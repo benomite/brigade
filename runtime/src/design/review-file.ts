@@ -1,6 +1,8 @@
 // The design review's files and markers (spec 8.1, 8.3, 8.4, 8.6): the project's setting, `review.json` and `sketches.json`, the hash of what the
 // chef sees, and the markers the kitchen and the app write in comments. The app imports this file too: it uses no `node:` module, only web APIs.
 
+import { LIMITS, misleading } from "./limits.ts";
+
 export type Design = "auto" | "chef";
 export type KitchenSettings = { risk: string[]; release: "auto" | "chef"; design: Design; screens: string[]; warning?: string };
 
@@ -31,6 +33,12 @@ export type Sketches = { question: string; sketches: Sketch[] };
 const FILE_NAME = /^[a-z0-9][a-z0-9._-]*\.png$/i;
 const isFileName = (value: unknown): value is string => typeof value === "string" && FILE_NAME.test(value) && !value.includes("..");
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
+// Why a text is refused, or `null`: too long, or hiding something from the reader (the same on both sides).
+const textProblem = (text: string): string | null => {
+  if (text.length > LIMITS.text) return `a text of ${text.length} characters: at most ${LIMITS.text}`;
+  const hidden = misleading(text);
+  return hidden === null ? null : `a text has the hidden character ${hidden}`;
+};
 const parseJson = (text: string): unknown => {
   try {
     return JSON.parse(text);
@@ -45,7 +53,7 @@ export function parseReview(text: string): Review | { invalid: string } {
   if ("invalidJson" in file) return { invalid: `review.json is not valid JSON: ${String(file.invalidJson)}` };
   if (typeof file.source !== "string" || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(file.source)) return { invalid: '"source" must be the full SHA of a commit' };
   if (!Array.isArray(file.screens)) return { invalid: '"screens" must be a list' };
-  if (file.screens.length > 12) return { invalid: `${file.screens.length} screens: at most 12` };
+  if (file.screens.length > LIMITS.screens) return { invalid: `${file.screens.length} screens: at most ${LIMITS.screens}` };
   if (file.reason !== undefined && typeof file.reason !== "string") return { invalid: '"reason" must be text' };
   if (file.screens.length === 0 && !isText(file.reason)) return { invalid: "no screens and no reason: say why nothing changes on screen" };
   const screens: ReviewScreen[] = [];
@@ -56,8 +64,10 @@ export function parseReview(text: string): Review | { invalid: string } {
     if (typeof one.note !== "string") return { invalid: `${at}: "note" must be text` };
     for (const side of ["before", "after"] as const) if (one[side] !== null && !isFileName(one[side])) return { invalid: `${at}: "${side}" must be null or a PNG file name of the folder` };
     if (one.before === null && one.after === null) return { invalid: `${at}: "before" and "after" are both null` };
+    for (const text of [one.name, one.note]) if (textProblem(text) !== null) return { invalid: `${at}: ${textProblem(text)}` };
     screens.push({ name: one.name, note: one.note, before: one.before as string | null, after: one.after as string | null });
   }
+  if (typeof file.reason === "string" && textProblem(file.reason) !== null) return { invalid: `"reason": ${textProblem(file.reason)}` };
   return { source: file.source, screens, ...(file.reason === undefined ? {} : { reason: file.reason }) };
 }
 
@@ -66,6 +76,7 @@ export function parseSketches(text: string): Sketches | { invalid: string } {
   if (!isRecord(file)) return { invalid: "sketches.json is not a JSON object" };
   if ("invalidJson" in file) return { invalid: `sketches.json is not valid JSON: ${String(file.invalidJson)}` };
   if (!isText(file.question)) return { invalid: '"question" must be text, not blank' };
+  if (textProblem(file.question) !== null) return { invalid: `"question": ${textProblem(file.question)}` };
   if (!Array.isArray(file.sketches) || file.sketches.length < 2 || file.sketches.length > 3) return { invalid: "2 or 3 sketches are needed" };
   const sketches: Sketch[] = [];
   for (const [i, one] of (file.sketches as unknown[]).entries()) {
@@ -76,6 +87,7 @@ export function parseSketches(text: string): Sketches | { invalid: string } {
     if (!isFileName(one.image)) return { invalid: `sketch ${letter}: "image" must be a PNG file name of the folder` };
     if (typeof one.reason !== "string") return { invalid: `sketch ${letter}: "reason" must be text` };
     if (typeof one.recommended !== "boolean") return { invalid: `sketch ${letter}: "recommended" must be true or false` };
+    for (const text of [one.name, one.reason]) if (textProblem(text) !== null) return { invalid: `sketch ${letter}: ${textProblem(text)}` };
     sketches.push({ letter, name: one.name, image: one.image, reason: one.reason, recommended: one.recommended });
   }
   if (sketches.filter((one) => one.recommended).length !== 1) return { invalid: "exactly one sketch must be recommended" };
