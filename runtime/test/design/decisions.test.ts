@@ -17,7 +17,7 @@ const REFUSAL = "Sent back to a cook (try 1/3): refused by the pass: the button 
 test("reviewState: no request, a request with no answer, an approval and a send-back are its four results", () => {
   assert.deepEqual(reviewState([], current), { kind: "ask" });
   assert.deepEqual(reviewState([request()], current), { kind: "wait" });
-  assert.deepEqual(reviewState([request(), answer("approve")], current), { kind: "approved" });
+  assert.deepEqual(reviewState([request(), answer("approve")], current), { kind: "approved", head: HEAD });
   assert.deepEqual(reviewState([request(), answer("send-back")], current), { kind: "send-back", text: "Merge the two buttons" });
 });
 

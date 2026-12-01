@@ -10,9 +10,10 @@ export const CHEF_WHY = "the chef asked for a change";
 export const CHEF_CHANGE = `The kitchen: ${CHEF_WHY}`;
 export const OPENING = "Parked for the chef: the pass approved PR #";
 
-export type ReviewState = { kind: "ask" } | { kind: "wait" } | { kind: "approved" } | { kind: "send-back"; text: string };
+export type ReviewState = { kind: "ask" } | { kind: "wait" } | { kind: "approved"; head: string } | { kind: "send-back"; text: string };
 
-// `comments`: trusted ones only, oldest first.
+// `comments`: trusted ones only, oldest first. An approval names the commit the pass judged when the request was posted (`head`);
+// it covers any later commit with the same images and change, but the kitchen merges only a commit the pass judged.
 export function reviewState(comments: readonly string[], current: { pr: number; images: string; change: string }): ReviewState {
   let request: ReviewRequest | null = null;
   let decision: { approve: boolean; text: string } | null = null;
@@ -26,7 +27,7 @@ export function reviewState(comments: readonly string[], current: { pr: number; 
     }
   }
   if (request === null || request.pr !== current.pr || request.images !== current.images || request.change !== current.change) return { kind: "ask" };
-  return decision === null ? { kind: "wait" } : decision.approve ? { kind: "approved" } : { kind: "send-back", text: decision.text };
+  return decision === null ? { kind: "wait" } : decision.approve ? { kind: "approved", head: request.head } : { kind: "send-back", text: decision.text };
 }
 
 // The text of the request, every reason that applies; its marker goes on its own line through the `marker` of the comment gesture.
