@@ -3,6 +3,7 @@
 // base is green: the branch is brought up to date, never repaired twice. Both are plain git and GitHub reads, no agent.
 import { join } from "node:path";
 import { epicBranch, openEpicChild } from "./epics.ts";
+import { failureBlocks, failureLines } from "./failure-lines.ts";
 import type { Issue } from "./kitchen/decide.ts";
 import type { Gestures, Gh } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
@@ -27,12 +28,12 @@ export async function hasRun(gh: Gh, repo: string, branch: string, sha: string):
   return (JSON.parse(await gh(["api", `repos/${repo}/actions/runs?branch=${branch}&head_sha=${sha}&per_page=1`])) as { workflow_runs: Run[] }).workflow_runs.length > 0;
 }
 
-// What a failing job says: its failing test lines, else the last lines of its log.
+// What a failing job says: its failures, each with its lines (the duration guard's slow test and limit, #5088), else the last lines of its log.
 async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask: (raw: string) => string): Promise<string> {
   const lines = await Promise.all(failures.slice(0, 5).map(async (one) => {
-    const log = await gh(["run", "view", "--job", String(one.job), "-R", repo, "--log-failed"]).then((raw) => raw.split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, "").slice(0, 200)), () => ["(log unreadable)"]);
-    const tests = log.filter((line) => /^\s*(?:not ok|✖) /.test(line)).slice(0, 10);
-    return `- ${one.run} / ${one.name}:\n${(tests.length > 0 ? tests : log.filter(Boolean).slice(-15)).map((line) => `  ${line.trim()}`).join("\n")}`;
+    const log = await gh(["run", "view", "--job", String(one.job), "-R", repo, "--log-failed"]).then((raw) => raw.split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, "")), () => ["(log unreadable)"]);
+    const tests = failureBlocks(log, 3).slice(0, 20);
+    return `- ${one.run} / ${one.name}:\n${(tests.length > 0 ? tests : failureLines(log.filter(Boolean), 15).split("\n")).map((line) => `  ${line.trim()}`).join("\n")}`;
   }));
   return mask(lines.join("\n"));
 }

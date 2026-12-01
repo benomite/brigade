@@ -4,6 +4,7 @@
 import { execFile } from "../sans-invite.ts";
 import { inert } from "../chef-approval.ts";
 import { closeChecked } from "../checked-close.ts";
+import { failureLines } from "../failure-lines.ts";
 import type { Checks, Issue, PullRequest } from "./decide.ts";
 
 export type Gh = (args: string[], input?: string) => Promise<string>;
@@ -170,10 +171,11 @@ export function gestures(gh: Gh, repo: string) {
       const entries = await Promise.all(runs.filter((check) => FAILED.has((check.conclusion ?? "").toUpperCase()) && (check.conclusion ?? "").toUpperCase() !== "CANCELLED" && check.name !== "gates").map(async (check): Promise<{ name: string; log: string } | null> => {
         const job = /\/job\/(\d+)/.exec(check.html_url)?.[1]; if (job === undefined) return { name: check.name, log: `(no Actions log: ${check.html_url})` };
         const raw = await gh(["run", "view", "--job", job, ...r, "--log-failed"]).catch((error: Error) => error);
-        if (typeof raw === "string") return { name: check.name, log: raw.trimEnd().split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, "").slice(0, 300)).slice(-lines).join("\n") }; // each line is `<job>\t<step>\t<text>`: only the text is kept
-        const notes = await gh(["api", `repos/${repo}/check-runs/${job}/annotations?per_page=100`]).then((out) => (JSON.parse(out) as Array<{ path?: string; start_line?: number; message?: string }>).filter((note) => note.message), () => []);
-        const cause = notes.filter((note) => !/was cancell?ed/i.test(note.message ?? "")).map((note) => `${note.path ? `${note.path}${note.start_line ? `:${note.start_line}` : ""}: ` : ""}${(note.message ?? "").slice(0, 300)}`);
-        return notes.length > 0 && cause.length === 0 ? null : { name: check.name, log: cause.slice(0, lines).join("\n") || `(log unreadable: ${raw.message})` };
+        if (typeof raw === "string") return { name: check.name, log: failureLines(raw.trimEnd().split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, "")), lines) }; // each line is `<job>\t<step>\t<text>`: only the text is kept
+        // A warning explains no failure; a failure's message is read whole, as a log: its end holds what ran last (#5088).
+        const notes = await gh(["api", `repos/${repo}/check-runs/${job}/annotations?per_page=100`]).then((out) => (JSON.parse(out) as Array<{ path?: string; start_line?: number; message?: string; annotation_level?: string }>).filter((note) => note.message && !["warning", "notice"].includes(note.annotation_level ?? "")), () => []);
+        const cause = notes.filter((note) => !/was cancell?ed/i.test(note.message ?? "")).flatMap((note) => `${note.path ? `${note.path}${note.start_line ? `:${note.start_line}` : ""}: ` : ""}${note.message ?? ""}`.trimEnd().split("\n"));
+        return notes.length > 0 && cause.length === 0 ? null : { name: check.name, log: failureLines(cause, lines) || `(log unreadable: ${raw.message})` };
       }));
       return entries.filter((entry): entry is { name: string; log: string } => entry !== null).slice(0, max);
     },
