@@ -82,8 +82,7 @@ function holdsLink(folder: string): boolean {
   });
 }
 
-// Plain files and folders only, looked at without opening a file. A socket, which git's file watcher puts there, is one
-// git never reads as a file (#5111).
+// Plain files, folders and sockets (git's file watcher's, #5111) only, looked at without opening a file.
 export const onlyPlain = (path: string): boolean => {
   const found = look(path);
   return found === undefined || found.isFile() || found.isSocket() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
