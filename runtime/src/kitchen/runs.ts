@@ -57,12 +57,6 @@ export function listRuns(root: string): { running: Run[]; finished: Finished[] }
   }
   return { running, finished };
 }
-// The worktrees where an agent is at work, read from the runs' files without their streams: the kitchen's git removes no
-// entry of theirs (#5111).
-export const worktreesAtWork = (root: string): string[] => (existsSync(root) ? readdirSync(root) : []).flatMap((name) => {
-  const dir = join(root, name), worktree = readJson<RunMeta>(files(dir).meta)?.worktree;
-  return worktree && !existsSync(files(dir).end) && alive(dir, name) ? [worktree] : [];
-});
 // Done with a finished run: its directory moves to `done/`, so the next turn
 // does not see it again and its stream can still be read. The last 100 stay.
 export function forget(run: Run) {

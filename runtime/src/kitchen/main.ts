@@ -15,7 +15,6 @@ import { watchSettings } from "../design/settings-of-base.ts";
 import { footingGuard } from "../restart-check.ts";
 import { stationId } from "../lock/station-id.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "./projects.ts";
-import { worktreesAtWork } from "./runs.ts";
 
 masquerLaConsole();
 const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE_STATION_DIR is not set"), process.exit(2));
@@ -29,7 +28,7 @@ const log = (project: string) => (line: string) => console.log(`${new Date().toI
 // The project's kitchen, or why it launches no agent.
 function kitchenOf(project: KitchenProject) {
   const state = join(root, "kitchen", project.name);
-  const git = footing.guarded(gitCli(process.env, project.clone, undefined, () => worktreesAtWork(join(state, "runs"))));
+  const git = footing.guarded(gitCli(process.env, project.clone));
   // Read at each launch: the gate may open the project's port after the kitchen started.
   const portOf = () => (portsFile && existsSync(portsFile) ? (lirePortes(portsFile).projets[project.name] ?? null) : null);
   const watched = watchSettings(git, project.clone, project.base, log(project.name));

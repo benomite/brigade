@@ -2,7 +2,7 @@
 // repository: the clone's is imposed, once the worktree is checked to be one of the clone's. No hook script and no file
 // watcher is started, and git never works inside a submodule. It is made for one clone, so no caller can leave the rules out.
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { execFile, spawn, type ChildProcess } from "./sans-invite.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
@@ -24,8 +24,6 @@ export const limitOf = (args: readonly string[], limits: GitLimits): number => (
 
 // A command stopped at its limit says nothing of the ticket: it counts no try, parks nothing, and its work is read again later.
 export class GitTimeout extends Error {}
-// Neither does a command that waits for an agent to end (#5111): it is read again later in the same way.
-export class GitDeferred extends GitTimeout {}
 export const timedOut = (error: unknown): boolean => error instanceof GitTimeout;
 // A failure taken for an answer (`false`, "", "0"), unless the command was stopped at its limit: that one is thrown again.
 export const unlessTimedOut = <T>(answer: (error: Error) => T) => (error: Error): T => {
@@ -91,27 +89,14 @@ export const onlyPlain = (path: string): boolean => {
   return found === undefined || found.isFile() || found.isSocket() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
 };
 
-// The entries of the worktrees where an agent is at work (#5111): the one its `.git` names, the one whose `gitdir` names
-// it, and the one of its folder's name, as git names them. Any of them is enough: the agent may rewrite the first two.
-function entriesAtWork(entries: string, worktrees: readonly string[]): Set<string> {
-  const read = (path: string) => { try { return plain(path); } catch { return ""; } };
-  const dots = worktrees.map((worktree) => join(resolve(worktree), ".git"));
-  const named = dots.flatMap((dot) => [basename(dirname(dot)), basename(/^gitdir: (.+)$/.exec(read(dot))?.[1] ?? "")]);
-  return new Set([...named, ...names(entries).filter((name) => dots.includes(read(join(entries, name, "gitdir"))))].filter(Boolean));
-}
-
 // Before git can read the worktrees' entries (#5100): an entry that holds anything else (a link, a pipe) is removed, links
-// not followed. Its worktree is then one git cannot read, and is repaired with its files kept (worktree-repair.ts). The
-// entry of a worktree where an agent is at work is kept (#5111): its names are returned, and git does not run.
-function removeUnplainEntries(common: string, atWork: readonly string[]): string[] {
+// not followed. Its worktree is then one git cannot read, and is repaired with its files kept (worktree-repair.ts).
+function removeUnplainEntries(common: string): void {
   const entries = join(common, "worktrees");
   const found = lstatSync(entries, { throwIfNoEntry: false });
   if (found !== undefined && !found.isDirectory()) rmSync(entries, { force: true });
-  if (found === undefined || !found.isDirectory()) return [];
-  const unplain = names(entries).filter((name) => !onlyPlain(join(entries, name)));
-  const kept = unplain.length === 0 ? new Set<string>() : entriesAtWork(entries, atWork);
-  for (const name of unplain) if (!kept.has(name)) rmSync(join(entries, name), { recursive: true, force: true });
-  return unplain.filter((name) => kept.has(name));
+  if (found === undefined || !found.isDirectory()) return;
+  for (const name of names(entries)) if (!onlyPlain(join(entries, name))) rmSync(join(entries, name), { recursive: true, force: true });
 }
 
 // The entry of `worktree` in the clone, with no link nor pipe in it, both ways: its `.git` file names the entry, and the entry names this worktree and the clone.
@@ -140,8 +125,7 @@ export async function checkServed(git: Git, clone: string): Promise<void> {
   if (format.toLowerCase() !== "files") throw new Error(`the clone ${clone} keeps its references in ${format}: it is not served, only the "files" format is`);
 }
 
-// `atWork`: the worktrees where an agent is at work, whose entries are never removed (#5111).
-export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimits(given), atWork: () => readonly string[] = () => []): Git {
+export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimits(given)): Git {
   const env = strict(given);
   // `bytes`: what git reads and prints is kept byte for byte (one character each), as a path may not be UTF-8. At its limit,
   // the command is stopped with what it started, and the error names it.
@@ -202,18 +186,12 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimi
   return async (cwd, args, input) => {
     const place: NodeJS.ProcessEnv = {};
     let entry: string | null = null;
-    // An entry kept for its agent may hold a pipe or a link that git would wait on or write through: no git runs in the
-    // clone until the agent ends, and the station's other projects go on.
-    const check = (common: string) => {
-      const kept = removeUnplainEntries(common, atWork());
-      if (kept.length > 0) throw new GitDeferred(`git ${args.join(" ")} (in ${cwd}): the entry ${kept.join(", ")} holds a link or a pipe while its agent is at work: git runs once it has ended`);
-    };
     // A folder git does not read as a repository has no entries: the command says what it lacks.
-    if (resolve(cwd) === resolve(clone)) await facts().then(({ common }) => check(common), unlessTimedOut(() => {}));
+    if (resolve(cwd) === resolve(clone)) await facts().then(({ common }) => removeUnplainEntries(common), unlessTimedOut(() => {}));
     else {
       if (!WORKTREE_COMMANDS.has(args[0] ?? "")) throw new Error(`git ${args[0]}: the kitchen does not run this command in a worktree, only ${[...WORKTREE_COMMANDS].join(", ")}`);
       const { common, ownConfig } = await facts();
-      check(common);
+      removeUnplainEntries(common);
       entry = entryOf(common, cwd);
       if (entry === null) throw new Error(`git ${args[0]}: ${cwd} does not belong to the clone ${clone}: git does not run there`);
       // Removed, not refused: git may give one to every new worktree, and the repair would never end.
