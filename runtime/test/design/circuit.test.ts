@@ -1,18 +1,19 @@
 // The whole design circuit (spec 8.3 to 8.6, 11): the kitchen and the app's `readDesign` and `answerDesign` on one fake GitHub.
 // A real git origin; the issues, comments and labels of the kitchen's fake `gh` are what the app reads and writes through REST,
-// and the images it reads are the blobs of that origin. Each test is one delivery from the first cook to the merge.
+// and the images it reads are the blobs of that origin. Each suite is one delivery from the first cook to the merge, played in
+// steps (`inSteps`): each test plays one of them, a second at most (#5112).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { before, describe, test } from "node:test";
 import { answerDesign } from "../../../app/src/design-review/answer-design.ts";
 import { readDesign, type DesignSeen } from "../../../app/src/design-review/read-review.ts";
 import type { CallGitHub } from "../../../app/src/board/client.ts";
 import { gitCli, openKitchen } from "../../src/kitchen/kitchen.ts";
 import { readRequest, type DesignAnswer } from "../../src/design/review-file.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
-import type { Kind } from "../../src/kitchen/runs.ts";
+import { listRuns, type Kind } from "../../src/kitchen/runs.ts";
 import { fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 
 const COOK = `#!/bin/sh
@@ -52,13 +53,18 @@ const bare = (root: string) => join(root, "origin.git");
 const git = (root: string, ...args: string[]) => sh(bare(root), ...args).trim();
 
 // One project: the origin, the kitchen (`design` is its setting), and the app's two functions on the same issues and the same repository.
-function circuit(design: "auto" | "chef") {
-  const { root, clone, seed } = origin();
+// `from`: a copy kept by `keep`, put back at the project's own path, with its fake GitHub; its kitchen starts again on it.
+function circuit(design: "auto" | "chef", from?: Kept) {
+  const { root, clone, seed } = from === undefined ? origin() : putBack(from);
   const fake = fakeGh();
   fake.options.origin = bare(root);
+  for (const one of from?.issues ?? []) Object.assign(fake.issues.get(fake.add(one.title, one.labels, one.body)) as FakeIssue, one);
+  fake.prs.push(...(from?.prs ?? []));
+  fake.branches.push(...(from?.branches ?? []));
+  Object.assign(fake.options, from?.options);
   writeFileSync(join(root, "circuit-agent.sh"), COOK, { mode: 0o755 });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
-  const lines: string[] = [];
+  const lines: string[] = [...(from?.lines ?? [])];
   // What GitHub does with a PR merged into an epic's branch, at the moment it merges: the child's branch joins it.
   const gh: Gh = async (args, input) => {
     const answer = await fake.gh(args, input);
@@ -71,8 +77,8 @@ function circuit(design: "auto" | "chef") {
     }
     return answer;
   };
-  const cooks: string[] = [];
-  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (kind === "cook" && cooks.push(input), { command: join(root, "circuit-agent.sh"), args: [], input, cwd, env: { ...env, CAPTURES: design === "chef" ? "1" : "" }, secrets: {} }), places: () => 2, settings: () => ({ risk: [], release: "auto", design, screens: design === "chef" ? ["feature"] : [] }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const cooks: string[] = [...(from?.cooks ?? [])], launched: Kind[] = [...(from?.launched ?? [])];
+  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push(kind), kind === "cook" && cooks.push(input), { command: join(root, "circuit-agent.sh"), args: [], input, cwd, env: { ...env, CAPTURES: design === "chef" ? "1" : "" }, secrets: {} }), places: () => 2, settings: () => ({ risk: [], release: "auto", design, screens: design === "chef" ? ["feature"] : [] }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   const kitchen = restart();
   const ticket = (number: number) => fake.issues.get(number) as FakeIssue;
   // GitHub's REST, as the app calls it: comments with an id and a trusted author, the contents and blobs of the origin.
@@ -116,81 +122,155 @@ function circuit(design: "auto" | "chef") {
     seen.kind === "review" && decision !== "choose" ? { decision, pr: seen.request.pr, images: seen.request.images, change: seen.request.change, text } : { decision: "choose", choice: "B", images: seen.request.images, text };
   const turns = (condition: () => boolean) => until(condition, kitchen.turn, 0);
   const merged = () => fake.prs.filter((pr) => pr.merged).length;
-  return { root, seed, fake, lines, cooks, kitchen, restart, ticket, read, see, answer, reply, waits, turns, merged };
+  const launches = (kind: Kind) => launched.filter((one) => one === kind).length;
+  return { root, seed, fake, lines, cooks, launched, kitchen, restart, ticket, read, see, answer, reply, waits, turns, merged, launches };
 }
+type Circuit = ReturnType<typeof circuit>;
+type Kept = { root: string; copy: string; issues: FakeIssue[]; prs: FakePr[]; branches: string[]; options: Circuit["fake"]["options"]; lines: string[]; cooks: string[]; launched: Kind[] };
+
+// No agent left running in the project: a run is files under its path, and one still running would write into the next copy.
+async function settled(root: string) {
+  for (let i = 0; i < 400 && listRuns(join(root, "state", "runs")).running.length > 0; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+}
+// A copy of the project as it is, beside it, with what its fake GitHub and its kitchen's launches hold.
+async function keep(c: Circuit, n: number): Promise<Kept> {
+  await settled(c.root);
+  const copy = `${c.root}-${n}`;
+  cpSync(c.root, copy, { recursive: true });
+  return structuredClone({ root: c.root, copy, issues: [...c.fake.issues.values()], prs: c.fake.prs, branches: c.fake.branches, options: c.fake.options, lines: c.lines, cooks: c.cooks, launched: c.launched });
+}
+// The copy goes back where it was taken: the worktrees, the clone and the kitchen's runs name their absolute paths.
+function putBack(from: Kept) {
+  rmSync(from.root, { recursive: true, force: true });
+  renameSync(from.copy, from.root);
+  return { root: from.root, clone: join(from.root, "clone"), seed: join(from.root, "seed") };
+}
+
+// A delivery too long for one test is played in steps. The suite's setup plays them all once, from a new project, and keeps a
+// copy before each one; each test then plays its step on its own copy, so that none depends on another, nor on their order.
+// `s` is what a step hands on to the next ones (a number, what the app showed).
+function inSteps<S>(title: string, design: "auto" | "chef", start: (c: Circuit) => S, steps: Array<[string, (c: Circuit, s: S) => Promise<void>]>) {
+  describe(title, () => {
+    const kept: Array<{ at: Kept; s: S }> = [];
+    before(async () => {
+      const c = circuit(design);
+      const s = start(c);
+      for (const [i, [, play]] of steps.entries()) {
+        kept.push({ at: await keep(c, i), s: structuredClone(s) });
+        if (i < steps.length - 1) await play(c, s);
+      }
+    });
+    for (const [i, [name, play]] of steps.entries()) {
+      test(name, async () => {
+        const { at, s } = kept[i] as { at: Kept; s: S };
+        const c = circuit(design, at);
+        try {
+          await play(c, s);
+        } finally {
+          await settled(c.root);
+        }
+      });
+    }
+  });
+}
+// A step that ends once the kitchen has launched its `n`th agent of this kind.
+const launch = (kind: Kind, n: number) => async (c: Circuit) => {
+  await c.turns(() => c.launches(kind) === n);
+  assert.equal(c.launches(kind), n, c.lines.join("\n"));
+};
 const requests = (issue: FakeIssue) => issue.comments.filter((body) => readRequest(body) !== null);
 const shown = (seen: DesignSeen | { refused: string }): DesignSeen => (assert.ok(!("refused" in seen), JSON.stringify(seen)), seen as DesignSeen);
 
-test("circuit 1: sketches, choose, finished screens, approve, merge", async () => {
-  const c = circuit("chef");
-  const number = c.fake.add("Choose the layout", ["fire"]);
-  await c.turns(() => c.waits(number));
-  const sketches = shown(await c.see(number));
-  assert.equal(sketches.kind, "sketches");
-  assert.deepEqual(sketches.kind === "sketches" ? sketches.sketches.map((one) => [one.letter, one.recommended, "data" in one.image]) : [], [["A", false, true], ["B", true, true]]);
-  assert.deepEqual(await c.answer(number, c.reply(sketches, "choose", "B, thanks")), { sent: true });
-  await c.turns(() => c.waits(number) && c.ticket(number).labels.includes("approved"));
-  const review = shown(await c.see(number));
-  assert.equal(review.kind, "review");
-  assert.equal(c.merged(), 0);
-  assert.deepEqual(await c.answer(number, c.reply(review, "approve")), { sent: true });
-  await c.turns(() => c.ticket(number).closed);
-  assert.equal(c.merged(), 1, c.lines.join("\n"));
-  assert.equal(requests(c.ticket(number)).length, 2);
-});
+inSteps("circuit 1: sketches, choose, finished screens, approve, merge", "chef", (c) => ({ number: c.fake.add("Choose the layout", ["fire"]), sketches: undefined as DesignSeen | undefined }), [
+  ["circuit 1, the sketches: a cook draws them", launch("cook", 1)],
+  ["circuit 1, the sketches shown: the app shows the sketches to the chef", async (c, s) => {
+    await c.turns(() => c.waits(s.number));
+    const sketches = (s.sketches = shown(await c.see(s.number)));
+    assert.equal(sketches.kind, "sketches");
+    assert.deepEqual(sketches.kind === "sketches" ? sketches.sketches.map((one) => [one.letter, one.recommended, "data" in one.image]) : [], [["A", false, true], ["B", true, true]]);
+  }],
+  ["circuit 1, choose: the chef's choice through the app sends a cook to build it", async (c, s) => {
+    assert.deepEqual(await c.answer(s.number, c.reply(s.sketches as DesignSeen, "choose", "B, thanks")), { sent: true });
+    await launch("cook", 2)(c);
+  }],
+  ["circuit 1, the pass: the built screens go to the pass", launch("pass", 1)],
+  ["circuit 1, finished screens: the built screens wait for the chef, and the approval merges them", async (c, s) => {
+    await c.turns(() => c.waits(s.number) && c.ticket(s.number).labels.includes("approved"));
+    const review = shown(await c.see(s.number));
+    assert.equal(review.kind, "review");
+    assert.equal(c.merged(), 0);
+    assert.deepEqual(await c.answer(s.number, c.reply(review, "approve")), { sent: true });
+    await c.turns(() => c.ticket(s.number).closed);
+    assert.equal(c.merged(), 1, c.lines.join("\n"));
+    assert.equal(requests(c.ticket(s.number)).length, 2);
+  }],
+]);
 
-test("circuit 2: send-back with words, new images, approve, merge", async () => {
-  const c = circuit("chef");
-  const number = c.fake.add("Draw the thing", ["fire"]);
-  await c.turns(() => c.waits(number) && c.ticket(number).labels.includes("approved"));
-  const first = shown(await c.see(number));
-  assert.deepEqual(await c.answer(number, c.reply(first, "send-back", "Merge the two buttons")), { sent: true });
-  await c.turns(() => requests(c.ticket(number)).length === 2 && c.waits(number));
-  assert.match(c.cooks[1] ?? "", /Merge the two buttons/);
-  assert.equal(c.merged(), 0);
-  const second = shown(await c.see(number));
-  assert.notEqual(second.request.images, first.request.images);
-  assert.deepEqual(await c.answer(number, c.reply(second, "approve")), { sent: true });
-  await c.turns(() => c.ticket(number).closed);
-  assert.equal(c.merged(), 1, c.lines.join("\n"));
-});
+inSteps("circuit 2: send-back with words, new images, approve, merge", "chef", (c) => ({ number: c.fake.add("Draw the thing", ["fire"]), first: undefined as DesignSeen | undefined }), [
+  ["circuit 2, the delivery: a cook draws the thing", launch("cook", 1)],
+  ["circuit 2, send-back with words: the first images wait for the chef, who sends them back through the app", async (c, s) => {
+    await c.turns(() => c.waits(s.number) && c.ticket(s.number).labels.includes("approved"));
+    s.first = shown(await c.see(s.number));
+    assert.deepEqual(await c.answer(s.number, c.reply(s.first, "send-back", "Merge the two buttons")), { sent: true });
+  }],
+  ["circuit 2, the words: the next cook is given the chef's words", async (c) => {
+    await launch("cook", 2)(c);
+    assert.match(c.cooks[1] ?? "", /Merge the two buttons/);
+  }],
+  ["circuit 2, the second pass: the new images go to the pass", launch("pass", 2)],
+  ["circuit 2, new images: they wait for the chef with nothing merged, and the approval merges them", async (c, s) => {
+    await c.turns(() => requests(c.ticket(s.number)).length === 2 && c.waits(s.number));
+    assert.equal(c.merged(), 0);
+    const second = shown(await c.see(s.number));
+    assert.notEqual(second.request.images, (s.first as DesignSeen).request.images);
+    assert.deepEqual(await c.answer(s.number, c.reply(second, "approve")), { sent: true });
+    await c.turns(() => c.ticket(s.number).closed);
+    assert.equal(c.merged(), 1, c.lines.join("\n"));
+  }],
+]);
 
-test("circuit 4: the images change between the reading and the answer: `changed`, nothing is posted, nothing merges", async () => {
-  const c = circuit("chef");
-  const number = c.fake.add("Draw the thing", ["fire"]);
-  await c.turns(() => c.waits(number) && c.ticket(number).labels.includes("approved"));
-  const seen = shown(await c.see(number));
-  // The branch moves on with another image, the pass approves it, and the kitchen asks again.
-  sh(c.seed, "fetch", "-q", "origin");
-  sh(c.seed, "checkout", "-q", "-B", "moved", "origin/cook/1-github");
-  writeFileSync(join(c.seed, "docs/captures/1/after.png"), Buffer.from("\x89PNG\r\n\x1a\nanother image", "latin1"));
-  sh(c.seed, "add", "-A");
-  sh(c.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "moved");
-  sh(c.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
-  // The kitchen has not noticed yet: the app's answer still fits the request the chef saw, so it is the new request that makes it stale.
-  c.ticket(number).labels = c.ticket(number).labels.filter((label) => label !== "parked:chef");
-  await c.turns(() => requests(c.ticket(number)).length === 2 && c.waits(number));
-  const before = c.ticket(number).comments.length;
-  assert.deepEqual(await c.answer(number, c.reply(seen, "approve")), { changed: true });
-  assert.equal(c.ticket(number).comments.length, before);
-  for (let i = 0; i < 3; i++) await c.kitchen.turn();
-  assert.equal(c.merged(), 0);
-  assert.ok(c.waits(number));
-});
+inSteps("circuit 4: the images change between the reading and the answer: `changed`, nothing is posted, nothing merges", "chef", (c) => ({ number: c.fake.add("Draw the thing", ["fire"]), seen: undefined as DesignSeen | undefined }), [
+  ["circuit 4, the delivery: a cook draws the thing", launch("cook", 1)],
+  ["circuit 4, the reading: the app shows the images that wait for the chef", async (c, s) => {
+    await c.turns(() => c.waits(s.number) && c.ticket(s.number).labels.includes("approved"));
+    s.seen = shown(await c.see(s.number));
+  }],
+  ["circuit 4, the images change: the branch moves on with another image, and the pass is called again", async (c, s) => {
+    // The branch moves on with another image, the pass approves it, and the kitchen asks again.
+    sh(c.seed, "fetch", "-q", "origin");
+    sh(c.seed, "checkout", "-q", "-B", "moved", "origin/cook/1-github");
+    writeFileSync(join(c.seed, "docs/captures/1/after.png"), Buffer.from("\x89PNG\r\n\x1a\nanother image", "latin1"));
+    sh(c.seed, "add", "-A");
+    sh(c.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "moved");
+    sh(c.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+    // The kitchen has not noticed yet: the app's answer still fits the request the chef saw, so it is the new request that makes it stale.
+    c.ticket(s.number).labels = c.ticket(s.number).labels.filter((label) => label !== "parked:chef");
+    await launch("pass", 2)(c);
+  }],
+  ["circuit 4, the answer: `changed`, nothing is posted, nothing merges", async (c, s) => {
+    await c.turns(() => requests(c.ticket(s.number)).length === 2 && c.waits(s.number));
+    const before = c.ticket(s.number).comments.length;
+    assert.deepEqual(await c.answer(s.number, c.reply(s.seen as DesignSeen, "approve")), { changed: true });
+    assert.equal(c.ticket(s.number).comments.length, before);
+    for (let i = 0; i < 3; i++) await c.kitchen.turn();
+    assert.equal(c.merged(), 0);
+    assert.ok(c.waits(s.number));
+  }],
+]);
 
-test("circuit 5: in `auto` the same deliveries need no request and no captures", async () => {
-  const c = circuit("auto");
-  const one = c.fake.add("Draw the thing", ["fire"]);
-  const two = c.fake.add("Choose the layout", ["fire"]);
-  await c.turns(() => c.ticket(one).closed && c.ticket(two).closed);
-  assert.equal(c.merged(), 2, c.lines.join("\n"));
-  for (const number of [one, two]) {
-    assert.equal(requests(c.ticket(number)).length, 0);
-    assert.ok(!c.ticket(number).labels.includes("parked:chef"));
-    assert.match(JSON.stringify(await c.see(number)), /no design request waits/);
-  }
-  assert.ok(!git(c.root, "ls-tree", "-r", "--name-only", "refs/heads/cook/1-github").includes("docs/captures"));
-});
+inSteps("circuit 5: in `auto` the same deliveries need no request and no captures", "auto", (c) => ({ one: c.fake.add("Draw the thing", ["fire"]), two: c.fake.add("Choose the layout", ["fire"]) }), [
+  ["circuit 5, the deliveries: two cooks work at once", launch("cook", 2)],
+  ["circuit 5, the merges: in `auto` both merge with no request and no captures", async (c, { one, two }) => {
+    await c.turns(() => c.ticket(one).closed && c.ticket(two).closed);
+    assert.equal(c.merged(), 2, c.lines.join("\n"));
+    for (const number of [one, two]) {
+      assert.equal(requests(c.ticket(number)).length, 0);
+      assert.ok(!c.ticket(number).labels.includes("parked:chef"));
+      assert.match(JSON.stringify(await c.see(number)), /no design request waits/);
+    }
+    assert.ok(!git(c.root, "ls-tree", "-r", "--name-only", "refs/heads/cook/1-github").includes("docs/captures"));
+  }],
+]);
 
 // An epic of this project: its branch (with its work and, when `taken`, the captures of it) and the ticket that carries it.
 function epicOf(c: ReturnType<typeof circuit>, taken: boolean, laterChange = false) {
@@ -219,55 +299,76 @@ function epicOf(c: ReturnType<typeof circuit>, taken: boolean, laterChange = fal
 }
 const childrenOf = (c: ReturnType<typeof circuit>, epic: number, start: string) => [...c.fake.issues.values()].filter((one) => one.body.startsWith(`Epic: #${epic}\n\n${start}`));
 
-test("circuit 3, the choice: an epic's choice ticket is answered through the app and merges on the epic's branch with its direction", async () => {
-  const c = circuit("chef");
+inSteps("circuit 3, the choice: an epic's choice ticket is answered through the app and merges on the epic's branch with its direction", "chef", (c) => {
   const epic = epicOf(c, false);
-  const choice = c.fake.add("Choose the layout", ["fire"], `Epic: #${epic}\n\nChoose the layout.`);
-  await c.turns(() => c.waits(choice));
-  const sketches = shown(await c.see(choice));
-  assert.equal(sketches.kind, "sketches");
-  assert.deepEqual(await c.answer(choice, c.reply(sketches, "choose", "B")), { sent: true });
-  await c.turns(() => c.ticket(choice).closed);
-  assert.equal(c.merged(), 1, c.lines.join("\n"));
-  await c.kitchen.turn();
-  assert.deepEqual(git(c.root, "ls-tree", "--name-only", "-r", `epic/${epic}`, `docs/captures/${epic}`).split("\n"), [`docs/captures/${epic}/direction.md`, `docs/captures/${epic}/direction.png`]);
-});
+  return { epic, choice: c.fake.add("Choose the layout", ["fire"], `Epic: #${epic}\n\nChoose the layout.`) };
+}, [
+  ["circuit 3, the choice, the sketches: the epic's choice ticket is answered through the app", async (c, { choice }) => {
+    await c.turns(() => c.waits(choice));
+    const sketches = shown(await c.see(choice));
+    assert.equal(sketches.kind, "sketches");
+    assert.deepEqual(await c.answer(choice, c.reply(sketches, "choose", "B")), { sent: true });
+  }],
+  ["circuit 3, the choice, the direction: a cook builds the chosen sketch", launch("cook", 2)],
+  ["circuit 3, the choice, the pass: the direction goes to the pass", launch("pass", 1)],
+  ["circuit 3, the choice, the merge: the choice merges on the epic's branch with its direction", async (c, { epic, choice }) => {
+    await c.turns(() => c.ticket(choice).closed);
+    assert.equal(c.merged(), 1, c.lines.join("\n"));
+    await c.kitchen.turn();
+    assert.deepEqual(git(c.root, "ls-tree", "--name-only", "-r", `epic/${epic}`, `docs/captures/${epic}`).split("\n"), [`docs/captures/${epic}/direction.md`, `docs/captures/${epic}/direction.png`]);
+  }],
+]);
 
-test("circuit 3, the captures: the final PR without captures gets one captures ticket, then the chef approves it and the epic merges", async () => {
-  const c = circuit("chef");
+inSteps("circuit 3, the captures: the final PR without captures gets one captures ticket, then the chef approves it and the epic merges", "chef", (c) => {
   const epic = epicOf(c, false);
-  const child = c.fake.add("Build the cards", ["fire"], `Epic: #${epic}\n\nBuild it.`);
-  await c.turns(() => c.ticket(child).closed);
-  await c.turns(() => c.waits(epic));
-  assert.equal(childrenOf(c, epic, "Captures of epic").length, 1);
-  const review = shown(await c.see(epic));
-  assert.equal(review.kind, "review");
-  assert.deepEqual(await c.answer(epic, c.reply(review, "approve")), { sent: true });
-  await c.turns(() => c.ticket(epic).closed);
-  assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, true, c.lines.join("\n"));
-});
+  return { epic, child: c.fake.add("Build the cards", ["fire"], `Epic: #${epic}\n\nBuild it.`) };
+}, [
+  ["circuit 3, the captures, the child: a cook builds the epic's child", launch("cook", 1)],
+  ["circuit 3, the captures, the child's merge: the child merges on the epic's branch", async (c, { child }) => {
+    await c.turns(() => c.ticket(child).closed);
+    assert.ok(c.ticket(child).closed, c.lines.join("\n"));
+  }],
+  ["circuit 3, the captures, the captures ticket: the final PR without captures sends a cook to take them", launch("cook", 2)],
+  ["circuit 3, the captures, their pass: the captures go to the pass", launch("pass", 2)],
+  ["circuit 3, the captures, the epic's pass: the epic's PR goes to the pass with its captures", launch("pass", 3)],
+  ["circuit 3, the captures, the approval: one captures ticket, then the chef approves and the epic merges", async (c, { epic }) => {
+    await c.turns(() => c.waits(epic));
+    assert.equal(childrenOf(c, epic, "Captures of epic").length, 1);
+    const review = shown(await c.see(epic));
+    assert.equal(review.kind, "review");
+    assert.deepEqual(await c.answer(epic, c.reply(review, "approve")), { sent: true });
+    await c.turns(() => c.ticket(epic).closed);
+    assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, true, c.lines.join("\n"));
+  }],
+]);
 
-test("circuit 3, the send-back: exactly one child opens with the chef's words, and its merge makes the captures out of date", async () => {
-  const c = circuit("chef");
-  const epic = epicOf(c, true);
-  await c.turns(() => c.waits(epic));
-  const first = shown(await c.see(epic));
-  assert.deepEqual(await c.answer(epic, c.reply(first, "send-back", "Merge the two buttons")), { sent: true });
-  await c.turns(() => childrenOf(c, epic, "Captures of epic").length === 1);
-  assert.equal(childrenOf(c, epic, "The chef answered").length, 1);
-  assert.match((childrenOf(c, epic, "The chef answered")[0] as FakeIssue).body, /Merge the two buttons$/);
-  assert.ok((childrenOf(c, epic, "The chef answered")[0] as FakeIssue).closed);
-  assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, false);
-  assert.equal(requests(c.ticket(epic)).length, 1);
-});
+inSteps("circuit 3, the send-back: exactly one child opens with the chef's words, and its merge makes the captures out of date", "chef", (c) => ({ epic: epicOf(c, true) }), [
+  ["circuit 3, the send-back, the words: the epic's captures wait for the chef, who sends them back through the app", async (c, { epic }) => {
+    await c.turns(() => c.waits(epic));
+    const first = shown(await c.see(epic));
+    assert.deepEqual(await c.answer(epic, c.reply(first, "send-back", "Merge the two buttons")), { sent: true });
+  }],
+  ["circuit 3, the send-back, the child: a cook takes the child the chef's words open", launch("cook", 1)],
+  ["circuit 3, the send-back, its merge: exactly one child, with the chef's words, and its merge makes the captures out of date", async (c, { epic }) => {
+    await c.turns(() => childrenOf(c, epic, "Captures of epic").length === 1);
+    assert.equal(childrenOf(c, epic, "The chef answered").length, 1);
+    assert.match((childrenOf(c, epic, "The chef answered")[0] as FakeIssue).body, /Merge the two buttons$/);
+    assert.ok((childrenOf(c, epic, "The chef answered")[0] as FakeIssue).closed);
+    assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, false);
+    assert.equal(requests(c.ticket(epic)).length, 1);
+  }],
+]);
 
-test("circuit 3, new captures: out-of-date captures give one captures ticket, then the chef's approval merges the epic", async () => {
-  const c = circuit("chef");
-  const epic = epicOf(c, true, true);
-  await c.turns(() => requests(c.ticket(epic)).length === 1 && c.waits(epic));
-  assert.equal(childrenOf(c, epic, "Captures of epic").length, 1, c.lines.join("\n"));
-  assert.deepEqual(await c.answer(epic, c.reply(shown(await c.see(epic)), "approve")), { sent: true });
-  await c.turns(() => c.ticket(epic).closed);
-  assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, true, c.lines.join("\n"));
-  assert.equal(childrenOf(c, epic, "Captures of epic").length, 1);
-});
+inSteps("circuit 3, new captures: out-of-date captures give one captures ticket, then the chef's approval merges the epic", "chef", (c) => ({ epic: epicOf(c, true, true) }), [
+  ["circuit 3, new captures, the captures ticket: out-of-date captures send a cook to take them again", launch("cook", 1)],
+  ["circuit 3, new captures, their pass: the new captures go to the pass", launch("pass", 1)],
+  ["circuit 3, new captures, the epic's pass: the epic's PR goes to the pass with them", launch("pass", 2)],
+  ["circuit 3, new captures, the approval: one captures ticket, then the chef's approval merges the epic", async (c, { epic }) => {
+    await c.turns(() => requests(c.ticket(epic)).length === 1 && c.waits(epic));
+    assert.equal(childrenOf(c, epic, "Captures of epic").length, 1, c.lines.join("\n"));
+    assert.deepEqual(await c.answer(epic, c.reply(shown(await c.see(epic)), "approve")), { sent: true });
+    await c.turns(() => c.ticket(epic).closed);
+    assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, true, c.lines.join("\n"));
+    assert.equal(childrenOf(c, epic, "Captures of epic").length, 1);
+  }],
+]);
