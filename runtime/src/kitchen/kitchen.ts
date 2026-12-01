@@ -100,9 +100,8 @@ export function openKitchen(options: KitchenOptions) {
   async function prepare(issue: number, target: string, forReview = false, branch = branchOf(issue)): Promise<string> {
     const wt = worktreeOf(issue);
     await git(options.clone, ["fetch", "--quiet", "--prune", "origin"]);
-    if ((await repairs.ensure(issue, wt, branch, target)) === "handled") throw new Error(`its worktree is broken and both branches moved: parked for the supervisor`);
-    if (forReview) await git(wt, ["reset", "--hard", "--quiet", `origin/${branch}`]);
-    else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(unlessTimedOut(() => ""));
+    if ((await repairs.ensure(issue, wt, branch, target)) === "handled" || (forReview && (await repairs.reset(issue, wt, branch)) === "handled")) throw new Error(`its worktree could not be used as it is: parked for the supervisor`);
+    if (!forReview) await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(unlessTimedOut(() => ""));
     return wt;
   }
 
