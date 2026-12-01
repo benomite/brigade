@@ -2578,6 +2578,7 @@ async function openDesign(project, ticket, opener) {
       if (!("refused" in again)) return view.update(again);
       view.failed(again.refused);
     },
+    openPr: () => void openPr(project, ticket),
     close,
   });
   reviewOfDesign.replaceChildren(view);

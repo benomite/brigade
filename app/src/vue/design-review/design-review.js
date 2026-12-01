@@ -46,10 +46,10 @@ const screens = (n) => `${n} ${n === 1 ? "screen" : "screens"}`;
 
 /**
  * @param {Fabrique} doc
- * @param {{ project: { name: string; accent: string; repository?: string }; seen: Review | Sketches; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; close: () => void }} input
+ * @param {{ project: { name: string; accent: string; repository?: string }; seen: Review | Sketches; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; openPr: () => void; close: () => void }} input
  * @returns {any} the screen; `update(seen)` shows a newer version of the same request and keeps the comment; `failed(reason)` shows a failed new reading beside what is on screen
  */
-export function designReview(doc, { project, seen: first, phone, send, retry, close }) {
+export function designReview(doc, { project, seen: first, phone, send, retry, openPr, close }) {
   let seen = first;
   const sketch = first.kind === "sketches";
   /** @type {"A" | "B" | "C" | null} */
@@ -103,6 +103,11 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   prLink.target = "_blank";
   prLink.rel = "noopener noreferrer";
   prLink.hidden = true;
+  // The click stays in the app: the bridge opens the PR in the browser.
+  prLink.addEventListener("click", (/** @type {any} */ event) => {
+    event.preventDefault();
+    openPr();
+  });
   pr.append(prLink);
   const readError = el("div", "revue-lecture");
   const askedHead = el("h2", undefined, "What was asked");

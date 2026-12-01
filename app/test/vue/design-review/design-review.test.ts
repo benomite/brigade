@@ -35,13 +35,14 @@ const seenOf = (list: object[] = screens()) =>
   ({ kind: "review", request: { kind: "review", pr: 7, head: HEAD, images: IMAGES, change: "none" }, title: "Saved cards", asked: "Show the saved cards.", prUrl: "https://github.com/acme/parade/pull/7", reasons: "Protected files: app/src/colors.ts", screens: list }) as never;
 
 function mount(over: { repository?: string; seen?: unknown; phone?: boolean; send?: (answer: unknown) => Promise<unknown> } = {}) {
-  const log = { sent: [] as unknown[], retries: 0, closes: 0 };
+  const log = { sent: [] as unknown[], retries: 0, closes: 0, opened: 0 };
   const view = designReview(doc, {
     project: { name: "parade", accent: "#f2994a", repository: over.repository ?? "acme/parade" },
     seen: (over.seen ?? seenOf()) as never,
     phone: over.phone === true,
     send: (async (answer: unknown) => (log.sent.push(answer), over.send === undefined ? { sent: true } : over.send(answer))) as never,
     retry: () => void log.retries++,
+    openPr: () => void log.opened++,
     close: () => void log.closes++,
   }) as Fake;
   return { view, log };
@@ -398,6 +399,14 @@ describe("a failed reading and the pull request link", () => {
     assert.equal(link.target, "_blank");
     assert.equal(link.hidden, false);
     assert.equal(link.textContent, "PR #7");
+  });
+
+  test("a click on the PR link does not navigate: the bridge opens it", () => {
+    const { view, log } = mount();
+    let prevented = 0;
+    view.dessous("a")[0]?.declencher("click", { preventDefault: () => void prevented++ });
+    assert.equal(prevented, 1);
+    assert.equal(log.opened, 1);
   });
 
   test("the address never comes from the review's own text, and no link without a sound repository", () => {
