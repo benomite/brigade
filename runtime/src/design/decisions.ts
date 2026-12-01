@@ -13,7 +13,7 @@ export const OPENING = "Parked for the chef: the pass approved PR #";
 export type ReviewState = { kind: "ask" } | { kind: "wait" } | { kind: "approved" } | { kind: "send-back"; text: string };
 
 // `comments`: trusted ones only, oldest first.
-export function reviewState(comments: readonly string[], current: { pr: number; images: string; change: string }): ReviewState {
+function latestReview(comments: readonly string[]): { request: ReviewRequest | null; decision: { approve: boolean; text: string } | null } {
   let request: ReviewRequest | null = null;
   let decision: { approve: boolean; text: string } | null = null;
   for (const body of comments) {
@@ -25,8 +25,19 @@ export function reviewState(comments: readonly string[], current: { pr: number; 
       if (answer !== null && answer.decision !== "choose" && answer.decision !== "others" && answer.pr === request.pr && answer.images === request.images && answer.change === request.change) decision = { approve: answer.decision === "approve", text: answer.text };
     }
   }
+  return { request, decision };
+}
+
+export function reviewState(comments: readonly string[], current: { pr: number; images: string; change: string }): ReviewState {
+  const { request, decision } = latestReview(comments);
   if (request === null || request.pr !== current.pr || request.images !== current.images || request.change !== current.change) return { kind: "ask" };
   return decision === null ? { kind: "wait" } : decision.approve ? { kind: "approved" } : { kind: "send-back", text: decision.text };
+}
+
+// The chef's words asking for a change to this PR, whatever version they were about (captures now bad cannot be matched to their images).
+export function reviewWords(comments: readonly string[], pr: number): string | undefined {
+  const { request, decision } = latestReview(comments);
+  return request?.pr === pr && decision !== null && !decision.approve ? decision.text : undefined;
 }
 
 // The text of the request, every reason that applies; its marker goes on its own line through the `marker` of the comment gesture.
