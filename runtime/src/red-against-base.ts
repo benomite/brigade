@@ -27,7 +27,7 @@ export function redAgainstBase({ act, git, state, now, baseFor, prepare }: Conte
     if (theirs.length === 0 && wait?.said) {
       // The base is green: the ticket takes it in and its CI runs again, no try counted. A conflict is left to its own turn.
       const branch = issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), wt = await prepare(issue.number, target, true, branch);
-      await git(wt, ["merge", "--no-edit", `origin/${target}`]).then(() => git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]), () => git(wt, ["merge", "--abort"]));
+      await git(wt, ["merge", "--no-edit", `origin/${target}`]).then(() => git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]), () => git(wt, ["merge", "--abort"]).catch(() => ""));
       return keep(), null;
     }
     const only = ours.filter((name) => !theirs.includes(name));

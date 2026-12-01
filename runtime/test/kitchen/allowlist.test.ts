@@ -51,7 +51,7 @@ test("a host added to .claude/brigade/reseau on the base is allowed by the proje
   const allowed = (host: string) => autorise((lists.get("calcul") as OptionsPorte["regles"])(true), host, 443);
 
   let broken = false;
-  const git = gitCli(process.env);
+  const git = gitCli(process.env, clone);
   const brokenGit: Git = (cwd, args) => (broken && args[0] === "ls-tree" ? Promise.reject(new Error("git ls-tree: bad object")) : git(cwd, args));
   const lines: string[] = [];
   const kitchen = openKitchen({

@@ -352,7 +352,7 @@ function tint(): void {
 // Les projets tels que l'app les montre : ceux du fichier. Un projet qu'une station sert ailleurs est lu du tableau de sa cuisine sur
 // GitHub.
 const projects = () => tracking.configuration().projets;
-const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null));
+const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null), () => stationLocale?.arretee() ?? null);
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
 const knownOne = (name: unknown) => projects().find((candidate) => candidate.nom === name);
 const declare = (name: unknown) => tracking.configuration().projets.find((candidate) => candidate.nom === name);
@@ -408,14 +408,13 @@ async function holdWhatProvidesThisComputer(seenOne: SeenOfStations): Promise<vo
 const launchTheHost = (): void => {
   if (role.role === "station") launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env });
 };
+const stationOpening = (principal: string) => ({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: principal, chemin: process.env.PATH, binaire: process.execPath }, version: versionOfRuntime(principal), dire: (line: string) => console.error(line), lancer: launchTheHost });
 const stationLocale =
   role.role === "station" && !installedAtLaunch
     ? holdTheStationOfBackground({
         racine: rootOfTheStation,
-        inscrire: async (): Promise<Registration> =>
-          locations.facon === "installee"
-            ? openTheStation({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: role.principal, chemin: process.env.PATH, binaire: process.execPath }, version: versionOfRuntime(role.principal), dire: (line) => console.error(line), lancer: launchTheHost }).then((registration) => (tell("configuration", shownEntry(), []), registration))
-            : { par: "aucune" },
+        inscrire: async (): Promise<Registration> => (locations.facon === "installee" ? openTheStation(stationOpening(role.principal)).then((registration) => (tell("configuration", shownEntry(), []), registration)) : { par: "aucune" }),
+        ...(isOneMac(platform) ? { relancerParLaunchd: () => openTheStation(stationOpening(role.principal)) } : {}),
         lancer: () => launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env }),
         dire: (line) => console.error(line),
         appairer: async (code) => stations.appairer(code, await whatProvidesHere()),
@@ -442,6 +441,8 @@ ipcMain.handle("colorer", (_, name: unknown, role: unknown, color: unknown) => {
 });
 // L'état de la cuisine dans la barre des menus (menu-bar.ts) : allumé ou éteint, écrit dans le fichier des projets —
 // il revient par `surConfiguration`, et l'icône se pose ou se retire. Rend la raison, si rien n'a été écrit.
+// « Start it again » : un seul essai de plus pour la station de cet ordinateur. Rend la raison, s'il rate.
+ipcMain.handle("relancerLaStation", () => stationLocale?.relancer());
 ipcMain.handle("changerBarreDeMenus", (_, active: unknown) => tracking.changerBarreDeMenus(active));
 // Le sigle d'un projet (acronym.ts) : la vue nomme le projet et le sigle écrit — `null`, il revient à celui tiré du nom. Rend la raison,
 // s'il ne l'a pas été.
