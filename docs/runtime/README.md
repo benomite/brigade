@@ -33,6 +33,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `design/decisions.ts` | `reviewState` (ask, wait, approved, send-back, from the trusted comments and the current `pr`, `images` and `change`) and `requestBody`. Only the app's `brigade:design-answer` naming the current values counts: `merge` and `gesture=merge` never approve a design review. A send-back gives a lone ticket's cook the chef's words (no try counted) or opens one child on an epic; the kitchen's `The kitchen: the chef asked for a change` comment records it, so a new request follows only a new version (#4907). `sketchesState` reads a round of sketches: asked, chosen (with the chef's words) or others; only an answer naming the latest request's `images` counts (#4908) |
 | `red-against-base.ts` | A red CI read against its base's: the tests only the ticket fails, or a wait for the base with no try counted (#4924) |
 | `worktree-sweep.ts` | Every ten minutes, removes the worktrees of closed tickets (#4658) |
+| `lock/station-id.ts` | The station's own random ID (`stationId`), which its projects' lock will name (#5148). It lives in `<BRIGADE_STATION_DIR>/kitchen/station-id.json` (`{"format":1,"id":"<32 hex>","machine":"<64 hex>"\|null}`, mode `0600`), created once and whole, so a restart or two first starts at once keep one ID. `machine` is a SHA-256 of what identifies the computer (Linux: `/etc/machine-id`; macOS: `IOPlatformUUID`; Windows: none), never sent anywhere nor logged: a station folder copied to another computer gets a new ID, and the old file is kept as `station-id.copied-<time>.json`, with one log line. A computer that cannot be identified, on either side, keeps the ID. An unreadable or invalid file (broken JSON, an invalid ID, a link, a folder) is an error, never replaced by a new ID. The kitchen reads it when it starts: a problem is logged once, and every project is still served. `lock/` is a risk zone |
 
 The design review's spec is [`2026-11-29-app-design-and-review-design.md`](../superpowers/specs/2026-11-29-app-design-and-review-design.md), its plan [`2026-11-29-app-design-and-review.md`](../superpowers/plans/2026-11-29-app-design-and-review.md). The whole circuit (sketches, review, send-back, epic, `auto`) is run by `runtime/test/design/circuit.test.ts` on one fake GitHub shared with the app's `readDesign` and `answerDesign`; the fake (`runtime/test/support/fake-kitchen.ts`) is the kitchen tests' own.
 
@@ -415,7 +416,7 @@ the previous package comes back. `gel=oui` in `/var/lib/brigade/reglages` freeze
 
 | Variable | Default | What it sets |
 |---|---|---|
-| `BRIGADE_STATION_DIR` | required | The station's folder: `kitchen/projects`, each project's state, `en-service` |
+| `BRIGADE_STATION_DIR` | required | The station's folder: `kitchen/projects`, `kitchen/station-id.json`, each project's state, `en-service` |
 | `BRIGADE_KITCHEN_TURN_SECONDS` | `60` | Time between two turns |
 | `BRIGADE_GIT_LIMIT_SECONDS` | `120` | Time limit of a git command of the kitchen; one that waits on the remote gets five times as long (#5100) |
 | `BRIGADE_CLAUDE_BIN` | `claude` | The `claude` the agents run (the tests give a fake one) |
