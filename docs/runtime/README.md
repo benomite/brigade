@@ -223,9 +223,12 @@ that depended on it then depends on all its replacements: a body that declares i
 `The kitchen's manager: split into #a, #b, children of #<n>: they replace this ticket, which closes.` and closes as not
 planned, last: until then everything that waited for it still waits, and its epic always has an open child. Closed as not
 planned, it never counts as work done, in the app's epic line or in the epic's pull request's list of children. A kitchen
-stopped in the middle replays the manager's answer at its next turn, before deciding anything: the replacements already
-opened (the latest issues of a trusted author ending on `Split from #<ticket>.`), the dependencies and links already
-there and the comment already posted are found again, never made twice. A nested epic split before #4967 keeps its
+stopped in the middle, or a GitHub call that fails (`SplitStopped`, #5136), keeps the manager's run and replays its answer at
+its next turn, restarted or not, before deciding anything and without asking the manager again: the children already
+opened (the latest issues of a trusted author ending on `Split from #<ticket>.`, which every child of a split carries, the
+lone ticket's too; one GitHub created but answered with an error is found like the others), the dependencies and links already
+there and the comment already posted are found again, never made twice. The parent's `epic` label and comment come only once
+all its children exist; the replaced ticket's rewiring and closing likewise. A nested epic split before #4967 keeps its
 `epic/<ticket>` branch: its children are merged on it and its own pull request goes to `main`, as before.
 
 **One epic at a time, plus one `prio:0` epic** (#5020). The kitchen takes new tickets from two epics at most: one

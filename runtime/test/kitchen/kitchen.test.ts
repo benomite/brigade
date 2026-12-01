@@ -941,8 +941,8 @@ test("a fix merged on main reaches the red epic branch once main is green, and o
 });
 
 // A manager that splits one ticket in two (#4967); any other agent is the fake one.
-function splitter(root: string, agent: string, ticket: number) {
-  const answer = `Two parts.\n\n\`\`\`json\n${JSON.stringify({ actions: [{ split: ticket, tickets: [{ title: "Part one", body: "First half." }, { title: "Part two", body: "Second half." }] }] })}\n\`\`\``;
+function splitter(root: string, agent: string, ticket: number, before: object[] = []) {
+  const answer = `Two parts.\n\n\`\`\`json\n${JSON.stringify({ actions: [...before, { split: ticket, tickets: [{ title: "Part one", body: "First half." }, { title: "Part two", body: "Second half." }] }] })}\n\`\`\``;
   const script = join(root, "splitter.sh");
   writeFileSync(script, `#!/bin/sh\ninput=$(cat)\ncase "$input" in\n  *"Tu es le **manager**"*) cat <<'EOF_ANSWER'\n${JSON.stringify({ type: "result", result: answer })}\nEOF_ANSWER\n  ;;\n  *) printf '%s' "$input" | "${agent}" ;;\nesac\n`, { mode: 0o755 });
   return script;
@@ -1051,11 +1051,98 @@ test("a lone ticket, and an epic with no parent, split as before: a branch epic/
     await until(() => fake.issues.size === 3, kitchen.turn, 20);
     const split = fake.issues.get(ticket) as FakeIssue;
     const children = [...fake.issues.values()].filter((one) => one.number !== ticket);
-    assert.deepEqual(children.map((one) => [one.title, one.body, one.labels]), [["Part one", `First half.\n\nEpic: #${ticket}`, ["fire", "prio:3"]], ["Part two", `Second half.\n\nEpic: #${ticket}`, ["fire", "prio:3"]]], lines.join("\n"));
+    assert.deepEqual(children.map((one) => [one.title, one.body, one.labels]), [["Part one", `First half.\n\nEpic: #${ticket}\nSplit from #${ticket}.`, ["fire", "prio:3"]], ["Part two", `Second half.\n\nEpic: #${ticket}\nSplit from #${ticket}.`, ["fire", "prio:3"]]], lines.join("\n"));
     assert.deepEqual(fake.branches, [`refs/heads/epic/${ticket}`]);
     assert.equal(sh(join(root, "origin.git"), "rev-parse", `refs/heads/epic/${ticket}`), sh(join(root, "origin.git"), "rev-parse", "refs/heads/main"));
     assert.deepEqual([split.closed, split.labels.includes("epic"), split.comments], [false, true, [`The kitchen's manager: split into #${children[0]?.number}, #${children[1]?.number}.`]]);
   }
+});
+
+// A lone ticket's split (#5136): a manager that splits it in two, a kitchen whose GitHub stops or fails around each write, and a restart.
+function loneSplit(wrap: (gh: Gh) => Gh = (gh) => gh, before: object[] = [], extra = 0) {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  fake.options.origin = join(root, "origin.git");
+  const ticket = fake.add("Big work", ["prio:3"], "All of it.");
+  const manager = splitter(root, agent, ticket, before);
+  const lines: string[] = [];
+  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: wrap(fake.gh), git: gitCli(process.env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: manager, args: [], input, cwd, env: process.env, secrets: {} }), places: () => (fake.issues.size > 1 + extra ? 0 : 1), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const children = () => [...fake.issues.values()].filter((one) => one.number !== ticket);
+  const done = () => (fake.issues.get(ticket) as FakeIssue).comments.length > 0;
+  return { fake, ticket, lines, kitchen: restart(), restart, children, done };
+}
+const LONE_WRITES = ["POST repos/o/r/git/refs", "issue create", "issue create", "issue edit 1", "issue comment 1"];
+for (let stop = 1; stop <= LONE_WRITES.length; stop++) {
+  test(`a kitchen stopped before a lone split's write ${stop} of ${LONE_WRITES.length} (${LONE_WRITES[stop - 1]}) finishes it once restarted, without asking the manager again and without a child twice (#5136, 1, 2, 3, 4)`, async () => {
+    const { fake, ticket, kitchen, restart, children, done, lines } = loneSplit();
+    const seen: string[] = [];
+    fake.stopAt((args) => writeOf(args) !== null && seen.push(writeOf(args) as string) === stop);
+    await Promise.race([until(() => false, kitchen.turn, 20), fake.stopped]);
+    assert.deepEqual(seen, LONE_WRITES.slice(0, stop), lines.join("\n"));
+    // Until every child exists, the parent has neither its label nor its comment.
+    const parent = fake.issues.get(ticket) as FakeIssue;
+    if (stop <= 3) assert.deepEqual([parent.labels.includes("epic"), parent.comments], [false, []]);
+    const again = restart();
+    await until(done, again.turn, 20);
+    await again.turn();
+    assert.deepEqual(children().map((one) => one.title), ["Part one", "Part two"], lines.join("\n"));
+    assert.deepEqual([parent.labels.includes("epic"), parent.comments], [true, [`The kitchen's manager: split into #${children()[0]?.number}, #${children()[1]?.number}.`]]);
+    assert.equal(lines.filter((line) => line.startsWith("manager called")).length, 1);
+  });
+}
+
+test("a child created on GitHub whose creation answered with an error is found again, not created twice; the parent waits for all its children (#5136, 2, 3, 4)", async () => {
+  let armed = true;
+  const failing = (gh: Gh): Gh => async (args, input) => {
+    const out = await gh(args, input);
+    if (armed && args[0] === "issue" && args[1] === "create" && input?.includes("First half.")) { armed = false; throw new Error("gh: HTTP 502"); }
+    return out;
+  };
+  const { fake, ticket, kitchen, children, done, lines } = loneSplit(failing);
+  await kitchen.turn(); await kitchen.turn();
+  await until(() => !armed, kitchen.turn, 20);
+  assert.equal(children().length, 1);
+  assert.deepEqual([(fake.issues.get(ticket) as FakeIssue).labels.includes("epic"), (fake.issues.get(ticket) as FakeIssue).comments], [false, []]);
+  await until(done, kitchen.turn, 20);
+  assert.deepEqual(children().map((one) => one.title), ["Part one", "Part two"], lines.join("\n"));
+  assert.equal(lines.filter((line) => line.startsWith("manager called")).length, 1);
+});
+
+test("a split that keeps failing replays only itself, then parks its ticket and forgets the run; the gestures before it are done once (#5136, 1, 3)", async () => {
+  const failing = (gh: Gh): Gh => async (args, input) => {
+    if (args[0] === "issue" && args[1] === "create" && input?.includes("First half.")) throw new Error("gh: HTTP 502");
+    return gh(args, input);
+  };
+  const before = [{ open: { title: "Side ticket", body: "Aside." } }, { comment: 1, body: "Noted." }];
+  const { fake, ticket, kitchen, lines } = loneSplit(failing, before);
+  await until(() => (fake.issues.get(ticket) as FakeIssue).labels.includes("parked"), kitchen.turn, 40);
+  const side = [...fake.issues.values()].filter((one) => one.title === "Side ticket");
+  assert.equal(side.length, 1, lines.join("\n"));
+  const parent = fake.issues.get(ticket) as FakeIssue;
+  assert.equal(parent.comments.filter((one) => one.includes("Noted.")).length, 1);
+  assert.equal(parent.labels.includes("epic"), false);
+  assert.equal(parent.labels.includes("parked"), true, lines.join("\n"));
+  assert.equal(parent.comments.filter((one) => one.includes("split stopped")).length, 1);
+  assert.equal(lines.filter((line) => line.startsWith("manager called")).length, 1);
+  assert.equal(lines.filter((line) => line.includes("split stopped") || line.includes("could not be applied")).length >= 4, true);
+});
+
+test("a temporary error on a gesture before a split that stops is kept through the replay, retried later, and never parks its ticket for the chef (#5136, 1, 3)", async () => {
+  let armed = true, stops = true;
+  const failing = (gh: Gh): Gh => async (args, input) => {
+    if (armed && args[0] === "issue" && args[1] === "comment" && args[2] === "2") { armed = false; throw new Error("gh: HTTP 502"); }
+    if (stops && args[0] === "issue" && args[1] === "create" && input?.includes("First half.")) { stops = false; throw new Error("gh: HTTP 502"); }
+    return gh(args, input);
+  };
+  const { fake, ticket, kitchen, children, done, lines } = loneSplit(failing, [{ comment: 2, body: "Noted." }], 1);
+  const other = fake.add("Other work", ["prio:3"], "Elsewhere.");
+  assert.equal(other, 2);
+  await until(done, kitchen.turn, 40);
+  assert.deepEqual(children().filter((one) => one.number !== other).map((one) => one.title), ["Part one", "Part two"], lines.join("\n"));
+  assert.equal(lines.some((line) => line.includes("#2 GitHub answered with a temporary error, retried later")), true, lines.join("\n"));
+  assert.equal((fake.issues.get(other) as FakeIssue).labels.includes("parked:chef"), false, lines.join("\n"));
+  assert.equal(lines.filter((line) => line.startsWith("manager called")).length, 1);
+  assert.equal((fake.issues.get(ticket) as FakeIssue).labels.includes("epic"), true);
 });
 
 test("a nested epic split before #4967 keeps its branch: its child is merged on it, and its own pull request goes to main as before (#4967, 5)", async () => {
