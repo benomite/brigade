@@ -6,6 +6,7 @@ import type { Issue } from "../kitchen/decide.ts";
 import type { Gestures } from "../kitchen/github.ts";
 import { countEpicTry, openCapturesChild, type EpicTries } from "../epics.ts";
 import { sketchesState } from "./decisions.ts";
+import { LIMITS, pngProblem } from "./limits.ts";
 
 export type Captures =
   | { kind: "not-needed" }
@@ -13,13 +14,19 @@ export type Captures =
   | { kind: "review"; review: Review; images: string }
   | { kind: "bad"; reason: string };
 
-const MAX_BYTES = 1_048_576;
-// `git` hands its output back as UTF-8 text: the signature's first byte, 0x89, reads as U+FFFD; the other seven are exact.
-const PNG_START = "�PNG\r\n\x1a\n";
 const inside = (path: string, prefixes: readonly string[]) => prefixes.some((prefix) => path.startsWith(prefix));
 
 type Entry = { mode: string; type: string; blob: string };
 type Run = (...args: string[]) => Promise<string>;
+// A blob's bytes, one character each.
+const bytesOf = async (git: Git, cwd: string, blob: string) => Uint8Array.from(await git(cwd, ["cat-file", "blob", blob], undefined, true), (char) => char.charCodeAt(0));
+// A description file (a regular file of 1 MB at most), or why not.
+async function textOf(run: Run, folder: string, name: string, file: Entry | undefined): Promise<{ text: string } | { bad: string }> {
+  if (file === undefined) return { bad: `${folder}/${name} is missing` };
+  if (file.mode !== "100644" || file.type !== "blob") return { bad: `${folder}/${name} is not a regular file` };
+  if (Number((await run("cat-file", "-s", file.blob)).trim()) > LIMITS.reviewBytes) return { bad: `${folder}/${name} is over 1 MB` };
+  return { text: await run("cat-file", "blob", file.blob) };
+}
 // The entries of a folder in a commit, by name (a sub-folder is a `tree`).
 async function folderOf(run: Run, head: string, folder: string): Promise<Map<string, Entry>> {
   const files = new Map<string, Entry>();
@@ -30,12 +37,15 @@ async function folderOf(run: Run, head: string, folder: string): Promise<Map<str
   }
   return files;
 }
-// Why an image of the folder is refused, or `null`: a regular file, a PNG, 1 MB at most.
-async function imageProblem(run: Run, folder: string, name: string, image: Entry | undefined): Promise<string | null> {
+// Why an image of the folder is refused, or `null`: a regular file, a PNG, 1 MB at most, its sides within the limit (read from the header).
+async function imageProblem(git: Git, cwd: string, folder: string, name: string, image: Entry | undefined): Promise<string | null> {
+  const run: Run = (...args) => git(cwd, args);
   if (image === undefined) return `${folder}/${name} is missing`;
   if (image.mode !== "100644" || image.type !== "blob") return `${folder}/${name} is not a regular file (mode ${image.mode}, ${image.type}): a link or an executable is refused`;
-  if (Number((await run("cat-file", "-s", image.blob)).trim()) > MAX_BYTES) return `${folder}/${name} is over 1 MB`;
-  return (await run("cat-file", "blob", image.blob)).startsWith(PNG_START) ? null : `${folder}/${name} is not a PNG image`;
+  // The size first: an image over the limit is never read.
+  if (Number((await run("cat-file", "-s", image.blob)).trim()) > LIMITS.imageBytes) return `${folder}/${name} is over 1 MB`;
+  const problem = pngProblem(await bytesOf(git, cwd, image.blob));
+  return problem === null ? null : `${folder}/${name} is ${problem}`;
 }
 // The folder of a ticket's captures and sketches: its epic's, once that epic has a branch, else its own.
 export const capturesNumber = (issue: Issue, epicBranches: readonly number[]): number => (issue.epic !== undefined && epicBranches.includes(issue.epic) ? issue.epic : issue.number);
@@ -71,13 +81,14 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
   const bad = (reason: string): Captures => ({ kind: "bad", reason });
   const file = files.get("review.json");
   if (file === undefined) return needed ? bad(`${folder}/review.json is missing: the captures of this delivery are required`) : { kind: "not-needed" };
-  if (file.mode !== "100644" || file.type !== "blob") return bad(`${folder}/review.json is not a regular file`);
-  const review = parseReview(await run("cat-file", "blob", file.blob));
+  const text = await textOf(run, folder, "review.json", file);
+  if ("bad" in text) return bad(text.bad);
+  const review = parseReview(text.text);
   if ("invalid" in review) return bad(`${folder}/review.json is invalid: ${review.invalid}`);
 
   const blobs = new Map<string, string>();
   for (const name of new Set(review.screens.flatMap((one) => [one.before, one.after]).filter((one): one is string => one !== null))) {
-    const problem = await imageProblem(run, folder, name, files.get(name));
+    const problem = await imageProblem(git, cwd, folder, name, files.get(name));
     if (problem !== null) return bad(problem);
     blobs.set(name, (files.get(name) as Entry).blob);
   }
@@ -110,16 +121,16 @@ export async function checkSketches(input: { git: Git; cwd: string; head: string
   if (outside !== undefined) return { bad: `${outside} is changed beside the sketches: a delivery of sketches changes nothing outside ${folder}/` };
   const files = await folderOf(run, head, folder);
   const file = files.get("sketches.json");
-  if (file === undefined) return { bad: `${folder}/sketches.json is missing` };
-  if (file.mode !== "100644" || file.type !== "blob") return { bad: `${folder}/sketches.json is not a regular file` };
-  const sketches = parseSketches(await run("cat-file", "blob", file.blob));
+  const text = await textOf(run, folder, "sketches.json", file);
+  if ("bad" in text) return text;
+  const sketches = parseSketches(text.text);
   if ("invalid" in sketches) return { bad: `${folder}/sketches.json is invalid: ${sketches.invalid}` };
   const named = new Set(sketches.sketches.map((one) => one.image));
   const stray = [...files.keys()].find((name) => name !== "sketches.json" && !named.has(name));
   if (stray !== undefined) return { bad: `${folder}/${stray} is not an image named by sketches.json: only PNG files it names belong in this folder` };
   const blobs = new Map<string, string>();
   for (const name of named) {
-    const problem = await imageProblem(run, folder, name, files.get(name));
+    const problem = await imageProblem(git, cwd, folder, name, files.get(name));
     if (problem !== null) return { bad: problem };
     blobs.set(name, (files.get(name) as Entry).blob);
   }
@@ -138,7 +149,7 @@ export async function checkChosen(input: { git: Git; cwd: string; head: string; 
   if (text === undefined) return `${folder}/direction.md is missing: it holds the chosen direction, the chef's exact words and what they mean for the screens`;
   if (text.mode !== "100644" || text.type !== "blob") return `${folder}/direction.md is not a regular file`;
   if ((await run("cat-file", "blob", text.blob)).trim() === "") return `${folder}/direction.md is empty`;
-  return imageProblem(run, folder, "direction.png", files.get("direction.png"));
+  return imageProblem(input.git, input.cwd, folder, "direction.png", files.get("direction.png"));
 }
 
 // A cook's `SKETCHES: <question>` (spec 8.6): checked in the clone at the worktree's commit, then kept to be published as sketches. A direction already chosen, a change beside the

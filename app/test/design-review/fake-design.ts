@@ -5,7 +5,17 @@ import type { ClientOfTheAnswer } from "../../src/board-actions/answer-github.ts
 
 export const HEAD = "a".repeat(40);
 export const TICKET = 77;
-export const png = (n: number) => Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n]);
+// A PNG signature and its IHDR header, then `n`: only what the limits read (the sides, `width` by `height`) is real.
+export const png = (n: number, width = 1, height = 1, size = 0) => {
+  const header = Buffer.alloc(25);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header);
+  header.writeUInt32BE(13, 8);
+  header.write("IHDR", 12);
+  header.writeUInt32BE(width, 16);
+  header.writeUInt32BE(height, 20);
+  header[24] = n;
+  return Buffer.concat([header, Buffer.alloc(Math.max(0, size - 25))]);
+};
 export type FakeFile = { sha: string; content: Buffer | string; type?: string; size?: number };
 export type FakeComment = { id: number; body: string; author_association: string; created_at: string };
 export type Mode = "ok" | "timeout" | "accepted-then-timeout" | number;

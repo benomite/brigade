@@ -96,3 +96,11 @@ test("sketchesState: a new round cancels the older answer; the latest valid answ
   const forged: DesignAnswer = { decision: "choose", choice: "A", images: IMAGES, text: "" };
   assert.equal(sketchesState([sketchesRequest(), REFUSAL, answerBody(forged)]).kind, "chosen");
 });
+
+test("the request lists every protected file, not the first five", () => {
+  const one: ReviewRequest = { kind: "review", pr: 7, head: HEAD, images: IMAGES, change: "none" };
+  const risky = Array.from({ length: 9 }, (_, i) => `runtime/src/file-${i}.ts`);
+  const text = requestBody(one, { screens: 0, risky, release: false });
+  for (const file of risky) assert.ok(text.includes(file), `${file} is missing from: ${text}`);
+  assert.doesNotMatch(text, /more\)/);
+});
