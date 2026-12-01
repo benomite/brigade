@@ -1698,7 +1698,7 @@ esac
   fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, body: `Closes #${issue}\n\n${description}\n` });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state, gh: fake.gh, git: gitCli(env),
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state, gh: fake.gh, git: gitCli(env, clone),
     launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
     places: () => 2, riskPaths: () => [], secrets: {}, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
   });
