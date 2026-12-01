@@ -32,9 +32,11 @@ For people who run a station on a server.
   systemd), installed once per machine. There is no separate Linux tutorial.
 - [Install a station](installer.md) — the walkthrough of the station installation, with its
   checks.
-- [One station, being built](superpowers/specs/2026-11-27-one-station-design.md) — the design of epic #4245: one
-  archive and one `install.sh` for Mac and Linux, a dedicated `brigade` account and the network gate on every
-  station, the `brigade` operator command, the app without a kitchen.
+- [Shared configuration and one station per project](superpowers/specs/2026-12-01-shared-config-design.md) — approved,
+  not built yet: projects follow the user across apps and stations, and a lock in each repository lets only one
+  station cook it.
+- [One station](superpowers/specs/2026-11-27-one-station-design.md) — the design of epic #4245, replaced by the one
+  above. Kept for reference only.
 - [App design and design review](superpowers/specs/2026-11-29-app-design-and-review-design.md) — one source of
   truth for the app's design, new screens, and the chef's design review; its
   [plan](superpowers/plans/2026-11-29-app-design-and-review.md) lists the steps.
