@@ -10,7 +10,7 @@ export const CHEF_WHY = "the chef asked for a change";
 export const CHEF_CHANGE = `The kitchen: ${CHEF_WHY}`;
 export const OPENING = "Parked for the chef: the pass approved PR #";
 
-export type ReviewState = { kind: "ask" } | { kind: "wait" } | { kind: "approved" } | { kind: "send-back"; text: string };
+export type ReviewState = { kind: "ask" } | { kind: "wait" } | { kind: "approved"; head: string } | { kind: "send-back"; text: string };
 
 // `comments`: trusted ones only, oldest first.
 function latestReview(comments: readonly string[]): { request: ReviewRequest | null; decision: { approve: boolean; text: string } | null } {
@@ -31,7 +31,7 @@ function latestReview(comments: readonly string[]): { request: ReviewRequest | n
 export function reviewState(comments: readonly string[], current: { pr: number; images: string; change: string }): ReviewState {
   const { request, decision } = latestReview(comments);
   if (request === null || request.pr !== current.pr || request.images !== current.images || request.change !== current.change) return { kind: "ask" };
-  return decision === null ? { kind: "wait" } : decision.approve ? { kind: "approved" } : { kind: "send-back", text: decision.text };
+  return decision === null ? { kind: "wait" } : decision.approve ? { kind: "approved", head: request.head } : { kind: "send-back", text: decision.text };
 }
 
 // The chef's words asking for a change to this PR, whatever version they were about (captures now bad cannot be matched to their images).

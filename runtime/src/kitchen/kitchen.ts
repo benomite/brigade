@@ -166,6 +166,8 @@ export function openKitchen(options: KitchenOptions) {
     // The head the pass judged is the one merged, or the one the chef is asked about; only a failed merge goes back to a cook.
     const judged = (await git(run.worktree as string, ["rev-parse", "HEAD"])).trim();
     if ((await gate(issue, run.worktree as string)) === null) return;
+    // The CI read is for the PR's head: for another commit than the one judged, it says nothing about it.
+    if (pr.head !== undefined && pr.head !== judged) return log(`#${issue.number} not merged: the CI read is for ${pr.head.slice(0, 7)}, the pass judged ${judged.slice(0, 7)}`);
     await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch((error: Error) => toCook(`the merge failed: ${error.message}`, false)) }, issue, pr.number, judged);
   }
 

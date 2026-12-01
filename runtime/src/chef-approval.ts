@@ -121,13 +121,15 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
     await k.act.labels(n, [LABELS.inPass], [LABELS.approved]);
     return true;
   };
-  // A version whose screens changed, or whose captures are bad or gone, is for the pass and the captures check to judge again.
+  // An approval is for the commit the pass judged: a branch that moved since is judged again by the pass, and the chef is asked
+  // again only if its images or its change differ (`ask`). A version whose screens changed, or whose captures are bad or gone, is for the pass and the captures check to judge again.
   // Bad captures never merge; if the chef had asked for a change, its words still reach the cook.
   const asks = asked?.answer !== undefined && !asked.answer.approves ? asked.answer.text : undefined;
   const wanted = seen?.kind === "bad" ? (reviewWords(comments, pr.number) ?? asks) : undefined;
-  if (state?.kind === "ask" || (seen !== null && seen.kind !== "review" && asked === null && wanted === undefined) || (seen?.kind === "bad" && wanted === undefined)) return again();
+  if (state?.kind === "ask" || (state?.kind === "approved" && state.head !== head) || (seen !== null && seen.kind !== "review" && asked === null && wanted === undefined) || (seen?.kind === "bad" && wanted === undefined)) return again();
   const approves = seen?.kind === "bad" ? false : state === null ? asked?.pr === pr.number && asked.answer?.approves === true : state.kind === "approved";
-  if (approves && unjudged(pr)) return true;
+  // The CI read is for the PR's head: for any other commit than the one to merge, it says nothing, and the merge waits.
+  if (approves && (unjudged(pr) || (pr.head !== undefined && pr.head !== head))) return true;
   // A red CI after an approval: a design review is judged again; any other goes as on main, at no try (#5105): a lone ticket to
   // a cook, an epic to the pass, whose child for it counts nothing (epics.ts `freeRed`).
   const red = approves && pr.checks === "failure";
