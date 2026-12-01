@@ -163,7 +163,7 @@ export function fakeGh() {
       if (!options.lossyEdits) (prs.find((p) => !p.merged && (p.head === args[2] || String(p.number) === args[2])) as FakePr).body = input ?? "";
       return "";
     }
-    if (args[0] === "pr" && args[1] === "view") return JSON.stringify({ files: options.files.map((path) => ({ path })), body: prs.find((p) => p.number === n || p.head === args[2])?.body ?? "" });
+    if (args[0] === "pr" && args[1] === "view") return JSON.stringify({ files: options.files.map((path) => ({ path })), body: prs.find((p) => p.number === n || p.head === args[2])?.body ?? "", state: prs.find((p) => p.number === n)?.merged ? "MERGED" : "OPEN" });
     if (args[0] === "pr" && args[1] === "merge") {
       if (options.failMerges > 0) {
         options.failMerges -= 1;
