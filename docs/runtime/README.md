@@ -187,7 +187,9 @@ child that can move (taken, in pass, or free to take): first one with a child al
 split comment names is no longer open: it may be between two children, the last one merged and the next one only ready),
 then one whose work is under way (a child taken, in pass, or with an open pull request), so an epic already started keeps
 its place until it is closed or parked; otherwise the first by priority, then by age. An epic whose open children all wait (parked, `human`, or for a ticket outside the epic), or that
-has no open child left, holds no place and leaves it to the next one: the limit never stops the kitchen. A free child of
+has no open child left, holds no place and leaves it to the next one: the limit never stops the kitchen. A parked epic
+holds none either, except one approved and waiting for the chef's merge (`parked:chef` and `approved`): its pull request
+may conflict with the base, and the child that fixes it must not wait for its own epic (#5082). A free child of
 another open epic is not taken, and the kitchen's log says once `#<n> is ready but waits for epic #<e>`, `<e>` being the
 epic that holds the place (or its own epic, parked, when none does). Children already cooked or in pass finish, a child
 sent back with its pull request still open is cooked again, and a ticket with no epic is not affected. The manager is
