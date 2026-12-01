@@ -62,9 +62,9 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
   const { git, cwd, head, base, folder, settings } = input;
   if (settings.design !== "chef") return { kind: "not-needed" };
   const run = (...args: string[]) => git(cwd, args);
-  // In `screens`, or, when the list is empty, anywhere but the captures' own folder.
+  // Renames and copies are read as a delete and an add (`--no-renames`): both sides count. In `screens`, or, when the list is empty, anywhere but the captures' own folder.
   const touches = (path: string) => !path.startsWith(`${folder}/`) && (settings.screens.length === 0 || inside(path, settings.screens));
-  const changed = (await run("diff", "--name-only", "-z", `${base}...${head}`)).split("\0").filter(Boolean);
+  const changed = (await run("diff", "--name-only", "--no-renames", "-z", `${base}...${head}`)).split("\0").filter(Boolean);
   const needed = input.required === true || settings.screens.length === 0 || changed.some(touches);
 
   const files = await folderOf(run, head, folder);
@@ -88,12 +88,12 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
   const since = (await run("rev-list", "--parents", `${review.source}..${head}`, `^${base}`)).split("\n").filter(Boolean).map((line) => line.split(" ") as [string, ...string[]]);
   for (const [commit, ...parents] of since) {
     if (parents.length === 1) {
-      const paths = (await run("diff-tree", "-r", "--name-only", "--no-commit-id", "-z", commit)).split("\0").filter(Boolean);
+      const paths = (await run("diff-tree", "-r", "--no-renames", "--name-only", "--no-commit-id", "-z", commit)).split("\0").filter(Boolean);
       if (paths.some(touches)) return stale(`commit ${commit.slice(0, 10)} changes ${paths.find(touches)}`);
     } else {
       // A merge counts when it is exactly what a clean `git merge` of its parents gives, under `screens`.
       const merged = parents.length === 2 ? await run("merge-tree", "--write-tree", parents[0] as string, parents[1] as string).then((out) => out.split("\n")[0] as string, () => null) : null;
-      const paths = merged === null ? [] : (await run("diff-tree", "-r", "--name-only", "-z", merged, `${commit}^{tree}`)).split("\0").filter(Boolean);
+      const paths = merged === null ? [] : (await run("diff-tree", "-r", "--no-renames", "--name-only", "-z", merged, `${commit}^{tree}`)).split("\0").filter(Boolean);
       if (merged === null) return stale(`merge ${commit.slice(0, 10)} was not a clean merge of its parents`);
       if (paths.some(touches)) return stale(`merge ${commit.slice(0, 10)} changes ${paths.find(touches)} beyond a clean merge`);
     }
