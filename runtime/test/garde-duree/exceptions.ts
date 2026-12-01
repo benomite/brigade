@@ -161,11 +161,5 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/support/windows.ts", garde: "timeout: 300000" },
   { file: "test/support/windows.ts", garde: "timeout: 60_000" },
   { file: "test/sandbox/installation.test.ts", test: "le cook rejoue `pnpm install --frozen-lockfile` sur un node_modules déjà installé, sans « Operation not permitted »" },
-  { file: "test/design/circuit.test.ts", test: "circuit 2: send-back with words, new images, approve, merge" },
-  { file: "test/design/circuit.test.ts", test: "circuit 4: the images change between the reading and the answer: `changed`, nothing is posted, nothing merges" },
-  { file: "test/design/circuit.test.ts", test: "circuit 3, the choice: an epic's choice ticket is answered through the app and merges on the epic's branch with its direction" },
-  { file: "test/design/circuit.test.ts", test: "circuit 3, the captures: the final PR without captures gets one captures ticket, then the chef approves it and the epic merges" },
-  { file: "test/design/circuit.test.ts", test: "circuit 3, the send-back: exactly one child opens with the chef's words, and its merge makes the captures out of date" },
-  { file: "test/design/circuit.test.ts", test: "circuit 3, new captures: out-of-date captures give one captures ticket, then the chef's approval merges the epic" },
   { file: "test/kitchen/kitchen.test.ts", test: "approved while the CI runs: it waits, then merges once the CI is green; red, a cook gets the failure (#4907)" },
 ];
