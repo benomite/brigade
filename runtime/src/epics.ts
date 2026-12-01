@@ -4,6 +4,7 @@ import type { Issue, PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Gh } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
+import { unlessTimedOut } from "./worktree-git.ts";
 import { join } from "node:path";
 
 // The manager's split comment: `The kitchen's manager: split into #…` since #4878, `Split by the manager into #…` before.
@@ -76,7 +77,7 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
       if ((await git(clone, ["rev-list", "--count", `origin/${base}..origin/${branch}`])).trim() === "0") continue;
       await git(clone, ["worktree", "remove", "--force", wt]).catch(() => "");
       await git(clone, ["worktree", "add", "--force", "--detach", wt, `origin/${branch}`]);
-      const merged = await git(wt, ["merge", "--no-edit", `origin/${base}`]).then(() => true, () => false);
+      const merged = await git(wt, ["merge", "--no-edit", `origin/${base}`]).then(() => true, unlessTimedOut(() => false));
       if (!merged) {
         await git(wt, ["merge", "--abort"]).catch(() => "");
         const child = await openEpicChild(act, epic, `merge ${base} into ${branch}`, `The branch ${branch} conflicts with ${base}: merge \`origin/${base}\` into it and resolve the conflicts.`, `its branch conflicts with ${base}`);

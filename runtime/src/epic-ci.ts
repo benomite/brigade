@@ -7,6 +7,7 @@ import { failureBlocks, failureLines } from "./failure-lines.ts";
 import type { Issue } from "./kitchen/decide.ts";
 import type { Gestures, Gh } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
+import { unlessTimedOut } from "./worktree-git.ts";
 
 export const repairTitle = (epic: number) => `Epic #${epic}: repair the red branch ${epicBranch(epic)}`;
 type Failure = { run: string; job: number; name: string };
@@ -59,12 +60,12 @@ export async function keepEpicBranchesGreen(state: { issues: Issue[]; prs: Array
       baseResult ??= shaOf(base).then((sha) => resultOf(gh, repo, base, sha));
       if ((await baseResult).state !== "green") continue;
       let conflict = "";
-      if (await git(clone, ["merge-base", "--is-ancestor", `origin/${base}`, `origin/${branch}`]).then(() => false, () => true)) {
+      if (await git(clone, ["merge-base", "--is-ancestor", `origin/${base}`, `origin/${branch}`]).then(() => false, unlessTimedOut(() => true))) {
         const wt = join(deps.worktrees, `epic-${epic.number}`);
         try {
           await git(clone, ["worktree", "remove", "--force", wt]).catch(() => "");
           await git(clone, ["worktree", "add", "--force", "--detach", wt, `origin/${branch}`]);
-          if (await git(wt, ["merge", "--no-edit", `origin/${base}`]).then(() => true, () => false)) {
+          if (await git(wt, ["merge", "--no-edit", `origin/${base}`]).then(() => true, unlessTimedOut(() => false))) {
             await git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
             log(`#${epic.number} epic: ${base} is green and was merged into ${branch}, which is red`);
             continue;

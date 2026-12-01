@@ -21,7 +21,7 @@ import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
 import { waitingLog } from "../waiting-log.ts";
-import { checkServed, gitCli, type Git } from "../worktree-git.ts";
+import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
 
@@ -115,7 +115,7 @@ export function openKitchen(options: KitchenOptions) {
     await git(options.clone, ["fetch", "--quiet", "--prune", "origin"]);
     if ((await repairs.ensure(issue, wt, branch, target)) === "handled") throw new Error(`its worktree is broken and both branches moved: parked for the supervisor`);
     if (forReview) await git(wt, ["reset", "--hard", "--quiet", `origin/${branch}`]);
-    else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(() => "");
+    else await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(unlessTimedOut(() => ""));
     return wt;
   }
 
@@ -137,13 +137,13 @@ export function openKitchen(options: KitchenOptions) {
       return;
     }
     // Work the cook left uncommitted is kept, not lost.
-    if ((await git(wt, ["status", "--porcelain"]).catch(() => "")).trim() !== "") {
+    if ((await git(wt, ["status", "--porcelain"]).catch(unlessTimedOut(() => ""))).trim() !== "") {
       await git(wt, ["add", "-A"]);
-      await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${issue.number} — work left uncommitted by the cook`]).catch((error: Error) => log(`#${issue.number} the work its cook left was not committed — ${error.message}`));
+      await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${issue.number} — work left uncommitted by the cook`]).catch(unlessTimedOut((error: Error) => log(`#${issue.number} the work its cook left was not committed — ${error.message}`)));
       // Still staged: a delivery would leave it out, and its review would then discard it.
       if ((await git(wt, ["diff", "--cached", "--name-only"])).trim() !== "") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
     }
-    const ahead = (await git(wt, ["rev-list", "--count", `origin/${baseFor(issue)}..HEAD`]).catch(() => "0")).trim();
+    const ahead = (await git(wt, ["rev-list", "--count", `origin/${baseFor(issue)}..HEAD`]).catch(unlessTimedOut(() => "0"))).trim();
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
     const done = /^DONE:/m.exec(run.result);
     if (ahead === "0" && done !== null) {
@@ -267,6 +267,7 @@ export function openKitchen(options: KitchenOptions) {
           }
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
+          if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing (#5100)
         }
         if (run.worktree !== null) options.ended?.(run.worktree);
         forget(run);
