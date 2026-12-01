@@ -54,6 +54,14 @@ export function designWaiting(comments: readonly Comment[]): { request: DesignRe
   return { request: standing.request, reasons, id: asked.id, answer: said === undefined || typeof said.id !== "number" ? null : { id: said.id, body: said.body as string } };
 }
 
+// When the request the card shows was posted (#4951): the last trusted kitchen comment that asks the chef — a question
+// (« Parked for the chef »), a merge, a design review or a choice between sketches. A new request after a change restarts it;
+// nul without one, or if GitHub gave no date.
+export function askedAt(comments: readonly Comment[]): string | null {
+  const last = [...comments].reverse().find((one) => isTrusted(one) && (OF_THE_RISK_ZONE.test(one.body as string) || OF_THE_KITCHEN.test(one.body as string) || readRequest(one.body as string) !== null));
+  return typeof last?.created_at === "string" && !Number.isNaN(Date.parse(last.created_at)) ? last.created_at : null;
+}
+
 // La carte d'une issue `parked:chef` : ce que la cuisine en dit, ou `SANS_POURQUOI`. Une PR qui attend le chef pour une zone
 // à risque a son geste : Merge. A design request has a card that only opens its view.
 export function parkedChefCard(comments: readonly Comment[]): CardOfChef {
