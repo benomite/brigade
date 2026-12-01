@@ -25,6 +25,8 @@ jobs:
       RUN_ID: ${{ github.event.workflow_run.id }}
       ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
       RUN_URL: ${{ github.event.workflow_run.html_url }}
+      RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
     steps:
       - name: Relancer un run sans runner, sinon alerter le chef
         run: |
@@ -33,7 +35,10 @@ jobs:
           # Un job annulé sans runner assigné : GitHub n'a pas trouvé de machine.
           sans_runner=$(jq '[.jobs[] | select(.conclusion == "cancelled" and ((.runner_name // "") == ""))] | length' <<< "$jobs")
           alerte_posee=$(jq '[.jobs[] | select(.name == "alerter" and .conclusion == "success")] | length' <<< "$jobs")
-          if [ "$sans_runner" -gt 0 ] && [ "$ATTEMPT" -eq 1 ]; then
+          # Ne jamais relancer un run plus vieux que le dernier de la branche : sa publication écraserait
+          # la release d'un commit plus récent. Dans ce cas on alerte au lieu de relancer.
+          dernier_sha=$(gh run list --workflow publier-app.yml --branch "$RUN_BRANCH" --limit 1 --json headSha --jq '.[0].headSha // empty')
+          if [ "$sans_runner" -gt 0 ] && [ "$ATTEMPT" -eq 1 ] && [ "$dernier_sha" = "$RUN_SHA" ]; then
             gh run rerun "$RUN_ID" --failed
             echo "No runner was assigned to a job: rerun of run $RUN_ID requested." >> "$GITHUB_STEP_SUMMARY"
             exit 0

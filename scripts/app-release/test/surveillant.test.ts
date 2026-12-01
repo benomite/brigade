@@ -19,3 +19,9 @@ test("publier-app-surveillant reruns a run whose job got no runner, once, and ot
   assert.match(w, /gh issue (create|comment)/);
   assert.match(w, /actions: write/);
 });
+
+test("publier-app-surveillant never reruns a run older than the latest publier-app run of the branch", () => {
+  const w = lire("publier-app-surveillant.yml");
+  assert.match(w, /gh run list --workflow publier-app\.yml --branch "\$RUN_BRANCH" --limit 1 --json headSha/);
+  assert.match(w, /\[ "\$dernier_sha" = "\$RUN_SHA" \]; then\n\s*gh run rerun/);
+});
