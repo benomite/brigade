@@ -187,3 +187,35 @@ test("a ticket's branch being cooked is not changed; it takes the epic's branch 
   sh(wt, "merge", "--no-edit", "origin/epic/7");
   sh(wt, "merge-base", "--is-ancestor", "origin/main", "HEAD");
 });
+
+test("a parked epic's branch is left alone: no merge, no child, even on a conflict (#5075)", async () => {
+  const k = kitchen();
+  k.mainMoves();
+  const before = k.sha("refs/heads/epic/7");
+  await k.turn([epicIssue(["parked"])]);
+  assert.equal(k.sha("refs/heads/epic/7"), before, "a clean merge is not pushed");
+  k.world.now += 2 * SYNC_EVERY_MS;
+  k.epicClashes();
+  k.mainMoves("clash", "main side");
+  const clashing = k.sha("refs/heads/epic/7");
+  await k.turn([epicIssue(["parked"])]);
+  assert.equal(k.sha("refs/heads/epic/7"), clashing);
+  assert.equal(k.world.opened.length, 0, "no ticket for a parked epic");
+});
+
+test("once unparked, the next update handles the epic even if main has not moved (#5075)", async () => {
+  const k = kitchen();
+  k.mainMoves();
+  await k.turn([epicIssue(["parked"])]);
+  k.world.now += 2 * SYNC_EVERY_MS;
+  await k.turn([epicIssue()]);
+  assert.equal(k.parents("epic/7"), 2, "main is merged in");
+  const conflicting = kitchen();
+  conflicting.epicClashes();
+  conflicting.mainMoves("clash", "main side");
+  await conflicting.turn([epicIssue(["parked"])]);
+  conflicting.world.now += 2 * SYNC_EVERY_MS;
+  await conflicting.turn([epicIssue()]);
+  assert.equal(conflicting.world.opened.length, 1, "the conflict gets its one child");
+  assert.equal(conflicting.world.opened[0]?.title, syncTitle(7, "main"));
+});

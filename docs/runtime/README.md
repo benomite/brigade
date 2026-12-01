@@ -218,7 +218,8 @@ An open epic's branch keeps up with `main` (#4953; `runtime/src/epic-sync.ts`). 
 kitchen last looked, and at most once an hour per epic, the kitchen merges `origin/main` into `epic/<n>` with a real merge
 commit (`--no-ff`) and pushes it. The last look (its time and `main`'s commit) is `epic-sync.json` in the project's state, so a
 restart keeps the hour; an epic with no entry (opened before this) is looked at once. An epic whose final pull request is open
-(at the pass, or `parked:chef`/`human`) is not changed by a clean merge. On a conflict nothing is pushed and the epic gets
+(at the pass, or `parked:chef`/`human`) is not changed by a clean merge. A `parked` epic is left alone, conflict or not, and
+no look is written for it, so the first update once it is unparked brings `main` in even if `main` has not moved (#5075). On a conflict nothing is pushed and the epic gets
 exactly one child, `Epic #<n>: merge main into epic/<n>`, at `prio:0`, naming the files in conflict; no second one opens while
 a child of that title (or, for an epic with a final pull request, any child) is open, restart or not. A ticket's branch is never
 touched: it takes the epic's branch in at its next usual step (the merge `prepare` does), with no try counted. Extra GitHub
