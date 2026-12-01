@@ -54,17 +54,18 @@ const linesOfHeading = ({ titre: title, lignes: lines }: HeadingOfBoard): string
 // comptent jusqu'à la lecture (`lu`). Ce qui attend le chef lu de GitHub (wait-of-chef.ts, #2460) passe par lui :
 // l'app et le second en lisent le même bloc.
 export function blockAwaiting({ file, bilans, lu: readOne }: { file: readonly LineOfTheFile[]; bilans: readonly string[]; lu: string }): string[] {
-  const since = (instant: string) => durationIn(Date.parse(readOne) - Date.parse(instant));
-  const [first] = file;
+  // Une attente dont le début n'est pas connu ne dit aucune durée (#4951).
+  const since = (instant: string | null, before = "") => (instant === null ? "" : `${before}for ${durationIn(Date.parse(readOne) - Date.parse(instant))}`);
+  const oldest = file.find(({ depuis }) => depuis !== null)?.depuis ?? null;
   const head =
-    first === undefined
+    file.length === 0
       ? "nothing awaits the chef"
       : file.length === 1
-        ? `1 decision awaits the chef — for ${since(first.depuis)}`
-        : `${file.length} decisions await the chef — the oldest for ${since(first.depuis)}`;
+        ? `1 decision awaits the chef${since(oldest, " — ")}`
+        : `${file.length} decisions await the chef${since(oldest, " — the oldest ")}`;
   return [
     line(HEAD_AWAITING, head),
-    ...file.map(({ nom: name, depuis: instant, ligne: said, titre: title }) => `  ${name}  for ${since(instant)}  ${said}${title === null ? "" : `  ${title}`}`),
+    ...file.map(({ nom: name, depuis: instant, ligne: said, titre: title }) => `  ${name}  ${since(instant) === "" ? "" : `${since(instant)}  `}${said}${title === null ? "" : `  ${title}`}`),
     ...bilans.map((bilan) => `  ${bilan}`),
     END_AWAITING,
     "",
