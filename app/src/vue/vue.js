@@ -2020,7 +2020,9 @@ function setTheRail(project) {
   const ofBoard = (held !== undefined && "tableau" in held) || outsideLine !== undefined;
   // Le quota de GitHub retient la lecture, sans rail gardé : ce n'est pas qu'aucune station ne sert le projet.
   if (!ofBoard && held !== undefined && "pause" in held && held.pause !== undefined) return rail.replaceChildren(setThePause(document, held.pause));
-  const stopped = project.sansStation === true ? [block("p", STATION_STOPPED)] : [];
+  const stopped = project.sansStation === true
+    ? [block("p", project.cuisineArretee ?? STATION_STOPPED), ...(project.cuisineArretee === undefined || brigade.relancerLaStation === undefined ? [] : [button("Start it again", () => void brigade.relancerLaStation?.())])]
+    : [];
   if (!ofBoard && !itselfLit(project)) return rail.replaceChildren(block("h3", sayOfNoRail(project)));
   // Sur Rail, en tête, la ligne qui dit ce qui y demande un geste (ticket 1185).
   // Le bon posé pour chaque carte, celles des stations comprises : celui de la fiche ouverte y reprend le clavier.

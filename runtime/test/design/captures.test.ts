@@ -6,12 +6,13 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { capturesOfBody, checkCaptures, checkChosen, checkSketches } from "../../src/design/captures.ts";
 import { reviewHash, type KitchenSettings } from "../../src/design/review-file.ts";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
 const FOLDER = "docs/captures/7";
 const PNG = Buffer.concat([Buffer.from([0x89]), Buffer.from("PNG\r\n\x1a\n"), Buffer.from("fake image data")]);
 const chef: KitchenSettings = { risk: [], release: "auto", design: "chef", screens: ["app/vue/"] };
-const git = gitCli(process.env);
+// Each call is given the clone it runs in.
+const git: Git = (cwd, args, input) => gitCli(process.env, cwd)(cwd, args, input);
 
 // A real repository: `main` with a screen file, and a branch `feature` that changes it.
 function repo() {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decide, triesOf, type Issue, type PullRequest } from "../../src/kitchen/decide.ts";
+import { waitingLog } from "../../src/waiting-log.ts";
 
 const issue = (number: number, labels: string[] = [], extra: Partial<Issue> = {}): Issue => ({ number, title: `#${number}`, labels, trusted: true, dependsOn: [], ...extra });
 const pr = (n: number, extra: Partial<PullRequest> = {}): PullRequest => ({ number: 1000 + n, issue: n, checks: "success", failing: [], conflicting: false, ...extra });
@@ -173,6 +174,38 @@ test("an epic whose open children all wait (parked, human, or on a ticket outsid
   assert.deepEqual(takes(decide([...waiting, child(15, 10), ...next], [], context({ places: 4 }))), [15]);
   // With no open child, an epic waits for nothing of its own: the next one cooks.
   assert.deepEqual(takes(decide([issue(10, ["epic", "prio:1", "in-pass"], { split: true }), ...next], [pr(10, { checks: "pending" })], context({ places: 4 }))), [31]);
+});
+
+// 1 December 2026: #5078 merged, the final pull requests of epics #4995 (prio:0) and #4902 (prio:1), approved and waiting
+// for the chef's merge, conflict with main; #5080 and #5081 fix them, and must not wait for their own epics (#5082).
+const awaitingMerge = (labels: string[] = ["parked:chef", "approved"]) => [
+  issue(4995, ["epic", "prio:0", ...labels], { split: true, children: [4996] }), child(5080, 4995, ["fire", "prio:0"]),
+  issue(4902, ["epic", "prio:1", ...labels], { split: true, children: [4903] }), child(5081, 4902, ["fire", "prio:1"]),
+  issue(4931, ["epic", "prio:2"], { split: true }), child(4932, 4931), child(4933, 4931),
+];
+const conflicting = [pr(4995, { conflicting: true }), pr(4902, { conflicting: true })];
+const waitLines = (issues: Issue[]) => {
+  const lines: string[] = [];
+  waitingLog((line) => lines.push(line))(issues, conflicting);
+  return lines;
+};
+
+test("an epic waiting for the chef's merge takes its group's place, so the ticket that fixes its conflict starts (#5082, 1, 3)", () => {
+  const issues = awaitingMerge();
+  assert.deepEqual(takes(decide(issues, conflicting, context({ places: 10 }))), [5080, 5081]);
+  // One epic per group: the other ordinary epic waits for #4902, and no ticket waits for its own epic.
+  assert.deepEqual(waitLines(issues), ["#4932 is ready but waits for epic #4902", "#4933 is ready but waits for epic #4902"]);
+  // Once the fix is taken, the epic keeps its place until it is merged.
+  const taken = issues.map((one) => (one.number === 5081 ? child(5081, 4902, ["fire", "prio:1", "taken"]) : one));
+  assert.deepEqual(takes(decide(taken, conflicting, context({ places: 10, running: { cooks: [5081], passes: [], manager: false, supervisor: true } }))), [5080]);
+});
+
+test("an epic parked, or parked for the chef but not approved, still holds no place (#5082, 2)", () => {
+  for (const labels of [["parked"], ["parked:chef"], ["parked", "approved"]]) {
+    const issues = awaitingMerge(labels);
+    assert.deepEqual(takes(decide(issues, conflicting, context({ places: 10 }))), [4932, 4933], labels.join(" "));
+    assert.deepEqual(waitLines(issues), ["#5080 is ready but waits for epic #4995", "#5081 is ready but waits for epic #4931"], labels.join(" "));
+  }
 });
 
 test("the manager splits a new epic only when its group's place is free (#5020, 1)", () => {

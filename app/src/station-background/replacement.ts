@@ -26,7 +26,8 @@ import { isOneMac } from "../platform.ts";
 import { compareVersions } from "../station-process/supervisor.ts";
 import { holdingOfTheStation } from "../workstation/station.ts";
 import { readStateOfBackground } from "./background.ts";
-import { LABEL, plist, registerTheStationOfBackground, type Registration, type System } from "./registration.ts";
+import { launchdOf } from "./launchd.ts";
+import { LABEL, bootstrapped, plist, plistIsTheApps, removed, registerTheStationOfBackground, type Registration, type System } from "./registration.ts";
 
 export const LOCK = "remplacement.verrou";
 const IN_SERVICE = "en-service";
@@ -205,8 +206,66 @@ export async function holderOf(s: System, pid: number): Promise<{ pid: number | 
 export async function openTheStation(o: Options): Promise<Registration> {
   return underTheLock(o.system.racine, async () => {
     const why = await replaceTheOldHost(o);
-    return why === undefined ? registerTheStationOfBackground(o.system) : { refus: why };
+    if (why !== undefined) return { refus: why };
+    const unmanaged = await adoptTheUnmanagedHost(o);
+    return unmanaged === undefined ? registerTheStationOfBackground(o.system) : { refus: unmanaged };
   });
+}
+
+// Sur un Mac, l'hôte que launchd ne tient pas (lancé par l'app, ou resté d'avant le chargement de l'agent, #4968) passe sous
+// launchd (#4973). Ce qui garantit que les cooks ne sont ni arrêtés ni interrompus : seul l'hôte reçoit SIGTERM — sa cuisine
+// s'arrête avec lui —, jamais les agents, qui restent sous leurs relais (comme au remplacement par launchd, ci-dessus) ; la
+// cuisine que launchd lance ensuite collecte leurs résultats. Ce qui garantit qu'il n'y a jamais deux hôtes ni deux cuisines :
+// l'ancien est mort, et la marque `app.pid` rendue, avant que launchd ne charge l'agent ; l'hôte de launchd ne démarre donc qu'à
+// la place de l'ancien. Un hôte que launchd tient déjà est laissé tel quel, comme un process qu'on ne reconnaît pas, ou un
+// agent que l'installeur a posé (inscrire n'y chargerait rien : la station resterait arrêtée). Rend ce qui l'a empêché, ou rien.
+export async function adoptTheUnmanagedHost(o: Options): Promise<string | undefined> {
+  const { system: s, dire: tell } = o;
+  if (!isOneMac(s.plateforme)) return undefined;
+  const root = s.racine;
+  const run = (args: readonly string[]) => s.executer("launchctl", args);
+  const pid = holdingOfTheStation(root);
+  if (pid === undefined || (await launchdOf(run, s.uid, pid)) !== "unmanaged") return undefined;
+  const seen = (o.vu ?? lookAtTheProcess)(pid);
+  if (seen?.script === undefined || !seen.line.includes(root)) {
+    tell(`brigade: the background host (pid ${pid}) is left alone — it does not run the host of ${root}`);
+    return undefined;
+  }
+  let written: string | undefined;
+  try {
+    written = readFileSync(plist(s), "utf8");
+  } catch {
+    written = undefined;
+  }
+  if (!plistIsTheApps(written)) {
+    tell(`brigade: the background host (pid ${pid}) is left alone — the agent ${plist(s)} is not the app's`);
+    return undefined;
+  }
+  tell(`brigade: the background host (pid ${pid}) runs outside launchd — it is put under launchd's control, its cooks are not stopped`);
+  const why = await stopTheHost(s, pid);
+  if (why !== undefined) {
+    tell(`brigade: the background host (pid ${pid}) is not put under launchd — ${why}`);
+    return why;
+  }
+  const registration = await registerTheStationOfBackground(s);
+  if ("refus" in registration || registration.par !== "launchd") {
+    const refused = `the host stopped to be put under launchd, and launchd did not take over — ${"refus" in registration ? registration.refus : `the agent is held by ${registration.par}`}`;
+    tell(`brigade: ${refused}`);
+    return refused;
+  }
+  const waitMs = o.attenteMs ?? 60_000;
+  const end = Date.now() + waitMs;
+  for (;;) {
+    const now = holdingOfTheStation(root);
+    if (now !== undefined && now !== pid && (await launchdOf(run, s.uid, now)) === "managed") {
+      tell(`brigade: the background host is now under launchd (pid ${now})`);
+      // Il tourne depuis l'agent que cette app vient d'écrire : la ligne d'un remplacement refusé d'avant ne dit plus vrai.
+      forget(root);
+      return undefined;
+    }
+    if (Date.now() >= end) return `the host launchd started did not take the station within ${Math.round(waitMs / 1000)} s`;
+    await sleep(200);
+  }
 }
 
 // Arrête l'hôte `pid` comme « Quit the station » le demande : SIGTERM sous Linux, où l'hôte arrête sa cuisine ; sous Windows,
@@ -401,13 +460,18 @@ async function failed(s: System, root: string, o: Options, f: { old: string | un
   try {
     const present = (await s.executer("launchctl", ["print", `${domain}/${LABEL}`])).code === 0;
     const stoppedByAPerson = f.loaded && !present;
-    if (present) await s.executer("launchctl", ["bootout", `${domain}/${LABEL}`]);
+    let gone = true;
+    if (present) {
+      await s.executer("launchctl", ["bootout", `${domain}/${LABEL}`]);
+      gone = await removed(s, `${domain}/${LABEL}`);
+    }
     const files = f.old === undefined ? [] : filesOf(f.old);
     if (stoppedByAPerson) o.dire("brigade: a person stopped the station while it was replaced — it is not started again");
+    else if (!gone) said += " (and launchd did not remove the new agent: the old kitchen is not started again)";
     else if (f.old !== undefined && files.length >= 4 && files.every((file) => existsSync(file))) {
       writeFileSync(plist(s), f.old);
-      const back = await s.executer("launchctl", ["bootstrap", domain, plist(s)]);
-      if (back.code !== 0) said += ` (and launchd refused the old kitchen: ${back.sortie.trim()})`;
+      const back = await bootstrapped(s, domain, plist(s));
+      if (back !== undefined) said += ` (and launchd refused the old kitchen: ${back.sortie.trim()})`;
       else {
         const end = Date.now() + (o.attenteMs ?? 60_000);
         while (holdingOfTheStation(root) === undefined && Date.now() < end) await sleep(200);

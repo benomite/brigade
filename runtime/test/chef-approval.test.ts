@@ -59,7 +59,7 @@ function repository() {
   };
   commit({ "README": "hi", "risk/a.ts": "a\n" }, "seed");
   sh(clone, "push", "-q", "origin", "HEAD:main");
-  return { clone, sh, commit, git: gitCli(ENV_GIT) };
+  return { clone, sh, commit, git: gitCli(ENV_GIT, clone) };
 }
 
 test("the change is the fingerprint of the PR's own diff on its risk zones, or of the whole PR: a clean update from the base keeps it, a change or an added risk file changes it (#4878, 4, 5)", async () => {

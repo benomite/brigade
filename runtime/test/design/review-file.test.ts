@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { answerBody, parseReview, parseSketches, readAnswer, readRequest, readSettings, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest } from "../../src/design/review-file.ts";
 import { settingsOfBase, watchSettings } from "../../src/design/settings-of-base.ts";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
 const SHA = "a".repeat(40), HASH = "b".repeat(64), OTHER = "c".repeat(64);
 
@@ -172,7 +172,7 @@ function repoWith(file: string | null) {
 }
 
 test("settingsOfBase tells a file missing from the base (default) from a Git command that fails (unreadable)", async () => {
-  const git = gitCli(process.env);
+  const git: Git = (cwd, args, input) => gitCli(process.env, cwd)(cwd, args, input);
   const missing = repoWith(null);
   assert.deepEqual(await settingsOfBase(git, missing.clone, "main"), { risk: [], release: "auto", design: "auto", screens: [] });
   const present = repoWith('{"design":"chef","screens":["app/"]}');
@@ -185,13 +185,14 @@ test("settingsOfBase tells a file missing from the base (default) from a Git com
 test("watchSettings logs a problem once, not at every turn, and again when it changes", async () => {
   const lines: string[] = [];
   const { clone } = repoWith("{");
-  const watched = watchSettings(gitCli(process.env), clone, "main", (line) => lines.push(line));
+  const watched = watchSettings(gitCli(process.env, clone), clone, "main", (line) => lines.push(line));
   assert.equal(watched.settings(), null);
   for (let i = 0; i < 3; i++) await watched.read();
   assert.equal(watched.settings(), null);
   assert.equal(lines.length, 1);
   assert.match(lines[0] as string, /nothing merges until it is fixed/);
-  const warned = watchSettings(gitCli(process.env), repoWith('{"design":"maybe"}').clone, "main", (line) => lines.push(line));
+  const maybe = repoWith('{"design":"maybe"}').clone;
+  const warned = watchSettings(gitCli(process.env, maybe), maybe, "main", (line) => lines.push(line));
   await warned.read();
   await warned.read();
   assert.equal(warned.settings()?.design, "chef");
