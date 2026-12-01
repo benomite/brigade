@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
+import { temporaryErrors } from "../github-temporary.ts";
 import { applyAgentActions, DEFAULT_DIR, parseAgentActions, prompts, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
@@ -236,6 +237,7 @@ export function openKitchen(options: KitchenOptions) {
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log);
   let labelled = false;
   const logWaiting = waitingLog(log);
+  const onTemporary = temporaryErrors({ act, log });
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
   async function turn() {
     await checkServed(git, options.clone);
@@ -257,9 +259,11 @@ export function openKitchen(options: KitchenOptions) {
           if (run.kind === "cook") await onCookEnd(run, issue);
           else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
           else {
-            const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo });
+            const failed = new Map<number, string>();
+            const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo, failed });
+            const later = await onTemporary(failed, acted);
             // A ticket the manager gave no usable gesture would come back to it every turn: it waits for the chef instead.
-            for (const n of (run.given ?? []).filter((one) => !acted.has(one) && issues.has(one))) {
+            for (const n of (run.given ?? []).filter((one) => !acted.has(one) && !later.has(one) && issues.has(one))) {
               await act.labels(n, [LABELS.parkedChef]);
               await act.comment(n, `Parked for the chef: the manager gave no usable gesture for it. Its last words: ${run.result.slice(-800) || "none"}`);
               log(`#${n} parked for the chef — the manager gave no usable gesture`);
