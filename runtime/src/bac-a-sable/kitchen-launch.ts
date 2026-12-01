@@ -11,7 +11,7 @@ import { agentTemp, endAgentTemp } from "./agent-temp.ts";
 import { PLATEFORME_LOCALE } from "./local.ts";
 
 // The station's gates file, and the project's port in it, read at each launch.
-export type LaunchPlace = EnclosurePlace & { project: string; claude: string; portsFile?: string; portOf: () => number | null };
+export type LaunchPlace = EnclosurePlace & { project: string; claude: string; portsFile?: string; portOf: () => number | null; log?: (line: string) => void };
 
 export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch"]; ended: (cwd: string) => void } | { refused: string } {
   const enclosure = kitchenEnclosure(place);
@@ -22,7 +22,8 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
     // The agent is over: the comparison worktrees it made go with it (#4998), and its Claude Code root (#5156).
     ended: (cwd) => {
       endAgentWorktrees(place, cwd);
-      if (temporary !== null) endAgentTemp(temporary, cwd);
+      const kept = temporary === null ? null : endAgentTemp(temporary, cwd);
+      if (kept !== null) place.log?.(kept);
     },
     launch: (kind, cwd, write, calibration, input) => {
       // No BRIGADE_ variable and no GitHub token reach an agent: it reads its ticket from its input.

@@ -2,7 +2,7 @@
 // sandbox, with the project's network allowlist; elsewhere inside bwrap — or
 // not at all.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, posix } from "node:path";
 import { test } from "node:test";
@@ -106,6 +106,46 @@ test("in bwrap, each agent gets a Claude Code root of its own, made empty, short
   assert.ok(!existsSync(join(cook, "left")));
   launcher.ended(seven);
   assert.deepEqual([existsSync(roots[0] as string), existsSync(roots[1] as string), existsSync(roots[2] as string)], [false, false, true]);
+});
+
+// A station in bwrap whose common folder can be swapped, and the folder a link in its place would lead to.
+function swapped() {
+  const linux: Sondes = { plateforme: "linux", existe: () => false, versionDeClaude: () => null };
+  const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
+  const [state, clone, temporary, elsewhere] = [join(disk, "state"), join(disk, "depot"), join(disk, "tmp"), join(disk, "elsewhere")];
+  const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: temporary, BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
+  const lines: string[] = [];
+  const launcher = launcherOf({ ...place(linux), env, state, clone, worktrees: join(state, "worktrees"), log: (line) => lines.push(line) });
+  assert.ok("launch" in launcher);
+  const seven = join(state, "worktrees", "7-github");
+  const rootOf = () => launcher.launch("cook", seven, true, CALIBRATION, "input").env.CLAUDE_CODE_TMPDIR as string;
+  const own = rootOf();
+  // A folder of the same name elsewhere, and a link to it in place of the common folder.
+  mkdirSync(join(elsewhere, basename(own)), { recursive: true });
+  writeFileSync(join(elsewhere, basename(own), "kept"), "");
+  rmSync(dirname(own), { recursive: true });
+  symlinkSync(elsewhere, dirname(own));
+  return { launcher, lines, seven, own, rootOf, kept: join(elsewhere, basename(own), "kept") };
+}
+
+test("at the end of a run, nothing is removed through a link in place of the common folder, and the log says why (#5156)", { skip: process.platform === "win32" }, () => {
+  const { launcher, lines, seven, own, kept } = swapped();
+  launcher.ended(seven);
+  assert.ok(existsSync(kept), "the folder of the same name elsewhere is kept");
+  assert.ok(lstatSync(dirname(own)).isSymbolicLink());
+  assert.equal(lines.length, 1, lines.join("\n"));
+  assert.match(lines[0] as string, /^the Claude Code roots of .*7-github are kept: .*brigade-cc is a link$/);
+});
+
+test("a launch replaces a link or a file in place of the common folder, and keeps the folder of the same name it led to (#5156)", { skip: process.platform === "win32" }, () => {
+  const { own, rootOf, kept } = swapped();
+  assert.equal(rootOf(), own);
+  assert.ok(lstatSync(dirname(own)).isDirectory() && !lstatSync(dirname(own)).isSymbolicLink());
+  assert.ok(existsSync(kept), "the folder of the same name elsewhere is kept");
+  rmSync(dirname(own), { recursive: true });
+  writeFileSync(dirname(own), "");
+  assert.equal(rootOf(), own);
+  assert.ok(statSync(own).isDirectory());
 });
 
 test("on darwin, the launch keeps Claude Code's own temporary root (#5156)", () => {
