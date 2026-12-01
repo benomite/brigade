@@ -157,10 +157,18 @@ a finished agent whose outcome it stopped is read again at the next turn. A read
 the release and the hosts are never taken as absent, so no PR merges without the chef.
 
 Before any git command, in the clone or in a worktree, every entry of `.git/worktrees` is checked without opening a file.
-An entry holding anything other than plain files and folders (a link, a pipe), or that is itself a link, is removed
-without following links; its worktree is then repaired as above, so its files are kept. A file or an entry that another
+An entry holding anything other than plain files, folders and sockets (a link, a pipe), or that is itself a link, is removed
+without following links; its worktree is then repaired as above, so its files are kept. A socket, which git's file
+watcher (`core.fsmonitor`) puts there, is kept, and git runs beside it (#5111). A file or an entry that another
 git takes away while they are checked (a lock let go of, a worktree removed) is no link: nothing is removed for it. What an agent sees of the entries
 (`runtime/src/bac-a-sable/worktree-view.ts`) is read only from plain files.
+
+An entry is never removed while an agent is at work in its worktree (#5111): a run of `kitchen/<project>/runs` whose relay
+is alive and that has not ended (`worktreesAtWork`). Its entry is known by the name its worktree's `.git` gives, by its
+`gitdir`, or by the worktree's folder name. While such an entry holds a link or a pipe, no git command runs in that clone
+(nor in its worktrees): each is refused at once, without starting git, as one stopped at its limit is (`GitDeferred`), so
+it decides nothing and that project's turn fails; the station's other projects go on. Once the agent has ended, the entry
+is removed and its worktree repaired as above.
 
 Work that a cook left uncommitted and that cannot be committed goes back to a cook, with a try counted; it stays in the
 worktree and is never left out of a delivery. A git error that keeps the kitchen from telling what a cook delivered
