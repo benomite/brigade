@@ -157,7 +157,12 @@ git takes away while they are checked (a lock let go of, a worktree removed) is 
 (`runtime/src/bac-a-sable/worktree-view.ts`) is read only from plain files.
 
 Work that a cook left uncommitted and that cannot be committed goes back to a cook, with a try counted; it stays in the
-worktree and is never left out of a delivery. A clone that keeps its references in `reftable` is not served: its turn stops
+worktree and is never left out of a delivery. A git error that keeps the kitchen from telling what a cook delivered
+(looking for work left uncommitted, staging or checking it, counting the commits ahead of the base) is never read as
+"nothing delivered" (#5102): the ticket is `parked` for the supervisor, never `parked:chef`, with no try counted and no
+new cook, its branch and worktree kept, and a comment giving git's error with its secrets masked
+(`runtime/src/delivery-read.ts`). A cook that really delivered nothing is still sent back, and a broken worktree is still
+repaired first. A clone that keeps its references in `reftable` is not served: its turn stops
 before anything else, and the log says why.
 
 A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try

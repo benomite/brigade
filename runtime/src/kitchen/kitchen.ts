@@ -25,6 +25,7 @@ import { redAgainstBase } from "../red-against-base.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
 import { waitingLog } from "../waiting-log.ts";
+import { readDelivery } from "../delivery-read.ts";
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
@@ -121,14 +122,15 @@ export function openKitchen(options: KitchenOptions) {
       await act.comment(issue.number, `Parked for the chef by its cook: ${park[1]}`);
       return;
     }
-    // Work the cook left uncommitted is kept, not lost.
-    if ((await git(wt, ["status", "--porcelain"]).catch(unlessTimedOut(() => ""))).trim() !== "") {
-      await git(wt, ["add", "-A"]);
-      await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${issue.number} — work left uncommitted by the cook`]).catch(unlessTimedOut((error: Error) => log(`#${issue.number} the work its cook left was not committed — ${error.message}`)));
-      // Still staged: a delivery would leave it out, and its review would then discard it.
-      if ((await git(wt, ["diff", "--cached", "--name-only"])).trim() !== "") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
+    const read = await readDelivery(git, wt, issue.number, baseFor(issue), log);
+    if (read.kind === "staged") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
+    // What git cannot read is never "nothing delivered": no try, no cook, the branch and its worktree kept (#5102).
+    if (read.kind === "unreadable") {
+      await act.labels(issue.number, [LABELS.parked], [LABELS.taken]);
+      await act.comment(issue.number, `Parked for the supervisor: git cannot tell what its cook delivered, and its branch and worktree are kept. ${mask(read.reason)}`);
+      return log(`#${issue.number} parked for the supervisor — git cannot tell what its cook delivered: ${mask(read.reason)}`);
     }
-    const ahead = (await git(wt, ["rev-list", "--count", `origin/${baseFor(issue)}..HEAD`]).catch(unlessTimedOut(() => "0"))).trim();
+    const ahead = String(read.ahead);
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
     const done = /^DONE:/m.exec(run.result);
     if (ahead === "0" && done !== null) {
