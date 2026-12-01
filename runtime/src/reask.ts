@@ -1,5 +1,5 @@
 // An agent whose real final answer cannot be told from the stream is asked again, in the same session, for that answer
-// only (#5003): nothing is delivered or refused, and no try is lost. After `ASKS_MAX` asks the ticket waits for the chef.
+// only (#5003): nothing is delivered or refused, and no try is lost. After `ASKS_MAX` asks the ticket is parked for the supervisor (#5087).
 import { LABELS } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import { forget, startRun, type Finished, type Kind, type Launch } from "./kitchen/runs.ts";
@@ -12,8 +12,8 @@ export async function askAgain(run: Finished, session: string, where: { runs: st
     return where.log(`${run.name}: its final answer is unclear, asked again (${asked + 1}/${ASKS_MAX})`);
   }
   if (run.issue !== null) {
-    await where.act.labels(run.issue, [LABELS.parkedChef], [LABELS.taken, LABELS.inPass]);
-    await where.act.comment(run.issue, `Parked for the chef: the kitchen could not tell the final answer of its ${run.kind}, even asked again. Nothing was delivered or refused.`);
+    await where.act.labels(run.issue, [LABELS.parked], [LABELS.taken, LABELS.inPass]);
+    await where.act.comment(run.issue, `Parked for the supervisor: the kitchen could not tell the final answer of its ${run.kind}, even asked again. Nothing was delivered or refused.`);
   }
   where.log(`${run.name}: its final answer stayed unclear after ${ASKS_MAX} asks`);
   forget(run);

@@ -88,12 +88,13 @@ test("a finished run carries its real answer, and its session when it cannot be 
   assert.deepEqual([unsure?.result, unsure?.session], ["report", SESSION]);
 });
 
-test("an unclear answer is asked again in the same session, the try is kept, and after two asks the ticket waits for the chef", async () => {
+test("an unclear answer is asked again in the same session, the try is kept, and after two asks the ticket is parked for the supervisor, never the chef", async () => {
   const { root } = runDir(lines(result("report"), say("more"), result(REACTION)));
   const calls: string[] = [];
   const labels: unknown[] = [];
+  const comments: unknown[] = [];
   const where = (): Parameters<typeof askAgain>[2] => ({
-    runs: root, log: () => {}, act: { labels: async (...args: unknown[]) => void labels.push(args), comment: async () => {} } as never,
+    runs: root, log: () => {}, act: { labels: async (...args: unknown[]) => void labels.push(args), comment: async (...args: unknown[]) => void comments.push(args) } as never,
     launch: (input, session) => (calls.push(`${session}|${input.slice(0, 23)}`), { command: "true", args: [], input, cwd: root, env: process.env, secrets: {} }),
   });
   const asked = async () => { const run = listRuns(root); return run.finished[0] ?? { ...run.running[0] } as never; };
@@ -104,7 +105,8 @@ test("an unclear answer is asked again in the same session, the try is kept, and
   assert.deepEqual(labels, []);
   const exhausted = { ...(await asked()), kind: "cook", issue: 3, pr: null, worktree: "/wt", asked: 2, name: "cook-3", dir: join(root, "cook-3"), started: 1, end: { code: 0, signal: null, erreur: null, masques: 0 }, result: "" } as never;
   await askAgain(exhausted, SESSION, where());
-  assert.equal(labels.length, 1);
+  assert.deepEqual(labels, [[3, ["parked"], ["taken", "in-pass"]]]);
+  assert.match(String(comments[0]), /Parked for the supervisor.*Nothing was delivered or refused/);
   assert.equal(calls.length, 1);
   assert.equal(existsSync(join(root, "cook-3")), false);
 });
