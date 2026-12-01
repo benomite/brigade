@@ -36,13 +36,15 @@ test("the Windows job plays every test file of the runtime, none set aside", () 
   assert.equal(tous.length, globSync("test/**/*.test.ts", { cwd: join(import.meta.dirname, "../..") }).length);
 });
 
+// Un fichier joué en plusieurs parts l'est en tranches de ses tests (#5169) : windows.test.ts les compte.
 test("the Windows job's parts together play every test file, each exactly once", () => {
   const tous = fichiersDeTest();
   const parts = [1, 2, 3, 4].map((i) => part(tous, `${i}/4`));
-  assert.deepEqual(parts.flat().sort(), tous);
-  assert.equal(new Set(parts.flat()).size, tous.length);
-  for (const fichiers of parts) assert.ok(fichiers.length >= Math.floor(tous.length / 4), `${fichiers.length} of ${tous.length}`);
-  assert.deepEqual(part(["a", "b", "c"], "1/1"), ["a", "b", "c"]);
+  const entiers = parts.flat().filter((m) => m.tranche === undefined).map((m) => m.fichier);
+  const coupes = new Set(parts.flat().filter((m) => m.tranche !== undefined).map((m) => m.fichier));
+  assert.deepEqual([...entiers, ...coupes].sort(), tous);
+  assert.equal(new Set(entiers).size, entiers.length);
+  assert.deepEqual(part(["a", "b", "c"], "1/1").map((m) => m.fichier), ["a", "b", "c"]);
   for (const demande of ["", "0/4", "5/4", "2", "1/0", "a/b"]) assert.throws(() => part(tous, demande), /expected <i>\/<n>/, demande);
 });
 
