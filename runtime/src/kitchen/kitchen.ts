@@ -168,14 +168,12 @@ export function openKitchen(options: KitchenOptions) {
     if (epic && pr !== undefined) await userChangesInBody(gh, repo, pr.number, inert(run.result)).catch((error: Error) => log(`#${issue.number} user changes not added to PR #${pr.number} — ${error.message}`));
     if (verdict === null || !verdict.merge) return toCook(`${REFUSED}${verdict === null ? "it gave no verdict" : verdict.reason}`, true);
     if (pr === undefined) return;
-    // The CI read now, not when the pass started: red goes back to a cook, unfinished waits for the next pass.
+    // The CI read now: red goes back to a cook, unfinished waits. A pass that ended while kitchen.json cannot be read merges nothing: its ticket stays in-pass.
     if (pr.checks === "failure" || unjudged(pr)) return;
-    // A pass that ended while kitchen.json cannot be read merges nothing: its ticket stays in-pass and is judged again.
     if (settings() === null) return log(`#${issue.number} not merged: kitchen.json cannot be read`);
-    // The head the pass judged is the one merged, or the one the chef is asked about; only a failed merge goes back to a cook.
+    // The head the pass judged is the one merged or put to the chef (a CI read for another commit says nothing about it); only a failed merge goes back to a cook.
     const judged = (await git(run.worktree as string, ["rev-parse", "HEAD"])).trim();
     if ((await gate(issue, run.worktree as string)) === null) return;
-    // The CI read is for the PR's head: for another commit than the one judged, it says nothing about it.
     if (pr.head !== undefined && pr.head !== judged) return log(`#${issue.number} not merged: the CI read is for ${pr.head.slice(0, 7)}, the pass judged ${judged.slice(0, 7)}`);
     await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch(unlessTemporary((error) => toCook(`the merge failed: ${error.message}`, false))) }, issue, pr.number, judged);
   }
