@@ -14,6 +14,8 @@ import { ANDROID, dependancesDeLaVue, demarrageDuPont, majeureDuJdk, NATIF, plat
 import { APP, Arret, IDENTIFIANT, NOM, type Executer } from "../../packaging/construire.ts";
 import { CACHE_OF_COMPILATION } from "../helpers/cache-of-compilation.ts";
 import { PACKAGES } from "../helpers/posix.ts";
+import { reviewHash } from "../../../runtime/src/design/review-file.ts";
+import { HEAD, TICKET, png, requestComment, world } from "../design-review/fake-design.ts";
 
 const COMMAND = join(APP, "packaging", "android.ts");
 
@@ -340,6 +342,30 @@ test("la lecture posée se charge sans rien de Node, comme dans la WebView", asy
   poserLaVue(await demarrageDuPont(), www);
   const load = spawnSync(process.execPath, ["--input-type=module", "-e", 'const lu = process.argv[1]; delete globalThis.process; import(lu).then((module) => console.log(Object.keys(module).sort().join(" ")), (erreur) => console.log(`KO ${erreur.message}`))', pathToFileURL(join(www, "src", "read-github-phone.js")).href], { encoding: "utf8" });
   assert.equal(load.stdout.trim(), "INTERVAL_MS byCapacitor openTheReadGitHub readTheProjectsOfAccount underThePause", load.stderr);
+});
+
+// La WebView n'a pas non plus `Buffer` (#5184) : une demande de revue de design, avec son image, se lit par les gestes
+// posés du téléphone dans un Node privé de `Buffer` et de `process`. Les réponses de GitHub sont relevées d'avance.
+test("une demande de revue de design et son image se lisent par les fichiers posés, sans `Buffer` ni `process`, comme dans la WebView", async (t) => {
+  const www = join(folder(t), "www");
+  poserLaVue(await demarrageDuPont(), www);
+  const image = png(1);
+  const review = { source: "d".repeat(40), screens: [{ name: "Écran 🍳", note: "n", before: null, after: "b1.png" }] };
+  const images = await reviewHash(review, new Map([["b1.png", "b1"]]));
+  const w = world({ files: { "review.json": { sha: "c1", content: JSON.stringify(review) }, "b1.png": { sha: "b1", content: image } }, comments: [requestComment(5, { kind: "review", pr: 12, head: HEAD, images, change: "none" })] });
+  const answers: Record<string, unknown> = {};
+  for (const path of [`/repos/${w.repository}/issues/${TICKET}/comments?per_page=100&page=1`, `/repos/${w.repository}/issues/${TICKET}`, `/repos/${w.repository}/contents/${w.folder}?ref=${HEAD}`, `/repos/${w.repository}/git/blobs/c1`, `/repos/${w.repository}/git/blobs/b1`]) answers[path] = await w.read(path);
+  const script = `const [lu, depot, ticket, reponses] = process.argv.slice(1); delete globalThis.process; delete globalThis.Buffer;
+    const { openTheActionsGitHub } = await import(lu);
+    const appeler = async (path) => JSON.parse(reponses)[path] ?? { status: 404, data: {} };
+    const gestes = openTheActionsGitHub({ jeton: async () => null, appeler, envoyer: async () => ({ status: 500, data: {} }), depot: () => depot, dernier: () => undefined, chef: () => undefined });
+    console.log(JSON.stringify([typeof Buffer, await gestes.readDesign("parade", Number(ticket))]));`;
+  const read = spawnSync(process.execPath, ["--input-type=module", "-e", script, pathToFileURL(join(www, "src", "actions-github-phone.js")).href, w.repository, String(TICKET), JSON.stringify(answers)], { encoding: "utf8" });
+  const [buffer, seen] = JSON.parse(read.stdout.trim() || "[]") as [string, { kind?: string; screens?: { name: string; after: unknown }[]; refused?: string }];
+  assert.equal(buffer, "undefined", read.stderr);
+  assert.equal(seen.kind, "review", JSON.stringify(seen));
+  assert.equal(seen.screens?.[0]?.name, "Écran 🍳");
+  assert.deepEqual(seen.screens?.[0]?.after, { data: `data:image/png;base64,${image.toString("base64")}` });
 });
 
 test("l'enveloppe native n'appaire plus : ni lecteur de QR ni lien `brigade://pair` ; le navigateur du pont, et aucun http en clair", () => {
