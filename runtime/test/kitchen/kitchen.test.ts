@@ -795,7 +795,7 @@ test("a pass that ends while the CI's workflow still runs does not merge: the PR
     launch: (kind: Kind, cwd, _write, _calibration, input) => {
       if (kind !== "pass" || passes++ > 0) return { command: agent, args: [], input, cwd, env, secrets: {} };
       for (const pr of fake.prs) pr.running = true;
-      return { command: "/bin/sh", args: ["-c", `"${agent}"; touch "${ended}"`], input, cwd, env, secrets: {} };
+      return { command: "/bin/sh", args: ["-c", `touch "${ended}"; exec "${agent}"`], input, cwd, env, secrets: {} };
     },
     places: () => 2,
     riskPaths: () => [],
