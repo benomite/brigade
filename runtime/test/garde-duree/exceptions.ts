@@ -161,5 +161,12 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/support/windows.ts", garde: "timeout: 300000" },
   { file: "test/support/windows.ts", garde: "timeout: 60_000" },
   { file: "test/sandbox/installation.test.ts", test: "le cook rejoue `pnpm install --frozen-lockfile` sur un node_modules déjà installé, sans « Operation not permitted »" },
-  { file: "test/kitchen/kitchen.test.ts", test: "approved while the CI runs: it waits, then merges once the CI is green; red, a cook gets the failure (#4907)" },
+  { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved while the CI runs: it waits, then merges once the CI is green; red, a cook gets the failure (#4907)" },
+  { file: "test/kitchen/kitchen-design-review.test.ts", test: "an ordinary child of an epic is judged without captures; its captures ticket with bad captures goes back to its own cook, with no pass (#4906)" },
+  { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved, then a changed image: nothing merges, the pass judges it, and the chef is asked again (#4907)" },
+  { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved, then a new protected file: nothing merges, the pass judges it, and the chef is asked again (#4907)" },
+  { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved, then a change inside a protected file already listed: nothing merges, the pass judges it, and the chef is asked again (#4907)" },
+  { file: "test/kitchen/kitchen-design-review.test.ts", test: "a send-back on a lone ticket merges nothing, gives the cook the chef's exact words and keeps the try label; a new version can be asked again (#4907)" },
+  { file: "test/kitchen/kitchen-design-review.test.ts", test: "a lone ticket stopped before it recorded its send-back is still asked again once the pass approves a new version (#4907)" },
+  { file: "test/kitchen/kitchen-sketches.test.ts", test: "an epic's final PR with no captures counts one try and opens one captures ticket; that ticket failing three times is parked itself, and no second one opens (#4908, 2)" },
 ];

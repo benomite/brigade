@@ -3,8 +3,7 @@
 // computed again from the blob IDs read: if it differs from the request's, nothing is shown.
 import type { CallGitHub } from "../board/client.ts";
 import { designWaiting, type Comment } from "../board/parked-chef-github.ts";
-import { LIMITS, pngProblem, visible } from "../../../runtime/src/design/limits.ts";
-import { parseReview, parseSketches, reviewHash, sketchesHash, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/design/review-file.ts";
+import { LIMITS, parseReview, parseSketches, pngProblem, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/design/review-file.ts";
 
 export type Picture = { data: string } | { error: string }; // data: "data:image/png;base64,…"
 export type DesignSeen =
