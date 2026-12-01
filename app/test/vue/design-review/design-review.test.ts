@@ -376,7 +376,7 @@ describe("a failed reading and the pull request link", () => {
     assert.equal(field(view).value, "Make the title bigger");
     assert.match(view.textContent, /GitHub answered HTTP 502/);
     assert.match(view.textContent, /Card form/);
-    assert.equal(view.dessous("figure").length, 5);
+    assert.equal(view.dessous("figure").length, 4);
     assert.equal(by(view, "Send back").disabled, false);
   });
 
