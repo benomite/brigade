@@ -72,7 +72,12 @@ export async function readDesign({ repository, ticket, read }: { repository: str
         kept.set(key, one.content.replace(/\s/g, ""));
       }
       const base64 = kept.get(key) as string;
-      return { bytes: Buffer.from(base64, "base64"), base64 };
+      // `atob`, not `Buffer`: the phone reads this file too, in a WebView (actions-github-phone.ts). A plain loop, not
+      // `Uint8Array.from(text, fn)`: a callback per byte makes a 1 MB blob take 200 ms (#5179).
+      const text = atob(base64);
+      const bytes = new Uint8Array(text.length);
+      for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+      return { bytes, base64 };
     };
     let parsed;
     try {
