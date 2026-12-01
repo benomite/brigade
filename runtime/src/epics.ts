@@ -1,6 +1,6 @@
 // An epic the manager split stays open after its children close, and a child that depends on it would wait for ever:
 // the kitchen closes it once every child is closed (#4672).
-import { LABELS, triesOf, TRIES_MAX, type Issue, type PullRequest } from "./kitchen/decide.ts";
+import { isParked, LABELS, triesOf, TRIES_MAX, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Gh } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
@@ -62,9 +62,15 @@ export const epicTries = (git: Git, clone: string, comments: EpicTries["comments
 
 // One try of an epic's final PR, in its own `try:N` label: a pass refusal, a red CI, missing or old captures. A head already written in
 // a comment of the epic counts once, so a turn read again or a restart adds nothing. The third parks the epic for the supervisor.
-// A conflict and the chef's send-back never come here.
+// A conflict and the chef's send-back never come here; nor does the red CI of a head the chef approved (`FREE_RED`). Only the
+// comments after the epic's last return to the pass (`BACK`) count: its tries start again from zero (#5105).
 const TRY_COMMENT = /^The kitchen: try (\d+)\/\d+ of this epic's pull request, at ([0-9a-f]{40,64}): /;
-export async function countEpicTry(act: Pick<Gestures, "labels" | "comment">, epic: Issue, reason: string, head: string, comments: readonly string[]): Promise<"again" | "parked"> {
+const FREE_RED = /^The kitchen: the CI of this epic's pull request is red at ([0-9a-f]{40,64}) after the chef approved it/;
+export const freeRed = (head: string) => `The kitchen: the CI of this epic's pull request is red at ${head} after the chef approved it: it goes back to the pass, and this red costs no try.`;
+const BACK = /^The kitchen: this epic is unparked with its pull request open/;
+export async function countEpicTry(act: Pick<Gestures, "labels" | "comment">, epic: Issue, reason: string, head: string, all: readonly string[]): Promise<"again" | "parked"> {
+  const comments = all.slice(all.findLastIndex((body) => BACK.test(body)) + 1);
+  if (reason.startsWith("the CI is red") && comments.some((body) => FREE_RED.exec(body)?.[1] === head)) return "again";
   const seen = comments.map((body) => TRY_COMMENT.exec(body)).find((found) => found !== null && found[2] === head);
   const tries = seen === undefined || seen === null ? triesOf(epic.labels) + 1 : Number(seen[1]);
   if (seen === undefined) await act.comment(epic.number, `The kitchen: try ${tries}/${TRIES_MAX} of this epic's pull request, at ${head}: ${reason}.`);
@@ -75,6 +81,21 @@ export async function countEpicTry(act: Pick<Gestures, "labels" | "comment">, ep
     await act.comment(epic.number, `Parked for the supervisor: refused ${tries} times. Last reason: ${reason}`);
   }
   return "parked";
+}
+
+// An epic parked at its third try loses `in-pass`; unparked with its pull request still open, nothing else would move it: it goes
+// back to the pass, its tries from zero. The comment comes first: a kitchen stopped before the labels writes both again (#5105).
+export async function backToThePass(state: { issues: Issue[]; prs: Array<{ issue: number }> }, act: Pick<Gestures, "labels" | "comment">, log: (line: string) => void): Promise<void> {
+  const still = (one: Issue) => isParked(one) || one.labels.some((label) => label === LABELS.inPass || label === LABELS.approved || label === LABELS.taken || label === LABELS.human);
+  for (const epic of state.issues.filter((one) => one.trusted && one.labels.includes(LABELS.epic) && state.prs.some((pr) => pr.issue === one.number) && !still(one))) {
+    try {
+      await act.comment(epic.number, "The kitchen: this epic is unparked with its pull request open: it goes back to the pass, and its tries start again from zero.");
+      await act.labels(epic.number, [LABELS.inPass], epic.labels.filter((label) => /^try:\d+$/.test(label)));
+      log(`#${epic.number} epic back in the pass, its tries from zero`);
+    } catch (error) {
+      log(`#${epic.number} epic not put back in the pass — ${(error as Error).message}`);
+    }
+  }
 }
 
 // The ticket that takes an epic's captures when its final PR has none, or old ones (spec 8.3); the caller opens only one at a time.

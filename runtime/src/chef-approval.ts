@@ -4,7 +4,7 @@
 import { LABELS, unjudged, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
-import { openEpicChild } from "./epics.ts";
+import { freeRed, openEpicChild } from "./epics.ts";
 import { checkCaptures, type Captures } from "./design/captures.ts";
 import { CHEF_CHANGE, CHEF_WHY, REFUSAL, REFUSED, requestBody, reviewState } from "./design/decisions.ts";
 import { requestMarker as designMarker, type KitchenSettings } from "./design/review-file.ts";
@@ -120,9 +120,13 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
   if (state?.kind === "ask" || (seen !== null && seen.kind !== "review" && asked === null)) return again();
   const approves = state === null ? asked?.pr === pr.number && asked.answer?.approves === true : state.kind === "approved";
   if (approves && unjudged(pr)) return true;
-  if (approves && pr.checks === "failure") return again();
+  // A red CI after an approval: a design review is judged again; any other goes as on main, at no try (#5105): a lone ticket to
+  // a cook, an epic to the pass, whose child for it counts nothing (epics.ts `freeRed`).
+  const red = approves && pr.checks === "failure";
+  if (red && state !== null) return again();
+  if (red && epic && !comments.includes(freeRed(head))) await k.act.comment(n, freeRed(head));
   const words = state?.kind === "send-back" ? state.text : state === null && asked?.answer !== undefined && !asked.answer.approves ? asked.answer.text : undefined;
-  if (approves && !pr.conflicting) {
+  if (approves && !red && !pr.conflicting) {
     if (state === null && change !== asked?.change) return again();
     if (await k.merge(issue, pr.number, head).then(() => true, (error: Error) => (k.log(`#${n} could not be merged as the chef answered, a cook brings it up to date — ${error.message}`), false))) return true;
   } else if (epic && words !== undefined) {

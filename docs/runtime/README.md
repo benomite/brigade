@@ -243,7 +243,15 @@ CI (not a conflict), or missing or old captures adds one to the epic's own `try:
 writes `The kitchen: try <n>/3 of this epic's pull request, at <head>: <reason>` on the epic and reads it back, so a turn
 read again or a restart counts nothing more. At the third the epic gets `parked` (for the supervisor) and no child opens.
 The chef's send-backs and conflicts do not count. A captures ticket that fails three times is parked itself, and none opens
-while it is open.
+while it is open. Unparked with its final PR still open (neither `in-pass` nor `approved`), the epic goes back to the pass on
+its own, its tries from zero (#5105, `backToThePass`): the kitchen writes `The kitchen: this epic is unparked with its pull
+request open: …`, then puts `in-pass` and removes its `try:<n>`; a try comment written before it no longer counts, even for
+the same head.
+
+A red CI after the chef's `merge` answer, on a pull request with no design review, goes as on `main`, at no try (#5105,
+`onChefAnswer`): nothing merges, a lone ticket loses `approved` and goes to a cook, and an epic goes back `in-pass` and gets
+its child for the red CI; its comment `The kitchen: the CI of this epic's pull request is red at <head> after the chef
+approved it: …` keeps that red from counting a try. With a design review, the pass judges it again, as before.
 
 A red CI is first read against its base's (`main`, or `epic/<n>` for a child: the checks of its head). The failing tests are
 the `✖ <name>` lines of the failed jobs' logs. If every failing test also fails on the base, the ticket loses no try and no
