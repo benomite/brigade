@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
-import { applyAgentActions, DEFAULT_DIR, parseAgentActions, parseVerdict, prompts, type Prompts } from "./agents.ts";
+import { applyAgentActions, DEFAULT_DIR, parseAgentActions, prompts, type Prompts } from "./agents.ts";
+import { parseDepends, parseDone, parsePark, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
 import { syncEpicBranches } from "../epic-sync.ts";
 import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, openFinishedEpics, userChangesInBody } from "../epics.ts";
@@ -110,16 +111,16 @@ export function openKitchen(options: KitchenOptions) {
     const wt = run.worktree;
     if ((await repairs.ensure(issue.number, wt, branchOf(issue.number), baseFor(issue), { issue, base: baseFor(issue), report: mask(run.result).trim() })) === "handled") return;
     // A ticket that must wait for others goes back to the backlog and waits on its own: no try, no question.
-    const on = [...(/^DEPENDS:\s*(.+)$/m.exec(run.result)?.[1] ?? "").matchAll(/#(\d+)/g)].map((match) => `#${match[1]}`);
+    const on = parseDepends(run.result);
     if (on.length > 0) {
       await act.appendToBody(issue.number, `Depends on ${on.join(", ")} (noted by its cook).`);
       await act.labels(issue.number, [], [LABELS.taken]);
       return log(`#${issue.number} waits for ${on.join(", ")}`);
     }
-    const park = /^PARK:\s*(.+)$/m.exec(run.result);
+    const park = parsePark(run.result);
     if (park !== null) {
       await act.labels(issue.number, [LABELS.parkedChef], [LABELS.taken]);
-      await act.comment(issue.number, `Parked for the chef by its cook: ${park[1]}`);
+      await act.comment(issue.number, `Parked for the chef by its cook: ${park}`);
       return;
     }
     const read = await readDelivery(git, wt, issue.number, baseFor(issue), log);
@@ -132,17 +133,17 @@ export function openKitchen(options: KitchenOptions) {
     }
     const ahead = String(read.ahead);
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
-    const done = /^DONE:/m.exec(run.result);
+    const done = parseDone(run.result);
     if (ahead === "0" && done !== null) {
-      const proof = mask(run.result.slice(done.index)).trim();
+      const proof = mask(done).trim();
       await act.comment(issue.number, `Already done, according to its cook:\n\n${proof}`);
       await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);
       startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket: await ticketText(gh, repo, issue.number), description: proof })));
       return log(`#${issue.number} already done, its proof is in review`);
     }
     // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6).
-    const sketches = settings()?.design === "chef" ? /^SKETCHES:[ \t]*(.+)$/m.exec(run.result) : null;
-    if (ahead !== "0" && sketches !== null) return sketching(issue, wt, sketches[1] as string);
+    const sketches = settings()?.design === "chef" ? parseSketchesQuestion(run.result) : null;
+    if (ahead !== "0" && sketches !== null) return sketching(issue, wt, sketches);
     if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
     await kept.deliver(issue, wt, baseFor(issue), mask(run.result).trim());
   }

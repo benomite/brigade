@@ -22,6 +22,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/decide.ts` | The whole policy as one pure function: from GitHub's state and the running agents, the gestures of the turn |
 | `kitchen/github.ts` | What the kitchen reads and writes on GitHub, through `gh` |
 | `kitchen/agents.ts` | The agents' prompts and what their answers ask for |
+| `final-answer.ts` | What the kitchen reads in an agent's answer (`VERDICT:`, `DEPENDS:`, `PARK:`, `DONE:`, `SKETCHES:`, the manager's and the supervisor's JSON), and which answer it reads: a background command that ends after an agent's final answer starts one more turn, so the newest answer holding something the kitchen reads counts alone, and with none, all the answers are kept, oldest first. A short reply never replaces a report. The same rule for every role, with the same parsers (#5101) |
 | `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again. A run that ends while a turn is under way keeps its place until the next turn reads its outcome: nothing is launched over it (#4967) |
 | `kitchen/projects.ts` | The projects file |
 | `design/review-file.ts` | The design review's setting (`readSettings`), `review.json` and `sketches.json` (`parseReview`, `parseSketches`), the hash of what the chef sees, and the request and answer markers. No `node:` import: the app uses it too |
