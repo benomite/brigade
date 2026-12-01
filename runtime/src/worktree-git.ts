@@ -35,6 +35,19 @@ function entryOf(common: string, worktree: string): string | null {
   }
 }
 
+// Every setting git reads in `clone`, in one call that succeeds even when there is none; the last value of a key wins.
+async function settings(git: Git, clone: string): Promise<Map<string, string>> {
+  const listed = (await git(clone, ["config", "--list", "-z"])).split("\0").filter(Boolean);
+  return new Map(listed.map((one) => { const [key = "", ...value] = one.split("\n"); return [key.toLowerCase(), value.join("\n")] as const; }));
+}
+
+// Throws for a clone the kitchen does not serve. With `reftable`, what a merge leaves is a reference and not a file, so
+// `keepStash` would not see it.
+export async function checkServed(git: Git, clone: string): Promise<void> {
+  const format = (await settings(git, clone)).get("extensions.refstorage") ?? "files";
+  if (format.toLowerCase() !== "files") throw new Error(`the clone ${clone} keeps its references in ${format}: it is not served, only the "files" format is`);
+}
+
 export function gitCli(given: NodeJS.ProcessEnv, clone: string): Git {
   const env = strict(given);
   // `bytes`: what git reads and prints is kept byte for byte (one character each), as a path may not be UTF-8.
@@ -43,15 +56,13 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string): Git {
       execFile("git", ["-C", cwd, ...args], { env: { ...env, ...place }, maxBuffer: 64 * 1024 * 1024, encoding: bytes ? "latin1" : "utf8" }, (error, stdout, stderr) => (error ? reject(new Error(`git ${args[0]}: ${stderr.trim() || error.message}`)) : done(stdout))).stdin?.on("error", () => {}).end(input, bytes ? "latin1" : "utf8");
     });
   // Read once, in the clone, whose configuration no agent writes: its common folder, whether it fetches the objects it lacks
-  // (a partial clone), and whether a worktree may have a configuration of its own.
+  // (a partial clone), and whether a worktree may have a configuration of its own. A failed read is never taken for "not set".
   let read: { common: string; partial: boolean; ownConfig: boolean } | undefined;
   const facts = async () => {
-    const has = (pattern: string) => run(clone, ["config", "--get-regexp", pattern], {}).then((out) => out.trim() !== "", () => false);
-    return (read ??= {
-      common: realpathSync.native(resolve(clone, (await run(clone, ["rev-parse", "--git-common-dir"], {})).trim())),
-      partial: await has("^(extensions\\.partialclone|remote\\..*\\.(promisor|partialclonefilter))$"),
-      ownConfig: await has("^extensions\\.worktreeconfig$"),
-    });
+    if (read !== undefined) return read;
+    const keys = [...(await settings((cwd, args) => run(cwd, args, {}), clone)).keys()];
+    const common = realpathSync.native(resolve(clone, (await run(clone, ["rev-parse", "--git-common-dir"], {})).trim()));
+    return (read = { common, partial: keys.some((key) => /^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$/s.test(key)), ownConfig: keys.includes("extensions.worktreeconfig") });
   };
   // A stash left for the end of a merge would be applied by the next commit or merge, and git would then look inside the
   // submodules. Its commit is kept under `refs/brigade/autostash/` instead; what names no commit holds no work.
@@ -59,8 +70,9 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string): Git {
     const file = join(entry, "MERGE_AUTOSTASH");
     if (lstatSync(file, { throwIfNoEntry: false }) === undefined) return;
     let commit = "";
-    try { commit = /^[0-9a-f]{40,64}$/.exec(plain(file))?.[0] ?? ""; } catch { /* not a plain file */ }
-    if (commit !== "") await run(cwd, ["update-ref", `refs/brigade/autostash/${commit}`, commit], place);
+    try { commit = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.exec(plain(file))?.[0] ?? ""; } catch { /* not a plain file */ }
+    // A failure here, or to keep a real commit, stops the command: nothing is removed.
+    if (commit !== "" && / commit \d+$/.test((await run(cwd, ["cat-file", "--batch-check"], place, `${commit}\n`)).trim())) await run(cwd, ["update-ref", `refs/brigade/autostash/${commit}`, commit], place);
     rmSync(file, { recursive: true, force: true });
   }
 
@@ -92,6 +104,9 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string): Git {
     const { common, partial } = await facts();
     const checkedOut = (path: string) => existsSync(Buffer.concat([Buffer.from(`${cwd}/`), Buffer.from(`${path}/.git`, "latin1")]));
     if ((entry !== null && existsSync(join(entry, "modules"))) || (submodules.length > 0 && existsSync(join(common, "modules"))) || submodules.some(checkedOut)) throw new Error("git merge: a submodule is checked out there: its cook merges");
+    // With several common starting points, git merges those first, and may open a submodule that the index no longer has.
+    const target = args.at(-1) ?? "";
+    if (target.startsWith("-") || (await run(cwd, ["merge-base", "--all", "HEAD", target], place)).trim().includes("\n")) throw new Error("git merge: the branches have several common starting points: its cook merges");
     return run(cwd, args, partial ? place : { ...place, GIT_NO_LAZY_FETCH: "1" }, input);
   };
 }

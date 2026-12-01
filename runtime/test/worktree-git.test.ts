@@ -310,3 +310,46 @@ test("a partial clone still merges: git fetches the objects it lacks", async () 
   await git(wt, ["merge", "--no-edit", "origin/main"]);
   assert.ok(existsSync(join(wt, "c.txt")));
 });
+
+test("what a merge left and names no saved work does not stop a commit, and is removed", async () => {
+  for (const left of ["1".repeat(40), "1".repeat(41), "a".repeat(64), "not an object", "tree"]) {
+    const t = setup();
+    const file = join(t.clone, ".git", "worktrees", "1-github", "MERGE_AUTOSTASH");
+    writeFileSync(file, `${left === "tree" ? sh(t.wt, "rev-parse", "HEAD^{tree}") : left}\n`);
+    writeFileSync(join(t.wt, "b.txt"), "b\n");
+    await t.git(t.wt, ["add", "-A"]);
+    await t.git(t.wt, ["commit", "--quiet", "--no-verify", "-m", "work"]);
+    assert.equal(sh(t.wt, "show", "HEAD:b.txt"), "b", left);
+    assert.equal(existsSync(file), false, left);
+  }
+});
+
+test("saved work that cannot be kept aside stops the commit, and stays where it is", async () => {
+  const t = setup();
+  writeFileSync(join(t.wt, "a.txt"), "stashed\n");
+  const stash = sh(t.wt, "stash", "create"), file = join(t.clone, ".git", "worktrees", "1-github", "MERGE_AUTOSTASH");
+  writeFileSync(file, `${stash}\n`);
+  sh(t.clone, "update-ref", "refs/brigade", "HEAD");
+  await t.git(t.wt, ["add", "-A"]);
+  await assert.rejects(t.git(t.wt, ["commit", "--quiet", "--no-verify", "-m", "work"]));
+  assert.equal(readFileSync(file, "utf8").trim(), stash);
+});
+
+test("a merge between branches with several common starting points is left to the cook", async () => {
+  const t = setup();
+  const on = (name: string) => { writeFileSync(join(t.wt, name), name); sh(t.wt, "add", "-A"); sh(t.wt, "commit", "-qm", name); return sh(t.wt, "rev-parse", "HEAD"); };
+  const start = sh(t.wt, "rev-parse", "HEAD");
+  const one = on("one.txt");
+  sh(t.wt, "reset", "-q", "--hard", start);
+  const two = on("two.txt");
+  sh(t.wt, "merge", "-q", "--no-edit", one);
+  const ours = sh(t.wt, "rev-parse", "HEAD");
+  sh(t.wt, "reset", "-q", "--hard", one);
+  sh(t.wt, "merge", "-q", "--no-edit", two);
+  sh(t.wt, "push", "-q", "origin", "HEAD:main");
+  sh(t.wt, "reset", "-q", "--hard", ours);
+  await t.git(t.clone, ["fetch", "--quiet", "origin"]);
+  assert.equal(sh(t.wt, "merge-base", "--all", "HEAD", "origin/main").split("\n").length, 2);
+  await assert.rejects(t.git(t.wt, ["merge", "--no-edit", "origin/main"]), /its cook merges/);
+  assert.equal(sh(t.wt, "rev-parse", "HEAD"), ours);
+});

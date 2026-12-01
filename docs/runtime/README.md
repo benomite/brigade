@@ -108,9 +108,14 @@ The kitchen's git runs outside the agents' sandbox, so it follows strict rules, 
 In a ticket's worktree, the clone's repository is imposed, after a check that the worktree is one of the clone's; otherwise
 git does not run there, and the worktree is repaired as above. No hook script and no file watcher is started, and git
 never works inside a submodule: a submodule change that a cook did not commit is not committed for it, and where a submodule
-is checked out, the kitchen does not merge; the cook does, in its sandbox. A stash that a merge left to be applied later is
-kept under `refs/brigade/autostash/`, never applied. A configuration of one worktree alone (`config.worktree`) is removed.
-Every `git` call of the kitchen goes through this file.
+is checked out, or where the two branches have several common starting points, the kitchen does not merge; the cook does,
+in its sandbox. A stash that a merge left to be applied later is kept under `refs/brigade/autostash/`, never applied; if it
+cannot be kept, git stops there. A configuration of one worktree alone (`config.worktree`) is removed. Every `git` call of
+the kitchen goes through this file.
+
+Work that a cook left uncommitted and that cannot be committed goes back to a cook, with a try counted; it stays in the
+worktree and is never left out of a delivery. A clone that keeps its references in `reftable` is not served: its turn stops
+before anything else, and the log says why.
 
 A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try
 lost, and the other tickets are reviewed in the meantime.

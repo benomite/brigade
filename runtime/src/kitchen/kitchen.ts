@@ -20,7 +20,7 @@ import { worktreeRepair } from "../worktree-repair.ts";
 import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { waitingLog } from "../waiting-log.ts";
-import { gitCli, type Git } from "../worktree-git.ts";
+import { checkServed, gitCli, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
 
@@ -137,7 +137,9 @@ export function openKitchen(options: KitchenOptions) {
     // Work the cook left uncommitted is kept, not lost.
     if ((await git(wt, ["status", "--porcelain"]).catch(() => "")).trim() !== "") {
       await git(wt, ["add", "-A"]);
-      await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${issue.number} — work left uncommitted by the cook`]).catch(() => "");
+      await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${issue.number} — work left uncommitted by the cook`]).catch((error: Error) => log(`#${issue.number} the work its cook left was not committed — ${error.message}`));
+      // Still staged: a delivery would leave it out, and its review would then discard it.
+      if ((await git(wt, ["diff", "--cached", "--name-only"])).trim() !== "") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
     }
     const ahead = (await git(wt, ["rev-list", "--count", `origin/${baseFor(issue)}..HEAD`]).catch(() => "0")).trim();
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
@@ -234,6 +236,7 @@ export function openKitchen(options: KitchenOptions) {
   const logWaiting = waitingLog(log);
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
   async function turn() {
+    await checkServed(git, options.clone);
     await publishAllowlist();
     if (!labelled) {
       await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]);
