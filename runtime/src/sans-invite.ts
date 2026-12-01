@@ -219,7 +219,8 @@ const OUTILS: OutilsWindows = {
   cmd: process.env.ComSpec || "cmd.exe",
   shells: () => {
     if (shells === null) {
-      const lu = lancerSync("git", ["--exec-path"], { encoding: "utf8", windowsHide: true, env: envSansInvite() });
+      // Borné comme tout git du runtime (#5100) : deux minutes.
+      const lu = lancerSync("git", ["--exec-path"], { encoding: "utf8", windowsHide: true, env: envSansInvite(), timeout: 120_000 });
       shells = shellsDeGit(lu.status === 0 ? lu.stdout.trim() : null);
     }
     return shells;

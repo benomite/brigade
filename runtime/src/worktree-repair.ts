@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { copyInside } from "./copy-inside.ts";
-import { plain } from "./worktree-git.ts";
+import { plain, unlessTimedOut } from "./worktree-git.ts";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
@@ -31,9 +31,10 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
   const file = (issue: number) => join(dir, `${issue}.json`);
   const save = (issue: number, repair: Repair) => writeFileSync(file(issue), JSON.stringify(repair));
   const read = (issue: number): Repair | null => { try { return JSON.parse(readFileSync(file(issue), "utf8")) as Repair; } catch { return null; } };
-  const readable = (wt: string) => git(wt, ["status", "--porcelain"]).then(() => true, () => false);
-  const sha = (ref: string) => git(clone, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).then((out) => out.trim(), () => "");
-  const ancestor = (one: string, two: string) => git(clone, ["merge-base", "--is-ancestor", one, two]).then(() => true, () => false);
+  // A command stopped at its time limit answers nothing: it is thrown, never taken for a broken worktree (#5100).
+  const readable = (wt: string) => git(wt, ["status", "--porcelain"]).then(() => true, unlessTimedOut(() => false));
+  const sha = (ref: string) => git(clone, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).then((out) => out.trim(), unlessTimedOut(() => ""));
+  const ancestor = (one: string, two: string) => git(clone, ["merge-base", "--is-ancestor", one, two]).then(() => true, unlessTimedOut(() => false));
 
   // A new worktree on `branch`: from the local branch when it is ahead of the published one, else from the published
   // one (or the target for a branch never pushed). A worktree left elsewhere on this branch would forbid ours.

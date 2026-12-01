@@ -12,6 +12,7 @@ import { epicBranch, openEpicChild } from "./epics.ts";
 import type { Issue } from "./kitchen/decide.ts";
 import type { Gestures, Gh } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
+import { unlessTimedOut } from "./worktree-git.ts";
 
 export const SYNC_EVERY_MS = 60 * 60_000;
 export const syncTitle = (epic: number, base: string) => `Epic #${epic}: merge ${base} into ${epicBranch(epic)}`;
@@ -35,10 +36,10 @@ export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ is
     const branch = epicBranch(epic.number);
     const wt = join(deps.worktrees, `epic-${epic.number}`);
     try {
-      if (await git(clone, ["merge-base", "--is-ancestor", `origin/${base}`, `origin/${branch}`]).then(() => true, () => false)) return "";
+      if (await git(clone, ["merge-base", "--is-ancestor", `origin/${base}`, `origin/${branch}`]).then(() => true, unlessTimedOut(() => false))) return "";
       await git(clone, ["worktree", "remove", "--force", wt]).catch(() => "");
       await git(clone, ["worktree", "add", "--force", "--detach", wt, `origin/${branch}`]);
-      if (await git(wt, ["merge", "--no-ff", "--no-edit", `origin/${base}`]).then(() => true, () => false)) {
+      if (await git(wt, ["merge", "--no-ff", "--no-edit", `origin/${base}`]).then(() => true, unlessTimedOut(() => false))) {
         if (quiet) return "";
         await git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
         log(`#${epic.number} epic: ${base} merged into ${branch}`);

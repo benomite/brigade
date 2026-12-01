@@ -8,6 +8,7 @@ import { branchOf, type Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { SKETCHES_OPENING, sketchesState } from "./design/decisions.ts";
 import { requestMarker } from "./design/review-file.ts";
+import { timedOut } from "./worktree-git.ts";
 
 export const PUBLISH_ATTEMPTS_MAX = 3;
 const MIN_REPORT = 40; // under this many characters, a cook's last message is not a report
@@ -58,7 +59,8 @@ export function keptDeliveries({ dir, clone, git, act, mask, log, toCook, commen
       log(`#${issue.number} delivered`);
     } catch (error) {
       const message = mask((error as Error).message);
-      const failed = { ...kept, pushed, attempts: kept.attempts + 1, error: message, toCook: false };
+      // A push stopped at its time limit is no attempt (#5100): it is retried, with no count.
+      const failed = { ...kept, pushed, attempts: kept.attempts + (timedOut(error) ? 0 : 1), error: message, toCook: false };
       save(failed);
       if (failed.attempts >= PUBLISH_ATTEMPTS_MAX) {
         await act.labels(issue.number, [LABELS.parked], [LABELS.taken, LABELS.inPass]);
@@ -66,7 +68,7 @@ export function keptDeliveries({ dir, clone, git, act, mask, log, toCook, commen
         save({ ...failed, parked: true });
         return log(`#${issue.number} parked for the supervisor: its delivery could not be published ${failed.attempts} times — ${message}`);
       }
-      if (!pushed && COOK_FIXES.test(message)) {
+      if (!pushed && !timedOut(error) && COOK_FIXES.test(message)) {
         save({ ...failed, toCook: true });
         return toCook(issue, `its delivery could not be pushed, and only a cook can change that (attempt ${failed.attempts}/${PUBLISH_ATTEMPTS_MAX}): ${message}`);
       }
