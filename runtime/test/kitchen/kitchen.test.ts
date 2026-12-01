@@ -208,7 +208,7 @@ test("a ticket that waits for its epic's place says which epic it waits for, onc
   assert.equal(fake.issues.get(waiter)?.labels.includes("taken"), false);
 });
 
-test("a ticket the manager gives no usable gesture is parked for the chef, not handed back to it every turn", async () => {
+test("a ticket the manager gives no usable gesture twice is parked for the supervisor, never for the chef, not handed back to it every turn (#5137, 2)", async () => {
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const agent = join(root, "agent.sh");
   writeFileSync(agent, AGENT, { mode: 0o755 });
@@ -228,8 +228,10 @@ test("a ticket the manager gives no usable gesture is parked for the chef, not h
     supervisorEveryMs: Number.MAX_SAFE_INTEGER,
     log: (line) => lines.push(line),
   });
-  await until(() => fake.issues.get(issue)?.labels.includes("parked:chef") === true, kitchen.turn);
-  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 parked for the chef — the manager gave no usable gesture"]);
+  await until(() => fake.issues.get(issue)?.labels.includes("parked") === true, kitchen.turn);
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 asked of the manager once more — it gave no usable gesture", "manager called on #1", "#1 parked for the supervisor — the manager gave no usable gesture, twice"]);
+  assert.equal(fake.issues.get(issue)?.labels.includes("parked:chef"), false);
+  assert.match(fake.issues.get(issue)?.comments.at(-1) ?? "", /^Parked for the supervisor: the manager gave no usable gesture for it, twice\. Its last words: none$/);
 });
 
 test("a manager that ends while the turn reads GitHub is not called again over it: its answer is read at the next turn (#4967, 6)", async () => {
@@ -250,8 +252,8 @@ test("a manager that ends while the turn reads GitHub is not called again over i
   };
   const lines: string[] = [];
   const kitchen = openKitchen({ repo: "o/r", base: "main", clone: root, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(process.env, root), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env: process.env, secrets: {} }), places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
-  await until(() => fake.issues.get(issue)?.labels.includes("parked:chef") === true || lines.filter((line) => line.startsWith("manager called")).length > 1, kitchen.turn, 20);
-  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 parked for the chef — the manager gave no usable gesture"]);
+  await until(() => lines.some((line) => line.startsWith("#1 asked")) || lines.filter((line) => line.startsWith("manager called")).length > 1, kitchen.turn, 20);
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 asked of the manager once more — it gave no usable gesture", "manager called on #1"]);
 });
 
 // The fingerprint of a branch's own diff on `files`, computed apart from the kitchen: `git patch-id --verbatim`.
@@ -724,7 +726,7 @@ function epicKitchen(release: "auto" | "chef", riskPaths: string[], answer: stri
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
   const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => ({ command: kind === "pass" ? pass : agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ risk: riskPaths, release, design, screens: design === "chef" ? ["feature"] : [] }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
-  return { fake, epic, ticket: fake.issues.get(epic) as FakeIssue, kitchen: restart(), restart, lines };
+  return { fake, epic, ticket: fake.issues.get(epic) as FakeIssue, kitchen: restart(), restart, lines, seed };
 }
 const SOUND = "All of Done when is there.\n## What changes for the user\nYou can now do the big thing.\nVERDICT: merge";
 
@@ -1485,6 +1487,48 @@ test("an epic's final PR with no captures opens exactly one captures child, acro
   assert.deepEqual(children.map((one) => [one.title, one.body.split("\n").slice(0, 3)]), [[`Epic #${epic}: take its captures`, [`Epic: #${epic}`, "", `Captures of epic #${epic}`]]]);
   assert.equal(fake.prs[0]?.merged, false);
   assert.ok(ticket.labels.includes("in-pass"));
+});
+
+test("an epic's captures made old by a change merged after them, as a chef's, a pass's or a conflict's child does, cost no try: one captures child takes them again before the next review (#5107, 1)", async () => {
+  const { fake, epic, ticket, kitchen, lines, seed } = epicKitchen("auto", [], SOUND, "chef", true);
+  writeFileSync(join(seed, "feature.txt"), "the change the chef asked for");
+  sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qam", "Epic #1: the chef's answer (#9)");
+  sh(seed, "push", "-q", "origin", `HEAD:refs/heads/epic/${epic}`);
+  await until(() => [...fake.issues.values()].some((one) => one.number !== epic), kitchen.turn);
+  await kitchen.turn();
+  const children = [...fake.issues.values()].filter((one) => one.number !== epic);
+  assert.deepEqual(children.map((one) => one.title), [`Epic #${epic}: take its captures`], lines.join("\n"));
+  assert.deepEqual(ticket.labels.filter((label) => /^try:|^parked/.test(label)), []);
+  assert.equal(ticket.comments.some((body) => /try \d\/3/.test(body)), false, ticket.comments.join("\n"));
+  assert.ok(lines.some((line) => /captures child #\d+ opened, at no try — the captures are out of date: commit \w+ changes feature\.txt/.test(line)), lines.join("\n"));
+  assert.equal(lines.some((line) => line.includes("in review")), false);
+});
+
+test("a cook's sketches wait while kitchen.json cannot be read: no delivery, no try, said once; once it is read, they go to the chef (#5107, 3)", async () => {
+  const { root, clone } = origin();
+  const fake = fakeGh();
+  fake.options.origin = join(root, "origin.git");
+  const issue = fake.add("Choose the layout", ["fire"]);
+  writeFileSync(join(root, "sketches.json"), JSON.stringify({ question: "Which layout?", sketches: [{ letter: "A", name: "Rows", image: "a.png", reason: "Plain.", recommended: false }, { letter: "B", name: "Cards", image: "b.png", reason: "Roomy.", recommended: true }] }));
+  writeFileSync(join(root, "sketch.png"), Buffer.from("\x89PNG\r\n\x1a\nimage", "latin1"));
+  const from = root.replaceAll("\\", "/"), folder = "docs/captures/1/sketches", cook = join(root, "sketching-cook.sh");
+  writeFileSync(cook, `#!/bin/sh\ncat >/dev/null\nmkdir -p ${folder}\ncp "${from}/sketches.json" ${folder}/\nfor f in a b; do cp "${from}/sketch.png" ${folder}/$f.png; done\ngit add -A; git -c user.email=c@k -c user.name=cook commit -qm sketches\nprintf '%s\\n' '{"type":"result","result":"Two sketches are committed.\\nSKETCHES: Which layout?"}'\n`, { mode: 0o755 });
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  let readable = false;
+  const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: cook, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => (readable ? { risk: [], release: "auto", design: "chef", screens: [] } : null), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  await until(() => lines.some((line) => line.includes("sketches wait")), kitchen.turn);
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  const ticket = fake.issues.get(issue) as FakeIssue;
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 sketches wait: kitchen.json cannot be read"]);
+  assert.equal(fake.prs.length, 0);
+  assert.deepEqual(ticket.labels.filter((label) => /^try:|^parked/.test(label)), []);
+  assert.ok(ticket.labels.includes("taken"), ticket.labels.join(","));
+  readable = true;
+  await until(() => ticket.labels.includes("parked:chef"), kitchen.turn);
+  assert.equal(fake.prs.length, 0, lines.join("\n"));
+  assert.ok(ticket.comments.some((body) => body.startsWith("Parked for the chef: choose a direction. Which layout?")), ticket.comments.join("\n"));
+  assert.deepEqual(ticket.labels.filter((label) => /^try:/.test(label)), []);
 });
 
 test("in `auto`, the same deliveries are judged as before: no captures asked, no design text in a prompt (#4906)", async () => {

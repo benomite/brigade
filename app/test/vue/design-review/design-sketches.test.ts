@@ -24,6 +24,7 @@ function mount(over: { seen?: unknown; phone?: boolean; send?: (answer: unknown)
     phone: over.phone === true,
     send: (async (answer: unknown) => (log.sent.push(answer), over.send === undefined ? { sent: true } : over.send(answer))) as never,
     retry: () => {},
+    openPr: () => {},
     close: () => void log.closes++,
   }) as Fake;
   return { view, log };

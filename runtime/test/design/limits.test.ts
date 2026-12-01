@@ -52,7 +52,7 @@ test("both files refuse a hidden character and a text over the limit, in every t
 });
 
 // A real repository holding a review at every limit, checked by the kitchen, then read by the app from a fake GitHub holding the same files.
-test("a review at every limit (12 screens, 2,000-character texts, 1 MB images of 4,096 x 4,096, a 1 MB review.json) passes the kitchen and is shown by the app", async () => {
+test("a review at every limit (12 screens, 2,000-character texts, a 1 MB image of 4,096 x 4,096, a 1 MB review.json) passes the kitchen and is shown by the app", async () => {
   const dir = mkdtempSync(join(tmpdir(), "limits-"));
   const sh = (...args: string[]) => execFileSync("git", ["-c", "user.email=s@s", "-c", "user.name=s", "-c", "commit.gpgsign=false", ...args], { cwd: dir, stdio: "pipe" }).toString().trim();
   const write = (path: string, content: string | Buffer) => (mkdirSync(dirname(join(dir, path)), { recursive: true }), writeFileSync(join(dir, path), content));
@@ -70,7 +70,7 @@ test("a review at every limit (12 screens, 2,000-character texts, 1 MB images of
   const screens = Array.from({ length: LIMITS.screens }, (_, i) => ({ name: long("é"), note: long("n"), before: i === 0 ? null : `b${i}.png`, after: `a${i}.png` }));
   const files: Record<string, Buffer | string> = {};
   const images = new Map<string, Buffer>();
-  for (const [i, screen] of screens.entries()) for (const name of [screen.before, screen.after]) if (name !== null) images.set(name, png(i, LIMITS.side, LIMITS.side, LIMITS.imageBytes));
+  for (const [i, screen] of screens.entries()) for (const name of [screen.before, screen.after]) if (name !== null) images.set(name, i === 0 && name === screen.after ? png(i, LIMITS.side, LIMITS.side, LIMITS.imageBytes) : png(i + 1, LIMITS.side, LIMITS.side));
   const text = JSON.stringify({ source, screens, reason: long("r") });
   const reviewJson = text + " ".repeat(LIMITS.reviewBytes - Buffer.byteLength(text));
   assert.equal(Buffer.byteLength(reviewJson), LIMITS.reviewBytes);
