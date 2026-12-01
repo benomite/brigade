@@ -37,7 +37,6 @@ import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts";
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
-
 export type KitchenOptions = {
   repo: string; base: string; clone: string; worktrees: string; state: string;
   gh: Gh; git: Git;
@@ -51,7 +50,6 @@ export type KitchenOptions = {
   secrets?: Record<string, string>;
   prompts?: Prompts; supervisorEveryMs?: number; now?: () => number; log: (line: string) => void;
 };
-
 const calibrationOf = (labels: readonly string[], fallback: { model: string; effort: string }) => ({
   model: labels.find((label) => label.startsWith("model:"))?.slice(6) ?? fallback.model,
   effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
@@ -73,7 +71,6 @@ export function openKitchen(options: KitchenOptions) {
   const mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
   const lastSupervisor = () => (existsSync(lastSupervisorFile) ? Number(readFileSync(lastSupervisorFile, "utf8")) || 0 : 0);
   const ciLogs = ciLogsOf(act, mask);
-
   async function sendBack(issue: Issue, reason: string, counts: boolean, details = "") {
     const tries = triesOf(issue.labels) + (counts ? 1 : 0);
     const old = issue.labels.filter((label) => /^try:\d+$/.test(label));
@@ -88,7 +85,6 @@ export function openKitchen(options: KitchenOptions) {
     await act.labels(issue.number, counts ? [`try:${tries}`] : [], [LABELS.inPass, LABELS.taken, ...waiting, ...(counts ? old : [])]);
     log(`#${issue.number} sent back — ${reason}`);
   }
-
   const redTry = ciTries({ file: join(options.state, "ci-tries.json"), gh, repo, act, log });
   const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
   const lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log });
@@ -110,7 +106,6 @@ export function openKitchen(options: KitchenOptions) {
     if (!forReview) await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(unlessTimedOut(() => ""));
     return wt;
   }
-
   async function onCookEnd(run: Finished, issue: Issue | undefined) {
     if (issue === undefined || run.issue === null || run.worktree === null) return;
     const wt = run.worktree;
@@ -156,7 +151,6 @@ export function openKitchen(options: KitchenOptions) {
     if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
     await kept.deliver(issue, wt, baseFor(issue), mask(run.result).trim());
   }
-
   async function onPassEnd(run: Finished, issue: Issue | undefined, pr: PullRequest | undefined) {
     if (issue === undefined || !issue.labels.includes(LABELS.inPass)) return;
     // A pass that could run no command judged nothing: its answer is not used (#5156).

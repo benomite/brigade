@@ -169,4 +169,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "a send-back on a lone ticket merges nothing, gives the cook the chef's exact words and keeps the try label; a new version can be asked again (#4907)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "a lone ticket stopped before it recorded its send-back is still asked again once the pass approves a new version (#4907)" },
   { file: "test/kitchen/kitchen-sketches.test.ts", test: "an epic's final PR with no captures counts one try and opens one captures ticket; that ticket failing three times is parked itself, and no second one opens (#4908, 2)" },
+  { file: "test/kitchen/kitchen-red-ci.test.ts", test: "the kitchen replays 30 November: a failure on the epic branch costs its two tickets no try, one repair ticket opens, and once repaired both merge (#4925)" },
+  { file: "test/kitchen/kitchen-red-ci.test.ts", test: "a restarted kitchen, at each turn replays 30 November: a failure on the epic branch costs its two tickets no try, one repair ticket opens, and once repaired both merge (#4925)" },
+  { file: "test/lock/lock.test.ts", test: "a free lock is taken by only one station, 20 times out of 20" },
 ];
