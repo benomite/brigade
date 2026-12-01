@@ -207,10 +207,16 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   `images` hash again from the blob IDs and refuses to show a request whose hash differs (`app/src/design-review/read-review.ts`,
   `readDesign`). Blobs are kept by ID; an image that cannot be read says so and is retried alone. The answer is one comment, exactly
   the marker of `answerBody` and the chef's words, then `parked:chef` removed (`app/src/design-review/answer-design.ts`,
-  `answerDesign`). It first reads the comments again: if the request changed, nothing is posted (`changed`). It never merges. After
-  a timeout, `postOnce` (`app/src/board-actions/post-once.ts`) reads the comments after the request: the same body is the comment
-  posted, and nothing posted twice; a body not found is `unknown`, because GitHub may show a comment late, and `notSent` is only a
-  clear refusal (a 4xx). A retry reads first; if the comment is there and only the label failed, it removes the label alone.
+  `answerDesign`). It first reads the comments again: if the request changed, nothing is posted (`changed`). It never merges. The
+  app reads the request and its answer with the kitchen's own rule (`standingRequest` in `runtime/src/design/decisions.ts`, #5129):
+  only a comment that starts with the kitchen's words and carries the marker is a request, a newer request to the chef (another
+  design request, a parking, a risk zone's merge request) replaces it, and the latest valid answer to it stands. After posting, it
+  reads the comments once more and says `sent` only if its answer is that latest valid answer; a newer request or a later answer
+  gives `changed`, and the label stays. After a timeout, `postOnce` (`app/src/board-actions/post-once.ts`) reads the comments after
+  the standing answer (or the request): the same body is the comment posted, and nothing posted twice; a body not found is
+  `unknown`, because GitHub may show a comment late, and `notSent` is only a clear refusal (a 4xx). A retry reads first; if its
+  answer already stands and only the label failed, it removes the label alone. `runtime/test/design/same-reading.test.ts` runs the
+  app and the kitchen on the same comment threads and checks they agree.
   A child of an epic keeps its sketches in the epic's folder (`docs/captures/<epic>/sketches/`, found by the `Epic: #N` line of its body, then its own folder), as the kitchen writes them. `runtime/test/design/circuit.test.ts` runs the kitchen and these two functions on one fake GitHub, for each delivery of the design review.
   (`app/src/vue/cards-assigned/`). The TODO line above the columns says `2 wait for you` and unfolds; its entries answer to
   the keys `1`–`5` and Enter.
