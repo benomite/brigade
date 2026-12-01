@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { capturesOfBody, checkCaptures, checkChosen, checkSketches } from "../../src/design/captures.ts";
+import { capturesGate, capturesOfBody, checkCaptures, checkChosen, checkSketches, sketchesDelivery } from "../../src/design/captures.ts";
 import { reviewHash, type KitchenSettings } from "../../src/design/review-file.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
@@ -298,4 +298,34 @@ test("after a choice: a `sketches/` folder left is refused; an epic's choice tic
   r.commit("captures of the head", r.captures(source));
   const result = await r.check({ ...chef, screens: ["app/vue/"] }, true);
   assert.equal(result.kind, "review", JSON.stringify(result));
+});
+
+// #5090: once the head of a delivery is read in its worktree, its captures and sketches are read in the clone.
+test("the captures gate and a delivery of sketches run git in the worktree only to read its head, all the rest in the clone", async () => {
+  const issue = { number: 7, title: "t", labels: [], trusted: true, dependsOn: [] };
+  const inClone = (r: ReturnType<typeof repo>) => {
+    r.sh("update-ref", "refs/remotes/origin/main", "main");
+    const wt = join(mkdtempSync(join(tmpdir(), "captures-wt-")), "7-github");
+    r.sh("worktree", "add", "-q", "--detach", wt, "HEAD");
+    const calls: string[] = [];
+    const recorded: Git = (cwd, args, input) => (calls.push(`${cwd === wt ? "worktree" : cwd === r.dir ? "clone" : cwd}: ${args.join(" ")}`), gitCli(process.env, r.dir)(cwd, args, input));
+    return { wt, calls, git: recorded };
+  };
+  const r = repo();
+  const source = r.commit("a screen changes", { "app/vue/card.txt": "one\n" });
+  r.commit("its captures", r.captures(source));
+  const c = inClone(r), sent: string[] = [];
+  const gate = capturesGate({ git: c.git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [], issues: () => [], comments: async () => [], tries: { head: async () => "", comments: async () => [] }, act: { open: async () => 0, comment: async () => "", labels: async () => {} }, sendBack: async (_issue, reason) => { sent.push(reason); }, log: () => {} });
+  assert.match((await gate(issue, c.wt)) ?? "", /Les captures de docs\/captures\/7\/ sont valides/, sent.join("\n"));
+  assert.deepEqual(c.calls.filter((call) => !call.startsWith("clone: ")), ["worktree: rev-parse HEAD"]);
+  assert.ok(c.calls.length > 5, c.calls.join("\n"));
+
+  const s = repo();
+  s.commit("sketches", round());
+  const d = inClone(s), delivered: string[] = [];
+  const sketching = sketchesDelivery({ git: d.git, clone: s.dir, baseFor: () => "main", epicBranches: () => [], comments: async () => [], sendBack: async (_issue, reason) => { delivered.push(`sent back: ${reason}`); }, deliver: async (_issue, worktree, _base, sketches) => { delivered.push(`${worktree === d.wt ? "worktree" : worktree}: ${sketches.question}`); } });
+  await sketching(issue, d.wt, "Which layout?");
+  assert.deepEqual(delivered, ["worktree: Which layout?"]);
+  assert.deepEqual(d.calls.filter((call) => !call.startsWith("clone: ")), ["worktree: rev-parse HEAD"]);
+  assert.ok(d.calls.length > 3, d.calls.join("\n"));
 });

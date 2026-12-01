@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { gitCli } from "../src/worktree-git.ts";
+import { gitCli, WORKTREE_COMMANDS } from "../src/worktree-git.ts";
 import { ENV_GIT } from "./outils.ts";
 
 const env = { ...ENV_GIT };
@@ -370,4 +370,21 @@ test("a link or a pipe in the worktree's entry: git does not run there, and writ
   const t = setup();
   execFileSync("mkfifo", [join(t.clone, ".git", "worktrees", "1-github", "MERGE_HEAD")]);
   await assert.rejects(t.git(t.wt, ["commit", "--quiet", "--no-verify", "-m", "x"]), /does not belong to the clone/);
+});
+
+test("in a ticket's worktree, a command out of the list is refused before git starts; the clone keeps them all (#5090)", { skip: process.platform === "win32" && "skipped on win32: a shell script does not stand in for git" }, async () => {
+  const t = setup(), bin = join(t.root, "bin"), real = execFileSync("sh", ["-c", "command -v git"], { env, encoding: "utf8" }).trim();
+  mkdirSync(bin);
+  writeFileSync(join(bin, "git"), `#!/bin/sh\ntouch '${t.root}/witness'\nexec '${real}' "$@"\n`, { mode: 0o755 });
+  const git = gitCli({ ...env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` }, t.clone);
+  // The control: a listed command starts this git.
+  await git(t.wt, ["status", "--porcelain"]);
+  assert.equal(t.started(), true);
+  for (const args of [["show", "HEAD"], ["ls-tree", "HEAD"], ["cat-file", "-p", "HEAD"], ["config", "core.hooksPath", "x"], ["checkout", "-q", "HEAD"], ["stash"], ["-c", "core.hooksPath=x", "status"], ["--literal-pathspecs", "diff"], []]) {
+    await assert.rejects(git(t.wt, args), /does not run this command in a worktree/, args.join(" "));
+    assert.equal(t.started(), false, args.join(" "));
+  }
+  assert.deepEqual([...WORKTREE_COMMANDS].sort(), ["add", "commit", "diff", "merge", "push", "reset", "rev-list", "rev-parse", "status"]);
+  assert.match(await git(t.clone, ["show", "--no-patch", "--format=%s", "HEAD"]), /init/);
+  assert.equal(t.started(), true);
 });
