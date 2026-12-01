@@ -15,17 +15,22 @@ import { ENV_GIT } from "../outils.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import {  } from "../support/kitchen-scenes.ts";
+import { repairTitle } from "../../src/epic-ci.ts";
 
 // A red CI read against its base's (#4924): a real git origin, a clock, and a restart that is a new kitchen on the same state.
 const failLog = (...tests: string[]) => `${tests.map((name) => `tests\tRun tests\t2026-11-30T10:00:00Z ✖ ${name} (1.5ms)`).join("\n")}\n`;
 const MINUTE = 60_000;
-function redKitchen(ticketFails: string[], baseFails: string[] | null) {
+// `repairs`: the ticket repairs its base, `main` (`repair-main`) or its epic's branch `epic/2` (its repair ticket, #5174).
+function redKitchen(ticketFails: string[], baseFails: string[] | null, repairs?: "main" | "epic", labels: string[] = []) {
   const { root, clone, seed } = origin();
   const fake = fakeGh();
-  const issue = fake.add("Add a feature", ["in-pass"]);
+  const issue = repairs === "epic" ? fake.add(repairTitle(2), ["in-pass", ...labels], "Epic: #2") : fake.add("Add a feature", ["in-pass", ...(repairs === "main" ? ["repair-main"] : []), ...labels]);
+  if (repairs === "epic") fake.options.epicBranches.push(fake.add("Big thing", ["epic"]));
   sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
-  fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", merged: false, log: failLog(...ticketFails) });
-  fake.options.base = baseFails === null ? [] : [{ name: "tests", conclusion: baseFails.length > 0 ? "failure" : "success", status: "completed", log: failLog(...baseFails) }];
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", merged: false, log: failLog(...ticketFails), ...(repairs === "epic" ? { base: "epic/2" } : {}) });
+  const runs = baseFails === null ? [] : [{ name: "tests", conclusion: baseFails.length > 0 ? "failure" : "success", status: "completed", log: failLog(...baseFails) }];
+  if (repairs === "epic") fake.options.epicRuns = runs;
+  else fake.options.base = runs;
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const launched: Kind[] = [];
   const clock = { t: 1_000_000 };
@@ -71,6 +76,42 @@ test("a red CI with one test failing only on the ticket goes back to a cook, and
   await k.kitchen.turn();
   assert.deepEqual(k.tried(), ["try:1"]);
   assert.equal(k.sentBack()[0]?.split("\n")[0], "Sent back to a cook (try 1/3): the CI is red: mine");
+});
+
+for (const repairs of ["epic", "main"] as const) {
+  const base = repairs === "epic" ? "epic/2" : "main";
+  test(`the ticket that repairs ${base} never waits for ${base} to be repaired: its red CI goes back to a cook and counts a try, and after the last one it parks as usual (#5174)`, async () => {
+    const k = redKitchen(["a test"], ["a test", "b test"], repairs);
+    await k.kitchen.turn();
+    assert.deepEqual(k.tried(), ["try:1"]);
+    assert.equal(k.sentBack()[0]?.split("\n")[0], "Sent back to a cook (try 1/3): the CI is red: a test");
+    assert.doesNotMatch(k.ticket.comments.join("\n"), /to be repaired/);
+    const last = redKitchen(["a test"], ["a test"], repairs, ["try:2"]);
+    await last.kitchen.turn();
+    assert.ok(last.ticket.labels.includes("parked"), last.ticket.labels.join());
+    assert.match(last.ticket.comments.join("\n"), /^Parked for the supervisor: refused 3 times\. Last reason: the CI is red: a test/);
+    assert.doesNotMatch(last.ticket.comments.join("\n"), /to be repaired/);
+  });
+
+  test(`the ticket that repairs ${base}, already waiting for it when the station is updated, goes back to a cook on its own (#5174)`, async () => {
+    const k = redKitchen(["a test"], ["a test"], repairs);
+    // The wait the station wrote before this delivery.
+    const state = join(dirname(k.clone), "state");
+    mkdirSync(state, { recursive: true });
+    writeFileSync(join(state, "base-waits.json"), JSON.stringify({ 1: { since: 0, said: "a test" } }));
+    await k.restart().turn();
+    assert.deepEqual(k.tried(), ["try:1"]);
+    assert.equal(k.sentBack()[0]?.split("\n")[0], "Sent back to a cook (try 1/3): the CI is red: a test");
+    assert.deepEqual(JSON.parse(readFileSync(join(state, "base-waits.json"), "utf8")), {});
+  });
+}
+
+test("a ticket on an epic's branch that does not repair it still waits for it, with no try (#5174)", async () => {
+  const k = redKitchen(["a test"], ["a test"], "epic");
+  k.ticket.title = "Add a feature";
+  await k.kitchen.turn();
+  assert.deepEqual([k.tried(), k.sentBack()], [[], []]);
+  assert.match(k.ticket.comments.join("\n"), /every failing test also fails on epic\/2: a test\. No try is counted and no cook is sent: it waits for epic\/2 to be repaired\./);
 });
 
 test("a base result missing or unfinished is waited for, then compared when it arrives (#4924)", async () => {

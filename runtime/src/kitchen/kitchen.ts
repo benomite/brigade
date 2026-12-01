@@ -97,7 +97,7 @@ export function openKitchen(options: KitchenOptions) {
   const gate = capturesGate({ git, clone: options.clone, base, settings, epicBranches: () => epicBranches, issues: () => openIssues, comments: commentsOf, tries, act, sendBack, log });
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
   const sketching = sketchesDelivery({ git, clone: options.clone, baseFor, epicBranches: () => epicBranches, comments: commentsOf, sendBack, deliver: (issue, wt, target, sketches) => kept.deliver(issue, wt, target, "", sketches) });
-  const againstBase = redAgainstBase({ act, git, state: options.state, now, baseFor, prepare });
+  const againstBase = redAgainstBase({ act, git, state: options.state, base, now, baseFor, prepare });
   // The worktree of a ticket, on its branch, with the target merged in (a conflict is left to the cook); for a review, exactly the pushed delivery.
   async function prepare(issue: number, target: string, forReview = false, branch = branchOf(issue)): Promise<string> {
     const wt = worktreeOf(issue);

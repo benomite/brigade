@@ -301,7 +301,9 @@ base's head is green, the kitchen merges it into the ticket's branch and pushes,
 usual and the message names only those tests. When the base's result is missing, unfinished or unreadable (including a failed
 base job whose log names no test), the kitchen guesses nothing: it waits at most 15 minutes, then sends the ticket back as
 before. The waits are kept in `base-waits.json` in the project's state, so a restart does not reset the 15 minutes or repeat
-the comment (#4924).
+the comment (#4924). The ticket that repairs that base never waits for it: the repair ticket of a red `epic/<n>`, or a
+`repair-main` ticket on `main`, goes back to a cook with its failing tests and counts a try, then parks after the last as any
+ticket; one already waiting when the station is updated goes back at its next turn (#5174).
 
 A red CI counts one try per commit (#5088; `runtime/src/ci-tries.ts`). The commit a try was counted for is kept in
 `ci-tries.json` in the project's state, so a restart keeps it. A cook that delivers that same commit again, unchanged,
