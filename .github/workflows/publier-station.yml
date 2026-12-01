@@ -1,5 +1,5 @@
 # Publie la station : à chaque merge sur la branche d'intégration qui change ce que le paquet porte
-# (le runtime livré et `runtime/paquet/`), une release `station-<version>` avec
+# (le runtime livré, `runtime/paquet/` et les prompts `agents/kitchen/`), une release `station-<version>` avec
 # `installer-station.sh` (runtime/deploy/, la commande d'installation sous Linux et macOS),
 # `installer-station.ps1` (runtime/deploy/windows/, celle de Windows),
 # `brigade-station_amd64.deb` et sa copie `brigade-station-linux-amd64.deb`,
@@ -21,6 +21,7 @@ on:
       - "runtime/package.json"
       - "runtime/deploy/**"
       - "runtime/paquet/**"
+      - "agents/kitchen/**"
       - ".github/workflows/publier-station.yml"
       - "scripts/app-release/paquets.ts"
   workflow_dispatch:
