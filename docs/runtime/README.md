@@ -229,6 +229,22 @@ base job whose log names no test), the kitchen guesses nothing: it waits at most
 before. The waits are kept in `base-waits.json` in the project's state, so a restart does not reset the 15 minutes or repeat
 the comment (#4924).
 
+A red CI counts one try per commit (#5088; `runtime/src/ci-tries.ts`). The commit a try was counted for is kept in
+`ci-tries.json` in the project's state, so a restart keeps it. A cook that delivers that same commit again, unchanged,
+costs no new try and goes to no new cook: its result is the old one, so the kitchen runs the commit's failed jobs again
+once (`gh run rerun <run> --failed`) and says so on the ticket (`Delivered again with the same commit <sha>, …`). Green,
+the pull request goes to the pass as usual. Red again (a turn that still reads the jobs it ran again waits for their new
+attempt), or if they cannot run again, the ticket is parked `parked` for the supervisor, never `parked:chef`, with the
+cause and the failing lines in its comment (`Parked for the supervisor: commit <sha> was delivered again unchanged after
+its CI failed, and …`); unparked and delivered once more unchanged, its jobs run again once more. A new commit counts its
+own try, as before.
+
+The lines a cook is given from a failed job are its last 40 lines, and before them every failure the tail leaves out,
+with its lines: a `✖` line (a failing test, or a rule judged once the tests have passed, like the duration guard of
+#2129, with its slow test and its limit), a `not ok`, a gates `FAIL`, a `##[error]` (`runtime/src/failure-lines.ts`). A
+job whose log cannot be read is told by its failure annotations, read whole as a log, never by its warnings. A line over
+300 characters keeps its start and its end. The repair ticket of a red epic branch names each failure the same way.
+
 A red `epic/<n>` branch (#4923; `runtime/src/epic-ci.ts`): the kitchen reads the latest run of each workflow on the
 branch's head commit (`tests.yml` also plays on a `push` to `epic/**`, so the branch has a full result). Once every run
 is over and one is red, while `main` is green, the epic gets one child, `Epic #<n>: repair the red branch epic/<n>`, at

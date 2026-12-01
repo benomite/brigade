@@ -20,6 +20,7 @@ import { lostWork, worktreeRepair } from "../worktree-repair.ts";
 import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { inspectWorktree, parkUnreadable } from "../unreadable-worktree.ts";
+import { ciTries } from "../ci-tries.ts";
 import { waitingLog } from "../waiting-log.ts";
 import { checkServed, gitCli, type Git } from "../worktree-git.ts";
 
@@ -103,6 +104,7 @@ export function openKitchen(options: KitchenOptions) {
     log(`#${issue.number} sent back — ${reason}`);
   }
 
+  const redTry = ciTries({ file: join(options.state, "ci-tries.json"), gh, repo, act, log });
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false) });
   const repairs = worktreeRepair({ dir: join(options.state, "repairs"), clone: options.clone, git, act, log, deliver: kept.deliver, toCook: (issue, reason) => sendBack(issue, reason, false) });
   // A child goes to its epic's branch once it exists; an older epic without one still goes to the base.
@@ -199,9 +201,10 @@ export function openKitchen(options: KitchenOptions) {
       const only = await againstBase(issues.get(red.issue) as Issue, red);
       if (only === null) return;
       if (only.length > 0 && (action.kind === "send-back" || action.kind === "epic-child")) action = { ...action, reason: redReason({ failing: only }) };
+      if (action.kind === "send-back") { const { reason } = action; return redTry(issue as Issue, red, reason, () => ciLogs(red.number), (details) => sendBack(issue as Issue, reason, true, details)); }
     }
     switch (action.kind) {
-      case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" && !red.conflicting ? await ciLogs(red.number) : "");
+      case "send-back": return sendBack(issue as Issue, action.reason, action.counts);
       case "epic-child": return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log);
       case "requeue":
         await act.labels(action.issue, [], [LABELS.taken, LABELS.inPass]);
