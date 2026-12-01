@@ -336,6 +336,22 @@ test("a branch that moved after the chef's approval is not merged: the pass judg
   assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
 });
 
+test("a red CI after the chef's merge answer, with no design review, sends the ticket to a cook as main does: no try, no pass; green again with the change the chef approved, it merges (#5105, 2)", async () => {
+  const { fake, ticket, kitchen, lines } = await riskKitchen();
+  ticket.labels.push("try:2");
+  (fake.prs[0] as FakePr).checks = "FAILURE";
+  await until(() => lines.includes("#1 taken"), kitchen.turn);
+  assert.deepEqual(lines, ["#1 taken"]);
+  assert.equal(fake.prs[0]?.merged, false);
+  assert.deepEqual(ticket.labels.filter((label) => /^try:|^approved$|^in-pass$|^parked/.test(label)), ["try:2"]);
+  assert.equal(ticket.comments.some((body) => /^(?:Sent back to a cook|Parked for the supervisor)/.test(body)), false, ticket.comments.join("\n---\n"));
+  // The cook's version is green and is the change the chef approved: the pass approves it, and it merges with no new request.
+  (fake.prs[0] as FakePr).checks = "SUCCESS";
+  await until(() => ticket.closed, kitchen.turn);
+  assert.deepEqual(lines, ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
+  assert.deepEqual([requests(ticket).length, ticket.comments.some((body) => /^Sent back to a cook/.test(body))], [1, false]);
+});
+
 test("a pull request parked for the chef's merge that starts conflicting goes back to a cook, then waits for the chef again once approved (#4492)", async () => {
   const { root, clone, agent } = origin();
   const fake = fakeGh();
@@ -2155,4 +2171,39 @@ test("an epic's third try, on out-of-date or missing captures, parks it and open
   k.ticket.labels.push("try:2");
   await until(() => k.ticket.labels.includes("parked"), k.kitchen.turn, 20);
   assert.deepEqual([epicChildren(k.fake, k.epic).length, k.ticket.labels.filter((label) => label.startsWith("try:")), k.ticket.labels.includes("in-pass")], [0, ["try:2", "try:3"].filter((label) => k.ticket.labels.includes(label)).slice(-1), false], k.lines.join("\n"));
+});
+
+test("an epic parked at its third try, once unparked, goes back to the pass with its tries from zero: the old try comment of its head parks it no more (#5105, 1)", async () => {
+  const k = epicKitchen("auto", [], REFUSES);
+  (k.fake.prs[0] as FakePr).checks = "FAILURE";
+  k.ticket.labels.push("try:2");
+  await until(() => k.ticket.labels.includes("parked"), k.kitchen.turn, 20);
+  assert.deepEqual([tried(k.ticket).length, epicChildren(k.fake, k.epic).length, k.ticket.labels.includes("in-pass")], [1, 0, false], k.lines.join("\n"));
+  // The supervisor unparks it, and no one changes another label.
+  const issues = new Map([[k.epic, { number: k.epic, title: k.ticket.title, labels: [...k.ticket.labels], trusted: true, dependsOn: [] }]]);
+  await applyAgentActions([{ unpark: k.epic }], { act: gestures(k.fake.gh, "o/r"), issues, log: () => {}, who: "supervisor" });
+  await until(() => epicChildren(k.fake, k.epic).length === 1, k.kitchen.turn, 20);
+  // Its red CI on the same head is try 1 again: one child opens, and it is not parked.
+  const heads = tried(k.ticket).map((body) => /at ([0-9a-f]+):/.exec(body)?.[1]);
+  assert.deepEqual([heads.length, heads[0] === heads[1], tried(k.ticket)[1]?.startsWith("The kitchen: try 1/3 ")], [2, true, true], k.ticket.comments.join("\n---\n"));
+  assert.deepEqual([k.ticket.labels.filter((label) => label.startsWith("try:")), k.ticket.labels.includes("in-pass"), k.ticket.labels.includes("parked")], [["try:1"], true, false]);
+  assert.equal(k.ticket.comments.filter((body) => body.startsWith("The kitchen: this epic is unparked")).length, 1);
+  // A restart reads the same comments and counts nothing more.
+  const again = k.restart();
+  for (let i = 0; i < 3; i++) await again.turn();
+  assert.deepEqual([tried(k.ticket).length, k.ticket.labels.includes("parked"), epicChildren(k.fake, k.epic).length], [2, false, 1]);
+});
+
+test("a red CI after the chef's merge answer on an epic, with no design review, opens one child as main does, at no try (#5105, 2)", async () => {
+  const k = epicKitchen("chef", [], SOUND);
+  k.ticket.labels.push("try:2");
+  await until(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn, 20);
+  (k.fake.prs[0] as FakePr).checks = "FAILURE";
+  k.ticket.comments.push("<!-- brigade:reponse gesture=resume -->\nmerge");
+  k.ticket.labels = k.ticket.labels.filter((label) => label !== "parked:chef");
+  await until(() => epicChildren(k.fake, k.epic).length === 1, k.kitchen.turn, 20);
+  for (let i = 0; i < 2; i++) await k.kitchen.turn();
+  assert.equal(k.fake.prs[0]?.merged, false);
+  assert.match(epicChildren(k.fake, k.epic)[0]?.body ?? "", /the CI is red/);
+  assert.deepEqual([epicChildren(k.fake, k.epic).length, tried(k.ticket).length, k.ticket.labels.filter((label) => /^try:|^approved$|^parked/.test(label)), k.ticket.labels.includes("in-pass")], [1, 0, ["try:2"], true], k.lines.join("\n"));
 });
