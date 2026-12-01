@@ -320,7 +320,6 @@ test("circuit 6: the CI is green for an older commit only: the moved branch is n
     for (let i = 0; i < 8; i++) await c.kitchen.turn();
     assert.ok(c.launches("pass") >= 2, "the pass judged the moved branch");
     assert.equal(c.merged(), 0, c.lines.join("\n"));
-    assert.equal(c.merged(), 0, c.lines.join("\n"));
     assert.equal(requests(c.ticket(number)).length, 1);
     // The CI reaches the new commit: the merge follows.
     delete asked.sha;
