@@ -85,7 +85,7 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   const { risky, change } = await changeOf(k.git, k.clone, k.base, head, zones);
   const seen = await captures(k, issue, head);
   // Missing, invalid or out-of-date captures never merge, a risk zone's approval or not: the pass and the captures check judge it again.
-  if (false as boolean) {
+  if (seen?.kind === "bad") {
     k.log(`#${n} has bad captures, so it is not merged: the pass judges it again — ${seen.reason}`);
     return k.act.labels(n, [LABELS.inPass], [LABELS.approved, LABELS.parkedChef]);
   }
