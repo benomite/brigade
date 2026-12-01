@@ -138,9 +138,13 @@ export function openKitchen(options: KitchenOptions) {
       startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket: await ticketText(gh, repo, issue.number), description: proof })));
       return log(`#${issue.number} already done, its proof is in review`);
     }
-    // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6).
-    const sketches = settings()?.design === "chef" ? /^SKETCHES:[ \t]*(.+)$/m.exec(run.result) : null;
-    if (ahead !== "0" && sketches !== null) return sketching(issue, wt, sketches[1] as string);
+    // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6); while kitchen.json cannot be read, the run waits for it (#5107).
+    const sketches = /^SKETCHES:[ \t]*(.+)$/m.exec(run.result);
+    if (ahead !== "0" && sketches !== null && settings() === null) {
+      if (!waited.has(run.name)) log(`#${issue.number} sketches wait: kitchen.json cannot be read`);
+      return (waited.add(run.name), "wait");
+    }
+    if (ahead !== "0" && sketches !== null && settings()?.design === "chef") return sketching(issue, wt, sketches[1] as string);
     if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
     await kept.deliver(issue, wt, baseFor(issue), mask(run.result).trim());
   }
@@ -234,6 +238,7 @@ export function openKitchen(options: KitchenOptions) {
   let labelled = false;
   const logWaiting = waitingLog(log);
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
+  const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once (#5107)
   async function turn() {
     await checkServed(git, options.clone);
     await publishAllowlist();
@@ -251,7 +256,7 @@ export function openKitchen(options: KitchenOptions) {
       for (const run of listed.finished) {
         const issue = run.issue === null ? undefined : issues.get(run.issue);
         try {
-          if (run.kind === "cook") await onCookEnd(run, issue);
+          if (run.kind === "cook") { if ((await onCookEnd(run, issue)) === "wait") continue; }
           else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
           else {
             const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo });

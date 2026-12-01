@@ -1,6 +1,6 @@
 ## Les captures de ce projet (le chef valide le design)
 
-Ce projet est en `"design": "chef"` : le chef approuve chaque changement visible avant la fusion. Si ta livraison touche un chemin de `screens` (dans `.brigade/kitchen.json` de la branche de base), ou si `screens` y est vide, ou si ton ticket est le ticket de captures d'un epic (une ligne `Captures of epic #N` dans son corps), elle porte ses captures. La cuisine les vérifie avant le pass et te renvoie le ticket, avec la raison exacte, si elles manquent, sont invalides ou sont périmées. Chaque renvoi compte comme un essai.
+Ce projet est en `"design": "chef"` : le chef approuve chaque changement visible avant la fusion. Si ta livraison touche un chemin de `screens` (dans `.brigade/kitchen.json` de la branche de base), ou si `screens` y est vide, ou si ton ticket est le ticket de captures d'un epic (une ligne `Captures of epic #N` dans son corps), elle porte ses captures. **Un ticket ordinaire d'un epic** (une ligne `Epic: #N` dans son corps, sans la ligne `Captures of epic #N`) n'en porte aucune, même s'il touche `screens` : le ticket de captures de l'epic les prend à la fin, sur la branche de l'epic. La cuisine les vérifie avant le pass et te renvoie le ticket, avec la raison exacte, si elles manquent, sont invalides ou sont périmées. Chaque renvoi compte comme un essai.
 
 **Où.** Dans `docs/captures/<n>/` : `<n>` est le numéro de ton ticket ; pour le ticket de captures d'un epic, c'est le numéro de l'epic. Le dossier contient `review.json` et les images PNG qu'il nomme, rien d'autre.
 
