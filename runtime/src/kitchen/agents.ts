@@ -77,7 +77,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   for (const action of actions.slice(0, 20).slice(index)) {
     try {
       if ("calibrate" in action && known(action.calibrate) && MODELS.has(action.model) && EFFORTS.has(action.effort)) {
-        const old = issues.get(action.calibrate)?.labels.filter((label) => label.startsWith("model:") || label.startsWith("effort:")) ?? [];
+        const old = issues.get(action.calibrate)?.labels.filter((label) => label.startsWith("model:") || label.startsWith("effort:") || (label === LABELS.epic && issues.get(action.calibrate)?.split !== true)) ?? []; // an epic not split, calibrated as one ticket, loses `epic`: a cook takes it (#5167)
         await act.labels(action.calibrate, [LABELS.ready, `model:${action.model}`, `effort:${action.effort}`], old);
         did(action.calibrate, `calibrated ${action.model}/${action.effort}`);
       } else if ("split" in action && who === "manager" && known(action.split) && Array.isArray(action.tickets) && action.tickets.length > 0 && action.tickets.length <= 30) {

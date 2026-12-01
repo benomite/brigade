@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { applyAgentActions, parseAgentActions, prompts, type AgentAction } from "../../src/kitchen/agents.ts";
 import { closeFinishedEpics } from "../../src/epics.ts";
 import { dependsOn, type Gestures } from "../../src/kitchen/github.ts";
-import type { Issue } from "../../src/kitchen/decide.ts";
+import { decide, type Issue } from "../../src/kitchen/decide.ts";
 
 test("the supervisor's open gesture carries its labels, minus the locked ones (#4600)", async () => {
   const opened: Array<{ title: string; labels: string[] }> = [];
@@ -270,6 +270,19 @@ test("while an epic of its group is unfinished, a lone ticket waits; a split alr
   issues.set(4902, lone(4902, ["epic", "prio:1", "parked:chef"], { split: true }));
   await applyAgentActions([{ split: 5400, tickets: two }], { act: free.act, issues, log: () => {}, who: "manager" });
   assert.deepEqual(free.done.slice(0, 2), ["branch epic/5400", "open #101 a [fire,prio:1] Epic: #5400"]);
+});
+
+test("a ticket that waited for its group's epic, calibrated as a single ticket, loses `epic` and a cook takes it; a split epic keeps it (#5167, 1)", async () => {
+  // #5108 waited for #5106 (labelled `epic`, not split); the manager calibrates it, as one cook can do it.
+  const { act, done } = splitKitchen();
+  const issues = new Map<number, Issue>([[5106, lone(5106, ["epic", "prio:1"], { split: true, children: [5163] })], [5163, lone(5163, ["fire", "prio:1", "model:sonnet"], { epic: 5106 })], [5108, lone(5108, ["epic", "prio:1"])]]);
+  await applyAgentActions([{ calibrate: 5108, model: "sonnet", effort: "medium" }, { calibrate: 5106, model: "opus", effort: "high" }], { act, issues, log: () => {}, who: "manager" });
+  assert.deepEqual(done, ["labels #5108 +fire,model:sonnet,effort:medium -epic", "labels #5106 +fire,model:opus,effort:high -"]);
+  // With those labels, #5108 is a ticket like any other: a cook takes it, and the manager is no longer called on it.
+  const calibrated = [...issues.values()].map((one) => (one.number === 5108 ? { ...one, labels: ["prio:1", "fire", "model:sonnet", "effort:medium"] } : one));
+  const actions = decide(calibrated, [], { places: 2, passPlaces: 2, running: { cooks: [], passes: [], manager: false, supervisor: true }, now: 0, lastSupervisor: 0, supervisorEveryMs: 15 * 60_000 });
+  assert.deepEqual(actions.flatMap((a) => (a.kind === "take" ? [a.issue] : [])), [5108, 5163]);
+  assert.deepEqual(actions.filter((a) => a.kind === "manager"), []);
 });
 
 const PROMPTS = join(import.meta.dirname, "../../../agents/kitchen");
