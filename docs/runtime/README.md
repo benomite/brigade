@@ -234,9 +234,12 @@ that depended on it then depends on all its replacements: a body that declares i
 `The kitchen's manager: split into #a, #b, children of #<n>: they replace this ticket, which closes.` and closes as not
 planned, last: until then everything that waited for it still waits, and its epic always has an open child. Closed as not
 planned, it never counts as work done, in the app's epic line or in the epic's pull request's list of children. A kitchen
-stopped in the middle replays the manager's answer at its next turn, before deciding anything: the replacements already
-opened (the latest issues of a trusted author ending on `Split from #<ticket>.`), the dependencies and links already
-there and the comment already posted are found again, never made twice. A nested epic split before #4967 keeps its
+stopped in the middle, or a GitHub call that fails (`SplitStopped`, #5136), keeps the manager's run and replays its answer at
+its next turn, restarted or not, before deciding anything and without asking the manager again: the children already
+opened (the latest issues of a trusted author ending on `Split from #<ticket>.`, which every child of a split carries, the
+lone ticket's too; one GitHub created but answered with an error is found like the others), the dependencies and links already
+there and the comment already posted are found again, never made twice. The parent's `epic` label and comment come only once
+all its children exist; the replaced ticket's rewiring and closing likewise. A nested epic split before #4967 keeps its
 `epic/<ticket>` branch: its children are merged on it and its own pull request goes to `main`, as before.
 
 **One epic at a time, plus one `prio:0` epic** (#5020). The kitchen takes new tickets from two epics at most: one
@@ -404,11 +407,24 @@ this repository's `.brigade/kitchen.json`.
 - **What agents cannot do.** No agent gesture adds or removes `approved`, nor unparks or closes a ticket that has
   `approved` and `parked:chef`, nor removes its `parked:chef`. On the chef's answer (the app removes `parked:chef`), the
   kitchen merges, sends the ticket back to a cook with the chef's words, or, on an epic, opens the child above.
+- **A temporary GitHub error is retried, never parked for the chef.** When GitHub answers a gesture (calibrate, split, park,
+  close, comment) with a temporary error (`runtime/src/github-temporary.ts`), the gesture did not happen and the ticket
+  goes back to its agent at a later turn; no `try:` is counted. After 3 such errors in a row on one ticket it is `parked`
+  (for the supervisor) with a comment that names the GitHub error.
 - **A refused label change is said.** No agent sets or removes `in-pass`, `taken`, `approved`, `accepted` or a `try:N`
   (and `parked:chef` as above); the supervisor's and the manager's prompts list them. A `labels` gesture asking for one
   still makes its other changes, and logs `<role>: #N label change refused, the kitchen keeps <labels>`, never an empty
   `labels + -`. That agent's `comment` gestures on the same ticket in the same answer are not posted
   (`<role>: #N comment not posted, its label change was refused`), so no comment says the change was made (#5175).
+- **A cook's or the pass's answer survives a temporary GitHub error (#5154).** While the kitchen applies a finished cook's or
+  pass's answer (a send-back, a park, a dependency, a proof, a delivery, a merge, a closing), each gesture that lands is
+  written in the run's `gestures.json`. A temporary error keeps the run: at the next turn, restarted or not, the answer is
+  applied again and every gesture already written is skipped, so no comment, try, pull request or merge is made twice; a
+  comment, closing or merge GitHub did before answering with the error is found on GitHub, not done again. A ticket sent
+  back gets its reason posted **before** its labels and its try change. After 3 such turns in a row, the ticket is
+  `parked` for the supervisor (never `parked:chef`, no `try:` counted), with a comment that names the error; the answer
+  stays kept, holds its ticket but no cook's place, and is applied again once the ticket is unparked. The rules live in
+  `runtime/src/kept-answers.ts`.
 - **A closing is checked.** Every ticket the kitchen closes (supervisor, an accepted `DONE:` proof, an epic, a child
   merged into its epic) is closed first, then its state is read back from GitHub; only a ticket read `closed` gets its
   comment (`Closed: <reason>`). A closing refused, failed, or answered while the ticket stays open posts once

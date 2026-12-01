@@ -3,12 +3,13 @@
 // input and applies the few gestures an agent may ask for.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { split } from "../split.ts";
+import { split, SplitStopped } from "../split.ts";
 import { LABELS, type Issue } from "./decide.ts";
 import { ACCEPTED, type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
 import type { Design } from "../design/review-file.ts";
 import { parseActions } from "../final-answer.ts";
+import { isTemporary } from "../github-temporary.ts";
 export type Prompts = { dir: string; design?: () => Design };
 // Next to the runtime in a station's package, at the repository's root in a clone.
 export const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";
@@ -38,6 +39,8 @@ const lastActivity = (run: Run, now: number): number => {
   const stream = join(run.dir, "stream.jsonl");
   return Math.round((now - (existsSync(stream) ? statSync(stream).mtimeMs : run.started)) / 60_000);
 };
+// How far an answer was applied: the gestures done, the tickets acted on, the turns a stopped split was replayed.
+export type Applied = { done: number; acted: number[]; tries: number; failed?: Array<[number, string]> };
 export type AgentAction =
   | { calibrate: number; model: string; effort: string }
   | { split: number; tickets: Array<{ title: string; body: string }> }
@@ -53,8 +56,9 @@ const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 // Labels an agent never sets or removes: the try count, trust and the pass's approval stay the kitchen's.
 const LOCKED = (label: string) => /^try:/.test(label) || label === ACCEPTED || label === LABELS.taken || label === LABELS.inPass || label === LABELS.approved;
 // Applies what an agent asked for, and says which tickets it acted on.
-export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string }): Promise<Set<number>> {
-  const acted = new Set<number>();
+export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string; resume?: Applied; save?: (applied: Applied) => void; failed?: Map<number, string> }): Promise<Set<number>> {
+  const acted = new Set<number>(context.resume?.acted); // temporary errors of earlier turns are kept, to be retried:
+  for (const [n, message] of context.resume?.failed ?? []) context.failed?.set(n, message);
   const { act, issues, log, who, base = "main" } = context;
   // An agent acts only on open, trusted tickets.
   const known = (n: unknown): n is number => typeof n === "number" && issues.get(n)?.trusted === true;
@@ -66,9 +70,11 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   const refused = new Set(actions.slice(0, 20).flatMap((action) => (refusedOf(action).length > 0 ? [(action as { labels: number }).labels] : [])));
   const says = `The kitchen's ${who}: `;
   const did = (n: number, what: string) => { acted.add(n); log(`${who}: #${n} ${what}`); };
-  // Bounds on what one answer may create: a confused agent cannot flood the backlog.
-  let opened = 0;
-  for (const action of actions.slice(0, 20)) {
+  let opened = 0; // bounds on what one answer may create: a confused agent cannot flood the backlog
+  // A replay starts after the gestures already done (#5136): none of them is done twice.
+  let index = context.resume?.done ?? 0;
+  const saved = () => context.save?.({ done: index, acted: [...acted], tries: context.resume?.tries ?? 0, failed: [...(context.failed ?? [])] });
+  for (const action of actions.slice(0, 20).slice(index)) {
     try {
       if ("calibrate" in action && known(action.calibrate) && MODELS.has(action.model) && EFFORTS.has(action.effort)) {
         const old = issues.get(action.calibrate)?.labels.filter((label) => label.startsWith("model:") || label.startsWith("effort:")) ?? [];
@@ -105,8 +111,14 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         log(`${who}: gesture ignored — ${JSON.stringify(action).slice(0, 200)}`);
       }
     } catch (error) {
+      if (error instanceof SplitStopped) { saved(); throw error; } // the kitchen replays the rest of the answer at its next turn (#5136)
+      // A temporary GitHub error: the ticket is told apart, to be retried later (#5135).
+      const n = Object.values(action).find((value) => typeof value === "number");
+      if (isTemporary(error) && typeof n === "number") context.failed?.set(n, (error as Error).message);
       log(`${who}: gesture failed — ${(error as Error).message}`);
     }
+    index += 1;
+    saved();
   }
   return acted;
 }
