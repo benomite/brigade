@@ -373,6 +373,10 @@ this repository's `.brigade/kitchen.json`.
 - **What agents cannot do.** No agent gesture adds or removes `approved`, nor unparks or closes a ticket that has
   `approved` and `parked:chef`, nor removes its `parked:chef`. On the chef's answer (the app removes `parked:chef`), the
   kitchen merges, sends the ticket back to a cook with the chef's words, or, on an epic, opens the child above.
+- **A temporary GitHub error is retried, never parked for the chef.** When GitHub answers a gesture (calibrate, split, park,
+  close, comment) with a temporary error (`runtime/src/github-temporary.ts`), the gesture did not happen and the ticket
+  goes back to its agent at a later turn; no `try:` is counted. After 3 such errors in a row on one ticket it is `parked`
+  (for the supervisor) with a comment that names the GitHub error.
 - **A closing is checked.** Every ticket the kitchen closes (supervisor, an accepted `DONE:` proof, an epic, a child
   merged into its epic) is closed first, then its state is read back from GitHub; only a ticket read `closed` gets its
   comment (`Closed: <reason>`). A closing refused, failed, or answered while the ticket stays open posts once
