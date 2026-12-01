@@ -5,7 +5,8 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync 
 import { basename, join, resolve } from "node:path";
 import { execFile, spawn, type ChildProcess } from "./sans-invite.ts";
 
-export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
+// `bytes`: the output is given byte for byte, one character per byte (for a binary file), not read as UTF-8.
+export type Git = (cwd: string, args: string[], input?: string, bytes?: boolean) => Promise<string>;
 
 // The only commands the kitchen runs in a ticket's worktree, each written first (#5090): any other is refused before git
 // starts. What reads a delivery's commits runs in the clone.
@@ -22,12 +23,14 @@ export const gitLimits = (env: NodeJS.ProcessEnv = process.env): GitLimits => {
 const NETWORK = new Set(["fetch", "push", "pull", "ls-remote", "clone"]);
 export const limitOf = (args: readonly string[], limits: GitLimits): number => (NETWORK.has(args.find((arg) => !arg.startsWith("-")) ?? "") ? limits.network : limits.local);
 
-// A command stopped at its limit says nothing of the ticket: it counts no try, parks nothing, and its work is read again later.
-export class GitTimeout extends Error {}
-export const timedOut = (error: unknown): boolean => error instanceof GitTimeout;
-// A failure taken for an answer (`false`, "", "0"), unless the command was stopped at its limit: that one is thrown again.
+// A failure that says nothing of the ticket: it counts no try, parks nothing, and its work is read again later. A command
+// stopped at its limit is one, and so will be a project's lock this station does not hold (#5149).
+export class Undecided extends Error {}
+export class GitTimeout extends Undecided {}
+export const timedOut = (error: unknown): boolean => error instanceof Undecided;
+// A failure taken for an answer (`false`, "", "0"), unless it is undecided: that one is thrown again.
 export const unlessTimedOut = <T>(answer: (error: Error) => T) => (error: Error): T => {
-  if (error instanceof GitTimeout) throw error;
+  if (timedOut(error)) throw error;
   return answer(error);
 };
 
@@ -82,10 +85,10 @@ function holdsLink(folder: string): boolean {
   });
 }
 
-// Plain files and folders only, looked at without opening a file.
-const onlyPlain = (path: string): boolean => {
+// Plain files, folders and sockets (git's file watcher's, #5111) only, looked at without opening a file.
+export const onlyPlain = (path: string): boolean => {
   const found = look(path);
-  return found === undefined || found.isFile() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
+  return found === undefined || found.isFile() || found.isSocket() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
 };
 
 // Before git can read the worktrees' entries (#5100): an entry that holds anything else (a link, a pipe) is removed, links
@@ -157,7 +160,8 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimi
       child.stdout.on("data", (chunk: Buffer) => ((size += chunk.length) > 64 * 1024 * 1024 ? (stop(child), end(new Error(`git ${args[0]}: its output is over 64 MB`))) : out.push(chunk)));
       child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
       child.on("error", (error) => end(new Error(`git ${args[0]}: ${error.message}`)));
-      child.on("close", (code, signal) => end(code === 0 ? null : new Error(`git ${args[0]}: ${Buffer.concat(err).toString().trim() || `exited with ${code ?? signal}`}`)));
+      // A failure keeps what git printed: `merge-tree` writes its tree even on a conflict (design/captures.ts).
+      child.on("close", (code, signal) => end(code === 0 ? null : Object.assign(new Error(`git ${args[0]}: ${Buffer.concat(err).toString().trim() || `exited with ${code ?? signal}`}`), { stdout: Buffer.concat(out).toString(encoding) })));
       child.stdin.on("error", () => {}).end(input, encoding);
     });
   // Read once, in the clone, whose configuration no agent writes: its common folder, whether it fetches the objects it lacks
@@ -181,7 +185,7 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimi
     rmSync(file, { recursive: true, force: true });
   }
 
-  return async (cwd, args, input) => {
+  return async (cwd, args, input, bytes = false) => {
     const place: NodeJS.ProcessEnv = {};
     let entry: string | null = null;
     // A folder git does not read as a repository has no entries: the command says what it lacks.
@@ -206,7 +210,7 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimi
       if (staged === "") throw new Error("git commit: nothing to commit");
     }
     const adds = args.join(" ") === "add -A";
-    if (!adds && (command !== "merge" || args.includes("--abort"))) return run(cwd, args, place, input);
+    if (!adds && (command !== "merge" || args.includes("--abort"))) return run(cwd, args, place, input, bytes);
     const submodules = (await run(cwd, ["ls-files", "--stage", "-z"], place, "", true)).split("\0").filter((line) => line.startsWith("160000 ")).map((line) => line.slice(line.indexOf("\t") + 1));
     // `add` and `merge` have no such option. `add` leaves the submodules out; a merge that could open one is its cook's.
     if (adds) return run(cwd, ["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"], place, [":/", ...submodules.map((path) => `:(top,literal,exclude)${path}`)].join("\0"), true);

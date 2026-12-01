@@ -1,11 +1,22 @@
 // A fake GitHub for a design request: one folder at `HEAD`, its blobs, the ticket's comments, and the writes the app makes.
 import { requestMarker, type DesignRequest } from "../../../runtime/src/design/review-file.ts";
+import { SKETCHES_OPENING } from "../../../runtime/src/design/decisions.ts";
 import type { AnswerGitHub } from "../../src/board/client.ts";
 import type { ClientOfTheAnswer } from "../../src/board-actions/answer-github.ts";
 
 export const HEAD = "a".repeat(40);
 export const TICKET = 77;
-export const png = (n: number) => Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n]);
+// A PNG signature and its IHDR header, then `n`: only what the limits read (the sides, `width` by `height`) is real.
+export const png = (n: number, width = 1, height = 1, size = 0) => {
+  const header = Buffer.alloc(25);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(header);
+  header.writeUInt32BE(13, 8);
+  header.write("IHDR", 12);
+  header.writeUInt32BE(width, 16);
+  header.writeUInt32BE(height, 20);
+  header[24] = n;
+  return Buffer.concat([header, Buffer.alloc(Math.max(0, size - 25))]);
+};
 export type FakeFile = { sha: string; content: Buffer | string; type?: string; size?: number };
 export type FakeComment = { id: number; body: string; author_association: string; created_at: string };
 export type Mode = "ok" | "timeout" | "accepted-then-timeout" | number;
@@ -46,4 +57,5 @@ export function world(options: { files: Record<string, FakeFile>; sketches?: boo
 }
 
 export const comment = (id: number, body: string, author_association = "OWNER"): FakeComment => ({ id, body, author_association, created_at: "2026-11-29T09:00:00Z" });
-export const requestComment = (id: number, request: DesignRequest, reasons = "Parked for the chef: the pass approved PR #12, but the chef approves screens.") => comment(id, `${reasons}\n\n${requestMarker(request)}`);
+// The kitchen's own words open each kind of request (runtime/src/design/decisions.ts): without them, its marker is no request.
+export const requestComment = (id: number, request: DesignRequest, reasons = request.kind === "review" ? "Parked for the chef: the pass approved PR #12, but the chef approves screens." : `${SKETCHES_OPENING}Which layout?`) => comment(id, `${reasons}\n\n${requestMarker(request)}`);

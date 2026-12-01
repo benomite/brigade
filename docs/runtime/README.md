@@ -27,16 +27,19 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/projects.ts` | The projects file |
 | `design/review-file.ts` | The design review's setting (`readSettings`), `review.json` and `sketches.json` (`parseReview`, `parseSketches`), the hash of what the chef sees, and the request and answer markers. No `node:` import: the app uses it too |
 | `design/settings-of-base.ts` | Reads `.brigade/kitchen.json` on the base branch: missing is `auto`, a failing Git command is unreadable (nothing merges), logged once |
-| `design/captures.ts` | A delivery's captures, checked before the pass (`checkCaptures`, `capturesGate`): `docs/captures/<n>/review.json` and its PNG files are read from the commit in the clone (never the worktree), must be valid (PNG signature, mode `100644`, 1 MB at most, no link) and current (nothing in `screens` changed since `source`, but a clean update from the base). Bad captures send a lone ticket or an epic's captures ticket back to a cook (a counted try), or open one captures ticket for an epic's final PR. Off in `auto`. Agents' design rules: `agents/kitchen/design-{cook,pass,manager}.md`, added to the prompts in `chef` only. In `chef` it also checks a round of sketches (`checkSketches`: `docs/captures/<n>/sketches/` holds `sketches.json` and the PNG files it names, and nothing else differs from the base) and what a delivery leaves after a choice (`checkChosen`: no `sketches/` folder; an epic's choice ticket also `direction.md` and `direction.png`, which the epic's captures ignore), and counts an epic's final PR without captures as one of its tries (#4908) |
+| `design/captures.ts` | A delivery's captures, checked before the pass (`checkCaptures`, `capturesGate`): `docs/captures/<n>/review.json` and its PNG files are read from the commit in the clone (never the worktree), must be valid (PNG signature, mode `100644`, 1 MB at most, no link) and current (nothing in `screens` changed since `source`, but a clean update from the base; a merge whose conflicts were all resolved outside `screens` counts as clean, and a `merge-base` or `merge-tree` stopped at its time limit is thrown, never read as old captures). Bad captures send a lone ticket or an epic's captures ticket back to a cook (a counted try), or open one captures ticket for an epic's final PR. Only a trusted child of the epic with the `Captures of epic #N` line is that ticket: the epic's other children are asked no captures, and no other issue holds the epic's captures ticket back. Captures an epic's final PR finds old only because of a change made after the commit that wrote `review.json` (one the chef, the pass or a conflict asked for) open the captures ticket at no try (#5107). Off in `auto`. Agents' design rules: `agents/kitchen/design-{cook,pass,manager}.md`, added to the prompts in `chef` only. In `chef` it also checks a round of sketches (`checkSketches`: `docs/captures/<n>/sketches/` holds `sketches.json` and the PNG files it names, and nothing else differs from the base) and what a delivery leaves after a choice (`checkChosen`: no `sketches/` folder; an epic's choice ticket also `direction.md` and `direction.png`, which the epic's captures ignore), and counts an epic's final PR without captures as one of its tries (#4908) |
 | `no-ci.ts` | The issue opened when a project's pull requests have no CI |
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone). A delivery whose screens change is asked as a design review: one request listing the screens, the protected files and the release; the captures and the fingerprint are read again on the head just before the merge (#4907) |
-| `design/decisions.ts` | `reviewState` (ask, wait, approved, send-back, from the trusted comments and the current `pr`, `images` and `change`) and `requestBody`. Only the app's `brigade:design-answer` naming the current values counts: `merge` and `gesture=merge` never approve a design review. A send-back gives a lone ticket's cook the chef's words (no try counted) or opens one child on an epic; the kitchen's `The kitchen: the chef asked for a change` comment records it, so a new request follows only a new version (#4907). `sketchesState` reads a round of sketches: asked, chosen (with the chef's words) or others; only an answer naming the latest request's `images` counts (#4908) |
+| `design/decisions.ts` | `reviewState` (ask, wait, approved, send-back, from the trusted comments and the current `pr`, `images` and `change`) and `requestBody`. Only the app's `brigade:design-answer` naming the current values counts: `merge` and `gesture=merge` never approve a design review. A send-back gives a lone ticket's cook the chef's words (no try counted) or opens one child on an epic; the kitchen's `The kitchen: the chef asked for a change` comment records it, so a new request follows only a new version (#4907). `sketchesState` reads a round of sketches: asked, chosen (with the chef's words) or others; only an answer naming the latest request's `images` counts (#4908). Both read through `standingRequest`, which the app uses too (#5129): the design request standing and its latest valid answer. A newer request to the chef of any kind (a design request, a `Parked for the chef` comment, a risk zone's merge request) replaces the older one; a refusal by the pass or an applied send-back ends a review request, not a round of sketches. For `sketchesState`, a newer request replaces a round still waiting, never a direction already chosen: the choice stands, closed to later answers, so an epic's choice ticket still needs `direction.md` and its sketches are not asked again |
 | `red-against-base.ts` | A red CI read against its base's: the tests only the ticket fails, or a wait for the base with no try counted (#4924) |
 | `worktree-sweep.ts` | Every ten minutes, removes the worktrees of closed tickets (#4658) |
+| `lock/station-id.ts` | The station's own random ID (`stationId`), which its projects' lock will name (#5148). It lives in `<BRIGADE_STATION_DIR>/kitchen/station-id.json` (`{"format":1,"id":"<32 hex>","machine":"<64 hex>"\|null}`, mode `0600`), created once and whole, so a restart or two first starts at once keep one ID. `machine` is a SHA-256 of what identifies the computer (Linux: `/etc/machine-id`; macOS: `IOPlatformUUID`; Windows: none), never sent anywhere nor logged: a station folder copied to another computer gets a new ID, and the old file is kept as `station-id.copied-<time>.json`, with one log line. A computer that cannot be identified, on either side, keeps the ID. An unreadable or invalid file (broken JSON, an invalid ID, a link, a folder) is an error, never replaced by a new ID. The kitchen reads it when it starts: a problem is logged once, and every project is still served. `lock/` is a risk zone |
+| `lock/lock.ts` | A project's lock (#5149): `readLock` reads `refs/brigade/station` on GitHub with `git ls-remote`, `moveLock` moves it with a lease on the exact commit read, and `markOf` gives the commit that names a holder. See "One station per project" |
+| `lock/project-lock.ts` | What a station knows of one project's lock (`projectLock`): taken if it has never existed, `held`, `elsewhere`, `stopped` or `unknown`, logged when it changes (#5149) |
 
 The design review's spec is [`2026-11-29-app-design-and-review-design.md`](../superpowers/specs/2026-11-29-app-design-and-review-design.md), its plan [`2026-11-29-app-design-and-review.md`](../superpowers/plans/2026-11-29-app-design-and-review.md). The whole circuit (sketches, review, send-back, epic, `auto`) is run by `runtime/test/design/circuit.test.ts` on one fake GitHub shared with the app's `readDesign` and `answerDesign`; the fake (`runtime/test/support/fake-kitchen.ts`) is the kitchen tests' own.
 
-`runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen.test.ts` counts them): a safeguard
+`runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen-epic.test.ts` counts them): a safeguard
 the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac-a-sable/kitchen-sandbox.ts`,
 `porte-journal.ts`), and the kitchen only calls it.
 
@@ -66,8 +69,9 @@ One line per project in `<BRIGADE_STATION_DIR>/kitchen/projects`, read again at 
 - `PLACES` is the number of cooks at once (4 by default).
 - `CLONE` points at an existing clone; without it, the clone is `<BRIGADE_STATION_DIR>/<name>/depot`.
 - The project's state and its agents' runs go to `<BRIGADE_STATION_DIR>/kitchen/<name>/`. Its worktrees go beside its clone, on every platform: `<dirname of CLONE>/.brigade-worktrees/<name>/`, never under `BRIGADE_STATION_DIR` (on macOS the sandbox forbids a cook that folder, so it could not write in its worktree there).
-- An agent never sees the clone's real `.git/worktrees`, which all agents share: its sandbox hides the other worktrees' folders, so its own `git worktree prune`, `add`, `repair` or `gc` would take their entries for dead ones and remove them (#4998). Each agent gets a view of that folder (`runtime/src/bac-a-sable/worktree-view.ts`, mounted by `cloison.ts`): empty, but for the entry of its own worktree, which is the real one (and only if that entry points back at this very worktree, whatever the agent wrote in its `.git` file). An agent can still `git worktree add` a comparison worktree: the entry lands in its view, never among the real ones. When the agent ends, the kitchen removes what it made there, with its folder when that is under its own worktree or a temporary folder and is not a worktree of the clone. The sandbox gets no other access.
+- An agent never sees the clone's real `.git/worktrees`, which all agents share: its sandbox hides the other worktrees' folders, so its own `git worktree prune`, `add`, `repair` or `gc` would take their entries for dead ones and remove them (#4998). Each agent gets a view of that folder (`runtime/src/bac-a-sable/worktree-view.ts`, mounted by `cloison.ts`): the entry of its own worktree is the real one (and only if that entry is a plain folder that points back at this very worktree, whatever the agent wrote in its `.git` file); the other agents' entries are the real ones, read-only (#5104). All agents share the git objects: reading the others' `HEAD` and `index`, an agent's `git prune`, `repack` or `gc` keeps what they staged and did not commit, and it can change none of their entries. So `git reflog expire --all`, and the `gc` that runs it, stop at the others' reflogs, with nothing removed. What an agent reads more is only what git keeps in those entries: their `HEAD`, `index` (paths and object ids, whose objects it could already read), reflogs, per-worktree refs, `gitdir` and draft messages — never another agent's files, nor a secret. An entry that is not a plain folder holding only plain files and folders is not mounted, and an entry gone before `bwrap` mounts it does not keep an agent from starting. What a launch left in the view is cleaned up before the next one, links removed and not followed. An agent can still `git worktree add` a comparison worktree: the entry lands in its view, never among the real ones. When the agent ends, the kitchen removes what it made there, with its folder when that is under its own worktree or a temporary folder and is not a worktree of the clone. The sandbox gets no other access.
 - A closed or merged ticket keeps no worktree: the kitchen sweeps the worktrees folder every ten minutes and removes those of closed tickets (not one in the kitchen, not one it cannot read). The station unit has a private `/tmp` (`PrivateTmp=yes`), emptied when the unit stops, and each package update restarts it.
+- That `/tmp` is every agent's, of every project: Claude Code would keep the outputs of all their commands under one `/tmp/claude-<uid>`, and when that folder goes or is replaced under a running agent, Claude Code refuses each of its commands from then on, even once the folder is back (`task output swap refused (tasks dir moved or linked)`, #5156). In bwrap, each launch gets its own root instead, `CLAUDE_CODE_TMPDIR=<tmp>/brigade-cc/<kind letter><hash of its folder>` (`runtime/src/bac-a-sable/agent-temp.ts`): made empty at each launch, `0700`, removed with its worktree's agents. Nothing is made or removed through `<tmp>/brigade-cc` unless it is a real folder, the runtime's own, that resolves to its place: a launch first removes a link or a file found there (never what it leads to) and launches nothing otherwise; the end of a run then removes nothing and logs why. On macOS, Claude Code's sandbox keeps its own.
 
 What the project's base branch declares, read before each turn:
 
@@ -105,7 +109,8 @@ unparked, the ticket publishes its kept delivery again, with no cook. The rules 
 
 A round of sketches (`chef` projects only, spec 8.6) is kept the same way, as another kind of delivery: a cook's last line
 `SKETCHES: <question>` counts when the question is the one of `sketches.json` and the checked files are the only change
-(`design/captures.ts`; any other case is a counted send-back). The kitchen pushes the branch, opens no pull request, posts
+(`design/captures.ts`; any other case is a counted send-back). While `kitchen.json` cannot be read, the cook's run waits
+for it, unread, with no try and no delivery, and the kitchen's log says so once (#5107). The kitchen pushes the branch, opens no pull request, posts
 `Parked for the chef: choose a direction. <question>` with the `brigade:design-sketches` marker, adds `parked:chef`, then
 removes `taken`; after a failure or a restart it finishes only what is missing, and three failures in a row park the ticket
 for the supervisor as above. An answer changes no `try:` label: `others` allows a new round, `choose` is read by the next
@@ -122,12 +127,17 @@ of a cook, the kitchen then delivers the kept work through `kept-deliveries.ts` 
 report (under 40 characters), it sends the ticket back to a cook, with no try counted, only to write it from that commit.
 Before a cook, a ticket comment says the same. If the local and the published branch have both moved, nothing is
 overwritten: the ticket is parked `parked` for the supervisor, its comment names both commits, and the broken folder stays.
+This is checked before any ticket's worktree is added (its folder gone or broken), again when a repair resumes after a
+restart, and before a review resets the worktree to the published branch (#5103). A branch moves only with work of its own:
+one whose new commits, merged into the other, change nothing (it only took in the same base changes) does not count, and
+the worktree starts from the other one, the local branch when both hold the same.
 If the new worktree does not start from the commit the broken folder was on, its files are not put back, because they would
 undo newer work. They stay beside the worktree (`<worktree>.broken-<time>`), and the ticket says so.
 
 The rules live in `runtime/src/worktree-repair.ts`. Files are put back by `runtime/src/copy-inside.ts`, which writes only
 inside the new worktree: a link is copied as it is, never followed, and permissions are kept (#5078).
-A repair removes only folders beside the ticket's own; anywhere else, only the git entry is removed.
+A repair never removes another worktree's folder. One beside the ticket's, on its branch, is kept with its work, and the
+ticket is parked `parked` for the supervisor with the reason (#5103); anywhere else, only the git entry is removed.
 
 The kitchen's git runs outside the agents' sandbox, so it follows strict rules, all in `runtime/src/worktree-git.ts` (#5078).
 In a ticket's worktree, the clone's repository is imposed, after a check that the worktree is one of the clone's and that
@@ -152,8 +162,9 @@ a finished agent whose outcome it stopped is read again at the next turn. A read
 the release and the hosts are never taken as absent, so no PR merges without the chef.
 
 Before any git command, in the clone or in a worktree, every entry of `.git/worktrees` is checked without opening a file.
-An entry holding anything other than plain files and folders (a link, a pipe), or that is itself a link, is removed
-without following links; its worktree is then repaired as above, so its files are kept. A file or an entry that another
+An entry holding anything other than plain files, folders and sockets (a link, a pipe), or that is itself a link, is removed
+without following links, even while its agent is at work; its worktree is then repaired as above, so its files are kept.
+A socket, which git's file watcher (`core.fsmonitor`) puts there, is kept, and git runs beside it (#5111). A file or an entry that another
 git takes away while they are checked (a lock let go of, a worktree removed) is no link: nothing is removed for it. What an agent sees of the entries
 (`runtime/src/bac-a-sable/worktree-view.ts`) is read only from plain files.
 
@@ -248,6 +259,23 @@ the same epics. The rule lives in `runtime/src/epic-places.ts`, read by `decide.
 (`runtime/src/waiting-log.ts`). On its side, the manager keeps a bug one ticket, even with several criteria: it splits a
 bug only if one cook cannot fix it alone, and says why (`agents/kitchen/manager.md`).
 
+**An unusable answer from the manager** (#5137; `runtime/src/manager-retries.ts`). When the manager's answer gives no
+usable gesture for a ticket it was called on, the kitchen logs `#<n> asked of the manager once more — it gave no usable
+gesture` and the ticket, still uncalibrated, goes to the manager again. If that answer is not usable either, the ticket
+is parked `parked` for the supervisor, never `parked:chef`, with `Parked for the supervisor: the manager gave no usable
+gesture for it, twice. Its last words: …`. The tickets asked once more are kept in `manager-retries.json` in the
+project's state, so a restart between the two answers keeps the count; a ticket the manager answers starts again from
+zero. The manager can still park a ticket for the chef with its own gesture.
+
+**A pass that could run no command** (#5156; `runtime/src/lost-shell.ts`). When a pass's stream shows a Bash command
+refused with `task output swap refused` and no Bash command ran after it, the pass judged without its shell: its answer
+is not used, even a `VERDICT: merge`. The ticket stays in the pass, no try is counted, and the kitchen logs `#<n> reviewed
+again, no try counted — Claude Code refused every command of the pass (<k>/3)`. The third such review in a row parks the
+ticket `parked` for the supervisor, never `parked:chef`, with `Parked for the supervisor: Claude Code refused every
+command of the pass 3 reviews in a row …`. A command refused for another reason, or a refusal the shell came back from,
+changes nothing; a pass that ran its commands starts the count again. The count is kept in `lost-shell.json` in the
+project's state.
+
 A child (`Epic: #<n>` in its body) whose epic has an `epic/<n>` branch goes through the kitchen on that branch, not on
 the base: its cook starts from `origin/epic/<n>`, its pull request is opened with `--base epic/<n>`, the base merged
 into its worktree is `epic/<n>`, and a conflict with it goes back to a cook like a conflict with `main`. Once merged,
@@ -266,7 +294,8 @@ An epic's final PR has the three-try limit of a ticket (#4908, `runtime/src/epic
 CI (not a conflict), or missing or old captures adds one to the epic's own `try:<n>`, once for each PR head: the kitchen
 writes `The kitchen: try <n>/3 of this epic's pull request, at <head>: <reason>` on the epic and reads it back, so a turn
 read again or a restart counts nothing more. At the third the epic gets `parked` (for the supervisor) and no child opens.
-The chef's send-backs and conflicts do not count. A captures ticket that fails three times is parked itself, and none opens
+The chef's send-backs and conflicts do not count, nor captures made old by the change one of them, or a pass refusal,
+asked for once it is merged: a captures ticket takes them again before the next review (#5107). A captures ticket that fails three times is parked itself, and none opens
 while it is open. Unparked with its final PR still open (neither `in-pass` nor `approved`), the epic goes back to the pass on
 its own, its tries from zero (#5105, `backToThePass`): the kitchen writes `The kitchen: this epic is unparked with its pull
 request open: …`, then puts `in-pass` and removes its `try:<n>`; a try comment written before it no longer counts, even for
@@ -285,7 +314,9 @@ base's head is green, the kitchen merges it into the ticket's branch and pushes,
 usual and the message names only those tests. When the base's result is missing, unfinished or unreadable (including a failed
 base job whose log names no test), the kitchen guesses nothing: it waits at most 15 minutes, then sends the ticket back as
 before. The waits are kept in `base-waits.json` in the project's state, so a restart does not reset the 15 minutes or repeat
-the comment (#4924).
+the comment (#4924). The ticket that repairs that base never waits for it: the repair ticket of a red `epic/<n>`, or a
+`repair-main` ticket on `main`, goes back to a cook with its failing tests and counts a try, then parks after the last as any
+ticket; one already waiting when the station is updated goes back at its next turn (#5174).
 
 A red CI counts one try per commit (#5088; `runtime/src/ci-tries.ts`). The commit a try was counted for is kept in
 `ci-tries.json` in the project's state, so a restart keeps it. A cook that delivers that same commit again, unchanged,
@@ -380,6 +411,11 @@ this repository's `.brigade/kitchen.json`.
   close, comment) with a temporary error (`runtime/src/github-temporary.ts`), the gesture did not happen and the ticket
   goes back to its agent at a later turn; no `try:` is counted. After 3 such errors in a row on one ticket it is `parked`
   (for the supervisor) with a comment that names the GitHub error.
+- **A refused label change is said.** No agent sets or removes `in-pass`, `taken`, `approved`, `accepted` or a `try:N`
+  (and `parked:chef` as above); the supervisor's and the manager's prompts list them. A `labels` gesture asking for one
+  still makes its other changes, and logs `<role>: #N label change refused, the kitchen keeps <labels>`, never an empty
+  `labels + -`. That agent's `comment` gestures on the same ticket in the same answer are not posted
+  (`<role>: #N comment not posted, its label change was refused`), so no comment says the change was made (#5175).
 - **A cook's or the pass's answer survives a temporary GitHub error (#5154).** While the kitchen applies a finished cook's or
   pass's answer (a send-back, a park, a dependency, a proof, a delivery, a merge, a closing), each gesture that lands is
   written in the run's `gestures.json`. A temporary error keeps the run: at the next turn, restarted or not, the answer is
@@ -395,6 +431,32 @@ this repository's `.brigade/kitchen.json`.
   `The kitchen could not close this ticket: <reason>` (a retry that fails the same way posts nothing new) and is never
   logged as closed (`runtime/src/checked-close.ts`, #4941).
 
+## One station per project
+
+Only one station at a time should work on a project. Its **lock** is a git reference in the project's repository on
+GitHub, `refs/brigade/station`, never a branch or a tag. It points to a commit that holds only its holder: a station's
+random ID (`lock/station-id.ts`) or `stopped`. That commit is the same on every machine (`markOf`, computed with no git
+and no network): an empty tree, `brigade <brigade@localhost>` at `1000000000 +0000`, and the message
+`brigade station <holder>`. A repository that uses SHA-256 is not supported: its lock is unknown.
+
+- **Read:** `git ls-remote origin` only, no GitHub API call. Only the lock on GitHub counts, never a local reference. A
+  lock that cannot be read (no network, an answer that cannot be read) is an error, never a free lock.
+- **Moved:** `git push --force-with-lease=refs/brigade/station:<the commit read, or empty if it has never existed>`. Of
+  two stations that take a free lock at once, exactly one gets it; a station with an old view changes nothing. A refused
+  push reads the lock again: if it changed, nothing more is done; if not, it is an error. The lock is **never deleted**:
+  an empty or invalid holder or reading is refused before any push.
+- **Taken:** before each project's turn, the kitchen reads its lock (`projectLock`). It takes it only if it has never
+  existed; after that, only its holder or the user moves it. A problem with the station's ID makes the lock `unknown`,
+  and no lock moves.
+- **Reported:** in the station's log, only when it changes — `the lock is held by this station`, `the lock is held by
+  another station; this station still cooks (not enforced yet)`, `the lock says the project is stopped; …` or
+  `the lock is unknown: <reason>; …` — and in `en-service`, as `"locks": {"<project>": "held" | "elsewhere" |
+  "stopped" | "unknown"}`, without the reason, which stays in the log. A reader older than this field ignores it.
+
+**Nothing is enforced yet** (part A of [`2026-12-01-one-station-lock.md`](../superpowers/plans/2026-12-01-one-station-lock.md)):
+every project's turn runs as before, whatever its lock says — held by another station, refused by the repository's
+rules, or unknown. Part B will make a station that does not hold the lock act on nothing for that project.
+
 ## Where it runs
 
 | Station | What starts the kitchen |
@@ -404,7 +466,7 @@ this repository's `.brigade/kitchen.json`.
 | Windows | `installer-station.ps1` starts it. No sandbox is available there: the kitchen launches no agent, and says why in the station's log |
 
 Once started, the kitchen writes `<BRIGADE_STATION_DIR>/en-service` (its version, its pid, since when, the projects
-it serves) and rewrites it when that changes: the station's update keeps a new version only when the kitchen says it
+it serves, and each one's lock) and rewrites it when that changes: the station's update keeps a new version only when the kitchen says it
 is in service on it, and the app reads it too. Stopping the kitchen stops no agent: each one finishes under its relay,
 and the next kitchen takes it back (`KillMode=process`).
 
@@ -416,7 +478,7 @@ the previous package comes back. `gel=oui` in `/var/lib/brigade/reglages` freeze
 
 | Variable | Default | What it sets |
 |---|---|---|
-| `BRIGADE_STATION_DIR` | required | The station's folder: `kitchen/projects`, each project's state, `en-service` |
+| `BRIGADE_STATION_DIR` | required | The station's folder: `kitchen/projects`, `kitchen/station-id.json`, each project's state, `en-service` |
 | `BRIGADE_KITCHEN_TURN_SECONDS` | `60` | Time between two turns |
 | `BRIGADE_GIT_LIMIT_SECONDS` | `120` | Time limit of a git command of the kitchen; one that waits on the remote gets five times as long (#5100) |
 | `BRIGADE_CLAUDE_BIN` | `claude` | The `claude` the agents run (the tests give a fake one) |

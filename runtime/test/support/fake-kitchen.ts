@@ -1,5 +1,5 @@
 // The fake of the kitchen's tests: a real git origin, a fake `gh` that holds issues and pull requests in memory, and a fake agent.
-// Shared by kitchen.test.ts and design/circuit.test.ts.
+// Shared by the kitchen*.test.ts files and design/circuit.test.ts.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
