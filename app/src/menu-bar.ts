@@ -11,14 +11,11 @@
 import type { Facts } from "./facts.ts";
 import { shapeOfChef } from "./board/todo-github.ts";
 
-// Un projet qui se lit, et ses derniers faits — absents tant qu'aucun ne l'est.
 export type ProjectRead = { nom: string; faits: Facts | undefined };
-// Une question qui attend le chef : la carte de TODO d'un ticket.
 export type Question = { projet: string; ticket: number; question: string };
 // `enBloc` : un projet dont le runtime donne combien de décisions attendent, sans les nommer (d'avant `attend`).
 export type StateOfTheKitchen = { lus: number; nonLus: number; cuisent: number; questions: Question[]; enBloc: { projet: string; combien: number }[] };
 
-// Une entrée du menu : une ligne qui ne fait rien, une carte à ouvrir, un projet à ouvrir, la fenêtre à ramener.
 export type Entry =
   | { genre: "texte"; libelle: string }
   | { genre: "separateur" }
@@ -26,11 +23,8 @@ export type Entry =
   | { genre: "projet"; libelle: string; projet: string }
   | { genre: "app"; libelle: string };
 
-// Ce qui pose l'icône : sa ligne (le titre à côté d'elle sur un Mac, son survol partout), combien de questions
-// attendent (la pastille de l'icône sous Windows, qui n'a pas de titre), son menu ; et la retirer.
 export type Icon = { poser(line: string, questions: number): void; menu(entries: Entry[]): void; retirer(): void };
 
-// La question qu'une entrée de TODO pose : celle de sa carte, à défaut son titre, à défaut son numéro.
 function questionOf({ ticket, titre: title, chef }: NonNullable<Facts["attend"]>[number]): string {
   const setOne = chef === undefined ? null : shapeOfChef(chef.texte).question;
   return setOne ?? (title.trim() === "" ? `#${ticket}` : title);
@@ -51,7 +45,6 @@ export function kitchenState(projects: readonly ProjectRead[]): StateOfTheKitche
   return state;
 }
 
-// Combien de questions attendent le chef, nommées ou non.
 export const queued = (state: StateOfTheKitchen): number => state.questions.length + state.enBloc.reduce((sum, { combien: howMany }) => sum + howMany, 0);
 
 // La ligne d'un coup d'œil : « 3 cooking · 1 for you », et combien de projets ne sont pas encore lus. Rien de lu, elle le dit.
@@ -68,7 +61,6 @@ const court = (text: string) => {
   return line.length <= LENGTH ? line : `${line.slice(0, LENGTH - 1).trimEnd()}…`;
 };
 
-// Le menu qu'ouvre le clic : la ligne, puis chaque question qui attend — son projet, son ticket, sa question —, et la fenêtre.
 export function menuOf(state: StateOfTheKitchen): Entry[] {
   const questions: Entry[] = [
     ...state.questions.map(({ projet: project, ticket, question }): Entry => ({ genre: "carte", libelle: `${project} #${ticket} — ${court(question)}`, projet: project, ticket })),

@@ -3,7 +3,6 @@
 // connecté (vue/cards-assigned/), repliées par défaut sous leur nombre, après les siennes. L'assignation sert à prévenir et
 // à lire, jamais à empêcher : dépliée, chacune est une carte de TODO — elle s'ouvre, se répond, se tranche, par les mêmes
 // gestes —, et dit en plus qui elle attend, leurs logins GitHub. Rien n'attend un autre humain : la section n'est pas posée.
-// Le même bloc est sur un écran étroit, la vue étant la même.
 
 export const TITLE = "Awaiting others";
 

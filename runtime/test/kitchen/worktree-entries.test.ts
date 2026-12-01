@@ -38,7 +38,7 @@ function setup() {
     if (args[0] === "api" && one !== null) return JSON.stringify({ state: issues.get(Number(one[1]))?.closed ? "closed" : "open", title: "", body: "", author_association: "OWNER", labels: [] });
     return "";
   };
-  const open = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(env), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {} });
+  const open = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {} });
   const wt = (n: number) => join(root, "wt", `${n}-github`);
   // A ticket's worktree as an older kitchen left it; `folder: false` is a folder that vanished (a restart, an unmounted disk).
   const worktree = (n: number, folder: boolean) => {
@@ -111,11 +111,12 @@ test("the kitchen restarts and prepares the open ticket whose own entry stayed w
 test("a ticket whose branch is checked out in a folder that still exists elsewhere is prepared, the folder untouched", async () => {
   const s = setup();
   s.ticket(6, ["fire"]);
-  const elsewhere = join(s.wt(6), "..", "elsewhere");
+  // Not beside the ticket's own folder: a folder beside it is removed by a repair (#5078), any other one is never touched.
+  const elsewhere = join(s.wt(6), "..", "..", "elsewhere");
   mkdirSync(join(s.wt(6), ".."), { recursive: true });
   sh(s.clone, "worktree", "add", "-q", "-b", "cook/6-github", elsewhere, "origin/main");
   await s.until(s.open(), 6);
   assert.ok(existsSync(elsewhere), "the other folder stays");
-  assert.ok(s.known().some((p) => p.endsWith("elsewhere")));
+  assert.ok(!s.known().some((p) => p.endsWith("elsewhere")), "only its git entry went, so that the branch is free (#5078)");
   assert.equal(sh(s.wt(6), "rev-parse", "--abbrev-ref", "HEAD").trim(), "cook/6-github");
 });

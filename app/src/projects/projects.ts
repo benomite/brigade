@@ -1,33 +1,16 @@
-// Confier la cuisine d'un projet à ses stations, depuis l'app, sans terminal : le chef choisit le
-// dépôt GitHub et les stations qui le servent, et valide. L'app écrit la demande dans le gist de chaque
-// station choisie (request.ts) ; chaque station la lit là, prépare le projet et l'ajoute à sa
-// configuration. La station recommandée est une station serveur, toujours allumée ;
-// choisir seulement l'app d'un ordinateur se dit au moment du choix : la cuisine s'arrête quand on la ferme.
-//
-// Deux portes y mènent : « + add a project », sur la page d'une station (`ajouter`), et la page d'un
-// projet de l'app (#983, `confier`) — qui le confie à une première station, ou à une de plus. Ajouter
-// un projet à l'app ne passe pas par ici (addition.ts) : c'est ce geste-ci, et lui seul, qui l'installe
-// sur une station.
-//
-// Le calibrage et le plafond de cooks sont les décisions du chef, mais elles ne commencent pas vides
-// (#425, #1107) : l'app propose le nombre de cooks que les cœurs de la station permettent, et le
-// calibrage qui tourne déjà sur ses autres projets — ou la valeur de départ mesurée —, chacun avec
-// d'où il vient. Ce qui manque est signalé champ par champ, sans rien écrire. Une station de plus
-// reprend le dépôt, la branche et le calibrage que la première sert — ou que le clone du projet sur cet
-// ordinateur dit (#1307) —, et n'apporte que ce qui est à sa machine : ses cooks et ses capacités.
-// Retirer le projet le retire de la demande de chaque station : elle le retire de sa configuration.
-//
-// Une fois confiée, sa cuisine déménage d'un geste (#1095, `demenager`) : vers cet ordinateur, vers
-// sa box, vers une autre station, sans retrait ni rajout — c'est l'opération du runtime qui l'écrit
-// (move.ts). Où il cuit se lit dans le suivi de chaque station (`cuitSur`), pas dans la
-// demande : une station qui refuse de le reprendre le laisse cuire là où il cuisait.
+// Confier la cuisine d'un projet à ses stations depuis l'app : le chef choisit le dépôt GitHub et les
+// stations qui le servent. L'app écrit la demande dans le gist de chaque station choisie (request.ts) ;
+// chaque station la lit là, prépare le projet et l'ajoute à sa configuration. Choisir seulement l'app
+// d'un ordinateur se dit au moment du choix : la cuisine s'arrête quand on la ferme.
+// Le calibrage et le plafond de cooks sont proposés (cœurs de la station, calibrage des autres projets,
+// sinon valeur de départ mesurée), jamais imposés. Ajouter un projet à l'app passe par addition.ts ;
+// déménager une cuisine, par move.ts : où il cuit se lit dans le suivi de chaque station (`cuitSur`).
 import type { GitHubOfStations } from "../stations/github.ts";
 import type { StationVue } from "../stations/stations.ts";
 import { capacitiesRead, documentOfRequest, FILE_PROJECTS, FILE_TRACKING, readRequest, readOnboarding, readTracking, doorTheTracking, type AccessBlocked, type Toggle, type Blockage, type Calibrated, type Choice, type Delay, type FailureOfClone, type FailureOfWorktree, type StateOfProject, type Onboarding, type ProjectRequest, type Refusal, type Selections, type TrackingOfProject, type TimePublished } from "./request.ts";
 import type { Move, Mover } from "./move.ts";
 import type { RepositoryOfChef } from "./github.ts";
 
-// Le calibrage que la station accepte : ses deux listes fermées.
 export const MODELS = ["opus", "sonnet", "haiku"] as const;
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
@@ -117,7 +100,6 @@ const text = (received: unknown) => (typeof received === "string" ? received.tri
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 
-// Le nom du projet, tiré de son dépôt : celui de son état et de son clone sur la station.
 export function nameOfProject(repository: string): string {
   return (repository.split("/")[1] ?? "")
     .toLowerCase()
@@ -168,7 +150,6 @@ export const cooksOfCores = (cores: number): number => Math.max(1, cores - 2);
 // Une station qui ne publie pas encore ses cœurs : un départ prudent.
 export const COOKS_WITHOUT_CORES = 2;
 
-// Ce que choisir cette station implique, et ses cooks.
 export function machineProposed(station: Pick<StationVue, "nom" | "machine" | "coeurs">): MachineProposed {
   const alwaysLit = !isOneComputer(station);
   const { coeurs: cores } = station;
@@ -198,7 +179,6 @@ export function calibrationRecommended(requests: readonly ProjectRequest[]): Cal
   return { manager: CALIBRATION_MEASURE, reviewer: CALIBRATION_MEASURE, dit: "the starting value measured on brigade's own box, for lack of another project on your stations" };
 }
 
-// Ce que l'app dit au moment où le chef choisit cette station.
 export function warning(station: Pick<StationVue, "nom" | "machine"> | undefined): string | undefined {
   if (station === undefined || !isOneComputer(station)) return undefined;
   return `${station.nom} is a computer's app: this project's kitchen stops whenever you close the app there. A server station, always on, is recommended.`;
@@ -216,7 +196,6 @@ export function withWhatItProvides(station: Pick<StationVue, "fournit">, project
   return provides.length === 0 || provides.join("+") === (project.fournit ?? []).join("+") ? project : { ...project, fournit: provides };
 }
 
-// Ce qu'une station dit d'un projet, avec elle.
 type Says = { station: StationVue; suivi: TrackingOfProject };
 const ORDER_OF_STEPS: readonly Toggle["etape"][] = ["demandee", "acceptee", "remise", "refusee"];
 
@@ -247,7 +226,6 @@ export function moveOf(saidOnes: readonly Says[]): MoveInProgress | null {
   return { de: of, vers: to, demandeLe: requestThe, etape: step, dit: said };
 }
 
-// Une durée, telle que la home la dit.
 function duration(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000));
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`;
@@ -257,12 +235,10 @@ function duration(ms: number): string {
 // chaque lecture des stations que l'app demande `relire`.
 export type OptionsProjects = {
   github: GitHubOfStations;
-  // Les stations appairées, telles que la dernière lecture les donne.
   stations: () => readonly StationVue[] | undefined;
   depots: () => Promise<RepositoryOfChef[]>;
   surLecture: (seenOne: SeenOfProjects) => void;
   maintenant?: () => number;
-  // Le gist de la station de cet ordinateur, nul quand l'app n'en a pas.
   locale?: () => string | null;
   // L'opération du runtime qui déménage une cuisine (move.ts). Absente, l'app n'a pas de
   // runtime à côté d'elle : rien ne se déménage d'ici.
@@ -280,9 +256,7 @@ export type Projects = {
   vu(): SeenOfProjects | undefined;
   relire(): Promise<SeenOfProjects>;
   depots(): Promise<{ depots: RepositoryOfChef[] } | { refus: string }>;
-  // Déménage la cuisine d'un projet vers une station appairée — son gist.
   demenager(name: unknown, to: unknown): Promise<Move>;
-  // Les pages GitHub où autoriser brigade, telles que les stations les ont publiées.
   pages(): string[];
 };
 
@@ -309,7 +283,6 @@ export function holdProjects(options: OptionsProjects): Projects {
   };
   const paired = () => options.stations() ?? [];
 
-  // La demande et le suivi de chaque station appairée.
   const readAll = async () =>
     Promise.all(
       paired().map(async (station) => {

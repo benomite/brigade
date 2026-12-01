@@ -10,8 +10,11 @@ import { roleOf } from "../../src/workstation/role.ts";
 import { stationOfBackgroundInstalled } from "../../src/tray-background/system.ts";
 
 type System = Parameters<typeof registerTheStationOfBackground>[0];
-function oneSystem(home: string, platform: NodeJS.Platform, answers: Record<string, number> = {}) {
+function oneSystem(home: string, platform: NodeJS.Platform, answers: Record<string, number | number[]> = {}) {
   const calls: string[] = [];
+  // Une horloge qui n'avance que par `dormir` : l'attente de launchd ne coûte aucun temps réel.
+  const clock = { at: 0 };
+  const seen: Record<string, number> = {};
   const system: System = {
     plateforme: platform,
     maison: home,
@@ -20,7 +23,12 @@ function oneSystem(home: string, platform: NodeJS.Platform, answers: Record<stri
     executer: async (command, args) => {
       const call = [command, ...args].join(" ");
       calls.push(call);
-      return { code: answers[`${command} ${args[0]}`] ?? 0, sortie: "" };
+      const key = `${command} ${args[0]}`;
+      const answer = answers[key] ?? 0;
+      // Une suite de réponses : une par appel, la dernière se répète.
+      const code = Array.isArray(answer) ? answer[Math.min(seen[key] ?? 0, answer.length - 1)] ?? 0 : answer;
+      seen[key] = (seen[key] ?? 0) + 1;
+      return { code, sortie: "" };
     },
     node: "/Applications/brigade.app/Contents/Resources/node/bin/node",
     hote: "/Applications/brigade.app/Contents/Resources/app/src/station-background/host.ts",
@@ -28,8 +36,12 @@ function oneSystem(home: string, platform: NodeJS.Platform, answers: Record<stri
     embarque: "/Applications/brigade.app/Contents/Resources/runtime/src/kitchen/main.ts",
     chemin: "/opt/homebrew/bin:/usr/bin:/bin",
     binaire: "C:\\Program Files\\brigade\\brigade.exe",
+    maintenant: () => clock.at,
+    dormir: async (ms) => {
+      clock.at += ms;
+    },
   };
-  return { systeme: system, appels: calls };
+  return { systeme: system, appels: calls, horloge: clock };
 }
 
 test("sur un Mac, l'agent launchd de la station joue l'hôte par le node de l'app, et se charge — l'hôte démarre à l'ouverture de session", async (t) => {
@@ -63,11 +75,11 @@ test("sur un Mac, un plist que l'app réécrit est rechargé — bootout puis bo
   const plist = join(home, "Library", "LaunchAgents", "brigade.station.plist");
   const old = oneSystem(home, "darwin", { "launchctl print": 113 });
   await registerTheStationOfBackground(old.systeme);
-  const renamed = oneSystem(home, "darwin");
+  const renamed = oneSystem(home, "darwin", { "launchctl print": [0, 113] });
   renamed.systeme.node = "/Applications/brigade.app/Contents/Resources/node/bin/brigade-node";
   assert.deepEqual(await registerTheStationOfBackground(renamed.systeme), { par: "launchd" });
   assert.match(readFileSync(plist, "utf8"), /bin\/brigade-node<\/string>/);
-  assert.deepEqual(renamed.appels, ["launchctl print gui/501/brigade.station", "launchctl bootout gui/501/brigade.station", `launchctl bootstrap gui/501 ${plist}`]);
+  assert.deepEqual(renamed.appels, ["launchctl print gui/501/brigade.station", "launchctl bootout gui/501/brigade.station", "launchctl print gui/501/brigade.station", `launchctl bootstrap gui/501 ${plist}`]);
 
   const refuses = oneSystem(home, "darwin", { "launchctl bootout": 5 });
   refuses.systeme.node = "/autre/node";
@@ -81,12 +93,12 @@ test("sur un Mac, un plist que l'app a écrit avant le renommage (#4413) est le 
   const plist = join(home, "Library", "LaunchAgents", "brigade.station.plist");
   mkdirSync(join(home, "Library", "LaunchAgents"), { recursive: true });
   writeFileSync(plist, "<!-- Written by the brigade app (app/src/station-fond/inscription.ts), and rewritten when it changes: do not edit. -->\n<string>/Applications/Brigade.app/Contents/Resources/runtime/src/station/main.ts</string>");
-  const { systeme: system, appels: calls } = oneSystem(home, "darwin");
+  const { systeme: system, appels: calls } = oneSystem(home, "darwin", { "launchctl print": [0, 113] });
   assert.deepEqual(await registerTheStationOfBackground(system), { par: "launchd" });
   const written = readFileSync(plist, "utf8");
   assert.match(written, /Written by the brigade app \(app\/src\/station-background\/registration\.ts\)/);
   assert.doesNotMatch(written, /station-fond|runtime\/src\/station\/main/);
-  assert.deepEqual(calls, ["launchctl print gui/501/brigade.station", "launchctl bootout gui/501/brigade.station", `launchctl bootstrap gui/501 ${plist}`]);
+  assert.deepEqual(calls, ["launchctl print gui/501/brigade.station", "launchctl bootout gui/501/brigade.station", "launchctl print gui/501/brigade.station", `launchctl bootstrap gui/501 ${plist}`]);
 });
 
 test("sur un Mac, le plist que l'app écrit lance la cuisine, runtime/src/kitchen/main.ts (#4603)", async (t) => {
@@ -153,4 +165,58 @@ test("le binaire de l'app lancé avec --station-fond lance la station de fond, s
   const startup = readFileSync(join(import.meta.dirname, "../../src/station-background/startup.ts"), "utf8");
   assert.match(startup, /launchTheBackground\(\{ node: locations\.node, embarque: role\.principal, racine: root, env: process\.env \}\)/);
   assert.match(startup, /app\.exit\(0\);\s*$/);
+});
+
+// Un plist de l'app, déjà là, que la nouvelle version réécrit : l'agent chargé est rechargé.
+function reloadOf(t: Parameters<typeof repertoireTemporaire>[0], answers: Record<string, number | number[]>) {
+  const home = repertoireTemporaire(t);
+  const first = oneSystem(home, "darwin", { "launchctl print": 113 });
+  const second = oneSystem(home, "darwin", answers);
+  second.systeme.node = "/autre/node";
+  return { first, second, plist: join(home, "Library", "LaunchAgents", "brigade.station.plist") };
+}
+const verbs = (calls: string[]) => calls.map((call) => call.split(" ")[1]);
+
+test("le rechargement attend que launchd ait retiré le service avant le bootstrap, et cette attente a une fin (#4971)", async (t) => {
+  const { first, second } = reloadOf(t, { "launchctl print": [0, 0, 0, 113] });
+  await registerTheStationOfBackground(first.systeme);
+  assert.deepEqual(await registerTheStationOfBackground(second.systeme), { par: "launchd" });
+  assert.deepEqual(verbs(second.appels), ["print", "bootout", "print", "print", "print", "bootstrap"]);
+  assert.equal(second.horloge.at, 500, "two waits of a quarter of a second");
+
+  const stuck = reloadOf(t, { "launchctl print": 0 });
+  await registerTheStationOfBackground(stuck.first.systeme);
+  const refused = await registerTheStationOfBackground(stuck.second.systeme);
+  assert.match("refus" in refused ? refused.refus : "", /did not remove the station's agent .* within 30 s/);
+  assert.ok(!stuck.second.appels.some((call) => call.includes("bootstrap")), "never a bootstrap over a service that is still there");
+  assert.ok(stuck.second.horloge.at >= 30_000 && stuck.second.horloge.at < 31_000);
+});
+
+test("le rechargement rejoue un refus temporaire (code 5) du bootstrap, puis réussit (#4971)", async (t) => {
+  const { first, second } = reloadOf(t, { "launchctl print": [0, 113, 113, 113, 113], "launchctl bootstrap": [5, 5, 0] });
+  await registerTheStationOfBackground(first.systeme);
+  assert.deepEqual(await registerTheStationOfBackground(second.systeme), { par: "launchd" });
+  assert.equal(second.appels.filter((call) => call.includes("bootstrap")).length, 3);
+  assert.equal(second.appels.filter((call) => call.includes("bootout")).length, 1);
+});
+
+test("un refus temporaire qui dure plus de 30 s est rendu, avec la dernière erreur ; un autre code n'est pas rejoué (#4971)", async (t) => {
+  const { first, second } = reloadOf(t, { "launchctl print": [0, 113], "launchctl bootstrap": 5 });
+  await registerTheStationOfBackground(first.systeme);
+  const refused = await registerTheStationOfBackground(second.systeme);
+  assert.match("refus" in refused ? refused.refus : "", /launchd refused the station's agent .* \(exit code 5\)/);
+  assert.ok(second.horloge.at >= 30_000 && second.horloge.at < 31_000, `waited ${second.horloge.at} ms`);
+
+  const other = reloadOf(t, { "launchctl print": [0, 113], "launchctl bootstrap": 113 });
+  await registerTheStationOfBackground(other.first.systeme);
+  await registerTheStationOfBackground(other.second.systeme);
+  assert.equal(other.second.appels.filter((call) => call.includes("bootstrap")).length, 1);
+  assert.equal(other.second.horloge.at, 0);
+});
+
+test("un refus qui a tout de même laissé l'agent chargé le retire avant le nouvel essai : jamais deux hôtes (#4971)", async (t) => {
+  const { first, second } = reloadOf(t, { "launchctl print": [0, 113, 0, 113], "launchctl bootstrap": [5, 0] });
+  await registerTheStationOfBackground(first.systeme);
+  assert.deepEqual(await registerTheStationOfBackground(second.systeme), { par: "launchd" });
+  assert.deepEqual(verbs(second.appels), ["print", "bootout", "print", "bootstrap", "print", "bootout", "print", "bootstrap"]);
 });

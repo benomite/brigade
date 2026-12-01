@@ -30,7 +30,6 @@ export type SeenOfStations = { a: string; stations: StationVue[]; sans?: string;
 export type RemovalOfStation = { retiree: string } | { refus: string; detail?: string };
 export type Pairing = { appairee: string } | { refus: string; detail?: string };
 
-// Entre deux lectures de GitHub.
 export const CADENCE_MS = 30_000;
 
 // La station est dite hors ligne quand elle a manqué deux signes de vie : à
@@ -38,7 +37,6 @@ export const CADENCE_MS = 30_000;
 // clignoter.
 export const outsideLineAfter = (cadenceMs: number) => 2 * cadenceMs + 30_000;
 
-// Une durée, telle que la ligne la dit.
 export function duration(ms: number): string {
   const minutes = Math.floor(Math.max(0, ms) / 60_000);
   if (minutes < 1) return "less than a minute";
@@ -50,7 +48,6 @@ export function duration(ms: number): string {
 
 export const projectsOf = (projects: readonly string[]) => (projects.length === 0 ? "no project" : `${projects.length} project${projects.length > 1 ? "s" : ""}: ${projects.join(", ")}`);
 
-// L'état d'une station, à cet instant, en quelques mots : « online », ou depuis quand elle ne l'est plus.
 export function stateOf(document: DocumentStation, now: number): { etat: StateOfStation; dit: string } {
   const sign = Date.parse(document.signeDeVie);
   const stopped = document.arreteeLe === null ? null : Date.parse(document.arreteeLe);
@@ -68,7 +65,6 @@ export function lineOfVersion(document: DocumentStation, now: number, sinceThe: 
   return document.miseAJour === null ? ["up to date", since].filter((piece) => piece !== "").join(" · ") : since;
 }
 
-// La ligne d'une station, à cet instant.
 export function lineOf(document: DocumentStation, now: number): { etat: StateOfStation; ligne: string } {
   const { etat: state, dit: said } = stateOf(document, now);
   return { etat: state, ligne: `${said} · version ${document.version} · ${projectsOf(document.projets)}` };
@@ -84,7 +80,6 @@ export type OptionsStations = {
   surLecture: (seenOne: SeenOfStations) => void;
   cadenceMs?: number;
   maintenant?: () => number;
-  // Ce que l'app a vu des versions de chaque station, d'un lancement à l'autre (versions.ts).
   versions?: VersionsViews;
 };
 
@@ -105,7 +100,6 @@ export type Stations = {
 export function holdStations(options: OptionsStations): Stations {
   const { github } = options;
   const now = options.maintenant ?? Date.now;
-  // Ce que chaque gist appairé disait à sa dernière lecture, et quand GitHub l'a changé.
   const readOnes = new Map<string, { misAJour: string; document: DocumentStation | { illisible: string }; appairage: DocumentPairing | null }>();
   let seenOne: SeenOfStations | undefined;
   let inProgress: Promise<SeenOfStations> | undefined;

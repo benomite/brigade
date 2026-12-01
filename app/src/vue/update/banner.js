@@ -1,11 +1,10 @@
 // @ts-check
-// La ligne d'une version plus haute (le ticket 1528, épique 1525 ; une ligne, sans croix, depuis le ticket 2431), en tête
-// de l'app sur un Mac, sous Windows et sur Android : « Brigade 1.4.0 is running — 1.5.0 is out », puis où en est la
-// mise à jour de l'app installée — `downloading 1.5.0, 40 %`, `1.5.0 is downloaded: it installs at the next launch`,
-// `installing 1.5.0 — the app relaunches itself…`, avec « Update now » tant qu'elle n'est pas lancée —, ou, quand elle ne se fait pas d'elle-même (une
-// release sans `latest-mac.yml`, une mise à jour en échec, Android), le lien « Download » du paquet de ce poste — le
-// .dmg, l'installeur .exe ou l'.apk —, jamais la page des releases. Elle reste tant que l'app ne tourne pas sur la
-// dernière version : rien ne l'écarte. Sans version plus haute, rien n'est posé.
+// La ligne d'une version plus haute, en tête de l'app sur un Mac, sous Windows et sur Android : « Brigade 1.4.0 is
+// running — 1.5.0 is out », puis où en est la mise à jour de l'app installée — `downloading 1.5.0, 40 %`, `1.5.0 is
+// downloaded: it installs at the next launch`, `installing 1.5.0 — the app relaunches itself…`, avec « Update now »
+// tant qu'elle n'est pas lancée —, ou, quand elle ne se fait pas d'elle-même (une release sans `latest-mac.yml`, une
+// mise à jour en échec, Android), le lien « Download » du paquet de ce poste — .dmg, .exe ou .apk —, jamais la page des
+// releases. Elle reste tant que l'app ne tourne pas sur la dernière version. Sans version plus haute, rien n'est posé.
 //
 // Ce que la ligne montre vient du process principal — l'avis (update/opinion.ts) et l'état de la mise à jour
 // (mise-a-jour/etat.ts) : la vue ne lit pas GitHub. Ce module ne touche pas `document` et n'ouvre rien : il reçoit de
@@ -26,7 +25,6 @@ export const HINTS = {
   "windows-more-info-run-anyway": "First open of this unsigned build: in SmartScreen, click More info, then Run anyway.",
 };
 
-// Le nom du paquet, au survol du lien : le dernier morceau de son adresse.
 /** @param {string} url */
 const packageOf = (url) => decodeURIComponent(url.slice(url.lastIndexOf("/") + 1));
 
@@ -43,7 +41,6 @@ export function compare(a, b) {
   return 0;
 }
 
-// La version que la mise à jour de l'app installée a trouvée au-dessus de la sienne, quand elle en a une.
 /** @param {StateOfUpdate | undefined} state */
 const newOf = (state) => (state !== undefined && "nouvelle" in state ? state.nouvelle : undefined);
 
@@ -105,14 +102,11 @@ export function setBanner(doc, line, opinion, state, { telecharger: fetchDownloa
     sentence.append(" — ", download);
   }
   root.append(sentence);
-  // « Update now » installe la dernière version : prête, elle s'installe ; en route, elle s'installe à la fin de son
-  // téléchargement, sans second clic.
+  // « Update now » installe la dernière version : prête, ou à la fin de son téléchargement, sans second clic.
   if (!asked && (state?.etat === "prete" || state?.etat === "telechargement" || state?.etat === "disponible")) root.append(buttonAction(doc, PUT_A_DAY, installer, { recommande: true, prix: `closes the app's terminals, then relaunches it on ${latest}` }));
   return root;
 }
 
-// Ce que la vue tient de la ligne : le dernier avis reçu et le dernier état de la mise à jour. Chacun la repose ; elle
-// disparaît quand l'app tourne sur la dernière version.
 /** @param {HTMLElement} place @param {Fabrique} doc @param {{ telecharger: (url: string) => unknown, installer: () => Promise<{ refus: string } | undefined> | { refus: string } | undefined }} bridge */
 export function holdBanner(place, doc, bridge) {
   /** @type {Opinion | undefined} */
@@ -145,13 +139,11 @@ export function holdBanner(place, doc, bridge) {
     );
   };
   return {
-    // Un avis, ou rien : la dernière vérification n'a rien trouvé de plus haut.
     /** @param {Opinion | undefined | null} received */
     recevoir(received) {
       opinion = received ?? undefined;
       set();
     },
-    // L'état de la mise à jour de l'app installée, à chaque changement.
     /** @param {StateOfUpdate | undefined | null} received */
     suivre(received) {
       state = received ?? undefined;

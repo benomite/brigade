@@ -108,7 +108,23 @@ inside the clone, is read by git as the clone itself (on the base, nothing ahead
 A refusal "the cook delivered nothing" counts no try when the worktree is broken and its local branch holds unpublished
 commits (`lostWork`); any other "delivered nothing" counts as before.
 
-The rules live in `runtime/src/worktree-repair.ts`.
+The rules live in `runtime/src/worktree-repair.ts`. Files are put back by `runtime/src/copy-inside.ts`, which writes only
+inside the new worktree: a link is copied as it is, never followed, and permissions are kept (#5078).
+A repair removes only folders beside the ticket's own; anywhere else, only the git entry is removed.
+
+The kitchen's git runs outside the agents' sandbox, so it follows strict rules, all in `runtime/src/worktree-git.ts` (#5078).
+In a ticket's worktree, the clone's repository is imposed, after a check that the worktree is one of the clone's and that
+its git entry holds only plain files and folders; otherwise
+git does not run there, and the worktree is repaired as above. No hook script and no file watcher is started, and git
+never works inside a submodule: a submodule change that a cook did not commit is not committed for it, and where a submodule
+is checked out, or where the two branches have several common starting points, the kitchen does not merge; the cook does,
+in its sandbox. A stash that a merge left to be applied later is kept under `refs/brigade/autostash/`, never applied; if it
+cannot be kept, git stops there. A configuration of one worktree alone (`config.worktree`) is removed. Every `git` call of
+the kitchen goes through this file.
+
+Work that a cook left uncommitted and that cannot be committed goes back to a cook, with a try counted; it stays in the
+worktree and is never left out of a delivery. A clone that keeps its references in `reftable` is not served: its turn stops
+before anything else, and the log says why.
 
 A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try
 lost, and the other tickets are reviewed in the meantime.
@@ -178,7 +194,9 @@ child that can move (taken, in pass, or free to take): first one with a child al
 split comment names is no longer open: it may be between two children, the last one merged and the next one only ready),
 then one whose work is under way (a child taken, in pass, or with an open pull request), so an epic already started keeps
 its place until it is closed or parked; otherwise the first by priority, then by age. An epic whose open children all wait (parked, `human`, or for a ticket outside the epic), or that
-has no open child left, holds no place and leaves it to the next one: the limit never stops the kitchen. A free child of
+has no open child left, holds no place and leaves it to the next one: the limit never stops the kitchen. A parked epic
+holds none either, except one approved and waiting for the chef's merge (`parked:chef` and `approved`): its pull request
+may conflict with the base, and the child that fixes it must not wait for its own epic (#5082). A free child of
 another open epic is not taken, and the kitchen's log says once `#<n> is ready but waits for epic #<e>`, `<e>` being the
 epic that holds the place (or its own epic, parked, when none does). Children already cooked or in pass finish, a child
 sent back with its pull request still open is cooked again, and a ticket with no epic is not affected. The manager is
@@ -225,7 +243,8 @@ An open epic's branch keeps up with `main` (#4953; `runtime/src/epic-sync.ts`). 
 kitchen last looked, and at most once an hour per epic, the kitchen merges `origin/main` into `epic/<n>` with a real merge
 commit (`--no-ff`) and pushes it. The last look (its time and `main`'s commit) is `epic-sync.json` in the project's state, so a
 restart keeps the hour; an epic with no entry (opened before this) is looked at once. An epic whose final pull request is open
-(at the pass, or `parked:chef`/`human`) is not changed by a clean merge. On a conflict nothing is pushed and the epic gets
+(at the pass, or `parked:chef`/`human`) is not changed by a clean merge. A `parked` epic is left alone, conflict or not, and
+no look is written for it, so the first update once it is unparked brings `main` in even if `main` has not moved (#5075). On a conflict nothing is pushed and the epic gets
 exactly one child, `Epic #<n>: merge main into epic/<n>`, at `prio:0`, naming the files in conflict; no second one opens while
 a child of that title (or, for an epic with a final pull request, any child) is open, restart or not. A ticket's branch is never
 touched: it takes the epic's branch in at its next usual step (the merge `prepare` does), with no try counted. Extra GitHub

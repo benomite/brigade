@@ -26,13 +26,9 @@ import { dirname, join } from "node:path";
 import { PRINCIPAL } from "../workstation/role.ts";
 import { holdStationLocale, type StateStationLocale, type OptionsStationLocale, type StationLocale } from "../workstation/station.ts";
 
-// Ce que la station écrit pour demander son redémarrage, dans son répertoire.
 export const REQUEST = "redemarrage";
-// Ce que la station écrit d'elle-même quand elle a démarré.
 export const IN_SERVICE = "en-service";
-// Ce que l'app retient des versions de la station, sous leur dossier.
 export const STATE = "etat.json";
-// La variable qui dit à la station où poser les versions qu'elle télécharge.
 export const VARIABLE_OF_VERSIONS = "BRIGADE_STATION_VERSIONS";
 // La ligne que la station écrit quand sa mise à jour demande la relance (`LIGNE_DE_RELANCE` de la station — le test des deux
 // motifs les garde d'accord) : le numéro de la release, puis son point d'entrée.
@@ -60,29 +56,22 @@ export type Issue =
 export type StateOfVersions = { retenue: string | null; ratees: string[]; derniere: Issue | null };
 
 export type OptionsProcessOfStation = Omit<OptionsStationLocale, "principal"> & {
-  // Le point d'entrée du runtime livré dans le paquet de l'app : la station de départ.
   embarque: string;
-  // Le dossier des versions téléchargées, dans les données de l'app.
   versions: string;
   // Où est le runtime de la version X sous `versions` ; par défaut `<versions>/<X>/`. La mise à jour de la
   // station (#2189) pose le sien sous `<versions>/<X>/runtime/`.
   dossierDuRuntime?: (version: string) => string;
-  // Le temps laissé à une version pour se dire en service.
   demarrageMs?: number;
-  // Entre deux regards sur la station qui démarre, et sur la demande.
   pasMs?: number;
   veilleMs?: number;
   // Entre deux regards sur la version du runtime du paquet de l'app, que sa mise à jour remplace en place (#4795).
   paquetMs?: number;
-  // Un redémarrage s'est conclu.
   surIssue?: (issue: Issue) => void;
   maintenant?: () => Date;
-  // Ce qui tient un process de station : workstation/station.ts.
   tenir?: (options: OptionsStationLocale) => StationLocale;
 };
 
 export type ProcessOfStation = StationLocale & {
-  // La version qui tourne, telle que son `package.json` la dit.
   version(): string;
   // Redémarre la station sur la version `version` des données de l'app. Rend l'issue, ou nul quand
   // rien n'a été arrêté parce qu'il n'y avait rien à faire.
@@ -97,7 +86,6 @@ type InService = { version: string; pid: number; depuis: string; servis: string[
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-// Compare deux versions par leurs nombres, dans l'ordre — ce qui suit un `+` n'ordonne rien.
 export function compareVersions(a: string, b: string): number {
   const numbers = (v: string) => (v.split("+")[0] ?? "").split(/[^0-9]+/).filter((n) => n !== "").map(Number);
   const [x, y] = [numbers(a), numbers(b)];
@@ -108,7 +96,6 @@ export function compareVersions(a: string, b: string): number {
   return a === b ? 0 : a < b ? -1 : 1;
 }
 
-// La version d'un runtime : celle de son `package.json`, à côté de `src/`.
 export function versionOfRuntime(principal: string): string {
   try {
     const readOne = JSON.parse(readFileSync(join(dirname(dirname(dirname(principal))), "package.json"), "utf8")) as { version?: unknown };
@@ -190,7 +177,6 @@ export function holdProcessOfStation(options: OptionsProcessOfStation): ProcessO
   const now = options.maintenant ?? (() => new Date());
   const bundleMs = options.paquetMs ?? 5_000;
   const { embarque: embedded } = options;
-  // Ce que chaque process de la station reçoit : ce que workstation/station.ts attend, et où poser les versions.
   const common: Omit<OptionsStationLocale, "principal"> = {
     node: options.node,
     racine: root,
@@ -265,7 +251,6 @@ export function holdProcessOfStation(options: OptionsProcessOfStation): ProcessO
   // Arrête le process de la station, puis en lance un sur `point` : rien d'autre ne s'arrête.
   const replace = async (point: string): Promise<{ tenue: StationLocale; debut: number }> => {
     await station.arreter();
-    // L'horloge de la machine, celle dont la station date son démarrage.
     const start = Date.now();
     station = launch(point);
     return { tenue: station, debut: start };
@@ -351,7 +336,6 @@ export function holdProcessOfStation(options: OptionsProcessOfStation): ProcessO
     return inProgress;
   };
 
-  // La demande de la station : lue par l'app qui la fait tourner, puis effacée.
   let saysUnreadable = "";
   const watch = () => {
     if (stopped || inProgress !== null || station.etat() === "tenue-ailleurs") return;
@@ -368,7 +352,6 @@ export function holdProcessOfStation(options: OptionsProcessOfStation): ProcessO
   const standby = setInterval(watch, standbyMs);
   standby.unref();
 
-  // Le runtime du paquet de l'app, remplacé en place par sa mise à jour : relu, et suivi quand sa version change.
   let seenBundle = versionEmbedded;
   const watchBundle = () => {
     if (stopped || inProgress !== null || station.etat() === "tenue-ailleurs" || !existsSync(embedded)) return;

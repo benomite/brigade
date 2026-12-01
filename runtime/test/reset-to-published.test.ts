@@ -10,7 +10,7 @@ import { resetToPublished } from "../src/worktree-repair.ts";
 
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...args], { env, encoding: "utf8" }).trim();
-const git = gitCli(env);
+const gitIn = (clone: string) => gitCli(env, clone);
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), "reset-pub-"));
@@ -29,7 +29,7 @@ test("a local commit after the published branch is published, not lost by the re
   const t = setup();
   t.commit(t.wt, "two.txt");
   const local = sh(t.wt, "rev-parse", "HEAD");
-  await resetToPublished(git, t.wt, "cook/1");
+  await resetToPublished(gitIn(t.clone), t.wt, "cook/1");
   assert.equal(sh(t.origin, "rev-parse", "cook/1"), local);
   assert.equal(sh(t.wt, "rev-parse", "HEAD"), local);
 });
@@ -39,7 +39,7 @@ test("a local commit with the published branch moved elsewhere: nothing is reset
   const before = sh(t.wt, "rev-parse", "HEAD~0");
   sh(t.wt, "reset", "-q", "--hard", "origin/main"); t.commit(t.wt, "other.txt");
   const local = sh(t.wt, "rev-parse", "HEAD");
-  const moved = await resetToPublished(git, t.wt, "cook/1");
+  const moved = await resetToPublished(gitIn(t.clone), t.wt, "cook/1");
   assert.deepEqual(moved, { local, remote: before });
   assert.equal(sh(t.wt, "rev-parse", "HEAD"), local);
   assert.equal(sh(t.origin, "rev-parse", "cook/1"), before);
@@ -47,6 +47,6 @@ test("a local commit with the published branch moved elsewhere: nothing is reset
 
 test("nothing unpublished: the worktree is exactly the published delivery", async () => {
   const t = setup();
-  await resetToPublished(git, t.wt, "cook/1");
+  await resetToPublished(gitIn(t.clone), t.wt, "cook/1");
   assert.equal(sh(t.wt, "rev-parse", "HEAD"), sh(t.origin, "rev-parse", "cook/1"));
 });

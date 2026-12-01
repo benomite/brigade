@@ -18,8 +18,6 @@
 export const REPOSITORY = "benomite/brigade";
 export const LABEL = "app-v";
 
-// Ce qu'une release porte pour un poste : le fichier de ses métadonnées, et l'extension de
-// l'installeur qu'elles nomment.
 export type Format = { metadonnees: string; extension: string };
 export const MAC: Format = { metadonnees: "latest-mac.yml", extension: ".dmg" };
 export const WINDOWS: Format = { metadonnees: "latest.yml", extension: ".exe" };
@@ -32,9 +30,7 @@ export const formatOf = (platform: string): Format => (platform === "win32" ? WI
 export type Published = { version: string; nom: string; url: string; sha512: string; taille: number };
 
 export type Flux = {
-  // Où l'app regarde, en une ligne.
   nom: string;
-  // La plus haute version publiée au-dessus de `courante` — rien, si l'app est à jour.
   nouvelle(current: string, signal?: AbortSignal): Promise<Published | undefined>;
 };
 
@@ -79,12 +75,9 @@ export function readMetadata(text: string, format: Format = MAC): { version: str
 
 export type OptionsFlux = {
   depot?: string;
-  // Le poste dont l'app lit les métadonnées : le Mac, sans rien.
   format?: Format;
-  // L'API de GitHub, et l'adresse sous laquelle se téléchargent les fichiers des releases.
   api?: string;
   telechargements?: string;
-  // Combien de temps une lecture a pour répondre.
   delaiMs?: number;
 };
 
@@ -116,7 +109,6 @@ export function fluxGitHub(options: OptionsFlux = {}): Flux {
       for (const version of candidates) {
         const release = `${downloads}/${repository}/releases/download/${encodeURIComponent(`${LABEL}${version}`)}`;
         const answer = await read(`${release}/${format.metadonnees}`, signal);
-        // Étiquetée, mais pas (encore) publiée : la suivante.
         if (answer.status === 404) continue;
         if (!answer.ok) throw new Error(`GitHub answered ${answer.status} to ${format.metadonnees} of ${LABEL}${version}`);
         const readEntry = readMetadata(await answer.text(), format);
