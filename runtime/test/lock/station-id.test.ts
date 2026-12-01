@@ -122,7 +122,8 @@ test("a problem with the ID is logged once when the kitchen starts, and every pr
   // Each project's turn reaches GitHub (whose fake answers nothing), twice.
   const served = (name: string) => (said.match(new RegExp(`\\b${name}: turn failed — gh `, "g")) ?? []).length >= 2;
   await jusqua(() => served("one") && served("other"));
-  const problems = said.split("\n").filter((line) => line.includes("station's ID"));
+  // Each project's lock says it too (#5149): the kitchen's own line is once.
+  const problems = said.split("\n").filter((line) => line.startsWith("kitchen: ") && line.includes("station's ID"));
   assert.equal(problems.length, 1, said);
   assert.match(problems[0] as string, /^kitchen: the station's ID is unusable — .*station-id\.json is not valid JSON; every project is still served$/);
   assert.equal(readFileSync(fileOf(station), "utf8"), "not json", "the broken file is kept");
