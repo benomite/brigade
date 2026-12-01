@@ -9,6 +9,7 @@
 // `BRIGADE_TEST_TIMEOUT_MS` changes the default (the guard's own tests use it).
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { relative } from "node:path";
 import * as reel from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -36,6 +37,23 @@ function sansGh(fichier: string | undefined): string | null {
   return spawnSync("gh", ["auth", "token"], { stdio: "ignore" }).status === 0 ? null : "gh is missing or logged out: this acceptance test reads GitHub through it";
 }
 const SANS_GH = sansGh(process.argv[1]);
+
+// The Windows job cuts a file too long for one part into k slices of its tests (test/support/windows.ts,
+// #5169). `BRIGADE_TRANCHES` maps a file, relative to the cwd and written with `/`, to its slice `<i>/<k>`:
+// the n-th test the file declares (n from 0) runs only in slice (n mod k) + 1. The others are not declared
+// at all — no part reports them skipped —, and each test runs in exactly one slice. A test declared while
+// another runs belongs to it, and is not counted.
+export function tranche(tranches: string | undefined, fichier: string | undefined): { i: number; k: number } | null {
+  if (!tranches || fichier === undefined) return null;
+  const demande = (JSON.parse(tranches) as Record<string, string>)[relative(process.cwd(), fichier).replaceAll("\\", "/")];
+  if (demande === undefined) return null;
+  const lue = /^([1-9]\d*)\/([1-9]\d*)$/.exec(demande);
+  if (lue === null || Number(lue[1]) > Number(lue[2])) throw new Error(`BRIGADE_TRANCHES: ${demande}: expected <i>/<k>, with 1 <= i <= k`);
+  return { i: Number(lue[1]), k: Number(lue[2]) };
+}
+const TRANCHE = tranche(process.env.BRIGADE_TRANCHES, process.argv[1]);
+let declares = 0;
+let enCours = 0;
 
 // The first frame of the stack that is neither this file nor the runner: where the test is written.
 function oEstEcrit(): string {
@@ -73,9 +91,11 @@ function entoure<F extends (...args: any[]) => unknown>(titre: string, ecrit: st
       }, limite);
       minuteur.unref();
     });
+    enCours++;
     try {
       return await Promise.race([Promise.resolve(fn.apply(this, args as never)), coupe]);
     } finally {
+      enCours--;
       clearTimeout(minuteur);
     }
   }) as unknown as F;
@@ -85,6 +105,7 @@ function entoure<F extends (...args: any[]) => unknown>(titre: string, ecrit: st
 // `estUnTest`: a test (not a hook), which skips in an acceptance file that `gh` cannot serve.
 function enveloppe<F extends (...args: any[]) => unknown>(original: F, estUnTest = false): F {
   const garde = function (this: unknown, ...args: any[]) {
+    if (estUnTest && TRANCHE !== null && enCours === 0 && declares++ % TRANCHE.k !== TRANCHE.i - 1) return Promise.resolve();
     const i = args.findIndex((a) => typeof a === "function");
     if (i === -1) return original.apply(this, args);
     const titre = typeof args[0] === "string" ? args[0] : (args[0]?.name ?? args[i].name ?? "(anonymous)");

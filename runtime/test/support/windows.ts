@@ -21,13 +21,63 @@ export function fichiersDeTest(racine = join(RACINE_TESTS, "..")): string[] {
   return globSync("test/**/*.test.ts", { cwd: racine }).map((f) => f.replaceAll("\\", "/")).sort();
 }
 
-// La part `<i>/<n>` des fichiers : un sur n, à partir du i-ième. Les n parts couvrent tous les fichiers,
-// chacun une fois, et la part de chacun ne bouge que si la liste change.
-export function part(tous: string[], demande: string): string[] {
+// Ce que dure un fichier sous Windows, en minutes, quand il dure bien plus que les autres : lu sur les runs
+// de runtime-windows du 1er décembre 2026 (#5169). kitchen.test.ts y prenait 9 à 11 min, presque tout le
+// garde de sa part ; circuit.test.ts 3 min, les autres d'ici 0,5 à 1,5 min. Tout autre fichier compte pour
+// DUREE_ORDINAIRE.
+// Un fichier qui s'allonge beaucoup vient ici, avec sa durée mesurée.
+export const DUREES: Record<string, number> = {
+  "test/kitchen/kitchen.test.ts": 11,
+  "test/design/circuit.test.ts": 3,
+  "test/design/captures.test.ts": 1.5,
+  "test/epic-sync.test.ts": 0.5,
+  "test/worktree-git.test.ts": 0.5,
+  "test/kitchen/delivery-unreadable.test.ts": 0.5,
+};
+export const DUREE_ORDINAIRE = 0.05;
+// Plus long que TRANCHE_MAX, un fichier se joue en tranches de ses tests, chacune dans une part à elle :
+// seul dans sa part, kitchen.test.ts dépassait déjà le garde. Le garde des tests (test-hang-guard/garde.ts)
+// ne déclare, dans chaque tranche, que ses tests.
+export const TRANCHE_MAX = 3;
+// Ce qu'une part dure au plus, d'après DUREES : loin sous le garde, pour qu'un fichier qui s'allonge laisse
+// la part verte (#5169).
+export const PART_MAX = 8;
+
+// Ce qu'une part joue : un fichier entier, ou une tranche `<i>/<k>` de ses tests.
+export type Morceau = { fichier: string; tranche?: string; minutes: number };
+
+// Les n parts : le morceau le plus long d'abord, chacun dans la part la moins chargée qui n'a pas déjà une
+// tranche de son fichier. Les fichiers longs se placent avant tous les autres : un fichier ajouté ne les
+// met jamais ensemble, et les parts couvrent chaque test une fois.
+export function plan(tous: string[], n: number): Morceau[][] {
+  const morceaux = tous.flatMap((fichier): Morceau[] => {
+    const minutes = DUREES[fichier] ?? DUREE_ORDINAIRE;
+    const k = Math.min(n, Math.ceil(minutes / TRANCHE_MAX));
+    return k <= 1 ? [{ fichier, minutes }] : Array.from({ length: k }, (_, j) => ({ fichier, tranche: `${j + 1}/${k}`, minutes: minutes / k }));
+  });
+  morceaux.sort((a, b) => b.minutes - a.minutes || (a.fichier < b.fichier ? -1 : a.fichier > b.fichier ? 1 : 0));
+  const parts = Array.from({ length: n }, () => ({ minutes: 0, morceaux: [] as Morceau[] }));
+  for (const morceau of morceaux) {
+    const libres = parts.filter((p) => !p.morceaux.some((m) => m.fichier === morceau.fichier));
+    const cible = libres.reduce((a, b) => (b.minutes < a.minutes ? b : a));
+    cible.morceaux.push(morceau);
+    cible.minutes += morceau.minutes;
+  }
+  return parts.map((p) => p.morceaux.sort((a, b) => (a.fichier < b.fichier ? -1 : a.fichier > b.fichier ? 1 : 0)));
+}
+
+// La part `<i>/<n>` du plan.
+export function part(tous: string[], demande: string): Morceau[] {
   const lue = /^([1-9]\d*)\/([1-9]\d*)$/.exec(demande);
   const [i, n] = [Number(lue?.[1]), Number(lue?.[2])];
   if (lue === null || i > n) throw new Error(`--part ${demande}: expected <i>/<n>, with 1 <= i <= n`);
-  return tous.filter((_, rang) => rang % n === i - 1);
+  return plan(tous, n)[i - 1]!;
+}
+
+// Les tranches d'une part, pour le garde des tests : `BRIGADE_TRANCHES`, absent si elle n'en joue aucune.
+export function tranches(morceaux: Morceau[]): string | undefined {
+  const coupes = morceaux.filter((m) => m.tranche !== undefined).map((m) => [m.fichier, m.tranche]);
+  return coupes.length === 0 ? undefined : JSON.stringify(Object.fromEntries(coupes));
 }
 
 // Le préchargement de `npm test` : le garde de runtime/test-hang-guard/, que chaque fichier reçoit
@@ -111,8 +161,10 @@ function images(): Images {
 if (import.meta.main) {
   const tous = fichiersDeTest();
   const demande = process.argv.indexOf("--part");
-  const joues = demande === -1 ? tous : part(tous, process.argv[demande + 1] ?? "");
-  console.log(demande === -1 ? `${tous.length} test files played` : `part ${process.argv[demande + 1]}: ${joues.length} of the ${tous.length} test files played`);
+  const morceaux: Morceau[] = demande === -1 ? tous.map((fichier) => ({ fichier, minutes: DUREES[fichier] ?? DUREE_ORDINAIRE })) : part(tous, process.argv[demande + 1] ?? "");
+  const joues = morceaux.map((m) => m.fichier);
+  const coupes = morceaux.filter((m) => m.tranche !== undefined).map((m) => `, tests ${m.tranche} of ${m.fichier}`).join("");
+  console.log(demande === -1 ? `${tous.length} test files played` : `part ${process.argv[demande + 1]}: ${joues.length} of the ${tous.length} test files played${coupes}`);
   const gitCore = spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim();
   // Un fichier à la fois, pas cinq comme `npm test` : sous Windows chaque doublure en bash passe par
   // le bash de Git, et chaque process coûte cher. À cinq, sur les quatre cœurs du runner, des tests qui
@@ -147,7 +199,7 @@ if (import.meta.main) {
   const enfant = spawn(process.execPath, [...PRECHARGE, "--test", "--test-concurrency=1", "--test-force-exit", "--test-timeout=300000", ...reporters, `--test-reporter=${pathToFileURL(join(import.meta.dirname, "en-cours.ts")).href}`, `--test-reporter-destination=${join(rapport, "ignore.txt")}`, ...joues], {
     cwd: join(RACINE_TESTS, ".."),
     stdio: "inherit",
-    env: { ...environnement(process.env, gitCore), BRIGADE_SUIVI_DES_TESTS: suivi },
+    env: { ...environnement(process.env, gitCore), BRIGADE_SUIVI_DES_TESTS: suivi, BRIGADE_TRANCHES: tranches(morceaux) },
   });
   let cale = false;
   const minuteur = setTimeout(() => {
