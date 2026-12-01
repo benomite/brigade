@@ -7,12 +7,14 @@
 // done is found again on GitHub and never done twice: every child ends on `Split from #<n>.`, so a child GitHub created but
 // answered with an error is found like the others. The parent's label and comment, or the replaced ticket's rewiring and closing,
 // come only once all the children exist.
+import { epicOfGroup, groupOf } from "./epic-places.ts";
 import { epicBranch, siblingDependencies } from "./epics.ts";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
 import { dependsOn } from "./kitchen/dependencies.ts";
 import { TRUSTED, trustedComments, type Gestures, type Gh } from "./kitchen/github.ts";
 
-export type SplitContext = { act: Gestures; gh?: Gh; repo?: string; base: string; says: string; issues: ReadonlyMap<number, Issue> };
+// `issues`: the open tickets of this turn; a lone ticket split becomes an epic there too, for the rest of the answer.
+export type SplitContext = { act: Gestures; gh?: Gh; repo?: string; base: string; says: string; issues: Map<number, Issue> };
 
 // The latest issues (not pull requests) of a trusted author.
 async function recentIssues(gh: Gh, repo: string): Promise<Array<{ number: number; body: string | null }>> {
@@ -41,14 +43,24 @@ async function finish(context: SplitContext, issue: Issue, tickets: ReadonlyArra
   // A child is work the manager put on the rail: it is fired, at its parent's priority.
   const labels = [LABELS.ready, ...issue.labels.filter((label) => /^prio:\d+$/.test(label))];
   if (issue.epic === undefined) {
-    // The epic's branch comes first: its children are cooked on it.
-    await act.createBranch(epicBranch(issue.number), context.base);
     const { gh, repo } = context;
     const children = gh === undefined || repo === undefined ? [] : await opened(gh, repo, issue.number);
+    // One epic at a time per group (#5167): while another epic of its group is unfinished, a lone ticket whose split has not
+    // started (no child yet) waits, labelled `epic` and not split; the manager is called on it once the place is free.
+    const other = children.length === 0 ? epicOfGroup([...context.issues.values()], groupOf(issue), issue.number) : undefined;
+    if (other !== undefined) {
+      await act.labels(issue.number, [LABELS.epic], [LABELS.ready]);
+      await act.comment(issue.number, `${says}this ticket must be split, but epic #${other.number} of its group is not finished: it waits as an epic, and is split once that epic is closed or parked.`);
+      return [];
+    }
+    // The epic's branch comes before its children: they are cooked on it.
+    await act.createBranch(epicBranch(issue.number), context.base);
     for (const ticket of tickets.slice(children.length)) children.push(await act.open(ticket.title, `${siblingDependencies(ticket.body, children)}\n\nEpic: #${issue.number}\nSplit from #${issue.number}.`, labels));
     await act.labels(issue.number, [LABELS.epic], [LABELS.ready]);
     const said = `${says}split into ${children.map((n) => `#${n}`).join(", ")}.`;
     if (gh === undefined || repo === undefined || !(await trustedComments(gh, repo, issue.number)).some((one) => one.body.trim() === said)) await act.comment(issue.number, said);
+    // The rest of the same answer sees it as an epic of its group: a second lone ticket of the group waits for it.
+    context.issues.set(issue.number, { ...issue, labels: [...issue.labels.filter((label) => label !== LABELS.ready), LABELS.epic], split: true, children });
     return children;
   }
   const { gh, repo } = context;

@@ -128,7 +128,7 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
     if (has(issue, LABELS.taken) && !cooking.has(issue.number) && !publishing.has(issue.number)) actions.push({ kind: "requeue", issue: issue.number, reason: "its cook is gone" });
   }
 
-  // Takes: the top of the backlog, while places are free, from the epics that hold a place (#5020).
+  // Takes: the top of the backlog, while places are free, from the epics that hold a place (#5020, #5167).
   const epics = epicPlaces(issues, prs);
   const ready = issues.filter((issue) => has(issue, LABELS.ready) && free(issue, open) && !publishing.has(issue.number) && !epics.waits.has(issue.number)).sort(byPriorityThenAge);
   const places = Math.max(0, context.places - cooking.size);
@@ -136,9 +136,9 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
   // The manager calibrates, splits or parks the next ones when few are ready.
   const uncalibrated = issues.filter((issue) => !has(issue, LABELS.ready) && free(issue, open)).sort(byPriorityThenAge);
-  // With nothing left to calibrate, it splits the top epic not yet split, whole (never a split one), when its group's place is free.
+  // First the top epic not yet split (never a split one), whole, once its group's place is free; until then it is never asked (#5167).
   const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea) && epics.holder[groupOf(issue)] === undefined).sort(byPriorityThenAge);
-  const asked = uncalibrated.length > 0 ? uncalibrated.slice(0, 5) : unsplit.slice(0, 1);
+  const asked = [...unsplit.slice(0, 1), ...uncalibrated].slice(0, 5);
   if (!context.running.manager && ready.length - places < context.places && asked.length > 0) actions.push({ kind: "manager", issues: asked.map((issue) => issue.number) });
 
   if (!context.running.supervisor && context.now - context.lastSupervisor >= context.supervisorEveryMs) actions.push({ kind: "supervisor" });
