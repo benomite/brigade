@@ -22,6 +22,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/decide.ts` | The whole policy as one pure function: from GitHub's state and the running agents, the gestures of the turn |
 | `kitchen/github.ts` | What the kitchen reads and writes on GitHub, through `gh` |
 | `kitchen/agents.ts` | The agents' prompts and what their answers ask for |
+| `final-answer.ts` | What the kitchen reads in an agent's answer (`VERDICT:`, `DEPENDS:`, `PARK:`, `DONE:`, `SKETCHES:`, the manager's and the supervisor's JSON), and which answer it reads: a background command that ends after an agent's final answer starts one more turn, so the newest answer holding something the kitchen reads counts alone, and with none, all the answers are kept, oldest first. A short reply never replaces a report. The same rule for every role, with the same parsers (#5101) |
 | `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again. A run that ends while a turn is under way keeps its place until the next turn reads its outcome: nothing is launched over it (#4967) |
 | `kitchen/projects.ts` | The projects file |
 | `design/review-file.ts` | The design review's setting (`readSettings`), `review.json` and `sketches.json` (`parseReview`, `parseSketches`), the hash of what the chef sees, and the request and answer markers. No `node:` import: the app uses it too |
@@ -122,12 +123,17 @@ of a cook, the kitchen then delivers the kept work through `kept-deliveries.ts` 
 report (under 40 characters), it sends the ticket back to a cook, with no try counted, only to write it from that commit.
 Before a cook, a ticket comment says the same. If the local and the published branch have both moved, nothing is
 overwritten: the ticket is parked `parked` for the supervisor, its comment names both commits, and the broken folder stays.
+This is checked before any ticket's worktree is added (its folder gone or broken), again when a repair resumes after a
+restart, and before a review resets the worktree to the published branch (#5103). A branch moves only with work of its own:
+one whose new commits, merged into the other, change nothing (it only took in the same base changes) does not count, and
+the worktree starts from the other one, the local branch when both hold the same.
 If the new worktree does not start from the commit the broken folder was on, its files are not put back, because they would
 undo newer work. They stay beside the worktree (`<worktree>.broken-<time>`), and the ticket says so.
 
 The rules live in `runtime/src/worktree-repair.ts`. Files are put back by `runtime/src/copy-inside.ts`, which writes only
 inside the new worktree: a link is copied as it is, never followed, and permissions are kept (#5078).
-A repair removes only folders beside the ticket's own; anywhere else, only the git entry is removed.
+A repair never removes another worktree's folder. One beside the ticket's, on its branch, is kept with its work, and the
+ticket is parked `parked` for the supervisor with the reason (#5103); anywhere else, only the git entry is removed.
 
 The kitchen's git runs outside the agents' sandbox, so it follows strict rules, all in `runtime/src/worktree-git.ts` (#5078).
 In a ticket's worktree, the clone's repository is imposed, after a check that the worktree is one of the clone's and that
@@ -158,7 +164,12 @@ git takes away while they are checked (a lock let go of, a worktree removed) is 
 (`runtime/src/bac-a-sable/worktree-view.ts`) is read only from plain files.
 
 Work that a cook left uncommitted and that cannot be committed goes back to a cook, with a try counted; it stays in the
-worktree and is never left out of a delivery. A clone that keeps its references in `reftable` is not served: its turn stops
+worktree and is never left out of a delivery. A git error that keeps the kitchen from telling what a cook delivered
+(looking for work left uncommitted, staging or checking it, counting the commits ahead of the base) is never read as
+"nothing delivered" (#5102): the ticket is `parked` for the supervisor, never `parked:chef`, with no try counted and no
+new cook, its branch and worktree kept, and a comment giving git's error with its secrets masked
+(`runtime/src/delivery-read.ts`). A cook that really delivered nothing is still sent back, and a broken worktree is still
+repaired first. A clone that keeps its references in `reftable` is not served: its turn stops
 before anything else, and the log says why.
 
 A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try
