@@ -254,7 +254,8 @@ const firstDecember = (extra: Issue[] = []) => [
   issue(5130, ["epic", "prio:1"], { split: true, children: [5135, 5136] }), child(5154, 5130, ["fire", "prio:1", "taken"]), child(5158, 5130, ["fire", "prio:1"]),
   ...extra,
 ];
-const firstDecemberPrs = [pr(5106, { number: 5159, conflicting: true }), pr(5154, { checks: "pending" })];
+const finalPr = pr(5106, { number: 5159, conflicting: true }), childPr = pr(5154, { checks: "pending" });
+const firstDecemberPrs = [finalPr, childPr];
 
 test("the state of 1 December 2026: #5106, whose final pull request is open, keeps the place, the ticket that fixes it starts, and the others finish one at a time (#5167, 2, 3, 4)", () => {
   const running = { cooks: [5154], passes: [], manager: false, supervisor: true };
@@ -264,11 +265,11 @@ test("the state of 1 December 2026: #5106, whose final pull request is open, kee
   assert.deepEqual(waitsOf(firstDecember(), firstDecemberPrs), ["#5161 is ready but waits for epic #5106", "#5158 is ready but waits for epic #5106"]);
   // Before #5163 opened (15:39 to 16:02), #5106 had no open child: it kept the place all the same, and #5161 waited.
   const before = firstDecember().filter((one) => one.number !== 5163);
-  assert.deepEqual(takes(decide(before, [pr(5106, { number: 5159, checks: "pending" }), firstDecemberPrs[1]], context({ places: 4, running }))), []);
+  assert.deepEqual(takes(decide(before, [pr(5106, { number: 5159, checks: "pending" }), childPr], context({ places: 4, running }))), []);
   // #5106 merged and closed: the place goes to the older #5108, and #5130's cook finishes #5154; then #5130 has it.
   const after = before.filter((one) => one.number !== 5106);
-  assert.deepEqual(takes(decide(after, [firstDecemberPrs[1]], context({ places: 4, running }))), [5161]);
-  assert.deepEqual(takes(decide(after.filter((one) => one.epic !== 5108 && one.number !== 5108), [firstDecemberPrs[1]], context({ places: 4, running }))), [5158]);
+  assert.deepEqual(takes(decide(after, [childPr], context({ places: 4, running }))), [5161]);
+  assert.deepEqual(takes(decide(after.filter((one) => one.epic !== 5108 && one.number !== 5108), [childPr], context({ places: 4, running }))), [5158]);
   // The same state read again, or listed in another order, gives the same places.
   assert.deepEqual(decide([...firstDecember()].reverse(), firstDecemberPrs, context({ places: 4, running })), actions);
 });
