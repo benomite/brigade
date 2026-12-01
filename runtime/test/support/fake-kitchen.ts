@@ -9,7 +9,7 @@ import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 export type FakeIssue = { number: number; title: string; body: string; labels: string[]; comments: string[]; closed: boolean; author?: string; blockedBy?: number[]; reason?: string };
-export type FakePr = { number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; sha?: string; cancelled?: string[] };
+export type FakePr = { number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; sha?: string; cancelled?: string[]; job?: number; notes?: Array<{ path: string; start_line: number; annotation_level: string; message: string }> };
 
 export function fakeGh() {
   const issues = new Map<number, FakeIssue>();
@@ -20,7 +20,7 @@ export function fakeGh() {
   // `origin`: the bare repository a merge's head is checked against, as GitHub does with `--match-head-commit`.
   // `failCreates`: the next `gh pr create` calls that fail; `createdThenFails`: the next ones that open the PR, then fail.
   // `base`: the check-runs of the base's head (none: its result is missing), each with its job's log.
-  const options = { base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, results: new Map<string, { sha: string; conclusion: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }>, failWhen: null as null | ((args: string[]) => boolean) };
+  const options = { base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, results: new Map<string, { sha: string; conclusion: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }>, reruns: [] as string[], failReruns: false, failWhen: null as null | ((args: string[]) => boolean) };
   // A kitchen stopped in the middle of a turn: the first call `stopAt` names never returns.
   let stopAt: ((args: string[]) => boolean) | null = null;
   let stop = () => {};
@@ -63,10 +63,17 @@ export function fakeGh() {
       const pr = prs.find((p) => String(p.number) === args[1]?.split("/").pop());
       return JSON.stringify({ head: { sha: `sha${args[1]?.split("/").pop()}`, ref: pr?.head, repo: { full_name: "o/r" } }, body: pr?.body ?? "", author_association: "OWNER", user: { login: "chef" } });
     }
+    // A job whose log can't be read is told by its annotations (`notes`); `job` is the id of its latest attempt (#5088).
+    const noted = /^repos\/o\/r\/check-runs\/(\d+)\/annotations/.exec(args[1] ?? "");
+    if (args[0] === "api" && noted !== null) return JSON.stringify(prs.find((p) => (p.job ?? p.number) === Number(noted[1]))?.notes ?? []);
     if (args[0] === "api" && args[1]?.includes("/check-runs")) {
-      const pr = prs.find((p) => args[1]?.includes(`/commits/sha${p.number}/`)) as FakePr;
+      const pr = prs.find((p) => args[1]?.includes(`/commits/sha${p.number}/`) || (p.sha !== undefined && args[1]?.includes(`/commits/${p.sha}/`))) as FakePr;
       const parts = (pr.cancelled ?? []).map((name, i) => ({ name, conclusion: "cancelled", html_url: `https://github.com/o/r/actions/runs/7/job/${1000 + i}` }));
-      return JSON.stringify({ check_runs: [{ name: "tests", conclusion: pr.checks.toLowerCase(), html_url: `https://github.com/o/r/actions/runs/7/job/${pr.number}` }, ...parts] });
+      return JSON.stringify({ check_runs: [{ name: "tests", conclusion: pr.checks.toLowerCase(), html_url: `https://github.com/o/r/actions/runs/7/job/${pr.job ?? pr.number}` }, ...parts] });
+    }
+    if (args[0] === "run" && args[1] === "rerun") {
+      if (options.failReruns) throw new Error("gh run rerun: HTTP 403: Resource not accessible by integration");
+      return (options.reruns.push(args.slice(2).join(" ")), "");
     }
     if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 1000) throw new Error("failed to get run log: cancelled");
     if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 950) return options.epicRuns[Number(args[3]) - 950]?.log ?? "";
@@ -78,8 +85,12 @@ export function fakeGh() {
       return JSON.stringify({ workflow_runs: one?.sha === sha ? [{ id: 7, workflow_id: 1, name: "tests", status: "completed", conclusion: one.conclusion }] : [] });
     }
     if (args[0] === "api" && args[1] === "repos/o/r/actions/runs/7/jobs?per_page=100") return JSON.stringify({ jobs: [{ id: 99, name: "tests runtime (1/3)", conclusion: "failure" }, { id: 98, name: "gates", conclusion: "success" }] });
-    if (args[0] === "run" && args[3] === "99") return "tests runtime\tRun\tnot ok 1 - the epic's own test\ntests runtime\tRun\tok 2 - fine\n";
-    if (args[0] === "run" && args[1] === "view") return (prs.find((p) => String(p.number) === args[3]) as FakePr).log ?? "";
+    if (args[0] === "run" && args[3] === "99") return "tests runtime\tRun\tnot ok 1 - the epic's own test\ntests runtime\tRun\tok 2 - fine\ntests runtime\tRun\t2026-12-01T10:40:23Z ✖ garde de durée (#2129) : aucun test ne dure plus de 2 s\ntests runtime\tRun\t2026-12-01T10:40:23Z   - test/z.test.ts : le test « slow » dure 3010 ms, la limite est 2000 ms\n";
+    if (args[0] === "run" && args[1] === "view") {
+      const pr = prs.find((p) => String(p.job ?? p.number) === args[3]) as FakePr;
+      if (pr.notes !== undefined) throw new Error('failed to get run log: Get "https://productionresultssa12.blob.core.windows.net/…": Forbidden');
+      return pr.log ?? "";
+    }
     if (args[0] === "api" && args[1]?.startsWith("repos/o/r/actions/runs?branch=main")) return JSON.stringify({ workflow_runs: [{ workflow_id: 1, name: "tests", event: "workflow_dispatch", conclusion: "failure", updated_at: "2026-11-27T12:00:00Z" }] });
     if (args[0] === "api" && args[1]?.startsWith("repos/o/r/commits?sha=main")) return JSON.stringify([{ commit: { committer: { date: "2026-11-27T11:00:00Z" } } }]);
     if (args[0] === "api" && args[1]?.startsWith("repos/")) {
