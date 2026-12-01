@@ -49,7 +49,7 @@ function trial(t: TestContext) {
 // de la lecture, et ils peuvent disparaître entre le parcours et le `stat`. Un fichier ajouté, retiré
 // ou réécrit, lui, change toujours le relevé.
 function reading(folder: string): string[] {
-  return (readdirSync(folder, { recursive: true, encoding: "utf8" }) as string[]).filter((path) => !path.endsWith(".lock")).sort().flatMap((path) => {
+  return (readdirSync(folder, { recursive: true, encoding: "utf8" }) as string[]).map((path) => path.replaceAll("\\", "/")).filter((path) => !path.endsWith(".lock")).sort().flatMap((path) => {
     try {
       const state = statSync(join(folder, path), { bigint: true });
       return [state.isDirectory() ? `${path}/` : `${path} ${state.size} ${state.mtimeNs} ${createHash("sha1").update(readFileSync(join(folder, path))).digest("hex")}`];

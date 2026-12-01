@@ -12,7 +12,7 @@ const VUE = join(import.meta.dirname, "../src/vue");
 const read = (file: string) => readFileSync(join(VUE, file), "utf8");
 
 // Les feuilles de la vue, sous-dossiers compris — sauf tokens.css, le seul endroit où une valeur s'écrit.
-const sheets = (readdirSync(VUE, { recursive: true }) as string[]).filter((file) => file.endsWith(".css") && file !== "tokens.css").sort();
+const sheets = (readdirSync(VUE, { recursive: true }) as string[]).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".css") && file !== "tokens.css").sort();
 
 const PROPERTIES = /(?<![\w-])(font-size|padding(?:-[a-z-]+)?|gap|row-gap|column-gap|margin(?:-[a-z-]+)?|border(?:-[a-z]+)*-radius)\s*:\s*([^;}]*)/g;
 // Un nombre non nul suivi d'une unité de longueur absolue ou relative à la racine ou à la fenêtre.
