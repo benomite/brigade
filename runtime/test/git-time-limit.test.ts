@@ -189,3 +189,31 @@ test("a project whose git never ends fails its turn at the limit, naming the com
   await jusqua(() => after.test(said));
   assert.ok(gh.appels().length > 0, said);
 });
+
+// What the base declares (its risk zones and who merges an epic, its network hosts) read at the limit is no answer: taken for an
+// absent file, it would make the release `auto` with no risk zone, and the chef's PRs would merge without the chef.
+for (const declared of [".brigade/kitchen.json", ".claude/brigade/reseau"]) {
+  test(`a read of the base's ${declared} stopped at its limit fails the turn: risk and release stay, nothing merges (#5100, 3)`, { skip: process.platform === "win32" && "skipped on win32: a shell script cannot stand in for git.exe, and the kitchen launches no agent there" }, async (t) => {
+    const station = realpathSync.native(repertoireTemporaire(t));
+    const gh = fauxGh(t);
+    mkdirSync(join(station, "kitchen"));
+    writeFileSync(join(station, "kitchen", "projects"), "chef acme/chef main\n");
+    mkdirSync(join(station, "chef", "depot"), { recursive: true });
+    sh(join(station, "chef", "depot"), "init", "-q");
+    // A git whose `show` of this file never ends; every other command is the real git's.
+    const bin = join(station, "bin");
+    mkdirSync(bin);
+    const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    writeFileSync(join(bin, "git"), `#!/bin/sh\nfor arg; do case "$arg" in *:${declared}) exec sleep 1000;; esac; done\nexec '${real}' "$@"\n`, { mode: 0o755 });
+    const kitchen = spawn(process.execPath, [MAIN], { env: { ...env, PATH: `${bin}:${process.env.PATH}`, HOME: repertoireTemporaire(t), BRIGADE_STATION_DIR: station, BRIGADE_KITCHEN_TURN_SECONDS: "0.05", BRIGADE_GIT_LIMIT_SECONDS: "0.1", BRIGADE_CLAUDE_BIN: FAUX_CLAUDE, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: station, BRIGADE_GH_BIN: gh.bin }, stdio: ["ignore", "pipe", "pipe"] });
+    t.after(() => void kitchen.kill("SIGKILL"));
+    let said = "";
+    kitchen.stdout.on("data", (chunk: Buffer) => (said += chunk.toString()));
+    kitchen.stderr.on("data", (chunk: Buffer) => (said += chunk.toString()));
+    const failed = new RegExp(`chef: turn failed — git show origin/main:${declared.replaceAll(".", "\\.")} \\(in [^\\n]*chef.depot\\): stopped after 0\\.1 s, its time limit\\n`, "g");
+    await jusqua(() => (said.match(failed) ?? []).length >= 2 || gh.appels().length > 0);
+    // No turn ran: GitHub was never asked anything, so no PR merged under a release fallen back to `auto`.
+    assert.deepEqual(gh.appels(), [], said);
+    assert.doesNotMatch(said, /chef: (?!turn failed — git show)/, said);
+  });
+}

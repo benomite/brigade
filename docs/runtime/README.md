@@ -120,7 +120,9 @@ Every git command of the kitchen has a time limit (#5100): 2 minutes, and 10 for
 as long. At the limit, the command is stopped with every process it started (its process group, or its tree on Windows),
 the locks it took are removed, and the error names the command: that project's turn fails, and the station's other
 projects go on. A command stopped this way decides nothing: no try is counted, no publish attempt, no repair and no park;
-a finished agent whose outcome it stopped is read again at the next turn.
+a finished agent whose outcome it stopped is read again at the next turn. A read of what the base declares
+(`.brigade/kitchen.json`, the network hosts) stopped this way fails the turn before anything is decided: the risk zones,
+the release and the hosts are never taken as absent, so no PR merges without the chef.
 
 Before any git command, in the clone or in a worktree, every entry of `.git/worktrees` is checked without opening a file.
 An entry holding anything other than plain files and folders (a link, a pipe), or that is itself a link, is removed
