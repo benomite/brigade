@@ -20,7 +20,7 @@ import { worktreeRepair } from "../worktree-repair.ts";
 import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { waitingLog } from "../waiting-log.ts";
-import { gitCli, inClone, type Git } from "../worktree-git.ts";
+import { gitCli, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
 
@@ -46,7 +46,7 @@ const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "
 const REVIEW_RETRY_MS = 5 * 60_000, BASE_WAIT_MS = 15 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
-  const { repo, base, gh, log } = options, git = inClone(options.clone, options.git);
+  const { repo, base, gh, git, log } = options;
   const act = gestures(gh, repo);
   const text = prompts(options.prompts);
   const runs = join(options.state, "runs");
@@ -79,7 +79,7 @@ export function openKitchen(options: KitchenOptions) {
     if (theirs.length === 0 && wait?.said) {
       // The base is green: the ticket takes it in and its CI runs again, no try counted. A conflict is left to its own turn.
       const branch = issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), wt = await prepare(issue.number, target, true, branch);
-      await git(wt, ["merge", "--no-edit", `origin/${target}`]).then(() => git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]), () => git(wt, ["merge", "--abort"]));
+      await git(wt, ["merge", "--no-edit", `origin/${target}`]).then(() => git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]), () => git(wt, ["merge", "--abort"]).catch(() => ""));
       return keep(), null;
     }
     const only = ours.filter((name) => !theirs.includes(name));

@@ -106,8 +106,9 @@ inside the new worktree: a link is copied as it is, never followed, and permissi
 
 The kitchen's git runs outside the agents' sandbox, so it follows strict rules, all in `runtime/src/worktree-git.ts` (#5078).
 In a ticket's worktree, the clone's repository is imposed, after a check that the worktree is one of the clone's; otherwise
-git does not run there, and the worktree is repaired as above. No hook and no file watcher is started, and git never works
-inside a submodule. A submodule change that a cook did not commit is therefore not committed for it. Every `git` call of the
+git does not run there, and the worktree is repaired as above. No hook script and no file watcher is started, and git
+never works inside a submodule: a submodule change that a cook did not commit is not committed for it, and where a submodule
+is checked out, the kitchen does not merge; the cook does, in its sandbox. Every `git` call of the
 kitchen goes through this file.
 
 A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try

@@ -23,7 +23,7 @@ function setup() {
   sh(clone, "add", "-A"); sh(clone, "commit", "-qm", "init"); sh(clone, "push", "-q", "origin", "main");
   sh(clone, "worktree", "add", "-q", "-b", "cook/5001", wt, "origin/main");
   const said = { labels: [] as string[][], comments: [] as string[], delivered: [] as string[], back: [] as string[] };
-  const make = (git = gitCli(env)) => worktreeRepair({
+  const make = (git = gitCli(env, clone)) => worktreeRepair({
     dir: join(state, "repairs"), clone, git, log: () => {},
     act: { labels: async (_n: number, add: string[], remove: string[]) => void said.labels.push([...add, "-", ...remove]), comment: async (_n: number, body: string) => void said.comments.push(body) } as never,
     deliver: async (_i, tree, _b, report) => void said.delivered.push(`${sh(tree, "rev-parse", "HEAD")} ${report.length}`),
@@ -152,7 +152,7 @@ for (const [name, fails] of [["adding the worktree", "worktree"], ["committing t
     const local = t.commit(t.wt, "local.txt");
     writeFileSync(join(t.wt, "wip.txt"), "wip");
     t.breakIt();
-    const real = gitCli(env);
+    const real = gitCli(env, t.clone);
     const crashing = worktreeRepair({ dir: join(t.state, "repairs"), clone: t.clone, log: () => {}, act: { comment: async () => "" } as never, deliver: async () => {}, toCook: async () => {}, git: async (cwd, args, input) => { if (args[0] === fails && args[1] !== "--is-ancestor") throw new Error("kitchen stopped"); return real(cwd, args, input); } });
     await assert.rejects(t.ensure(crashing, { issue, base: "main", report: REPORT }), /kitchen stopped/);
     assert.equal(existsSync(join(t.state, "repairs", "5001.json")), true);
@@ -210,4 +210,27 @@ test("a repair keeps the links as they are and the execute permission (#5078)", 
   await t.ensure();
   assert.equal(readlinkSync(join(t.wt, "link")), "a.txt");
   assert.equal(lstatSync(join(t.wt, "run.sh")).mode & 0o111, 0o111);
+});
+
+for (const locked of [false, true]) test(`a worktree whose entry names another folder${locked ? ", locked" : ""} is repaired, with no unpublished commit (#5078)`, async () => {
+  const t = setup();
+  const entry = join(t.clone, ".git", "worktrees", "wt");
+  writeFileSync(join(t.wt, "wip.txt"), "wip");
+  writeFileSync(join(entry, "gitdir"), `${join(t.clone, "elsewhere", ".git")}\n`);
+  mkdirSync(join(t.clone, "elsewhere", ".git"), { recursive: true });
+  if (locked) writeFileSync(join(entry, "locked"), "");
+  assert.equal(await t.ensure(), "ok");
+  assert.equal(sh(t.wt, "branch", "--show-current"), "cook/5001");
+  assert.equal(sh(t.wt, "show", "HEAD:wip.txt"), "wip");
+});
+
+test("a submodule replaced by a file in the broken folder does not stop the repair (#5078)", async () => {
+  const t = setup();
+  sh(t.wt, "update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},sub`);
+  sh(t.wt, "commit", "-qm", "sub");
+  rmSync(join(t.wt, "sub"), { recursive: true, force: true });
+  writeFileSync(join(t.wt, "sub"), "a file now");
+  t.breakIt();
+  assert.equal(await t.ensure(), "ok");
+  assert.equal(existsSync(join(t.state, "repairs", "5001.json")), false);
 });
