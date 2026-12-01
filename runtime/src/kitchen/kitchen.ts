@@ -25,6 +25,7 @@ import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
+import { managerRetries } from "../manager-retries.ts";
 import { waitingLog } from "../waiting-log.ts";
 import { readDelivery } from "../delivery-read.ts";
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
@@ -86,6 +87,7 @@ export function openKitchen(options: KitchenOptions) {
   }
 
   const redTry = ciTries({ file: join(options.state, "ci-tries.json"), gh, repo, act, log });
+  const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
   const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
   const repairs = worktreeRepair({ dir: join(options.state, "repairs"), clone: options.clone, git, act, log, deliver: kept.deliver, toCook: (issue, reason) => sendBack(issue, reason, false) });
@@ -140,9 +142,13 @@ export function openKitchen(options: KitchenOptions) {
       startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket: await ticketText(gh, repo, issue.number), description: proof })));
       return log(`#${issue.number} already done, its proof is in review`);
     }
-    // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6).
-    const sketches = settings()?.design === "chef" ? parseSketchesQuestion(run.result) : null;
-    if (ahead !== "0" && sketches !== null) return sketching(issue, wt, sketches);
+    // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6); while kitchen.json cannot be read, the run waits for it (#5107).
+    const sketches = parseSketchesQuestion(run.result);
+    if (ahead !== "0" && sketches !== null && settings() === null) {
+      if (!waited.has(run.name)) log(`#${issue.number} sketches wait: kitchen.json cannot be read`);
+      return (waited.add(run.name), "wait");
+    }
+    if (ahead !== "0" && sketches !== null && settings()?.design === "chef") return sketching(issue, wt, sketches);
     if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
     await kept.deliver(issue, wt, baseFor(issue), mask(run.result).trim());
   }
@@ -236,6 +242,7 @@ export function openKitchen(options: KitchenOptions) {
   let labelled = false;
   const logWaiting = waitingLog(log);
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
+  const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once (#5107)
   async function turn() {
     await checkServed(git, options.clone);
     await publishAllowlist();
@@ -253,16 +260,12 @@ export function openKitchen(options: KitchenOptions) {
       for (const run of listed.finished) {
         const issue = run.issue === null ? undefined : issues.get(run.issue);
         try {
-          if (run.kind === "cook") await onCookEnd(run, issue);
+          if (run.kind === "cook") { if ((await onCookEnd(run, issue)) === "wait") continue; }
           else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
           else {
             const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo });
-            // A ticket the manager gave no usable gesture would come back to it every turn: it waits for the chef instead.
-            for (const n of (run.given ?? []).filter((one) => !acted.has(one) && issues.has(one))) {
-              await act.labels(n, [LABELS.parkedChef]);
-              await act.comment(n, `Parked for the chef: the manager gave no usable gesture for it. Its last words: ${run.result.slice(-800) || "none"}`);
-              log(`#${n} parked for the chef — the manager gave no usable gesture`);
-            }
+            // A ticket the manager gave no usable gesture is asked once more, then parked for the supervisor (#5137).
+            if (run.given !== undefined) await managerRetry(run.given, run.given.filter((one) => !acted.has(one) && issues.has(one)), run.result);
           }
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
