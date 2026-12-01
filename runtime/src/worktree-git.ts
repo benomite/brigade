@@ -63,18 +63,25 @@ export function plain(path: string): string {
   return readFileSync(path, "utf8").trim();
 }
 
+// Another git, the cook's or another project's, takes and lets go of its locks (`HEAD.lock`) while the entries are looked at:
+// a name gone between the listing and the look is no link nor pipe.
+const look = (path: string) => lstatSync(path, { throwIfNoEntry: false });
+function names(folder: string): string[] {
+  try { return readdirSync(folder); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
+}
+
 // Git would write through a link, and wait for a pipe. A submodule's repository (`modules`) is not looked into: no command opens it.
 function holdsLink(folder: string): boolean {
-  return readdirSync(folder).some((name) => {
-    const path = join(folder, name), found = lstatSync(path);
-    return found.isSymbolicLink() || found.isFIFO() || (found.isDirectory() && name !== "modules" && holdsLink(path));
+  return names(folder).some((name) => {
+    const path = join(folder, name), found = look(path);
+    return found !== undefined && (found.isSymbolicLink() || found.isFIFO() || (found.isDirectory() && name !== "modules" && holdsLink(path)));
   });
 }
 
 // Plain files and folders only, looked at without opening a file.
 const onlyPlain = (path: string): boolean => {
-  const found = lstatSync(path);
-  return found.isFile() || (found.isDirectory() && readdirSync(path).every((name) => onlyPlain(join(path, name))));
+  const found = look(path);
+  return found === undefined || found.isFile() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
 };
 
 // Before git can read the worktrees' entries (#5100): an entry that holds anything else (a link, a pipe) is removed, links
@@ -84,7 +91,7 @@ function removeUnplainEntries(common: string): void {
   const found = lstatSync(entries, { throwIfNoEntry: false });
   if (found !== undefined && !found.isDirectory()) rmSync(entries, { force: true });
   if (found === undefined || !found.isDirectory()) return;
-  for (const name of readdirSync(entries)) if (!onlyPlain(join(entries, name))) rmSync(join(entries, name), { recursive: true, force: true });
+  for (const name of names(entries)) if (!onlyPlain(join(entries, name))) rmSync(join(entries, name), { recursive: true, force: true });
 }
 
 // The entry of `worktree` in the clone, with no link nor pipe in it, both ways: its `.git` file names the entry, and the entry names this worktree and the clone.

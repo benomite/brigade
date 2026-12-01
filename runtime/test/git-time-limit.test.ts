@@ -3,9 +3,10 @@
 // folders. A command stopped at its limit decides nothing: no try, no park, no work lost.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { syncBuiltinESMExports } from "node:module";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { endAgentWorktrees, ownEntry, viewOf } from "../src/bac-a-sable/worktree-view.ts";
 import type { Issue } from "../src/kitchen/decide.ts";
@@ -96,6 +97,35 @@ test("before git reads the worktrees' entries, one holding a link or a pipe, or 
   assert.deepEqual(readdirSync(folder), ["HEAD"]);
   assert.match(listed, /1-github\nHEAD /);
   assert.equal(sh(t.wt, "status", "--porcelain"), "");
+});
+
+test("a lock another git lets go of, or an entry removed, while the entries are looked at is no link: nothing is removed and git runs (#5100, 2)", async (t) => {
+  const s = setup();
+  sh(s.clone, "worktree", "add", "-q", "-b", "cook/2-github", join(s.root, "wt", "2-github"), "HEAD");
+  writeFileSync(join(s.entries, "1-github", "HEAD.lock"), "");
+  // Between the listing and the look: the cook's git lets go of its lock, and `git worktree remove` takes ticket 2's entry.
+  const lstat = fs.lstatSync;
+  let inside = false;
+  const away = (path: string) => { inside = true; try { rmSync(path, { recursive: true, force: true }); } finally { inside = false; } };
+  t.mock.method(fs, "lstatSync", (...args: Parameters<typeof lstat>) => {
+    const path = String(args[0]);
+    if (!inside && basename(path) === "HEAD.lock") away(path);
+    const found = lstat(...args);
+    if (!inside && path === join(s.entries, "2-github")) away(path);
+    return found;
+  });
+  syncBuiltinESMExports();
+  try {
+    const git = gitCli(env, s.clone);
+    await git(s.clone, ["status", "--porcelain"]);
+    writeFileSync(join(s.entries, "1-github", "HEAD.lock"), "");
+    assert.equal(await git(s.wt, ["status", "--porcelain"]), "");
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual(readdirSync(s.entries), ["1-github"]);
+  assert.equal(readFileSync(join(s.entries, "1-github", "HEAD"), "utf8"), "ref: refs/heads/cook/1-github\n");
 });
 
 test("the worktree whose entry was removed is repaired as today, and its files are kept (#5100, 2)", { skip: noPipes }, async () => {

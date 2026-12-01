@@ -126,7 +126,8 @@ the release and the hosts are never taken as absent, so no PR merges without the
 
 Before any git command, in the clone or in a worktree, every entry of `.git/worktrees` is checked without opening a file.
 An entry holding anything other than plain files and folders (a link, a pipe), or that is itself a link, is removed
-without following links; its worktree is then repaired as above, so its files are kept. What an agent sees of the entries
+without following links; its worktree is then repaired as above, so its files are kept. A file or an entry that another
+git takes away while they are checked (a lock let go of, a worktree removed) is no link: nothing is removed for it. What an agent sees of the entries
 (`runtime/src/bac-a-sable/worktree-view.ts`) is read only from plain files.
 
 Work that a cook left uncommitted and that cannot be committed goes back to a cook, with a try counted; it stays in the
