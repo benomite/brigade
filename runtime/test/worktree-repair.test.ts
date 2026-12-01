@@ -1,7 +1,7 @@
 // The repair of a worktree git cannot read (#5001), with real git repositories: a fake `act` and `deliver` record what the kitchen says.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -175,4 +175,39 @@ test("a branch already published, with one more commit only locally, keeps that 
   await t.ensure();
   assert.equal(sh(t.clone, "rev-parse", "cook/5001"), local);
   assert.equal(sh(t.wt, "rev-parse", "HEAD"), local);
+});
+
+const links = process.platform === "win32" ? { skip: "Windows lets an ordinary account make no link, and keeps no execute permission" } : {};
+
+test("a repair writes only inside the worktree: a link in the new one is replaced, never followed (#5078)", links, async () => {
+  const t = setup();
+  const outside = join(t.root, "outside");
+  mkdirSync(outside);
+  writeFileSync(join(outside, "kept.txt"), "kept");
+  symlinkSync(outside, join(t.wt, "folder"));
+  symlinkSync(join(outside, "kept.txt"), join(t.wt, "file.txt"));
+  t.commit(t.wt, "local.txt");
+  rmSync(join(t.wt, "folder")); rmSync(join(t.wt, "file.txt"));
+  mkdirSync(join(t.wt, "folder"));
+  writeFileSync(join(t.wt, "folder", "kept.txt"), "changed");
+  writeFileSync(join(t.wt, "folder", "new.txt"), "new");
+  writeFileSync(join(t.wt, "file.txt"), "changed");
+  t.breakIt();
+  assert.equal(await t.ensure(), "ok");
+  assert.deepEqual(readdirSync(outside), ["kept.txt"]);
+  assert.equal(readFileSync(join(outside, "kept.txt"), "utf8"), "kept");
+  assert.equal(sh(t.wt, "show", "HEAD:folder/kept.txt"), "changed");
+  assert.equal(sh(t.wt, "show", "HEAD:file.txt"), "changed");
+});
+
+test("a repair keeps the links as they are and the execute permission (#5078)", links, async () => {
+  const t = setup();
+  t.commit(t.wt, "local.txt");
+  symlinkSync("a.txt", join(t.wt, "link"));
+  writeFileSync(join(t.wt, "run.sh"), "#!/bin/sh\n");
+  chmodSync(join(t.wt, "run.sh"), 0o755);
+  t.breakIt();
+  await t.ensure();
+  assert.equal(readlinkSync(join(t.wt, "link")), "a.txt");
+  assert.equal(lstatSync(join(t.wt, "run.sh")).mode & 0o111, 0o111);
 });

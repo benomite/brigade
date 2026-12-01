@@ -1,7 +1,6 @@
 // One turn of a project's kitchen: read what the finished agents left, read
 // GitHub, decide, act. The agents judge; this file only does the few
 // gestures that stay locked in code: merge, the try count, places, risk zones.
-import { execFile } from "../sans-invite.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
@@ -21,12 +20,9 @@ import { worktreeRepair } from "../worktree-repair.ts";
 import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { waitingLog } from "../waiting-log.ts";
+import { gitCli, inClone, type Git } from "../worktree-git.ts";
 
-export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
-export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args, input) =>
-  new Promise((resolve, reject) => {
-    execFile("git", ["-C", cwd, ...args], { env, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => (error ? reject(new Error(`git ${args[0]}: ${stderr.trim() || error.message}`)) : resolve(stdout))).stdin?.on("error", () => {}).end(input ?? "");
-  });
+export { gitCli, type Git };
 
 export type KitchenOptions = {
   repo: string; base: string; clone: string; worktrees: string; state: string;
@@ -50,7 +46,7 @@ const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000, COOK = { model: "sonnet", effort: "
 const REVIEW_RETRY_MS = 5 * 60_000, BASE_WAIT_MS = 15 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
-  const { repo, base, gh, git, log } = options;
+  const { repo, base, gh, log } = options, git = inClone(options.clone, options.git);
   const act = gestures(gh, repo);
   const text = prompts(options.prompts);
   const runs = join(options.state, "runs");

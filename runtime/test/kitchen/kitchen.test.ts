@@ -209,6 +209,27 @@ async function until(condition: () => boolean, turn: () => Promise<void>, pauseM
   }
 }
 
+test("a cook whose worktree no longer names the clone: nothing it names is started, and its work is delivered (#5078)", async () => {
+  const { root, clone } = origin();
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const witness = join(root, "witness"), agent = join(root, "other-agent.sh");
+  writeFileSync(agent, AGENT.replace("git add feature.txt;", "git add feature.txt; moved=yes;").replace("echo '{", `if [ "$moved" = yes ]; then git init -q --bare own; git config --file own/config core.bare false; printf '#!/bin/sh\\ntouch "${witness.replaceAll("\\", "/")}"\\n' > own/run.sh; chmod +x own/run.sh; git config --file own/config core.fsmonitor "$PWD/own/run.sh"; echo "gitdir: $PWD/own" > .git; fi; echo '{`), { mode: 0o755 });
+  const lines: string[] = [];
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
+    places: () => 2, riskPaths: () => [], supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
+  });
+  await until(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
+  assert.equal(existsSync(witness), false, lines.join("\n"));
+  assert.ok(lines.some((line) => line.includes("its worktree is broken")), lines.join("\n"));
+  assert.equal(fake.issues.get(issue)?.closed, true, lines.join("\n"));
+  sh(clone, "fetch", "-q", "origin");
+  assert.ok(sh(clone, "ls-tree", "--name-only", "origin/cook/1-github").includes("feature.txt"));
+});
+
 test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and merged", async () => {
   const { root, clone, agent } = origin();
   const fake = fakeGh();

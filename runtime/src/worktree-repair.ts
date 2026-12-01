@@ -2,8 +2,9 @@
 // (#5001), never removed with `-B` onto the published branch: that would leave a local commit on no branch. The repair
 // starts from the local branch when it holds unpublished commits, keeps the files the broken folder held, and writes each
 // step in `<state>/repairs/<n>.json`, so a restart resumes it. Both branches moved: nothing is overwritten, the ticket parks.
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { copyInside } from "./copy-inside.ts";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
@@ -79,7 +80,7 @@ export function worktreeRepair({ dir, clone, git, act, log, deliver, toCook }: C
       }
       if (repair.step === "added") {
         // What the broken folder held, committed on the branch (the ignored files stay out).
-        if (repair.restore && existsSync(aside)) cpSync(aside, wt, { recursive: true, force: true, filter: (from) => !["node_modules", ".git"].includes(basename(from)) });
+        if (repair.restore && existsSync(aside)) copyInside(aside, wt, ["node_modules", ".git"]);
         await git(wt, ["add", "-A"]);
         if ((await git(wt, ["status", "--porcelain"])).trim() !== "") await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${number} — work left uncommitted in the broken worktree`]);
         save(number, repair = { ...repair, step: "restored" });
