@@ -23,12 +23,14 @@ export const gitLimits = (env: NodeJS.ProcessEnv = process.env): GitLimits => {
 const NETWORK = new Set(["fetch", "push", "pull", "ls-remote", "clone"]);
 export const limitOf = (args: readonly string[], limits: GitLimits): number => (NETWORK.has(args.find((arg) => !arg.startsWith("-")) ?? "") ? limits.network : limits.local);
 
-// A command stopped at its limit says nothing of the ticket: it counts no try, parks nothing, and its work is read again later.
-export class GitTimeout extends Error {}
-export const timedOut = (error: unknown): boolean => error instanceof GitTimeout;
-// A failure taken for an answer (`false`, "", "0"), unless the command was stopped at its limit: that one is thrown again.
+// A failure that says nothing of the ticket: it counts no try, parks nothing, and its work is read again later. A command
+// stopped at its limit is one, and so will be a project's lock this station does not hold (#5149).
+export class Undecided extends Error {}
+export class GitTimeout extends Undecided {}
+export const timedOut = (error: unknown): boolean => error instanceof Undecided;
+// A failure taken for an answer (`false`, "", "0"), unless it is undecided: that one is thrown again.
 export const unlessTimedOut = <T>(answer: (error: Error) => T) => (error: Error): T => {
-  if (error instanceof GitTimeout) throw error;
+  if (timedOut(error)) throw error;
   return answer(error);
 };
 

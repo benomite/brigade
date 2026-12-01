@@ -249,6 +249,7 @@ for (const declared of [".brigade/kitchen.json", ".claude/brigade/reseau"]) {
     await jusqua(() => (said.match(failed) ?? []).length >= 2 || gh.appels().length > 0);
     // No turn ran: GitHub was never asked anything, so no PR merged under a release fallen back to `auto`.
     assert.deepEqual(gh.appels(), [], said);
-    assert.doesNotMatch(said, /chef: (?!turn failed — git (?:show|ls-tree))/, said);
+    // Beside the project's lock, read before the turn (#5149): this clone has no origin, so it is unknown.
+    assert.doesNotMatch(said, /chef: (?!turn failed — git (?:show|ls-tree)|the lock is unknown: git ls-remote: )/, said);
   });
 }

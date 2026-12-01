@@ -14,6 +14,7 @@ import { gitCli, openKitchen } from "./kitchen.ts";
 import { watchSettings } from "../design/settings-of-base.ts";
 import { footingGuard } from "../restart-check.ts";
 import { stationId } from "../lock/station-id.ts";
+import { projectLock } from "../lock/project-lock.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "./projects.ts";
 
 masquerLaConsole();
@@ -36,6 +37,8 @@ function kitchenOf(project: KitchenProject) {
   const launcher = launcherOf({ project: project.name, env: process.env, claude: claudeBin, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf });
   if ("refused" in launcher) return launcher;
   return {
+    // Taken if it has never existed and reported, but not enforced yet (#5149): every turn runs, whatever it says.
+    lock: projectLock({ git, clone: project.clone, id: () => stationId(root), log: log(project.name) }),
     // What the base branch declares, read before each turn. A read stopped at its limit fails the turn: risk and release stay.
     readBase: async () => {
       await watched.read();
@@ -70,7 +73,8 @@ if (import.meta.main) {
   // A refused project is tried again each turn; its reason is logged when it changes.
   const refusals = new Map<string, string>();
   // What the station's update and the app wait for: this kitchen started, and the projects it serves.
-  annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals) }), { dire: console.error });
+  const locks = () => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const lock = served.lock.last(); return lock === null ? [] : [[name, lock.state]]; }).sort());
+  annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), locks: locks() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   const file = projectsFile(root);
   for (;;) {
     let projects: KitchenProject[] = [];
@@ -85,6 +89,7 @@ if (import.meta.main) {
           continue;
         }
         kitchens.set(project.name, served);
+        await served.lock.check();
         await served.readBase();
         await served.kitchen.turn();
       } catch (error) {
