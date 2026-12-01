@@ -10,7 +10,6 @@ export type Output = { commande: string; texte: string };
 // `duTableau` : ce n'est pas la station d'ici qui a échoué, mais la lecture du projet sur GitHub (board/rail.ts,
 // #1694) — `erreur` est alors sa raison, en une phrase.
 export type Failure = { erreur: string; atteinte: boolean; cas: null; duTableau?: true; pasPublie?: true; horsLigne?: true; pause?: PauseOfReads };
-// `demande` : celle à laquelle la lecture répond, telle que `regarder` l'a reçue.
 // `a` : l'instant où la lecture a fini. Une lecture a des sorties, ou une
 // erreur — jamais les deux.
 export type Reading = { projet: string; demande: number; a: string } & ({ sorties: Output[] } | Failure);
@@ -18,8 +17,6 @@ export type Reading = { projet: string; demande: number; a: string } & ({ sortie
 // La station de cet ordinateur : le `node` qui la joue, le dossier du runtime et le répertoire de la
 // station (`BRIGADE_STATION_DIR`) — ceux avec lesquels l'app la lance (workstation/station.ts).
 export type Locale = { node: string; runtime: string; racine: string; env: Record<string, string | undefined> };
-// Où se lit la cuisine d'un projet : la station de cet ordinateur.
 export type Kitchen = { locale: Locale };
 
-// Ce que dit une proposition de réglage qui ouvre une pull request.
 export const PROPOSES = "proposed as a pull request — it applies once merged";

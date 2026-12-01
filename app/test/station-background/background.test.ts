@@ -216,7 +216,8 @@ test("l'hôte dont le node a disparu (mise à jour de l'app) s'en va avec un cod
   t.after(() => host.kill("SIGKILL"));
   await jusqua(() => holdingOfTheStation(ordi.racine) === host.pid, 2_000);
   rmSync(copy);
-  assert.equal(await finished, 1);
+  // Sans launchd (Linux, Windows) personne ne relance l'hôte : il s'en va avec 0 et l'app le relance (#4975).
+  assert.equal(await finished, process.platform === "darwin" ? 1 : 0);
   assert.match(output, /its node binary .* no longer exists/);
   assert.equal(existsSync(join(ordi.racine, HELD_BY)), false);
 });
@@ -235,7 +236,8 @@ test("l'hôte dont le node a été renommé puis remplacé au même chemin s'en 
   copyFileSync(process.execPath, `${copy}.new`);
   renameSync(copy, `${copy}.old`);
   renameSync(`${copy}.new`, copy);
-  assert.equal(await finished, 1);
+  // Sans launchd (Linux, Windows) personne ne relance l'hôte : il s'en va avec 0 et l'app le relance (#4975).
+  assert.equal(await finished, process.platform === "darwin" ? 1 : 0);
   assert.match(output, /its node binary .* no longer exists/);
   assert.equal(existsSync(join(ordi.racine, HELD_BY)), false);
 });

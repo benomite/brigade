@@ -1,18 +1,14 @@
 // @ts-check
-// La fiche du projet sous Settings (ticket 4240, épique 4136) : ce que le projet déclare — les huit articles de la table
-// « The project sheet » de docs/superpowers/specs/2026-11-24-simplified-process.md —, lu dans `.brigade/fiche-projet.json`
-// de son dossier, et changé ici par le chef. Un article est un texte (une ligne) ou une liste de textes (une ligne
-// chacun) : il garde sa forme d'une écriture à l'autre. « Save » écrit le fichier entier, les clés que l'écran ne montre
-// pas comprises ; un article que le chef laisse vide alors que le projet en a besoin — the cook's work, stages, served —
-// est refusé en le nommant, et rien n'est écrit.
-//
-// Un projet sans fiche le dit en une ligne, sans rien créer : ses valeurs par défaut sont écrites par le runtime. Une
-// fiche qui ne se lit pas — illisible, ou un article qui n'a pas la forme — le dit en une ligne, le détail au survol, et
-// n'offre aucun champ : rien ne l'écrase.
-//
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et de quoi lire et écrire un
-// fichier du projet, le chemin relatif à son dossier — `lire` rend `null`, ou rejette avec le code `ENOENT`, quand le
-// fichier n'y est pas.
+// La fiche du projet sous Settings : ce que le projet déclare — les huit articles de la table « The project sheet » de
+// docs/superpowers/specs/2026-11-24-simplified-process.md —, lu dans `.brigade/fiche-projet.json` de son dossier,
+// changé ici par le chef. Un article est un texte (une ligne) ou une liste de textes (une ligne chacun) : il garde sa
+// forme d'une écriture à l'autre. « Save » écrit le fichier entier, les clés que l'écran ne montre pas comprises ; un
+// article requis laissé vide — the cook's work, stages, served — est refusé en le nommant, et rien n'est écrit. Un
+// projet sans fiche le dit en une ligne, sans rien créer (le runtime écrit ses valeurs par défaut). Une fiche
+// illisible, ou dont un article n'a pas la forme, le dit en une ligne, le détail au survol, et n'offre aucun champ :
+// rien ne l'écrase. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et de quoi
+// lire et écrire un fichier du projet, le chemin relatif à son dossier — `lire` rend `null`, ou rejette avec le code
+// `ENOENT`, quand le fichier n'y est pas.
 
 import { hover } from "../bricks.js";
 import { button } from "../components/button/button.js";
@@ -66,7 +62,6 @@ const message = (error) => (error instanceof Error ? error.message : String(erro
 /** @param {unknown} value */
 const isList = (value) => Array.isArray(value) && value.every((element) => typeof element === "string");
 
-// La fiche lue : absente, illisible — avec pourquoi —, ou ses articles, chacun un texte ou une liste de textes.
 /** @param {Files["lire"]} read @returns {Promise<Reading>} */
 async function readTheCard(read) {
   /** @type {string | null} */
@@ -100,7 +95,6 @@ function valueInput(before, typed) {
   return typed.trim();
 }
 
-// Les articles requis laissés vides, par leur nom.
 /** @param {Card} card */
 function articlesEmpty(card) {
   return ARTICLES.filter(({ cle: key, requis: required }) => required && /** @type {string | string[]} */ (card[key]).length === 0);
@@ -135,8 +129,6 @@ function setOneArticle(doc, article, value) {
   return { rangee: row, champ: field };
 }
 
-// L'écran de la fiche : la tête, puis les huit articles et « Save » — ou la ligne vide, ou la ligne d'erreur. Rendu une
-// fois la fiche lue.
 /** @param {Fabrique} doc @param {Files} fichiers */
 export async function openCardProject(doc, { lire: read, ecrire: write }) {
   const root = created(doc, "section");

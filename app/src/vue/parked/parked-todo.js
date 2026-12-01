@@ -1,16 +1,14 @@
 // @ts-check
-// Le TODO du chef fait des tickets parked qui l'attendent (ticket 4281, épique 4129 ; spec 2026-11-24-simplified-process,
-// règle 16) : exactement les enregistrements dont « who » est le chef, et aucun autre. Chaque item dit qui, pour quoi et
-// jusqu'à quand, et porte ses boutons : un clic répond — l'action de réponse, une fois, avec le ticket et la réponse
-// choisie —, et l'item quitte le TODO. Rien à taper ni à recopier. C'est le TODO que le rail pose (kitchen.js,
-// `poserLeTodo`, ticket 4261), qui lui donne les boutons de chaque carte.
-// `choices` : les mêmes pour chaque item, ou ceux de son ticket — le recommandé, plein. `open` : son numéro ouvre sa carte,
-// d'un clic (`openTitle` au survol). En lecture seule (`readOnly`, la raison), l'item se lit sans bouton.
-// Au clavier (ticket 4646) : un item qui a le focus se répond — `1` à `5` ses choix, Entrée le recommandé, Échap le replie
-// sur une ligne (« later »), qu'Entrée rouvre. Répondu, à la souris ou au clavier, un item se replie sur une ligne qui dit la
-// réponse envoyée, et le focus passe au suivant. `answered` et `later` gardent ces lignes d'un rendu à l'autre ; `data-cle`
-// sur l'item laisse la vue lui rendre le clavier quand le rail est redessiné.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
+// Le TODO du chef fait des tickets parked qui l'attendent (spec 2026-11-24-simplified-process, règle 16) : exactement
+// les enregistrements dont « who » est le chef, et aucun autre. Chaque item dit qui, pour quoi et jusqu'à quand, et
+// porte ses boutons : un clic répond — l'action de réponse, une fois, avec le ticket et la réponse choisie —, et l'item
+// quitte le TODO. C'est le TODO que le rail pose (kitchen.js, `poserLeTodo`), qui lui donne les boutons de chaque
+// carte. `choices` : les mêmes pour chaque item, ou ceux de son ticket — le recommandé, plein. `open` : son numéro
+// ouvre sa carte, d'un clic (`openTitle` au survol). En lecture seule (`readOnly`, la raison), l'item se lit sans
+// bouton. Au clavier (ticket 4646) : un item qui a le focus se répond — `1` à `5` ses choix, Entrée le recommandé,
+// Échap le replie sur une ligne (« later »), qu'Entrée rouvre. Répondu, à la souris ou au clavier, un item se replie
+// sur une ligne qui dit la réponse envoyée, et le focus passe au suivant. Ce module ne touche pas `document` : il
+// reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
 
 import { button } from "../components/button/button.js";
 import { waitingFor } from "./records.js";
@@ -33,7 +31,6 @@ export const LATER = "later";
 export const ANSWERED = "answered";
 // La clé d'un item, que la vue reconnaît pour lui rendre le clavier (vue.js, `renderTheKeyboard`).
 export const KEY_OF_ENTRY = "entree-du-todo";
-// Les touches qui choisissent : `1` le premier choix, jusqu'à `5`.
 const CHOICE_KEYS = ["1", "2", "3", "4", "5"];
 // Une frappe dans un champ est du texte, jamais un choix.
 const TYPING = ["INPUT", "TEXTAREA", "SELECT"];
@@ -66,7 +63,6 @@ export function parkedTodo(doc, { records, chef, choices, answer, readOnly, open
       item.className = "entree-du-todo";
       item.dataset.ticket = String(ticket);
       const name = `#${ticket}${record.title === undefined ? "" : ` ${record.title}`}`;
-      // Sa ligne repliée : ce qui a été répondu, ou « later ».
       const folded = doc.createElement("span");
       folded.className = "pli-du-todo";
       /** @param {string} text */

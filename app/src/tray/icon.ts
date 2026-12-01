@@ -33,7 +33,6 @@ const lockOfTheIcon = () => join(dirname(pathConfiguration()), "icone.pid");
 // l'une sans argument, l'autre avec `--tray-fond` : on compare leurs lignes de commande sans cet argument.
 const withoutTheArgumentOfBackground = (pid: number): string | undefined => readTheCommand(pid)?.replace(new RegExp(`\\s+${ARGUMENT}(?=\\s|$)`, "g"), "");
 
-// La place de l'icône est tenue par un autre process : celui-ci n'en pose pas.
 export class PlaceHeld extends Error {
   constructor(pid: number) {
     super(`another process (pid ${pid}) already holds the menu bar icon`);
@@ -45,7 +44,6 @@ export type IconUnique = {
   // l'icône sur un Mac, et le nombre de questions peint dessus ailleurs.
   ligne(image: NativeImage, infos: { infobulle: string; ligne: string; questions: number }): void;
   menu(entries: readonly MenuItemConstructorOptions[]): void;
-  // Retirée, l'icône rend sa place — seulement si c'est ce process qui la tient.
   retirer(): void;
 };
 
@@ -70,7 +68,6 @@ export function createTheIcon(image: NativeImage, platform: string): IconUnique 
       try {
         if (Number(readFileSync(file, "utf8").trim()) === process.pid) rmSync(file, { force: true });
       } catch {
-        // Pas de fichier : la place est déjà libre.
       }
     },
   };

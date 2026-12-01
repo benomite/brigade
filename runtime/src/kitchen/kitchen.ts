@@ -1,7 +1,6 @@
 // One turn of a project's kitchen: read what the finished agents left, read
 // GitHub, decide, act. The agents judge; this file only does the few
 // gestures that stay locked in code: merge, the try count, places, risk zones.
-import { execFile } from "../sans-invite.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
@@ -23,12 +22,9 @@ import { previousReport } from "../previous-report.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { notificationFault } from "../notification-fault.ts";
 import { waitingLog } from "../waiting-log.ts";
+import { checkServed, gitCli, type Git } from "../worktree-git.ts";
 
-export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
-export const gitCli = (env: NodeJS.ProcessEnv): Git => (cwd, args, input) =>
-  new Promise((resolve, reject) => {
-    execFile("git", ["-C", cwd, ...args], { env, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => (error ? reject(new Error(`git ${args[0]}: ${stderr.trim() || error.message}`)) : resolve(stdout))).stdin?.on("error", () => {}).end(input ?? "");
-  });
+export { gitCli, type Git };
 
 export type KitchenOptions = {
   repo: string; base: string; clone: string; worktrees: string; state: string;
@@ -85,7 +81,7 @@ export function openKitchen(options: KitchenOptions) {
     if (theirs.length === 0 && wait?.said) {
       // The base is green: the ticket takes it in and its CI runs again, no try counted. A conflict is left to its own turn.
       const branch = issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), wt = await prepare(issue.number, target, true, branch);
-      await git(wt, ["merge", "--no-edit", `origin/${target}`]).then(() => git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]), () => git(wt, ["merge", "--abort"]));
+      await git(wt, ["merge", "--no-edit", `origin/${target}`]).then(() => git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]), () => git(wt, ["merge", "--abort"]).catch(() => ""));
       return keep(), null;
     }
     const only = ours.filter((name) => !theirs.includes(name));
@@ -143,7 +139,9 @@ export function openKitchen(options: KitchenOptions) {
     // Work the cook left uncommitted is kept, not lost.
     if ((await git(wt, ["status", "--porcelain"]).catch(() => "")).trim() !== "") {
       await git(wt, ["add", "-A"]);
-      await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${issue.number} — work left uncommitted by the cook`]).catch(() => "");
+      await git(wt, ["commit", "--quiet", "--no-verify", "-m", `#${issue.number} — work left uncommitted by the cook`]).catch((error: Error) => log(`#${issue.number} the work its cook left was not committed — ${error.message}`));
+      // Still staged: a delivery would leave it out, and its review would then discard it.
+      if ((await git(wt, ["diff", "--cached", "--name-only"])).trim() !== "") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
     }
     const ahead = (await git(wt, ["rev-list", "--count", `origin/${baseFor(issue)}..HEAD`]).catch(() => "0")).trim();
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
@@ -241,6 +239,7 @@ export function openKitchen(options: KitchenOptions) {
   const logWaiting = waitingLog(log);
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
   async function turn() {
+    await checkServed(git, options.clone);
     await publishAllowlist();
     if (!labelled) {
       await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]);

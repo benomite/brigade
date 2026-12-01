@@ -1,5 +1,4 @@
-/* Le bouton de l'app (ticket 2916, maquette `Components.dc.html`) : une seule famille, posée par bouton.js. Aucune
-   autre règle de la vue ne dessine un bouton ; un écran ne pose que la place de ses boutons (marges, rangée). */
+/* Le bouton de l'app : une seule famille, posée par bouton.js ; un écran ne pose que la place de ses boutons. */
 [data-bouton] {
   display: inline-flex;
   align-items: center;
@@ -23,7 +22,6 @@
 [data-bouton]:hover:not(:disabled) {
   border-color: var(--discret);
 }
-/* Le recommandé : rempli de l'accent, partout (décision du chef, 2026-11-08). */
 [data-bouton="recommande"] {
   font-weight: 600;
   color: var(--fond);
@@ -33,7 +31,6 @@
 [data-bouton="recommande"]:hover:not(:disabled) {
   border-color: var(--texte);
 }
-/* Le discret : renoncer, fermer, replier — sans cadre. */
 [data-bouton="discret"] {
   padding: 0 var(--pas-3);
   color: var(--texte-doux);
@@ -53,7 +50,6 @@
   color: var(--discret);
   text-decoration: underline;
 }
-/* Le danger : arrêter, retirer. */
 [data-bouton="danger"] {
   font-weight: 600;
   color: var(--rouge-clair);
@@ -70,16 +66,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Pressé — le choix fait parmi d'autres —, il est cerné de l'accent. */
 [data-bouton][aria-pressed="true"] {
   border-color: var(--accent);
 }
-/* Inactif, un bouton garde sa sorte — le recommandé reste rempli de l'accent —, éteint. */
 [data-bouton]:disabled {
   opacity: 0.5;
   cursor: default;
 }
-/* Le grand : 44 px, au premier lancement — un bouton seul, ou tous ceux d'un écran qui le demande. */
 [data-bouton][data-taille="grand"],
 [data-boutons="grands"] [data-bouton] {
   min-height: 44px;
