@@ -2565,7 +2565,7 @@ async function openDesign(project, ticket, opener) {
     back.focus?.();
   };
   const view = designReview(document, {
-    project: { name: project.nom, accent: project.couleurs?.accent ?? "" },
+    project: { name: project.nom, accent: project.couleurs?.accent ?? "", repository: project.depot ?? projectsSeen?.projets.find(({ nom: name }) => name === project.nom)?.depot ?? "" },
     seen,
     phone: narrow(),
     send: async (answer) => {
@@ -2576,10 +2576,9 @@ async function openDesign(project, ticket, opener) {
     retry: async () => {
       const again = await read();
       if (!("refused" in again)) return view.update(again);
-      close();
-      notWritten = `the design review was not opened: ${again.refused}`;
-      show();
+      view.failed(again.refused);
     },
+    openPr: () => void openPr(project, ticket),
     close,
   });
   reviewOfDesign.replaceChildren(view);
