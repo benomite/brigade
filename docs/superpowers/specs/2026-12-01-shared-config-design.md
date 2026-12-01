@@ -61,8 +61,8 @@ A git reference outside branches and tags, `refs/brigade/station`, in each proje
 
 1. **Every change says what it expects to find** (`git push --force-with-lease`, with the lease on the exact commit). Git refuses the change if someone changed the lock since.
 2. **A station only takes a lock that has never existed.** After that, **the lock is never deleted**. It moves straight from one station to another, or to the fixed mark `stopped`. Only its holder, or the user, moves it.
-3. **A station acts on a project only while it holds its lock.** It checks at the start of a turn, then again just before each launch, push, publication, label change and merge for that project. If it cannot read the lock, it does not act.
-4. **Every station takes part, joined or not, for every line of its file,** including those written by hand. For a project cooked today with no lock, the first updated station takes it. Any other one says in its log and in `brigade status` which station holds it, and stops working on that project.
+3. **From the second release, a station acts on a project only while it holds its lock.** It checks at the start of a turn, then again just before each launch, push, publication, label change and merge for that project. If it cannot read the lock, it does not act.
+4. **Every station takes part, joined or not, for every line of its file,** including those written by hand. For a project cooked today with no lock, the first updated station takes it. Any other one says in its log and in `brigade status` which station holds it, and, from the second release, stops working on that project.
 5. Agents cannot move the lock, because they have no GitHub token. A lock reference in a local clone is never trusted; only the one on GitHub is.
 
 **The limit:** a check and the action after it are not one step. A push or merge already being sent when the user moves the lock can still arrive. The holder only gives up the lock after it has finished (below), so this only concerns a computer that the user declares lost. Stations older than the lock ignore it, so **step 1 must be installed on every station before the next steps**, and the app says which stations must be updated when it knows. The rule "every station" only becomes true then.
@@ -76,7 +76,7 @@ A git reference outside branches and tags, `refs/brigade/station`, in each proje
 - The API that the phone can use (GraphQL `updateRefs` with `beforeOid`) moved the lock when its view was right. With an old view, it changed nothing, but the error was vague ("Something went wrong"). **Any error is therefore treated as a refusal, and the lock is read again before the app says anything.**
 - The reference was removed at the end, and its absence was checked. No workflow run for this reference was found.
 
-**Still to check:** a private repository, organization repositories with rules on references, git 2.39 (the Linux server's version), the API from the Android app itself, and creating a station's commit through the API in a repository that does not have it yet (the test had pushed both commits first). Step 1 checks the first three on its first projects. If a rule refuses the reference, the project is not cooked and the station says why; **it never cooks without the lock**. The last two are checked before the phone can move a lock. If one fails, declaring a computer lost starts on the desktop only.
+**Still to check:** a private repository, organization repositories with rules on references, git 2.39 (the Linux server's version), the API from the Android app itself, and creating a station's commit through the API in a repository that does not have it yet (the test had pushed both commits first). Step 1 checks the first three on its first projects. From the second release, if a rule refuses the reference, the project is not cooked and the station says why: **it never cooks without the lock**. In the first release, the station still cooks the project and reports the problem. The last two are checked before the phone can move a lock. If one fails, declaring a computer lost starts on the desktop only.
 
 ## What the gist holds
 
@@ -177,7 +177,7 @@ A user with nothing to migrate gets a new gist when adding a first project.
 Each step is useful alone, starts from `main`, and has its own review and release. A step's epic is filed only once the one before is installed and checked.
 
 0. **Test the lock on GitHub**, with a temporary reference in Brigade's repository. Done on 1 December; the results are under "The lock".
-1. **The lock:** one station per project, for every station and line. No gist, and nothing new in the app except showing who holds the lock. To hand over a project, `brigade project release` finishes as above, then moves the lock to a given station ID or to `stopped`; a second command moves a `stopped` lock to this station after the user confirms. *Useful alone: today, nothing stops two stations from cooking one project.* *Check on two test stations.*
+1. **The lock:** one station per project, for every station and line. No gist. The [plan](../plans/2026-12-01-one-station-lock.md) ships it in two releases. The first takes and reports the lock and blocks nothing. The second enforces it once every station has been checked. To hand over a project, `brigade project release` finishes as above, then moves the lock to a given station ID or to `stopped`. `brigade project take` and the app let the user take back a project, for example on a replaced computer, after a warning. A station folder copied to another computer gets a new ID when both computers can be identified. *Useful alone: today, nothing stops two stations from cooking one project.* *Check on two test stations.*
 2. **Shared list in the apps:** create, read and replace the gist, migration step 2, colors and order, and the phone reads it. *Check: every project is on the phone.*
 3. **Stations follow it:** `join`, checks, cloning, the state file, the other commands on Mac and Linux, removing and moving a project as above, "This computer no longer cooks", migration step 3, and the security review. *Check: a project added on the Mac starts on the server, and one computer replaces another on two test stations.*
 4. **Add from any app, phone included,** with the choice of station above. *Check: a new user on one Mac without a server, and the chef's phone with the box.*
@@ -206,4 +206,5 @@ Module names, file layout within the limits, the order of checks in a turn (with
 3. Stations write **their own state file** (`state-<id>.json`): fixed codes, only when something changes.
 4. **No default station**: the rules under "Which station cooks a new project".
 5. **"This computer no longer cooks"** can be used without an answer from that computer. Work that is only there stays there.
-6. Closing #4245 and #5062 once this document is on `main`.
+6. Closing #4245 and #5062 once this document is on `main`. Done.
+7. With the plan of step 1: **two releases** (report the lock, then enforce it), **taking a project back in the app** from the second one, and **detecting a station folder copied** to another computer.
