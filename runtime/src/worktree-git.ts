@@ -7,6 +7,10 @@ import { execFile } from "./sans-invite.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
 
+// The only commands the kitchen runs in a ticket's worktree, each written first (#5090): any other is refused before git
+// starts. What reads a delivery's commits runs in the clone.
+export const WORKTREE_COMMANDS: ReadonlySet<string> = new Set(["status", "add", "commit", "diff", "merge", "reset", "rev-list", "rev-parse", "push"]);
+
 const CONFIG = [["core.fsmonitor", "false"], ["core.hooksPath", "/dev/null"], ["submodule.recurse", "false"], ["fetch.recurseSubmodules", "false"], ["push.recurseSubmodules", "no"], ["merge.autoStash", "false"]] as const;
 
 // Given by the environment, which wins over every configuration file; what the environment already gives is kept.
@@ -89,6 +93,7 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string): Git {
     const place: NodeJS.ProcessEnv = {};
     let entry: string | null = null;
     if (resolve(cwd) !== resolve(clone)) {
+      if (!WORKTREE_COMMANDS.has(args[0] ?? "")) throw new Error(`git ${args[0]}: the kitchen does not run this command in a worktree, only ${[...WORKTREE_COMMANDS].join(", ")}`);
       const { common, ownConfig } = await facts();
       entry = entryOf(common, cwd);
       if (entry === null) throw new Error(`git ${args[0]}: ${cwd} does not belong to the clone ${clone}: git does not run there`);
