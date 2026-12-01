@@ -319,7 +319,7 @@ test("circuit 6: the CI is green for an older commit only: the moved branch is n
     asked.sha = judged;
     move(c, asked.head);
     await c.turns(() => c.launches("pass") === 2);
-    for (let i = 0; i < 8; i++) await c.kitchen.turn();
+    await c.turns(() => c.lines.some((line) => line.includes("not merged: the CI read is for")));
     assert.ok(c.launches("pass") >= 2, "the pass judged the moved branch");
     assert.equal(c.merged(), 0, c.lines.join("\n"));
     assert.equal(requests(c.ticket(number)).length, 1);
