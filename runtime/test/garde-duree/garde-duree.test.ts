@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { EXCEPTIONS } from "./exceptions.ts";
+import { modeDemande } from "./reporteur.ts";
 import { chemin, gardesDuDepot, gardesDuFichier, jugerLesDurees, jugerLesGardes, fichiersDeTest, fichiersDuTitre, lignesChangees, racineDuRuntime, testTouche, valeur, verdict } from "./regle.ts";
 
 test("aucune garde de plus de 2 s hors de la liste d'exceptions, et aucune exception de garde périmée", () => {
@@ -133,4 +138,44 @@ test("sur main, les tests de plus de 2 s sont rapportés avec leur durée et rie
   const strict = verdict(mesures, [], joues("test/z.test.ts"), () => true, { genre: "strict" });
   assert.equal(strict.echecs.length, 1);
   assert.deepEqual(strict.rapport, []);
+});
+
+test("sur la PR qui fusionne main dans une épopée, un test lent venu de main est rapporté, un test que l'épopée change échoue", (t) => {
+  const depot = mkdtempSync(join(tmpdir(), "garde-duree-"));
+  t.after(() => rmSync(depot, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: depot, encoding: "utf8" }).trim();
+  const ecrire = (lignes: string[]) => writeFileSync(join(depot, "test/z.test.ts"), [...lignes, ""].join("\n"));
+  const souche = ['test("de l\'épopée", () => {', "  a();", "});"];
+  const changee = ['test("de l\'épopée", () => {', "  a2();", "});"];
+  const deMain = ['test("venu de main", () => {', "  m();", "});"];
+  git("init", "-q", "-b", "main");
+  mkdirSync(join(depot, "test"));
+  ecrire(souche);
+  git("add", ".");
+  git("commit", "-qm", "souche");
+  git("checkout", "-qb", "epic");
+  ecrire(changee);
+  git("commit", "-qam", "l'épopée change son test");
+  git("checkout", "-q", "main");
+  ecrire([...souche, ...deMain]);
+  git("commit", "-qam", "main gagne un test");
+  git("update-ref", "refs/remotes/origin/main", "main");
+  git("checkout", "-q", "epic");
+  git("checkout", "-qb", "fusion");
+  git("merge", "-q", "--no-edit", "main");
+  const sources = new Map([["test/z.test.ts", [...changee, ...deMain, ""].join("\n")]]);
+  const mesures = [
+    { fichiers: ["test/z.test.ts"], test: "venu de main", ms: 2100 },
+    { fichiers: ["test/z.test.ts"], test: "de l'épopée", ms: 2100 },
+  ];
+  const jugeSur = (base: string) => verdict(mesures, [], joues("test/z.test.ts"), () => true, modeDemande(sources, depot, { BRIGADE_DUREE_MODE: "pr", BRIGADE_DUREE_BASE: base }));
+  // La PR de fusion, de base la tête de l'épopée : le test venu de main est dans son diff, mais main l'a déjà.
+  const fusion = jugeSur("epic");
+  assert.deepEqual(fusion.echecs, []);
+  assert.match(fusion.rapport.join("\n"), /venu de main.*2100 ms/);
+  // Une base d'avant le changement de l'épopée : son test à elle échoue, celui de main reste rapporté.
+  const depuisLaSouche = jugeSur("epic^1");
+  assert.equal(depuisLaSouche.echecs.length, 1);
+  assert.match(depuisLaSouche.echecs[0] ?? "", /de l'épopée.*2100 ms/);
+  assert.match(depuisLaSouche.rapport.join("\n"), /venu de main.*2100 ms/);
 });

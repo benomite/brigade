@@ -4,20 +4,29 @@
 import { dureeSansCharge, Releve } from "../../test-hang-guard/charge.ts";
 import { EXCEPTIONS } from "./exceptions.ts";
 import { execFileSync } from "node:child_process";
-import { chemin, fichiersDuTitre, lignesChangees, LIMITE_MS, racineDuRuntime, sourcesDesTests, testTouche, verdict, type Mesure, type Mode } from "./regle.ts";
+import { chemin, fichiersDuTitre, lignesChangees, lignesCommunes, LIMITE_MS, racineDuRuntime, sourcesDesTests, testTouche, verdict, type Mesure, type Mode } from "./regle.ts";
 
 // Le mode vient de `BRIGADE_DUREE_MODE` (#2322) : `pr` avec `BRIGADE_DUREE_BASE` (le commit de base de la PR),
 // `main`, ou rien (strict, comme les gates). Un mode `pr` dont le diff ne se lit pas retombe sur strict.
 // `BRIGADE_DUREE_STRICTS` : en mode `pr`, les fichiers jugés comme en strict même sans ligne changée — les tests
 // proches du changement, que les gates jouant toute la suite jugent comme avant (#3996).
-export function modeDemande(sources: Map<string, string>): Mode {
-  const mode = process.env.BRIGADE_DUREE_MODE;
+// En mode `pr`, une ligne que `origin/main` a déjà ne touche rien (#5188) : la PR qui fusionne main dans une
+// épopée porte dans son diff tout ce que main a gagné, et main ne juge ses propres tests qu'en les rapportant.
+export function modeDemande(sources: Map<string, string>, cwd = racineDuRuntime, env: NodeJS.ProcessEnv = process.env): Mode {
+  const mode = env.BRIGADE_DUREE_MODE;
   if (mode === "main") return { genre: "main" };
   if (mode !== "pr") return { genre: "strict" };
+  const diff = (base: string) => lignesChangees(execFileSync("git", ["diff", "-U0", "--relative", "--no-color", base, "HEAD", "--", "."], { cwd, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] }));
   try {
-    const diff = execFileSync("git", ["diff", "-U0", "--relative", "--no-color", process.env.BRIGADE_DUREE_BASE ?? "HEAD^1", "HEAD", "--", "."], { cwd: racineDuRuntime, encoding: "utf8", maxBuffer: 1 << 28 });
-    const changees = lignesChangees(diff);
-    const stricts = new Set((process.env.BRIGADE_DUREE_STRICTS ?? "").split(/\s+/).filter(Boolean));
+    const duBase = diff(env.BRIGADE_DUREE_BASE ?? "HEAD^1");
+    let horsDeMain: Map<string, Set<number>> | null = null;
+    try {
+      horsDeMain = diff("origin/main");
+    } catch {
+      // Pas d'origin/main ici : le diff de la base juge seul, comme avant.
+    }
+    const changees = horsDeMain ? lignesCommunes(duBase, horsDeMain) : duBase;
+    const stricts = new Set((env.BRIGADE_DUREE_STRICTS ?? "").split(/\s+/).filter(Boolean));
     return { genre: "pr", touche: (m) => m.fichiers.length === 0 || m.fichiers.some((f) => stricts.has(f) || testTouche(m.test, sources.get(f) ?? "", changees.get(f) ?? new Set())) };
   } catch {
     return { genre: "strict" };
