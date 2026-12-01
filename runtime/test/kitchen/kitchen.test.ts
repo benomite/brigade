@@ -941,8 +941,8 @@ test("a fix merged on main reaches the red epic branch once main is green, and o
 });
 
 // A manager that splits one ticket in two (#4967); any other agent is the fake one.
-function splitter(root: string, agent: string, ticket: number) {
-  const answer = `Two parts.\n\n\`\`\`json\n${JSON.stringify({ actions: [{ split: ticket, tickets: [{ title: "Part one", body: "First half." }, { title: "Part two", body: "Second half." }] }] })}\n\`\`\``;
+function splitter(root: string, agent: string, ticket: number, before: object[] = []) {
+  const answer = `Two parts.\n\n\`\`\`json\n${JSON.stringify({ actions: [...before, { split: ticket, tickets: [{ title: "Part one", body: "First half." }, { title: "Part two", body: "Second half." }] }] })}\n\`\`\``;
   const script = join(root, "splitter.sh");
   writeFileSync(script, `#!/bin/sh\ninput=$(cat)\ncase "$input" in\n  *"Tu es le **manager**"*) cat <<'EOF_ANSWER'\n${JSON.stringify({ type: "result", result: answer })}\nEOF_ANSWER\n  ;;\n  *) printf '%s' "$input" | "${agent}" ;;\nesac\n`, { mode: 0o755 });
   return script;
@@ -1059,12 +1059,12 @@ test("a lone ticket, and an epic with no parent, split as before: a branch epic/
 });
 
 // A lone ticket's split (#5136): a manager that splits it in two, a kitchen whose GitHub stops or fails around each write, and a restart.
-function loneSplit(wrap: (gh: Gh) => Gh = (gh) => gh) {
+function loneSplit(wrap: (gh: Gh) => Gh = (gh) => gh, before: object[] = []) {
   const { root, clone, agent } = origin();
   const fake = fakeGh();
   fake.options.origin = join(root, "origin.git");
   const ticket = fake.add("Big work", ["prio:3"], "All of it.");
-  const manager = splitter(root, agent, ticket);
+  const manager = splitter(root, agent, ticket, before);
   const lines: string[] = [];
   const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: wrap(fake.gh), git: gitCli(process.env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: manager, args: [], input, cwd, env: process.env, secrets: {} }), places: () => (fake.issues.size > 1 ? 0 : 1), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   const children = () => [...fake.issues.values()].filter((one) => one.number !== ticket);
@@ -1106,6 +1106,25 @@ test("a child created on GitHub whose creation answered with an error is found a
   await until(done, kitchen.turn, 20);
   assert.deepEqual(children().map((one) => one.title), ["Part one", "Part two"], lines.join("\n"));
   assert.equal(lines.filter((line) => line.startsWith("manager called")).length, 1);
+});
+
+test("a split that keeps failing replays only itself, then parks its ticket and forgets the run; the gestures before it are done once (#5136, 1, 3)", async () => {
+  const failing = (gh: Gh): Gh => async (args, input) => {
+    if (args[0] === "issue" && args[1] === "create" && input?.includes("First half.")) throw new Error("gh: HTTP 502");
+    return gh(args, input);
+  };
+  const before = [{ open: { title: "Side ticket", body: "Aside." } }, { comment: 1, body: "Noted." }];
+  const { fake, ticket, kitchen, lines } = loneSplit(failing, before);
+  await until(() => (fake.issues.get(ticket) as FakeIssue).labels.includes("parked"), kitchen.turn, 40);
+  const side = [...fake.issues.values()].filter((one) => one.title === "Side ticket");
+  assert.equal(side.length, 1, lines.join("\n"));
+  const parent = fake.issues.get(ticket) as FakeIssue;
+  assert.equal(parent.comments.filter((one) => one.includes("Noted.")).length, 1);
+  assert.equal(parent.labels.includes("epic"), false);
+  assert.equal(parent.labels.includes("parked"), true, lines.join("\n"));
+  assert.equal(parent.comments.filter((one) => one.includes("split stopped")).length, 1);
+  assert.equal(lines.filter((line) => line.startsWith("manager called")).length, 1);
+  assert.equal(lines.filter((line) => line.includes("split stopped") || line.includes("could not be applied")).length >= 4, true);
 });
 
 test("a nested epic split before #4967 keeps its branch: its child is merged on it, and its own pull request goes to main as before (#4967, 5)", async () => {

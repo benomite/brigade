@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
 import { SplitStopped } from "../split.ts";
-import { applyAgentActions, DEFAULT_DIR, parseAgentActions, prompts, type Prompts } from "./agents.ts";
+import { applyAgentActions, DEFAULT_DIR, parseAgentActions, prompts, type Applied, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
 import { syncEpicBranches } from "../epic-sync.ts";
@@ -28,6 +28,7 @@ import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
 import { waitingLog } from "../waiting-log.ts";
 import { readDelivery } from "../delivery-read.ts";
+const SPLIT_TRIES = 5; // turns a stopped split is replayed before its ticket is parked (#5136)
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
@@ -258,7 +259,10 @@ export function openKitchen(options: KitchenOptions) {
           if (run.kind === "cook") await onCookEnd(run, issue);
           else if (run.kind === "pass") await onPassEnd(run, issue, run.issue === null ? undefined : prs.get(run.issue));
           else {
-            const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo });
+            const file = join(run.dir, "applied.json");
+            let resume: Applied | undefined;
+            try { resume = JSON.parse(readFileSync(file, "utf8")) as Applied; } catch {}
+            const acted = await applyAgentActions(parseAgentActions(run.result), { act, issues, log, who: run.kind, base, gh, repo, resume, save: (applied) => writeFileSync(file, JSON.stringify(applied)) });
             // A ticket the manager gave no usable gesture would come back to it every turn: it waits for the chef instead.
             for (const n of (run.given ?? []).filter((one) => !acted.has(one) && issues.has(one))) {
               await act.labels(n, [LABELS.parkedChef]);
@@ -268,7 +272,19 @@ export function openKitchen(options: KitchenOptions) {
           }
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
-          if (timedOut(error) || error instanceof SplitStopped) continue; // read again next turn: a git stopped at its limit decides nothing (#5100); a stopped split is finished from what exists (#5136)
+          if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing (#5100)
+          if (error instanceof SplitStopped) {
+            // A stopped split is finished from what exists at the next turn (#5136), a few times: then its ticket waits for the supervisor and the run is forgotten.
+            const file = join(run.dir, "applied.json");
+            let applied: Applied = { done: 0, acted: [], tries: 0 };
+            try { applied = JSON.parse(readFileSync(file, "utf8")) as Applied; } catch {}
+            applied.tries += 1;
+            writeFileSync(file, JSON.stringify(applied));
+            if (applied.tries < SPLIT_TRIES) continue;
+            await act.labels(error.issue, [LABELS.parked]).catch(() => {});
+            await act.comment(error.issue, `The kitchen's manager: Parked: its split stopped ${SPLIT_TRIES} times (${error.message.slice(0, 300)}).`).catch(() => {});
+            log(`#${error.issue} parked — its split stopped ${SPLIT_TRIES} times`);
+          }
         }
         if (run.worktree !== null) options.ended?.(run.worktree);
         forget(run);

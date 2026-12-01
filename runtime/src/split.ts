@@ -15,7 +15,10 @@ import { TRUSTED, trustedComments, type Gestures, type Gh } from "./kitchen/gith
 export type SplitContext = { act: Gestures; gh?: Gh; repo?: string; base: string; says: string; issues: ReadonlyMap<number, Issue> };
 
 // A split that could not be finished: nothing is lost, the kitchen replays it.
-export class SplitStopped extends Error {}
+export class SplitStopped extends Error {
+  issue: number;
+  constructor(message: string, issue: number) { super(message); this.issue = issue; }
+}
 
 // The children a stopped split already opened: the latest issues of a trusted author whose body ends on `Split from #<n>.`, in order.
 async function opened(gh: Gh, repo: string, n: number): Promise<number[]> {
@@ -26,7 +29,7 @@ async function opened(gh: Gh, repo: string, n: number): Promise<number[]> {
 
 // Opens the split's tickets and returns their numbers, in the manager's order.
 export const split = (context: SplitContext, issue: Issue, tickets: ReadonlyArray<{ title: string; body: string }>): Promise<number[]> =>
-  finish(context, issue, tickets).catch((error: Error) => { throw new SplitStopped(error.message); });
+  finish(context, issue, tickets).catch((error: Error) => { throw new SplitStopped(error.message, issue.number); });
 
 async function finish(context: SplitContext, issue: Issue, tickets: ReadonlyArray<{ title: string; body: string }>): Promise<number[]> {
   const { act, says } = context;
