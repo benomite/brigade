@@ -26,6 +26,7 @@ import { redAgainstBase } from "../red-against-base.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
 import { managerRetries } from "../manager-retries.ts";
+import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts";
 import { readDelivery } from "../delivery-read.ts";
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
@@ -88,6 +89,7 @@ export function openKitchen(options: KitchenOptions) {
 
   const redTry = ciTries({ file: join(options.state, "ci-tries.json"), gh, repo, act, log });
   const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
+  const lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log });
   const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
   const repairs = worktreeRepair({ dir: join(options.state, "repairs"), clone: options.clone, git, act, log, deliver: kept.deliver, toCook: (issue, reason) => sendBack(issue, reason, false) });
@@ -97,7 +99,7 @@ export function openKitchen(options: KitchenOptions) {
   const gate = capturesGate({ git, clone: options.clone, base, settings, epicBranches: () => epicBranches, issues: () => openIssues, comments: commentsOf, tries, act, sendBack, log });
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
   const sketching = sketchesDelivery({ git, clone: options.clone, baseFor, epicBranches: () => epicBranches, comments: commentsOf, sendBack, deliver: (issue, wt, target, sketches) => kept.deliver(issue, wt, target, "", sketches) });
-  const againstBase = redAgainstBase({ act, git, state: options.state, now, baseFor, prepare });
+  const againstBase = redAgainstBase({ act, git, state: options.state, base, now, baseFor, prepare });
   // The worktree of a ticket, on its branch, with the target merged in (a conflict is left to the cook); for a review, exactly the pushed delivery.
   async function prepare(issue: number, target: string, forReview = false, branch = branchOf(issue)): Promise<string> {
     const wt = worktreeOf(issue);
@@ -155,6 +157,9 @@ export function openKitchen(options: KitchenOptions) {
 
   async function onPassEnd(run: Finished, issue: Issue | undefined, pr: PullRequest | undefined) {
     if (issue === undefined || !issue.labels.includes(LABELS.inPass)) return;
+    // A pass that could run no command judged nothing: its answer is not used (#5156).
+    if (shellLost(join(run.dir, "stream.jsonl"))) return lostShell.lost(issue);
+    lostShell.ran(issue.number);
     const verdict = parseVerdict(run.result);
     if (run.pr === null) {
       if (verdict === null || !verdict.merge) return sendBack(issue, `${REFUSED}the proof that it is already done was refused: ${verdict === null ? "the pass gave no verdict" : verdict.reason}`, true);

@@ -1,16 +1,21 @@
 // A red CI read against its base's (#4924): the tests only the ticket fails go back to a cook; when every failing test
-// also fails on the base, the ticket waits for the base with no try counted. The waits live in `base-waits.json`.
+// also fails on the base, the ticket waits for the base with no try counted. The waits live in `base-waits.json`. The ticket
+// that repairs that base never waits for itself (#5174): its red CI goes back to a cook and counts a try, as any other.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { repairTitle } from "./epic-ci.ts";
 import { epicBranch } from "./epics.ts";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import { branchOf, type Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 
 const BASE_WAIT_MS = 15 * 60_000;
-type Context = { act: Gestures; git: Git; state: string; now: () => number; baseFor: (issue: Issue) => string; prepare: (issue: number, target: string, forReview: boolean, branch: string) => Promise<string> };
+type Context = { act: Gestures; git: Git; state: string; base: string; now: () => number; baseFor: (issue: Issue) => string; prepare: (issue: number, target: string, forReview: boolean, branch: string) => Promise<string> };
 
-export function redAgainstBase({ act, git, state, now, baseFor, prepare }: Context) {
+// Whether `issue` repairs the branch `target`: the repair ticket of its epic's red branch, or a `repair-main` one on the base.
+const repairs = (issue: Issue, target: string, base: string) => (issue.epic !== undefined && issue.title === repairTitle(issue.epic) && target === epicBranch(issue.epic)) || (issue.labels.includes("repair-main") && target === base);
+
+export function redAgainstBase({ act, git, state, base, now, baseFor, prepare }: Context) {
   // The tests a ref's CI fails (`null`: its result is missing, unfinished or unreadable). A failing job that names no test counts as one test, unless it is the base's; a part with an empty log (cancelled by `fail-fast`) counts for none (#4935).
   const failingOn = (ref: number | string) => act.failedLogs(ref, Infinity, Infinity).then((logs) => logs.filter((one) => one.log.trim() !== "").flatMap((one) => {
     const named = [...one.log.matchAll(/✖ (.+?) \(\d+(?:\.\d+)?ms\)$/gm)].map((found) => found[1] as string);
@@ -22,6 +27,7 @@ export function redAgainstBase({ act, git, state, now, baseFor, prepare }: Conte
   return async function againstBase(issue: Issue, pr: PullRequest): Promise<string[] | null> {
     const waits = (existsSync(waitsFile) ? JSON.parse(readFileSync(waitsFile, "utf8")) : {}) as Record<number, { since: number; said: string }>;
     const keep = (entry?: { since: number; said: string }) => writeFileSync(waitsFile, JSON.stringify({ ...waits, [issue.number]: entry }));
+    if (repairs(issue, baseFor(issue), base)) return keep(), (await failingOn(pr.number)) ?? [];
     const target = baseFor(issue), theirs = await failingOn(target), ours = (await failingOn(pr.number)) ?? [], wait = waits[issue.number];
     if (theirs === null) return (late => (keep(late ? undefined : { said: "", ...wait, since: wait?.since || now() }), late ? [] : null))(now() - (wait?.since || now()) >= BASE_WAIT_MS);
     if (theirs.length === 0 && wait?.said) {

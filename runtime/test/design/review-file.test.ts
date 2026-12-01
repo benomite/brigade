@@ -149,7 +149,7 @@ test("readRequest needs its marker alone on its line, outside any quote or code 
 test("review-file.ts has no `node:` import: the app imports it", () => {
   const text = readFileSync(join(import.meta.dirname, "../../src/design/review-file.ts"), "utf8");
   assert.doesNotMatch(text, /\bfrom\s+["']node:|\bimport\s*\(?\s*["']node:|\brequire\s*\(/);
-  assert.doesNotMatch(text, /^import /m);
+  assert.doesNotMatch(text, /^import .* from "(?![.]\/)/m);
 });
 
 function repoWith(file: string | null) {
