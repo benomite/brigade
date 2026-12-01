@@ -1,13 +1,11 @@
 // Les choix qu'une question du manager propose en lettres (`a)`, `(b)`…), lus de son texte : le module est pur, la lecture de
 // GitHub (tableau/) comme la réponse par `gh` (question.ts) s'en servent.
 
-// Un choix que la question propose : sa lettre, telle qu'écrite, et ce qui la suit.
 export type Choice = { lettre: string; texte: string };
 
 // Un choix en tête de ligne : une puce ou rien, du gras ou rien, puis `a)`, `(a)`, `a.`, `a :` ou
 // `a —`, et son texte.
 const IN_HEAD = /^[ \t]*(?:[-*+][ \t]+)?(\*\*|__)?(?:\(([a-z])\)|([a-z])(?:\)|\.|[ \t]*:|[ \t]+[—–-]))\1?[ \t]+(\S.*)$/i;
-// Un choix dans la phrase : `(a)`, ou `a)` après un blanc.
 const IN_THE_SENTENCE = /(?<![\p{L}\p{N}])\(([a-z])\)|(?<=^|[\s«"'“])([a-z])\)(?=\s)/giu;
 
 // Ce qui reste d'un choix une fois ses bords nettoyés : sans gras autour, sans la ponctuation ni

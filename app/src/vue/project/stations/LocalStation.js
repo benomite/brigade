@@ -1,17 +1,13 @@
 // @ts-check
-// La station locale (ticket 2489, épique 2484) : sur l'onglet Stations, dans « Details » de la carte de cet ordinateur
-// (stations-tab/, ticket 3195). Ce que la station de cet ordinateur a de plus que les autres, et elle seule : ses dossiers —
-// le clone du projet et les worktrees de ses cooks —, son bac à sable — les tickets ordinaires qu'elle y prend, et combien
-// de cooks à la fois — et sa connexion à Claude. Une autre station n'en montre que sa connexion à Claude, telle qu'elle la
-// publie, sans geste d'ici (`connexionALaStation`).
-// Chaque réglage est la rangée de réglage de l'app (components/setting, ticket 2920) : son nom et l'étiquette de son niveau
-// (levels.js), sa valeur — ce qu'elle implique au survol —, son seul contrôle, et dessous ce que le contrôle a rendu.
-// Un contrôle s'applique dès qu'il change — il n'y a pas de « Save » — : tant que le changement est en route, sa rangée
-// le dit et les contrôles du bac à sable attendent ; refusé, le refus se lit sous elle, et le contrôle, relu, revient à
-// la valeur en vigueur. Tous vivent sur cette machine, aucun dans le dépôt : aucun n'ouvre de PR. Les gestes sont ceux que
-// l'app avait déjà : le bac à sable se règle comme sous « this machine » dans Settings, la connexion se refait par le
-// login de la panne de la station. Les autres stations n'ont rien de tout cela. Les téléphones appairés n'y sont plus
-// (ticket 2500) : le téléphone se connecte à GitHub, aucune station ne l'appaire.
+// La station locale : sur l'onglet Stations, dans « Details » de la carte de cet ordinateur (stations-tab/). Ce que la
+// station de cet ordinateur a de plus que les autres : ses dossiers — le clone du projet et les worktrees de ses cooks
+// —, son bac à sable — les tickets ordinaires qu'elle y prend, et combien de cooks à la fois — et sa connexion à
+// Claude. Une autre station n'en montre que sa connexion à Claude, telle qu'elle la publie (`connexionALaStation`).
+// Chaque réglage est une rangée de components/setting. Un contrôle s'applique dès qu'il change (pas de « Save ») : tant
+// que le changement est en route, sa rangée le dit et les contrôles du bac à sable attendent ; refusé, le refus se lit
+// sous elle, et le contrôle, relu, revient à la valeur en vigueur. Tous vivent sur cette machine : aucun n'ouvre de PR.
+// Le bac à sable se règle comme sous « this machine » dans Settings, la connexion se refait par le login de la panne de
+// la station.
 //
 // Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js), l'état lu et les gestes.
 

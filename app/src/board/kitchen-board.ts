@@ -60,7 +60,6 @@ export function columnOf(labels: readonly string[]): Exclude<BoardColumnKey, "se
   return "backlog";
 }
 
-// The ticket a pull request of the kitchen delivers (rail-github.ts).
 const ticketOfPr = (pr: Raw): number | null => ticketOfThePR(text(object(pr.head)?.ref), text(pr.body));
 
 const priority = (labels: readonly string[]): number => {

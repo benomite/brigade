@@ -5,10 +5,8 @@
 import type { Project } from "./config.ts";
 import type { Block } from "./markdown.ts";
 
-// Un message de l'issue, dit : qui l'a écrit, quand (l'heure de GitHub), et son texte rendu.
 // `corps` : c'est le corps de l'issue, le premier message — pas un commentaire.
 export type MessageSays = { auteur: string; at: string; blocs: Block[]; corps?: true };
-// La discussion lue : le titre et l'état de l'issue, ses messages dans l'ordre — ou pourquoi on n'en lit rien.
 export type Discussion = { titre: string; ouverte: boolean; messages: MessageSays[] } | { sans: string };
 
 // GitHub refuse un commentaire plus long.

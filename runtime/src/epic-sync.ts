@@ -3,6 +3,7 @@
 // real merge commit. A conflict pushes nothing and opens one child at `prio:0` naming the files; that open child is the
 // memory against a second one, and the last look (its time and the base's commit) is a file, so a restart keeps both.
 // An epic whose final pull request is at the pass or waits for the chef is not changed, unless it conflicts.
+// A `parked` epic is not looked at, and its look is not written, so it is brought up to date once unparked (#5075).
 // A ticket's branch is never touched: it takes the epic's branch in at its own next step (`prepare`), no try counted.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -62,7 +63,7 @@ export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ is
     const tip = (await git(clone, ["rev-parse", `origin/${base}`])).trim();
     let baseGreen: Promise<boolean> | undefined;
     const green = () => (baseGreen ??= resultOf(gh, repo, base, tip).then((result) => result.state === "green"));
-    const due = epics.filter((one) => deps.now() - (looks[one.number]?.at ?? Number.NEGATIVE_INFINITY) >= SYNC_EVERY_MS
+    const due = epics.filter((one) => !one.labels.includes("parked") && deps.now() - (looks[one.number]?.at ?? Number.NEGATIVE_INFINITY) >= SYNC_EVERY_MS
       && !childOpen(one.number, syncTitle(one.number, base), repairTitle(one.number)) && looks[one.number]?.base !== tip);
     if (due.length > 0 && (await green())) for (const epic of due) {
       await bringIn(epic, quietOf(epic)); // at the pass or waiting for the chef: the branch changes only to say it conflicts

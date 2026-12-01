@@ -26,7 +26,7 @@ const log = (project: string) => (line: string) => console.log(`${new Date().toI
 // The project's kitchen, or why it launches no agent.
 function kitchenOf(project: KitchenProject) {
   const state = join(root, "kitchen", project.name);
-  const git = footing.guarded(gitCli(process.env));
+  const git = footing.guarded(gitCli(process.env, project.clone));
   // Read at each launch: the gate may open the project's port after the kitchen started.
   const portOf = () => (portsFile && existsSync(portsFile) ? (lirePortes(portsFile).projets[project.name] ?? null) : null);
   let risk: string[] = [];
