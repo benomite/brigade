@@ -31,7 +31,7 @@ const withoutCodeComments = (code: string) =>
 const withoutAnyComments = (file: string, text: string) => (file.endsWith(".css") ? withoutComments(text) : withoutCodeComments(text));
 
 // Les fichiers de la vue qui se lisent — tout sauf les polices, qui sont des binaires, et leurs licences.
-const files = (readdirSync(VUE, { recursive: true }) as string[]).filter((file) => /\.(css|js|html|ts)$/.test(file)).sort();
+const files = (readdirSync(VUE, { recursive: true }) as string[]).map((file) => file.replaceAll("\\", "/")).filter((file) => /\.(css|js|html|ts)$/.test(file)).sort();
 
 // Une feuille de style, règle par règle : ses sélecteurs, ses déclarations. Les feuilles de la
 // vue n'ont ni règle imbriquée ni `@media` : une accolade ouvre une règle, la suivante la ferme.
@@ -206,7 +206,7 @@ describe("les valeurs ne s'écrivent qu'à un endroit", () => {
   test("hors de la vue, seul colors.ts écrit une couleur de projet ou d'état", () => {
     const written = [...PALETTE.map(({ valeur: value }) => value), ...STATES.map(({ valeur: value }) => value)];
     const src = join(ROOT, "app/src");
-    const others = (readdirSync(src, { recursive: true }) as string[]).filter((file) => /\.(ts|js|css|html)$/.test(file) && !file.startsWith("vue/") && file !== "colors.ts");
+    const others = (readdirSync(src, { recursive: true }) as string[]).map((file) => file.replaceAll("\\", "/")).filter((file) => /\.(ts|js|css|html)$/.test(file) && !file.startsWith("vue/") && file !== "colors.ts");
     assert.ok(others.length > 20, `${others.length} fichiers`);
     for (const file of others) {
       const code = withoutAnyComments(file, readFileSync(join(src, file), "utf8")).toLowerCase();

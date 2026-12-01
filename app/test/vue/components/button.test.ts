@@ -123,7 +123,7 @@ describe("sa feuille", () => {
     const others = /^(button(:focus-visible)?|#projets button.*|#(onglets-du-projet|terminaux) button.*|#couleurs button\.teinte.*|#rail \.feu li button|\.bon p\.ligne-carte button\.lien-de-ligne)$/;
     const drawing = /^(padding(-\w+)?|font(-size|-weight)?|line-height|color|background(-color)?|border(-[\w-]+)?|min-height|height|opacity|box-shadow)$/;
     // Toutes les feuilles de la vue, sous-dossiers compris, sauf celle du bouton et les jetons.
-    const sheets = (readdirSync(VUE, { recursive: true }) as string[]).filter((file) => file.endsWith(".css") && !file.endsWith("button.css") && file !== "tokens.css");
+    const sheets = (readdirSync(VUE, { recursive: true }) as string[]).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".css") && !file.endsWith("button.css") && file !== "tokens.css");
     assert.ok(["vue.css"].every((file) => sheets.includes(file)), sheets.join(", "));
     for (const file of sheets) {
       for (const [, head = "", body = ""] of read(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -136,7 +136,7 @@ describe("sa feuille", () => {
   });
 
   test("aucune autre feuille de la vue ne dessine un bouton de la famille, ni le recommandé", () => {
-    const sheets = (readdirSync(VUE, { recursive: true }) as string[]).filter((file) => file.endsWith(".css") && !file.endsWith("button.css") && file !== "tokens.css");
+    const sheets = (readdirSync(VUE, { recursive: true }) as string[]).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".css") && !file.endsWith("button.css") && file !== "tokens.css");
     assert.ok(sheets.includes("vue.css"), sheets.join(", "));
     for (const file of sheets) assert.doesNotMatch(read(file), /\.recommande\b|\[data-bouton|\[data-oui\]|\[data-arret\]/, file);
   });

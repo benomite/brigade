@@ -416,7 +416,7 @@ describe("who spent the chef's token this hour, over GitHub's own hour (#4620, #
 
   test("no path of the app opens an issue about its own measures", () => {
     const root = new URL("../src/", import.meta.url);
-    const sources = (readdirSync(root, { recursive: true }) as string[]).filter((path) => /\.(ts|js|cjs|mjs)$/.test(path));
+    const sources = (readdirSync(root, { recursive: true }) as string[]).map((path) => path.replaceAll("\\", "/")).filter((path) => /\.(ts|js|cjs|mjs)$/.test(path));
     assert.ok(sources.length > 100, `${sources.length} sources read`);
     const opening = sources.filter((path) => {
       const text = readFileSync(new URL(path, root), "utf8");
