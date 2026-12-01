@@ -4,17 +4,19 @@
 // (#4998). The agent gets a view instead: an empty folder where only its own entry is
 // the real one. What it creates there (a comparison worktree) never reaches the real
 // entries, and the kitchen removes it, and the folder it made, when the agent ends.
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { sous } from "../cloison.ts";
+import { plain } from "../worktree-git.ts";
 
 // The agent's git view of a worktree: what `cloison.ts` mounts in place of the clone's `.git`.
 export const viewOf = (state: string, cwd: string) => join(state, "vues-git", encodeURIComponent(resolve(cwd)));
 
+// Only a plain file is read (#5100): an agent may leave a link or a pipe in its worktree or its entry.
 const text = (file: string): string | null => {
   try {
-    return readFileSync(file, "utf8").trim();
+    return plain(file);
   } catch {
     return null;
   }

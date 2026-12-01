@@ -3,13 +3,53 @@
 // watcher is started, and git never works inside a submodule. It is made for one clone, so no caller can leave the rules out.
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { execFile } from "./sans-invite.ts";
+import { execFile, spawn, type ChildProcess } from "./sans-invite.ts";
 
 export type Git = (cwd: string, args: string[], input?: string) => Promise<string>;
 
 // The only commands the kitchen runs in a ticket's worktree, each written first (#5090): any other is refused before git
 // starts. What reads a delivery's commits runs in the clone.
 export const WORKTREE_COMMANDS: ReadonlySet<string> = new Set(["status", "add", "commit", "diff", "merge", "reset", "rev-list", "rev-parse", "push"]);
+
+// How long a git command of the kitchen may run (#5100): one that never ends would stop every project of the station. Two
+// minutes, as the old runtime gave; a command that waits on the remote gets five times as long. `BRIGADE_GIT_LIMIT_SECONDS`
+// (a test's) sets the first.
+export type GitLimits = { local: number; network: number };
+export const gitLimits = (env: NodeJS.ProcessEnv = process.env): GitLimits => {
+  const local = Number(env.BRIGADE_GIT_LIMIT_SECONDS || 120) * 1000;
+  return { local, network: 5 * local };
+};
+const NETWORK = new Set(["fetch", "push", "pull", "ls-remote", "clone"]);
+export const limitOf = (args: readonly string[], limits: GitLimits): number => (NETWORK.has(args.find((arg) => !arg.startsWith("-")) ?? "") ? limits.network : limits.local);
+
+// A command stopped at its limit says nothing of the ticket: it counts no try, parks nothing, and its work is read again later.
+export class GitTimeout extends Error {}
+export const timedOut = (error: unknown): boolean => error instanceof GitTimeout;
+// A failure taken for an answer (`false`, "", "0"), unless the command was stopped at its limit: that one is thrown again.
+export const unlessTimedOut = <T>(answer: (error: Error) => T) => (error: Error): T => {
+  if (error instanceof GitTimeout) throw error;
+  return answer(error);
+};
+
+// The command and every process it started: its process group, or on Windows its tree.
+function stop(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  if (process.platform === "win32") execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], () => {});
+  else try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ }
+}
+
+// The locks a stopped command took since `since` (`index.lock`, a ref's): left there, they would fail every later command.
+// Looked for in its git folder and the references, never in the objects.
+function removeLocks(folders: string[], since: number): void {
+  const sweep = (folder: string, deep: boolean): void => {
+    for (const name of readdirSync(folder)) {
+      const path = join(folder, name), found = lstatSync(path, { throwIfNoEntry: false });
+      if (found?.isFile() && name.endsWith(".lock") && found.mtimeMs >= since) rmSync(path, { force: true });
+      else if (found?.isDirectory() && (deep || name === "refs")) sweep(path, true);
+    }
+  };
+  for (const folder of new Set(folders)) try { sweep(folder, false); } catch { /* gone */ }
+}
 
 const CONFIG = [["core.fsmonitor", "false"], ["core.hooksPath", "/dev/null"], ["submodule.recurse", "false"], ["fetch.recurseSubmodules", "false"], ["push.recurseSubmodules", "no"], ["merge.autoStash", "false"]] as const;
 
@@ -27,12 +67,35 @@ export function plain(path: string): string {
   return readFileSync(path, "utf8").trim();
 }
 
+// Another git, the cook's or another project's, takes and lets go of its locks (`HEAD.lock`) while the entries are looked at:
+// a name gone between the listing and the look is no link nor pipe.
+const look = (path: string) => lstatSync(path, { throwIfNoEntry: false });
+function names(folder: string): string[] {
+  try { return readdirSync(folder); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
+}
+
 // Git would write through a link, and wait for a pipe. A submodule's repository (`modules`) is not looked into: no command opens it.
 function holdsLink(folder: string): boolean {
-  return readdirSync(folder).some((name) => {
-    const path = join(folder, name), found = lstatSync(path);
-    return found.isSymbolicLink() || found.isFIFO() || (found.isDirectory() && name !== "modules" && holdsLink(path));
+  return names(folder).some((name) => {
+    const path = join(folder, name), found = look(path);
+    return found !== undefined && (found.isSymbolicLink() || found.isFIFO() || (found.isDirectory() && name !== "modules" && holdsLink(path)));
   });
+}
+
+// Plain files and folders only, looked at without opening a file.
+const onlyPlain = (path: string): boolean => {
+  const found = look(path);
+  return found === undefined || found.isFile() || (found.isDirectory() && names(path).every((name) => onlyPlain(join(path, name))));
+};
+
+// Before git can read the worktrees' entries (#5100): an entry that holds anything else (a link, a pipe) is removed, links
+// not followed. Its worktree is then one git cannot read, and is repaired with its files kept (worktree-repair.ts).
+function removeUnplainEntries(common: string): void {
+  const entries = join(common, "worktrees");
+  const found = lstatSync(entries, { throwIfNoEntry: false });
+  if (found !== undefined && !found.isDirectory()) rmSync(entries, { force: true });
+  if (found === undefined || !found.isDirectory()) return;
+  for (const name of names(entries)) if (!onlyPlain(join(entries, name))) rmSync(join(entries, name), { recursive: true, force: true });
 }
 
 // The entry of `worktree` in the clone, with no link nor pipe in it, both ways: its `.git` file names the entry, and the entry names this worktree and the clone.
@@ -61,12 +124,41 @@ export async function checkServed(git: Git, clone: string): Promise<void> {
   if (format.toLowerCase() !== "files") throw new Error(`the clone ${clone} keeps its references in ${format}: it is not served, only the "files" format is`);
 }
 
-export function gitCli(given: NodeJS.ProcessEnv, clone: string): Git {
+export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimits(given)): Git {
   const env = strict(given);
-  // `bytes`: what git reads and prints is kept byte for byte (one character each), as a path may not be UTF-8.
+  // `bytes`: what git reads and prints is kept byte for byte (one character each), as a path may not be UTF-8. At its limit,
+  // the command is stopped with what it started, and the error names it.
   const run = (cwd: string, args: string[], place: NodeJS.ProcessEnv, input = "", bytes = false) =>
     new Promise<string>((done, reject) => {
-      execFile("git", ["-C", cwd, ...args], { env: { ...env, ...place }, maxBuffer: 64 * 1024 * 1024, encoding: bytes ? "latin1" : "utf8" }, (error, stdout, stderr) => (error ? reject(new Error(`git ${args[0]}: ${stderr.trim() || error.message}`)) : done(stdout))).stdin?.on("error", () => {}).end(input, bytes ? "latin1" : "utf8");
+      const encoding = bytes ? "latin1" : "utf8", limit = limitOf(args, limits), started = Date.now();
+      // Its own process group, so that what it started is stopped with it.
+      const child = spawn("git", ["-C", cwd, ...args], { env: { ...env, ...place }, detached: process.platform !== "win32", stdio: "pipe" });
+      const out: Buffer[] = [], err: Buffer[] = [];
+      let size = 0;
+      const end = (error: Error | null) => {
+        clearTimeout(timer);
+        if (error !== null) reject(error);
+        else done(Buffer.concat(out).toString(encoding));
+      };
+      const timer = setTimeout(() => {
+        stop(child);
+        // Once it is gone (or after five seconds), once, the locks it left are removed.
+        let gone = false;
+        const stopped = () => {
+          if (gone) return;
+          gone = true;
+          removeLocks([place.GIT_DIR, read?.common].filter((one) => one !== undefined), started - 2000);
+          end(new GitTimeout(`git ${args.join(" ")} (in ${cwd}): stopped after ${limit / 1000} s, its time limit`));
+        };
+        if (child.exitCode !== null || child.signalCode !== null) return stopped();
+        child.once("exit", stopped);
+        setTimeout(stopped, 5000).unref();
+      }, limit);
+      child.stdout.on("data", (chunk: Buffer) => ((size += chunk.length) > 64 * 1024 * 1024 ? (stop(child), end(new Error(`git ${args[0]}: its output is over 64 MB`))) : out.push(chunk)));
+      child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
+      child.on("error", (error) => end(new Error(`git ${args[0]}: ${error.message}`)));
+      child.on("close", (code, signal) => end(code === 0 ? null : new Error(`git ${args[0]}: ${Buffer.concat(err).toString().trim() || `exited with ${code ?? signal}`}`)));
+      child.stdin.on("error", () => {}).end(input, encoding);
     });
   // Read once, in the clone, whose configuration no agent writes: its common folder, whether it fetches the objects it lacks
   // (a partial clone), and whether a worktree may have a configuration of its own. A failed read is never taken for "not set".
@@ -92,9 +184,12 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string): Git {
   return async (cwd, args, input) => {
     const place: NodeJS.ProcessEnv = {};
     let entry: string | null = null;
-    if (resolve(cwd) !== resolve(clone)) {
+    // A folder git does not read as a repository has no entries: the command says what it lacks.
+    if (resolve(cwd) === resolve(clone)) await facts().then(({ common }) => removeUnplainEntries(common), unlessTimedOut(() => {}));
+    else {
       if (!WORKTREE_COMMANDS.has(args[0] ?? "")) throw new Error(`git ${args[0]}: the kitchen does not run this command in a worktree, only ${[...WORKTREE_COMMANDS].join(", ")}`);
       const { common, ownConfig } = await facts();
+      removeUnplainEntries(common);
       entry = entryOf(common, cwd);
       if (entry === null) throw new Error(`git ${args[0]}: ${cwd} does not belong to the clone ${clone}: git does not run there`);
       // Removed, not refused: git may give one to every new worktree, and the repair would never end.

@@ -6,11 +6,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
-import { openKitchen, gitCli } from "../../src/kitchen/kitchen.ts";
+import { openKitchen, gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { gestures } from "../../src/kitchen/github.ts";
 import { AGENT, fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
 import { answerBody, readRequest, type ReviewRequest } from "../../src/design/review-file.ts";
+import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
@@ -34,6 +35,37 @@ test("a cook whose worktree no longer names the clone: nothing it names is start
   assert.equal(fake.issues.get(issue)?.closed, true, lines.join("\n"));
   sh(clone, "fetch", "-q", "origin");
   assert.ok(sh(clone, "ls-tree", "--name-only", "origin/cook/1-github").includes("feature.txt"));
+});
+
+test("a cook's end whose git is stopped at its time limit counts no try, parks nothing, and is read again once git answers: its work is delivered (#5100, 3)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...ENV_GIT };
+  // The cook leaves its work uncommitted; its end commits it, then counts the commits ahead of the base, which is stopped.
+  writeFileSync(agent, AGENT.replace(` git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work";`, ""), { mode: 0o755 });
+  const real = gitCli(env, clone);
+  let stalled = true;
+  const git: Git = (cwd, args, input) => (stalled && cwd !== clone && args[0] === "rev-list" ? Promise.reject(new GitTimeout(`git ${args.join(" ")} (in ${cwd}): stopped after 120 s, its time limit`)) : real(cwd, args, input));
+  const lines: string[] = [];
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git,
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
+    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
+  });
+  await until(() => lines.filter((line) => line.includes("its outcome could not be applied")).length >= 2, kitchen.turn);
+  assert.match(lines.find((line) => line.includes("its outcome could not be applied")) ?? "", /^cook-1 ended, its outcome could not be applied — git rev-list --count origin\/main\.\.HEAD .*stopped after 120 s, its time limit$/);
+  const ticket = fake.issues.get(issue) as FakeIssue;
+  assert.deepEqual(ticket.labels.filter((label) => label.startsWith("try:") || label.startsWith("parked")), [], lines.join("\n"));
+  assert.deepEqual(ticket.comments.filter((body) => /sent back|parked/i.test(body)), []);
+  assert.equal(existsSync(join(root, "wt", "1-github.broken")), false);
+  assert.deepEqual(readdirSync(join(root, "state", "runs")), ["cook-1"]);
+  stalled = false;
+  await until(() => fake.prs.length > 0, kitchen.turn);
+  assert.ok(lines.includes("#1 delivered"), lines.join("\n"));
+  sh(clone, "fetch", "-q", "origin");
+  assert.equal(sh(clone, "show", "origin/cook/1-github:feature.txt").trim(), "work");
+  assert.equal(ticket.labels.some((label) => label.startsWith("try:")), false);
 });
 
 test("work a cook left and that cannot be committed is sent back, never left out of a delivery (#5078)", async () => {

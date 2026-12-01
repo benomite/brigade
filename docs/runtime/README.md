@@ -141,6 +141,21 @@ the kitchen goes through this file. In a worktree it runs only the commands it n
 before git starts. The design review reads only a delivery's head in its worktree, then checks its captures and sketches
 in the clone (#5090).
 
+Every git command of the kitchen has a time limit (#5100): 2 minutes, and 10 for one that waits on the remote (`fetch`,
+`push`, `pull`, `ls-remote`, `clone`). `BRIGADE_GIT_LIMIT_SECONDS` sets the first, for tests; the second stays five times
+as long. At the limit, the command is stopped with every process it started (its process group, or its tree on Windows),
+the locks it took are removed, and the error names the command: that project's turn fails, and the station's other
+projects go on. A command stopped this way decides nothing: no try is counted, no publish attempt, no repair and no park;
+a finished agent whose outcome it stopped is read again at the next turn. A read of what the base declares
+(`.brigade/kitchen.json`, the network hosts) stopped this way fails the turn before anything is decided: the risk zones,
+the release and the hosts are never taken as absent, so no PR merges without the chef.
+
+Before any git command, in the clone or in a worktree, every entry of `.git/worktrees` is checked without opening a file.
+An entry holding anything other than plain files and folders (a link, a pipe), or that is itself a link, is removed
+without following links; its worktree is then repaired as above, so its files are kept. A file or an entry that another
+git takes away while they are checked (a lock let go of, a worktree removed) is no link: nothing is removed for it. What an agent sees of the entries
+(`runtime/src/bac-a-sable/worktree-view.ts`) is read only from plain files.
+
 Work that a cook left uncommitted and that cannot be committed goes back to a cook, with a try counted; it stays in the
 worktree and is never left out of a delivery. A clone that keeps its references in `reftable` is not served: its turn stops
 before anything else, and the log says why.
@@ -381,6 +396,7 @@ the previous package comes back. `gel=oui` in `/var/lib/brigade/reglages` freeze
 |---|---|---|
 | `BRIGADE_STATION_DIR` | required | The station's folder: `kitchen/projects`, each project's state, `en-service` |
 | `BRIGADE_KITCHEN_TURN_SECONDS` | `60` | Time between two turns |
+| `BRIGADE_GIT_LIMIT_SECONDS` | `120` | Time limit of a git command of the kitchen; one that waits on the remote gets five times as long (#5100) |
 | `BRIGADE_CLAUDE_BIN` | `claude` | The `claude` the agents run (the tests give a fake one) |
 | `BRIGADE_GH_BIN` | `gh` | The `gh` the kitchen runs |
 | `BRIGADE_STATION_PORTES` | none | The gates' ports file: the kitchen and each project go out through their gate |

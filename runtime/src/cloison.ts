@@ -12,6 +12,7 @@ import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } fro
 import { FICHIER_DU_JETON } from "./jeton-claude.ts";
 import { InvalidConfig } from "./invalid-config.ts";
 import { viewOf, worktreesMounts } from "./bac-a-sable/worktree-view.ts";
+import { gitLimits } from "./worktree-git.ts";
 
 export type Lancement = { commande: string; args: string[] };
 
@@ -227,7 +228,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
     if (!sansRangement.has(git) && existsSync(join(git, "config"))) {
       try {
         for (const [cle, valeur] of [["gc.auto", "0"], ["maintenance.auto", "false"]] as const) {
-          execFileSync("git", ["config", "--file", join(git, "config"), cle, valeur], { stdio: "ignore" });
+          execFileSync("git", ["config", "--file", join(git, "config"), cle, valeur], { stdio: "ignore", timeout: gitLimits().local });
         }
         sansRangement.add(git);
       } catch {

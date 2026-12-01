@@ -35,7 +35,7 @@ function kitchenOf(project: KitchenProject) {
   const launcher = launcherOf({ project: project.name, env: process.env, claude: claudeBin, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf });
   if ("refused" in launcher) return launcher;
   return {
-    // What the base branch declares, read before each turn.
+    // What the base branch declares, read before each turn. A read stopped at its limit fails the turn: risk and release stay.
     readBase: async () => {
       await watched.read();
       hosts = await projectHosts(git, project.clone, project.base);
