@@ -37,7 +37,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 
 The design review's spec is [`2026-11-29-app-design-and-review-design.md`](../superpowers/specs/2026-11-29-app-design-and-review-design.md), its plan [`2026-11-29-app-design-and-review.md`](../superpowers/plans/2026-11-29-app-design-and-review.md). The whole circuit (sketches, review, send-back, epic, `auto`) is run by `runtime/test/design/circuit.test.ts` on one fake GitHub shared with the app's `readDesign` and `answerDesign`; the fake (`runtime/test/support/fake-kitchen.ts`) is the kitchen tests' own.
 
-`runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen.test.ts` counts them): a safeguard
+`runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen-epic.test.ts` counts them): a safeguard
 the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac-a-sable/kitchen-sandbox.ts`,
 `porte-journal.ts`), and the kitchen only calls it.
 

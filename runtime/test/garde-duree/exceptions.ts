@@ -161,5 +161,5 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/support/windows.ts", garde: "timeout: 300000" },
   { file: "test/support/windows.ts", garde: "timeout: 60_000" },
   { file: "test/sandbox/installation.test.ts", test: "le cook rejoue `pnpm install --frozen-lockfile` sur un node_modules déjà installé, sans « Operation not permitted »" },
-  { file: "test/kitchen/kitchen.test.ts", test: "approved while the CI runs: it waits, then merges once the CI is green; red, a cook gets the failure (#4907)" },
+  { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved while the CI runs: it waits, then merges once the CI is green; red, a cook gets the failure (#4907)" },
 ];
