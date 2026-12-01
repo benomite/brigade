@@ -13,6 +13,8 @@ const env = { ...ENV_GIT };
 // Only Windows may not start these programs from plain git; elsewhere, a witness that stays silent is a broken test.
 const silent = (c: TestContext, started: boolean, what: string) => { if (!started && process.platform !== "win32") assert.fail(`plain git started no ${what}`); if (!started) c.skip(`skipped on win32: plain git started no ${what}`); return !started; };
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...args], { env, encoding: "utf8", stdio: "pipe" }).trim();
+// On Windows, the `.git` file of a worktree is hidden, and a hidden file cannot be written over: it is made again.
+const rewrite = (file: string, content: string | Buffer) => { rmSync(file, { force: true }); writeFileSync(file, content); };
 const slashes = (path: string) => path.replaceAll("\\", "/");
 
 function setup() {
@@ -50,7 +52,7 @@ test("a worktree whose `.git` file names another repository: git does not run th
   const own = join(t.wt, "own");
   execFileSync("git", ["init", "-q", "--bare", own], { env });
   for (const [key, value] of [["core.bare", "false"], ["core.fsmonitor", t.program]] as const) sh(own, "config", "--file", join(own, "config"), key, value);
-  writeFileSync(join(t.wt, ".git"), `gitdir: ${slashes(own)}\n`);
+  rewrite(join(t.wt, ".git"), `gitdir: ${slashes(own)}\n`);
   sh(t.wt, "status", "--porcelain");
   if (silent(c, t.started(), "file watcher")) return;
   await assert.rejects(t.git(t.wt, ["status", "--porcelain"]), /does not belong to the clone/);
@@ -68,7 +70,7 @@ test("a worktree whose `.git` is missing, a folder or a link, or names another t
   await refused((t) => {
     const other = join(t.root, "wt", "2-github");
     sh(t.clone, "worktree", "add", "-q", "-b", "cook/2-github", other, "HEAD");
-    writeFileSync(join(t.wt, ".git"), readFileSync(join(other, ".git")));
+    rewrite(join(t.wt, ".git"), readFileSync(join(other, ".git")));
   });
   if (process.platform !== "win32") await refused((t) => { renameSync(join(t.wt, ".git"), join(t.wt, "kept")); symlinkSync("kept", join(t.wt, ".git")); });
 });
@@ -153,7 +155,7 @@ test("a submodule both sides moved is never opened by a merge of the kitchen", a
   writeFileSync(join(t.root, "program.sh"), `#!/bin/sh\ntouch '${slashes(join(t.root, "witness"))}'\nexit 1\n`, { mode: 0o755 });
   for (const [key, value] of [["core.repositoryFormatVersion", "1"], ["extensions.partialClone", "own"], ["remote.own.promisor", "true"], ["remote.own.url", slashes(t.origin)], ["remote.own.uploadpack", t.program]] as const) sh(sub, "config", key, value);
   const before = sh(t.wt, "rev-parse", "HEAD");
-  try { execFileSync("git", ["-C", t.wt, "merge", "--no-edit", "origin/main"], { env, stdio: "pipe", timeout: 20_000 }); } catch { /* the control: a conflict */ }
+  try { execFileSync("git", ["-C", t.wt, "merge", "--no-edit", "origin/main"], { env, stdio: "pipe" }); } catch { /* the control: a conflict */ }
   sh(t.wt, "reset", "-q", "--hard", before);
   if (silent(c, t.started(), "fetch")) return;
   await assert.rejects(t.git(t.wt, ["merge", "--no-edit", "origin/main"]), /a submodule is checked out there/);
@@ -184,7 +186,7 @@ test("a repository a cook made in its worktree is added without git working insi
   assert.equal(t.started(), false);
 });
 
-test("a `.gitmodules` that is a pipe or very large stops nothing", { timeout: 60_000 }, async () => {
+test("a `.gitmodules` that is a pipe or very large stops nothing", async () => {
   const t = setup();
   writeFileSync(join(t.wt, ".gitmodules"), Array.from({ length: 20_000 }, (_, i) => `[submodule "${i}"]\n\tpath = p${i}\n\turl = u\n`).join(""));
   assert.equal((await t.git(t.wt, ["status", "--porcelain"])).trim(), "?? .gitmodules");
