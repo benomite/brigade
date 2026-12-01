@@ -213,3 +213,100 @@ test("a clone whose `.git` is elsewhere keeps its worktrees", async () => {
   sh(clone, "worktree", "add", "-q", "-b", "cook/3-github", wt, "HEAD");
   assert.equal((await gitCli(env, clone)(wt, ["rev-parse", "HEAD"])).trim(), sh(clone, "rev-parse", "HEAD"));
 });
+
+// A submodule checked out in the worktree and recorded on its branch, whose own configuration would start the program.
+function withSubmodule(t: ReturnType<typeof setup>) {
+  const sub = join(t.wt, "sub");
+  execFileSync("git", ["init", "-q", sub], { env });
+  writeFileSync(join(sub, "f.txt"), "one\n");
+  sh(sub, "add", "-A"); sh(sub, "commit", "-qm", "sub");
+  writeFileSync(join(t.wt, ".gitmodules"), '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = none\n');
+  sh(t.wt, "-c", "advice.addEmbeddedRepo=false", "add", "-A"); sh(t.wt, "commit", "-qm", "with a submodule");
+  mkdirSync(join(sub, ".git", "info"), { recursive: true });
+  writeFileSync(join(sub, ".git", "info", "attributes"), "* filter=own\n");
+  sh(sub, "config", "filter.own.clean", t.program);
+  let later = Date.now() / 1000 + 10;
+  return { sub, touched: () => { later += 10; writeFileSync(join(sub, "f.txt"), "two\n"); utimesSync(join(sub, "f.txt"), later, later); } };
+}
+
+test("a commit with nothing to commit never looks inside a submodule", async (c) => {
+  const t = setup(), { touched } = withSubmodule(t);
+  touched();
+  assert.throws(() => sh(t.wt, "commit", "--quiet", "--no-verify", "-m", "nothing"));
+  if (silent(c, t.started(), "filter")) return;
+  touched();
+  await assert.rejects(t.git(t.wt, ["commit", "--quiet", "--no-verify", "-m", "nothing"]), /nothing to commit/);
+  assert.equal(t.started(), false);
+});
+
+test("a stash a merge left to be applied later is kept aside, not applied, by a commit, a merge or its abort", async (c) => {
+  const t = setup(), { touched } = withSubmodule(t);
+  const leave = () => {
+    writeFileSync(join(t.wt, "a.txt"), `stashed ${Math.random()}\n`);
+    const stash = sh(t.wt, "stash", "create");
+    sh(t.wt, "checkout", "-q", "--", "a.txt");
+    writeFileSync(join(t.clone, ".git", "worktrees", "1-github", "MERGE_AUTOSTASH"), `${stash}\n`);
+    writeFileSync(join(t.wt, "b.txt"), `${Math.random()}\n`);
+    sh(t.wt, "add", "b.txt");
+    touched();
+    t.started();
+    return stash;
+  };
+  leave();
+  sh(t.wt, "commit", "--quiet", "--no-verify", "-m", "control");
+  if (silent(c, t.started(), "filter")) return;
+  sh(t.wt, "reset", "-q", "--hard");
+  for (const args of [["commit", "--quiet", "--no-verify", "-m", "work"], ["merge", "--abort"], ["merge", "--no-edit", "origin/main"]]) {
+    const stash = leave();
+    await t.git(t.wt, args).catch(() => "");
+    assert.equal(t.started(), false, args.join(" "));
+    assert.ok(sh(t.clone, "for-each-ref", "--format=%(objectname)", "refs/brigade/autostash/").split("\n").includes(stash), args.join(" "));
+    assert.equal(existsSync(join(t.clone, ".git", "worktrees", "1-github", "MERGE_AUTOSTASH")), false);
+    sh(t.wt, "reset", "-q", "--hard");
+  }
+});
+
+test("a submodule's repository kept in the worktree's entry stops a merge, even when the submodule is not checked out", async () => {
+  const t = setup();
+  mkdirSync(join(t.clone, ".git", "worktrees", "1-github", "modules"));
+  await assert.rejects(t.git(t.wt, ["merge", "--no-edit", "origin/main"]), /its cook merges/);
+});
+
+test("a submodule's path that is not UTF-8 is left out of `add` like any other", async () => {
+  const t = setup();
+  execFileSync("git", ["-C", t.wt, "update-index", "--index-info"], { env, input: Buffer.concat([Buffer.from(`160000 ${"1".repeat(40)}\ts`), Buffer.from([0xff]), Buffer.from("b\n")]) });
+  writeFileSync(join(t.wt, "b.txt"), "b\n");
+  await t.git(t.wt, ["add", "-A"]);
+  assert.deepEqual(sh(t.wt, "ls-files").split("\n").sort(), ['"s\\377b"', "a.txt", "b.txt"]);
+});
+
+test("a configuration of the worktree alone is removed before git reads it", async (c) => {
+  const t = setup();
+  sh(t.clone, "config", "extensions.worktreeConfig", "true");
+  const own = join(t.clone, ".git", "worktrees", "1-github", "config.worktree");
+  writeFileSync(join(t.wt, ".gitattributes"), "* filter=own\n");
+  sh(t.wt, "config", "--file", own, "filter.own.clean", t.program);
+  writeFileSync(join(t.wt, "b.txt"), "b\n");
+  sh(t.wt, "add", "-A");
+  if (silent(c, t.started(), "filter")) return;
+  sh(t.wt, "reset", "-q");
+  t.started();
+  await t.git(t.wt, ["add", "-A"]);
+  assert.equal(t.started(), false);
+  assert.equal(existsSync(own), false);
+});
+
+test("a partial clone still merges: git fetches the objects it lacks", async () => {
+  const t = setup();
+  sh(t.origin, "config", "uploadpack.allowFilter", "true"); sh(t.origin, "config", "uploadpack.allowAnySHA1InWant", "true");
+  const clone = join(t.root, "partial"), wt = join(t.root, "wt", "4-github");
+  sh(t.root, "clone", "-q", "--filter=blob:none", `file://${process.platform === "win32" ? "/" : ""}${slashes(t.origin)}`, clone);
+  sh(clone, "worktree", "add", "-q", "-b", "cook/4-github", wt, "HEAD");
+  sh(wt, "commit", "-q", "--allow-empty", "-m", "ours");
+  writeFileSync(join(t.clone, "c.txt"), "c\n");
+  sh(t.clone, "add", "-A"); sh(t.clone, "commit", "-qm", "c"); sh(t.clone, "push", "-q", "origin", "HEAD:main");
+  const git = gitCli(env, clone);
+  await git(clone, ["fetch", "--quiet", "origin"]);
+  await git(wt, ["merge", "--no-edit", "origin/main"]);
+  assert.ok(existsSync(join(wt, "c.txt")));
+});
