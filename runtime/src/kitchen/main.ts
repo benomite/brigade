@@ -13,6 +13,7 @@ import { launcherOf } from "../bac-a-sable/kitchen-launch.ts";
 import { gitCli, openKitchen } from "./kitchen.ts";
 import { watchSettings } from "../design/settings-of-base.ts";
 import { footingGuard } from "../restart-check.ts";
+import { stationId } from "../lock/station-id.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "./projects.ts";
 import { worktreesAtWork } from "./runs.ts";
 
@@ -63,6 +64,8 @@ if (import.meta.main) {
   // On a station whose service may only reach localhost, the kitchen's own `gh` and `git` go through its gate too.
   const stationPort = portsFile && existsSync(portsFile) ? lirePortes(portsFile).station : null;
   if (stationPort !== null) passerParLaPorte(stationPort);
+  // The station's own ID, read once (#5148): a problem is logged, and every project is still served.
+  try { stationId(root); } catch (error) { console.error(`kitchen: the station's ID is unusable — ${(error as Error).message}; every project is still served`); }
   type Served = Exclude<ReturnType<typeof kitchenOf>, { refused: string }>;
   const kitchens = new Map<string, Served>();
   // A refused project is tried again each turn; its reason is logged when it changes.
