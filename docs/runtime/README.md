@@ -103,9 +103,11 @@ undo newer work. They stay beside the worktree (`<worktree>.broken-<time>`), and
 
 The rules live in `runtime/src/worktree-repair.ts`. Files are put back by `runtime/src/copy-inside.ts`, which writes only
 inside the new worktree: a link is copied as it is, never followed, and permissions are kept (#5078).
+A repair removes only folders beside the ticket's own; anywhere else, only the git entry is removed.
 
 The kitchen's git runs outside the agents' sandbox, so it follows strict rules, all in `runtime/src/worktree-git.ts` (#5078).
-In a ticket's worktree, the clone's repository is imposed, after a check that the worktree is one of the clone's; otherwise
+In a ticket's worktree, the clone's repository is imposed, after a check that the worktree is one of the clone's and that
+its git entry holds only plain files and folders; otherwise
 git does not run there, and the worktree is repaired as above. No hook script and no file watcher is started, and git
 never works inside a submodule: a submodule change that a cook did not commit is not committed for it, and where a submodule
 is checked out, or where the two branches have several common starting points, the kitchen does not merge; the cook does,

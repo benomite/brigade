@@ -1,7 +1,7 @@
 // The git of the kitchen, which runs outside the agents' sandbox (#5078). In a ticket's worktree it never looks for its
 // repository: the clone's is imposed, once the worktree is checked to be one of the clone's. No hook script and no file
 // watcher is started, and git never works inside a submodule. It is made for one clone, so no caller can leave the rules out.
-import { existsSync, lstatSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { execFile } from "./sans-invite.ts";
 
@@ -17,19 +17,28 @@ function strict(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 // The content of a plain file: never a link's, nor a pipe's.
-function plain(path: string): string {
+export function plain(path: string): string {
   const file = lstatSync(path);
   if (!file.isFile() || file.size > 4096) throw new Error("not a plain file");
   return readFileSync(path, "utf8").trim();
 }
 
-// The entry of `worktree` in the clone, both ways: its `.git` file names the entry, and the entry names this worktree and the clone.
+// Git would write through a link, and wait for a pipe. A submodule's repository (`modules`) is not looked into: no command opens it.
+function holdsLink(folder: string): boolean {
+  return readdirSync(folder).some((name) => {
+    const path = join(folder, name), found = lstatSync(path);
+    return found.isSymbolicLink() || found.isFIFO() || (found.isDirectory() && name !== "modules" && holdsLink(path));
+  });
+}
+
+// The entry of `worktree` in the clone, with no link nor pipe in it, both ways: its `.git` file names the entry, and the entry names this worktree and the clone.
 function entryOf(common: string, worktree: string): string | null {
   try {
     const entry = realpathSync.native(resolve(worktree, /^gitdir: (.+)$/.exec(plain(join(worktree, ".git")))?.[1] ?? ""));
     if (entry !== join(common, "worktrees", basename(entry))) return null;
     if (realpathSync.native(resolve(entry, plain(join(entry, "commondir")))) !== common) return null;
-    return realpathSync.native(resolve(entry, plain(join(entry, "gitdir")))) === join(realpathSync.native(worktree), ".git") ? entry : null;
+    if (realpathSync.native(resolve(entry, plain(join(entry, "gitdir")))) !== join(realpathSync.native(worktree), ".git")) return null;
+    return holdsLink(entry) ? null : entry;
   } catch {
     return null;
   }

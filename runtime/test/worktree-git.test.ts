@@ -353,3 +353,19 @@ test("a merge between branches with several common starting points is left to th
   await assert.rejects(t.git(t.wt, ["merge", "--no-edit", "origin/main"]), /its cook merges/);
   assert.equal(sh(t.wt, "rev-parse", "HEAD"), ours);
 });
+
+test("a link or a pipe in the worktree's entry: git does not run there, and writes nothing through it", { skip: process.platform === "win32" && "skipped on win32: an ordinary account makes no link and no pipe" }, async () => {
+  for (const name of ["COMMIT_EDITMSG", "MERGE_MSG", "index", join("logs", "HEAD"), join("rebase-merge", "onto")]) {
+    const t = setup();
+    const outside = join(t.root, "outside"), link = join(t.clone, ".git", "worktrees", "1-github", name);
+    writeFileSync(outside, "kept");
+    mkdirSync(join(link, ".."), { recursive: true });
+    rmSync(link, { force: true });
+    symlinkSync(outside, link);
+    for (const args of [["status", "--porcelain"], ["commit", "--quiet", "--allow-empty", "--no-verify", "-m", "x"], ["reset", "--hard", "--quiet", "HEAD"]]) await assert.rejects(t.git(t.wt, args), /does not belong to the clone/, name);
+    assert.equal(readFileSync(outside, "utf8"), "kept", name);
+  }
+  const t = setup();
+  execFileSync("mkfifo", [join(t.clone, ".git", "worktrees", "1-github", "MERGE_HEAD")]);
+  await assert.rejects(t.git(t.wt, ["commit", "--quiet", "--no-verify", "-m", "x"]), /does not belong to the clone/);
+});

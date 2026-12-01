@@ -234,3 +234,35 @@ test("a submodule replaced by a file in the broken folder does not stop the repa
   assert.equal(await t.ensure(), "ok");
   assert.equal(existsSync(join(t.state, "repairs", "5001.json")), false);
 });
+
+test("a repair never deletes a folder outside the worktrees' folder, even one that claims to be a worktree (#5078)", async () => {
+  for (const name of ["wt", "other"]) {
+    const t = setup();
+    const outside = join(t.root, "far", "outside"), entry = join(t.clone, ".git", "worktrees", name);
+    if (name === "other") {
+      sh(t.wt, "checkout", "-q", "--detach");
+      sh(t.clone, "worktree", "add", "-q", join(t.root, "other"), "cook/5001");
+      rmSync(join(t.root, "other"), { recursive: true });
+      t.breakIt = () => rmSync(join(t.clone, ".git", "worktrees", "wt"), { recursive: true });
+    } else t.breakIt = () => {};
+    mkdirSync(outside, { recursive: true });
+    writeFileSync(join(outside, "kept.txt"), "kept");
+    writeFileSync(join(outside, ".git"), `gitdir: ${entry}\n`);
+    writeFileSync(join(entry, "gitdir"), `${join(outside, ".git")}\n`);
+    t.breakIt();
+    assert.equal(await t.ensure(), "ok", name);
+    assert.equal(readFileSync(join(outside, "kept.txt"), "utf8"), "kept", name);
+    assert.equal(sh(t.wt, "branch", "--show-current"), "cook/5001", name);
+  }
+});
+
+test("a worktree whose entry holds a link is repaired, and its files are kept (#5078)", links, async () => {
+  const t = setup();
+  const outside = join(t.root, "outside");
+  writeFileSync(outside, "kept");
+  writeFileSync(join(t.wt, "wip.txt"), "wip");
+  symlinkSync(outside, join(t.clone, ".git", "worktrees", "wt", "COMMIT_EDITMSG"));
+  assert.equal(await t.ensure(), "ok");
+  assert.equal(readFileSync(outside, "utf8"), "kept");
+  assert.equal(sh(t.wt, "show", "HEAD:wip.txt"), "wip");
+});
