@@ -7,6 +7,8 @@ import { test } from "node:test";
 import { capturesGate, capturesOfBody, checkCaptures, checkChosen, checkSketches, sketchesDelivery } from "../../src/design/captures.ts";
 import { reviewHash, type KitchenSettings } from "../../src/design/review-file.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { GitTimeout } from "../../src/worktree-git.ts";
+import type { Issue } from "../../src/kitchen/decide.ts";
 
 const FOLDER = "docs/captures/7";
 const PNG = Buffer.concat([Buffer.from([0x89]), Buffer.from("PNG\r\n\x1a\n"), Buffer.from("fake image data")]);
@@ -323,4 +325,107 @@ test("the captures gate and a delivery of sketches run git in the worktree only 
   assert.deepEqual(delivered, ["worktree: Which layout?"]);
   assert.deepEqual(d.calls.filter((call) => !call.startsWith("clone: ")), ["worktree: rev-parse HEAD"]);
   assert.ok(d.calls.length > 3, d.calls.join("\n"));
+});
+
+// #5107: captures made old after they were taken, a conflict resolved outside `screens`, and a git stopped at its limit.
+test("a merge that resolves a conflict outside `screens` keeps the captures current; one in `screens` makes them old (#5107, 2)", async () => {
+  const r = repo();
+  const source = r.commit("screen and code", { "app/vue/card.txt": "one\ntwo\nbranch\n", "src/code.txt": "branch\n" });
+  r.commit("captures", r.captures(source));
+  advance(r, { "src/code.txt": "main\n", "app/vue/list.txt": "from main\n" });
+  assert.throws(() => r.sh("merge", "--no-edit", "main"));
+  r.write("src/code.txt", "resolved\n");
+  r.sh("add", "-A");
+  r.sh("commit", "-qm", "resolve outside screens");
+  assert.equal((await r.check()).kind, "review");
+  advance(r, { "app/vue/card.txt": "one\ntwo\nmain\n" });
+  assert.throws(() => r.sh("merge", "--no-edit", "main"));
+  r.write("app/vue/card.txt", "one\ntwo\nresolved\n");
+  r.sh("add", "-A");
+  r.sh("commit", "-qm", "resolve in screens");
+  bad(await r.check(), /out of date.*not a clean merge of its parents: it resolves a conflict in app\/vue\/card\.txt/);
+});
+
+test("captures made old by a commit or a merge after them are `later`; captures already old when taken are not (#5107, 1)", async () => {
+  const r = repo();
+  const source = r.commit("screen", { "app/vue/card.txt": "one\ntwo\nbranch\n" });
+  r.commit("captures", r.captures(source));
+  r.commit("a change asked after them", { "app/vue/list.txt": "b\n" });
+  assert.equal((await r.check() as { later?: true }).later, true);
+  const merged = repo();
+  const at = merged.commit("screen", { "app/vue/card.txt": "one\ntwo\nbranch\n" });
+  merged.commit("captures", merged.captures(at));
+  advance(merged, { "app/vue/card.txt": "one\ntwo\nmain\n" });
+  assert.throws(() => merged.sh("merge", "--no-edit", "main"));
+  merged.write("app/vue/card.txt", "one\ntwo\nresolved\n");
+  merged.sh("add", "-A");
+  merged.sh("commit", "-qm", "a conflict resolved after them");
+  assert.equal((await merged.check() as { later?: true }).later, true);
+  const old = repo();
+  const first = old.commit("screen", { "app/vue/card.txt": "changed\n" });
+  old.commit("screen again", { "app/vue/list.txt": "b\n" });
+  old.commit("captures of the first commit", old.captures(first));
+  const result = await old.check();
+  bad(result, /out of date.*app\/vue\/list\.txt/);
+  assert.equal("later" in result, false);
+});
+
+test("a `merge-base` or a `merge-tree` stopped at its time limit is no answer: the check throws it, never calls the captures old (#5100, #5107)", async () => {
+  const stopped = (command: string): Git => (cwd, args, input) => (args[0] === command ? Promise.reject(new GitTimeout(`git ${command}: stopped after 120 s, its time limit`)) : git(cwd, args, input));
+  const r = repo();
+  const source = r.commit("screen", { "app/vue/card.txt": "one\ntwo\nbranch\n" });
+  r.commit("captures", r.captures(source));
+  advance(r, { "app/vue/list.txt": "from main\n" });
+  mergeMain(r);
+  const head = r.sh("rev-parse", "HEAD");
+  for (const command of ["merge-base", "merge-tree"]) {
+    await assert.rejects(checkCaptures({ git: stopped(command), cwd: r.dir, head, base: "main", folder: FOLDER, settings: chef }), GitTimeout, command);
+  }
+  assert.equal((await r.check()).kind, "review");
+});
+
+// An epic's final PR (#7) on `feature`, its gate as the kitchen runs it, with what it does on GitHub.
+function epicGate(r: ReturnType<typeof repo>, issues: Issue[] = []) {
+  r.sh("update-ref", "refs/remotes/origin/main", "main");
+  const done: string[] = [];
+  const gate = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], issues: () => issues, comments: async () => [], tries: { head: async () => "", comments: async () => [] },
+    act: { open: async (title) => (done.push(`open: ${title}`), 70), comment: async (n, body) => (done.push(`comment #${n}: ${body.slice(0, 40)}`), ""), labels: async (n, add) => { done.push(`labels #${n}: ${add.join(",")}`); } },
+    sendBack: async (_issue, reason) => { done.push(`sent back: ${reason}`); }, log: () => {} });
+  return { done, run: () => gate({ number: 7, title: "Epic", labels: ["epic", "in-pass"], trusted: true, dependsOn: [] }, r.dir) };
+}
+
+test("an epic's captures made old by a later change open one captures ticket at no try; captures old when taken count a try (#5107, 1)", async () => {
+  const r = repo();
+  const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
+  r.commit("captures", r.captures(source));
+  r.commit("the chef's change, merged after them", { "app/vue/list.txt": "b\n" });
+  const later = epicGate(r);
+  assert.equal(await later.run(), null);
+  assert.deepEqual(later.done, ["open: Epic #7: take its captures", "comment #7: The kitchen: the captures are out of dat"]);
+  const old = repo();
+  const first = old.commit("screen", { "app/vue/card.txt": "changed\n" });
+  old.commit("screen again", { "app/vue/list.txt": "b\n" });
+  old.commit("captures of the first commit", old.captures(first));
+  const counted = epicGate(old);
+  assert.equal(await counted.run(), null);
+  assert.deepEqual(counted.done, ["comment #7: The kitchen: try 1/3 of this epic's pull", "labels #7: try:1", "open: Epic #7: take its captures", "comment #7: The kitchen: the captures are out of dat"]);
+});
+
+test("only a trusted ticket of the epic is its captures ticket: an untrusted one, or one of no epic, does not hold its captures back; an untrusted child is asked none (#5107, 4)", async () => {
+  const r = repo();
+  r.commit("screen", { "app/vue/card.txt": "changed\n" });
+  const ticket = (over: Partial<Issue>): Issue => ({ number: 9, title: "t", labels: [], trusted: true, dependsOn: [], ...over });
+  const strangers = epicGate(r, [ticket({ epic: 7, capturesOf: 7, trusted: false }), ticket({ number: 10, capturesOf: 7 })]);
+  assert.equal(await strangers.run(), null);
+  assert.ok(strangers.done.includes("open: Epic #7: take its captures"), strangers.done.join("\n"));
+  const own = epicGate(r, [ticket({ epic: 7, capturesOf: 7 })]);
+  assert.equal(await own.run(), null);
+  assert.deepEqual(own.done, []);
+  // A child that is not trusted is an ordinary child: no captures asked, whatever its body says.
+  const child = epicGate(r);
+  r.sh("update-ref", "refs/remotes/origin/epic/7", "main");
+  const gate = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], issues: () => [], comments: async () => [], tries: { head: async () => "", comments: async () => [] }, act: { open: async () => 0, comment: async () => "", labels: async () => {} }, sendBack: async (_issue, reason) => { child.done.push(reason); }, log: () => {} });
+  assert.equal(await gate(ticket({ epic: 7, capturesOf: 7, trusted: false }), r.dir), "");
+  assert.equal(await gate(ticket({ epic: 7, capturesOf: 7 }), r.dir), null);
+  assert.match(child.done.join("\n"), /docs\/captures\/7\/review\.json is missing/);
 });
