@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -25,13 +25,19 @@ function repo() {
     sh("commit", "-qm", message);
     return sh("rev-parse", "HEAD");
   };
+  // Records a file with the given git mode straight in the index: Windows keeps no executable bit or link on disk.
+  const record = (path: string, mode: string, content: string | Buffer, message: string) => {
+    const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: dir, input: content, stdio: "pipe" }).toString().trim();
+    sh("update-index", "--add", "--cacheinfo", `${mode},${blob},${path}`);
+    sh("commit", "-qm", message);
+  };
   sh("init", "-q", "-b", "main");
   commit("seed", { "README": "hi\n", "app/vue/card.txt": "one\ntwo\nthree\n", "app/vue/list.txt": "a\n", "src/code.txt": "x\n" });
   sh("checkout", "-q", "-b", "feature");
   const review = (source: string, extra: object = {}) => JSON.stringify({ source, screens: [{ name: "Card", note: "Shows the error.", before: "before.png", after: "after.png" }], ...extra });
   const captures = (source: string, files: Record<string, string | Buffer> = {}) => ({ [`${FOLDER}/review.json`]: review(source), [`${FOLDER}/before.png`]: PNG, [`${FOLDER}/after.png`]: PNG, ...files });
   const check = (settings: KitchenSettings = chef, required?: boolean) => checkCaptures({ git, cwd: dir, head: sh("rev-parse", "HEAD"), base: "main", folder: FOLDER, settings, ...(required === undefined ? {} : { required }) });
-  return { dir, sh, write, commit, captures, check, review };
+  return { dir, sh, write, commit, record, captures, check, review };
 }
 const bad = (result: { kind: string; reason?: string }, ...words: RegExp[]) => {
   assert.equal(result.kind, "bad", JSON.stringify(result));
@@ -92,15 +98,9 @@ test("text renamed .png, a link, an executable, an image over 1 MB and a missing
   bad(await r.check(), /after\.png is over 1 MB/);
   r.commit("exact", r.captures(source, { [`${FOLDER}/after.png`]: Buffer.concat([PNG, Buffer.alloc(1_048_576 - PNG.length)]) }));
   assert.equal((await r.check()).kind, "review");
-  r.write(`${FOLDER}/after.png`, PNG);
-  chmodSync(join(r.dir, FOLDER, "after.png"), 0o755);
-  r.sh("add", "-A");
-  r.sh("commit", "-qm", "exec");
+  r.record(`${FOLDER}/after.png`, "100755", PNG, "exec");
   bad(await r.check(), /after\.png is not a regular file \(mode 100755/);
-  r.sh("rm", "-q", "-f", `${FOLDER}/after.png`);
-  symlinkSync("/etc/hostname", join(r.dir, FOLDER, "after.png"));
-  r.sh("add", "-A");
-  r.sh("commit", "-qm", "link");
+  r.record(`${FOLDER}/after.png`, "120000", "/etc/hostname", "link");
   bad(await r.check(), /after\.png is not a regular file \(mode 120000/);
   r.sh("rm", "-q", "-f", `${FOLDER}/after.png`);
   r.sh("commit", "-qm", "gone");
@@ -247,16 +247,11 @@ test("sketches: an image over 1 MB, a link and an executable are refused", async
   badSketch(await sketchCheck(big), /b\.png is over 1 MB/);
   const link = repo();
   link.commit("link", round());
-  link.sh("rm", "-q", `${SKETCHES}/b.png`);
-  symlinkSync("a.png", join(link.dir, `${SKETCHES}/b.png`));
-  link.sh("add", "-A");
-  link.sh("commit", "-qm", "b becomes a link");
+  link.record(`${SKETCHES}/b.png`, "120000", "a.png", "b becomes a link");
   badSketch(await sketchCheck(link), /b\.png is not a regular file/);
   const exe = repo();
   exe.commit("exe", round());
-  chmodSync(join(exe.dir, `${SKETCHES}/b.png`), 0o755);
-  exe.sh("add", "-A");
-  exe.sh("commit", "-qm", "b is executable");
+  exe.record(`${SKETCHES}/b.png`, "100755", PNG, "b is executable");
   badSketch(await sketchCheck(exe), /b\.png is not a regular file \(mode 100755/);
 });
 
