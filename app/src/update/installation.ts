@@ -21,7 +21,6 @@ export const APP_OF_DMG = "Brigade.app";
 // Le paquet `.app` qui joue l'app, d'après son `Contents/Resources` (`process.resourcesPath`).
 export const packageOf = (resources: string) => resolve(resources, "..", "..");
 
-// Pourquoi l'app ne pourrait pas se remplacer là où elle est — rien quand elle le peut.
 export function installability(pkg: string, acceder: (path: string) => void = (path) => accessSync(path, constants.W_OK)): string | undefined {
   if (!pkg.endsWith(".app")) return `this app does not run from an app bundle (${pkg})`;
   if (pkg.includes("/AppTranslocation/")) return "macOS runs this app from a temporary copy: move Brigade to the Applications folder, then open it again";
@@ -107,12 +106,10 @@ export type OptionsInstallation = {
   env?: Record<string, string | undefined>;
 };
 
-// Ce qui lance l'installeur : le process, ses arguments et son environnement.
 export function commandOfInstallation(options: OptionsInstallation): { commande: string; args: string[]; env: Record<string, string | undefined> } {
   return { commande: "/bin/sh", args: ["-c", SCRIPT, "brigade-installeur", String(options.pid), options.dmg, options.paquet, options.dossier, APP_OF_DMG], env: options.env ?? process.env };
 }
 
-// Lance l'installeur, détaché : il survit à l'app, qui doit se fermer ensuite. Lève s'il ne part pas.
 export function launchInstallation(options: OptionsInstallation): void {
   if (basename(options.paquet) === "" || !options.paquet.endsWith(".app")) throw new Error(`not an app bundle: ${options.paquet}`);
   const { commande: command, args, env } = commandOfInstallation(options);
@@ -122,17 +119,13 @@ export function launchInstallation(options: OptionsInstallation): void {
   child.unref();
 }
 
-// Ce que la mise à jour (state.ts) demande au poste : pourquoi l'app ne pourrait pas se remplacer,
-// et lancer l'installeur d'une version prête.
 export type InstallationOfWorkstation = { installable(): string | undefined; installer(ready: Ready): void };
 
 export type OptionsOfWorkstation = {
   plateforme: string;
-  // `process.resourcesPath` et `process.execPath` de l'app qui tourne, et son pid.
   ressources: string;
   executable: string;
   pid: number;
-  // Le dossier de la mise à jour.
   dossier: string;
 };
 

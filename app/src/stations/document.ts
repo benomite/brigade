@@ -27,16 +27,11 @@ export type DocumentStation = {
   cuisine?: false;
   version: string;
   projets: string[];
-  // Le dernier signe de vie, et la cadence à laquelle la station en donne.
   signeDeVie: string;
   cadenceMs: number;
-  // L'heure de son arrêt, quand elle s'est arrêtée proprement — nulle sinon.
   arreteeLe: string | null;
-  // L'empreinte du code qu'elle affiche, tant qu'elle n'est pas appairée.
   appairage: { empreinte: string; expireLe: string } | null;
-  // Les empreintes de ses derniers codes échus.
   echus: string[];
-  // Sa mise à jour revenue en arrière et sa connexion Max, telles qu'elle les publie.
 } & StatesPublished;
 
 export type UpdateBack = { visee: string; restauree: string; le: string; retourRate: boolean };
@@ -80,13 +75,11 @@ export function normalize(tape: string): string | null {
   return signs.length === LENGTH && [...signs].every((sign) => ALPHABET.includes(sign)) ? signs : null;
 }
 
-// Ce que la station publie d'un code : son empreinte, jamais le code.
 export const fingerprint = (code: string): string => createHash("sha256").update(normalize(code) ?? code).digest("hex");
 
 const text = (value: unknown): value is string => typeof value === "string";
 const date = (value: unknown): value is string => text(value) && !Number.isNaN(Date.parse(value));
 
-// Le document d'une station, ou en quoi ce qu'on a lu n'en a pas la forme.
 export function readDocument(raw: string): DocumentStation | { illisible: string } {
   let readOne: Record<string, unknown>;
   try {
@@ -115,7 +108,6 @@ export function readDocument(raw: string): DocumentStation | { illisible: string
   };
 }
 
-// L'appairage, tel que l'app l'écrit : quand, par quel code — son empreinte —, et ce que la station fournit.
 export type DocumentPairing = { appaireeLe: string; empreinte: string; fournit?: string[] };
 
 export function documentOfPairing(pairing: DocumentPairing): string {
@@ -123,7 +115,6 @@ export function documentOfPairing(pairing: DocumentPairing): string {
   return `${JSON.stringify({ appaireeLe: pairing.appaireeLe, empreinte: pairing.empreinte, ...(provides.length === 0 ? {} : { fournit: provides }) }, null, 2)}\n`;
 }
 
-// L'appairage relu : illisible, ou d'une app d'avant #1757, il ne fournit rien.
 export function readPairing(raw: string | undefined): DocumentPairing | null {
   if (raw === undefined) return null;
   try {

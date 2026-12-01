@@ -19,8 +19,6 @@ export type CatchesUp = { racine: string; suivie: string; avant: string; apres: 
 const court = (commit: string) => commit.slice(0, 7);
 const commits = (count: number) => `${count} commit${count > 1 ? "s" : ""}`;
 
-// Avance le clone où est ce dossier jusqu'à la branche de l'origine qu'il suit — ou dit
-// pourquoi il ne bouge pas.
 export async function catchUp(settings: Settings, folder: string, signal?: AbortSignal): Promise<CatchesUp> {
   const upstream = await readUpstream(settings, folder, signal);
   if ("raison" in upstream) return upstream.racine === undefined ? { raison: upstream.raison } : { racine: upstream.racine, raison: upstream.raison };
@@ -48,7 +46,6 @@ export async function catchUp(settings: Settings, folder: string, signal?: Abort
   return { racine: root, suivie: tracked, avant: before, apres: the, commits: "dit" in gained || !/^\d+$/.test(gained.sortie) ? 0 : Number(gained.sortie) };
 }
 
-// Ce que le lancement en dit, avant d'ouvrir l'app : rien, si le clone était déjà à jour.
 export function tellAtLaunch(catchesUp: CatchesUp): string | undefined {
   if ("raison" in catchesUp) return `brigade: the app was not updated — ${catchesUp.raison}. It opens on the code it has.`;
   if (catchesUp.apres === catchesUp.avant) return undefined;

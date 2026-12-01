@@ -1,6 +1,4 @@
 // @ts-check
-// Le TODO du chef, à côté des colonnes du kanban (ticket 4261) : une ligne, « 2 wait for you », dont un clic montre chaque
-// entrée, ce qui lui est demandé et ses boutons (ticket 4354). Ce qui est parked pour le chef y est, et rien d'autre.
 // Il ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
 
 import { recommendationOf } from "../bricks.js";
@@ -14,7 +12,6 @@ import { isRed } from "../todo/todo.js";
 /** @typedef {import("../../facts.ts").Column} Column */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
-// Ce qui attend le chef, une fois chacun : le TODO.
 /** @param {readonly Column[]} columns */
 export const whatAwaitingYou = (columns) => {
   const seenOnes = new Set();
@@ -30,11 +27,9 @@ const dayUtc = (iso) => {
   return Number.isNaN(date.getTime()) ? iso : `${date.getUTCDate()} ${MONTH[date.getUTCMonth()]}, ${two(date.getUTCHours())}:${two(date.getUTCMinutes())} UTC`;
 };
 
-// La phrase d'une carte parked : qui elle attend, et jusqu'à quand.
 /** @param {NonNullable<Card["parque"]>} parque */
 const saysParked = ({ qui: who, jusqua: until }) => `parked — waits for ${who}, ${until === null ? "no date set" : `until ${dayUtc(until)}`}`;
 
-// La ligne parked d'une carte, sous sa tête.
 /** @param {Fabrique} doc @param {NonNullable<Card["parque"]>} parked */
 export function lineParked(doc, parked) {
   const line = doc.createElement("p");
@@ -51,12 +46,12 @@ export function lineParked(doc, parked) {
  * @typedef {{ etat: (ticket: number, todo: import("../../card-todo.ts").CardOfTodo) => import("../card-todo.js").State, jouer: (ticket: number, kind: KindOfAction, answer?: import("../../card-todo.ts").Answer) => void }} ActionsOfTodo
  */
 
-// Pourquoi une entrée du TODO se lit sans bouton.
 const READ_ONLY = "read-only: nothing is decided from here";
 
 /**
- * Les boutons d'une carte du TODO, ceux de sa carte (ticket 4261) : un par choix d'une question — le recommandé plein d'accent —, tant que sa réponse n'est pas partie d'ici.
- * Aucun sur une carte qui ne se tranche qu'en mots : un clic sur son entrée ouvre sa carte et son champ.
+ * Les boutons d'une carte du TODO, ceux de sa carte : un par choix d'une question — le recommandé plein d'accent —,
+ * tant que sa réponse n'est pas partie d'ici. Aucun sur une carte qui ne se tranche qu'en mots : un clic sur son entrée
+ * ouvre sa carte et son champ.
  * @param {Card} card @param {ActionsOfTodo} actions @returns {ActionOfTodo[]}
  */
 export function actionsOfTodo(card, actions) {
@@ -70,15 +65,13 @@ export function actionsOfTodo(card, actions) {
 }
 
 /**
- * Le TODO du chef, en une ligne au-dessus des colonnes (ticket 4354) : « 2 wait for you ». Un clic montre, sous elle, une
- * entrée par ticket parked pour lui (ticket 4261) — son numéro et son titre, dont un clic ouvre sa carte ; ce qui lui est
- * demandé ; qui, jusqu'à quand ; ses boutons, qui y répondent. Les entrées sont celles du TODO parked (parked/, ticket
- * 4281). `deplie` garde, d'un rendu à l'autre, que le chef
- * l'a ouvert. Sans `gestes` — un projet en lecture seule —, ses cartes se lisent sans bouton. Rien du tout quand rien ne
- * l'attend. `answered` et `later` (ticket 4646) gardent d'un rendu à l'autre les entrées répondues d'ici, repliées sur la
- * réponse envoyée, et celles que le chef a remises à plus tard : une carte partie du TODO les quitte ; une réponse refusée
- * rend ses boutons ; une carte répondue ailleurs — sa fiche — se replie sur sa réponse aussi.
- * @param {Fabrique} doc @param {{ cartes: readonly Card[], ouvrir: (card: Card) => void, gestes?: ActionsOfTodo, deplie: { ouvert: boolean }, answered?: Map<number, string>, later?: Set<number> }} todo
+ * Le TODO du chef, en une ligne au-dessus des colonnes : « 2 wait for you ». Un clic montre une entrée par ticket
+ * parked pour lui (parked/) : numéro et titre (un clic ouvre sa carte), ce qui lui est demandé, qui, jusqu'à quand, ses
+ * boutons. Rien quand rien ne l'attend. `deplie` garde d'un rendu à l'autre qu'il est ouvert ; sans `gestes` (lecture
+ * seule), pas de bouton. `answered` et `later` gardent les entrées répondues d'ici (repliées sur la réponse) et celles
+ * remises à plus tard : une carte partie du TODO les quitte, une réponse refusée rend ses boutons.
+ * @param {Fabrique} doc @param {{ cartes: readonly Card[], ouvrir: (card: Card) => void, gestes?: ActionsOfTodo,
+ * deplie: { ouvert: boolean }, answered?: Map<number, string>, later?: Set<number> }} todo
  */
 export function setTheTodo(doc, { cartes: cards, ouvrir: open, gestes: actions, deplie: unfolded, answered = new Map(), later = new Set() }) {
   const present = new Set(cards.map(({ ticket }) => ticket));
@@ -158,7 +151,6 @@ export function showTheEntry(opinion, ticket) {
   return entry;
 }
 
-// Un message porte un geste : un bouton, à lui ou à ce qui le suit.
 /** @param {readonly any[]} message */
 export const aOneAction = (message) => message.some((element) => element.querySelectorAll("button").length > 0);
 

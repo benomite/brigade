@@ -34,16 +34,12 @@ export function servedBy(root: string): string[] {
 }
 
 export type KitchensHere = {
-  // Là où se lit la cuisine de ce projet, à cet instant : cet ordinateur, ou nulle part.
   cuisineDe(project: { nom: string }): Kitchen | undefined;
-  // Ce projet cuit-il sur cet ordinateur, à cet instant ?
   ici(name: string): boolean;
 };
 
 export function holdKitchensHere(options: {
-  // La station de cet ordinateur, telle que son geste s'y lance — absente sur un poste.
   locale: Locale | undefined;
-  // Les projets qu'elle sert passent d'une liste à une autre : la vue et les alertes suivent.
   surChangement?: (servedOnes: readonly string[]) => void;
 }): KitchensHere {
   const { locale } = options;

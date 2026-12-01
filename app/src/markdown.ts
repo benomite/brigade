@@ -1,12 +1,10 @@
-// Le markdown d'une issue, rendu comme GitHub le montre — titres, listes, code, citations, liens,
-// tableaux, `<details>` — mais jamais en HTML : en un arbre de blocs et de mots que la vue pose
-// élément par élément, chaque texte par `textContent`. Rien de ce qui est écrit sur l'issue ne
-// s'exécute dans la vue : une balise que ce module ne connaît pas se lit telle quelle, en texte.
-// Les commentaires HTML — les marqueurs du runtime — sont retirés : GitHub ne les montre pas.
-// Un retour à la ligne dans un paragraphe en est un, comme dans les commentaires de GitHub.
-// Seule une adresse http(s) devient un lien ; les autres restent du texte.
+// Le markdown d'une issue, rendu comme GitHub le montre — titres, listes, code, citations, liens, tableaux,
+// `<details>` — mais jamais en HTML : en un arbre de blocs et de mots que la vue pose élément par élément,
+// chaque texte par `textContent`. Rien de ce qui est écrit sur l'issue ne s'exécute dans la vue : une balise
+// que ce module ne connaît pas se lit telle quelle, en texte. Les commentaires HTML — les marqueurs du
+// runtime — sont retirés : GitHub ne les montre pas. Un retour à la ligne dans un paragraphe en est un, comme
+// dans les commentaires de GitHub. Seule une adresse http(s) devient un lien.
 
-// Ce qui se lit dans une ligne : du texte, du code, de l'emphase, un lien, un retour à la ligne.
 export type Word =
   | { texte: string }
   | { code: string }
@@ -44,7 +42,6 @@ const CLOSES_DETAILS = /<\/details>[ \t]*$/i;
 const RESUME = /^\s*<summary\b[^>]*>([\s\S]*?)<\/summary>[ \t]*/i;
 const SEPARATION = /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
 
-// Les commentaires HTML, hors des blocs de code : invisibles sur GitHub, ils ne se montrent pas ici.
 function withoutComments(text: string): string {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const pieces: string[] = [];
@@ -75,7 +72,6 @@ function withoutComments(text: string): string {
 const closes = (line: string, closure: string) => new RegExp(`^ {0,3}${closure[0] === "`" ? "`" : "~"}{${closure.length},}[ \\t]*$`).test(line);
 const empty = (line: string) => line.trim() === "";
 const indentation = (line: string) => (/^[ \t]*/.exec(line)?.[0] ?? "").replace(/\t/g, "    ").length;
-// Retire `n` colonnes d'indentation, une tabulation valant quatre.
 function desindenter(line: string, n: number): string {
   let columns = 0;
   let i = 0;
@@ -86,7 +82,6 @@ function desindenter(line: string, n: number): string {
   return line.slice(i);
 }
 
-// Une ligne qui ouvre un autre bloc arrête un paragraphe.
 const opensOneBlock = (line: string) => CLOSURE.test(line) || TITLE.test(line) || TRAIT.test(line) || CITATION.test(line) || BULLET.test(line) || OPENS_DETAILS.test(line);
 
 const cases = (line: string): string[] => {
@@ -142,7 +137,6 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
     }
 
     if (OPENS_DETAILS.test(line)) {
-      // Jusqu'au `</details>` qui le ferme, les replis imbriqués comptés.
       const inside: string[] = [];
       let level = 0;
       let j = i;
@@ -168,7 +162,6 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
       const start = ordinate ? Number.parseInt(bullet[2] ?? "1", 10) : undefined;
       while (i < lines.length) {
         const current = BULLET.exec(lines[i] ?? "");
-        // Une autre sorte de liste en commence une autre.
         if (current === null || /\d/.test(current[2] ?? "") !== ordinate) break;
         const margin = (current[1] ?? "").length + (current[2] ?? "").length + Math.min(Math.max((current[3] ?? "").length, 1), 4);
         const content = [current[4] ?? ""];
@@ -194,7 +187,6 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
         const task = TASK.exec(first);
         const ticked = task === null ? {} : { coche: task[1] !== " " };
         elements.push({ ...ticked, blocs: readBlocks([task === null ? first : first.slice(task[0].length), ...remains], depth + 1) });
-        // Un blanc entre deux éléments n'arrête pas la liste.
         while (i < lines.length && empty(lines[i] ?? "") && BULLET.test(lines.slice(i).find((candidate) => !empty(candidate)) ?? "")) i++;
       }
       blocks.push({ liste: elements, ...(start === undefined ? {} : { debut: start }) });
@@ -220,7 +212,6 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
   return blocks;
 }
 
-// Les signes qu'une barre oblique inverse rend à la lettre.
 const ESCAPABLE = /^[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/;
 const ADDRESS = /^https?:\/\/[^\s<>]+/i;
 const readable = (url: string) => /^https?:\/\//i.test(url);
@@ -295,7 +286,6 @@ function readWordsA(text: string, depth: number): Word[] {
       continue;
     }
     if (sign === "\n") {
-      // Les blancs d'avant le retour ne comptent pas.
       current = current.trimEnd();
       add({ saut: true });
       i++;
@@ -361,7 +351,6 @@ function readWordsA(text: string, depth: number): Word[] {
         i = emphase.fin;
         continue;
       }
-      // Une suite de signes qui n'ouvre rien se lit d'un bloc : aucun ne la relit.
       const suite = /^([*_~])\1*/.exec(remains)?.[0] ?? sign;
       current += suite;
       i += suite.length;
@@ -371,7 +360,6 @@ function readWordsA(text: string, depth: number): Word[] {
     i++;
   }
   if (current !== "") words.push({ texte: current });
-  // Deux textes voisins n'en font qu'un.
   return words.reduce<Word[]>((fusionnes, word) => {
     const before = fusionnes.at(-1);
     if (before !== undefined && "texte" in before && "texte" in word) fusionnes[fusionnes.length - 1] = { texte: before.texte + word.texte };

@@ -7,19 +7,14 @@ import { FILE_PAIRING, FILE_STATION } from "./document.ts";
 
 export type Settings = { gh: string; delaiMs: number };
 
-// Un gist de station, tel que la liste du compte le montre : sans son contenu.
 export type GistOfStation = { id: string; misAJour: string; appairee: boolean };
 
 export type Files = Record<string, string>;
 
 export type GitHubOfStations = {
-  // Les gists du compte qui portent l'état d'une station.
   lister(): Promise<GistOfStation[]>;
-  // Les fichiers d'un gist, ou null s'il n'existe plus.
   lire(id: string): Promise<Files | null>;
-  // Réécrit ces fichiers du gist, sans toucher aux autres.
   ecrire(id: string, files: Files): Promise<void>;
-  // Retire ce fichier du gist, sans toucher aux autres.
   supprimer(id: string, file: string): Promise<void>;
   // Quand GitHub rend les appels du compte, une fois sa limite atteinte — lu sans en dépenser un —, ou null s'il ne le dit pas.
   reprise?(): Promise<string | null>;

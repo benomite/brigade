@@ -16,13 +16,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isOneMac } from "../platform.ts";
 import { REGISTERED_BY_THE_APP } from "../station-background/registration.ts";
+import { STOPPED_BY_A_PERSON } from "../station-background/background.ts";
 
 const LABEL_OF_THE_STATION = "brigade.station";
 const LABEL_OF_BACKGROUND = "brigade.tray-fond";
 const KEY_RUN = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const VALUE_RUN = "brigade-tray";
 export const ARGUMENT = "--tray-fond";
-// Les données de l'icône, dans celles de l'app (process.ts), et la version qu'elle y écrit en démarrant.
 export const FOLDER_OF_BACKGROUND = "tray-fond";
 const VERSION_OF_BACKGROUND = "version";
 
@@ -41,10 +41,8 @@ export function backgroundStale(folderOfTheApp: string, version: string): boolea
   }
 }
 
-// Une commande du système, lancée une fois : son code de sortie (null : elle n'a pas pu partir) et ce qu'elle a écrit.
 type Run = (command: string, args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
 
-// Celle du système : la commande lancée sans shell, ses deux sorties lues ensemble.
 export const run: Run = (command, args) =>
   new Promise((resolve) => {
     let output = "";
@@ -57,17 +55,16 @@ export const run: Run = (command, args) =>
 
 type System = {
   plateforme: NodeJS.Platform;
-  // Le dossier de l'utilisateur (`~`) et, sous Windows, `%LOCALAPPDATA%`.
   maison: string;
   localAppData: string | undefined;
-  // `id -u` : le domaine launchd de la session, `gui/<uid>`.
   uid: number;
-  // Le binaire de l'app, que l'icône relance avec `--tray-fond`.
   binaire: string;
   executer: Run;
   // L'icône qui tourne est d'une autre version que l'app (`fondPerime`) : launchd ne la relance pas d'elle-même après
   // une mise à jour, et elle garderait le code d'avant (#4071).
   fondPerime?: boolean;
+  // Le répertoire de la station : « Quit the station » y pose que c'est une personne qui l'arrête, pour que l'app ne la relance pas.
+  racine?: string;
 };
 
 const plist = (s: Pick<System, "maison">) => join(s.maison, "Library", "LaunchAgents", `${LABEL_OF_BACKGROUND}.plist`);
@@ -194,6 +191,14 @@ const pidRead = (file: string): number | undefined => {
 // échoué, une ligne par chose — vide quand tout est passé. Sur un Mac, l'agent de l'icône part en dernier : son
 // `bootout` arrête ce process-ci.
 export async function quitTheStation(s: System): Promise<string[]> {
+  if (s.racine !== undefined) {
+    try {
+      mkdirSync(s.racine, { recursive: true });
+      writeFileSync(join(s.racine, STOPPED_BY_A_PERSON), "");
+    } catch (error) {
+      return [`the station's stop could not be noted in ${s.racine} — the app may start it again: ${error instanceof Error ? error.message : String(error)}`];
+    }
+  }
   if (isOneMac(s.plateforme)) {
     const domain = `gui/${s.uid}`;
     const station = await s.executer("launchctl", ["bootout", `${domain}/${LABEL_OF_THE_STATION}`]);

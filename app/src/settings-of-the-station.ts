@@ -17,10 +17,8 @@ export type Change = { clones?: string; worktrees?: string; hotes?: string[]; en
 export type Refusal = { refus: string; detail?: string };
 type Guards = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: string | null };
 
-// Le fichier de la clé d'API : à côté de celui des réglages.
 const fileOfTheKey = (file: string) => join(dirname(file), "station-cle-api");
 const isOneEngine = (value: unknown): value is Engine => ENGINES.includes(value as Engine);
-// Une clé d'API : un seul mot, de caractères visibles.
 const KEY = /^[\x21-\x7e]{8,512}$/;
 
 // Sous Windows, l'ACL du fichier réduite au seul compte, sans rien hériter de son dossier, par le PowerShell du système ; lève
@@ -105,7 +103,6 @@ export function writeSettingsOfTheStation(file: string, change: Change): { fait:
     }
     guards.hotes = own;
   }
-  // Le moteur et son secours : l'un des trois ; le secours, aucun ou un autre que le moteur.
   if (change.engine !== undefined) {
     if (!isOneEngine(change.engine)) return { refus: "nothing was changed: not an engine", detail: `“${String(change.engine)}”: expected ${ENGINES.join(", ")}` };
     guards.engine = change.engine;

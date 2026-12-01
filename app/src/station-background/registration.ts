@@ -36,23 +36,62 @@ export type System = {
   localAppData: string | undefined;
   uid: number;
   executer: Run;
-  // Le `node` de l'app, l'hôte et ses deux arguments : ce que l'agent launchd joue.
   node: string;
   hote: string;
   racine: string;
   embarque: string;
   // Le PATH que la station reçoit de launchd, qui n'en donne pas d'autre que celui du système.
   chemin: string | undefined;
-  // Le binaire de l'app, que la valeur `Run` relance avec `--station-fond`.
   binaire: string;
+  // Pour les tests : l'horloge de l'attente de launchd (`maintenant` en ms, `dormir` la fait avancer).
+  maintenant?: () => number;
+  dormir?: (ms: number) => Promise<void>;
 };
 
 export type Registration = { par: "launchd" | "run" | "installeur" | "aucune" } | { refus: string };
 
 export const plist = (s: Pick<System, "maison">) => join(s.maison, "Library", "LaunchAgents", `${LABEL}.plist`);
+// Le plist est-il à l'app (absent, ou posé sous l'une de ses marques) ? Celui de l'installeur est laissé tel quel.
+export const plistIsTheApps = (written: string | undefined): boolean => written === undefined || [BRAND, ...OLD_BRANDS].some((brand) => written.includes(brand));
 const folderWindows = (localAppData: string | undefined) => (localAppData === undefined ? undefined : join(localAppData, "brigade-station"));
 const xml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const failure = (what: string, { code, sortie: output }: { code: number | null; sortie: string }) => `${what} (${code === null ? "it could not be run" : `exit code ${code}`})${output.trim() === "" ? "" : `: ${output.trim()}`}`;
+
+// Ce que launchd met à retirer un service, et à accepter un `bootstrap` qu'il refuse « pour l'instant » (code 5, `Input/output
+// error`, le 30 novembre 2026) : au plus ces durées, puis le remplacement échoue comme avant (#4971).
+export const LAUNCHD_WAIT_MS = 30_000;
+const LAUNCHD_POLL_MS = 250;
+const TEMPORARY_REFUSAL = 5;
+const clock = (s: System) => ({ now: s.maintenant ?? Date.now, sleep: s.dormir ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))) });
+
+// Attend que launchd ait retiré l'agent (`print` ne le montre plus) ; `false` s'il y est encore à la fin de l'attente.
+export async function removed(s: System, target: string): Promise<boolean> {
+  const { now, sleep } = clock(s);
+  const end = now() + LAUNCHD_WAIT_MS;
+  for (;;) {
+    if ((await s.executer("launchctl", ["print", target])).code !== 0) return true;
+    if (now() >= end) return false;
+    await sleep(LAUNCHD_POLL_MS);
+  }
+}
+
+// `bootstrap` du plist, un refus temporaire rejoué jusqu'à `LAUNCHD_WAIT_MS`. Avant chaque nouvel essai, un agent que le refus
+// aurait tout de même laissé chargé est retiré : jamais deux hôtes. Rend le dernier refus, ou rien.
+export async function bootstrapped(s: System, domain: string, path: string): Promise<{ code: number | null; sortie: string } | undefined> {
+  const { now, sleep } = clock(s);
+  const end = now() + LAUNCHD_WAIT_MS;
+  for (;;) {
+    const result = await s.executer("launchctl", ["bootstrap", domain, path]);
+    if (result.code === 0) return undefined;
+    if (result.code !== TEMPORARY_REFUSAL || now() >= end) return result;
+    await sleep(LAUNCHD_POLL_MS);
+    const target = `${domain}/${LABEL}`;
+    if ((await s.executer("launchctl", ["print", target])).code === 0) {
+      await s.executer("launchctl", ["bootout", target]);
+      if (!(await removed(s, target))) return result;
+    }
+  }
+}
 
 // L'agent launchd de la station : lancé à l'ouverture de session, relancé s'il tombe, pas quand il quitte de lui-même.
 // `AbandonProcessGroup`, comme l'installeur : son arrêt n'emporte pas les cooks d'un coup, la station les arrête.
@@ -105,7 +144,7 @@ export async function registerTheStationOfBackground(s: System, reload = false):
     } catch {
       written = undefined;
     }
-    if (written !== undefined && ![BRAND, ...OLD_BRANDS].some((brand) => written?.includes(brand))) return { par: "installeur" };
+    if (!plistIsTheApps(written)) return { par: "installeur" };
     const wanted = plistOfTheStation(s);
     const change = written !== wanted;
     try {
@@ -124,8 +163,10 @@ export async function registerTheStationOfBackground(s: System, reload = false):
       if (change || reload) {
         const unload = await s.executer("launchctl", ["bootout", `${domain}/${LABEL}`]);
         if (unload.code !== 0) return { refus: failure(`launchd did not unload the station's agent ${domain}/${LABEL}`, unload) };
-        const reloads = await s.executer("launchctl", ["bootstrap", domain, path]);
-        return reloads.code === 0 ? { par: "launchd" } : { refus: failure(`launchd refused the station's agent ${path}`, reloads) };
+        // `bootout` rend la main avant que launchd ait retiré le service : `bootstrap` y est refusé (code 5) tant qu'il y est.
+        if (!(await removed(s, `${domain}/${LABEL}`))) return { refus: `launchd did not remove the station's agent ${domain}/${LABEL} within ${LAUNCHD_WAIT_MS / 1000} s` };
+        const refused = await bootstrapped(s, domain, path);
+        return refused === undefined ? { par: "launchd" } : { refus: failure(`launchd refused the station's agent ${path}`, refused) };
       }
       const launches = await s.executer("launchctl", ["kickstart", `${domain}/${LABEL}`]);
       return launches.code === 0 ? { par: "launchd" } : { refus: failure(`launchd did not start the station's agent ${domain}/${LABEL}`, launches) };
