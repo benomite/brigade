@@ -94,7 +94,7 @@ test("an entry with a pipe or a link is still removed while its agent is at work
     writeFileSync(join(run, "meta.json"), JSON.stringify({ kind: "cook", issue: n, pr: null, started: Date.now(), worktree: wt(n) }));
     writeFileSync(join(run, "relay.json"), JSON.stringify({ pid: relay.pid, run: `cook-${n}` }));
   }
-  const kitchen = spawn(process.execPath, [MAIN], { env: { ...env, HOME: repertoireTemporaire(t), BRIGADE_STATION_DIR: station, BRIGADE_KITCHEN_TURN_SECONDS: "0.05", BRIGADE_GIT_LIMIT_SECONDS: "5", BRIGADE_CLAUDE_BIN: FAUX_CLAUDE, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: station, BRIGADE_GH_BIN: gh.bin }, stdio: ["ignore", "pipe", "pipe"] });
+  const kitchen = spawn(process.execPath, [MAIN], { env: { ...env, HOME: repertoireTemporaire(t), BRIGADE_STATION_DIR: station, BRIGADE_STATION_PORTES: join(station, "no-gates"), BRIGADE_KITCHEN_TURN_SECONDS: "0.05", BRIGADE_GIT_LIMIT_SECONDS: "5", BRIGADE_CLAUDE_BIN: FAUX_CLAUDE, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: station, BRIGADE_GH_BIN: gh.bin }, stdio: ["ignore", "pipe", "pipe"] });
   t.after(() => void kitchen.kill("SIGKILL"));
   let said = "";
   kitchen.stdout.on("data", (chunk: Buffer) => (said += chunk.toString()));

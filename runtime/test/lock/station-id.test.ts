@@ -114,7 +114,7 @@ test("a problem with the ID is logged once when the kitchen starts, and every pr
     git(join(station, name, "depot"), "init", "-q");
   }
   writeFileSync(fileOf(station), "not json");
-  const kitchen = spawn(process.execPath, [MAIN], { env: { ...ENV_GIT, HOME: repertoireTemporaire(t), BRIGADE_STATION_DIR: station, BRIGADE_KITCHEN_TURN_SECONDS: "0.05", BRIGADE_CLAUDE_BIN: FAUX_CLAUDE, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: station, BRIGADE_GH_BIN: gh.bin }, stdio: ["ignore", "pipe", "pipe"] });
+  const kitchen = spawn(process.execPath, [MAIN], { env: { ...ENV_GIT, HOME: repertoireTemporaire(t), BRIGADE_STATION_DIR: station, BRIGADE_KITCHEN_TURN_SECONDS: "0.05", BRIGADE_CLAUDE_BIN: FAUX_CLAUDE, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: station, BRIGADE_STATION_PORTES: join(station, "no-gates"), BRIGADE_GH_BIN: gh.bin }, stdio: ["ignore", "pipe", "pipe"] });
   t.after(() => void kitchen.kill("SIGKILL"));
   let said = "";
   kitchen.stdout.on("data", (chunk: Buffer) => (said += chunk.toString()));
