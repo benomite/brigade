@@ -24,15 +24,16 @@ export function answerOf(body: string): { approves: boolean; text: string } {
 }
 
 // The kitchen's request: its first words name the pull request (the app's card reads them), its last line is the marker
-// with the fingerprint of the change the chef is shown. A request posted before #4878 has no marker: it has no fingerprint.
+// with the fingerprint of the change the chef is shown and the commit the pass judged (#5198). A request posted before #4878
+// has no marker: it has no fingerprint; one posted before #5198 names no commit.
 export const REQUEST = (pr: number) => `The pass approves PR #${pr}, but `;
-export const requestMarker = (pr: number, change: string) => `\n\n<!-- brigade:merge-request pr=${pr} change=${change} -->`;
+export const requestMarker = (pr: number, change: string, head: string) => `\n\n<!-- brigade:merge-request pr=${pr} change=${change} head=${head} -->`;
 const REQUEST_LINE = /^The pass approves PR #(\d+), but /;
-const MARKER_LINE = /\n<!-- brigade:merge-request pr=(\d+) change=([0-9a-f]+|empty) -->\s*$/;
+const MARKER_LINE = /\n<!-- brigade:merge-request pr=(\d+) change=([0-9a-f]+|empty)(?: head=([0-9a-f]+))? -->\s*$/;
 // The kitchen's own comments, its agents' gestures included (`The kitchen's <role>: `): never an answer.
 const KITCHEN = /^(?:The kitchen(?::|'s )|The pass approves PR #|Sent back to a cook|Parked |Already done|Merged into |Closed by the kitchen|Split by the manager into )/;
 
-export type Asked = { pr: number; change?: string; answer?: { approves: boolean; text: string } };
+export type Asked = { pr: number; change?: string; head?: string; answer?: { approves: boolean; text: string } };
 // The latest request still standing and the chef's latest answer to it: an answer counts only for the latest request
 // posted before it, and a refusal by the pass cancels both.
 export function lastRequest(comments: readonly string[]): Asked | null {
@@ -41,7 +42,7 @@ export function lastRequest(comments: readonly string[]): Asked | null {
     const request = REQUEST_LINE.exec(body);
     if (request !== null) {
       const marker = MARKER_LINE.exec(body);
-      asked = { pr: Number(marker?.[1] ?? request[1]), change: marker?.[2] };
+      asked = { pr: Number(marker?.[1] ?? request[1]), change: marker?.[2], head: marker?.[3] };
     } else if (REFUSAL.test(body)) asked = null;
     else if (asked !== null && (ANSWER_MARKER.test(body) || !KITCHEN.test(body))) asked.answer = answerOf(body);
   }
@@ -101,7 +102,8 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   const asked = risky.length > 0 || zones === null ? lastRequest(await k.comments(n)) : undefined;
   if (asked === undefined || chefApproved(asked, pr, change)) return k.merge(issue, pr, head);
   const why = risky.length > 0 ? `it touches a risk zone (${risky.slice(0, 5).join(", ")})` : "this project's release is the chef's";
-  if (asked?.pr !== pr || asked.change !== change || asked.answer !== undefined) await k.act.comment(n, `${REQUEST(pr)}${why}: it waits for the chef to merge it.`, requestMarker(pr, change));
+  // A request standing for another commit is posted again: the chef's approval is for the commit the pass last judged.
+  if (asked?.pr !== pr || asked.change !== change || asked.head !== head || asked.answer !== undefined) await k.act.comment(n, `${REQUEST(pr)}${why}: it waits for the chef to merge it.`, requestMarker(pr, change, head));
   await k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
 }
 
@@ -128,6 +130,9 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
   const wanted = seen?.kind === "bad" ? (reviewWords(comments, pr.number) ?? asks) : undefined;
   if (state?.kind === "ask" || (state?.kind === "approved" && state.head !== head) || (seen !== null && seen.kind !== "review" && asked === null && wanted === undefined) || (seen?.kind === "bad" && wanted === undefined)) return again();
   const approves = seen?.kind === "bad" ? false : state === null ? asked?.pr === pr.number && asked.answer?.approves === true : state.kind === "approved";
+  // A risk zone's or a release's approval is for the commit the pass judged too (#5198): a branch that moved since, or a request
+  // posted before #5198 that names no commit, is judged again by the pass, which merges it with no new request if its change is the same.
+  if (approves && state === null && asked?.head !== head) return again();
   // The CI read is for the PR's head: for any other commit than the one to merge, it says nothing, and the merge waits.
   if (approves && (unjudged(pr) || (pr.head !== undefined && pr.head !== head))) return true;
   // A red CI after an approval: a design review is judged again; any other goes as on main, at no try (#5105): a lone ticket to

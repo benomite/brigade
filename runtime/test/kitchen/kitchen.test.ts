@@ -258,10 +258,11 @@ test("a manager that ends while the turn reads GitHub is not called again over i
 });
 
 const requests = (ticket: FakeIssue) => ticket.comments.filter((body) => body.startsWith("The pass approves PR #"));
-test("a chef's merge answer on a PR parked for a risk zone merges it, with no cook and no new pass", async () => {
-  const { fake, ticket, kitchen, lines } = await riskKitchen();
+test("a chef's merge answer on a PR parked for a risk zone merges it, with no cook and no new pass, at the very commit the pass judged (#5198, 1)", async () => {
+  const { fake, ticket, kitchen, lines, judged } = await riskKitchen();
   await until(() => ticket.closed, kitchen.turn);
   assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
+  assert.equal(fake.prs[0]?.mergedHead, judged);
   assert.deepEqual(lines, ["#1 merged (PR #100)"]);
   assert.deepEqual(ticket.labels.filter((label) => label === "parked:chef" || label === "approved"), []);
 });
@@ -307,12 +308,39 @@ test("a branch that moved after the chef's approval is not merged: the pass judg
   assert.equal(fake.prs[0]?.merged, false, lines.join("\n"));
   assert.deepEqual(lines, ["#1 is not the change the chef approved: the pass judges it again", "#1 in review (PR #100)"]);
   assert.equal(requests(ticket).length, 2);
-  assert.ok(requests(ticket)[1]?.endsWith(`change=${changeOn(clone, "cook/1-github", ["feature-two.txt", "feature.txt"])} -->`), requests(ticket)[1] ?? "");
+  assert.ok(requests(ticket)[1]?.endsWith(`change=${changeOn(clone, "cook/1-github", ["feature-two.txt", "feature.txt"])} head=${sh(clone, "rev-parse", "origin/cook/1-github").trim()} -->`), requests(ticket)[1] ?? "");
   // The chef approves this change: it is merged.
   ticket.comments.push("Merge.");
   ticket.labels = ticket.labels.filter((label) => label !== "parked:chef");
   await until(() => ticket.closed, kitchen.turn);
   assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
+});
+
+test("a branch moved after the chef's approval with the same risk-zone change is judged again by the pass, then merged at the commit it judged with no new request (#5198, 2)", async () => {
+  const { fake, ticket, kitchen, lines, seed, judged } = await riskKitchen();
+  // A file outside the risk zones is added after the chef said merge: a commit the pass never judged.
+  sh(seed, "fetch", "-q", "origin");
+  sh(seed, "checkout", "-q", "-B", "moved", "origin/cook/1-github");
+  writeFileSync(join(seed, "notes.txt"), "more");
+  sh(seed, "add", "notes.txt");
+  sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "notes");
+  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  const moved = sh(seed, "rev-parse", "HEAD").trim();
+  assert.notEqual(moved, judged);
+  await until(() => ticket.closed, kitchen.turn);
+  assert.deepEqual(lines, ["#1 is not the change the chef approved: the pass judges it again", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
+  assert.equal(fake.prs[0]?.mergedHead, moved);
+  assert.equal(requests(ticket).length, 1, ticket.comments.join("\n---\n"));
+});
+
+test("a chef's approval of a request posted before #5198, which names no commit, has the pass judge the commit once, then merges it without asking the chef again (#5198, 3)", async () => {
+  const { fake, ticket, kitchen, lines, judged } = await riskKitchen();
+  const at = ticket.comments.findIndex((body) => body.startsWith("The pass approves PR #"));
+  ticket.comments[at] = (ticket.comments[at] ?? "").replace(/ head=[0-9a-f]+ -->$/, " -->");
+  await until(() => ticket.closed, kitchen.turn);
+  assert.deepEqual(lines, ["#1 is not the change the chef approved: the pass judges it again", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
+  assert.equal(fake.prs[0]?.mergedHead, judged);
+  assert.equal(requests(ticket).length, 1, ticket.comments.join("\n---\n"));
 });
 
 test("a red CI after the chef's merge answer, with no design review, sends the ticket to a cook as main does: no try, no pass; green again with the change the chef approved, it merges (#5105, 2)", async () => {
