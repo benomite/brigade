@@ -396,8 +396,9 @@ the chef's approval of that very change (#4878). The rules live in `runtime/src/
 this repository's `.brigade/kitchen.json`.
 
 - **The request.** The kitchen posts `The pass approves PR #<pr>, but <why>: it waits for the chef to merge it.`, then,
-  on its own last line, `<!-- brigade:merge-request pr=<pr> change=<hash> -->`, then labels the ticket `parked:chef` +
-  `approved`. `change` is `git patch-id --verbatim` of the pull request's own diff from its merge base with the base
+  on its own last line, `<!-- brigade:merge-request pr=<pr> change=<hash> head=<commit> -->`, then labels the ticket
+  `parked:chef` + `approved`. `head` is the commit the pass judged (#5198); a request standing for another commit is posted
+  again. `change` is `git patch-id --verbatim` of the pull request's own diff from its merge base with the base
   branch (renames not followed, binary content included): over the files in risk zones, or the whole pull request when
   the release is the chef's. The request comes before the labels: a kitchen stopped between the two finds its request
   standing at its next turn and only puts the labels, without asking the chef twice.
@@ -410,8 +411,11 @@ this repository's `.brigade/kitchen.json`.
 - **The merge.** Just before merging, the kitchen fetches, computes the fingerprint again on the exact head it merges and
   names that head (`gh pr merge --match-head-commit`), so GitHub refuses it if the branch moved. A different fingerprint
   (a change in a risk file, a file added to a risk zone) merges nothing: the ticket goes back `in-pass`, the pass judges
-  the new version, then the chef is asked again. A clean update from the base keeps the pull request's own diff, so the
-  approval stays. A request with no fingerprint (posted before #4878) is asked once more.
+  the new version, then the chef is asked again. The approval merges only the commit the pass judged, as a design
+  review's does (#5198): a branch that moved since, a clean update from the base included, goes back `in-pass` too, and the
+  pass judges the new commit; approved with the same fingerprint, it is merged with no new request, since a clean update
+  from the base keeps the pull request's own diff. A request that names no commit (posted before #5198) is judged once more
+  by the pass the same way. A request with no fingerprint (posted before #4878) is asked once more.
 - **What cancels it.** A refusal by the pass (`… refused by the pass: <reason>`, the last one before parking for the
   supervisor included, and on an epic its record) cancels every earlier approval. A red CI or a conflict cancels none: the
   fingerprint decides.

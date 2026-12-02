@@ -61,14 +61,16 @@ export async function riskKitchen(body = "", stopAt?: (args: string[]) => boolea
   await until(() => fake.issues.get(issue)?.labels.includes("parked:chef") === true, kitchen.turn);
   const ticket = fake.issues.get(issue) as FakeIssue;
   assert.match(ticket.comments.at(-1) ?? "", /^The pass approves PR #100, but it touches a risk zone/);
-  // Its last line names the PR and the fingerprint of the change the chef is shown: the PR's own diff on its risk files (#4878).
-  assert.ok(ticket.comments.at(-1)?.endsWith(`\n\n<!-- brigade:merge-request pr=100 change=${changeOn(clone, "cook/1-github", ["feature.txt"])} -->`), ticket.comments.at(-1) ?? "");
+  // Its last line names the PR, the fingerprint of the change the chef is shown, the PR's own diff on its risk files (#4878),
+  // and the commit the pass judged: the branch's tip (#5198).
+  const judged = sh(clone, "rev-parse", "origin/cook/1-github").trim();
+  assert.ok(ticket.comments.at(-1)?.endsWith(`\n\n<!-- brigade:merge-request pr=100 change=${changeOn(clone, "cook/1-github", ["feature.txt"])} head=${judged} -->`), ticket.comments.at(-1) ?? "");
   assert.ok(ticket.labels.includes("approved"));
   // The chef answers merge on the TODO card: the app posts the answer and lifts parked:chef (app/src/board-actions/answer-github.ts).
   ticket.comments.push("<!-- brigade:reponse gesture=resume -->\nmerge");
   ticket.labels = ticket.labels.filter((label) => label !== "parked:chef");
   lines.length = 0;
-  return { fake, ticket, kitchen, lines, seed, clone };
+  return { fake, ticket, kitchen, lines, seed, clone, judged };
 }
 
 

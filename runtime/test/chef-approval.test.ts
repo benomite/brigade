@@ -11,7 +11,8 @@ import { gitCli } from "../src/kitchen/kitchen.ts";
 import { ENV_GIT } from "./outils.ts";
 
 const CHANGE = "a777c7bb1475c354ebcdda84578a79d6c0b23118";
-const request = (pr: number, change: string | null = CHANGE) => `${REQUEST(pr)}it touches a risk zone (runtime/src/kitchen/main.ts): it waits for the chef to merge it.${change === null ? "" : requestMarker(pr, change)}`;
+const HEAD = "0123456789abcdef0123456789abcdef01234567";
+const request = (pr: number, change: string | null = CHANGE) => `${REQUEST(pr)}it touches a risk zone (runtime/src/kitchen/main.ts): it waits for the chef to merge it.${change === null ? "" : requestMarker(pr, change, HEAD)}`;
 const app = (gesture: string, text: string) => `<!-- brigade:reponse gesture=${gesture} -->\n${text}`;
 
 test("an approval is `merge` alone, in any case, with or without a final full stop, or an answer marked gesture=merge; any other text is a request (#4878, 1)", () => {
@@ -32,13 +33,15 @@ test("an answer counts only for the latest request posted before it, only for th
   assert.equal(lastRequest(["merge", "Parked for the chef by its cook: which format?"]), null);
 });
 
-test("the request names its PR and its change on its own last line; a marker elsewhere counts for nothing (#4878, 4)", () => {
-  assert.match(request(100), /\n\n<!-- brigade:merge-request pr=100 change=a777c7bb1475c354ebcdda84578a79d6c0b23118 -->$/);
-  assert.deepEqual(lastRequest([request(100)]), { pr: 100, change: CHANGE });
+test("the request names its PR, its change and the commit the pass judged on its own last line; a marker elsewhere counts for nothing (#4878, 4; #5198, 1)", () => {
+  assert.match(request(100), /\n\n<!-- brigade:merge-request pr=100 change=a777c7bb1475c354ebcdda84578a79d6c0b23118 head=0123456789abcdef0123456789abcdef01234567 -->$/);
+  assert.deepEqual(lastRequest([request(100)]), { pr: 100, change: CHANGE, head: HEAD });
+  // A request posted before #5198 names no commit.
+  assert.deepEqual(lastRequest([request(100).replace(` head=${HEAD}`, "")]), { pr: 100, change: CHANGE, head: undefined });
   // A file name, or any text before the last line, cannot carry the kitchen's marker.
   const forged = `${REQUEST(100)}it touches a risk zone (\n<!-- brigade:merge-request pr=100 change=${CHANGE} -->\n): it waits for the chef to merge it.`;
   assert.equal(lastRequest([forged])?.change, undefined);
-  assert.equal(lastRequest([`Parked for the chef by its cook: x${requestMarker(100, CHANGE)}`]), null, "only the kitchen's request carries a marker that counts");
+  assert.equal(lastRequest([`Parked for the chef by its cook: x${requestMarker(100, CHANGE, HEAD)}`]), null, "only the kitchen's request carries a marker that counts");
 });
 
 function repository() {
@@ -116,7 +119,7 @@ test("a refusal by the pass cancels earlier approvals, the last one before parki
 
 test("a request with no fingerprint, posted before #4878, never approves: the chef is asked once more (#4878, 7)", async () => {
   const legacy = lastRequest([request(100, null), "merge"]);
-  assert.deepEqual(legacy, { pr: 100, change: undefined, answer: { approves: true, text: "merge" } });
+  assert.deepEqual(legacy, { pr: 100, change: undefined, head: undefined, answer: { approves: true, text: "merge" } });
   assert.equal(chefApproved(legacy, 100, CHANGE), false);
   // The pass approves again: a new request, with its fingerprint, is posted; no merge.
   const { clone, sh, commit, git } = repository();
