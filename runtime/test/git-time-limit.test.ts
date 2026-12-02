@@ -170,9 +170,13 @@ test("a check of a worktree stopped at its limit repairs nothing: the folder sta
   const t = setup();
   writeFileSync(join(t.wt, "wip.txt"), "wip");
   const said: string[] = [];
-  // Its status is stopped at the limit (a real stop, 1 ms); every other command answers.
-  const stopped = gitCli(env, t.clone, { local: 1, network: 1 }), real = gitCli(env, t.clone);
-  const git: Git = (cwd, args, input) => (args[0] === "status" ? stopped : real)(cwd, args, input);
+  // Its status is stopped at the limit; every other command answers. The stop is given, not raced against a 1 ms timer that a
+  // fast git could beat on a loaded runner (the real stop is proved by the tests around this one).
+  const real = gitCli(env, t.clone);
+  const git: Git = async (cwd, args, input) => {
+    if (args[0] === "status") throw new GitTimeout(`git status (in ${cwd}): stopped after 0.001 s, its time limit`);
+    return real(cwd, args, input);
+  };
   const repairs = worktreeRepair({ dir: join(t.root, "repairs"), clone: t.clone, git, log: (line) => said.push(line), act: { labels: async (...args: unknown[]) => void said.push(JSON.stringify(args)), comment: async (_n: number, body: string) => void said.push(body) } as never, deliver: async () => void said.push("delivered"), toCook: async () => void said.push("to cook") });
   await assert.rejects(repairs.ensure(1, t.wt, "cook/1-github", "main"), GitTimeout);
   assert.deepEqual(said, []);
