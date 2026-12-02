@@ -153,6 +153,20 @@ test("the rules of the chef's approval are a risk zone of the repository (#4878,
   assert.ok(declared.risk.some((zone) => "runtime/src/chef-approval.ts".startsWith(zone)), declared.risk.join(", "));
 });
 
+test(".github/ is a risk zone of the repository: a file there is named as risky, a delivery elsewhere is not (#5200, 1, 2, 3)", async () => {
+  const declared = JSON.parse(readFileSync(join(import.meta.dirname, "../../.brigade/kitchen.json"), "utf8")) as { risk: string[] };
+  assert.ok(declared.risk.some((zone) => ".github/workflows/x.yml".startsWith(zone)), declared.risk.join(", "));
+  assert.ok(!declared.risk.some((zone) => "docs/x.md".startsWith(zone)));
+  assert.match(readFileSync(join(import.meta.dirname, "../../docs/runtime/README.md"), "utf8"), /`\.github\/`/);
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "gh");
+  const head = commit({ ".github/workflows/w.yml": "on: push", "docs/a.md": "a" }, "gh");
+  assert.deepEqual((await changeOf(git, clone, "main", head, declared.risk)).risky, [".github/workflows/w.yml"]);
+  sh(clone, "checkout", "-q", "-b", "plain", "main");
+  const plain = commit({ "docs/b.md": "b" }, "plain");
+  assert.deepEqual((await changeOf(git, clone, "main", plain, declared.risk)).risky, []);
+});
+
 // A risk-zone approval never lets bad captures through (#5123): a screen changes with no captures at all.
 test("while the design review is on, a delivery with bad captures is never merged, a risk zone's approval or not; the chef's words still reach the cook (#5123, 2, 3)", async () => {
   const { clone, sh, commit, git } = repository();

@@ -393,7 +393,9 @@ approval gets one child, `Epic #<n>: the chef's answer on PR #<pr>`, carrying th
 
 A pull request the pass approves that touches a risk zone, or an epic's when the release is the chef's, is merged only on
 the chef's approval of that very change (#4878). The rules live in `runtime/src/chef-approval.ts`, itself a risk zone of
-this repository's `.brigade/kitchen.json`.
+this repository's `.brigade/kitchen.json`. So is `.github/`: its workflows use the publication secrets and write to the
+repository's actions and issues (#5200). Adding, changing, moving or deleting a file there waits for the chef's merge, with
+the file named in the request; a delivery that does not touch it is merged as before.
 
 - **The request.** The kitchen posts `The pass approves PR #<pr>, but <why>: it waits for the chef to merge it.`, then,
   on its own last line, `<!-- brigade:merge-request pr=<pr> change=<hash> head=<commit> -->`, then labels the ticket
