@@ -37,6 +37,8 @@ For people who run a station on a server.
   station cook it. The [plan of its first step](superpowers/plans/2026-12-01-one-station-lock.md) covers the lock.
 - [One station](superpowers/specs/2026-11-27-one-station-design.md) — the design of epic #4245, replaced by the one
   above. Kept for reference only.
+- [One repository per ticket](superpowers/specs/2026-12-02-ticket-repos-design.md) — approved, not built yet:
+  each ticket gets a repository of its own, so agents never write where the kitchen's git works.
 - [App design and design review](superpowers/specs/2026-11-29-app-design-and-review-design.md) — one source of
   truth for the app's design, new screens, and the chef's design review; its
   [plan](superpowers/plans/2026-11-29-app-design-and-review.md) lists the steps.
