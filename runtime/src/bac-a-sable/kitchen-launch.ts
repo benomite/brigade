@@ -16,6 +16,8 @@ export type LaunchPlace = EnclosurePlace & { project: string; claude: string; po
 export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch"]; ended: (cwd: string) => void } | { refused: string } {
   const enclosure = kitchenEnclosure(place);
   if ("refused" in enclosure) return enclosure;
+  // Off macOS, a station that sets no gates file launches nothing: a missing setting never lets an agent run without its gate.
+  if (place.probes.plateforme !== PLATEFORME_LOCALE && !place.portsFile) return { refused: `no agent launched: on ${place.probes.plateforme} no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set` };
   // In bwrap, every agent's /tmp is the station's: each gets its own Claude Code root there (#5156).
   const temporary = place.probes.plateforme === PLATEFORME_LOCALE ? null : resolve(place.env.TMPDIR || tmpdir());
   return {
