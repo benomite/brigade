@@ -9,7 +9,7 @@ import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 export type FakeIssue = { number: number; title: string; body: string; labels: string[]; comments: string[]; closed: boolean; author?: string; blockedBy?: number[]; reason?: string };
-export type FakePr = { number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; sha?: string; cancelled?: string[]; job?: number; notes?: Array<{ path: string; start_line: number; annotation_level: string; message: string }> };
+export type FakePr = { number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; mergedHead?: string; sha?: string; cancelled?: string[]; job?: number; notes?: Array<{ path: string; start_line: number; annotation_level: string; message: string }> };
 
 export function fakeGh() {
   const issues = new Map<number, FakeIssue>();
@@ -21,6 +21,11 @@ export function fakeGh() {
   // `failCreates`: the next `gh pr create` calls that fail; `createdThenFails`: the next ones that open the PR, then fail.
   // `base`: the check-runs of the base's head (none: its result is missing), each with its job's log.
   const options = { base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, results: new Map<string, { sha: string; conclusion: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }>, reruns: [] as string[], failReruns: false, failWhen: null as null | ((args: string[]) => boolean) };
+  // What GitHub reports as a PR's head: the tip of its branch in the origin when there is one, else a made-up one.
+  const tipOf = (p: FakePr) => {
+    if (p.sha !== undefined) return p.sha;
+    try { return sh(options.origin || lastOrigin, "rev-parse", `refs/heads/${p.head}`).trim(); } catch { return `sha${p.number}`; }
+  };
   // A kitchen stopped in the middle of a turn: the first call `stopAt` names never returns.
   let stopAt: ((args: string[]) => boolean) | null = null;
   let stop = () => {};
@@ -108,7 +113,7 @@ export function fakeGh() {
               nodes: [...issues.values()].filter((i) => !i.closed).map((i) => ({ number: i.number, title: i.title, body: i.body, author: { login: i.author ?? "chef" }, authorAssociation: "OWNER", labels: { nodes: i.labels.map((name) => ({ name })) }, blockedBy: { nodes: (i.blockedBy ?? []).map((number) => ({ number, state: issues.get(number)?.closed ? "CLOSED" : "OPEN" })) }, comments: { totalCount: i.comments.length, nodes: i.comments.map((body) => ({ body })) } })),
             },
             pullRequests: {
-              nodes: prs.filter((p) => !p.merged).map((p) => ({ number: p.number, headRefName: p.head, headRefOid: p.sha ?? `sha${p.number}`, mergeable: p.conflicting === true ? "CONFLICTING" : "MERGEABLE", commits: { nodes: [{ commit: { checkSuites: { nodes: p.noCi === true ? [] : [{ status: p.running === true ? "IN_PROGRESS" : "COMPLETED", app: { slug: "github-actions" } }, { status: "QUEUED", app: { slug: "claude" } }] }, statusCheckRollup: p.noCi === true ? null : { state: p.checks, contexts: { nodes: [{ __typename: "CheckRun", name: "tests", status: "COMPLETED", conclusion: p.checks }] } } } }] } })),
+              nodes: prs.filter((p) => !p.merged).map((p) => ({ number: p.number, headRefName: p.head, headRefOid: p.sha ?? tipOf(p), mergeable: p.conflicting === true ? "CONFLICTING" : "MERGEABLE", commits: { nodes: [{ commit: { checkSuites: { nodes: p.noCi === true ? [] : [{ status: p.running === true ? "IN_PROGRESS" : "COMPLETED", app: { slug: "github-actions" } }, { status: "QUEUED", app: { slug: "claude" } }] }, statusCheckRollup: p.noCi === true ? null : { state: p.checks, contexts: { nodes: [{ __typename: "CheckRun", name: "tests", status: "COMPLETED", conclusion: p.checks }] } } } }] } })),
             },
           },
         },
@@ -172,6 +177,7 @@ export function fakeGh() {
       const pr = prs.find((p) => p.number === n) as FakePr;
       if (options.origin !== "" && flag("--match-head-commit") !== sh(options.origin, "rev-parse", `refs/heads/${pr.head}`).trim()) throw new Error("gh pr merge: Head branch was modified. Review and try the merge again.");
       pr.merged = true;
+      pr.mergedHead = flag("--match-head-commit");
       // GitHub closes `Closes #N` only on the default branch: a child merged into an epic branch stays open.
       if (pr.base === "main") (issues.get(Number(/^(?:cook\/(\d+)-github|epic\/(\d+))$/.exec(pr.head)?.slice(1).find(Boolean))) as FakeIssue).closed = true;
       return "";
@@ -198,9 +204,12 @@ case "$input" in
 esac
 `;
 
+// The latest project made by `origin()`: a fake GitHub with no `options.origin` still reports the real tip of the PR's branch there.
+let lastOrigin = "";
 export function origin() {
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const bare = join(root, "origin.git");
+  lastOrigin = bare;
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", bare]);
   const seed = join(root, "seed");
   execFileSync("git", ["clone", "-q", bare, seed], { stdio: "pipe" });

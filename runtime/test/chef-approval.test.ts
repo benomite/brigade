@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { answerOf, changeOf, chefApproved, inert, lastRequest, mergeOrAsk, REQUEST, requestMarker, type ChefKitchen } from "../src/chef-approval.ts";
+import { answerOf, changeOf, chefApproved, inert, lastRequest, mergeOrAsk, onChefAnswer, REQUEST, requestMarker, type ChefKitchen } from "../src/chef-approval.ts";
 import { gitCli } from "../src/kitchen/kitchen.ts";
 import { ENV_GIT } from "./outils.ts";
 
@@ -148,4 +148,36 @@ test("a marker in a text an agent wrote is inert, and an agent's comment is neve
 test("the rules of the chef's approval are a risk zone of the repository (#4878, 12)", () => {
   const declared = JSON.parse(readFileSync(join(import.meta.dirname, "../../.brigade/kitchen.json"), "utf8")) as { risk: string[] };
   assert.ok(declared.risk.some((zone) => "runtime/src/chef-approval.ts".startsWith(zone)), declared.risk.join(", "));
+});
+
+// A risk-zone approval never lets bad captures through (#5123): a screen changes with no captures at all.
+test("while the design review is on, a delivery with bad captures is never merged, a risk zone's approval or not; the chef's words still reach the cook (#5123, 2, 3)", async () => {
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "work");
+  const head = commit({ "risk/a.ts": "changed", "app/vue/card.txt": "screen" }, "work");
+  sh(clone, "push", "-q", "origin", "work");
+  const change = (await changeOf(git, clone, "main", head, ["risk/"])).change;
+  const comments = [request(100, change), "merge"];
+  const merged: string[] = [];
+  const labels: string[][] = [];
+  const posted: string[] = [];
+  const kitchen: ChefKitchen = {
+    act: { comment: async (_n: number, body: string) => (posted.push(body), ""), labels: async (_n: number, add: string[] = [], remove: string[] = []) => void labels.push([add.join(), remove.join()]), open: async () => 0 },
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, design: { risk: ["risk/"], release: "auto", design: "chef", screens: ["app/vue/"] },
+    comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
+  };
+  const issue = { number: 1, title: "t", labels: ["in-pass", "approved"], trusted: true, dependsOn: [] };
+  // Approved risk zone, no captures: not merged, judged again.
+  await mergeOrAsk(kitchen, issue, 100, head);
+  assert.deepEqual(merged, []);
+  assert.deepEqual(labels.at(-1), ["in-pass", "approved,parked:chef"]);
+  const pr = { number: 100, issue: 1, checks: "success", conflicting: false } as unknown as Parameters<typeof onChefAnswer>[2];
+  assert.equal(await onChefAnswer(kitchen, issue, pr, new Map()), true);
+  assert.deepEqual(merged, [], "the chef's `merge` is not enough");
+  assert.deepEqual(labels.at(-1), ["in-pass", "approved"]);
+  // The chef asked for a change: no merge, the approval label goes, and a cook takes it with the chef's words in the ticket.
+  comments.push("Please make the card bigger.");
+  assert.equal(await onChefAnswer(kitchen, issue, pr, new Map()), false);
+  assert.deepEqual(merged, []);
+  assert.deepEqual(labels.at(-1), ["", "approved"]);
 });

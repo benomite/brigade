@@ -11,7 +11,7 @@ export const CHEF_WHY = "the chef asked for a change";
 export const CHEF_CHANGE = `The kitchen: ${CHEF_WHY}`;
 export const OPENING = "Parked for the chef: the pass approved PR #";
 
-export type ReviewState = { kind: "ask" } | { kind: "wait" } | { kind: "approved" } | { kind: "send-back"; text: string };
+export type ReviewState = { kind: "ask" } | { kind: "wait" } | { kind: "approved"; head: string } | { kind: "send-back"; text: string };
 
 // `comments`: trusted ones only, oldest first.
 export function reviewState(comments: readonly string[], current: { pr: number; images: string; change: string }): ReviewState {
@@ -19,7 +19,14 @@ export function reviewState(comments: readonly string[], current: { pr: number; 
   const request = standing?.request;
   if (request?.kind !== "review" || request.pr !== current.pr || request.images !== current.images || request.change !== current.change) return { kind: "ask" };
   const answer = standing?.answer?.value;
-  return answer?.decision === "approve" ? { kind: "approved" } : answer?.decision === "send-back" ? { kind: "send-back", text: answer.text } : { kind: "wait" };
+  return answer?.decision === "approve" ? { kind: "approved", head: request.head } : answer?.decision === "send-back" ? { kind: "send-back", text: answer.text } : { kind: "wait" };
+}
+
+// The chef's words asking for a change to this PR, whatever version they were about (captures now bad cannot be matched to their images).
+export function reviewWords(comments: readonly string[], pr: number): string | undefined {
+  const standing = standingRequest(comments);
+  const answer = standing?.answer?.value;
+  return standing?.request.kind === "review" && standing.request.pr === pr && answer?.decision === "send-back" ? answer.text : undefined;
 }
 
 // The text of the request, every reason that applies; its marker goes on its own line through the `marker` of the comment gesture.

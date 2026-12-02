@@ -422,7 +422,7 @@ test("a lone ticket that changes a screen and a protected file gets one request 
   assert.equal(designRequests(k.ticket).length, 1);
 });
 
-test("approved, then a clean update from the base: it merges without asking again (#4907)", async () => {
+test("approved, then a clean update from the base: the pass judges the new commit and it merges without asking again (#4907, #5124)", async () => {
   const k = reviewed();
   await until(() => waitsForChef(k.ticket), k.kitchen.turn);
   chefAnswers(k.ticket, "approve");
@@ -436,7 +436,8 @@ test("approved, then a clean update from the base: it merges without asking agai
   sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
   await until(() => k.ticket.closed, k.kitchen.turn);
   assert.equal(mergedAt(k), true, k.lines.join("\n"));
-  assert.equal(k.passes(), 1);
+  // The branch moved: the pass judges the new commit (#5124), and the same images need no new question.
+  assert.equal(k.passes(), 2);
   assert.equal(designRequests(k.ticket).length, 1);
 });
 

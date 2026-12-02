@@ -6,7 +6,7 @@ import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { freeRed, openEpicChild } from "./epics.ts";
 import { checkCaptures, type Captures } from "./design/captures.ts";
-import { CHEF_CHANGE, CHEF_WHY, REFUSAL, REFUSED, requestBody, reviewState } from "./design/decisions.ts";
+import { CHEF_CHANGE, CHEF_WHY, REFUSAL, REFUSED, requestBody, reviewState, reviewWords } from "./design/decisions.ts";
 import { requestMarker as designMarker, type KitchenSettings } from "./design/review-file.ts";
 export { REFUSED };
 
@@ -84,6 +84,11 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   const n = issue.number, zones = scope(k, issue);
   const { risky, change } = await changeOf(k.git, k.clone, k.base, head, zones);
   const seen = await captures(k, issue, head);
+  // Missing, invalid or out-of-date captures never merge, a risk zone's approval or not: the pass and the captures check judge it again.
+  if (seen?.kind === "bad") {
+    k.log(`#${n} has bad captures, so it is not merged: the pass judges it again — ${seen.reason}`);
+    return k.act.labels(n, [LABELS.inPass], [LABELS.approved, LABELS.parkedChef]);
+  }
   if (seen?.kind === "review") {
     const request = { kind: "review", pr, head, images: seen.images, change: change || "none" } as const;
     const state = reviewState(await k.comments(n), request);
@@ -116,16 +121,21 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
     await k.act.labels(n, [LABELS.inPass], [LABELS.approved]);
     return true;
   };
-  // A version whose screens changed, or whose captures are bad or gone, is for the pass and the captures check to judge again.
-  if (state?.kind === "ask" || (seen !== null && seen.kind !== "review" && asked === null)) return again();
-  const approves = state === null ? asked?.pr === pr.number && asked.answer?.approves === true : state.kind === "approved";
-  if (approves && unjudged(pr)) return true;
+  // An approval is for the commit the pass judged: a branch that moved since is judged again by the pass, and the chef is asked
+  // again only if its images or its change differ (`ask`). A version whose screens changed, or whose captures are bad or gone, is for the pass and the captures check to judge again.
+  // Bad captures never merge; if the chef had asked for a change, its words still reach the cook.
+  const asks = asked?.answer !== undefined && !asked.answer.approves ? asked.answer.text : undefined;
+  const wanted = seen?.kind === "bad" ? (reviewWords(comments, pr.number) ?? asks) : undefined;
+  if (state?.kind === "ask" || (state?.kind === "approved" && state.head !== head) || (seen !== null && seen.kind !== "review" && asked === null && wanted === undefined) || (seen?.kind === "bad" && wanted === undefined)) return again();
+  const approves = seen?.kind === "bad" ? false : state === null ? asked?.pr === pr.number && asked.answer?.approves === true : state.kind === "approved";
+  // The CI read is for the PR's head: for any other commit than the one to merge, it says nothing, and the merge waits.
+  if (approves && (unjudged(pr) || (pr.head !== undefined && pr.head !== head))) return true;
   // A red CI after an approval: a design review is judged again; any other goes as on main, at no try (#5105): a lone ticket to
   // a cook, an epic to the pass, whose child for it counts nothing (epics.ts `freeRed`).
   const red = approves && pr.checks === "failure";
   if (red && state !== null) return again();
   if (red && epic && !comments.includes(freeRed(head))) await k.act.comment(n, freeRed(head));
-  const words = state?.kind === "send-back" ? state.text : state === null && asked?.answer !== undefined && !asked.answer.approves ? asked.answer.text : undefined;
+  const words = state?.kind === "send-back" ? state.text : wanted ?? (state === null ? asks : undefined);
   if (approves && !red && !pr.conflicting) {
     if (state === null && change !== asked?.change) return again();
     if (await k.merge(issue, pr.number, head).then(() => true, (error: Error) => (k.log(`#${n} could not be merged as the chef answered, a cook brings it up to date — ${error.message}`), false))) return true;
@@ -136,6 +146,6 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
   }
   await k.act.labels(n, epic ? [LABELS.inPass] : [], [LABELS.approved]);
   // A lone ticket's send-back is recorded once its labels are right: a new request can follow only a new version.
-  if (!epic && state?.kind === "send-back") await k.act.comment(n, `${CHEF_CHANGE}. A cook gets its words.`);
+  if (!epic && (state?.kind === "send-back" || (wanted !== undefined && reviewWords(comments, pr.number) !== undefined))) await k.act.comment(n, `${CHEF_CHANGE}. A cook gets its words.`);
   return epic;
 }

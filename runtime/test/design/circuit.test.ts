@@ -260,6 +260,94 @@ inSteps("circuit 4: the images change between the reading and the answer: `chang
   }],
 ]);
 
+// An approval merges only a commit the pass judged, with the CI of that same commit (#5124).
+const approved = async (c: Circuit) => {
+  const number = c.fake.add("Draw the thing", ["fire"]);
+  await c.turns(() => c.waits(number) && c.ticket(number).labels.includes("approved"));
+  const review = shown(await c.see(number));
+  const asked = c.fake.prs[0] as FakePr;
+  return { number, review, asked, judged: git(c.root, "rev-parse", `refs/heads/${asked.head}`) };
+};
+// The branch moves on, with a commit that changes no image.
+const move = (c: Circuit, branch: string) => {
+  sh(c.seed, "fetch", "-q", "origin");
+  sh(c.seed, "checkout", "-q", "-B", "moved", `origin/${branch}`);
+  writeFileSync(join(c.seed, "notes.txt"), "moved on\n");
+  sh(c.seed, "add", "-A");
+  sh(c.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "moved");
+  sh(c.seed, "push", "-q", "origin", `HEAD:refs/heads/${branch}`);
+  return sh(c.seed, "rev-parse", "HEAD").trim();
+};
+
+test("circuit 6: the approved commit is the one merged", async () => {
+  const c = circuit("chef");
+  try {
+    const { number, review, asked, judged } = await approved(c);
+    assert.deepEqual(await c.answer(number, c.reply(review, "approve")), { sent: true });
+    await c.turns(() => c.ticket(number).closed);
+    assert.equal(c.merged(), 1, c.lines.join("\n"));
+    assert.equal(asked.merged, true);
+    assert.match(c.lines.join("\n"), /merged \(PR #100\)/);
+    assert.equal(asked.mergedHead, judged, "the merge names the judged commit");
+  } finally {
+    await settled(c.root);
+  }
+});
+
+test("circuit 6: the branch moved with the same images: the pass judges it again, the chef is not asked again, and the new commit merges", async () => {
+  const c = circuit("chef");
+  try {
+    const { number, review, asked, judged } = await approved(c);
+    assert.deepEqual(await c.answer(number, c.reply(review, "approve")), { sent: true });
+    const moved = move(c, asked.head);
+    assert.notEqual(moved, judged);
+    await c.turns(() => c.ticket(number).closed);
+    assert.equal(c.launches("pass"), 2, "the pass judged the moved branch");
+    assert.equal(requests(c.ticket(number)).length, 1, "no new question for the chef");
+    assert.equal(c.merged(), 1, c.lines.join("\n"));
+    assert.equal(asked.mergedHead, moved, "the merged commit is the one the pass judged last");
+  } finally {
+    await settled(c.root);
+  }
+});
+
+test("circuit 6: the CI is green for an older commit only: the moved branch is not merged", async () => {
+  const c = circuit("chef");
+  try {
+    const { number, review, asked, judged } = await approved(c);
+    assert.deepEqual(await c.answer(number, c.reply(review, "approve")), { sent: true });
+    asked.sha = judged;
+    move(c, asked.head);
+    await c.turns(() => c.launches("pass") === 2);
+    await c.turns(() => c.lines.some((line) => line.includes("not merged: the CI read is for")));
+    assert.ok(c.launches("pass") >= 2, "the pass judged the moved branch");
+    assert.equal(c.merged(), 0, c.lines.join("\n"));
+    assert.equal(requests(c.ticket(number)).length, 1);
+    // The CI reaches the new commit: the merge follows.
+    delete asked.sha;
+    await c.turns(() => c.ticket(number).closed);
+    assert.equal(c.merged(), 1, c.lines.join("\n"));
+  } finally {
+    await settled(c.root);
+  }
+});
+
+test("circuit 6: the branch did not move but the CI read is for another commit: the approval waits for the CI of that commit", async () => {
+  const c = circuit("chef");
+  try {
+    const { number, review, asked } = await approved(c);
+    asked.sha = "0".repeat(40);
+    assert.deepEqual(await c.answer(number, c.reply(review, "approve")), { sent: true });
+    for (let i = 0; i < 6; i++) await c.kitchen.turn();
+    assert.equal(c.merged(), 0, c.lines.join("\n"));
+    delete asked.sha;
+    await c.turns(() => c.ticket(number).closed);
+    assert.equal(c.merged(), 1, c.lines.join("\n"));
+  } finally {
+    await settled(c.root);
+  }
+});
+
 inSteps("circuit 5: in `auto` the same deliveries need no request and no captures", "auto", (c) => ({ one: c.fake.add("Draw the thing", ["fire"]), two: c.fake.add("Choose the layout", ["fire"]) }), [
   ["circuit 5, the deliveries: two cooks work at once", launch("cook", 2)],
   ["circuit 5, the merges: in `auto` both merge with no request and no captures", async (c, { one, two }) => {
