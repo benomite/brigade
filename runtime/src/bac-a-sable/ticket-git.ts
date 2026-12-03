@@ -24,7 +24,8 @@ export function bwrapArgs(clone: string, dir: string, write: boolean): string[] 
     "--tmpfs", home, "--ro-bind", objects, objects, "--remount-ro", home,
     write ? "--bind" : "--ro-bind", folder, folder,
     ...(parent === "/" ? [] : ["--remount-ro", parent]),
-    "--chdir", folder, "--",
+    // The enclosure's own /dev is writable, and the mount points made under it with it: close it.
+    "--remount-ro", "/dev", "--chdir", folder, "--",
   ];
 }
 
@@ -51,8 +52,8 @@ export function ticketGit(clone: string, write: boolean, options: { bin?: string
       const out: Buffer[] = [], err: Buffer[] = [];
       let over = false;
       const timer = setTimeout(() => { over = true; stop(child); }, limit);
-      child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
-      child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
+      child.stdout!.on("data", (chunk: Buffer) => out.push(chunk));
+      child.stderr!.on("data", (chunk: Buffer) => err.push(chunk));
       child.on("error", (error) => { clearTimeout(timer); reject(new Error(`git ${args[0]}: ${error.message}`)); });
       child.on("close", (code, signal) => {
         clearTimeout(timer);
@@ -60,6 +61,6 @@ export function ticketGit(clone: string, write: boolean, options: { bin?: string
         if (code === 0) return done(Buffer.concat(out).toString());
         reject(Object.assign(new Error(`git ${args[0]}: ${Buffer.concat(err).toString().trim() || `exited with ${code ?? signal}`}`), { stdout: Buffer.concat(out).toString() }));
       });
-      child.stdin.on("error", () => {}).end(input);
+      child.stdin!.on("error", () => {}).end(input);
     });
 }
