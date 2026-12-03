@@ -1,6 +1,6 @@
 // The station's start moves the tickets still in a worktree of the clone to ticket repositories, before any cook (#5221).
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
@@ -75,7 +75,7 @@ test("a cook still running in its worktree at the start is not moved until its e
   // A ticket whose cook runs is labelled taken: the kitchen does not cook it a second time in the same folder.
   (k.fake.issues.get(k.issue) as FakeIssue).labels.push("taken");
   const runs = join(root, "state", "runs");
-  startRun(runs, { kind: "cook", issue: 1, pr: null, worktree: k.wt }, { command: "sh", args: ["-c", `while [ ! -f ${gate} ]; do sleep 0.05; done; echo '{"type":"result","result":"x"}'`], input: "", cwd: k.wt, env: { ...process.env }, secrets: {} });
+  startRun(runs, { kind: "cook", issue: 1, pr: null, worktree: k.wt }, { command: process.execPath, args: ["-e", `const fs = require("fs"); const t = setInterval(() => { if (fs.existsSync(${JSON.stringify(gate)})) { clearInterval(t); console.log('{"type":"result","result":"x"}'); } }, 50);`], input: "", cwd: k.wt, env: { ...process.env }, secrets: {} });
   await until(() => listRuns(runs).running.length > 0, async () => {});
   for (let i = 0; i < 2; i++) await k.kitchen.turn();
   assert.equal(existsSync(`${k.wt}.moved`), false, k.lines.join("\n"));
@@ -86,4 +86,17 @@ test("a cook still running in its worktree at the start is not moved until its e
   const ref = sh(k.clone, "rev-parse", ticketRef(1)).trim();
   assert.equal(sh(k.clone, "show", `${ref}:b.txt`), "committed\n");
   assert.equal(sh(k.clone, "show", `${ref}:c.txt`), "left\n");
+});
+
+test("a folder that cannot be renamed yet is not parked: it keeps its work and is moved at a later turn", { skip: process.platform === "win32" }, async () => {
+  const k = station(true), root = join(k.wt, "..");
+  chmodSync(root, 0o555);
+  try {
+    await k.kitchen.turn();
+    assert.equal(existsSync(`${k.wt}.moved`), false);
+    assert.equal((k.fake.issues.get(k.issue) as FakeIssue).labels.includes("parked"), false, k.lines.join("\n"));
+    assert.equal(readFileSync(join(k.wt, "c.txt"), "utf8"), "left\n");
+  } finally { chmodSync(root, 0o755); }
+  await until(() => existsSync(`${k.wt}.moved`), () => k.kitchen.turn());
+  assert.equal(readFileSync(join(`${k.wt}.moved`, "c.txt"), "utf8"), "left\n");
 });
