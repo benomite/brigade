@@ -12,7 +12,8 @@ import { readDesign, type DesignSeen } from "../../../app/src/design-review/read
 import type { CallGitHub } from "../../../app/src/board/client.ts";
 // A PNG signature and IHDR header of a 1x1 image: what the limits read.
 const HEADER = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010000", "hex");
-import { gitCli, openKitchen } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { openKitchen } from "../support/plain-kitchen.ts";
 import { readRequest, type DesignAnswer } from "../../src/design/review-file.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import { listRuns, type Kind } from "../../src/kitchen/runs.ts";

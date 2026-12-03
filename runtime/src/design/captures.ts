@@ -168,33 +168,31 @@ export async function checkChosen(input: { git: Git; cwd: string; head: string; 
   return imageProblem(input.git, input.cwd, folder, "direction.png", files.get("direction.png"));
 }
 
-// A cook's `SKETCHES: <question>` (spec 8.6): checked in the clone at the worktree's commit, then kept to be published as sketches. A direction already chosen, a change beside the
+// A cook's `SKETCHES: <question>` (spec 8.6): checked in the clone at the commit fetched from the ticket's repository, then kept to be published as sketches. A direction already chosen, a change beside the
 // sketches, an invalid file or another question goes back to a cook as a counted try; it only reaches here in `chef`.
-export function sketchesDelivery(deps: { git: Git; clone: string; baseFor: (issue: Issue) => string; epicBranches: () => number[]; comments: (issue: number) => Promise<string[]>; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void>; deliver: (issue: Issue, worktree: string, base: string, sketches: { question: string; images: string }) => Promise<void> }) {
-  return async (issue: Issue, worktree: string, question: string): Promise<void> => {
+export function sketchesDelivery(deps: { git: Git; clone: string; baseFor: (issue: Issue) => string; epicBranches: () => number[]; comments: (issue: number) => Promise<string[]>; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void>; deliver: (issue: Issue, head: string, base: string, sketches: { question: string; images: string }) => Promise<void> }) {
+  return async (issue: Issue, head: string, question: string): Promise<void> => {
     const state = sketchesState(await deps.comments(issue.number));
     const base = deps.baseFor(issue);
-    const head = (await deps.git(worktree, ["rev-parse", "HEAD"])).trim();
     const checked = state.kind === "chosen"
       ? { bad: `the chef already chose direction ${state.choice}: build it and remove the sketches folder; sketches are asked again only if the chef asked for others` }
       : await checkSketches({ git: deps.git, cwd: deps.clone, head, base: `origin/${base}`, folder: `docs/captures/${capturesNumber(issue, deps.epicBranches())}/sketches` });
     if ("bad" in checked) return deps.sendBack(issue, checked.bad, true);
     if (checked.sketches.question.trim() !== question.trim()) return deps.sendBack(issue, `the question of the SKETCHES line is not the one of sketches.json ("${checked.sketches.question.trim()}")`, true);
-    await deps.deliver(issue, worktree, base, { question: checked.sketches.question.trim(), images: checked.images });
+    await deps.deliver(issue, head, base, { question: checked.sketches.question.trim(), images: checked.images });
   };
 }
 
 // Which captures a delivery needs (spec 8.2): a lone ticket and an epic's final PR on their own folder; an epic's captures ticket on the
 // epic's folder against its branch, whatever the diff; any other child none. Bad captures are handled here: a ticket goes back to a cook
 // (a counted try), an epic gets one captures ticket, never a second while one is open. Returns what the pass is told (in French like its
-// prompt), or `null` when the delivery was refused and no pass must judge it. Only the head is read in the worktree: the rest in the clone (#5090).
-export function capturesGate(deps: { git: Git; clone: string; base: string; head?: (cwd: string) => Promise<string>; settings: () => KitchenSettings | null; epicBranches: () => number[]; issues: () => Issue[]; comments: (issue: number) => Promise<string[]>; tries: EpicTries; act: Pick<Gestures, "open" | "comment" | "labels">; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void>; log: (line: string) => void }) {
-  return async (issue: Issue, cwd: string): Promise<string | null> => {
+// prompt), or `null` when the delivery was refused and no pass must judge it. Everything is read in the clone, at the head it is given.
+export function capturesGate(deps: { git: Git; clone: string; base: string; settings: () => KitchenSettings | null; epicBranches: () => number[]; issues: () => Issue[]; comments: (issue: number) => Promise<string[]>; tries: EpicTries; act: Pick<Gestures, "open" | "comment" | "labels">; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void>; log: (line: string) => void }) {
+  return async (issue: Issue, head: string): Promise<string | null> => {
     const settings = deps.settings();
     if (settings === null || settings.design !== "chef") return "";
     const child = issue.epic !== undefined && deps.epicBranches().includes(issue.epic);
     const n = capturesNumber(issue, deps.epicBranches());
-    const head = (await (deps.head ?? ((dir) => deps.git(dir, ["rev-parse", "HEAD"])))(cwd)).trim();
     if (!issue.labels.includes("epic")) {
       // A delivery keeps no sketches; the choice ticket of an epic leaves its two direction files for the siblings.
       const direction = child && sketchesState(await deps.comments(issue.number)).kind === "chosen";

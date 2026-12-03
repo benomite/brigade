@@ -1,6 +1,6 @@
 // A worktree's git entry the kitchen keeps (#5111): a socket, which git's file watcher (`core.fsmonitor`) puts there, is no
 // link nor pipe, and git runs beside it. An entry that holds a link or a pipe is still removed as with #5100, even while
-// its agent is at work: only that ticket is affected, its worktree is repaired with its files kept, and nothing waits.
+// its agent is at work: only that ticket is affected, and nothing waits.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, readdirSync } from "node:fs";
@@ -8,10 +8,8 @@ import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { worktreesMounts } from "../src/bac-a-sable/worktree-view.ts";
 import { listRuns } from "../src/kitchen/runs.ts";
 import { gitCli } from "../src/worktree-git.ts";
-import { worktreeRepair } from "../src/worktree-repair.ts";
 import { ENV_GIT, FAUX_BWRAP, FAUX_CLAUDE, fauxGh, jusqua, repertoireTemporaire } from "./outils.ts";
 
 const env = { ...ENV_GIT };
@@ -58,13 +56,9 @@ test("an entry that holds git's file watcher socket is kept, and git runs in its
   assert.equal(await git(s.wt(1), ["status", "--porcelain"]), "");
   assert.equal(sh(s.wt(1), "show", "HEAD:b.txt"), "b");
   assert.ok(lstatSync(socket.path).isSocket());
-  // The other agents see that entry, read-only: their git keeps what it staged (#5104).
-  const view = join(s.root, "view");
-  mkdirSync(view);
-  assert.ok(worktreesMounts(join(s.clone, ".git"), view, s.wt(9), "--bind").includes(join(s.entries, "1-github")));
 });
 
-test("an entry with a pipe or a link is still removed while its agent is at work: only that ticket's, its worktree is repaired with its files kept, and the station goes on (#5111, 2)", { skip: process.platform === "win32" && "skipped on win32: no pipe in the file system, and the kitchen launches no agent there" }, async (t) => {
+test("an entry with a pipe or a link is still removed while its agent is at work: only that ticket's, and the station goes on (#5111, 2)", { skip: process.platform === "win32" && "skipped on win32: no pipe in the file system, and the kitchen launches no agent there" }, async (t) => {
   const station = realpathSync.native(mkdtempSync(join("/tmp", "at-work-")));
   t.after(() => rmSync(station, { recursive: true, force: true }));
   const gh = fauxGh(t);
@@ -108,11 +102,4 @@ test("an entry with a pipe or a link is still removed while its agent is at work
   assert.equal(readFileSync(join(station, "outside"), "utf8"), "kept");
   for (const n of [1, 2, 3]) assert.equal(readFileSync(join(wt(n), "wip.txt"), "utf8"), `wip ${n}`);
   assert.equal(sh(wt(3), "status", "--porcelain"), "?? wip.txt");
-  // Their worktrees are repaired as with #5100, their files kept.
-  const git = gitCli(env, clone, { local: 1500, network: 1500 });
-  const repairs = worktreeRepair({ dir: join(station, "repairs"), clone, git, log: () => {}, act: { labels: async () => {}, comment: async () => {} } as never, deliver: async () => {}, toCook: async () => {} });
-  for (const n of [1, 2]) {
-    assert.equal(await repairs.ensure(n, wt(n), `cook/${n}-github`, "main"), "ok");
-    assert.equal(sh(wt(n), "show", "HEAD:wip.txt"), `wip ${n}`);
-  }
 });

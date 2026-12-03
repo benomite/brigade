@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
-import { openKitchen, gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { openKitchen } from "../support/plain-kitchen.ts";
 import { gestures } from "../../src/kitchen/github.ts";
 import { AGENT, fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
@@ -191,7 +192,7 @@ test("a push that worked and a pull request that failed: the retry only opens th
   await kitchen.turn();
   assert.equal(k.fake.prs.length, 1, k.lines.join("\n"));
   assert.equal(k.pushes(), 1, "the branch is not pushed again");
-  assert.ok(sh(k.clone, "ls-remote", "origin", "refs/heads/cook/1-github").startsWith(sh(k.clone, "rev-parse", "cook/1-github").trim()));
+  assert.ok(sh(k.clone, "ls-remote", "origin", "refs/heads/cook/1-github").startsWith(sh(k.clone, "rev-parse", "refs/brigade/tickets/1").trim()));
   assert.ok(k.ticket.labels.includes("in-pass"), k.ticket.labels.join(","));
   assert.equal(k.cooks(), 1);
 });

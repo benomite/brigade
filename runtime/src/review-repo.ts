@@ -15,7 +15,7 @@ const fresh: Git = async (cwd, args) => (await promisify(execFile)("git", ["-C",
   env: { PATH: process.env.PATH, LANG: "C", HOME: "/nonexistent", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0" }, timeout: gitLimits().local,
 })).stdout;
 
-export function reviewRepos({ git, clone, worktrees }: { git: Git; clone: string; worktrees: string }) {
+export function reviewRepos({ git, clone, worktrees, headOf }: { git: Git; clone: string; worktrees: string; headOf?: (folder: string) => Promise<string> }) {
   const folderOf = (issue: number) => join(worktrees, `review-${issue}-github`);
   const kitchenOf = (issue: number) => join(worktrees, `base-${issue}-github`);
   const remove = (folder: string) => rmSync(folder, { recursive: true, force: true });
@@ -40,7 +40,7 @@ export function reviewRepos({ git, clone, worktrees }: { git: Git; clone: string
     },
     // The commit judged in `folder`: the one its review repository was made at. Any other folder (a cook's) is a worktree: git reads its head.
     async head(folder: string): Promise<string> {
-      try { return readFileSync(commitFile(folder), "utf8").trim(); } catch { return (await git(folder, ["rev-parse", "HEAD"])).trim(); }
+      try { return readFileSync(commitFile(folder), "utf8").trim(); } catch { return (await (headOf ?? ((dir) => git(dir, ["rev-parse", "HEAD"])))(folder)).trim(); }
     },
     // Removes a review folder when the run ended in one; any other folder (a cook's) is left alone.
     close(folder: string): void {

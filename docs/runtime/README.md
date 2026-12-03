@@ -69,7 +69,7 @@ One line per project in `<BRIGADE_STATION_DIR>/kitchen/projects`, read again at 
 - `PLACES` is the number of cooks at once (4 by default).
 - `CLONE` points at an existing clone; without it, the clone is `<BRIGADE_STATION_DIR>/<name>/depot`.
 - The project's state and its agents' runs go to `<BRIGADE_STATION_DIR>/kitchen/<name>/`. Its worktrees go beside its clone, on every platform: `<dirname of CLONE>/.brigade-worktrees/<name>/`, never under `BRIGADE_STATION_DIR` (on macOS the sandbox forbids a cook that folder, so it could not write in its worktree there).
-- An agent never sees the clone's real `.git/worktrees`, which all agents share: its sandbox hides the other worktrees' folders, so its own `git worktree prune`, `add`, `repair` or `gc` would take their entries for dead ones and remove them (#4998). Each agent gets a view of that folder (`runtime/src/bac-a-sable/worktree-view.ts`, mounted by `cloison.ts`): the entry of its own worktree is the real one (and only if that entry is a plain folder that points back at this very worktree, whatever the agent wrote in its `.git` file); the other agents' entries are the real ones, read-only (#5104). All agents share the git objects: reading the others' `HEAD` and `index`, an agent's `git prune`, `repack` or `gc` keeps what they staged and did not commit, and it can change none of their entries. So `git reflog expire --all`, and the `gc` that runs it, stop at the others' reflogs, with nothing removed. What an agent reads more is only what git keeps in those entries: their `HEAD`, `index` (paths and object ids, whose objects it could already read), reflogs, per-worktree refs, `gitdir` and draft messages — never another agent's files, nor a secret. An entry that is not a plain folder holding only plain files and folders is not mounted, and an entry gone before `bwrap` mounts it does not keep an agent from starting. What a launch left in the view is cleaned up before the next one, links removed and not followed. An agent can still `git worktree add` a comparison worktree: the entry lands in its view, never among the real ones. When the agent ends, the kitchen removes what it made there, with its folder when that is under its own worktree or a temporary folder and is not a worktree of the clone. The sandbox gets no other access.
+- Each ticket's folder, `<worktrees>/<n>-github`, is a repository of its own (#5218, design: `docs/superpowers/specs/2026-12-02-ticket-repos-design.md`): made by the kitchen in an empty folder, it borrows the clone's objects (`objects/info/alternates`) and shares nothing else. An agent writes in its own folder and reads the clone's `objects`, read-only (`cloison.ts` on Linux, Claude Code's sandbox on macOS, where only its folder is writable): never the clone's `config`, `hooks` or references, nor another ticket's folder.
 - A closed or merged ticket keeps no worktree: the kitchen sweeps the worktrees folder every ten minutes and removes those of closed tickets (not one in the kitchen, not one it cannot read). The station unit has a private `/tmp` (`PrivateTmp=yes`), emptied when the unit stops, and each package update restarts it.
 - That `/tmp` is every agent's, of every project: Claude Code would keep the outputs of all their commands under one `/tmp/claude-<uid>`, and when that folder goes or is replaced under a running agent, Claude Code refuses each of its commands from then on, even once the folder is back (`task output swap refused (tasks dir moved or linked)`, #5156). In bwrap, each launch gets its own root instead, `CLAUDE_CODE_TMPDIR=<tmp>/brigade-cc/<kind letter><hash of its folder>` (`runtime/src/bac-a-sable/agent-temp.ts`): made empty at each launch, `0700`, removed with its worktree's agents. Nothing is made or removed through `<tmp>/brigade-cc` unless it is a real folder, the runtime's own, that resolves to its place: a launch first removes a link or a file found there (never what it leads to) and launches nothing otherwise; the end of a run then removes nothing and logs why. On macOS, Claude Code's sandbox keeps its own.
 
@@ -117,32 +117,19 @@ for the supervisor as above. An answer changes no `try:` label: `others` allows 
 cook with the ticket's comments; a delivery that still has `sketches/`, or a further `SKETCHES:` after a choice, goes back to
 a cook as a counted try. An answer for older images has no effect: the ticket waits for the chef again.
 
-A worktree git can no longer read (its folder is there, its git entry is gone) is repaired before the kitchen uses it, at
-the start of a cook and at its end, never reused as it is and never removed with `-B` onto the published branch (#5001).
-The kitchen checks `git status` in it; if that fails, the folder is set aside as `<worktree>.broken`, and a new worktree is
-added on the **local** branch when it holds commits that are not published (never pushed, or ahead of `origin/<branch>`):
-a local commit is never lost or moved off its branch. The files the broken folder held, uncommitted, are committed on top.
-Each step is written in `repairs/<n>.json` in the project's state, so a restart resumes where the repair stopped. At the end
-of a cook, the kitchen then delivers the kept work through `kept-deliveries.ts` with the cook's report, with no cook; with no
-report (under 40 characters), it sends the ticket back to a cook, with no try counted, only to write it from that commit.
-Before a cook, a ticket comment says the same. If the local and the published branch have both moved, nothing is
-overwritten: the ticket is parked `parked` for the supervisor, its comment names both commits, and the broken folder stays.
-This is checked before any ticket's worktree is added (its folder gone or broken), again when a repair resumes after a
-restart (a review no longer uses the cook's worktree, #5219). A branch moves only with work of its own:
-one whose new commits, merged into the other, change nothing (it only took in the same base changes) does not count, and
-the worktree starts from the other one, the local branch when both hold the same.
-If the new worktree does not start from the commit the broken folder was on, its files are not put back, because they would
-undo newer work. They stay beside the worktree (`<worktree>.broken-<time>`), and the ticket says so.
-
-The rules live in `runtime/src/worktree-repair.ts`. Files are put back by `runtime/src/copy-inside.ts`, which writes only
-inside the new worktree: a link is copied as it is, never followed, and permissions are kept (#5078).
-A repair never removes another worktree's folder. One beside the ticket's, on its branch, is kept with its work, and the
-ticket is parked `parked` for the supervisor with the reason (#5103); anywhere else, only the git entry is removed.
+A cook's take and end go through its ticket repository (`runtime/src/ticket-cook.ts`), never through the kitchen's own git,
+which runs in the clone only. At a take, the folder is made (from the commit the clone last fetched of the ticket, else
+`origin/<branch>`, else the target) or reused, `origin/<target>` is set to the clone's, and the target is merged in by the sandboxed
+runner (`bac-a-sable/ticket-git.ts`: no network, a write only in the folder); a conflict is left to the cook. At its end, the same
+runner commits what the cook left, counts the commits ahead of the base, and sets the ticket's branch at its head; the clone then
+fetches that branch under `refs/brigade/tickets/<n>` (`ticket-fetch.ts`, its `upload-pack` run in the same enclosure,
+`bac-a-sable/ticket-sandbox.ts`). `kept-deliveries.ts` keeps and pushes that fetched commit from the clone: same branch, same
+pull request, same checks. A repository git cannot read is never "nothing delivered": see below.
 
 The kitchen's git runs outside the agents' sandbox, so it follows strict rules, all in `runtime/src/worktree-git.ts` (#5078).
-In a ticket's worktree, the clone's repository is imposed, after a check that the worktree is one of the clone's and that
+In a worktree of the clone (the kitchen's own folders for epics), the clone's repository is imposed, after a check that the worktree is one of the clone's and that
 its git entry holds only plain files and folders; otherwise
-git does not run there, and the worktree is repaired as above. No hook script and no file watcher is started, and git
+git does not run there. It never runs in a ticket's folder, which an agent writes. No hook script and no file watcher is started, and git
 never works inside a submodule: a submodule change that a cook did not commit is not committed for it, and where a submodule
 is checked out, or where the two branches have several common starting points, the kitchen does not merge; the cook does,
 in its sandbox. A stash that a merge left to be applied later is kept under `refs/brigade/autostash/`, never applied; if it
@@ -150,7 +137,7 @@ cannot be kept, git stops there. A configuration of one worktree alone (`config.
 the kitchen goes through this file. In a worktree it runs only the commands it needs there (`WORKTREE_COMMANDS`: `status`,
 `add`, `commit`, `diff`, `merge`, `reset`, `rev-list`, `rev-parse`, `push`), each written first; any other is refused
 before git starts. The design review reads only the head the pass judged (`reviews.head`), then checks its captures and sketches
-in the clone (#5090).
+in the clone, at the head fetched from the ticket's repository (#5090).
 
 **The pass's repository (`review-repo.ts`, #5219).** Each review gets a fresh repository `<worktrees>/review-<n>-github`, made with `ticket-repo.ts` at exactly the commit `origin/<branch>` names, never in the cook's folder, whatever it holds. It borrows the clone's objects. The pass runs there with `depot: "lecture"`: in the Linux enclosure (`cloison.ts`) of the clone it sees only `.git/objects`, read-only, and its repository read-only; on macOS the launch has no writable folder. The commit judged is kept in `<folder>.commit`, since the kitchen's git never runs in the folder; both go when the review ends (`reviews.close`). The kitchen's merge of the base before a red CI is read again (`prepare(..., forReview)`) runs in `<worktrees>/base-<n>-github`, a detached worktree of the clone where no agent runs.
 
@@ -165,18 +152,16 @@ the release and the hosts are never taken as absent, so no PR merges without the
 
 Before any git command, in the clone or in a worktree, every entry of `.git/worktrees` is checked without opening a file.
 An entry holding anything other than plain files, folders and sockets (a link, a pipe), or that is itself a link, is removed
-without following links, even while its agent is at work; its worktree is then repaired as above, so its files are kept.
+without following links, even while its agent is at work.
 A socket, which git's file watcher (`core.fsmonitor`) puts there, is kept, and git runs beside it (#5111). A file or an entry that another
-git takes away while they are checked (a lock let go of, a worktree removed) is no link: nothing is removed for it. What an agent sees of the entries
-(`runtime/src/bac-a-sable/worktree-view.ts`) is read only from plain files.
+git takes away while they are checked (a lock let go of, a worktree removed) is no link: nothing is removed for it. (`runtime/src/bac-a-sable/worktree-view.ts`) is read only from plain files.
 
 Work that a cook left uncommitted and that cannot be committed goes back to a cook, with a try counted; it stays in the
 worktree and is never left out of a delivery. A git error that keeps the kitchen from telling what a cook delivered
 (looking for work left uncommitted, staging or checking it, counting the commits ahead of the base) is never read as
 "nothing delivered" (#5102): the ticket is `parked` for the supervisor, never `parked:chef`, with no try counted and no
-new cook, its branch and worktree kept, and a comment giving git's error with its secrets masked
-(`runtime/src/delivery-read.ts`). A cook that really delivered nothing is still sent back, and a broken worktree is still
-repaired first. A clone that keeps its references in `reftable` is not served: its turn stops
+new cook, its branch and folder kept, and a comment giving git's error with its secrets masked
+(`runtime/src/ticket-cook.ts`, `finish`). A cook that really delivered nothing is still sent back. A clone that keeps its references in `reftable` is not served: its turn stops
 before anything else, and the log says why.
 
 A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try

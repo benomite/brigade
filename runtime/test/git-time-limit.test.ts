@@ -9,11 +9,9 @@ import { tmpdir } from "node:os";
 import { syncBuiltinESMExports } from "node:module";
 import { basename, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { endAgentWorktrees, ownEntry, viewOf } from "../src/bac-a-sable/worktree-view.ts";
 import type { Issue } from "../src/kitchen/decide.ts";
 import { keptDeliveries } from "../src/kept-deliveries.ts";
 import { gitCli, gitLimits, GitTimeout, limitOf, type Git } from "../src/worktree-git.ts";
-import { worktreeRepair } from "../src/worktree-repair.ts";
 import { ENV_GIT, FAUX_BWRAP, FAUX_CLAUDE, fauxGh, jusqua, repertoireTemporaire } from "./outils.ts";
 
 const env = { ...ENV_GIT };
@@ -150,64 +148,6 @@ test("a lock another git lets go of, or an entry removed, while the entries are 
   assert.equal(readFileSync(join(s.entries, "1-github", "HEAD"), "utf8"), "ref: refs/heads/cook/1-github\n");
 });
 
-test("the worktree whose entry was removed is repaired as today, and its files are kept (#5100, 2)", { skip: noPipes }, async (c) => {
-  const t = setup();
-  writeFileSync(join(t.wt, "wip.txt"), "wip");
-  execFileSync("mkfifo", [join(t.entries, "1-github", "MERGE_MSG")]);
-  heldClock(c);
-  const git = gitCli(env, t.clone, { local: 1500, network: 1500 });
-  await git(t.clone, ["fetch", "--quiet", "--prune", "origin"]);
-  assert.equal(existsSync(join(t.entries, "1-github")), false);
-  const repairs = worktreeRepair({ dir: join(t.root, "repairs"), clone: t.clone, git, log: () => {}, act: { labels: async () => {}, comment: async () => {} } as never, deliver: async () => {}, toCook: async () => {} });
-  assert.equal(await repairs.ensure(1, t.wt, "cook/1-github", "main"), "ok");
-  assert.equal(sh(t.wt, "show", "HEAD:wip.txt"), "wip");
-});
-
-test("the agents' view reads only plain files: a `.git` or a `gitdir` that is a link or a pipe names nothing (#5100, 2)", { skip: noPipes }, () => {
-  const t = setup();
-  const git = join(t.clone, ".git"), dot = join(t.wt, ".git"), copy = join(t.root, "dot-git");
-  assert.equal(ownEntry(git, t.wt), "1-github");
-  writeFileSync(copy, readFileSync(dot));
-  rmSync(dot);
-  symlinkSync(copy, dot);
-  assert.equal(ownEntry(git, t.wt), null);
-  rmSync(dot);
-  execFileSync("mkfifo", [dot]);
-  assert.equal(ownEntry(git, t.wt), null);
-  rmSync(dot);
-  writeFileSync(dot, readFileSync(copy));
-  const gitdir = join(t.entries, "1-github", "gitdir"), kept = join(t.root, "gitdir");
-  writeFileSync(kept, readFileSync(gitdir));
-  rmSync(gitdir);
-  symlinkSync(kept, gitdir);
-  assert.equal(ownEntry(git, t.wt), null);
-  // An entry an agent made in its view, whose `gitdir` is a pipe: removed, nothing read.
-  const state = join(t.root, "state"), made = join(viewOf(state, t.wt), "worktrees", "made");
-  mkdirSync(made, { recursive: true });
-  execFileSync("mkfifo", [join(made, "gitdir")]);
-  assert.deepEqual(endAgentWorktrees({ state, clone: t.clone, env }, t.wt), []);
-  assert.equal(existsSync(made), false);
-});
-
-test("a check of a worktree stopped at its limit repairs nothing: the folder stays, nothing is parked (#5100, 3)", async () => {
-  const t = setup();
-  writeFileSync(join(t.wt, "wip.txt"), "wip");
-  const said: string[] = [];
-  // Its status is stopped at the limit; every other command answers. The stop is given, not raced against a 1 ms timer that a
-  // fast git could beat on a loaded runner (the real stop is proved by the tests around this one).
-  const real = gitCli(env, t.clone);
-  const git: Git = async (cwd, args, input) => {
-    if (args[0] === "status") throw new GitTimeout(`git status (in ${cwd}): stopped after 0.001 s, its time limit`);
-    return real(cwd, args, input);
-  };
-  const repairs = worktreeRepair({ dir: join(t.root, "repairs"), clone: t.clone, git, log: (line) => said.push(line), act: { labels: async (...args: unknown[]) => void said.push(JSON.stringify(args)), comment: async (_n: number, body: string) => void said.push(body) } as never, deliver: async () => void said.push("delivered"), toCook: async () => void said.push("to cook") });
-  await assert.rejects(repairs.ensure(1, t.wt, "cook/1-github", "main"), GitTimeout);
-  assert.deepEqual(said, []);
-  assert.equal(readFileSync(join(t.wt, "wip.txt"), "utf8"), "wip");
-  assert.equal(existsSync(`${t.wt}.broken`), false);
-  assert.deepEqual(readdirSync(join(t.root, "repairs")), []);
-});
-
 test("a push stopped at its limit is no attempt: the delivery is kept, never parked nor sent to a cook (#5100, 3)", async (c) => {
   const t = setup();
   const ssh = beating(t.root);
@@ -221,7 +161,7 @@ test("a push stopped at its limit is no attempt: the delivery is kept, never par
   const stopper = (async () => { while (delivering) { if (ssh.beats() > seen) { seen = ssh.beats(); tick(100); } await pause(10); } })();
   const kept = keptDeliveries({ dir: join(t.root, "kept"), clone: t.clone, git: gitCli({ ...env, GIT_SSH_COMMAND: ssh.program }, t.clone, { local: 1500, network: 100 }), mask: (raw) => raw, log: (line) => said.push(line), act: { labels: async (...args: unknown[]) => void said.push(JSON.stringify(args)), comment: async (_n: number, body: string) => void said.push(body) } as never, toCook: async () => void said.push("to cook"), comments: async () => [] });
   const issue = { number: 1, title: "t", labels: ["taken"] } as unknown as Issue;
-  for (let i = 0; i < 4; i++) await kept.deliver(issue, t.wt, "main", "Done: a report long enough to be the description of its PR.");
+  for (let i = 0; i < 4; i++) await kept.deliver(issue, sh(t.wt, "rev-parse", "HEAD"), "main", "Done: a report long enough to be the description of its PR.");
   delivering = false;
   await stopper;
   const left = JSON.parse(readFileSync(join(t.root, "kept", "1.json"), "utf8")) as { attempts: number; parked: boolean; toCook: boolean; head: string; error: string };

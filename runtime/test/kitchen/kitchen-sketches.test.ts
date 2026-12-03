@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
-import { openKitchen, gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { openKitchen } from "../support/plain-kitchen.ts";
 import { gestures } from "../../src/kitchen/github.ts";
 import { AGENT, fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
@@ -52,7 +53,7 @@ test("two valid sketches: the branch is pushed, no PR opens, one request is post
   assert.equal(k.asked().length, 1);
   const request = readRequest(k.asked()[0] as string);
   assert.equal(request?.kind, "sketches");
-  assert.equal(request?.head, sh(k.clone, "rev-parse", "refs/heads/cook/1-github").trim());
+  assert.equal(request?.head, sh(k.clone, "rev-parse", "refs/brigade/tickets/1").trim());
   assert.equal(sh(join(k.root, "origin.git"), "rev-parse", "refs/heads/cook/1-github").trim(), request?.head);
   assert.ok(k.asked()[0]?.startsWith("Parked for the chef: choose a direction. Which layout?\n\n<!-- brigade:design-sketches head="));
   assert.deepEqual([k.passes(), k.cooks().length, tryLabels(k.ticket)], [0, 1, []]);
