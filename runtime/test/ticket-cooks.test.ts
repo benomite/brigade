@@ -130,3 +130,34 @@ test("the station's own sandbox serves a ticket repository to the clone's fetch:
   assert.equal(sh(s.clone, "show", `${ticketRef(6)}:feature.txt`), "f");
   assert.equal(existsSync(witness), false);
 });
+
+// A Mac simulated: a stand-in for `sandbox-exec` that takes `-D`/`-p` like it and runs the rest, and records that it ran.
+function fakeSeatbelt(root: string): string {
+  const bin = join(root, "sandbox-exec"), log = join(root, "seatbelt.log");
+  writeFileSync(bin, `#!/bin/sh\necho "$@" >> ${log}\nwhile [ "$1" = "-D" ]; do shift 2; done\n[ "$1" = "-p" ] && shift 2\nexec "$@"\n`, { mode: 0o755 });
+  return bin;
+}
+
+test("on macOS the clone's fetch reads a ticket repository through sandbox-exec with the read-only profile, not bwrap (#5218)", async () => {
+  const s = station(), seatbelt = fakeSeatbelt(s.root);
+  const sandbox = ticketSandbox(s.clone, { ...process.env, BRIGADE_SANDBOX_BIN: "/nonexistent/bwrap" }, "darwin", seatbelt);
+  const tickets = s.cooks(sandbox);
+  const folder = await tickets.prepare(7, "cook/7-github", "main");
+  writeFileSync(join(folder, "mac.txt"), "m\n");
+  const pack = sandbox.uploadPack(folder);
+  assert.equal(pack[0], seatbelt);
+  assert.ok(!pack.some((word) => word.includes("bwrap")));
+  assert.ok(pack.includes(`FOLDER=${folder}`) && pack.slice(-2).join(" ") === "git upload-pack");
+  const profile = pack[pack.indexOf("-p") + 1]!;
+  assert.ok(!profile.includes('(allow file-write* (subpath (param "FOLDER")))'), "read-only: no write in the folder");
+  const read = await tickets.finish(7, "cook/7-github", "main");
+  assert.equal(read.kind, "read");
+  assert.equal(sh(s.clone, "show", `${ticketRef(7)}:mac.txt`), "m");
+  assert.match(readFileSync(join(s.root, "seatbelt.log"), "utf8"), /upload-pack/);
+});
+
+test("on macOS without a usable sandbox-exec the upload-pack is refused outright (#5218)", async () => {
+  const s = station();
+  const sandbox = ticketSandbox(s.clone, process.env, "darwin", join(s.root, "missing-sandbox-exec"));
+  assert.throws(() => sandbox.uploadPack(s.root), /sandbox-exec|no git run/);
+});
