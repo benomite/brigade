@@ -9,6 +9,7 @@ on:
     paths:
       - runtime/src/bac-a-sable/ticket-git.ts
       - runtime/test/ticket-git.test.ts
+      - runtime/test/ticket-adversarial.test.ts
       - .github/workflows/ticket-git-macos.yml
   workflow_dispatch:
 
@@ -27,4 +28,4 @@ jobs:
           node-version: 26
       - name: Tests de ticket-git
         working-directory: runtime
-        run: node --test test/ticket-git.test.ts
+        run: node --test test/ticket-git.test.ts test/ticket-adversarial.test.ts

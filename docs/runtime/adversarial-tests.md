@@ -35,7 +35,7 @@ Breaking the sandbox (a plain git where the sandboxed runner is) turns 21 of the
 | Oversized or damaged objects: header declaring a huge size, damaged pack data; a big but honest work | `objects: a loose object whose header…`, `objects: a pack whose data…`, `objects: a large work…` | refused / refused / served |
 | Submodules: `ext::` and `--` urls, the clone or another ticket as url, `update = !cmd`, `submodule.recurse`, nested repositories with hooks and `fsmonitor`, a gitlink with a modules folder | `submodules:` (3 tests) | served, never opened |
 | `.gitattributes` filter (clean, smudge, process), diff driver, merge driver, `info/attributes`, `core.attributesFile`; the review repository has none of the definitions | `.gitattributes:` (3 tests) | served or refused |
-| Station update: an old worktree whose `.git` points at another ticket is parked and keeps its folder | `station update:` | parked |
+| Station update: an old worktree whose `.git` points at another ticket is parked and keeps its folder; the other old worktree is moved with its work and the clone changes only where the kitchen writes | `station update:` | parked |
 | The kitchen's own git runs in the clone only through all of it | `the kitchen's git runs in the clone only…` | — |
 
 Covered elsewhere (they are not repeated): the sandbox's own limits (`ticket-git.test.ts`), the fetch's settings and refusals
