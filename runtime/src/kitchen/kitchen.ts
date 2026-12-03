@@ -204,7 +204,7 @@ export function openKitchen(options: KitchenOptions) {
         if (settings()?.design === "chef" && sketchesState(await commentsOf(action.issue)).kind === "asked") return act.labels(action.issue, [LABELS.parkedChef]);
         await act.labels(action.issue, [LABELS.taken]);
         const wt = await tickets.prepare(action.issue, branchOf(action.issue), baseFor(issue));
-        const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, ticket: await ticketText(gh, repo, action.issue), pr: pr?.number ?? 0, previous: pr === undefined ? "" : await previousReport({ gh, repo, mask, log }, action.issue, pr.number) });
+        const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, aside: tickets.aside(action.issue), ticket: await ticketText(gh, repo, action.issue), pr: pr?.number ?? 0, previous: pr === undefined ? "" : await previousReport({ gh, repo, mask, log }, action.issue, pr.number) });
         startRun(runs, { kind: "cook", issue: action.issue, pr: null, worktree: wt }, options.launch("cook", wt, true, calibrationOf(issue?.labels ?? [], COOK), input));
         return log(`#${action.issue} taken`);
       }

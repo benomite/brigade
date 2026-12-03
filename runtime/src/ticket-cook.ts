@@ -1,7 +1,7 @@
 // A cook's ticket repository, from its take to its delivery (#5218, design: docs/superpowers/specs/2026-12-02-ticket-repos-design.md).
 // The kitchen's own git runs in the clone only; every step in a ticket's folder (bringing in the target, committing what a cook left,
 // reading its head) goes through the sandboxed runner, and its work comes out by `ticket-fetch.ts`, into the clone.
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ticketRef, fetchTicket, type UploadPack } from "./ticket-fetch.ts";
 import { bringInTarget, commitLeftovers, createTicketRepo, headAndAhead, resetTo } from "./ticket-repo.ts";
@@ -25,6 +25,23 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log }: Context) {
     const read = (key: string) => git(clone, ["config", key]).then((out) => out.trim(), unlessTimedOut(() => ""));
     return ["-c", `user.name=${(await read("user.name")) || "Brigade"}`, "-c", `user.email=${(await read("user.email")) || "brigade@localhost"}`];
   };
+  // What a cook's folder left aside (`broken-<n>-github`: a ticket folder by name, so closing the ticket removes it).
+  const asideOf = (n: number) => join(worktrees, `broken-${n}-github`);
+  // A ticket repository git cannot read is never repaired in place: it is moved aside and made again by `prepare`.
+  const unreadable = async (folder: string): Promise<boolean> => {
+    if (!existsSync(folder) || readdirSync(folder).length === 0) return false;
+    if (!existsSync(join(folder, ".git"))) return true;
+    // An old worktree of the clone (its `.git` is a file) is the station's start to move or park, never to move aside here.
+    if (lstatSync(join(folder, ".git")).isFile()) return false;
+    try {
+      await sandbox.read(folder, ["rev-parse", "--verify", "HEAD^{commit}"]);
+      await sandbox.read(folder, ["ls-files", "--stage"]);
+      return false;
+    } catch (error) {
+      if (timedOut(error)) throw error;
+      return true;
+    }
+  };
   const repo = async (n: number) => {
     const who = await signed();
     return { folder: folderOf(n), run: ((cwd, args, input) => sandbox.write(cwd, [...who, ...args], input)) as Git };
@@ -43,6 +60,11 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log }: Context) {
     await git(clone, ["fetch", "--quiet", "--prune", "origin"]);
     const run = await repo(n);
     const targetAt = await sha(`refs/remotes/origin/${target}`), published = await sha(`refs/remotes/origin/${branch}`);
+    if (await unreadable(folder)) {
+      rmSync(asideOf(n), { recursive: true, force: true });
+      renameSync(folder, asideOf(n));
+      log(`#${n} its repository could not be read: moved to ${asideOf(n)}, made again`);
+    }
     if (!existsSync(join(folder, ".git"))) {
       mkdirSync(folder, { recursive: true });
       const start = forReview ? published : (await sha(ticketRef(n))) || published || targetAt;
@@ -58,6 +80,8 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log }: Context) {
 
   return {
     prepare,
+    // Where the old folder is, if `prepare` moved one aside for this ticket; else "".
+    aside: (n: number): string => (existsSync(asideOf(n)) ? asideOf(n) : ""),
     // A cook's end: what it left is committed, its commits are counted from `base`, and its head is fetched into the clone.
     async finish(n: number, branch: string, base: string): Promise<Delivery> {
       try {
@@ -91,6 +115,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log }: Context) {
     // The ticket is over: its folder goes, and what the clone fetched of it.
     remove: async (n: number): Promise<void> => {
       rmSync(folderOf(n), { recursive: true, force: true });
+      rmSync(asideOf(n), { recursive: true, force: true });
       await git(clone, ["update-ref", "-d", ticketRef(n)]).catch(unlessTimedOut(() => ""));
     },
   };
