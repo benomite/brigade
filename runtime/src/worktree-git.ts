@@ -1,6 +1,6 @@
 // The git of the kitchen, which runs outside the agents' sandbox (#5078). It runs in the clone and in the kitchen's own
 // worktrees of it, never in a ticket's folder (each ticket has a repository of its own, which the sandboxed runner serves).
-// No hook script and no file watcher is started, and git never works inside a submodule.
+// No hook script, no file watcher and no signing program is started, and git never works inside a submodule.
 import { lstatSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { execFile, spawn, type ChildProcess } from "./sans-invite.ts";
@@ -51,7 +51,7 @@ function removeLocks(folders: string[], since: number): void {
   for (const folder of new Set(folders)) try { sweep(folder, false); } catch { /* gone */ }
 }
 
-const CONFIG = [["core.fsmonitor", "false"], ["core.hooksPath", "/dev/null"], ["submodule.recurse", "false"], ["fetch.recurseSubmodules", "false"], ["push.recurseSubmodules", "no"], ["merge.autoStash", "false"]] as const;
+const CONFIG = [["core.fsmonitor", "false"], ["core.hooksPath", "/dev/null"], ["submodule.recurse", "false"], ["fetch.recurseSubmodules", "false"], ["push.recurseSubmodules", "no"], ["merge.autoStash", "false"], ["commit.gpgsign", "false"], ["tag.gpgsign", "false"], ["push.gpgsign", "false"], ["protocol.ext.allow", "never"]] as const;
 
 // Given by the environment, which wins over every configuration file; what the environment already gives is kept.
 export function strict(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
