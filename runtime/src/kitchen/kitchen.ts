@@ -262,7 +262,6 @@ export function openKitchen(options: KitchenOptions) {
     let state = await readState(gh, repo);
     epicBranches = state.epicBranches;
     openIssues = state.issues;
-    if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, ...options.moveTickets, log }, state.issues, act, mask);
     if (listed.finished.length > 0) {
       const issues = new Map(state.issues.map((issue) => [issue.number, issue]));
       const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
@@ -283,6 +282,7 @@ export function openKitchen(options: KitchenOptions) {
       }
       state = await readState(gh, repo);
     }
+    if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, ...options.moveTickets, log, busy: listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])) }, state.issues, act, mask);
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
     const publishing = kept.waiting();
     await kept.retry(new Map(state.issues.map((issue) => [issue.number, issue])));

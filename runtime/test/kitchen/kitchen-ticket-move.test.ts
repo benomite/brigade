@@ -8,7 +8,7 @@ import { branchOf } from "../../src/kitchen/github.ts";
 import { ticketRef } from "../../src/ticket-fetch.ts";
 import { AGENT, fakeGh, origin, sh, until, type FakeIssue } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
-import type { Kind } from "../../src/kitchen/runs.ts";
+import { listRuns, startRun, type Kind } from "../../src/kitchen/runs.ts";
 
 const IDLE = AGENT.replace(` echo work > feature.txt; git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work";`, "");
 
@@ -63,4 +63,22 @@ test("without the move wired, nothing moves", async () => {
   const k = station(false);
   for (let i = 0; i < 2; i++) await k.kitchen.turn();
   assert.equal(existsSync(`${k.wt}.moved`), false);
+});
+
+test("a cook still running in its worktree at the start is not moved until its end is read, and no work is lost", async () => {
+  const k = station(true);
+  const root = join(k.wt, "..", "..");
+  const gate = join(root, "gate");
+  const runs = join(root, "state", "runs");
+  startRun(runs, { kind: "cook", issue: 1, pr: null, worktree: k.wt }, { command: "sh", args: ["-c", `while [ ! -f ${gate} ]; do sleep 0.05; done; echo '{"type":"result","result":"x"}'`], input: "", cwd: k.wt, env: { ...process.env }, secrets: {} });
+  await until(() => listRuns(runs).running.length > 0, async () => {});
+  for (let i = 0; i < 2; i++) await k.kitchen.turn();
+  assert.equal(existsSync(`${k.wt}.moved`), false, k.lines.join("\n"));
+  assert.ok(existsSync(join(k.wt, "c.txt")));
+  writeFileSync(gate, "");
+  await until(() => existsSync(`${k.wt}.moved`), () => k.kitchen.turn());
+  assert.equal(readFileSync(join(`${k.wt}.moved`, "c.txt"), "utf8"), "left\n");
+  const ref = sh(k.clone, "rev-parse", ticketRef(1)).trim();
+  assert.equal(sh(k.clone, "show", `${ref}:b.txt`), "committed\n");
+  assert.equal(sh(k.clone, "show", `${ref}:c.txt`), "left\n");
 });

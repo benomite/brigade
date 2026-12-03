@@ -19,6 +19,8 @@ export type MoveTickets = {
   uploadPack: UploadPack;
   // True for a ticket already labelled `parked`: it was tried and is left alone.
   parked: (ticket: number) => Promise<boolean>;
+  // Tickets with a run still going: their folder is left until the run's end is read.
+  busy?: number[];
   park: (ticket: number, reason: string) => Promise<void>;
   log: (line: string) => void;
 };
@@ -50,7 +52,7 @@ export async function moveTicketsToRepositories(options: MoveTickets): Promise<n
     const folder = join(worktrees, name);
     if (found === null || !isWorktree(folder)) continue;
     const n = Number(found[1]);
-    if (await options.parked(n)) continue;
+    if ((await options.parked(n))) continue;
     try {
       const branch = (await run(folder, ["rev-parse", "--abbrev-ref", "HEAD"])).trim();
       await commitLeftovers({ folder, run }, n, log);
@@ -71,11 +73,12 @@ export async function moveTicketsToRepositories(options: MoveTickets): Promise<n
 }
 
 // The station's start: tickets already labelled `parked` are left alone, a ticket that cannot be moved is parked with its reason.
-// False when the step itself failed (it is tried again next turn: it changes nothing the second time).
+// False when the step itself failed or a ticket's folder is still a worktree (a cook running there, or a parked ticket):
+// it is tried again next turn, and it changes nothing the second time.
 export async function moveAtStart(options: Omit<MoveTickets, "parked" | "park">, issues: { number: number; labels: string[] }[], act: { labels: (n: number, add: string[], remove: string[]) => Promise<unknown>; comment: (n: number, body: string) => Promise<unknown> }, mask: (text: string) => string): Promise<boolean> {
   return moveTicketsToRepositories({
     ...options,
     parked: async (n) => issues.find((one) => one.number === n)?.labels.includes("parked") === true,
     park: async (n, reason) => { await act.labels(n, ["parked"], ["taken", "in-pass"]); await act.comment(n, `Parked for the supervisor: ${mask(reason)}`); },
-  }).then(() => true, (error: Error) => (options.log(`the tickets in worktrees could not be moved — ${error.message}`), false));
+  }).then(() => !readdirSync(options.worktrees).some((name) => /^\d+-github$/.test(name) && isWorktree(join(options.worktrees, name))), (error: Error) => (options.log(`the tickets in worktrees could not be moved — ${error.message}`), false));
 }
