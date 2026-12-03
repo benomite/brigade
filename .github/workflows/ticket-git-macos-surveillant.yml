@@ -1,0 +1,38 @@
+# Surveille ticket-git-macos quand elle a fini (#5257). GitHub annule le job quand aucun runner macos-15
+# ne lui est donné (`runner_name` vide, aucune étape jouée, annulé après 15 minutes). Un tel run n'est
+# relancé qu'ici : une seule fois, par `gh run rerun --failed`. Un vrai échec de test reste rouge.
+name: ticket-git-macos-surveillant
+
+on:
+  workflow_run:
+    workflows: [ticket-git-macos]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  surveiller:
+    if: github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Relancer un run sans runner
+        run: |
+          set -euo pipefail
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100")
+          sans_runner=$(jq '[.jobs[] | select(.conclusion == "cancelled" and ((.runner_name // "") == ""))] | length' <<< "$jobs")
+          # Ne jamais relancer un run plus vieux que le dernier de la branche.
+          dernier_sha=$(gh run list --workflow ticket-git-macos.yml --branch "$RUN_BRANCH" --limit 1 --json headSha --jq '.[0].headSha // empty')
+          if [ "$sans_runner" -gt 0 ] && [ "$ATTEMPT" -eq 1 ] && [ "$dernier_sha" = "$RUN_SHA" ]; then
+            gh run rerun "$RUN_ID" --failed
+            echo "No runner was assigned to a job: rerun of run $RUN_ID requested." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Not rerun: a test failed, the run is a second attempt, or a newer run exists." >> "$GITHUB_STEP_SUMMARY"
+          fi
