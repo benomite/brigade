@@ -1,7 +1,7 @@
 // Moving tickets in progress from worktrees to ticket repositories (#5221).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -10,6 +10,8 @@ import { ticketRef } from "../src/ticket-fetch.ts";
 import { createTicketRepo } from "../src/ticket-repo.ts";
 import { gitCli } from "../src/worktree-git.ts";
 import { ENV_GIT } from "./outils.ts";
+import { plainSandbox } from "./support/plain-kitchen.ts";
+import { ticketSandbox } from "../src/bac-a-sable/ticket-sandbox.ts";
 
 const env = { ...ENV_GIT };
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...args], { env, encoding: "utf8", stdio: "pipe" }).trim();
@@ -26,7 +28,7 @@ function setup() {
   const parkedTickets = new Set<number>();
   const logs: string[] = [];
   const step = () => moveTicketsToRepositories({
-    worktrees, clone, git, run: git, uploadPack: ["git", "upload-pack"], log: (line) => logs.push(line),
+    worktrees, clone, git, sandbox: plainSandbox, log: (line) => logs.push(line),
     parked: async (ticket) => parkedTickets.has(ticket),
     park: async (ticket, reason) => { parks.push({ ticket, reason }); parkedTickets.add(ticket); },
   });
@@ -65,6 +67,7 @@ test("an old worktree git cannot read parks its ticket with the reason and keeps
   const t = setup();
   const wt = join(t.worktrees, "8-github");
   sh(t.clone, "worktree", "add", "-q", "-b", "cook/8-github", wt);
+  rmSync(join(wt, ".git")); // git hides `.git` on Windows, where a hidden file is not opened for writing
   writeFileSync(join(wt, ".git"), "gitdir: /nowhere/at/all\n");
   writeFileSync(join(wt, "keep.txt"), "mine\n");
 
@@ -81,6 +84,7 @@ test("running the step twice changes nothing the second time", async () => {
   const t = setup();
   sh(t.clone, "worktree", "add", "-q", "-b", "cook/7-github", join(t.worktrees, "7-github"));
   sh(t.clone, "worktree", "add", "-q", "-b", "cook/8-github", join(t.worktrees, "8-github"));
+  rmSync(join(t.worktrees, "8-github", ".git"));
   writeFileSync(join(t.worktrees, "8-github", ".git"), "gitdir: /nowhere/at/all\n");
   await t.step();
   const state = () => [sh(t.clone, "for-each-ref"), sh(t.clone, "worktree", "list"), execFileSync("ls", ["-A", t.worktrees], { encoding: "utf8" })].join("\n");
@@ -111,4 +115,70 @@ test("a plain file named <n>-github in the worktrees folder is skipped, and the 
   assert.deepEqual(await t.step(), [2]);
   assert.deepEqual(t.parks, []);
   assert.ok(existsSync(join(t.worktrees, "1-github")));
+});
+
+// A sandbox that writes down where each step ran, over the plain git.
+function spied(t: ReturnType<typeof setup>) {
+  const steps: { how: string; cwd: string; args: string[] }[] = [], packs: string[] = [];
+  const kitchen = async (cwd: string, args: string[]) => { steps.push({ how: "kitchen", cwd, args }); return sh(cwd, ...args); };
+  const sandboxed = (how: string) => async (cwd: string, args: string[]) => { steps.push({ how, cwd, args }); return sh(cwd, ...args); };
+  const sandbox = { write: sandboxed("write"), read: sandboxed("read"), uploadPack: (folder: string) => { packs.push(folder); return ["git", "upload-pack"]; } };
+  const step = () => moveTicketsToRepositories({ worktrees: t.worktrees, clone: t.clone, git: kitchen, sandbox, log: () => {}, parked: async () => false, park: async (ticket, reason) => { t.parks.push({ ticket, reason }); } });
+  return { steps, packs, step };
+}
+
+test("the kitchen's own git never runs in an old worktree: every step there goes through the sandbox", async () => {
+  const t = setup();
+  const wt = join(t.worktrees, "7-github");
+  sh(t.clone, "worktree", "add", "-q", "-b", "cook/7-github", wt);
+  writeFileSync(join(wt, "left.txt"), "left\n");
+  const s = spied(t);
+  assert.deepEqual(await s.step(), [7]);
+  assert.ok(s.steps.some((one) => one.how === "write" && one.cwd === wt && one.args.includes("commit")));
+  for (const one of s.steps.filter((step) => step.how === "kitchen")) assert.equal(one.cwd, t.clone, `git ${one.args.join(" ")} ran in ${one.cwd}`);
+  assert.deepEqual(s.packs, [wt]);
+  assert.equal(sh(t.clone, "show", `${ticketRef(7)}:left.txt`), "left");
+});
+
+test("a worktree whose .git points outside its own place is parked with its folder kept, and no git ran in it", async () => {
+  const t = setup();
+  const other = join(t.worktrees, "2-github");
+  sh(t.root, "init", "-q", "-b", "main", other);
+  for (const [n, target] of [[3, join(other, ".git")], [4, t.clone], [5, join(t.clone, ".git")]] as const) {
+    const wt = join(t.worktrees, `${n}-github`);
+    mkdirSync(wt);
+    writeFileSync(join(wt, ".git"), `gitdir: ${target}\n`);
+    writeFileSync(join(wt, "keep.txt"), "mine\n");
+  }
+  const s = spied(t);
+  assert.deepEqual(await s.step(), []);
+  assert.deepEqual(t.parks.map((park) => park.ticket), [3, 4, 5]);
+  assert.deepEqual(s.steps.filter((one) => one.cwd !== t.clone), []);
+  assert.deepEqual(s.packs, []);
+  for (const n of [3, 4, 5]) {
+    assert.equal(readFileSync(join(t.worktrees, `${n}-github`, "keep.txt"), "utf8"), "mine\n");
+    assert.ok(lstatSync(join(t.worktrees, `${n}-github`, ".git")).isFile());
+  }
+});
+
+test("a move that fails after the folder was made a repository gives its .git file back", async () => {
+  const t = setup();
+  const wt = join(t.worktrees, "6-github");
+  sh(t.clone, "worktree", "add", "-q", "-b", "cook/6-github", wt);
+  const before = readFileSync(join(wt, ".git"), "utf8");
+  const failing = { write: async () => { throw new Error("sandbox refused"); }, read: async () => "", uploadPack: () => ["git", "upload-pack"] };
+  const moved = await moveTicketsToRepositories({ worktrees: t.worktrees, clone: t.clone, git: t.git, sandbox: failing, log: () => {}, parked: async () => false, park: async (ticket, reason) => { t.parks.push({ ticket, reason }); } });
+  assert.deepEqual(moved, []);
+  assert.equal(readFileSync(join(wt, ".git"), "utf8"), before);
+  assert.equal(t.parks.length, 1);
+});
+
+test("on macOS the sandbox's upload-pack for an old worktree is Seatbelt's, never bwrap", () => {
+  const t = setup();
+  const wt = join(t.worktrees, "7-github");
+  sh(t.clone, "worktree", "add", "-q", "-b", "cook/7-github", wt);
+  const pack = ticketSandbox(t.clone, { PATH: "/usr/bin:/bin" }, "darwin", "/usr/bin/true").uploadPack(wt);
+  assert.equal(pack[0], "/usr/bin/true");
+  assert.ok(!pack.some((word) => word.includes("bwrap")));
+  assert.deepEqual(pack.slice(-2), ["git", "upload-pack"]);
 });

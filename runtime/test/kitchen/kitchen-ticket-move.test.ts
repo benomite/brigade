@@ -1,6 +1,6 @@
 // The station's start moves the tickets still in a worktree of the clone to ticket repositories, before any cook (#5221).
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
@@ -26,7 +26,7 @@ function station(moveTickets: boolean) {
   writeFileSync(join(wt, "c.txt"), "left\n");
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git,
-    ...(moveTickets ? { moveTickets: { run: git, uploadPack: ["git", "upload-pack"] } } : {}),
+    ...(moveTickets ? { moveTickets: true } : {}),
     launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
     places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
@@ -50,6 +50,8 @@ test("the station's first turn moves an old worktree aside, keeping its commits 
 
 test("an unreadable worktree parks its ticket at the station's start, with the reason, and keeps its folder", async () => {
   const k = station(true);
+  // git hides `.git` on Windows, where a hidden file is not opened for writing: it is replaced.
+  rmSync(join(k.wt, ".git"));
   writeFileSync(join(k.wt, ".git"), "gitdir: /nonexistent/place\n");
   await until(() => (k.fake.issues.get(k.issue) as FakeIssue).labels.includes("parked"), () => k.kitchen.turn());
   const ticket = k.fake.issues.get(k.issue) as FakeIssue;
@@ -70,6 +72,8 @@ test("a cook still running in its worktree at the start is not moved until its e
   const k = station(true);
   const root = join(k.wt, "..", "..");
   const gate = join(root, "gate");
+  // A ticket whose cook runs is labelled taken: the kitchen does not cook it a second time in the same folder.
+  (k.fake.issues.get(k.issue) as FakeIssue).labels.push("taken");
   const runs = join(root, "state", "runs");
   startRun(runs, { kind: "cook", issue: 1, pr: null, worktree: k.wt }, { command: "sh", args: ["-c", `while [ ! -f ${gate} ]; do sleep 0.05; done; echo '{"type":"result","result":"x"}'`], input: "", cwd: k.wt, env: { ...process.env }, secrets: {} });
   await until(() => listRuns(runs).running.length > 0, async () => {});
