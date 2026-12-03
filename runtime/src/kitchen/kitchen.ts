@@ -26,6 +26,7 @@ import { capturesGate, sketchesDelivery } from "../design/captures.ts";
 import { sketchesState } from "../design/decisions.ts";
 import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts";
+import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
 import { managerRetries } from "../manager-retries.ts";
@@ -96,16 +97,18 @@ export function openKitchen(options: KitchenOptions) {
   const tries = epicTries(git, options.clone, commentsOf);
   // A child goes to its epic's branch once it exists; an older epic without one still goes to the base.
   let epicBranches: number[] = [], openIssues: Issue[] = [];
-  const gate = capturesGate({ git, clone: options.clone, base, settings, epicBranches: () => epicBranches, issues: () => openIssues, comments: commentsOf, tries, act, sendBack, log });
+  const gate = capturesGate({ git, head: (cwd) => reviews.head(cwd), clone: options.clone, base, settings, epicBranches: () => epicBranches, issues: () => openIssues, comments: commentsOf, tries, act, sendBack, log });
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
   const sketching = sketchesDelivery({ git, clone: options.clone, baseFor, epicBranches: () => epicBranches, comments: commentsOf, sendBack, deliver: (issue, wt, target, sketches) => kept.deliver(issue, wt, target, "", sketches) });
+  const reviews = reviewRepos({ git, clone: options.clone, worktrees: options.worktrees });
   const againstBase = redAgainstBase({ act, git, state: options.state, base, now, baseFor, prepare });
-  // The worktree of a ticket, on its branch, with the target merged in (a conflict is left to the cook); for a review, exactly the pushed delivery.
+  // The worktree of a ticket, on its branch, with the target merged in (a conflict is left to the cook); `forReview`: the kitchen's own folder on the pushed branch, where no agent runs.
   async function prepare(issue: number, target: string, forReview = false, branch = branchOf(issue)): Promise<string> {
     const wt = worktreeOf(issue);
     await git(options.clone, ["fetch", "--quiet", "--prune", "origin"]);
-    if ((await repairs.ensure(issue, wt, branch, target)) === "handled" || (forReview && (await repairs.reset(issue, wt, branch)) === "handled")) throw new Error(`its worktree could not be used as it is: parked for the supervisor`);
-    if (!forReview) await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(unlessTimedOut(() => ""));
+    if (forReview) return reviews.kitchenFolder(issue, branch);
+    if ((await repairs.ensure(issue, wt, branch, target)) === "handled") throw new Error(`its worktree could not be used as it is: parked for the supervisor`);
+    await git(wt, ["merge", "--no-edit", `origin/${target}`]).catch(unlessTimedOut(() => ""));
     return wt;
   }
   async function onCookEnd(run: Finished, issue: Issue | undefined) {
@@ -174,7 +177,7 @@ export function openKitchen(options: KitchenOptions) {
     if (pr.checks === "failure" || unjudged(pr)) return;
     if (settings() === null) return log(`#${issue.number} not merged: kitchen.json cannot be read`);
     // The head the pass judged is the one merged or put to the chef (a CI read for another commit says nothing about it); only a failed merge goes back to a cook.
-    const judged = (await git(run.worktree as string, ["rev-parse", "HEAD"])).trim();
+    const judged = await reviews.head(run.worktree as string);
     if ((await gate(issue, run.worktree as string)) === null) return;
     if (pr.head !== undefined && pr.head !== judged) return log(`#${issue.number} not merged: the CI read is for ${pr.head.slice(0, 7)}, the pass judged ${judged.slice(0, 7)}`);
     await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch(unlessTemporary((error) => toCook(`the merge failed: ${error.message}`, false))) }, issue, pr.number, judged);
@@ -218,7 +221,7 @@ export function openKitchen(options: KitchenOptions) {
         return log(`#${action.issue} taken`);
       }
       case "review": {
-        const wt = await prepare(action.issue, baseFor(issue), true, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : undefined);
+        const wt = await reviews.open(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue));
         const captures = await gate(issue as Issue, wt);
         if (captures === null) return;
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await ticketText(gh, repo, action.issue), description: await act.prBody(action.pr), captures });
@@ -275,7 +278,7 @@ export function openKitchen(options: KitchenOptions) {
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing (#5100)
           if (error instanceof SplitStopped && (await replayStoppedSplit(run.dir, error, { act, log }))) continue;
         }
-        if (run.worktree !== null) options.ended?.(run.worktree);
+        if (run.worktree !== null) { options.ended?.(run.worktree); reviews.close(run.worktree); }
         forget(run);
       }
       state = await readState(gh, repo);

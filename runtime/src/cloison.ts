@@ -18,7 +18,8 @@ export type Lancement = { commande: string; args: string[] };
 
 // Ce qu'un lancement retrouve de ce qui est masqué. `depot` : son répertoire
 // est un worktree du projet — rendu avec le `.git` du clone, en écriture pour
-// qui y travaille (setup, cook, gates), en lecture pour qui le relit. Nul : il
+// qui y travaille (setup, cook, gates), en lecture pour qui le relit — hors du clone, c'est un dépôt à lui (la relecture de la
+// pass), rendu seul, avec pour tout le clone ses objets. Nul : il
 // part d'un répertoire que la cloison ne masque pas. `lit` : d'autres fichiers
 // rendus en lecture seule.
 export type Acces = { cwd: string; depot: "ecriture" | "lecture" | null; lit?: string[] };
@@ -219,6 +220,9 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
   const leDepot = (cwd: string, ecrit: boolean): string[] => {
     // Un clone nu est son propre `.git`.
     const git = existsSync(join(lieux.clone, ".git")) ? join(lieux.clone, ".git") : lieux.clone;
+    // Qui relit un dépôt qui n'est pas le clone ni un de ses worktrees (la pass, #5219) y trouve un dépôt à lui, tel que le runtime l'a fait : du clone, ses
+    // seuls objets, en lecture seule ; son dossier, en lecture seule aussi. Ni `config` ni `hooks` ni références du clone.
+    if (!ecrit && resolve(cwd) !== resolve(lieux.clone) && estUn(join(cwd, ".git"), "isDirectory")) return ["--tmpfs", lieux.clone, ...lie("--ro-bind", join(git, "objects")), "--remount-ro", lieux.clone, ...lie("--ro-bind", cwd)];
     // `packed-refs` est monté seul dans la vue : un cook garde celui du
     // lancement. Si le `git` du runtime y rangeait les références pendant ce
     // temps (`gc --auto`, après un fetch), la branche du cook disparaîtrait de

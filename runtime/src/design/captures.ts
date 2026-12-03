@@ -188,13 +188,13 @@ export function sketchesDelivery(deps: { git: Git; clone: string; baseFor: (issu
 // epic's folder against its branch, whatever the diff; any other child none. Bad captures are handled here: a ticket goes back to a cook
 // (a counted try), an epic gets one captures ticket, never a second while one is open. Returns what the pass is told (in French like its
 // prompt), or `null` when the delivery was refused and no pass must judge it. Only the head is read in the worktree: the rest in the clone (#5090).
-export function capturesGate(deps: { git: Git; clone: string; base: string; settings: () => KitchenSettings | null; epicBranches: () => number[]; issues: () => Issue[]; comments: (issue: number) => Promise<string[]>; tries: EpicTries; act: Pick<Gestures, "open" | "comment" | "labels">; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void>; log: (line: string) => void }) {
+export function capturesGate(deps: { git: Git; clone: string; base: string; head?: (cwd: string) => Promise<string>; settings: () => KitchenSettings | null; epicBranches: () => number[]; issues: () => Issue[]; comments: (issue: number) => Promise<string[]>; tries: EpicTries; act: Pick<Gestures, "open" | "comment" | "labels">; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void>; log: (line: string) => void }) {
   return async (issue: Issue, cwd: string): Promise<string | null> => {
     const settings = deps.settings();
     if (settings === null || settings.design !== "chef") return "";
     const child = issue.epic !== undefined && deps.epicBranches().includes(issue.epic);
     const n = capturesNumber(issue, deps.epicBranches());
-    const head = (await deps.git(cwd, ["rev-parse", "HEAD"])).trim();
+    const head = (await (deps.head ?? ((dir) => deps.git(dir, ["rev-parse", "HEAD"])))(cwd)).trim();
     if (!issue.labels.includes("epic")) {
       // A delivery keeps no sketches; the choice ticket of an epic leaves its two direction files for the siblings.
       const direction = child && sketchesState(await deps.comments(issue.number)).kind === "chosen";
