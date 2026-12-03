@@ -1,6 +1,6 @@
 // The station's start moves the tickets still in a worktree of the clone to ticket repositories, before any cook (#5221).
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
@@ -50,6 +50,8 @@ test("the station's first turn moves an old worktree aside, keeping its commits 
 
 test("an unreadable worktree parks its ticket at the station's start, with the reason, and keeps its folder", async () => {
   const k = station(true);
+  // git hides `.git` on Windows, where a hidden file is not opened for writing: it is replaced.
+  rmSync(join(k.wt, ".git"));
   writeFileSync(join(k.wt, ".git"), "gitdir: /nonexistent/place\n");
   await until(() => (k.fake.issues.get(k.issue) as FakeIssue).labels.includes("parked"), () => k.kitchen.turn());
   const ticket = k.fake.issues.get(k.issue) as FakeIssue;

@@ -1,7 +1,7 @@
 // Taking a ticket's work out of its repository (#5217): fetched as from an untrusted repository, under a kitchen-only reference.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -114,7 +114,9 @@ test("the upload-pack side is the one given, and it is the one that gets the tic
   const runner = join(t.root, "runner.sh");
   writeFileSync(runner, `#!/bin/sh\necho "$PWD|$*" >> '${log}'\nexec git upload-pack "$@"\n`, { mode: 0o755 });
   await fetchTicket(t.git, [runner], t.clone, t.ticket, "cook/7-github", 7);
-  assert.match(execFileSync("cat", [log], { encoding: "utf8" }), new RegExp(`\\|.*${t.ticket}`));
+  // Git for Windows' sh writes the path as /c/... with doubled backslashes: only its letters and digits are compared.
+  const bare = (path: string) => path.replace(/[^A-Za-z0-9]/g, "");
+  assert.ok(bare(readFileSync(log, "utf8").split("|")[1] ?? "").includes(bare(t.ticket).slice(process.platform === "win32" ? 1 : 0)));
 });
 
 test("a branch or number the kitchen does not take is refused before git starts", async () => {
