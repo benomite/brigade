@@ -7,15 +7,14 @@ import { repairTitle } from "./epic-ci.ts";
 import { epicBranch } from "./epics.ts";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import { branchOf, type Gestures } from "./kitchen/github.ts";
-import type { Git } from "./kitchen/kitchen.ts";
 
 const BASE_WAIT_MS = 15 * 60_000;
-type Context = { act: Gestures; git: Git; state: string; base: string; now: () => number; baseFor: (issue: Issue) => string; prepare: (issue: number, target: string, forReview: boolean, branch: string) => Promise<string> };
+type Context = { act: Gestures; state: string; base: string; now: () => number; baseFor: (issue: Issue) => string; mergeIn: (issue: number, target: string, branch: string) => Promise<void> };
 
 // Whether `issue` repairs the branch `target`: the repair ticket of its epic's red branch, or a `repair-main` one on the base.
 const repairs = (issue: Issue, target: string, base: string) => (issue.epic !== undefined && issue.title === repairTitle(issue.epic) && target === epicBranch(issue.epic)) || (issue.labels.includes("repair-main") && target === base);
 
-export function redAgainstBase({ act, git, state, base, now, baseFor, prepare }: Context) {
+export function redAgainstBase({ act, state, base, now, baseFor, mergeIn }: Context) {
   // The tests a ref's CI fails (`null`: its result is missing, unfinished or unreadable). A failing job that names no test counts as one test, unless it is the base's; a part with an empty log (cancelled by `fail-fast`) counts for none (#4935).
   const failingOn = (ref: number | string) => act.failedLogs(ref, Infinity, Infinity).then((logs) => logs.filter((one) => one.log.trim() !== "").flatMap((one) => {
     const named = [...one.log.matchAll(/✖ (.+?) \(\d+(?:\.\d+)?ms\)$/gm)].map((found) => found[1] as string);
@@ -32,8 +31,8 @@ export function redAgainstBase({ act, git, state, base, now, baseFor, prepare }:
     if (theirs === null) return (late => (keep(late ? undefined : { said: "", ...wait, since: wait?.since || now() }), late ? [] : null))(now() - (wait?.since || now()) >= BASE_WAIT_MS);
     if (theirs.length === 0 && wait?.said) {
       // The base is green: the ticket takes it in and its CI runs again, no try counted. A conflict is left to its own turn.
-      const branch = issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), wt = await prepare(issue.number, target, true, branch);
-      await git(wt, ["merge", "--no-edit", `origin/${target}`]).then(() => git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]), () => git(wt, ["merge", "--abort"]).catch(() => ""));
+      const branch = issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number);
+      await mergeIn(issue.number, target, branch);
       return keep(), null;
     }
     const only = ours.filter((name) => !theirs.includes(name));

@@ -6,7 +6,6 @@ import { kitchenEnclosure, type EnclosurePlace } from "./kitchen-sandbox.ts";
 import { environnementClaude } from "../jeton-claude.ts";
 import { variablesDeRelais } from "../reseau.ts";
 import type { KitchenOptions } from "../kitchen/kitchen.ts";
-import { endAgentWorktrees } from "./worktree-view.ts";
 import { agentTemp, endAgentTemp } from "./agent-temp.ts";
 import { PLATEFORME_LOCALE } from "./local.ts";
 
@@ -21,9 +20,8 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   // In bwrap, every agent's /tmp is the station's: each gets its own Claude Code root there (#5156).
   const temporary = place.probes.plateforme === PLATEFORME_LOCALE ? null : resolve(place.env.TMPDIR || tmpdir());
   return {
-    // The agent is over: the comparison worktrees it made go with it (#4998), and its Claude Code root (#5156).
+    // The agent is over: its Claude Code root goes (#5156).
     ended: (cwd) => {
-      endAgentWorktrees(place, cwd);
       const kept = temporary === null ? null : endAgentTemp(temporary, cwd);
       if (kept !== null) place.log?.(kept);
     },

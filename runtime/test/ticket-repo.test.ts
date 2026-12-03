@@ -45,7 +45,7 @@ test("a new ticket repository has the branch at the commit and borrows the clone
   assert.equal(repo.folder, s.folder);
 });
 
-test("only the creation runs the kitchen's git, and never with a ticket folder but the empty one", async () => {
+test("only the creation runs the kitchen's git, and never with a ticket folder as its cwd", async () => {
   const s = setup();
   const repo = await createTicketRepo(s.kitchen, runner, s.clone, s.folder, "b", s.first, { branch: "main", commit: s.second });
   const after = s.calls.length;
@@ -54,7 +54,7 @@ test("only the creation runs the kitchen's git, and never with a ticket folder b
   await resetTo(repo, s.first);
   await headAndAhead(repo, "main");
   assert.equal(s.calls.length, after);
-  assert.deepEqual([...new Set(s.calls)].sort(), [s.clone, s.folder].sort());
+  assert.deepEqual([...new Set(s.calls)], [s.clone]);
 });
 
 test("bringing in the target merges it, and leaves a conflict to the cook", async () => {

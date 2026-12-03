@@ -93,7 +93,7 @@ export const onlyPlain = (path: string): boolean => {
 };
 
 // Before git can read the worktrees' entries (#5100): an entry that holds anything else (a link, a pipe) is removed, links
-// not followed. Its worktree is then one git cannot read, and is repaired with its files kept (worktree-repair.ts).
+// not followed. Its worktree is then one git cannot read.
 function removeUnplainEntries(common: string): void {
   const entries = join(common, "worktrees");
   const found = lstatSync(entries, { throwIfNoEntry: false });

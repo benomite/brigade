@@ -1,7 +1,8 @@
 // A ticket's repository of its own (#5216, design "One repository per ticket"): `<worktrees>/<n>-github` made in an empty
 // folder from the project's clone, which it borrows the objects of (`objects/info/alternates`) instead of copying them.
-// Only the creation, before any agent has run in the folder, uses the kitchen's own git; every other step goes through
-// `run`, the sandboxed runner (a plain one in tests), so the kitchen's git never runs in a folder an agent can write to.
+// Only the creation uses the kitchen's own git, and it runs in the clone (`git init <folder>`), never in the folder; every
+// other step goes through `run`, the sandboxed runner (a plain one in tests), so the kitchen's git never runs in a folder an
+// agent can write to.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { timedOut, unlessTimedOut, type Git } from "./worktree-git.ts";
@@ -23,7 +24,7 @@ export async function createTicketRepo(
   target?: { branch: string; commit: string },
 ): Promise<TicketRepo> {
   const objects = resolve(clone, (await kitchenGit(clone, ["rev-parse", "--git-common-dir"])).trim(), "objects");
-  await kitchenGit(folder, ["init", "--quiet", "--template="]);
+  await kitchenGit(clone, ["init", "--quiet", "--template=", folder]);
   mkdirSync(join(folder, ".git", "objects", "info"), { recursive: true });
   writeFileSync(join(folder, ".git", "objects", "info", "alternates"), `${objects}\n`);
   const repo = { folder, run };
