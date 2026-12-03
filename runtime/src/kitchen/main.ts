@@ -15,6 +15,7 @@ import { watchSettings } from "../design/settings-of-base.ts";
 import { footingGuard } from "../restart-check.ts";
 import { stationId } from "../lock/station-id.ts";
 import { projectLock } from "../lock/project-lock.ts";
+import { ticketSandbox } from "../bac-a-sable/ticket-sandbox.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "./projects.ts";
 
 masquerLaConsole();
@@ -52,12 +53,14 @@ function kitchenOf(project: KitchenProject) {
       state,
       gh: footing.guarded(ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env)),
       git,
+      sandbox: ticketSandbox(project.clone, process.env),
       places: () => project.places,
       settings: watched.settings,
       secrets: Object.fromEntries(["GH_TOKEN", "GITHUB_TOKEN"].flatMap((name) => (process.env[name] ? [[name, process.env[name] as string]] : []))),
       log: log(project.name),
       launch: footing.guarded(launcher.launch),
       ended: launcher.ended,
+      moveTickets: { run: git, uploadPack: [process.env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap", "--die-with-parent", "--new-session", "--unshare-pid", "--unshare-net", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "git", "upload-pack"] },
     }),
   };
 }

@@ -340,33 +340,32 @@ test("after a choice: a `sketches/` folder left is refused; an epic's choice tic
   assert.equal(result.kind, "review", JSON.stringify(result));
 });
 
-// #5090: once the head of a delivery is read in its worktree, its captures and sketches are read in the clone.
-test("the captures gate and a delivery of sketches run git in the worktree only to read its head, all the rest in the clone", async () => {
+// #5218: the head of a delivery is given by the caller (fetched from the ticket repository): captures and sketches are read in the clone alone.
+test("the captures gate and a delivery of sketches run their git in the clone alone, at the head they are given", async () => {
   const issue = { number: 7, title: "t", labels: [], trusted: true, dependsOn: [] };
   const inClone = (r: ReturnType<typeof repo>) => {
     r.sh("update-ref", "refs/remotes/origin/main", "main");
-    const wt = join(mkdtempSync(join(tmpdir(), "captures-wt-")), "7-github");
-    r.sh("worktree", "add", "-q", "--detach", wt, "HEAD");
     const calls: string[] = [];
-    const recorded: Git = (cwd, args, input, bytes) => (calls.push(`${cwd === wt ? "worktree" : cwd === r.dir ? "clone" : cwd}: ${args.join(" ")}`), gitCli(process.env, r.dir)(cwd, args, input, bytes));
-    return { wt, calls, git: recorded };
+    const recorded: Git = (cwd, args, input, bytes) => (calls.push(cwd), gitCli(process.env, r.dir)(cwd, args, input, bytes));
+    return { calls, git: recorded };
   };
   const r = repo();
   const source = r.commit("a screen changes", { "app/vue/card.txt": "one\n" });
   r.commit("its captures", r.captures(source));
   const c = inClone(r), sent: string[] = [];
   const gate = capturesGate({ git: c.git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [], issues: () => [], comments: async () => [], tries: { head: async () => "", comments: async () => [] }, act: { open: async () => 0, comment: async () => "", labels: async () => {} }, sendBack: async (_issue, reason) => { sent.push(reason); }, log: () => {} });
-  assert.match((await gate(issue, c.wt)) ?? "", /Les captures de docs\/captures\/7\/ sont valides/, sent.join("\n"));
-  assert.deepEqual(c.calls.filter((call) => !call.startsWith("clone: ")), ["worktree: rev-parse HEAD"]);
+  assert.match((await gate(issue, r.sh("rev-parse", "HEAD"))) ?? "", /Les captures de docs\/captures\/7\/ sont valides/, sent.join("\n"));
+  assert.deepEqual([...new Set(c.calls)], [r.dir]);
   assert.ok(c.calls.length > 5, c.calls.join("\n"));
 
   const s = repo();
   s.commit("sketches", round());
   const d = inClone(s), delivered: string[] = [];
-  const sketching = sketchesDelivery({ git: d.git, clone: s.dir, baseFor: () => "main", epicBranches: () => [], comments: async () => [], sendBack: async (_issue, reason) => { delivered.push(`sent back: ${reason}`); }, deliver: async (_issue, worktree, _base, sketches) => { delivered.push(`${worktree === d.wt ? "worktree" : worktree}: ${sketches.question}`); } });
-  await sketching(issue, d.wt, "Which layout?");
-  assert.deepEqual(delivered, ["worktree: Which layout?"]);
-  assert.deepEqual(d.calls.filter((call) => !call.startsWith("clone: ")), ["worktree: rev-parse HEAD"]);
+  const sketching = sketchesDelivery({ git: d.git, clone: s.dir, baseFor: () => "main", epicBranches: () => [], comments: async () => [], sendBack: async (_issue, reason) => { delivered.push(`sent back: ${reason}`); }, deliver: async (_issue, head, _base, sketches) => { delivered.push(`${head}: ${sketches.question}`); } });
+  const head = s.sh("rev-parse", "HEAD");
+  await sketching(issue, head, "Which layout?");
+  assert.deepEqual(delivered, [`${head}: Which layout?`]);
+  assert.deepEqual([...new Set(d.calls)], [s.dir]);
   assert.ok(d.calls.length > 3, d.calls.join("\n"));
 });
 
@@ -421,12 +420,12 @@ test("an epic's choice ticket: a choice, then its cook parks for the chef; a del
   const issue = { number: 8, title: "t", labels: [], trusted: true, dependsOn: [], epic: 7 };
   const sent: string[] = [];
   const sketching = sketchesDelivery({ git, clone: r.dir, baseFor: () => "main", epicBranches: () => [7], comments: async () => thread, sendBack: async (_issue, reason) => { sent.push(reason); }, deliver: async () => { sent.push("sketches delivered"); } });
-  await sketching(issue, r.dir, "Which layout?");
+  await sketching(issue, r.sh("rev-parse", "HEAD"), "Which layout?");
   assert.deepEqual(sent, ["the chef already chose direction B: build it and remove the sketches folder; sketches are asked again only if the chef asked for others"]);
   r.sh("rm", "-rq", SKETCHES);
   r.commit("the direction built, without direction.md", { "src/code.txt": "y\n" });
   const gate = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], issues: () => [], comments: async () => thread, tries: { head: async () => "", comments: async () => [] }, act: { open: async () => 0, comment: async () => "", labels: async () => {} }, sendBack: async (_issue, reason) => { sent.push(reason); }, log: () => {} });
-  assert.equal(await gate(issue, r.dir), null);
+  assert.equal(await gate(issue, r.sh("rev-parse", "HEAD")), null);
   assert.match(sent[1] ?? "", /docs\/captures\/7\/direction\.md is missing/);
 });
 
@@ -494,7 +493,7 @@ function epicGate(r: ReturnType<typeof repo>, issues: Issue[] = []) {
   const gate = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], issues: () => issues, comments: async () => [], tries: { head: async () => "", comments: async () => [] },
     act: { open: async (title) => (done.push(`open: ${title}`), 70), comment: async (n, body) => (done.push(`comment #${n}: ${body.slice(0, 40)}`), ""), labels: async (n, add) => { done.push(`labels #${n}: ${add.join(",")}`); } },
     sendBack: async (_issue, reason) => { done.push(`sent back: ${reason}`); }, log: () => {} });
-  return { done, run: () => gate({ number: 7, title: "Epic", labels: ["epic", "in-pass"], trusted: true, dependsOn: [] }, r.dir) };
+  return { done, run: () => gate({ number: 7, title: "Epic", labels: ["epic", "in-pass"], trusted: true, dependsOn: [] }, r.sh("rev-parse", "HEAD")) };
 }
 
 test("an epic's captures made old by a later change open one captures ticket at no try; captures old when taken count a try (#5107, 1)", async () => {
@@ -528,7 +527,7 @@ test("only a trusted ticket of the epic is its captures ticket: an untrusted one
   const child = epicGate(r);
   r.sh("update-ref", "refs/remotes/origin/epic/7", "main");
   const gate = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], issues: () => [], comments: async () => [], tries: { head: async () => "", comments: async () => [] }, act: { open: async () => 0, comment: async () => "", labels: async () => {} }, sendBack: async (_issue, reason) => { child.done.push(reason); }, log: () => {} });
-  assert.equal(await gate(ticket({ epic: 7, capturesOf: 7, trusted: false }), r.dir), "");
-  assert.equal(await gate(ticket({ epic: 7, capturesOf: 7 }), r.dir), null);
+  assert.equal(await gate(ticket({ epic: 7, capturesOf: 7, trusted: false }), r.sh("rev-parse", "HEAD")), "");
+  assert.equal(await gate(ticket({ epic: 7, capturesOf: 7 }), r.sh("rev-parse", "HEAD")), null);
   assert.match(child.done.join("\n"), /docs\/captures\/7\/review\.json is missing/);
 });

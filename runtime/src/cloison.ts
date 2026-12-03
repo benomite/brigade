@@ -5,20 +5,17 @@
 // runtime et ce qu'il lance : ce que lui seul doit lire (l'état, les secrets
 // et les clés de tous les projets) est masqué, et rien n'est rendu que le
 // worktree du lancement. Seul module qui sait comment `bwrap` se pilote.
-import { execFileSync } from "./sans-invite.ts";
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { FICHIER_DU_JETON } from "./jeton-claude.ts";
 import { InvalidConfig } from "./invalid-config.ts";
-import { viewOf, worktreesMounts } from "./bac-a-sable/worktree-view.ts";
-import { gitLimits } from "./worktree-git.ts";
 
 export type Lancement = { commande: string; args: string[] };
 
 // Ce qu'un lancement retrouve de ce qui est masqué. `depot` : son répertoire
-// est un worktree du projet — rendu avec le `.git` du clone, en écriture pour
-// qui y travaille (setup, cook, gates), en lecture pour qui le relit. Nul : il
+// est le dépôt d'un ticket — rendu avec les objets du clone en lecture seule, en
+// écriture pour qui y travaille (setup, cook, gates), en lecture pour qui le relit. Nul : il
 // part d'un répertoire que la cloison ne masque pas. `lit` : d'autres fichiers
 // rendus en lecture seule.
 export type Acces = { cwd: string; depot: "ecriture" | "lecture" | null; lit?: string[] };
@@ -158,7 +155,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
   // Ce qui est au projet, là où la cloison le masque : un lancement ne le
   // retrouve que monté à sa place. Le `~/.claude` du projet — ni les
   // transcripts ni la mémoire d'un autre ; son répertoire de compte, où
-  // s'écrit ce qui ne peut pas s'écrire dans le vrai ; et sa vue du `.git`.
+  // s'écrit ce qui ne peut pas s'écrire dans le vrai.
   const prive = join(lieux.repertoireEtat, "claude");
   // Le jeton longue durée de la connexion Max : `claude` le reçoit par son
   // environnement, pas par son fichier. Masqué avec son répertoire, le fichier
@@ -167,7 +164,6 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
   const jeton = env[FICHIER_DU_JETON] || null;
   const vide = join(lieux.repertoireEtat, "jeton-vide");
   const compte = join(lieux.repertoireEtat, "compte");
-  const vues = join(lieux.repertoireEtat, "vues-git");
   const lie = (option: string, chemin: string) => [option, chemin, chemin];
 
   // Le répertoire du compte, vu d'un lancement : celui du projet, inscriptible,
@@ -209,77 +205,24 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
     return ["--bind", compte, home, ...rendre("")];
   };
 
-  // Le `.git` du clone, vu d'un lancement : ses objets et ses références sont
-  // les vrais, sa `config` et ses `hooks` sont ceux du worktree. `git config`,
-  // un sous-module, husky y écrivent donc sans rien changer à ce que le `git`
-  // du runtime lit et exécute hors cloison. La vue vit dans l'état, masquée :
-  // un cook ne l'atteint que montée à la place du `.git`.
-  // Les clones où le rangement automatique est déjà coupé.
-  const sansRangement = new Set<string>();
-  const leDepot = (cwd: string, ecrit: boolean): string[] => {
-    // Un clone nu est son propre `.git`.
-    const git = existsSync(join(lieux.clone, ".git")) ? join(lieux.clone, ".git") : lieux.clone;
-    // `packed-refs` est monté seul dans la vue : un cook garde celui du
-    // lancement. Si le `git` du runtime y rangeait les références pendant ce
-    // temps (`gc --auto`, après un fetch), la branche du cook disparaîtrait de
-    // sa vue et son commit suivant naîtrait sans parent. Le clone servi ne
-    // range donc jamais seul — ni par le runtime, ni, sa config copiée dans la
-    // vue, par le cook.
-    if (!sansRangement.has(git) && existsSync(join(git, "config"))) {
-      try {
-        for (const [cle, valeur] of [["gc.auto", "0"], ["maintenance.auto", "false"]] as const) {
-          execFileSync("git", ["config", "--file", join(git, "config"), cle, valeur], { stdio: "ignore", timeout: gitLimits().local });
-        }
-        sansRangement.add(git);
-      } catch {
-        // Une config verrouillée à cet instant : le lancement suivant y revient.
-      }
-    }
-    mkdirSync(vues, { recursive: true });
-    // Les vues des worktrees partis partent avec eux.
-    for (const nom of readdirSync(vues)) {
-      if (!existsSync(decodeURIComponent(nom))) rmSync(join(vues, nom), { recursive: true, force: true });
-    }
-    const vue = viewOf(lieux.repertoireEtat, cwd);
-    mkdirSync(vue, { recursive: true });
-    let entrees: string[] = [];
-    try {
-      // `packed-refs` existe avant le lancement : monté, il ne se remplace
-      // pas. Né dans la vue, il emporterait avec elle les références qu'un
-      // `git pack-refs` du cook y aurait rangées — sa propre branche.
-      if (!existsSync(join(git, "packed-refs"))) writeFileSync(join(git, "packed-refs"), "", { flag: "a" });
-      entrees = readdirSync(git).filter((nom) => nom !== "config" && nom !== "hooks" && nom !== "worktrees");
-    } catch {
-      // Pas encore de clone : la vue seule.
-    }
-    // La vue telle que le runtime l'attend : ce qu'un cook y aurait laissé à
-    // la place d'un point de montage, ou un lien, est retiré avant le
-    // lancement suivant. Sa `config`, ses `hooks` et ce que `git` y a posé
-    // pour ce worktree restent — et les points de montage eux-mêmes : un
-    // lancement encore vivant sur ce worktree y tient les siens, et en retirer
-    // un d'ici le détacherait chez lui, `objects` et `refs` perdus en route.
-    // N'est donc retiré que ce qui ne peut pas porter le montage, et qui n'est
-    // alors celui d'aucun lancement.
-    const porte = (nom: string) => estUn(join(vue, nom), estUn(join(git, nom), "isDirectory") ? "isDirectory" : "isFile");
-    for (const nom of readdirSync(vue)) {
-      const chemin = join(vue, nom);
-      const garde = nom === "config" ? estUn(chemin, "isFile") : nom === "hooks" ? estUn(chemin, "isDirectory") : entrees.includes(nom) ? porte(nom) : !lstatSync(chemin).isSymbolicLink();
-      if (!garde) rmSync(chemin, { recursive: true, force: true });
-    }
-    mkdirSync(join(vue, "hooks"), { recursive: true });
-    amorcer(join(git, "config"), join(vue, "config"));
+  // Le dépôt d'un lancement : son répertoire est le dépôt du ticket (#5218), qui emprunte les objets du clone. Le clone n'est
+  // rendu qu'en lecture seule, réduit à ses `objects` : ni sa `config`, ni ses `hooks`, ni ses références, ni les autres
+  // tickets ne s'y lisent ni ne s'y écrivent. Le répertoire est en écriture pour qui y travaille, en lecture pour qui le relit.
+  // Un lancement qui part du clone lui-même (le manager, le superviseur) le relit tel quel, en lecture seule.
+  const leDepot = (cwd: string, ecrit: boolean, lit: string[]): string[] => {
     const option = ecrit ? "--bind" : "--ro-bind";
+    if (sous(lieux.clone, cwd)) return lie("--ro-bind", cwd);
+    // Un clone nu est son propre `.git`.
+    const objets = join(existsSync(join(lieux.clone, ".git")) ? join(lieux.clone, ".git") : lieux.clone, "objects");
+    // Les autres tickets sont une place vide, sauf là où elle recouvrirait ce qu'un lancement doit retrouver.
+    const parent = dirname(resolve(cwd));
+    const recouvre = [home, "/tmp", temporaire, ...lit].some((chemin) => sous(parent, chemin));
     return [
-      // En écriture même pour qui relit : `bwrap` y pose ses points de
-      // montage. Elle repasse en lecture seule une fois garnie.
-      ...["--bind", vue, git],
-      // Un répertoire du vrai `.git` est rendu tel quel ; un fichier (`HEAD`,
-      // `packed-refs`), en lecture seule : monté, il ne se remplace pas.
-      ...entrees.flatMap((nom) => lie(estUn(join(git, nom), "isDirectory") ? option : "--ro-bind", join(git, nom))),
-      // Pas les vrais worktrees du clone : une vue où seule l'entrée de ce worktree est la vraie (#4998).
-      ...worktreesMounts(git, vue, cwd, option),
-      ...(ecrit ? [] : ["--remount-ro", git]),
+      ...(recouvre ? [] : ["--tmpfs", parent]),
+      ...["--tmpfs", lieux.clone, ...(existsSync(objets) ? lie("--ro-bind", objets) : []), "--remount-ro", lieux.clone],
       ...lie(option, cwd),
+      // Une fois garnies : `bwrap` ne pose plus de point de montage dans une place en lecture seule.
+      ...(recouvre ? [] : ["--remount-ro", parent]),
     ];
   };
 
@@ -319,7 +262,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
           ...lie("--ro-bind-try", identifiants),
           ...(jeton === null ? [] : ["--ro-bind", vide, jeton]),
           ...(acces.lit ?? []).flatMap((fichier) => lie("--ro-bind", fichier)),
-          ...(acces.depot === null ? [] : leDepot(acces.cwd, acces.depot === "ecriture")),
+          ...(acces.depot === null ? [] : leDepot(acces.cwd, acces.depot === "ecriture", acces.lit ?? [])),
           ...["--chdir", acces.cwd, "--"],
           ...ENTENDRE,
           commande,

@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { test } from "node:test";
-import { openKitchen, gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";
 import { gestures } from "../../src/kitchen/github.ts";
 import { AGENT, fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
@@ -17,25 +18,31 @@ import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { riskKitchen, changeOn } from "../support/kitchen-scenes.ts";
 
-test("a cook whose worktree no longer names the clone: nothing it names is started, and its work is delivered (#5078)", async () => {
+test("no call of the kitchen's own git has a ticket folder as cwd during a cook's cycle: take, end, delivery, even for a cook that rewrites its own .git (#5218)", async () => {
   const { root, clone } = origin();
   const fake = fakeGh();
   const issue = fake.add("Add a feature", ["fire"]);
   const env = { ...ENV_GIT };
   const witness = join(root, "witness"), agent = join(root, "other-agent.sh");
-  writeFileSync(agent, AGENT.replace("git add feature.txt;", "git add feature.txt; moved=yes;").replace("echo '{", `if [ "$moved" = yes ]; then git init -q --bare own; git config --file own/config core.bare false; printf '#!/bin/sh\\ntouch "${witness.replaceAll("\\", "/")}"\\n' > own/run.sh; chmod +x own/run.sh; git config --file own/config core.fsmonitor "$PWD/own/run.sh"; echo "gitdir: $PWD/own" > .git; fi; echo '{`), { mode: 0o755 });
+  // At its end the cook points its git at a repository of its own that starts a program of its choice.
+  writeFileSync(agent, AGENT.replace("git add feature.txt;", "git add feature.txt; moved=yes;").replace("echo '{", `if [ "$moved" = yes ]; then git config core.fsmonitor "touch ${witness.replaceAll("\\", "/")}"; git config core.hooksPath hooks; fi; echo '{`), { mode: 0o755 });
+  const real = gitCli(env, clone), calls: string[] = [];
+  const git: Git = (cwd, args, input, bytes) => { calls.push(resolve(cwd)); return real(cwd, args, input, bytes); };
   const lines: string[] = [];
   const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git,
     launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
     places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
-  await until(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
-  assert.equal(existsSync(witness), false, lines.join("\n"));
-  assert.ok(lines.some((line) => line.includes("its worktree is broken")), lines.join("\n"));
-  assert.equal(fake.issues.get(issue)?.closed, true, lines.join("\n"));
+  await until(() => lines.includes("#1 delivered"), kitchen.turn);
+  assert.ok(lines.includes("#1 delivered"), lines.join("\n"));
+  assert.equal(existsSync(join(root, "wt", "1-github", ".git")), true, "a repository of its own");
+  assert.ok(calls.length > 0);
+  assert.deepEqual(calls.filter((cwd) => cwd !== resolve(clone)), [], "the kitchen's git runs in the clone alone");
+  assert.equal(fake.issues.get(issue)?.labels.some((label) => label.startsWith("parked")), false);
   sh(clone, "fetch", "-q", "origin");
   assert.ok(sh(clone, "ls-tree", "--name-only", "origin/cook/1-github").includes("feature.txt"));
+  assert.equal(sh(clone, "rev-parse", "refs/brigade/tickets/1"), sh(clone, "rev-parse", "origin/cook/1-github"));
 });
 
 test("a cook's end whose git is stopped at its time limit counts no try, parks nothing, and is read again once git answers: its work is delivered (#5100, 3)", async () => {
@@ -45,17 +52,17 @@ test("a cook's end whose git is stopped at its time limit counts no try, parks n
   const env = { ...ENV_GIT };
   // The cook leaves its work uncommitted; its end commits it, then counts the commits ahead of the base, which is stopped.
   writeFileSync(agent, AGENT.replace(` git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work";`, ""), { mode: 0o755 });
-  const real = gitCli(env, clone);
   let stalled = true;
-  const git: Git = (cwd, args, input) => (stalled && cwd !== clone && args[0] === "rev-list" ? Promise.reject(new GitTimeout(`git ${args.join(" ")} (in ${cwd}): stopped after 120 s, its time limit`)) : real(cwd, args, input));
+  const write: Git = (cwd, args, input) => (stalled && args.includes("rev-list") ? Promise.reject(new GitTimeout(`git ${args.join(" ")} (in ${cwd}): stopped after 120 s, its time limit`)) : plainGit(cwd, args, input));
+  const git = gitCli(env, clone);
   const lines: string[] = [];
   const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git,
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git, sandbox: { ...plainSandbox, write },
     launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
     places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
   await until(() => lines.filter((line) => line.includes("its outcome could not be applied")).length >= 2, kitchen.turn);
-  assert.match(lines.find((line) => line.includes("its outcome could not be applied")) ?? "", /^cook-1 ended, its outcome could not be applied — git rev-list --count origin\/main\.\.HEAD .*stopped after 120 s, its time limit$/);
+  assert.match(lines.find((line) => line.includes("its outcome could not be applied")) ?? "", /^cook-1 ended, its outcome could not be applied — git (?:-c \S+ )*rev-list --count origin\/main\.\.HEAD .*stopped after 120 s, its time limit$/);
   const ticket = fake.issues.get(issue) as FakeIssue;
   assert.deepEqual(ticket.labels.filter((label) => label.startsWith("try:") || label.startsWith("parked")), [], lines.join("\n"));
   assert.deepEqual(ticket.comments.filter((body) => /sent back|parked/i.test(body)), []);
@@ -75,8 +82,8 @@ test("work a cook left and that cannot be committed is sent back, never left out
   const issue = fake.add("Add a feature", ["fire"]);
   const env = { ...ENV_GIT };
   const agent = join(root, "leaving-agent.sh");
-  // It commits a first part, stages a second one, and leaves a stash that a name conflict keeps from being set aside.
-  writeFileSync(agent, AGENT.replace("git add feature.txt;", `git add feature.txt; moved=yes;`).replace("echo '{", `if [ "$moved" = yes ]; then echo more > more.txt; git add more.txt; git update-ref refs/brigade HEAD; git stash create > "$(git rev-parse --git-dir)/MERGE_AUTOSTASH"; fi; echo '{`), { mode: 0o755 });
+  // It commits a first part, stages a second one, and asks for a signature that no program gives.
+  writeFileSync(agent, AGENT.replace("git add feature.txt;", `git add feature.txt; moved=yes;`).replace("echo '{", `if [ "$moved" = yes ]; then echo more > more.txt; git add more.txt; git config commit.gpgsign true; git config gpg.program false; fi; echo '{`), { mode: 0o755 });
   const lines: string[] = [];
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
@@ -88,25 +95,6 @@ test("work a cook left and that cannot be committed is sent back, never left out
   assert.equal(fake.prs.length, 0);
   assert.equal(readFileSync(join(root, "wt", "1-github", "more.txt"), "utf8").trim(), "more");
   assert.ok(fake.issues.get(issue)?.labels.includes("try:1"));
-});
-
-test("a clone that keeps its references in reftable is not served: no agent starts and no worktree moves (#5078)", async (t) => {
-  const { root, clone, agent } = origin();
-  const reftable = join(root, "reftable");
-  try { execFileSync("git", ["clone", "-q", "--ref-format=reftable", join(root, "origin.git"), reftable], { stdio: "pipe" }); } catch { return t.skip("this git has no reftable"); }
-  sh(reftable, "worktree", "add", "-q", "-b", "cook/1-github", join(root, "wt", "1-github"), "HEAD");
-  const fake = fakeGh();
-  fake.add("Add a feature", ["fire"]);
-  let launched = 0;
-  const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone: reftable, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli({ ...ENV_GIT }, reftable),
-    launch: (_kind: Kind, cwd, _write, _calibration, input) => { launched += 1; return { command: agent, args: [], input, cwd, env: { ...ENV_GIT }, secrets: {} }; },
-    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
-  });
-  await assert.rejects(kitchen.turn(), /reftable.*not served/);
-  assert.equal(launched, 0);
-  assert.deepEqual(readdirSync(join(root, "wt")), ["1-github"]);
-  assert.ok(existsSync(join(clone, ".git")));
 });
 
 test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and merged", async () => {
@@ -145,7 +133,7 @@ test("two reviews that never start do not stop a third one, and are tried again 
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
     launch: (kind: Kind, cwd, _write, _calibration, input) => {
-      if (kind === "pass" && [first, second].some((n) => basename(cwd) === `${n}-github`)) throw new Error("not a git repository");
+      if (kind === "pass" && [first, second].some((n) => basename(cwd) === `review-${n}-github`)) throw new Error("not a git repository");
       return { command: agent, args: [], input, cwd, env, secrets: {} };
     },
     places: () => 3, supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => clock, log: (line) => lines.push(line),
@@ -159,6 +147,35 @@ test("two reviews that never start do not stop a third one, and are tried again 
   await kitchen.turn();
   assert.deepEqual([failures(first), failures(second)], [2, 2], "tried again");
   for (const n of [first, second]) assert.deepEqual(fake.issues.get(n)?.labels.filter((label) => /^try:|parked/.test(label)), [], "no try lost");
+});
+
+test("the pass reads, never writes, in a fresh repository at the pushed commit, not in the cook's folder, and it is removed when the review ends (#5219)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  fake.options.origin = join(root, "origin.git");
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const seen: Array<{ cwd: string; write: boolean; head: string; tip: string; clean: boolean }> = [];
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
+    launch: (kind: Kind, cwd, write, _calibration, input) => {
+      if (kind === "pass") {
+        // The cook's folder holds more than was pushed: an unpushed commit and an uncommitted file.
+        const cook = join(root, "wt", `${issue}-github`);
+        sh(cook, "-c", "user.email=c@c", "-c", "user.name=c", "commit", "--allow-empty", "-qm", "unpushed");
+        writeFileSync(join(cook, "left.txt"), "x");
+        seen.push({ cwd, write, head: sh(cwd, "rev-parse", "HEAD").trim(), tip: sh(join(root, "origin.git"), "rev-parse", `refs/heads/cook/${issue}-github`).trim(), clean: sh(cwd, "status", "--porcelain").trim() === "" && !existsSync(join(cwd, "left.txt")) });
+      }
+      return { command: agent, args: [], input, cwd, env, secrets: {} };
+    },
+    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
+  });
+  await until(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0]?.cwd, join(root, "wt", `review-${issue}-github`));
+  assert.deepEqual([seen[0]?.write, seen[0]?.head === seen[0]?.tip, seen[0]?.clean], [false, true, true]);
+  assert.equal(existsSync(join(root, "wt", `review-${issue}-github`)), false);
+  assert.equal(fake.prs[0]?.mergedHead, seen[0]?.tip);
 });
 
 test("the kitchen tells the launcher each agent with a worktree has ended, once it has read its result (#4998, 3)", async () => {
@@ -175,7 +192,7 @@ test("the kitchen tells the launcher each agent with a worktree has ended, once 
   });
   await until(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
   assert.ok(ended.length >= 2, "the cook and the pass");
-  assert.deepEqual([...new Set(ended)], [join(root, "wt", "1-github")]);
+  assert.deepEqual([...new Set(ended)], [join(root, "wt", "1-github"), join(root, "wt", "review-1-github")]);
 });
 
 test("a ready ticket that waits is logged once over several turns, with what it waits for, and again when that changes", async () => {

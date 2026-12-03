@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
-import { openKitchen, gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { openKitchen } from "../support/plain-kitchen.ts";
 import { gestures } from "../../src/kitchen/github.ts";
 import { AGENT, fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
@@ -191,7 +192,7 @@ test("a push that worked and a pull request that failed: the retry only opens th
   await kitchen.turn();
   assert.equal(k.fake.prs.length, 1, k.lines.join("\n"));
   assert.equal(k.pushes(), 1, "the branch is not pushed again");
-  assert.ok(sh(k.clone, "ls-remote", "origin", "refs/heads/cook/1-github").startsWith(sh(k.clone, "rev-parse", "cook/1-github").trim()));
+  assert.ok(sh(k.clone, "ls-remote", "origin", "refs/heads/cook/1-github").startsWith(sh(k.clone, "rev-parse", "refs/brigade/tickets/1").trim()));
   assert.ok(k.ticket.labels.includes("in-pass"), k.ticket.labels.join(","));
   assert.equal(k.cooks(), 1);
 });
@@ -283,11 +284,12 @@ test("in `chef`, a lone ticket with valid captures is judged, the pass is told t
   assert.match(pass, /ouvre \*\*chaque\*\* image/);
 });
 
-test("the captures are checked again after the pass's verdict: a screen changed meanwhile goes back to a cook, unmerged (#4906)", async () => {
+test("what the pass judged is the pushed commit: a commit made in its own folder (not possible in the enclosure) moves nothing, the chef is asked about the pushed head (#4906, #5219)", async () => {
   const k = designKitchen({ design: "chef", folder: "docs/captures/1", pass: `echo sneaky >> feature.txt; git -c user.email=p@k -c user.name=pass commit -qam sneaky;` });
-  await until(() => k.ticket.labels.includes("try:1"), k.kitchen.turn);
-  assert.equal(k.fake.prs[0]?.merged, false, k.lines.join("\n"));
-  assert.ok(k.ticket.comments.some((c) => /^Sent back to a cook \(try 1\/3\): .*out of date/.test(c)), k.ticket.comments.join("\n"));
+  await until(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn);
+  const pushed = sh(join(k.root, "origin.git"), "rev-parse", "refs/heads/cook/1-github").trim();
+  assert.ok(k.ticket.comments.some((c) => c.includes(`head=${pushed} `)), k.ticket.comments.join("\n"));
+  assert.equal(existsSync(join(k.root, "wt", "review-1-github")), false, "the review folder is removed once the review ended");
 });
 
 test("an ordinary child of an epic is judged without captures; its captures ticket with bad captures goes back to its own cook, with no pass (#4906)", async () => {

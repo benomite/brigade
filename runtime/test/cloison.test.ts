@@ -2,7 +2,7 @@
 // ne tourne ici — la doublure note ce qu'on lui demande et cède la place.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { delimiter, join, sep } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { posixOnly } from "./support/plateforme.ts";
@@ -145,7 +145,7 @@ describe("la cloison", { concurrency: 8 }, () => {
     assert.match(refus(() => configCloison({ ...env, BRIGADE_SANDBOX_HIDDEN: `${env.BRIGADE_SANDBOX_HIDDEN}${delimiter}${join(racine, "netrc")}` }, lieux)), /netrc” is not a directory — hide the one that contains it/);
   });
 
-  test("un cook ne retrouve de ce qui est masqué que son worktree, sa vue du `.git` et son ticket", (t) => {
+  test("un cook ne retrouve de ce qui est masqué que son dépôt de ticket, les objets du clone et son ticket", (t) => {
     const { lieux, env, masques } = machine(t);
     const cloison = configCloison(env, lieux);
     const worktree = join(lieux.repertoireEtat, "worktrees/17-abc");
@@ -164,10 +164,12 @@ describe("la cloison", { concurrency: 8 }, () => {
     assert.ok(paires(recu, "--ro-bind").includes("/ → /"));
     assert.ok(paires(recu, "--ro-bind").includes(`${ticket} → ${ticket}`));
     // `secrets` n'existe pas sur cette machine : rien à masquer, et `bwrap` échouerait à le créer.
-    assert.deepEqual(recu.flatMap((arg, i) => (arg === "--tmpfs" ? [recu[i + 1]] : [])), [masques[0]]);
+    const places = (args: string[]) => args.flatMap((arg, i) => (arg === "--tmpfs" ? [args[i + 1]] : []));
+    const ceux = [join(lieux.repertoireEtat, "worktrees"), lieux.clone];
+    assert.deepEqual(places(recu), [masques[0], ...ceux]);
     mkdirSync(masques[1] ?? "");
     const plusTard = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: worktree, depot: "ecriture" }).args);
-    assert.deepEqual(plusTard.flatMap((arg, i) => (arg === "--tmpfs" ? [plusTard[i + 1]] : [])), masques);
+    assert.deepEqual(places(plusTard), [...masques, ...ceux]);
     assert.ok(paires(recu, "--bind").includes(`${worktree} → ${worktree}`));
     assert.equal(recu[recu.indexOf("--chdir") + 1], worktree);
     // Un montage recouvre ceux qui le précèdent : ce qui est rendu vient après ce qui est masqué.
@@ -269,134 +271,94 @@ describe("la cloison", { concurrency: 8 }, () => {
     assert.equal(existsSync(ailleurs), false);
   });
 
-  test("`git config` écrit dans la vue du worktree, pas dans la config que lit le `git` du runtime", (t) => {
+  test("un lancement dans le dépôt d'un ticket ne retrouve du clone que ses objets, en lecture seule (#5218)", (t) => {
     const { lieux, env } = machine(t);
     const git = join(lieux.clone, ".git");
-    mkdirSync(join(git, "objects"));
-    mkdirSync(join(git, "hooks"));
-    mkdirSync(join(git, "worktrees"));
+    for (const nom of ["objects", "hooks", "worktrees", "refs"]) mkdirSync(join(git, nom));
     writeFileSync(join(git, "config"), "[core]\n\tbare = false\n");
-    writeFileSync(join(git, "HEAD"), "ref: refs/heads/v2\n");
-    writeFileSync(join(git, "hooks/pre-commit"), "#!/bin/sh\n");
     const cloison = configCloison(env, lieux);
     const worktree = join(lieux.repertoireEtat, "worktrees/17-abc");
     mkdirSync(worktree, { recursive: true });
-    const vue = join(lieux.repertoireEtat, "vues-git", encodeURIComponent(worktree));
 
-    const recu = demande(envelopper(cloison, { commande: "git", args: ["config", "core.hooksPath", ".husky"] }, { cwd: worktree, depot: "ecriture" }).args);
-
-    // À la place du `.git` : la vue, en écriture — `config` y est un vrai fichier, que `git` remplace à sa guise.
-    assert.ok(paires(recu, "--bind").includes(`${vue} → ${git}`));
-    assert.equal(readFileSync(join(vue, "config"), "utf8"), "[core]\n\tbare = false\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n");
-    assert.deepEqual(readdirSync(vue).sort(), ["config", "hooks", "worktrees"]);
-    assert.deepEqual(readdirSync(join(vue, "hooks")), []);
-    // Ni la vraie config ni les vrais hooks ne sont montés, sous aucune forme.
-    assert.equal(recu.includes(join(git, "config")) || recu.includes(join(git, "hooks")), false);
-    // Les objets sont les vrais ; les worktrees, une vue (#4998) ; un fichier du vrai `.git` est rendu en lecture seule.
-    assert.ok(paires(recu, "--bind").includes(`${join(git, "objects")} → ${join(git, "objects")}`));
-    assert.ok(paires(recu, "--bind").includes(`${join(vue, "worktrees")} → ${join(git, "worktrees")}`));
-    assert.equal(recu.includes(`${join(git, "worktrees")} → ${join(git, "worktrees")}`), false);
-    assert.ok(paires(recu, "--ro-bind").includes(`${join(git, "HEAD")} → ${join(git, "HEAD")}`));
-    // `packed-refs` existe avant le lancement, donc monté lui aussi : né dans la vue, il emporterait la branche du cook.
-    assert.ok(paires(recu, "--ro-bind").includes(`${join(git, "packed-refs")} → ${join(git, "packed-refs")}`));
-    assert.ok(recu.indexOf(vue) < recu.indexOf(join(git, "objects")));
-
-    // Ce que le cook y a écrit tient d'un lancement à l'autre du même worktree — du setup au cook…
-    writeFileSync(join(vue, "config"), "[core]\n\thooksPath = .husky\n");
-    // … mais pas ce qu'il y aurait laissé d'autre : un lien à la place d'un point de montage.
-    symlinkSync("/etc", join(vue, "objects"));
-    symlinkSync("/etc", join(vue, "lfs"));
-    // Ce que `git` y a posé pour ce worktree, lui, reste.
-    writeFileSync(join(vue, "gc.log"), "");
-    envelopper(cloison, { commande: "git", args: ["status"] }, { cwd: worktree, depot: "ecriture" });
-    assert.equal(readFileSync(join(vue, "config"), "utf8"), "[core]\n\thooksPath = .husky\n");
-    assert.deepEqual(readdirSync(vue).sort(), ["config", "gc.log", "hooks", "worktrees"]);
-    assert.equal(readFileSync(join(git, "config"), "utf8"), "[core]\n\tbare = false\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n");
-
-    // Le worktree parti, sa vue part au lancement suivant.
-    rmSync(worktree, { recursive: true });
-    const autre = join(lieux.repertoireEtat, "worktrees/18-def");
-    mkdirSync(autre);
-    envelopper(cloison, { commande: "git", args: ["status"] }, { cwd: autre, depot: "ecriture" });
-    assert.deepEqual(readdirSync(join(lieux.repertoireEtat, "vues-git")), [encodeURIComponent(autre)]);
+    for (const [depot, option] of [["ecriture", "--bind"], ["lecture", "--ro-bind"]] as const) {
+      const recu = demande(envelopper(cloison, { commande: "git", args: ["status"] }, { cwd: worktree, depot }).args);
+      // Le clone est une place vide, où seuls ses objets reparaissent, et qui repasse en lecture seule une fois garnie.
+      assert.equal(recu[recu.lastIndexOf("--tmpfs") + 1], lieux.clone);
+      assert.ok(paires(recu, "--ro-bind").includes(`${join(git, "objects")} → ${join(git, "objects")}`));
+      assert.equal(recu[recu.indexOf("--remount-ro") + 1], lieux.clone);
+      assert.ok(recu.indexOf("--remount-ro") > recu.lastIndexOf(join(git, "objects")));
+      // Ni sa config, ni ses hooks, ni ses références, ni ses worktrees, sous aucune forme ; ni vue de son `.git`.
+      for (const nom of ["config", "hooks", "refs", "worktrees", "HEAD", "packed-refs"]) assert.equal(recu.includes(join(git, nom)), false, nom);
+      assert.equal(recu.some((arg) => arg.includes("vues-git")), false);
+      assert.deepEqual(paires(recu, option).filter((paire) => paire.includes(worktree)), [`${worktree} → ${worktree}`]);
+      assert.equal(paires(recu, "--bind").some((paire) => paire.includes(lieux.clone)), false);
+      assert.equal(recu[recu.indexOf("--chdir") + 1], worktree);
+      // Le dépôt du ticket vient après la place vide du clone ; les autres tickets sont une place vide, que rien n'écrit.
+      assert.ok(recu.lastIndexOf(worktree) > recu.lastIndexOf("--tmpfs"));
+      assert.equal(recu[recu.indexOf("--tmpfs", recu.indexOf("--tmpfs") + 1) + 1], join(lieux.repertoireEtat, "worktrees"));
+      assert.equal(recu[recu.lastIndexOf("--remount-ro") + 1], join(lieux.repertoireEtat, "worktrees"));
+    }
+    // Rien du `.git` du clone n'a été écrit ni copié dans l'état.
+    assert.equal(existsSync(join(lieux.repertoireEtat, "vues-git")), false);
+    assert.equal(readFileSync(join(git, "config"), "utf8"), "[core]\n\tbare = false\n");
   });
 
-  test("réenveloppé sur un worktree occupé, le lancement vivant garde ses points de montage", { skip: posixOnly("rewraps a worktree whose live launch holds mount points in its git view and checks they are kept; the enveloped command starts with /bin/sh, which Node's execFileSync, called directly by the test, cannot find on Windows") }, (t) => {
-    const { lieux, env } = machine(t);
-    const git = join(lieux.clone, ".git");
-    for (const nom of ["objects", "refs", "worktrees"]) mkdirSync(join(git, nom));
-    writeFileSync(join(git, "HEAD"), "ref: refs/heads/v2\n");
+  test("la pass relit un dépôt à elle : du clone, ses seuls objets, et rien n'est inscriptible (#5219)", (t) => {
+    const { lieux, env, racine } = machine(t);
     const cloison = configCloison(env, lieux);
-    const worktree = join(lieux.repertoireEtat, "worktrees/17-abc");
-    mkdirSync(worktree, { recursive: true });
-    const vue = join(lieux.repertoireEtat, "vues-git", encodeURIComponent(worktree));
-    const lancer = () => {
-      const { commande, args } = envelopper(cloison, { commande: "true", args: [] }, { cwd: worktree, depot: "ecriture" });
-      execFileSync(commande, args, { env: { ...ENV_ENFANT, FAUX_BWRAP_MONTE: "1" } });
-    };
-
-    // Un premier lancement : `bwrap` pose dans la vue le point de montage de chaque entrée du vrai `.git`.
-    lancer();
-    const points = ["HEAD", "objects", "packed-refs", "refs", "worktrees"];
-    assert.deepEqual(readdirSync(vue).sort(), ["hooks", ...points].sort());
-    // Tant qu'il vit, chacun porte son montage : retiré d'ici, il s'en détacherait là-bas.
-    const tenus = () => points.map((nom) => lstatSync(join(vue, nom), { throwIfNoEntry: false })?.ino);
-    const avant = tenus();
-
-    envelopper(cloison, { commande: "claude", args: [] }, { cwd: worktree, depot: "lecture" });
-    lancer();
-
-    assert.deepEqual(tenus(), avant);
-
-    // Ce qui ne peut pas porter le montage n'est celui d'aucun lancement vivant, et part toujours.
-    rmSync(join(vue, "objects"), { recursive: true });
-    writeFileSync(join(vue, "objects"), "");
-    rmSync(join(vue, "HEAD"));
-    mkdirSync(join(vue, "HEAD"));
-    envelopper(cloison, { commande: "git", args: ["status"] }, { cwd: worktree, depot: "ecriture" });
-    assert.deepEqual(readdirSync(vue).sort(), ["hooks", "packed-refs", "refs", "worktrees"]);
-  });
-
-  test("le clone servi ne range jamais ses références seul : ni le `git` du runtime, ni celui du cook ne déplacent la branche d'un cook vivant", (t) => {
-    const { clone } = depotGit(t);
-    const racine = repertoireTemporaire(t);
-    const etat = join(racine, "etat");
-    const cloison = configCloison({ BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: `${etat}${delimiter}${clone}`, HOME: join(racine, "compte") }, { repertoireEtat: etat, clone });
-    const worktree = join(etat, "worktrees/17-abc");
-    mkdirSync(worktree, { recursive: true });
-    const regle = (fichier: string, cle: string) => execFileSync("git", ["config", "--file", fichier, "--get", cle], { encoding: "utf8" }).trim();
-    assert.throws(() => regle(join(clone, ".git/config"), "gc.auto"));
-
-    envelopper(cloison, { commande: "git", args: ["status"] }, { cwd: worktree, depot: "ecriture" });
-
-    // Dans la vraie config : c'est elle que lit le `git fetch` du runtime, qui lancerait sinon `gc --auto` — donc `pack-refs`.
-    assert.equal(regle(join(clone, ".git/config"), "gc.auto"), "0");
-    assert.equal(regle(join(clone, ".git/config"), "maintenance.auto"), "false");
-    // Et dans la vue, copiée d'elle : le cook non plus.
-    assert.equal(regle(join(etat, "vues-git", encodeURIComponent(worktree), "config"), "gc.auto"), "0");
-    // Un vrai `git` en convient : même au-delà de tout seuil, il ne range rien.
-    for (let i = 0; i < 3; i++) git(clone, "update-ref", `refs/heads/cook/${i}`, "HEAD");
-    git(clone, "gc", "--auto");
-    assert.equal(readFileSync(join(clone, ".git/packed-refs"), "utf8"), "");
-    assert.ok(existsSync(join(clone, ".git/refs/heads/cook/0")));
-  });
-
-  test("le reviewer relit en lecture seule, et un juge ne retrouve rien du dépôt", (t) => {
-    const { lieux, env } = machine(t);
-    const cloison = configCloison(env, lieux);
-    const worktree = join(lieux.repertoireEtat, "worktrees/.essais/pass");
-    mkdirSync(worktree, { recursive: true });
+    const relu = join(racine, "wt/review-1-github");
+    mkdirSync(join(relu, ".git"), { recursive: true });
     const git = join(lieux.clone, ".git");
     mkdirSync(join(git, "objects"));
 
-    const relecture = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: worktree, depot: "lecture" }).args);
-    for (const chemin of [join(git, "objects"), worktree]) assert.ok(paires(relecture, "--ro-bind").includes(`${chemin} → ${chemin}`));
-    // Sa vue du `.git` repasse en lecture seule une fois ses points de montage posés.
-    assert.equal(relecture[relecture.indexOf("--remount-ro") + 1], git);
-    assert.ok(relecture.indexOf("--remount-ro") > relecture.lastIndexOf(join(git, "objects")));
-    assert.deepEqual(paires(relecture, "--bind").filter((paire) => paire.includes("worktrees") || paire.includes("depot")), [`${join(lieux.repertoireEtat, "vues-git", encodeURIComponent(worktree))} → ${git}`]);
+    const recu = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: relu, depot: "lecture" }).args);
+    // Pas de vue du `.git` du clone : un clone vide, ses objets, puis plus rien en écriture.
+    assert.equal(recu.some((arg) => arg.includes("vues-git")) || paires(recu, "--bind").some((paire) => paire.includes(lieux.clone)), false);
+    assert.ok(recu.indexOf("--tmpfs") >= 0 && recu.includes(lieux.clone));
+    assert.ok(paires(recu, "--ro-bind").includes(`${join(git, "objects")} → ${join(git, "objects")}`));
+    assert.ok(paires(recu, "--ro-bind").includes(`${relu} → ${relu}`));
+    assert.equal(paires(recu, "--bind").includes(`${relu} → ${relu}`), false);
+    assert.equal(recu.indexOf("--remount-ro") > recu.lastIndexOf(join(git, "objects")), true);
+    assert.equal(recu[recu.indexOf("--remount-ro") + 1], lieux.clone);
+    // Un cook qui écrit dans le sien, lui, garde la vue du clone.
+    const cook = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: relu, depot: "ecriture" }).args);
+    assert.ok(paires(cook, "--bind").includes(`${relu} → ${relu}`));
+  });
 
+  test("la pass, dans un vrai bwrap, ne peut écrire ni dans son dépôt, ni dans le dossier du cook, ni dans le clone ; elle lit le commit jugé (#5219)", { skip: !(process.platform === "linux" && existsSync("/usr/bin/bwrap") && (() => { try { execFileSync("/usr/bin/bwrap", ["--ro-bind", "/", "/", "true"], { stdio: "ignore" }); return true; } catch { return false; } })()) }, (t) => {
+    // Hors de /tmp, que la cloison rend en écriture : le dossier du cook est là où est le vrai, sous la racine en lecture seule.
+    const racine = mkdtempSync(join(import.meta.dirname, "..", ".essai-"));
+    t.after(() => rmSync(racine, { recursive: true, force: true }));
+    const lieux = { repertoireEtat: join(racine, "etats/brigade"), clone: join(racine, "etats/brigade/depot") };
+    const sh = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...args], { env: ENV_ENFANT, encoding: "utf8", stdio: "pipe" }).trim();
+    mkdirSync(lieux.clone, { recursive: true });
+    sh(lieux.clone, "init", "-q", "-b", "main");
+    writeFileSync(join(lieux.clone, "a.txt"), "juge\n");
+    sh(lieux.clone, "add", "-A"); sh(lieux.clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-qm", "i");
+    const cook = join(racine, "wt/1-github"), relu = join(racine, "wt/review-1-github");
+    mkdirSync(cook, { recursive: true }); mkdirSync(relu, { recursive: true });
+    sh(racine, "init", "-q", "-b", "main", relu);
+    mkdirSync(join(relu, ".git/objects/info"), { recursive: true });
+    writeFileSync(join(relu, ".git/objects/info/alternates"), join(lieux.clone, ".git/objects") + "\n");
+    sh(relu, "update-ref", "refs/heads/main", sh(lieux.clone, "rev-parse", "HEAD"));
+    sh(relu, "reset", "-q", "--hard", "main");
+    const env = { BRIGADE_SANDBOX_BIN: "/usr/bin/bwrap", BRIGADE_SANDBOX_HIDDEN: join(racine, "etats"), HOME: join(racine, "compte") };
+    mkdirSync(env.HOME, { recursive: true });
+    const lance = (script: string) => { const l = envelopper(configCloison(env, lieux), { commande: "/bin/sh", args: ["-c", script] }, { cwd: relu, depot: "lecture" }); return execFileSync(l.commande, l.args, { env: { ...process.env, HOME: env.HOME }, encoding: "utf8", stdio: "pipe" }); };
+    assert.equal(lance(`git -C '${relu}' show HEAD:a.txt && ls -A '${lieux.clone}/.git'`).trim(), "juge\nobjects");
+    for (const chemin of [join(relu, "x"), join(relu, ".git/x"), join(cook, "x"), join(lieux.clone, "x"), join(lieux.clone, ".git/hooks-x"), join(lieux.clone, ".git/objects/x")]) {
+      assert.throws(() => lance(`echo 1 > '${chemin}'`), `a écrit ${chemin}`);
+      assert.equal(existsSync(chemin), false);
+    }
+  });
+
+  test("le manager et le superviseur relisent le clone lui-même, en lecture seule ; un juge n'en retrouve rien", (t) => {
+    const { lieux, env } = machine(t);
+    const cloison = configCloison(env, lieux);
+    const relecture = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: lieux.clone, depot: "lecture" }).args);
+    assert.ok(paires(relecture, "--ro-bind").includes(`${lieux.clone} → ${lieux.clone}`));
+    assert.equal(paires(relecture, "--bind").some((paire) => paire.includes(lieux.clone)), false);
     const jugement = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: "/tmp", depot: null }).args);
-    assert.equal(jugement.some((arg) => arg.startsWith(git) || arg.includes("vues-git")), false);
+    assert.equal(jugement.some((arg) => arg.startsWith(lieux.clone) || arg.includes("vues-git")), false);
   });
 });

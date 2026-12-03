@@ -77,9 +77,8 @@ export function keptDeliveries({ dir, clone, git, act, mask, log, toCook, commen
   }
 
   return {
-    // A cook's committed work: kept first, then published. The same commit again keeps its count of failures.
-    deliver: async (issue: Issue, worktree: string, base: string, report: string, sketches?: { question: string; images: string }) => {
-      const head = (await git(worktree, ["rev-parse", "HEAD"])).trim();
+    // A cook's committed work, fetched into the clone as `head`: kept first, then pushed from the clone. The same commit again keeps its count of failures.
+    deliver: async (issue: Issue, head: string, base: string, report: string, sketches?: { question: string; images: string }) => {
       const old = read(issue.number);
       const same = old !== null && old.head === head;
       const kept = { issue: issue.number, head, base, report: same && report.length < MIN_REPORT ? old.report : report, attempts: same ? old.attempts : 0, error: "", pushed: same && old.pushed, toCook: false, parked: false, ...(sketches === undefined ? {} : { sketches: { question: mask(sketches.question), images: sketches.images } }) };

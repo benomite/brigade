@@ -1,0 +1,31 @@
+# Le git sandboxé d'un ticket sous macOS (#5215) : le profil Seatbelt ne se joue que sur un vrai Mac.
+name: ticket-git-macos
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    paths:
+      - runtime/src/bac-a-sable/ticket-git.ts
+      - runtime/test/ticket-git.test.ts
+      - runtime/test/ticket-adversarial.test.ts
+      - .github/workflows/ticket-git-macos.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ticket-git (macos)
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Tests de ticket-git
+        working-directory: runtime
+        run: node --test test/ticket-git.test.ts test/ticket-adversarial.test.ts

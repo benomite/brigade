@@ -1,0 +1,112 @@
+// A cook's ticket repository, from its take to its delivery (#5218, design: docs/superpowers/specs/2026-12-02-ticket-repos-design.md).
+// The kitchen's own git runs in the clone only; every step in a ticket's folder (bringing in the target, committing what a cook left,
+// reading its head) goes through the sandboxed runner, and its work comes out by `ticket-fetch.ts`, into the clone.
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { ticketRef, fetchTicket, type UploadPack } from "./ticket-fetch.ts";
+import { bringInTarget, commitLeftovers, createTicketRepo, headAndAhead, resetTo } from "./ticket-repo.ts";
+import { timedOut, unlessTimedOut, type Git } from "./worktree-git.ts";
+
+// `write`: git in a ticket's folder, writing only there; `read`: the same, writing nowhere; `uploadPack`: the program that
+// serves the folder to the clone's fetch (`ticket-fetch.ts`), read-only. All three run in the agents' sandbox, with no network.
+export type TicketSandbox = { write: Git; read: Git; uploadPack: (folder: string) => UploadPack };
+
+// What a cook delivered: its commits fetched into the clone (`head` is there), work left staged that could not be committed, or
+// work that could not be read, which is never "nothing delivered".
+export type Delivery = { kind: "read"; ahead: number; head: string } | { kind: "staged" } | { kind: "unreadable"; reason: string };
+
+type Context = { clone: string; worktrees: string; git: Git; sandbox: TicketSandbox; log: (line: string) => void };
+
+export function ticketCooks({ clone, worktrees, git, sandbox, log }: Context) {
+  const folderOf = (n: number) => join(worktrees, `${n}-github`);
+  const sha = (ref: string) => git(clone, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).then((out) => out.trim(), unlessTimedOut(() => ""));
+  // The sandbox has no account: what it commits is signed as the kitchen's git would sign it.
+  const configured = (key: string, fallback: string) => git(clone, ["config", key]).then((out) => out.trim() || fallback, unlessTimedOut(() => fallback));
+  // What a cook's folder left aside (`broken-<n>-github`: a ticket folder by name, so closing the ticket removes it).
+  const asideOf = (n: number) => join(worktrees, `broken-${n}-github`);
+  // A ticket repository git cannot read is never repaired in place: it is moved aside and made again by `prepare`.
+  const unreadable = async (folder: string): Promise<boolean> => {
+    if (!existsSync(folder) || readdirSync(folder).length === 0) return false;
+    if (!existsSync(join(folder, ".git"))) return true;
+    // An old worktree of the clone (its `.git` is a file) is the station's start to move or park, never to move aside here.
+    if (lstatSync(join(folder, ".git")).isFile()) return false;
+    return sandbox.read(folder, ["rev-parse", "--verify", "HEAD^{commit}"]).then(() => sandbox.read(folder, ["ls-files", "--stage"])).then(() => false, unlessTimedOut(() => true));
+  };
+  const repo = async (n: number) => {
+    const who = ["-c", `user.name=${await configured("user.name", "Brigade")}`, "-c", `user.email=${await configured("user.email", "brigade@localhost")}`];
+    return { folder: folderOf(n), run: ((cwd, args, input) => sandbox.write(cwd, [...who, ...args], input)) as Git };
+  };
+  // `origin/<branch>` of the ticket repository names what the clone has of it now.
+  const point = async (n: number, branch: string): Promise<string> => {
+    const commit = await sha(`refs/remotes/origin/${branch}`);
+    if (commit !== "") await sandbox.write(folderOf(n), ["update-ref", `refs/remotes/origin/${branch}`, commit]);
+    return commit;
+  };
+
+  // The ticket's repository, on its branch, with the target merged in (a conflict is left to the cook); for a review, exactly
+  // the pushed delivery. Made from what the clone has fetched of the ticket, else its published branch, else the target.
+  const prepare = async (n: number, branch: string, target: string, forReview = false): Promise<string> => {
+    const folder = folderOf(n);
+    await git(clone, ["fetch", "--quiet", "--prune", "origin"]);
+    const run = await repo(n);
+    const targetAt = await sha(`refs/remotes/origin/${target}`), published = await sha(`refs/remotes/origin/${branch}`);
+    if (await unreadable(folder)) {
+      rmSync(asideOf(n), { recursive: true, force: true });
+      renameSync(folder, asideOf(n));
+      log(`#${n} its repository could not be read: moved to ${asideOf(n)}, made again`);
+    }
+    if (!existsSync(join(folder, ".git"))) {
+      mkdirSync(folder, { recursive: true });
+      const start = forReview ? published : (await sha(ticketRef(n))) || published || targetAt;
+      await createTicketRepo(git, run.run, clone, folder, branch, start, targetAt === "" ? undefined : { branch: target, commit: targetAt });
+    } else if (targetAt !== "") await sandbox.write(folder, ["update-ref", `refs/remotes/origin/${target}`, targetAt]);
+    if (forReview) {
+      if (published === "") throw new Error(`its branch ${branch} is not published: nothing to review`);
+      await point(n, branch);
+      await resetTo(run, `origin/${branch}`);
+    } else await bringInTarget(run, target);
+    return folder;
+  };
+
+  return {
+    prepare,
+    // Where the old folder is, if `prepare` moved one aside for this ticket; else "".
+    aside: (n: number): string => (existsSync(asideOf(n)) ? asideOf(n) : ""),
+    // A cook's end: what it left is committed, its commits are counted from `base`, and its head is fetched into the clone.
+    async finish(n: number, branch: string, base: string): Promise<Delivery> {
+      try {
+        const run = await repo(n);
+        if ((await commitLeftovers(run, n, log)) === "staged") return { kind: "staged" };
+        await point(n, base);
+        const { head, ahead } = await headAndAhead(run, base);
+        if (ahead === 0) return { kind: "read", ahead, head };
+        // What the cook leaves at its head is what it delivers, whichever branch it is on.
+        await run.run(run.folder, ["update-ref", `refs/heads/${branch}`, head]);
+        return { kind: "read", ahead, head: await fetchTicket(git, sandbox.uploadPack(run.folder), clone, run.folder, branch, n) };
+      } catch (error) {
+        if (timedOut(error)) throw error;
+        return { kind: "unreadable", reason: (error as Error).message };
+      }
+    },
+    // The head of a folder, which the clone must have: a commit it lacks is looked for at the origin, never fetched from the folder.
+    async headOf(folder: string): Promise<string> {
+      const head = (await sandbox.read(folder, ["rev-parse", "HEAD"])).trim();
+      if ((await sha(head)) === "") await git(clone, ["fetch", "--quiet", "origin"]);
+      if ((await sha(head)) === "") throw new Error(`the head ${head} of ${folder} is not in the clone: it was never published`);
+      return head;
+    },
+    // The ticket takes `target` in again, and its branch is pushed from the clone if that merged; a conflict is aborted.
+    async mergeIn(n: number, target: string, branch: string): Promise<void> {
+      const folder = await prepare(n, branch, target, true), run = await repo(n);
+      if (!(await bringInTarget(run, target))) return void (await sandbox.write(folder, ["merge", "--abort"]).catch(() => ""));
+      const head = await fetchTicket(git, sandbox.uploadPack(folder), clone, folder, branch, n);
+      await git(clone, ["push", "--quiet", "origin", `${head}:refs/heads/${branch}`]);
+    },
+    // The ticket is over: its folder goes, and what the clone fetched of it.
+    remove: async (n: number): Promise<void> => {
+      rmSync(folderOf(n), { recursive: true, force: true });
+      rmSync(asideOf(n), { recursive: true, force: true });
+      await git(clone, ["update-ref", "-d", ticketRef(n)]).catch(unlessTimedOut(() => ""));
+    },
+  };
+}

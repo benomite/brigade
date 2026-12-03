@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { openKitchen, gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";
 import { AGENT, fakeGh, origin, sh, until, type FakeIssue } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
@@ -22,17 +23,20 @@ function kitchenWith(script: string, broken: (args: string[], previous: string[]
   const fake = fakeGh();
   const issue = fake.add("Add a feature", ["fire"]);
   const env = { ...ENV_GIT };
-  const real = gitCli(env, clone);
   let launched = 0, previous: string[] = [];
-  // Only the worktree's commands fail: what a delivery's commits read in the clone answers.
-  const git: Git = (cwd, args, input) => {
-    const answer = cwd === clone ? null : broken(args, previous);
-    if (cwd !== clone) previous = args;
-    return answer === null ? real(cwd, args, input) : answer.startsWith("!") ? Promise.reject(new Error(answer.slice(1))) : Promise.resolve(answer);
+  // Only the ticket repository's commands fail (they run in the sandbox, and carry the signature as `-c` settings): what a
+  // delivery's commits read in the clone answers.
+  const write: Git = (cwd, args, input) => {
+    let at = 0;
+    while (args[at] === "-c") at += 2;
+    const bare = args.slice(at), answer = broken(bare, previous);
+    previous = bare;
+    return answer === null ? plainGit(cwd, args, input) : answer.startsWith("!") ? Promise.reject(new Error(answer.slice(1))) : Promise.resolve(answer);
   };
+  const git = gitCli(env, clone);
   const lines: string[] = [];
   const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git, secrets: { GH_TOKEN: SECRET },
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git, sandbox: { ...plainSandbox, write }, secrets: { GH_TOKEN: SECRET },
     launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "cook") launched += 1; return { command: agent, args: [], input, cwd, env, secrets: {} }; },
     places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
@@ -40,8 +44,7 @@ function kitchenWith(script: string, broken: (args: string[], previous: string[]
 }
 
 const FAILING: [string, (args: string[], previous: string[]) => string | null][] = [
-  // A status that always fails is a broken worktree, repaired (below); this one fails just after the repair found it readable.
-  ["status, which looks for work left uncommitted", (args, previous) => (args[0] === "status" && previous[0] === "status" ? `!git status --porcelain: fatal: unable to read index, token ${SECRET}` : null)],
+  ["status, which looks for work left uncommitted", (args) => (args[0] === "status" ? `!git status --porcelain: fatal: unable to read index, token ${SECRET}` : null)],
   ["add, which stages work left uncommitted", (args) => (args[0] === "add" ? `!git add -A: fatal: unable to write new index file, token ${SECRET}` : null)],
   ["diff, which checks the work was committed", (args) => (args[0] === "diff" && args[1] === "--cached" ? `!git diff --cached: fatal: bad object HEAD, token ${SECRET}` : null)],
   ["rev-list, which counts the commits delivered", (args) => (args[0] === "rev-list" ? `!git rev-list --count: fatal: bad revision 'origin/main..HEAD', token ${SECRET}` : null)],
@@ -68,7 +71,7 @@ for (const [name, broken] of FAILING) {
     assert.equal(k.launched(), 1);
     assert.equal(k.fake.prs.length, 0);
     assert.equal(readFileSync(join(k.root, "wt", "1-github", "feature.txt"), "utf8").trim(), "work");
-    assert.equal(sh(k.clone, "rev-parse", "--verify", "--quiet", "refs/heads/cook/1-github").trim() !== "", true);
+    assert.equal(sh(join(k.root, "wt", "1-github"), "rev-parse", "--verify", "--quiet", "refs/heads/cook/1-github").trim() !== "", true);
   });
 }
 
@@ -81,12 +84,12 @@ test("a cook that really delivered nothing is still sent back, with a try counte
   assert.equal(ticket.labels.some((label) => label.startsWith("parked")), false);
 });
 
-test("a worktree that can be repaired is repaired first, and its work delivered, before anything reads it as undeliverable (#5102, 2)", async () => {
-  // The cook commits, then breaks its folder's link to the clone: the repair keeps the work, nothing is parked.
-  const k = kitchenWith(AGENT.replace(`echo '{"type":"result","result":"Done`, `echo "gitdir: /nowhere" > .git; echo '{"type":"result","result":"Done`), () => null);
+test("a ticket repository git cannot read is parked for the supervisor, with its folder kept and no try counted (#5218)", async () => {
+  // The cook commits, then breaks its repository.
+  const k = kitchenWith(AGENT.replace(`echo '{"type":"result","result":"Done`, `rm .git/HEAD; echo '{"type":"result","result":"Done`), () => null);
   await until(() => k.lines.some((line) => line.startsWith("#1 parked") || line.startsWith("#1 sent back") || line === "#1 delivered"), k.kitchen.turn);
-  assert.ok(k.lines.includes("#1 delivered"), k.lines.join("\n"));
   const ticket = k.fake.issues.get(k.issue) as FakeIssue;
-  assert.equal(ticket.labels.some((label) => label.startsWith("parked") || label.startsWith("try:")), false, ticket.labels.join(", "));
+  assert.ok(k.lines.some((line) => line.startsWith("#1 parked for the supervisor — git cannot tell what its cook delivered")), k.lines.join("\n"));
+  assert.deepEqual(ticket.labels.filter((label) => label.startsWith("try:")), []);
   assert.ok(existsSync(join(k.root, "wt", "1-github")));
 });
