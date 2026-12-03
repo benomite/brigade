@@ -9,14 +9,15 @@ import { fetchTicket, type UploadPack } from "./ticket-fetch.ts";
 import { commitLeftovers } from "./ticket-repo.ts";
 import type { Git } from "./worktree-git.ts";
 
-export type MoveTickets = {
+// What the station gives its kitchen: the sandboxed runner for an old worktree, and the sandboxed `upload-pack` that reads it
+// (in bwrap: no network, read-only).
+export type MoveWiring = { run: Git; uploadPack: UploadPack };
+
+export type MoveTickets = MoveWiring & {
   worktrees: string;
   clone: string;
   // The kitchen's git: it runs in the clone only.
   git: Git;
-  // The sandboxed runner for an old worktree, and the sandboxed `upload-pack` that reads it.
-  run: Git;
-  uploadPack: UploadPack;
   // True for a ticket already labelled `parked`: it was tried and is left alone.
   parked: (ticket: number) => Promise<boolean>;
   // Tickets with a run still going: their folder is left until the run's end is read.
@@ -25,37 +26,21 @@ export type MoveTickets = {
   log: (line: string) => void;
 };
 
-// What the station gives its kitchen: the sandboxed runner for an old worktree, and the sandboxed `upload-pack` that reads it
-// (in bwrap: no network, read-only).
-export type MoveWiring = { run: Git; uploadPack: UploadPack };
-
-const isWorktree = (folder: string): boolean => {
-  try {
-    return lstatSync(join(folder, ".git")).isFile();
-  } catch {
-    return false;
-  }
-};
+const isWorktree = (folder: string): boolean => { try { return lstatSync(join(folder, ".git")).isFile(); } catch { return false; } };
 
 // An old worktree's `.git` file must name an administrative folder of the clone: a file that names anything else (another
 // ticket's repository, the clone itself) would make the kitchen's git commit there.
 function ownGitdir(folder: string, clone: string): void {
   const found = /^gitdir: (.+)$/m.exec(readFileSync(join(folder, ".git"), "utf8"));
   const target = found?.[1] === undefined ? "" : resolve(folder, found[1].trim());
-  let real: string;
-  try { real = realpathSync(target); } catch { real = target; }
+  const real = (() => { try { return realpathSync(target); } catch { return target; } })();
   if (dirname(real) !== join(realpathSync(clone), ".git", "worktrees")) throw new Error(`its .git names ${target || "nothing"}, not a worktree of the clone`);
 }
 
 // The tickets moved. Never throws for one ticket: it is parked and the next is tried.
 export async function moveTicketsToRepositories(options: MoveTickets): Promise<number[]> {
   const { worktrees, clone, git, run, uploadPack, log } = options;
-  let names: string[];
-  try {
-    names = readdirSync(worktrees);
-  } catch {
-    return [];
-  }
+  const names = (() => { try { return readdirSync(worktrees); } catch { return []; } })();
   const moved: number[] = [];
   for (const name of names) {
     const found = /^(\d+)-github$/.exec(name);

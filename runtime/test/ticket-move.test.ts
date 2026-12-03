@@ -103,3 +103,12 @@ test("kitchen-only worktrees are untouched", async () => {
   assert.equal(sh(epic, "status", "--porcelain"), "?? dirty.txt");
   assert.deepEqual(t.parks, []);
 });
+
+test("a plain file named <n>-github in the worktrees folder is skipped, and the next ticket is still moved", async () => {
+  const t = setup();
+  writeFileSync(join(t.worktrees, "1-github"), "not a folder\n");
+  sh(t.clone, "worktree", "add", "-q", "-b", "cook/2", join(t.worktrees, "2-github"));
+  assert.deepEqual(await t.step(), [2]);
+  assert.deepEqual(t.parks, []);
+  assert.ok(existsSync(join(t.worktrees, "1-github")));
+});

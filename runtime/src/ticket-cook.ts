@@ -21,10 +21,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log }: Context) {
   const folderOf = (n: number) => join(worktrees, `${n}-github`);
   const sha = (ref: string) => git(clone, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).then((out) => out.trim(), unlessTimedOut(() => ""));
   // The sandbox has no account: what it commits is signed as the kitchen's git would sign it.
-  const signed = async (): Promise<string[]> => {
-    const read = (key: string) => git(clone, ["config", key]).then((out) => out.trim(), unlessTimedOut(() => ""));
-    return ["-c", `user.name=${(await read("user.name")) || "Brigade"}`, "-c", `user.email=${(await read("user.email")) || "brigade@localhost"}`];
-  };
+  const configured = (key: string, fallback: string) => git(clone, ["config", key]).then((out) => out.trim() || fallback, unlessTimedOut(() => fallback));
   // What a cook's folder left aside (`broken-<n>-github`: a ticket folder by name, so closing the ticket removes it).
   const asideOf = (n: number) => join(worktrees, `broken-${n}-github`);
   // A ticket repository git cannot read is never repaired in place: it is moved aside and made again by `prepare`.
@@ -33,17 +30,10 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log }: Context) {
     if (!existsSync(join(folder, ".git"))) return true;
     // An old worktree of the clone (its `.git` is a file) is the station's start to move or park, never to move aside here.
     if (lstatSync(join(folder, ".git")).isFile()) return false;
-    try {
-      await sandbox.read(folder, ["rev-parse", "--verify", "HEAD^{commit}"]);
-      await sandbox.read(folder, ["ls-files", "--stage"]);
-      return false;
-    } catch (error) {
-      if (timedOut(error)) throw error;
-      return true;
-    }
+    return sandbox.read(folder, ["rev-parse", "--verify", "HEAD^{commit}"]).then(() => sandbox.read(folder, ["ls-files", "--stage"])).then(() => false, unlessTimedOut(() => true));
   };
   const repo = async (n: number) => {
-    const who = await signed();
+    const who = ["-c", `user.name=${await configured("user.name", "Brigade")}`, "-c", `user.email=${await configured("user.email", "brigade@localhost")}`];
     return { folder: folderOf(n), run: ((cwd, args, input) => sandbox.write(cwd, [...who, ...args], input)) as Git };
   };
   // `origin/<branch>` of the ticket repository names what the clone has of it now.

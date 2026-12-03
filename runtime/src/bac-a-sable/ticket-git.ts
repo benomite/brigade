@@ -3,21 +3,18 @@
 // only the `objects` the ticket repository borrows, read-only. Nothing the folder holds can start a program outside it.
 import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { limitOf, GitTimeout, gitLimits, type GitLimits } from "../worktree-git.ts";
-import { spawn, type ChildProcess } from "../sans-invite.ts";
-
-import { execFileSync } from "../sans-invite.ts";
+import { limitOf, GitTimeout, gitLimits, stop, strict, type GitLimits } from "../worktree-git.ts";
+import { execFileSync, spawn, type ChildProcess } from "../sans-invite.ts";
 import { SEATBELT } from "./detection.ts";
 
 export type TicketGit = (dir: string, args: string[], input?: string) => Promise<string>;
 
-// What git is given by its environment, which wins over every configuration file: no hook, no file watcher.
-const CONFIG = [["core.fsmonitor", "false"], ["core.hooksPath", "/dev/null"], ["submodule.recurse", "false"]] as const;
+// The clone's objects, which the ticket repository borrows: a working clone keeps them in `.git`, a bare one beside its `config`.
+const objectsOf = (home: string): string => (existsSync(join(home, ".git", "objects")) ? join(home, ".git", "objects") : join(home, "objects"));
 
 export function bwrapArgs(clone: string, dir: string, write: boolean): string[] {
   const folder = realpathSync.native(dir), home = realpathSync.native(clone), parent = dirname(folder);
-  // A working clone keeps them in `.git`, a bare one beside its `config`.
-  const objects = existsSync(join(home, ".git", "objects")) ? join(home, ".git", "objects") : join(home, "objects");
+  const objects = objectsOf(home);
   return [
     "--die-with-parent", "--new-session", "--unshare-pid", "--unshare-net",
     // In this order: a mount covers those before it.
@@ -36,7 +33,7 @@ export function bwrapArgs(clone: string, dir: string, write: boolean): string[] 
 // cuts into. Paths are parameters (`-D`), never spliced in the profile text.
 export function seatbeltArgs(clone: string, dir: string, write: boolean): string[] {
   const folder = realpathSync.native(dir), home = realpathSync.native(clone), parent = dirname(folder);
-  const objects = existsSync(join(home, ".git", "objects")) ? join(home, ".git", "objects") : join(home, "objects");
+  const objects = objectsOf(home);
   const ways = [...new Set([folder, objects].flatMap((path) => { const up: string[] = []; for (let at = path; ; at = dirname(at)) { up.push(at); if (at === dirname(at)) break; } return up; }))];
   const profile = [
     "(version 1)", "(allow default)", "(deny network*)",
@@ -66,10 +63,6 @@ const isOwnFolder = (folder: string): boolean => {
   try { return join(realpathSync.native(dirname(folder)), basename(folder)) === realpathSync.native(folder); } catch { return true; }
 };
 
-function stop(child: ChildProcess): void {
-  if (child.pid !== undefined) try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ }
-}
-
 export function ticketGit(clone: string, write: boolean, options: { bin?: string; env?: NodeJS.ProcessEnv; limits?: GitLimits; platform?: NodeJS.Platform } = {}): TicketGit {
   const given = options.env ?? process.env, limits = options.limits ?? gitLimits(given), mac = (options.platform ?? process.platform) === "darwin";
   const bin = options.bin ?? (mac ? SEATBELT : given.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap");
@@ -84,11 +77,8 @@ export function ticketGit(clone: string, write: boolean, options: { bin?: string
       // The folder itself is never a link (an agent cannot make it one: its parent is read-only to it): a step never lands in what a link names.
       if (!isOwnFolder(folder)) return reject(new Error(`git ${args[0]}: ${folder} is a link, or lies behind one: no git run`));
       const limit = limitOf(args, limits);
-      const env: NodeJS.ProcessEnv = {
-        PATH: given.PATH, LANG: "C", HOME: "/nonexistent", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0",
-        GIT_CONFIG_COUNT: String(CONFIG.length),
-        ...Object.fromEntries(CONFIG.flatMap(([key, value], i) => [[`GIT_CONFIG_KEY_${i}`, key], [`GIT_CONFIG_VALUE_${i}`, value]])),
-      };
+      // What git is given by its environment, which wins over every configuration file: no hook, no file watcher.
+      const env = strict({ PATH: given.PATH, LANG: "C", HOME: "/nonexistent", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" });
       let child: ChildProcess;
       try {
         child = spawn(bin, [...(mac ? seatbeltArgs(clone, folder, write) : bwrapArgs(clone, folder, write)), "git", ...args], { env, detached: true, stdio: "pipe", ...(mac ? { cwd: folder } : {}) });
