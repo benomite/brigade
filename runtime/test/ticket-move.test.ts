@@ -70,8 +70,8 @@ test("an old worktree git cannot read parks its ticket with the reason and keeps
 
   assert.deepEqual(await t.step(), []);
   assert.equal(t.parks.length, 1);
-  assert.equal(t.parks[0].ticket, 8);
-  assert.match(t.parks[0].reason, /could not move/);
+  assert.equal(t.parks[0]!.ticket, 8);
+  assert.match(t.parks[0]!.reason, /could not move/);
   assert.equal(readFileSync(join(wt, "keep.txt"), "utf8"), "mine\n");
   assert.ok(lstatSync(join(wt, ".git")).isFile());
   assert.throws(() => sh(t.clone, "rev-parse", "--verify", ticketRef(8)));
