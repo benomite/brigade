@@ -97,6 +97,12 @@ const amorcer = (source: string, cible: string) => {
 // Les répertoires que `BRIGADE_SANDBOX_HIDDEN` masque : la liste que tout lancement du runtime cache, git d'un ticket compris.
 export const hiddenDirs = (env: Record<string, string | undefined>): string[] => [...new Set((env.BRIGADE_SANDBOX_HIDDEN ?? "").split(delimiter).filter(Boolean))];
 
+// Les entrées du répertoire du compte que la cloison remplace par les siennes : les défauts et `BRIGADE_SANDBOX_PRIVATE`.
+export const privateEntries = (env: Record<string, string | undefined>): string[] => [...new Set([...PRIVES_PAR_DEFAUT, ...(env.BRIGADE_SANDBOX_PRIVATE ?? "").split(":").filter(Boolean)])];
+
+// Le vrai dossier de `claude` (ses transcripts, sa mémoire, ses identifiants), que la cloison remplace par celui du projet.
+export const claudeDir = (env: Record<string, string | undefined>, home: string): string => env.CLAUDE_CONFIG_DIR || join(home, ".claude");
+
 // Lit `BRIGADE_SANDBOX_BIN` et `BRIGADE_SANDBOX_HIDDEN`. Sans le binaire,
 // null : rien n'est cloisonné, et le runtime le dit. Une cloison qui laisserait
 // dehors ce qu'elle doit cacher est un refus de démarrer.
@@ -146,14 +152,14 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
     }
   }
 
-  const prives = [...new Set([...PRIVES_PAR_DEFAUT, ...(env.BRIGADE_SANDBOX_PRIVATE ?? "").split(":").filter(Boolean)])];
+  const prives = privateEntries(env);
   for (const nom of prives) {
     if (nom.includes("/") || nom === "." || nom === "..") {
       throw new InvalidConfig(`invalid BRIGADE_SANDBOX_PRIVATE: “${nom}” — expected names of entries of the account's home directory, separated by “:” (.cargo:.gradle)`);
     }
   }
 
-  const claude = env.CLAUDE_CONFIG_DIR || join(home, ".claude");
+  const claude = claudeDir(env, home);
   const identifiants = join(claude, ".credentials.json");
   // Ce qui est au projet, là où la cloison le masque : un lancement ne le
   // retrouve que monté à sa place. Le `~/.claude` du projet — ni les

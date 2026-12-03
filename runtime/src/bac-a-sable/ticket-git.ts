@@ -3,7 +3,7 @@
 // only the `objects` the ticket repository borrows, read-only. Nothing the folder holds can start a program outside it.
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { hiddenDirs } from "../cloison.ts";
+import { claudeDir, hiddenDirs, privateEntries } from "../cloison.ts";
 import { FICHIER_DU_JETON } from "../jeton-claude.ts";
 import { LECTURES_INTERDITES } from "./configuration.ts";
 import { programSettings } from "./ticket-config.ts";
@@ -17,11 +17,12 @@ export type TicketGit = (dir: string, args: string[], input?: string) => Promise
 const objectsOf = (home: string): string => (existsSync(join(home, ".git", "objects")) ? join(home, ".git", "objects") : join(home, "objects"));
 
 // What the agents' sandbox hides, from the same sources: the directories of `BRIGADE_SANDBOX_HIDDEN` and the token file
-// (`cloison.ts`), and the credential folders of the user's home (`LECTURES_INTERDITES`). Only what exists, links resolved,
+// (`cloison.ts`), the real `claude` folder and the private entries of the home that the cloison replaces, and the credential folders
+// of the user's home (`LECTURES_INTERDITES`). Only what exists, links resolved,
 // and nothing under another entry.
 export function hiddenOf(env: NodeJS.ProcessEnv): string[] {
   const home = env.HOME, token = env[FICHIER_DU_JETON];
-  const found = [...hiddenDirs(env), ...(token ? [token] : []), ...(home ? LECTURES_INTERDITES.map((path) => join(home, path)) : [])].flatMap((path) => {
+  const found = [...hiddenDirs(env), ...(token ? [token] : []), ...(home ? [...LECTURES_INTERDITES, ...privateEntries(env)].map((path) => join(home, path)) : []), ...(home ? [claudeDir(env, home)] : [])].flatMap((path) => {
     try { return [realpathSync.native(path)]; } catch { return []; }
   });
   const unique = [...new Set(found)].sort();

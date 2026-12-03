@@ -148,6 +148,21 @@ test("what a step hides is built from the cloison's list, the token file and LEC
   assert.ok(profile.lastIndexOf('(deny file-read* (subpath (param "HIDDEN0")))') < profile.indexOf('(allow file-read* (subpath (param "FOLDER")))'));
 });
 
+test("the real claude folder and the private entries of the home are hidden from a step", { skip: !usable }, async () => {
+  const w = hiddenWorld(), claude = join(w.home, ".claude"), cache = join(w.home, ".cache");
+  mkdirSync(join(claude, "projects"), { recursive: true }); mkdirSync(cache, { recursive: true });
+  const transcript = join(claude, "projects", "t.jsonl"), cached = join(cache, "c");
+  writeFileSync(transcript, "SECRET\n"); writeFileSync(cached, "SECRET\n");
+  const hidden = hiddenOf(w.env);
+  assert.ok(hidden.includes(realpathSync.native(claude)) && hidden.includes(realpathSync.native(cache)));
+  const git = ticketGit(w.clone, true, { env: w.env });
+  for (const file of [transcript, cached]) assert.equal(await git(w.dir, ["-c", `alias.x=!cat '${file}' 2>/dev/null; true`, "x"]), "", file);
+  // CLAUDE_CONFIG_DIR moves the folder: the one it names is the hidden one.
+  const other = join(w.root, "other-claude");
+  mkdirSync(other);
+  assert.ok(hiddenOf({ ...w.env, CLAUDE_CONFIG_DIR: other }).includes(realpathSync.native(other)));
+});
+
 test("no setting in the ticket folder makes a step run a program", { skip: !usable }, async () => {
   const t = setup(), witness = join(t.dir, "witness"), program = join(t.dir, "prog.sh");
   writeFileSync(program, `#!/bin/sh\ncat >/dev/null 2>&1\ntouch '${witness}'\n`, { mode: 0o755 });
