@@ -52,7 +52,7 @@ export async function moveTicketsToRepositories(options: MoveTickets): Promise<n
     const folder = join(worktrees, name);
     if (found === null || !isWorktree(folder)) continue;
     const n = Number(found[1]);
-    if ((await options.parked(n))) continue;
+    if (options.busy?.includes(n) || (await options.parked(n))) continue;
     try {
       const branch = (await run(folder, ["rev-parse", "--abbrev-ref", "HEAD"])).trim();
       await commitLeftovers({ folder, run }, n, log);
