@@ -37,6 +37,7 @@ export function bwrapArgs(clone: string, dir: string, write: boolean): string[] 
 export function seatbeltArgs(clone: string, dir: string, write: boolean): string[] {
   const folder = realpathSync.native(dir), home = realpathSync.native(clone), parent = dirname(folder);
   const objects = existsSync(join(home, ".git", "objects")) ? join(home, ".git", "objects") : join(home, "objects");
+  const ways = [...new Set([folder, objects].flatMap((path) => { const up: string[] = []; for (let at = path; ; at = dirname(at)) { up.push(at); if (at === dirname(at)) break; } return up; }))];
   const profile = [
     "(version 1)", "(allow default)", "(deny network*)",
     "(deny file-write*)", '(allow file-write* (literal "/dev/null"))',
@@ -45,8 +46,10 @@ export function seatbeltArgs(clone: string, dir: string, write: boolean): string
     ...(parent === "/" ? [] : ['(deny file-read* (subpath (param "PARENT")))']),
     '(deny file-read* (subpath (param "CLONE")))', '(allow file-read* (subpath (param "OBJECTS")))',
     '(allow file-read* (subpath (param "FOLDER")))',
+    // git resolves its folder and the objects path component by component (lstat): the metadata of each folder above them, not their content.
+    ...ways.map((_, i) => `(allow file-read-metadata (literal (param "WAY${i}")))`),
   ].join("\n");
-  return ["-D", `FOLDER=${folder}`, "-D", `PARENT=${parent}`, "-D", `CLONE=${home}`, "-D", `OBJECTS=${objects}`, "-p", profile];
+  return ["-D", `FOLDER=${folder}`, "-D", `PARENT=${parent}`, "-D", `CLONE=${home}`, "-D", `OBJECTS=${objects}`, ...ways.flatMap((way, i) => ["-D", `WAY${i}=${way}`]), "-p", profile];
 }
 
 // Whether the macOS sandbox runs here (it does not inside another sandbox, nor without its tool): the reason it does not, else null.
