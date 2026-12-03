@@ -52,7 +52,8 @@ test("an old worktree with commits and uncommitted changes ends as a ticket repo
   const commit = sh(t.clone, "rev-parse", ticketRef(7));
   const repo = join(t.worktrees, "7-github");
   mkdirSync(repo);
-  await createTicketRepo(t.git, t.git, t.clone, repo, "cook/7-github", commit);
+  const plain = async (cwd: string, args: string[]) => sh(cwd, ...args);
+  await createTicketRepo(plain, plain, t.clone, repo, "cook/7-github", commit);
   assert.ok(lstatSync(join(repo, ".git")).isDirectory());
   assert.equal(sh(repo, "branch", "--show-current"), "cook/7-github");
   assert.equal(readFileSync(join(repo, "b.txt"), "utf8"), "committed\n");
