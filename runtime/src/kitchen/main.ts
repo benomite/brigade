@@ -58,6 +58,7 @@ function kitchenOf(project: KitchenProject) {
       log: log(project.name),
       launch: footing.guarded(launcher.launch),
       ended: launcher.ended,
+      moveTickets: { run: git, uploadPack: [process.env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap", "--die-with-parent", "--new-session", "--unshare-pid", "--unshare-net", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "git", "upload-pack"] },
     }),
   };
 }
