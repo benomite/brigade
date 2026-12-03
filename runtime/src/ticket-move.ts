@@ -37,6 +37,11 @@ function ownGitdir(folder: string, clone: string): void {
   if (dirname(real) !== join(realpathSync.native(clone), ".git", "worktrees")) throw new Error(`its .git names ${target || "nothing"}, not a worktree of the clone`);
 }
 
+const BUSY = ["EBUSY", "EPERM", "EACCES"];
+const tryRename = (from: string, to: string): boolean => {
+  try { renameSync(from, to); return true; } catch (error) { if (BUSY.includes((error as NodeJS.ErrnoException).code ?? "")) return false; throw error; }
+};
+
 // The tickets moved. Never throws for one ticket: it is parked and the next is tried.
 export async function moveTicketsToRepositories(options: MoveTickets): Promise<number[]> {
   const { worktrees, clone, git, run, uploadPack, log } = options;
@@ -55,7 +60,9 @@ export async function moveTicketsToRepositories(options: MoveTickets): Promise<n
       await fetchTicket(git, uploadPack, clone, folder, branch, n);
       const aside = join(worktrees, `${name}.moved`);
       rmSync(aside, { recursive: true, force: true });
-      renameSync(folder, aside);
+      // A folder some process still holds (Windows keeps one as the current directory of a process that has just ended) is
+      // not an unreadable worktree: it stays, with its work, and the next turn moves it.
+      if (!tryRename(folder, aside)) { log(`#${n} its folder is still in use: moved at a later turn`); continue; }
       await git(clone, ["worktree", "prune"]);
       moved.push(n);
       log(`#${n} moved from a worktree to a ticket repository: its work is under the kitchen's reference, the old folder is ${aside}`);
