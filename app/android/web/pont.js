@@ -32,11 +32,16 @@
 // coffre, par le HTTP natif de Capacitor, à l'API de GitHub et nulle part ailleurs. Répondre à une carte de TODO poste sa
 // réponse sur l'issue et joue son geste. Ce que GitHub refuse, ou un GitHub qui ne répond pas, revient à la vue en une phrase, et rien n'est montré fait. Aucune station n'est
 // jointe pour un geste : pas connecté, rien ne part.
-// Les mises à jour ne sont pas ici.
+// Et la ligne d'une version plus haute (le ticket 5232) : l'app ne se met pas à jour d'elle-même sur le téléphone ;
+// `avisDeVersion` lit, comme le desktop, les releases publiées par app/src/update/opinion.ts (posé à côté de la vue,
+// www/src/update/opinion.js), par le HTTP natif de Capacitor, à l'API de GitHub et nulle part ailleurs, au lancement de
+// la vue puis tous les quarts d'heure tant que l'app est ouverte. L'avis — la plus haute version dont la release porte un
+// `.apk` — arrive à la vue par `surAvisDeVersion` ; une lecture ratée ne dit rien, et ne retire pas l'avis d'avant.
+// `telechargerVersion` ouvre le lien de l'`.apk` de l'avis dans le navigateur du téléphone — celui-là, et lui seul.
 //
-// Ce fichier n'est pas joué tel quel : la construction l'enveloppe, avec `DEMARRAGE`, dans
+// Ce fichier n'est pas joué tel quel : la construction l'enveloppe, avec `DEMARRAGE` et `VERSION`, dans
 // www/android/pont.js, que l'activité injecte au début de chaque document de l'app (Pont.java).
-/* global DEMARRAGE */
+/* global DEMARRAGE, VERSION */
 const AUCUNE_STATION = "the Android app reads no project yet: this phone reads nothing and sends nothing";
 const configuration = { chemin: `no projects file on this phone — ${AUCUNE_STATION}`, projets: [] };
 // Les projets de la dernière liste lue sur GitHub.
@@ -287,6 +292,36 @@ window.addEventListener?.("brigade-carte", () => void ouvrirLaCarteTouchee());
 globalThis.document?.addEventListener?.("visibilitychange", () => {
   if (document.visibilityState === "visible") void ouvrirLaCarteTouchee();
 });
+// La ligne d'une version plus haute : la version de l'APK (`VERSION`, nulle sans version construite) comparée aux
+// releases publiées. La première demande de la vue lance la lecture, puis une tous les quarts d'heure, comme le desktop.
+const CADENCE_DES_VERSIONS_MS = 15 * 60 * 1000;
+/** @type {Promise<any> | undefined} */
+let avisDeVersion;
+// `fetch`, tel qu'update/opinion.ts le lit, par CapacitorHttp : api.github.com ne répond pas à une WebView sans CORS.
+/** @param {string} url */
+const lireParCapacitor = async (url) => {
+  const rendu = await natif("CapacitorHttp", "request", { url, method: "GET", headers: { Accept: "application/vnd.github+json" }, connectTimeout: DELAI_MS, readTimeout: DELAI_MS });
+  return { ok: rendu.status >= 200 && rendu.status < 300, json: async () => corpsLu(rendu.data) };
+};
+function verifierLaVersion() {
+  const avant = avisDeVersion ?? Promise.resolve(undefined);
+  avisDeVersion = Promise.resolve()
+    .then(() => import(new URL("../update/opinion.js", window.location.href).href))
+    .then(({ searchOneUpdate }) => searchOneUpdate({ version: VERSION, poste: "android", fetch: lireParCapacitor }))
+    .then(
+      (avis) => avis ?? avant,
+      () => avant,
+    );
+  void avisDeVersion.then((avis) => dire("surAvisDeVersion", avis));
+  return avisDeVersion;
+}
+function premierAvisDeVersion() {
+  if (avisDeVersion !== undefined) return avisDeVersion;
+  if (typeof VERSION !== "string") return (avisDeVersion = Promise.resolve(undefined));
+  window.setInterval(verifierLaVersion, CADENCE_DES_VERSIONS_MS);
+  return verifierLaVersion();
+}
+
 // Pas connecté, la vue s'ouvre sur l'écran de connexion à GitHub, sans projet ; connecté, sur les projets de la dernière
 // liste lue sur GitHub, que la lecture relit.
 async function demarrage() {
@@ -343,6 +378,17 @@ const connus = {
     const envoye = /** @type {any} */ (await avecLesGestes((gestes) => gestes.answerDesign(projet, ticket, reponse), { notSent: SANS_GITHUB }));
     if (envoye?.sent === true) void retirerLaNotification(projet, ticket);
     return envoye;
+  },
+  avisDeVersion: premierAvisDeVersion,
+  telechargerVersion: async (/** @type {string} */ url) => {
+    const avis = await (avisDeVersion ?? Promise.resolve(undefined));
+    if (typeof url !== "string" || avis?.url !== url) return false;
+    try {
+      await natif("Pont", "ouvrir", { url });
+      return true;
+    } catch {
+      return false;
+    }
   },
   // La connexion à GitHub oubliée — le jeton du coffre, le compte et ses projets. La vue revient à l'écran de
   // connexion à GitHub.
