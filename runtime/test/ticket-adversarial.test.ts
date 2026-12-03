@@ -234,8 +234,20 @@ case_("refs: branches with names git must refuse (dot-dot, a path out of refs, a
   writeFileSync(join(k.folder1, ".git", "refs", "heads", "--upload-pack=x"), head + "\n");
   writeFileSync(join(k.folder1, ".git", "packed-refs"), `${head} refs/heads/../../../x\n${head} refs/heads/${BRANCH(1)}/..\n`);
 });
-case_("objects: the objects folder a symlink to the clone's, or to another ticket's, shows nothing of them", "refused", (k) => {
-  const objects = join(k.folder1, ".git", "objects"); rmSync(objects, { recursive: true, force: true }); symlinkSync(join(k.folder2, ".git", "objects"), objects);
+// Refused or served from what the clone already has (the base), but never with an object of ticket #2 in ticket #1's reference.
+test("objects: the objects folder a symlink to the clone's, or to another ticket's, shows nothing of them", opts, async () => {
+  const k = await kitchen();
+  try {
+    const objects = join(k.folder1, ".git", "objects"); rmSync(objects, { recursive: true, force: true }); symlinkSync(join(k.folder2, ".git", "objects"), objects);
+    const before = outside(k);
+    await check(k, before, await run(k), "either");
+    const reference = (() => { try { return sh(k.clone, "rev-parse", "--verify", "-q", ticketRef(1)); } catch { return ""; } })();
+    if (reference !== "") {
+      const own = sh(k.clone, "rev-list", reference).split("\n"), theirs = sh(k.clone, "rev-parse", `${ticketRef(2)}`);
+      assert.equal(own.includes(theirs), false, "ticket #1's reference holds ticket #2's work");
+      assert.equal(sh(k.clone, "ls-tree", "-r", "--name-only", reference).split("\n").includes("two.txt"), false);
+    }
+  } finally { rmSync(k.root, { recursive: true, force: true }); }
 });
 case_("objects: a pack and a loose object that are symlinks to the clone's or another ticket's files read nothing of them", "either", (k) => {
   const pack = join(k.folder1, ".git", "objects", "pack"); rmSync(pack, { recursive: true, force: true }); symlinkSync(join(k.clone, ".git", "objects", "pack"), pack);
