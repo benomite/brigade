@@ -129,9 +129,10 @@ export async function demarrageDuPont(): Promise<Demarrage> {
 }
 
 // Le script que l'activité injecte au début de chaque document (Pont.java) : le pont d'attente
-// d'app/android/web/pont.js, avec ce qu'il rend au démarrage.
-export function scriptDuPont(demarrage: Demarrage, pont = readFileSync(join(ANDROID, "web", "pont.js"), "utf8")): string {
-  return `// Écrit par app/packaging/android.ts — depuis app/android/web/pont.js et les modules d'app/src/.\n(() => {\n"use strict";\nconst DEMARRAGE = ${JSON.stringify(demarrage)};\n${pont}\n})();\n`;
+// d'app/android/web/pont.js, avec ce qu'il rend au démarrage et la version de l'APK (`versionName`), que l'avis d'une
+// version plus haute compare aux releases publiées — nulle sans version : le pont n'en lit aucune.
+export function scriptDuPont(demarrage: Demarrage, pont = readFileSync(join(ANDROID, "web", "pont.js"), "utf8"), version: string | null = null): string {
+  return `// Écrit par app/packaging/android.ts — depuis app/android/web/pont.js et les modules d'app/src/.\n(() => {\n"use strict";\nconst DEMARRAGE = ${JSON.stringify(demarrage)};\nconst VERSION = ${JSON.stringify(version)};\n${pont}\n})();\n`;
 }
 
 // Ce que la vue charge hors d'app/src/vue/ : les chemins `../../node_modules/…` d'index.html — ses
@@ -144,7 +145,7 @@ export function dependancesDeLaVue(html: string): string[] {
 // Pose `www` : la vue d'app/src/vue/ à `src/vue/`, ce qu'elle charge de node_modules à
 // `node_modules/`, comme dans l'app — ses chemins relatifs y tiennent sans rien changer —, l'entrée
 // de Capacitor à la racine et le pont d'attente dans `android/pont.js`.
-export function poserLaVue(demarrage: Demarrage, www = WWW, app = APP): void {
+export function poserLaVue(demarrage: Demarrage, www = WWW, app = APP, version: string | null = null): void {
   const vue = join(app, "src", "vue");
   const manquantes = dependancesDeLaVue(readFileSync(join(vue, "index.html"), "utf8")).filter((chemin) => !existsSync(join(app, chemin)));
   if (manquantes.length > 0) echouer(`the view needs ${manquantes.join(", ")}, absent from the app's node_modules`);
@@ -156,7 +157,7 @@ export function poserLaVue(demarrage: Demarrage, www = WWW, app = APP): void {
   }
   copyFileSync(join(ANDROID, "web", "index.html"), join(www, "index.html"));
   mkdirSync(join(www, "android"), { recursive: true });
-  writeFileSync(join(www, "android", "pont.js"), scriptDuPont(demarrage));
+  writeFileSync(join(www, "android", "pont.js"), scriptDuPont(demarrage, undefined, version));
   copyFileSync(join(ANDROID, "web", "sonde.html"), join(www, "android", "sonde.html"));
   poserLesModules(www, app);
 }
@@ -170,11 +171,13 @@ export function poserLaVue(demarrage: Demarrage, www = WWW, app = APP): void {
 // partage avec lui (un fichier de `runtime/src/`) est posé à
 // `runtime/src/<chemin>.js` : à côté de l'app, comme dans le paquet du desktop. Rend les fichiers posés, relatifs à `www`.
 // Et ceux du sondage des cartes de TODO (#2747) : `src/notifications-todo.js`, que le pont (la réponse retire la notification)
-// et android/sonde.html chargent, et le client de GitHub que sonde.html compose.
+// et android/sonde.html chargent, et le client de GitHub que sonde.html compose. Et l'avis d'une version plus haute
+// (#5232) : `src/update/opinion.js`, que le pont lit au lancement puis tous les quarts d'heure.
 export const LECTURE_GITHUB = join(APP, "src", "read-github-phone.ts");
 export const NOTIFICATIONS_TODO = join(APP, "src", "notifications-todo.ts");
 export const CLIENT_GITHUB = join(APP, "src", "board", "client.ts");
-export function poserLesModules(www = WWW, app = APP, entrees: string | readonly string[] = [LECTURE_GITHUB, NOTIFICATIONS_TODO, CLIENT_GITHUB]): string[] {
+export const AVIS_DE_VERSION = join(APP, "src", "update", "opinion.ts");
+export function poserLesModules(www = WWW, app = APP, entrees: string | readonly string[] = [LECTURE_GITHUB, NOTIFICATIONS_TODO, CLIENT_GITHUB, AVIS_DE_VERSION]): string[] {
   const posee = (source: string): string => {
     const relatif = relative(app, source).split(sep).join("/");
     if (relatif.startsWith("src/")) return relatif.replace(/\.ts$/, ".js");
@@ -267,7 +270,7 @@ async function principal(): Promise<void> {
   if (dependancesDeLaVue(readFileSync(join(APP, "src", "vue", "index.html"), "utf8")).some((chemin) => !existsSync(join(APP, chemin))))
     lancer("installing the app's dependencies (app/package-lock.json)", "npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], APP, env);
   console.log("brigade: laying the view of app/src/vue/ in app/android/www/…");
-  poserLaVue(await demarrageDuPont());
+  poserLaVue(await demarrageDuPont(), WWW, APP, version);
   lancer("syncing the Android project (cap sync android)", join(ANDROID, "node_modules", ".bin", "cap"), ["sync", "android"], ANDROID, env);
   lancer("building the APK (gradlew assembleDebug)", "./gradlew", ["assembleDebug", "--no-daemon", "--stacktrace", `-PbrigadeVersion=${version}`], NATIF, env);
 

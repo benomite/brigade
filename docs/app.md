@@ -310,6 +310,10 @@ On a Mac the app puts an icon in the menu bar, on Windows in the notification ar
   `installation.ts` on a Mac, `windows.ts` on Windows). One line at the top of the window says `Brigade X is running — Y is
   out` with where the update stands and **Update now**; where the app cannot update itself (a failed update, Android), it
   ends with **Download**, the package of this device (`app/src/vue/update/banner.js`, `app/src/update/opinion.ts`).
+- **On the phone.** The Android app checks the same releases at launch and every fifteen minutes while it is open, for the
+  newest one above its own version (the APK's, set by `app/packaging/android.ts`) that carries an `.apk`. The same line
+  ends with **Download**, which opens that `.apk`'s direct link in the phone's browser (`app/android/web/pont.js`). A
+  failed check shows nothing.
 - **From a clone.** `npm --prefix app start` first moves the clone to its origin branch (fast-forward only), sets up the
   dependencies and Electron if missing, and says so (`app/src/launch.ts`, `app/src/catch-up.ts`).
 
