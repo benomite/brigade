@@ -1,7 +1,7 @@
 // A cook's ticket repository, from its take to its delivery (#5218, design: docs/superpowers/specs/2026-12-02-ticket-repos-design.md).
 // The kitchen's own git runs in the clone only; every step in a ticket's folder (bringing in the target, committing what a cook left,
 // reading its head) goes through the sandboxed runner, and its work comes out by `ticket-fetch.ts`, into the clone.
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ticketRef, fetchTicket, type UploadPack } from "./ticket-fetch.ts";
 import { bringInTarget, commitLeftovers, createTicketRepo, headAndAhead, resetTo } from "./ticket-repo.ts";
@@ -31,6 +31,8 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log }: Context) {
   const unreadable = async (folder: string): Promise<boolean> => {
     if (!existsSync(folder) || readdirSync(folder).length === 0) return false;
     if (!existsSync(join(folder, ".git"))) return true;
+    // An old worktree of the clone (its `.git` is a file) is the station's start to move or park, never to move aside here.
+    if (lstatSync(join(folder, ".git")).isFile()) return false;
     try {
       await sandbox.read(folder, ["rev-parse", "--verify", "HEAD^{commit}"]);
       await sandbox.read(folder, ["ls-files", "--stage"]);
