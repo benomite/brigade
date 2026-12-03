@@ -34,6 +34,7 @@ import { waitingLog } from "../waiting-log.ts";
 import { readDelivery } from "../delivery-read.ts";
 import { ciLogsOf } from "../ci-logs.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts";
+import { moveAtStart, type MoveWiring } from "../ticket-move.ts";
 import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
@@ -43,6 +44,7 @@ export type KitchenOptions = {
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
   ended?: (cwd: string) => void;
+  moveTickets?: MoveWiring; // the old worktrees' sandboxed runner and `upload-pack`: on the first turn, tickets in worktrees move (#5221)
   places: () => number; passPlaces?: number;
   // The base branch's settings (risk zones, who merges an epic's PR, design); null: kitchen.json cannot be read, so nothing is judged or merged.
   settings?: () => KitchenSettings | null;
@@ -244,6 +246,7 @@ export function openKitchen(options: KitchenOptions) {
   const logWaiting = waitingLog(log);
   const onTemporary = temporaryErrors({ act, log });
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when (#5016)
+  let ticketsMoved = options.moveTickets === undefined;
   const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once (#5107)
   async function turn() {
     await checkServed(git, options.clone);
@@ -256,6 +259,7 @@ export function openKitchen(options: KitchenOptions) {
     let state = await readState(gh, repo);
     epicBranches = state.epicBranches;
     openIssues = state.issues;
+    if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, ...options.moveTickets, log }, state.issues, act, mask);
     if (listed.finished.length > 0) {
       const issues = new Map(state.issues.map((issue) => [issue.number, issue]));
       const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));

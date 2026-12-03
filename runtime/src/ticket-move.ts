@@ -23,6 +23,10 @@ export type MoveTickets = {
   log: (line: string) => void;
 };
 
+// What the station gives its kitchen: the sandboxed runner for an old worktree, and the sandboxed `upload-pack` that reads it
+// (in bwrap: no network, read-only).
+export type MoveWiring = { run: Git; uploadPack: UploadPack };
+
 const isWorktree = (folder: string): boolean => {
   try {
     return lstatSync(join(folder, ".git")).isFile();
@@ -64,4 +68,14 @@ export async function moveTicketsToRepositories(options: MoveTickets): Promise<n
     }
   }
   return moved;
+}
+
+// The station's start: tickets already labelled `parked` are left alone, a ticket that cannot be moved is parked with its reason.
+// False when the step itself failed (it is tried again next turn: it changes nothing the second time).
+export async function moveAtStart(options: Omit<MoveTickets, "parked" | "park">, issues: { number: number; labels: string[] }[], act: { labels: (n: number, add: string[], remove: string[]) => Promise<unknown>; comment: (n: number, body: string) => Promise<unknown> }, mask: (text: string) => string): Promise<boolean> {
+  return moveTicketsToRepositories({
+    ...options,
+    parked: async (n) => issues.find((one) => one.number === n)?.labels.includes("parked") === true,
+    park: async (n, reason) => { await act.labels(n, ["parked"], ["taken", "in-pass"]); await act.comment(n, `Parked for the supervisor: ${mask(reason)}`); },
+  }).then(() => true, (error: Error) => (options.log(`the tickets in worktrees could not be moved — ${error.message}`), false));
 }
