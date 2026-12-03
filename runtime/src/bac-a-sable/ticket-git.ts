@@ -6,6 +6,9 @@ import { dirname, join, resolve } from "node:path";
 import { limitOf, GitTimeout, gitLimits, type GitLimits } from "../worktree-git.ts";
 import { spawn, type ChildProcess } from "../sans-invite.ts";
 
+import { execFileSync } from "../sans-invite.ts";
+import { SEATBELT } from "./detection.ts";
+
 export type TicketGit = (dir: string, args: string[], input?: string) => Promise<string>;
 
 // What git is given by its environment, which wins over every configuration file: no hook, no file watcher.
@@ -29,14 +32,50 @@ export function bwrapArgs(clone: string, dir: string, write: boolean): string[] 
   ];
 }
 
+// The same limits as `bwrapArgs`, in Seatbelt: the last rule that matches wins, so each allow comes after the deny that it
+// cuts into. Paths are parameters (`-D`), never spliced in the profile text.
+export function seatbeltArgs(clone: string, dir: string, write: boolean): string[] {
+  const folder = realpathSync.native(dir), home = realpathSync.native(clone), parent = dirname(folder);
+  const objects = existsSync(join(home, ".git", "objects")) ? join(home, ".git", "objects") : join(home, "objects");
+  const ways = [...new Set([folder, objects].flatMap((path) => { const up: string[] = []; for (let at = path; ; at = dirname(at)) { up.push(at); if (at === dirname(at)) break; } return up; }))];
+  const profile = [
+    "(version 1)", "(allow default)", "(deny network*)",
+    "(deny file-write*)", '(allow file-write* (literal "/dev/null"))',
+    ...(write ? ['(allow file-write* (subpath (param "FOLDER")))'] : []),
+    // The other tickets' folders and the clone are out of reach, but for the objects the repository borrows and its own folder.
+    ...(parent === "/" ? [] : ['(deny file-read* (subpath (param "PARENT")))']),
+    '(deny file-read* (subpath (param "CLONE")))', '(allow file-read* (subpath (param "OBJECTS")))',
+    '(allow file-read* (subpath (param "FOLDER")))',
+    // git resolves its folder and the objects path component by component (lstat): the metadata of each folder above them, not their content.
+    ...ways.map((_, i) => `(allow file-read-metadata (literal (param "WAY${i}")))`),
+  ].join("\n");
+  return ["-D", `FOLDER=${folder}`, "-D", `PARENT=${parent}`, "-D", `CLONE=${home}`, "-D", `OBJECTS=${objects}`, ...ways.flatMap((way, i) => ["-D", `WAY${i}=${way}`]), "-p", profile];
+}
+
+// Whether the macOS sandbox runs here (it does not inside another sandbox, nor without its tool): the reason it does not, else null.
+export function seatbeltRefusal(bin: string): string | null {
+  try {
+    execFileSync(bin, ["-p", "(version 1)(allow default)", "/usr/bin/true"], { stdio: "ignore", timeout: 10_000 });
+    return null;
+  } catch (error) {
+    return `no git run: on macOS every git step of a ticket runs inside the Seatbelt sandbox, and \`${bin}\` is not usable (${error instanceof Error ? error.message.split("\n")[0] : String(error)})`;
+  }
+}
+
 function stop(child: ChildProcess): void {
   if (child.pid !== undefined) try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ }
 }
 
-export function ticketGit(clone: string, write: boolean, options: { bin?: string; env?: NodeJS.ProcessEnv; limits?: GitLimits } = {}): TicketGit {
-  const given = options.env ?? process.env, bin = options.bin ?? given.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap", limits = options.limits ?? gitLimits(given);
+export function ticketGit(clone: string, write: boolean, options: { bin?: string; env?: NodeJS.ProcessEnv; limits?: GitLimits; platform?: NodeJS.Platform } = {}): TicketGit {
+  const given = options.env ?? process.env, limits = options.limits ?? gitLimits(given), mac = (options.platform ?? process.platform) === "darwin";
+  const bin = options.bin ?? (mac ? SEATBELT : given.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap");
+  let refusal: string | null | undefined;
   return (dir, args, input = "") =>
     new Promise<string>((done, reject) => {
+      if (mac) {
+        refusal ??= seatbeltRefusal(bin);
+        if (refusal !== null) return reject(new Error(refusal));
+      }
       const folder = resolve(dir), limit = limitOf(args, limits);
       const env: NodeJS.ProcessEnv = {
         PATH: given.PATH, LANG: "C", HOME: "/nonexistent", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0",
@@ -45,7 +84,7 @@ export function ticketGit(clone: string, write: boolean, options: { bin?: string
       };
       let child: ChildProcess;
       try {
-        child = spawn(bin, [...bwrapArgs(clone, folder, write), "git", ...args], { env, detached: true, stdio: "pipe" });
+        child = spawn(bin, [...(mac ? seatbeltArgs(clone, folder, write) : bwrapArgs(clone, folder, write)), "git", ...args], { env, detached: true, stdio: "pipe", ...(mac ? { cwd: folder } : {}) });
       } catch (error) {
         return reject(error);
       }
