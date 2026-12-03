@@ -124,7 +124,11 @@ export function ticketGit(clone: string, write: boolean, options: { bin?: string
   const scrub = async (dir: string): Promise<void> => {
     for (const scope of ["--local", "--worktree"]) {
       let names: string[];
-      try { names = (await exec(dir, ["config", scope, "--no-includes", "--list", "--name-only", "-z"], "", true)).split("\0").filter(Boolean); } catch (error) { if (scope === "--local") throw error; continue; }
+      try { names = (await exec(dir, ["config", scope, "--no-includes", "--list", "--name-only", "-z"], "", true)).split("\0").filter(Boolean); } catch (error) {
+        // A repository made by files alone has no `config` yet: nothing in it asks git to run anything.
+        if (scope === "--local" && existsSync(join(dir, ".git", "config"))) throw error;
+        continue;
+      }
       for (const name of programSettings(names)) await exec(dir, ["config", scope, "--unset-all", name], "", true);
     }
   };

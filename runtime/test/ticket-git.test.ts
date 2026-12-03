@@ -1,7 +1,7 @@
 // The kitchen's git in a ticket repository, inside the enclosure (#5214, #5215): bwrap on Linux, Seatbelt on macOS.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -184,4 +184,10 @@ test("no setting in the ticket folder makes a step run a program", { skip: !usab
 test("the settings that run a program are told by name, whatever the driver is called", () => {
   const names = ["core.filemode", "core.fsmonitor", "filter.my.dots.clean", "diff.renames", "diff.x.textconv", "diff.x.binary", "merge.y.driver", "remote.origin.url", "remote.origin.uploadpack", "gpg.ssh.program", "include.path", "includeif.gitdir:/a.path", "user.name"];
   assert.deepEqual(programSettings(names), ["core.fsmonitor", "filter.my.dots.clean", "diff.x.textconv", "diff.x.binary", "merge.y.driver", "remote.origin.uploadpack", "gpg.ssh.program", "include.path", "includeif.gitdir:/a.path"]);
+});
+
+test("a ticket repository with no config file yet is stepped in, there being nothing to take out", { skip: !usable }, async () => {
+  const t = setup();
+  rmSync(join(t.dir, ".git", "config"));
+  assert.equal(await ticketGit(t.clone, true)(t.dir, ["rev-parse", "--verify", "HEAD^{commit}"]) !== "", true);
 });
