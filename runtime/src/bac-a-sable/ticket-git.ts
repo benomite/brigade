@@ -2,7 +2,7 @@
 // those of `cloison.ts`): no network, a write only in the ticket's folder (none for a reading), and of the project's clone
 // only the `objects` the ticket repository borrows, read-only. Nothing the folder holds can start a program outside it.
 import { existsSync, realpathSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { limitOf, GitTimeout, gitLimits, type GitLimits } from "../worktree-git.ts";
 import { spawn, type ChildProcess } from "../sans-invite.ts";
 
@@ -62,6 +62,10 @@ export function seatbeltRefusal(bin: string): string | null {
   }
 }
 
+const isOwnFolder = (folder: string): boolean => {
+  try { return join(realpathSync.native(dirname(folder)), basename(folder)) === realpathSync.native(folder); } catch { return true; }
+};
+
 function stop(child: ChildProcess): void {
   if (child.pid !== undefined) try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ }
 }
@@ -76,7 +80,10 @@ export function ticketGit(clone: string, write: boolean, options: { bin?: string
         refusal ??= seatbeltRefusal(bin);
         if (refusal !== null) return reject(new Error(refusal));
       }
-      const folder = resolve(dir), limit = limitOf(args, limits);
+      const folder = resolve(dir);
+      // The folder itself is never a link (an agent cannot make it one: its parent is read-only to it): a step never lands in what a link names.
+      if (!isOwnFolder(folder)) return reject(new Error(`git ${args[0]}: ${folder} is a link, or lies behind one: no git run`));
+      const limit = limitOf(args, limits);
       const env: NodeJS.ProcessEnv = {
         PATH: given.PATH, LANG: "C", HOME: "/nonexistent", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0",
         GIT_CONFIG_COUNT: String(CONFIG.length),

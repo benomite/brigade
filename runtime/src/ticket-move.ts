@@ -3,8 +3,8 @@
 // the sandboxed runner, then the fetch of #5217 into the kitchen-only reference), moved aside, and unregistered from the clone;
 // the ticket's next prepare makes its repository from the fetched commit. A ticket that cannot be moved is parked with its
 // reason and keeps its folder. Kitchen-only worktrees (`epic-<n>`) are not `<n>-github` and are never looked at.
-import { lstatSync, readdirSync, renameSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { lstatSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fetchTicket, type UploadPack } from "./ticket-fetch.ts";
 import { commitLeftovers } from "./ticket-repo.ts";
 import type { Git } from "./worktree-git.ts";
@@ -37,6 +37,16 @@ const isWorktree = (folder: string): boolean => {
   }
 };
 
+// An old worktree's `.git` file must name an administrative folder of the clone: a file that names anything else (another
+// ticket's repository, the clone itself) would make the kitchen's git commit there.
+function ownGitdir(folder: string, clone: string): void {
+  const found = /^gitdir: (.+)$/m.exec(readFileSync(join(folder, ".git"), "utf8"));
+  const target = found?.[1] === undefined ? "" : resolve(folder, found[1].trim());
+  let real: string;
+  try { real = realpathSync(target); } catch { real = target; }
+  if (dirname(real) !== join(realpathSync(clone), ".git", "worktrees")) throw new Error(`its .git names ${target || "nothing"}, not a worktree of the clone`);
+}
+
 // The tickets moved. Never throws for one ticket: it is parked and the next is tried.
 export async function moveTicketsToRepositories(options: MoveTickets): Promise<number[]> {
   const { worktrees, clone, git, run, uploadPack, log } = options;
@@ -54,6 +64,7 @@ export async function moveTicketsToRepositories(options: MoveTickets): Promise<n
     const n = Number(found[1]);
     if (options.busy?.includes(n) || (await options.parked(n))) continue;
     try {
+      ownGitdir(folder, clone);
       const branch = (await run(folder, ["rev-parse", "--abbrev-ref", "HEAD"])).trim();
       await commitLeftovers({ folder, run }, n, log);
       await fetchTicket(git, uploadPack, clone, folder, branch, n);
