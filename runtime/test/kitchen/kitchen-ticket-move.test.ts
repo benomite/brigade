@@ -26,7 +26,7 @@ function station(moveTickets: boolean) {
   writeFileSync(join(wt, "c.txt"), "left\n");
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git,
-    ...(moveTickets ? { moveTickets: { run: git, uploadPack: ["git", "upload-pack"] } } : {}),
+    ...(moveTickets ? { moveTickets: true } : {}),
     launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
     places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });

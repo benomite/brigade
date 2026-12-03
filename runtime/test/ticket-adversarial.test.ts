@@ -350,7 +350,7 @@ test("station update: a worktree whose .git points at the clone or another ticke
     writeFileSync(join(k.worktrees, "3-github", ".git"), `gitdir: ${join(k.folder2, ".git")}\n`);
     const before = outside(k), parked: Array<[number, string]> = [];
     const moved = await moveTicketsToRepositories({
-      worktrees: k.worktrees, clone: k.clone, git: k.git, run: k.git, uploadPack: ["git", "upload-pack"], parked: async () => false,
+      worktrees: k.worktrees, clone: k.clone, git: k.git, sandbox: k.sandbox, parked: async () => false,
       park: async (n, reason) => { parked.push([n, reason]); }, log: () => {},
     });
     assert.equal(existsSync(k.witness), false);
