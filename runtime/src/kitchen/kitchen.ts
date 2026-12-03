@@ -26,6 +26,7 @@ import { capturesGate, sketchesDelivery } from "../design/captures.ts";
 import { sketchesState } from "../design/decisions.ts";
 import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts";
+import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
 import { managerRetries } from "../manager-retries.ts";
@@ -97,6 +98,7 @@ export function openKitchen(options: KitchenOptions) {
   const gate = capturesGate({ git, clone: options.clone, base, settings, epicBranches: () => epicBranches, issues: () => openIssues, comments: commentsOf, tries, act, sendBack, log });
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
   const sketching = sketchesDelivery({ git, clone: options.clone, baseFor, epicBranches: () => epicBranches, comments: commentsOf, sendBack, deliver: (issue, head, target, sketches) => kept.deliver(issue, head, target, "", sketches) });
+  const reviews = reviewRepos({ git, clone: options.clone, worktrees: options.worktrees, headOf: tickets.headOf });
   const againstBase = redAgainstBase({ act, state: options.state, base, now, baseFor, mergeIn: tickets.mergeIn });
   async function onCookEnd(run: Finished, issue: Issue | undefined) {
     if (issue === undefined || run.issue === null || run.worktree === null) return;
@@ -163,7 +165,7 @@ export function openKitchen(options: KitchenOptions) {
     if (pr.checks === "failure" || unjudged(pr)) return;
     if (settings() === null) return log(`#${issue.number} not merged: kitchen.json cannot be read`);
     // The head the pass judged is the one merged or put to the chef (a CI read for another commit says nothing about it); only a failed merge goes back to a cook.
-    const judged = await tickets.headOf(run.worktree as string);
+    const judged = await reviews.head(run.worktree as string);
     if ((await gate(issue, judged)) === null) return;
     if (pr.head !== undefined && pr.head !== judged) return log(`#${issue.number} not merged: the CI read is for ${pr.head.slice(0, 7)}, the pass judged ${judged.slice(0, 7)}`);
     await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch(unlessTemporary((error) => toCook(`the merge failed: ${error.message}`, false))) }, issue, pr.number, judged);
@@ -207,8 +209,8 @@ export function openKitchen(options: KitchenOptions) {
         return log(`#${action.issue} taken`);
       }
       case "review": {
-        const wt = await tickets.prepare(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue), baseFor(issue), true);
-        const captures = await gate(issue as Issue, await tickets.headOf(wt));
+        const wt = await reviews.open(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue));
+        const captures = await gate(issue as Issue, await reviews.head(wt));
         if (captures === null) return;
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await ticketText(gh, repo, action.issue), description: await act.prBody(action.pr), captures });
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
@@ -262,7 +264,7 @@ export function openKitchen(options: KitchenOptions) {
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing (#5100)
           if (error instanceof SplitStopped && (await replayStoppedSplit(run.dir, error, { act, log }))) continue;
         }
-        if (run.worktree !== null) options.ended?.(run.worktree);
+        if (run.worktree !== null) { options.ended?.(run.worktree); reviews.close(run.worktree); }
         forget(run);
       }
       state = await readState(gh, repo);

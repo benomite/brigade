@@ -152,7 +152,7 @@ test("two reviews that never start do not stop a third one, and are tried again 
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
     launch: (kind: Kind, cwd, _write, _calibration, input) => {
-      if (kind === "pass" && [first, second].some((n) => basename(cwd) === `${n}-github`)) throw new Error("not a git repository");
+      if (kind === "pass" && [first, second].some((n) => basename(cwd) === `review-${n}-github`)) throw new Error("not a git repository");
       return { command: agent, args: [], input, cwd, env, secrets: {} };
     },
     places: () => 3, supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => clock, log: (line) => lines.push(line),
@@ -166,6 +166,35 @@ test("two reviews that never start do not stop a third one, and are tried again 
   await kitchen.turn();
   assert.deepEqual([failures(first), failures(second)], [2, 2], "tried again");
   for (const n of [first, second]) assert.deepEqual(fake.issues.get(n)?.labels.filter((label) => /^try:|parked/.test(label)), [], "no try lost");
+});
+
+test("the pass reads, never writes, in a fresh repository at the pushed commit, not in the cook's folder, and it is removed when the review ends (#5219)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  fake.options.origin = join(root, "origin.git");
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const seen: Array<{ cwd: string; write: boolean; head: string; tip: string; clean: boolean }> = [];
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
+    launch: (kind: Kind, cwd, write, _calibration, input) => {
+      if (kind === "pass") {
+        // The cook's folder holds more than was pushed: an unpushed commit and an uncommitted file.
+        const cook = join(root, "wt", `${issue}-github`);
+        sh(cook, "-c", "user.email=c@c", "-c", "user.name=c", "commit", "--allow-empty", "-qm", "unpushed");
+        writeFileSync(join(cook, "left.txt"), "x");
+        seen.push({ cwd, write, head: sh(cwd, "rev-parse", "HEAD").trim(), tip: sh(join(root, "origin.git"), "rev-parse", `refs/heads/cook/${issue}-github`).trim(), clean: sh(cwd, "status", "--porcelain").trim() === "" && !existsSync(join(cwd, "left.txt")) });
+      }
+      return { command: agent, args: [], input, cwd, env, secrets: {} };
+    },
+    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
+  });
+  await until(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0]?.cwd, join(root, "wt", `review-${issue}-github`));
+  assert.deepEqual([seen[0]?.write, seen[0]?.head === seen[0]?.tip, seen[0]?.clean], [false, true, true]);
+  assert.equal(existsSync(join(root, "wt", `review-${issue}-github`)), false);
+  assert.equal(fake.prs[0]?.mergedHead, seen[0]?.tip);
 });
 
 test("the kitchen tells the launcher each agent with a worktree has ended, once it has read its result (#4998, 3)", async () => {
@@ -182,7 +211,7 @@ test("the kitchen tells the launcher each agent with a worktree has ended, once 
   });
   await until(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
   assert.ok(ended.length >= 2, "the cook and the pass");
-  assert.deepEqual([...new Set(ended)], [join(root, "wt", "1-github")]);
+  assert.deepEqual([...new Set(ended)], [join(root, "wt", "1-github"), join(root, "wt", "review-1-github")]);
 });
 
 test("a ready ticket that waits is logged once over several turns, with what it waits for, and again when that changes", async () => {

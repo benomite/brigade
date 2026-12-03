@@ -2,7 +2,7 @@
 // ne tourne ici — la doublure note ce qu'on lui demande et cède la place.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { delimiter, join, sep } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { posixOnly } from "./support/plateforme.ts";
@@ -301,6 +301,55 @@ describe("la cloison", { concurrency: 8 }, () => {
     // Rien du `.git` du clone n'a été écrit ni copié dans l'état.
     assert.equal(existsSync(join(lieux.repertoireEtat, "vues-git")), false);
     assert.equal(readFileSync(join(git, "config"), "utf8"), "[core]\n\tbare = false\n");
+  });
+
+  test("la pass relit un dépôt à elle : du clone, ses seuls objets, et rien n'est inscriptible (#5219)", (t) => {
+    const { lieux, env, racine } = machine(t);
+    const cloison = configCloison(env, lieux);
+    const relu = join(racine, "wt/review-1-github");
+    mkdirSync(join(relu, ".git"), { recursive: true });
+    const git = join(lieux.clone, ".git");
+    mkdirSync(join(git, "objects"));
+
+    const recu = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: relu, depot: "lecture" }).args);
+    // Pas de vue du `.git` du clone : un clone vide, ses objets, puis plus rien en écriture.
+    assert.equal(recu.some((arg) => arg.includes("vues-git")) || paires(recu, "--bind").some((paire) => paire.includes(lieux.clone)), false);
+    assert.ok(recu.indexOf("--tmpfs") >= 0 && recu.includes(lieux.clone));
+    assert.ok(paires(recu, "--ro-bind").includes(`${join(git, "objects")} → ${join(git, "objects")}`));
+    assert.ok(paires(recu, "--ro-bind").includes(`${relu} → ${relu}`));
+    assert.equal(paires(recu, "--bind").includes(`${relu} → ${relu}`), false);
+    assert.equal(recu.indexOf("--remount-ro") > recu.lastIndexOf(join(git, "objects")), true);
+    assert.equal(recu[recu.indexOf("--remount-ro") + 1], lieux.clone);
+    // Un cook qui écrit dans le sien, lui, garde la vue du clone.
+    const cook = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: relu, depot: "ecriture" }).args);
+    assert.ok(paires(cook, "--bind").includes(`${relu} → ${relu}`));
+  });
+
+  test("la pass, dans un vrai bwrap, ne peut écrire ni dans son dépôt, ni dans le dossier du cook, ni dans le clone ; elle lit le commit jugé (#5219)", { skip: !(process.platform === "linux" && existsSync("/usr/bin/bwrap") && (() => { try { execFileSync("/usr/bin/bwrap", ["--ro-bind", "/", "/", "true"], { stdio: "ignore" }); return true; } catch { return false; } })()) }, (t) => {
+    // Hors de /tmp, que la cloison rend en écriture : le dossier du cook est là où est le vrai, sous la racine en lecture seule.
+    const racine = mkdtempSync(join(import.meta.dirname, "..", ".essai-"));
+    t.after(() => rmSync(racine, { recursive: true, force: true }));
+    const lieux = { repertoireEtat: join(racine, "etats/brigade"), clone: join(racine, "etats/brigade/depot") };
+    const sh = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...args], { env: ENV_ENFANT, encoding: "utf8", stdio: "pipe" }).trim();
+    mkdirSync(lieux.clone, { recursive: true });
+    sh(lieux.clone, "init", "-q", "-b", "main");
+    writeFileSync(join(lieux.clone, "a.txt"), "juge\n");
+    sh(lieux.clone, "add", "-A"); sh(lieux.clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-qm", "i");
+    const cook = join(racine, "wt/1-github"), relu = join(racine, "wt/review-1-github");
+    mkdirSync(cook, { recursive: true }); mkdirSync(relu, { recursive: true });
+    sh(racine, "init", "-q", "-b", "main", relu);
+    mkdirSync(join(relu, ".git/objects/info"), { recursive: true });
+    writeFileSync(join(relu, ".git/objects/info/alternates"), join(lieux.clone, ".git/objects") + "\n");
+    sh(relu, "update-ref", "refs/heads/main", sh(lieux.clone, "rev-parse", "HEAD"));
+    sh(relu, "reset", "-q", "--hard", "main");
+    const env = { BRIGADE_SANDBOX_BIN: "/usr/bin/bwrap", BRIGADE_SANDBOX_HIDDEN: join(racine, "etats"), HOME: join(racine, "compte") };
+    mkdirSync(env.HOME, { recursive: true });
+    const lance = (script: string) => { const l = envelopper(configCloison(env, lieux), { commande: "/bin/sh", args: ["-c", script] }, { cwd: relu, depot: "lecture" }); return execFileSync(l.commande, l.args, { env: { ...process.env, HOME: env.HOME }, encoding: "utf8", stdio: "pipe" }); };
+    assert.equal(lance(`git -C '${relu}' show HEAD:a.txt && ls -A '${lieux.clone}/.git'`).trim(), "juge\nobjects");
+    for (const chemin of [join(relu, "x"), join(relu, ".git/x"), join(cook, "x"), join(lieux.clone, "x"), join(lieux.clone, ".git/hooks-x"), join(lieux.clone, ".git/objects/x")]) {
+      assert.throws(() => lance(`echo 1 > '${chemin}'`), `a écrit ${chemin}`);
+      assert.equal(existsSync(chemin), false);
+    }
   });
 
   test("le manager et le superviseur relisent le clone lui-même, en lecture seule ; un juge n'en retrouve rien", (t) => {

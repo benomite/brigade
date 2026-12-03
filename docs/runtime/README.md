@@ -136,7 +136,10 @@ in its sandbox. A stash that a merge left to be applied later is kept under `ref
 cannot be kept, git stops there. A configuration of one worktree alone (`config.worktree`) is removed. Every `git` call of
 the kitchen goes through this file. In a worktree it runs only the commands it needs there (`WORKTREE_COMMANDS`: `status`,
 `add`, `commit`, `diff`, `merge`, `reset`, `rev-list`, `rev-parse`, `push`), each written first; any other is refused
-before git starts. The design review checks a delivery's captures and sketches in the clone, at the head fetched from the ticket's repository (#5090).
+before git starts. The design review reads only the head the pass judged (`reviews.head`), then checks its captures and sketches
+in the clone, at the head fetched from the ticket's repository (#5090).
+
+**The pass's repository (`review-repo.ts`, #5219).** Each review gets a fresh repository `<worktrees>/review-<n>-github`, made with `ticket-repo.ts` at exactly the commit `origin/<branch>` names, never in the cook's folder, whatever it holds. It borrows the clone's objects. The pass runs there with `depot: "lecture"`: in the Linux enclosure (`cloison.ts`) of the clone it sees only `.git/objects`, read-only, and its repository read-only; on macOS the launch has no writable folder. The commit judged is kept in `<folder>.commit`, since the kitchen's git never runs in the folder; both go when the review ends (`reviews.close`). The kitchen's merge of the base before a red CI is read again (`prepare(..., forReview)`) runs in `<worktrees>/base-<n>-github`, a detached worktree of the clone where no agent runs.
 
 Every git command of the kitchen has a time limit (#5100): 2 minutes, and 10 for one that waits on the remote (`fetch`,
 `push`, `pull`, `ls-remote`, `clone`). `BRIGADE_GIT_LIMIT_SECONDS` sets the first, for tests; the second stays five times

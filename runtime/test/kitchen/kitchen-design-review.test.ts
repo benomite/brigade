@@ -284,11 +284,12 @@ test("in `chef`, a lone ticket with valid captures is judged, the pass is told t
   assert.match(pass, /ouvre \*\*chaque\*\* image/);
 });
 
-test("the captures are checked again after the pass's verdict: a screen changed meanwhile goes back to a cook, unmerged (#4906)", async () => {
-  const k = designKitchen({ design: "chef", folder: "docs/captures/1", pass: `echo sneaky >> feature.txt; git -c user.email=p@k -c user.name=pass commit -qam sneaky; git push -q "$PWD/../../origin.git" HEAD:refs/heads/cook/1-github;` });
-  await until(() => k.ticket.labels.includes("try:1"), k.kitchen.turn);
-  assert.equal(k.fake.prs[0]?.merged, false, k.lines.join("\n"));
-  assert.ok(k.ticket.comments.some((c) => /^Sent back to a cook \(try 1\/3\): .*out of date/.test(c)), k.ticket.comments.join("\n"));
+test("what the pass judged is the pushed commit: a commit made in its own folder (not possible in the enclosure) moves nothing, the chef is asked about the pushed head (#4906, #5219)", async () => {
+  const k = designKitchen({ design: "chef", folder: "docs/captures/1", pass: `echo sneaky >> feature.txt; git -c user.email=p@k -c user.name=pass commit -qam sneaky;` });
+  await until(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn);
+  const pushed = sh(join(k.root, "origin.git"), "rev-parse", "refs/heads/cook/1-github").trim();
+  assert.ok(k.ticket.comments.some((c) => c.includes(`head=${pushed} `)), k.ticket.comments.join("\n"));
+  assert.equal(existsSync(join(k.root, "wt", "review-1-github")), false, "the review folder is removed once the review ended");
 });
 
 test("an ordinary child of an epic is judged without captures; its captures ticket with bad captures goes back to its own cook, with no pass (#4906)", async () => {
