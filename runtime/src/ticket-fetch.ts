@@ -1,7 +1,7 @@
 // Takes a ticket's work out of its repository (#5217, design: docs/superpowers/specs/2026-12-02-ticket-repos-design.md).
 // The ticket repository is untrusted: the clone's git fetches from it as from any foreign repository, and only runs in the clone.
 // The side that reads the ticket repository (`upload-pack`) is a program the caller gives, run in the agent sandbox, read-only:
-// its configuration, hooks and `uploadpack.*` settings are read there and nowhere else. Nothing is wired to the kitchen yet.
+// its configuration, hooks and `uploadpack.*` settings are read there and nowhere else.
 import type { Git } from "./worktree-git.ts";
 
 // The command that runs `git upload-pack <ticket repository>` inside the sandbox, as a program and its leading arguments

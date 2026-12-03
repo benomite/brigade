@@ -35,7 +35,7 @@ import { waitingLog } from "../waiting-log.ts";
 import { ciLogsOf } from "../ci-logs.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts";
 import { moveAtStart, type MoveWiring } from "../ticket-move.ts";
-import { checkServed, gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
+import { gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
 export type KitchenOptions = {
@@ -239,7 +239,6 @@ export function openKitchen(options: KitchenOptions) {
   let ticketsMoved = options.moveTickets === undefined;
   const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once (#5107)
   async function turn() {
-    await checkServed(git, options.clone);
     await publishAllowlist();
     if (!labelled) {
       await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]);
