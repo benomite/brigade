@@ -21,7 +21,8 @@ export const gitLimits = (env: NodeJS.ProcessEnv = process.env): GitLimits => {
   return { local, network: 5 * local };
 };
 const NETWORK = new Set(["fetch", "push", "pull", "ls-remote", "clone"]);
-export const limitOf = (args: readonly string[], limits: GitLimits): number => (NETWORK.has(args.find((arg) => !arg.startsWith("-")) ?? "") ? limits.network : limits.local);
+// The value after `-c` is a setting, never the command.
+export const limitOf = (args: readonly string[], limits: GitLimits): number => (NETWORK.has(args.find((arg, i) => !arg.startsWith("-") && args[i - 1] !== "-c") ?? "") ? limits.network : limits.local);
 
 // A failure that says nothing of the ticket: it counts no try, parks nothing, and its work is read again later. A command
 // stopped at its limit is one, and so will be a project's lock this station does not hold (#5149).
