@@ -108,3 +108,8 @@ test("a Mac without a usable sandbox refuses the step: git never runs bare", asy
   await assert.rejects(git(t.dir, ["status"]), /no git run/);
   assert.equal(existsSync(witness), false);
 });
+
+test("git runs in the ticket folder, not in the runtime's current folder", { skip: !usable }, async () => {
+  const t = setup();
+  assert.equal((await ticketGit(t.clone, true)(t.dir, ["rev-parse", "--show-toplevel"])).trim(), t.dir);
+});

@@ -81,7 +81,7 @@ export function ticketGit(clone: string, write: boolean, options: { bin?: string
       };
       let child: ChildProcess;
       try {
-        child = spawn(bin, [...(mac ? seatbeltArgs(clone, folder, write) : bwrapArgs(clone, folder, write)), "git", ...args], { env, detached: true, stdio: "pipe" });
+        child = spawn(bin, [...(mac ? seatbeltArgs(clone, folder, write) : bwrapArgs(clone, folder, write)), "git", ...args], { env, detached: true, stdio: "pipe", ...(mac ? { cwd: folder } : {}) });
       } catch (error) {
         return reject(error);
       }
