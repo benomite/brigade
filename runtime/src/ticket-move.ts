@@ -26,7 +26,7 @@ export type MoveTickets = MoveWiring & {
   log: (line: string) => void;
 };
 
-const isWorktree = (folder: string): boolean => lstatSync(join(folder, ".git"), { throwIfNoEntry: false })?.isFile() === true;
+const isWorktree = (folder: string): boolean => { try { return lstatSync(join(folder, ".git")).isFile(); } catch { return false; } };
 
 // An old worktree's `.git` file must name an administrative folder of the clone: a file that names anything else (another
 // ticket's repository, the clone itself) would make the kitchen's git commit there.
