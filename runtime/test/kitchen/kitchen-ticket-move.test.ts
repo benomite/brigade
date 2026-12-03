@@ -72,6 +72,8 @@ test("a cook still running in its worktree at the start is not moved until its e
   const k = station(true);
   const root = join(k.wt, "..", "..");
   const gate = join(root, "gate");
+  // A ticket whose cook runs is labelled taken: the kitchen does not cook it a second time in the same folder.
+  (k.fake.issues.get(k.issue) as FakeIssue).labels.push("taken");
   const runs = join(root, "state", "runs");
   startRun(runs, { kind: "cook", issue: 1, pr: null, worktree: k.wt }, { command: "sh", args: ["-c", `while [ ! -f ${gate} ]; do sleep 0.05; done; echo '{"type":"result","result":"x"}'`], input: "", cwd: k.wt, env: { ...process.env }, secrets: {} });
   await until(() => listRuns(runs).running.length > 0, async () => {});
