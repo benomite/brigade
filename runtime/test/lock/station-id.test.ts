@@ -71,16 +71,18 @@ test("an unreadable or invalid file is an error, never a new ID", (t) => {
 });
 
 test("a folder copied to another computer gets a new ID", (t) => {
+  // Long and distinctive, so they cannot show up by chance in a temporary folder path.
+  const M1 = "machine-one-8f3a9c1d27b64e05", M2 = "machine-two-5d0e7b94a1c83f62";
   const dir = repertoireTemporaire(t);
-  const idOnM1 = stationId(dir, () => "m1");
+  const idOnM1 = stationId(dir, () => M1);
   const old = readFileSync(fileOf(dir), "utf8");
   const said: string[] = [];
   t.mock.method(console, "error", (line: string) => void said.push(line));
   t.mock.method(console, "log", (line: string) => void said.push(line));
-  const idOnM2 = stationId(dir, () => "m2");
+  const idOnM2 = stationId(dir, () => M2);
   assert.notEqual(idOnM2, idOnM1);
   assert.match(idOnM2, /^[0-9a-f]{32}$/);
-  assert.equal(stationId(dir, () => "m2"), idOnM2, "the new ID stays");
+  assert.equal(stationId(dir, () => M2), idOnM2, "the new ID stays");
   const copied = readdirSync(join(dir, "kitchen")).filter((name) => name !== "station-id.json");
   assert.equal(copied.length, 1);
   assert.match(copied[0] as string, /^station-id\.copied-[0-9T.Z-]+\.json$/);
@@ -89,7 +91,7 @@ test("a folder copied to another computer gets a new ID", (t) => {
   assert.match(said[0] as string, /the station folder came from another computer/);
   // What identifies the computer is never logged, nor its fingerprint.
   const fingerprints = [old, readFileSync(fileOf(dir), "utf8")].map((text) => (JSON.parse(text) as { machine: string }).machine);
-  for (const secret of ["m1", "m2", ...fingerprints]) assert.ok(!(said[0] as string).includes(` ${secret}`) && !(said[0] as string).includes(secret.slice(0, 16)), secret);
+  for (const secret of [M1, M2, ...fingerprints]) assert.ok(!(said[0] as string).includes(` ${secret}`) && !(said[0] as string).includes(secret.slice(0, 16)), secret);
 });
 
 test("an unknown machine on either side keeps the ID", (t) => {
