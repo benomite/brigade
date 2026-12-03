@@ -1,0 +1,67 @@
+// Tickets in progress move from worktrees of the clone to ticket repositories (#5221, design "Moving tickets in progress").
+// Each `<worktrees>/<n>-github` whose `.git` is still a file is taken one last time through the sandboxed path (a commit by
+// the sandboxed runner, then the fetch of #5217 into the kitchen-only reference), moved aside, and unregistered from the clone;
+// the ticket's next prepare makes its repository from the fetched commit. A ticket that cannot be moved is parked with its
+// reason and keeps its folder. Kitchen-only worktrees (`epic-<n>`) are not `<n>-github` and are never looked at.
+import { lstatSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { fetchTicket, type UploadPack } from "./ticket-fetch.ts";
+import { commitLeftovers } from "./ticket-repo.ts";
+import type { Git } from "./worktree-git.ts";
+
+export type MoveTickets = {
+  worktrees: string;
+  clone: string;
+  // The kitchen's git: it runs in the clone only.
+  git: Git;
+  // The sandboxed runner for an old worktree, and the sandboxed `upload-pack` that reads it.
+  run: Git;
+  uploadPack: UploadPack;
+  // True for a ticket already labelled `parked`: it was tried and is left alone.
+  parked: (ticket: number) => Promise<boolean>;
+  park: (ticket: number, reason: string) => Promise<void>;
+  log: (line: string) => void;
+};
+
+const isWorktree = (folder: string): boolean => {
+  try {
+    return lstatSync(join(folder, ".git")).isFile();
+  } catch {
+    return false;
+  }
+};
+
+// The tickets moved. Never throws for one ticket: it is parked and the next is tried.
+export async function moveTicketsToRepositories(options: MoveTickets): Promise<number[]> {
+  const { worktrees, clone, git, run, uploadPack, log } = options;
+  let names: string[];
+  try {
+    names = readdirSync(worktrees);
+  } catch {
+    return [];
+  }
+  const moved: number[] = [];
+  for (const name of names) {
+    const found = /^(\d+)-github$/.exec(name);
+    const folder = join(worktrees, name);
+    if (found === null || !isWorktree(folder)) continue;
+    const n = Number(found[1]);
+    if (await options.parked(n)) continue;
+    try {
+      const branch = (await run(folder, ["rev-parse", "--abbrev-ref", "HEAD"])).trim();
+      await commitLeftovers({ folder, run }, n, log);
+      await fetchTicket(git, uploadPack, clone, folder, branch, n);
+      const aside = join(worktrees, `${name}.moved`);
+      rmSync(aside, { recursive: true, force: true });
+      renameSync(folder, aside);
+      await git(clone, ["worktree", "prune"]);
+      moved.push(n);
+      log(`#${n} moved from a worktree to a ticket repository: its work is under the kitchen's reference, the old folder is ${aside}`);
+    } catch (error) {
+      const reason = `the update could not move this ticket's worktree to its own repository: ${(error as Error).message}`;
+      log(`#${n} ${reason}`);
+      await options.park(n, reason).catch((failure: Error) => log(`#${n} could not be parked — ${failure.message}`));
+    }
+  }
+  return moved;
+}
