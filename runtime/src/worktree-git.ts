@@ -32,7 +32,7 @@ export const unlessTimedOut = <T>(answer: (error: Error) => T) => (error: Error)
 };
 
 // The command and every process it started: its process group, or on Windows its tree.
-function stop(child: ChildProcess): void {
+export function stop(child: ChildProcess): void {
   if (child.pid === undefined) return;
   if (process.platform === "win32") execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], () => {});
   else try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ }
@@ -54,7 +54,7 @@ function removeLocks(folders: string[], since: number): void {
 const CONFIG = [["core.fsmonitor", "false"], ["core.hooksPath", "/dev/null"], ["submodule.recurse", "false"], ["fetch.recurseSubmodules", "false"], ["push.recurseSubmodules", "no"], ["merge.autoStash", "false"]] as const;
 
 // Given by the environment, which wins over every configuration file; what the environment already gives is kept.
-function strict(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function strict(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const first = Number(env.GIT_CONFIG_COUNT) || 0;
   const given = CONFIG.flatMap(([key, value], i) => [[`GIT_CONFIG_KEY_${first + i}`, key], [`GIT_CONFIG_VALUE_${first + i}`, value]]);
   return { ...env, ...Object.fromEntries(given), GIT_CONFIG_COUNT: String(first + CONFIG.length) };
