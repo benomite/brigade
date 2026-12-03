@@ -173,7 +173,7 @@ test("a move that fails after the folder was made a repository gives its .git fi
   assert.equal(t.parks.length, 1);
 });
 
-test("on macOS the sandbox's upload-pack for an old worktree is Seatbelt's, never bwrap", () => {
+test("on macOS the sandbox's upload-pack for an old worktree is Seatbelt's, never bwrap", { skip: process.platform === "win32" && "the fake Seatbelt is /usr/bin/true, which Windows does not have" }, () => {
   const t = setup();
   const wt = join(t.worktrees, "7-github");
   sh(t.clone, "worktree", "add", "-q", "-b", "cook/7-github", wt);
