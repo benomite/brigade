@@ -39,6 +39,11 @@ function ownGitdir(folder: string, clone: string): string {
   return real;
 }
 
+const BUSY = ["EBUSY", "EPERM", "EACCES"];
+const tryRename = (from: string, to: string): boolean => {
+  try { renameSync(from, to); return true; } catch (error) { if (BUSY.includes((error as NodeJS.ErrnoException).code ?? "")) return false; throw error; }
+};
+
 // The old worktree becomes a repository of its own, by files alone (the kitchen's git never runs in the folder): its objects are
 // the clone's (alternates), its branch is the commit the clone holds, its index is the worktree's. Returns the branch. The sandboxed
 // git is the first program to read what the folder holds.
@@ -62,6 +67,11 @@ async function standalone(git: Git, clone: string, folder: string, admin: string
 
 const existsLink = (folder: string): string | null => { try { return readFileSync(join(folder, ".git"), "utf8"); } catch { return null; } };
 
+// A folder kept is a worktree as it was: its `.git` file comes back.
+function restoreLink(folder: string, link: string | null): void {
+  if (link !== null && lstatSync(folder, { throwIfNoEntry: false })?.isDirectory() === true && !isWorktree(folder)) { rmSync(join(folder, ".git"), { recursive: true, force: true }); writeFileSync(join(folder, ".git"), link); }
+}
+
 // The tickets moved. Never throws for one ticket: it is parked and the next is tried.
 export async function moveTicketsToRepositories(options: MoveTickets): Promise<number[]> {
   const { worktrees, clone, git, sandbox, log } = options;
@@ -82,13 +92,14 @@ export async function moveTicketsToRepositories(options: MoveTickets): Promise<n
       await fetchTicket(git, sandbox.uploadPack(folder), clone, folder, branch, n);
       const aside = join(worktrees, `${name}.moved`);
       rmSync(aside, { recursive: true, force: true });
-      renameSync(folder, aside);
+      // A folder some process still holds (Windows keeps one as the current directory of a process that has just ended) is
+      // not an unreadable worktree: it stays, with its work, and the next turn moves it.
+      if (!tryRename(folder, aside)) { restoreLink(folder, link); log(`#${n} its folder is still in use: moved at a later turn`); continue; }
       await git(clone, ["worktree", "prune"]);
       moved.push(n);
       log(`#${n} moved from a worktree to a ticket repository: its work is under the kitchen's reference, the old folder is ${aside}`);
     } catch (error) {
-      // A folder kept is a worktree as it was: its `.git` file comes back.
-      if (link !== null && lstatSync(folder, { throwIfNoEntry: false })?.isDirectory() === true && !isWorktree(folder)) { rmSync(join(folder, ".git"), { recursive: true, force: true }); writeFileSync(join(folder, ".git"), link); }
+      restoreLink(folder, link);
       const reason = `the update could not move this ticket's worktree to its own repository: ${(error as Error).message}`;
       log(`#${n} ${reason}`);
       await options.park(n, reason).catch((failure: Error) => log(`#${n} could not be parked — ${failure.message}`));
