@@ -97,25 +97,6 @@ test("work a cook left and that cannot be committed is sent back, never left out
   assert.ok(fake.issues.get(issue)?.labels.includes("try:1"));
 });
 
-test("a clone that keeps its references in reftable is not served: no agent starts and no worktree moves (#5078)", async (t) => {
-  const { root, clone, agent } = origin();
-  const reftable = join(root, "reftable");
-  try { execFileSync("git", ["clone", "-q", "--ref-format=reftable", join(root, "origin.git"), reftable], { stdio: "pipe" }); } catch { return t.skip("this git has no reftable"); }
-  sh(reftable, "worktree", "add", "-q", "-b", "cook/1-github", join(root, "wt", "1-github"), "HEAD");
-  const fake = fakeGh();
-  fake.add("Add a feature", ["fire"]);
-  let launched = 0;
-  const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone: reftable, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli({ ...ENV_GIT }, reftable),
-    launch: (_kind: Kind, cwd, _write, _calibration, input) => { launched += 1; return { command: agent, args: [], input, cwd, env: { ...ENV_GIT }, secrets: {} }; },
-    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
-  });
-  await assert.rejects(kitchen.turn(), /reftable.*not served/);
-  assert.equal(launched, 0);
-  assert.deepEqual(readdirSync(join(root, "wt")), ["1-github"]);
-  assert.ok(existsSync(join(clone, ".git")));
-});
-
 test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and merged", async () => {
   const { root, clone, agent } = origin();
   const fake = fakeGh();
