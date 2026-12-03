@@ -34,7 +34,7 @@ import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts";
 import { ciLogsOf } from "../ci-logs.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts";
-import { moveAtStart, type MoveWiring } from "../ticket-move.ts";
+import { moveAtStart } from "../ticket-move.ts";
 import { gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
@@ -46,7 +46,7 @@ export type KitchenOptions = {
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
   ended?: (cwd: string) => void;
-  moveTickets?: MoveWiring; // the old worktrees' sandboxed runner and `upload-pack`: on the first turn, tickets in worktrees move (#5221)
+  moveTickets?: boolean; // on the first turn, tickets in worktrees move, every git step of theirs in `sandbox` (#5221)
   places: () => number; passPlaces?: number;
   // The base branch's settings (risk zones, who merges an epic's PR, design); null: kitchen.json cannot be read, so nothing is judged or merged.
   settings?: () => KitchenSettings | null;
@@ -268,7 +268,7 @@ export function openKitchen(options: KitchenOptions) {
       }
       state = await readState(gh, repo);
     }
-    if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, ...options.moveTickets, log, busy: listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])) }, state.issues, act, mask);
+    if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, sandbox: options.sandbox, log, busy: listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])) }, state.issues, act, mask);
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
     const publishing = kept.waiting();
     await kept.retry(new Map(state.issues.map((issue) => [issue.number, issue])));
