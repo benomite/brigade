@@ -2,7 +2,7 @@
 // the fetch of its work, with the sandbox of the station (bwrap, Linux only) where the test needs it.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { test } from "node:test";
@@ -10,6 +10,7 @@ import type { Sondes } from "../src/bac-a-sable/detection.ts";
 import { launcherOf } from "../src/bac-a-sable/kitchen-launch.ts";
 import { ticketSandbox } from "../src/bac-a-sable/ticket-sandbox.ts";
 import { configCloison, envelopper, sous } from "../src/cloison.ts";
+import { prompts } from "../src/kitchen/agents.ts";
 import { ticketCooks } from "../src/ticket-cook.ts";
 import { ticketRef } from "../src/ticket-fetch.ts";
 import { gitCli } from "../src/worktree-git.ts";
@@ -161,3 +162,46 @@ test("on macOS without a usable sandbox-exec the upload-pack is refused outright
   const sandbox = ticketSandbox(s.clone, process.env, "darwin", join(s.root, "missing-sandbox-exec"));
   assert.throws(() => sandbox.uploadPack(s.root), /sandbox-exec|no git run/);
 });
+
+// A ticket repository git cannot read is moved aside and made again, at the last fetched commit, else the published one, else the target (#5220).
+const breaks: Record<string, (folder: string) => void> = {
+  "a corrupt HEAD": (folder) => writeFileSync(join(folder, ".git", "HEAD"), "garbage\n"),
+  "a missing .git": (folder) => rmSync(join(folder, ".git"), { recursive: true }),
+  "an unreadable index": (folder) => writeFileSync(join(folder, ".git", "index"), "not an index"),
+};
+for (const [what, damage] of Object.entries(breaks)) {
+  test(`a ticket repository with ${what} is moved aside and made again, from the fetched commit, else the published one, else the target (#5220)`, async () => {
+    const s = station(), tickets = s.cooks(), branch = "cook/4-github";
+    const commit = (cwd: string, name: string) => { writeFileSync(join(cwd, name), name); sh(cwd, "add", "-A"); sh(cwd, "-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", name); return sh(cwd, "rev-parse", "HEAD"); };
+    const folder = await tickets.prepare(4, branch, "main");
+    assert.equal(tickets.aside(4), "");
+    const target = sh(folder, "rev-parse", "HEAD");
+    // Nothing fetched or published: the target.
+    const work = commit(folder, "work.txt");
+    damage(folder);
+    assert.equal(await tickets.prepare(4, branch, "main"), folder);
+    assert.equal(tickets.aside(4), join(s.worktrees, "broken-4-github"));
+    assert.ok(existsSync(join(tickets.aside(4), "work.txt")), "the old folder keeps what it had");
+    assert.equal(sh(folder, "rev-parse", "HEAD"), target);
+    // Published: the published commit.
+    const seed = join(s.root, "seed");
+    sh(s.root, "clone", "-q", join(s.root, "origin.git"), seed);
+    const published = commit(seed, "published.txt"); sh(seed, "push", "-q", "origin", `HEAD:refs/heads/${branch}`);
+    damage(folder);
+    await tickets.prepare(4, branch, "main");
+    assert.equal(sh(folder, "rev-parse", "HEAD"), published);
+    // Fetched: the fetched commit, over the published one.
+    const fetched = commit(folder, "fetched.txt");
+    sh(s.clone, "fetch", "-q", folder, `+HEAD:${ticketRef(4)}`);
+    assert.equal(sh(s.clone, "rev-parse", ticketRef(4)), fetched);
+    damage(folder);
+    await tickets.prepare(4, branch, "main");
+    assert.equal(sh(folder, "rev-parse", "HEAD"), fetched);
+    assert.notEqual(work, fetched);
+    // The cook's next input names the old folder, and closing the ticket removes it.
+    assert.ok(prompts().cook({ issue: 4, base: "main", worktree: folder, aside: tickets.aside(4), ticket: "t", pr: 0, previous: "" }).includes(tickets.aside(4)));
+    await tickets.remove(4);
+    assert.equal(existsSync(join(s.worktrees, "broken-4-github")), false);
+    assert.equal(existsSync(folder), false);
+  });
+}
