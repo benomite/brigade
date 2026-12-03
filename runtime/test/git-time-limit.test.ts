@@ -65,19 +65,19 @@ test("two minutes for a command, ten for one that waits on the remote; the envir
 test("a command that never ends is stopped at its limit with the editor it started, the error names it, and its lock goes: the work is kept (#5100, 1, 3)", async (c) => {
   const t = setup();
   const editor = beating(t.root);
-  writeFileSync(join(t.wt, "a.txt"), "work\n");
-  sh(t.wt, "add", "a.txt");
+  writeFileSync(join(t.clone, "a.txt"), "work\n");
+  sh(t.clone, "add", "a.txt");
   const tick = heldClock(c);
   const git = gitCli({ ...env, GIT_EDITOR: editor.program }, t.clone, { local: 300, network: 1500 });
-  const commit = git(t.wt, ["commit", "a.txt"]);
+  const commit = git(t.clone, ["commit", "a.txt"]);
   await Promise.race([until(() => editor.beats() > 0), commit]);
   tick(300);
-  await assert.rejects(commit, (error: Error) => error instanceof GitTimeout && /^git commit a\.txt \(in .*1-github\): stopped after 0\.3 s, its time limit$/.test(error.message));
+  await assert.rejects(commit, (error: Error) => error instanceof GitTimeout && /^git commit a\.txt \(in .*clone\): stopped after 0\.3 s, its time limit$/.test(error.message));
   assert.ok(editor.beats() > 0, "git started the editor");
   assert.equal(await editor.stillBeating(), false, "the editor is stopped with git");
-  assert.deepEqual(readdirSync(join(t.entries, "1-github")).filter((name) => name.endsWith(".lock")), []);
-  await gitCli(env, t.clone)(t.wt, ["commit", "--quiet", "--no-verify", "-m", "kept"]);
-  assert.equal(sh(t.wt, "show", "HEAD:a.txt"), "work");
+  assert.deepEqual(readdirSync(join(t.clone, ".git")).filter((name) => name.endsWith(".lock")), []);
+  await gitCli(env, t.clone)(t.clone, ["commit", "--quiet", "--no-verify", "-m", "kept"]);
+  assert.equal(sh(t.clone, "show", "HEAD:a.txt"), "work");
 });
 
 test("a command that waits on the remote runs past the other limit, then is stopped at its own with the ssh it started (#5100, 1)", async (c) => {
@@ -95,57 +95,6 @@ test("a command that waits on the remote runs past the other limit, then is stop
   tick(350);
   await assert.rejects(listing, (error: Error) => error instanceof GitTimeout && /^git ls-remote --heads origin \(in .*clone\): stopped after 0\.7 s, its time limit$/.test(error.message));
   assert.equal(await ssh.stillBeating(), false, "ssh is stopped with git");
-});
-
-test("before git reads the worktrees' entries, one holding a link or a pipe, or that is a link, is removed without following it (#5100, 2)", { skip: noPipes }, async (c) => {
-  const t = setup();
-  for (const n of [2, 3, 4]) sh(t.clone, "worktree", "add", "-q", "-b", `cook/${n}-github`, join(t.root, "wt", `${n}-github`), "HEAD");
-  const outside = join(t.root, "outside"), folder = join(t.root, "folder");
-  writeFileSync(outside, "kept");
-  mkdirSync(folder);
-  writeFileSync(join(folder, "HEAD"), "kept");
-  symlinkSync(outside, join(t.entries, "2-github", "COMMIT_EDITMSG"));
-  rmSync(join(t.entries, "3-github", "HEAD"));
-  execFileSync("mkfifo", [join(t.entries, "3-github", "HEAD")]);
-  rmSync(join(t.entries, "4-github"), { recursive: true });
-  symlinkSync(folder, join(t.entries, "4-github"));
-  // Plain git would wait on the pipe for ever: the held limit leaves it to the suite's timeout, and stops no git that answers.
-  heldClock(c);
-  const listed = await gitCli(env, t.clone, { local: 1500, network: 1500 })(t.clone, ["worktree", "list", "--porcelain"]);
-  assert.deepEqual(readdirSync(t.entries), ["1-github"]);
-  assert.equal(readFileSync(outside, "utf8"), "kept");
-  assert.deepEqual(readdirSync(folder), ["HEAD"]);
-  assert.match(listed, /1-github\nHEAD /);
-  assert.equal(sh(t.wt, "status", "--porcelain"), "");
-});
-
-test("a lock another git lets go of, or an entry removed, while the entries are looked at is no link: nothing is removed and git runs (#5100, 2)", async (t) => {
-  const s = setup();
-  sh(s.clone, "worktree", "add", "-q", "-b", "cook/2-github", join(s.root, "wt", "2-github"), "HEAD");
-  writeFileSync(join(s.entries, "1-github", "HEAD.lock"), "");
-  // Between the listing and the look: the cook's git lets go of its lock, and `git worktree remove` takes ticket 2's entry.
-  const lstat = fs.lstatSync;
-  let inside = false;
-  const away = (path: string) => { inside = true; try { rmSync(path, { recursive: true, force: true }); } finally { inside = false; } };
-  t.mock.method(fs, "lstatSync", (...args: Parameters<typeof lstat>) => {
-    const path = String(args[0]);
-    if (!inside && basename(path) === "HEAD.lock") away(path);
-    const found = lstat(...args);
-    if (!inside && path === join(s.entries, "2-github")) away(path);
-    return found;
-  });
-  syncBuiltinESMExports();
-  try {
-    const git = gitCli(env, s.clone);
-    await git(s.clone, ["status", "--porcelain"]);
-    writeFileSync(join(s.entries, "1-github", "HEAD.lock"), "");
-    assert.equal(await git(s.wt, ["status", "--porcelain"]), "");
-  } finally {
-    t.mock.restoreAll();
-    syncBuiltinESMExports();
-  }
-  assert.deepEqual(readdirSync(s.entries), ["1-github"]);
-  assert.equal(readFileSync(join(s.entries, "1-github", "HEAD"), "utf8"), "ref: refs/heads/cook/1-github\n");
 });
 
 test("a push stopped at its limit is no attempt: the delivery is kept, never parked nor sent to a cook (#5100, 3)", async (c) => {
@@ -193,7 +142,7 @@ test("a project whose git never ends fails its turn at the limit, naming the com
   kitchen.stdout.on("data", (chunk: Buffer) => (said += chunk.toString()));
   kitchen.stderr.on("data", (chunk: Buffer) => (said += chunk.toString()));
   // The other project, served after the stuck one in each turn, reaches GitHub (whose fake answers nothing).
-  const after = /stuck: turn failed — git config --list -z \(in [^\n]*stuck.depot\): stopped after 61 s, its time limit\n(?:[^\n]*other: [^\n]*\n)*[^\n]*other: turn failed — gh /;
+  const after = /stuck: turn failed — git [^\n]* \(in [^\n]*stuck.depot\): stopped after 61 s, its time limit\n(?:[^\n]*other: [^\n]*\n)*[^\n]*other: turn failed — gh /;
   await jusqua(() => after.test(said));
   assert.ok(gh.appels().length > 0, said);
 });

@@ -155,7 +155,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
   // Ce qui est au projet, là où la cloison le masque : un lancement ne le
   // retrouve que monté à sa place. Le `~/.claude` du projet — ni les
   // transcripts ni la mémoire d'un autre ; son répertoire de compte, où
-  // s'écrit ce qui ne peut pas s'écrire dans le vrai ; et sa vue du `.git`.
+  // s'écrit ce qui ne peut pas s'écrire dans le vrai.
   const prive = join(lieux.repertoireEtat, "claude");
   // Le jeton longue durée de la connexion Max : `claude` le reçoit par son
   // environnement, pas par son fichier. Masqué avec son répertoire, le fichier

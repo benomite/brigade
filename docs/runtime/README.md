@@ -32,7 +32,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `chef-approval.ts` | The chef's approval: what an answer approves, what change it covers, the request, the merge on the exact head (a risk zone). A delivery whose screens change is asked as a design review: one request listing the screens, the protected files and the release; the captures and the fingerprint are read again on the head just before the merge (#4907) |
 | `design/decisions.ts` | `reviewState` (ask, wait, approved, send-back, from the trusted comments and the current `pr`, `images` and `change`) and `requestBody`. Only the app's `brigade:design-answer` naming the current values counts: `merge` and `gesture=merge` never approve a design review. A send-back gives a lone ticket's cook the chef's words (no try counted) or opens one child on an epic; the kitchen's `The kitchen: the chef asked for a change` comment records it, so a new request follows only a new version (#4907). An approval names the commit the pass judged (`head` of the request): the kitchen merges only a commit the pass judged, with the CI read for that same commit (the PR's `head` must be it, else it waits). A branch that moved since is judged again by the pass; the chef is asked again only if its images or its change differ (#5124). `sketchesState` reads a round of sketches: asked, chosen (with the chef's words) or others; only an answer naming the latest request's `images` counts (#4908). Both read through `standingRequest`, which the app uses too (#5129): the design request standing and its latest valid answer. A newer request to the chef of any kind (a design request, a `Parked for the chef` comment, a risk zone's merge request) replaces the older one; a refusal by the pass or an applied send-back ends a review request, not a round of sketches. For `sketchesState`, a newer request replaces a round still waiting, never a direction already chosen: the choice stands, closed to later answers, so an epic's choice ticket still needs `direction.md` and its sketches are not asked again |
 | `red-against-base.ts` | A red CI read against its base's: the tests only the ticket fails, or a wait for the base with no try counted (#4924) |
-| `worktree-sweep.ts` | Every ten minutes, removes the worktrees of closed tickets (#4658) |
+| `worktree-sweep.ts` | Every ten minutes, removes the folders of closed tickets (#4658) |
 | `lock/station-id.ts` | The station's own random ID (`stationId`), which its projects' lock will name (#5148). It lives in `<BRIGADE_STATION_DIR>/kitchen/station-id.json` (`{"format":1,"id":"<32 hex>","machine":"<64 hex>"\|null}`, mode `0600`), created once and whole, so a restart or two first starts at once keep one ID. `machine` is a SHA-256 of what identifies the computer (Linux: `/etc/machine-id`; macOS: `IOPlatformUUID`; Windows: none), never sent anywhere nor logged: a station folder copied to another computer gets a new ID, and the old file is kept as `station-id.copied-<time>.json`, with one log line. A computer that cannot be identified, on either side, keeps the ID. An unreadable or invalid file (broken JSON, an invalid ID, a link, a folder) is an error, never replaced by a new ID. The kitchen reads it when it starts: a problem is logged once, and every project is still served. `lock/` is a risk zone |
 | `lock/lock.ts` | A project's lock (#5149): `readLock` reads `refs/brigade/station` on GitHub with `git ls-remote`, `moveLock` moves it with a lease on the exact commit read, and `markOf` gives the commit that names a holder. See "One station per project" |
 | `lock/project-lock.ts` | What a station knows of one project's lock (`projectLock`): taken if it has never existed, `held`, `elsewhere`, `stopped` or `unknown`, logged when it changes (#5149) |
@@ -127,16 +127,10 @@ fetches that branch under `refs/brigade/tickets/<n>` (`ticket-fetch.ts`, its `up
 pull request, same checks. A repository git cannot read is never "nothing delivered": see below.
 
 The kitchen's git runs outside the agents' sandbox, so it follows strict rules, all in `runtime/src/worktree-git.ts` (#5078).
-In a worktree of the clone (the kitchen's own folders for epics), the clone's repository is imposed, after a check that the worktree is one of the clone's and that
-its git entry holds only plain files and folders; otherwise
-git does not run there. It never runs in a ticket's folder, which an agent writes. No hook script and no file watcher is started, and git
-never works inside a submodule: a submodule change that a cook did not commit is not committed for it, and where a submodule
-is checked out, or where the two branches have several common starting points, the kitchen does not merge; the cook does,
-in its sandbox. A stash that a merge left to be applied later is kept under `refs/brigade/autostash/`, never applied; if it
-cannot be kept, git stops there. A configuration of one worktree alone (`config.worktree`) is removed. Every `git` call of
-the kitchen goes through this file. In a worktree it runs only the commands it needs there (`WORKTREE_COMMANDS`: `status`,
-`add`, `commit`, `diff`, `merge`, `reset`, `rev-list`, `rev-parse`, `push`), each written first; any other is refused
-before git starts. The design review reads only the head the pass judged (`reviews.head`), then checks its captures and sketches
+It runs in the clone and in the kitchen's own worktrees of it (for epics and for the base before a red CI), and never in a
+ticket's folder, which an agent writes (#5222: a test follows a whole ticket cycle and checks it). No hook script and no file
+watcher is started, and git never works inside a submodule. Every `git` call of the kitchen goes through this file.
+The design review reads only the head the pass judged (`reviews.head`), then checks its captures and sketches
 in the clone, at the head fetched from the ticket's repository (#5090).
 
 **The pass's repository (`review-repo.ts`, #5219).** Each review gets a fresh repository `<worktrees>/review-<n>-github`, made with `ticket-repo.ts` at exactly the commit `origin/<branch>` names, never in the cook's folder, whatever it holds. It borrows the clone's objects. The pass runs there with `depot: "lecture"`: in the Linux enclosure (`cloison.ts`) of the clone it sees only `.git/objects`, read-only, and its repository read-only; on macOS the launch has no writable folder. The commit judged is kept in `<folder>.commit`, since the kitchen's git never runs in the folder; both go when the review ends (`reviews.close`). The kitchen's merge of the base before a red CI is read again (`prepare(..., forReview)`) runs in `<worktrees>/base-<n>-github`, a detached worktree of the clone where no agent runs.
@@ -149,12 +143,6 @@ projects go on. A command stopped this way decides nothing: no try is counted, n
 a finished agent whose outcome it stopped is read again at the next turn. A read of what the base declares
 (`.brigade/kitchen.json`, the network hosts) stopped this way fails the turn before anything is decided: the risk zones,
 the release and the hosts are never taken as absent, so no PR merges without the chef.
-
-Before any git command, in the clone or in a worktree, every entry of `.git/worktrees` is checked without opening a file.
-An entry holding anything other than plain files, folders and sockets (a link, a pipe), or that is itself a link, is removed
-without following links, even while its agent is at work.
-A socket, which git's file watcher (`core.fsmonitor`) puts there, is kept, and git runs beside it (#5111). A file or an entry that another
-git takes away while they are checked (a lock let go of, a worktree removed) is no link: nothing is removed for it. (`runtime/src/bac-a-sable/worktree-view.ts`) is read only from plain files.
 
 Work that a cook left uncommitted and that cannot be committed goes back to a cook, with a try counted; it stays in the
 worktree and is never left out of a delivery. A git error that keeps the kitchen from telling what a cook delivered

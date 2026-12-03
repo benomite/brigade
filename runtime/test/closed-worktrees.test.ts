@@ -20,7 +20,6 @@ test("worktrees/ ne garde que les worktrees des tickets ouverts (#4658)", async 
   const noms = ["1-github", "2-github", "3-github", "4-github", "gates-2-github", "review-pr-2-github", "essais"];
   for (const nom of noms) mkdirSync(join(dossier, nom, "node_modules"), { recursive: true });
   const fermes = new Set([2, 3, 4]);
-  const retires: string[] = [];
   const dits: string[] = [];
   const faits = await removeWorktreesOfClosedTickets({
     dossier,
@@ -29,22 +28,17 @@ test("worktrees/ ne garde que les worktrees des tickets ouverts (#4658)", async 
       return fermes.has(ticket);
     },
     enCuisine: (ticket) => ticket === 3,
-    retirer: (chemin) => {
-      retires.push(chemin);
-      if (chemin.endsWith("gates-2-github")) throw new Error("git ne le connaît plus");
-    },
     avertir: (m) => dits.push(m),
   });
   // 1 ouvert, 3 en cuisine, 4 illisible, une PR externe et `essais` ne sont pas à lui.
   assert.deepEqual(readdirSync(dossier).sort(), ["1-github", "3-github", "4-github", "essais", "review-pr-2-github"]);
   assert.deepEqual(faits.map((c) => c.slice(dossier.length + 1)).sort(), ["2-github", "gates-2-github"]);
-  assert.equal(retires.length, 2);
   assert.equal(dits.length, 1);
   assert.match(dits[0] ?? "", /4-github/);
 });
 
 test("un dossier de worktrees absent n'est pas une erreur (#4658)", async (t) => {
-  const faits = await removeWorktreesOfClosedTickets({ dossier: join(repertoireTemporaire(t), "absent"), ferme: async () => true, enCuisine: () => false, retirer: () => {} });
+  const faits = await removeWorktreesOfClosedTickets({ dossier: join(repertoireTemporaire(t), "absent"), ferme: async () => true, enCuisine: () => false });
   assert.deepEqual(faits, []);
   assert.ok(!existsSync(join(repertoireTemporaire(t), "absent")));
 });

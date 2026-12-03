@@ -18,9 +18,10 @@ export function worktreeSweeper({ gh, git, repo, clone, worktrees, runs, now, lo
       // A ticket in the open list is open; any other is read, and only a ticket read closed loses its worktree.
       ferme: async (ticket) => !openTickets.has(ticket) && (JSON.parse(await gh(["api", `repos/${repo}/issues/${ticket}`])) as { state?: string }).state === "closed",
       enCuisine: (ticket) => busy.has(ticket) || openTickets.has(ticket),
-      retirer: (path) => git(clone, ["worktree", "remove", "--force", path]).then(() => {}),
       avertir: log,
     });
+    // A removed folder may have been a worktree of the clone: its entry goes too.
+    if (removed.length > 0) await git(clone, ["worktree", "prune"]);
     for (const path of removed) log(`worktree ${path} removed: its ticket is closed`);
   };
 }

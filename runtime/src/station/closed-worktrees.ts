@@ -18,13 +18,11 @@ export type ClosedWorktrees = {
   // Vrai si le ticket est lu fermé ; faux ou illisible : il compte pour ouvert.
   ferme: (ticket: number) => Promise<boolean>;
   enCuisine: (ticket: number) => boolean;
-  // Retire un worktree que git connaît ; s'il ne le connaît plus, le répertoire part quand même.
-  retirer: (chemin: string) => void | Promise<void>;
   avertir?: (message: string) => void;
 };
 
 // Les worktrees retirés. Ne lève jamais : un échec est dit, le suivant est tenté.
-export async function removeWorktreesOfClosedTickets({ dossier, ferme, enCuisine, retirer, avertir = (m) => console.error(m) }: ClosedWorktrees): Promise<string[]> {
+export async function removeWorktreesOfClosedTickets({ dossier, ferme, enCuisine, avertir = (m) => console.error(m) }: ClosedWorktrees): Promise<string[]> {
   let noms: string[];
   try {
     noms = readdirSync(dossier);
@@ -38,11 +36,6 @@ export async function removeWorktreesOfClosedTickets({ dossier, ferme, enCuisine
     const chemin = join(dossier, nom);
     try {
       if (!(await ferme(ticket))) continue;
-      try {
-        await retirer(chemin);
-      } catch {
-        // git ne le connaît plus : ce qu'il en reste part quand même.
-      }
       rmSync(chemin, { recursive: true, force: true });
       retires.push(chemin);
     } catch (erreur) {
