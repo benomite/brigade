@@ -33,8 +33,8 @@ const isWorktree = (folder: string): boolean => { try { return lstatSync(join(fo
 function ownGitdir(folder: string, clone: string): void {
   const found = /^gitdir: (.+)$/m.exec(readFileSync(join(folder, ".git"), "utf8"));
   const target = found?.[1] === undefined ? "" : resolve(folder, found[1].trim());
-  const real = (() => { try { return realpathSync(target); } catch { return target; } })();
-  if (dirname(real) !== join(realpathSync(clone), ".git", "worktrees")) throw new Error(`its .git names ${target || "nothing"}, not a worktree of the clone`);
+  const real = (() => { try { return realpathSync.native(target); } catch { return target; } })();
+  if (dirname(real) !== join(realpathSync.native(clone), ".git", "worktrees")) throw new Error(`its .git names ${target || "nothing"}, not a worktree of the clone`);
 }
 
 // The tickets moved. Never throws for one ticket: it is parked and the next is tried.

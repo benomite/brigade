@@ -139,7 +139,7 @@ function fakeSeatbelt(root: string): string {
   return bin;
 }
 
-test("on macOS the clone's fetch reads a ticket repository through sandbox-exec with the read-only profile, not bwrap (#5218)", async () => {
+test("on macOS the clone's fetch reads a ticket repository through sandbox-exec with the read-only profile, not bwrap (#5218)", { skip: process.platform === "win32" && "skipped on win32: the simulated sandbox-exec is a #!/bin/sh script, which Node on Windows cannot execute" }, async () => {
   const s = station(), seatbelt = fakeSeatbelt(s.root);
   const sandbox = ticketSandbox(s.clone, { ...process.env, BRIGADE_SANDBOX_BIN: "/nonexistent/bwrap" }, "darwin", seatbelt);
   const tickets = s.cooks(sandbox);

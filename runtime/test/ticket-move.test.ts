@@ -1,7 +1,7 @@
 // Moving tickets in progress from worktrees to ticket repositories (#5221).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -65,6 +65,7 @@ test("an old worktree git cannot read parks its ticket with the reason and keeps
   const t = setup();
   const wt = join(t.worktrees, "8-github");
   sh(t.clone, "worktree", "add", "-q", "-b", "cook/8-github", wt);
+  rmSync(join(wt, ".git")); // git hides `.git` on Windows, where a hidden file is not opened for writing
   writeFileSync(join(wt, ".git"), "gitdir: /nowhere/at/all\n");
   writeFileSync(join(wt, "keep.txt"), "mine\n");
 
@@ -81,6 +82,7 @@ test("running the step twice changes nothing the second time", async () => {
   const t = setup();
   sh(t.clone, "worktree", "add", "-q", "-b", "cook/7-github", join(t.worktrees, "7-github"));
   sh(t.clone, "worktree", "add", "-q", "-b", "cook/8-github", join(t.worktrees, "8-github"));
+  rmSync(join(t.worktrees, "8-github", ".git"));
   writeFileSync(join(t.worktrees, "8-github", ".git"), "gitdir: /nowhere/at/all\n");
   await t.step();
   const state = () => [sh(t.clone, "for-each-ref"), sh(t.clone, "worktree", "list"), execFileSync("ls", ["-A", t.worktrees], { encoding: "utf8" })].join("\n");
