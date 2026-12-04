@@ -16,6 +16,7 @@ import { holdHome, type Home } from "./home.ts";
 import { dropTheVue } from "./second/vue-of-project.ts";
 import { putAside } from "./awaiting.ts";
 import { forTheBar } from "./bar.ts";
+import { lineOfTheRefusal } from "./station-refusal.ts";
 import { askAtSecond, noteOfTheQuestion } from "./discussion.ts";
 import { noteOfTheHandover, passAtSecond } from "./handover-second.ts";
 import { discussionOfGitHub } from "./card-github.ts";
@@ -352,7 +353,7 @@ function tint(): void {
 // Les projets tels que l'app les montre : ceux du fichier. Un projet qu'une station sert ailleurs est lu du tableau de sa cuisine sur
 // GitHub.
 const projects = () => tracking.configuration().projets;
-const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null), () => stationLocale?.arretee() ?? null);
+const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null), () => stationLocale?.arretee() ?? null, (name) => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheRefusal(rootOfTheStation, name) ?? null : null));
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
 const knownOne = (name: unknown) => projects().find((candidate) => candidate.nom === name);
 const declare = (name: unknown) => tracking.configuration().projets.find((candidate) => candidate.nom === name);

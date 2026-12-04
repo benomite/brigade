@@ -67,9 +67,10 @@ const PROJETS_DES_STATIONS: SeenOfProjects = { a: MAINTENANT, projets: [], recom
 // `ici` : les projets dont la cuisine tourne sur cet ordinateur (workstation/kitchen-here.ts).
 // `tourne` : la station de cet ordinateur tourne-t-elle ? Sinon, ceux de `ici` n'ont rien à lire.
 // `servi` : les projets qu'une station sert, dont le rail se lit — tous, par défaut.
-export function demarrage(projets: Configuration, ici: (nom: string) => boolean = () => false, tourne = true, servi: (projet: Project) => boolean = () => true) {
+// `refusee` : ce que la station de cet ordinateur dit d'un projet qu'elle refuse (#5267).
+export function demarrage(projets: Configuration, ici: (nom: string) => boolean = () => false, tourne = true, servi: (projet: Project) => boolean = () => true, refusee: (nom: string) => { line: string; detail: string } | null = () => null) {
   return {
-    configuration: forTheBar(projets, servi, ici, () => tourne),
+    configuration: forTheBar(projets, servi, ici, () => tourne, () => null, () => null, () => null, refusee),
     palette: PALETTE,
     exemple: EXAMPLE,
     rubriques: HEADINGS,
