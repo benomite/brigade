@@ -1,0 +1,62 @@
+// A card's size, its action, its one key fact and its place in the column (docs/app.md, #5277), from labels and durations alone.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { withDesigns, withFacts } from "../../src/board/card-facts.ts";
+import { boardOf, type BoardCard, type BoardColumn } from "../../src/board/kitchen-board.ts";
+
+const NOW = Date.parse("2026-11-26T12:00:00Z");
+const MIN = 60_000;
+const issue = (number: number, labels: string[], extra: object = {}) => ({ number, title: `T${number}`, html_url: `https://github.com/o/r/issues/${number}`, labels: labels.map((name) => ({ name })), ...extra });
+const cards = (...issues: ReturnType<typeof issue>[]) => Object.fromEntries(boardOf({ issues: issues, openPrs: [], closedPrs: [], now: NOW }).columns.flatMap((c) => c.cards.map((card) => [card.ticket, card])));
+const card = (extra: Partial<BoardCard> = {}): BoardCard => ({ ticket: 1, title: "t", url: "", tries: 0, pr: null, size: "medium", ...extra });
+const column = (key: BoardColumn["key"], ...list: BoardCard[]): BoardColumn => ({ key, title: key, cards: list });
+const served = (...ms: number[]) => column("served", ...ms.map((durationMs, i) => card({ ticket: 100 + i, size: "small", durationMs })));
+const factOf = (key: BoardColumn["key"], one: BoardCard, ...others: BoardColumn[]) => withFacts([column(key, one), ...others])[0]?.cards[0]?.fact;
+
+test("each size: large when a human must act, medium when moving or takable, small for a record", () => {
+  const by = cards(issue(1, ["parked:chef"]), issue(2, ["parked:chef", "approved"]), issue(3, ["human"]), issue(4, ["fire"]), issue(5, ["fire", "taken"]), issue(6, ["fire", "taken", "in-pass"]), issue(7, []), issue(8, ["parked"]), issue(9, ["fire"], { body: "Depends on #7" }));
+  assert.deepEqual(Object.values(by).map((one) => one.size), ["large", "large", "large", "medium", "medium", "medium", "small", "small", "small"]);
+  const done = boardOf({ issues: [], openPrs: [], closedPrs: [{ number: 5, title: "#5 — x", html_url: "https://github.com/o/r/pull/5", head: { ref: "cook/5-a" }, merged_at: "2026-11-26T11:00:00Z" }], now: NOW }).columns.find((c) => c.key === "served");
+  assert.equal(done?.cards[0]?.size, "small");
+});
+
+test("each action of a large card", () => {
+  const by = cards(issue(1, ["parked:chef"]), issue(2, ["parked:chef", "approved"]), issue(3, ["human"]), issue(4, ["fire"]));
+  assert.deepEqual([1, 2, 3, 4].map((n) => by[n]?.action), ["Answer", "Review and merge", "See what to do", undefined]);
+  const [design] = withDesigns([column("parked", card({ ticket: 1, size: "large", action: "Answer" }), card({ ticket: 2, size: "large", action: "Answer" }), card({ ticket: 3, size: "large", action: "Answer" }))], new Map([[1, "review"], [2, "sketches"]]), new Set([3]));
+  assert.deepEqual(design?.cards.map((one) => [one.size, one.action]), [["large", "Approve screens"], ["large", "Choose a direction"], ["small", undefined]]);
+});
+
+test("only the first key fact shows, in the order: human action, last try, longer than usual, urgent, second try, PR, time", () => {
+  const slow = served(10 * MIN, 10 * MIN, 10 * MIN, 10 * MIN, 10 * MIN);
+  const all = card({ action: "Answer", tries: 2, urgent: true, pr: { number: 7, url: "" }, lines: { added: 4, removed: 1 }, durationMs: 90 * MIN });
+  assert.deepEqual(factOf("cooking", all, slow), { text: "Waits for you" });
+  const { action: _a, ...noAction } = all;
+  assert.deepEqual(factOf("cooking", noAction, slow), { text: "Last try, 3 of 3", yellow: true });
+  assert.deepEqual(factOf("cooking", { ...noAction, tries: 1 }, slow), { text: "1h 30m, longer than usual", yellow: true });
+  assert.deepEqual(factOf("cooking", { ...noAction, tries: 1, durationMs: 22 * MIN }, slow), { text: "Urgent" });
+  assert.deepEqual(factOf("cooking", { ...noAction, tries: 1, durationMs: 22 * MIN, urgent: undefined }, slow), { text: "Try 2 of 3" });
+  assert.deepEqual(factOf("cooking", { ...noAction, tries: 0, durationMs: 22 * MIN, urgent: undefined }, slow), { text: "PR #7, +4 −1" });
+  assert.deepEqual(factOf("ready", card({ durationMs: 30 * MIN }), slow), { text: "30m" });
+  assert.equal(factOf("ready", card(), slow), undefined);
+  assert.deepEqual(factOf("parked", card({ action: "Review and merge", size: "large", pr: { number: 7, url: "" }, lines: { added: 4, removed: 1 } })), { text: "PR #7, +4 −1" });
+});
+
+test("longer than usual: none under 5 durations, only above both thresholds, only on Cooking and Pass", () => {
+  const long = (ms: number) => card({ durationMs: ms });
+  assert.equal(factOf("cooking", long(600 * MIN), served(10 * MIN, 10 * MIN, 10 * MIN, 10 * MIN))?.yellow, undefined, "4 durations: no alert");
+  const five = served(10 * MIN, 10 * MIN, 10 * MIN, 10 * MIN, 10 * MIN);
+  assert.equal(factOf("cooking", long(25 * MIN), five)?.yellow, undefined, "twice the median (20) passed, the median plus 15 (25) not");
+  assert.equal(factOf("cooking", long(26 * MIN), five)?.yellow, true);
+  const big = served(60 * MIN, 60 * MIN, 60 * MIN, 60 * MIN, 60 * MIN);
+  assert.equal(factOf("pass", long(119 * MIN), big)?.yellow, undefined, "the median plus 15 passed, twice the median (120) not");
+  assert.equal(factOf("pass", long(121 * MIN), big)?.text, "2h 1m, longer than usual");
+  for (const key of ["ready", "backlog", "parked", "served"] as const) assert.equal(factOf(key, long(500 * MIN), five)?.yellow, undefined, key);
+});
+
+test("inside a column: large, then medium, then small; within a size, the order stays; no card is lost", () => {
+  const by = boardOf({ issues: [issue(1, ["prio:1"]), issue(2, ["prio:2", "human"]), issue(3, ["prio:3", "human"]), issue(4, ["prio:0"])], openPrs: [], closedPrs: [], now: NOW });
+  assert.deepEqual(by.columns.find((c) => c.key === "backlog")?.cards.map((one) => one.ticket), [2, 3, 4, 1]);
+  assert.equal(by.columns.flatMap((c) => c.cards).length, 4);
+  assert.equal(cards(issue(4, ["prio:0", "fire"]))[4]?.urgent, true);
+});

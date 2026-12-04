@@ -14,6 +14,8 @@ import type { Share } from "../vue/cards-assigned/cards-assigned.ts";
 import type { CallGitHub } from "./client.ts";
 import type { IssueParkedForTheChef, ReadOfBoardOfRepository, LineOfTheFile, BoardRead } from "./read.ts";
 import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
+import { withDesigns } from "./card-facts.ts";
+import type { KitchenBoard } from "./kitchen-board.ts";
 import { blockAwaiting } from "./rail.ts";
 import { parkedChefCard, LABEL_PARKED_CHEF, askedAt, KIND_PARKED_CHEF } from "./parked-chef-github.ts";
 import { shapeOfChef, type CardOfChef } from "./todo-github.ts";
@@ -140,11 +142,14 @@ export function withTheWaitOfChef(readOne: BoardRead, { attentes: waits, illisib
     ...(chef === undefined ? {} : { chef }),
   });
   const awaiting = waits.map(said);
+  // On the board, a card the chef answers through a design view says so, and one assigned to someone else is a record (#5277).
+  const board = readOne.faits.kitchenBoard as KitchenBoard | undefined;
+  const placed = board === undefined ? undefined : { ...board, columns: withDesigns(board.columns, new Map(waits.flatMap(({ ticket, chef }) => (chef?.design === undefined ? [] : [[ticket, chef.design] as const]))), new Set(others.map(({ attente }) => attente.ticket))) };
   return {
     ...readOne,
     file: fileOfChef(waits),
     bilans: [...unreadable],
-    faits: { ...readOne.faits, attend: awaiting, ...(others.length === 0 ? {} : { attendAutres: others.map(({ attente: wait, qui: who }) => ({ ...said(wait), qui: who })) }), compteurs: { ...(object(readOne.faits.compteurs) ?? {}), attend: awaiting.length } },
+    faits: { ...readOne.faits, ...(placed === undefined ? {} : { kitchenBoard: placed }), attend: awaiting, ...(others.length === 0 ? {} : { attendAutres: others.map(({ attente: wait, qui: who }) => ({ ...said(wait), qui: who })) }), compteurs: { ...(object(readOne.faits.compteurs) ?? {}), attend: awaiting.length } },
   };
 }
 
