@@ -23,6 +23,8 @@ export const ASK_FOR_A_CHANGE = "Ask for a change";
 export const BACK_TO_THE_PROJECT = "Back to the project";
 export const ASK_FOR_OTHERS = "Ask for other sketches";
 export const CHOOSE_A_SKETCH = "Choose a sketch";
+const HOW_TO_CHOOSE = "Click a sketch to choose it.";
+const HOW_TO_CHOOSE_PHONE = "Tap the sketch to choose it.";
 const SKETCHES_ARE = "These are sketches. Nothing is coded until you choose.";
 const RECOMMENDED = "Recommended";
 const BADGES = { changed: "Changed", new: "New screen", removed: "Removed" };
@@ -151,6 +153,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   field.placeholder = sketch ? "A comment for the kitchen. Needed to ask for other sketches." : "What should change? Needed to send back.";
   const consent = el("p", "revue-accord");
   const status = el("div", "revue-etat");
+  const howTo = el("p", "revue-comment-choisir", phone ? HOW_TO_CHOOSE_PHONE : HOW_TO_CHOOSE);
   const sendBack = sketch ? key(ASK_FOR_OTHERS, () => void submit("others")) : key(SEND_BACK, () => void submit("send-back"));
   const approve = sketch ? key(CHOOSE_A_SKETCH, () => void submit("choose"), "recommande") : key(APPROVE, () => void submit("approve"), "recommande");
   const ask = key(sketch ? "Add a comment" : ASK_FOR_A_CHANGE, () => ((asking = true), draw(), field.focus()));
@@ -162,7 +165,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   asker.append(askerHead, field, askerKeys);
   const keys = el("div", "revue-gestes");
   keys.append(...(phone ? [ask, approve] : [sendBack, approve]));
-  foot.append(reasons, ...(phone ? [] : [field]), consent, status, keys);
+  foot.append(reasons, ...(phone ? [] : [field]), consent, status, howTo, keys);
 
   const result = el("section", "revue-resultat");
   result.role = "status";
@@ -219,6 +222,13 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
       img.src = picture.data;
       box.append(img);
     }
+    // A click on the image chooses its sketch, unless the press became a drag or a pinch (see `dragged`).
+    if (letter !== undefined)
+      box.addEventListener("click", () => {
+        if (dragged || one.state === "failed" || locked()) return;
+        picked = /** @type {"A" | "B" | "C"} */ (letter);
+        draw();
+      });
     pane.append(caption, box);
     panes.push(one);
     stage.append(pane);
@@ -288,6 +298,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     sendBack.disabled = locked() || noText;
     approve.disabled = locked() || !(sketch ? panes.some(({ letter, state }) => letter === picked && state === "ready") : ready());
     if (sketch) approve.textContent = picked === null ? CHOOSE_A_SKETCH : `Choose ${picked}`;
+    howTo.hidden = !sketch || picked !== null;
     ask.disabled = locked();
     asker.hidden = !asking;
     body.hidden = foot.hidden = done !== null;
@@ -391,20 +402,35 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   // Zoom: the wheel, two fingers, buttons; one pointer moves the image. A pair shares one zoom and one position.
   /** @type {Map<number, { x: number, y: number }>} */
   const pointers = new Map();
+  // The pointer is captured only once the press moves: capturing at once sends the click to the stage and a sketch's
+  // button or image never gets it. A press that moved is a drag, and its click must not choose a sketch.
+  const SLOP = 4;
+  let dragged = false;
+  /** @type {Map<number, { x: number, y: number }>} */
+  const starts = new Map();
   stage.addEventListener("pointerdown", (/** @type {any} */ event) => {
+    if (pointers.size === 0) dragged = false;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    stage.setPointerCapture?.(event.pointerId);
+    starts.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size > 1) dragged = true;
   });
   stage.addEventListener("pointermove", (/** @type {any} */ event) => {
     const was = pointers.get(event.pointerId);
     if (was === undefined) return;
     const now = { x: event.clientX, y: event.clientY };
     pointers.set(event.pointerId, now);
+    const start = starts.get(event.pointerId) ?? was;
+    if (!dragged && Math.hypot(now.x - start.x, now.y - start.y) > SLOP) dragged = true;
+    if (dragged) stage.setPointerCapture?.(event.pointerId);
     const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
     if (other !== undefined) zoomBy(Math.hypot(now.x - other.x, now.y - other.y) / (Math.hypot(was.x - other.x, was.y - other.y) || 1));
     else if (zoom.k > 1) ((zoom = { ...zoom, x: zoom.x + now.x - was.x, y: zoom.y + now.y - was.y }), draw());
   });
-  for (const end of ["pointerup", "pointercancel"]) stage.addEventListener(end, (/** @type {any} */ event) => void pointers.delete(event.pointerId));
+  for (const end of ["pointerup", "pointercancel"])
+    stage.addEventListener(end, (/** @type {any} */ event) => {
+      pointers.delete(event.pointerId);
+      starts.delete(event.pointerId);
+    });
   // The same by keyboard: + and - zoom, 0 fits, the arrows move a zoomed image (at 1 they change screen, as everywhere).
   stage.addEventListener("keydown", (/** @type {any} */ event) => {
     /** @type {Record<string, [number, number]>} */
