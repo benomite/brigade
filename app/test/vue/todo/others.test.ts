@@ -79,9 +79,9 @@ describe("« Awaiting others » sous les colonnes, hors d'elles (#2985, #3458)",
       const card = slip.dessous("section").find((c) => c.className === "carte-todo") ?? assert.fail("pas de carte de TODO sur #22");
       assert.deepEqual(card.dessous("button").filter((b) => b.className === "choix").map((b) => b.textContent), ["Yes.", "No."]);
       assert.equal(card.dessous("textarea").length, 1);
-      assert.equal(vue.element("fiche").hidden, true);
+      assert.equal(vue.element("feuille").hidden, true);
       slip.click();
-      assert.equal(vue.element("fiche").hidden, false);
+      assert.equal(vue.element("feuille").hidden, false);
     });
   }
 

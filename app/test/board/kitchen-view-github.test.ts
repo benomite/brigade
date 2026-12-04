@@ -108,7 +108,7 @@ describe("#4482 — the kanban of a project on the new kitchen reads its labels"
     // A click on a card's title opens its sheet over the rail, a large card's too.
     for (const ticket of [4, 5, 6]) {
       (card(ticket).dessous("button").find(({ className }) => className === "board-card-title") ?? assert.fail(`no title on #${ticket}`)).click();
-      assert.ok(vue.element("fiche").textContent.includes(`#${ticket}`), `the sheet of #${ticket}`);
+      assert.ok(vue.element("feuille").textContent.includes(`#${ticket}`), `the sheet of #${ticket}`);
     }
     assert.equal(facts.adresse(PROJECT, 4), issueUrl(4));
     assert.equal(facts.adresse(PROJECT, 6), issueUrl(6));

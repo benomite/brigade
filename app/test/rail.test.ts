@@ -69,7 +69,7 @@ const detailsOf = (vue: Played, number: number): Fake | undefined => {
 };
 const relayed = (slip: Fake) => slip.dessous("p").filter((p) => p.className === "").map((p) => p.textContent);
 // La fiche ouverte par-dessus le rail : ses lignes, libellé puis valeur ; ses gestes.
-const card = (vue: Played) => vue.element("fiche");
+const card = (vue: Played) => vue.element("feuille");
 const cardLines = (vue: Played) => card(vue).dessous("dl")[0]?.children.map((rank) => rank.children.map((pose) => pose.textContent)) ?? [];
 const cardValue = (vue: Played, wording: string): Fake => card(vue).dessous("div").find((rank) => rank.children[0]?.textContent === wording)?.children[1] ?? assert.fail(`pas de ligne « ${wording} » sur la fiche`);
 const requests = (vue: Played) => card(vue).dessous("button").filter((pose) => pose.className === "demander");

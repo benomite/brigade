@@ -44,7 +44,7 @@ const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
   "+": { code: "Equal", vk: 187, text: "+" }, "-": { code: "Minus", vk: 189, text: "-" }, "0": { code: "Digit0", vk: 48, text: "0" },
 };
 
-type Browser = { pilote: Pilote; run: (expression: string) => Promise<any>; press: (key: string, shift?: boolean) => Promise<void>; type: (text: string) => Promise<void> };
+type Browser = { pilote: Pilote; run: (expression: string) => Promise<any>; press: (key: string, shift?: boolean) => Promise<void>; type: (text: string) => Promise<void>; mouse: (selector: string, drag?: [number, number]) => Promise<void> };
 
 async function withBrowser(width: number, body: (b: Browser) => Promise<void>): Promise<void> {
   const pilote = lancer(navigateur(), { largeur: width, hauteur: 900 });
@@ -86,7 +86,16 @@ async function withBrowser(width: number, body: (b: Browser) => Promise<void>): 
       await say("Input.dispatchKeyEvent", { type: known.text === undefined ? "rawKeyDown" : "keyDown", ...base, ...(known.text === undefined ? {} : { text: known.text }) });
       await say("Input.dispatchKeyEvent", { type: "keyUp", ...base });
     };
-    await body({ pilote, run, press, type: async (text) => void (await say("Input.insertText", { text })) });
+    // A real mouse (`Input.dispatchMouseEvent`) on the centre of the element matching `selector`; `drag` moves it before the release.
+    const mouse = async (selector: string, drag?: [number, number]) => {
+      const at = (await run(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`)) as [number, number];
+      const [x, y] = at;
+      await say("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+      await say("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
+      if (drag !== undefined) for (const step of [0.25, 0.5, 1]) await say("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + drag[0] * step, y: y + drag[1] * step, button: "left", buttons: 1 });
+      await say("Input.dispatchMouseEvent", { type: "mouseReleased", x: x + (drag?.[0] ?? 0), y: y + (drag?.[1] ?? 0), button: "left", buttons: 0, clickCount: 1 });
+    };
+    await body({ pilote, run, press, mouse, type: async (text) => void (await say("Input.insertText", { text })) });
     assert.deepEqual(problems, [], "the page raised");
   } finally {
     await pilote.fermer();
@@ -173,6 +182,36 @@ describe("the design review, with a real browser and a real keyboard", { skip: S
       await b.press("Enter");
       const back = await at(b);
       assert.deepEqual([back.inside, back.name], [false, "Review the design"], "closing gives the keyboard back to where it was");
+    }));
+
+  test("a real mouse click on a sketch's name or image selects it; a drag of the image does not; the hint goes once one is selected", () =>
+    withBrowser(1280, async (b) => {
+      await open(b, { sketch: true });
+      const state = () =>
+        b.run(`({
+          pressed: [...document.querySelectorAll(".revue-volet figcaption button")].map((one) => one.ariaPressed),
+          main: [...document.querySelectorAll("footer button")].filter((one) => /^Choose/.test(one.textContent)).map((one) => [one.textContent, one.disabled]),
+          hint: document.querySelector(".revue-comment-choisir").hidden })`) as Promise<{ pressed: string[]; main: [string, boolean][]; hint: boolean }>;
+      const first = await state();
+      assert.deepEqual([first.pressed, first.main, first.hint], [["false", "false", "false"], [["Choose a sketch", true]], false], "nothing is selected, the hint is shown beside the disabled button");
+      assert.equal(await b.run(`document.querySelector(".revue-comment-choisir").textContent`), "Click a sketch to choose it.");
+      await b.mouse(".revue-volet:nth-of-type(2) .revue-image img", [40, 30]);
+      assert.deepEqual((await state()).pressed, ["false", "false", "false"], "dragging an image selects nothing");
+      await b.mouse(".revue-volet:nth-of-type(2) .revue-image img");
+      const second = await state();
+      assert.deepEqual([second.pressed, second.main, second.hint], [["false", "true", "false"], [["Choose B", false]], true], "a click on the image selects it");
+      await b.mouse(".revue-volet:nth-of-type(3) figcaption button");
+      assert.deepEqual([(await state()).pressed, (await state()).main], [["false", "false", "true"], [["Choose C", false]]], "a click on the name selects it");
+      await b.mouse(".revue-volet:nth-of-type(3) .revue-image img", [40, 30]);
+      assert.deepEqual((await state()).pressed, ["false", "false", "true"], "dragging does not unselect either");
+    }));
+
+  test("on a phone, a tap on the shown sketch selects it", () =>
+    withBrowser(390, async (b) => {
+      await open(b, { phone: true, sketch: true });
+      assert.equal(await b.run(`document.querySelector(".revue-comment-choisir").textContent`), "Tap the sketch to choose it.");
+      await b.mouse(".revue-volet:not([hidden]) .revue-image img");
+      assert.equal(await b.run(`[...document.querySelectorAll("footer button")].some((one) => one.textContent === "Choose A" && !one.disabled)`), true);
     }));
 
   test("approving by keyboard sends the approval", () =>

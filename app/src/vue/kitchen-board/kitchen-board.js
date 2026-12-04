@@ -23,6 +23,15 @@ const EMPTY = {
   served: "nothing served in the last 24 h",
 };
 
+/** @param {number} ms */
+export const shortDuration = (ms) => {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return "<1 min";
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h`;
+  return `${Math.floor(minutes / 1440)} d`;
+};
+
 /** @param {Fabrique} doc @param {string} balise @param {string} text */
 const block = (doc, balise, text) => {
   const made = doc.createElement(balise);
