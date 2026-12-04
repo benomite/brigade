@@ -42,6 +42,8 @@ export type BoardRead = {
   pause?: PauseOfReads;
   depot: string;
   luLe: string;
+  // Main est-il vert ? (main-green-github.ts, #5278) ; posé pour le projet ouvert seul.
+  mainVerte?: { etat: "green" | "checking" | "red" | null; luLe: string };
   // Les rubriques de `status` que GitHub dit : le rail et les cooks.
   cuisine: { rubriques: HeadingOfBoard[] };
   faits: FactsPublished;

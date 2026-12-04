@@ -171,6 +171,8 @@ name none, `Set to cook on <server>. Its state has not been read.` when the proj
 unknown (or what the server says when it is), and a plain `has not been read yet` when the stations themselves are not read.
 **When this computer's station refuses the project** (#5267; `refuses` and `causes` of its `en-service` file, read by `app/src/station-refusal.ts`), the rail starts with one folded line, the `folded` component: `This computer's kitchen does not cook this project.`, and its reason once opened. It sits above the columns, or above the sentence when no rail was read, and goes away as soon as the station serves the project.
 
+- **Open epics in three groups** (#5280; data only, `groupEpics` in `app/src/board/epic-groups.ts`, from the `epics` the board already reads; the view is another ticket). Every open epic, with its `done/total` count and what holds the rest, goes in one group, in this order: **Moving**, when one of its children is cooking, at the pass, or ready with no `waitsFor`, or when its own final PR `epic/<n>` → `main` is open and waits for no chef; it carries the number of cooks at work on it, and `humanToo` (the cream mark) when it also waits for a human. **Waiting for a human**: what to do, as `Try it on Windows with WSL · #4747` (the first child that needs a human, else `Answer the question · #N` or `Review and merge · #PR` when the epic waits for the chef); work still moving keeps it in the first group. **Parked, or held with nothing for the chef to do**: with its reason (`parked`, or what each child left waits for). An epic with no child that is not parked is no group's line: it is listed apart as `not split yet`.
+- **The state line's facts** (`stateLine`, same file): the cooks at work (cards of Cooking), the last merge (ticket and `mergedAt` of the latest Served card) and the time of the reading. A failed reading keeps the last state with its time and says `stale`; with no earlier reading it says the project could not be read (`unread`, wording of `app/src/vue/rail-read-stale.js`). `Main is green` comes from another ticket: `mainIsGreen` is left empty here, never filled.
 - **Epics** (#4827): with at least one open epic (label `epic`), one compact line per epic sits above the columns
   (`epicLines`, `app/src/vue/kitchen-board/kitchen-board.js`, read from `epics` of `app/src/board/kitchen-board.ts`). It
   gives the epic's short title, its progress `done/total`, then counters that add up with `done` to the total (backlog, ready,
@@ -234,6 +236,10 @@ unknown (or what the server says when it is), and a plain `has not been read yet
 - **A failed reading keeps the last rail**, dimmed, and says why on one line; with no network the line reads `offline since
   <time>`. GitHub's rate limit pauses the app's reads: one line says `GitHub quota: N of M left — reading resumes at <time>`
   (`app/src/budget-github.ts`, `app/src/vue/cooks/github-pause.js`).
+- **Main is green** is read, for the open project only, with the board reading: the base branch's head commit, its checks and
+  statuses, at most once a minute, by conditional reads (ETag), never during the quota pause. It is `green` (all finished and
+  good), `checking` (one not finished), `red` (one failed) or nothing (no check, or a failed reading), with the time of the
+  reading, in the read's `mainVerte` (`app/src/main-green-github.ts`). No view shows it yet.
 - **The keyboard is never taken**: while it is in a card, no reading redraws the rail under your hands.
 - The app does not park or unpark a ticket, nor change its priority: the second does (`app/src/second/parking.ts`).
 

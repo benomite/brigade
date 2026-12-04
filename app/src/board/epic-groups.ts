@@ -1,0 +1,44 @@
+// The open epics in the three groups of a project's page (#5280, spec 7.1) and the state line's facts, from the board alone.
+import type { BoardCard, BoardEpic, KitchenBoard } from "./kitchen-board.ts";
+
+export type EpicEntry = { epic: BoardEpic; cooks: number; humanToo: boolean; todo?: string; reason?: string };
+export type EpicGroups = { moving: EpicEntry[]; waiting: EpicEntry[]; parked: EpicEntry[]; notSplit: BoardEpic[] };
+
+// What the chef does for an epic: its own question or merge, else the first child that needs a human.
+const todoOf = (epic: BoardEpic, cards: readonly BoardCard[]): string | undefined => {
+  if (epic.forTheChef) return epic.pr === null ? `Answer the question · #${epic.number}` : `Review and merge · #${epic.pr.number}`;
+  const human = epic.left.find((one) => one.why === "human");
+  return human === undefined ? undefined : `${cards.find((card) => card.ticket === human.ticket)?.title ?? "Do what the ticket says"} · #${human.ticket}`;
+};
+
+const WHY = { human: "needs a human", depends: "waits for", parked: "is parked", idle: "has nothing ready" } as const;
+const reasonOf = (epic: BoardEpic): string =>
+  epic.isParked ? "parked" : epic.left.length === 0 ? "nothing left to cook" : epic.left.map((one) => `#${one.ticket} ${WHY[one.why]}${one.on === undefined ? "" : ` #${one.on}`}`).join(", ");
+
+export function groupEpics(board: KitchenBoard): EpicGroups {
+  const cards = board.columns.flatMap((column) => column.cards);
+  const free = (epic: BoardEpic) => board.columns.find((column) => column.key === "ready")?.cards.filter((card) => card.epic === epic.number && card.waitsFor === undefined).length ?? 0;
+  const groups: EpicGroups = { moving: [], waiting: [], parked: [], notSplit: [] };
+  for (const epic of board.epics ?? []) {
+    const todo = todoOf(epic, cards);
+    const entry: EpicEntry = { epic, cooks: epic.cooking, humanToo: todo !== undefined, ...(todo === undefined ? {} : { todo }) };
+    // The epic's own final PR is at the pass when it is open and waits for no chef (the chef's merge is a wait, not work).
+    const moving = epic.cooking + epic.pass + free(epic) > 0 || (epic.pr !== null && !epic.forTheChef);
+    if (moving) groups.moving.push(entry);
+    else if (todo !== undefined) groups.waiting.push(entry);
+    else if (epic.children === 0 && !epic.isParked) groups.notSplit.push(epic);
+    else groups.parked.push({ ...entry, reason: reasonOf(epic) });
+  }
+  return groups;
+}
+
+export type StateLine = { cooks: number; lastMerge: { ticket: number; at: number } | null; readAt: number | null; stale: boolean; unread: boolean; mainIsGreen?: undefined };
+
+// `mainIsGreen` is left for the ticket that reads it: it is never filled here. A failed reading keeps the last state, stale.
+export function stateLine(board: KitchenBoard | null, readAt: number | null, failed: boolean): StateLine {
+  if (board === null || readAt === null) return { cooks: 0, lastMerge: null, readAt: null, stale: false, unread: true };
+  const served = board.columns.flatMap((column) => column.cards).filter((card): card is BoardCard & { mergedAt: number } => typeof card.mergedAt === "number");
+  const last = served.reduce<(BoardCard & { mergedAt: number }) | null>((best, card) => (best === null || card.mergedAt > best.mergedAt ? card : best), null);
+  const cooks = board.columns.find((column) => column.key === "cooking")?.cards.length ?? 0;
+  return { cooks, lastMerge: last === null ? null : { ticket: last.ticket, at: last.mergedAt }, readAt, stale: failed, unread: false };
+}
