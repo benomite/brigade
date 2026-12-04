@@ -29,6 +29,16 @@ describe("main est vert (#5278)", () => {
     assert.equal((await holdTheGreenOfMain({ appeler: cut }).lire("o/r", true))?.etat, null);
   });
 
+  test("les deux chemins lus visent la branche de base du projet, HEAD sans elle", async () => {
+    const paths: string[] = [];
+    const spy: CallGitHub = async (p) => (paths.push(p), { status: 200, data: {} });
+    await holdTheGreenOfMain({ appeler: spy }).lire("o/r", true, "epic/5275");
+    assert.deepEqual(paths.sort(), ["/repos/o/r/commits/epic%2F5275/check-runs?per_page=100", "/repos/o/r/commits/epic%2F5275/status?per_page=100"]);
+    paths.length = 0;
+    await holdTheGreenOfMain({ appeler: spy }).lire("o/r", true);
+    assert.ok(paths.every((p) => p.includes("/commits/HEAD/")));
+  });
+
   test("rien pour un projet qui n'est pas ouvert", async () => {
     const paths: string[] = [];
     const green = holdTheGreenOfMain({ appeler: async (p) => (paths.push(p), { status: 200, data: {} }) });

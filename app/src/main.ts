@@ -199,7 +199,7 @@ const callUnderBudget = budgetGitHub.appeler(callGitHub);
 const quotaOfAccount = holdTheQuotaGitHub({ appeler: callGitHub });
 const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> => {
   const repository = await repositoryOfProject(project);
-  const [readOne, quota, green] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen)]);
+  const [readOne, quota, green] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base)]);
   const withQuota = withTheQuota(readOne, quota);
   return withQuota.lu && green !== undefined ? { ...withQuota, mainVerte: green } : withQuota;
 };

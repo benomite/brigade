@@ -29,14 +29,15 @@ export function holdTheGreenOfMain({ appeler: call, maintenant: now = Date.now }
   const last = new Map<string, { at: number; read: GreenOfMain }>();
   return {
     // Rien (`undefined`) pour un projet qui n'est pas ouvert, ou si la pause retient la lecture sans résultat gardé.
-    async lire(repository: string, open: boolean): Promise<GreenOfMain | undefined> {
+    async lire(repository: string, open: boolean, base?: string): Promise<GreenOfMain | undefined> {
       if (!open) return undefined;
       const kept = last.get(repository);
       if (kept !== undefined && now() - kept.at < FRESHNESS_MS) return kept.read;
       const at = now();
+      const ref = encodeURIComponent(base ?? "HEAD");
       let etat: GreenOfMain["etat"] = null;
       try {
-        const [runs, statuses] = await Promise.all([call(`/repos/${repository}/commits/HEAD/check-runs?per_page=100`), call(`/repos/${repository}/commits/HEAD/status?per_page=100`)]);
+        const [runs, statuses] = await Promise.all([call(`/repos/${repository}/commits/${ref}/check-runs?per_page=100`), call(`/repos/${repository}/commits/${ref}/status?per_page=100`)]);
         const seen = runs.status === 200 && statuses.status === 200 ? seenOf(runs.data, statuses.data) : null;
         const one = seen === null ? null : worst(seen);
         etat = one === "failed" ? "red" : one === "pending" ? "checking" : one === "good" ? "green" : null;
