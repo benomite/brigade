@@ -1,0 +1,71 @@
+{
+ "source": "f8355fb7bc59bfa80ef8efe44dd5c83ec0d3d654",
+ "screens": [
+  {
+   "name": "Board, main green",
+   "note": "Six columns, cards of the three sizes: large cream for a human (Answer, Choose a direction, Review and merge), medium with one key fact (Urgent, Last try, longer than usual, PR lines), small records. State line, outlined question and the three epic groups on top. Project color orange.",
+   "before": null,
+   "after": "tableau.png"
+  },
+  {
+   "name": "Project color peach",
+   "note": "The same board in peach.",
+   "before": null,
+   "after": "couleur-peach.png"
+  },
+  {
+   "name": "Project color mint",
+   "note": "The same board in mint.",
+   "before": null,
+   "after": "couleur-mint.png"
+  },
+  {
+   "name": "Project color cobalt",
+   "note": "The same board in cobalt.",
+   "before": null,
+   "after": "couleur-cobalt.png"
+  },
+  {
+   "name": "Project color raspberry",
+   "note": "The same board in raspberry.",
+   "before": null,
+   "after": "couleur-raspberry.png"
+  },
+  {
+   "name": "Project color olive",
+   "note": "The same board in olive.",
+   "before": null,
+   "after": "couleur-olive.png"
+  },
+  {
+   "name": "Top of the project, main being checked",
+   "note": "State line: Main is being checked.",
+   "before": null,
+   "after": "main-en-cours.png"
+  },
+  {
+   "name": "Top of the project, main red",
+   "note": "State line: Main is red.",
+   "before": null,
+   "after": "main-rouge.png"
+  },
+  {
+   "name": "Top of the project, failed reading",
+   "note": "The last reading failed: the state line is dimmed and tells the time of the last good reading.",
+   "before": null,
+   "after": "lecture-ratee.png"
+  },
+  {
+   "name": "Ticket sheet with its history",
+   "note": "The 480px sheet of #12 over the second panel, with its history.",
+   "before": null,
+   "after": "feuille.png"
+  },
+  {
+   "name": "Ticket sheet, details unreadable",
+   "note": "The sheet keeps what the board knows, says the rest could not be read, and offers Try again.",
+   "before": null,
+   "after": "feuille-illisible.png"
+  }
+ ]
+}

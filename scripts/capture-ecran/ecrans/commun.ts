@@ -85,9 +85,9 @@ export function demarrage(projets: Configuration, ici: (nom: string) => boolean 
 export type Rendu = { facts: Facts; status: string; station: string };
 
 // Les envois d'une cuisine figée, dans l'ordre où main.ts les fait : la barre posée, `facts` de
-// chaque projet ; « Tous les projets », `status` et `station` de
+// chaque projet (`main` : ce que la lecture de la tête de main dit, #5278) ; « Tous les projets », `status` et `station` de
 // chacun ; un espace ouvert, le `status` de son projet. Chaque lecture passe par les modules de l'app, comme dans main.ts.
-export function cuisine(rendus: Record<string, Rendu>): Required<Pick<Donnees["envois"], "faits" | "tous" | "regarder">> {
+export function cuisine(rendus: Record<string, Rendu>, main?: "green" | "checking" | "red"): Required<Pick<Donnees["envois"], "faits" | "tous" | "regarder">> {
   const faits = holdFacts();
   const lecture = (projet: string, sorties: Record<string, string>): Reading => ({ projet, demande: 0, a: MAINTENANT, sorties: Object.entries(sorties).map(([commande, texte]) => ({ commande, texte })) });
   const projets = Object.keys(rendus);
@@ -101,7 +101,7 @@ export function cuisine(rendus: Record<string, Rendu>): Required<Pick<Donnees["e
   const envoisDesFaits: Envoi[] = [
     ...projets.flatMap((projet) => {
       const lue = lecture(projet, { facts: JSON.stringify(rendus[projet]?.facts) });
-      return [dessine(faits.recevoir(lue))];
+      return [dessine(faits.recevoir(main === undefined ? lue : { ...lue, mainVerte: { etat: main, luLe: MAINTENANT } }))];
     }),
   ];
   const tous = projets.flatMap((projet) => statusLu(projet, { status: rendus[projet]?.status ?? "", station: rendus[projet]?.station ?? "" }));
