@@ -77,7 +77,7 @@ test("a project: one issue in each of the six columns, from its labels alone", a
   assert.deepEqual(cardOf(board, 3), { ticket: 3, title: "Ticket 3", url: `https://github.com/${REPOSITORY}/issues/3`, tries: 1, pr: null, durationMs: 4 * HOUR });
   assert.deepEqual(cardOf(board, 4), { ticket: 4, title: "Ticket 4", url: `https://github.com/${REPOSITORY}/issues/4`, tries: 2, pr: { number: 40, url: `https://github.com/${REPOSITORY}/pull/40` }, durationMs: 2 * HOUR, lines: { added: 12, removed: 3 } });
   assert.deepEqual(cardOf(board, 5), { ticket: 5, title: "Ticket 5", url: `https://github.com/${REPOSITORY}/issues/5`, tries: 3, pr: null, forTheChef: true, durationMs: 26 * HOUR });
-  assert.deepEqual(cardOf(board, 6), { ticket: 6, title: "Ticket 6", url: `https://github.com/${REPOSITORY}/issues/6`, tries: 0, pr: { number: 38, url: `https://github.com/${REPOSITORY}/pull/38` }, durationMs: 4 * HOUR, lines: { added: 12, removed: 3 } });
+  assert.deepEqual(cardOf(board, 6), { ticket: 6, title: "Ticket 6", url: `https://github.com/${REPOSITORY}/issues/6`, tries: 0, pr: { number: 38, url: `https://github.com/${REPOSITORY}/pull/38` }, mergedAt: Date.parse(at(2)), durationMs: 4 * HOUR, lines: { added: 12, removed: 3 } });
   // The old rail stays empty, and its line says the board.
   assert.deepEqual(readOne.faits.rail, []);
   assert.deepEqual(readOne.faits.compteurs, { rail: 1, auTravail: 1, aLaPass: 1, attend: 0, livres24h: 1 });
