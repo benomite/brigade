@@ -14,9 +14,9 @@ const numbers = (list: { epic: BoardEpic }[]) => list.map((one) => one.epic.numb
 test("moving: cooking, at the pass, ready and free, or its own final PR open; with its cooks", () => {
   const g = groupEpics(board([epic(1, { cooking: 2 }), epic(2, { pass: 1 }), epic(3, { ready: 1 }), epic(4, { pr: { number: 40, url: "" } })], { ready: [card(30, { epic: 3 })] }));
   assert.deepEqual(numbers(g.moving), [1, 2, 3, 4]);
-  assert.equal(g.moving[0].cooks, 2);
-  assert.equal(g.moving[0].epic.done, 1);
-  assert.equal(g.moving[0].epic.children, 4);
+  assert.equal(g.moving[0]!.cooks, 2);
+  assert.equal(g.moving[0]!.epic.done, 1);
+  assert.equal(g.moving[0]!.epic.children, 4);
 });
 
 test("a ready child that a ticket holds is not moving", () => {
@@ -28,8 +28,8 @@ test("a ready child that a ticket holds is not moving", () => {
 test("moving and waiting at once stays moving, with the mark and what to do", () => {
   const g = groupEpics(board([epic(1, { cooking: 1, left: [{ ticket: 7, why: "human" }] })], { backlog: [card(7, { title: "Try it on Windows with WSL", epic: 1 })] }));
   assert.deepEqual(numbers(g.moving), [1]);
-  assert.equal(g.moving[0].humanToo, true);
-  assert.equal(g.moving[0].todo, "Try it on Windows with WSL · #7");
+  assert.equal(g.moving[0]!.humanToo, true);
+  assert.equal(g.moving[0]!.todo, "Try it on Windows with WSL · #7");
   assert.deepEqual(g.waiting, []);
 });
 
