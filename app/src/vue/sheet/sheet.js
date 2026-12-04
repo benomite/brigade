@@ -3,6 +3,8 @@
 // (details-github.ts). GitHub's text goes in with `textContent`: never HTML, never an image. This module does not touch
 // `document`: it receives what creates an element (a fake in the tests). Skin: `sheet.css`.
 
+import { RETRY } from "../lexicon.js";
+
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../details-github.ts").Details | undefined} Details */
 /** @typedef {{ projet: string, ticket: number, colonne?: string, titre?: string, fait?: string, lignes: [string, string][], details: Details, bouton: (text: string, gesture: () => void) => any, fermer: any, relire: () => void, pied: any[] }} Model */
@@ -46,7 +48,7 @@ export function renderSheet(doc, m) {
   else if ("sans" in d) {
     const lost = doc.createElement("p");
     lost.className = "sans";
-    lost.append(block(doc, "span", `The rest could not be read: ${d.sans.replace(/^not read: /, "")}`), m.bouton("Try again", m.relire));
+    lost.append(block(doc, "span", `The rest could not be read: ${d.sans.replace(/^not read: /, "")}`), m.bouton(RETRY, m.relire));
     out.push(lost);
   } else {
     if (d.refusal !== undefined) out.push(section(doc, "Latest refusal", [block(doc, "p", d.refusal, "texte")]));
