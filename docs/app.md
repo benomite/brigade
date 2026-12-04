@@ -251,14 +251,16 @@ One line at the top says who cooks the project and whether it works (`Cooked by 
 `<station> is offline`, `Set to cook on <server>. Its state has not been read.`, `No station cooks this project`), then one card per station that serves it with its state, its
 engine, and what it holds (`app/src/vue/stations-tab/`). Gestures: `Cook it on this computer`, `Choose who cooks it`, `Add
 a station`, `Stop cooking here` (this computer's list, `app/src/serve-here.ts`), and `Details` (the clone and worktrees
-folders, the Claude connection). `Move to another station` is offered but refused: the runtime no longer carries a move
-(#4712). A gauge shows the account's GitHub quota (`app/src/quota-github.ts`). Stations are read from their gists under your
+folders, the Claude connection). `Move to another station` is offered but refused: the runtime no longer carries a move (#4712).
+A gauge shows the account's GitHub quota (`app/src/quota-github.ts`). Stations are read from their gists under your
 GitHub account every 30 seconds (`app/src/stations/`). What this computer cooks comes **only** from
 `<station dir>/kitchen/projects` (`app/src/workstation/kitchen-here.ts`, also read by the menu bar): no module of `app/src` reads
 the old `<station dir>/projets` file, which the app neither changes nor deletes (`app/test/kitchen-here.test.ts`). `this computer`
 is never the recommended choice for a project set to cook on a server; choosing it anyway first says that the server may still
 cook the project and that it must be removed there before, then asks for a confirmation. Home, the rail, Stations, the menu bar
 and the phone say the same thing (`app/test/station-truth.test.ts`).
+
+A ticket's sheet details (`app/src/details-github.ts`, handler `lireDetailsDeFiche`) are read when the sheet opens: the issue, its comments, its timeline and its PR (history with dates, what it asks, what was done, the latest refusal while it applies, what it waits for, the epic), as plain text with no HTML or remote image. They are kept until the board's key for the ticket changes, never polled, not started during a quota pause, and a failed reading says `not read: …` so the sheet can offer a retry that reads again.
 
 ### Agents
 
