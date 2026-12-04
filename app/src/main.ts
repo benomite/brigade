@@ -34,6 +34,7 @@ import { tokenOfGh } from "./board/token-gh.ts";
 import { keptReadsInFile } from "./board/kept-reads.ts";
 import { readingUnderBudget, holdTheBudgetGitHub } from "./budget-github.ts";
 import { holdTheQuotaGitHub, withTheQuota } from "./quota-github.ts";
+import { holdTheDetailsGitHub, type CardKey } from "./details-github.ts";
 import { holdTheGreenOfMain } from "./main-green-github.ts";
 import { RELEASES_URL } from "./update/android.ts";
 import { FRESHNESS_MAX_OF_A_READ_MS } from "./vue/served/freshness.ts";
@@ -197,6 +198,13 @@ const callUnderBudget = budgetGitHub.appeler(callGitHub);
 // Le quota du compte, pour la jauge de l'onglet Stations (#4645) : lu par `/rate_limit`, hors du budget — GitHub ne le compte
 // pas, et la pause ne le retient pas.
 const quotaOfAccount = holdTheQuotaGitHub({ appeler: callGitHub });
+// What a ticket's sheet reads when it opens (details-github.ts): kept until the board's key for the ticket changes, nothing during a pause.
+const detailsOfSheet = holdTheDetailsGitHub({ appeler: callUnderBudget, enPause: () => (budgetGitHub.enPauseJusqua() === null ? null : budgetGitHub.raison()) });
+ipcMain.handle("lireDetailsDeFiche", async (_, name: unknown, ticket: unknown, pr: unknown, card: unknown) => {
+  const aims = knownOne(name);
+  const key = typeof card === "object" && card !== null && typeof (card as { key?: unknown }).key === "string" ? (card as CardKey) : { key: "" };
+  return aims === undefined || typeof ticket !== "number" ? { sans: "not read: the sheet names no ticket of an open project" } : detailsOfSheet.lire(await repositoryOfProject(aims), ticket, typeof pr === "number" ? pr : null, key);
+});
 const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> => {
   const repository = await repositoryOfProject(project);
   const [readOne, quota, green] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base)]);

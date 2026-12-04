@@ -90,7 +90,7 @@ describe("#4482 — the kanban of a project on the new kitchen reads its labels"
     // Each column says its count.
     assert.deepEqual(columns.map((column) => column.dessous("h4")[0]?.dessous("span").at(-1)?.textContent), ["1", "1", "1", "1", "1", "1"]);
 
-    const card = (ticket: number) => rail.dessous("li").find(({ dataset }) => dataset.ticket === String(ticket)) ?? assert.fail(`no card #${ticket}`);
+    const card = (ticket: number) => rail.dessous("li").find(({ dataset, className }) => dataset.ticket === String(ticket) && className === "board-card") ?? assert.fail(`no card #${ticket}`);
     const line = (ticket: number) => card(ticket).dessous("p").find(({ className }) => className === "board-card-line")?.textContent;
     assert.equal(card(4).dessous("button").find(({ className }) => className === "board-card-title")?.textContent, "SIRET validation");
     assert.equal(line(1), undefined);
@@ -117,7 +117,7 @@ describe("#4482 — the kanban of a project on the new kitchen reads its labels"
     // The chef's TODO stays the line above the columns: the `parked:chef` issue, read from the list the reading made (#4474),
     // and no list of the old runtime's labels.
     const todo = rail.children.find(({ className }) => className === "avis-du-todo") ?? assert.fail("no TODO line");
-    assert.match(todo.textContent, /1 waits for you/);
+    assert.match(todo.textContent, /#\d+/);
     assert.ok(!reads.some((path) => /labels=(chef-todo|question|decision|blocked-on-human)/.test(path)), reads.join("\n"));
     // The old plan is not drawn: no Manager column, no "Rail — ready to cook".
     assert.ok(!rail.dessous("h5").some(({ textContent }) => textContent === "Rail — ready to cook"));

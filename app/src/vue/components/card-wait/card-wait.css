@@ -180,8 +180,6 @@
   color: var(--texte-doux);
 }
 .bon[data-carte="attente"] p,
-.bon[data-carte="attente"] > .prio,
-.bon[data-carte="attente"] .etiquette,
 .bon[data-carte="attente"] small {
   color: var(--texte-doux);
   border-color: var(--attend-trait);

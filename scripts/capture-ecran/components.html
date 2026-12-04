@@ -78,7 +78,6 @@
 
       show("card-wait", "waiting", list(cardWait(document, { numero: "#41", mot: "waiting", etat: "waiting" })));
       show("card-wait", "expected", list(cardWait(document, { numero: "#42", mot: "queued", etat: "queued", attendu: true })));
-      show("card-wait", "outside", list(cardWait(document, { numero: "#43", mot: "served", etat: "served", hors: true })));
       const answer = cardOfAnswer(document, { sorte: "question" });
       answer.textContent = "A question for the chef";
       const resolved = cardOfAnswer(document, { sorte: "question", resolue: true });
@@ -124,7 +123,6 @@
       for (const [label, slipped] of [
         ["number only", { numero: "#51" }],
         ["with a state", { numero: "#52", mot: "in pass", etat: "pass" }],
-        ["outside", { numero: "#53", mot: "queued", etat: "queued", hors: true }],
       ]) show("slip", label, list(slip(document, slipped)));
 
       const gestures = { openCard: none, openIssue: none, showCard: none };

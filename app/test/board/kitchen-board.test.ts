@@ -239,14 +239,11 @@ test("an epic parked for the chef stays a card, and is an entry too", () => {
   assert.equal(board.epics?.[0]?.forTheChef, true);
 });
 
-test("an epic without child parked by the `parked` label alone is parked, not chef's, and reads `parked`", async () => {
-  const { epicCounts } = await import("../../src/vue/kitchen-board/kitchen-board.js");
+test("an epic without child parked by the `parked` label alone is parked, not chef's", () => {
   const board = boardOf({ issues: [epicIssue(10, ["parked"]), epicIssue(11, [])], openPrs: [], closedPrs: [], now: NOW.getTime() });
   assert.equal(board.epics?.[0]?.isParked, true);
   assert.equal(board.epics?.[0]?.forTheChef, false);
   assert.equal(board.epics?.[1]?.isParked, false);
-  assert.equal(epicCounts(board.epics?.[0]), "parked");
-  assert.equal(epicCounts(board.epics?.[1]), "not split yet");
 });
 
 test("an epic with 6 children, 4 of them closed, says 4 done out of 6; its open PR is on it", () => {

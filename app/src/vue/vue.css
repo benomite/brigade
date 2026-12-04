@@ -1086,55 +1086,6 @@ main > header,
 #rail .alerte-de-cuisine > .lien {
   flex: none;
 }
-/* One line per open epic above the columns (ticket 4827): it wraps on the phone, so the same information shows there. */
-#rail .epopees-du-kanban {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-1);
-  margin: var(--pas-2) var(--pas-4) 0;
-  padding: 0;
-  list-style: none;
-}
-#rail .epopee {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--pas-1) var(--pas-3);
-  padding: var(--pas-1) var(--pas-3);
-  background: var(--bandeau);
-  border: 1px solid var(--trait-doux);
-  border-radius: var(--rayon-bouton);
-  font-size: var(--taille-meta);
-  color: var(--texte-doux);
-}
-#rail .epopee[data-surligne] {
-  border-color: var(--accent);
-}
-#rail .epopee-titre,
-#rail .epopee-lien {
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-}
-#rail .epopee-titre {
-  font-size: var(--taille-corps);
-  font-weight: 700;
-}
-#rail .epopee-lien {
-  text-decoration: underline;
-}
-#rail .epopee-comptes,
-#rail .epopee-avance,
-#rail .epopee-pr {
-  color: var(--texte-doux);
-}
-#rail .colonne li[data-surligne] {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
 #rail .colonne {
   min-width: 0;
   padding: var(--pas-2);

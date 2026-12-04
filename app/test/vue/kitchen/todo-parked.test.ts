@@ -11,7 +11,7 @@ import { PALETTE } from "../../../src/colors.ts";
 import { holdFacts, type Card, type Facts } from "../../../src/facts.ts";
 import { HEADINGS } from "../../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
-import { actionsOfTodo, setTheTodo, showTheEntry } from "../../../src/vue/kitchen/kitchen.js";
+import { actionsOfTodo, setTheTodo } from "../../../src/vue/kitchen/kitchen.js";
 import { Fake, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";
 
 const PARADE = "parade";
@@ -112,25 +112,4 @@ const slip = (vue: Played, ticket: number): Fake => vue.element("rail").dessous(
 describe("la vue : le TODO, ses questions et ses boutons", () => {
 
 
-});
-
-describe("an epic's line leads to its entry in the TODO (#4827)", () => {
-  const epic = () => card(10, { titre: "Epic: Pay by card", todo: todo(), parque: { ...PARKED, quoi: "Ship it?" } });
-  test("the folded TODO is opened, and the entry takes the screen and the keyboard", () => {
-    const { gestes } = actions();
-    const folded = { ouvert: false };
-    const opinion = setTheTodo(doc, { deplie: folded, cartes: [epic(), card(11, { todo: todo(), parque: PARKED })], ouvrir: () => {}, gestes: gestes as never }) as unknown as Fake;
-    assert.equal(opinion.dessous("li").length, 0);
-    const entry = showTheEntry(opinion, 10) as Fake;
-    assert.equal(folded.ouvert, true);
-    assert.equal(entry.dataset.ticket, "10");
-    assert.equal(entry.focalise, 1);
-    assert.equal(opinion.dessous("li").length, 2);
-  });
-  test("an open TODO stays open; a ticket the TODO does not hold finds nothing", () => {
-    const opinion = setTheTodo(doc, { deplie: { ouvert: true }, cartes: [epic()], ouvrir: () => {}, gestes: actions().gestes as never }) as unknown as Fake;
-    assert.equal((showTheEntry(opinion, 10) as Fake).dataset.ticket, "10");
-    assert.equal(opinion.dessous("li").length, 1);
-    assert.equal(showTheEntry(opinion, 99), undefined);
-  });
 });

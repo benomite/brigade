@@ -11,9 +11,9 @@ import { pill } from "../pill/pill.js";
 
 // La carte d'attente : un bon (`bon`) marqué `data-carte="attente"`, dont la peau est celle de ce qui attend le chef.
 // `attendu` : le ticket attend le chef, la pastille « awaiting you » le dit en mots à côté de celle de son état.
-/** @param {Fabrique} doc @param {{ numero: any, mot?: string, etat?: State, hors?: boolean, attendu?: boolean }} options @returns {HTMLLIElement} */
-export function cardWait(doc, { numero: number, mot: word, etat: state, hors: outside = false, attendu: expected = false }) {
-  const created = slip(doc, { numero: number, hors: outside, ...(word === undefined ? {} : { mot: word }), ...(state === undefined ? {} : { etat: state }) });
+/** @param {Fabrique} doc @param {{ numero: any, mot?: string, etat?: State, attendu?: boolean }} options @returns {HTMLLIElement} */
+export function cardWait(doc, { numero: number, mot: word, etat: state, attendu: expected = false }) {
+  const created = slip(doc, { numero: number, ...(word === undefined ? {} : { mot: word }), ...(state === undefined ? {} : { etat: state }) });
   created.dataset.carte = "attente";
   if (expected) created.children[0]?.append(pill(doc, "awaiting", "awaiting you"));
   return created;
