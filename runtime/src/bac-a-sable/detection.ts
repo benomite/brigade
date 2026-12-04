@@ -15,7 +15,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFileSync } from "../sans-invite.ts";
 import type { ConfigDeBacASable } from "./configuration.ts";
-import { sonderLEchappement, type Echappement } from "./echappement.ts";
+import { probeEscape, type Echappement } from "./echappement.ts";
 
 export type Detection = { disponible: true; version: string } | { disponible: false; raison: string };
 
@@ -74,7 +74,7 @@ export function sondesDeLaMachine(bin: string): Sondes {
     // Une seule fois par station : la sonde fait tourner un `claude`.
     echappement: (() => {
       let constat: Echappement | undefined;
-      return (fabriquer) => (constat ??= sonderLEchappement(fabriquer, (args, entree, cwd) => {
+      return (fabriquer) => (constat ??= probeEscape(fabriquer, (args, entree, cwd) => {
         try {
           execFileSync(bin, args, { input: entree, cwd, timeout: 180_000, stdio: ["pipe", "ignore", "ignore"] });
         } catch { /* ce que la commande a laissé se lit dans le worktree d'essai */ }

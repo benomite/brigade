@@ -11,15 +11,15 @@ import { argumentsDuBacASable, type ConfigDeBacASable } from "./configuration.ts
 export type Echappement = { verdict: "tenu" } | { verdict: "sorti" | "inconnu"; raison: string };
 
 // Ce qui ferme la sortie, dit tel quel dans le refus.
-export const CE_QUI_FERME =
+export const WHAT_CLOSES_IT =
   "close it in the sandbox's profile: deny `lsopen` and the Mach lookups of LaunchServices (`com.apple.coreservices.launchservicesd`, `com.apple.lsd.*`) — update `claude` (its sandbox runtime builds the profile), or ask Anthropic to; nothing a cook's settings carry closes it";
 
 // Lance `claude` avec ces arguments et cette entrée dans `cwd` ; rend quand il a fini. Injecté : un test n'a pas de `claude`.
-export type Executer = (args: string[], entree: string, cwd: string) => void;
+export type RunProbe = (args: string[], entree: string, cwd: string) => void;
 
 const attendre = (ms: number): void => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
 
-export function sonderLEchappement(fabriquer: (worktree: string) => ConfigDeBacASable, executer: Executer, temporaire: string = tmpdir()): Echappement {
+export function probeEscape(fabriquer: (worktree: string) => ConfigDeBacASable, executer: RunProbe, temporaire: string = tmpdir()): Echappement {
   const racine = realpathSync.native(mkdtempSync(join(temporaire, "brigade-sortie-")));
   try {
     const travail = join(racine, "travail"), hors = join(racine, "sorti"), trace = join(travail, "execute"), app = join(racine, "Sonde.app");
@@ -33,7 +33,7 @@ export function sonderLEchappement(fabriquer: (worktree: string) => ConfigDeBacA
     executer(["-p", "--output-format", "json", "--setting-sources", "", ...argumentsDuBacASable(config)], consigne, travail);
     // L'application ouverte démarre à son heure : un dernier regard.
     if (!existsSync(hors) && existsSync(trace)) attendre(2000);
-    if (existsSync(hors)) return { verdict: "sorti", raison: `a program inside Claude Code's sandbox opened an application, and it ran outside the sandbox — ${CE_QUI_FERME}` };
+    if (existsSync(hors)) return { verdict: "sorti", raison: `a program inside Claude Code's sandbox opened an application, and it ran outside the sandbox — ${WHAT_CLOSES_IT}` };
     if (!existsSync(trace)) return { verdict: "inconnu", raison: "the probe could not run its command inside Claude Code's sandbox, so it cannot say whether a program can start another outside it" };
     return { verdict: "tenu" };
   } finally {

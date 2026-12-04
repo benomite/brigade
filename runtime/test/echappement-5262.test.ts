@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CE_QUI_FERME, sonderLEchappement } from "../src/bac-a-sable/echappement.ts";
+import { WHAT_CLOSES_IT, probeEscape } from "../src/bac-a-sable/echappement.ts";
 import { configurer } from "../src/bac-a-sable/configuration.ts";
 import { verifier, type Lieux } from "../src/bac-a-sable/local.ts";
 import type { Sondes } from "../src/bac-a-sable/detection.ts";
@@ -20,19 +20,19 @@ const jouer = (trace: boolean, sortie: boolean) => (_args: string[], entree: str
 };
 
 test("the probe says a program that opens an application outside the sandbox is out", () => {
-  const verdict = sonderLEchappement(fabriquer, jouer(true, true));
+  const verdict = probeEscape(fabriquer, jouer(true, true));
   assert.equal(verdict.verdict, "sorti");
-  assert.ok("raison" in verdict && verdict.raison.includes(CE_QUI_FERME));
+  assert.ok("raison" in verdict && verdict.raison.includes(WHAT_CLOSES_IT));
 });
 
 test("the probe holds when the application never starts, and knows nothing when the command did not run", () => {
-  assert.deepEqual(sonderLEchappement(fabriquer, jouer(true, false)), { verdict: "tenu" });
-  assert.equal(sonderLEchappement(fabriquer, jouer(false, false)).verdict, "inconnu");
+  assert.deepEqual(probeEscape(fabriquer, jouer(true, false)), { verdict: "tenu" });
+  assert.equal(probeEscape(fabriquer, jouer(false, false)).verdict, "inconnu");
 });
 
 test("the probe writes its application and trace outside what the sandbox lets the cook write", () => {
   let travail = "";
-  sonderLEchappement((worktree) => (travail = worktree, fabriquer(worktree)), (_a, entree) => { assert.ok(entree.includes(travail)); assert.ok(!entree.includes(`${travail}/Sonde`)); });
+  probeEscape((worktree) => (travail = worktree, fabriquer(worktree)), (_a, entree) => { assert.ok(entree.includes(travail)); assert.ok(!entree.includes(`${travail}/Sonde`)); });
   assert.ok(!existsSync(travail), "the probe leaves nothing behind");
 });
 
@@ -40,7 +40,7 @@ const lieux: Lieux = { home: "/Users/chef", worktrees: "/Users/chef/wt", caches:
 const sondes = (echappement: Sondes["echappement"]): Sondes => ({ plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => tmpdir(), echappement });
 
 test("a Mac whose sandbox lets a program out launches no cook, and says what closes it", () => {
-  const sorti = verifier(sondes(() => ({ verdict: "sorti", raison: `out — ${CE_QUI_FERME}` })), lieux);
+  const sorti = verifier(sondes(() => ({ verdict: "sorti", raison: `out — ${WHAT_CLOSES_IT}` })), lieux);
   assert.ok(!sorti.ok && sorti.raison.includes("lsopen"));
   assert.ok(!verifier(sondes(() => ({ verdict: "inconnu", raison: "no idea" })), lieux).ok);
   assert.ok(verifier(sondes(() => ({ verdict: "tenu" })), lieux).ok);

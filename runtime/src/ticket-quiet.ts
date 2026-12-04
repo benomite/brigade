@@ -21,14 +21,16 @@ export type Probes = {
 
 const FAILED = "\0failed";
 const run = (file: string, args: string[]): Promise<string> =>
-  new Promise((done) => execFile(file, args, { encoding: "utf8", timeout: 60_000, maxBuffer: 16 << 20 }, (error, out) => done(error === null || (error as NodeJS.ErrnoException).code === 1 ? String(out) : FAILED)));
+  new Promise((done) => execFile(file, args, { encoding: "utf8", timeout: 60_000, maxBuffer: 16 << 20 }, (error, out) => done(error === null || (error as { code?: unknown }).code === 1 ? String(out) : FAILED)));
 
 export const pidsOf = (text: string): number[] => [...new Set(text.split("\n").map((line) => /^\s*(\d+)\b/.exec(line)?.[1]).filter((pid): pid is string => pid !== undefined).map(Number))];
 
 // `lsof +D` lists the open files and working directories under the folder (it exits 1 when there is none); `ps` the processes
 // whose command line names it.
 export async function macHolders(folder: string, self = process.pid): Promise<number[]> {
-  const [open, named] = await Promise.all([run("/usr/sbin/lsof", ["-t", "+D", folder]), run("/bin/ps", ["-axo", "pid=,command="])]);
+  // One after the other: `lsof` itself names the folder on its command line, and `ps` must not see it.
+  const named = await run("/bin/ps", ["-axo", "pid=,command="]);
+  const open = await run("/usr/sbin/lsof", ["-t", "+D", folder]);
   if (open === FAILED || named === FAILED) throw new Error(`the processes under ${folder} cannot be listed`);
   return [...new Set([...pidsOf(open), ...named.split("\n").filter((line) => line.includes(folder)).flatMap((line) => pidsOf(line))])].filter((pid) => pid !== self && pid !== process.ppid);
 }
