@@ -7,6 +7,7 @@
 // launches no agent, and the reason says why.
 import { configCloison, envelopper } from "../cloison.ts";
 import { DECLARATION_RESEAU, lireDeclaration, reglesDuProjet, REGLES_DE_BASE, type Regle } from "../reseau.ts";
+import type { RefusalCode } from "../projets/refusal-codes.ts";
 import type { Sondes } from "./detection.ts";
 import { timedOut } from "../worktree-git.ts";
 import { dansLeBacASableLocal, lireCaches, verifier, PLATEFORME_LOCALE, type BacASableLocal } from "./local.ts";
@@ -35,14 +36,14 @@ export type EnclosurePlace = {
 
 export type Wrap = (claude: string, args: string[], cwd: string, write: boolean) => { commande: string; args: string[] };
 
-export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refused: string } {
+export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refused: string; cause?: RefusalCode } {
   const { env } = place;
   const cloison = configCloison(env, { repertoireEtat: place.state, clone: place.clone });
   let sandbox: BacASableLocal | null = null;
   if (place.probes.plateforme === PLATEFORME_LOCALE) {
     const lieux = { home: env.HOME, worktrees: place.worktrees, caches: lireCaches(env) };
     const verification = verifier(place.probes, lieux);
-    if (!verification.ok) return { refused: `no agent launched: on macOS every agent runs inside Claude Code's sandbox, and it is not usable — ${verification.raison}` };
+    if (!verification.ok) return { refused: `no agent launched: on macOS every agent runs inside Claude Code's sandbox, and it is not usable — ${verification.raison}`, cause: "sandbox-unusable" };
     sandbox = { version: verification.version, home: lieux.home as string, caches: lieux.caches, hotes: place.hosts };
   } else if (cloison === null) {
     return { refused: `no agent launched: on ${place.probes.plateforme} every agent runs inside the bwrap partition, and BRIGADE_SANDBOX_BIN is not set` };

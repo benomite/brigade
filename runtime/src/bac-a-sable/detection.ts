@@ -15,7 +15,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFileSync } from "../sans-invite.ts";
 import type { ConfigDeBacASable } from "./configuration.ts";
-import { probeEscape, type Echappement } from "./echappement.ts";
+import { probeEscape, type Echappement, type RunProbe } from "./echappement.ts";
 
 export type Detection = { disponible: true; version: string } | { disponible: false; raison: string };
 
@@ -64,6 +64,20 @@ export function detecter(sondes: Sondes): Detection {
   return { disponible: true, version };
 }
 
+// Le constat de la sonde, gardé pour toute la station : elle fait tourner un `claude`. Un « tenu » et un
+// « sorti » se gardent — un Mac qui laisse sortir un programme ne change pas sans que la station redémarre ; un
+// « inconnu » (réseau coupé, quota, `claude` en panne) ne se garde pas : la sonde reprend au tour suivant (#5267).
+const constats = new Map<string, Echappement>();
+export function constatUneFois(bin: string, executer: RunProbe, sonder: typeof probeEscape = probeEscape): NonNullable<Sondes["echappement"]> {
+  return (fabriquer) => {
+    const garde = constats.get(bin);
+    if (garde !== undefined) return garde;
+    const constat = sonder(fabriquer, executer);
+    if (constat.verdict !== "inconnu") constats.set(bin, constat);
+    return constat;
+  };
+}
+
 // Les sondes de la machine où tourne le runtime. `bin` : le `claude` que la
 // station lance (`BRIGADE_CLAUDE_BIN`, sinon `claude`).
 export function sondesDeLaMachine(bin: string): Sondes {
@@ -71,15 +85,11 @@ export function sondesDeLaMachine(bin: string): Sondes {
     plateforme: process.platform,
     existe: existsSync,
     temporaire: tmpdir,
-    // Une seule fois par station : la sonde fait tourner un `claude`.
-    echappement: (() => {
-      let constat: Echappement | undefined;
-      return (fabriquer) => (constat ??= probeEscape(fabriquer, (args, entree, cwd) => {
-        try {
-          execFileSync(bin, args, { input: entree, cwd, timeout: 180_000, stdio: ["pipe", "ignore", "ignore"] });
-        } catch { /* ce que la commande a laissé se lit dans le worktree d'essai */ }
-      }));
-    })(),
+    echappement: constatUneFois(bin, (args, entree, cwd) => {
+      try {
+        execFileSync(bin, args, { input: entree, cwd, timeout: 180_000, stdio: ["pipe", "ignore", "ignore"] });
+      } catch { /* ce que la commande a laissé se lit dans le worktree d'essai */ }
+    }),
     versionDeClaude() {
       try {
         return execFileSync(bin, ["--version"], { encoding: "utf8", timeout: 30_000, stdio: ["ignore", "pipe", "ignore"] });
