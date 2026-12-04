@@ -82,7 +82,7 @@ test("it reaches no network address", { skip: !usable }, async () => {
   await assert.rejects(sandboxSh(t.clone, t.dir, "exec 3<>/dev/tcp/127.0.0.1/22"));
 });
 
-test("the Seatbelt profile opens no application and reaches no system service", () => {
+test("the Seatbelt profile opens no application and reaches no system service", { skip: process.platform === "win32" ? "builds POSIX paths for the Mac profile" : false }, () => {
   const w = hiddenWorld(), profile = seatbeltArgs(w.clone, w.dir, true, hiddenOf(w.env)).at(-1)!;
   for (const rule of ["(deny lsopen)", "(deny mach-lookup)", "(deny mach-register)", '(deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))']) assert.ok(profile.includes(rule), rule);
   // Nothing after them allows it back: the last rule that matches wins.
