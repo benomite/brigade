@@ -1332,7 +1332,8 @@ function followBoardCard(grid) {
   if (openOne === undefined || column === undefined) return;
   const { ticket } = openOne.carte;
   const inColumn = /** @type {HTMLElement[]} */ ([...grid.children]).find((one) => one.dataset.colonne?.toLowerCase() === column);
-  const fresh = /** @type {HTMLElement[]} */ ([...(inColumn?.querySelectorAll("li") ?? [])]).find((voucher) => voucher.dataset.ticket === String(ticket));
+  const voucher = /** @type {HTMLElement[]} */ ([...(inColumn?.querySelectorAll("li") ?? [])]).find((one) => one.dataset.ticket === String(ticket));
+  const fresh = /** @type {HTMLElement[]} */ ([...(voucher?.querySelectorAll("button") ?? [])]).find((one) => one.className === "board-card-title");
   if (fresh !== undefined) openOne.retour = fresh;
 }
 
@@ -2067,7 +2068,17 @@ function setTheRail(project) {
     return list;
   };
   // Le kanban d'un projet (ticket 4482), tiré des labels seuls (kitchen-board/). Le TODO du chef reste la ligne au-dessus des colonnes.
-  const grid = held.tableau.kitchenBoard === undefined ? document.createElement("div") : kitchenBoardGrid(document, held.tableau.kitchenBoard, { openIssue: (ticket) => void openIssue(project, ticket), openPr: (ticket) => void openPr(project, ticket), openCard: (one, column, voucher) => openCard(project, cardOfBoard(one, column), voucher) });
+  const gestures = {
+    openIssue: (/** @type {number} */ ticket) => void openIssue(project, ticket),
+    openPr: (/** @type {number} */ ticket) => void openPr(project, ticket),
+    // A card's question waits at the top of the project, in the chef's TODO: go there, or to the issue when there is no TODO.
+    showCard: (/** @type {number} */ ticket) => {
+      if (todo === undefined) void openIssue(project, ticket);
+      else todo.scrollIntoView({ block: "start" });
+    },
+    openCard: (/** @type {import("../board/kitchen-board.ts").BoardCard} */ one, /** @type {HTMLElement} */ element) => openCard(project, cardOnTheRail(project.nom, one.ticket) ?? cardOfBoard(one, held.tableau.kitchenBoard?.columns.find((column) => column.cards.includes(one))?.key ?? ""), element),
+  };
+  const grid = held.tableau.kitchenBoard === undefined ? document.createElement("div") : kitchenBoardGrid(document, held.tableau.kitchenBoard, gestures);
   // Le TODO du chef : une ligne, « 2 wait for you », dont un clic montre les tickets parked pour lui, une entrée chacun (question,
   // boutons, numéro qui ouvre sa carte). Un projet en lecture seule : ses cartes se lisent, aucun bouton ne les tranche d'ici.
   const todo = setTheTodo(document, {
@@ -2129,7 +2140,7 @@ function setTheRail(project) {
 }
 
 // La rangée des colonnes, une fois posée : la lecture qui suit garde le défilement du chef ; à l'ouverture du rail, la
-// première colonne où quelque chose attend ou bouge est à gauche de la vue, sans qu'il défile (ticket 1556).
+// première colonne d'une grande carte (ce qui attend un humain) est à gauche de la vue, sans qu'il défile (ticket 1556).
 /** @param {Project} project @param {HTMLElement} grid @param {{ gauche: number, haut: number } | undefined} scrolls */
 function placeTheRow(project, grid, scrolls) {
   rows.set(project.nom, grid);
@@ -2138,7 +2149,7 @@ function placeTheRow(project, grid, scrolls) {
     grid.scrollTop = scrolls.haut;
     return;
   }
-  const active = /** @type {HTMLElement | undefined} */ ([...grid.children].find((column) => /** @type {HTMLElement} */ (column).dataset.actif !== undefined));
+  const active = /** @type {HTMLElement | undefined} */ ([...grid.children].find((column) => /** @type {HTMLElement} */ (column).querySelector?.('[data-size="large"]')));
   if (active === undefined || active.getBoundingClientRect === undefined) return;
   rowsPlaced.add(project.nom);
   grid.scrollLeft = Math.max(0, active.getBoundingClientRect().left - grid.getBoundingClientRect().left + grid.scrollLeft - 16);

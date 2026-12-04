@@ -48,14 +48,6 @@
   flex-wrap: wrap;
   gap: var(--pas-1);
 }
-#rail .colonne h5 {
-  margin: var(--pas-2) 0 var(--pas-1);
-  font-size: var(--taille-meta);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--discret);
-}
 #rail [data-parque] .parque {
   margin: var(--pas-1) 0 0;
   padding-left: var(--pas-2);

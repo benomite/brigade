@@ -1,0 +1,58 @@
+// @ts-check
+// The board's card, in three sizes (docs/design.md, section 3): large when a human must act (cream, its action), medium when
+// the ticket moves (card surface, its key fact), small for a record (a thin line, one context line). The size, the action and
+// the one key fact come from the main process (board/card-facts.ts): this module only places them. Skin: `card.css`. It does
+// not touch `document`: it receives what creates an element (a fake in the tests).
+
+/** @typedef {import("../../../board/kitchen-board.ts").BoardCard} BoardCard */
+/** @typedef {{ createElement(balise: string): any }} Fabrique */
+/** @typedef {{ openCard(card: BoardCard, element: any): void, openIssue(ticket: number): void, showCard(ticket: number): void }} CardGestures */
+
+/** @param {Fabrique} doc @param {string} tag @param {string} text @param {string} [className] */
+const block = (doc, tag, text, className) => {
+  const made = doc.createElement(tag);
+  made.textContent = text;
+  if (className !== undefined) made.className = className;
+  return made;
+};
+
+/** @param {Fabrique} doc @param {string} text @param {string} title @param {string} className @param {() => void} gesture */
+const button = (doc, text, title, className, gesture) => {
+  const made = block(doc, "button", text, className);
+  made.title = title;
+  made.addEventListener("click", gesture);
+  return made;
+};
+
+// `epic`: the short name of the card's epic, shown small on a large or medium card.
+/** @param {Fabrique} doc @param {BoardCard} item @param {{ epic?: string, gestures: CardGestures }} options */
+export function card(doc, item, { epic, gestures }) {
+  const size = item.size ?? "small";
+  const made = doc.createElement("li");
+  made.className = "board-card";
+  made.dataset.size = size;
+  made.dataset.ticket = String(item.ticket);
+  if (item.epic !== undefined) made.dataset.epic = String(item.epic);
+  const head = doc.createElement("div");
+  head.append(button(doc, `#${item.ticket}`, `open issue #${item.ticket} on GitHub`, "board-card-number mono", () => gestures.openIssue(item.ticket)));
+  if (size !== "small" && epic !== undefined) head.append(block(doc, "span", `epic · ${epic}`, "board-card-epic"));
+  const title = button(doc, item.title, `open the sheet of #${item.ticket}`, "board-card-title", () => gestures.openCard(item, title));
+  made.append(head, title);
+  // One line: what holds a held card back, or else its one key fact (a yellow one carries a triangle).
+  const held = item.waitsFor ?? [];
+  if (held.length > 0) {
+    const waits = block(doc, "p", "waits for ", "board-card-line");
+    waits.title = "the kitchen holds this card back until these tickets close";
+    for (const [rank, n] of held.entries()) waits.append(...(rank === 0 ? [] : [", "]), button(doc, `#${n}`, `open issue #${n} on GitHub`, "board-card-number mono", () => gestures.openIssue(n)));
+    made.append(waits);
+  } else if (item.fact !== undefined) {
+    const fact = block(doc, "p", item.fact.text, "board-card-line");
+    if (item.fact.yellow === true) {
+      fact.dataset.yellow = "";
+      fact.prepend(block(doc, "span", "▲ "));
+    }
+    made.append(fact);
+  }
+  if (size === "large" && item.action !== undefined) made.append(button(doc, item.action, `go to the question of #${item.ticket}`, "board-card-action", () => gestures.showCard(item.ticket)));
+  return made;
+}

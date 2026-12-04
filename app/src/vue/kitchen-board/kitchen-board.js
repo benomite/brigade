@@ -1,37 +1,18 @@
 // @ts-check
 // The kanban of a project on the new kitchen: the six columns the main process reads from the GitHub labels alone
 // (board/kitchen-board.ts) — Backlog, Ready, Cooking, Pass, Parked, Served —, drawn in place of the plan of the kitchen
-// (kitchen/kitchen.js). A card is its voucher (components/slip): its number opens its issue, its title, its try count
-// (`try:N`), how long it has been in its column (how long it took, when served), the lines its pull request adds and
-// removes, and that pull request, which opens on GitHub. No station: the kitchen writes none. This module does not
-// touch `document`: it receives what creates an element — the view gives its own, the tests a fake.
+// (kitchen/kitchen.js). The columns have no color; a card is components/card, placed in the order the main process gives.
+// No station: the kitchen writes none. This module does not touch `document`: it receives what creates an element — the
+// view gives its own, the tests a fake.
 
-import { cardWait } from "../components/card-wait/card-wait.js";
-import { slip } from "../components/slip/slip.js";
-import { pill } from "../components/pill/pill.js";
+import { card } from "../components/card/card.js";
 
 /** @typedef {import("../../board/kitchen-board.ts").KitchenBoard} KitchenBoard */
 /** @typedef {import("../../board/kitchen-board.ts").BoardCard} BoardCard */
 /** @typedef {import("../../board/kitchen-board.ts").BoardEpic} BoardEpic */
-/** @typedef {import("../components/pill/pill.js").State} State */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
-/** @typedef {{ openIssue(ticket: number): void, openPr(ticket: number): void, openCard?(card: BoardCard, column: string, voucher: any): void }} BoardGestures */
+/** @typedef {import("../components/card/card.js").CardGestures} BoardGestures */
 
-/** @param {BoardCard} card */
-const isRed = (card) => card.forTheChef === true;
-
-// The tone and the state of each column: the colour never carries the information alone (components/pill).
-/** @type {Record<string, { ton: string, etat?: State }>} */
-const LOOK = {
-  backlog: { ton: "gris" },
-  ready: { ton: "gris", etat: "queued" },
-  cooking: { ton: "bleu", etat: "taken" },
-  pass: { ton: "jaune", etat: "pass" },
-  parked: { ton: "orange", etat: "waiting" },
-  served: { ton: "vert", etat: "served" },
-};
-// The kitchen's limit: the third refusal parks the ticket for the chef (runtime/src/kitchen/decide.ts, `TRIES_MAX`).
-const TRIES_MAX = 3;
 /** @type {Record<string, string>} */
 const EMPTY = {
   backlog: "no ticket in the backlog",
@@ -58,119 +39,38 @@ const block = (doc, balise, text) => {
   return made;
 };
 
-/** @param {Fabrique} doc @param {string} text @param {string} title @param {() => void} gesture */
-const link = (doc, text, title, gesture) => {
-  const made = block(doc, "button", text);
-  made.title = title;
-  made.addEventListener("click", gesture);
-  return made;
-};
-
 /** @param {string} title */
 const shortTitle = (title) => {
   const bare = title.replace(/^epic\s*[:—-]\s*/i, "").replace(/^#\d+\s*[—-]\s*/, "");
   return bare.length > 28 ? `${bare.slice(0, 27)}…` : bare;
 };
 
-/** @param {Fabrique} doc @param {BoardCard} card @param {string} column @param {BoardGestures} gestures @param {Map<number, BoardEpic>} epics */
-function boardCard(doc, card, column, gestures, epics) {
-  const number = link(doc, `#${card.ticket}`, `open issue #${card.ticket} on GitHub`, () => gestures.openIssue(card.ticket));
-  number.className = "ticket mono";
-  const voucher = card.forTheChef === true ? cardWait(doc, { numero: number }) : slip(doc, { numero: number });
-  voucher.dataset.ticket = String(card.ticket);
-  const title = block(doc, "strong", card.title);
-  voucher.append(title);
-  // A click on the title (Enter or Space on the focused card) opens the card's sheet; focus comes back to the card.
-  if (gestures.openCard !== undefined) {
-    const open = () => gestures.openCard?.(card, column, voucher);
-    voucher.tabIndex = 0;
-    title.addEventListener("click", open);
-    voucher.addEventListener("keydown", (event) => {
-      if (event.target === voucher && (event.key === "Enter" || event.key === " ")) {
-        event.preventDefault();
-        open();
-      }
-    });
-  }
-  const said = [];
-  // A child names its epic (ticket 4827): its short title, and in Served, that it is not released until the epic reaches main.
-  if (card.epic !== undefined) {
-    voucher.dataset.epic = String(card.epic);
-    const named = epics.get(card.epic);
-    const epic = block(doc, "span", named === undefined ? `epic #${card.epic}` : `epic · ${shortTitle(named.title)}`);
-    epic.className = "epopee-de-carte mono";
-    epic.title = named === undefined ? `child of epic #${card.epic}` : `child of epic #${card.epic}: ${named.title}`;
-    said.push(epic);
-    if (card.notReleased === true) {
-      const held = block(doc, "span", "not released yet");
-      held.className = "pas-livre-du-kanban mono";
-      held.title = `merged on epic/${card.epic}: released when the epic reaches main`;
-      said.push(held);
-    }
-  }
-  if (card.waitsFor !== undefined && card.waitsFor.length > 0) {
-    const waits = block(doc, "span", "waits for ");
-    waits.dataset.attente = "";
-    waits.title = "the kitchen holds this card back until these tickets close";
-    for (const [rank, n] of card.waitsFor.entries()) waits.append(...(rank === 0 ? [] : [block(doc, "span", ", ")]), link(doc, `#${n}`, `open issue #${n} on GitHub`, () => gestures.openIssue(n)));
-    said.push(waits);
-  }
-  if (column === "parked") said.push(block(doc, "span", card.forTheChef === true ? "parked for the chef" : "parked"));
-  if (card.tries > 0) {
-    const tries = block(doc, "span", `try ${card.tries}/${TRIES_MAX}`);
-    tries.className = "essais-du-kanban mono";
-    tries.title = `${card.tries} ${card.tries === 1 ? "refusal" : "refusals"} so far (\`try:${card.tries}\`): at ${TRIES_MAX}, the kitchen parks it for the chef`;
-    said.push(tries);
-  }
-  if (card.durationMs !== undefined) {
-    const time = block(doc, "span", column === "served" ? `took ${shortDuration(card.durationMs)}` : shortDuration(card.durationMs));
-    time.className = "duree-du-kanban mono";
-    time.title = column === "served" ? "from the cook taking it to the merge" : "time since it entered this column (its label's date on GitHub)";
-    said.push(time);
-  }
-  if (card.lines !== undefined) {
-    const lines = block(doc, "span", `+${card.lines.added} / \u2212${card.lines.removed}`);
-    lines.className = "lignes-du-kanban mono";
-    lines.title = "lines its pull request adds and removes";
-    said.push(lines);
-  }
-  if (card.pr !== null) {
-    const pr = link(doc, `PR #${card.pr.number}`, `open pull request #${card.pr.number} on GitHub`, () => gestures.openPr(card.ticket));
-    pr.className = "lien-de-ligne mono";
-    said.push(pr);
-  }
-  if (said.length > 0) {
-    const line = doc.createElement("p");
-    line.className = "ligne-carte";
-    for (const [rank, one] of said.entries()) line.append(...(rank === 0 ? [one] : [block(doc, "span", " · "), one]));
-    voucher.append(line);
-  }
-  return voucher;
-}
-
 /** @param {Fabrique} doc @param {KitchenBoard} board @param {BoardGestures} gestures */
 export function kitchenBoardGrid(doc, board, gestures) {
   const epics = new Map((board.epics ?? []).map((epic) => [epic.number, epic]));
+  const place = (/** @type {BoardCard} */ one) => card(doc, one, { gestures, ...(one.epic === undefined || !epics.has(one.epic) ? {} : { epic: shortTitle(/** @type {BoardEpic} */ (epics.get(one.epic)).title) }) });
   const grid = doc.createElement("div");
   grid.className = "colonnes kanban-de-la-cuisine";
   grid.append(
     ...board.columns.map(({ key, title, cards }) => {
-      const { ton: your, etat: state } = LOOK[key] ?? { ton: "gris" };
       const column = doc.createElement("section");
       column.className = "colonne";
-      column.dataset.ton = your;
       column.dataset.colonne = title;
       if (key === "served") column.dataset.defile = "";
-      const red = cards.some(isRed);
-      if (red) column.dataset.attend = "";
-      if (red) column.dataset.actif = "";
       const head = doc.createElement("h4");
-      head.append(pill(doc, state, title), block(doc, "span", String(cards.length)));
+      head.append(block(doc, "span", title), block(doc, "span", String(cards.length)));
       column.append(head);
       if (cards.length === 0) column.append(block(doc, "p", EMPTY[key] ?? "no ticket"));
       else {
+        // Served has one subheading: what merged on an epic's branch and is not released yet.
+        const held = cards.filter(({ notReleased }) => notReleased === true);
         const list = doc.createElement("ol");
-        list.append(...[...cards.filter(isRed), ...cards.filter((card) => !isRed(card))].map((card) => boardCard(doc, card, key, gestures, epics)));
+        list.append(...cards.filter((one) => !held.includes(one)).map(place));
+        if (held.length > 0) {
+          const subheading = block(doc, "li", `Not released yet · ${held.length}`);
+          subheading.className = "board-subheading";
+          list.append(subheading, ...held.map(place));
+        }
         column.append(list);
       }
       return column;

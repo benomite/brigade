@@ -118,9 +118,9 @@ describe("sa feuille", () => {
   test("une règle d'écran qui vise un bouton le place, et ne le dessine pas — sauf ce qui n'est pas un bouton de la famille", () => {
     // Ce qui est un `<button>` sans être un bouton de la famille, et garde sa forme : la remise à zéro de la page, les
     // cases de la barre, les onglets, les pastilles de couleur, et un numéro de ticket qui ouvre son issue — la rangée
-    // d'un ticket `fire`, un `#N` dans la phrase d'un bon. Rien d'autre : un geste, un lien vers une page, un chiffre qui
+    // d'un ticket `fire`, le numéro et le titre d'une carte du tableau. Rien d'autre : un geste, un lien vers une page, un chiffre qui
     // déplie sa liste ou une position d'autonomie est un bouton de la famille.
-    const others = /^(button(:focus-visible)?|#projets button.*|#(onglets-du-projet|terminaux) button.*|#couleurs button\.teinte.*|#rail \.feu li button|\.bon p\.ligne-carte button\.lien-de-ligne)$/;
+    const others = /^(button(:focus-visible)?|#projets button.*|#(onglets-du-projet|terminaux) button.*|#couleurs button\.teinte.*|#rail \.feu li button|\.board-card button)$/;
     const drawing = /^(padding(-\w+)?|font(-size|-weight)?|line-height|color|background(-color)?|border(-[\w-]+)?|min-height|height|opacity|box-shadow)$/;
     // Toutes les feuilles de la vue, sous-dossiers compris, sauf celle du bouton et les jetons.
     const sheets = (readdirSync(VUE, { recursive: true }) as string[]).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".css") && !file.endsWith("button.css") && file !== "tokens.css");

@@ -1,8 +1,4 @@
-/* Le bon de l'app : un ticket sur son papier, partout où un écran en montre un. Ses règles ne lisent que `.bon` et ses
-   attributs (`data-hors`, `data-traine`). */
-.bon[data-hors] {
-  flex: 0 1 240px;
-}
+/* Le bon de l'app : un ticket sur son papier, partout où un écran en montre un. Ses règles ne lisent que `.bon`. */
 /* Un ticket, un bon : du papier sur le sombre. Sur le papier une couleur d'état ne se lit pas en lettres : elle est
    dans la pastille, le mot est à l'encre. Dans T'attend, sous le trait de coupe : ce que le bloc `attend` dit du
    ticket, mot pour mot, dans ses blancs. */
@@ -39,14 +35,6 @@
   border-top: 1px dashed var(--bon-trait);
   white-space: pre-wrap;
 }
-.bon .etiquette {
-  padding: 0 var(--pas-2);
-  font-size: var(--taille-meta);
-  line-height: 16px;
-  color: var(--bon-discret);
-  border: 1px solid var(--bon-trait);
-  border-radius: var(--rayon-bouton);
-}
 .bon p.ligne-carte,
 .bon p.signal {
   padding-top: 0;
@@ -55,65 +43,9 @@
 .bon p.ligne-carte {
   color: var(--bon-encre);
 }
-/* Un `#N` de la ligne d'un ticket mis de côté : un lien dans la phrase, comme le numéro de la carte. */
-.bon p.ligne-carte button.lien-de-ligne {
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-decoration: underline;
-}
-/* Une carte que plus aucun cook ne prendra : son bord et sa première ligne la distinguent de celles qui attendent leur
-   tour. */
-.bon[data-refus] {
-  border-inline-start: 3px solid var(--bon-alerte, currentColor);
-}
 .bon p.signal {
   font-weight: 600;
   color: var(--bon-encre);
-}
-.bon small.repere {
-  font-style: normal;
-}
-.bon .confirmation {
-  flex-direction: column;
-  align-items: stretch;
-  margin: 0;
-  padding: var(--pas-2) 0 var(--pas-1) var(--pas-2);
-  font-family: var(--police-interface);
-  font-size: var(--taille-corps);
-  color: var(--bon-encre);
-  background: none;
-  border-left: 3px solid var(--jaune);
-  cursor: auto;
-}
-.bon .confirmation > p {
-  padding-top: 0;
-  font-size: var(--taille-corps);
-  color: var(--bon-encre);
-  border-top: 0;
-}
-.bon .confirmation > p.titre {
-  font-weight: 600;
-}
-.bon .confirmation > p.prix {
-  color: var(--bon-discret);
-}
-.bon .confirmation > button {
-  align-self: flex-start;
-}
-.bon .confirmation textarea {
-  min-width: 0;
-  padding: var(--pas-1) var(--pas-2);
-  font: inherit;
-  color: var(--bon-encre);
-  background: var(--bon);
-  border: 1px solid var(--bon-trait);
-  border-radius: var(--rayon-bouton);
-  resize: vertical;
-}
-.bon .confirmation textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 /* Ce qu'elle ne dit pas : écrit, en italique — les mots de l'app, pas ceux de la box. */
 .bon small {
@@ -122,48 +54,8 @@
   line-height: 1.45;
   color: var(--bon-discret);
 }
-/* Sur une carte de Taken ou de Pass, depuis combien de temps elle y est, au bout de sa ligne d'état ; l'âge exact au
-   survol. Bien plus longtemps que d'ordinaire, l'âge passe au rouge et la carte porte un trait rouge à gauche. */
-.bon .age {
-  margin-left: auto;
-  padding: 0 var(--pas-2);
-  font-size: var(--taille-meta);
-  font-weight: 600;
-  color: var(--bon-discret);
-  border: 1px solid var(--bon-trait);
-  border-radius: var(--rayon-pastille);
-}
-.bon .age[data-longue] {
-  color: var(--bon-encre);
-  background: var(--rouge);
-  border-color: var(--rouge);
-}
-/* Les essais de la cuisine sur un ticket (#1895), à droite de l'âge : un point par essai ; les finis creux, le courant
-   plein. La raison de l'arrêt est au survol du point. */
-.bon .essais {
-  display: inline-flex;
-  gap: var(--pas-1);
-  margin-left: var(--pas-1);
-  align-items: center;
-}
-.bon[data-traine] {
-  border-left: 4px solid var(--rouge);
-}
 /* Un bon s'ouvre sur sa fiche d'un clic : il se voit quand il a le clavier. */
 .bon:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-.bon > .prio {
-  align-self: flex-start;
-  padding: 0 var(--pas-2);
-  font-size: var(--taille-meta);
-  line-height: 16px;
-  color: var(--bon-discret);
-  border: 1px solid var(--bon-trait);
-  border-radius: var(--rayon-pastille);
-}
-.bon .signaler {
-  display: flex;
-  margin-top: var(--pas-2);
 }

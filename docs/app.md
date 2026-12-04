@@ -163,8 +163,16 @@ them and the page is stacked.
 The rail is read from the project's GitHub repository alone, with this computer's `gh` token, at most once a minute, with
 conditional reads (`app/src/board/read.ts`, `app/src/board/kitchen-board.ts`). It draws the kitchen's labels in columns:
 **Backlog**, **Ready**, **Cooking**, **Pass**, **Parked**, **Served** (merged in the last 24 hours). Each column is in the
-kitchen's order, priority then age; a card shows its number (opening the issue), its title, `parked for the chef`,
-`try N/3` and its PR. **A rail that was read is always shown**, whatever the state of any station: when the kitchen that cooks
+kitchen's order, priority then age, large cards first (see below). **The columns have no color**: six columns of equal width
+(150px at least, so that at 1440px they fit beside the second without sideways scrolling; narrower, the row scrolls sideways).
+**A card is one component in three sizes** (`app/src/vue/components/card/`; the view only places what the main process gave):
+**large** is cream (`--human`, ink `--human-ink`) with its full title (15px, semibold), its one key fact and its action, a button
+that leads to the question at the top of the project and never repeats the answer buttons; **medium** is the card surface with a
+two-line title (13px, semibold) and its key fact; **small** has no background, a thin line, a one-line title (13px) and one
+context line (`waits for #N` on a held card, else its key fact). The epic's name is small, on large and medium cards. A yellow
+fact (`Last try, 3 of 3`, `longer than usual`) is the state yellow with a triangle and its words. Served has one subheading,
+`Not released yet · N`, over the children merged on an epic's branch. The card's number opens its issue; a click, or Enter, on
+its title opens its sheet (`openCard` of `app/src/vue/vue.js`). No card shows a CI state. **A rail that was read is always shown**, whatever the state of any station: when the kitchen that cooks
 the project is stopped, one line above it says `this computer's station is not running`; it never replaces the rail. With no rail
 read, the page says the same sentence as the Stations tab: `No station cooks this project` only when the stations were read and
 name none, `Set to cook on <server>. Its state has not been read.` when the project is set to cook on a server whose state is
@@ -179,7 +187,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   1. **The state line** (15px), for example `3 cooks at work. Main is green. Last merge #41, 10 min ago. Read 2 min ago.` `Main is green.`, `Main is being checked.` or `Main is red.` shows only when a reading of main's head says it; with nothing read, the line says nothing about main. A failed reading keeps the last state, dimmed, with `Last read at <time>.` instead of the age; with no earlier reading the line says `This project could not be read.`
   2. **The first question waiting for the chef**, outlined with `#d8d2c6` (`--line-human`): the question, the recommendation, one button per choice and `Answer in my words`. When more wait, one line under it, `2 more wait for you`, unfolds them; an answered or put-off question leaves room for the next. Keys: `1` to `5` and Enter answer, Esc puts the question off, and the focus moves to the next card after an answer.
   3. **The open epics**, all visible, in three groups side by side, each counted: `Moving (n)` (a 4px neutral bar of `done/total` and `n cooks at work`), `Waiting for a human (n)` (the cream line saying what to do) and `Parked (n)` (a small line with what holds the rest, or `waits to be split into tickets` for an epic with no child). The title of an epic opens its issue. Long reasons wrap, they are not cut.
-  Each child's card carries `epic · <short title>`, and a child in Served merged on the epic's branch says `not released yet`; its epic's name is in the slip's muted ink (contrast over 4.5:1). A lone ticket looks as it did, and with no open epic the board is exactly what it was. The groups and the state line are decided in the main process (`haut` of the board, `app/src/facts.ts`): the view only draws them.
+  Each child's card carries `epic · <short title>`, and a child in Served merged on the epic's branch says `not released yet`; its epic's name is in the card's muted ink (contrast over 4.5:1). A lone ticket looks as it did, and with no open epic the board is exactly what it was. The groups and the state line are decided in the main process (`haut` of the board, `app/src/facts.ts`): the view only draws them.
 - **A card the kitchen holds back** (#4837): a card in Ready or Backlog that waits for open tickets carries `waits for #A, #B`
   (links to their issues; the same on the phone). The list comes from one function shared with the kitchen
   (`waitsFor`, `runtime/src/kitchen/dependencies.ts`): the declarations of the body (`Depends on #N`, see `dependsOn`) and GitHub's
@@ -347,8 +355,10 @@ One visual language, dark, dressing the frame and never the content (`app/src/vu
   (`app/test/scales.test.ts`, `app/test/skin.test.ts`), and every `var(--x)` without a fallback is defined.
 - **One button family** (`app/src/vue/components/button/`): recommended, secondary, quiet, danger; 32 px tall on a computer, 44
   px on a narrow screen. A tab, a tile, a switch and a row that opens an issue are not buttons of the family.
-- **Vouchers and the awaiting card** (`app/src/vue/components/slip/`, `app/src/vue/components/card-wait/`): a ticket is a
-  cream voucher, and what awaits the chef is the warm card with its question and its choices.
+- **The board's card** (`app/src/vue/components/card/`): large, medium or small, as in "Rail" above. The old voucher and awaiting
+  card (`app/src/vue/components/slip/`, `app/src/vue/components/card-wait/`) no longer draw the board: they stay for the chef's
+  TODO, its `Awaiting others` list and the answers kept after a card left TODO (`renderSlip`, `setTheCardsResolved` in
+  `app/src/vue/vue.js`), which still use them.
 - **Two fonts, embedded** (`app/src/vue/fonts/`): Archivo for the interface, JetBrains Mono for what is copied as is.
   Nothing is requested from the network.
 - The shape of a dot tells its state before its color; a state word the app does not know is shown as is, with no color.

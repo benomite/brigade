@@ -17,8 +17,8 @@ const files = (readdirSync(VUE, { recursive: true }) as string[]).map((file) => 
 // (.compte-du-premier, .confiance, #toutes-les-stations) that no kept screen builds any more.
 const WITHOUT_RULE = new Set([
   "etat-connecte", "compte-connecte", "changer-de-compte", "compte-carte", "recherche", "aide", "enregistre",
-  "sur-github", "en-cours", "ouvrir-la-pr", "ajout-de-projet", "refus-action", "essais-du-kanban", "duree-du-kanban",
-  "lignes-du-kanban", "kanban-de-la-cuisine", "editer", "retirer", "…", "geste-copie", "demander", "dite",
+  "sur-github", "en-cours", "ouvrir-la-pr", "ajout-de-projet", "refus-action",
+  "kanban-de-la-cuisine", "editer", "retirer", "…", "geste-copie", "demander", "dite",
   "ajout-de-station", "fermer", "resolue-entre-temps",
 ]);
 

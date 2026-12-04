@@ -52,10 +52,11 @@ async function open(read: () => Promise<Details>): Promise<{ vue: Played; vouche
   await repos();
   vue.dire("surFaits", { ...holdFacts().recevoir({ projet: PROJECT, demande: 0, a: FACTS.lu, publieLe: FACTS.lu, sorties: [{ commande: "facts", texte: JSON.stringify(FACTS) }] } as never), demande: vue.dernier("faits")[0] as number });
   const voucher = vue.element("rail").dessous("li").find(({ dataset }) => dataset.ticket === "14") ?? assert.fail("no card #14");
-  voucher.dessous("strong")[0]?.click();
+  titleOf(voucher).click();
   await repos();
-  return { vue, voucher, sheet: vue.element("feuille") };
+  return { vue, voucher: titleOf(voucher), sheet: vue.element("feuille") };
 }
+const titleOf = (card: Fake) => card.dessous("button").find(({ className }) => className === "board-card-title") ?? assert.fail("no title");
 const texts = (sheet: Fake, tag: string) => sheet.dessous(tag).map(({ textContent }) => textContent);
 
 describe("the ticket sheet", () => {
@@ -83,7 +84,7 @@ describe("the ticket sheet", () => {
     sheet.declencher("keydown", { key: "Escape" });
     assert.equal(sheet.hidden, true);
     assert.equal(voucher.focalise, before + 1);
-    voucher.dessous("strong")[0]?.click();
+    voucher.click();
     await repos();
     assert.equal(sheet.hidden, false);
     (sheet.dessous("button").find(({ className }) => className === "fermer") ?? assert.fail("no close button")).click();
@@ -95,7 +96,7 @@ describe("the ticket sheet", () => {
     const { vue, voucher, sheet } = await open(async () => DETAILS);
     const demand = vue.dernier("faits")[0] as number;
     vue.dire("surFaits", { ...holdFacts().recevoir({ projet: PROJECT, demande: 0, a: FACTS.lu, publieLe: FACTS.lu, sorties: [{ commande: "facts", texte: JSON.stringify(FACTS) }] } as never), demande: demand });
-    const fresh = vue.element("rail").dessous("li").find(({ dataset }) => dataset.ticket === "14") ?? assert.fail("no card #14");
+    const fresh = titleOf(vue.element("rail").dessous("li").find(({ dataset }) => dataset.ticket === "14") ?? assert.fail("no card #14"));
     assert.notEqual(fresh, voucher);
     const [old, now] = [voucher.focalise, fresh.focalise];
     sheet.declencher("keydown", { key: "Escape" });
