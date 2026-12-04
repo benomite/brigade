@@ -3,7 +3,7 @@
 // place. Une couleur ne se pose que sur un mot de la liste fermée : un mot inconnu s'affiche tel quel, sans couleur. Le rail est le kanban
 // de la cuisine (board/kitchen-board.ts), que la vue dessine tel quel ; TODO — ce que le chef peut trancher maintenant — se range d'après
 // `attend`, et les numéros en tête des lignes du bloc `attend` de `status` (awaiting.ts), qui dit le geste en mots.
-import { kitchenBoardRead, type KitchenBoard } from "./board/kitchen-board.ts";
+import { kitchenBoardRead, type BoardCard, type KitchenBoard } from "./board/kitchen-board.ts";
 import { ticketsOf, saysOf, type Shown } from "./awaiting.ts";
 import { THE_CHEF, wordOfState, parkedOf, type Door } from "./slip.ts";
 import { lineAwaitingMe, lineUnreadable, type LineOfCard } from "./line-card.ts";
@@ -62,7 +62,7 @@ export type Facts = {
 // `attend` dit de lui, mot pour mot. `ligne` : ce qui se passe, `signal` : ce qui demande l'attention (line-card.ts). `fiche` : l'en-tête
 // de sa fiche, qu'un clic sur la carte ouvre par-dessus le rail (card.ts). `todo` : sur une carte du chef lue de GitHub, sa question et ses
 // choix (card-todo.ts), que le chef tranche sur la carte même. `etape` : la colonne de son étape.
-export type Card = Partial<LineOfCard> & { ticket: number; titre?: string; ouvrable: boolean; attendu: boolean; attend: string[]; fiche: Header; todo?: CardOfTodo; chef?: CardOfChef; qui?: string[]; etape?: string } & Door;
+export type Card = Partial<LineOfCard> & { ticket: number; titre?: string; ouvrable: boolean; attendu: boolean; attend: string[]; fiche: Header; todo?: CardOfTodo; chef?: CardOfChef; qui?: string[]; etape?: string; tableau?: { carte: BoardCard; colonne: string } } & Door;
 // `compte` : le nombre de ses cartes — ou `?`, pour TODO, tant que rien ne dit qui attend. `vide` : ce qui se lit à la place des cartes
 // quand il n'y en a pas. `autres` : dans TODO, les cartes qui attendent un autre humain du projet, repliées sous « Awaiting others » après
 // les siennes ; absent quand il n'y en a aucune.

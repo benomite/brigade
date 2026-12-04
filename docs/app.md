@@ -225,8 +225,14 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   `app/src/board/read.ts`); else no time is shown. The issue's creation date is never a wait. The `awaiting` block, the Todo,
   Home and the phone all read that one time (`app/src/board/wait-of-chef.ts`, `depuis`); a notification shows no time. The
   cards are in the same order, the oldest first, and a card with no known time comes last.
-- **A ticket's sheet** opens on a click: priority, the issue, its PR, what its cook is doing as GitHub says it, and
-  `ask the second`.
+- **A ticket's sheet** (`app/src/vue/sheet/`, opened by `openCard(project, card, element)`) opens on a click on a card's
+  title, as a 480px panel on the right, over the second, with the project's line on top; the board does not move. In
+  order: number and column; full title; the human action or the key fact; useful details (time, tries, epic, priority,
+  PR and lines, what it waits for); the latest refusal while it applies; what the ticket asks; what was done, once there
+  is a delivery; history (dated facts only); `Open on GitHub` and `Ask the second`. The details come from the main
+  process, read when the sheet opens (`details-github.ts`); GitHub's text is shown as text, with no HTML and no remote
+  image. If they cannot be read, the sheet keeps what the board knows, says `The rest could not be read` and offers
+  `Try again`, which reads again. Esc or the close button closes it and gives the keyboard back to the card.
 - **A failed reading keeps the last rail**, dimmed, and says why on one line; with no network the line reads `offline since
   <time>`. GitHub's rate limit pauses the app's reads: one line says `GitHub quota: N of M left — reading resumes at <time>`
   (`app/src/budget-github.ts`, `app/src/vue/cooks/github-pause.js`).

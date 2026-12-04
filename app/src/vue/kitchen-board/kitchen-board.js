@@ -15,7 +15,7 @@ import { pill } from "../components/pill/pill.js";
 /** @typedef {import("../../board/kitchen-board.ts").BoardEpic} BoardEpic */
 /** @typedef {import("../components/pill/pill.js").State} State */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
-/** @typedef {{ openIssue(ticket: number): void, openPr(ticket: number): void }} BoardGestures */
+/** @typedef {{ openIssue(ticket: number): void, openPr(ticket: number): void, openCard?(card: BoardCard, column: string, voucher: any): void }} BoardGestures */
 
 /** @param {BoardCard} card */
 const isRed = (card) => card.forTheChef === true;
@@ -78,7 +78,20 @@ function boardCard(doc, card, column, gestures, epics) {
   number.className = "ticket mono";
   const voucher = card.forTheChef === true ? cardWait(doc, { numero: number }) : slip(doc, { numero: number });
   voucher.dataset.ticket = String(card.ticket);
-  voucher.append(block(doc, "strong", card.title));
+  const title = block(doc, "strong", card.title);
+  voucher.append(title);
+  // A click on the title (Enter or Space on the focused card) opens the card's sheet; focus comes back to the card.
+  if (gestures.openCard !== undefined) {
+    const open = () => gestures.openCard?.(card, column, voucher);
+    voucher.tabIndex = 0;
+    title.addEventListener("click", open);
+    voucher.addEventListener("keydown", (event) => {
+      if (event.target === voucher && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        open();
+      }
+    });
+  }
   const said = [];
   // A child names its epic (ticket 4827): its short title, and in Served, that it is not released until the epic reaches main.
   if (card.epic !== undefined) {

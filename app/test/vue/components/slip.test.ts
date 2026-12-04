@@ -38,7 +38,7 @@ describe("la feuille du bon", () => {
 
   test("aucune règle du bon ni de la carte d'attente ne nomme un écran du rail", () => {
     for (const sheet of ["components/slip/slip.css", "components/card-wait/card-wait.css"]) {
-      assert.deepEqual([...read(sheet).matchAll(/([^{}]+)\{/g)].map(([, head = ""]) => head.trim()).filter((head) => /#rail|\.colonne|#fiche/.test(head)), [], sheet);
+      assert.deepEqual([...read(sheet).matchAll(/([^{}]+)\{/g)].map(([, head = ""]) => head.trim()).filter((head) => /#rail|\.colonne|#feuille/.test(head)), [], sheet);
     }
   });
 

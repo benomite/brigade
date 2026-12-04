@@ -30,6 +30,7 @@ const bridge = {
   gestesDeFiche: (card) => ipcRenderer.invoke("gestesDeFiche", card),
   demanderAuSecond: (project, ticket) => ipcRenderer.invoke("demanderAuSecond", project, ticket),
   passerAuSecond: (project, ticket, question) => ipcRenderer.invoke("passerAuSecond", project, ticket, question),
+  lireDetailsDeFiche: (project, ticket, pr, card) => ipcRenderer.invoke("lireDetailsDeFiche", project, ticket, pr, card),
   lireTitre: (project, ticket) => ipcRenderer.invoke("lireTitre", project, ticket),
   relireBox: (request) => ipcRenderer.send("relireBox", request),
   // La mise à jour de l'app installée (update/state.ts) : `miseAJour` rend son état

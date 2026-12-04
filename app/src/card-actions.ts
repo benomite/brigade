@@ -28,9 +28,9 @@ export const PRICE = {
 } as const satisfies Record<CardId, string | null>;
 
 const WORDINGS: Record<CardId, string> = {
-  issue: "open the issue",
+  issue: "Open on GitHub",
   pr: "open the merged PR",
-  second: "ask the second",
+  second: "Ask the second",
 };
 
 // Les gestes de la fiche de cette carte, dans l'ordre où elle les pose, chacun seulement si son action est branchée.
