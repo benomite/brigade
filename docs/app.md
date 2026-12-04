@@ -169,6 +169,7 @@ the project is stopped, one line above it says `this computer's station is not r
 read, the page says the same sentence as the Stations tab: `No station cooks this project` only when the stations were read and
 name none, `Set to cook on <server>. Its state has not been read.` when the project is set to cook on a server whose state is
 unknown (or what the server says when it is), and a plain `has not been read yet` when the stations themselves are not read.
+**When this computer's station refuses the project** (#5267; `refuses` and `causes` of its `en-service` file, read by `app/src/station-refusal.ts`), the rail starts with one folded line, the `folded` component: `This computer's kitchen does not cook this project.`, and its reason once opened. It sits above the columns, or above the sentence when no rail was read, and goes away as soon as the station serves the project.
 
 - **Epics** (#4827): with at least one open epic (label `epic`), one compact line per epic sits above the columns
   (`epicLines`, `app/src/vue/kitchen-board/kitchen-board.js`, read from `epics` of `app/src/board/kitchen-board.ts`). It
