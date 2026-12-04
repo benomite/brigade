@@ -68,7 +68,7 @@ export function actionsOfTodo(card, actions) {
 }
 
 /**
- * Le TODO du chef, en une ligne au-dessus des colonnes : « 2 wait for you ». Un clic montre une entrée par ticket
+ * Le TODO du chef, en tête du projet : sa première question, avec ses boutons, et sous elle une ligne « 2 more wait for you » dont un clic montre une entrée par autre ticket
  * parked pour lui (parked/) : numéro et titre (un clic ouvre sa carte), ce qui lui est demandé, qui, jusqu'à quand, ses
  * boutons. Rien quand rien ne l'attend. `deplie` garde d'un rendu à l'autre qu'il est ouvert ; sans `gestes` (lecture
  * seule), pas de bouton. `answered` et `later` gardent les entrées répondues d'ici (repliées sur la réponse) et celles
@@ -109,50 +109,25 @@ export function setTheTodo(doc, { cartes: cards, ouvrir: open, gestes: actions, 
     });
   const opinion = doc.createElement("div");
   opinion.className = "avis-du-todo";
-  /** @type {any} */
-  let list = unfolded.ouvert ? entries() : undefined;
-  const line = button(
-    doc,
-    `${cards.length} ${cards.length === 1 ? "waits" : "wait"} for you`,
-    () => {
-      unfolded.ouvert = list === undefined;
-      list?.remove();
-      list = unfolded.ouvert ? entries() : undefined;
-      if (list !== undefined) opinion.append(list);
+  // The first question shows with its buttons; the others (CSS: the entries after the first one still open) unfold from one line.
+  const list = entries();
+  opinion.append(list);
+  if (cards.length > 1) {
+    const set = () => {
+      if (unfolded.ouvert) opinion.dataset.autres = "";
+      else delete opinion.dataset.autres;
       line.ariaExpanded = String(unfolded.ouvert);
-    },
-    { sorte: "discret" },
-  );
-  line.className += " ligne-du-todo";
-  line.ariaExpanded = String(unfolded.ouvert);
-  line.title = "open your TODO: each ticket, its question and its buttons";
-  opinion.append(line, ...(list === undefined ? [] : [list]));
+    };
+    const line = button(doc, `${cards.length - 1} more ${cards.length === 2 ? "waits" : "wait"} for you`, () => { unfolded.ouvert = !unfolded.ouvert; set(); }, { sorte: "discret" });
+    line.className += " ligne-du-todo";
+    line.title = "open your TODO: each ticket, its question and its buttons";
+    set();
+    opinion.append(line);
+  }
   return opinion;
 }
 
 
-
-// The entry of `ticket` in the TODO `opinion` (what `setTheTodo` returns): the TODO is opened when it is folded, then the entry
-// takes the screen and the keyboard. Nothing, and nothing opened, when the TODO has no entry for it (#4827).
-/** @param {any} opinion @param {number} ticket @returns {any} */
-export function showTheEntry(opinion, ticket) {
-  /** @param {any} root @returns {any} */
-  const find = (root) => {
-    for (const child of root.children) {
-      const found = child.className === "entree-du-todo" && child.dataset.ticket === String(ticket) ? child : find(child);
-      if (found !== undefined) return found;
-    }
-    return undefined;
-  };
-  let entry = find(opinion);
-  if (entry === undefined && opinion.children[0]?.ariaExpanded === "false") {
-    opinion.children[0].click();
-    entry = find(opinion);
-  }
-  entry?.scrollIntoView?.({ block: "nearest" });
-  entry?.focus?.();
-  return entry;
-}
 
 /** @param {readonly any[]} message */
 export const aOneAction = (message) => message.some((element) => element.querySelectorAll("button").length > 0);

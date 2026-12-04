@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groupEpics, stateLine } from "../../src/board/epic-groups.ts";
+import { groupEpics, stateLine, type StateLine } from "../../src/board/epic-groups.ts";
+import { holdFacts } from "../../src/facts.ts";
 import type { BoardCard, BoardColumnKey, BoardEpic, KitchenBoard } from "../../src/board/kitchen-board.ts";
 
 const epic = (number: number, over: Partial<BoardEpic> = {}): BoardEpic => ({ number, title: `Epic ${number}`, url: "", children: 4, done: 1, backlog: 0, ready: 0, cooking: 0, pass: 0, parked: 0, left: [], pr: null, forTheChef: false, isParked: false, ...over });
@@ -54,10 +55,12 @@ test("an epic not split yet is a small line of its own; counts and order are kep
 const now = Date.UTC(2026, 11, 4, 10);
 const live = board([], { cooking: [card(1), card(2)], served: [card(10, { mergedAt: now - 7200_000 }), card(11, { mergedAt: now - 600_000 })] });
 
-test("the state line: cooks at work, the last merge, the time of the reading, and no green main", () => {
+test("the state line: cooks at work, the last merge, the time of the reading, and main only when a reading says it", () => {
   const line = stateLine(live, now, false);
   assert.deepEqual([line.cooks, line.lastMerge, line.readAt, line.stale, line.unread], [2, { ticket: 11, at: now - 600_000 }, now, false, false]);
-  assert.equal(line.mainIsGreen, undefined);
+  assert.equal(line.main, undefined);
+  assert.equal(stateLine(live, now, false, null).main, undefined);
+  assert.equal(stateLine(live, now, false, "red").main, "red");
 });
 
 test("a failed reading keeps the last state with its time, stale; with no earlier reading, it could not be read", () => {
@@ -65,4 +68,14 @@ test("a failed reading keeps the last state with its time, stale; with no earlie
   assert.deepEqual([kept.cooks, kept.readAt, kept.stale, kept.unread], [2, now - 300_000, true, false]);
   const none = stateLine(null, null, true);
   assert.deepEqual([none.unread, none.cooks, none.lastMerge, none.readAt], [true, 0, null, null]);
+});
+
+test("the view gets the groups and the state line, with main's reading only when the reading carries one (#5283)", () => {
+  const facts = JSON.stringify({ etat: "ouverte", lu: "2026-12-01T12:00:00Z", compteurs: { rail: 0, auTravail: 0, aLaPass: 0, attend: 0, livres24h: 0 }, kitchenBoard: live });
+  const drawn = (more: object) => holdFacts().recevoir({ projet: "p", demande: 0, a: "2026-12-01T12:00:00Z", sorties: [{ commande: "facts", texte: facts }], ...more } as never);
+  const top = (more: object) => (drawn(more) as unknown as { tableau: { haut?: { epics: unknown; ligne: StateLine } } }).tableau.haut;
+  assert.equal(top({ mainVerte: { etat: "green", luLe: "2026-12-01T12:00:00Z" } })?.ligne.main, "green");
+  assert.equal(top({})?.ligne.main, undefined);
+  assert.equal(top({ mainVerte: { etat: null, luLe: "2026-12-01T12:00:00Z" } })?.ligne.main, undefined);
+  assert.equal(top({})?.ligne.cooks, 2);
 });

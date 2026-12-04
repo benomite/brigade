@@ -32,13 +32,13 @@ export function groupEpics(board: KitchenBoard): EpicGroups {
   return groups;
 }
 
-export type StateLine = { cooks: number; lastMerge: { ticket: number; at: number } | null; readAt: number | null; stale: boolean; unread: boolean; mainIsGreen?: undefined };
+export type StateLine = { cooks: number; lastMerge: { ticket: number; at: number } | null; readAt: number | null; stale: boolean; unread: boolean; main?: "green" | "checking" | "red" };
 
-// `mainIsGreen` is left for the ticket that reads it: it is never filled here. A failed reading keeps the last state, stale.
-export function stateLine(board: KitchenBoard | null, readAt: number | null, failed: boolean): StateLine {
+// `main` is what the reading of main's head says (#5278); nothing read, or no check, says nothing. A failed reading keeps the last state, stale.
+export function stateLine(board: KitchenBoard | null, readAt: number | null, failed: boolean, main?: "green" | "checking" | "red" | null): StateLine {
   if (board === null || readAt === null) return { cooks: 0, lastMerge: null, readAt: null, stale: false, unread: true };
   const served = board.columns.flatMap((column) => column.cards).filter((card): card is BoardCard & { mergedAt: number } => typeof card.mergedAt === "number");
   const last = served.reduce<(BoardCard & { mergedAt: number }) | null>((best, card) => (best === null || card.mergedAt > best.mergedAt ? card : best), null);
   const cooks = board.columns.find((column) => column.key === "cooking")?.cards.length ?? 0;
-  return { cooks, lastMerge: last === null ? null : { ticket: last.ticket, at: last.mergedAt }, readAt, stale: failed, unread: false };
+  return { cooks, lastMerge: last === null ? null : { ticket: last.ticket, at: last.mergedAt }, readAt, stale: failed, unread: false, ...(main ? { main } : {}) };
 }

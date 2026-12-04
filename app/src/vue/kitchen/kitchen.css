@@ -1,18 +1,16 @@
-#rail .colonnes {
-  order: 1;
-}
-#rail .colonnes ~ * {
-  order: 2;
-}
-#rail .colonnes ~ .avis-du-todo {
-  order: 0;
-}
 #rail .avis-du-todo {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--pas-2);
-  padding: var(--pas-1) var(--pas-4) 0;
+  margin: var(--pas-2) var(--pas-4) 0;
+  padding: var(--pas-3);
+  border: 1px solid var(--line-human);
+  border-radius: var(--radius-card);
+}
+/* Only the first open question shows; the line under it unfolds the others. */
+#rail .avis-du-todo:not([data-autres]) .entree-du-todo:not([data-plie]) ~ .entree-du-todo:not([data-plie]) {
+  display: none;
 }
 #rail .avis-du-todo .ligne-du-todo {
   font-weight: 600;
