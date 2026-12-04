@@ -80,3 +80,8 @@ test("longer than usual: a child merged on its epic more than a day ago is not i
   assert.equal((await run(4))?.yellow, undefined, "4 recent durations and 1 old one: 4 in the day, no alert");
   assert.equal((await run(5))?.text, "1h 0m, longer than usual", "5 recent durations: the alert");
 });
+
+test("a card assigned to someone else loses \"Waits for you\" with its action and shows the next fact", () => {
+  const [parked] = withDesigns([column("parked", card({ ticket: 3, size: "large", action: "Answer", tries: 1, fact: { text: "Waits for you" } }), card({ ticket: 4, size: "large", action: "Answer", fact: { text: "Waits for you" } }))], new Map(), new Set([3, 4]));
+  assert.deepEqual(parked?.cards.map(({ size, action, fact }) => [size, action, fact]), [["small", undefined, { text: "Try 2 of 3" }], ["small", undefined, undefined]]);
+});

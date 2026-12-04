@@ -37,6 +37,8 @@ export function withFacts(columns: readonly BoardColumn[], today: ReadonlySet<nu
   })));
 }
 
-// The chef's design requests name their action; a card assigned to someone else is small, with no action.
+// The chef's design requests name their action; a card assigned to someone else is small, with no action and the fact it
+// has without one (its median alert is not recomputed: it never had a chance at one while it waited for a human).
+const awayCard = ({ action: _action, fact: _old, ...card }: BoardCard, column: BoardColumn["key"]): BoardCard => { const fact = factOf(card, column, null); return { ...card, size: "small", ...(fact === undefined ? {} : { fact }) }; };
 export const withDesigns = (columns: readonly BoardColumn[], designs: ReadonlyMap<number, "review" | "sketches">, away: ReadonlySet<number>): BoardColumn[] =>
-  inOrder(columns.map((column) => ({ ...column, cards: column.cards.map(({ action, ...card }) => (away.has(card.ticket) ? { ...card, size: "small" as const } : { ...card, ...(action === undefined ? {} : { action: designs.get(card.ticket) === undefined ? action : designs.get(card.ticket) === "review" ? "Approve screens" as const : "Choose a direction" as const }) })) })));
+  inOrder(columns.map((column) => ({ ...column, cards: column.cards.map((card) => (away.has(card.ticket) ? awayCard(card, column.key) : { ...card, ...(card.action === undefined ? {} : { action: designs.get(card.ticket) === undefined ? card.action : designs.get(card.ticket) === "review" ? "Approve screens" as const : "Choose a direction" as const }) })) })));
