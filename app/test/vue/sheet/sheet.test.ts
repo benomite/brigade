@@ -91,6 +91,18 @@ describe("the ticket sheet", () => {
     assert.equal(voucher.focalise, before + 2);
   });
 
+  test("a redraw of the board while it is open: Esc puts focus on the new card of the same ticket", async () => {
+    const { vue, voucher, sheet } = await open(async () => DETAILS);
+    const demand = vue.dernier("faits")[0] as number;
+    vue.dire("surFaits", { ...holdFacts().recevoir({ projet: PROJECT, demande: 0, a: FACTS.lu, publieLe: FACTS.lu, sorties: [{ commande: "facts", texte: JSON.stringify(FACTS) }] } as never), demande: demand });
+    const fresh = vue.element("rail").dessous("li").find(({ dataset }) => dataset.ticket === "14") ?? assert.fail("no card #14");
+    assert.notEqual(fresh, voucher);
+    const [old, now] = [voucher.focalise, fresh.focalise];
+    sheet.declencher("keydown", { key: "Escape" });
+    assert.equal(fresh.focalise, now + 1);
+    assert.equal(voucher.focalise, old);
+  });
+
   test("a failed reading says so, keeps what the board knows, and its retry reads again", async () => {
     let calls = 0;
     const { vue, sheet } = await open(async () => (++calls === 1 ? { sans: "not read: GitHub answered HTTP 502 to /repos/acme/orchard/issues/14" } : DETAILS));

@@ -1309,7 +1309,7 @@ function closeCard() {
 // s'il en a deux). Un ticket absent garde sa fiche ; une fiche inchangée n'est pas reposée, et garde le clavier.
 /** @param {import("../facts.ts").Card[]} cards @param {Map<import("../facts.ts").Card, HTMLElement>} setEntries */
 function followCard(cards, setEntries) {
-  if (openOne?.carte.tableau !== undefined || openOne === undefined) return;
+  if (openOne === undefined || openOne.carte.tableau !== undefined) return;
   const { carte: before } = openOne;
   const itsOwn = cards.filter(({ ticket }) => ticket === before.ticket);
   const fresh = itsOwn.find(({ attendu: expected }) => expected === before.attendu) ?? itsOwn[0];
@@ -1323,6 +1323,17 @@ function followCard(cards, setEntries) {
   const decide = (setOne) => JSON.stringify([setOne.ouvrable, setOne.attendu]);
   if (decide(fresh) !== decide(before)) void readActions(openOne.projet, fresh);
   if (said(fresh) !== said(before)) renderCard();
+}
+
+// A board card's sheet: the redraw made new card elements, so focus goes back to the new card of the same ticket and column.
+/** @param {HTMLElement} grid */
+function followBoardCard(grid) {
+  const column = openOne?.carte.tableau?.colonne.toLowerCase();
+  if (openOne === undefined || column === undefined) return;
+  const { ticket } = openOne.carte;
+  const inColumn = /** @type {HTMLElement[]} */ ([...grid.children]).find((one) => one.dataset.colonne?.toLowerCase() === column);
+  const fresh = /** @type {HTMLElement[]} */ ([...(inColumn?.querySelectorAll("li") ?? [])]).find((voucher) => voucher.dataset.ticket === String(ticket));
+  if (fresh !== undefined) openOne.retour = fresh;
 }
 
 // The sheet (sheet/sheet.js): what the board knows of the ticket, then what the main process read on GitHub when it opened.
@@ -2112,6 +2123,7 @@ function setTheRail(project) {
   const lineOfPause = held.pause === undefined ? [] : [setThePause(document, held.pause)];
   set(...lineOfPause, ...status, ...(top === undefined && todo !== undefined ? [todo] : []), ...headOfProject, grid, ...underTheColumns);
   renderTheKeyboard(resumption);
+  followBoardCard(grid);
   placeTheRow(project, grid, scrolls);
   if (sameRail) rail.scrollTop = topOfRail;
 }
