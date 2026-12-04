@@ -1,0 +1,3 @@
+{"source":"607445ed74767ba4c0e147488b12fccb638a93c1","screens":[
+{"name":"Sketches, desktop","note":"A line next to the disabled Choose a sketch button says how to choose; a click on a sketch's image or name selects it.","before":"sketches-before.png","after":"sketches-after.png"},
+{"name":"Sketches, phone","note":"The same hint, worded for a tap.","before":"sketches-phone-before.png","after":"sketches-phone-after.png"}]}
