@@ -2078,9 +2078,10 @@ function setTheRail(project) {
   const gestures = {
     openIssue: (/** @type {number} */ ticket) => void openIssue(project, ticket),
     openPr: (/** @type {number} */ ticket) => void openPr(project, ticket),
-    // A card's question waits in the chef's TODO, not in a column: go there, or to the issue when the TODO lacks it.
+    // A card's question waits at the top of the project, in the chef's TODO: go there, or to the issue when there is no TODO.
     showCard: (/** @type {number} */ ticket) => {
-      if (todo === undefined || showTheEntry(todo, ticket) === undefined) void openIssue(project, ticket);
+      if (todo === undefined) void openIssue(project, ticket);
+      else todo.scrollIntoView({ block: "start" });
     },
     openCard: (/** @type {import("../board/kitchen-board.ts").BoardCard} */ one, /** @type {HTMLElement} */ element) => openCard(project, cardOnTheRail(project.nom, one.ticket) ?? sheetOfBoardCard(one), element),
   };
