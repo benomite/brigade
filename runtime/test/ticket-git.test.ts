@@ -138,7 +138,8 @@ test("the step sees nothing of what the agents' sandbox hides: the state, the to
 test("what a step hides is built from the cloison's list, the token file and LECTURES_INTERDITES, on both systems", async () => {
   const w = hiddenWorld(), hidden = hiddenOf(w.env);
   assert.deepEqual(hidden, [realpathSync.native(w.hiddenDir), realpathSync.native(join(w.home, ".ssh")), realpathSync.native(w.token)].sort());
-  assert.equal(configCloison({ BRIGADE_SANDBOX_BIN: "/bin/sh", BRIGADE_SANDBOX_HIDDEN: w.hiddenDir, HOME: w.home }, { repertoireEtat: w.hiddenDir, clone: join(w.hiddenDir, "clone") })!.masques[0], w.hiddenDir);
+  // configCloison needs a POSIX sandbox binary that exists: not available on Windows.
+  if (process.platform !== "win32") assert.equal(configCloison({ BRIGADE_SANDBOX_BIN: "/bin/sh", BRIGADE_SANDBOX_HIDDEN: w.hiddenDir, HOME: w.home }, { repertoireEtat: w.hiddenDir, clone: join(w.hiddenDir, "clone") })!.masques[0], w.hiddenDir);
   const bwrap = bwrapArgs(w.clone, w.dir, true, hidden).join(" "), seatbelt = seatbeltArgs(w.clone, w.dir, true, hidden);
   for (const path of hidden) assert.ok(bwrap.includes(path), path);
   assert.ok(bwrap.includes(`--tmpfs ${realpathSync.native(w.hiddenDir)}`) && bwrap.includes(`--ro-bind /dev/null ${realpathSync.native(w.token)}`));
