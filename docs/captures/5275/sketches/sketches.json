@@ -1,0 +1,8 @@
+{
+  "question": "How should the top of the new project page be laid out?",
+  "sketches": [
+    { "letter": "A", "name": "One column on top", "image": "a.png", "reason": "The question, the state line and the three epic groups are stacked full width above the board, in the order of spec 7.1. Easiest to read top to bottom and the most room for an epic's reason, but the board starts lower.", "recommended": false },
+    { "letter": "B", "name": "Question beside the state", "image": "b.png", "reason": "The question sits left, the state line and the moving epics right; the two other groups share a row below. The question keeps its place at the top, the board starts higher, and the groups stay labelled and counted.", "recommended": true },
+    { "letter": "C", "name": "Epics as one band", "image": "c.png", "reason": "The question is full width, then the three groups sit side by side in one band. The shortest top and the most board, but each group has a narrow column, so long reasons wrap.", "recommended": false }
+  ]
+}
