@@ -10,6 +10,9 @@ import { verifier, type Lieux } from "../src/bac-a-sable/local.ts";
 import type { Sondes } from "../src/bac-a-sable/detection.ts";
 import { quietFolder, pidsOf } from "../src/ticket-quiet.ts";
 import { Undecided } from "../src/worktree-git.ts";
+import { posixOnly } from "./support/plateforme.ts";
+
+const mac = { skip: posixOnly("the probe and the Mac sandbox check build POSIX paths and `sh` scripts") };
 
 const fabriquer = (worktree: string) => configurer({ worktree, caches: [], hotes: [], home: "/Users/chef" });
 // A `claude` that ran the command: what the probe's command does, as far as the test says.
@@ -19,18 +22,18 @@ const jouer = (trace: boolean, sortie: boolean) => (_args: string[], entree: str
   if (sortie) writeFileSync(join(quoi[2]!, "..", "sorti"), "");
 };
 
-test("the probe says a program that opens an application outside the sandbox is out", () => {
+test("the probe says a program that opens an application outside the sandbox is out", mac, () => {
   const verdict = probeEscape(fabriquer, jouer(true, true));
   assert.equal(verdict.verdict, "sorti");
   assert.ok("raison" in verdict && verdict.raison.includes(WHAT_CLOSES_IT));
 });
 
-test("the probe holds when the application never starts, and knows nothing when the command did not run", () => {
+test("the probe holds when the application never starts, and knows nothing when the command did not run", mac, () => {
   assert.deepEqual(probeEscape(fabriquer, jouer(true, false)), { verdict: "tenu" });
   assert.equal(probeEscape(fabriquer, jouer(false, false)).verdict, "inconnu");
 });
 
-test("the probe writes its application and trace outside what the sandbox lets the cook write", () => {
+test("the probe writes its application and trace outside what the sandbox lets the cook write", mac, () => {
   let travail = "";
   probeEscape((worktree) => (travail = worktree, fabriquer(worktree)), (_a, entree) => { assert.ok(entree.includes(travail)); assert.ok(!entree.includes(`${travail}/Sonde`)); });
   assert.ok(!existsSync(travail), "the probe leaves nothing behind");
@@ -39,7 +42,7 @@ test("the probe writes its application and trace outside what the sandbox lets t
 const lieux: Lieux = { home: "/Users/chef", worktrees: "/Users/chef/wt", caches: [] };
 const sondes = (echappement: Sondes["echappement"]): Sondes => ({ plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => tmpdir(), echappement });
 
-test("a Mac whose sandbox lets a program out launches no cook, and says what closes it", () => {
+test("a Mac whose sandbox lets a program out launches no cook, and says what closes it", mac, () => {
   const sorti = verifier(sondes(() => ({ verdict: "sorti", raison: `out — ${WHAT_CLOSES_IT}` })), lieux);
   assert.ok(!sorti.ok && sorti.raison.includes("lsopen"));
   assert.ok(!verifier(sondes(() => ({ verdict: "inconnu", raison: "no idea" })), lieux).ok);
