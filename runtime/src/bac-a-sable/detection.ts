@@ -14,6 +14,8 @@
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFileSync } from "../sans-invite.ts";
+import type { ConfigDeBacASable } from "./configuration.ts";
+import { probeEscape, type Echappement } from "./echappement.ts";
 
 export type Detection = { disponible: true; version: string } | { disponible: false; raison: string };
 
@@ -26,6 +28,8 @@ export type Sondes = {
   // Le répertoire temporaire de la machine, où partent les jugements du
   // manager. Par défaut, celui du process.
   temporaire?: () => string;
+  // Si un programme du bac à sable peut en lancer un autre hors de lui (`echappement.ts`). Absente : on ne sonde pas.
+  echappement?(fabriquer: (worktree: string) => ConfigDeBacASable): Echappement;
 };
 
 // L'outil par lequel le bac à sable de Claude Code monte Seatbelt.
@@ -67,6 +71,15 @@ export function sondesDeLaMachine(bin: string): Sondes {
     plateforme: process.platform,
     existe: existsSync,
     temporaire: tmpdir,
+    // Une seule fois par station : la sonde fait tourner un `claude`.
+    echappement: (() => {
+      let constat: Echappement | undefined;
+      return (fabriquer) => (constat ??= probeEscape(fabriquer, (args, entree, cwd) => {
+        try {
+          execFileSync(bin, args, { input: entree, cwd, timeout: 180_000, stdio: ["pipe", "ignore", "ignore"] });
+        } catch { /* ce que la commande a laissé se lit dans le worktree d'essai */ }
+      }));
+    })(),
     versionDeClaude() {
       try {
         return execFileSync(bin, ["--version"], { encoding: "utf8", timeout: 30_000, stdio: ["ignore", "pipe", "ignore"] });

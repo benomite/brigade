@@ -82,6 +82,22 @@ test("it reaches no network address", { skip: !usable }, async () => {
   await assert.rejects(sandboxSh(t.clone, t.dir, "exec 3<>/dev/tcp/127.0.0.1/22"));
 });
 
+test("the Seatbelt profile opens no application and reaches no system service", () => {
+  const w = hiddenWorld(), profile = seatbeltArgs(w.clone, w.dir, true, hiddenOf(w.env)).at(-1)!;
+  for (const rule of ["(deny lsopen)", "(deny mach-lookup)", "(deny mach-register)", '(deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))']) assert.ok(profile.includes(rule), rule);
+  // Nothing after them allows it back: the last rule that matches wins.
+  assert.ok(!/\(allow (lsopen|mach|process-exec)/.test(profile.slice(profile.indexOf("(deny mach-register)"))));
+});
+
+test("on macOS a step cannot make the system open an application: it starts outside the sandbox", { skip: !(mac && usable) }, async () => {
+  const t = setup(), marker = join(t.root, "started-outside"), app = join(t.root, "Probe.app");
+  mkdirSync(join(app, "Contents", "MacOS"), { recursive: true });
+  writeFileSync(join(app, "Contents", "Info.plist"), '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>probe</string><key>CFBundleIdentifier</key><string>fr.bobl.brigade.probe</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');
+  writeFileSync(join(app, "Contents", "MacOS", "probe"), `#!/bin/sh\ntouch '${marker}'\n`, { mode: 0o755 });
+  await sandboxSh(t.clone, t.dir, `/usr/bin/open -g -j -n '${app}'; sleep 3; true`).catch(() => "");
+  assert.equal(existsSync(marker), false, "an application opened from the step ran outside the sandbox");
+});
+
 test("a hook or fsmonitor planted in dir never runs outside the enclosure", { skip: !usable }, async () => {
   const t = setup(), witness = join(t.dir, "witness");
   const program = join(t.dir, "prog.sh");

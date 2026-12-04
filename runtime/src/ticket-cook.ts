@@ -5,6 +5,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } fro
 import { join } from "node:path";
 import { ticketRef, fetchTicket, type UploadPack } from "./ticket-fetch.ts";
 import { bringInTarget, commitLeftovers, createTicketRepo, headAndAhead, resetTo } from "./ticket-repo.ts";
+import { quietFolder, type Quiet } from "./ticket-quiet.ts";
 import { timedOut, unlessTimedOut, type Git } from "./worktree-git.ts";
 
 // `write`: git in a ticket's folder, writing only there; `read`: the same, writing nowhere; `uploadPack`: the program that
@@ -15,9 +16,9 @@ export type TicketSandbox = { write: Git; read: Git; uploadPack: (folder: string
 // work that could not be read, which is never "nothing delivered".
 export type Delivery = { kind: "read"; ahead: number; head: string } | { kind: "staged" } | { kind: "unreadable"; reason: string };
 
-type Context = { clone: string; worktrees: string; git: Git; sandbox: TicketSandbox; log: (line: string) => void };
+type Context = { clone: string; worktrees: string; git: Git; sandbox: TicketSandbox; log: (line: string) => void; quiet?: Quiet };
 
-export function ticketCooks({ clone, worktrees, git, sandbox, log }: Context) {
+export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quietFolder() }: Context) {
   const folderOf = (n: number) => join(worktrees, `${n}-github`);
   const sha = (ref: string) => git(clone, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).then((out) => out.trim(), unlessTimedOut(() => ""));
   // The sandbox has no account: what it commits is signed as the kitchen's git would sign it.
@@ -47,6 +48,8 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log }: Context) {
   // the pushed delivery. Made from what the clone has fetched of the ticket, else its published branch, else the target.
   const prepare = async (n: number, branch: string, target: string, forReview = false): Promise<string> => {
     const folder = folderOf(n);
+    // No process of an earlier run of the cook is left in its folder when the kitchen writes there.
+    await quiet(folder);
     await git(clone, ["fetch", "--quiet", "--prune", "origin"]);
     const run = await repo(n);
     const targetAt = await sha(`refs/remotes/origin/${target}`), published = await sha(`refs/remotes/origin/${branch}`);
@@ -75,6 +78,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log }: Context) {
     // A cook's end: what it left is committed, its commits are counted from `base`, and its head is fetched into the clone.
     async finish(n: number, branch: string, base: string): Promise<Delivery> {
       try {
+        await quiet(folderOf(n));
         const run = await repo(n);
         if ((await commitLeftovers(run, n, log)) === "staged") return { kind: "staged" };
         await point(n, base);
