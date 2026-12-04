@@ -34,6 +34,7 @@ import { tokenOfGh } from "./board/token-gh.ts";
 import { keptReadsInFile } from "./board/kept-reads.ts";
 import { readingUnderBudget, holdTheBudgetGitHub } from "./budget-github.ts";
 import { holdTheQuotaGitHub, withTheQuota } from "./quota-github.ts";
+import { holdTheGreenOfMain } from "./main-green-github.ts";
 import { RELEASES_URL } from "./update/android.ts";
 import { FRESHNESS_MAX_OF_A_READ_MS } from "./vue/served/freshness.ts";
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository } from "./board/read.ts";
@@ -198,9 +199,13 @@ const callUnderBudget = budgetGitHub.appeler(callGitHub);
 const quotaOfAccount = holdTheQuotaGitHub({ appeler: callGitHub });
 const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> => {
   const repository = await repositoryOfProject(project);
-  const [readOne, quota] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire()]);
-  return withTheQuota(readOne, quota);
+  const [readOne, quota, green] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base)]);
+  const withQuota = withTheQuota(readOne, quota);
+  return withQuota.lu && green !== undefined ? { ...withQuota, mainVerte: green } : withQuota;
 };
+// Main est vert ? (main-green-github.ts) : lu seulement pour le projet ouvert, celui que la vue regarde seul.
+const greenOfMain = holdTheGreenOfMain({ appeler: readConditional(callUnderBudget, new Map()) });
+let nameOfOpen: unknown = null;
 const readTheBoardUnderBudget = (project: Project, repository: string): Promise<ReadOfBoardOfRepository> => {
   return readingUnderBudget({
     budget: budgetGitHub,
@@ -725,9 +730,9 @@ ipcMain.handle("ouvrirLectureSeule", (_, name: unknown, page: unknown) => {
   );
 });
 // Un projet refusé n'a pas d'espace, mais sa box se lit quand même.
-ipcMain.on("regarder", (_, name: unknown, request: number) => (see = () => look(projects().filter((candidate) => candidate.nom === name), ["status"], request))());
+ipcMain.on("regarder", (_, name: unknown, request: number) => ((nameOfOpen = name), (see = () => look(projects().filter((candidate) => candidate.nom === name), ["status"], request))()));
 // « Tous les projets » : le `status` de chacun — ce que l'accueil dit en une ligne et que `faits` ne porte pas.
-ipcMain.on("tous", (_, request: number) => (see = () => look(projects(), ["status"], request))());
+ipcMain.on("tous", (_, request: number) => ((nameOfOpen = null), (see = () => look(projects(), ["status"], request))()));
 ipcMain.on("faits", (_, request: number) => {
   facts.oublier();
   tellTheHome(home.oublier());

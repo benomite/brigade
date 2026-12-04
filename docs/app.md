@@ -236,6 +236,10 @@ unknown (or what the server says when it is), and a plain `has not been read yet
 - **A failed reading keeps the last rail**, dimmed, and says why on one line; with no network the line reads `offline since
   <time>`. GitHub's rate limit pauses the app's reads: one line says `GitHub quota: N of M left — reading resumes at <time>`
   (`app/src/budget-github.ts`, `app/src/vue/cooks/github-pause.js`).
+- **Main is green** is read, for the open project only, with the board reading: the base branch's head commit, its checks and
+  statuses, at most once a minute, by conditional reads (ETag), never during the quota pause. It is `green` (all finished and
+  good), `checking` (one not finished), `red` (one failed) or nothing (no check, or a failed reading), with the time of the
+  reading, in the read's `mainVerte` (`app/src/main-green-github.ts`). No view shows it yet.
 - **The keyboard is never taken**: while it is in a card, no reading redraws the rail under your hands.
 - The app does not park or unpark a ticket, nor change its priority: the second does (`app/src/second/parking.ts`).
 
