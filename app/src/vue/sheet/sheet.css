@@ -4,7 +4,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 2;
+  z-index: 4;
   display: flex;
   flex-direction: column;
   gap: var(--pas-3);
@@ -93,4 +93,10 @@
 #feuille .gestes-fiche .dit {
   margin: 0;
   color: var(--text-soft);
+}
+#feuille .sans {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--pas-2) var(--pas-3);
 }
