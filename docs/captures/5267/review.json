@@ -1,0 +1,1 @@
+{ "source": "a12721ce9ede47a6eae81b12c71e0778eaa51a97", "screens": [ { "name": "Project page, its Mac's station refuses the project", "note": "The page now says the kitchen does not cook this project and opens the station's reason (here: the sandbox probe could not conclude).", "before": "refused-before.png", "after": "refused-after.png" } ] }
