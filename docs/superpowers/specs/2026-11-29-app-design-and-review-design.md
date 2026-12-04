@@ -313,9 +313,14 @@ The order is strict. The second files each step only when the one before it is f
 5. **One lone ticket turns on the setting**: Brigade's `design` becomes `chef` and `screens` is filled. `.brigade/kitchen.json` is a risk zone, so the chef merges it. The second then checks that the stations read it.
 6. **Epic 2** is filed only after that.
 
-**Epic 2: the screens.** Cards and board; the sheet; Home; TODO; Settings; phone; then Stations, Agents, Know-how and the other existing screens (adding a project, connection, confirmations, errors). Old styles and components are removed as each screen moves. It ends with the epic's captures. If there are more than 12 changed screens, the captures ticket chooses the ones that cover every changed area, and `note` says what each stands for.
+**Epic 2: the screens, in three epics** (Chef, 2026-12-04). Epic 2 is three epics, one after the other, so that no epic branch lives for weeks on `app/src/vue/vue.js`:
+   1. Cards, board, project header, sheet (epic #5275).
+   2. Home (7.3), the TODO card (7.4), Settings (7.5).
+   3. Phone (7.6), then Stations, Agents, Know-how and the other existing screens (adding a project, connection, confirmations, errors). The old tokens and components are removed last.
 
-While epic 2 is being cooked, its children are only on `epic/<n>`, so `main` never has half of the new look.
+The second files the next one only when this one is merged. Each ends with its own captures. If there are more than 12 changed screens, the captures ticket chooses the ones that cover every changed area, and `note` says what each stands for.
+
+Between two of these epics, `main` may show the new look on some screens and the old one on others.
 
 **Docs**: each delivery updates `docs/app.md`, `docs/runtime/` and `docs/glossary.md` when it changes what they describe. `README.md` explains the `design` setting.
 
