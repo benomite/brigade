@@ -1,4 +1,5 @@
 // A probe that could not conclude is run again; one that found the sandbox leaky is not (#5267).
+// A simulated Mac gets POSIX paths, `temporaire` included: the host's tmpdir() is a drive path on Windows, which the sandbox profile refuses (#5273).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { configurer } from "../src/bac-a-sable/configuration.ts";
@@ -29,7 +30,7 @@ test("an escapes verdict is kept: the probe does not run at every turn, a new se
 test("the station's refusal for an unusable sandbox carries its cause, for the state file and the app", () => {
   const refus = kitchenEnclosure({
     env: { HOME: "/Users/chef" }, state: "/s", clone: "/c", worktrees: "/w", hosts: () => [],
-    probes: { plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300", echappement: () => ({ verdict: "sorti", raison: "out" }) },
+    probes: { plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300", temporaire: () => "/private/var/folders/xy/T", echappement: () => ({ verdict: "sorti", raison: "out" }) },
   });
   assert.ok("refused" in refus && refus.refused.includes("out") && refus.cause === "sandbox-unusable");
 });
