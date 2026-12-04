@@ -82,7 +82,7 @@ describe("#4482 — the kanban of a project on the new kitchen reads its labels"
     await repos();
     const rail = vue.element("rail");
     const columns = rail.dessous("section").filter(({ className }) => className === "colonne");
-    const vouchers = (column: Fake) => column.dessous("li").filter(({ className }) => className.split(" ").includes("bon"));
+    const vouchers = (column: Fake) => column.dessous("li").filter(({ className }) => className.split(" ").includes("board-card"));
     assert.deepEqual(
       columns.map((column) => [column.dataset.colonne, vouchers(column).map(({ dataset }) => Number(dataset.ticket))]),
       [["Backlog", [1]], ["Ready", [2]], ["Cooking", [3]], ["Pass", [4]], ["Parked", [5]], ["Served", [6]]],
@@ -91,22 +91,25 @@ describe("#4482 — the kanban of a project on the new kitchen reads its labels"
     assert.deepEqual(columns.map((column) => column.dessous("h4")[0]?.dessous("span").at(-1)?.textContent), ["1", "1", "1", "1", "1", "1"]);
 
     const card = (ticket: number) => rail.dessous("li").find(({ dataset }) => dataset.ticket === String(ticket)) ?? assert.fail(`no card #${ticket}`);
-    const line = (ticket: number) => card(ticket).dessous("p").find(({ className }) => className === "ligne-carte")?.textContent;
-    assert.equal(card(4).dessous("strong")[0]?.textContent, "SIRET validation");
+    const line = (ticket: number) => card(ticket).dessous("p").find(({ className }) => className === "board-card-line")?.textContent;
+    assert.equal(card(4).dessous("button").find(({ className }) => className === "board-card-title")?.textContent, "SIRET validation");
     assert.equal(line(1), undefined);
     assert.equal(line(3), undefined);
-    assert.equal(line(4), "try 1/3 · PR #40");
-    assert.equal(line(5), "parked for the chef · try 3/3");
+    assert.equal(line(4), "Try 2 of 3");
+    assert.equal(line(5), "Waits for you");
     assert.equal(line(6), "PR #38");
-    assert.equal(card(6).dessous("strong")[0]?.textContent, "The append-only journal");
+    assert.equal(card(6).dessous("button").find(({ className }) => className === "board-card-title")?.textContent, "The append-only journal");
 
     // Its number opens its issue, its PR opens on GitHub: the address is the one the reading gave (facts.ts).
     const button = (ticket: number, label: string) => card(ticket).dessous("button").find(({ textContent }) => textContent === label) ?? assert.fail(`no “${label}” on #${ticket}`);
     button(4, "#4").click();
-    button(4, "PR #40").click();
-    button(6, "PR #38").click();
     await repos();
-    assert.deepEqual(vue.appels.filter(({ geste: action }) => action === "ouvrirIssue" || action === "ouvrirPr").map(({ geste: action, args }) => [action, ...args]), [["ouvrirIssue", PROJECT, 4], ["ouvrirPr", PROJECT, 4], ["ouvrirPr", PROJECT, 6]]);
+    assert.deepEqual(vue.appels.filter(({ geste: action }) => action === "ouvrirIssue" || action === "ouvrirPr").map(({ geste: action, args }) => [action, ...args]), [["ouvrirIssue", PROJECT, 4]]);
+    // A click on a card's title opens its sheet over the rail, a large card's too.
+    for (const ticket of [4, 5, 6]) {
+      (card(ticket).dessous("button").find(({ className }) => className === "board-card-title") ?? assert.fail(`no title on #${ticket}`)).click();
+      assert.ok(vue.element("fiche").textContent.includes(`#${ticket}`), `the sheet of #${ticket}`);
+    }
     assert.equal(facts.adresse(PROJECT, 4), issueUrl(4));
     assert.equal(facts.adresse(PROJECT, 6), issueUrl(6));
     assert.equal(facts.pr(PROJECT, 4), prUrl(40));

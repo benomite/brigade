@@ -55,13 +55,6 @@
 .bon p.ligne-carte {
   color: var(--bon-encre);
 }
-/* Un `#N` de la ligne d'un ticket mis de côté : un lien dans la phrase, comme le numéro de la carte. */
-.bon p.ligne-carte button.lien-de-ligne {
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-decoration: underline;
-}
 /* Une carte que plus aucun cook ne prendra : son bord et sa première ligne la distinguent de celles qui attendent leur
    tour. */
 .bon[data-refus] {

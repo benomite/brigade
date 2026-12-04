@@ -999,9 +999,9 @@ main > header,
 }
 #rail .colonnes {
   display: grid;
-  /* Autant de pistes que de colonnes, quel qu'en soit le nombre (six sur Rail, cinq publiées) : jamais de deuxième ligne. */
+  /* Autant de pistes que de colonnes, quel qu'en soit le nombre : jamais de deuxième ligne. Six colonnes de 150px tiennent à côté du second dès 1440px. */
   grid-auto-flow: column;
-  grid-auto-columns: minmax(250px, 1fr);
+  grid-auto-columns: minmax(150px, 1fr);
   /* Chaque colonne descend jusqu'en bas du rail, sous la bande (#2486) : aucun vide sous une colonne courte. */
   align-items: stretch;
   gap: var(--pas-2);
@@ -1131,11 +1131,6 @@ main > header,
 #rail .epopee-pr {
   color: var(--texte-doux);
 }
-/* On a card (the cream bon), the grey of the dark line would fade: the bon's own muted ink (ticket 4835). */
-#rail .epopee-de-carte,
-#rail .pas-livre-du-kanban {
-  color: var(--bon-discret);
-}
 #rail .colonne li[data-surligne] {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -1167,20 +1162,6 @@ main > header,
   font-size: var(--taille-corps);
   font-weight: 400;
   color: var(--discret);
-}
-#rail .colonne:has(> ol > li[data-carte="attente"]:nth-child(4)) {
-  grid-column: span 2;
-}
-#rail .colonne:has(> ol > li[data-carte="attente"]:nth-child(10)) {
-  grid-column: span 3;
-}
-#rail .colonne:has(> ol > li[data-carte="attente"]:nth-child(4)) > ol {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  align-items: start;
-}
-#rail .colonne:has(> ol > li[data-carte="attente"]:nth-child(4)) > ol > li {
-  container: todo-plein / inline-size;
 }
 #rail .todo-du-rail {
   display: flex;

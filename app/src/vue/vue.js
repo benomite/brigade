@@ -2074,16 +2074,18 @@ function setTheRail(project) {
     return list;
   };
   // Le kanban d'un projet (ticket 4482), tiré des labels seuls (kitchen-board/). Le TODO du chef reste la ligne au-dessus des colonnes.
-  const grid = held.tableau.kitchenBoard === undefined ? document.createElement("div") : kitchenBoardGrid(document, held.tableau.kitchenBoard, { openIssue: (ticket) => void openIssue(project, ticket), openPr: (ticket) => void openPr(project, ticket) });
-  // Une ligne par épopée ouverte au-dessus des colonnes (ticket 4827) ; un clic surligne ses cartes, sans en cacher ni en compter une de moins.
-  const epicRows = held.tableau.kitchenBoard === undefined ? undefined : epicLines(document, held.tableau.kitchenBoard, grid, {
-    openIssue: (ticket) => void openIssue(project, ticket),
-    openPr: (ticket) => void openPr(project, ticket),
-    showCard: (ticket) => {
-      // The epic waits in the chef's TODO, not in a column: open it there, or the epic's own issue when the TODO lacks it.
+  const gestures = {
+    openIssue: (/** @type {number} */ ticket) => void openIssue(project, ticket),
+    openPr: (/** @type {number} */ ticket) => void openPr(project, ticket),
+    // A card's question waits in the chef's TODO, not in a column: go there, or to the issue when the TODO lacks it.
+    showCard: (/** @type {number} */ ticket) => {
       if (todo === undefined || showTheEntry(todo, ticket) === undefined) void openIssue(project, ticket);
     },
-  }, highlightOf(project.nom));
+    openCard: (/** @type {import("../board/kitchen-board.ts").BoardCard} */ one, /** @type {HTMLElement} */ element) => openCard(project, cardOnTheRail(project.nom, one.ticket) ?? sheetOfBoardCard(one), element),
+  };
+  const grid = held.tableau.kitchenBoard === undefined ? document.createElement("div") : kitchenBoardGrid(document, held.tableau.kitchenBoard, gestures);
+  // Une ligne par épopée ouverte au-dessus des colonnes (ticket 4827) ; un clic surligne ses cartes, sans en cacher ni en compter une de moins.
+  const epicRows = held.tableau.kitchenBoard === undefined ? undefined : epicLines(document, held.tableau.kitchenBoard, grid, gestures, highlightOf(project.nom));
   // Le TODO du chef : une ligne, « 2 wait for you », dont un clic montre les tickets parked pour lui, une entrée chacun (question,
   // boutons, numéro qui ouvre sa carte). Un projet en lecture seule : ses cartes se lisent, aucun bouton ne les tranche d'ici.
   const todo = setTheTodo(document, {
@@ -2527,6 +2529,13 @@ function cardOnTheRail(name, ticket) {
   if (held === undefined || !("tableau" in held)) return undefined;
   const { colonnes: columns, hors: outside } = held.tableau.rail;
   return [...columns.flatMap(({ cartes: cards, autres: others }) => [...cards, ...(others ?? [])]), ...outside].find((cardItem) => cardItem.ticket === ticket);
+}
+
+// The sheet of a board card the rail does not carry: what the board says of it, the rest said as not given.
+/** @param {import("../board/kitchen-board.ts").BoardCard} one @returns {import("../facts.ts").Card} */
+function sheetOfBoardCard(one) {
+  const without = { sans: "not communicated — the board does not carry it" };
+  return { ticket: one.ticket, titre: one.title, ouvrable: URL.parse(one.url)?.protocol === "https:", attendu: false, attend: [], dit: [], fiche: { titre: { valeur: one.title }, priorite: without, issue: true } };
 }
 
 // Un clic sur un ticket (cause d'échec, perdu ou plus cher dans la fiabilité de Cooks, page des coûts une fois son projet ouvert,

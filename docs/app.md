@@ -163,8 +163,16 @@ them and the page is stacked.
 The rail is read from the project's GitHub repository alone, with this computer's `gh` token, at most once a minute, with
 conditional reads (`app/src/board/read.ts`, `app/src/board/kitchen-board.ts`). It draws the kitchen's labels in columns:
 **Backlog**, **Ready**, **Cooking**, **Pass**, **Parked**, **Served** (merged in the last 24 hours). Each column is in the
-kitchen's order, priority then age; a card shows its number (opening the issue), its title, `parked for the chef`,
-`try N/3` and its PR. **A rail that was read is always shown**, whatever the state of any station: when the kitchen that cooks
+kitchen's order, priority then age, large cards first (see below). **The columns have no color**: six columns of equal width
+(150px at least, so that at 1440px they fit beside the second without sideways scrolling; narrower, the row scrolls sideways).
+**A card is one component in three sizes** (`app/src/vue/components/card/`; the view only places what the main process gave):
+**large** is cream (`--human`, ink `--human-ink`) with its full title (15px, semibold), its one key fact and its action, a button
+that leads to the question at the top of the project and never repeats the answer buttons; **medium** is the card surface with a
+two-line title (13px, semibold) and its key fact; **small** has no background, a thin line, a one-line title (13px) and one
+context line (`waits for #N` on a held card, else its key fact). The epic's name is small, on large and medium cards. A yellow
+fact (`Last try, 3 of 3`, `longer than usual`) is the state yellow with a triangle and its words. Served has one subheading,
+`Not released yet · N`, over the children merged on an epic's branch. The card's number opens its issue; a click, or Enter, on
+its title opens its sheet (`openCard` of `app/src/vue/vue.js`). No card shows a CI state. **A rail that was read is always shown**, whatever the state of any station: when the kitchen that cooks
 the project is stopped, one line above it says `this computer's station is not running`; it never replaces the rail. With no rail
 read, the page says the same sentence as the Stations tab: `No station cooks this project` only when the stations were read and
 name none, `Set to cook on <server>. Its state has not been read.` when the project is set to cook on a server whose state is
@@ -181,10 +189,11 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   cooking, in the pass, parked; a zero is not shown). When no child is ready, cooking or in the pass, it says instead what the
   children left wait for, from the labels and `Depends on #N` the board already read (#4835): `14/16 · 2 left: #A needs a
   human, #B waits for #A`, and from three left, a count per reason. An epic with no child shows no `0/0`: `not split yet`, or
-  `parked` when the epic itself is parked (the `parked` label or `parked:chef`), not only when it waits for the chef. The epic's name on a child's card is in the slip's muted ink (contrast over 4.5:1). It gives
+  `parked` when the epic itself is parked (the `parked` label or `parked:chef`), not only when it waits for the chef. It gives
   `PR #N open` when its pull request `epic/<n>` → `main` is open, with a `What changes for the user` link (that PR, where
   the pass writes the section). An epic waiting for the chef has a `TODO card` link that opens the chef's TODO and takes its entry on screen (the epic is no card of a column). Each
-  child's card carries `epic · <short title>`, and a child in Served merged on the epic's branch says `not released yet`.
+  child's card carries `epic · <short title>` (large and medium cards), and a child in Served merged on the epic's branch is
+  listed under `Not released yet · N`.
   A click on an epic's line highlights its cards (an outline); no card is hidden and no column count changes, and a second
   click clears it. A lone ticket looks as it did, and with no open epic the board is exactly what it was. The lines wrap on
   a narrow window and on the phone, so they carry the same information there.
@@ -347,8 +356,10 @@ One visual language, dark, dressing the frame and never the content (`app/src/vu
   (`app/test/scales.test.ts`, `app/test/skin.test.ts`), and every `var(--x)` without a fallback is defined.
 - **One button family** (`app/src/vue/components/button/`): recommended, secondary, quiet, danger; 32 px tall on a computer, 44
   px on a narrow screen. A tab, a tile, a switch and a row that opens an issue are not buttons of the family.
-- **Vouchers and the awaiting card** (`app/src/vue/components/slip/`, `app/src/vue/components/card-wait/`): a ticket is a
-  cream voucher, and what awaits the chef is the warm card with its question and its choices.
+- **The board's card** (`app/src/vue/components/card/`): large, medium or small, as in "Rail" above. The old voucher and awaiting
+  card (`app/src/vue/components/slip/`, `app/src/vue/components/card-wait/`) no longer draw the board: they stay for the chef's
+  TODO, its `Awaiting others` list and the answers kept after a card left TODO (`renderSlip`, `setTheCardsResolved` in
+  `app/src/vue/vue.js`), which still use them.
 - **Two fonts, embedded** (`app/src/vue/fonts/`): Archivo for the interface, JetBrains Mono for what is copied as is.
   Nothing is requested from the network.
 - The shape of a dot tells its state before its color; a state word the app does not know is shown as is, with no color.
