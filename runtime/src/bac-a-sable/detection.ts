@@ -13,9 +13,9 @@
 // sable.
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { execFileSync } from "../sans-invite.ts";
+import { execFile, execFileSync } from "../sans-invite.ts";
 import type { ConfigDeBacASable } from "./configuration.ts";
-import { probeEscape, type Echappement, type RunProbe } from "./echappement.ts";
+import { probeEscapeAsync, type Echappement } from "./echappement.ts";
 
 export type Detection = { disponible: true; version: string } | { disponible: false; raison: string };
 
@@ -64,17 +64,31 @@ export function detecter(sondes: Sondes): Detection {
   return { disponible: true, version };
 }
 
-// Le constat de la sonde, gardé pour toute la station : elle fait tourner un `claude`. Un « tenu » et un
-// « sorti » se gardent — un Mac qui laisse sortir un programme ne change pas sans que la station redémarre ; un
-// « inconnu » (réseau coupé, quota, `claude` en panne) ne se garde pas : la sonde reprend au tour suivant (#5267).
-const constats = new Map<string, Echappement>();
-export function keepVerdict(bin: string, executer: RunProbe, sonder: typeof probeEscape = probeEscape): NonNullable<Sondes["echappement"]> {
+// Le constat de la sonde, gardé pour toute la station : elle fait tourner un `claude`, des minutes parfois. Un « tenu » et
+// un « sorti » se gardent — un Mac qui laisse sortir un programme ne change pas sans que la station redémarre ; un
+// « inconnu » (réseau coupé, quota, `claude` en panne) ne se garde pas, il se refait au tour suivant (#5267) : une seule
+// sonde par tour pour tous les projets, et elle tourne en fond, sans figer la boucle de la station (#5271). Tant qu'elle
+// n'a pas conclu, chaque projet est refusé.
+type Constat = { garde?: Echappement; enCours: boolean; tour: number; inconnu?: { tour: number; constat: Echappement } };
+const constats = new Map<string, Constat>();
+const constatDe = (bin: string): Constat => { let c = constats.get(bin); if (c === undefined) constats.set(bin, c = { enCours: false, tour: 0 }); return c; };
+
+// Un nouveau tour de la cuisine : un « inconnu » du tour d'avant se sonde de nouveau.
+export function startTurn(bin: string): void { constatDe(bin).tour++; }
+
+export function keepVerdict(bin: string, sonder: (fabriquer: (worktree: string) => ConfigDeBacASable) => Promise<Echappement>): NonNullable<Sondes["echappement"]> {
   return (fabriquer) => {
-    const garde = constats.get(bin);
-    if (garde !== undefined) return garde;
-    const constat = sonder(fabriquer, executer);
-    if (constat.verdict !== "inconnu") constats.set(bin, constat);
-    return constat;
+    const c = constatDe(bin);
+    if (c.garde !== undefined) return c.garde;
+    if (c.enCours) return { verdict: "inconnu", raison: "the probe is still running, and has not said whether a program can start another outside Claude Code's sandbox" };
+    if (c.inconnu?.tour === c.tour) return c.inconnu.constat;
+    c.enCours = true;
+    const fini = (constat: Echappement) => {
+      c.enCours = false;
+      if (constat.verdict !== "inconnu") c.garde = constat; else c.inconnu = { tour: c.tour, constat };
+    };
+    sonder(fabriquer).then(fini, (erreur: Error) => fini({ verdict: "inconnu", raison: `the probe failed: ${erreur.message}` }));
+    return { verdict: "inconnu", raison: "the probe has just started, and has not said whether a program can start another outside Claude Code's sandbox" };
   };
 }
 
@@ -85,11 +99,12 @@ export function sondesDeLaMachine(bin: string): Sondes {
     plateforme: process.platform,
     existe: existsSync,
     temporaire: tmpdir,
-    echappement: keepVerdict(bin, (args, entree, cwd) => {
-      try {
-        execFileSync(bin, args, { input: entree, cwd, timeout: 180_000, stdio: ["pipe", "ignore", "ignore"] });
-      } catch { /* ce que la commande a laissé se lit dans le worktree d'essai */ }
-    }),
+    echappement: keepVerdict(bin, (fabriquer) => probeEscapeAsync(fabriquer, (args, entree, cwd) => new Promise<void>((fin) => {
+      // Ce que la commande a laissé se lit dans le worktree d'essai : une erreur de `claude` ne change rien.
+      const enfant = execFile(bin, args, { cwd, timeout: 180_000 }, () => fin());
+      enfant.stdin?.on("error", () => {});
+      enfant.stdin?.end(entree);
+    }))),
     versionDeClaude() {
       try {
         return execFileSync(bin, ["--version"], { encoding: "utf8", timeout: 30_000, stdio: ["ignore", "pipe", "ignore"] });

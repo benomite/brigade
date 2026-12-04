@@ -2,7 +2,7 @@
 // (format in projects.ts, read at every turn: no restart). Settings: `.brigade/kitchen.json` on the base branch (design/review-file.ts): {"risk": ["runtime/"], "release": "auto"|"chef", "design": "auto"|"chef", "screens": []}.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { sondesDeLaMachine } from "../bac-a-sable/detection.ts";
+import { sondesDeLaMachine, startTurn } from "../bac-a-sable/detection.ts";
 import { projectHosts } from "../bac-a-sable/kitchen-sandbox.ts";
 import { masquerLaConsole } from "../jeton-claude.ts";
 import { annoncerEnService } from "../mise-a-jour/en-service.ts";
@@ -85,6 +85,7 @@ if (import.meta.main) {
     let projects: KitchenProject[] = [];
     try { projects = readProjects(readFileSync(file, "utf8"), root); } catch (error) { console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`); }
     footing.check();
+    startTurn(claudeBin);
     for (const project of projects) {
       try {
         const served = kitchens.get(project.name) ?? kitchenOf(project);

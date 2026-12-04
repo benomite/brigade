@@ -3,28 +3,85 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { configurer } from "../src/bac-a-sable/configuration.ts";
-import { keepVerdict } from "../src/bac-a-sable/detection.ts";
+import { keepVerdict, startTurn } from "../src/bac-a-sable/detection.ts";
 import type { Echappement } from "../src/bac-a-sable/echappement.ts";
 import { kitchenEnclosure } from "../src/bac-a-sable/kitchen-sandbox.ts";
 
 const fabriquer = (worktree: string) => configurer({ worktree, caches: [], hotes: [], home: "/Users/chef" });
-const rien = () => {};
-const suite = (...verdicts: Echappement[]) => { let appels = 0; return { sonder: () => verdicts[Math.min(appels++, verdicts.length - 1)]!, appels: () => appels }; };
+// A probe that answers the verdicts in turn, when the test lets it: `finir()` ends the running one.
+const suite = (...verdicts: Echappement[]) => {
+  let appels = 0; let fin: (() => void) | null = null;
+  return {
+    sonder: () => new Promise<Echappement>((resolve) => { const verdict = verdicts[Math.min(appels++, verdicts.length - 1)]!; fin = () => resolve(verdict); }),
+    appels: () => appels,
+    finir: async () => { fin?.(); fin = null; await new Promise((suite) => setImmediate(suite)); },
+  };
+};
 
-test("an unknown verdict is not kept: the probe runs again, and the sandbox that holds opens the kitchen", () => {
+test("an unknown verdict is not kept: the probe runs again at the next turn, and the sandbox that holds opens the kitchen", async () => {
   const faux = suite({ verdict: "inconnu", raison: "no network" }, { verdict: "tenu" });
-  const sonde = keepVerdict("claude-unknown", rien, faux.sonder);
+  const sonde = keepVerdict("claude-unknown", faux.sonder);
+  assert.equal(sonde(fabriquer)?.verdict, "inconnu", "refused while the probe runs");
+  await faux.finir();
   assert.equal(sonde(fabriquer)?.verdict, "inconnu");
+  startTurn("claude-unknown");
+  assert.equal(sonde(fabriquer)?.verdict, "inconnu", "the second probe has just started");
+  await faux.finir();
   assert.equal(sonde(fabriquer)?.verdict, "tenu");
   assert.equal(sonde(fabriquer)?.verdict, "tenu");
   assert.equal(faux.appels(), 2, "held is kept");
 });
 
-test("an escapes verdict is kept: the probe does not run at every turn, a new set of probes included", () => {
+test("a turn runs at most one probe for all its projects, however many ask, and a running probe is not doubled", async () => {
+  const faux = suite({ verdict: "inconnu", raison: "no network" });
+  const sonde = keepVerdict("claude-turn", faux.sonder);
+  for (let projet = 0; projet < 3; projet++) assert.equal(sonde(fabriquer)?.verdict, "inconnu");
+  assert.equal(faux.appels(), 1, "three projects while it runs");
+  await faux.finir();
+  for (let projet = 0; projet < 3; projet++) assert.equal(sonde(fabriquer)?.verdict, "inconnu", "still refused");
+  assert.equal(faux.appels(), 1, "three projects after it ended unknown, in the same turn");
+  startTurn("claude-turn");
+  sonde(fabriquer); sonde(fabriquer);
+  assert.equal(faux.appels(), 2, "the next turn probes once");
+});
+
+test("a probe that fails is an unknown verdict, not a crash", async () => {
+  const sonde = keepVerdict("claude-fails", () => Promise.reject(new Error("boom")));
+  sonde(fabriquer);
+  await new Promise((suite) => setImmediate(suite));
+  const verdict = sonde(fabriquer);
+  assert.ok(verdict?.verdict === "inconnu" && verdict.raison.includes("boom"));
+});
+
+test("while the probe's claude runs, the event loop is free: the station's timers fire", async () => {
+  let battements = 0;
+  const horloge = setInterval(() => battements++, 5);
+  const sonde = keepVerdict("claude-loop", () => new Promise<Echappement>((resolve) => setTimeout(() => resolve({ verdict: "tenu" }), 100)));
+  sonde(fabriquer);
+  await new Promise((fin) => setTimeout(fin, 150));
+  clearInterval(horloge);
+  assert.ok(battements >= 5, `${battements} ticks while the probe ran`);
+  assert.equal(sonde(fabriquer)?.verdict, "tenu");
+});
+
+test("an escapes verdict is kept: the probe does not run at every turn, a new set of probes included", async () => {
   const faux = suite({ verdict: "sorti", raison: "out" }, { verdict: "tenu" });
-  assert.equal(keepVerdict("claude-sorti", rien, faux.sonder)(fabriquer)?.verdict, "sorti");
-  assert.equal(keepVerdict("claude-sorti", rien, faux.sonder)(fabriquer)?.verdict, "sorti");
+  keepVerdict("claude-sorti", faux.sonder)(fabriquer);
+  await faux.finir();
+  startTurn("claude-sorti");
+  assert.equal(keepVerdict("claude-sorti", faux.sonder)(fabriquer)?.verdict, "sorti");
+  assert.equal(keepVerdict("claude-sorti", faux.sonder)(fabriquer)?.verdict, "sorti");
   assert.equal(faux.appels(), 1);
+});
+
+test("an unknown verdict refuses the cook until a probe holds; a sorti stays a refusal", () => {
+  for (const verdict of ["inconnu", "sorti"] as const) {
+    const refus = kitchenEnclosure({
+      env: { HOME: "/Users/chef" }, state: "/s", clone: "/c", worktrees: "/w", hosts: () => [],
+      probes: { plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300", echappement: () => ({ verdict, raison: "why" }) },
+    });
+    assert.ok("refused" in refus && refus.cause === "sandbox-unusable", verdict);
+  }
 });
 
 test("the station's refusal for an unusable sandbox carries its cause, for the state file and the app", () => {
