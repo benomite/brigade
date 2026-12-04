@@ -10,6 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import type { TicketSandbox } from "./ticket-cook.ts";
 import { fetchTicket, isSafeBranch } from "./ticket-fetch.ts";
 import { commitLeftovers } from "./ticket-repo.ts";
+import { quietFolder, type Quiet } from "./ticket-quiet.ts";
 import type { Git } from "./worktree-git.ts";
 
 export type MoveTickets = {
@@ -25,6 +26,7 @@ export type MoveTickets = {
   busy?: number[];
   park: (ticket: number, reason: string) => Promise<void>;
   log: (line: string) => void;
+  quiet?: Quiet;
 };
 
 const isWorktree = (folder: string): boolean => { try { return lstatSync(join(folder, ".git")).isFile(); } catch { return false; } };
@@ -74,7 +76,7 @@ function restoreLink(folder: string, link: string | null): void {
 
 // The tickets moved. Never throws for one ticket: it is parked and the next is tried.
 export async function moveTicketsToRepositories(options: MoveTickets): Promise<number[]> {
-  const { worktrees, clone, git, sandbox, log } = options;
+  const { worktrees, clone, git, sandbox, log } = options, quiet = options.quiet ?? quietFolder();
   const names = (() => { try { return readdirSync(worktrees); } catch { return []; } })();
   const moved: number[] = [];
   for (const name of names) {
@@ -85,6 +87,8 @@ export async function moveTicketsToRepositories(options: MoveTickets): Promise<n
     if (options.busy?.includes(n) || (await options.parked(n))) continue;
     const link = existsLink(folder);
     try {
+      // No process of a cook still runs in the folder when the kitchen writes in it.
+      try { await quiet(folder); } catch (error) { log(`#${n} ${(error as Error).message}: moved at a later turn`); continue; }
       const branch = await standalone(git, clone, folder, ownGitdir(folder, clone));
       // The sandbox has no account: the commit is signed as the kitchen's git would sign it.
       const who = ["-c", `user.name=${(await git(clone, ["config", "user.name"]).catch(() => "")).trim() || "Brigade"}`, "-c", `user.email=${(await git(clone, ["config", "user.email"]).catch(() => "")).trim() || "brigade@localhost"}`];

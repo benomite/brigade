@@ -57,6 +57,10 @@ export function seatbeltArgs(clone: string, dir: string, write: boolean, hidden:
   const ways = [...new Set([folder, objects].flatMap((path) => { const up: string[] = []; for (let at = path; ; at = dirname(at)) { up.push(at); if (at === dirname(at)) break; } return up; }))];
   const profile = [
     "(version 1)", "(allow default)", "(deny network*)",
+    // Nothing here asks the system to start a program outside the sandbox (`open`, LaunchServices) or reaches a system service:
+    // no Mach lookup (git needs none), no `lsopen`, and neither `open` nor `osascript` runs.
+    "(deny lsopen)", "(deny mach-lookup)", "(deny mach-register)",
+    '(deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))',
     "(deny file-write*)", '(allow file-write* (literal "/dev/null"))',
     ...(write ? ['(allow file-write* (subpath (param "FOLDER")))'] : []),
     // What the agents' sandbox hides; the allows below bring back what a step needs.

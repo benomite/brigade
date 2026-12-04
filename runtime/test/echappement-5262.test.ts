@@ -1,0 +1,68 @@
+// Nothing in a sandbox starts a program outside it, and no process of a cook outlives its run (#5262).
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { CE_QUI_FERME, sonderLEchappement } from "../src/bac-a-sable/echappement.ts";
+import { configurer } from "../src/bac-a-sable/configuration.ts";
+import { verifier, type Lieux } from "../src/bac-a-sable/local.ts";
+import type { Sondes } from "../src/bac-a-sable/detection.ts";
+import { quietFolder, pidsOf } from "../src/ticket-quiet.ts";
+import { Undecided } from "../src/worktree-git.ts";
+
+const fabriquer = (worktree: string) => configurer({ worktree, caches: [], hotes: [], home: "/Users/chef" });
+// A `claude` that ran the command: what the probe's command does, as far as the test says.
+const jouer = (trace: boolean, sortie: boolean) => (_args: string[], entree: string) => {
+  const quoi = /touch '([^']+)'; \/usr\/bin\/open -g -j -n '([^']+)'/.exec(entree)!;
+  if (trace) writeFileSync(quoi[1]!, "");
+  if (sortie) writeFileSync(join(quoi[2]!, "..", "sorti"), "");
+};
+
+test("the probe says a program that opens an application outside the sandbox is out", () => {
+  const verdict = sonderLEchappement(fabriquer, jouer(true, true));
+  assert.equal(verdict.verdict, "sorti");
+  assert.ok("raison" in verdict && verdict.raison.includes(CE_QUI_FERME));
+});
+
+test("the probe holds when the application never starts, and knows nothing when the command did not run", () => {
+  assert.deepEqual(sonderLEchappement(fabriquer, jouer(true, false)), { verdict: "tenu" });
+  assert.equal(sonderLEchappement(fabriquer, jouer(false, false)).verdict, "inconnu");
+});
+
+test("the probe writes its application and trace outside what the sandbox lets the cook write", () => {
+  let travail = "";
+  sonderLEchappement((worktree) => (travail = worktree, fabriquer(worktree)), (_a, entree) => { assert.ok(entree.includes(travail)); assert.ok(!entree.includes(`${travail}/Sonde`)); });
+  assert.ok(!existsSync(travail), "the probe leaves nothing behind");
+});
+
+const lieux: Lieux = { home: "/Users/chef", worktrees: "/Users/chef/wt", caches: [] };
+const sondes = (echappement: Sondes["echappement"]): Sondes => ({ plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => tmpdir(), echappement });
+
+test("a Mac whose sandbox lets a program out launches no cook, and says what closes it", () => {
+  const sorti = verifier(sondes(() => ({ verdict: "sorti", raison: `out — ${CE_QUI_FERME}` })), lieux);
+  assert.ok(!sorti.ok && sorti.raison.includes("lsopen"));
+  assert.ok(!verifier(sondes(() => ({ verdict: "inconnu", raison: "no idea" })), lieux).ok);
+  assert.ok(verifier(sondes(() => ({ verdict: "tenu" })), lieux).ok);
+});
+
+test("on macOS the kitchen stops every process under a folder before it writes there", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "quiet-"));
+  let alive = [11, 22];
+  const killed: number[] = [];
+  await quietFolder({ platform: "darwin", holders: async () => alive, kill: (pid) => { killed.push(pid); alive = alive.filter((one) => one !== pid); }, wait: async () => {} })(folder);
+  assert.deepEqual(killed, [11, 22]);
+  assert.deepEqual(alive, []);
+});
+
+test("a process that cannot be stopped keeps the kitchen from writing: the turn is undecided, not failed", async () => {
+  await assert.rejects(quietFolder({ platform: "darwin", holders: async () => [7], kill: () => {}, wait: async () => {}, rounds: 2 })("/x"), (error) => error instanceof Undecided && error.message.includes("7"));
+});
+
+test("on Linux the enclosure's own process namespace is what nothing outlives: no look at the folder", async () => {
+  await quietFolder({ platform: "linux", holders: async () => { throw new Error("looked"); } })("/x");
+});
+
+test("the pids lsof and ps print are read", () => {
+  assert.deepEqual(pidsOf("123\n 45 /bin/sh -c x\n\nnope\n123\n"), [123, 45]);
+});

@@ -74,6 +74,9 @@ export function verifier(sondes: Sondes, lieux: Lieux, hotes: Regle[] = REGLES_D
   } catch (erreur) {
     return { ok: false, raison: `la configuration du bac à sable ne tient pas sur ce Mac pour les jugements du manager — ${erreur instanceof Error ? erreur.message : String(erreur)}` };
   }
+  // Un cook qui peut lancer un programme hors du bac à sable n'est pas dans un bac à sable : aucun ne part (#5262).
+  const sortie = sondes.echappement?.((worktree) => configurer({ worktree, caches, hotes, home }));
+  if (sortie !== undefined && sortie.verdict !== "tenu") return { ok: false, raison: sortie.raison };
   return { ok: true, version: detection.version };
 }
 
