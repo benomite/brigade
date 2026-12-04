@@ -7,6 +7,7 @@ import { projectHosts } from "../bac-a-sable/kitchen-sandbox.ts";
 import { masquerLaConsole } from "../jeton-claude.ts";
 import { annoncerEnService } from "../mise-a-jour/en-service.ts";
 import { REGLES_DE_BASE, passerParLaPorte, type Regle } from "../reseau.ts";
+import type { RefusalCode } from "../projets/refusal-codes.ts";
 import { lirePortes } from "../station/portes.ts";
 import { ghCli } from "./github.ts";
 import { launcherOf } from "../bac-a-sable/kitchen-launch.ts";
@@ -75,9 +76,10 @@ if (import.meta.main) {
   const kitchens = new Map<string, Served>();
   // A refused project is tried again each turn; its reason is logged when it changes.
   const refusals = new Map<string, string>();
+  const causes = new Map<string, RefusalCode>();
   // What the station's update and the app wait for: this kitchen started, and the projects it serves.
   const locks = () => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const lock = served.lock.last(); return lock === null ? [] : [[name, lock.state]]; }).sort());
-  annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), locks: locks() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
+  annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: locks() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   const file = projectsFile(root);
   for (;;) {
     let projects: KitchenProject[] = [];
@@ -89,8 +91,12 @@ if (import.meta.main) {
         if ("refused" in served) {
           if (refusals.get(project.name) !== served.refused) log(project.name)(served.refused);
           refusals.set(project.name, served.refused);
+          const cause = (served as { cause?: RefusalCode }).cause;
+          if (cause !== undefined) causes.set(project.name, cause); else causes.delete(project.name);
           continue;
         }
+        refusals.delete(project.name);
+        causes.delete(project.name);
         kitchens.set(project.name, served);
         await served.lock.check();
         await served.readBase();

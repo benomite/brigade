@@ -20,7 +20,7 @@ import { Terminal as Xterm } from "@xterm/xterm";
 import { holdBanner } from "./update/banner.js";
 import { setConnected, setTheListGitHub, holdConnectionGitHub } from "./connection-github.js";
 import { setTheProjectsServed, holdTheProjectsServed } from "./projects-served/projects-served.js";
-import { buttonAction, hover } from "./bricks.js";
+import { buttonAction, folded, hover } from "./bricks.js";
 import { lineError } from "./components/line-error/line-error.js";
 import { rowOfSetting as rowOfTheFamily } from "./components/setting/setting.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
@@ -919,11 +919,16 @@ function block(balise, text) {
   return created;
 }
 
-/** La phrase de la cuisine plus ancienne que l'app ; la cause de l'échec s'ouvre dessous. @param {{ line: string, detail: string }} older */
+/** La phrase de la cuisine plus ancienne que l'app ; la cause s'ouvre dessous. @param {{ line: string, detail: string }} older */
 function olderKitchen(older) {
   const fold = document.createElement("details");
   fold.append(block("summary", older.line), block("p", older.detail));
   return fold;
+}
+
+/** La ligne de la station qui refuse le projet, la cause dessous : le repli du rail. @param {{ line: string, detail: string }} refusal */
+function refusedKitchen(refusal) {
+  return folded(document, { titre: refusal.line, resume: "" }, [block("p", refusal.detail)]);
 }
 
 // Ce qui se recopie tel quel — un numéro de ticket, un identifiant de run, un port : en monospace,
@@ -2023,14 +2028,14 @@ function setTheRail(project) {
   const stopped = project.sansStation === true
     ? [block("p", project.cuisineArretee ?? STATION_STOPPED), ...(project.cuisineArretee === undefined || brigade.relancerLaStation === undefined ? [] : [button("Start it again", () => void brigade.relancerLaStation?.())])]
     : [];
-  if (!ofBoard && !itselfLit(project)) return rail.replaceChildren(block("h3", sayOfNoRail(project)));
+  if (!ofBoard && !itselfLit(project)) return rail.replaceChildren(...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), block("h3", sayOfNoRail(project)));
   // Sur Rail, en tête, la ligne qui dit ce qui y demande un geste (ticket 1185).
   // Le bon posé pour chaque carte, celles des stations comprises : celui de la fiche ouverte y reprend le clavier.
   /** @type {Map<import("../facts.ts").Card, HTMLElement>} */
   const setEntries = new Map();
   setCooking(project);
   /** @param {(HTMLElement | string)[]} poses */
-  const set = (...poses) => rail.replaceChildren(...stopped, ...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [olderKitchen(project.cuisineAncienne)]), ...poses);
+  const set = (...poses) => rail.replaceChildren(...stopped, ...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [olderKitchen(project.cuisineAncienne)]), ...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), ...poses);
   // Hors ligne sans rien de lu avant : le signe seul, sans erreur ni rail vide (ticket 1818).
   if (outsideLine !== undefined && (held === undefined || !("tableau" in held))) return set(signOutsideLine(outsideLine));
   // Ce que dit le rail qui n'est pas lu : la carte du projet le dit déjà, sur Cooks.
