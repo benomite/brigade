@@ -1,12 +1,14 @@
 // The kitchen's git in a ticket repository, inside the enclosure (#5214, #5215): bwrap on Linux, Seatbelt on macOS.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { GitTimeout } from "../src/worktree-git.ts";
-import { seatbeltRefusal, ticketGit } from "../src/bac-a-sable/ticket-git.ts";
+import { configCloison } from "../src/cloison.ts";
+import { programSettings } from "../src/bac-a-sable/ticket-config.ts";
+import { bwrapArgs, hiddenOf, seatbeltArgs, seatbeltRefusal, ticketGit } from "../src/bac-a-sable/ticket-git.ts";
 import { ENV_GIT } from "./outils.ts";
 
 const mac = process.platform === "darwin";
@@ -112,4 +114,95 @@ test("a Mac without a usable sandbox refuses the step: git never runs bare", asy
 test("git runs in the ticket folder, not in the runtime's current folder", { skip: !usable }, async () => {
   const t = setup();
   assert.equal((await ticketGit(t.clone, true)(t.dir, ["rev-parse", "--show-toplevel"])).trim(), t.dir);
+});
+
+// #5245: the masks of the agents' sandbox, from the same source, and no program from the folder's settings.
+const hiddenWorld = () => {
+  const t = setup(), hiddenDir = join(t.root, "state"), home = join(t.root, "home");
+  mkdirSync(hiddenDir, { recursive: true }); mkdirSync(join(home, ".ssh"), { recursive: true });
+  const secret = join(hiddenDir, "secret"), key = join(home, ".ssh", "id"), token = join(t.root, "token");
+  for (const file of [secret, key, token]) writeFileSync(file, "SECRET\n");
+  const env = { ...process.env, HOME: home, BRIGADE_SANDBOX_HIDDEN: hiddenDir, BRIGADE_CLAUDE_TOKEN_FILE: token };
+  return { ...t, secret, key, token, hiddenDir, home, env };
+};
+
+test("the step sees nothing of what the agents' sandbox hides: the state, the token file, the credential folders", { skip: !usable }, async () => {
+  const w = hiddenWorld(), git = ticketGit(w.clone, true, { env: w.env });
+  for (const file of [w.secret, w.key, w.token]) {
+    const seen = await git(w.dir, ["-c", `alias.x=!cat '${file}' 2>/dev/null; true`, "x"]);
+    assert.equal(seen, "", file);
+  }
+  assert.equal(await git(w.dir, ["show", "HEAD:a.txt"]), "a\n");
+});
+
+test("what a step hides is built from the cloison's list, the token file and LECTURES_INTERDITES, on both systems", async () => {
+  const w = hiddenWorld(), hidden = hiddenOf(w.env);
+  assert.deepEqual(hidden, [realpathSync.native(w.hiddenDir), realpathSync.native(join(w.home, ".ssh")), realpathSync.native(w.token)].sort());
+  assert.equal(configCloison({ BRIGADE_SANDBOX_BIN: "/bin/sh", BRIGADE_SANDBOX_HIDDEN: w.hiddenDir, HOME: w.home }, { repertoireEtat: w.hiddenDir, clone: join(w.hiddenDir, "clone") })!.masques[0], w.hiddenDir);
+  const bwrap = bwrapArgs(w.clone, w.dir, true, hidden).join(" "), seatbelt = seatbeltArgs(w.clone, w.dir, true, hidden);
+  for (const path of hidden) assert.ok(bwrap.includes(path), path);
+  assert.ok(bwrap.includes(`--tmpfs ${realpathSync.native(w.hiddenDir)}`) && bwrap.includes(`--ro-bind /dev/null ${realpathSync.native(w.token)}`));
+  hidden.forEach((path, i) => assert.ok(seatbelt.includes(`HIDDEN${i}=${path}`) && seatbelt.at(-1)!.includes(`(deny file-read* (subpath (param "HIDDEN${i}")))`)));
+  // The allows that bring back the folder and the objects come after the denies: the last rule wins.
+  const profile = seatbelt.at(-1)!;
+  assert.ok(profile.lastIndexOf('(deny file-read* (subpath (param "HIDDEN0")))') < profile.indexOf('(allow file-read* (subpath (param "FOLDER")))'));
+});
+
+test("the real claude folder and the private entries of the home are hidden from a step", { skip: !usable }, async () => {
+  const w = hiddenWorld(), claude = join(w.home, ".claude"), cache = join(w.home, ".cache");
+  mkdirSync(join(claude, "projects"), { recursive: true }); mkdirSync(cache, { recursive: true });
+  const transcript = join(claude, "projects", "t.jsonl"), cached = join(cache, "c");
+  writeFileSync(transcript, "SECRET\n"); writeFileSync(cached, "SECRET\n");
+  const hidden = hiddenOf(w.env);
+  assert.ok(hidden.includes(realpathSync.native(claude)) && hidden.includes(realpathSync.native(cache)));
+  const git = ticketGit(w.clone, true, { env: w.env });
+  for (const file of [transcript, cached]) assert.equal(await git(w.dir, ["-c", `alias.x=!cat '${file}' 2>/dev/null; true`, "x"]), "", file);
+  // CLAUDE_CONFIG_DIR moves the folder: the one it names is the hidden one.
+  const other = join(w.root, "other-claude");
+  mkdirSync(other);
+  assert.ok(hiddenOf({ ...w.env, CLAUDE_CONFIG_DIR: other }).includes(realpathSync.native(other)));
+});
+
+test("no setting in the ticket folder makes a step run a program", { skip: !usable }, async () => {
+  const t = setup(), witness = join(t.dir, "witness"), program = join(t.dir, "prog.sh");
+  writeFileSync(program, `#!/bin/sh\ncat >/dev/null 2>&1\ntouch '${witness}'\n`, { mode: 0o755 });
+  const config = join(t.dir, ".git", "config");
+  writeFileSync(config, readFileSync(config, "utf8") + [
+    "[core]", `\tfsmonitor = ${program}`, `\tpager = ${program}`, `\teditor = ${program}`, `\tsshCommand = ${program}`, `\taskPass = ${program}`, `\talternateRefsCommand = ${program}`,
+    "[filter \"f\"]", `\tclean = ${program}`, `\tsmudge = ${program}`, `\tprocess = ${program}`,
+    "[diff \"d\"]", `\ttextconv = ${program}`, `\tcommand = ${program}`,
+    "[diff]", `\texternal = ${program}`,
+    "[merge \"m\"]", `\tdriver = ${program} %O %A %B`,
+    "[credential]", `\thelper = !${program}`,
+    "[gpg]", `\tprogram = ${program}`, "[commit]", "\tgpgsign = true",
+    "[remote \"origin\"]", "\turl = " + t.clone, `\tuploadpack = ${program}`,
+    "[include]", `\tpath = ${join(t.dir, "more")}`,
+  ].join("\n") + "\n");
+  writeFileSync(join(t.dir, ".gitattributes"), "*.txt filter=f diff=d merge=m\n");
+  writeFileSync(join(t.dir, "more"), `[core]\n\tpager = ${program}\n`);
+  for (const write of [true, false]) {
+    const git = ticketGit(t.clone, write);
+    writeFileSync(join(t.dir, "a.txt"), `a${write}\n`);
+    await git(t.dir, ["status"]);
+    await git(t.dir, ["diff", "--textconv"]);
+    await git(t.dir, ["-c", "core.pager=" + program, "diff"]).catch(() => {});
+    if (write) {
+      await git(t.dir, ["add", "-A"]);
+      await git(t.dir, ["-c", "user.name=x", "-c", "user.email=x@x", "commit", "-qm", "c"]);
+    }
+    await git(t.dir, ["fetch", "-q", "origin"]).catch(() => {});
+    assert.equal(existsSync(witness), false, `write ${write}`);
+  }
+  assert.doesNotMatch(readFileSync(config, "utf8"), /prog\.sh/);
+});
+
+test("the settings that run a program are told by name, whatever the driver is called", () => {
+  const names = ["core.filemode", "core.fsmonitor", "filter.my.dots.clean", "diff.renames", "diff.x.textconv", "diff.x.binary", "merge.y.driver", "remote.origin.url", "remote.origin.uploadpack", "gpg.ssh.program", "include.path", "includeif.gitdir:/a.path", "user.name"];
+  assert.deepEqual(programSettings(names), ["core.fsmonitor", "filter.my.dots.clean", "diff.x.textconv", "diff.x.binary", "merge.y.driver", "remote.origin.uploadpack", "gpg.ssh.program", "include.path", "includeif.gitdir:/a.path"]);
+});
+
+test("a ticket repository with no config file yet is stepped in, there being nothing to take out", { skip: !usable }, async () => {
+  const t = setup();
+  rmSync(join(t.dir, ".git", "config"));
+  assert.equal(await ticketGit(t.clone, true)(t.dir, ["rev-parse", "--verify", "HEAD^{commit}"]) !== "", true);
 });

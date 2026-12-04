@@ -1,8 +1,12 @@
 // A git command of the kitchen in a ticket's own repository (#5214), run inside the agents' bwrap enclosure (the flags are
 // those of `cloison.ts`): no network, a write only in the ticket's folder (none for a reading), and of the project's clone
 // only the `objects` the ticket repository borrows, read-only. Nothing the folder holds can start a program outside it.
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { claudeDir, hiddenDirs, privateEntries } from "../cloison.ts";
+import { FICHIER_DU_JETON } from "../jeton-claude.ts";
+import { LECTURES_INTERDITES } from "./configuration.ts";
+import { programSettings } from "./ticket-config.ts";
 import { limitOf, GitTimeout, gitLimits, stop, strict, type GitLimits } from "../worktree-git.ts";
 import { execFileSync, spawn, type ChildProcess } from "../sans-invite.ts";
 import { SEATBELT } from "./detection.ts";
@@ -12,13 +16,29 @@ export type TicketGit = (dir: string, args: string[], input?: string) => Promise
 // The clone's objects, which the ticket repository borrows: a working clone keeps them in `.git`, a bare one beside its `config`.
 const objectsOf = (home: string): string => (existsSync(join(home, ".git", "objects")) ? join(home, ".git", "objects") : join(home, "objects"));
 
-export function bwrapArgs(clone: string, dir: string, write: boolean): string[] {
+// What the agents' sandbox hides, from the same sources: the directories of `BRIGADE_SANDBOX_HIDDEN` and the token file
+// (`cloison.ts`), the real `claude` folder and the private entries of the home that the cloison replaces, and the credential folders
+// of the user's home (`LECTURES_INTERDITES`). Only what exists, links resolved,
+// and nothing under another entry.
+export function hiddenOf(env: NodeJS.ProcessEnv): string[] {
+  const home = env.HOME, token = env[FICHIER_DU_JETON];
+  const found = [...hiddenDirs(env), ...(token ? [token] : []), ...(home ? [...LECTURES_INTERDITES, ...privateEntries(env)].map((path) => join(home, path)) : []), ...(home ? [claudeDir(env, home)] : [])].flatMap((path) => {
+    try { return [realpathSync.native(path)]; } catch { return []; }
+  });
+  const unique = [...new Set(found)].sort();
+  return unique.filter((path, i) => !unique.slice(0, i).some((up) => path.startsWith(up === "/" ? "/" : `${up}/`)));
+}
+
+export function bwrapArgs(clone: string, dir: string, write: boolean, hidden: string[]): string[] {
   const folder = realpathSync.native(dir), home = realpathSync.native(clone), parent = dirname(folder);
   const objects = objectsOf(home);
   return [
     "--die-with-parent", "--new-session", "--unshare-pid", "--unshare-net",
     // In this order: a mount covers those before it.
     "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+    // What the agents' sandbox hides: a file is an empty one, a folder an empty place (the mounts below bring back what a step needs).
+    ...hidden.flatMap((path) => (statSync(path).isDirectory() ? [] : ["--ro-bind", "/dev/null", path])),
+    ...hidden.flatMap((path) => (statSync(path).isDirectory() ? ["--tmpfs", path] : [])),
     // The other tickets' folders are an empty place; so is the clone, but for the objects the repository borrows.
     ...(parent === "/" ? [] : ["--tmpfs", parent]),
     "--tmpfs", home, "--ro-bind", objects, objects, "--remount-ro", home,
@@ -31,7 +51,7 @@ export function bwrapArgs(clone: string, dir: string, write: boolean): string[] 
 
 // The same limits as `bwrapArgs`, in Seatbelt: the last rule that matches wins, so each allow comes after the deny that it
 // cuts into. Paths are parameters (`-D`), never spliced in the profile text.
-export function seatbeltArgs(clone: string, dir: string, write: boolean): string[] {
+export function seatbeltArgs(clone: string, dir: string, write: boolean, hidden: string[]): string[] {
   const folder = realpathSync.native(dir), home = realpathSync.native(clone), parent = dirname(folder);
   const objects = objectsOf(home);
   const ways = [...new Set([folder, objects].flatMap((path) => { const up: string[] = []; for (let at = path; ; at = dirname(at)) { up.push(at); if (at === dirname(at)) break; } return up; }))];
@@ -39,6 +59,8 @@ export function seatbeltArgs(clone: string, dir: string, write: boolean): string
     "(version 1)", "(allow default)", "(deny network*)",
     "(deny file-write*)", '(allow file-write* (literal "/dev/null"))',
     ...(write ? ['(allow file-write* (subpath (param "FOLDER")))'] : []),
+    // What the agents' sandbox hides; the allows below bring back what a step needs.
+    ...hidden.map((_, i) => `(deny file-read* (subpath (param "HIDDEN${i}")))`),
     // The other tickets' folders and the clone are out of reach, but for the objects the repository borrows and its own folder.
     ...(parent === "/" ? [] : ['(deny file-read* (subpath (param "PARENT")))']),
     '(deny file-read* (subpath (param "CLONE")))', '(allow file-read* (subpath (param "OBJECTS")))',
@@ -46,7 +68,7 @@ export function seatbeltArgs(clone: string, dir: string, write: boolean): string
     // git resolves its folder and the objects path component by component (lstat): the metadata of each folder above them, not their content.
     ...ways.map((_, i) => `(allow file-read-metadata (literal (param "WAY${i}")))`),
   ].join("\n");
-  return ["-D", `FOLDER=${folder}`, "-D", `PARENT=${parent}`, "-D", `CLONE=${home}`, "-D", `OBJECTS=${objects}`, ...ways.flatMap((way, i) => ["-D", `WAY${i}=${way}`]), "-p", profile];
+  return ["-D", `FOLDER=${folder}`, "-D", `PARENT=${parent}`, "-D", `CLONE=${home}`, "-D", `OBJECTS=${objects}`, ...hidden.flatMap((path, i) => ["-D", `HIDDEN${i}=${path}`]), ...ways.flatMap((way, i) => ["-D", `WAY${i}=${way}`]), "-p", profile];
 }
 
 // Whether the macOS sandbox runs here (it does not inside another sandbox, nor without its tool): the reason it does not, else null.
@@ -67,7 +89,7 @@ export function ticketGit(clone: string, write: boolean, options: { bin?: string
   const given = options.env ?? process.env, limits = options.limits ?? gitLimits(given), mac = (options.platform ?? process.platform) === "darwin";
   const bin = options.bin ?? (mac ? SEATBELT : given.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap");
   let refusal: string | null | undefined;
-  return (dir, args, input = "") =>
+  const exec = (dir: string, args: string[], input: string, write: boolean) =>
     new Promise<string>((done, reject) => {
       if (mac) {
         refusal ??= seatbeltRefusal(bin);
@@ -76,12 +98,12 @@ export function ticketGit(clone: string, write: boolean, options: { bin?: string
       const folder = resolve(dir);
       // The folder itself is never a link (an agent cannot make it one: its parent is read-only to it): a step never lands in what a link names.
       if (!isOwnFolder(folder)) return reject(new Error(`git ${args[0]}: ${folder} is a link, or lies behind one: no git run`));
-      const limit = limitOf(args, limits);
+      const limit = limitOf(args, limits), hidden = hiddenOf(given);
       // What git is given by its environment, which wins over every configuration file: no hook, no file watcher.
-      const env = strict({ PATH: given.PATH, LANG: "C", HOME: "/nonexistent", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" });
+      const env = strict({ PATH: given.PATH, LANG: "C", HOME: "/nonexistent", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0", GIT_ALLOW_PROTOCOL: "file" });
       let child: ChildProcess;
       try {
-        child = spawn(bin, [...(mac ? seatbeltArgs(clone, folder, write) : bwrapArgs(clone, folder, write)), "git", ...args], { env, detached: true, stdio: "pipe", ...(mac ? { cwd: folder } : {}) });
+        child = spawn(bin, [...(mac ? seatbeltArgs(clone, folder, write, hidden) : bwrapArgs(clone, folder, write, hidden)), "git", ...args], { env, detached: true, stdio: "pipe", ...(mac ? { cwd: folder } : {}) });
       } catch (error) {
         return reject(error);
       }
@@ -99,4 +121,20 @@ export function ticketGit(clone: string, write: boolean, options: { bin?: string
       });
       child.stdin!.on("error", () => {}).end(input);
     });
+  // What the folder's own configuration asks git to run is taken out of it first (a write, whichever the step: the agent is not running).
+  const scrub = async (dir: string): Promise<void> => {
+    for (const scope of ["--local", "--worktree"]) {
+      let names: string[];
+      try { names = (await exec(dir, ["config", scope, "--no-includes", "--list", "--name-only", "-z"], "", true)).split("\0").filter(Boolean); } catch (error) {
+        // A repository made by files alone has no `config` yet: nothing in it asks git to run anything.
+        if (scope === "--local" && existsSync(join(dir, ".git", "config"))) throw error;
+        continue;
+      }
+      for (const name of programSettings(names)) await exec(dir, ["config", scope, "--unset-all", name], "", true);
+    }
+  };
+  return async (dir, args, input = "") => {
+    await scrub(dir);
+    return exec(dir, args, input, write);
+  };
 }
