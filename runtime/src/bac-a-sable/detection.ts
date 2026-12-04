@@ -68,7 +68,7 @@ export function detecter(sondes: Sondes): Detection {
 // « sorti » se gardent — un Mac qui laisse sortir un programme ne change pas sans que la station redémarre ; un
 // « inconnu » (réseau coupé, quota, `claude` en panne) ne se garde pas : la sonde reprend au tour suivant (#5267).
 const constats = new Map<string, Echappement>();
-export function constatUneFois(bin: string, executer: RunProbe, sonder: typeof probeEscape = probeEscape): NonNullable<Sondes["echappement"]> {
+export function keepVerdict(bin: string, executer: RunProbe, sonder: typeof probeEscape = probeEscape): NonNullable<Sondes["echappement"]> {
   return (fabriquer) => {
     const garde = constats.get(bin);
     if (garde !== undefined) return garde;
@@ -85,7 +85,7 @@ export function sondesDeLaMachine(bin: string): Sondes {
     plateforme: process.platform,
     existe: existsSync,
     temporaire: tmpdir,
-    echappement: constatUneFois(bin, (args, entree, cwd) => {
+    echappement: keepVerdict(bin, (args, entree, cwd) => {
       try {
         execFileSync(bin, args, { input: entree, cwd, timeout: 180_000, stdio: ["pipe", "ignore", "ignore"] });
       } catch { /* ce que la commande a laissé se lit dans le worktree d'essai */ }

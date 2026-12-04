@@ -91,7 +91,8 @@ if (import.meta.main) {
         if ("refused" in served) {
           if (refusals.get(project.name) !== served.refused) log(project.name)(served.refused);
           refusals.set(project.name, served.refused);
-          if ("cause" in served && served.cause !== undefined) causes.set(project.name, served.cause); else causes.delete(project.name);
+          const cause = (served as { cause?: RefusalCode }).cause;
+          if (cause !== undefined) causes.set(project.name, cause); else causes.delete(project.name);
           continue;
         }
         refusals.delete(project.name);
