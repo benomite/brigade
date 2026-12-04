@@ -78,4 +78,4 @@ describe("sur l'écran, les cartes de WAITING et leurs gestes", () => {
 
 });
 
-const card = (vue: Played) => vue.element("fiche");
+const card = (vue: Played) => vue.element("feuille");

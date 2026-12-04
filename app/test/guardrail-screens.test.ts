@@ -127,7 +127,7 @@ async function openCard(answers: Answers): Promise<Plays> {
   const slip = vue.element("rail").dessous("li").find(({ className }) => className === "bon") ?? assert.fail("pas de carte sur le rail");
   slip.click();
   await repos();
-  return { vue, racine: vue.element("fiche") };
+  return { vue, racine: vue.element("feuille") };
 }
 const failedCard = () =>
   openCard({

@@ -31,6 +31,7 @@
     <link rel="stylesheet" href="design-review/design-review.css" />
     <link rel="stylesheet" href="card-wait/card-wait.css" />
     <link rel="stylesheet" href="vue.css" />
+    <link rel="stylesheet" href="sheet/sheet.css" />
     <link rel="stylesheet" href="know-how/know-how.css" />
     <link rel="stylesheet" href="card-project/card-project.css" />
     <link rel="stylesheet" href="projects-served/projects-served.css" />
@@ -111,9 +112,8 @@
            ouverte se pose par-dessus, sans le défaire : fermée, elle rend l'onglet tel qu'il était. -->
       <div id="centre">
       <section id="rail" role="tabpanel" aria-label="The rail" hidden></section>
-      <!-- La fiche d'un ticket : un clic sur sa carte l'ouvre par-dessus le rail, sans le défaire ; fermée — son
-           bouton, ou Échap —, elle rend le rail tel qu'il était. Une page ouverte se pose par-dessus elle aussi. -->
-      <section id="fiche" role="dialog" aria-label="The ticket's sheet" tabindex="-1" hidden></section>
+      <!-- The ticket sheet (sheet/): a click on a card's title opens it over the second ; closed, the board is as it was. -->
+      <section id="feuille" role="dialog" aria-label="The ticket's sheet" tabindex="-1" hidden></section>
       <section id="contenu" hidden>
         <!-- Settings (ticket 1700, 2494) : seulement les réglages du projet.
              Chaque réglage dit sa valeur et a un seul contrôle pour la changer ; ni statistique, ni historique, ni texte

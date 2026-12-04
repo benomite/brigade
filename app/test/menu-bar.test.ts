@@ -327,11 +327,11 @@ describe("une question cliquée dans le menu", () => {
         }),
       espace: () => [],
     });
-    assert.equal(vue.element("fiche").hidden, true);
+    assert.equal(vue.element("feuille").hidden, true);
     vue.dire("surOuvrirCarte", "mirrorlab", 7);
     await repos();
     assert.equal(vue.element("espace").textContent, "mirrorlab");
-    assert.equal(vue.element("fiche").hidden, false);
-    assert.match(vue.element("fiche").textContent, /#7/);
+    assert.equal(vue.element("feuille").hidden, false);
+    assert.match(vue.element("feuille").textContent, /#7/);
   });
 });

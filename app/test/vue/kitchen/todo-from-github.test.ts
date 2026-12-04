@@ -79,7 +79,7 @@ describe("#4593 : une issue `parked:chef` lue de GitHub est dans le TODO de la v
       answer.click();
       await repos();
       assert.ok(theTodo(vue).dessous("li").some(({ dataset }) => dataset.ticket === "41"), "l'entrée reste dans le TODO");
-      assert.ok(vue.element("fiche").dessous("button").some(({ textContent }) => textContent === "Answer"), "la carte ouverte porte son Answer");
+      assert.ok(vue.element("feuille").dessous("button").some(({ textContent }) => textContent === "Answer"), "la carte ouverte porte son Answer");
     });
   }
 
