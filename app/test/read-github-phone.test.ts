@@ -413,6 +413,7 @@ describe("l'app Android lit ses projets sur GitHub par son pont, aucune station 
     const withoutHour = (receivedOne: unknown) =>
       JSON.parse(
         JSON.stringify(receivedOne)
+          .replace(/"readAt":\d+/g, '"readAt":"<heure>"')
           .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, "<heure>")
           .replace(/"for [^"]*?  /g, '"for <durée>  '),
       );
@@ -432,7 +433,7 @@ describe("l'app Android lit ses projets sur GitHub par son pont, aucune station 
     await until(() => ["cantine", "parade"].every((name) => vue.element("projets").children.some((pose) => pose.ariaLabel?.split(" — ")[0] === name)));
     assert.match(vue.element("connexion-github").textContent, /^Signed in to GitHub as chef\./);
     caseOf(vue, "parade").click();
-    await until(() => lineOfTodo(vue) === "2 wait for you");
+    await until(() => lineOfTodo(vue) === "1 more waits for you");
     assert.deepEqual(columnsViews(vue), { Backlog: ["#6"], Ready: ["#1"], Cooking: [], Pass: [], Parked: ["#12", "#20"], Served: [] });
     assert.ok(!("Awaiting you" in columnsViews(vue)), "TODO n'est pas une colonne");
     // Le projet vide : un kanban sans carte, dont chaque colonne le dit — pas un écran vide, et aucune ligne de TODO.

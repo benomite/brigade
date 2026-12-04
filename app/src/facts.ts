@@ -9,6 +9,7 @@ import { THE_CHEF, wordOfState, parkedOf, type Door } from "./slip.ts";
 import { lineAwaitingMe, lineUnreadable, type LineOfCard } from "./line-card.ts";
 import type { Failure, Reading } from "./box.ts";
 import type { PauseOfReads } from "./board/read.ts";
+import { groupEpics, stateLine, type EpicGroups, type StateLine } from "./board/epic-groups.ts";
 import { withoutQuestion } from "./handover-second.ts";
 import { header, type Header } from "./card.ts";
 import { cardOfChefOfTodo, type CardOfTodo } from "./card-todo.ts";
@@ -76,6 +77,8 @@ export type Board = {
   compteurs: { libelle: string; nombre: number }[];
   rail: Rail;
   kitchenBoard?: KitchenBoard;
+  // The top of the project (#5283): the open epics in their groups, and the state line, from the board and main's reading.
+  haut?: { epics: EpicGroups; ligne: StateLine };
   // Le dépôt du projet quand le compte GitHub de l'app ne peut pas y écrire (#3163) : la vue l'ouvre en lecture seule —
   // tout s'y voit, aucun geste n'y est offert, et une ligne en tête le dit. Absent : la vue ordinaire.
   lectureSeule?: { depot: string };
@@ -187,7 +190,7 @@ function read(reading: Reading, awaiting?: BlockRead): { faits?: Facts; recue: D
   if ("informe" in facts) return { recue: { projet: project, demande: request, a, titre: "THE STATION DID NOT RETURN THE SHAPE OF `facts`", informe: facts.informe, rendu: rendered } };
   const publishedThe = "publieLe" in reading && typeof reading.publieLe === "string" ? { publieLe: reading.publieLe } : {};
   const paused = "pause" in reading && typeof reading.pause === "object" && reading.pause !== null ? { pause: reading.pause as PauseOfReads } : {};
-  return { faits: facts, recue: { projet: project, demande: request, a, ...publishedThe, ...paused, tableau: board(facts, awaiting) } };
+  return { faits: facts, recue: { projet: project, demande: request, a, ...publishedThe, ...paused, tableau: board(facts, awaiting, { at: a, main: reading.mainVerte }) } };
 }
 
 const TONES_OF_PROJECT = new Map([
@@ -291,7 +294,7 @@ export function rail(facts: Facts, awaiting?: BlockRead): Rail {
   };
 }
 
-export function board(facts: Facts, awaiting?: BlockRead): Board {
+export function board(facts: Facts, awaiting?: BlockRead, read?: { at: string; main?: { etat: "green" | "checking" | "red" | null } }): Board {
   const { compteurs: counters } = facts;
   return {
     ...colored(TONES_OF_PROJECT, facts.etat),
@@ -305,7 +308,7 @@ export function board(facts: Facts, awaiting?: BlockRead): Board {
     rail: rail(facts, awaiting),
     ...(facts.lectureSeule === undefined ? {} : { lectureSeule: facts.lectureSeule }),
     ...(facts.quotaGithub === undefined ? {} : { quotaGithub: facts.quotaGithub }),
-    ...(facts.kitchenBoard === undefined ? {} : { kitchenBoard: facts.kitchenBoard }),
+    ...(facts.kitchenBoard === undefined ? {} : { kitchenBoard: facts.kitchenBoard, haut: { epics: groupEpics(facts.kitchenBoard), ligne: stateLine(facts.kitchenBoard, read === undefined ? null : Date.parse(read.at), false, read?.main?.etat) } }),
   };
 }
 
