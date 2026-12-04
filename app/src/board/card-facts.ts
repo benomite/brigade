@@ -6,9 +6,9 @@ const RANK = { large: 0, medium: 1, small: 2 } as const;
 const MINUTE = 60_000;
 const time = (ms: number): string => (ms < 60 * MINUTE ? `${Math.max(1, Math.round(ms / MINUTE))}m` : `${Math.floor(ms / (60 * MINUTE))}h ${Math.round((ms % (60 * MINUTE)) / MINUTE)}m`);
 
-// The median of the served durations of the day, or null under 5 of them: no alert.
-function medianOf(columns: readonly BoardColumn[]): number | null {
-  const served = (columns.find(({ key }) => key === "served")?.cards ?? []).flatMap(({ durationMs }) => (durationMs === undefined ? [] : [durationMs])).sort((a, b) => a - b);
+// The median of the durations of the tickets served in the last 24 hours (`today`; a child merged on its epic long ago is not one), or null under 5 of them: no alert.
+function medianOf(columns: readonly BoardColumn[], today: ReadonlySet<number>): number | null {
+  const served = (columns.find(({ key }) => key === "served")?.cards ?? []).flatMap(({ ticket, durationMs }) => (durationMs === undefined || !today.has(ticket) ? [] : [durationMs])).sort((a, b) => a - b);
   return served.length < 5 ? null : ((served[Math.floor((served.length - 1) / 2)] as number) + (served[Math.floor(served.length / 2)] as number)) / 2;
 }
 
@@ -25,17 +25,18 @@ function factOf(card: BoardCard, column: BoardColumn["key"], median: number | nu
   return card.durationMs === undefined ? undefined : { text: time(card.durationMs) };
 }
 
-// Each card's fact, and each column in order: large, then medium, then small; within a size, the kitchen's order stays.
-export function withFacts(columns: readonly BoardColumn[]): BoardColumn[] {
-  const median = medianOf(columns);
-  return columns.map((column) => ({
+// Each column in order: large, then medium, then small; within a size, the kitchen's order stays.
+const inOrder = (columns: readonly BoardColumn[]): BoardColumn[] => columns.map((column) => ({ ...column, cards: [...column.cards].sort((a, b) => RANK[a.size ?? "small"] - RANK[b.size ?? "small"]) }));
+
+// Each card's fact, then the order of each column.
+export function withFacts(columns: readonly BoardColumn[], today: ReadonlySet<number>): BoardColumn[] {
+  const median = medianOf(columns, today);
+  return inOrder(columns.map((column) => ({
     ...column,
-    cards: column.cards
-      .map(({ fact: _old, ...card }) => { const fact = factOf(card, column.key, median); return fact === undefined ? card : { ...card, fact }; })
-      .sort((a, b) => RANK[a.size ?? "small"] - RANK[b.size ?? "small"]),
-  }));
+    cards: column.cards.map(({ fact: _old, ...card }) => { const fact = factOf(card, column.key, median); return fact === undefined ? card : { ...card, fact }; }),
+  })));
 }
 
 // The chef's design requests name their action; a card assigned to someone else is small, with no action.
 export const withDesigns = (columns: readonly BoardColumn[], designs: ReadonlyMap<number, "review" | "sketches">, away: ReadonlySet<number>): BoardColumn[] =>
-  withFacts(columns.map((column) => ({ ...column, cards: column.cards.map(({ action, ...card }) => (away.has(card.ticket) ? { ...card, size: "small" as const } : { ...card, ...(action === undefined ? {} : { action: designs.get(card.ticket) === undefined ? action : designs.get(card.ticket) === "review" ? "Approve screens" as const : "Choose a direction" as const }) })) })));
+  inOrder(columns.map((column) => ({ ...column, cards: column.cards.map(({ action, ...card }) => (away.has(card.ticket) ? { ...card, size: "small" as const } : { ...card, ...(action === undefined ? {} : { action: designs.get(card.ticket) === undefined ? action : designs.get(card.ticket) === "review" ? "Approve screens" as const : "Choose a direction" as const }) })) })));

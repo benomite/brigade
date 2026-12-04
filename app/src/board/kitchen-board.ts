@@ -131,7 +131,8 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
       ),
     })),
   );
-  return { ...board, columns: withFacts(columns) };
+  const today = new Set(columns.flatMap(({ key, cards }) => (key === "served" ? cards.filter(({ pr }) => pr !== null && (mergedAt.get(pr.number) ?? 0) >= now - DAY_MS).map(({ ticket }) => ticket) : [])));
+  return { ...board, columns: withFacts(columns, today) };
 }
 
 // The board, from what GitHub gave: the open issues (pull requests left out), the open pull requests and the closed ones.
@@ -218,7 +219,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
       key,
       title,
       cards: [...(columns.get(key) ?? [])].sort((a, b) => a.order - b.order).map(({ order: _order, ...card }) => card),
-    }))),
+    })), new Set()),
   };
 }
 

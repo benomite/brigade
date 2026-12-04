@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { withDesigns, withFacts } from "../../src/board/card-facts.ts";
-import { boardOf, type BoardCard, type BoardColumn } from "../../src/board/kitchen-board.ts";
+import { readKitchenBoard, boardOf, type BoardCard, type BoardColumn } from "../../src/board/kitchen-board.ts";
 
 const NOW = Date.parse("2026-11-26T12:00:00Z");
 const MIN = 60_000;
@@ -11,7 +11,7 @@ const cards = (...issues: ReturnType<typeof issue>[]) => Object.fromEntries(boar
 const card = (extra: Partial<BoardCard> = {}): BoardCard => ({ ticket: 1, title: "t", url: "", tries: 0, pr: null, size: "medium", ...extra });
 const column = (key: BoardColumn["key"], ...list: BoardCard[]): BoardColumn => ({ key, title: key, cards: list });
 const served = (...ms: number[]) => column("served", ...ms.map((durationMs, i) => card({ ticket: 100 + i, size: "small", durationMs })));
-const factOf = (key: BoardColumn["key"], one: BoardCard, ...others: BoardColumn[]) => withFacts([column(key, one), ...others])[0]?.cards[0]?.fact;
+const factOf = (key: BoardColumn["key"], one: BoardCard, ...others: BoardColumn[]) => withFacts([column(key, one), ...others], new Set([100, 101, 102, 103, 104]))[0]?.cards[0]?.fact;
 
 test("each size: large when a human must act, medium when moving or takable, small for a record", () => {
   const by = cards(issue(1, ["parked:chef"]), issue(2, ["parked:chef", "approved"]), issue(3, ["human"]), issue(4, ["fire"]), issue(5, ["fire", "taken"]), issue(6, ["fire", "taken", "in-pass"]), issue(7, []), issue(8, ["parked"]), issue(9, ["fire"], { body: "Depends on #7" }));
@@ -59,4 +59,24 @@ test("inside a column: large, then medium, then small; within a size, the order 
   assert.deepEqual(by.columns.find((c) => c.key === "backlog")?.cards.map((one) => one.ticket), [2, 3, 4, 1]);
   assert.equal(by.columns.flatMap((c) => c.cards).length, 4);
   assert.equal(cards(issue(4, ["prio:0", "fire"]))[4]?.urgent, true);
+});
+
+test("longer than usual: a child merged on its epic more than a day ago is not in the median", async () => {
+  const REPO = "o/r";
+  const iso = (minutesAgo: number) => new Date(NOW - minutesAgo * MIN).toISOString();
+  const merged = (n: number, ticket: number, minutesAgo: number, base: string) => ({ number: n, title: `#${ticket} — T${ticket}`, html_url: `https://github.com/${REPO}/pull/${n}`, head: { ref: `cook/${ticket}-github` }, base: { ref: base }, body: "", merged_at: iso(minutesAgo), updated_at: iso(minutesAgo) });
+  const run = async (recent: number) => {
+    const call = async (path: string) => {
+      const data = path.startsWith(`/repos/${REPO}/issues?state=open`) ? [issue(1, ["fire", "taken"]), issue(10, ["epic"])]
+        : path.includes("/timeline") ? [{ event: "labeled", label: { name: path.includes("/issues/1/") ? "taken" : "taken" }, created_at: iso(path.includes("/issues/1/") ? 60 : 60 + 10) }]
+        : path.startsWith(`/repos/${REPO}/pulls?state=closed&sort`) ? Array.from({ length: recent }, (_, i) => merged(50 + i, 21 + i, 60, "main"))
+        : path.startsWith(`/repos/${REPO}/pulls?state=closed&base`) ? [merged(70, 30, 40 * 60, "epic/10")]
+        : path.startsWith("/search/issues") ? { items: [] }
+        : [];
+      return { status: 200, data } as never;
+    };
+    return (await readKitchenBoard({ depot: REPO, appeler: call, now: NOW })).board.columns.find((c) => c.key === "cooking")?.cards[0]?.fact;
+  };
+  assert.equal((await run(4))?.yellow, undefined, "4 recent durations and 1 old one: 4 in the day, no alert");
+  assert.equal((await run(5))?.text, "1h 0m, longer than usual", "5 recent durations: the alert");
 });
