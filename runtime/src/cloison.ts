@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { FICHIER_DU_JETON } from "./jeton-claude.ts";
 import { InvalidConfig } from "./invalid-config.ts";
+import { LECTURES_INTERDITES } from "./bac-a-sable/configuration.ts";
 
 export type Lancement = { commande: string; args: string[] };
 
@@ -68,7 +69,7 @@ const PRIVES_PAR_DEFAUT = [".cache", ".npm", ".claude.json"];
 // un parent qui l'est.
 const MELES = [".local", join(".local", "share"), join(".local", "state")];
 
-const estUn = (chemin: string, quoi: "isFile" | "isDirectory"): boolean => {
+const estUn = (chemin: string, quoi: "isFile" | "isDirectory" | "isSymbolicLink"): boolean => {
   try {
     return lstatSync(chemin)[quoi]();
   } catch {
@@ -173,6 +174,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
   const jeton = env[FICHIER_DU_JETON] || null;
   const vide = join(lieux.repertoireEtat, "jeton-vide");
   const compte = join(lieux.repertoireEtat, "compte");
+  const interdits = LECTURES_INTERDITES.map((chemin) => join(...chemin.split("/")));
   const lie = (option: string, chemin: string) => [option, chemin, chemin];
 
   // Le répertoire du compte, vu d'un lancement : celui du projet, inscriptible,
@@ -196,7 +198,12 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
       return entrees.flatMap((nom) => {
         const chemin = join(dossier, nom);
         if ((dossier === "" && prives.includes(nom)) || join(home, chemin) === claude) return [];
-        if (MELES.includes(chemin) && estUn(join(home, chemin), "isDirectory")) {
+        // Ce que macOS refuse à un cook (`LECTURES_INTERDITES`) n'est pas rendu : il n'y trouve que la place vide du projet.
+        if (interdits.includes(chemin)) return [];
+        const ancetre = interdits.some((interdit) => interdit.startsWith(`${chemin}/`));
+        // Le parent d'un interdit (`.config` pour `.config/gh`) est mêlé comme `.local` ; un lien n'est pas suivi, il n'est pas rendu.
+        if (ancetre && estUn(join(home, chemin), "isSymbolicLink")) return [];
+        if ((MELES.includes(chemin) || ancetre) && estUn(join(home, chemin), "isDirectory")) {
           // Un vrai répertoire, celui du projet : ce qu'un cook y aurait
           // laissé à la place, un lien, ne fait pas écrire le runtime ni
           // monter `bwrap` ailleurs.

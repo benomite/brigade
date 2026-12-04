@@ -212,7 +212,7 @@ describe("la cloison", { concurrency: 8 }, () => {
   test("un outil écrit ses données et son état sous ~/.local, au projet : retrouvés d'un lancement à l'autre, et ce qu'y garde le compte reste en lecture seule", { skip: posixOnly("launches twice through the fake bwrap and checks ~/.local, ~/.local/share and ~/.local/state are the project's and kept across launches while the account's entries stay read-only; the enveloped command starts with /bin/sh, which the test's direct execFileSync does not find on Windows") }, (t) => {
     const { lieux, env, racine } = machine(t);
     const home = join(racine, "compte");
-    for (const dossier of [".local/bin", ".local/share/claude", ".local/state/claude", ".local/lib/python3", ".config/gh"]) mkdirSync(join(home, dossier), { recursive: true });
+    for (const dossier of [".local/bin", ".local/share/claude", ".local/state/claude", ".local/lib/python3", ".config/gh", ".config/autre"]) mkdirSync(join(home, dossier), { recursive: true });
     writeFileSync(join(home, ".local/bin/claude"), "");
     const cloison = configCloison(env, lieux);
     const compte = join(lieux.repertoireEtat, "compte");
@@ -230,7 +230,7 @@ describe("la cloison", { concurrency: 8 }, () => {
     // et ~/.local, ~/.local/share, ~/.local/state sont ceux du projet, sous son état.
     assert.deepEqual(paires(recu, "--bind").filter((paire) => paire.endsWith(` → ${home}`) || paire.includes(`${home}${sep}`)), [`${compte} → ${home}`, `${join(lieux.repertoireEtat, "claude")} → ${join(home, ".claude")}`]);
     const rendues = paires(recu, "--ro-bind-try").filter((paire) => !paire.includes(".credentials.json"));
-    assert.deepEqual(rendues.sort(), [".config", ".local/bin", ".local/lib", ".local/share/claude", ".local/state/claude"].map((nom) => `${join(home, nom)} → ${join(home, nom)}`));
+    assert.deepEqual(rendues.sort(), [".config/autre", ".local/bin", ".local/lib", ".local/share/claude", ".local/state/claude"].map((nom) => `${join(home, nom)} → ${join(home, nom)}`));
     for (const dossier of [".local", ".local/share", ".local/state"]) assert.ok(lstatSync(join(compte, dossier)).isDirectory(), dossier);
 
     // Ce que pnpm y range est au projet, et le reste : le setup suivant le retrouve.
@@ -350,6 +350,28 @@ describe("la cloison", { concurrency: 8 }, () => {
       assert.throws(() => lance(`echo 1 > '${chemin}'`), `a écrit ${chemin}`);
       assert.equal(existsSync(chemin), false);
     }
+  });
+
+  test("sous Linux, un cook ne lit ni ~/.ssh ni ~/.config/gh, et lit le reste du compte (#5261)", { skip: !(process.platform === "linux" && existsSync("/usr/bin/bwrap") && (() => { try { execFileSync("/usr/bin/bwrap", ["--ro-bind", "/", "/", "true"], { stdio: "ignore" }); return true; } catch { return false; } })()) }, (t) => {
+    const racine = mkdtempSync(join(import.meta.dirname, "..", ".essai-"));
+    t.after(() => rmSync(racine, { recursive: true, force: true }));
+    const lieux = { repertoireEtat: join(racine, "etats/brigade"), clone: join(racine, "etats/brigade/depot") };
+    const home = join(racine, "compte");
+    mkdirSync(lieux.clone, { recursive: true });
+    mkdirSync(join(home, ".ssh"), { recursive: true });
+    mkdirSync(join(home, ".config/gh"), { recursive: true });
+    mkdirSync(join(home, ".config/autre"), { recursive: true });
+    writeFileSync(join(home, ".ssh/id_ed25519"), "cle\n");
+    writeFileSync(join(home, ".config/gh/hosts.yml"), "jeton\n");
+    writeFileSync(join(home, ".netrc"), "mot de passe\n");
+    writeFileSync(join(home, ".config/autre/ok"), "ok\n");
+    writeFileSync(join(home, ".gitconfig"), "[user]\n");
+    const env = { BRIGADE_SANDBOX_BIN: "/usr/bin/bwrap", BRIGADE_SANDBOX_HIDDEN: join(racine, "etats"), HOME: home };
+    const cwd = join(racine, "wt");
+    mkdirSync(cwd);
+    const lance = (script: string) => { const l = envelopper(configCloison(env, lieux), { commande: "/bin/sh", args: ["-c", script] }, { cwd, depot: null }); return execFileSync(l.commande, l.args, { env: { ...process.env, HOME: home }, encoding: "utf8", stdio: "pipe" }); };
+    for (const interdit of [".ssh/id_ed25519", ".config/gh/hosts.yml", ".netrc"]) assert.throws(() => lance(`cat '${join(home, interdit)}'`), interdit);
+    assert.equal(lance(`cat '${join(home, ".config/autre/ok")}' '${join(home, ".gitconfig")}'`), "ok\n[user]\n");
   });
 
   test("le manager et le superviseur relisent le clone lui-même, en lecture seule ; un juge n'en retrouve rien", (t) => {
