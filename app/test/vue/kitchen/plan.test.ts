@@ -33,42 +33,35 @@ describe("la carte parked dit qui elle attend et jusqu'à quand", () => {
 
 describe("le TODO liste exactement ce qui attend le chef", () => {
 
-  test("une ligne, « 2 wait for you » ; rien quand rien n'attend le chef (#4354)", () => {
+  test("la première question, et une ligne pour les autres ; rien quand rien n'attend le chef (#5283)", () => {
     assert.equal(setTheTodo(doc, { cartes: [], ouvrir: () => {}, deplie: { ouvert: false } }), undefined);
     const oneOf = setTheTodo(doc, { cartes: [card(50, "en attente", { attendu: true })], ouvrir: () => {}, deplie: { ouvert: false } }) as unknown as Fake;
-    assert.deepEqual(oneOf.dessous("button").map(({ textContent }) => textContent), ["1 waits for you"]);
-    const two = setTheTodo(doc, { cartes: [card(50, "en attente", { attendu: true }), card(53, "pris", { parque: { ...PARKED, chef: true } })], ouvrir: () => {}, deplie: { ouvert: false } }) as unknown as Fake;
+    assert.deepEqual(oneOf.dessous("li").map(({ dataset }) => dataset.ticket), ["50"]);
+    assert.deepEqual(oneOf.dessous("button").map(({ className }) => className.includes("ligne-du-todo")), [false]);
+    const unfolded = { ouvert: false };
+    const two = setTheTodo(doc, { cartes: [card(50, "en attente", { attendu: true }), card(53, "pris", { parque: { ...PARKED, chef: true }, titre: undefined })], ouvrir: () => {}, deplie: unfolded }) as unknown as Fake;
     assert.equal(two.className, "avis-du-todo");
-    assert.deepEqual(two.dessous("button").map(({ textContent }) => textContent), ["2 wait for you"]);
-    // Ni question, ni bouton, ni entrée tant que le chef ne l'a pas ouvert.
-    assert.deepEqual(two.dessous("li"), []);
-    assert.deepEqual(two.dessous("p"), []);
+    assert.deepEqual(two.dessous("li").map(({ dataset }) => dataset.ticket), ["50", "53"]);
+    const line = two.dessous("button").find(({ className }) => className.includes("ligne-du-todo"));
+    assert.equal(line?.textContent, "1 more waits for you");
+    assert.equal("autres" in two.dataset, false);
+    line?.click();
+    assert.deepEqual([unfolded.ouvert, "autres" in two.dataset, line?.ariaExpanded], [true, true, "true"]);
+    line?.click();
+    assert.deepEqual([unfolded.ouvert, "autres" in two.dataset], [false, false]);
+    // Le rendu suivant garde le dépli comme le chef l'a laissé.
+    const reopened = setTheTodo(doc, { cartes: [card(50, "en attente", { attendu: true }), card(53, "pris", { parque: { ...PARKED, chef: true } })], ouvrir: () => {}, deplie: { ouvert: true } }) as unknown as Fake;
+    assert.equal("autres" in reopened.dataset, true);
   });
 
-  test("un clic montre une entrée par ticket, qui ouvre sa carte d'un clic ; un second les replie ; le dépli se garde (#4354)", () => {
+  test("le numéro d'une entrée ouvre sa carte, avec ce qu'elle attend au survol (ticket 4281)", () => {
     const openEntries: number[] = [];
-    const unfolded = { ouvert: false };
-    const todo = setTheTodo(doc, { cartes: [card(50, "en attente", { attendu: true }), card(53, "pris", { parque: { ...PARKED, chef: true }, titre: undefined })], ouvrir: ({ ticket }) => void openEntries.push(ticket), deplie: unfolded }) as unknown as Fake;
-    const [line] = todo.dessous("button");
-    assert.equal(line?.ariaExpanded, "false");
-    line?.click();
-    assert.equal(unfolded.ouvert, true);
-    assert.equal(line?.ariaExpanded, "true");
-    const list = todo.children[1] ?? assert.fail("pas de liste");
-    assert.deepEqual([list.className, list.ariaLabel], ["todo-du-rail", "What awaits you"]);
-    const entries = todo.dessous("li");
-    assert.deepEqual(entries.map(({ dataset }) => dataset.ticket), ["50", "53"]);
-    // Son numéro et son titre ; sous ce qui est demandé, qui il attend et jusqu'à quand (ticket 4281).
-    assert.deepEqual(entries.map((entry) => entry.dessous("button")[0]?.textContent), ["#50 Ticket 50", "#53"]);
-    assert.equal(entries[1]?.dessous("button")[0]?.title, "open #53's card — parked — waits for Camille, until 28 Nov, 09:00 UTC");
-    entries[1]?.dessous("button")[0]?.click();
+    const todo = setTheTodo(doc, { cartes: [card(53, "pris", { parque: { ...PARKED, chef: true }, titre: undefined })], ouvrir: ({ ticket }) => void openEntries.push(ticket), deplie: { ouvert: false } }) as unknown as Fake;
+    const [number] = todo.dessous("li")[0]?.dessous("button") ?? [];
+    assert.equal(number?.textContent, "#53");
+    assert.equal(number?.title, "open #53's card — parked — waits for Camille, until 28 Nov, 09:00 UTC");
+    number?.click();
     assert.deepEqual(openEntries, [53]);
-    line?.click();
-    assert.equal(unfolded.ouvert, false);
-    assert.deepEqual(todo.dessous("li"), []);
-    // Le rendu suivant le garde comme le chef l'a laissé.
-    const reopened = setTheTodo(doc, { cartes: [card(50, "en attente", { attendu: true })], ouvrir: () => {}, deplie: { ouvert: true } }) as unknown as Fake;
-    assert.deepEqual(reopened.dessous("li").map(({ dataset }) => dataset.ticket), ["50"]);
   });
 });
 

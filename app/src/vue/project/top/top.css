@@ -1,0 +1,59 @@
+#rail .ligne-etat {
+  margin: var(--pas-3) var(--pas-4) 0;
+  font-size: var(--taille-intertitre);
+  color: var(--text);
+}
+#rail .ligne-etat[data-attenuee] {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+#rail .bande-epopees {
+  display: flex;
+  gap: var(--pas-4);
+  margin: var(--pas-3) var(--pas-4) 0;
+}
+#rail .groupe-epopees {
+  flex: 1 1 0;
+  min-width: 0;
+}
+#rail .groupe-epopees h3 {
+  padding: 0 0 var(--pas-1);
+  font-size: var(--taille-meta);
+  text-transform: uppercase;
+}
+#rail .groupe-epopees ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#rail .groupe-epopees li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-1);
+  overflow-wrap: anywhere;
+}
+#rail .epopee-titre {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#rail .barre-epopee {
+  width: 100%;
+  height: 4px;
+  accent-color: var(--text-muted);
+}
+#rail .epopee-info,
+#rail .epopee-raison {
+  font-size: var(--taille-meta);
+  color: var(--text-muted);
+}
+#rail .epopee-a-faire {
+  color: var(--human);
+}

@@ -1,0 +1,67 @@
+// @ts-check
+// The top of a project's page (#5283, spec 7.1): the state line, then the first question waiting for the chef (kitchen.js,
+// `setTheTodo`), then the open epics in three groups side by side. Both pieces are read from what the main process groups
+// (facts.ts, `haut`): this module only draws them, and does not touch `document`.
+
+/** @typedef {import("../../../board/epic-groups.ts").StateLine} StateLine */
+/** @typedef {import("../../../board/epic-groups.ts").EpicGroups} EpicGroups */
+/** @typedef {import("../../../board/epic-groups.ts").EpicEntry} EpicEntry */
+/** @typedef {import("../../bricks.js").Fabrique} Fabrique */
+
+const MAIN = { green: "Main is green.", checking: "Main is being checked.", red: "Main is red." };
+/** @param {number} ms */
+const ago = (ms) => (ms < 60_000 ? "just now" : ms < 3_600_000 ? `${Math.floor(ms / 60_000)} min ago` : ms < 172_800_000 ? `${Math.floor(ms / 3_600_000)} h ago` : `${Math.floor(ms / 86_400_000)} d ago`);
+/** @param {Fabrique} doc @param {string} balise @param {string} className @param {string} text */
+const made = (doc, balise, className, text) => Object.assign(doc.createElement(balise), { className, textContent: text });
+
+/**
+ * The state line: cooks at work, what main says (nothing when nothing is read), the last merge and the age of the reading.
+ * `dim`: the reading failed and this is the last one kept, so its time is told instead of its age. `line` is absent when the
+ * project could not be read at all.
+ * @param {Fabrique} doc @param {StateLine | undefined} line @param {{ now: number, dim: boolean }} options
+ */
+export function setTheStateLine(doc, line, { now, dim }) {
+  const said = line === undefined || line.unread ? ["This project could not be read."] : [
+    line.cooks === 0 ? "No cook at work." : `${line.cooks} ${line.cooks === 1 ? "cook" : "cooks"} at work.`,
+    ...(line.main === undefined ? [] : [MAIN[line.main]]),
+    ...(line.lastMerge === null ? [] : [`Last merge #${line.lastMerge.ticket}, ${ago(now - line.lastMerge.at)}.`]),
+    ...(line.readAt === null ? [] : [dim ? `Last read at ${new Date(line.readAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.` : `Read ${ago(now - line.readAt)}.`]),
+  ];
+  const element = made(doc, "p", "ligne-etat", said.join(" "));
+  if (dim) element.dataset.attenuee = "";
+  return element;
+}
+
+/**
+ * The open epics: Moving (a 4px neutral bar and its cooks), Waiting for a human (what to do), Parked (what holds the rest), each
+ * counted, in this order. An epic with no child yet waits to be split: it is parked, and says so.
+ * @param {Fabrique} doc @param {EpicGroups} groups @param {(ticket: number) => void} open
+ */
+export function setTheEpicBand(doc, groups, open) {
+  const band = made(doc, "div", "bande-epopees", "");
+  const unsplit = groups.notSplit.map((epic) => ({ epic, cooks: 0, humanToo: false, reason: "waits to be split into tickets" }));
+  /** @type {[string, EpicEntry[], (entry: EpicEntry) => HTMLElement[]][]} */
+  const all = [
+    ["Moving", groups.moving, ({ epic, cooks }) => {
+      const bar = Object.assign(made(doc, "progress", "barre-epopee", ""), { max: Math.max(epic.children, 1), value: epic.done });
+      return [bar, made(doc, "span", "epopee-info", `${cooks} ${cooks === 1 ? "cook" : "cooks"} at work`)];
+    }],
+    ["Waiting for a human", groups.waiting, ({ todo }) => [made(doc, "span", "epopee-a-faire", todo ?? "")]],
+    ["Parked", [...groups.parked, ...unsplit], ({ reason }) => [made(doc, "span", "epopee-raison", reason ?? "")]],
+  ];
+  for (const [name, entries, detail] of all) {
+    const group = made(doc, "section", "groupe-epopees", "");
+    group.dataset.groupe = name;
+    const list = doc.createElement("ul");
+    list.append(...entries.map((entry) => {
+      const item = doc.createElement("li");
+      const title = made(doc, "button", "epopee-titre", `#${entry.epic.number} ${entry.epic.title.replace(/^epic\s*[:—-]\s*/i, "")}`);
+      title.addEventListener("click", () => open(entry.epic.number));
+      item.append(title, ...detail(entry));
+      return item;
+    }));
+    group.append(made(doc, "h3", "", `${name} (${entries.length})`), list);
+    band.append(group);
+  }
+  return band;
+}

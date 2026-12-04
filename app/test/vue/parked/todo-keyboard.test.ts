@@ -156,8 +156,6 @@ async function show(): Promise<Played> {
 }
 const theTodo = (vue: Played): Fake => {
   const opinion = vue.element("rail").children.find(({ className }) => className === "avis-du-todo") ?? assert.fail("pas de TODO");
-  const [line] = opinion.dessous("button");
-  if (line?.ariaExpanded !== "true") line?.click();
   return opinion.children.find(({ className }) => className === "todo-du-rail") ?? assert.fail("TODO pas déplié");
 };
 const entryOf = (vue: Played, ticket: number): Fake => theTodo(vue).dessous("li").find(({ dataset }) => dataset.ticket === String(ticket)) ?? assert.fail(`pas d'entrée #${ticket}`);
