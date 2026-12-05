@@ -7,9 +7,8 @@ import { configuration, cuisine, demarrage, type Donnees, MAINTENANT, type Rendu
 import { PROJETS } from "./cuisine-figee.ts";
 import { demarrageDuTelephone } from "./telephone-commun.ts";
 
-// A 320x200 screen: a bar, a card and the number of lines of text it holds, in the given color.
-export function picture(color: [number, number, number], lines: number): { data: string } {
-  const width = 320, height = 200;
+// A 320x200 screen (or the given size, like a real tall capture): a bar, a card and the number of lines of text it holds, in the given color.
+export function picture(color: [number, number, number], lines: number, [width, height]: [number, number] = [320, 200]): { data: string } {
   const rows: Buffer[] = [];
   for (let y = 0; y < height; y++) {
     const row = Buffer.alloc(1 + width * 3, 0xf4);
