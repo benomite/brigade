@@ -9,7 +9,7 @@ import { SplitStopped } from "../split.ts";
 import { temporaryErrors } from "../github-temporary.ts";
 import { keptAnswers, unlessTemporary } from "../kept-answers.ts";
 import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
-import { parseDepends, parseDone, parsePark, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
+import { parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
 import { syncEpicBranches } from "../epic-sync.ts";
 import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, openFinishedEpics, userChangesInBody } from "../epics.ts";
@@ -111,6 +111,13 @@ export function openKitchen(options: KitchenOptions) {
       await act.appendToBody(issue.number, `Depends on ${on.join(", ")} (noted by its cook).`);
       await act.labels(issue.number, [], [LABELS.taken]);
       return log(`#${issue.number} waits for ${on.join(", ")}`);
+    }
+    // A question that is not a product or design choice never reaches the chef: the supervisor answers it (#5300).
+    const stuck = parseStuck(run.result);
+    if (stuck !== null && parsePark(run.result) === null) {
+      await act.labels(issue.number, [LABELS.parked], [LABELS.taken]);
+      await act.comment(issue.number, `Parked for the supervisor by its cook: ${stuck}`);
+      return;
     }
     const park = parsePark(run.result);
     if (park !== null) {
