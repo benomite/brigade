@@ -27,6 +27,7 @@
     <link rel="stylesheet" href="components/switch/switch.css" />
     <!-- La rangée de réglage (ticket 2920) : une seule pour chaque réglage de chaque écran, avant la peau. -->
     <link rel="stylesheet" href="components/setting/setting.css" />
+    <link rel="stylesheet" href="settings/settings.css" />
     <link rel="stylesheet" href="cards-of-chef/cards-of-chef.css" />
     <link rel="stylesheet" href="home/home.css" />
     <link rel="stylesheet" href="todo-card/action.css" />
@@ -117,21 +118,20 @@
       <!-- The ticket sheet (sheet/): a click on a card's title opens it over the second ; closed, the board is as it was. -->
       <section id="feuille" role="dialog" aria-label="The ticket's sheet" tabindex="-1" hidden></section>
       <section id="contenu" hidden>
-        <!-- Settings (ticket 1700, 2494) : seulement les réglages du projet.
-             Chaque réglage dit sa valeur et a un seul contrôle pour la changer ; ni statistique, ni historique, ni texte
-             d'explication. -->
+        <!-- Settings (settings/, spec 7.5) : deux parties, puis le retrait, le dernier. « In this app » s'applique dès qu'un
+             contrôle change ; « In the repository » est la fiche du projet, avec son « Save ». -->
         <section id="etat" aria-label="Settings" hidden>
-          <!-- Le projet : ses réglages dans son dépôt (ticket 1309), chacun changé par une PR ; sa
-               cuisine, en marche ou à l'arrêt. -->
-          <section id="reglages-projet" class="groupe" aria-label="Project">
-            <h2 id="niveau-project" class="niveau-du-groupe"></h2>
-            <p id="vide-project" class="vide" hidden></p>
+          <section id="reglages-app" class="groupe" aria-label="In this app">
+            <h2 class="niveau-du-groupe">In this app</h2>
             <div id="sigle" aria-label="The project's label in the bar" hidden></div>
             <div id="couleurs" aria-label="The project colors" hidden></div>
             <div id="barre-de-menus" aria-label="The kitchen's state in the menu bar" hidden></div>
-            <div id="fiche-du-projet" hidden></div>
-            <div id="retrait" aria-label="Remove this project from the app's sidebar" hidden></div>
           </section>
+          <section id="reglages-projet" class="groupe" aria-label="In the repository" hidden>
+            <h2 class="niveau-du-groupe">In the repository</h2>
+            <div id="fiche-du-projet" hidden></div>
+          </section>
+          <div id="retrait" class="groupe" aria-label="Remove this project from the app's sidebar" hidden></div>
         </section>
         <!-- Ce qui était sous « This machine » (ticket 2494) n'est plus dans Settings, qui ne tient que les réglages du
              projet : ses lignes attendent ici, cachées, que le ticket qui les range dans Stations les y pose. -->

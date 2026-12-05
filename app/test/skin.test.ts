@@ -444,11 +444,11 @@ describe("rien de ce qui est au parking n'apparaît", () => {
 });
 
 describe("le cadre est fait de cartes, sur fond sombre", () => {
-  test("une seule règle fait la carte, et tout ce qui se lit d'un bloc la porte : les groupes de Settings, « Tous les projets », l'ajout, le choix de la cuisine", () => {
+  test("une seule règle fait la carte, et tout ce qui se lit d'un bloc la porte : « Tous les projets », l'ajout, le choix de la cuisine", () => {
     const sheet = rules(read("vue.css"));
     const card = sheet.find(({ declarations }) => declarations.get("background") === "var(--carte)" && declarations.get("border-radius") === "var(--rayon-carte)" && declarations.get("position") === undefined);
-    // Les trois groupes de Settings (#1700) sont des cartes ; leurs réglages, des lignes dedans.
-    assert.deepEqual(card?.selecteurs, [".carte", "#etat > .groupe"]);
+    // Les groupes de Settings ont leur bloc (settings/settings.css), la liste de Home le sien (home/home.css).
+    assert.deepEqual(card?.selecteurs, [".carte"]);
     assert.equal(card?.declarations.get("border"), "1px solid var(--trait)");
     assert.equal(sheet.find(({ selecteurs: selectors }) => selectors.join() === "body")?.declarations.get("background"), "var(--fond)");
     // Les colonnes du rail, les bons, le bloc de ce qui attend, la sortie relayée : chacun son cadre.

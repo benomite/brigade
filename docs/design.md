@@ -46,6 +46,10 @@ The size depends on importance, never on the column. Inside a card: the title, t
 - One word per thing, from `app/src/vue/lexicon.js`; a view imports it and never copies it (`app/test/lexicon.test.ts`). Interface text has no em dash.
 - Names, notes, questions and reasons are shown as text, never as markup.
 
+## 4b. Settings
+
+Two raised blocks and a removal, in this order (`app/src/vue/settings/`). **In this app** holds what the app keeps and applies as soon as it changes: the label in the bar, the tile and space colors, the menu bar or notification area; none has a `Save`. **In the repository** is the project sheet, shared by the project, with its `Save`; it is absent where the project's files cannot be read. `Remove from the app…` comes last, in red, and asks for a `Yes` before it acts. A color warning is a line under its row, as in section 1; the color is kept. The design setting is in the repository and changes by a pull request: the app has no control for it.
+
 ## 5. What a visual change must deliver
 
 - The change uses tokens and components. A new value goes into `tokens.css` or `colors.ts`, with its contrast checked, and a pattern used twice becomes a component.

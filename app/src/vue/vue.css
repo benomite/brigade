@@ -75,8 +75,7 @@ pre.propos {
   border: 0;
   border-radius: 0;
 }
-.carte,
-#etat > .groupe {
+.carte {
   background: var(--carte);
   border: 1px solid var(--trait);
   border-radius: var(--rayon-carte);
@@ -443,10 +442,6 @@ main > header,
   background: var(--fond);
   user-select: text;
 }
-#etat {
-  min-width: 0;
-  user-select: text;
-}
 #second {
   position: relative;
   flex: 0 0 var(--largeur-du-second, 360px);
@@ -732,66 +727,6 @@ main > header,
   font-size: var(--taille-corps);
   color: var(--discret);
   user-select: none;
-}
-#etat {
-  padding-bottom: var(--pas-4);
-}
-#etat > .groupe {
-  margin: var(--pas-3) var(--pas-4) 0;
-  padding: var(--pas-3) var(--pas-4) var(--pas-1);
-}
-#etat .niveau-du-groupe {
-  display: flex;
-  align-items: center;
-  gap: var(--pas-2);
-  margin: 0 0 var(--pas-1);
-  font-size: var(--taille-corps);
-  font-weight: 700;
-}
-#couleurs .rangee {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pas-2);
-  padding: var(--pas-1) 0;
-}
-#couleurs button.teinte {
-  width: 22px;
-  height: 22px;
-  background: var(--teinte);
-  border: 2px solid var(--carte);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--trait);
-}
-#couleurs button.teinte[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--texte);
-}
-#couleurs button.teinte:disabled {
-  cursor: default;
-}
-#couleurs label.libre {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pas-2);
-  margin-left: var(--pas-1);
-  color: var(--discret);
-  cursor: pointer;
-}
-#couleurs label.libre input {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  background: none;
-  border: 1px dashed var(--trait-fort);
-  border-radius: 50%;
-  cursor: pointer;
-}
-#couleurs label.libre input::-webkit-color-swatch-wrapper {
-  padding: var(--pas-1);
-}
-#couleurs label.libre input::-webkit-color-swatch {
-  border: none;
-  border-radius: 50%;
 }
 #avis {
   position: fixed;
@@ -1188,10 +1123,6 @@ td) {
    centre (vue.js montre l'un ou l'autre). La tête du projet passe à la ligne plutôt que de déborder, et une ligne de
    station pose son bouton à côté de son nom, son état et ses cooks dessous. Le même seuil que `ECRAN_ETROIT` (vue.js). */
 @media (max-width: 720px) {
-#etat > .groupe {
-    margin: var(--pas-2) var(--pas-2) 0;
-    padding: var(--pas-2) var(--pas-3) var(--pas-1);
-  }
 #cadre {
     flex-direction: column;
   }

@@ -292,11 +292,12 @@ propose the change by pull request (`app/src/vue/know-how/`).
 
 ### Settings
 
-One page over the rail, one group, `project`. Every setting is one row (`app/src/vue/components/setting/`): a name, its
-value, one control that applies as soon as it changes. The rows: the label in the bar, the two colors, `Menu bar` (`Notification
-area` on Windows), the project sheet (`.brigade/fiche-projet.json`, eight items and `Save`,
-`app/src/vue/card-project/`), and `Remove from the app…`. The project's own settings change by pull request
-([reglages.md](reglages.md)).
+One page over the rail, in two parts and a removal (`app/src/vue/settings/`). **In this app**, applied as soon as a control
+changes, one row each (`app/src/vue/components/setting/`): the label in the bar, the two colors, `Menu bar` (`Notification
+area` on Windows). **In the repository**, shared by the project: the project sheet (`.brigade/fiche-projet.json`, eight items
+and `Save`, `app/src/vue/card-project/`), shown only where the project's files can be read. Last, `Remove from the app…`, which
+asks `Yes, remove "<name>" from the app` first. A color warning is a line under its row ([colors](#a-projects-colors)). The
+project's own settings change by pull request ([reglages.md](reglages.md)); the look is in [design.md](design.md).
 
 ## The second
 
