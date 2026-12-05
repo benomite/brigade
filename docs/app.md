@@ -363,7 +363,7 @@ One visual language, dark, dressing the frame and never the content (`app/src/vu
 - **The TODO card** (`app/src/vue/components/card-todo/`): the board's card with the body of one of four forms (spec 7.4, and
   `docs/design.md` section 3). A **question**: context, the choices (the recommended one first, with its reason), a field folded
   behind `answer in my own words`, `ask the second`, `Open on GitHub`. A **merge**: why it waits, the PR, the protected files by
-  path, `Merge`, `Read the change` and a field to ask for a change. A **task** (`human`): the title and `See what to do on GitHub`.
+  path, `Merge`, `Read the change` and a field to ask for a change. A **task** (`human`, read like `parked:chef` from the open issues, no comment needed): the title and `See what to do on GitHub`.
   **Sending** (`Sending "<answer>"…`), **sent** (a small two-line record: the answer, then where it stands) and **not sent**. The
   merge's PR and files are read from the kitchen's request (`card-todo.ts`, `fusion`); its lines are not shown.
 - **Not sent**: `Nothing was sent. Your answer is still here.`, with `Try again` and `Change my answer`, shows only when the app

@@ -1,5 +1,35 @@
-{"source":"0385037f549bb63ccea8cc9a288be27a85f44677","screens":[
-{"name":"TODO card, a question","note":"The card is the board's card: cream, the recommended choice filled, the others outlined, the free text folded.","before":"question-before.png","after":"question-after.png"},
-{"name":"TODO card, a merge","note":"The PR and its protected files by path, Merge, Read the change, and a way to ask for a change.","before":"merge-before.png","after":"merge-after.png"},
-{"name":"TODO card, answer sent","note":"A small two-line record: the answer, then where it stands.","before":"sent-before.png","after":"sent-after.png"},
-{"name":"TODO card, nothing was sent","note":"Shown only when nothing was written: Try again, Change my answer. Before, the sheet never showed a refusal.","before":"not-sent-before.png","after":"not-sent-after.png"}]}
+{
+ "source": "a6e9d097e3055ace9e51407055a9aae1f91df83a",
+ "screens": [
+  {
+   "name": "TODO card, a question",
+   "note": "The card is the board's card: cream, the recommended choice filled, the others outlined, the free text folded.",
+   "before": "question-before.png",
+   "after": "question-after.png"
+  },
+  {
+   "name": "TODO card, a merge",
+   "note": "The PR and its protected files by path, Merge, Read the change, and a way to ask for a change.",
+   "before": "merge-before.png",
+   "after": "merge-after.png"
+  },
+  {
+   "name": "TODO card, answer sent",
+   "note": "A small two-line record: the answer, then where it stands.",
+   "before": "sent-before.png",
+   "after": "sent-after.png"
+  },
+  {
+   "name": "TODO card, nothing was sent",
+   "note": "Shown only when nothing was written: Try again, Change my answer. Before, the sheet never showed a refusal.",
+   "before": "not-sent-before.png",
+   "after": "not-sent-after.png"
+  },
+  {
+   "name": "TODO card, a task for a human",
+   "note": "A human-labelled ticket now reaches the card: its title and See what to do on GitHub, nothing to answer. Before, a human ticket never reached the card.",
+   "before": "task-before.png",
+   "after": "task-after.png"
+  }
+ ]
+}
