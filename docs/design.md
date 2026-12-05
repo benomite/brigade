@@ -27,16 +27,16 @@ Archivo for the interface; JetBrains Mono only for what is copied as is (ticket 
 
 ## 3. One card, three sizes
 
-The size depends on importance, never on the column. Inside a card: the title, the key fact if there is one, then a small context line.
+The size depends on importance, never on the column. Inside a card (the chef chose this card on 2026-12-05, #5319): the title, under it a summary (the first line of prose of the ticket; a served card says `Merged 25 min ago.`), then every fact the card has as small tags in one row. The title shows on up to three lines, and in full on hover and in the sheet. Board columns are at least 206px wide: the row scrolls sideways when the second is open, and with it folded all six fit at 1440px.
 
 | Size | When | Look |
 |---|---|---|
 | Large | A human must act, in any column | Cream, full title, one action: `Answer`, `Choose a direction`, `Approve screens`, `Review and merge` or `See what to do` |
-| Medium | The ticket is moving or can be taken | Card surface, two-line title, key fact if there is one |
-| Small | A record: served, set aside, held by another ticket, or not ready | No background, a thin line, one-line title, one context line |
+| Medium | The ticket is moving or can be taken | Card surface, three-line title, summary, tags |
+| Small | A record: served, set aside, held by another ticket, or not ready | No background, a thin line, three-line title, summary, tags |
 
 - In each column, large cards come first, then medium, then small. Within a size, the kitchen's order stays. Every ticket keeps a card and is counted.
-- At most one key fact is highlighted, the first that applies: human action; last try (yellow); longer than usual (yellow); urgent; try number; PR and changed lines; time.
+- **The board rule changed by the chef's choice (2026-12-05, #5319)**: the tags show every fact, not one: time in its column (none in Served), PR, changed lines, try (`try 2 of 3`; `last try · 3 of 3` in yellow), `urgent`, `longer than usual` (yellow, with a triangle), and `waits for #N` on a held card. Columns stay neutral; cream stays for a human to act and is used for nothing else.
 - One component draws the card (`app/src/vue/components/card/`). A click, or Enter, on its title opens its sheet; its number opens its issue. The epic's name is small, on large and medium cards. `Served` has one subheading, `Not released yet · N`. A held card says `waits for #N`.
 - `Awaiting others` and the answers kept after a card left TODO use the same component, with no card of their own: a medium card (large when it asks the chef something) with a line of words, then `awaits <logins>`; a kept answer is a large card with the question it asked and the text to copy or dismiss.
 - A card never shows a CI state. Its action leads to the question or the full-screen review; it does not repeat the answer buttons.

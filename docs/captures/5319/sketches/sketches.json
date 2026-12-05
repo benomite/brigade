@@ -1,8 +1,0 @@
-{
-  "question": "Which card should the board use? Each image shows the same board twice, Brigade's orange on top and cobalt below, with the same colors as today: only the card changes.",
-  "sketches": [
-    { "letter": "A", "name": "Title and a row of facts", "image": "a.png", "reason": "Columns keep a minimum width of about 206px (the board scrolls sideways when the second is open; with it folded, all six columns fit at 1440px). The title takes two lines, and the card shows every fact it has as small tags in one row (PR, changed lines, try, waits for, urgent, longer than usual) with the time in its column at the top right. Same height as today plus one row, so many cards stay in view. Everything it shows is already read.", "recommended": true },
-    { "letter": "B", "name": "Title and a small table", "image": "b.png", "reason": "Same minimum width and two-line title, but the facts sit in labeled lines under a thin rule (in column, pull request, try, waits for, priority, pace), so no tag has to be guessed. Clearest to read, but each card is two to four lines taller, so fewer cards fit in a column.", "recommended": false },
-    { "letter": "C", "name": "Title, summary and facts", "image": "c.png", "reason": "Titles take up to three lines, and under them the first line of the ticket's text (what it asks), then the tags of A. Tells the most without opening the sheet, and a card that waits for a human shows its question. Tallest card, and it needs the ticket's body, read with the list of issues already fetched; a badly written first line shows as is.", "recommended": false }
-  ]
-}

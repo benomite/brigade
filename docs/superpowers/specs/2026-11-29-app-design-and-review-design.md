@@ -92,7 +92,7 @@ The chef approved the review screens, its rules and the setting in section 8. Ap
 | Project | Its tile in the left bar, the 4px line above its space and its second, its name, the 3px line under the open tab, the recommended button. The separate tile (`onglet`) and space (`accent`) colors stay: the tile uses the first, everything else the second. |
 | A human must act | Cream `#f3efe6` with ink `#1b1c1e`, filling large cards. The question at the top of a project has only a `#d8d2c6` outline. |
 | Unusual, still handled by the kitchen | The state yellow `#e9c46a`, always with a triangle and text. |
-| Everything else | Neutral. Columns have no color. |
+| Everything else | Neutral. Columns have no color. (2026-12-05, #5319: unchanged. The chef judged the board too flat and chose to work the card, not to color the columns; see 6.3.) |
 
 - Red stays for errors and for removing something. The other state colors stay where a component gives them a meaning, but not on board cards.
 - This replaces the 8 November rule that put every ticket on cream paper.
@@ -106,6 +106,8 @@ The chef approved the review screens, its rules and the setting in section 8. Ap
 Archivo for the interface; JetBrains Mono only for what is copied as is (ticket numbers, paths, commands). Desktop text: 11, 13, 15 and 20px, plus 28px for a page's main sentence (Call: a new token). Phone: body text at least 15px, 13px only for context lines, 16px in fields, targets at least 44px. Steps: 4, 8, 12, 16, 24 and 32px. Radius: 6px for cards, 8px for buttons, fields and blocks.
 
 ### 6.3 One card, three sizes
+
+> **2026-12-05 (#5319), the board rule changed by the chef's choice.** A card shows its title on up to three lines (full on hover and in the sheet), a summary (the first line of prose of the ticket), and **every** fact it has as small tags in one row; columns are at least 206px wide. This replaces the two-line title, the one-line small title and the "at most one key fact" rule below. The other rules of this section stay.
 
 The size depends on importance, never on the column. Inside a card: the title, the key fact if there is one, then a small context line.
 

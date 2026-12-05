@@ -85,3 +85,36 @@ test("a card assigned to someone else loses \"Waits for you\" with its action an
   const [parked] = withDesigns([column("parked", card({ ticket: 3, size: "large", action: "Answer", tries: 1, fact: { text: "Waits for you" } }), card({ ticket: 4, size: "large", action: "Answer", fact: { text: "Waits for you" } }))], new Map(), new Set([3, 4]));
   assert.deepEqual(parked?.cards.map(({ size, action, fact }) => [size, action, fact]), [["small", undefined, { text: "Try 2 of 3" }], ["small", undefined, undefined]]);
 });
+
+test("a card's tags (#5319): every fact it has, in one row — time in column, PR, lines, try, urgent, longer than usual; none for a record's time", () => {
+  const five = served(10 * MIN, 10 * MIN, 10 * MIN, 10 * MIN, 10 * MIN);
+  const tagsOf = (key: BoardColumn["key"], one: BoardCard) => withFacts([column(key, one), five], new Set([100, 101, 102, 103, 104]))[0]?.cards[0]?.facts;
+  assert.deepEqual(tagsOf("cooking", card({ tries: 2, urgent: true, pr: { number: 7, url: "" }, lines: { added: 4, removed: 1 }, durationMs: 90 * MIN })), [
+    { text: "1h 30m in column" }, { text: "PR #7" }, { text: "+4 −1" }, { text: "last try · 3 of 3", yellow: true }, { text: "urgent" }, { text: "longer than usual", yellow: true },
+  ]);
+  assert.deepEqual(tagsOf("ready", card({ tries: 1, durationMs: 2 * 60 * MIN })), [{ text: "2h in column" }, { text: "try 2 of 3" }]);
+  assert.deepEqual(tagsOf("parked", card({ size: "large", action: "Answer", durationMs: 72 * 60 * MIN })), [{ text: "3d in column" }]);
+  assert.deepEqual(tagsOf("served", card({ size: "small", durationMs: 40 * MIN, pr: { number: 9, url: "" } })), [{ text: "PR #9" }]);
+  assert.deepEqual(tagsOf("backlog", card()), []);
+});
+
+test("a card's summary (#5319): the first line of prose of the ticket, without markdown, headings or metadata", () => {
+  const by = cards(
+    issue(1, [], { body: "## Context\n\nEpic: #5\n\nThe **chef** asks for a [readable](http://x) card.\nSecond line." }),
+    issue(2, [], { body: "```\ncode\n```\n- [ ] Show `every` step" }),
+    issue(3, [], { body: "## Only a heading\nDepends on #1" }),
+    issue(4, [], { body: `${"word ".repeat(60)}` }),
+    issue(5, []),
+  );
+  assert.equal(by[1]?.summary, "The chef asks for a readable card.");
+  assert.equal(by[2]?.summary, "Show every step");
+  assert.equal(by[3]?.summary, undefined);
+  assert.equal(by[4]?.summary?.length, 160);
+  assert.ok(by[4]?.summary?.endsWith("…"));
+  assert.equal(by[5]?.summary, undefined);
+});
+
+test("a served card says when it merged, as its summary", () => {
+  const done = boardOf({ issues: [], openPrs: [], closedPrs: [{ number: 5, title: "#5 — x", html_url: "https://github.com/o/r/pull/5", head: { ref: "cook/5-a" }, merged_at: "2026-11-26T11:35:00Z" }], now: NOW }).columns.find((c) => c.key === "served");
+  assert.equal(done?.cards[0]?.summary, "Merged 25 min ago.");
+});
