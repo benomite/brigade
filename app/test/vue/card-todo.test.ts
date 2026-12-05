@@ -12,6 +12,7 @@ import { cardOfChefOfTodo, type CardRead, type SendSeen, type Rendered } from ".
 import type { CardOfChef } from "../../src/board/todo-github.ts";
 import { EXAMPLE } from "../../src/config.ts";
 import { PALETTE } from "../../src/colors.ts";
+import { readWhatAwaitingTheChef } from "../../src/board/wait-of-chef.ts";
 import { holdFacts, type Facts } from "../../src/facts.ts";
 import { HEADINGS } from "../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../src/projects/projects.ts";
@@ -253,9 +254,15 @@ describe("les formes de la carte (spec 7.4)", () => {
     assert.match(set.dessous("p").find((pose) => pose.className === "question-carte")?.textContent ?? "", /it waits for the chef to merge it/);
   });
 
-  test("a task for a human: its title and See what to do on GitHub, nothing to answer", () => {
+  test("a task for a human: its title and See what to do on GitHub, nothing to answer", async () => {
     let opened = 0;
-    const [set] = setCardOfTodo(doc, 78, { sorte: "human", question: null, choix: [], prixDuTexte: "", surGithub: true, tache: true }, REPOS, { brouillon: "", cle: "p#78", titre: "Create the repository secret" }, { ...actions, ouvrir: () => void opened++, fiche: () => {} }) as Fake[];
+    // From the labels: an open issue that carries `human` (and not `parked:chef`) is read as a wait of the chef.
+    const read = await readWhatAwaitingTheChef({ depot: "chef/parade", appeler: () => assert.fail("a human ticket reads no comment"), parqueesPourLeChef: [{ ticket: 78, titre: "Create the repository secret", url: ISSUE(78), creee: A, labels: ["human"] }] });
+    assert.ok(read.lue);
+    const chef = read.attentes[0]?.chef ?? assert.fail("no card");
+    const todo = cardOfChefOfTodo(chef) ?? assert.fail("no todo card");
+    assert.equal(todo.tache, true);
+    const [set] = setCardOfTodo(doc, 78, todo, REPOS, { brouillon: "", cle: "p#78", titre: "Create the repository secret" }, { ...actions, ouvrir: () => void opened++, fiche: () => {} }) as Fake[];
     assert.equal(set?.dataset.form, "task");
     assert.ok(set?.dessous("button").some((pose) => pose.textContent === "Create the repository secret"));
     button(set as Fake, SEE_THE_TASK).click();

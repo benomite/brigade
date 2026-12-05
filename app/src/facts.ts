@@ -22,7 +22,7 @@ export const COMMAND = "facts";
 function chefRead(raw: unknown): CardOfChef | undefined {
   const readOne = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : undefined;
   if (typeof readOne?.sorte !== "string" || typeof readOne.texte !== "string") return undefined;
-  return { sorte: readOne.sorte, texte: readOne.texte, ...(readOne.design === "review" || readOne.design === "sketches" ? { design: readOne.design } : {}) };
+  return { sorte: readOne.sorte, texte: readOne.texte, ...(readOne.tache === true ? { tache: true as const } : {}), ...(readOne.design === "review" || readOne.design === "sketches" ? { design: readOne.design } : {}) };
 }
 // Ce qu'une carte du chef attend de lui, en une phrase, selon sa sorte ; une sorte que l'app ne connaît pas est dite telle quelle.
 const WHO_M_AWAITING_OF_CHEF: Readonly<Record<string, string>> = {
@@ -32,6 +32,7 @@ const WHO_M_AWAITING_OF_CHEF: Readonly<Record<string, string>> = {
   abandoned: "The kitchen gave this ticket up.",
   "manager-epic-question": "The manager asked you a question before splitting this epic: it waits for your answer.",
   "manager-parked": "Parked for you by a waiting label of before parked: it waits for your answer.",
+  "human-task": "A task for you, not for a cook: see what to do on GitHub.",
   "parked-chef": "Parked for you by the kitchen: it goes back on the rail once you answer.",
 };
 const sentenceOfChef = (kind: string): string => WHO_M_AWAITING_OF_CHEF[kind] ?? `Waits for you: ${kind}.`;

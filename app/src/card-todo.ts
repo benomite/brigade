@@ -64,6 +64,8 @@ export function cardOfChefOfTodo(card: CardOfChef): CardOfTodo | undefined {
   if (question === null) return undefined;
   // Un ticket que la nouvelle cuisine parque pour le chef (#4474) : ce qu'elle en dit, un seul geste — Answer, qui poste le
   // texte du chef et retire `parked:chef` —, et « Open on GitHub ». Aucun choix : le commentaire de la cuisine n'en propose pas.
+  // A `human` ticket (spec 7.4): its title and a button to GitHub, nothing to answer here.
+  if (card.tache === true) return { sorte: kind, question, choix: [], prixDuTexte: "", surGithub: true, tache: true };
   // A design request has no choice and no answer field: the card only opens its view.
   if (card.design !== undefined) return { sorte: kind, question, ...(context === "" ? {} : { contexte: context }), choix: [], prixDuTexte: "", surGithub: true, design: card.design };
   // The kitchen's request for the chef's merge names the PR and, between parentheses, the protected files that made it wait.
