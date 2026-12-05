@@ -9,7 +9,7 @@ import { SplitStopped } from "../split.ts";
 import { temporaryErrors } from "../github-temporary.ts";
 import { keptAnswers, unlessTemporary } from "../kept-answers.ts";
 import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
-import { parseDepends, parseDone, parsePark, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
+import { parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts";
 import { syncEpicBranches } from "../epic-sync.ts";
 import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, openFinishedEpics, userChangesInBody } from "../epics.ts";
@@ -112,11 +112,11 @@ export function openKitchen(options: KitchenOptions) {
       await act.labels(issue.number, [], [LABELS.taken]);
       return log(`#${issue.number} waits for ${on.join(", ")}`);
     }
-    const park = parsePark(run.result);
-    if (park !== null) {
-      await act.labels(issue.number, [LABELS.parkedChef], [LABELS.taken]);
-      await act.comment(issue.number, `Parked for the chef by its cook: ${park}`);
-      return;
+    // Only a product or design question (`PARK:`) reaches the chef; any other (`STUCK:`) goes to the supervisor (#5300).
+    const park = parsePark(run.result), stuck = park === null ? parseStuck(run.result) : null;
+    if (park !== null || stuck !== null) {
+      await act.labels(issue.number, park !== null ? [LABELS.parkedChef] : [LABELS.parked], [LABELS.taken]);
+      return act.comment(issue.number, `Parked for the ${park !== null ? "chef" : "supervisor"} by its cook: ${park ?? stuck}`);
     }
     const read = await tickets.finish(issue.number, branchOf(issue.number), baseFor(issue));
     if (read.kind === "staged") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);

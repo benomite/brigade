@@ -17,8 +17,10 @@ export function parseVerdict(result: string): Verdict | null {
 }
 // The tickets a cook's `DEPENDS: #N, #M` names.
 export const parseDepends = (result: string): string[] => [...(/^DEPENDS:\s*(.+)$/m.exec(result)?.[1] ?? "").matchAll(/#(\d+)/g)].map((match) => `#${match[1]}`);
-// A cook's `PARK: <question>`.
+// A cook's `PARK: <question>`: a product or design question, for the chef.
 export const parsePark = (result: string): string | null => /^PARK:\s*(.+)$/m.exec(result)?.[1] ?? null;
+// A cook's `STUCK: <question>`: any other question (access, logs, CI, a budget, a scope, a technical choice), for the supervisor (#5300).
+export const parseStuck = (result: string): string | null => /^STUCK:\s*(.+)$/m.exec(result)?.[1] ?? null;
 // A cook's `DONE:` proof: from that line to the end of the answer.
 export function parseDone(result: string): string | null {
   const done = /^DONE:/m.exec(result);
@@ -36,7 +38,7 @@ export function parseActions(result: string): unknown[] | null {
   } catch { return null; }
 }
 const readsSomething = (answer: string) =>
-  verdictLine(answer) !== undefined || parseDepends(answer).length > 0 || parsePark(answer) !== null || parseDone(answer) !== null || parseSketchesQuestion(answer) !== null || parseActions(answer) !== null;
+  verdictLine(answer) !== undefined || parseDepends(answer).length > 0 || parsePark(answer) !== null || parseStuck(answer) !== null || parseDone(answer) !== null || parseSketchesQuestion(answer) !== null || parseActions(answer) !== null;
 // The same rule for every role.
 export function finalAnswer(answers: string[]): string {
   return answers.findLast(readsSomething) ?? answers.filter((answer) => answer.trim() !== "").join("\n\n");
