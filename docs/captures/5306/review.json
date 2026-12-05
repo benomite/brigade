@@ -1,0 +1,83 @@
+{
+ "source": "05dc7d3cec284073043e36e839b6968ff6489367",
+ "screens": [
+  {
+   "name": "Home, projects in every state",
+   "note": "Active (parade), waiting for the chef (cantine), held (atelier), stuck (verger), paused (marais), not read (brume) and quiet (sentier), under the head with its answer card.",
+   "before": null,
+   "after": "home-states.png"
+  },
+  {
+   "name": "Home, no project",
+   "note": "Nothing connected yet: the head is gone and the list says how to add one.",
+   "before": null,
+   "after": "home-no-project.png"
+  },
+  {
+   "name": "Home, connecting GitHub",
+   "note": "The sign-in card shown when no GitHub account is connected, taken at 1440px.",
+   "before": null,
+   "after": "home-connecting-github.png"
+  },
+  {
+   "name": "TODO card, a question",
+   "note": "The board's card: the recommended choice filled, the field folded.",
+   "before": null,
+   "after": "todo-card-question.png"
+  },
+  {
+   "name": "TODO card, a merge",
+   "note": "The PR and its protected files, Merge, Read the change.",
+   "before": null,
+   "after": "todo-card-merge.png"
+  },
+  {
+   "name": "TODO card, a task for a human",
+   "note": "Its title and See what to do on GitHub, nothing to answer.",
+   "before": null,
+   "after": "todo-card-task.png"
+  },
+  {
+   "name": "TODO card, sending",
+   "note": "The answer is on its way: Sending, nothing to press twice.",
+   "before": null,
+   "after": "todo-card-sending.png"
+  },
+  {
+   "name": "TODO card, answer sent",
+   "note": "A two-line record: the answer, then where it stands.",
+   "before": null,
+   "after": "todo-card-sent.png"
+  },
+  {
+   "name": "TODO card, nothing was sent",
+   "note": "Try again, Change my answer.",
+   "before": null,
+   "after": "todo-card-not-sent.png"
+  },
+  {
+   "name": "Settings, both parts",
+   "note": "In this app, then In the repository with its Save.",
+   "before": null,
+   "after": "settings-two-parts.png"
+  },
+  {
+   "name": "Settings, removal confirmation",
+   "note": "Remove from the app\u2026 asks for a Yes before anything leaves the bar.",
+   "before": null,
+   "after": "settings-removal.png"
+  },
+  {
+   "name": "Awaiting others",
+   "note": "Unfolded: each card names who it awaits.",
+   "before": null,
+   "after": "awaiting-others.png"
+  },
+  {
+   "name": "Kept answers",
+   "note": "A typed answer kept after its card left TODO: the text, dismiss, and why it stays.",
+   "before": null,
+   "after": "kept-answers.png"
+  }
+ ]
+}
