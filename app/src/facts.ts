@@ -5,7 +5,7 @@
 // `attend`, et les numéros en tête des lignes du bloc `attend` de `status` (awaiting.ts), qui dit le geste en mots.
 import { kitchenBoardRead, type BoardCard, type KitchenBoard } from "./board/kitchen-board.ts";
 import { ticketsOf, saysOf, type Shown } from "./awaiting.ts";
-import { THE_CHEF, wordOfState, parkedOf, type Door } from "./slip.ts";
+import { THE_CHEF, wordOfState, parkedOf, type Door } from "./words-of-state.ts";
 import { lineAwaitingMe, lineUnreadable, type LineOfCard } from "./line-card.ts";
 import type { Failure, Reading } from "./box.ts";
 import type { PauseOfReads } from "./board/read.ts";
@@ -201,7 +201,7 @@ const TONES_OF_PROJECT = new Map([
   ["éteinte", "rouge"],
 ]);
 // Le mot et, s'il est de la liste, sa couleur : un mot inconnu n'en porte aucune.
-// `mot` : ce qui s'affiche à sa place, en anglais (slip.ts) ; `etat` reste la valeur lue.
+// `mot` : ce qui s'affiche à sa place, en anglais (words-of-state.ts) ; `etat` reste la valeur lue.
 const colored = (tones: ReadonlyMap<string, string>, state: string): { etat: string; mot?: string; ton?: string } => {
   const your = tones.get(state);
   const word = wordOfState(state);

@@ -49,7 +49,7 @@ const STATUS = [
 const NOT_READ = null;
 
 const columns = (vue: Played) => vue.element("rail").dessous("section");
-const slips = (or: Fake) => or.dessous("li").filter((li) => li.className === "bon");
+const slips = (or: Fake) => or.dessous("li").filter((li) => li.className === "board-card");
 // Les onglets du projet (#1184, #2921) : Rail porte toutes les colonnes ; Stations, la liste de ses stations.
 const showTab = (vue: Played, title: "Rail" | "Stations") => {
   (vue.element("onglets-du-projet").children.find((pose) => pose.textContent === title) ?? assert.fail(`pas d'onglet ${title}`)).click();
@@ -60,8 +60,6 @@ const doors = (slip: Fake) => slip.dessous("ul").flatMap((list) => list.children
 // Ce que la file ne dit pas — pas ce qu'une carte de Livré dit de sa relecture, qui a ses classes.
 const without = (slip: Fake) => slip.dessous("small").filter((pose) => pose.className === "").map((pose) => pose.textContent);
 // Les deux lignes d'une carte (#622) : ce qui se passe, puis ce qui demande l'attention.
-const lineOf = (slip: Fake) => slip.dessous("p").find((p) => p.className === "ligne-carte")?.textContent;
-const signalOf = (slip: Fake) => slip.dessous("p").find((p) => p.className === "signal")?.textContent;
 // Le détail que la carte ne porte plus, sur la fiche qu'un clic ouvre.
 const detailsOf = (vue: Played, number: number): Fake | undefined => {
   slipOf(vue, number).click();

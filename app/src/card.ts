@@ -3,7 +3,7 @@
 // Rien n'y est deviné : chaque ligne est ce que la box a donné, ou, dans les mots de l'app,
 // pourquoi elle ne l'a pas donné — jamais une valeur mise à la place, jamais une ligne vide.
 // Son numéro, la carte le porte : la box le donne toujours.
-import { priority } from "./slip.ts";
+import { priority } from "./words-of-state.ts";
 
 // Ce que la box en dit — `exact` : ce qui se recopie tel quel —, ou pourquoi elle n'en dit rien.
 export type Line = { valeur: string; exact?: true } | { sans: string };

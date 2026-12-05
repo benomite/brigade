@@ -8,12 +8,12 @@ export const TITLE = "Awaiting others";
 
 /**
  * @param {import("../bricks.js").Fabrique} doc
- * @param {{ autres: readonly import("../../facts.ts").Card[] | undefined, bons: (cards: import("../../facts.ts").Card[]) => HTMLElement, deplie: boolean, deplier: (opened: boolean) => void }} options
- * `bons` : la liste de cartes que le rail dessine, pour ses propres cartes ; `deplie` : le chef l'a dépliée, et la lecture suivante
+ * @param {{ autres: readonly import("../../facts.ts").Card[] | undefined, cartes: (cards: import("../../facts.ts").Card[]) => HTMLElement, deplie: boolean, deplier: (opened: boolean) => void }} options
+ * `cartes` : la liste de cartes que le rail dessine, pour ses propres cartes ; `deplie` : le chef l'a dépliée, et la lecture suivante
  * la garde dépliée ; `deplier` : il l'ouvre ou la referme.
  * @returns {HTMLElement | undefined}
  */
-export function setTheOthers(doc, { autres: others, bons: slips, deplie: unfolded, deplier: unfold }) {
+export function setTheOthers(doc, { autres: others, cartes: cards, deplie: unfolded, deplier: unfold }) {
   if (others === undefined || others.length === 0) return undefined;
   const fold = /** @type {HTMLDetailsElement} */ (doc.createElement("details"));
   fold.className = "replie autres";
@@ -21,7 +21,7 @@ export function setTheOthers(doc, { autres: others, bons: slips, deplie: unfolde
   fold.addEventListener("toggle", () => unfold(fold.open === true));
   const head = doc.createElement("summary");
   head.textContent = `${TITLE} (${others.length})`;
-  const list = slips([...others]);
+  const list = cards([...others]);
   [...list.children].forEach((line, rank) => {
     const awaiting = doc.createElement("p");
     awaiting.className = "qui";

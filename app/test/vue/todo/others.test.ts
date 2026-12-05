@@ -88,7 +88,7 @@ describe("« Awaiting others » sous les colonnes, hors d'elles (#2985, #3458)",
     const vue = await open({ etroit: false });
     assert.equal(vue.element("rail").textContent.includes("outside the columns"), false);
     const fold = foldOf(todo(vue)) ?? assert.fail("pas de « Awaiting others »");
-    const slips = vue.element("rail").dessous("li").filter((li) => li.className.split(" ").includes("bon") && !fold.dessous("li").includes(li)).map((li) => li.children[0]?.children[0]?.textContent);
+    const slips = vue.element("rail").dessous("li").filter((li) => li.className.split(" ").includes("board-card") && !fold.dessous("li").includes(li)).map((li) => li.children[0]?.children[0]?.textContent);
     assert.equal(slips.includes("#22"), false);
   });
 

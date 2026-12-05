@@ -38,7 +38,7 @@
 }
 .board-card-epic,
 .board-card[data-size="large"] .board-card-line {
-  color: var(--bon-discret);
+  color: var(--human-ink);
 }
 .board-card[data-size="medium"] .board-card-epic {
   color: var(--text-muted);
@@ -61,10 +61,18 @@
   font-weight: 400;
   -webkit-line-clamp: 1;
 }
-.board-card .board-card-line {
+.board-card .board-card-line,
+.board-card p.parque,
+.board-card p.signal {
   margin: 0;
   font-size: var(--taille-meta);
   color: var(--text-muted);
+}
+.board-card[data-size="large"] :is(p.parque, p.signal) {
+  color: var(--human-ink);
+}
+.board-card p.signal {
+  font-weight: 600;
 }
 .board-card .board-card-line[data-yellow] {
   color: var(--jaune);

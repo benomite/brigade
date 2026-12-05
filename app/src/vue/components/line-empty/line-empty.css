@@ -24,8 +24,3 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bon [data-ligne="vide"] {
-  padding-top: 0;
-  color: var(--bon-discret) !important;
-  border-top: 0;
-}

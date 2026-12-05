@@ -124,7 +124,7 @@ const factsWithTile = (request: number): Drawable =>
 async function openCard(answers: Answers): Promise<Plays> {
   const vue = await open(answers);
   vue.dire("surFaits", factsWithTile(vue.dernier("faits")[0] as number));
-  const slip = vue.element("rail").dessous("li").find(({ className }) => className === "bon") ?? assert.fail("pas de carte sur le rail");
+  const slip = vue.element("rail").dessous("li").find(({ className }) => className === "board-card") ?? assert.fail("pas de carte sur le rail");
   slip.click();
   await repos();
   return { vue, racine: vue.element("feuille") };

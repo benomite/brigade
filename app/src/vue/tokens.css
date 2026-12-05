@@ -81,11 +81,6 @@
   --attend-trait: #5c4630;
   --attend-trait-doux: #3a332a;
 
-  /* Un bon du rail : le papier, son encre, son trait de coupe. */
-  --bon: #f3efe6;
-  --bon-encre: #1b1c1e;
-  --bon-discret: #4a4640;
-  --bon-trait: #bdb4a3;
   --ombre: #0006;
 
   /* Les échelles (#2909) : la maquette dessine ses tailles et ses espacements en valeurs écrites, sans les nommer —
@@ -108,10 +103,9 @@
   --pas-4: 16px;
   --pas-5: 24px;
 
-  /* Les arrondis : une carte, un bouton ou un champ, un bon, et le rond complet d'une pastille. */
+  /* Les arrondis : une carte, un bouton ou un champ, et le rond complet d'une pastille. */
   --rayon-carte: 10px;
   --rayon-bouton: 8px;
-  --rayon-bon: 4px;
   --rayon-pastille: 999px;
 
   /* Les jetons du design (docs/design.md), à côté des anciens : seuls les nouveaux écrans les nomment. */

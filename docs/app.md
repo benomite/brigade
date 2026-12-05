@@ -368,10 +368,11 @@ One visual language, dark, dressing the frame and never the content (`app/src/vu
   (`app/test/scales.test.ts`, `app/test/skin.test.ts`), and every `var(--x)` without a fallback is defined.
 - **One button family** (`app/src/vue/components/button/`): recommended, secondary, quiet, danger; 32 px tall on a computer, 44
   px on a narrow screen. A tab, a tile, a switch and a row that opens an issue are not buttons of the family.
-- **The board's card** (`app/src/vue/components/card/`): large, medium or small, as in "Rail" above. The old voucher and awaiting
-  card (`app/src/vue/components/slip/`, `app/src/vue/components/card-wait/`) no longer draw the board nor the TODO card: they stay
-  for the chef's cards that carry no question, `Awaiting others` without a question, and the answers kept after a card left TODO
-  (`renderSlip`, `setTheCardsResolved` in `app/src/vue/vue.js`), until another ticket removes them.
+- **The board's card** (`app/src/vue/components/card/`): large, medium or small, as in "Rail" above. It is the only card of the
+  app. `Awaiting others` draws each card with it: medium (large and with an `awaiting you` pill when the card asks the chef
+  something without a TODO question), its number, its title, one line of words, at most one signal line, the `parked` line, then
+  `awaits <logins>`; a click on the card opens its sheet. The answers kept after a card left TODO (`setTheCardsResolved` in
+  `app/src/vue/vue.js`) are a large card with no title: the number, the question it asked, the text to copy or `dismiss`.
 - **The TODO card** (`app/src/vue/components/card-todo/`): the board's card with the body of one of four forms (spec 7.4, and
   `docs/design.md` section 3). A **question**: context, the choices (the recommended one first, with its reason), a field folded
   behind `answer in my own words`, `ask the second`, `Open on GitHub`. A **merge**: why it waits, the PR, the protected files by
