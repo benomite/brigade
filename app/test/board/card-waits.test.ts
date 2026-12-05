@@ -94,9 +94,9 @@ test("the card draws `waits for` with a link to each ticket", () => {
   const doc = { createElement: (balise: string) => new Fake(balise) };
   const opened: number[] = [];
   const board: KitchenBoard = { columns: ["backlog", "ready", "cooking", "pass", "parked", "served"].map((key) => ({ key: key as never, title: key, cards: key === "ready" ? [{ ticket: 2, title: "T", url: "u", tries: 0, pr: null, waitsFor: [1, 3] }] : [] })) };
-  const grid = kitchenBoardGrid(doc, board, { openIssue: (n: number) => void opened.push(n), openPr: () => undefined }) as unknown as Fake;
+  const grid = kitchenBoardGrid(doc, board, { openIssue: (n: number) => void opened.push(n), openCard: () => undefined, showCard: () => undefined }) as unknown as Fake;
   const all = (node: Fake): Fake[] => [node, ...node.children.flatMap((c) => (typeof c === "string" ? [] : all(c)))];
-  const waits = all(grid).find((one) => "attente" in one.dataset) as Fake;
+  const waits = all(grid).find((one) => one.className === "board-card-line") as Fake;
   assert.match(waits.textContent, /waits for/);
   const buttons = all(waits).filter((one) => one.balise === "button");
   assert.deepEqual(buttons.map((b) => b.textContent), ["#1", "#3"]);

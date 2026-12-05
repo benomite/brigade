@@ -1,6 +1,0 @@
-.bon > .apres {
-  align-self: flex-start;
-  font-size: var(--taille-meta);
-  line-height: 16px;
-  color: var(--bon-discret);
-}

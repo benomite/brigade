@@ -102,7 +102,7 @@ describe("la fiche d'un ticket en lecture seule", () => {
     (cardOfTicket(vue, 23) ?? assert.fail("pas de carte #23")).click();
     await repos();
     await repos();
-    const setOne = vue.element("fiche");
+    const setOne = vue.element("feuille");
     return { gestes: setOne.dessous("section").find(({ className }) => className === "gestes-fiche")?.dessous("li").map(({ dataset }) => dataset.geste) ?? [], commentaire: setOne.dessous("button").some(({ dataset }) => dataset.geste === "commentaire"), champs: setOne.dessous("textarea").length };
   }
 

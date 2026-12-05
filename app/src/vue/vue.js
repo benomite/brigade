@@ -21,6 +21,7 @@ import { holdBanner } from "./update/banner.js";
 import { setConnected, setTheListGitHub, holdConnectionGitHub } from "./connection-github.js";
 import { setTheProjectsServed, holdTheProjectsServed } from "./projects-served/projects-served.js";
 import { buttonAction, folded, hover } from "./bricks.js";
+import { renderSheet } from "./sheet/sheet.js";
 import { lineError } from "./components/line-error/line-error.js";
 import { rowOfSetting as rowOfTheFamily } from "./components/setting/setting.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
@@ -37,8 +38,9 @@ import { afterTheRead as afterTheReadOfRepository, UNKNOWN as REPOSITORY_UNKNOWN
 import { setOpinionOfTodo } from "./todo/opinion-todo.js";
 import { setTheOthers } from "./todo/others.js";
 import { LIST_OF_CHEF, isRed, tidyTheRail } from "./todo/todo.js";
-import { kitchenBoardGrid, epicLines } from "./kitchen-board/kitchen-board.js";
-import { aOneAction, whatAwaitingYou, lineParked, setTheTodo, showTheEntry } from "./kitchen/kitchen.js";
+import { kitchenBoardGrid, shortDuration } from "./kitchen-board/kitchen-board.js";
+import { setTheStateLine, setTheEpicBand } from "./project/top/top.js";
+import { aOneAction, whatAwaitingYou, lineParked, setTheTodo } from "./kitchen/kitchen.js";
 import { setRepositoryHeld } from "./installation-project/repository-held.js";
 import { mountTheCardProject } from "./card-project/mount-card-project.js";
 import { levelOf, LEVELS_SAID } from "./levels.js";
@@ -148,7 +150,7 @@ const labelOfTheStation = element("etiquette-de-station");
 const content = element("contenu");
 const center = element("centre");
 const rail = element("rail");
-const card = element("fiche");
+const card = element("feuille");
 const note = element("note");
 const tabsTerminals = element("terminaux");
 const closeShell = element("fermer-shell");
@@ -472,6 +474,9 @@ const requestsAtSecond = new Map();
 // Absents de la table, la lecture est en route ; `{ sans }`, ils n'ont pas pu être lus.
 /** @type {Map<string, import("../card-actions.ts").Proposes[] | { sans: string }>} */
 const cardsActions = new Map();
+// What the sheet of each open ticket reads on GitHub (details-github.ts), by `<project>#<ticket>`; absent while it is read.
+/** @type {Map<string, import("../details-github.ts").Details>} */
+const detailsOfCards = new Map();
 // Ce qu'il est advenu du dernier geste de la fiche qui n'est pas parti, par `<projet>#<ticket>` : en une ligne, et ce
 // que la station ou le pont en a dit, au survol.
 /** @type {Map<string, { dit: string, detail: string }>} */
@@ -1277,6 +1282,10 @@ function renderSlip(project, cardItem) {
 // box l'a donnée ou, en italique, pourquoi elle ne l'a pas (card.ts) : rien n'est deviné. Les adresses restent au process principal :
 // un lien nomme le projet et le ticket. Sur la fiche d'un ticket qui t'attend, la demande au second, en un clic. Le rail reste
 // dessous, tel quel ; la fermer, par son bouton ou Échap, le rend où il était, défilé où il l'était.
+// A kitchen board card, as the sheet takes it: what the board knows of it is kept whole in `tableau`.
+/** @param {import("../board/kitchen-board.ts").BoardCard} one @param {string} column @returns {import("../facts.ts").Card} */
+const cardOfBoard = (one, column) => ({ ticket: one.ticket, ouvrable: true, attendu: false, attend: [], dit: [], fiche: { titre: { valeur: one.title }, priorite: { sans: "not read" }, issue: true, ...(one.pr === null ? {} : { pr: true }) }, tableau: { carte: one, colonne: column.charAt(0).toUpperCase() + column.slice(1) } });
+
 /** @param {Project} project @param {import("../facts.ts").Card} cardItem @param {HTMLElement} back */
 function openCard(project, cardItem, back) {
   cardsActions.delete(`${project.nom}#${cardItem.ticket}`);
@@ -1285,7 +1294,7 @@ function openCard(project, cardItem, back) {
   requestsAtSecond.delete(`${project.nom}#${cardItem.ticket}`);
   openOne = { projet: project, carte: cardItem, retour: back };
   void readActions(project, cardItem);
-  renderCard();
+  void readDetails(project, cardItem);
   card.focus();
 }
 
@@ -1300,7 +1309,7 @@ function closeCard() {
 // s'il en a deux). Un ticket absent garde sa fiche ; une fiche inchangée n'est pas reposée, et garde le clavier.
 /** @param {import("../facts.ts").Card[]} cards @param {Map<import("../facts.ts").Card, HTMLElement>} setEntries */
 function followCard(cards, setEntries) {
-  if (openOne === undefined) return;
+  if (openOne === undefined || openOne.carte.tableau !== undefined) return;
   const { carte: before } = openOne;
   const itsOwn = cards.filter(({ ticket }) => ticket === before.ticket);
   const fresh = itsOwn.find(({ attendu: expected }) => expected === before.attendu) ?? itsOwn[0];
@@ -1316,85 +1325,75 @@ function followCard(cards, setEntries) {
   if (said(fresh) !== said(before)) renderCard();
 }
 
-// Ce que la file dit du ticket, et que la carte ne porte plus : qui le tient, depuis quand, son bail, ce qu'il brûle, ce qui le
-// bloque. Ce qu'elle ne dit pas n'est pas écrit : la ligne brute de `status` n'est nulle part sur la fiche.
-/** @param {import("../facts.ts").Card} cardItem */
-function renderCardDetails(cardItem) {
-  const { ticket, dit: said } = cardItem;
-  const pose = [];
-  // Rien n'est dit deux fois : « right now » est dans sa section, et la station où il cuit s'ajoute à qui le tient.
-  const cooked = said.find(({ libelle: wording }) => wording === "cooks on");
-  const saidOnes = said
-    .filter(({ libelle: wording }) => wording !== "right now" && wording !== "cooks on")
-    .map((done) => (done.libelle === "taken by" && cooked !== undefined ? { ...done, valeur: `${done.valeur} · ${cooked.valeur}` } : done));
-  if (saidOnes.length > 0) {
-    const carried = document.createElement("ul");
-    carried.className = "porte";
-    carried.append(
-      ...saidOnes.map(({ libelle: wording, valeur: value, exact: recopie }) => {
-        const done = document.createElement("li");
-        done.append(block("span", wording), recopie ? exact("strong", value) : block("strong", value));
-        return done;
-      }),
-    );
-    pose.push(carried);
-  }
-  if (pose.length === 0) return [];
-  const details = document.createElement("section");
-  details.className = "details";
-  details.ariaLabel = `what the queue says about #${ticket}`;
-  details.append(...pose);
-  return [details];
+// A board card's sheet: the redraw made new card elements, so focus goes back to the new card of the same ticket and column.
+/** @param {HTMLElement} grid */
+function followBoardCard(grid) {
+  const column = openOne?.carte.tableau?.colonne.toLowerCase();
+  if (openOne === undefined || column === undefined) return;
+  const { ticket } = openOne.carte;
+  const inColumn = /** @type {HTMLElement[]} */ ([...grid.children]).find((one) => one.dataset.colonne?.toLowerCase() === column);
+  const voucher = /** @type {HTMLElement[]} */ ([...(inColumn?.querySelectorAll("li") ?? [])]).find((one) => one.dataset.ticket === String(ticket));
+  const fresh = /** @type {HTMLElement[]} */ ([...(voucher?.querySelectorAll("button") ?? [])]).find((one) => one.className === "board-card-title");
+  if (fresh !== undefined) openOne.retour = fresh;
 }
 
+// The sheet (sheet/sheet.js): what the board knows of the ticket, then what the main process read on GitHub when it opened.
 function renderCard() {
   card.hidden = openOne === undefined;
   rail.inert = !content.hidden || !card.hidden;
   if (openOne === undefined) return card.replaceChildren();
   const { projet: project, carte: cardItem } = openOne;
-  const { ticket, attend: awaiting } = cardItem;
-  const { titre: title, priorite: priority, issue, pr, attendu: expected } = cardItem.fiche;
+  const { ticket, fiche, tableau: board } = cardItem;
+  const key = `${project.nom}#${ticket}`;
+  const one = board?.carte;
+  const priority = "valeur" in fiche.priorite ? [["priority", fiche.priorite.valeur]] : [];
+  const lines = one === undefined ? [...priority, ...cardItem.dit.filter(({ libelle }) => libelle !== "right now").map(({ libelle, valeur }) => [libelle, valeur])] : [
+    ...(one.durationMs === undefined ? [] : [["time", shortDuration(one.durationMs)]]),
+    ...(one.tries > 0 ? [["tries", `${one.tries} of 3`]] : []),
+    ...(one.epic === undefined ? [] : [["epic", `#${one.epic}`]]),
+    ...(one.pr === null ? [] : [["PR", `#${one.pr.number}${one.lines === undefined ? "" : `, +${one.lines.added} \u2212${one.lines.removed}`}`]]),
+    ...(one.waitsFor === undefined || one.waitsFor.length === 0 ? [] : [["waits for", one.waitsFor.map((n) => `#${n}`).join(", ")]]),
+  ];
   const close = button("close", closeCard, "discret");
   close.className = "fermer";
-  close.title = "close the sheet (Esc): the rail is back as you left it";
-  const head = document.createElement("header");
-  head.append(exact("span", `#${ticket}`), close);
-  /** @param {import("../card.ts").Line} line */
-  const saidOne = (line) => {
-    if ("sans" in line) {
-      return lineEmpty(document, line.sans, { classe: "sans", balise: "dd" });
-    }
-    return line.exact === true ? exact("dd", line.valeur) : block("dd", line.valeur);
-  };
-  /** @param {string} wording @param {HTMLElement} value */
-  const rank = (wording, value) => {
-    const pose = document.createElement("div");
-    pose.append(block("dt", wording), value);
-    return pose;
-  };
-  const lines = document.createElement("dl");
-  lines.append(
-    rank("priority", saidOne(priority)),
-    // L'issue et la PR qui s'ouvrent sont des gestes, posés plus bas avec leur prix ; ici, seulement ce qui ne s'ouvre pas, et pourquoi.
-    // Une PR que la box ne donne pas (ticket pas servi) n'a pas de ligne.
-    ...(issue === true ? [] : [rank("issue", saidOne(issue))]),
-    ...(pr === undefined || pr === true ? [] : [rank("PR", saidOne(pr))]),
-  );
-  // Le titre que la box ne donne pas est celui que l'issue porte, lu par le poste ; à défaut, aucune ligne.
-  const readOne = /** @type {{ titre?: string } | undefined} */ (titles.get(`${project.nom}#${ticket}`));
-  const named = "valeur" in title ? block("h3", title.valeur) : readOne?.titre === undefined ? undefined : block("h3", readOne.titre);
+  close.title = "close the sheet (Esc)";
   card.ariaLabel = `the sheet of #${ticket}`;
-  // Le popup : un panneau de lecture, posé sur un voile qui laisse voir le rail, atténué.
-  const panel = document.createElement("div");
-  panel.className = "panneau";
-  // Ce qu'on attend de toi, en tête, en une phrase : jamais la ligne de la file.
-  const wait = expected === undefined ? [] : [Object.assign(block("p", expected), { className: "attendu" })];
-  // Dans l'ordre où le chef lit : ce qu'est le ticket, où il en est, ce qu'on attend de lui — puis ce que la cuisine en dit.
-  panel.append(head, ...wait, ...(named === undefined ? [] : [named]), ...(lines.children.length > 0 ? [lines] : []), ...renderCardDetails(cardItem));
-  card.replaceChildren(panel);
-  // La carte de TODO d'un ticket du chef, sur sa fiche aussi : le kanban n'en porte plus, c'est ici que le chef répond et clique Answer.
-  if (cardItem.attendu && cardItem.todo !== undefined) panel.append(...setTheCardOfTodo(project, ticket, cardItem.todo));
-  panel.append(renderCardActions(project, cardItem));
+  card.replaceChildren(
+    ...renderSheet(document, {
+      projet: project.nom,
+      ticket,
+      colonne: board?.colonne ?? cardItem.etape,
+      titre: one?.title ?? ("valeur" in fiche.titre ? fiche.titre.valeur : /** @type {{ titre?: string } | undefined} */ (titles.get(key))?.titre),
+      fait: one === undefined ? fiche.attendu : (one.action ?? one.fact?.text),
+      lignes: /** @type {[string, string][]} */ (lines),
+      details: detailsOfCards.get(key),
+      bouton: (text, gesture) => button(text, gesture),
+      fermer: close,
+      relire: () => void readDetails(project, cardItem),
+      // The chef's TODO card of a ticket, on its sheet too: the kanban carries none, this is where the chef answers.
+      pied: [...(cardItem.attendu && cardItem.todo !== undefined ? setTheCardOfTodo(project, ticket, cardItem.todo) : []), renderCardActions(project, cardItem)],
+    }),
+  );
+}
+
+// What the main process read of the ticket on GitHub (details-github.ts): once when the sheet opens, again on a retry.
+/** @param {Project} project @param {import("../facts.ts").Card} cardItem */
+async function readDetails(project, cardItem) {
+  const { ticket, tableau: board } = cardItem;
+  const key = `${project.nom}#${ticket}`;
+  detailsOfCards.delete(key);
+  renderCard();
+  const one = board?.carte;
+  /** @type {import("../details-github.ts").Details} */
+  let read;
+  try {
+    read = await brigade.lireDetailsDeFiche(project.nom, ticket, one?.pr?.number ?? null, { key: JSON.stringify([board?.colonne, one?.tries, one?.pr, one?.mergedAt]), ...(one?.waitsFor === undefined ? {} : { waitsFor: one.waitsFor }), ...(one?.epic === undefined ? {} : { epic: one.epic }) });
+  } catch (error) {
+    read = { sans: `not read: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  if (!cardOf(project, ticket) || openOne?.carte !== cardItem) return;
+  detailsOfCards.set(key, read);
+  renderCard();
 }
 
 // Les gestes de la fiche : ouvrir l'issue, la PR, demander au second (card-actions.ts), un bouton chacun. Ce que fait un
@@ -1534,11 +1533,6 @@ async function readTitle(project, ticket) {
 }
 
 
-
-// Un clic à côté du popup, sur le voile, la ferme aussi.
-card.addEventListener("click", (event) => {
-  if (event.target === card) closeCard();
-});
 
 // Échap ferme la fiche : elle a le clavier dès qu'elle s'ouvre.
 card.addEventListener("keydown", (event) => {
@@ -2053,7 +2047,7 @@ function setTheRail(project) {
     if (atPhone && held !== undefined && "erreur" in held) return set(block("h3", `the rail is not drawn — tried at ${hourOf(held.a)}`), ...obtainedInOneLine(project, held, AT_PHONE));
     // Sans rien lu : une ligne d'erreur, sans renvoi ; ce que l'app a obtenu s'y ajoute si le panneau est à l'écran.
     const without = held === undefined ? [] : setTheRead(document, tellTheRead({ reading: null, readAt: null, stale: false, refusal: { kind: "other" } }, { maintenant: Date.now(), essaiA: held.a, titre: held.titre, pourquoi: reasonOfTheFailure(held), panneauVisible: panelAFicher() }));
-    return set(...without);
+    return set(setTheStateLine(document, undefined, { now: Date.now(), dim: false }), ...without);
   }
   const readEntries = held.tableau.rail.colonnes;
   forgetTheAnswersStale(project, readEntries);
@@ -2074,16 +2068,17 @@ function setTheRail(project) {
     return list;
   };
   // Le kanban d'un projet (ticket 4482), tiré des labels seuls (kitchen-board/). Le TODO du chef reste la ligne au-dessus des colonnes.
-  const grid = held.tableau.kitchenBoard === undefined ? document.createElement("div") : kitchenBoardGrid(document, held.tableau.kitchenBoard, { openIssue: (ticket) => void openIssue(project, ticket), openPr: (ticket) => void openPr(project, ticket) });
-  // Une ligne par épopée ouverte au-dessus des colonnes (ticket 4827) ; un clic surligne ses cartes, sans en cacher ni en compter une de moins.
-  const epicRows = held.tableau.kitchenBoard === undefined ? undefined : epicLines(document, held.tableau.kitchenBoard, grid, {
-    openIssue: (ticket) => void openIssue(project, ticket),
-    openPr: (ticket) => void openPr(project, ticket),
-    showCard: (ticket) => {
-      // The epic waits in the chef's TODO, not in a column: open it there, or the epic's own issue when the TODO lacks it.
-      if (todo === undefined || showTheEntry(todo, ticket) === undefined) void openIssue(project, ticket);
+  const gestures = {
+    openIssue: (/** @type {number} */ ticket) => void openIssue(project, ticket),
+    openPr: (/** @type {number} */ ticket) => void openPr(project, ticket),
+    // A card's question waits at the top of the project, in the chef's TODO: go there, or to the issue when there is no TODO.
+    showCard: (/** @type {number} */ ticket) => {
+      if (todo === undefined) void openIssue(project, ticket);
+      else todo.scrollIntoView({ block: "start" });
     },
-  }, highlightOf(project.nom));
+    openCard: (/** @type {import("../board/kitchen-board.ts").BoardCard} */ one, /** @type {HTMLElement} */ element) => openCard(project, cardOnTheRail(project.nom, one.ticket) ?? cardOfBoard(one, held.tableau.kitchenBoard?.columns.find((column) => column.cards.includes(one))?.key ?? ""), element),
+  };
+  const grid = held.tableau.kitchenBoard === undefined ? document.createElement("div") : kitchenBoardGrid(document, held.tableau.kitchenBoard, gestures);
   // Le TODO du chef : une ligne, « 2 wait for you », dont un clic montre les tickets parked pour lui, une entrée chacun (question,
   // boutons, numéro qui ouvre sa carte). Un projet en lecture seule : ses cartes se lisent, aucun bouton ne les tranche d'ici.
   const todo = setTheTodo(document, {
@@ -2107,7 +2102,10 @@ function setTheRail(project) {
   const outsideTodo = document.createElement("div");
   outsideTodo.className = "a-cote-du-todo";
   outsideTodo.append(...aSide);
-  const underTheColumns = [...(todo === undefined ? [] : [todo]), ...(aSide.length === 0 ? [] : [outsideTodo])];
+  const underTheColumns = aSide.length === 0 ? [] : [outsideTodo];
+  // The top of the project (#5283): the state line, the first question, the open epics in three groups, then the board.
+  const { haut: top } = held.tableau;
+  const headOfProject = top === undefined ? [] : [setTheStateLine(document, top.ligne, { now: Date.now(), dim: outsideLine !== undefined || outdated !== undefined }), ...(todo === undefined ? [] : [todo]), setTheEpicBand(document, top.epics, (ticket) => void openIssue(project, ticket))];
   setTheGroups();
   // La fiche ouverte suit la lecture : elle dit ce que la dernière dit de son ticket.
   if (openOne !== undefined) followCard(theCards, setEntries);
@@ -2134,14 +2132,15 @@ function setTheRail(project) {
   if (age !== undefined) for (const carrier of [status[0], grid]) if (carrier !== undefined && !carrier.title) carrier.title = age;
   // Les lectures retenues pour le quota GitHub : une ligne au-dessus du rail, qui part avec la pause.
   const lineOfPause = held.pause === undefined ? [] : [setThePause(document, held.pause)];
-  set(...lineOfPause, ...status, ...(epicRows === undefined ? [] : [epicRows]), grid, ...underTheColumns);
+  set(...lineOfPause, ...status, ...(top === undefined && todo !== undefined ? [todo] : []), ...headOfProject, grid, ...underTheColumns);
   renderTheKeyboard(resumption);
+  followBoardCard(grid);
   placeTheRow(project, grid, scrolls);
   if (sameRail) rail.scrollTop = topOfRail;
 }
 
 // La rangée des colonnes, une fois posée : la lecture qui suit garde le défilement du chef ; à l'ouverture du rail, la
-// première colonne où quelque chose attend ou bouge est à gauche de la vue, sans qu'il défile (ticket 1556).
+// première colonne d'une grande carte (ce qui attend un humain) est à gauche de la vue, sans qu'il défile (ticket 1556).
 /** @param {Project} project @param {HTMLElement} grid @param {{ gauche: number, haut: number } | undefined} scrolls */
 function placeTheRow(project, grid, scrolls) {
   rows.set(project.nom, grid);
@@ -2150,7 +2149,7 @@ function placeTheRow(project, grid, scrolls) {
     grid.scrollTop = scrolls.haut;
     return;
   }
-  const active = /** @type {HTMLElement | undefined} */ ([...grid.children].find((column) => /** @type {HTMLElement} */ (column).dataset.actif !== undefined));
+  const active = /** @type {HTMLElement | undefined} */ ([...grid.children].find((column) => /** @type {HTMLElement} */ (column).querySelector?.('[data-size="large"]')));
   if (active === undefined || active.getBoundingClientRect === undefined) return;
   rowsPlaced.add(project.nom);
   grid.scrollLeft = Math.max(0, active.getBoundingClientRect().left - grid.getBoundingClientRect().left + grid.scrollLeft - 16);
@@ -2542,16 +2541,6 @@ function openCostCard(name, ticket, back) {
     { ticket, ouvrable: false, attendu: false, attend: [], dit: [], fiche: { titre: without, priorite: without, issue: without } };
   openCard(project, cardItem, back);
 }
-
-// The epic each project's rail highlights (ticket 4827): it survives a redraw.
-/** @type {Map<string, import("./kitchen-board/kitchen-board.js").Highlight>} */
-const highlightsOf = new Map();
-/** @param {string} name */
-const highlightOf = (name) => {
-  const held = highlightsOf.get(name) ?? { current: undefined };
-  highlightsOf.set(name, held);
-  return held;
-};
 
 // The design review (design-review/): full screen over the app, which is inert behind it. Closing sends nothing and gives the keyboard back to the card that opened it.
 /** @param {Project} project @param {number} ticket @param {Element | null} opener */

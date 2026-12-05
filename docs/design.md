@@ -11,7 +11,7 @@ The app is the design reference. Values live in code and are never copied here: 
 | Project | `--teinte` (its tile in the left bar, from the `onglet` color) and `--accent` (its space: the line above its space and its second, its name, the line under the open tab, the recommended button) |
 | A human must act | `--human` with `--human-ink`, filling large cards. The question at the top of a project has only a `--line-human` outline |
 | Unusual, still handled by the kitchen | the state yellow, always with a triangle and text |
-| Everything else | neutral surfaces, lines and text. Columns have no color |
+| Everything else | neutral surfaces, lines and text. Columns have no color: six of equal width, whatever the project color |
 
 - Red is for errors and for removing something. The other state colors stay where a component gives them a meaning, never on board cards.
 - Outside a project, the accent is close to cream: on Home it only marks focus and the selected item. Cream fills only cards and count pills that need a human.
@@ -35,6 +35,7 @@ The size depends on importance, never on the column. Inside a card: the title, t
 
 - In each column, large cards come first, then medium, then small. Within a size, the kitchen's order stays. Every ticket keeps a card and is counted.
 - At most one key fact is highlighted, the first that applies: human action; last try (yellow); longer than usual (yellow); urgent; try number; PR and changed lines; time.
+- One component draws the card (`app/src/vue/components/card/`). A click, or Enter, on its title opens its sheet; its number opens its issue. The epic's name is small, on large and medium cards. `Served` has one subheading, `Not released yet · N`. A held card says `waits for #N`.
 - A card never shows a CI state. Its action leads to the question or the full-screen review; it does not repeat the answer buttons.
 
 ## 4. States and words

@@ -195,6 +195,8 @@ function graph(entry: string): string[] {
 // #4507 : la lecture du rail ne charge rien du runtime d'avant — de `runtime/src`, seuls les labels de la cuisine.
 test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge que les labels de la cuisine (runtime/src/kitchen/)", () => {
   assert.deepEqual(graph("app/src/board/read.ts"), [
+    // La taille et le fait clé d'une carte, sans E/S (ticket 5277).
+    "app/src/board/card-facts.ts",
     // Le kanban, de ses labels seuls, sans E/S (tickets 4482, 4507).
     "app/src/board/kitchen-board.ts",
     // Le label `parked:chef`, sans E/S : TODO lit ses issues de la liste des issues ouvertes (ticket 4474).

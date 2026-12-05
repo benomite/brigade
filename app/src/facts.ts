@@ -3,12 +3,13 @@
 // place. Une couleur ne se pose que sur un mot de la liste fermée : un mot inconnu s'affiche tel quel, sans couleur. Le rail est le kanban
 // de la cuisine (board/kitchen-board.ts), que la vue dessine tel quel ; TODO — ce que le chef peut trancher maintenant — se range d'après
 // `attend`, et les numéros en tête des lignes du bloc `attend` de `status` (awaiting.ts), qui dit le geste en mots.
-import { kitchenBoardRead, type KitchenBoard } from "./board/kitchen-board.ts";
+import { kitchenBoardRead, type BoardCard, type KitchenBoard } from "./board/kitchen-board.ts";
 import { ticketsOf, saysOf, type Shown } from "./awaiting.ts";
 import { THE_CHEF, wordOfState, parkedOf, type Door } from "./slip.ts";
 import { lineAwaitingMe, lineUnreadable, type LineOfCard } from "./line-card.ts";
 import type { Failure, Reading } from "./box.ts";
 import type { PauseOfReads } from "./board/read.ts";
+import { groupEpics, stateLine, type EpicGroups, type StateLine } from "./board/epic-groups.ts";
 import { withoutQuestion } from "./handover-second.ts";
 import { header, type Header } from "./card.ts";
 import { cardOfChefOfTodo, type CardOfTodo } from "./card-todo.ts";
@@ -61,7 +62,7 @@ export type Facts = {
 // `attend` dit de lui, mot pour mot. `ligne` : ce qui se passe, `signal` : ce qui demande l'attention (line-card.ts). `fiche` : l'en-tête
 // de sa fiche, qu'un clic sur la carte ouvre par-dessus le rail (card.ts). `todo` : sur une carte du chef lue de GitHub, sa question et ses
 // choix (card-todo.ts), que le chef tranche sur la carte même. `etape` : la colonne de son étape.
-export type Card = Partial<LineOfCard> & { ticket: number; titre?: string; ouvrable: boolean; attendu: boolean; attend: string[]; fiche: Header; todo?: CardOfTodo; chef?: CardOfChef; qui?: string[]; etape?: string } & Door;
+export type Card = Partial<LineOfCard> & { ticket: number; titre?: string; ouvrable: boolean; attendu: boolean; attend: string[]; fiche: Header; todo?: CardOfTodo; chef?: CardOfChef; qui?: string[]; etape?: string; tableau?: { carte: BoardCard; colonne: string } } & Door;
 // `compte` : le nombre de ses cartes — ou `?`, pour TODO, tant que rien ne dit qui attend. `vide` : ce qui se lit à la place des cartes
 // quand il n'y en a pas. `autres` : dans TODO, les cartes qui attendent un autre humain du projet, repliées sous « Awaiting others » après
 // les siennes ; absent quand il n'y en a aucune.
@@ -76,6 +77,8 @@ export type Board = {
   compteurs: { libelle: string; nombre: number }[];
   rail: Rail;
   kitchenBoard?: KitchenBoard;
+  // The top of the project (#5283): the open epics in their groups, and the state line, from the board and main's reading.
+  haut?: { epics: EpicGroups; ligne: StateLine };
   // Le dépôt du projet quand le compte GitHub de l'app ne peut pas y écrire (#3163) : la vue l'ouvre en lecture seule —
   // tout s'y voit, aucun geste n'y est offert, et une ligne en tête le dit. Absent : la vue ordinaire.
   lectureSeule?: { depot: string };
@@ -187,7 +190,7 @@ function read(reading: Reading, awaiting?: BlockRead): { faits?: Facts; recue: D
   if ("informe" in facts) return { recue: { projet: project, demande: request, a, titre: "THE STATION DID NOT RETURN THE SHAPE OF `facts`", informe: facts.informe, rendu: rendered } };
   const publishedThe = "publieLe" in reading && typeof reading.publieLe === "string" ? { publieLe: reading.publieLe } : {};
   const paused = "pause" in reading && typeof reading.pause === "object" && reading.pause !== null ? { pause: reading.pause as PauseOfReads } : {};
-  return { faits: facts, recue: { projet: project, demande: request, a, ...publishedThe, ...paused, tableau: board(facts, awaiting) } };
+  return { faits: facts, recue: { projet: project, demande: request, a, ...publishedThe, ...paused, tableau: board(facts, awaiting, { at: a, main: reading.mainVerte }) } };
 }
 
 const TONES_OF_PROJECT = new Map([
@@ -291,7 +294,7 @@ export function rail(facts: Facts, awaiting?: BlockRead): Rail {
   };
 }
 
-export function board(facts: Facts, awaiting?: BlockRead): Board {
+export function board(facts: Facts, awaiting?: BlockRead, read?: { at: string; main?: { etat: "green" | "checking" | "red" | null } }): Board {
   const { compteurs: counters } = facts;
   return {
     ...colored(TONES_OF_PROJECT, facts.etat),
@@ -305,7 +308,7 @@ export function board(facts: Facts, awaiting?: BlockRead): Board {
     rail: rail(facts, awaiting),
     ...(facts.lectureSeule === undefined ? {} : { lectureSeule: facts.lectureSeule }),
     ...(facts.quotaGithub === undefined ? {} : { quotaGithub: facts.quotaGithub }),
-    ...(facts.kitchenBoard === undefined ? {} : { kitchenBoard: facts.kitchenBoard }),
+    ...(facts.kitchenBoard === undefined ? {} : { kitchenBoard: facts.kitchenBoard, haut: { epics: groupEpics(facts.kitchenBoard), ligne: stateLine(facts.kitchenBoard, read === undefined ? null : Date.parse(read.at), false, read?.main?.etat) } }),
   };
 }
 

@@ -74,10 +74,10 @@ test("a project: one issue in each of the six columns, from its labels alone", a
   assert.deepEqual(board.columns.map(({ title }) => title), ["Backlog", "Ready", "Cooking", "Pass", "Parked", "Served"]);
   assert.deepEqual(ticketsByColumn(board), { backlog: [1], ready: [2], cooking: [3], pass: [4], parked: [5], served: [6] });
   // Its try count and its links: the issue, and the pull request that delivers or served it.
-  assert.deepEqual(cardOf(board, 3), { ticket: 3, title: "Ticket 3", url: `https://github.com/${REPOSITORY}/issues/3`, tries: 1, pr: null, durationMs: 4 * HOUR });
-  assert.deepEqual(cardOf(board, 4), { ticket: 4, title: "Ticket 4", url: `https://github.com/${REPOSITORY}/issues/4`, tries: 2, pr: { number: 40, url: `https://github.com/${REPOSITORY}/pull/40` }, durationMs: 2 * HOUR, lines: { added: 12, removed: 3 } });
-  assert.deepEqual(cardOf(board, 5), { ticket: 5, title: "Ticket 5", url: `https://github.com/${REPOSITORY}/issues/5`, tries: 3, pr: null, forTheChef: true, durationMs: 26 * HOUR });
-  assert.deepEqual(cardOf(board, 6), { ticket: 6, title: "Ticket 6", url: `https://github.com/${REPOSITORY}/issues/6`, tries: 0, pr: { number: 38, url: `https://github.com/${REPOSITORY}/pull/38` }, durationMs: 4 * HOUR, lines: { added: 12, removed: 3 } });
+  assert.deepEqual(cardOf(board, 3), { ticket: 3, title: "Ticket 3", url: `https://github.com/${REPOSITORY}/issues/3`, tries: 1, pr: null, durationMs: 4 * HOUR, size: "medium", fact: { text: "Try 2 of 3" } });
+  assert.deepEqual(cardOf(board, 4), { ticket: 4, title: "Ticket 4", url: `https://github.com/${REPOSITORY}/issues/4`, tries: 2, pr: { number: 40, url: `https://github.com/${REPOSITORY}/pull/40` }, durationMs: 2 * HOUR, lines: { added: 12, removed: 3 }, size: "medium", fact: { text: "Last try, 3 of 3", yellow: true } });
+  assert.deepEqual(cardOf(board, 5), { ticket: 5, title: "Ticket 5", url: `https://github.com/${REPOSITORY}/issues/5`, tries: 3, pr: null, forTheChef: true, durationMs: 26 * HOUR, size: "large", action: "Answer", fact: { text: "Waits for you" } });
+  assert.deepEqual(cardOf(board, 6), { ticket: 6, title: "Ticket 6", url: `https://github.com/${REPOSITORY}/issues/6`, tries: 0, pr: { number: 38, url: `https://github.com/${REPOSITORY}/pull/38` }, mergedAt: Date.parse(at(2)), durationMs: 4 * HOUR, lines: { added: 12, removed: 3 }, size: "small", fact: { text: "PR #38, +12 −3" } });
   // The old rail stays empty, and its line says the board.
   assert.deepEqual(readOne.faits.rail, []);
   assert.deepEqual(readOne.faits.compteurs, { rail: 1, auTravail: 1, aLaPass: 1, attend: 0, livres24h: 1 });
@@ -166,7 +166,7 @@ test("a reading of the timeline or the PR GitHub refuses leaves the card without
   const refusing: CallGitHub = async (path) => (/\/timeline|\/pulls\/\d+$/.test(path) ? { status: 500, data: {} } : call(path));
   const readOne = (await readTheBoardOfRepository({ depot: REPOSITORY, appeler: refusing, maintenant: () => NOW })) as BoardRead;
   assert.equal(readOne.lu, true);
-  assert.deepEqual(cardOf(readOne.faits.kitchenBoard as KitchenBoard, 4), { ticket: 4, title: "Ticket 4", url: `https://github.com/${REPOSITORY}/issues/4`, tries: 2, pr: { number: 40, url: `https://github.com/${REPOSITORY}/pull/40` } });
+  assert.deepEqual(cardOf(readOne.faits.kitchenBoard as KitchenBoard, 4), { ticket: 4, title: "Ticket 4", url: `https://github.com/${REPOSITORY}/issues/4`, tries: 2, pr: { number: 40, url: `https://github.com/${REPOSITORY}/pull/40` }, size: "medium", fact: { text: "Last try, 3 of 3", yellow: true } });
 });
 
 test("an unchanged card is read again for free: the second reading answers 304 to every card's reads", async () => {
@@ -239,14 +239,11 @@ test("an epic parked for the chef stays a card, and is an entry too", () => {
   assert.equal(board.epics?.[0]?.forTheChef, true);
 });
 
-test("an epic without child parked by the `parked` label alone is parked, not chef's, and reads `parked`", async () => {
-  const { epicCounts } = await import("../../src/vue/kitchen-board/kitchen-board.js");
+test("an epic without child parked by the `parked` label alone is parked, not chef's", () => {
   const board = boardOf({ issues: [epicIssue(10, ["parked"]), epicIssue(11, [])], openPrs: [], closedPrs: [], now: NOW.getTime() });
   assert.equal(board.epics?.[0]?.isParked, true);
   assert.equal(board.epics?.[0]?.forTheChef, false);
   assert.equal(board.epics?.[1]?.isParked, false);
-  assert.equal(epicCounts(board.epics?.[0]), "parked");
-  assert.equal(epicCounts(board.epics?.[1]), "not split yet");
 });
 
 test("an epic with 6 children, 4 of them closed, says 4 done out of 6; its open PR is on it", () => {

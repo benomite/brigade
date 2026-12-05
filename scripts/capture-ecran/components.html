@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/src/vue/components/button/button.css" />
     <link rel="stylesheet" href="/src/vue/components/pill/pill.css" />
     <link rel="stylesheet" href="/src/vue/components/slip/slip.css" />
+    <link rel="stylesheet" href="/src/vue/components/card/card.css" />
     <link rel="stylesheet" href="/src/vue/components/card-wait/card-wait.css" />
     <link rel="stylesheet" href="/src/vue/components/confirmation/confirmation.css" />
     <link rel="stylesheet" href="/src/vue/components/line-empty/line-empty.css" />
@@ -30,6 +31,7 @@
     <h1>Components</h1>
     <div id="components">
       <section data-component="button"><h2>button</h2></section>
+      <section data-component="card"><h2>card</h2></section>
       <section data-component="card-wait"><h2>card-wait</h2></section>
       <section data-component="confirmation"><h2>confirmation</h2></section>
       <section data-component="line-empty"><h2>line-empty</h2></section>
@@ -41,6 +43,7 @@
     </div>
     <script type="module">
       import { button, KINDS } from "/src/vue/components/button/button.js";
+      import { card } from "/src/vue/components/card/card.js";
       import { cardOfAnswer, cardWait } from "/src/vue/components/card-wait/card-wait.js";
       import { confirmationOfAction } from "/src/vue/components/confirmation/confirmation.js";
       import { lineEmpty } from "/src/vue/components/line-empty/line-empty.js";
@@ -75,7 +78,6 @@
 
       show("card-wait", "waiting", list(cardWait(document, { numero: "#41", mot: "waiting", etat: "waiting" })));
       show("card-wait", "expected", list(cardWait(document, { numero: "#42", mot: "queued", etat: "queued", attendu: true })));
-      show("card-wait", "outside", list(cardWait(document, { numero: "#43", mot: "served", etat: "served", hors: true })));
       const answer = cardOfAnswer(document, { sorte: "question" });
       answer.textContent = "A question for the chef";
       const resolved = cardOfAnswer(document, { sorte: "question", resolue: true });
@@ -121,8 +123,17 @@
       for (const [label, slipped] of [
         ["number only", { numero: "#51" }],
         ["with a state", { numero: "#52", mot: "in pass", etat: "pass" }],
-        ["outside", { numero: "#53", mot: "queued", etat: "queued", hors: true }],
       ]) show("slip", label, list(slip(document, slipped)));
+
+      const gestures = { openCard: none, openIssue: none, showCard: none };
+      const placed = { epic: "Pay by card", gestures };
+      for (const [label, item] of [
+        ["large", { ticket: 61, title: "Keep the CSV export in the free tier, or reserve it to paid plans?", size: "large", action: "Answer", fact: { text: "Waits for you" } }],
+        ["medium", { ticket: 62, title: "Validate the SIRET number before saving the company", size: "medium", epic: 60, fact: { text: "Try 2 of 3" } }],
+        ["medium, yellow fact", { ticket: 63, title: "Send the receipt by email", size: "medium", fact: { text: "Last try, 3 of 3", yellow: true } }],
+        ["small", { ticket: 64, title: "Rename the export column", size: "small", fact: { text: "PR #38, +12 −3" } }],
+        ["small, held", { ticket: 65, title: "Add the invoice page", size: "small", waitsFor: [61, 63] }],
+      ]) show("card", label, list(card(document, { tries: 0, pr: null, url: "", ...item }, placed)));
 
       show("switch", "on", toggleSwitch(document, { texte: "on", allume: true, libelle: "Sound" }, none));
       show("switch", "off", toggleSwitch(document, { texte: "off", allume: false, libelle: "Sound" }, none));
