@@ -498,7 +498,7 @@ export async function openTab(vue: Played, title: "Rail" | "Stations" | "Agents"
 // La carte d'un ticket, sur l'onglet montré (toutes les colonnes sont sur Rail) :
 // cherchée sur l'onglet montré, puis sur l'autre, montré d'un clic comme le chef le ferait.
 export function cardOfTicket(vue: Played, number: number): Fake | undefined {
-  const finds = () => vue.element("rail").dessous("li").find((li) => li.className === "bon" && li.children[0]?.children[0]?.textContent === `#${number}`);
+  const finds = () => vue.element("rail").dessous("li").find((li) => li.className === "board-card" && li.children[0]?.children[0]?.textContent === `#${number}`);
   const here = finds();
   if (here !== undefined) return here;
   vue.element("onglets-du-projet").children.find((tab) => tab.textContent === "Rail")?.click();

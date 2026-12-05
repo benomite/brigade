@@ -8,9 +8,7 @@
     <link rel="stylesheet" href="/src/vue/tokens.css" />
     <link rel="stylesheet" href="/src/vue/components/button/button.css" />
     <link rel="stylesheet" href="/src/vue/components/pill/pill.css" />
-    <link rel="stylesheet" href="/src/vue/components/slip/slip.css" />
     <link rel="stylesheet" href="/src/vue/components/card/card.css" />
-    <link rel="stylesheet" href="/src/vue/components/card-wait/card-wait.css" />
     <link rel="stylesheet" href="/src/vue/components/confirmation/confirmation.css" />
     <link rel="stylesheet" href="/src/vue/components/line-empty/line-empty.css" />
     <link rel="stylesheet" href="/src/vue/components/line-error/line-error.css" />
@@ -32,25 +30,21 @@
     <div id="components">
       <section data-component="button"><h2>button</h2></section>
       <section data-component="card"><h2>card</h2></section>
-      <section data-component="card-wait"><h2>card-wait</h2></section>
       <section data-component="confirmation"><h2>confirmation</h2></section>
       <section data-component="line-empty"><h2>line-empty</h2></section>
       <section data-component="line-error"><h2>line-error</h2></section>
       <section data-component="pill"><h2>pill</h2></section>
       <section data-component="setting"><h2>setting</h2></section>
-      <section data-component="slip"><h2>slip</h2></section>
       <section data-component="switch"><h2>switch</h2></section>
     </div>
     <script type="module">
       import { button, KINDS } from "/src/vue/components/button/button.js";
       import { card } from "/src/vue/components/card/card.js";
-      import { cardOfAnswer, cardWait } from "/src/vue/components/card-wait/card-wait.js";
       import { confirmationOfAction } from "/src/vue/components/confirmation/confirmation.js";
       import { lineEmpty } from "/src/vue/components/line-empty/line-empty.js";
       import { lineError } from "/src/vue/components/line-error/line-error.js";
       import { brand, pill, SHAPES, STATES } from "/src/vue/components/pill/pill.js";
       import { rowOfSetting, saysOfSetting } from "/src/vue/components/setting/setting.js";
-      import { slip } from "/src/vue/components/slip/slip.js";
       import { toggleSwitch } from "/src/vue/components/switch/switch.js";
 
       const none = () => {};
@@ -76,14 +70,6 @@
       disabled.disabled = true;
       show("button", "disabled", disabled);
 
-      show("card-wait", "waiting", list(cardWait(document, { numero: "#41", mot: "waiting", etat: "waiting" })));
-      show("card-wait", "expected", list(cardWait(document, { numero: "#42", mot: "queued", etat: "queued", attendu: true })));
-      const answer = cardOfAnswer(document, { sorte: "question" });
-      answer.textContent = "A question for the chef";
-      const resolved = cardOfAnswer(document, { sorte: "question", resolue: true });
-      resolved.textContent = "A question already answered";
-      show("card-wait", "answer", answer);
-      show("card-wait", "answer, resolved", resolved);
 
       const choices = [{ libelle: "Use the box", dit: "the box cooks it", partir: none }, { libelle: "Use this computer", dit: "this computer cooks it", partir: none }];
       show("confirmation", "yes / no", confirmationOfAction(document, { titre: "Stop the kitchen?", phrase: "Tickets in progress are set aside.", oui: "Stop", non: "Keep going" }, { oui: none, non: none }));
@@ -119,11 +105,6 @@
         ["says, refused", { refus: "The change was refused.", detail: "No write access" }],
       ];
       for (const [label, said] of says) show("setting", label, ...saysOfSetting(document, said));
-
-      for (const [label, slipped] of [
-        ["number only", { numero: "#51" }],
-        ["with a state", { numero: "#52", mot: "in pass", etat: "pass" }],
-      ]) show("slip", label, list(slip(document, slipped)));
 
       const gestures = { openCard: none, openIssue: none, showCard: none };
       const placed = { epic: "Pay by card", gestures };

@@ -72,7 +72,7 @@ const slipOf = (vue: Played, number: number): Fake =>
   vue
     .element("rail")
     .dessous("li")
-    .find((slip) => slip.className === "bon" && slip.children[0]?.children[0]?.textContent === `#${number}`) ?? assert.fail(`pas de bon #${number}`);
+    .find((slip) => slip.className === "board-card" && slip.children[0]?.children[0]?.textContent === `#${number}`) ?? assert.fail(`pas de bon #${number}`);
 
 describe("sur l'écran, les cartes de WAITING et leurs gestes", () => {
 

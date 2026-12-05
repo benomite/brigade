@@ -51,7 +51,7 @@ describe("les échelles : tailles, pas et arrondis sont des jetons", () => {
   });
 
   test("tokens.css pose les arrondis 10, 8 et 4, et le rond complet de la pastille", () => {
-    assert.deepEqual(family("--rayon-"), { "--rayon-carte": "10px", "--rayon-bouton": "8px", "--rayon-bon": "4px", "--rayon-pastille": "999px" });
+    assert.deepEqual(family("--rayon-"), { "--rayon-carte": "10px", "--rayon-bouton": "8px", "--rayon-pastille": "999px" });
   });
 
   test("aucune feuille de la vue n'écrit une taille, un espacement ou un arrondi en dur", () => {

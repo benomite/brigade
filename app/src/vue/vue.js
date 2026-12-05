@@ -25,9 +25,8 @@ import { renderSheet } from "./sheet/sheet.js";
 import { lineError } from "./components/line-error/line-error.js";
 import { holdTheSettings } from "./settings/settings.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
-import { slip as slipOfTheFamily } from "./components/slip/slip.js";
-import { cardWait, cardOfAnswer } from "./components/card-wait/card-wait.js";
-import { shapeOf, brand as brandOfPill } from "./components/pill/pill.js";
+import { card as cardOfTheBoard } from "./components/card/card.js";
+import { shapeOf, brand as brandOfPill, pill as pillOfTheFamily } from "./components/pill/pill.js";
 import { holdTheAgents } from "./agents/agents.js";
 import { keepTheKeyboard } from "./keep-the-keyboard.js";
 import { designReview } from "./design-review/design-review.js";
@@ -1000,71 +999,61 @@ function markPill(name) {
   entry.ariaLabel = entry.title;
 }
 
-// Une carte qui attend un autre humain du projet (« Awaiting others ») : son numéro, son titre, une phrase en mots simples et, au plus, une ligne de signal
-// (line-card.ts) ; le reste est dans sa fiche. Tout est déjà rangé par le process principal (facts.ts, slip.ts) : la vue pose. Le numéro s'ouvre sur l'issue :
+// Une carte qui attend un autre humain du projet (« Awaiting others ») : la carte du tableau (components/card), son numéro, son titre, une phrase en mots simples et, au plus, une ligne de signal
+// (line-card.ts) ; le reste est dans sa fiche. Tout est déjà rangé par le process principal (facts.ts, words-of-state.ts) : la vue pose. Le numéro s'ouvre sur l'issue :
 // l'adresse reste au process principal, la vue nomme le ticket.
 /** @param {Project} project @param {import("../facts.ts").Card} cardItem */
-function renderSlip(project, cardItem) {
+function renderCardOfOthers(project, cardItem) {
   const { ticket, titre: title, ouvrable: openable, attendu: expected } = cardItem;
-  // A card that asks the chef something is the TODO card (components/card-todo): its own frame, no slip.
+  const cardKey = `${project.nom}#${ticket}`;
+  // Un ticket que GitHub ne nomme pas : son titre est lu sur l'issue, une fois. Ce qui n'est pas lu n'est pas écrit.
+  if (title === undefined && openable && !titles.has(cardKey)) void readTitle(project, ticket);
+  const named = title ?? /** @type {{ titre?: string } | undefined} */ (titles.get(cardKey))?.titre;
+  // A card that asks the chef something is the TODO card (components/card-todo): its own frame.
   if (expected && cardItem.todo !== undefined) {
-    const slipKey = `${project.nom}#${ticket}`;
-    if (title === undefined && openable && !titles.has(slipKey)) void readTitle(project, ticket);
-    const [made] = setTheCardOfTodoOf(todoEnv, project, ticket, cardItem.todo, { title: title ?? /** @type {{ titre?: string } | undefined} */ (titles.get(slipKey))?.titre, openSheet: (element) => openCard(project, cardItem, element) });
+    const [made] = setTheCardOfTodoOf(todoEnv, project, ticket, cardItem.todo, { title: named, openSheet: (element) => openCard(project, cardItem, element) });
     return holdInMain(project, ticket, cardItem.todo.question, made, made);
   }
-  // Le bon ; une carte du chef sans carte de TODO prend la carte d'attente (components/card-wait) et sa pastille « awaiting you ».
-  const number = openable ? clickable(`#${ticket}`, () => void openIssue(project, ticket)) : block("span", `#${ticket}`);
-  number.className = "ticket mono";
-  number.title = openable ? `open issue #${ticket} in the browser` : "the address GitHub returned for this ticket is not https: the app does not open it";
-  const slip = expected || isRed(cardItem) ? cardWait(document, { numero: number, attendu: cardItem.qui === undefined }) : slipOfTheFamily(document, { numero: number });
-  slip.dataset.ticket = String(ticket);
-  // Un clic sur la carte ouvre sa fiche par-dessus le rail. Ce qui s'y clique déjà — son numéro, ses remarques — garde son
-  // geste ; un texte qu'on y sélectionne pour le recopier n'ouvre rien. Au clavier, Entrée ou Espace sur la carte.
-  slip.tabIndex = 0;
-  slip.addEventListener("click", (event) => {
+  // Une carte du chef sans carte de TODO est grande (crème) et dit « awaiting you » ; les autres sont moyennes.
+  const asksTheChef = expected || isRed(cardItem);
+  const gestures = {
+    // An address that is not https is not opened: the number stays, the click does nothing.
+    openIssue: () => { if (openable) void openIssue(project, ticket); },
+    openCard: (/** @type {unknown} */ _, /** @type {HTMLElement} */ element) => openCard(project, cardItem, element),
+    showCard: () => undefined,
+  };
+  const made = cardOfTheBoard(document, /** @type {any} */ ({ ticket, title: named ?? `Ticket #${ticket}`, size: asksTheChef ? "large" : "medium", ...(cardItem.ligne === undefined ? {} : { fact: { text: cardItem.ligne } }) }), { gestures });
+  const number = /** @type {HTMLElement} */ (made.children[0]?.children[0]);
+  if (!openable) number.title = "the address GitHub returned for this ticket is not https: the app does not open it";
+  if (asksTheChef && cardItem.qui === undefined) made.children[0]?.append(pillOfTheFamily(document, "awaiting", "awaiting you"));
+  // Un clic sur la carte ouvre sa fiche par-dessus le rail. Ce qui s'y clique déjà — son numéro, son titre, ses remarques — garde son
+  // geste ; un texte qu'on y sélectionne pour le recopier n'ouvre rien. Au clavier, le titre est un bouton.
+  made.addEventListener("click", (/** @type {Event} */ event) => {
     const target = /** @type {Element | null | undefined} */ (event.target);
     if (target?.closest?.("button, a, summary, input, textarea, select, form") || String(globalThis.getSelection?.() ?? "") !== "") return;
-    openCard(project, cardItem, slip);
+    openCard(project, cardItem, made);
   });
-  slip.addEventListener("keydown", (event) => {
-    if ((event.target ?? slip) !== slip || (event.key !== "Enter" && event.key !== " ")) return;
-    event.preventDefault();
-    openCard(project, cardItem, slip);
-  });
-  const slipKey = `${project.nom}#${ticket}`;
-  // Un ticket que GitHub ne nomme pas : son titre est lu sur l'issue, une fois. Ce qui n'est pas lu n'est pas écrit.
-  if (title === undefined && openable && !titles.has(slipKey)) void readTitle(project, ticket);
-  const named = title ?? /** @type {{ titre?: string } | undefined} */ (titles.get(slipKey))?.titre;
-  if (named !== undefined) slip.append(block("strong", named));
-  const lineOfCard = cardItem.ligne;
-  if (lineOfCard !== undefined) {
-    const sentence = block("p", lineOfCard);
-    sentence.className = "ligne-carte";
-    slip.append(sentence);
-  }
   // Une carte parked le dit : qui elle attend, jusqu'à quand (ticket 4238).
   if (cardItem.parque !== undefined) {
-    slip.dataset.parque = "";
-    slip.append(lineParked(document, cardItem.parque));
+    made.dataset.parque = "";
+    made.append(lineParked(document, cardItem.parque));
   }
   if (cardItem.signal !== undefined) {
     const signal = block("p", cardItem.signal);
     signal.className = "signal";
-    slip.append(signal);
+    made.append(signal);
   }
   // Une carte du chef lue de GitHub sans commentaire marqué : rien à quoi répondre, son texte le dit.
   if (expected && cardItem.chef !== undefined) {
-    const ofChef = cardOfAnswer(document, { sorte: cardItem.chef.sorte, source: "github" });
-    ofChef.append(detailsOfCard(document, cardItem.chef.texte));
-    slip.append(ofChef);
+    made.dataset.form = "read";
+    made.append(detailsOfCard(document, cardItem.chef.texte));
   }
   // Toute autre carte qui t'attend finit par « ask the second ».
   if (expected) {
-    const second = requestsAtSecond.get(slipKey);
-    slip.append(rowOfSecond(document, ticket, second, () => void askAtSecond(project, ticket, () => brigade.passerAuSecond(project.nom, ticket, null))));
+    const second = requestsAtSecond.get(cardKey);
+    made.append(rowOfSecond(document, ticket, second, () => void askAtSecond(project, ticket, () => brigade.passerAuSecond(project.nom, ticket, null))));
   }
-  return slip;
+  return made;
 }
 
 // La fiche d'un ticket, par-dessus le rail : son numéro, son titre entier, sa priorité, son issue et sa PR, chaque ligne telle que la
@@ -1842,13 +1831,13 @@ function setTheRail(project) {
   // Toutes les cartes lues : la fiche ouverte les suit.
   const theCards = readEntries.flatMap(({ cartes: itsOwn, autres: ofOthers }) => [...itsOwn, ...(ofOthers ?? [])]);
   /** @param {import("../facts.ts").Card[]} cards */
-  const slips = (cards) => {
+  const cardsList = (cards) => {
     const list = document.createElement("ol");
     list.append(
       ...cards.map((cardItem) => {
-        const slip = renderSlip(project, cardItem);
-        setEntries.set(cardItem, slip);
-        return slip;
+        const made = renderCardOfOthers(project, cardItem);
+        setEntries.set(cardItem, made);
+        return made;
       }),
     );
     return list;
@@ -1883,7 +1872,7 @@ function setTheRail(project) {
     list.append(...resolved);
     aSide.push(list);
   }
-  const fromOtherPeople = setTheOthers(document, { autres: ofOthers, bons: slips, deplie: othersUnfolded.has(project.nom), deplier: (opened) => void (opened ? othersUnfolded.add(project.nom) : othersUnfolded.delete(project.nom)) });
+  const fromOtherPeople = setTheOthers(document, { autres: ofOthers, cartes: cardsList, deplie: othersUnfolded.has(project.nom), deplier: (opened) => void (opened ? othersUnfolded.add(project.nom) : othersUnfolded.delete(project.nom)) });
   if (fromOtherPeople !== undefined) aSide.push(fromOtherPeople);
   const outsideTodo = document.createElement("div");
   outsideTodo.className = "a-cote-du-todo";
@@ -2021,10 +2010,10 @@ function keepTheCardInMain(project) {
 
 // Une carte de TODO posée se tient tant que le clavier y est : son champ, ses choix, ses boutons (ticket 2151).
 // `question` : celle de la carte — indéfinie pour une carte résolue, qui n'en attend plus aucune.
-/** @param {Project} project @param {number} ticket @param {string | null | undefined} question @param {HTMLElement} slip @param {HTMLElement} cardItem */
-function holdInMain(project, ticket, question, slip, cardItem) {
+/** @param {Project} project @param {number} ticket @param {string | null | undefined} question @param {HTMLElement} entry @param {HTMLElement} cardItem */
+function holdInMain(project, ticket, question, entry, cardItem) {
   cardItem.addEventListener("focusin", () => {
-    if (cardInMain?.carte !== cardItem) cardInMain = { projet: project.nom, ticket, question, bon: slip, carte: cardItem, gele: false };
+    if (cardInMain?.carte !== cardItem) cardInMain = { projet: project.nom, ticket, question, bon: entry, carte: cardItem, gele: false };
   });
   cardItem.addEventListener("focusout", (event) => {
     const to = /** @type {HTMLElement | null | undefined} */ (event.relatedTarget);
@@ -2055,11 +2044,9 @@ function setTheCardsResolved(project, readOne) {
   return [...draftsOfCards].flatMap(([key, text]) => {
     if (!key.startsWith(`${project.nom}#`) || scopes.has(key) || text.trim() === "") return [];
     const ticket = Number(key.slice(project.nom.length + 1));
-    const number = block("span", `#${ticket}`);
-    number.className = "ticket mono";
-    const slip = cardWait(document, { numero: number });
-    slip.dataset.resolue = "";
-    const cardItem = cardOfAnswer(document, { resolue: true });
+    const cardItem = cardOfTheBoard(document, /** @type {any} */ ({ ticket, title: `Ticket #${ticket}`, size: "large" }), { gestures: { openIssue: () => void openIssue(project, ticket), openCard: () => undefined, showCard: () => undefined } });
+    cardItem.children[1]?.remove();
+    cardItem.dataset.form = "kept";
     cardItem.ariaLabel = `your answer to #${ticket}, kept after its card left TODO`;
     const asked = questionsOfDrafts.get(key);
     if (asked != null) {
@@ -2086,8 +2073,7 @@ function setTheCardsResolved(project, readOne) {
     sentence.append(input, setAside);
     cardItem.append(sentence);
     tellTheCardResolved(cardItem, resolvedBetweenTime(readOne, ticket, undefined));
-    slip.append(holdInMain(project, ticket, undefined, slip, cardItem));
-    return [slip];
+    return [holdInMain(project, ticket, undefined, cardItem, cardItem)];
   });
 }
 

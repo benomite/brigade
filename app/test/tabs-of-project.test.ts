@@ -87,8 +87,8 @@ const cards = (vue: Played) =>
   center(vue)
     .dessous("section")
     .filter((pose) => pose.className === "colonne")
-    .flatMap((column) => column.dessous("li").filter((li) => li.className === "bon").map((slip) => slip.children[0]?.children[0]?.textContent));
-const cardOf = (vue: Played, number: number): Fake => center(vue).dessous("li").find((li) => li.className === "bon" && li.children[0]?.children[0]?.textContent === `#${number}`) ?? assert.fail(`pas de carte #${number} sur l'onglet montré`);
+    .flatMap((column) => column.dessous("li").filter((li) => li.className === "board-card").map((slip) => slip.children[0]?.children[0]?.textContent));
+const cardOf = (vue: Played, number: number): Fake => center(vue).dessous("li").find((li) => li.className === "board-card" && li.children[0]?.children[0]?.textContent === `#${number}`) ?? assert.fail(`pas de carte #${number} sur l'onglet montré`);
 const pose = (vue: Played, id: string) => vue.poses().some((element) => element.id === id && !element.hidden && center(vue).contains(element));
 // Les blocs du bandeau de santé, une section de Settings (#3014) : les plafonds, le closer, tous les projets.
 const blocks = (vue: Played) => vue.element("rail").children.map((pose) => pose.dataset.bloc);

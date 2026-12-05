@@ -75,7 +75,6 @@ function receive(vue: Played, facts: Facts) {
 // Plus d'entrée « TODO (N) » ni de filtre sur le rail (#3523) : le compte est celui des cartes rouges, que l'accueil dit aussi.
 const entry = (vue: Played): Fake | undefined => vue.element("rail").dessous("button").find(({ className }) => className === "entree-todo");
 const theColumns = (vue: Played) => vue.element("rail").dessous("section").filter(({ className }) => className === "colonne");
-const slipsOf = (column: Fake) => column.dessous("li").filter(({ className }) => className.split(" ").includes("bon")).map(({ dataset }) => [Number(dataset.ticket), dataset.carte === "attente"]);
 
 describe("la vue du projet, sur un écran large et sur un téléphone", () => {
   for (const narrow of [false, true]) {
@@ -84,7 +83,7 @@ describe("la vue du projet, sur un écran large et sur un téléphone", () => {
 
   test("rien n'attend le chef : aucune carte rouge nulle part", async () => {
     const vue = await open(false, { ...FACTS, attend: [] });
-    assert.equal(vue.element("rail").dessous("li").filter(({ dataset }) => dataset.carte === "attente").length, 0);
+    assert.equal(vue.element("rail").dessous("li").filter(({ dataset }) => dataset.size === "large").length, 0);
     assert.equal(entry(vue), undefined);
   });
 });

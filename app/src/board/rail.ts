@@ -2,7 +2,7 @@
 // issues, labels et PR du dépôt, lus par lecture.ts. Il suffit que l'app soit connectée à GitHub.
 //
 // Ce module rend cette lecture sous la forme que le rail lisait sur la box (box.ts, `Lecture`), pour que facts.ts,
-// awaiting.ts, slip.ts et home.ts dessinent le même rail : `facts` (l'objet `faits`) et `status` (ses rubriques, le bloc
+// awaiting.ts, words-of-state.ts et home.ts dessinent le même rail : `facts` (l'objet `faits`) et `status` (ses rubriques, le bloc
 // `awaiting`, la ligne `rail` et celle de chaque ticket). Ce que GitHub ne porte pas n'est pas lu : la lecture échoue en
 // `pasPublie`, jamais un rail vide. Aucun import de box.ts : rien ici ne peut lancer de commande.
 // Les veilles du rail (`ouvrirVeilleDuTableau`) passent par `tenirLecturesDuTableau` : une lecture à la fois par projet.
@@ -45,7 +45,7 @@ export function durationIn(ms: number): string {
 }
 
 // Les lignes d'une rubrique, comme `status` les écrit : la première sur la ligne de son titre, les suivantes en retrait
-// — la forme que slip.ts et awaiting.ts relisent.
+// — la forme que words-of-state.ts et awaiting.ts relisent.
 const linesOfHeading = ({ titre: title, lignes: lines }: HeadingOfBoard): string[] =>
   lines.map((text, rank) => (rank === 0 ? (title === "" ? text : line(title, text)) : `${" ".repeat(TITLE)}${text}`));
 
