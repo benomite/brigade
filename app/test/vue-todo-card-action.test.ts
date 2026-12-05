@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { cardOfChefOfTodo } from "../src/card-todo.ts";
-import { REPOS, setCardOfTodo } from "../src/vue/card-todo.js";
+import { REPOS, setCardOfTodo } from "../src/vue/components/card-todo/card-todo.js";
 import { COPIED, COPY_FAILED, COPY, actionOfTheQuestion } from "../src/vue/todo-card/action.js";
 import { Fake, repos } from "./helpers/false-vue.ts";
 

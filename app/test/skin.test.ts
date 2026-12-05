@@ -96,8 +96,8 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
     assert.deepEqual([...new Set([...pill.matchAll(/(--[a-z0-9-]+)\s*:/g)].map(([, name = ""]) => name))], ["--ton"]);
     for (const [, value] of pill.matchAll(/--ton\s*:\s*([^;]+);/g)) assert.match(value ?? "", /^var\(--(vert|jaune|rouge|bleu|gris|orange)\)$/);
 
-    const slipAndCard = withoutComments(read("components/slip/slip.css")) + withoutComments(read("components/card-wait/card-wait.css")) + withoutComments(read("components/button/button.css"));
-    const named = [...css.matchAll(/var\((--[a-z0-9-]+)\)/g), ...slipAndCard.matchAll(/var\((--[a-z0-9-]+)\)/g), ...pill.matchAll(/var\((--[a-z0-9-]+)\)/g), ...read("vue.js").matchAll(/jeton\("(--[a-z0-9-]+)"\)/g)].map(([, name = ""]) => name);
+    const buttons = withoutComments(read("components/button/button.css"));
+    const named = [...css.matchAll(/var\((--[a-z0-9-]+)\)/g), ...buttons.matchAll(/var\((--[a-z0-9-]+)\)/g), ...pill.matchAll(/var\((--[a-z0-9-]+)\)/g), ...read("vue.js").matchAll(/jeton\("(--[a-z0-9-]+)"\)/g)].map(([, name = ""]) => name);
     assert.ok(named.length > 100, "vue.css ne nomme presque aucune variable");
     for (const name of new Set(named)) assert.ok(tokens.has(name) || name === "--ton", `« ${name} » n'est pas dans tokens.css`);
     // Et aucune n'y dort : ce qui est posé sert.
@@ -154,10 +154,9 @@ describe("les jetons du design", () => {
     assert.equal(HUMAN, tokens.get("--human"));
     assert.equal(INK, tokens.get("--ink-on-project"));
     // Les anciens gardent leurs valeurs.
-    const old = { "--fond": "#121418", "--carte": "#1a1d22", "--trait": "#2e333b", "--barre": "#0e1013", "--trait-doux": "#23272d", "--texte": "#ece9e3", "--vert": "#6cc28a", "--jaune": "#e9c46a", "--rouge": "#ee6b5b", "--accent": "#ece6dc", "--bleu": "#7fb2f0", "--bon": "#f3efe6", "--bon-encre": "#1b1c1e" };
+    const old = { "--fond": "#121418", "--carte": "#1a1d22", "--trait": "#2e333b", "--barre": "#0e1013", "--trait-doux": "#23272d", "--texte": "#ece9e3", "--vert": "#6cc28a", "--jaune": "#e9c46a", "--rouge": "#ee6b5b", "--accent": "#ece6dc", "--bleu": "#7fb2f0" };
     for (const [name, value] of Object.entries(old)) assert.equal(tokens.get(name), value, name);
     assert.equal(tokens.get("--rayon-carte"), "10px");
-    assert.equal(tokens.get("--rayon-bon"), "4px");
   });
 
   test("chaque texte se lit (contraste d'au moins 4,5) sur chacun des six fonds, et l'encre du crème sur lui", () => {
@@ -284,8 +283,6 @@ describe("les polices : Archivo pour l'interface, JetBrains Mono pour ce qui se 
       mono.map(({ selecteurs: selectors }) => selectors),
       [[".mono", "pre", "code", "#projets button", ".carte dd", "#rail h4 > span:last-child", ".ajout-d-un-projet .depot button"]],
     );
-    // Le bon porte la sienne, dans sa feuille : `.bon p`, les phrases d'un ticket que la box écrit.
-    assert.deepEqual(rules(read("components/slip/slip.css")).filter(({ declarations }) => declarations.get("font-family") === "var(--police-mono)").map(({ selecteurs: selectors }) => selectors), [[".bon p"]]);
     // Ce que l'app dit elle-même sur plusieurs lignes revient à la police de l'interface.
     const propos = rules(read("vue.css")).find(({ selecteurs: selectors }) => selectors.includes("pre.propos"));
     assert.equal(propos?.declarations.get("font-family"), "var(--police-interface)");
@@ -444,18 +441,18 @@ describe("rien de ce qui est au parking n'apparaît", () => {
 });
 
 describe("le cadre est fait de cartes, sur fond sombre", () => {
-  test("une seule règle fait la carte, et tout ce qui se lit d'un bloc la porte : les groupes de Settings, « Tous les projets », l'ajout, le choix de la cuisine", () => {
+  test("une seule règle fait la carte, et tout ce qui se lit d'un bloc la porte : « Tous les projets », l'ajout, le choix de la cuisine", () => {
     const sheet = rules(read("vue.css"));
     const card = sheet.find(({ declarations }) => declarations.get("background") === "var(--carte)" && declarations.get("border-radius") === "var(--rayon-carte)" && declarations.get("position") === undefined);
-    // Les trois groupes de Settings (#1700) sont des cartes ; leurs réglages, des lignes dedans.
-    assert.deepEqual(card?.selecteurs, [".carte", "#etat > .groupe", "#tous .liste"]);
+    // Les groupes de Settings ont leur bloc (settings/settings.css), la liste de Home le sien (home/home.css).
+    assert.deepEqual(card?.selecteurs, [".carte"]);
     assert.equal(card?.declarations.get("border"), "1px solid var(--trait)");
     assert.equal(sheet.find(({ selecteurs: selectors }) => selectors.join() === "body")?.declarations.get("background"), "var(--fond)");
-    // Les colonnes du rail, les bons, le bloc de ce qui attend, la sortie relayée : chacun son cadre.
-    for (const [selector, background] of [["#rail .colonne", "var(--bandeau)"], [".bon", "var(--bon)"], [".attend", "var(--attend)"], ["pre", "var(--terminal)"]] as const) {
-      const rule = (selector === ".bon" ? rules(read("components/slip/slip.css")) : sheet).find(({ selecteurs: selectors }) => selectors.length === 1 && selectors[0] === selector);
+    // Les colonnes du rail, le bloc de ce qui attend, la sortie relayée : chacun son cadre.
+    for (const [selector, background] of [["#rail .colonne", "var(--bandeau)"], [".attend", "var(--attend)"], ["pre", "var(--terminal)"]] as const) {
+      const rule = sheet.find(({ selecteurs: selectors }) => selectors.length === 1 && selectors[0] === selector);
       assert.equal(rule?.declarations.get("background"), background, selector);
-      assert.match(rule?.declarations.get("border-radius") ?? "", /^var\(--rayon-(carte|bouton|bon)\)$/, selector);
+      assert.match(rule?.declarations.get("border-radius") ?? "", /^var\(--rayon-(carte|bouton)\)$/, selector);
     }
   });
 

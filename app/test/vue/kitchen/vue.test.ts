@@ -31,7 +31,7 @@ async function open(answers: Record<string, unknown> = {}): Promise<Played> {
 }
 const entry = (ticket: number, state: string, more: object = {}) => ({ ticket, etat: state, titre: `Ticket ${ticket}`, url: url(ticket), activite: null, ...more });
 const column = (rail: Fake, name: string): Fake => rail.dessous("section").find(({ dataset }) => dataset.colonne === name) ?? assert.fail(`pas de colonne ${name}`);
-const slip = (or: Fake, ticket: number): Fake => or.dessous("li").find(({ className, dataset }) => className.split(" ").includes("bon") && dataset.ticket === String(ticket)) ?? assert.fail(`pas de carte #${ticket}`);
+const slip = (or: Fake, ticket: number): Fake => or.dessous("li").find(({ className, dataset }) => className.split(" ").includes("board-card") && dataset.ticket === String(ticket)) ?? assert.fail(`pas de carte #${ticket}`);
 const parked = (card: Fake) => card.dessous("p").find(({ className }) => className === "parque")?.textContent;
 const buttonNamed = (or: Fake, text: string): Fake => or.dessous("button").find(({ textContent }) => textContent === text) ?? assert.fail(`pas de bouton « ${text} »`);
 // Le TODO, une ligne au-dessus des colonnes (#4354) : un clic la déplie et montre ses entrées.

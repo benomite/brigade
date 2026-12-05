@@ -34,10 +34,3 @@
   border: 1.5px solid var(--rouge);
   border-radius: var(--rayon-pastille);
 }
-/* Sur le papier clair d'un bon, l'encre rouge claire ne se lit pas : la ligne y prend le rouge plein, sans le trait de
-   coupe ni le retrait des paragraphes du bon. */
-.bon [data-ligne="erreur"] {
-  padding-top: 0;
-  color: var(--rouge) !important;
-  border-top: 0;
-}

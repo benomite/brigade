@@ -75,7 +75,6 @@ function receive(vue: Played, facts: Facts) {
 // Plus d'entrée « TODO (N) » ni de filtre sur le rail (#3523) : le compte est celui des cartes rouges, que l'accueil dit aussi.
 const entry = (vue: Played): Fake | undefined => vue.element("rail").dessous("button").find(({ className }) => className === "entree-todo");
 const theColumns = (vue: Played) => vue.element("rail").dessous("section").filter(({ className }) => className === "colonne");
-const slipsOf = (column: Fake) => column.dessous("li").filter(({ className }) => className.split(" ").includes("bon")).map(({ dataset }) => [Number(dataset.ticket), dataset.carte === "attente"]);
 
 describe("la vue du projet, sur un écran large et sur un téléphone", () => {
   for (const narrow of [false, true]) {
@@ -84,7 +83,7 @@ describe("la vue du projet, sur un écran large et sur un téléphone", () => {
 
   test("rien n'attend le chef : aucune carte rouge nulle part", async () => {
     const vue = await open(false, { ...FACTS, attend: [] });
-    assert.equal(vue.element("rail").dessous("li").filter(({ dataset }) => dataset.carte === "attente").length, 0);
+    assert.equal(vue.element("rail").dessous("li").filter(({ dataset }) => dataset.size === "large").length, 0);
     assert.equal(entry(vue), undefined);
   });
 });
@@ -95,10 +94,10 @@ describe("l'accueil dit le compte des cartes rouges du rail", () => {
     (vue.element("projets").children.at(0) ?? assert.fail("pas de « Tous les projets »")).click();
     await repos();
     const account = () => vue.element("accueil-projets").dessous("span").find(({ className }) => className === "attend")?.textContent;
-    assert.match(account() ?? "", /^5 /);
+    assert.equal(account(), "5");
     // Une seule carte attend encore le chef : #8, parked pour le client, n'est pas comptée (#4261).
     receive(vue, { ...FACTS, attend: FACTS.attend?.slice(0, 1) });
     await repos();
-    assert.match(account() ?? "", /^1 /);
+    assert.equal(account(), "1");
   });
 });

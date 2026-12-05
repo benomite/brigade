@@ -21,6 +21,7 @@ import { parkedChefCard, LABEL_PARKED_CHEF, askedAt, KIND_PARKED_CHEF } from "./
 import { shapeOfChef, type CardOfChef } from "./todo-github.ts";
 
 const { parked: LABEL_PARKED } = LABELS;
+const KIND_HUMAN = "human-task";
 // Parqué (`parked`, #4129) : il attend quelqu'un d'autre que le chef — jamais une entrée.
 const awaitingOneOther = (labels: readonly string[]) => labels.includes(LABEL_PARKED);
 const BY_PAGE = 100;
@@ -58,6 +59,7 @@ class OutsideLine extends Error {}
 // La ligne d'une carte du chef : sa question, puis comment y répondre — un choix de la carte, ou ses propres mots.
 function lineOfTheCard({ sorte: kind, texte: said, design }: CardOfChef): string {
   const { question, choix: choice } = shapeOfChef(said);
+  if (kind === KIND_HUMAN) return `${question} — on its Todo card: see what to do on GitHub`;
   if (design !== undefined) return `${question} — on its Todo card: open the design ${design === "review" ? "review" : "sketches"}`;
   if (kind === KIND_PARKED_CHEF && question !== null && choice.length > 0) return `${question} — on its Todo card: ${choice.map(({ texte: wording }) => `“${wording}”`).join(" or ")} — or answer in your own words`;
   if (kind === KIND_PARKED_CHEF && question !== null) return `${question} — on its Todo card: Answer, in your own words — the ticket goes back on the rail`;
@@ -96,10 +98,10 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
     const labelled = new Map(options.parqueesPourLeChef?.map(({ ticket, etiquetee }) => [ticket, etiquetee ?? null]));
     const alreadyListed = options.parqueesPourLeChef?.map(({ ticket, titre: title, url, creee: created, labels, assignes }): Raw => ({ number: ticket, title: title, html_url: url, created_at: created, labels: labels.map((name) => ({ name })), assignees: (assignes ?? []).map((login) => ({ login })) }));
     const listed = alreadyListed ?? (await pages(`/repos/${repository}/issues?state=open&labels=${LABEL_PARKED_CHEF}&sort=created&direction=asc`)).filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && labelsOf(issue).includes(LABEL_PARKED_CHEF));
-    const parked = await Promise.all(listed.filter((issue) => !awaitingOneOther(labelsOf(issue))).map((issue) => comments(issue.number as number).then((readOnes) => ({ issue, lus: readOnes }))));
+    const parked = await Promise.all(listed.filter((issue) => !awaitingOneOther(labelsOf(issue))).map((issue) => (labelsOf(issue).includes(LABEL_PARKED_CHEF) ? comments(issue.number as number) : Promise.resolve([])).then((readOnes) => ({ issue, lus: readOnes }))));
     const waits: WaitOfChef[] = parked.map(({ issue, lus: readOnes }) => {
       const assignes = list(issue.assignees).flatMap(({ login }) => (typeof login === "string" ? [login] : []));
-      const chef = parkedChefCard(readOnes);
+      const chef: CardOfChef = labelsOf(issue).includes(LABEL_PARKED_CHEF) ? parkedChefCard(readOnes) : { sorte: KIND_HUMAN, texte: text(issue.title), tache: true };
       return {
         ticket: issue.number as number,
         titre: text(issue.title),

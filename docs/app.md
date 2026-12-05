@@ -137,11 +137,23 @@ Code: `app/src/vue/addition-project/`, `app/src/vue/page-project/`, `app/src/vue
 
 ## All projects
 
-The app opens on **All projects** (the round **T** tile): one row per project with its state (cooking, waiting for the
-chef, held, idle), what is going on in one sentence, and an `N awaiting you` pill; one click opens the project
-(`app/src/home.ts`, `app/src/vue/home/projects/`). Every row is read from the project's board on GitHub (a `taken` card says `N cooking`): the home never says `no station` while the stations are not read (it says `stations not read yet`), and the tab bar's small word next to Stations is `cooking` when a card is taken, `stopped` when this computer's station is not running, and nothing otherwise — never `offline`. Under it, **Awaiting you** gathers the chef's cards from all projects,
-each with its question and choices (`app/src/vue/cards-of-chef/`). With no project, the home offers the GitHub connection
-and **Add a project**.
+The app opens on **All projects** (the round **T** tile), in the approved look (`app/src/home.ts`, `app/src/vue/home/`):
+
+- **Head** (`home/home.js`): `N cooks at work on M projects`, then `N tickets need a human`. The first ticket that needs a human
+  shows its question and answer buttons; the others are cream cards that name their project and its color. A project that
+  could not be read (its last reading failed, or GitHub reads are paused) is not counted, and a yellow line says so.
+- **Rows** (`home/projects/`): every project, in the left bar's order. An active row is 52px, a quiet one 38px. A row has the
+  name (normal text with a square of the project color), one sentence, a cream count when a human must act, and the tickets
+  served in 24 hours, only when the project was read. A project that is held, stuck, paused or not read is never quiet: a
+  project not read says `Not read since 14:02: its state may have changed` in yellow (the time of its last reading), or
+  `This project could not be read.` when there is none. One click opens the project.
+- **Reads**: Home reads nothing itself. It draws what the app already reads for each project (the board, at most once a
+  minute per project, nothing during a quota pause) each time a reading arrives. Every row is read from the project's board on
+  GitHub (a `taken` card says `N cooking`): the home never says `no station` while the stations are not read (it says
+  `stations not read yet`), and the tab bar's small word next to Stations is `cooking` when a card is taken, `stopped` when this
+  computer's station is not running, and nothing otherwise — never `offline`.
+- On a phone, the home is the list of the chef's cards (`app/src/vue/cards-of-chef/`). With no project, the home offers the
+  GitHub connection and **Add a project**; the update line keeps its place above.
 
 ## The icon bar
 
@@ -280,11 +292,12 @@ propose the change by pull request (`app/src/vue/know-how/`).
 
 ### Settings
 
-One page over the rail, one group, `project`. Every setting is one row (`app/src/vue/components/setting/`): a name, its
-value, one control that applies as soon as it changes. The rows: the label in the bar, the two colors, `Menu bar` (`Notification
-area` on Windows), the project sheet (`.brigade/fiche-projet.json`, eight items and `Save`,
-`app/src/vue/card-project/`), and `Remove from the app…`. The project's own settings change by pull request
-([reglages.md](reglages.md)).
+One page over the rail, in two parts and a removal (`app/src/vue/settings/`). **In this app**, applied as soon as a control
+changes, one row each (`app/src/vue/components/setting/`): the label in the bar, the two colors, `Menu bar` (`Notification
+area` on Windows). **In the repository**, shared by the project: the project sheet (`.brigade/fiche-projet.json`, eight items
+and `Save`, `app/src/vue/card-project/`), shown only where the project's files can be read. Last, `Remove from the app…`, which
+asks `Yes, remove "<name>" from the app` first. A color warning is a line under its row ([colors](#a-projects-colors)). The
+project's own settings change by pull request ([reglages.md](reglages.md)); the look is in [design.md](design.md).
 
 ## The second
 
@@ -355,10 +368,22 @@ One visual language, dark, dressing the frame and never the content (`app/src/vu
   (`app/test/scales.test.ts`, `app/test/skin.test.ts`), and every `var(--x)` without a fallback is defined.
 - **One button family** (`app/src/vue/components/button/`): recommended, secondary, quiet, danger; 32 px tall on a computer, 44
   px on a narrow screen. A tab, a tile, a switch and a row that opens an issue are not buttons of the family.
-- **The board's card** (`app/src/vue/components/card/`): large, medium or small, as in "Rail" above. The old voucher and awaiting
-  card (`app/src/vue/components/slip/`, `app/src/vue/components/card-wait/`) no longer draw the board: they stay for the chef's
-  TODO, its `Awaiting others` list and the answers kept after a card left TODO (`renderSlip`, `setTheCardsResolved` in
-  `app/src/vue/vue.js`), which still use them.
+- **The board's card** (`app/src/vue/components/card/`): large, medium or small, as in "Rail" above. It is the only card of the
+  app. `Awaiting others` draws each card with it: medium (large and with an `awaiting you` pill when the card asks the chef
+  something without a TODO question), its number, its title, one line of words, at most one signal line, the `parked` line, then
+  `awaits <logins>`; a click on the card opens its sheet. The answers kept after a card left TODO (`setTheCardsResolved` in
+  `app/src/vue/vue.js`) are a large card with no title: the number, the question it asked, the text to copy or `dismiss`.
+- **The TODO card** (`app/src/vue/components/card-todo/`): the board's card with the body of one of four forms (spec 7.4, and
+  `docs/design.md` section 3). A **question**: context, the choices (the recommended one first, with its reason), a field folded
+  behind `answer in my own words`, `ask the second`, `Open on GitHub`. A **merge**: why it waits, the PR, the protected files by
+  path, `Merge`, `Read the change` and a field to ask for a change. A **task** (`human`, read like `parked:chef` from the open issues, no comment needed): the title and `See what to do on GitHub`.
+  **Sending** (`Sending "<answer>"…`), **sent** (a small two-line record: the answer, then where it stands) and **not sent**. The
+  merge's PR and files are read from the kitchen's request (`card-todo.ts`, `fusion`); its lines are not shown.
+- **Not sent**: `Nothing was sent. Your answer is still here.`, with `Try again` and `Change my answer`, shows only when the app
+  knows that nothing was written (GitHub refused with a 4xx, or a read after a timeout found no comment). When something may be
+  written (a timeout, a 5xx, a comment posted without its label change), the card says so with `Try again` only. A retry reads the
+  issue's comments first (`attempts` in `app/src/board-actions/answer-github.ts`) and finishes only the missing step: **an answer
+  is never posted twice**. The phone's answer goes through the same function.
 - **Two fonts, embedded** (`app/src/vue/fonts/`): Archivo for the interface, JetBrains Mono for what is copied as is.
   Nothing is requested from the network.
 - The shape of a dot tells its state before its color; a state word the app does not know is shown as is, with no color.

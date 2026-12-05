@@ -75,12 +75,11 @@ describe("« Awaiting others » sous les colonnes, hors d'elles (#2985, #3458)",
       const vue = await open({ etroit: narrow });
       const fold = foldOf(todo(vue)) ?? assert.fail("pas de « Awaiting others »");
       unfold(fold);
-      const slip = fold.dessous("li").find((li) => li.className.split(" ").includes("bon") && li.children[0]?.children[0]?.textContent === "#22") ?? assert.fail("pas de #22");
-      const card = slip.dessous("section").find((c) => c.className === "carte-todo") ?? assert.fail("pas de carte de TODO sur #22");
+      const card = fold.dessous("li").find((li) => li.className.split(" ").includes("board-card") && li.dataset.ticket === "22") ?? assert.fail("pas de carte de TODO sur #22");
       assert.deepEqual(card.dessous("button").filter((b) => b.className === "choix").map((b) => b.textContent), ["Yes.", "No."]);
       assert.equal(card.dessous("textarea").length, 1);
       assert.equal(vue.element("feuille").hidden, true);
-      slip.click();
+      (card.dessous("button").find((b) => b.className.includes("board-card-title")) ?? assert.fail("pas de titre")).click();
       assert.equal(vue.element("feuille").hidden, false);
     });
   }
@@ -89,7 +88,7 @@ describe("« Awaiting others » sous les colonnes, hors d'elles (#2985, #3458)",
     const vue = await open({ etroit: false });
     assert.equal(vue.element("rail").textContent.includes("outside the columns"), false);
     const fold = foldOf(todo(vue)) ?? assert.fail("pas de « Awaiting others »");
-    const slips = vue.element("rail").dessous("li").filter((li) => li.className.split(" ").includes("bon") && !fold.dessous("li").includes(li)).map((li) => li.children[0]?.children[0]?.textContent);
+    const slips = vue.element("rail").dessous("li").filter((li) => li.className.split(" ").includes("board-card") && !fold.dessous("li").includes(li)).map((li) => li.children[0]?.children[0]?.textContent);
     assert.equal(slips.includes("#22"), false);
   });
 

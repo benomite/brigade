@@ -5,7 +5,7 @@
 // `attend`, et les numéros en tête des lignes du bloc `attend` de `status` (awaiting.ts), qui dit le geste en mots.
 import { kitchenBoardRead, type BoardCard, type KitchenBoard } from "./board/kitchen-board.ts";
 import { ticketsOf, saysOf, type Shown } from "./awaiting.ts";
-import { THE_CHEF, wordOfState, parkedOf, type Door } from "./slip.ts";
+import { THE_CHEF, wordOfState, parkedOf, type Door } from "./words-of-state.ts";
 import { lineAwaitingMe, lineUnreadable, type LineOfCard } from "./line-card.ts";
 import type { Failure, Reading } from "./box.ts";
 import type { PauseOfReads } from "./board/read.ts";
@@ -22,7 +22,7 @@ export const COMMAND = "facts";
 function chefRead(raw: unknown): CardOfChef | undefined {
   const readOne = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : undefined;
   if (typeof readOne?.sorte !== "string" || typeof readOne.texte !== "string") return undefined;
-  return { sorte: readOne.sorte, texte: readOne.texte, ...(readOne.design === "review" || readOne.design === "sketches" ? { design: readOne.design } : {}) };
+  return { sorte: readOne.sorte, texte: readOne.texte, ...(readOne.tache === true ? { tache: true as const } : {}), ...(readOne.design === "review" || readOne.design === "sketches" ? { design: readOne.design } : {}) };
 }
 // Ce qu'une carte du chef attend de lui, en une phrase, selon sa sorte ; une sorte que l'app ne connaît pas est dite telle quelle.
 const WHO_M_AWAITING_OF_CHEF: Readonly<Record<string, string>> = {
@@ -32,6 +32,7 @@ const WHO_M_AWAITING_OF_CHEF: Readonly<Record<string, string>> = {
   abandoned: "The kitchen gave this ticket up.",
   "manager-epic-question": "The manager asked you a question before splitting this epic: it waits for your answer.",
   "manager-parked": "Parked for you by a waiting label of before parked: it waits for your answer.",
+  "human-task": "A task for you, not for a cook: see what to do on GitHub.",
   "parked-chef": "Parked for you by the kitchen: it goes back on the rail once you answer.",
 };
 const sentenceOfChef = (kind: string): string => WHO_M_AWAITING_OF_CHEF[kind] ?? `Waits for you: ${kind}.`;
@@ -200,7 +201,7 @@ const TONES_OF_PROJECT = new Map([
   ["éteinte", "rouge"],
 ]);
 // Le mot et, s'il est de la liste, sa couleur : un mot inconnu n'en porte aucune.
-// `mot` : ce qui s'affiche à sa place, en anglais (slip.ts) ; `etat` reste la valeur lue.
+// `mot` : ce qui s'affiche à sa place, en anglais (words-of-state.ts) ; `etat` reste la valeur lue.
 const colored = (tones: ReadonlyMap<string, string>, state: string): { etat: string; mot?: string; ton?: string } => {
   const your = tones.get(state);
   const word = wordOfState(state);

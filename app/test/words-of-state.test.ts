@@ -1,4 +1,4 @@
-// Chaque mot d'état que l'app affiche vient d'une seule table (slip.ts) : tout état connu y a son mot
+// Chaque mot d'état que l'app affiche vient d'une seule table (words-of-state.ts) : tout état connu y a son mot
 // anglais, aucun mot français ne s'affiche, et la vue comme le rail publié n'en gardent pas de copie.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

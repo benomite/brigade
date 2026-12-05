@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, describe, test } from "node:test";
+import { after, beforeEach, describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import vm from "node:vm";
 import { demarrageDuPont, poserLaVue, poserLesModules } from "../packaging/android.ts";
@@ -21,7 +21,7 @@ import { clientOfThePriority, sendByFetch } from "../src/priority.ts";
 import { clientGitHub, bodyRead, byFetch, type Send } from "../src/board/client.ts";
 import type { BoardRead } from "../src/board/read.ts";
 import { shapeOfChef, type CardOfChef } from "../src/board/todo-github.ts";
-import { answerOnGithub } from "../src/board-actions/answer-github.ts";
+import { answerOnGithub, attempts } from "../src/board-actions/answer-github.ts";
 import { repos } from "./helpers/false-vue.ts";
 
 const REPOSITORY = "chef/parade";
@@ -236,12 +236,15 @@ describe("sans station joignable, la réponse passe par GitHub seul", () => {
 describe("une écriture que GitHub ne prend pas se dit, et rien n'est montré fait", () => {
   const refuses = (when: (receivedOne: Received) => boolean): Outage => (receivedOne) => (when(receivedOne) ? { status: 403, data: { message: "Resource not accessible by integration" } } : undefined);
 
-  test("GitHub injoignable : rien n'est changé, et le téléphone dit ce que le réseau a dit", async () => {
+  beforeEach(() => attempts.clear());
+
+  test("GitHub injoignable : rien n'est changé, mais le téléphone ne dit pas que rien n'est parti : il ne le sait pas", async () => {
     const world = github(() => "injoignable");
     const { gestes: actions, ecrits: writtenOnes } = phone(world);
     const answeredOne = await actions.repondreCarte(PROJECT, 40, click(40, 1));
     assert.ok("refus" in answeredOne);
-    assert.equal(answeredOne.refus, "nothing was sent: your answer was not posted on #40");
+    assert.equal(answeredOne.refus, "Your answer may have been posted on #40");
+    assert.equal(answeredOne.incertain, true);
     assert.deepEqual(world.etat().issues[40]?.labels, ["fire", "parked:chef"]);
     assert.deepEqual(writtenOnes, []);
   });
@@ -263,8 +266,58 @@ describe("une écriture que GitHub ne prend pas se dit, et rien n'est montré fa
     const { gestes: actions, ecrits: writtenOnes } = phone(world);
     const said = await actions.repondreCarte(PROJECT, 40, click(40, 1));
     assert.ok(!("repondue" in said));
-    assert.equal(said.refus, "your answer is posted on #40, but its gesture (resume) was not played — play it on GitHub");
+    assert.equal(said.refus, "Your answer is posted on #40, but its gesture (resume) was not played");
+    assert.equal(said.incertain, true);
     assert.deepEqual(writtenOnes, []);
+  });
+
+  // A retry after a partial write: the comment landed, the gesture did not. The retry reads GitHub, finds its comment, and plays only the gesture.
+  test("a retry after a partial write finishes the missing step and never posts the answer twice", async () => {
+    let broken = true;
+    const world = github(({ methode: method, url }) => (broken && method === "DELETE" && url.endsWith("/labels/parked%3Achef") ? { status: 403, data: { message: "Resource not accessible by integration" } } : undefined));
+    const { gestes: actions } = phone(world);
+    const first = await actions.repondreCarte(PROJECT, 40, click(40, 1));
+    assert.ok("refus" in first && first.incertain === true);
+    assert.equal(world.etat().issues[40]?.commentaires.length, 2);
+    broken = false;
+    const second = await actions.repondreCarte(PROJECT, 40, click(40, 1));
+    assert.ok("repondue" in second, JSON.stringify(second));
+    assert.equal(world.etat().issues[40]?.commentaires.filter((one) => one.includes("brigade:reponse")).length, 1);
+    assert.deepEqual(world.etat().issues[40]?.labels, ["fire"]);
+    assert.equal(resume(world.recues).filter((one) => one.startsWith("POST") && one.includes("/comments")).length, 1);
+  });
+
+  test("a timeout after the comment landed: the app reads GitHub, finds it, and plays the gesture without posting again", async () => {
+    const lost = true;
+    const world = github();
+    // The write is lost on the way back: GitHub stored the comment, the app got no answer.
+    const real = world.fetch;
+    const posted: string[] = [];
+    const lossy = (async (address: string | URL | Request, init?: RequestInit) => {
+      const answered = await real(address, init);
+      if (lost && init?.method === "POST" && String(address).endsWith("/issues/40/comments")) {
+        posted.push(String(address));
+        throw new Error("timeout");
+      }
+      return answered;
+    }) as typeof fetch;
+    const client = clientOfThePriority({ jeton: token, appeler: clientGitHub({ jeton: token, envoyer: byFetch({ fetch: world.fetch }) }), envoyer: sendByFetch({ fetch: lossy }) });
+    const said = await answerOnGithub({ depot: REPOSITORY, ticket: 40, chef: CHEFS.get(40), reponse: click(40, 1), client });
+    assert.ok("repondue" in said, JSON.stringify(said));
+    assert.equal(posted.length, 1);
+    assert.equal(world.etat().issues[40]?.commentaires.filter((one) => one.includes("brigade:reponse")).length, 1);
+    assert.deepEqual(world.etat().issues[40]?.labels, ["fire"]);
+  });
+
+  test("a write GitHub refuses is a certain nothing: no retry state is kept, and a retry posts normally", async () => {
+    let refusing = true;
+    const world = github(({ methode: method }) => (refusing && method === "POST" ? { status: 403, data: { message: "no" } } : undefined));
+    const { gestes: actions } = phone(world);
+    const first = await actions.repondreCarte(PROJECT, 40, click(40, 1));
+    assert.ok("refus" in first && first.incertain === undefined);
+    refusing = false;
+    assert.ok("repondue" in (await actions.repondreCarte(PROJECT, 40, click(40, 1))));
+    assert.equal(world.etat().issues[40]?.commentaires.filter((one) => one.includes("brigade:reponse")).length, 1);
   });
 });
 

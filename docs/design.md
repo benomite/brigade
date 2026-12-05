@@ -19,6 +19,8 @@ The app is the design reference. Values live in code and are never copied here: 
 - A project name is text in its color only on the page, left-bar and second surfaces. On a raised, medium or selected surface some palette colors are too dark to read, so the name is normal text with a square of the project color beside it.
 - Contrast: every text token reads at 4.5:1 or more on every surface, and so does `--ink-on-project` on every palette color, which is also at least `DISTINCT` away from cream (`app/test/skin.test.ts`). A custom project color close to cream is warned about; so is one under which the ink is hard to read. It is kept either way (`app/src/colors.ts`).
 
+**Home** (spec 7.3, `app/src/vue/home/`): the head says `N cooks at work on M projects` and `N tickets need a human` (the first with its answer buttons, the others as cream cards naming their project). Rows follow the left bar's order: 52px active, 38px quiet; a project held, stuck, paused or not read is never quiet, and one not read says so in yellow with the time of its last reading and is not counted. `--accent` never fills an area on Home.
+
 ## 2. Type and space
 
 Archivo for the interface; JetBrains Mono only for what is copied as is (ticket numbers, paths, commands). Desktop text uses the `--taille-*` sizes, plus `--size-page` for a page's main sentence. On a phone, body text is at least 15px, 13px only for context lines, fields 16px, targets at least 44px. Spacing uses the `--pas-*` steps, and radius `--radius-card` for cards and `--rayon-bouton` for buttons, fields and blocks.
@@ -36,13 +38,19 @@ The size depends on importance, never on the column. Inside a card: the title, t
 - In each column, large cards come first, then medium, then small. Within a size, the kitchen's order stays. Every ticket keeps a card and is counted.
 - At most one key fact is highlighted, the first that applies: human action; last try (yellow); longer than usual (yellow); urgent; try number; PR and changed lines; time.
 - One component draws the card (`app/src/vue/components/card/`). A click, or Enter, on its title opens its sheet; its number opens its issue. The epic's name is small, on large and medium cards. `Served` has one subheading, `Not released yet · N`. A held card says `waits for #N`.
+- `Awaiting others` and the answers kept after a card left TODO use the same component, with no card of their own: a medium card (large when it asks the chef something) with a line of words, then `awaits <logins>`; a kept answer is a large card with the question it asked and the text to copy or dismiss.
 - A card never shows a CI state. Its action leads to the question or the full-screen review; it does not repeat the answer buttons.
+- **The TODO card** is this component, large and cream, with the body of one form (`app/src/vue/components/card-todo/`): a question (the recommended choice first, filled with the ink, its reason beside it; the others outlined; free text folded behind a quiet button), a merge (the PR, the protected files in mono, `Merge`, `Read the change`, a field to ask for a change), a `human` task (`See what to do on GitHub`), and the sending, sent and not sent forms. Sending and sent are small cards (a thin line): `Sending "<answer>"…`, then two lines, the answer and where it stands. Not sent says `Nothing was sent. Your answer is still here.` only when nothing was written, with `Try again` and `Change my answer`; after a partial write it says what may be written, with `Try again` only. Buttons on the cream use `--human-ink`; the card uses only the new tokens and has no em dash.
 
 ## 4. States and words
 
 - A state is told by its shape before its color (`app/src/vue/components/pill/`). A state word the app does not know is shown as is, with no color.
 - One word per thing, from `app/src/vue/lexicon.js`; a view imports it and never copies it (`app/test/lexicon.test.ts`). Interface text has no em dash.
 - Names, notes, questions and reasons are shown as text, never as markup.
+
+## 4b. Settings
+
+Two raised blocks and a removal, in this order (`app/src/vue/settings/`). **In this app** holds what the app keeps and applies as soon as it changes: the label in the bar, the tile and space colors, the menu bar or notification area; none has a `Save`. **In the repository** is the project sheet, shared by the project, with its `Save`; it is absent where the project's files cannot be read. `Remove from the app…` comes last, in red, and asks for a `Yes` before it acts. A color warning is a line under its row, as in section 1; the color is kept. The design setting is in the repository and changes by a pull request: the app has no control for it.
 
 ## 5. What a visual change must deliver
 

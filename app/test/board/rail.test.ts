@@ -1,6 +1,6 @@
 // La vue du rail d'un projet, nourrie de GitHub seul (app/src/board/rail.ts, #1694, #2061) : la lecture des issues, de
 // leurs labels et des PR du dépôt donne ce que le rail lisait de la station — ses tickets et leur état, les cooks en
-// cours, ce qui attend le chef —, sous la forme que ce qui le dessine reçoit déjà (facts.ts, awaiting.ts, slip.ts,
+// cours, ce qui attend le chef —, sous la forme que ce qui le dessine reçoit déjà (facts.ts, awaiting.ts, words-of-state.ts,
 // upstream.ts) ; depuis #4507, le kanban des labels de la cuisine. GitHub est une doublure ; tout lancement de processus — le geste de la station d'abord — fait échouer le
 // test.
 import assert from "node:assert/strict";

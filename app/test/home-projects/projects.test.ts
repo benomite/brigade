@@ -2,7 +2,7 @@
 // stations ; un clic ouvre le projet ; « Add a project » lance le parcours d'ajout. Joué devant un faux document.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { ADD, AWAITING, STATES, NOT_READ, WITHOUT_STATION, stateOfTheLine, buttonOfAddition, linesOfProjects, nowOfTheLine, type ProjectOfBlock } from "../../src/vue/home/projects/projects.js";
+import { ADD, STATES, NOT_READ, WITHOUT_STATION, stateOfTheLine, buttonOfAddition, linesOfProjects, nowOfTheLine, type ProjectOfBlock } from "../../src/vue/home/projects/projects.js";
 import { Fake } from "../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
@@ -34,7 +34,7 @@ describe("le bloc Projects de l'accueil", () => {
     const block = setTheProjects(doc, PROJECTS, actions());
     assert.deepEqual(lines(block).map((l) => l.children.map(text).filter((t) => t !== "")), [
       ["brigade", "cooking", "#12 cooking", "›"],
-      ["espace", "waiting for the chef", "1 decision awaits you", `1 ${AWAITING}`, "›"],
+      ["espace", "waiting for the chef", "1 decision awaits you", "1", "›"],
       ["calculus", "held", "kitchen held", "›"],
       ["cantine", "idle", "nothing cooking, nothing waits for you", "›"],
     ]);

@@ -63,12 +63,12 @@ const columns = (vue: Played) =>
   sections(vue).map((column) => ({
     nom: column.children[0]?.children[0]?.textContent,
     compte: column.children[0]?.children[1]?.textContent,
-    cartes: column.dessous("li").filter((li) => li.className.split(" ").includes("bon")).map((li) => li.textContent),
+    cartes: column.dessous("li").filter((li) => li.className.split(" ").includes("board-card")).map((li) => li.textContent),
   }));
 // Les cooks en cours d'une station, leur numéro et leur titre : une ligne chacun sur le téléphone, la carte de son
 // ticket au desktop (#1270).
 const cooksOf = (li: Fake) => {
-  const cards = li.dessous("li").filter((slip) => slip.className === "bon");
+  const cards = li.dessous("li").filter((slip) => slip.className === "board-card");
   if (cards.length > 0) return cards.map((slip) => `${slip.children[0]?.children[0]?.textContent}${slip.children[1]?.textContent}`);
   return (li.dessous("ul")[0]?.children ?? []).map((cook) => cook.textContent);
 };

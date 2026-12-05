@@ -107,7 +107,7 @@ const theTodo = (vue: Played): Fake => {
 };
 const entryOf = (vue: Played, ticket: number): Fake => theTodo(vue).dessous("li").find(({ dataset }) => dataset.ticket === String(ticket)) ?? assert.fail(`pas d'entrée #${ticket}`);
 const callsOf = (vue: Played, action: string) => vue.appels.filter((call) => call.geste === action).map(({ args }) => args);
-const slip = (vue: Played, ticket: number): Fake => vue.element("rail").dessous("li").find(({ className, dataset }) => className.split(" ").includes("bon") && dataset.ticket === String(ticket)) ?? assert.fail(`pas de carte #${ticket}`);
+const slip = (vue: Played, ticket: number): Fake => vue.element("rail").dessous("li").find(({ className, dataset }) => className.split(" ").includes("board-card") && dataset.ticket === String(ticket)) ?? assert.fail(`pas de carte #${ticket}`);
 
 describe("la vue : le TODO, ses questions et ses boutons", () => {
 
