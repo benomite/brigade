@@ -45,10 +45,10 @@
   font-size: var(--taille-intertitre);
   font-weight: 600;
 }
-.carte-de-l-accueil [data-bouton="recommande"] {
-  color: var(--texte);
-  background: var(--bouton);
-  border-color: var(--texte);
+.carte-de-l-accueil {
+  --recommande-texte: var(--texte);
+  --recommande-fond: var(--bouton);
+  --recommande-trait: var(--texte);
 }
 .carte-de-l-accueil ul {
   margin: 0;

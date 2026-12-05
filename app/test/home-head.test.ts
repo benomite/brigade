@@ -95,7 +95,6 @@ describe("Home never fills with the accent", () => {
   test("no rule of home.css uses --accent, and the first card's recommended button is not filled with it", () => {
     const css = readFileSync(new URL("../src/vue/home/home.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!css.includes("--accent"));
-    const rule = css.match(/\.carte-de-l-accueil \[data-bouton="recommande"\] \{([^}]*)\}/)?.[1] ?? "";
-    assert.match(rule, /background: var\(--bouton\)/);
+    assert.match(css, /--recommande-fond: var\(--bouton\)/);
   });
 });
