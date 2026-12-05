@@ -91,12 +91,12 @@ describe("#4482 — the kanban of a project on the new kitchen reads its labels"
     assert.deepEqual(columns.map((column) => column.dessous("h4")[0]?.dessous("span").at(-1)?.textContent), ["1", "1", "1", "1", "1", "1"]);
 
     const card = (ticket: number) => rail.dessous("li").find(({ dataset, className }) => dataset.ticket === String(ticket) && className === "board-card") ?? assert.fail(`no card #${ticket}`);
-    const line = (ticket: number) => card(ticket).dessous("p").find(({ className }) => className === "board-card-line")?.textContent;
+    const line = (ticket: number) => { const tags = card(ticket).dessous("span").filter(({ className }) => className === "board-card-tag").map(({ textContent }) => textContent); return tags.length === 0 ? undefined : tags.join(" | "); };
     assert.equal(card(4).dessous("button").find(({ className }) => className === "board-card-title")?.textContent, "SIRET validation");
     assert.equal(line(1), undefined);
     assert.equal(line(3), undefined);
-    assert.equal(line(4), "Try 2 of 3");
-    assert.equal(line(5), "Waits for you");
+    assert.equal(line(4), "PR #40 | try 2 of 3");
+    assert.equal(line(5), "▲ last try · 3 of 3");
     assert.equal(line(6), "PR #38");
     assert.equal(card(6).dessous("button").find(({ className }) => className === "board-card-title")?.textContent, "The append-only journal");
 

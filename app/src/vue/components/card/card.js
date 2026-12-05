@@ -34,18 +34,34 @@ export function card(doc, item, { epic, gestures }) {
   made.dataset.ticket = String(item.ticket);
   if (item.epic !== undefined) made.dataset.epic = String(item.epic);
   const head = doc.createElement("div");
+  head.className = "board-card-head";
   head.append(button(doc, `#${item.ticket}`, `open issue #${item.ticket} on GitHub`, "board-card-number mono", () => gestures.openIssue(item.ticket)));
   if (size !== "small" && epic !== undefined) head.append(block(doc, "span", `epic · ${epic}`, "board-card-epic"));
-  const title = button(doc, item.title, `open the sheet of #${item.ticket}`, "board-card-title", () => gestures.openCard(item, title));
+  // The full title shows on hover, whatever the lines it is cut to.
+  const title = button(doc, item.title, `${item.title} (open the sheet of #${item.ticket})`, "board-card-title", () => gestures.openCard(item, title));
   made.append(head, title);
-  // One line: what holds a held card back, or else its one key fact (a yellow one carries a triangle).
+  if (item.summary !== undefined) made.append(block(doc, "p", item.summary, "board-card-summary"));
+  // One row of small tags: every fact the card has (a yellow one carries a triangle), and what holds it back. A card with no
+  // `facts` (awaiting others, a kept answer) shows its one fact as a line of words.
+  const tags = doc.createElement("div");
+  tags.className = "board-card-tags";
+  for (const tag of item.facts ?? []) {
+    const one = block(doc, "span", tag.text, "board-card-tag");
+    if (tag.yellow === true) {
+      one.dataset.yellow = "";
+      one.prepend(block(doc, "span", "▲ "));
+    }
+    tags.append(one);
+  }
   const held = item.waitsFor ?? [];
   if (held.length > 0) {
-    const waits = block(doc, "p", "waits for ", "board-card-line");
+    const waits = block(doc, "span", "waits for ", "board-card-tag");
     waits.title = "the kitchen holds this card back until these tickets close";
     for (const [rank, n] of held.entries()) waits.append(...(rank === 0 ? [] : [", "]), button(doc, `#${n}`, `open issue #${n} on GitHub`, "board-card-number mono", () => gestures.openIssue(n)));
-    made.append(waits);
-  } else if (item.fact !== undefined) {
+    tags.append(waits);
+  }
+  if (tags.children.length > 0) made.append(tags);
+  else if (item.fact !== undefined) {
     const fact = block(doc, "p", item.fact.text, "board-card-line");
     if (item.fact.yellow === true) {
       fact.dataset.yellow = "";

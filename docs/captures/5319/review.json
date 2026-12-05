@@ -1,0 +1,7 @@
+{
+  "source": "3467cdcf4b00f5083b1abf140749f712a0e71a1c",
+  "screens": [
+    { "name": "Board, Brigade's orange", "note": "The card shows its title on up to three lines (whole on hover), the first line of the ticket, and every fact as a tag: time in column, PR, lines, try, urgent, longer than usual, waits for. Columns are at least 206px wide.", "before": "board-before.png", "after": "board-after.png" },
+    { "name": "Board, cobalt project", "note": "The same board in another project color.", "before": "board-cobalt-before.png", "after": "board-cobalt-after.png" }
+  ]
+}

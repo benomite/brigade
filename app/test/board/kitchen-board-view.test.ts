@@ -17,7 +17,7 @@ const board: KitchenBoard = {
   columns: [
     { key: "backlog", title: "Backlog", cards: [card(1, { size: "small", waitsFor: [9] })] },
     { key: "ready", title: "Ready", cards: [card(2, { size: "medium", fact: { text: "Urgent" } })] },
-    { key: "cooking", title: "Cooking", cards: [card(3, { size: "medium", fact: { text: "Last try, 3 of 3", yellow: true } })] },
+    { key: "cooking", title: "Cooking", cards: [card(3, { size: "medium", fact: { text: "Last try, 3 of 3", yellow: true }, facts: [{ text: "last try · 3 of 3", yellow: true }] })] },
     { key: "pass", title: "Pass", cards: [] },
     // The main process puts the large card first, then the medium one, then the small one.
     { key: "parked", title: "Parked", cards: [card(6, { forTheChef: true, size: "large", action: "Answer", fact: { text: "Waits for you" } }), card(7, { size: "medium" }), card(5, { size: "small" })] },
@@ -66,11 +66,11 @@ test("a click on a card's title, a large one's included, opens its sheet", () =>
 
 test("`Last try` is yellow with a triangle and its words; a held card says `waits for #N` and nothing else", () => {
   const last = cardsOf("Cooking")[0] as Fake;
-  const line = find(last, "p", "board-card-line") as Fake;
+  const line = find(last, "span", "board-card-tag") as Fake;
   assert.ok("yellow" in line.dataset);
-  assert.equal(line.textContent, "▲ Last try, 3 of 3");
+  assert.equal(line.textContent, "▲ last try · 3 of 3");
   const held = cardsOf("Backlog")[0] as Fake;
-  assert.equal((find(held, "p", "board-card-line") as Fake).textContent, "waits for #9");
+  assert.equal((find(held, "span", "board-card-tag") as Fake).textContent, "waits for #9");
   assert.ok(!held.textContent.includes("CI"));
 });
 
@@ -120,4 +120,23 @@ test("the epic's name on a card has a contrast of at least 4.5:1 on the card's p
     const [light, dark] = [luminance(token(paper)), luminance(token(colorOf(selector)))].sort((a, b) => b - a) as [number, number];
     assert.ok((light + 0.05) / (dark + 0.05) >= 4.5, `${selector} on ${paper}`);
   }
+});
+
+test("a card shows its summary under a title that shows in full on hover, then its tags in one row (#5319)", () => {
+  const doc2 = { createElement: (balise: string) => new Fake(balise) };
+  const long = "Windows WSL trial: run the kitchen in a Linux box through the subsystem, then report";
+  const board2: KitchenBoard = { columns: ["backlog", "ready", "cooking", "pass", "parked", "served"].map((key) => ({ key: key as never, title: key, cards: key === "ready" ? [card(2, { title: long, size: "medium", summary: "Try the kitchen on a Windows machine.", facts: [{ text: "2h in column" }, { text: "urgent" }] })] : [] })) };
+  const made = ((kitchenBoardGrid(doc2, board2, gestures) as unknown as Fake).dessous("li")[0]) as Fake;
+  assert.equal(find(made, "button", "board-card-title")?.textContent, long, "the title is whole in the page: the style cuts it, never the text");
+  assert.match(find(made, "button", "board-card-title")?.title ?? "", new RegExp(`^${long}`));
+  assert.equal(find(made, "p", "board-card-summary")?.textContent, "Try the kitchen on a Windows machine.");
+  assert.deepEqual(made.dessous("span").filter((one) => one.className === "board-card-tag").map((one) => one.textContent), ["2h in column", "urgent"]);
+});
+
+test("the style: columns at least 206px wide, a title up to three lines (#5319)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../../src/vue/vue.css", import.meta.url), "utf8");
+  assert.match(css, /grid-auto-columns: minmax\(206px, 1fr\)/);
+  const card = readFileSync(new URL("../../src/vue/components/card/card.css", import.meta.url), "utf8");
+  assert.match(/board-card\[data-size="medium"\] \.board-card-title,[^}]*-webkit-line-clamp: 3/.exec(card)?.[0] ?? "", /line-clamp: 3/);
 });

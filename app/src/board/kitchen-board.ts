@@ -13,7 +13,9 @@ const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: 
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
-export type BoardCard = { ticket: number; title: string; url: string; tries: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true } };
+export type BoardCard = { ticket: number; title: string; url: string; tries: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string };
+// One small tag of a card (#5319): every fact the card has, in a row under its summary; a yellow one carries a triangle.
+export type CardTag = { text: string; yellow?: true };
 export type CardAction = "Answer" | "Choose a direction" | "Approve screens" | "Review and merge" | "See what to do";
 export type BoardColumn = { key: BoardColumnKey; title: string; cards: BoardCard[] };
 // An open epic (label `epic`) and how far its children are: `children` is every child, open or closed; `done` those closed
@@ -36,6 +38,23 @@ const COLUMNS: readonly { key: BoardColumnKey; title: string }[] = [
   { key: "parked", title: "Parked" },
   { key: "served", title: "Served" },
 ];
+
+// The line a card shows under its title (#5319): what the ticket asks, its first line of prose, without markdown and cut at
+// 160 characters. Headings, lists of metadata (`Epic: #N`, `Depends on #N`, `Captures of epic #N`), code fences, quotes and
+// comments are not prose.
+export function summaryOf(body: unknown): string | undefined {
+  let fenced = false;
+  for (const raw of text(body).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (/^(```|~~~)/.test(line)) { fenced = !fenced; continue; }
+    if (fenced || line === "" || /^(#|>|<!--|\||-{3,}$|={3,}$)/.test(line) || /^(Epic|Depends on|Captures of epic|Blocked by)\b/i.test(line)) continue;
+    const plain = line.replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]+/g, "").replace(/\s+/g, " ").trim();
+    if (plain !== "") return plain.length > 160 ? `${plain.slice(0, 159).trimEnd()}…` : plain;
+  }
+  return undefined;
+}
+// How long ago a served ticket merged, for its summary.
+const agoOf = (ms: number): string => (ms < 3_600_000 ? `${Math.max(1, Math.floor(ms / 60_000))} min` : ms < 48 * 3_600_000 ? `${Math.floor(ms / 3_600_000)} h` : `${Math.floor(ms / 86_400_000)} d`);
 
 type Raw = Record<string, unknown>;
 const object = (value: unknown): Raw | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : null);
@@ -184,6 +203,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
       ...(action === undefined ? {} : { action }),
       ...(priority(labels) === 0 ? { urgent: true as const } : {}),
       title: text(issue.title),
+      ...(summaryOf(issue.body) === undefined ? {} : { summary: summaryOf(issue.body) as string }),
       url: text(issue.html_url),
       tries: triesOf(labels),
       pr: prOf.get(ticket) ?? null,
@@ -205,7 +225,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     if (known !== undefined && -known.order >= merged) continue;
     const url = text(pr.html_url);
     const repo = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+$/.exec(url)?.[1];
-    served.set(ticket, { ticket, size: "small", mergedAt: merged, title: text(pr.title).replace(/^#\d+\s*[—-]\s*/, ""), url: repo === undefined ? "" : `https://github.com/${repo}/issues/${ticket}`, tries: 0, pr: { number: pr.number, url }, ...(onEpic ? { epic: epicBranch(pr) as number, notReleased: true as const } : {}), order: -merged });
+    served.set(ticket, { ticket, size: "small", mergedAt: merged, title: text(pr.title).replace(/^#\d+\s*[—-]\s*/, ""), summary: `Merged ${agoOf(now - merged)} ago.`, url: repo === undefined ? "" : `https://github.com/${repo}/issues/${ticket}`, tries: 0, pr: { number: pr.number, url }, ...(onEpic ? { epic: epicBranch(pr) as number, notReleased: true as const } : {}), order: -merged });
   }
   columns.set("served", [...served.values()]);
   const epics: BoardEpic[] = open.filter((issue) => epicNumbers.has(issue.number as number)).map((issue) => {
@@ -313,12 +333,12 @@ export function kitchenBoardRead(value: unknown): { kitchenBoard?: KitchenBoard 
     const { key, title, cards } = object(column) ?? {};
     if (key !== COLUMNS[rank]?.key || typeof title !== "string" || !Array.isArray(cards)) return null;
     const good = cards.flatMap((card: unknown) => {
-      const { ticket, title: name, url, tries, pr, forTheChef, durationMs, lines, epic, notReleased, mergedAt: mergedAtRead, waitsFor: waiting, size, action, urgent, fact } = object(card) ?? {};
+      const { ticket, title: name, url, tries, pr, forTheChef, durationMs, lines, epic, notReleased, mergedAt: mergedAtRead, waitsFor: waiting, size, action, urgent, fact, facts, summary } = object(card) ?? {};
       const linesRead = object(lines);
       const prRead = pr === null ? null : object(pr);
       const prOk = pr === null || (prRead !== null && typeof prRead.number === "number" && typeof prRead.url === "string");
       if (typeof ticket !== "number" || typeof name !== "string" || typeof url !== "string" || typeof tries !== "number" || !prOk || (size !== undefined && !["large", "medium", "small"].includes(text(size)))) return [];
-      return [{ ticket, ...(size === undefined ? {} : { size: size as "large" }), ...(typeof action === "string" ? { action: action as CardAction } : {}), ...(urgent === true ? { urgent: true as const } : {}), ...(object(fact) === null ? {} : { fact: { text: text(object(fact)?.text), ...(object(fact)?.yellow === true ? { yellow: true as const } : {}) } }), title: name, url, tries, pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, ...(forTheChef === true ? { forTheChef: true as const } : {}), ...(Array.isArray(waiting) && waiting.length > 0 && waiting.every((n) => typeof n === "number") ? { waitsFor: waiting as number[] } : {}), ...(typeof epic === "number" ? { epic } : {}), ...(notReleased === true ? { notReleased: true as const } : {}), ...(typeof mergedAtRead === "number" ? { mergedAt: mergedAtRead } : {}), ...(typeof durationMs === "number" ? { durationMs } : {}), ...(typeof linesRead?.added === "number" && typeof linesRead.removed === "number" ? { lines: { added: linesRead.added, removed: linesRead.removed } } : {}) }];
+      return [{ ticket, ...(size === undefined ? {} : { size: size as "large" }), ...(typeof action === "string" ? { action: action as CardAction } : {}), ...(urgent === true ? { urgent: true as const } : {}), ...(Array.isArray(facts) ? { facts: facts.flatMap((tag: unknown) => (typeof object(tag)?.text === "string" ? [{ text: text(object(tag)?.text), ...(object(tag)?.yellow === true ? { yellow: true as const } : {}) }] : [])) } : {}), ...(typeof summary === "string" ? { summary } : {}), ...(object(fact) === null ? {} : { fact: { text: text(object(fact)?.text), ...(object(fact)?.yellow === true ? { yellow: true as const } : {}) } }), title: name, url, tries, pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, ...(forTheChef === true ? { forTheChef: true as const } : {}), ...(Array.isArray(waiting) && waiting.length > 0 && waiting.every((n) => typeof n === "number") ? { waitsFor: waiting as number[] } : {}), ...(typeof epic === "number" ? { epic } : {}), ...(notReleased === true ? { notReleased: true as const } : {}), ...(typeof mergedAtRead === "number" ? { mergedAt: mergedAtRead } : {}), ...(typeof durationMs === "number" ? { durationMs } : {}), ...(typeof linesRead?.added === "number" && typeof linesRead.removed === "number" ? { lines: { added: linesRead.added, removed: linesRead.removed } } : {}) }];
     });
     return good.length === cards.length ? { key: key as BoardColumnKey, title, cards: good } : null;
   });

@@ -18,7 +18,7 @@
   border: 1px solid var(--line-list);
   color: var(--text-soft);
 }
-.board-card > div {
+.board-card-head {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--pas-2);
@@ -54,12 +54,44 @@
 .board-card[data-size="small"] .board-card-title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 .board-card[data-size="small"] .board-card-title {
   font-weight: 400;
-  -webkit-line-clamp: 1;
+}
+.board-card .board-card-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--taille-meta);
+  color: var(--text-muted);
+}
+.board-card[data-size="large"] .board-card-summary {
+  color: var(--human-ink);
+}
+.board-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pas-1);
+  font-size: var(--taille-meta);
+}
+.board-card-tag {
+  padding: 0 var(--pas-2);
+  border: 1px solid var(--line-list);
+  border-radius: var(--rayon-pastille);
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+.board-card[data-size="large"] .board-card-tag {
+  border-color: var(--human-ink);
+  color: var(--human-ink);
+}
+.board-card .board-card-tag[data-yellow] {
+  border-color: var(--jaune);
+  color: var(--jaune);
 }
 .board-card .board-card-line,
 .board-card p.parque,
@@ -91,4 +123,8 @@
   font-weight: 600;
   text-transform: uppercase;
   color: var(--text-muted);
+}
+.board-card[data-size="large"] .board-card-tag[data-yellow] {
+  border-color: var(--human-ink);
+  color: var(--human-ink);
 }
