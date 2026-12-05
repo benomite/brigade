@@ -369,9 +369,20 @@ One visual language, dark, dressing the frame and never the content (`app/src/vu
 - **One button family** (`app/src/vue/components/button/`): recommended, secondary, quiet, danger; 32 px tall on a computer, 44
   px on a narrow screen. A tab, a tile, a switch and a row that opens an issue are not buttons of the family.
 - **The board's card** (`app/src/vue/components/card/`): large, medium or small, as in "Rail" above. The old voucher and awaiting
-  card (`app/src/vue/components/slip/`, `app/src/vue/components/card-wait/`) no longer draw the board: they stay for the chef's
-  TODO, its `Awaiting others` list and the answers kept after a card left TODO (`renderSlip`, `setTheCardsResolved` in
-  `app/src/vue/vue.js`), which still use them.
+  card (`app/src/vue/components/slip/`, `app/src/vue/components/card-wait/`) no longer draw the board nor the TODO card: they stay
+  for the chef's cards that carry no question, `Awaiting others` without a question, and the answers kept after a card left TODO
+  (`renderSlip`, `setTheCardsResolved` in `app/src/vue/vue.js`), until another ticket removes them.
+- **The TODO card** (`app/src/vue/components/card-todo/`): the board's card with the body of one of four forms (spec 7.4, and
+  `docs/design.md` section 3). A **question**: context, the choices (the recommended one first, with its reason), a field folded
+  behind `answer in my own words`, `ask the second`, `Open on GitHub`. A **merge**: why it waits, the PR, the protected files by
+  path, `Merge`, `Read the change` and a field to ask for a change. A **task** (`human`, read like `parked:chef` from the open issues, no comment needed): the title and `See what to do on GitHub`.
+  **Sending** (`Sending "<answer>"…`), **sent** (a small two-line record: the answer, then where it stands) and **not sent**. The
+  merge's PR and files are read from the kitchen's request (`card-todo.ts`, `fusion`); its lines are not shown.
+- **Not sent**: `Nothing was sent. Your answer is still here.`, with `Try again` and `Change my answer`, shows only when the app
+  knows that nothing was written (GitHub refused with a 4xx, or a read after a timeout found no comment). When something may be
+  written (a timeout, a 5xx, a comment posted without its label change), the card says so with `Try again` only. A retry reads the
+  issue's comments first (`attempts` in `app/src/board-actions/answer-github.ts`) and finishes only the missing step: **an answer
+  is never posted twice**. The phone's answer goes through the same function.
 - **Two fonts, embedded** (`app/src/vue/fonts/`): Archivo for the interface, JetBrains Mono for what is copied as is.
   Nothing is requested from the network.
 - The shape of a dot tells its state before its color; a state word the app does not know is shown as is, with no color.

@@ -6,23 +6,11 @@
 // `- [<geste>] <libellé>`. La réponse se contrôle comme celle de toute carte de TODO (card-todo.ts, `reponseLue`), puis :
 //   1. un commentaire est posté sur l'issue : `<!-- brigade:reponse gesture=<geste> -->`, puis le libellé du choix, ou le
 //      texte du chef — il reste dans l'issue, c'est là que le cook le lit ;
-//   2. le geste est joué :
-//      - `resume` (un choix, ou tout texte libre) : `served-elsewhere`, `chef-todo` et `parked` retirés — le ticket reprend
-//        où il était (#4129) ;
-//      - `merge` : l'app n'appelle jamais le merge de GitHub (ticket 4878) : la réponse marquée `gesture=merge` part à la
-//        cuisine, `parked:chef` est retiré, et c'est la cuisine qui merge la PR, si elle est encore le changement que le
-//        chef a vu (runtime/src/chef-approval.ts) — l'app le dit envoyé à la cuisine, jamais mergé ;
-//      - `drop` : `fire` retiré — le ticket sort du rail, son issue reste ouverte ;
-//      - `close` : l'issue est fermée ;
-//      - `rail` : le label `prio:N` que le libellé du choix nomme (sinon `fire`) est posé — l'issue d'un inconnu entre sur le rail.
-//      - `wait` : l'issue est parquée pour un tiers (#3434, #4129) — le commentaire de parking, qui attend ce que le libellé
-//        `Wait for <qui>` nomme, la question de la carte pour ce qu'il attend, la date à sept jours, puis le label
-//        `parked` (vue/wait/wait-github.ts, `parquer`) ; `chef-todo` est retiré : la question attend un tiers, plus le
-//        chef.
-//      Chaque geste retire aussi `chef-todo`, et `parked` sauf `wait` : répondue, la question n'attend plus le chef, et le
-//      ticket parqué pour lui reprend où il était (#4129).
-// La carte d'un ticket que la nouvelle cuisine parque pour le chef (`parked:chef`, #4474, board/parked-chef-github.ts) n'a
-// que sa réponse libre, Answer : le commentaire posté, puis `parked:chef` retiré, et rien d'autre — il retourne sur le rail.
+//   2. `parked:chef` est retiré : le ticket retourne sur le rail, et son cook lit la réponse. Un `merge` n'appelle jamais le
+//      merge de GitHub (ticket 4878) : la réponse marquée `gesture=merge` part à la cuisine, qui merge la PR si elle est encore
+//      le changement que le chef a vu (runtime/src/chef-approval.ts) ; l'app le dit envoyé à la cuisine, jamais mergé.
+// Un échec en route ne répond jamais deux fois (spec 7.4) : si le commentaire a pu être écrit (délai dépassé, erreur 5xx, geste
+// refusé), l'app relit l'issue avant de dire quoi que ce soit, et n'achève que l'étape manquante.
 // La carte quitte TODO à la lecture suivante : ses labels ont changé, et une question que suit une réponse n'en pose plus
 // (board/set-aside-github.ts).
 import { cardReadOfChef, answerRead, type Rendered } from "../card-todo.ts";
@@ -51,31 +39,64 @@ async function play(repository: string, ticket: number, client: ClientOfTheAnswe
   return removed.length === 0 ? "nothing else to change on the issue" : `${removed.join(" and ")} removed`;
 }
 
-// La réponse du chef à la carte du chef de `ticket` — `chef`, celle que la dernière lecture porte —, jouée sur GitHub.
-// Rien ne part pour une carte inconnue, changée, ni une réponse vide. Le commentaire posté, un geste que GitHub refuse se
-// dit : la réponse est écrite, le geste est à faire sur GitHub.
-export async function answerOnGithub({ depot: repository, ticket, chef, reponse: answer, client, maintenant: now = new Date() }: { depot: string; ticket: unknown; chef: CardOfChef | undefined; reponse: unknown; client: ClientOfTheAnswer; maintenant?: Date }): Promise<Rendered> {
+// When the app first tried to post an answer (repository, issue, comment): a retry reads GitHub for it first (spec 7.4).
+export const attempts = new Map<string, number>();
+const SKEW_MS = 5 * 60_000;
+
+// The comment of this answer since `since`: its id, 0 when none, null when GitHub could not be read.
+async function findComment(repository: string, ticket: number, body: string, since: number, client: ClientOfTheAnswer): Promise<number | null> {
+  const listed = await client.lire(`/repos/${repository}/issues/${ticket}/comments?per_page=100&since=${new Date(since - SKEW_MS).toISOString()}`).catch(() => undefined);
+  if (listed === undefined || listed.status !== 200 || !Array.isArray(listed.data)) return null;
+  const found = listed.data.map(object).find((one) => one.body === body);
+  return typeof found?.id === "number" ? found.id : 0;
+}
+
+// The chef's answer to the chef card of `ticket` (`chef`, the one the last reading carries), played on GitHub. Nothing is sent for
+// an unknown or changed card, or an empty answer. `incertain`: something may be written; a retry finishes only the missing step.
+export async function answerOnGithub({ depot: repository, ticket, chef, reponse: answer, client }: { depot: string; ticket: unknown; chef: CardOfChef | undefined; reponse: unknown; client: ClientOfTheAnswer }): Promise<Rendered> {
   // A design request is answered through its own view (answer-design.ts), never by a free comment.
   const known = chef === undefined || chef.design !== undefined ? undefined : cardReadOfChef(chef);
   const readEntry = answerRead(known, ticket, answer);
   if ("refus" in readEntry) return readEntry;
   const chosen = "choix" in readEntry ? known?.choix[readEntry.choix - 1] : undefined;
   const action = (chosen?.suite ?? "resume") as ActionOfChef;
-  let comment: number;
-  try {
-    const setOne = await client.ecrire("POST", `/repos/${repository}/issues/${readEntry.ticket}/comments`, { body: commentOfAnswer(action, chosen?.texte ?? ("texte" in readEntry ? readEntry.texte : "")) });
-    if (setOne.status !== 201) throw refusalOf("the comment", setOne);
-    const id = object(setOne.data).id;
-    comment = typeof id === "number" ? id : 0;
-  } catch (error) {
-    return { refus: `nothing was sent: your answer was not posted on #${readEntry.ticket}`, detail: message(error) };
+  const body = commentOfAnswer(action, chosen?.texte ?? ("texte" in readEntry ? readEntry.texte : ""));
+  const key = `${repository}#${readEntry.ticket}\n${body}`;
+  const before = attempts.get(key);
+  const uncertain = (refus: string, detail: string): Rendered => ({ refus, detail, incertain: true });
+  let comment = before === undefined ? 0 : await findComment(repository, readEntry.ticket, body, before, client);
+  if (comment === null) return uncertain(`GitHub could not be read to check whether your answer was already posted on #${readEntry.ticket}`, "");
+  if (comment === 0) {
+    attempts.set(key, before ?? Date.now());
+    let sent: AnswerGitHub | undefined;
+    let failure = "";
+    try {
+      sent = await client.ecrire("POST", `/repos/${repository}/issues/${readEntry.ticket}/comments`, { body });
+      if (sent.status !== 201) failure = message(refusalOf("the comment", sent));
+    } catch (error) {
+      failure = message(error);
+    }
+    if (sent?.status === 201) comment = typeof object(sent.data).id === "number" ? (object(sent.data).id as number) : 0;
+    else {
+      // A 4xx from GitHub writes nothing. A timeout or a 5xx may have: read before saying.
+      const refused = { refus: `nothing was sent: your answer was not posted on #${readEntry.ticket}`, detail: failure };
+      if (sent !== undefined && sent.status < 500) {
+        attempts.delete(key);
+        return refused;
+      }
+      const landed = await findComment(repository, readEntry.ticket, body, attempts.get(key) ?? Date.now(), client);
+      if (landed === null) return uncertain(`Your answer may have been posted on #${readEntry.ticket}`, failure);
+      if (landed === 0) return refused;
+      comment = landed;
+    }
   }
   try {
     const done = await play(repository, readEntry.ticket, client);
-    // Un merge est la réponse envoyée à la cuisine : elle seule merge, et l'app ne le dit jamais mergé.
+    attempts.delete(key);
+    // A merge is the answer sent to the kitchen: only it merges, and the app never says it merged.
     const said = action === "merge" ? `answer sent to the kitchen on #${readEntry.ticket} (merge): ${done}; the kitchen merges the PR if it is still the change you were shown` : `answer posted on #${readEntry.ticket} (${action}): ${done}`;
     return { repondue: true, dit: said, commentaire: comment };
   } catch (error) {
-    return { refus: `your answer is posted on #${readEntry.ticket}, but its gesture (${action}) was not played — play it on GitHub`, detail: message(error) };
+    return uncertain(`Your answer is posted on #${readEntry.ticket}, but its gesture (${action}) was not played`, message(error));
   }
 }
