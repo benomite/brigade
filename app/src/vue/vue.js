@@ -63,6 +63,7 @@ import { haltStation, actionOfStop, WITHOUT_ACTION } from "./project/stations/St
 import { connectionAtTheStation, linesOfTheStationLocale } from "./project/stations/LocalStation.js";
 import { mountThePanel } from "./project/panel-second/panel-second.js";
 import { setAddition, setBlockOfProjects } from "./home/projects/ProjectsBlock.js";
+import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { holdTheKnowledge } from "./know-how/know-how.js";
 import { lineEmpty } from "./components/line-empty/line-empty.js";
 import { lineReadOnly } from "./read-only/read-only.js";
@@ -246,6 +247,9 @@ projectsOfTheHome.id = "accueil-projets";
 projectsOfTheHome.className = "liste";
 projectsOfTheHome.ariaLabel = "Projects";
 const blockOfProjects = setBlockOfProjects(document, projectsOfTheHome);
+// The head of Home (home/home.js): what cooks, what needs a human, what could not be read.
+const headOfTheHome = document.createElement("section");
+headOfTheHome.id = "accueil-tete";
 
 // La cuisine d'un projet de l'app, en tête de son espace : les stations qui la font, une ligne, chacune avec ce qu'elle en dit, et « + station ».
 // Sans station, une phrase le dit, et « choose its machine » ouvre le choix parmi les stations appairées : le seul geste qui installe un projet sur une station.
@@ -2408,12 +2412,11 @@ function accountOfTodo(name) {
   const { compte: account } = tidyTheRail(held.tableau.rail.colonnes);
   return account === "?" ? undefined : Number(account);
 }
-// Le compte que l'accueil montre de chaque projet, à sa dernière pose : une lecture qui le change le repose.
-/** @type {Map<string, number | undefined>} */
-const todosOfTheHome = new Map();
 
 // L'accueil : les projets dans l'ordre du fichier, puis les stations, puis la santé — tels que le
 // process principal les a dits (home.ts). Un projet qu'il ne dit pas encore attend sa première lecture.
+/** @param {Project} project */
+const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.onglet) === undefined ? {} : { couleur: couleurs?.accent ?? couleurs?.onglet };
 function setHome() {
   const lines = new Map((homeSeen?.projets ?? []).map((line) => [line.nom, line]));
   // Une ligne par projet (home/projects/) : son état parmi les quatre, ses stations, et toute la ligne l'ouvre.
@@ -2421,6 +2424,8 @@ function setHome() {
       const project = configuration.projets.find((oneOf) => oneOf.nom === name);
       if (project !== undefined) void open(project);
     }, ajouter: openAddition, pastille: pill };
+  const readings = new Map(configuration.projets.map((project) => [project.nom, readingOf(heldOnes.get(project.nom), outsideLines.has(project.nom) || stale.has(project.nom))]));
+  const awaitingOf = new Map(configuration.projets.map((project) => [project.nom, accountOfTodo(project.nom) ?? lines.get(project.nom)?.attend ?? 0]));
   const ofProjects = linesOfProjects(
     document,
     configuration.projets.map((project) => {
@@ -2429,13 +2434,27 @@ function setHome() {
       const line = lines.get(project.nom) ?? expected;
       const server = serverOf(project)?.nom;
       const stations = [...(stationsViews?.stations ?? []).filter(({ projets: projects }) => projects.includes(project.nom)).map(({ nom: name }) => name), ...(server === undefined ? [] : [server])].filter((name, rank, all) => all.indexOf(name) === rank);
-      // Ce qui attend le chef : le compte de « TODO (N) » quand son rail est lu, sinon celui du process principal.
-      const todo = accountOfTodo(project.nom);
-      todosOfTheHome.set(project.nom, todo);
-      const awaiting = todo ?? line.attend;
-      return { nom: project.nom, etat: stateOfTheLine(line), stations, ...(stationsViews === undefined ? { pasLues: true } : {}), maintenant: nowOfTheLine(line), ...(awaiting === undefined ? {} : { attend: awaiting }), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
+      const reading = readings.get(project.nom) ?? { kind: "waiting" };
+      const awaiting = reading.kind === "fresh" || reading.kind === "waiting" ? awaitingOf.get(project.nom) : 0;
+      const unread = notRead(reading);
+      return { nom: project.nom, etat: stateOfTheLine(line), stations, ...(stationsViews === undefined ? { pasLues: true } : {}), maintenant: nowOfTheLine(line), ...(awaiting ? { attend: awaiting } : {}), ...(unread === undefined ? {} : { nonLu: unread }), ...(reading.kind === "fresh" && reading.served !== undefined ? { servis: reading.served } : {}), ...colorOfTheHome(project), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
     }),
     actionsOfBlock,
+  );
+  headOfTheHome.replaceChildren(
+    ...(configuration.projets.length === 0 || phoneSeen !== undefined ? [] : setTheHead(document, {
+      projets: configuration.projets.map((project) => ({ nom: project.nom, ...colorOfTheHome(project), lecture: readings.get(project.nom) ?? { kind: "waiting" }, attend: awaitingOf.get(project.nom) ?? 0 })),
+      cartes: theCardsOfChef(),
+      repondre: (one, rank) => {
+        const project = configuration.projets.find((oneOf) => oneOf.nom === one.projet);
+        if (project !== undefined) void answerAtTheCard(project, one.ticket, { question: one.todo.question, choix: rank });
+      },
+      ouvrir: (one) => void actionsOfBlock.ouvrir(one.projet),
+      ouvrirTicket: (one) => {
+        const project = configuration.projets.find((oneOf) => oneOf.nom === one.projet);
+        if (project !== undefined) void openIssue(project, one.ticket);
+      },
+    })),
   );
   // Sur le téléphone, les projets sont ceux qu'il lit sur GitHub, connecté (connection-github.js) : la section dit ce
   // qui manque à leur liste.
@@ -2841,7 +2860,7 @@ function openAll() {
   adds = false;
   mark();
   setHome();
-  all.replaceChildren(blockOfProjects);
+  all.replaceChildren(headOfTheHome, blockOfProjects);
   brigade.tous(++request);
 }
 
@@ -3185,8 +3204,8 @@ brigade.surFaits((receivedOne) => {
   markPill(receivedOne.projet);
   followTheSetup(receivedOne.projet);
   setTheCardsOfChef();
-  // L'accueil affiché dit ce qui attend le chef du même compte que « TODO (N) » : une lecture qui le change le repose.
-  if (current === undefined && !adds && todosOfTheHome.has(receivedOne.projet) && todosOfTheHome.get(receivedOne.projet) !== accountOfTodo(receivedOne.projet)) setHome();
+  // L'accueil affiché dit ce que cette lecture dit du projet (ce qui cuit, ce qui attend le chef, ce qui n'a pas pu être lu) : il est reposé.
+  if (current === undefined && !adds) setHome();
   if (current?.nom === receivedOne.projet) {
     draw();
     setStationsOfProject();

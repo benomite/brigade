@@ -8,6 +8,7 @@
 
 import { buttonAction } from "../../bricks.js";
 import { ADD_ONE_PROJECT } from "../../lexicon.js";
+import { nameOf } from "../home.js";
 
 // La ligne d'un projet au rail bloqué (rail-blocked/rail-blocked.ts, `ditALAccueil`).
 export const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
@@ -15,7 +16,9 @@ export const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
 /** @typedef {import("../../bricks.js").Fabrique} Fabrique */
 /** @typedef {"cooking" | "waiting" | "held" | "stuck" | "paused" | "idle" | "breaker"} StateOfProject */
 // `maintenant` : ce qui s'y passe, en une phrase (home.ts) ; `attend` : combien de décisions attendent le chef, absent quand aucune.
-/** @typedef {{ nom: string, etat: StateOfProject, stations: string[], maintenant: string, attend?: number, survol?: string, pasLues?: boolean }} ProjectOfBlock */
+// `nonLu` : the yellow sentence of a project that could not be read, which never looks quiet; `servis` : its tickets served in
+// 24 hours, only when it was read; `couleur` : its color, a square beside its name (spec 6.1).
+/** @typedef {{ nom: string, etat: StateOfProject, stations: string[], maintenant: string, attend?: number, survol?: string, pasLues?: boolean, nonLu?: string, servis?: number, couleur?: string }} ProjectOfBlock */
 /** @typedef {{ ouvrir(name: string): void, ajouter(): void, pastille?(said: string, your: string): any }} ActionsOfBlock */
 
 // Les quatre états, dans les mots de l'app, avec le ton de leur pastille (vue.css) : le chef attendu est jaune, un
@@ -77,15 +80,17 @@ function line(doc, project, actions) {
     pill.dataset.ton = your;
     pill.title = said;
   }
+  // An active row is 52px, a quiet one 38px: held, stuck, paused or not read is never quiet.
+  root.dataset.actif = String(project.etat !== "idle" || project.nonLu !== undefined);
   const name = doc.createElement("strong");
-  name.className = "mono";
-  name.textContent = project.nom;
+  name.append(nameOf(doc, project.nom, project.couleur));
   const state = doc.createElement("span");
   state.className = "etat";
   state.textContent = said;
   const now = doc.createElement("span");
   now.className = "maintenant";
-  now.textContent = project.maintenant;
+  now.textContent = project.nonLu === undefined ? project.maintenant : `▲ ${project.nonLu}`;
+  if (project.nonLu !== undefined) now.dataset.jaune = "";
   const suite = doc.createElement("span");
   suite.className = "ouvrir";
   suite.ariaHidden = "true";
@@ -94,9 +99,11 @@ function line(doc, project, actions) {
   if (project.attend !== undefined && project.attend > 0) {
     const awaiting = doc.createElement("span");
     awaiting.className = "attend";
-    awaiting.textContent = `${project.attend} ${AWAITING}`;
+    awaiting.textContent = String(project.attend);
+    awaiting.ariaLabel = `${project.attend} ${AWAITING}`;
     root.append(awaiting);
   }
+  if (project.servis !== undefined) root.append(Object.assign(doc.createElement("span"), { className: "servis", textContent: `${project.servis} served in 24 h` }));
   root.append(suite);
   root.addEventListener("click", () => actions.ouvrir(project.nom));
   return root;
