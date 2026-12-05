@@ -81,7 +81,7 @@
 .board-card-tag {
   padding: 0 var(--pas-2);
   border: 1px solid var(--line-list);
-  border-radius: 999px;
+  border-radius: var(--rayon-pastille);
   color: var(--text-soft);
   white-space: nowrap;
 }
