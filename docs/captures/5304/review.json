@@ -1,0 +1,5 @@
+{"source":"900b781f0765305797c282b6b3159c5ee2525235","screens":[
+{"name":"Review, 11 tall screens, 1440×900","note":"The footer sits below the list and the image; the list scrolls in its own column.","before":"design-review-eleven-before.png","after":"design-review-eleven-after.png"},
+{"name":"Review, 11 tall screens, 2560×1440","note":"Before, the images pushed the footer under them; now it is in place.","before":"design-review-eleven-tall-before.png","after":"design-review-eleven-tall-after.png"},
+{"name":"Sketches, 1440×900","note":"Unchanged: the footer was already in place.","before":"design-sketches-before.png","after":"design-sketches-after.png"},
+{"name":"Sketches, 2560×1440","note":"Unchanged: the footer was already in place.","before":"design-sketches-tall-before.png","after":"design-sketches-tall-after.png"}]}
