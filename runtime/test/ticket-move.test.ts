@@ -182,3 +182,12 @@ test("on macOS the sandbox's upload-pack for an old worktree is Seatbelt's, neve
   assert.ok(!pack.some((word) => word.includes("bwrap")));
   assert.deepEqual(pack.slice(-2), ["git", "upload-pack"]);
 });
+
+test("a project whose worktrees folder does not exist yet is served: the step ends true and nothing throws (#5302)", async () => {
+  const t = setup();
+  rmSync(t.worktrees, { recursive: true });
+  const { moveAtStart } = await import("../src/ticket-move.ts");
+  const done = await moveAtStart({ worktrees: t.worktrees, clone: t.clone, git: t.git, sandbox: plainSandbox, log: (line) => t.logs.push(line), busy: [] }, [], { labels: async () => {}, comment: async () => {} }, (text) => text);
+  assert.equal(done, true);
+  assert.deepEqual(t.logs, []);
+});
