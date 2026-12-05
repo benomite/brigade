@@ -97,9 +97,9 @@ describe("sa feuille", () => {
 
   test("le recommandé est rempli de l'accent, son texte sur le fond", () => {
     const recommended = declarations(SHEET, '[data-bouton="recommande"]');
-    assert.equal(recommended.get("background"), "var(--accent)");
-    assert.equal(recommended.get("border-color"), "var(--accent)");
-    assert.equal(recommended.get("color"), "var(--fond)");
+    assert.equal(recommended.get("background"), "var(--recommande-fond, var(--accent))");
+    assert.equal(recommended.get("border-color"), "var(--recommande-trait, var(--accent))");
+    assert.equal(recommended.get("color"), "var(--recommande-texte, var(--fond))");
   });
 
   test("elle ne nomme que des jetons posés dans tokens.css", () => {

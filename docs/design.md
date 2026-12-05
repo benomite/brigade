@@ -19,6 +19,8 @@ The app is the design reference. Values live in code and are never copied here: 
 - A project name is text in its color only on the page, left-bar and second surfaces. On a raised, medium or selected surface some palette colors are too dark to read, so the name is normal text with a square of the project color beside it.
 - Contrast: every text token reads at 4.5:1 or more on every surface, and so does `--ink-on-project` on every palette color, which is also at least `DISTINCT` away from cream (`app/test/skin.test.ts`). A custom project color close to cream is warned about; so is one under which the ink is hard to read. It is kept either way (`app/src/colors.ts`).
 
+**Home** (spec 7.3, `app/src/vue/home/`): the head says `N cooks at work on M projects` and `N tickets need a human` (the first with its answer buttons, the others as cream cards naming their project). Rows follow the left bar's order: 52px active, 38px quiet; a project held, stuck, paused or not read is never quiet, and one not read says so in yellow with the time of its last reading and is not counted. `--accent` never fills an area on Home.
+
 ## 2. Type and space
 
 Archivo for the interface; JetBrains Mono only for what is copied as is (ticket numbers, paths, commands). Desktop text uses the `--taille-*` sizes, plus `--size-page` for a page's main sentence. On a phone, body text is at least 15px, 13px only for context lines, fields 16px, targets at least 44px. Spacing uses the `--pas-*` steps, and radius `--radius-card` for cards and `--rayon-bouton` for buttons, fields and blocks.

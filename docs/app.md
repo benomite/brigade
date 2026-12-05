@@ -137,11 +137,23 @@ Code: `app/src/vue/addition-project/`, `app/src/vue/page-project/`, `app/src/vue
 
 ## All projects
 
-The app opens on **All projects** (the round **T** tile): one row per project with its state (cooking, waiting for the
-chef, held, idle), what is going on in one sentence, and an `N awaiting you` pill; one click opens the project
-(`app/src/home.ts`, `app/src/vue/home/projects/`). Every row is read from the project's board on GitHub (a `taken` card says `N cooking`): the home never says `no station` while the stations are not read (it says `stations not read yet`), and the tab bar's small word next to Stations is `cooking` when a card is taken, `stopped` when this computer's station is not running, and nothing otherwise — never `offline`. Under it, **Awaiting you** gathers the chef's cards from all projects,
-each with its question and choices (`app/src/vue/cards-of-chef/`). With no project, the home offers the GitHub connection
-and **Add a project**.
+The app opens on **All projects** (the round **T** tile), in the approved look (`app/src/home.ts`, `app/src/vue/home/`):
+
+- **Head** (`home/home.js`): `N cooks at work on M projects`, then `N tickets need a human`. The first ticket that needs a human
+  shows its question and answer buttons; the others are cream cards that name their project and its color. A project that
+  could not be read (its last reading failed, or GitHub reads are paused) is not counted, and a yellow line says so.
+- **Rows** (`home/projects/`): every project, in the left bar's order. An active row is 52px, a quiet one 38px. A row has the
+  name (normal text with a square of the project color), one sentence, a cream count when a human must act, and the tickets
+  served in 24 hours, only when the project was read. A project that is held, stuck, paused or not read is never quiet: a
+  project not read says `Not read since 14:02: its state may have changed` in yellow (the time of its last reading), or
+  `This project could not be read.` when there is none. One click opens the project.
+- **Reads**: Home reads nothing itself. It draws what the app already reads for each project (the board, at most once a
+  minute per project, nothing during a quota pause) each time a reading arrives. Every row is read from the project's board on
+  GitHub (a `taken` card says `N cooking`): the home never says `no station` while the stations are not read (it says
+  `stations not read yet`), and the tab bar's small word next to Stations is `cooking` when a card is taken, `stopped` when this
+  computer's station is not running, and nothing otherwise — never `offline`.
+- On a phone, the home is the list of the chef's cards (`app/src/vue/cards-of-chef/`). With no project, the home offers the
+  GitHub connection and **Add a project**; the update line keeps its place above.
 
 ## The icon bar
 

@@ -24,9 +24,9 @@
 }
 [data-bouton="recommande"] {
   font-weight: 600;
-  color: var(--fond);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: var(--recommande-texte, var(--fond));
+  background: var(--recommande-fond, var(--accent));
+  border-color: var(--recommande-trait, var(--accent));
 }
 [data-bouton="recommande"]:hover:not(:disabled) {
   border-color: var(--texte);
