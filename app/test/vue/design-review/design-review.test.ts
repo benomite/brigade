@@ -1,5 +1,6 @@
 // The design review screen (spec 8.5): the module alone on a fake document, then the whole chain from a GitHub request to the
 // card and the opened view. Nothing is merged from here: the answer is one comment, posted by `send`.
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { forTheBar } from "../../../src/bar.ts";
@@ -415,5 +416,20 @@ describe("a failed reading and the pull request link", () => {
     assert.equal(link(mount({ seen: evil }).view).href, "https://github.com/acme/parade/pull/7");
     assert.equal(link(mount({ repository: "" }).view).hidden, true);
     assert.equal(link(mount({ repository: "a/b/../../evil" }).view).hidden, true);
+  });
+});
+
+describe("layout of the review (ticket 5304)", () => {
+  const css = readFileSync(new URL("../../../src/vue/design-review/design-review.css", import.meta.url), "utf8");
+  const rule = (selector: string) => css.split("\n").find((line) => line.startsWith(`${selector} {`)) ?? assert.fail(`no rule ${selector}`);
+  test("the body keeps a floor and its row is bounded, so the footer is never drawn over it", () => {
+    assert.match(rule(".revue-corps"), /grid-template-rows: minmax\(0, 1fr\)/);
+    assert.match(rule(".revue-corps"), /min-height: 400px/);
+    assert.match(rule(".revue-vue"), /overflow: hidden/);
+    assert.match(rule(".revue-ecrans"), /overflow: auto/);
+    assert.match(css, /\.revue-tete, \.revue-pied, \.revue-resultat \{ flex: none; \}/);
+  });
+  test("the host covers the whole window above the app", () => {
+    assert.match(rule("#revue-du-design"), /position: fixed; inset: 0; z-index: 20/);
   });
 });
