@@ -8,12 +8,6 @@
    "after": "home-states.png"
   },
   {
-   "name": "Home, no project",
-   "note": "Nothing connected yet: the head is gone and the list says how to add one.",
-   "before": null,
-   "after": "home-no-project.png"
-  },
-  {
    "name": "Home, connecting GitHub",
    "note": "The sign-in card shown when no GitHub account is connected, taken at 1440px.",
    "before": null,
@@ -63,7 +57,7 @@
   },
   {
    "name": "Settings, removal confirmation",
-   "note": "Remove from the app\u2026 asks for a Yes before anything leaves the bar.",
+   "note": "Remove from the app… asks for a Yes before anything leaves the bar.",
    "before": null,
    "after": "settings-removal.png"
   },
