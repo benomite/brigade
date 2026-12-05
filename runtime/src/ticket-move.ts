@@ -120,5 +120,5 @@ export async function moveAtStart(options: Omit<MoveTickets, "parked" | "park">,
     ...options,
     parked: async (n) => issues.find((one) => one.number === n)?.labels.includes("parked") === true,
     park: async (n, reason) => { await act.labels(n, ["parked"], ["taken", "in-pass"]); await act.comment(n, `Parked for the supervisor: ${mask(reason)}`); },
-  }).then(() => !readdirSync(options.worktrees).some((name) => /^\d+-github$/.test(name) && isWorktree(join(options.worktrees, name))), (error: Error) => (options.log(`the tickets in worktrees could not be moved — ${error.message}`), false));
+  }).then(() => !(() => { try { return readdirSync(options.worktrees); } catch { return []; } })().some((name) => /^\d+-github$/.test(name) && isWorktree(join(options.worktrees, name))), (error: Error) => (options.log(`the tickets in worktrees could not be moved — ${error.message}`), false));
 }

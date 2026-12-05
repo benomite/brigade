@@ -77,6 +77,8 @@ if (import.meta.main) {
   // A refused project is tried again each turn; its reason is logged when it changes.
   const refusals = new Map<string, string>();
   const causes = new Map<string, RefusalCode>();
+  // A turn that fails with the same message twice in a row is shown with the project's refusals, so it never looks quiet.
+  const failures = new Map<string, { message: string; turns: number }>();
   // What the station's update and the app wait for: this kitchen started, and the projects it serves.
   const locks = () => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const lock = served.lock.last(); return lock === null ? [] : [[name, lock.state]]; }).sort());
   annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: locks() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
@@ -102,8 +104,13 @@ if (import.meta.main) {
         await served.lock.check();
         await served.readBase();
         await served.kitchen.turn();
+        failures.delete(project.name);
       } catch (error) {
-        log(project.name)(`turn failed — ${(error as Error).message}`);
+        const message = (error as Error).message, before = failures.get(project.name);
+        log(project.name)(`turn failed — ${message}`);
+        const turns = before?.message === message ? before.turns + 1 : 1;
+        failures.set(project.name, { message, turns });
+        if (turns >= 2) refusals.set(project.name, `turn failed ${turns} times in a row — ${message}`);
       }
     }
     await new Promise((resolve) => setTimeout(resolve, TURN_MS));
