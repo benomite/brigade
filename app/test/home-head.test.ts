@@ -1,6 +1,7 @@
 // Home takes the approved look (#5307, spec 7.3): the head says what cooks and what needs a human, the rows keep the left bar's
 // order and size by state, a project that could not be read is never counted and never quiet, and Home reads nothing itself.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { forTheBar } from "../src/bar.ts";
 import { EXAMPLE } from "../src/config.ts";
@@ -87,5 +88,14 @@ describe("Home, played", () => {
     assert.doesNotMatch(rows(vue)[2]?.textContent ?? "", /served in 24 h/, "an unread project shows no count");
     assert.match(rows(vue)[2]?.textContent ?? "", new RegExp(`▲ Not read since ${hour}: its state may have changed`));
     assert.doesNotMatch(home.textContent, /offline|no station/);
+  });
+});
+
+describe("Home never fills with the accent", () => {
+  test("no rule of home.css uses --accent, and the first card's recommended button is not filled with it", () => {
+    const css = readFileSync(new URL("../src/vue/home/home.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!css.includes("--accent"));
+    const rule = css.match(/\.carte-de-l-accueil \[data-bouton="recommande"\] \{([^}]*)\}/)?.[1] ?? "";
+    assert.match(rule, /background: var\(--bouton\)/);
   });
 });
