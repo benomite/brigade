@@ -22,7 +22,7 @@ const startup = () => ({
   calibrage: { modeles: MODELS, efforts: EFFORTS },
 });
 const SHEET = { work: "an episode", stages: ["script"], tools: [], rules: [], risks: [], served: "the published episode", recurring: [], humans: ["the chef"] };
-const play = async (bridge: { lireUnFichierDuProjet?: () => string; ecrireUnFichierDuProjet?: () => Promise<undefined> } = {}) => {
+const play = async (bridge: { lireUnFichierDuProjet?: () => string; ecrireUnFichierDuProjet?: () => Promise<undefined>; colorer?: () => Promise<string | undefined> } = {}) => {
   const vue = await playTheVue({ demarrage: startup, espace: () => [], retrait: () => RETIRER, retirerDeLApp: async () => ({ refus: "the file is read-only" }), ...bridge });
   (vue.element("projets").children.at(1) ?? assert.fail("no tile for parade")).click();
   await repos();
@@ -73,5 +73,21 @@ describe("Settings in two parts", () => {
     (row().dessous("button")[0] ?? assert.fail("no yes")).click();
     await repos();
     assert.match(row().textContent, /the file is read-only/);
+  });
+
+  test("a color redraws with the fresh project when the configuration arrives before the bridge answers", async () => {
+    let answer: (said: undefined) => void = () => {};
+    const vue = await play({ colorer: () => new Promise((done) => (answer = done)) });
+    const dots = () => vue.element("couleurs").descendants().filter((pose) => pose.className === "teinte");
+    (dots()[0] ?? assert.fail("no color dot")).click();
+    await repos();
+    const near = { nom: PARADE, dossier: "/tmp/parade", couleurs: { onglet: "#70c08c", accent: PALETTE[1]?.valeur ?? "" } };
+    vue.dire("surConfiguration", forTheBar({ chemin: "/tmp/app.json", projets: [near] }, () => true), []);
+    await repos();
+    answer(undefined);
+    await repos();
+    const pressed = dots().filter(({ ariaPressed }) => ariaPressed === "true");
+    assert.ok(pressed.some(({ style }) => style.getPropertyValue("--teinte") === "#70c08c"));
+    assert.match(vue.element("couleurs").textContent, /close to green/);
   });
 });

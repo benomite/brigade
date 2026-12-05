@@ -48,7 +48,8 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
   /** @param {Project} project @param {"onglet" | "accent"} role @param {string} color a palette color by its name, or a free `#rrggbb` */
   async function colorIn(project, role, color) {
     colorRefused = { projet: project.nom, refus: (await brigade.colorer(project.nom, role, color)) ?? "" };
-    if (current()?.nom === project.nom) setColors(project);
+    const fresh = current();
+    if (fresh?.nom === project.nom) setColors(fresh);
   }
 
   // One row per role: the color worn, a dot per palette color, and the system picker for a free color, shown pressed at the end of the palette
@@ -96,7 +97,8 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
   /** @param {Project} project @param {string | null} wanted */
   async function abbreviate(project, wanted) {
     acronymRefused = { projet: project.nom, refus: (await brigade.changerSigle(project.nom, wanted)) ?? "" };
-    if (current()?.nom === project.nom) setAcronym(project);
+    const fresh = current();
+    if (fresh?.nom === project.nom) setAcronym(fresh);
   }
   /** @param {Project} project */
   function setAcronym(project) {
