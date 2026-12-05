@@ -1,0 +1,8 @@
+{
+  "question": "How should the board bring back color and readability? Each image shows the same board twice: Brigade's orange on top, cobalt below.",
+  "sketches": [
+    { "letter": "A", "name": "One color per column", "image": "a.png", "reason": "Each column has its own state color on its top edge, its name, its count and the edge of its cards (grey, blue, green, violet, cream for the human, dim for served). Easy to tell columns apart, but the colors say nothing about which columns have work moving, and the project color disappears from the board.", "recommended": false },
+    { "letter": "B", "name": "Project color and stronger cards", "image": "b.png", "reason": "Columns stay neutral but darker, cards get a lighter surface, a clear outline and a project-color edge. Cooking and Pass headers take the project color; Backlog and Served stay grey. Closest to today and quiet, but the difference between moving, waiting and record is only a thin cue.", "recommended": false },
+    { "letter": "C", "name": "Three roles, told by the column header", "image": "c.png", "reason": "Columns are told by what they mean: Cooking and Pass are filled with the project color (work is moving), Parked is cream and outlined (waits for a human), Backlog and Served are dashed and dim (records), Ready is neutral. A short line under each name says so. It answers the five-second test best and keeps both rules: the project color says which project, cream only says a human must act.", "recommended": true }
+  ]
+}
