@@ -95,10 +95,10 @@ describe("l'accueil dit le compte des cartes rouges du rail", () => {
     (vue.element("projets").children.at(0) ?? assert.fail("pas de « Tous les projets »")).click();
     await repos();
     const account = () => vue.element("accueil-projets").dessous("span").find(({ className }) => className === "attend")?.textContent;
-    assert.match(account() ?? "", /^5 /);
+    assert.equal(account(), "5");
     // Une seule carte attend encore le chef : #8, parked pour le client, n'est pas comptée (#4261).
     receive(vue, { ...FACTS, attend: FACTS.attend?.slice(0, 1) });
     await repos();
-    assert.match(account() ?? "", /^1 /);
+    assert.equal(account(), "1");
   });
 });

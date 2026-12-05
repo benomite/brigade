@@ -124,7 +124,7 @@ test("le bloc Projects de l'accueil : un seul bouton par ligne, son état et ses
   const vue = await playTheVue({ demarrage: () => startup(HOME, undefined, stations), espace: () => [] });
   const block = vue.element("accueil-projets");
   const [brigade] = theLines(block);
-  assert.deepEqual(brigade?.children.map((c) => c.textContent).filter((t) => t !== ""), ["brigade", "waiting for the chef", "1 decision awaits you · #867 cooking", "1 awaiting you", "›"]);
+  assert.deepEqual(brigade?.children.map((c) => c.textContent).filter((t) => t !== ""), ["brigade", "waiting for the chef", "1 decision awaits you · #867 cooking", "1", "›"]);
   assert.match(brigade?.ariaLabel ?? "", /parade-box$/, "ses stations se lisent dans le nom de la ligne");
   assert.deepEqual(brigade?.dessous("button"), [], "la ligne est un seul bouton");
   const addition = vue.element("tous").dessous("button").find(({ textContent }) => textContent === "Add a project");

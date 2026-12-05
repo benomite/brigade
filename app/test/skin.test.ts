@@ -448,7 +448,7 @@ describe("le cadre est fait de cartes, sur fond sombre", () => {
     const sheet = rules(read("vue.css"));
     const card = sheet.find(({ declarations }) => declarations.get("background") === "var(--carte)" && declarations.get("border-radius") === "var(--rayon-carte)" && declarations.get("position") === undefined);
     // Les trois groupes de Settings (#1700) sont des cartes ; leurs réglages, des lignes dedans.
-    assert.deepEqual(card?.selecteurs, [".carte", "#etat > .groupe", "#tous .liste"]);
+    assert.deepEqual(card?.selecteurs, [".carte", "#etat > .groupe"]);
     assert.equal(card?.declarations.get("border"), "1px solid var(--trait)");
     assert.equal(sheet.find(({ selecteurs: selectors }) => selectors.join() === "body")?.declarations.get("background"), "var(--fond)");
     // Les colonnes du rail, les bons, le bloc de ce qui attend, la sortie relayée : chacun son cadre.
