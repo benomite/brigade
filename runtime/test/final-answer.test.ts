@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { finalAnswer, parseActions, parseDepends, parseDone, parsePark, parseSketchesQuestion, parseVerdict } from "../src/final-answer.ts";
+import { finalAnswer, parseActions, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../src/final-answer.ts";
 import { listRuns, type Kind } from "../src/kitchen/runs.ts";
 import { gitCli } from "../src/kitchen/kitchen.ts";
 import { openKitchen } from "./support/plain-kitchen.ts";
@@ -28,6 +28,7 @@ const READ = {
   "a refusal": "VERDICT: refuse — criterion 2 has no test, and the report does not say how it was checked",
   "DEPENDS:": "The ticket needs another one first.\nDEPENDS: #4902, #5100",
   "PARK:": "PARK: which of the two layouts does the chef want?",
+  "STUCK:": "STUCK: the CI log of run 42 is unreadable for me, what failed?",
   "DONE:": "Nothing to change.\nDONE: `npm test` on main passes, run 42 is green",
   "SKETCHES:": "Three directions are drawn.\nSKETCHES: which direction should the screen take?",
   "the manager's JSON": 'Calibrated.\n```json\n{"actions": [{"calibrate": 12, "model": "opus", "effort": "high"}]}\n```',
@@ -72,6 +73,7 @@ test("the choice reads an answer with the parsers the kitchen reads it with afte
   assert.deepEqual(parseVerdict(finalAnswer([READ["a merge"], REPLY])), { merge: true });
   assert.deepEqual(parseDepends(finalAnswer([READ["DEPENDS:"], REPLY])), ["#4902", "#5100"]);
   assert.equal(parsePark(finalAnswer([READ["PARK:"], REPLY])), "which of the two layouts does the chef want?");
+  assert.equal(parseStuck(finalAnswer([READ["STUCK:"], REPLY])), "the CI log of run 42 is unreadable for me, what failed?");
   assert.equal(parseDone(finalAnswer([REPORT, READ["DONE:"], REPLY])), "DONE: `npm test` on main passes, run 42 is green");
   assert.equal(parseSketchesQuestion(finalAnswer([READ["SKETCHES:"], REPLY])), "which direction should the screen take?");
   assert.deepEqual(parseActions(finalAnswer([READ["the manager's JSON"], REPLY])), [{ calibrate: 12, model: "opus", effort: "high" }]);

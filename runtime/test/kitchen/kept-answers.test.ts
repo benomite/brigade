@@ -18,6 +18,7 @@ type Setup = { labels: string[]; kind: Kind; result: string; pr?: boolean; work?
 const ANSWERS: Array<[string, Setup, string[]]> = [
   ["a cook that delivered nothing is sent back", { labels: ["fire", "taken"], kind: "cook", back: true, result: "I found nothing to change in this ticket, sorry." }, ["issue comment 1", "issue edit 1"]],
   ["a cook that parks its ticket for the chef", { labels: ["fire", "taken"], kind: "cook", result: "A question.\nPARK: which colour should the button be?" }, ["issue edit 1", "issue comment 1"]],
+  ["a cook that parks its ticket for the supervisor", { labels: ["fire", "taken"], kind: "cook", result: "A question.\nSTUCK: should I finish at -113 net lines instead of -150?" }, ["issue edit 1", "issue comment 1"]],
   ["a cook whose ticket depends on another", { labels: ["fire", "taken"], kind: "cook", result: "It needs the other one first.\nDEPENDS: #2" }, ["api repos/o/r/issues/1", "issue edit 1", "issue edit 1"]],
   ["a cook that proves its ticket already done", { labels: ["fire", "taken"], kind: "cook", result: "DONE: the feature is already there, see README" }, ["api repos/o/r/issues/1", "api repos/o/r/issues/1/comments?per_page=100", "issue comment 1", "issue edit 1"]],
   ["a cook's delivery", { labels: ["fire", "taken"], kind: "cook", work: true, result: "Done: the work is committed, and this report is long enough to be one" }, ["pr create", "issue edit 1"]],
@@ -166,3 +167,19 @@ test("an error that lasts parks the ticket for the supervisor with no try, keeps
   assert.deepEqual(ticket.labels.filter((label) => label.startsWith("parked") || label.startsWith("try:") || label === "taken"), ["try:1"], a.lines.join("\n"));
   assert.equal(ticket.comments.filter((body) => body.startsWith("Sent back to a cook (try 1/3): the cook delivered nothing")).length, 1, ticket.comments.join("\n---\n"));
 });
+
+// #5300 replayed: a cook's technical question never reaches the chef's TODO; its product or design question still does.
+for (const [name, result, labels, comment] of [
+  ["#5295: the cook asks for a gh token or a pasted CI log", "I cannot read the log.\nSTUCK: please give me a gh token or paste the failed CI log", ["parked"], /^Parked for the supervisor by its cook: /],
+  ["#5282: the cook asks to choose between -113 net lines and two more screens", "STUCK: finish at -113 net lines instead of the -150 required, or redo two more screens?", ["parked"], /^Parked for the supervisor by its cook: /],
+  ["a design question: which of two wordings", "PARK: which of these two wordings does the chef want on screen?", ["parked:chef"], /^Parked for the chef by its cook: /],
+] as Array<[string, string, string[], RegExp]>) {
+  test(`${name} (#5300)`, async () => {
+    const a = answer({ labels: ["fire", "taken"], kind: "cook", result });
+    await until(() => finished(a), a.open().turn, 10);
+    const ticket = a.ticket();
+    assert.deepEqual([...ticket.labels].filter((one) => one.startsWith("parked")), labels, a.lines.join("\n"));
+    assert.ok(ticket.comments.some((body) => comment.test(body)), a.lines.join("\n"));
+    assert.ok(!ticket.labels.includes("taken"));
+  });
+}
