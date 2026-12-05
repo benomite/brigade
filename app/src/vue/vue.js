@@ -32,7 +32,8 @@ import { holdTheAgents } from "./agents/agents.js";
 import { keepTheKeyboard } from "./keep-the-keyboard.js";
 import { designReview } from "./design-review/design-review.js";
 import { ELSEWHERE, setTheCard as setTheCardOfChef, setTheList as setTheListOfCards, setTheSend } from "./cards-of-chef/cards-of-chef.js";
-import { afterRendered as afterTheCard, FIELD_OF_CARD, detailsOfCard, setCardOfTodo, REPOS as CARD_AT_REST, seenOfTheCard } from "./card-todo.js";
+import { FIELD_OF_CARD, detailsOfCard, seenOfTheCard } from "./components/card-todo/card-todo.js";
+import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card-todo/answer.js";
 import { rowOfSecond } from "./todo-card/ask-at-second.js";
 import { afterTheRead as afterTheReadOfRepository, UNKNOWN as REPOSITORY_UNKNOWN, sentenceOfRefusal, setOpinionOfRepository } from "./page-project/repository-not-prepare.js";
 import { setOpinionOfTodo } from "./todo/opinion-todo.js";
@@ -357,24 +358,18 @@ const foldsOfTodo = new Map();
 const unfoldsOfTop = new Map();
 /** @param {string} project */
 const unfoldsOf = (project) => unfoldsOfTop.get(project) ?? unfoldsOfTop.set(project, new Set()).get(project) ?? new Set();
-// La réponse du chef en route sur une carte de TODO (card-todo.js), par projet et ticket
-// (`<projet>#<numéro>`), avec la question à laquelle elle répond. Absente : la carte dit ce que le tableau
-// de la cuisine montre de sa dernière réponse. Postée, la carte reste, envoyée et en attente de la cuisine,
-// tant que les faits lus portent cette question — nulle sur une carte à un seul geste ; la lecture qui ne la
-// porte plus l'oublie. Ce n'est qu'un relais : ce que la carte dit après un redémarrage vient du tableau (ticket 1841).
-/** @type {Map<string, { question: string | null, etat: import("./card-todo.js").State }>} */
+// La réponse du chef en route sur une carte de TODO (components/card-todo), par `<projet>#<numéro>`, avec sa question. Absente :
+// la carte dit ce que le tableau montre de sa dernière réponse. La lecture qui ne porte plus la question l'oublie (ticket 1841).
+/** @type {Map<string, { question: string | null, etat: import("./components/card-todo/card-todo.js").State }>} */
 const answersAtCards = new Map();
-// Ce que le chef a tapé dans le champ d'une carte de TODO, par projet et ticket : un rail redessiné le lui rend. Une carte
-// partie de TODO ne l'emporte pas (ticket 2151) : un brouillon non vide y reste, sur une carte résolue, jusqu'à ce que le
-// chef l'écarte — avec ce que sa carte demandait (`questionsDesBrouillons`).
+// Ce que le chef a tapé dans le champ d'une carte de TODO, par projet et ticket : un rail redessiné le lui rend, et une carte partie
+// de TODO le garde (ticket 2151) jusqu'à ce que le chef l'écarte, avec ce que sa carte demandait (`questionsOfDrafts`).
 /** @type {Map<string, string>} */
 const draftsOfCards = new Map();
 /** @type {Map<string, string | null>} */
 const questionsOfDrafts = new Map();
-// La carte de TODO où le chef répond (ticket 2151) : tant que le clavier est dans sa carte — son champ, ses choix —, aucune
-// lecture ne redessine le rail du projet. La carte n'est ni retirée, ni reposée, ni déplacée, et ce qu'il tape reste sous
-// ses doigts. Ce qui arrive entre-temps est tenu (`gele`) et posé quand le clavier quitte la carte ; une carte que la
-// lecture ne porte plus le dit à côté de son texte. `bon` : la carte posée ; `carte` : sa partie de TODO.
+// La carte de TODO où le chef répond (ticket 2151) : tant que le clavier y est, aucune lecture ne redessine le rail du projet. Ce
+// qui arrive entre-temps est tenu (`gele`) et posé quand le clavier la quitte. `bon` : la carte posée ; `carte` : sa partie de TODO.
 /** @type {{ projet: string, ticket: number, question: string | null | undefined, bon: HTMLElement, carte: HTMLElement, gele: boolean } | undefined} */
 let cardInMain;
 // Pourquoi le dernier bouton cliqué n'a rien fait : dit sous les onglets de pages, jusqu'au prochain geste —
@@ -1199,20 +1194,23 @@ function markPill(name) {
   entry.ariaLabel = entry.title;
 }
 
-
-
 // Une carte qui attend un autre humain du projet (« Awaiting others ») : son numéro, son titre, une phrase en mots simples et, au plus, une ligne de signal
 // (line-card.ts) ; le reste est dans sa fiche. Tout est déjà rangé par le process principal (facts.ts, slip.ts) : la vue pose. Le numéro s'ouvre sur l'issue :
 // l'adresse reste au process principal, la vue nomme le ticket.
 /** @param {Project} project @param {import("../facts.ts").Card} cardItem */
 function renderSlip(project, cardItem) {
   const { ticket, titre: title, ouvrable: openable, attendu: expected } = cardItem;
-  // Le bon, et sur une carte qui attend le chef, la carte d'attente (components/card-wait), qui ajoute à la tête la
-  // pastille « awaiting you ».
+  // A card that asks the chef something is the TODO card (components/card-todo): its own frame, no slip.
+  if (expected && cardItem.todo !== undefined) {
+    const slipKey = `${project.nom}#${ticket}`;
+    if (title === undefined && openable && !titles.has(slipKey)) void readTitle(project, ticket);
+    const [made] = setTheCardOfTodoOf(todoEnv, project, ticket, cardItem.todo, { title: title ?? /** @type {{ titre?: string } | undefined} */ (titles.get(slipKey))?.titre, openSheet: (element) => openCard(project, cardItem, element) });
+    return holdInMain(project, ticket, cardItem.todo.question, made, made);
+  }
+  // Le bon ; une carte du chef sans carte de TODO prend la carte d'attente (components/card-wait) et sa pastille « awaiting you ».
   const number = openable ? clickable(`#${ticket}`, () => void openIssue(project, ticket)) : block("span", `#${ticket}`);
   number.className = "ticket mono";
   number.title = openable ? `open issue #${ticket} in the browser` : "the address GitHub returned for this ticket is not https: the app does not open it";
-  // Une carte qui attend un autre humain garde la carte d'attente, sans dire qu'elle t'attend ; parked pour le chef, elle l'attend.
   const slip = expected || isRed(cardItem) ? cardWait(document, { numero: number, attendu: cardItem.qui === undefined }) : slipOfTheFamily(document, { numero: number });
   slip.dataset.ticket = String(ticket);
   // Un clic sur la carte ouvre sa fiche par-dessus le rail. Ce qui s'y clique déjà — son numéro, ses remarques — garde son
@@ -1233,12 +1231,8 @@ function renderSlip(project, cardItem) {
   if (title === undefined && openable && !titles.has(slipKey)) void readTitle(project, ticket);
   const named = title ?? /** @type {{ titre?: string } | undefined} */ (titles.get(slipKey))?.titre;
   if (named !== undefined) slip.append(block("strong", named));
-  // Une carte de TODO qui dit ce qui se passe (card-todo.js, son résumé) le dit en tête de sa carte : la phrase du bon ne le
-  // redit pas. Répondue — envoyée, ou jouée —, elle ne demande plus de répondre : la phrase se tait aussi.
-  const seenOfTodo = expected && cardItem.todo !== undefined ? seenOfTheCard(cardItem.todo, stateOfTheCard(project, ticket, cardItem.todo)).vu : undefined;
-  const todoAnswered = seenOfTodo === "attente" || seenOfTodo === "jouee";
   const lineOfCard = cardItem.ligne;
-  if (lineOfCard !== undefined && !(expected && cardItem.todo?.resume !== undefined) && !todoAnswered) {
+  if (lineOfCard !== undefined) {
     const sentence = block("p", lineOfCard);
     sentence.className = "ligne-carte";
     slip.append(sentence);
@@ -1253,35 +1247,23 @@ function renderSlip(project, cardItem) {
     signal.className = "signal";
     slip.append(signal);
   }
-  // Une carte de TODO entrée par la porte du runtime : sa question, un bouton par choix et un champ de réponse, sans ouvrir sa fiche.
-  if (expected && cardItem.todo !== undefined) {
-    const question = cardItem.todo.question;
-    slip.append(...setTheCardOfTodo(project, ticket, cardItem.todo).map((setOne) => holdInMain(project, ticket, question, slip, setOne)));
-  }
-  // Une carte du chef lue de GitHub : sa question se pose comme celle d'une carte de TODO, sur la carte même. Sans commentaire
-  // marqué, rien à quoi répondre : son texte le dit, sous la phrase de sa sorte.
-  if (expected && cardItem.chef !== undefined && cardItem.todo === undefined) {
+  // Une carte du chef lue de GitHub sans commentaire marqué : rien à quoi répondre, son texte le dit.
+  if (expected && cardItem.chef !== undefined) {
     const ofChef = cardOfAnswer(document, { sorte: cardItem.chef.sorte, source: "github" });
     ofChef.append(detailsOfCard(document, cardItem.chef.texte));
     slip.append(ofChef);
   }
-  // Toute autre carte qui t'attend (ni carte de TODO, ni carte mise de côté) finit par « ask the second » : un geste du chef se passe au second d'un clic.
-  if (expected && cardItem.todo === undefined) {
+  // Toute autre carte qui t'attend finit par « ask the second ».
+  if (expected) {
     const second = requestsAtSecond.get(slipKey);
     slip.append(rowOfSecond(document, ticket, second, () => void askAtSecond(project, ticket, () => brigade.passerAuSecond(project.nom, ticket, null))));
   }
   return slip;
 }
 
-
-
-
-
-
 // La fiche d'un ticket, par-dessus le rail : son numéro, son titre entier, sa priorité, son issue et sa PR, chaque ligne telle que la
-// box l'a donnée ou, en italique, pourquoi elle ne l'a pas (card.ts) : rien n'est deviné. Les adresses restent au process principal :
-// un lien nomme le projet et le ticket. Sur la fiche d'un ticket qui t'attend, la demande au second, en un clic. Le rail reste
-// dessous, tel quel ; la fermer, par son bouton ou Échap, le rend où il était, défilé où il l'était.
+// box l'a donnée ou, en italique, pourquoi elle ne l'a pas (card.ts) : rien n'est deviné. Les adresses restent au process principal.
+// La fermer, par son bouton ou Échap, rend le rail où il était, défilé où il l'était.
 // A kitchen board card, as the sheet takes it: what the board knows of it is kept whole in `tableau`.
 /** @param {import("../board/kitchen-board.ts").BoardCard} one @param {string} column @returns {import("../facts.ts").Card} */
 const cardOfBoard = (one, column) => ({ ticket: one.ticket, ouvrable: true, attendu: false, attend: [], dit: [], fiche: { titre: { valeur: one.title }, priorite: { sans: "not read" }, issue: true, ...(one.pr === null ? {} : { pr: true }) }, tableau: { carte: one, colonne: column.charAt(0).toUpperCase() + column.slice(1) } });
@@ -1371,7 +1353,7 @@ function renderCard() {
       fermer: close,
       relire: () => void readDetails(project, cardItem),
       // The chef's TODO card of a ticket, on its sheet too: the kanban carries none, this is where the chef answers.
-      pied: [...(cardItem.attendu && cardItem.todo !== undefined ? setTheCardOfTodo(project, ticket, cardItem.todo) : []), renderCardActions(project, cardItem)],
+      pied: [...(cardItem.attendu && cardItem.todo !== undefined ? setTheCardOfTodoOf(todoEnv, project, ticket, cardItem.todo) : []), renderCardActions(project, cardItem)],
     }),
   );
 }
@@ -1531,8 +1513,6 @@ async function readTitle(project, ticket) {
   }
   if (current?.nom === project.nom && !rail.hidden && heldOnes.has(project.nom)) setRail(current);
 }
-
-
 
 // Échap ferme la fiche : elle a le clavier dès qu'elle s'ouvre.
 card.addEventListener("keydown", (event) => {
@@ -2306,38 +2286,31 @@ function setTheCardsResolved(project, readOne) {
   });
 }
 
-// Le geste en route d'ici sur la carte de TODO d'un ticket, pour la question qu'elle montre — au repos sinon.
+// What the TODO card's gestures (components/card-todo/answer.js) take from this view.
+const todoEnv = {
+  document,
+  brigade,
+  answers: answersAtCards,
+  drafts: draftsOfCards,
+  questions: questionsOfDrafts,
+  seconds: requestsAtSecond,
+  redraw: (/** @type {Project} */ project) => {
+    if (current?.nom === project.nom) setRail(project);
+    if (openOne?.projet.nom === project.nom) renderCard();
+    setTheCardsOfChef();
+  },
+  release: releaseTheCardOf,
+  readFacts: () => readTheFacts(),
+  readOnly: (/** @type {Project} */ project) => readOnlyOf(project) !== undefined,
+  askAtSecond,
+  openIssue: (/** @type {Project} */ project, /** @type {number} */ ticket) => void openIssue(project, ticket),
+  openChange: (/** @type {Project} */ project, /** @type {number} */ ticket) => void openPr(project, ticket),
+  openDesign: (/** @type {Project} */ project, /** @type {number} */ ticket) => void openDesign(project, ticket, document.activeElement),
+};
 /** @param {Project} project @param {number} ticket @param {import("../card-todo.ts").CardOfTodo} todo */
-function stateOfTheCard(project, ticket, todo) {
-  const heldOne = answersAtCards.get(`${project.nom}#${ticket}`);
-  return heldOne !== undefined && heldOne.question === todo.question ? heldOne.etat : CARD_AT_REST;
-}
-
-// La carte de TODO d'un ticket, dans l'état de sa réponse (card-todo.js) ; « Ask the second » y passe au second son numéro, sa question, ce que son issue dit (handover-second.ts).
-/** @param {Project} project @param {number} ticket @param {import("../card-todo.ts").CardOfTodo} todo */
-function setTheCardOfTodo(project, ticket, todo) {
-  const key = `${project.nom}#${ticket}`;
-  const state = stateOfTheCard(project, ticket, todo);
-  const second = requestsAtSecond.get(key);
-  return setCardOfTodo(
-    document,
-    ticket,
-    todo,
-    state,
-    { brouillon: draftsOfCards.get(key) ?? "", cle: key, ...(second === undefined ? {} : { second }), ...(readOnlyOf(project) === undefined ? {} : { lectureSeule: true }) },
-    {
-      repondre: (answer) => void answerAtTheCard(project, ticket, answer),
-      ecrire: (text) => {
-        draftsOfCards.set(key, text);
-        questionsOfDrafts.set(key, todo.question ?? todo.resume ?? null);
-      },
-      demander: () => void askAtSecond(project, ticket, () => brigade.passerAuSecond(project.nom, ticket, todo.question)),
-      copier: (text) => navigator.clipboard?.writeText(text),
-      ouvrir: () => void openIssue(project, ticket),
-      revue: () => void openDesign(project, ticket, document.activeElement),
-    },
-  );
-}
+const stateOfTheCard = (project, ticket, todo) => stateOfTheCardOf(todoEnv, project, ticket, todo);
+/** @param {Project} project @param {number} ticket @param {import("../card-todo.ts").Answer} answer */
+const answerAtTheCard = (project, ticket, answer) => answerAtTheCardOf(todoEnv, project, ticket, answer);
 
 // Les cartes qui attendent le chef, à la largeur d'un téléphone (cartes-du-chef/) : celles de la colonne « Awaiting you » de chaque
 // projet lu, avec leur question. La vue : la liste, une carte ouverte (brouillon et refus sont ceux de la carte), ou l'envoi qu'on vient de faire.
@@ -2425,34 +2398,6 @@ function setTheCardsOfChef() {
 const ACTIONS_OF_TODO = {
   repondre: (project, ticket, answer) => void answerAtTheCard(project, ticket, /** @type {import("../card-todo.ts").Answer} */ (answer)),
 };
-
-// La réponse du chef à une carte de TODO part par le process principal (card-todo.ts), une seule à la fois. Postée, la carte attend
-// la cuisine et le tableau est relu tout de suite ; refusée, elle garde ses gestes, et dit pourquoi.
-/** @param {Project} project @param {number} ticket @param {import("../card-todo.ts").Answer} answer */
-async function answerAtTheCard(project, ticket, answer) {
-  const key = `${project.nom}#${ticket}`;
-  if (answersAtCards.get(key)?.etat.etape === "envoi") return;
-  // Répondre est le geste qui finit la saisie : la carte n'est plus tenue, elle dit où en est sa réponse.
-  releaseTheCardOf(project.nom, ticket);
-  /** @param {import("./card-todo.js").State} state */
-  const set = (state) => {
-    answersAtCards.set(key, { question: answer.question, etat: state });
-    if (current?.nom === project.nom) setRail(project);
-    setTheCardsOfChef();
-  };
-  set({ etape: "envoi", reponse: answer });
-  /** @type {import("../card-todo.ts").Rendered | undefined} */
-  let rendered;
-  try {
-    rendered = await brigade.repondreCarte(project.nom, ticket, answer);
-  } catch (error) {
-    rendered = { refus: "nothing was sent: the app could not ask the station", detail: error instanceof Error ? error.message : String(error) };
-  }
-  const suite = afterTheCard(answer, rendered);
-  if (suite.etape === "postee") draftsOfCards.delete(key);
-  set(suite);
-  if (suite.etape === "postee") readTheFacts();
-}
 
 // Le projet pas préparé pour Brigade (ticket 2628, épique 2584) : `checkRepoSetup` le lit une fois, à la première pose ;
 // `runRepoSetup` le prépare, le même geste que l'ajout d'un projet. Préparé, l'avis s'en va sans recharger.
@@ -2594,10 +2539,6 @@ async function openPr(project, ticket) {
   show();
 }
 
-
-
-
-
 // Le N de « TODO (N) » d'un projet dont le rail est lu, que l'accueil montre aussi : le même compte, des mêmes cartes.
 // Rien tant que ce qui attend le chef n'est pas lu : l'accueil garde alors ce que le process principal en dit (home.ts).
 /** @param {string} name @returns {number | undefined} */
@@ -2650,14 +2591,6 @@ function setHome() {
   setAddition(blockOfProjects, phoneSeen === undefined ? buttonOfAddition(document, actionsOfBlock, ofProjects.length === 0) : undefined);
   setTheCardsOfChef();
 }
-
-
-
-
-
-
-
-
 
 // Ce qu'une station dit du projet qu'on lui a confié, et le ton de sa pastille.
 /** @param {import("../projects/projects.ts").StationOfProject["etat"]} state */
@@ -2947,10 +2880,6 @@ function knowledgeOfProject(project) {
   return held;
 }
 
-
-
-
-
 // Tout ce qui se dessine du projet affiché, d'après ses derniers faits ; le rail en est, quel que soit l'onglet.
 function draw() {
   band.hidden = true;
@@ -3043,11 +2972,6 @@ function openAll() {
   all.replaceChildren(blockOfProjects);
   brigade.tous(++request);
 }
-
-
-
-
-
 
 // L'ouverture d'un projet, depuis « Add a project » : sa copie se fait, chaque étape se dit sous la liste, puis il entre
 // dans le fichier, et son espace s'ouvre. La connexion à GitHub qui manque se fait d'un bouton, de l'accueil comme de

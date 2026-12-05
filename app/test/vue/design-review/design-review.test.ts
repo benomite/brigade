@@ -17,7 +17,7 @@ import { readOfBoard, FACTS, STATUS } from "../../../src/board/rail.ts";
 import { shareOfCardsAssigned } from "../../../src/vue/cards-assigned/cards-assigned.ts";
 import { cardOfChefOfTodo } from "../../../src/card-todo.ts";
 import { designReview } from "../../../src/vue/design-review/design-review.js";
-import { setCardOfTodo, REPOS } from "../../../src/vue/card-todo.js";
+import { setCardOfTodo, REPOS } from "../../../src/vue/components/card-todo/card-todo.js";
 import { setTheCard } from "../../../src/vue/cards-of-chef/cards-of-chef.js";
 import { actionsOfTodo } from "../../../src/vue/kitchen/kitchen.js";
 import { Fake, FakeScreen, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";

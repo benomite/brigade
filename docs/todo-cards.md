@@ -25,6 +25,8 @@ A `parked:chef` card is answered only in words: its entry has one button, `Answe
 
 The card has one gesture, **Answer**, and `Open on GitHub` (`app/src/card-todo.ts`). Answer posts the chef's words on the issue and removes `parked:chef` (`app/src/board-actions/answer-github.ts`): at the next reading the ticket leaves the TODO and goes back on the rail, and its cook reads the answer. For a pull request that waits for the chef's merge, only `Merge PR #N` (an answer marked `gesture=merge`) or an answer whose whole text is `merge` approves it; any other answer is a request for a change (#4878). The app does not merge: the kitchen does, if the pull request is still the change the chef was shown.
 
+A failed answer never posts twice. A refusal from GitHub (a 4xx) wrote nothing: the card says `Nothing was sent. Your answer is still here.`, with `Try again` and `Change my answer`. After a timeout or a 5xx, the app reads the issue's comments before saying anything; it finds its comment or not. After a comment posted without its label change, `Try again` reads the issue, finds the comment, and only removes the label. The forms of the card are in `docs/design.md` section 3.
+
 On the phone, the list of `Awaiting you` shows the cards that have a question (`app/src/vue/cards-of-chef/`): a `parked:chef` card is answered there the same way.
 
 ### What is not an answer
@@ -33,4 +35,4 @@ On the phone, the list of `Awaiting you` shows the cards that have a question (`
 
 ## Where this was read
 
-Runtime: `runtime/src/kitchen/decide.ts`, `runtime/src/kitchen/kitchen.ts`, `runtime/src/chef-approval.ts`. App: `app/src/board/wait-of-chef.ts`, `app/src/board/parked-chef-github.ts`, `app/src/board/todo-github.ts`, `app/src/card-todo.ts`, `app/src/board-actions/answer-github.ts`, `app/src/vue/kitchen/kitchen.js`, `app/src/vue/todo/todo.js`, `app/src/vue/parked/parked-todo.js`, `app/src/vue/vue.js`, `app/src/vue/cards-of-chef/cards-of-chef.js`.
+Runtime: `runtime/src/kitchen/decide.ts`, `runtime/src/kitchen/kitchen.ts`, `runtime/src/chef-approval.ts`. App: `app/src/board/wait-of-chef.ts`, `app/src/board/parked-chef-github.ts`, `app/src/board/todo-github.ts`, `app/src/card-todo.ts`, `app/src/board-actions/answer-github.ts`, `app/src/vue/components/card-todo/`, `app/src/vue/kitchen/kitchen.js`, `app/src/vue/todo/todo.js`, `app/src/vue/parked/parked-todo.js`, `app/src/vue/vue.js`, `app/src/vue/cards-of-chef/cards-of-chef.js`.

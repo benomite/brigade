@@ -37,6 +37,7 @@ The size depends on importance, never on the column. Inside a card: the title, t
 - At most one key fact is highlighted, the first that applies: human action; last try (yellow); longer than usual (yellow); urgent; try number; PR and changed lines; time.
 - One component draws the card (`app/src/vue/components/card/`). A click, or Enter, on its title opens its sheet; its number opens its issue. The epic's name is small, on large and medium cards. `Served` has one subheading, `Not released yet · N`. A held card says `waits for #N`.
 - A card never shows a CI state. Its action leads to the question or the full-screen review; it does not repeat the answer buttons.
+- **The TODO card** is this component, large and cream, with the body of one form (`app/src/vue/components/card-todo/`): a question (the recommended choice first, filled with the ink, its reason beside it; the others outlined; free text folded behind a quiet button), a merge (the PR, the protected files in mono, `Merge`, `Read the change`, a field to ask for a change), a `human` task (`See what to do on GitHub`), and the sending, sent and not sent forms. Sending and sent are small cards (a thin line): `Sending "<answer>"…`, then two lines, the answer and where it stands. Not sent says `Nothing was sent. Your answer is still here.` only when nothing was written, with `Try again` and `Change my answer`; after a partial write it says what may be written, with `Try again` only. Buttons on the cream use `--human-ink`; the card uses only the new tokens and has no em dash.
 
 ## 4. States and words
 

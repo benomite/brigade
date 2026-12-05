@@ -17,7 +17,7 @@ import { HEADINGS } from "../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../src/projects/projects.ts";
 import type { Reading } from "../../src/box.ts";
 import { WITHOUT_DONE } from "../../src/actions-github.ts";
-import { afterRendered, FIELD, REQUEST_IN_ROUTE, ASK, QUEUED, QUEUED_DETAIL, IN_MY_WORDS, SEND, IN_ROUTE, PLAYED, NOT_PLAYED, setCardOfTodo, REPOS, seenOfTheCard } from "../../src/vue/card-todo.js";
+import { afterRendered, FIELD, REQUEST_IN_ROUTE, ASK, QUEUED, QUEUED_DETAIL, IN_MY_WORDS, SEND, SENDING as SENDING_SAYS, PLAYED, NOT_PLAYED, NOTHING_SENT, CHANGE_ANSWER, ASK_A_CHANGE, READ_THE_CHANGE, SEE_THE_TASK, setCardOfTodo, REPOS, seenOfTheCard } from "../../src/vue/components/card-todo/card-todo.js";
 import { Fake, type Played, playTheVue, type Answers, repos } from "../helpers/false-vue.ts";
 import { red } from "../helpers/red.ts";
 
@@ -99,8 +99,8 @@ const refuses = (comment = 500): SendSeen => ({ ...SENDING, commentaire: comment
 // le compte de l'accueil les compte (plus d'entrée « TODO (N) » sur le rail, #3523).
 const todo = (vue: Played): Fake => vue.element("rail");
 const account = (vue: Played) => String(red(todo(vue)).length);
-const slip = (vue: Played, ticket: number): Fake | undefined => todo(vue).dessous("li").find((pose) => pose.className === "bon" && pose.dessous("button")[0]?.textContent === `#${ticket}`);
-const card = (vue: Played, ticket: number): Fake => slip(vue, ticket)?.dessous("section").find((pose) => pose.className === "carte-todo") ?? assert.fail(`pas de carte de TODO sur #${ticket}`);
+const slip = (vue: Played, ticket: number): Fake | undefined => todo(vue).dessous("li").find((pose) => pose.className === "board-card" && pose.dataset.ticket === String(ticket));
+const card = (vue: Played, ticket: number): Fake => slip(vue, ticket) ?? assert.fail(`pas de carte de TODO sur #${ticket}`);
 const button = (or: Fake, text: string): Fake => or.dessous("button").find((pose) => pose.textContent === text) ?? assert.fail(`pas de bouton « ${text} »`);
 const choice = (or: Fake) => or.dessous("button").filter((pose) => pose.className === "choix");
 const field = (or: Fake): Fake => or.dessous("textarea")[0] ?? assert.fail("pas de champ de texte libre");
@@ -108,7 +108,7 @@ const field = (or: Fake): Fake => or.dessous("textarea")[0] ?? assert.fail("pas 
 const whereItStands = (or: Fake): Fake | undefined => or.dessous("p").find((pose) => pose.className === "ou-en-est");
 // Une carte répondue : la réponse rappelée, ni choix ni champ — rien n'y est à trancher —, et où elle en est.
 function answeredOne(setOne: Fake, answer: string, line: string) {
-  assert.equal(setOne.dessous("p").find((pose) => pose.className === "reponse-envoyee")?.textContent, `your answer: “${answer}”`);
+  assert.equal(setOne.dessous("p").find((pose) => pose.className === "reponse-envoyee")?.textContent, `"${answer}"`);
   assert.equal(choice(setOne).length, 0, "aucun choix offert : la question n'est plus sans réponse");
   assert.equal(setOne.dessous("textarea").length, 0);
   assert.equal(whereItStands(setOne)?.dessous("span")[0]?.textContent, line);
@@ -146,8 +146,8 @@ describe("la carte de TODO, sur le rail du projet", () => {
     const refused = set(refuses());
     assert.equal(refused.dataset.envoi, undefined);
     const line = refused.dessous("p").find((pose) => pose.className === "refus") ?? assert.fail("pas de ligne de refus");
-    assert.equal(line.dessous("span")[0]?.textContent, `${NOT_PLAYED}: a cook is working on #21`);
-    assert.equal(line.dessous("button").find((pose) => pose.className === "aide")?.ariaLabel, "Not done — choose #21 2: a cook is working on #21");
+    assert.equal(line.textContent, `${NOT_PLAYED}: a cook is working on #21`);
+    assert.equal(line.title, "Not done — choose #21 2: a cook is working on #21");
     assert.ok(choice(refused).length === 2 && choice(refused).every((pose) => !pose.disabled));
   });
 
@@ -159,7 +159,7 @@ describe("la carte de TODO, sur le rail du projet", () => {
   test("une entrée de TODO sans carte du chef n'a ni question, ni choix, ni champ", async () => {
     const vue = await open();
     receive(vue, { ...FACTS, attend: FACTS.attend?.map(({ chef: _, ...remains }) => remains) });
-    for (const ticket of [12, 21]) assert.ok(!(slip(vue, ticket)?.dessous("section") ?? []).some((pose) => pose.className === "carte-todo"));
+    for (const ticket of [12, 21]) assert.equal(slip(vue, ticket)?.dataset.form, undefined);
   });
 });
 
@@ -205,7 +205,8 @@ describe("le module de la carte, sur un faux document", () => {
   test("l'étape qui suit la réponse du process principal", () => {
     const answer = { question: PRODUCT.question, choix: 1 };
     assert.deepEqual(afterRendered(answer, { repondue: true, dit: "", commentaire: 500 }), { etape: "postee", reponse: answer, commentaire: 500 });
-    assert.deepEqual(afterRendered(answer, { refus: "non", detail: "d" }), { etape: "refus", dit: "non", detail: "d" });
+    assert.deepEqual(afterRendered(answer, { refus: "non", detail: "d" }), { etape: "refus", dit: "non", detail: "d", reponse: answer });
+    assert.deepEqual(afterRendered(answer, { refus: "non", detail: "d", incertain: true }), { etape: "refus", dit: "non", detail: "d", reponse: answer, incertain: true });
     assert.equal(afterRendered(answer, undefined).etape, "refus");
   });
 
@@ -219,5 +220,90 @@ describe("le module de la carte, sur un faux document", () => {
     assert.equal(seenOfTheCard(readEntry(plays(500)), posted).vu, "jouee");
     assert.deepEqual(seenOfTheCard(readEntry(wait()), REPOS), { vu: "attente", reponse: PRODUCT.choix[1]?.texte });
     assert.equal(seenOfTheCard(readEntry(wait()), { etape: "envoi", reponse: { question: PRODUCT.question, texte: "x" } }).vu, "envoi");
+  });
+});
+
+describe("les formes de la carte (spec 7.4)", () => {
+  const doc = { createElement: (balise: string) => new Fake(balise) };
+  const answers: unknown[] = [];
+  const actions = { repondre: (answer: unknown) => void answers.push(answer), ecrire: () => {}, demander: () => {}, ouvrir: () => {}, changement: () => {}, changer: () => void answers.push("change") };
+  const todoOf = (raw: CardRead) => cardOfChefOfTodo(chefOf(raw)) ?? assert.fail("carte illisible");
+  const made = (card: ReturnType<typeof todoOf>, state = REPOS as Parameters<typeof setCardOfTodo>[3], draft = "") => (setCardOfTodo(doc, 77, card, state, { brouillon: draft, cle: "p#77" }, actions) as Fake[])[0] ?? assert.fail("rien de posé");
+  const MERGE: CardOfChef = { sorte: "parked-chef", texte: "The pass approves PR #100, but it touches a risk zone (runtime/src/chef-approval.ts, .brigade/kitchen.json): it waits for the chef to merge it.\n- [merge] Merge PR #100" };
+
+  test("a question: its choices, its field folded, and Ask the second; the frame is the card component's", () => {
+    const set = made(todoOf(PRODUCT));
+    assert.equal(set.dataset.form, "question");
+    assert.equal(set.dataset.size, "large");
+    assert.ok(set.className.split(" ").includes("board-card"));
+    assert.equal(choice(set).length, 2);
+    assert.ok(set.dessous("button").some((pose) => pose.textContent === ASK));
+  });
+
+  test("a merge: why it waits, the PR, its protected files by path, Merge, Read the change, and a field to ask for a change", () => {
+    const card = cardOfChefOfTodo(MERGE) ?? assert.fail("carte illisible");
+    assert.deepEqual(card.fusion, { pr: 100, fichiers: ["runtime/src/chef-approval.ts", ".brigade/kitchen.json"] });
+    const set = made(card);
+    assert.equal(set.dataset.form, "merge");
+    assert.deepEqual(set.dessous("li").filter((pose) => pose.className === "mono").map((pose) => pose.textContent), ["runtime/src/chef-approval.ts", ".brigade/kitchen.json"]);
+    assert.equal(set.dessous("p").find((pose) => pose.className.includes("pr-carte"))?.textContent, "PR #100");
+    assert.deepEqual(choice(set).map((pose) => pose.textContent), ["Merge PR #100"]);
+    button(set, READ_THE_CHANGE).click();
+    assert.equal(button(set, ASK_A_CHANGE).dataset.bouton, "discret");
+    assert.match(set.dessous("p").find((pose) => pose.className === "question-carte")?.textContent ?? "", /it waits for the chef to merge it/);
+  });
+
+  test("a task for a human: its title and See what to do on GitHub, nothing to answer", () => {
+    let opened = 0;
+    const [set] = setCardOfTodo(doc, 78, { sorte: "human", question: null, choix: [], prixDuTexte: "", surGithub: true, tache: true }, REPOS, { brouillon: "", cle: "p#78", titre: "Create the repository secret" }, { ...actions, ouvrir: () => void opened++, fiche: () => {} }) as Fake[];
+    assert.equal(set?.dataset.form, "task");
+    assert.ok(set?.dessous("button").some((pose) => pose.textContent === "Create the repository secret"));
+    button(set as Fake, SEE_THE_TASK).click();
+    assert.equal(opened, 1);
+    assert.equal(set?.dessous("textarea").length, 0);
+    assert.equal(choice(set as Fake).length, 0);
+  });
+
+  test("sending says the answer; sent is a small two-line record", () => {
+    const answer = { question: PRODUCT.question, choix: 1 };
+    const sending = made(todoOf(PRODUCT), { etape: "envoi", reponse: answer });
+    assert.equal(sending.dataset.form, "sending");
+    assert.equal(sending.dataset.size, "small");
+    assert.equal(sending.dessous("p")[0]?.textContent, SENDING_SAYS(PRODUCT.choix[0]?.texte ?? ""));
+    const sent = made(todoOf(PRODUCT), { etape: "postee", reponse: answer, commentaire: 500 });
+    assert.equal(sent.dataset.form, "sent");
+    assert.equal(sent.dataset.size, "small");
+    assert.equal(sent.dessous("p").length, 2);
+    assert.equal(sent.dessous("p")[0]?.textContent, `"${PRODUCT.choix[0]?.texte}"`);
+    assert.equal(whereItStands(sent)?.dessous("span")[0]?.textContent, QUEUED);
+  });
+
+  test("not sent: the card says nothing was sent only when nothing was written, and Try again sends the same answer", () => {
+    const answer = { question: PRODUCT.question, choix: 2 };
+    answers.length = 0;
+    const set = made(todoOf(PRODUCT), { etape: "refus", dit: "your answer was not posted on #77", detail: "HTTP 403", reponse: answer });
+    assert.equal(set.dataset.form, "not-sent");
+    assert.equal(set.dessous("p").find((pose) => pose.className === "refus")?.textContent, NOTHING_SENT);
+    assert.equal(choice(set).length, 0);
+    button(set, "Try again").click();
+    assert.deepEqual(answers, [answer]);
+    button(set, CHANGE_ANSWER).click();
+    assert.deepEqual(answers, [answer, "change"]);
+  });
+
+  test("after a partial write the card does not say nothing was sent, offers no other answer, and its retry is the same answer", () => {
+    const answer = { question: PRODUCT.question, texte: "Because of the export" };
+    answers.length = 0;
+    const set = made(todoOf(PRODUCT), { etape: "refus", dit: "Your answer is posted on #77, but its gesture (resume) was not played", detail: "", reponse: answer, incertain: true }, answer.texte);
+    assert.equal(set.dessous("p").find((pose) => pose.className === "refus")?.textContent, "Your answer is posted on #77, but its gesture (resume) was not played");
+    assert.ok(!set.dessous("p").some((pose) => pose.textContent === NOTHING_SENT));
+    assert.ok(!set.dessous("button").some((pose) => pose.textContent === CHANGE_ANSWER));
+    button(set, "Try again").click();
+    assert.deepEqual(answers, [answer]);
+  });
+
+  test("no interface text of the card has an em dash", () => {
+    const all = [made(todoOf(PRODUCT)), made(cardOfChefOfTodo(MERGE) ?? assert.fail("x")), made(todoOf(PRODUCT), { etape: "refus", dit: "x", detail: "", reponse: { question: PRODUCT.question, choix: 1 } })];
+    for (const set of all) for (const one of set.dessous("p")) assert.doesNotMatch(one.textContent, /—/);
   });
 });
