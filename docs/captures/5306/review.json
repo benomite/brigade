@@ -1,5 +1,5 @@
 {
- "source": "05dc7d3cec284073043e36e839b6968ff6489367",
+ "source": "c2f8472dd7aecd4f8abb48008ce7332ae10038b3",
  "screens": [
   {
    "name": "Home, projects in every state",
@@ -8,8 +8,8 @@
    "after": "home-states.png"
   },
   {
-   "name": "Home, connecting GitHub",
-   "note": "The sign-in card shown when no GitHub account is connected, taken at 1440px.",
+   "name": "Home with no project, connecting GitHub",
+   "note": "No project and no GitHub account connected: the Add a project block says to connect to GitHub, with its button, taken at 1440px.",
    "before": null,
    "after": "home-connecting-github.png"
   },
