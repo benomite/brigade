@@ -12,7 +12,6 @@ const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: 
 // The old process's waiting labels, which the kitchen still reads as parked (decide.ts, `LEGACY_PARKED`).
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 
-export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
 // What a Backlog card is, from its labels: an idea kept for later (`idea`), a bug (`bug`, `fix`), a product need (`product`,
 export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind };
 // What a Backlog card is, from its labels: an idea kept for later (`idea`), a bug (`bug`, `fix`), a product need (`product`,
