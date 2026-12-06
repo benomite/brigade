@@ -1,0 +1,77 @@
+{
+  "source": "8d61fba6f5b0c43699d177d93850e997811f9c04",
+  "screens": [
+    {
+      "name": "Home",
+      "note": "Left: phone, 390px. Right: desktop, 1440px. Cooks, what needs a human, projects.",
+      "before": "home-390.png",
+      "after": "home-1440.png"
+    },
+    {
+      "name": "Question, then confirmation (phone)",
+      "note": "Left: question full screen. Right: confirmation after answering.",
+      "before": "question-390.png",
+      "after": "confirmation-390.png"
+    },
+    {
+      "name": "Project grid",
+      "note": "Left: phone 390px. Right: desktop 1440px. Six columns with counts.",
+      "before": "project-390.png",
+      "after": "project-1440.png"
+    },
+    {
+      "name": "Column cards after a tap",
+      "note": "Left: phone 390px. Right: narrow desktop window 700px.",
+      "before": "project-column-tap-390.png",
+      "after": "project-column-tap-700.png"
+    },
+    {
+      "name": "Ticket sheet",
+      "note": "Left: phone full screen, 390px. Right: desktop, 1440px.",
+      "before": "ticket-sheet-390.png",
+      "after": "ticket-sheet-1440.png"
+    },
+    {
+      "name": "Design review",
+      "note": "Left: phone 390px. Right: desktop 1440px.",
+      "before": "design-review-390.png",
+      "after": "design-review-1440.png"
+    },
+    {
+      "name": "Stations",
+      "note": "Left: 390px. Right: 1440px.",
+      "before": "stations-390.png",
+      "after": "stations-1440.png"
+    },
+    {
+      "name": "Agents",
+      "note": "Left: 390px. Right: 1440px.",
+      "before": "agents-390.png",
+      "after": "agents-1440.png"
+    },
+    {
+      "name": "Know-how",
+      "note": "Left: 390px. Right: 1440px.",
+      "before": "know-how-390.png",
+      "after": "know-how-1440.png"
+    },
+    {
+      "name": "Adding a project",
+      "note": "Left: 390px. Right: 1440px.",
+      "before": "add-project-390.png",
+      "after": "add-project-1440.png"
+    },
+    {
+      "name": "GitHub connection",
+      "note": "Left: 390px. Right: 1440px.",
+      "before": "github-connection-390.png",
+      "after": "github-connection-1440.png"
+    },
+    {
+      "name": "Error line",
+      "note": "Left: 390px. Right: 1440px. Unreadable sheet, Try again.",
+      "before": "error-line-390.png",
+      "after": "error-line-1440.png"
+    }
+  ]
+}
