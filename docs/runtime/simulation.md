@@ -106,8 +106,8 @@ breaks the rule the fault names) and `replays.test.ts` against the kitchen as it
 
 ## What the simulation found in the kitchen as it is
 
-Run on the kitchen as it is (seeds 1 to 1,300, 28 steps each), 13 sequences broke a rule, four failures of the kitchen
-and no false alarm left. Neither is fixed here (the ticket builds the checker); each is in `FINDINGS` (`replays.ts`) as a
+Run on the kitchen as it is (seeds 1 to 1,300, 28 steps each), 15 sequences broke a rule, four failures of the kitchen
+and no false alarm left. None is fixed here (the ticket builds the checker); each is in `FINDINGS` (`replays.ts`) as a
 sequence whose test passes while the kitchen still breaks the rule, and fails the day it is fixed.
 
 - **A ticket parked with no reason** (9 sequences). After three failed publications `kept-deliveries.ts` (`publish`)
