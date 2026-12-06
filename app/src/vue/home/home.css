@@ -46,9 +46,9 @@
   font-weight: 600;
 }
 .carte-de-l-accueil {
-  --recommande-texte: var(--texte);
-  --recommande-fond: var(--surface-card);
-  --recommande-trait: var(--texte);
+  --recommande-texte: var(--text);
+  --recommande-fond: var(--surface-selected);
+  --recommande-trait: var(--text);
 }
 .carte-de-l-accueil ul {
   margin: 0;
@@ -152,4 +152,50 @@
   font-weight: 600;
   line-height: 22px;
   text-align: center;
+}
+/* A narrow window and the phone (#5323, spec 7.6): the same Home in one column. Body text 15px, a context line 13px, every row and
+   target 44px; a project row wraps its sentence under its name instead of squeezing it. */
+@media (max-width: 720px) {
+  #tous {
+    font-size: var(--taille-intertitre);
+  }
+  .phrase-de-l-accueil {
+    font-size: var(--taille-titre);
+  }
+  .humain-de-l-accueil,
+  .non-lus-de-l-accueil {
+    font-size: var(--taille-intertitre);
+  }
+  .carte-de-l-accueil,
+  .carte-de-l-accueil ul {
+    width: 100%;
+    max-width: none;
+  }
+  #tous .ligne {
+    flex-wrap: wrap;
+    min-height: 44px;
+    padding: var(--pas-2) var(--pas-3);
+  }
+  #tous .ligne[data-actif="true"] {
+    min-height: 52px;
+  }
+  #tous .ligne strong {
+    min-width: 0;
+  }
+  #tous .ligne span.maintenant {
+    flex-basis: 100%;
+  }
+  #tous .ligne span.servis,
+  #tous .ligne span.ouvrir {
+    font-size: var(--taille-corps);
+  }
+  #tous .ligne span.attend,
+  .bloc-de-l-accueil h2,
+  #tous h3 {
+    font-size: var(--taille-corps);
+  }
+  #tous .ligne span.attend {
+    min-width: 24px;
+    line-height: 24px;
+  }
 }

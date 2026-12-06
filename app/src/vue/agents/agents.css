@@ -1,4 +1,4 @@
-/* The Agents tab (ticket 4224, rebuilt by 4569): one line per agent at work, in the app's card. Only variables of tokens.css carry a colour. */
+/* The Agents tab (ticket 4224, rebuilt by 4569, on the design tokens by 5327): one line per agent at work, in a raised block. Only tokens named in docs/design.md carry a value. */
 .agents {
   display: flex;
   flex-direction: column;
@@ -15,8 +15,19 @@
 }
 .agent-au-travail {
   padding: var(--pas-3);
-  color: var(--texte-doux);
-  background: var(--carte);
-  border: 1px solid var(--trait);
-  border-radius: var(--rayon-carte);
+  font-size: var(--taille-corps);
+  color: var(--text-soft);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-list);
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+}
+/* The phone (same threshold as vue.css): body text at 15px, a line is a 44px target. */
+@media (max-width: 720px) {
+  .agent-au-travail {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: var(--taille-intertitre);
+  }
 }

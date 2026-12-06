@@ -1,4 +1,4 @@
-/* La ligne d'erreur : une ligne, dite en mots, à l'encre rouge claire ; son détail est dans le survol. Ce qui la fait
+/* La ligne d'erreur : une ligne, dite en mots, à l'encre rouge claire (le rouge est celui de l'erreur et du retrait, docs/design.md) ; son détail est dans le survol. Ce qui la fait
    dire pareil partout (encre, corps, mise en ligne) est `!important` : la règle d'un écran, plus précise, ne la change
    pas. */
 [data-ligne="erreur"] {
