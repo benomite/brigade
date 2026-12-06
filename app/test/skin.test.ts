@@ -284,7 +284,7 @@ describe("les polices : Archivo pour l'interface, JetBrains Mono pour ce qui se 
     const mono = rules(read("vue.css")).filter(({ declarations }) => declarations.get("font-family") === "var(--police-mono)");
     assert.deepEqual(
       mono.map(({ selecteurs: selectors }) => selectors),
-      [[".mono", "pre", "code", "#projets button", ".carte dd", "#rail h4 > span:last-child", ".ajout-d-un-projet .depot button"]],
+      [[".mono", "pre", "code", "#projets button", ".carte dd", "#rail h4 > span:last-child"]],
     );
     // Ce que l'app dit elle-même sur plusieurs lignes revient à la police de l'interface.
     const propos = rules(read("vue.css")).find(({ selecteurs: selectors }) => selectors.includes("pre.propos"));
@@ -385,7 +385,7 @@ describe("le texte relayé de la box s'affiche à l'identique, sans troncature n
 
 
 describe("la fenêtre se réduit sans que rien ne se casse", () => {
-  const sheet = rules(read("vue.css"));
+  const sheet = rules(read("vue.css") + read("addition-project/addition-project.css"));
   const rule = (selector: string) => sheet.find(({ selecteurs: selectors }) => selectors.length === 1 && selectors[0] === selector)?.declarations ?? assert.fail(`pas de règle « ${selector} »`);
 
   test("la fenêtre a un plancher, qui est la moitié de sa largeur d'ouverture", () => {
