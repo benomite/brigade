@@ -1,0 +1,8 @@
+{
+  "source": "cf2a39f5bbdc80e811d943462906bf57fdf7b580",
+  "screens": [
+    { "name": "Stations tab, cooked by its box", "note": "Same content and gestures; surfaces, lines and text use the design tokens.", "before": "stations-tab-cuit-before.png", "after": "stations-tab-cuit-after.png" },
+    { "name": "Stations tab, box offline", "note": "Same content and gestures; the top line and the station card use the raised surface.", "before": "stations-tab-hors-ligne-before.png", "after": "stations-tab-hors-ligne-after.png" },
+    { "name": "Stations tab, refused choice", "note": "Same content; the choice block and its machines use the design tokens.", "before": "stations-tab-ici-refuse-before.png", "after": "stations-tab-ici-refuse-after.png" }
+  ]
+}
