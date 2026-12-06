@@ -437,3 +437,14 @@ the browser (`app/src/help-community.ts`).
   Option/Cmd/Ctrl + arrow or ⌫ move and delete as in a terminal.
 - **node-pty** is the only native module. It ships compiled for macOS and goes through N-API; on Linux the tests on a real pty
   are skipped and say so.
+
+### The shared list gist
+
+One secret gist on the user's GitHub account holds the list the devices share (design: `docs/superpowers/specs/2026-12-01-shared-config-design.md`, "What the gist holds"). `app/src/shared-list/format.ts` is pure (no `node:` import, so the phone bundles it): the formats of `brigade.json` (format version, the marker that identifies the gist, `replaced`), `project-<id>.json` (`removed`; no station yet) and `look-<id>.json` (colors and rank only), strict parsing (every field checked, unknown fields ignored, 4 KB per file), and the rules for several gists. `app/src/shared-list/gist.ts` is the logic over an injected transport (list, read with an ETag, create a secret gist, update named files); `transport-gh.ts` is the desktop's, through the device's `gh`. Tests: `app/test/shared-list.test.ts`.
+
+- **Finding it** lists the account's gists and keeps those with `brigade.json` without `replaced`. **Several:** the oldest, then the lowest ID; the files only the others have are copied into it, the others are marked `replaced`, the result carries a notice, nothing is deleted.
+- **Creating** happens only at the first write, then the gist is found again (another device may have created one at the same time).
+- **Writing** updates only the files it names; the transport cannot delete a file. Removing writes `removed`; a missing file is an error.
+- **Replacing a leaked gist** copies every file to a new secret gist, then marks the old one `replaced` without the new link.
+- **Reading** happens at most once a minute per device, sends the ETag (a 304 costs nothing) and never runs during a quota pause.
+- Files are built from fixed fields, and `<id>` is GitHub's numeric repository ID: no repository, client or person name, secret or token is written. Nothing from the gist reaches an agent, a prompt, a file, an environment variable or a command argument.
