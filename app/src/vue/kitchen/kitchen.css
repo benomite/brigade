@@ -41,7 +41,7 @@
 }
 #rail .entree-du-todo .demande-du-todo {
   margin: 0;
-  color: var(--texte);
+  color: var(--text);
 }
 #rail .entree-du-todo .reponses-du-todo {
   display: flex;

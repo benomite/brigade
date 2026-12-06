@@ -1,0 +1,6 @@
+{
+  "source": "8ab48d588627d1cea0f6dd07ca9d729dc35ccaf7",
+  "screens": [
+    { "name": "Board, the Backlog with a kind on each card", "note": "Each Backlog card opens with its kind: a square for a bug, a diamond for a product need, a dot for information, a dashed circle and a dashed border for an idea kept for later. The order and the counts do not change; a card with no kind is plain work waiting to start.", "before": "backlog-before.png", "after": "backlog-after.png" }
+  ]
+}

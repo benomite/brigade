@@ -846,8 +846,8 @@ void app.whenReady().then(() => {
     minWidth: 640,
     minHeight: 400,
     title: "brigade",
-    // Le fond de la fenêtre avant que la vue ne se peigne : celui de la peau (`--fond`, vue/tokens.css).
-    backgroundColor: "#121418",
+    // Le fond de la fenêtre avant que la vue ne se peigne : celui de la peau (`--surface-page`, vue/tokens.css).
+    backgroundColor: "#151310",
     webPreferences: { preload: join(import.meta.dirname, "preload.cjs") },
   });
   barReady = true;

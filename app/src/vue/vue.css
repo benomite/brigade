@@ -9,8 +9,8 @@ body {
 body {
   display: flex;
   flex-direction: column;
-  background: var(--fond);
-  color: var(--texte);
+  background: var(--surface-page);
+  color: var(--text);
   font-family: var(--police-interface);
   font-size: var(--taille-corps);
   line-height: 1.45;
@@ -46,8 +46,7 @@ pre,
 code,
 #projets button,
 .carte dd,
-#rail h4 > span:last-child,
-.ajout-d-un-projet .depot button {
+#rail h4 > span:last-child {
   font-family: var(--police-mono);
 }
 code {
@@ -58,9 +57,9 @@ pre {
   padding: var(--pas-2) var(--pas-3);
   font-size: var(--taille-corps);
   line-height: 1.55;
-  color: var(--texte-terminal);
-  background: var(--terminal);
-  border: 1px solid var(--trait-doux);
+  color: var(--text-terminal);
+  background: var(--surface-terminal);
+  border: 1px solid var(--line-list);
   border-radius: var(--rayon-bouton);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -70,15 +69,15 @@ pre.propos {
   font-family: var(--police-interface);
   font-size: var(--taille-corps);
   line-height: 1.45;
-  color: var(--texte-doux);
+  color: var(--text-soft);
   background: none;
   border: 0;
   border-radius: 0;
 }
 .carte {
-  background: var(--carte);
-  border: 1px solid var(--trait);
-  border-radius: var(--rayon-carte);
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
 }
 #cadre {
   flex: 1;
@@ -93,8 +92,8 @@ pre.propos {
   gap: var(--pas-3);
   padding: var(--pas-3) 0;
   overflow-y: auto;
-  background: var(--barre);
-  border-right: 1px solid var(--trait-doux);
+  background: var(--surface-bar);
+  border-right: 1px solid var(--line-list);
 }
 #projets button {
   position: relative;
@@ -102,10 +101,10 @@ pre.propos {
   width: 44px;
   font-size: var(--taille-corps);
   font-weight: 700;
-  color: var(--texte-doux);
-  background: var(--case);
+  color: var(--text-soft);
+  background: var(--surface-selected);
   border: 1px solid transparent;
-  border-radius: var(--rayon-carte);
+  border-radius: var(--radius-card);
 }
 #projets .sigle-de-case {
   display: block;
@@ -119,12 +118,12 @@ pre.propos {
   border-color: var(--teinte);
 }
 #projets button.refuse {
-  color: var(--discret);
+  color: var(--text-muted);
   background: none;
-  border: 1px dashed var(--trait-fort);
+  border: 1px dashed var(--line-control);
 }
 #projets button[aria-current="true"] {
-  color: var(--fond);
+  color: var(--ink-on-project);
   background: var(--accent);
   border-color: var(--accent);
 }
@@ -133,7 +132,7 @@ pre.propos {
   border-color: var(--teinte);
 }
 #projets button.refuse[aria-current="true"] {
-  border-color: var(--fond);
+  border-color: var(--ink-on-project);
 }
 #projets button.glissee {
   opacity: 0.4;
@@ -173,12 +172,12 @@ pre.propos {
 #projets #entree-ajout {
   margin-top: auto;
   font-size: var(--taille-titre);
-  color: var(--discret);
+  color: var(--text-muted);
   background: none;
-  border: 1px dashed var(--trait-fort);
+  border: 1px dashed var(--line-control);
 }
 #projets #entree-ajout[aria-current="true"] {
-  color: var(--fond);
+  color: var(--ink-on-project);
   background: var(--accent);
   border: 1px solid var(--accent);
 }
@@ -194,8 +193,8 @@ main > header,
   flex-wrap: wrap;
   align-items: center;
   min-height: 40px;
-  background: var(--bandeau);
-  border-bottom: 1px solid var(--trait);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--line);
 }
 main > header,
 #second > header {
@@ -218,7 +217,7 @@ main > header,
   gap: var(--pas-1);
   margin-right: var(--pas-2);
   padding-right: var(--pas-2);
-  border-right: 1px solid var(--trait);
+  border-right: 1px solid var(--line);
 }
 #terminaux {
   flex: 1;
@@ -232,13 +231,13 @@ main > header,
 #terminaux button {
   padding: var(--pas-3) var(--pas-4);
   font-weight: 600;
-  color: var(--discret);
+  color: var(--text-muted);
   white-space: nowrap;
   border-bottom: 2px solid transparent;
 }
 #onglets-du-projet button:hover,
 #terminaux button:hover {
-  color: var(--texte-doux);
+  color: var(--text-soft);
 }
 #onglets-du-projet button:focus-visible,
 #terminaux button:focus-visible {
@@ -246,15 +245,15 @@ main > header,
 }
 #onglets-du-projet button[aria-selected="true"],
 #terminaux button[aria-selected="true"] {
-  color: var(--texte);
+  color: var(--text);
   border-bottom-color: var(--accent);
 }
 #note {
   margin: 0;
   padding: var(--pas-2) var(--pas-4);
   min-height: 30px;
-  color: var(--discret);
-  border-bottom: 1px solid var(--trait-doux);
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--line-list);
 }
 #stations-du-projet {
   display: flex;
@@ -262,18 +261,18 @@ main > header,
   align-items: center;
   gap: var(--pas-2);
   padding: var(--pas-2) var(--pas-4);
-  border-bottom: 1px solid var(--trait-doux);
+  border-bottom: 1px solid var(--line-list);
 }
 #stations-du-projet p {
   margin: 0;
 }
 #delai-du-projet {
   padding: var(--pas-2) var(--pas-4);
-  border-bottom: 1px solid var(--trait-doux);
+  border-bottom: 1px solid var(--line-list);
 }
 #blocages-du-projet {
   padding: var(--pas-2) var(--pas-4);
-  border-bottom: 1px solid var(--trait-doux);
+  border-bottom: 1px solid var(--line-list);
 }
 #blocages-du-projet h3 {
   font-weight: 600;
@@ -294,18 +293,18 @@ main > header,
   padding: var(--pas-2) 0;
 }
 #blocages-du-projet .blocage + .blocage {
-  border-top: 1px solid var(--trait-doux);
+  border-top: 1px solid var(--line-list);
 }
 #blocages-du-projet p {
   margin: 0;
 }
 #blocages-du-projet .message {
   font-weight: 600;
-  color: var(--texte);
+  color: var(--text);
 }
 #blocages-du-projet .cause,
 #blocages-du-projet .aide-du-blocage {
-  color: var(--texte-doux);
+  color: var(--text-soft);
 }
 #blocages-du-projet .gestes-du-blocage {
   display: flex;
@@ -320,7 +319,7 @@ main > header,
 }
 #blocages-du-projet details {
   align-self: stretch;
-  color: var(--discret);
+  color: var(--text-muted);
 }
 #blocages-du-projet summary {
   width: fit-content;
@@ -332,7 +331,7 @@ main > header,
 }
 #choix-du-projet {
   padding: var(--pas-2) var(--pas-4);
-  border-bottom: 1px solid var(--trait-doux);
+  border-bottom: 1px solid var(--line-list);
 }
 #choix-du-projet h3 {
   font-weight: 600;
@@ -343,10 +342,10 @@ main > header,
   flex-direction: column;
   gap: var(--pas-1);
   padding: var(--pas-3) var(--pas-4) var(--pas-3);
-  background: var(--bandeau);
-  border: 1px solid var(--trait-doux);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-list);
   border-left: 3px solid var(--jaune);
-  border-radius: var(--rayon-carte);
+  border-radius: var(--radius-card);
 }
 #choix-du-projet p {
   margin: 0;
@@ -357,13 +356,13 @@ main > header,
 }
 #choix-du-projet .message {
   font-weight: 600;
-  color: var(--texte);
+  color: var(--text);
 }
 #choix-du-projet .cause {
-  color: var(--texte-doux);
+  color: var(--text-soft);
 }
 #stations-du-projet .en-mouvement {
-  color: var(--discret);
+  color: var(--text-muted);
 }
 #stations-du-projet .demenagement {
   display: flex;
@@ -373,9 +372,9 @@ main > header,
   max-width: 640px;
   margin: var(--pas-2) 0 var(--pas-3);
   padding: var(--pas-4) var(--pas-4);
-  border: 1px solid var(--trait);
-  border-radius: var(--rayon-carte);
-  background: var(--carte);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
 }
 #stations-du-projet .demenagement .titre {
   font-weight: 700;
@@ -387,21 +386,21 @@ main > header,
   gap: var(--pas-2);
 }
 #stations-du-projet .demenagement .prix {
-  color: var(--discret);
+  color: var(--text-muted);
 }
 #stations-du-projet .demenagement-dit {
   flex-basis: 100%;
   display: flex;
   align-items: center;
   gap: var(--pas-2);
-  color: var(--texte-doux);
+  color: var(--text-soft);
 }
 #stations-du-projet .depot-retenu {
   display: flex;
   flex-direction: column;
   gap: var(--pas-1);
   padding: var(--pas-2) var(--pas-3);
-  border: 1px solid var(--trait);
+  border: 1px solid var(--line);
   border-radius: var(--rayon-bouton);
 }
 #stations-du-projet .depot-retenu > div {
@@ -427,7 +426,7 @@ main > header,
   padding: var(--pas-5);
   font-size: var(--taille-corps);
   line-height: 1.6;
-  color: var(--texte);
+  color: var(--text);
   background: none;
   border: 0;
   border-radius: 0;
@@ -439,7 +438,7 @@ main > header,
   /* Par-dessus le rail, ses têtes de colonne collantes comprises : rien du rail ne se lit au travers. */
   z-index: 2;
   overflow-y: auto;
-  background: var(--fond);
+  background: var(--surface-page);
   user-select: text;
 }
 #second {
@@ -448,7 +447,7 @@ main > header,
   min-width: 0;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--trait);
+  border-left: 1px solid var(--line);
 }
 #bord-du-second {
   position: absolute;
@@ -470,7 +469,7 @@ main > header,
   width: 3px;
   height: 36px;
   border-radius: var(--rayon-pastille);
-  background: var(--trait);
+  background: var(--line);
 }
 #bord-du-second:is(:hover, :focus-visible) > span,
 #second[data-tire] #bord-du-second > span {
@@ -489,12 +488,12 @@ main > header,
   width: 16px;
   height: 16px;
   fill: none;
-  stroke: var(--texte-doux);
+  stroke: var(--text-soft);
   stroke-width: 1.5;
   stroke-linecap: round;
 }
 #replier-second:hover svg {
-  stroke: var(--texte);
+  stroke: var(--text);
 }
 #fermer-shell:not([hidden]) + #replier-second {
   margin-left: 0;
@@ -524,24 +523,24 @@ main > header,
   align-items: center;
   gap: var(--pas-2);
   padding: var(--pas-2) var(--pas-4);
-  border-bottom: 1px solid var(--trait-doux);
+  border-bottom: 1px solid var(--line-list);
 }
 #machines > span {
-  color: var(--discret);
+  color: var(--text-muted);
 }
 #bandeau {
   margin: 0;
   padding: var(--pas-2) var(--pas-4);
   font-weight: 700;
-  color: var(--fond);
+  color: var(--ink-on-project);
   background: var(--accent);
 }
 #note-second {
   margin: 0;
   padding: var(--pas-2) var(--pas-4);
   min-height: 30px;
-  color: var(--discret);
-  border-bottom: 1px solid var(--trait-doux);
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--line-list);
   overflow-wrap: anywhere;
   user-select: text;
 }
@@ -549,7 +548,7 @@ main > header,
   flex: 1;
   min-height: 0;
   padding: var(--pas-2) 0 0 var(--pas-2);
-  background: var(--terminal);
+  background: var(--surface-terminal);
 }
 #fil > div {
   height: 100%;
@@ -562,9 +561,9 @@ main > header,
   padding: var(--pas-2) var(--pas-4);
   min-height: 34px;
   font-weight: 600;
-  background: var(--bandeau);
-  border-top: 1px solid var(--trait-doux);
-  border-bottom: 1px solid var(--trait-doux);
+  background: var(--surface-raised);
+  border-top: 1px solid var(--line-list);
+  border-bottom: 1px solid var(--line-list);
 }
 #lecture-onglet {
   display: flex;
@@ -576,7 +575,7 @@ main > header,
 #tous h3 {
   margin-top: var(--pas-2);
   font-size: var(--taille-corps);
-  color: var(--discret);
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 #tous {
@@ -589,61 +588,6 @@ main > header,
   overflow-y: auto;
   user-select: text;
 }
-.ajout-d-un-projet.carte {
-  gap: var(--pas-3);
-  max-width: 640px;
-  padding: var(--pas-4) var(--pas-5);
-}
-.ajout-d-un-projet h2 {
-  font-size: var(--taille-titre);
-  font-weight: 700;
-  color: var(--texte);
-}
-.ajout-d-un-projet p {
-  margin: 0;
-}
-.ajout-d-un-projet :is(.attendu, .dit, .ouverture, .code-de-connexion) {
-  color: var(--texte-doux);
-}
-.ajout-d-un-projet .code-de-connexion strong {
-  font-size: var(--taille-intertitre);
-  color: var(--texte);
-}
-.ajout-d-un-projet .gestes {
-  gap: var(--pas-2);
-  padding: 0;
-}
-.ajout-d-un-projet input {
-  padding: var(--pas-2) var(--pas-3);
-  font-size: var(--taille-corps);
-  color: var(--texte);
-  background: var(--fond);
-  border: 1px solid var(--trait);
-  border-radius: var(--rayon-bouton);
-}
-.ajout-d-un-projet input::placeholder {
-  color: var(--discret);
-}
-.ajout-d-un-projet .depots {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-1);
-  max-height: 360px;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-.ajout-d-un-projet .aucun {
-  color: var(--discret);
-}
-.ajout-d-un-projet .coller {
-  display: flex;
-  gap: var(--pas-2);
-}
-.ajout-d-un-projet .colle {
-  flex: 1;
-}
 [data-etat] {
   border-left: 4px solid transparent;
 }
@@ -655,7 +599,7 @@ main > header,
   border-left-color: var(--jaune);
 }
 [data-etat="en-cours"] {
-  color: var(--discret);
+  color: var(--text-muted);
 }
 [data-etat="hors-ligne"],
 [data-etat="illisible"],
@@ -664,7 +608,7 @@ main > header,
   color: var(--jaune);
 }
 [data-etat="a-jour"] {
-  color: var(--discret);
+  color: var(--text-muted);
 }
 [data-etat="en-retard"],
 [data-etat="a-relancer"] {
@@ -680,27 +624,20 @@ main > header,
   flex-direction: column;
   gap: var(--pas-2);
   padding: var(--pas-3) var(--pas-4);
-  background: var(--attend);
-  border: 1px solid var(--attend-trait);
-  border-radius: var(--rayon-carte);
+  background: var(--surface-card);
+  border: 1px solid var(--line-human);
+  border-radius: var(--radius-card);
 }
 .attend pre {
   padding: var(--pas-2) 0 0;
-  color: var(--texte);
+  color: var(--text);
   background: none;
   border: 0;
-  border-top: 1px dashed var(--attend-trait-doux);
+  border-top: 1px dashed var(--line-list);
   border-radius: 0;
 }
 .attend[data-pris="false"] pre {
   color: var(--jaune);
-}
-#ajout {
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  padding: var(--pas-5);
-  user-select: text;
 }
 #relecture {
   flex: none;
@@ -711,7 +648,7 @@ main > header,
   font-size: var(--taille-corps);
   line-height: 1.55;
   color: var(--jaune);
-  background: var(--bandeau);
+  background: var(--surface-raised);
   border-top: 1px solid var(--jaune);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -725,7 +662,7 @@ main > header,
   margin: 0;
   padding: var(--pas-2) var(--pas-4);
   font-size: var(--taille-corps);
-  color: var(--discret);
+  color: var(--text-muted);
   user-select: none;
 }
 #avis {
@@ -736,15 +673,15 @@ main > header,
   max-height: calc(100% - 64px);
   overflow-y: auto;
   padding: var(--pas-3) var(--pas-4);
-  background: var(--carte);
+  background: var(--surface-card);
   border: 1px solid var(--bleu);
-  border-radius: var(--rayon-carte);
+  border-radius: var(--radius-card);
   box-shadow: 0 8px 24px var(--ombre);
   user-select: text;
 }
 #avis p {
   margin: var(--pas-2) 0 0;
-  color: var(--texte-doux);
+  color: var(--text-soft);
   overflow-wrap: anywhere;
 }
 #avis button {
@@ -760,11 +697,11 @@ main > header,
   line-height: 14px;
   text-align: center;
   border-radius: var(--rayon-bouton);
-  box-shadow: 0 0 0 2px var(--barre);
+  box-shadow: 0 0 0 2px var(--surface-bar);
   cursor: pointer;
 }
 #projets .signal[data-etat="alerte"] {
-  color: var(--fond);
+  color: var(--ink-on-project);
   background: var(--rouge);
 }
 .carte {
@@ -776,7 +713,7 @@ main > header,
 .carte > p {
   margin: 0;
   font-weight: 400;
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .carte dl {
   display: flex;
@@ -792,11 +729,11 @@ main > header,
   font-size: var(--taille-titre);
   font-weight: 700;
   line-height: 1.2;
-  color: var(--texte);
+  color: var(--text);
 }
 .carte dt {
   font-size: var(--taille-meta);
-  color: var(--discret);
+  color: var(--text-muted);
 }
 #rail {
   flex: 1 1 0;
@@ -816,7 +753,7 @@ main > header,
 #rail h3 {
   padding: var(--pas-3) var(--pas-4) 0;
   font-size: var(--taille-corps);
-  color: var(--discret);
+  color: var(--text-muted);
 }
 #rail p {
   margin: 0;
@@ -827,7 +764,7 @@ main > header,
 #rail .hors-ligne {
   padding: var(--pas-2) var(--pas-4) 0;
   font-size: var(--taille-corps);
-  color: var(--discret);
+  color: var(--text-muted);
 }
 #rail .pause-github {
   margin: 0;
@@ -866,9 +803,9 @@ main > header,
 #rail .replie {
   margin: var(--pas-3) var(--pas-4) 0;
   padding: var(--pas-2) var(--pas-4);
-  background: var(--bandeau);
-  border: 1px solid var(--trait-doux);
-  border-radius: var(--rayon-carte);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-list);
+  border-radius: var(--radius-card);
 }
 #rail .replie > summary,
 #rail .une-ligne {
@@ -878,7 +815,7 @@ main > header,
   gap: var(--pas-1) var(--pas-3);
   margin: 0;
   font-size: var(--taille-corps);
-  color: var(--texte);
+  color: var(--text);
 }
 #rail .replie > summary {
   list-style: none;
@@ -888,7 +825,7 @@ main > header,
 #rail .replie > summary::before {
   content: "";
   flex: none;
-  border-left: 6px solid var(--discret);
+  border-left: 6px solid var(--text-muted);
   border-top: 4px solid transparent;
   border-bottom: 4px solid transparent;
 }
@@ -898,7 +835,7 @@ main > header,
 #rail .replie > summary strong,
 #rail .une-ligne strong {
   font-weight: 600;
-  color: var(--discret);
+  color: var(--text-muted);
 }
 #rail .replie > summary .resume,
 #rail .une-ligne .resume {
@@ -923,10 +860,10 @@ main > header,
   gap: var(--pas-3);
   margin: var(--pas-3) var(--pas-4) 0;
   padding: var(--pas-2) var(--pas-2) var(--pas-2) var(--pas-3);
-  background: var(--bandeau);
-  border: 1px solid var(--trait-doux);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-list);
   border-left: 3px solid var(--jaune);
-  border-radius: var(--rayon-carte);
+  border-radius: var(--radius-card);
 }
 #rail .alerte-de-cuisine > span {
   flex: 1 1 auto;
@@ -938,9 +875,9 @@ main > header,
 #rail .colonne {
   min-width: 0;
   padding: var(--pas-2);
-  background: var(--bandeau);
-  border: 1px solid var(--trait-doux);
-  border-radius: var(--rayon-carte);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-list);
+  border-radius: var(--radius-card);
 }
 #rail h4 {
   display: flex;
@@ -955,13 +892,13 @@ main > header,
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--bandeau);
+  background: var(--surface-raised);
 }
 #rail h4 > span:last-child,
 #rail .colonne > p {
   font-size: var(--taille-corps);
   font-weight: 400;
-  color: var(--discret);
+  color: var(--text-muted);
 }
 #rail .todo-du-rail {
   display: flex;
@@ -976,7 +913,7 @@ main > header,
   flex: none;
   margin: 0 var(--pas-3);
   font-size: var(--taille-meta);
-  color: var(--discret);
+  color: var(--text-muted);
 }
 #rail .replie.autres > ol {
   margin-top: var(--pas-2);
@@ -984,7 +921,7 @@ main > header,
 #rail .replie.autres .qui {
   margin: var(--pas-1) 0 0;
   font-size: var(--taille-corps);
-  color: var(--discret);
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 #rail ol {
@@ -1034,14 +971,14 @@ p) {
 td) {
   padding: var(--pas-1) var(--pas-2);
   text-align: left;
-  border: 1px solid var(--trait);
+  border: 1px solid var(--line);
 }
 #alertes {
   flex: none;
   max-height: 40%;
   overflow-y: auto;
-  background: var(--bandeau);
-  border-bottom: 1px solid var(--trait);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--line);
   user-select: text;
 }
 #alertes .ligne > strong {
@@ -1054,7 +991,7 @@ td) {
 #arret {
   padding: var(--pas-2) 0 0;
   color: var(--rouge-clair);
-  background: var(--bandeau);
+  background: var(--surface-raised);
   border-bottom: 1px solid var(--rouge);
 }
 #arret strong,
@@ -1064,7 +1001,7 @@ td) {
   padding: 0 var(--pas-4) var(--pas-1);
 }
 #arret > p:not(.gestes) {
-  color: var(--texte);
+  color: var(--text);
 }
 .survol {
   position: relative;
@@ -1079,10 +1016,10 @@ td) {
   max-width: 28em;
   width: max-content;
   padding: var(--pas-2) var(--pas-3);
-  border: 1px solid var(--trait);
+  border: 1px solid var(--line);
   border-radius: var(--rayon-bouton);
-  background: var(--carte);
-  color: var(--texte-doux);
+  background: var(--surface-card);
+  color: var(--text-soft);
   box-shadow: 0 2px 8px var(--ombre);
 }
 .action {
@@ -1090,82 +1027,9 @@ td) {
   gap: var(--pas-2);
   align-items: center;
 }
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--pas-5) var(--pas-4);
-}
-#connexion-github.fait {
-  flex: none;
-  padding: var(--pas-2) var(--pas-3);
-  background: var(--bandeau);
-  border-bottom: 1px solid var(--trait);
-}
-#connexion-github .connexion-github {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-2);
-  max-width: 604px;
-  margin: 0 auto;
-  padding: var(--pas-5) var(--pas-5);
-  background: var(--carte);
-  border: 1px solid var(--trait);
-  border-radius: var(--rayon-carte);
-}
-#connexion-github h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--pas-2);
-  font-size: var(--taille-titre);
-  font-weight: 700;
-}
-#connexion-github p {
-  margin: 0;
-}
-#connexion-github .attendu {
-  color: var(--texte-doux);
-}
-#connexion-github .suite-de-connexion {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-3);
-  margin-top: var(--pas-3);
-}
-#connexion-github .gestes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pas-3);
-  padding: 0;
-}
-#connexion-github .code-de-connexion {
-  color: var(--texte-doux);
-}
-#connexion-github .code-de-connexion strong {
-  font-size: var(--taille-titre);
-  letter-spacing: 0.06em;
-  color: var(--texte);
-}
-#connexion-github .connecte .survol {
-  margin-left: var(--pas-2);
-  vertical-align: middle;
-}
-#rail > h3.attendu {
-  font-size: var(--taille-intertitre);
-  font-weight: 600;
-  color: var(--texte);
-}
-#rail > h3.attendu .survol {
-  margin-left: var(--pas-2);
-}
-#rail > .gestes {
-  gap: var(--pas-2);
-  padding: var(--pas-3) var(--pas-4) 0;
-}
-#rail > .code-de-connexion {
-  padding: var(--pas-2) var(--pas-4) 0;
-}
 #outils-du-second {
   padding: var(--pas-3) var(--pas-4);
-  border-bottom: 1px solid var(--trait-doux);
+  border-bottom: 1px solid var(--line-list);
   overflow-y: auto;
   user-select: text;
 }
@@ -1176,15 +1040,15 @@ td) {
   font-size: var(--taille-meta);
   font-weight: 500;
   line-height: 16px;
-  color: var(--discret);
+  color: var(--text-muted);
   white-space: nowrap;
   vertical-align: middle;
-  border: 1px solid var(--trait);
+  border: 1px solid var(--line);
   border-radius: var(--rayon-bouton);
 }
 .bloc-du-projet {
   padding: var(--pas-3) var(--pas-4);
-  border-bottom: 1px solid var(--trait);
+  border-bottom: 1px solid var(--line);
 }
 .bloc-du-projet:empty {
   display: none;
@@ -1193,7 +1057,7 @@ td) {
   margin: 0;
   font-size: var(--taille-corps);
   font-weight: 600;
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .bloc-du-projet h3,
 #rail .bloc-du-projet h3 {
@@ -1207,7 +1071,7 @@ td) {
 }
 [data-bloc="temps-de-la-passe"] .note {
   font-size: var(--taille-corps);
-  color: var(--texte-doux);
+  color: var(--text-soft);
 }
 #rail[data-onglet="stations"] > .bloc-du-projet > h3 {
   padding: var(--pas-3) var(--pas-4) 0;
@@ -1217,35 +1081,4 @@ td) {
 }
 .details-de-station [data-etat="perdue"] {
   color: var(--rouge-clair);
-}
-.avis-depot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-2);
-  margin: 0 0 var(--pas-2);
-  padding: var(--pas-2) var(--pas-3);
-  background: var(--attend);
-  border: 1px solid var(--trait);
-  border-left-width: 6px;
-  border-radius: var(--rayon-bouton);
-}
-.avis-depot p.dit {
-  display: flex;
-  align-items: baseline;
-  gap: var(--pas-2);
-  margin: 0;
-}
-.avis-depot p.dit strong {
-  font-weight: 600;
-  line-height: 1.35;
-}
-.avis-depot .controle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pas-2);
-}
-.avis-depot .en-route {
-  font-size: var(--taille-corps);
-  color: var(--discret);
 }

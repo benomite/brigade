@@ -15,7 +15,7 @@ const questions: number[] = [];
 const gestures = { openIssue: () => undefined, openPr: () => undefined, openCard: (one: BoardCard) => void sheets.push(one.ticket), showCard: (ticket: number) => void questions.push(ticket) };
 const board: KitchenBoard = {
   columns: [
-    { key: "backlog", title: "Backlog", cards: [card(1, { size: "small", waitsFor: [9] })] },
+    { key: "backlog", title: "Backlog", cards: [card(1, { size: "small", waitsFor: [9] }), card(10, { size: "small", kind: "bug" }), card(11, { size: "small", kind: "need" }), card(12, { size: "small", kind: "information" }), card(13, { size: "small", kind: "idea" })] },
     { key: "ready", title: "Ready", cards: [card(2, { size: "medium", fact: { text: "Urgent" } })] },
     { key: "cooking", title: "Cooking", cards: [card(3, { size: "medium", fact: { text: "Last try, 3 of 3", yellow: true }, facts: [{ text: "last try · 3 of 3", yellow: true }] })] },
     { key: "pass", title: "Pass", cards: [] },
@@ -139,4 +139,15 @@ test("the style: columns at least 206px wide, a title up to three lines (#5319)"
   assert.match(css, /grid-auto-columns: minmax\(206px, 1fr\)/);
   const card = readFileSync(new URL("../../src/vue/components/card/card.css", import.meta.url), "utf8");
   assert.match(/board-card\[data-size="medium"\] \.board-card-title,[^}]*-webkit-line-clamp: 3/.exec(card)?.[0] ?? "", /line-clamp: 3/);
+});
+
+test("a Backlog card opens with its kind: a mark with its own shape and a word; an idea is quiet, dashed and says `later` (#5321)", () => {
+  const words = cardsOf("Backlog").map((one) => [one.dataset.kind, find(one, "div", "board-card-kind")?.children[1]?.textContent]);
+  assert.deepEqual(words, [[undefined, undefined], ["bug", "Bug"], ["need", "Product need"], ["information", "Information"], ["idea", "Idea · later"]]);
+  const css = readFileSync(join(import.meta.dirname, "../../src/vue/components/card/card.css"), "utf8");
+  for (const kind of ["need", "information", "idea"]) assert.match(css, new RegExp(`\\.board-card\\[data-kind="${kind}"\\] \\.board-card-mark`), `${kind} has its own shape`);
+  assert.match(css, /\.board-card\[data-kind="idea"\] \{\s*border-style: dashed/);
+  assert.equal(cardsOf("Backlog").length, 5, "every ticket keeps a card");
+  assert.equal(column("Backlog").children[0]?.children.at(-1)?.textContent, "5", "and is counted");
+  assert.equal(cardsOf("Ready").filter((one) => one.dataset.kind !== undefined).length, 0, "no kind outside the Backlog");
 });
