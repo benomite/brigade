@@ -132,7 +132,7 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
 });
 
 // Les jetons du design (docs/design.md), posés à côté des anciens : aucun écran existant ne les nomme encore.
-const NEW_TOKENS = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected", "--line", "--line-list", "--line-control", "--line-human", "--text", "--text-soft", "--text-muted", "--ink-on-project", "--human", "--human-ink", "--size-page", "--radius-card", "--pas-6", "--surface-terminal", "--text-terminal"];
+const NEW_TOKENS = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected", "--line", "--line-list", "--line-control", "--line-human", "--text", "--text-soft", "--text-muted", "--ink-on-project", "--human", "--human-ink", "--size-page", "--size-field", "--radius-card", "--pas-6", "--surface-terminal", "--text-terminal"];
 const SURFACES = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected"];
 
 // Chaque `var(--x)` sans repli : où elle est nommée, par fichier, et ce qui la pose (une règle CSS, ou la vue par `setProperty`).
@@ -150,7 +150,7 @@ function undefinedVariables(sources: Map<string, string>): string[] {
 
 describe("les jetons du design", () => {
   test("les rôles ont les valeurs du design, et le crème et l'encre de colors.ts sont ceux des jetons", () => {
-    const roles = { "--surface-page": "#151310", "--surface-bar": "#0f0e0c", "--surface-second": "#0c0b09", "--surface-raised": "#211e1a", "--surface-card": "#2a2620", "--surface-selected": "#35302a", "--line": "#35302a", "--line-list": "#39342c", "--line-control": "#7a6a59", "--line-human": "#d8d2c6", "--text": "#f0ebe2", "--text-soft": "#d6cfc3", "--text-muted": "#bdb5a8", "--ink-on-project": "#0f0e0c", "--human": "#f3efe6", "--human-ink": "#1b1c1e", "--size-page": "28px", "--radius-card": "6px", "--pas-6": "32px", "--surface-terminal": "#0c0d10", "--text-terminal": "#d8d4cc" };
+    const roles = { "--surface-page": "#151310", "--surface-bar": "#0f0e0c", "--surface-second": "#0c0b09", "--surface-raised": "#211e1a", "--surface-card": "#2a2620", "--surface-selected": "#35302a", "--line": "#35302a", "--line-list": "#39342c", "--line-control": "#7a6a59", "--line-human": "#d8d2c6", "--text": "#f0ebe2", "--text-soft": "#d6cfc3", "--text-muted": "#bdb5a8", "--ink-on-project": "#0f0e0c", "--human": "#f3efe6", "--human-ink": "#1b1c1e", "--size-page": "28px", "--size-field": "16px", "--radius-card": "6px", "--pas-6": "32px", "--surface-terminal": "#0c0d10", "--text-terminal": "#d8d4cc" };
     assert.deepEqual(Object.keys(roles), NEW_TOKENS);
     for (const [name, value] of Object.entries(roles)) assert.equal(tokens.get(name), value, name);
     assert.equal(HUMAN, tokens.get("--human"));
@@ -187,14 +187,14 @@ describe("chaque variable nommée sans repli est posée", () => {
   const sources = new Map(files.filter((file) => /\.(css|js)$/.test(file)).map((file) => [file, read(file)]));
 
   test("dans la vue, aucune `var(--x)` sans repli ne manque", () => {
-    assert.ok(sources.size > 20 && sources.has("cards-of-chef/cards-of-chef.css"), [...sources.keys()].join(", "));
+    assert.ok(sources.size > 20 && sources.has("home/question.css"), [...sources.keys()].join(", "));
     assert.deepEqual(undefinedVariables(sources), []);
   });
 
   test("retirer --pas-6 fait échouer le contrôle, en nommant cards-of-chef.css", () => {
     const broken = new Map(sources);
     broken.set("tokens.css", read("tokens.css").replace(/\s*--pas-6:[^;]*;/, ""));
-    assert.deepEqual(undefinedVariables(broken), ["cards-of-chef/cards-of-chef.css: --pas-6"]);
+    assert.deepEqual(undefinedVariables(broken), ["home/question.css: --pas-6"]);
   });
 
   test("une variable posée par la vue (setProperty) ou avec un repli n'est pas manquante", () => {

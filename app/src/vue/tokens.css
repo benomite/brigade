@@ -74,10 +74,6 @@
   --bleu: #7fb2f0;
   --gris: #7a808a;
 
-  /* « Ce qui t'attend » : la carte chaude, la même que le bloc soit plein ou vide. */
-  --attend: #1f1b17;
-  --attend-trait: #5c4630;
-
   --ombre: #0006;
 
   /* Les échelles (#2909) : la maquette dessine ses tailles et ses espacements en valeurs écrites, sans les nommer —
@@ -123,6 +119,7 @@
   --human: #f3efe6;
   --human-ink: #1b1c1e;
   --size-page: 28px;
+  --size-field: 16px;
   --radius-card: 6px;
   --pas-6: 32px;
   /* Le terminal : son fond et son texte, ceux d'avant, hors de l'échelle chaude des surfaces. */

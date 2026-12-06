@@ -1,0 +1,7 @@
+{
+ "source": "d9d6168837b68fc11f64f6e460470f31a92dfc38",
+ "screens": [
+  {"name": "Agents tab, 1440px", "note": "Same lines, now on the raised surface with the design's line and radius tokens.", "before": "agents-before.png", "after": "agents-after.png"},
+  {"name": "Agents tab, 390px", "note": "Each line is a 44px target in 15px text.", "before": "agents-phone-before.png", "after": "agents-phone-after.png"}
+ ]
+}
