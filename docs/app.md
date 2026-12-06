@@ -171,7 +171,12 @@ A column of tiles: **T**, one tile per project, **+**.
 
 Its menu is **Rail · Stations · Agents · Know-how · Settings** (`app/src/vue/project/menu/menu.js`); Rail opens first and
 the app reopens each project on the last tab you used. On a window under 720 px, and on the phone, a **Second** entry joins
-them and the page is stacked.
+them and the page is stacked. There the project page keeps its order (the question, the state line, the open epics), then
+the six columns as a 3x2 grid of tiles, each with its name and count, never scrolling sideways
+(`app/src/vue/project/narrow/`, #5324): a tap on a tile shows that column's cards below at full width, large first, then
+medium, then small. The first column shown is the first one holding a large card; the choice is kept per project until the app
+reloads. The tile is chosen by a line under it in the project accent and a check mark, never by color alone. It adds no
+reading: the counts and cards are what the board already read.
 
 ### Rail
 

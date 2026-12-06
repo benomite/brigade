@@ -80,8 +80,8 @@ describe("sa feuille", () => {
   test("32 px de haut sur l'ordinateur ; 44 px quand il est grand, sous un écran qui les veut grands, et à la largeur d'un téléphone", () => {
     assert.equal(declarations(SHEET, "[data-bouton]").get("min-height"), "32px");
     assert.equal(declarations(SHEET, '[data-bouton][data-taille="grand"],\n[data-boutons="grands"] [data-bouton]').get("min-height"), "44px");
-    // Le même seuil que la page étroite de la vue (ECRAN_ETROIT, vue.js).
-    const threshold = /const SCREEN_NARROW = "([^"]+)"/.exec(readFileSync(join(VUE, "vue.js"), "utf8"))?.[1];
+    // Le même seuil que la page étroite de la vue (SCREEN_NARROW, project/narrow/narrow.js).
+    const threshold = /const SCREEN_NARROW = "([^"]+)"/.exec(readFileSync(join(VUE, "project/narrow/narrow.js"), "utf8"))?.[1];
     assert.equal(threshold, "(max-width: 720px)");
     const narrow = SHEET.slice(SHEET.indexOf(`@media ${threshold}`));
     assert.ok(narrow.length < SHEET.length, "pas de page étroite dans la feuille du bouton");

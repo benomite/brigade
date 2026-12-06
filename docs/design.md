@@ -28,6 +28,8 @@ The app is the design reference. Values live in code and are never copied here: 
 
 Archivo for the interface; JetBrains Mono only for what is copied as is (ticket numbers, paths, commands). Desktop text uses the `--taille-*` sizes, plus `--size-page` for a page's main sentence. On a phone, body text is at least 15px, 13px only for context lines, fields 16px, targets at least 44px. Spacing uses the `--pas-*` steps, and radius `--radius-card` for cards and `--rayon-bouton` for buttons, fields and blocks.
 
+**The narrow project page** (a phone, or a window under 720px; `app/src/vue/project/narrow/`): the six columns are a 3x2 grid of tiles of at least 56px, always in view, with their counts. The chosen tile carries a line in the project accent (a line, not a fill) and a check mark drawn in borders. Under the grid, the chosen column's cards are the card of section 3 at full width, large first, then medium, then small, body text at 15px and context lines at 13px.
+
 ## 3. One card, three sizes
 
 The size depends on importance, never on the column. Inside a card (the chef chose this card on 2026-12-05): the title, under it a summary (the first line of prose of the ticket; a served card says `Merged 25 min ago.`), then every fact the card has as small tags in one row. The title shows on up to three lines, and in full on hover and in the sheet. Board columns are at least 206px wide: the row scrolls sideways when the second is open, and with it folded all six fit at 1440px.

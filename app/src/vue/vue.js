@@ -39,6 +39,7 @@ import { setOpinionOfTodo } from "./todo/opinion-todo.js";
 import { setTheOthers } from "./todo/others.js";
 import { LIST_OF_CHEF, isRed, tidyTheRail } from "./todo/todo.js";
 import { kitchenBoardGrid, shortDuration } from "./kitchen-board/kitchen-board.js";
+import { narrowBoard, narrowScreen } from "./project/narrow/narrow.js";
 import { setTheStateLine, setTheEpicBand } from "./project/top/top.js";
 import { aOneAction, whatAwaitingYou, lineParked, setTheTodo } from "./kitchen/kitchen.js";
 import { setRepositoryHeld } from "./installation-project/repository-held.js";
@@ -87,10 +88,9 @@ const RAIL = "rail";
 // est un troisième onglet, à la place du panneau de droite.
 const CONVERSATION = "second";
 const CONVERSATION_TAB = { id: CONVERSATION, titre: "Second" };
-const SCREEN_NARROW = "(max-width: 720px)";
-const screenNarrow = window.matchMedia?.(SCREEN_NARROW);
-const narrow = () => screenNarrow?.matches === true;
 // Le panneau du second est à l'écran : ni écran étroit, ni téléphone, ni colonne cachée ou repliée (ticket 3008). Ce qu'il porte ne se montre que s'il l'est.
+const screenNarrow = narrowScreen(window);
+const narrow = () => screenNarrow?.matches === true;
 const panelAFicher = () => !narrow() && phoneSeen === undefined && !columnSecond.hidden && !columnSecond.hasAttribute("data-replie");
 // La fenêtre passe d'une largeur à l'autre — un téléphone qu'on tourne, une fenêtre qu'on rétrécit : la page se repose.
 screenNarrow?.addEventListener?.("change", () => {
@@ -101,6 +101,9 @@ screenNarrow?.addEventListener?.("change", () => {
 // La liste de ce qui attend le chef, que le process principal range à part (facts.ts) : jamais une colonne à l'écran — ses
 // cartes sont rouges dans la colonne de leur étape (todo/todo.js, ticket 3458).
 const COLUMN_WHO_AWAITING_YOU = LIST_OF_CHEF;
+// The column a narrow screen shows, per project (project/narrow/narrow.js).
+/** @type {Map<string, string>} */
+const columnsChosen = new Map();
 // Les projets dont la rangée des colonnes a déjà été placée à l'ouverture : ensuite, la lecture suivante garde le défilement du chef.
 const rowsPlaced = new Set();
 // Le projet et l'onglet que le rail montrait à sa dernière pose : redessiné pour le même, il garde le défilement de la
@@ -1795,7 +1798,9 @@ function setTheRail(project) {
     },
     openCard: (/** @type {import("../board/kitchen-board.ts").BoardCard} */ one, /** @type {HTMLElement} */ element) => openCard(project, cardOnTheRail(project.nom, one.ticket) ?? cardOfBoard(one, held.tableau.kitchenBoard?.columns.find((column) => column.cards.includes(one))?.key ?? ""), element),
   };
-  const grid = held.tableau.kitchenBoard === undefined ? document.createElement("div") : kitchenBoardGrid(document, held.tableau.kitchenBoard, gestures);
+  const board = held.tableau.kitchenBoard;
+  // A narrow screen (#5324): the six columns as a 3x2 grid of tiles, a tap showing a column's cards; the choice is kept per project.
+  const grid = board === undefined ? document.createElement("div") : narrow() ? narrowBoard(document, board, gestures, { selected: columnsChosen.get(project.nom), select: (key) => void columnsChosen.set(project.nom, key) }) : kitchenBoardGrid(document, board, gestures);
   // Le TODO du chef : une ligne, « 2 wait for you », dont un clic montre les tickets parked pour lui, une entrée chacun (question,
   // boutons, numéro qui ouvre sa carte). Un projet en lecture seule : ses cartes se lisent, aucun bouton ne les tranche d'ici.
   const todo = setTheTodo(document, {
@@ -1860,6 +1865,7 @@ function setTheRail(project) {
 /** @param {Project} project @param {HTMLElement} grid @param {{ gauche: number, haut: number } | undefined} scrolls */
 function placeTheRow(project, grid, scrolls) {
   rows.set(project.nom, grid);
+  if (narrow()) return;
   if (rowsPlaced.has(project.nom) && scrolls !== undefined) {
     grid.scrollLeft = scrolls.gauche;
     grid.scrollTop = scrolls.haut;
