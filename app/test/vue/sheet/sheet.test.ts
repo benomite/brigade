@@ -12,7 +12,7 @@ import { holdFacts, type Facts } from "../../../src/facts.ts";
 import { HEADINGS } from "../../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
 import type { Details } from "../../../src/details-github.ts";
-import { type Fake, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";
+import { FakeScreen, type Fake, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";
 
 const PROJECT = "orchard";
 const startup = () => ({
@@ -41,13 +41,13 @@ const DETAILS: Details = {
   refusal: "The timer ignores the winter hours.",
 };
 
-async function open(read: () => Promise<Details>): Promise<{ vue: Played; voucher: Fake; sheet: Fake }> {
+async function open(read: () => Promise<Details>, screen?: FakeScreen): Promise<{ vue: Played; voucher: Fake; sheet: Fake }> {
   const vue = await playTheVue({
     demarrage: startup,
     espace: () => [],
     gestesDeFiche: () => [{ id: "issue", libelle: "Open on GitHub", prix: null }, { id: "second", libelle: "Ask the second", prix: null }],
     lireDetailsDeFiche: read,
-  });
+  }, screen === undefined ? {} : { ecran: screen });
   (vue.element("projets").children.at(1) ?? assert.fail("no entry")).click();
   await repos();
   vue.dire("surFaits", { ...holdFacts().recevoir({ projet: PROJECT, demande: 0, a: FACTS.lu, publieLe: FACTS.lu, sorties: [{ commande: "facts", texte: JSON.stringify(FACTS) }] } as never), demande: vue.dernier("faits")[0] as number });
@@ -120,6 +120,44 @@ describe("the ticket sheet", () => {
   test("a reading that throws is a failed reading too", async () => {
     const { sheet } = await open(async () => { throw new Error("offline"); });
     assert.match(sheet.textContent, /The rest could not be read: offline/);
+  });
+});
+
+describe("the sheet on a narrow window or a phone (spec 7.2, 7.6)", () => {
+  const css = (file: string) => readFileSync(join(import.meta.dirname, "../../../src/vue", file), "utf8");
+
+  test("it is full screen: the skin has the same 720px threshold as the page, with no 480px width inside it", () => {
+    const narrow = /@media \(max-width: 720px\) \{([\s\S]*)\}\s*$/.exec(css("sheet/sheet.css"))?.[1] ?? assert.fail("no narrow rule");
+    assert.match(narrow, /#feuille \{[^}]*left: 0;[^}]*width: auto;/);
+    assert.doesNotMatch(narrow, /480px/);
+    assert.match(css("sheet/sheet.css"), /^#feuille \{[^}]*width: 480px;/m);
+    assert.match(narrow, /font-size: var\(--taille-intertitre\)/);
+    assert.match(narrow, /\.fermer \{[^}]*min-height: 44px;/);
+  });
+
+  test("the way back says so, closes the sheet and gives focus back to the card; Ask the second is not offered", async () => {
+    const { vue, voucher, sheet } = await open(async () => DETAILS, new FakeScreen(true));
+    const back = sheet.dessous("button").find(({ className }) => className === "fermer") ?? assert.fail("no back button");
+    assert.equal(back.textContent, "Back to the project");
+    assert.deepEqual(texts(sheet, "button").filter((text) => /GitHub|second/.test(text)), ["Open on GitHub"]);
+    const before = voucher.focalise;
+    back.click();
+    assert.equal(vue.element("feuille").hidden, true);
+    assert.equal(voucher.focalise, before + 1);
+  });
+
+  test("on a wide window it stays the panel: `close` and Ask the second", async () => {
+    const { sheet } = await open(async () => DETAILS, new FakeScreen(false));
+    assert.equal((sheet.dessous("button").find(({ className }) => className === "fermer") ?? assert.fail("no close")).textContent, "close");
+    assert.ok(texts(sheet, "button").includes("Ask the second"));
+  });
+
+  test("a window that narrows while it is open turns it into the full-screen sheet", async () => {
+    const screen = new FakeScreen(false);
+    const { sheet } = await open(async () => DETAILS, screen);
+    screen.changer(true);
+    await repos();
+    assert.equal((sheet.dessous("button").find(({ className }) => className === "fermer") ?? assert.fail("no back")).textContent, "Back to the project");
   });
 });
 
