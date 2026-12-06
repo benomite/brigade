@@ -1118,12 +1118,3 @@ main > header {
   font-size: var(--taille-corps);
   color: var(--text-soft);
 }
-#rail[data-onglet="stations"] > .bloc-du-projet > h3 {
-  padding: var(--pas-3) var(--pas-4) 0;
-}
-.details-de-station [data-etat="connectee"] {
-  color: var(--vert);
-}
-.details-de-station [data-etat="perdue"] {
-  color: var(--rouge-clair);
-}
