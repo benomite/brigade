@@ -7,7 +7,7 @@ const PAGES_MAX = 30;
 
 type Answer = { status: number; head: string; body: string };
 
-export function transportOfGh(settings: { gh: string; delayMs: number }): Transport {
+export function transportOfGh(settings: { gh: string; delayMs: number }): Transport & { repositoryId(repository: string): Promise<string | null> } {
   // `gh api -i` writes the status and headers; it exits non-zero on a 304 or an error, and the status is read in its output.
   const call = (args: string[], entry?: unknown): Promise<Answer> =>
     new Promise((resolve, reject) => {
@@ -23,6 +23,13 @@ export function transportOfGh(settings: { gh: string; delayMs: number }): Transp
     });
 
   return {
+    // GitHub's numeric ID of `<owner>/<name>`, or `null` when GitHub does not say (no access, not found).
+    async repositoryId(repository) {
+      if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) return null;
+      const answer = await call([`/repos/${repository}`]);
+      const id = answer.status === 404 ? undefined : (JSON.parse(answer.body) as { id?: unknown }).id;
+      return typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? String(id) : null;
+    },
     async list() {
       const gists: Array<{ id: string; createdAt: string; fileNames: string[] }> = [];
       for (let page = 1; page <= PAGES_MAX; page++) {
