@@ -1,0 +1,7 @@
+{
+  "source": "8bcbd40b697cb49e88d10a7daf249bfa4dbcf085",
+  "screens": [
+    { "name": "Project bar, with two projects from the shared list", "note": "WID is in the shared list and has no folder on this computer: a quiet entry, its tag at hover. The yellow one is a repository this device cannot read (404): kept, shown by its ID.", "before": "bar-before.png", "after": "bar-after.png" },
+    { "name": "Project bar, GitHub unreachable", "note": "The last list stays, with a yellow 'not up to date' tag that gives the time of the last list.", "before": "bar-before.png", "after": "stale-after.png" }
+  ]
+}
