@@ -7,19 +7,19 @@
   gap: var(--pas-3);
   max-width: 44rem;
   padding: var(--pas-3) var(--pas-4);
-  border: 1px solid var(--trait);
-  border-radius: var(--rayon-carte);
-  background: var(--carte);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
 }
 .installation-projet .attendu {
   margin: 0;
   font-size: var(--taille-intertitre);
   font-weight: 600;
-  color: var(--texte);
+  color: var(--text);
 }
 .installation-projet .phrase {
   margin: 0;
-  color: var(--texte);
+  color: var(--text);
 }
 .installation-projet .choix-de-station {
   display: flex;
@@ -35,13 +35,18 @@
   gap: var(--pas-2);
 }
 .installation-projet .dit {
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .installation-projet .hote {
-  color: var(--texte-doux);
+  color: var(--text-soft);
 }
 .installation-projet .gestes {
   display: flex;
   align-items: center;
   gap: var(--pas-2);
+}
+@media (max-width: 720px) {
+  .installation-projet :is(button, input) {
+    min-height: 44px;
+  }
 }
