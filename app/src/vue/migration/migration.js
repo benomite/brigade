@@ -36,7 +36,7 @@ function group(doc, title, rows, kind = "pret") {
 /** @param {HTMLElement} place @param {Fabrique} doc @param {{ migration: () => Promise<Plan | null>, migrationConfirmee: () => Promise<{ refus: string } | undefined>, migrationAnnulee: () => Promise<void> }} bridge */
 export async function holdMigration(place, doc, bridge) {
   const plan = await bridge.migration().catch(() => null);
-  if (plan === null) return;
+  if (plan === null || plan === undefined) return;
   const close = () => {
     place.hidden = true;
     place.replaceChildren();
