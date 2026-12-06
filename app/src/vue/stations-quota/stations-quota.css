@@ -10,41 +10,12 @@
   border-left: 3px solid var(--vert);
   border-radius: var(--radius-card);
 }
-.quota-github[data-ton="alerte"] {
-  border-left-color: var(--orange);
-}
-.quota-github[data-ton="illisible"] {
-  border-left-color: var(--gris);
-}
-.quota-github .quota-ligne {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pas-2);
-  margin: 0;
-  color: var(--text);
-}
-.quota-github .quota-ligne span {
-  color: var(--text-muted);
-}
-.quota-github[data-ton="alerte"] .quota-ligne span {
-  color: var(--orange);
-}
-.quota-github .quota-barre {
-  height: 6px;
-  background: var(--surface-card);
-  border-radius: var(--rayon-pastille);
-  overflow: hidden;
-}
-.quota-github .quota-rempli {
-  width: var(--part, 0%);
-  height: 100%;
-  background: var(--vert);
-}
-.quota-github[data-ton="alerte"] .quota-rempli {
-  background: var(--orange);
-}
-.quota-github .quota-usage ul {
-  margin: 0;
-  padding-left: var(--pas-4);
-  color: var(--text-soft);
-}
+.quota-github[data-ton="alerte"] { border-left-color: var(--orange); }
+.quota-github[data-ton="illisible"] { border-left-color: var(--gris); }
+.quota-github .quota-ligne { display: flex; flex-wrap: wrap; gap: var(--pas-2); margin: 0; color: var(--text); }
+.quota-github .quota-ligne span { color: var(--text-muted); }
+.quota-github[data-ton="alerte"] .quota-ligne span { color: var(--orange); }
+.quota-github .quota-barre { height: 6px; background: var(--surface-card); border-radius: var(--rayon-pastille); overflow: hidden; }
+.quota-github .quota-rempli { width: var(--part, 0%); height: 100%; background: var(--vert); }
+.quota-github[data-ton="alerte"] .quota-rempli { background: var(--orange); }
+.quota-github .quota-usage ul { margin: 0; padding-left: var(--pas-4); color: var(--text-soft); }

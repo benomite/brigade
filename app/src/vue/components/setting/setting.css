@@ -9,38 +9,13 @@
   padding: var(--pas-2) 0;
   border-top: 1px solid var(--line-list);
 }
-.reglage > .nom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--pas-1) var(--pas-2);
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-.reglage > .nom .niveau {
-  font-size: var(--taille-meta);
-}
-.reglage > :is(p, .champ) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pas-1) var(--pas-2);
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.reglage > .valeur strong {
-  font-weight: 600;
-}
+.reglage > .nom { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pas-1) var(--pas-2); color: var(--text-muted); overflow-wrap: anywhere; }
+.reglage > .nom .niveau { font-size: var(--taille-meta); }
+.reglage > :is(p, .champ) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1) var(--pas-2); min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.reglage > .valeur strong { font-weight: 600; }
 /* Une valeur qui ne vaut pas — non prise, ou pas dite (`data-retrait`, posé par l'écran) — est en retrait. */
-.reglage[data-retrait] > .valeur strong {
-  font-weight: 400;
-  color: var(--text-muted);
-}
-.reglage > .valeur small {
-  font-size: var(--taille-corps);
-  color: var(--text-muted);
-}
+.reglage[data-retrait] > .valeur strong { font-weight: 400; color: var(--text-muted); }
+.reglage > .valeur small { font-size: var(--taille-corps); color: var(--text-muted); }
 .reglage > .champ :is(input[type="text"], input[type="number"], input:not([type]), select, textarea) {
   padding: var(--pas-1) var(--pas-2);
   font-size: var(--taille-corps);
@@ -49,61 +24,24 @@
   border: 1px solid var(--line-control);
   border-radius: var(--rayon-bouton);
 }
-.reglage > .champ input[type="text"] {
-  width: 100%;
-  max-width: 320px;
-}
-.reglage > .champ textarea {
-  width: 100%;
-  max-width: 420px;
-  resize: vertical;
-}
-.reglage > .champ :is(input, textarea)::placeholder {
-  color: var(--text-muted);
-  font-family: var(--police-interface);
-}
-.reglage > .champ .action > button {
-  white-space: nowrap;
-}
-.fige) {
-  font-size: var(--taille-corps);
-  color: var(--text-muted);
-}
-.reglage > .champ input[type="number"] {
-  width: 72px;
-}
-.reglage > .champ input[type="checkbox"] {
-  margin: 0;
-  accent-color: var(--accent);
-}
-.reglage > .champ :disabled {
-  opacity: 0.6;
-}
-.reglage.tete > .valeur {
-  grid-column: 2 / -1;
-}
+.reglage > .champ input[type="text"] { width: 100%; max-width: 320px; }
+.reglage > .champ textarea { width: 100%; max-width: 420px; resize: vertical; }
+.reglage > .champ :is(input, textarea)::placeholder { color: var(--text-muted); font-family: var(--police-interface); }
+.reglage > .champ .action > button { white-space: nowrap; }
+.fige) { font-size: var(--taille-corps); color: var(--text-muted); }
+.reglage > .champ input[type="number"] { width: 72px; }
+.reglage > .champ input[type="checkbox"] { margin: 0; accent-color: var(--accent); }
+.reglage > .champ :disabled { opacity: 0.6; }
+.reglage.tete > .valeur { grid-column: 2 / -1; }
 /* Ce qui suit les trois colonnes (ligne du dépôt, résultat du changement, confirmation) prend la largeur après le nom.
    */
-.reglage > :nth-child(n + 4) {
-  grid-column: 2 / -1;
-}
+.reglage > :nth-child(n + 4) { grid-column: 2 / -1; }
 .reglage > p.par-pr,
-.reglage > p.dit {
-  font-size: var(--taille-corps);
-  color: var(--text-muted);
-}
-.reglage > p.dit.fait {
-  color: var(--vert);
-}
-.reglage > p.dit.propose > span + * {
-  margin-left: var(--pas-1);
-}
+.reglage > p.dit { font-size: var(--taille-corps); color: var(--text-muted); }
+.reglage > p.dit.fait { color: var(--vert); }
+.reglage > p.dit.propose > span + * { margin-left: var(--pas-1); }
 @media (max-width: 720px) {
-  .reglage {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  .reglage { grid-template-columns: minmax(0, 1fr); }
   .reglage > :nth-child(n + 4),
-  .reglage.tete > .valeur {
-    grid-column: 1;
-  }
+  .reglage.tete > .valeur { grid-column: 1; }
 }

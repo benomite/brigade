@@ -1,26 +1,13 @@
 /* The TODO card (card-todo.js): the board's card (components/card/card.css) with the body of its forms. Large and cream while a
    human must answer, a small record once the answer is sent. Only the design tokens (docs/design.md). */
-.board-card[data-form] {
-  gap: var(--pas-3);
-}
-.board-card[data-form] :is(p, ul) {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.board-card[data-form] p.question-carte {
-  font-size: var(--taille-intertitre);
-  font-weight: 600;
-}
+.board-card[data-form] { gap: var(--pas-3); }
+.board-card[data-form] :is(p, ul) { margin: 0; overflow-wrap: anywhere; }
+.board-card[data-form] p.question-carte { font-size: var(--taille-intertitre); font-weight: 600; }
 .board-card[data-form] :is(p.resume-carte, p.recommandation-carte, p.legende-carte, details.details-carte, ul.fichiers-proteges, div.geste-carte) {
   font-size: var(--taille-corps);
 }
-.board-card[data-form] :is(p.legende-carte, p.refus, div.geste-carte p.geste-libelle) {
-  font-weight: 600;
-}
-.board-card[data-form] ul.fichiers-proteges {
-  padding: 0;
-  list-style: none;
-}
+.board-card[data-form] :is(p.legende-carte, p.refus, div.geste-carte p.geste-libelle) { font-weight: 600; }
+.board-card[data-form] ul.fichiers-proteges { padding: 0; list-style: none; }
 .board-card[data-form] :is(div.choix-carte, div.phrase, div.refus-carte, div.geste-carte, ul.fichiers-proteges) {
   display: flex;
   flex-direction: column;
@@ -28,21 +15,9 @@
   gap: var(--pas-2);
   font-size: var(--taille-corps);
 }
-.board-card[data-form] .action {
-  display: flex;
-  align-items: center;
-  gap: var(--pas-2);
-}
-.board-card[data-form] .action > button {
-  flex: 1;
-  min-width: 0;
-  justify-content: flex-start;
-  text-align: left;
-}
-.board-card[data-form] div.phrase .action > button {
-  flex: none;
-  justify-content: center;
-}
+.board-card[data-form] .action { display: flex; align-items: center; gap: var(--pas-2); }
+.board-card[data-form] .action > button { flex: 1; min-width: 0; justify-content: flex-start; text-align: left; }
+.board-card[data-form] div.phrase .action > button { flex: none; justify-content: center; }
 .board-card[data-form] textarea {
   min-width: 0;
   padding: var(--pas-2);
@@ -54,41 +29,17 @@
   border-radius: var(--rayon-bouton);
   resize: vertical;
 }
-.board-card[data-form] textarea:focus-visible {
-  outline: 2px solid var(--human-ink);
-  outline-offset: 2px;
-}
-.board-card[data-form] .en-mes-mots {
-  align-self: flex-start;
-}
-.board-card[data-form] [hidden] {
-  display: none;
-}
-.board-card[data-form] details.details-carte > summary {
-  cursor: pointer;
-}
-.board-card[data-form] details.details-carte p {
-  padding-top: var(--pas-1);
-  white-space: pre-wrap;
-}
-.board-card[data-form] p.secondaire {
-  display: flex;
-  align-items: center;
-  gap: var(--pas-2);
-}
+.board-card[data-form] textarea:focus-visible { outline: 2px solid var(--human-ink); outline-offset: 2px; }
+.board-card[data-form] .en-mes-mots { align-self: flex-start; }
+.board-card[data-form] [hidden] { display: none; }
+.board-card[data-form] details.details-carte > summary { cursor: pointer; }
+.board-card[data-form] details.details-carte p { padding-top: var(--pas-1); white-space: pre-wrap; }
+.board-card[data-form] p.secondaire { display: flex; align-items: center; gap: var(--pas-2); }
 /* The small forms: the answer, then where it stands, in two lines. */
-.board-card[data-form][data-size="small"] {
-  gap: var(--pas-1);
-  background: transparent;
-}
-.board-card[data-form] p.ou-en-est {
-  font-size: var(--taille-meta);
-  color: var(--text-muted);
-}
+.board-card[data-form][data-size="small"] { gap: var(--pas-1); background: transparent; }
+.board-card[data-form] p.ou-en-est { font-size: var(--taille-meta); color: var(--text-muted); }
 /* The gesture the chef makes himself (todo-card/action.js): the whole command, wrapped, never cut. */
-.board-card[data-form] div.geste-carte {
-  align-items: flex-start;
-}
+.board-card[data-form] div.geste-carte { align-items: flex-start; }
 .board-card[data-form] div.geste-carte pre.geste-commande {
   align-self: stretch;
   margin: 0;
@@ -106,11 +57,6 @@
   .board-card[data-form] :is(div.choix-carte, div.phrase, div.refus-carte, p.refus, p.legende-carte, p.recommandation-carte, ul.fichiers-proteges) {
     font-size: var(--taille-intertitre);
   }
-  .board-card[data-form] :is(p.resume-carte, details.details-carte, p.ou-en-est) {
-    font-size: var(--taille-corps);
-  }
-  .board-card[data-form] textarea {
-    min-height: 44px;
-    font-size: var(--size-field);
-  }
+  .board-card[data-form] :is(p.resume-carte, details.details-carte, p.ou-en-est) { font-size: var(--taille-corps); }
+  .board-card[data-form] textarea { min-height: 44px; font-size: var(--size-field); }
 }

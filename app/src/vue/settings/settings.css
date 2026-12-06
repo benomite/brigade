@@ -1,10 +1,6 @@
 /* The Settings page (spec 7.5): two raised blocks, "In this app" and "In the repository", then the removal. Only the new tokens.
    The rows are components/setting; here they take the new lines and text. */
-#etat {
-  min-width: 0;
-  padding-bottom: var(--pas-4);
-  user-select: text;
-}
+#etat { min-width: 0; padding-bottom: var(--pas-4); user-select: text; }
 #etat > .groupe {
   margin: var(--pas-3) var(--pas-4) 0;
   padding: var(--pas-3) var(--pas-4) var(--pas-1);
@@ -13,31 +9,17 @@
   border-radius: var(--radius-card);
   color: var(--text);
 }
-#etat .niveau-du-groupe {
-  margin: 0 0 var(--pas-1);
-  font-size: var(--taille-corps);
-  font-weight: 700;
-}
-#etat .reglage {
-  border-top-color: var(--line-list);
-}
+#etat .niveau-du-groupe { margin: 0 0 var(--pas-1); font-size: var(--taille-corps); font-weight: 700; }
+#etat .reglage { border-top-color: var(--line-list); }
 #etat .reglage > .nom,
 #etat .reglage > .valeur small,
-#etat .reglage > p.dit {
-  color: var(--text-muted);
-}
+#etat .reglage > p.dit { color: var(--text-muted); }
 #etat .reglage > .champ :is(input[type="text"], input:not([type]), select, textarea) {
   color: var(--text);
   background: var(--surface-page);
   border-color: var(--line-control);
 }
-#couleurs .rangee {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pas-2);
-  padding: var(--pas-1) 0;
-}
+#couleurs .rangee { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-2); padding: var(--pas-1) 0; }
 #couleurs button.teinte {
   width: 22px;
   height: 22px;
@@ -46,39 +28,12 @@
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--line-control);
 }
-#couleurs button.teinte[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--text);
-}
-#couleurs button.teinte:disabled {
-  cursor: default;
-}
-#couleurs label.libre {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pas-2);
-  margin-left: var(--pas-1);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-#couleurs label.libre input {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  background: none;
-  border: 1px dashed var(--line-control);
-  border-radius: 50%;
-  cursor: pointer;
-}
-#couleurs label.libre input::-webkit-color-swatch-wrapper {
-  padding: var(--pas-1);
-}
-#couleurs label.libre input::-webkit-color-swatch {
-  border: none;
-  border-radius: 50%;
-}
+#couleurs button.teinte[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
+#couleurs button.teinte:disabled { cursor: default; }
+#couleurs label.libre { display: inline-flex; align-items: center; gap: var(--pas-2); margin-left: var(--pas-1); color: var(--text-muted); cursor: pointer; }
+#couleurs label.libre input { width: 22px; height: 22px; padding: 0; background: none; border: 1px dashed var(--line-control); border-radius: 50%; cursor: pointer; }
+#couleurs label.libre input::-webkit-color-swatch-wrapper { padding: var(--pas-1); }
+#couleurs label.libre input::-webkit-color-swatch { border: none; border-radius: 50%; }
 @media (max-width: 720px) {
-  #etat > .groupe {
-    margin: var(--pas-2) var(--pas-2) 0;
-    padding: var(--pas-2) var(--pas-3) var(--pas-1);
-  }
+  #etat > .groupe { margin: var(--pas-2) var(--pas-2) 0; padding: var(--pas-2) var(--pas-3) var(--pas-1); }
 }

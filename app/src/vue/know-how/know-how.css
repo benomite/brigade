@@ -1,25 +1,10 @@
 /* The project know-how tab (ticket 4239, know-how.js): one part per section of the file, its title and its count, then one row per
    entry: its text, its source ticket, Edit and Remove; under a row, what its last change returned. Only the tokens of docs/design.md. */
-[data-bloc="know-how"] {
-  padding: var(--pas-3) var(--pas-4);
-  color: var(--text);
-  border-bottom: 1px solid var(--line);
-}
+[data-bloc="know-how"] { padding: var(--pas-3) var(--pas-4); color: var(--text); border-bottom: 1px solid var(--line); }
 [data-bloc="know-how"] > h3,
-#rail [data-bloc="know-how"] > h3 {
-  font-size: var(--taille-intertitre);
-  font-weight: 600;
-  color: var(--text);
-}
-[data-bloc="know-how"] > p {
-  color: var(--text-soft);
-}
-[data-bloc="know-how"] .section-du-savoir {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-1);
-  padding-top: var(--pas-3);
-}
+#rail [data-bloc="know-how"] > h3 { font-size: var(--taille-intertitre); font-weight: 600; color: var(--text); }
+[data-bloc="know-how"] > p { color: var(--text-soft); }
+[data-bloc="know-how"] .section-du-savoir { display: flex; flex-direction: column; gap: var(--pas-1); padding-top: var(--pas-3); }
 [data-bloc="know-how"] .section-du-savoir > h4,
 #rail [data-bloc="know-how"] .section-du-savoir > h4 {
   display: flex;
@@ -31,17 +16,8 @@
   font-weight: 600;
   color: var(--text-muted);
 }
-[data-bloc="know-how"] .section-du-savoir > h4 > .compte {
-  font-weight: 400;
-  color: var(--text-soft);
-}
-[data-bloc="know-how"] ul {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+[data-bloc="know-how"] .section-du-savoir > h4 > .compte { font-weight: 400; color: var(--text-soft); }
+[data-bloc="know-how"] ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 [data-bloc="know-how"] li.entree-du-savoir {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 16ch auto;
@@ -52,18 +28,9 @@
   border-top: 1px solid var(--line-list);
   overflow-wrap: anywhere;
 }
-[data-bloc="know-how"] li.entree-du-savoir > .ticket {
-  color: var(--text-soft);
-}
-[data-bloc="know-how"] li.entree-du-savoir > .ticket.sans {
-  font-style: italic;
-  color: var(--text-muted);
-}
-[data-bloc="know-how"] li.entree-du-savoir > .gestes {
-  display: flex;
-  gap: var(--pas-1);
-  white-space: nowrap;
-}
+[data-bloc="know-how"] li.entree-du-savoir > .ticket { color: var(--text-soft); }
+[data-bloc="know-how"] li.entree-du-savoir > .ticket.sans { font-style: italic; color: var(--text-muted); }
+[data-bloc="know-how"] li.entree-du-savoir > .gestes { display: flex; gap: var(--pas-1); white-space: nowrap; }
 [data-bloc="know-how"] li.entree-du-savoir > input[type="text"] {
   padding: var(--pas-1) var(--pas-2);
   min-width: 0;
@@ -73,30 +40,12 @@
   border: 1px solid var(--line-control);
   border-radius: var(--rayon-bouton);
 }
-[data-bloc="know-how"] li.entree-du-savoir > .sous {
-  grid-column: 1 / -1;
-  font-size: var(--taille-corps);
-  color: var(--text-muted);
-}
-[data-bloc="know-how"] .savoir-vide {
-  color: var(--text-soft);
-}
+[data-bloc="know-how"] li.entree-du-savoir > .sous { grid-column: 1 / -1; font-size: var(--taille-corps); color: var(--text-muted); }
+[data-bloc="know-how"] .savoir-vide { color: var(--text-soft); }
 /* A phone: body text at 15px, context lines at 13px, the row in one column, every target at 44px. */
 @media (max-width: 720px) {
-  [data-bloc="know-how"] li.entree-du-savoir {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--pas-2) 0;
-    font-size: var(--taille-intertitre);
-  }
-  [data-bloc="know-how"] li.entree-du-savoir > .ticket {
-    font-size: var(--taille-corps);
-  }
-  [data-bloc="know-how"] li.entree-du-savoir > .gestes {
-    flex-wrap: wrap;
-  }
-  [data-bloc="know-how"] li.entree-du-savoir > input[type="text"] {
-    min-height: 44px;
-    box-sizing: border-box;
-    font-size: var(--size-field);
-  }
+  [data-bloc="know-how"] li.entree-du-savoir { grid-template-columns: minmax(0, 1fr); padding: var(--pas-2) 0; font-size: var(--taille-intertitre); }
+  [data-bloc="know-how"] li.entree-du-savoir > .ticket { font-size: var(--taille-corps); }
+  [data-bloc="know-how"] li.entree-du-savoir > .gestes { flex-wrap: wrap; }
+  [data-bloc="know-how"] li.entree-du-savoir > input[type="text"] { min-height: 44px; box-sizing: border-box; font-size: var(--size-field); }
 }

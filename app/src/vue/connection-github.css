@@ -1,17 +1,7 @@
 /* Connecting GitHub: the sign-in card (desktop and phone), the folded strip once connected, and the same
    sentence and code in the rail. Only the new tokens. */
-#connexion-github {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--pas-5) var(--pas-4);
-}
-#connexion-github.fait {
-  flex: none;
-  padding: var(--pas-2) var(--pas-3);
-  background: var(--surface-bar);
-  border-bottom: 1px solid var(--line);
-}
+#connexion-github { flex: 1; min-height: 0; overflow-y: auto; padding: var(--pas-5) var(--pas-4); }
+#connexion-github.fait { flex: none; padding: var(--pas-2) var(--pas-3); background: var(--surface-bar); border-bottom: 1px solid var(--line); }
 #connexion-github .connexion-github {
   display: flex;
   flex-direction: column;
@@ -24,70 +14,21 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
 }
-#connexion-github h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--pas-2);
-  font-size: var(--taille-titre);
-  font-weight: 700;
-}
-#connexion-github p {
-  margin: 0;
-}
-#connexion-github .attendu {
-  color: var(--text-soft);
-}
-#connexion-github .suite-de-connexion {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-3);
-  margin-top: var(--pas-3);
-}
-#connexion-github .gestes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pas-3);
-  padding: 0;
-}
-#connexion-github .code-de-connexion {
-  color: var(--text-soft);
-}
-#connexion-github .code-de-connexion strong {
-  font-size: var(--taille-titre);
-  letter-spacing: 0.06em;
-  color: var(--text);
-}
-#connexion-github .connecte .survol {
-  margin-left: var(--pas-2);
-  vertical-align: middle;
-}
-#rail > h3.attendu {
-  font-size: var(--taille-intertitre);
-  font-weight: 600;
-  color: var(--text);
-}
-#rail > h3.attendu .survol {
-  margin-left: var(--pas-2);
-}
-#rail > .gestes {
-  gap: var(--pas-2);
-  padding: var(--pas-3) var(--pas-4) 0;
-}
-#rail > .code-de-connexion {
-  padding: var(--pas-2) var(--pas-4) 0;
-}
+#connexion-github h2 { display: flex; align-items: center; gap: var(--pas-2); font-size: var(--taille-titre); font-weight: 700; }
+#connexion-github p { margin: 0; }
+#connexion-github .attendu { color: var(--text-soft); }
+#connexion-github .suite-de-connexion { display: flex; flex-direction: column; gap: var(--pas-3); margin-top: var(--pas-3); }
+#connexion-github .gestes { display: flex; flex-wrap: wrap; gap: var(--pas-3); padding: 0; }
+#connexion-github .code-de-connexion { color: var(--text-soft); }
+#connexion-github .code-de-connexion strong { font-size: var(--taille-titre); letter-spacing: 0.06em; color: var(--text); }
+#connexion-github .connecte .survol { margin-left: var(--pas-2); vertical-align: middle; }
+#rail > h3.attendu { font-size: var(--taille-intertitre); font-weight: 600; color: var(--text); }
+#rail > h3.attendu .survol { margin-left: var(--pas-2); }
+#rail > .gestes { gap: var(--pas-2); padding: var(--pas-3) var(--pas-4) 0; }
+#rail > .code-de-connexion { padding: var(--pas-2) var(--pas-4) 0; }
 @media (max-width: 720px) {
-  #connexion-github {
-    padding: var(--pas-3);
-  }
-  #connexion-github .connexion-github {
-    padding: var(--pas-4);
-  }
-  #connexion-github .connexion-github a {
-    min-height: 44px;
-  }
-  #connexion-github .connexion-github input {
-    min-height: 44px;
-    font-size: var(--size-field);
-  }
+  #connexion-github { padding: var(--pas-3); }
+  #connexion-github .connexion-github { padding: var(--pas-4); }
+  #connexion-github .connexion-github a { min-height: 44px; }
+  #connexion-github .connexion-github input { min-height: 44px; font-size: var(--size-field); }
 }
