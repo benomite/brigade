@@ -1,0 +1,9 @@
+{
+  "source": "94ccfff648d6be37b87a488b0b8d6ddc237a8684",
+  "screens": [
+    { "name": "Sheet at 390px", "note": "The sheet takes the full screen; the first button, Back to the project, is 44px and returns to the board. Ask the second is not offered.", "before": "sheet-390-before.png", "after": "sheet-390-after.png" },
+    { "name": "Sheet at 700px", "note": "Same full screen in a narrow desktop window.", "before": "sheet-700-before.png", "after": "sheet-700-after.png" },
+    { "name": "Sheet at 1440px", "note": "Unchanged: the 480px panel.", "before": "sheet-1440-before.png", "after": "sheet-1440-after.png" },
+    { "name": "Design review at 390px", "note": "Screen list rows and the answer field are at least 44px, with 15px text.", "before": "review-390-before.png", "after": "review-390-after.png" }
+  ]
+}

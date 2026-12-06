@@ -97,6 +97,7 @@ const panelAFicher = () => !narrow() && phoneSeen === undefined && !columnSecond
 screenNarrow?.addEventListener?.("change", () => {
   mark();
   show();
+  renderCard();
 });
 // La liste de ce qui attend le chef, que le process principal range à part (facts.ts) : jamais une colonne à l'écran — ses
 // cartes sont rouges dans la colonne de leur étape (todo/todo.js, ticket 3458).
@@ -1131,9 +1132,10 @@ function renderCard() {
     ...(one.pr === null ? [] : [["PR", `#${one.pr.number}${one.lines === undefined ? "" : `, +${one.lines.added} \u2212${one.lines.removed}`}`]]),
     ...(one.waitsFor === undefined || one.waitsFor.length === 0 ? [] : [["waits for", one.waitsFor.map((n) => `#${n}`).join(", ")]]),
   ];
-  const close = button("close", closeCard, "discret");
+  // Full screen on a narrow window (spec 7.2, 7.6): the close button is the way back to the project.
+  const close = button(narrow() ? "Back to the project" : "close", closeCard, "discret");
   close.className = "fermer";
-  close.title = "close the sheet (Esc)";
+  close.title = narrow() ? "back to the project (Esc)" : "close the sheet (Esc)";
   card.ariaLabel = `the sheet of #${ticket}`;
   card.replaceChildren(
     ...renderSheet(document, {
@@ -1193,7 +1195,8 @@ function renderCardActions(project, cardItem) {
   }
   const issue = issuesOfCards.get(key);
   const list = document.createElement("ul");
-  for (const suggests of proposes) {
+  // `Ask the second` is desktop only (spec 7.2): the second has no place on a narrow window.
+  for (const suggests of proposes.filter(({ id }) => !(narrow() && id === "second"))) {
     const line = document.createElement("li");
     line.dataset.geste = suggests.id;
     line.append(...renderCardAction(project, ticket, suggests, issue !== undefined && "envoi" in issue));

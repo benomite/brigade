@@ -248,7 +248,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   title, as a 480px panel on the right, over the second, with the project's line on top; the board does not move. In
   order: number and column; full title; the human action or the key fact; useful details (time, tries, epic, priority,
   PR and lines, what it waits for); the latest refusal while it applies; what the ticket asks; what was done, once there
-  is a delivery; history (dated facts only); `Open on GitHub` and `Ask the second`. The details come from the main
+  is a delivery; history (dated facts only); `Open on GitHub` and `Ask the second`. **On the phone and in a window narrower than 720px the sheet takes the full screen** (same threshold as the page), its first button reads `Back to the project` (at least 44px) and closes it, the board and its column as they were, with focus back on the card; `Ask the second` is not offered there. The details come from the main
   process, read when the sheet opens (`details-github.ts`); GitHub's text is shown as text, with no HTML and no remote
   image. If they cannot be read, the sheet keeps what the board knows, says `The rest could not be read` and offers
   `Try again`, which reads again. Esc or the close button closes it and gives the keyboard back to the card.
