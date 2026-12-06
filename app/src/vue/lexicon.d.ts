@@ -7,7 +7,6 @@ export declare const RECORDING: string;
 export declare const RETRY: string;
 export declare const ADD_ONE_PROJECT: string;
 export declare const PUT_A_DAY: string;
-export declare const PASS_OF_CLOSING: string;
 export declare const NOT_REACHED: (what: string) => string;
 export declare const NOT_STILL: (chose: string) => string;
 export declare const READ_OF: (what: string) => string;

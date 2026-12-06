@@ -82,16 +82,10 @@ export type SeenOfProjects = {
   calibrage: CalibrationRecommended;
   sans?: string;
 };
-// Ce que le formulaire d'ajout d'une station montre d'emblée pour cet ordinateur (#1307), tel que l'opération du
-// runtime le calcule (`defautsDeStation`) : les cooks que ses cœurs
-// permettent et d'où vient ce nombre, le dossier où sa station pose les espaces de travail de ses cooks, et
-// chaque capacité qu'elle peut déclarer, dite détectée ou non. `refus` : cet ordinateur n'a pas pu être lu.
+// Une capacité que la station de cet ordinateur peut déclarer, dite détectée ou non.
 export type CapacityOfTheMachine = { capacite: string; nom: string; detectee: boolean };
-export type DefaultsOfTheMachine = { cooks: number; cooksDit: string; espaceDeTravail: string; capacites: CapacityOfTheMachine[] } | { refus: string; detail?: string };
 // Les dossiers de la station de cet ordinateur pour un projet (#2489) : son clone, les worktrees de ses cooks.
 export type FoldersOfTheStation = { clone: string; worktrees: string } | { refus: string; detail?: string };
-// Ce que le clone d'un projet sur cet ordinateur dit de lui : son dépôt, sa branche d'intégration.
-export type SaysOfClone = { depot: string | null; base: string | null };
 export type Removal = { retire: string } | { refus: string };
 export type { Move } from "./move.ts";
 
@@ -246,10 +240,6 @@ export type OptionsProjects = {
   // Note la décision du chef de cuire sans bac à sable pour `station`, dans l'état de `projet` sur cet
   // ordinateur (`accepterSansBacASable`). Absente, l'app n'a pas de runtime à côté d'elle.
   accepterSansBac?: (project: string, station: string) => Promise<void>;
-  // Ce que le clone du projet sur cet ordinateur dit de lui (`projetDuClone`)
-  // — nul sans clone ici. Une station de plus en prend le dépôt et la branche que la
-  // première ne dit pas : le chef ne les retape pas (#1307).
-  leClone?: (name: string) => Promise<SaysOfClone | null>;
 };
 
 export type Projects = {
@@ -264,14 +254,6 @@ export function holdProjects(options: OptionsProjects): Projects {
   const { github } = options;
   const now = options.maintenant ?? Date.now;
   const locale = options.locale ?? (() => null);
-  // Le clone illisible se tait : la première station, ou le chef, dit le reste.
-  const readTheClone = async (name: string): Promise<SaysOfClone | null> => {
-    try {
-      return (await options.leClone?.(name)) ?? null;
-    } catch {
-      return null;
-    }
-  };
   let seenOne: SeenOfProjects | undefined;
   let inProgress: Promise<SeenOfProjects> | undefined;
   // Les écritures se suivent : deux gestes du chef ne réécrivent pas la même demande en même temps.

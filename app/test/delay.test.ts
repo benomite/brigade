@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import { identity, readDelay, withoutToken, type Settings } from "../src/delay.ts";
+import { readDelay, withoutToken, type Settings } from "../src/delay.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 const git = (folder: string, ...args: string[]) => execFileSync("git", ["-C", folder, "-c", "user.name=essai", "-c", "user.email=essai@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -171,11 +171,5 @@ describe("le retard d'un clone sur son origine", () => {
   test("ce que `git` dit d'une origine est redit sans le jeton de son adresse", () => {
     assert.equal(withoutToken("fatal: unable to access 'https://chef:ghp_secret@github.com/chef/brigade.git/': Could not resolve host"), "fatal: unable to access 'https://…@github.com/chef/brigade.git/': Could not resolve host");
     assert.equal(withoutToken("fatal: Could not resolve hostname github.com"), "fatal: Could not resolve hostname github.com");
-  });
-
-  test("deux adresses d'un même dépôt GitHub sont la même origine — pas deux dépôts voisins", () => {
-    assert.equal(identity("git@github.com:Benomite/brigade.git\n"), identity("https://jeton@github.com/benomite/brigade"));
-    assert.notEqual(identity("git@github.com:benomite/brigade.git"), identity("git@github.com:benomite/brigade-site.git"));
-    assert.equal(identity("/srv/git/brigade.git/"), identity("/srv/git/brigade"));
   });
 });
