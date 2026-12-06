@@ -1,5 +1,5 @@
 {
-  "source": "6596125a2213e1a156a4750b011a77e9c3ac66d7",
+  "source": "ce91c6edc1088b502a3648c5c8dd1129957a9e64",
   "screens": [
     { "name": "Project at 390px", "note": "The six columns with their counts in a 3x2 grid; the chosen one has a line under it and a check mark; its cards are below at full width, large first.", "before": "phone-390-before.png", "after": "phone-390-after.png" },
     { "name": "Project at 700px", "note": "The same grid in a narrow desktop window: nothing scrolls sideways.", "before": "phone-700-before.png", "after": "phone-700-after.png" },
