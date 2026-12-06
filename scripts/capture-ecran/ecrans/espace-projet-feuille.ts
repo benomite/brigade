@@ -14,7 +14,7 @@ export const ecran: Ecran = {
   largeur: 1440,
   hauteur: 900,
   // La case de parade, puis le titre de la carte de #12.
-  etapes: [{ cliquer: '#projets > button[title^="parade — "]' }, { cliquer: '[data-ticket="12"] strong' }],
+  etapes: [{ cliquer: '#projets > button[title^="parade — "]' }, { cliquer: '[data-ticket="12"] .board-card-title' }],
   donnees: () => {
     const carte = carteDe(RENDU, "parade", 12);
     return {
