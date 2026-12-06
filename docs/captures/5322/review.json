@@ -1,5 +1,5 @@
 {
-  "source": "f89d9873184952f678773fcb49cbc6c2200fca09",
+  "source": "12a7bbd85413436a216d9c26b47e31926f7a8d8b",
   "screens": [
     {
       "name": "Home",
@@ -72,6 +72,18 @@
       "note": "Left: 390px. Right: 1440px. Unreadable sheet, Try again.",
       "before": "error-line-390.png",
       "after": "error-line-1440.png"
+    },
+    {
+      "name": "Stations: inline confirmation",
+      "note": "Left: Stations at 1440px, the « Stop cooking here » gesture. Right: its confirmation opened in line, with the price in one sentence. The phone (390px) is read-only and has no such gesture, so no 390px pair.",
+      "before": "stations-1440.png",
+      "after": "stations-stop-confirm-1440.png"
+    },
+    {
+      "name": "Settings",
+      "note": "Left: 390px. Right: 1440px. Setting rows and the Menu bar switch.",
+      "before": "settings-390.png",
+      "after": "settings-1440.png"
     }
   ]
 }
