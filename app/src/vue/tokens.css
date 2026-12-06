@@ -40,7 +40,6 @@
   --police-mono: "JetBrains Mono", ui-monospace, monospace;
 
   /* Les fonds, du plus profond au plus proche. */
-  --terminal: #0c0d10;
   --barre: #0e1013;
   --fond: #121418;
   --bandeau: #16181c;
@@ -55,7 +54,6 @@
   /* Le texte. */
   --texte: #ece9e3;
   --texte-doux: #c9c4bc;
-  --texte-terminal: #d8d4cc;
   --discret: #a3a7ae;
 
   /* L'accent : ce qui est choisi — l'entrée de la barre, l'onglet —, et ce qui a le clavier.
@@ -79,7 +77,6 @@
   /* « Ce qui t'attend » : la carte chaude, la même que le bloc soit plein ou vide. */
   --attend: #1f1b17;
   --attend-trait: #5c4630;
-  --attend-trait-doux: #3a332a;
 
   --ombre: #0006;
 
@@ -128,6 +125,9 @@
   --size-page: 28px;
   --radius-card: 6px;
   --pas-6: 32px;
+  /* Le terminal : son fond et son texte, ceux d'avant, hors de l'échelle chaude des surfaces. */
+  --surface-terminal: #0c0d10;
+  --text-terminal: #d8d4cc;
 
   color-scheme: dark;
 }
