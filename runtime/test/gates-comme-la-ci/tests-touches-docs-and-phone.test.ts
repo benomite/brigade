@@ -8,6 +8,7 @@ import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { git, repertoireTemporaire } from "../outils.ts";
+import { posixOnly } from "../support/plateforme.ts";
 
 const RACINE = join(import.meta.dirname, "../../..");
 const SELECTION = join(RACINE, ".claude/brigade/tests-touches.mjs");
@@ -76,7 +77,7 @@ test("the files of #4909, with a new export in the phone's reader, pick app/test
   assert.match(selection(racine, souche, ["app/src/read-github-phone.ts"])[1]!, /packaging\/android\.test\.ts/);
 });
 
-test("a big diff of non-code files runs a bounded number of git commands (#5353)", (t) => {
+test("a big diff of non-code files runs a bounded number of git commands (#5353)", { skip: posixOnly("the counting git is a #!/bin/sh script, which Windows cannot execute") }, (t) => {
   const { racine, souche } = projet(t);
   const modifies: string[] = [];
   for (let i = 0; i < 150; i++) {
