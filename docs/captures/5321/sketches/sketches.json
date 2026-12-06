@@ -1,0 +1,8 @@
+{
+  "question": "How should the Backlog tell ideas, bugs, product needs and information tickets apart?",
+  "sketches": [
+    { "letter": "A", "name": "Grouped under subheadings", "image": "a.png", "reason": "Four small subheadings with their counts (Bugs, Product needs, Information, Ideas kept for later); the cards keep today's look. A person reads the kind from the heading in a glance, with no symbol to learn, and the ideas sit at the bottom, clearly apart from the work waiting to start.", "recommended": true },
+    { "letter": "B", "name": "A kind mark on every card", "image": "b.png", "reason": "No grouping, the order stays by priority. Each card opens with its kind: a square for a bug, a diamond for a product need, a dot for information, a dashed circle and quieter words for an idea. Neutral, but the eye must read each card to sort the column.", "recommended": false },
+    { "letter": "C", "name": "Ideas folded to one dashed line", "image": "c.png", "reason": "Bugs, needs and information stay full cards with their kind mark, first in the column. The ideas drop to the bottom as one dashed line each, with no summary: they stay counted and visible, and cannot be mistaken for work the kitchen is about to take. The most compact, but an idea's summary is no longer visible without opening it.", "recommended": false }
+  ]
+}
