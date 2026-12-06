@@ -20,6 +20,8 @@ export type Settings = {
   now: () => number;
   // True during a quota pause: nothing is read.
   quotaPause: () => boolean;
+  // A device that only reads (the phone): `find` chooses the gist by the rule and never merges or marks another one `replaced`.
+  readOnly?: boolean;
 };
 
 export const READ_EVERY_MS = 60_000;
@@ -63,7 +65,7 @@ export function sharedList(settings: Settings) {
     const chosen = chooseGist(live);
     if (chosen === null) return null;
     const others = live.filter((one) => one.id !== chosen.id);
-    if (others.length === 0) return { id: chosen.id, replaced: [], notice: null };
+    if (others.length === 0 || settings.readOnly === true) return { id: chosen.id, replaced: [], notice: null };
     const copied = filesToCopy(chosen.files, others.map((one) => one.files));
     if (Object.keys(copied).length > 0) await transport.update(chosen.id, copied);
     for (const other of others) await mark(other.id);

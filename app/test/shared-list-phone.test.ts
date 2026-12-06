@@ -156,6 +156,17 @@ describe("the phone reads the shared list gist", () => {
     assert.deepEqual(reading.configuration().projets.map(({ nom }) => nom), ["cantine", "parade", "repository-33"]);
   });
 
+  test("with two live shared gists, it reads the oldest, then the lowest ID, and writes nothing", async () => {
+    const twin = { createdAt: "2026-12-02T00:00:00Z", files: { "brigade.json": main(), "project-22.json": project(), "look-22.json": look(["#abcdef"], 1) } };
+    const world: World = { ...SHARED, gists: { ...SHARED.gists, s2: { ...twin, createdAt: "2026-12-03T00:00:00Z" }, s0: twin } };
+    const { send, requests } = github(world);
+    const { reading } = phone(send, { ms: START });
+    await reading.faits(1);
+    // s0 and s1 are equally old: the lowest ID (s0) is the list, so only its project shows.
+    assert.deepEqual(reading.configuration().projets.map(({ depot }) => depot), ["chef/cantine"]);
+    assert.ok(requests.every(({ path }) => !path.startsWith("/gists/o1")));
+  });
+
   test("the phone's transport only reads: it never creates a gist or writes to one", async () => {
     const transport = transportOfPhone(async () => ({ status: 200, data: [] }));
     await assert.rejects(transport.create({ "brigade.json": main() }), /only reads/);

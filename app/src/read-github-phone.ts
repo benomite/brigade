@@ -214,7 +214,7 @@ export function openTheReadGitHub(options: Options) {
   // La liste partagée : lue seule (jamais créée, jamais marquée `replaced`), au plus une fois par minute, jamais pendant la pause.
   // Sa liste de gists est celle des anciens gists : la même réponse gardée, donc la seconde demande d'une lecture ne coûte rien.
   const listCall = readTheGists;
-  const shared = sharedList({ transport: transportOfPhone((path, headers) => (path.startsWith("/gists?") ? listCall(path) : call(path, headers))), now: () => now().getTime(), quotaPause: () => budget.enPauseJusqua() !== null });
+  const shared = sharedList({ transport: transportOfPhone((path, headers) => (path.startsWith("/gists?") ? listCall(path) : call(path, headers))), now: () => now().getTime(), quotaPause: () => budget.enPauseJusqua() !== null, readOnly: true });
   const readTheRepositories = readConditional(call, memory("repositories"));
   // Ce que la dernière lecture a dit : le contenu du gist, `null` s'il n'y en a pas (les anciens gists), rien avant la première.
   let sharedSaid: Content | null | undefined;
