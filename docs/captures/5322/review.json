@@ -1,5 +1,5 @@
 {
-  "source": "8d61fba6f5b0c43699d177d93850e997811f9c04",
+  "source": "5e1b280dc21864234f31eac261b763506608d54c",
   "screens": [
     {
       "name": "Home",
@@ -14,16 +14,16 @@
       "after": "confirmation-390.png"
     },
     {
-      "name": "Project grid",
-      "note": "Left: phone 390px. Right: desktop 1440px. Six columns with counts.",
-      "before": "project-390.png",
-      "after": "project-1440.png"
+      "name": "Question, then confirmation (desktop)",
+      "note": "Left: question, 1440px. Right: confirmation after answering, 1440px.",
+      "before": "question-1440.png",
+      "after": "confirmation-1440.png"
     },
     {
-      "name": "Column cards after a tap",
-      "note": "Left: phone 390px. Right: narrow desktop window 700px.",
-      "before": "project-column-tap-390.png",
-      "after": "project-column-tap-700.png"
+      "name": "Project: grid, then a column after a tap",
+      "note": "Left: the 3×2 grid of six columns with counts, phone 390px. Right: a column's cards after a tap, phone 390px.",
+      "before": "project-390.png",
+      "after": "project-column-tap-390.png"
     },
     {
       "name": "Ticket sheet",
@@ -62,7 +62,7 @@
       "after": "add-project-1440.png"
     },
     {
-      "name": "GitHub connection",
+      "name": "Sign in to GitHub",
       "note": "Left: 390px. Right: 1440px.",
       "before": "github-connection-390.png",
       "after": "github-connection-1440.png"
