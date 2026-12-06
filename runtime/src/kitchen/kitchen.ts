@@ -29,6 +29,7 @@ import { redAgainstBase } from "../red-against-base.ts";
 import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts";
 import { ciTries } from "../ci-tries.ts";
+import { recordCost } from "../run-cost.ts";
 import { managerRetries } from "../manager-retries.ts";
 import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts";
@@ -90,8 +91,7 @@ export function openKitchen(options: KitchenOptions) {
     log(`#${issue.number} sent back — ${reason}`);
   }
   const redTry = ciTries({ file: join(options.state, "ci-tries.json"), gh, repo, act, log });
-  const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
-  const lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log });
+  const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log }), lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log });
   const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
   const tries = epicTries(git, options.clone, commentsOf);
@@ -264,7 +264,7 @@ export function openKitchen(options: KitchenOptions) {
           if (error instanceof SplitStopped && (await replayStoppedSplit(run.dir, error, { act, log }))) continue;
         }
         if (run.worktree !== null) { options.ended?.(run.worktree); reviews.close(run.worktree); }
-        forget(run);
+        await recordCost(run, issue?.labels, act, log); forget(run);
       }
       state = await readState(gh, repo);
     }

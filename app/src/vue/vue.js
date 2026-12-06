@@ -745,7 +745,6 @@ function keep(project, terminal) {
   if (project === current?.nom) aFocus = terminal.id;
 }
 
-
 // Un bouton de geste : celui de la famille unique (components/button, ticket 2916) — secondaire, sauf sorte dite.
 /** @param {string} text @param {(() => void) | undefined} gesture @param {import("./components/button/button.js").Kind} [kind] */
 function button(text, gesture, kind = "secondaire") {
@@ -761,7 +760,6 @@ function clickable(text, gesture) {
   created.addEventListener("click", gesture);
   return created;
 }
-
 
 // Le logo de brigade (docs/logo/brigade-icone.svg), la queue : la page ne charge aucune image, il est dessiné ici.
 function logoOfBrigade() {
@@ -809,7 +807,6 @@ async function ask(ticket) {
   show();
 }
 
-
 // À droite, l'onglet d'un shell le montre à la place du second ; celui du second le rend. Ni l'un
 // ni l'autre ne se ferme : caché, un terminal garde ce qu'il avait reçu. Celui montré prend le clavier.
 /** @param {number | undefined} id */
@@ -844,7 +841,6 @@ function activerHeading(id) {
   else leaves.set(current.nom, heading.defaut);
   show();
 }
-
 
 /** @param {Terminal} terminal */
 function receive(terminal) {
@@ -925,14 +921,12 @@ function obtainedInOneLine(project, receivedOne, morePilotable) {
   return [lineError(document, line, suite === undefined ? receivedOne.erreur : `${receivedOne.erreur}\n\n${suite}`)];
 }
 
-
 // L'accent de l'espace affiché : celui de son projet, posé sur la racine, à la place de celui de la peau ; ailleurs, la peau reprend le sien.
 function tint() {
   const accent = adds ? undefined : current?.couleurs?.accent;
   if (accent === undefined) document.documentElement.style.removeProperty("--accent");
   else document.documentElement.style.setProperty("--accent", accent);
 }
-
 
 // Ce que l'app dit d'un projet qu'elle vient de retirer de sa liste : il n'a plus d'espace
 // où le dire, c'est donc dit par-dessus l'écran, jusqu'à ce que le chef l'ait lu.
@@ -941,7 +935,6 @@ function setOpinion(said) {
   opinion.replaceChildren(block("strong", said.titre), ...said.lignes.map((line) => block("p", line)), button("Got it", () => (opinion.hidden = true)));
   opinion.hidden = false;
 }
-
 
 // Un mot d'état et sa pastille : la couleur est celle du mot dans la liste fermée, la forme celle de son ton ; un mot absent s'affiche tel quel, pastille vide.
 // Le mot reste dit par le texte voisin — ici par le titre.
@@ -1280,7 +1273,6 @@ async function askAtSecond(project, ticket, write = () => brigade.demanderAuSeco
 /** @param {Project} project @param {number} ticket */
 const cardOf = (project, ticket) => openOne?.projet.nom === project.nom && openOne.carte.ticket === ticket;
 
-
 // Le titre de ce ticket, lu sur son issue par le process principal. À son arrivée le rail est redessiné.
 /** @param {Project} project @param {number} ticket */
 async function readTitle(project, ticket) {
@@ -1342,7 +1334,6 @@ window.addEventListener?.("online", () => {
   if (outsideLines.size > 0) readTheFacts();
 });
 
-
 // Le rail vieillit sans qu'aucune lecture n'arrive : sa mention se repose d'elle-même.
 /** @type {Map<string, number>} */
 const waitsOfRail = new Map();
@@ -1377,7 +1368,6 @@ function restTheLabelOfStation(project) {
   labelsOfStation.set(project.nom, said);
   if (current?.nom === project.nom) show();
 }
-
 
 // Ce que dit la page d'un projet qui cuit sur cet ordinateur quand la station de cet ordinateur ne tourne pas.
 const STATION_STOPPED = `${THIS_COMPUTER}'s station is not running`;
@@ -2194,7 +2184,6 @@ async function openIssue(project, ticket) {
   show();
 }
 
-
 /** @param {Project} project @param {number} ticket */
 async function openPr(project, ticket) {
   notWritten = (await brigade.ouvrirPr(project.nom, ticket)) ? "" : `the PR of #${ticket} was not opened: it is no longer among the served tickets of the latest facts read, its address is not https, or the workstation could not open it`;
@@ -2496,7 +2485,6 @@ async function relocate(project, to, { nomme: named, depuis: since, garder: keep
   restTheTabStations();
 }
 
-
 // La ligne des stations du projet affiché, en tête de son espace — et, s'il est ouvert, le choix de
 // celles à qui le confier. Aucune lecture des stations n'est encore arrivée : le vide ne se dit pas.
 function setStationsOfProject() {
@@ -2537,7 +2525,6 @@ function setStationsOfProject() {
     (onStations && repositoryHeld.hidden) ||
     ((repositoryHeld.hidden || saysByTheAlert) && move?.projet !== project.nom && moveSays.hidden && lineOfStationsOfProject.hidden);
 }
-
 
 // Le savoir-faire du projet (know-how/, ticket 4239), sous son onglet (ticket 4570) : lu sur GitHub par le process principal.
 /** @type {Map<string, ReturnType<typeof holdTheKnowledge>>} */
@@ -2824,7 +2811,6 @@ brigade.surConnexionGitHub?.((end) => {
   // Une connexion qui n'a pas abouti — un changement de compte abandonné : le compte est relu, tel qu'il est resté.
   accountOfJourney.apresLaConnexion();
 });
-
 
 // L'écran « Add a project » (ticket 3181, addition-project/addition.js) : il ne fait que choisir le dépôt. Ses dépôts se
 // relisent à chaque ouverture — les derniers poussés d'abord —, la recherche et le collage restent d'un passage à l'autre.

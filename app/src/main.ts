@@ -16,8 +16,6 @@ import { holdHome, type Home } from "./home.ts";
 import { dropTheVue } from "./second/vue-of-project.ts";
 import { putAside } from "./awaiting.ts";
 import { forTheBar } from "./bar.ts";
-import { sharedList } from "./shared-list/gist.ts";
-import { transportOfGh } from "./shared-list/transport-gh.ts";
 import { repositoriesOfGh } from "./shared-list/repositories-gh.ts";
 import { followTheList } from "./shared-list/follow.ts";
 import { lineOfTheRefusal } from "./station-refusal.ts";
@@ -27,7 +25,10 @@ import { discussionOfGitHub } from "./card-github.ts";
 import { pathConfiguration, EXAMPLE, type Project } from "./config.ts";
 import { readTheAgents } from "./team-of-the-box.ts";
 import { writeInTheProject, readInTheProject } from "./vue/card-project/card-project-folder.ts";
-import { choice, whole, PALETTE } from "./colors.ts";
+import { choice, whole, PALETTE, ROLES } from "./colors.ts";
+import { sharedList, READ_EVERY_MS } from "./shared-list/gist.ts";
+import { transportOfGh } from "./shared-list/transport-gh.ts";
+import { lookSync, type OfTheBar } from "./shared-list/look-sync.ts";
 import { COMMAND, holdFacts, type Drawable } from "./facts.ts";
 import { holdTheColumns } from "./columns-emptied.ts";
 import { clientGitHub, byFetch } from "./board/client.ts";
@@ -356,8 +357,22 @@ const tracking = followConfiguration({
     setTheMenuBar();
     // Un projet qui vient d'entrer reçoit ses couleurs ; écrites, elles reviennent par une relecture, qui n'a plus rien à tirer.
     if (configuration.nonRelu === undefined && !configuration.projets.every(({ couleurs: colors }) => whole(colors))) tint();
+    void looks.change(barOf(configuration.projets));
   },
 });
+// Couleurs et ordre suivent le chef par `look-<id>.json` du gist (shared-list/look-sync.ts, #5367), jamais `project-<id>.json` ni la station.
+const barOf = (list: readonly Project[]): OfTheBar[] => list.map(({ nom: name, depot: repository, couleurs: colors }) => ({ name, ...(repository === undefined ? {} : { repository }), ...(colors === undefined ? {} : { colors }) }));
+const gistOfLooks = transportOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delayMs: 30_000 });
+const looks = lookSync({ list: sharedList({ transport: gistOfLooks, now: Date.now, quotaPause: () => false }), idOf: gistOfLooks.repositoryId });
+async function followLooks(): Promise<void> {
+  const applied = await looks.pull(barOf(projects()));
+  if (applied === null) return;
+  for (const [name, colors] of applied.colors) {
+    for (const role of ROLES) if (colors[role] !== projects().find(({ nom }) => nom === name)?.couleurs?.[role]) tracking.changerCouleur(name, role, colors[role]!);
+  }
+  for (const [place, name] of applied.order.entries()) if (projects()[place]?.nom !== name) tracking.ranger(name, place);
+  await looks.flush();
+}
 // Les couleurs qui manquent aux projets, tirées et écrites dans le fichier (config.ts). Un fichier
 // que l'app ne peut pas écrire garde ses projets sans couleur : la peau leur met la sienne.
 function tint(): void {
@@ -867,6 +882,8 @@ void app.whenReady().then(() => {
   tint();
   followTheSharedList();
   setInterval(followTheSharedList, 15_000);
+  void followLooks();
+  setInterval(() => void followLooks(), READ_EVERY_MS).unref();
   return window.loadFile(join(import.meta.dirname, "vue/index.html"));
 }).catch((error: unknown) => {
   // Un démarrage qui échoue ne reste pas muet : le chef lit en une phrase que la fenêtre ne s'ouvre pas, et quoi faire (#4071).

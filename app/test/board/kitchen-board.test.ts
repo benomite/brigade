@@ -2,7 +2,7 @@
 // rail reading itself (read.ts), against a fake GitHub that answers by path — nothing goes to the network.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardOf, columnOf, kitchenBoardRead, readKitchenBoard, triesOf, type KitchenBoard } from "../../src/board/kitchen-board.ts";
+import { boardOf, columnOf, kitchenBoardRead, readKitchenBoard, tokensOf, triesOf, type KitchenBoard } from "../../src/board/kitchen-board.ts";
 import type { CallGitHub, AnswerGitHub } from "../../src/board/client.ts";
 import type { MemoryOfReads } from "../../src/board/rail-github.ts";
 import { readTheBoardOfRepository, type BoardRead } from "../../src/board/read.ts";
@@ -29,7 +29,7 @@ const at = (hoursAgo: number) => new Date(NOW.getTime() - hoursAgo * HOUR).toISO
 const OPEN = [
   issue(1, ["prio:2"]),
   issue(2, ["fire", "model:sonnet", "effort:medium"]),
-  issue(3, ["fire", "taken", "try:1"]),
+  issue(3, ["fire", "taken", "try:1", "spent:340k"]),
   issue(4, ["fire", "in-pass", "try:1", "try:2"]),
   issue(5, ["fire", "parked:chef", "try:3"]),
   issue(40, [], { pull_request: {} }),
@@ -74,7 +74,7 @@ test("a project: one issue in each of the six columns, from its labels alone", a
   assert.deepEqual(board.columns.map(({ title }) => title), ["Backlog", "Ready", "Cooking", "Pass", "Parked", "Served"]);
   assert.deepEqual(ticketsByColumn(board), { backlog: [1], ready: [2], cooking: [3], pass: [4], parked: [5], served: [6] });
   // Its try count and its links: the issue, and the pull request that delivers or served it.
-  assert.deepEqual(cardOf(board, 3), { ticket: 3, title: "Ticket 3", url: `https://github.com/${REPOSITORY}/issues/3`, tries: 1, pr: null, durationMs: 4 * HOUR, size: "medium", fact: { text: "Try 2 of 3" }, facts: [{ text: "4h in column" }, { text: "try 2 of 3" }] });
+  assert.deepEqual(cardOf(board, 3), { ticket: 3, title: "Ticket 3", url: `https://github.com/${REPOSITORY}/issues/3`, tries: 1, tokens: 340_000, pr: null, durationMs: 4 * HOUR, size: "medium", fact: { text: "Try 2 of 3" }, facts: [{ text: "4h in column" }, { text: "try 2 of 3" }, { text: "340k tokens" }] });
   assert.deepEqual(cardOf(board, 4), { ticket: 4, title: "Ticket 4", url: `https://github.com/${REPOSITORY}/issues/4`, tries: 2, pr: { number: 40, url: `https://github.com/${REPOSITORY}/pull/40` }, durationMs: 2 * HOUR, lines: { added: 12, removed: 3 }, size: "medium", fact: { text: "Last try, 3 of 3", yellow: true }, facts: [{ text: "2h in column" }, { text: "PR #40" }, { text: "+12 −3" }, { text: "last try · 3 of 3", yellow: true }] });
   assert.deepEqual(cardOf(board, 5), { ticket: 5, title: "Ticket 5", url: `https://github.com/${REPOSITORY}/issues/5`, tries: 3, pr: null, forTheChef: true, durationMs: 26 * HOUR, size: "large", action: "Answer", fact: { text: "Waits for you" }, facts: [{ text: "26h in column" }, { text: "last try · 3 of 3", yellow: true }] });
   assert.deepEqual(cardOf(board, 6), { ticket: 6, title: "Ticket 6", url: `https://github.com/${REPOSITORY}/issues/6`, tries: 0, pr: { number: 38, url: `https://github.com/${REPOSITORY}/pull/38` }, mergedAt: Date.parse(at(2)), durationMs: 4 * HOUR, lines: { added: 12, removed: 3 }, size: "small", summary: "Merged 2 h ago.", fact: { text: "PR #38, +12 −3" }, facts: [{ text: "PR #38" }, { text: "+12 −3" }] });
@@ -342,4 +342,10 @@ test("a Backlog card carries its kind from its labels: idea, bug, product need, 
   // Ideas stay in the Backlog and stay counted.
   assert.deepEqual(board.columns.find(({ key }) => key === "backlog")?.cards.map(({ ticket }) => ticket).sort(), [30, 31, 32, 33, 34, 35, 36]);
   assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(board))), { kitchenBoard: board });
+});
+
+test("a card's tokens come from its `spent:` label, the highest if it carries two, and from nothing else (#4046)", () => {
+  assert.equal(tokensOf(["fire", "spent:1.2m"]), 1_200_000);
+  assert.equal(tokensOf(["spent:43k", "spent:340k", "try:2"]), 340_000);
+  assert.equal(tokensOf(["fire", "spent:lots", "spent:"]), undefined);
 });
