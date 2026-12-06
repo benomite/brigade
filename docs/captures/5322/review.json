@@ -1,0 +1,77 @@
+{
+  "source": "f89d9873184952f678773fcb49cbc6c2200fca09",
+  "screens": [
+    {
+      "name": "Home",
+      "note": "Left: phone, 390px. Right: desktop, 1440px. Cooks, what needs a human, projects.",
+      "before": "home-390.png",
+      "after": "home-1440.png"
+    },
+    {
+      "name": "Question, then confirmation (phone)",
+      "note": "Left: question full screen. Right: confirmation after answering.",
+      "before": "question-390.png",
+      "after": "confirmation-390.png"
+    },
+    {
+      "name": "Question, then confirmation (desktop)",
+      "note": "Left: question, 1440px. Right: confirmation after answering, 1440px.",
+      "before": "question-1440.png",
+      "after": "confirmation-1440.png"
+    },
+    {
+      "name": "Project: grid, then a column after a tap",
+      "note": "Left: the 3×2 grid of six columns with counts, phone 390px. Right: a column's cards after a tap, phone 390px.",
+      "before": "project-390.png",
+      "after": "project-column-tap-390.png"
+    },
+    {
+      "name": "Ticket sheet, then design review (phone)",
+      "note": "Left: ticket sheet full screen, phone 390px. Right: design review, phone 390px.",
+      "before": "ticket-sheet-390.png",
+      "after": "design-review-390.png"
+    },
+    {
+      "name": "Project in a narrow desktop window: grid, then a column after a tap",
+      "note": "Left: the grid in a narrow desktop window. Right: a column's cards after a tap.",
+      "before": "project-narrow-700.png",
+      "after": "project-column-tap-700.png"
+    },
+    {
+      "name": "Stations",
+      "note": "Left: 390px. Right: 1440px.",
+      "before": "stations-390.png",
+      "after": "stations-1440.png"
+    },
+    {
+      "name": "Agents",
+      "note": "Left: 390px. Right: 1440px.",
+      "before": "agents-390.png",
+      "after": "agents-1440.png"
+    },
+    {
+      "name": "Know-how",
+      "note": "Left: 390px. Right: 1440px.",
+      "before": "know-how-390.png",
+      "after": "know-how-1440.png"
+    },
+    {
+      "name": "Adding a project",
+      "note": "Left: 390px. Right: 1440px.",
+      "before": "add-project-390.png",
+      "after": "add-project-1440.png"
+    },
+    {
+      "name": "Sign in to GitHub",
+      "note": "Left: 390px. Right: 1440px.",
+      "before": "github-connection-390.png",
+      "after": "github-connection-1440.png"
+    },
+    {
+      "name": "Error line",
+      "note": "Left: 390px. Right: 1440px. Unreadable sheet, Try again.",
+      "before": "error-line-390.png",
+      "after": "error-line-1440.png"
+    }
+  ]
+}
