@@ -50,28 +50,43 @@ and from what the world itself did. No rule reads the kitchen's own state.
 | `closed-without-a-reason`, `parked-without-a-reason`, `ticket-left-hanging` | When the kitchen is quiet, every ticket is merged, closed with a comment, parked with a comment, or waits for something it names: an open ticket, an epic holding the place, the chef. An epic whose children are all closed is parked or has a pull request |
 | `never-quiet`, `turn-crashes`, `turn-hangs`, `agent-hangs` | After the world heals the kitchen settles in 60 turns; a turn never throws but for a failure the world injected; it never hangs |
 
+The rules the ticket names, and where they are:
+
+| The rule | Judged by |
+|---|---|
+| No cook is relaunched without an end | `one-agent-per-ticket`, `no-cook-without-cause`, `cook-loop`, `never-quiet` |
+| A ticket never has two cooks at once | `one-agent-per-ticket` |
+| An old approval never merges new code, and nothing an agent writes counts as an approval | `approval-not-for-this-change` |
+| A ticket never loses a try because of a failure its base already has | `try-lost-to-the-base` |
+| An answer is never applied twice | `answer-applied-twice`, `answer-lost` |
+| Every ticket ends up merged, closed, parked with a reason, or waiting for something it names | `closed-without-a-reason`, `parked-without-a-reason`, `ticket-left-hanging` |
+
 ## Looking for a failure
 
 ```bash
 npm --prefix runtime run simulate -- --count 1000 --workers 8       # seeds 1 to 1000, one world per process
 npm --prefix runtime run simulate -- --from 5000 --count 5000 --length 40
 npm --prefix runtime run simulate -- --replay 8                     # the log of one seed
+npm --prefix runtime run simulate -- --rule try-lost-to-the-base    # only a failure of that rule counts
 ```
 
 A world takes one to ten seconds: a real git, a real relay per agent. A failure prints:
 
 - its **seed**, the rule broken and why;
 - the **shortest sequence** that still breaks the same rule (steps are dropped, by halves and then one by one, while it does);
-- that sequence **as a test**, to paste in `runtime/test/simulation/replays.ts` (below);
+- that sequence **as a test**, to paste in `runtime/test/simulation/replays.ts` (next section);
 - the kitchen's log of the whole sequence.
 
 `BRIGADE_SIMULATION_TRACE=1` adds every `gh` call to the log; `BRIGADE_SIMULATION_KEEP=1` keeps the world's folder.
 
 ## A failure becomes a test
 
-`replays.ts` lists sequences: each is played against the kitchen as it is (`replays.test.ts`) and must break no rule. A
-failure the simulation found and nobody fixed yet is kept there with `finding`: its test is a `todo` that turns green
-when the fix lands; the line is then dropped.
+`replays.ts` keeps the sequences the simulation found, as plain data; `replays.test.ts` plays them as normal tests.
+
+- A sequence that finds a **fault** (below) breaks no rule in the kitchen as it is: its test says so.
+- A failure the simulation found in the kitchen and **nobody fixed yet** is in `FINDINGS`: its test passes while the
+  sequence still breaks its rule, and fails the day the kitchen is fixed, with the instruction to move the entry to
+  `FIXED`, where the test expects no rule broken.
 
 ## The first proof: three faults put back
 

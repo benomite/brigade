@@ -7,12 +7,15 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { posixOnly } from "../support/plateforme.ts";
 import { promisify } from "node:util";
 import { ENV_ENFANT } from "../outils.ts";
 import { applyFault, FAULTS } from "./faults.ts";
 import { FAULT_REPLAYS } from "./replays.ts";
 
 const runtime = join(import.meta.dirname, "..", "..");
+
+const posix = { skip: posixOnly("the simulation's agents are #!/bin/sh scripts and its relays read /proc") };
 
 test("a fault replaces text that is in the kitchen, once; a fault whose text is gone fails loudly instead of testing nothing", () => {
   for (const fault of FAULTS) {
@@ -38,7 +41,7 @@ const child = (args: string[], fault: string) => promisify(execFile)(process.exe
   (error: { stdout: string; stderr: string; code: number }) => ({ stdout: error.stdout, stderr: error.stderr, code: error.code }),
 );
 
-test("the simulation finds each fault put back, #4878 twice, #4880 and #4919: the sequence that found it breaks the rule the fault names", async () => {
+test("the simulation finds each fault put back, #4878 twice, #4880 and #4919: the sequence that found it breaks the rule the fault names", posix, async () => {
   const dir = mkdtempSync(join(tmpdir(), "fault-"));
   const outcomes = await Promise.all(FAULT_REPLAYS.map(async (replay, index) => {
     const file = join(dir, `${index}.json`);
@@ -51,7 +54,7 @@ test("the simulation finds each fault put back, #4878 twice, #4880 and #4919: th
   }
 });
 
-test("a search that finds a failure prints its seed, the rule broken, a sequence that breaks it and that sequence as a test (`--budget 0`: not shrunk here, the shrinking has its own tests)", async () => {
+test("a search that finds a failure prints its seed, the rule broken, a sequence that breaks it and that sequence as a test (`--budget 0`: not shrunk here, the shrinking has its own tests)", posix, async () => {
   const replay = FAULT_REPLAYS.find((one) => one.seed !== null) as (typeof FAULT_REPLAYS)[number];
   const { stdout, code } = await child(["--from", String(replay.seed), "--count", "1", "--workers", "1", "--budget", "0", "--rule", replay.rule], replay.fault);
   assert.equal(code, 1, stdout);

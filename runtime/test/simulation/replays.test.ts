@@ -3,6 +3,7 @@
 // fails the day it is fixed, to move the sequence to FIXED.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { posixOnly } from "../support/plateforme.ts";
 import { FAULT_REPLAYS, FINDINGS, FIXED, type Replay } from "./replays.ts";
 import { runSequence } from "./run.ts";
 
@@ -13,11 +14,13 @@ const quiet = async (replays: Replay[]) => {
   }
 };
 
-test("the sequences that find a fault when it is put back break no rule in the kitchen as it is", () => quiet(FAULT_REPLAYS));
+const posix = { skip: posixOnly("the simulation's agents are #!/bin/sh scripts and its relays read /proc") };
 
-test("the failures the simulation found and the kitchen no longer has break no rule", () => quiet(FIXED));
+test("the sequences that find a fault when it is put back break no rule in the kitchen as it is", posix, () => quiet(FAULT_REPLAYS));
 
-test("the failures the simulation found and nobody fixed yet still break their rule; the day one is fixed, its test fails and its entry moves to FIXED", async () => {
+test("the failures the simulation found and the kitchen no longer has break no rule", posix, () => quiet(FIXED));
+
+test("the failures the simulation found and nobody fixed yet still break their rule; the day one is fixed, its test fails and its entry moves to FIXED", posix, async () => {
   for (const finding of FINDINGS) {
     const { violation } = await runSequence(finding.steps);
     assert.equal(violation?.invariant, finding.rule, `the kitchen no longer breaks "${finding.rule}" on the sequence of seed ${finding.seed} (${finding.name}), so it was fixed: move the entry from FINDINGS to FIXED in replays.ts (${finding.finding})`);
