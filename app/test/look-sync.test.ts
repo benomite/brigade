@@ -157,3 +157,16 @@ test("applying a two-color look read from the gist writes nothing back, even thr
   await b.sync.change([project("alpha", "#cc0000", "#bb0000"), ...b.bar.slice(1)]);
   assert.deepEqual(JSON.parse(github.files.get("look-1001.json")!).colors, ["#cc0000", "#bb0000"]);
 });
+
+test("the first change after a reading, with no change before it, is written and not undone by the next reading", async () => {
+  const github = fakeGitHub();
+  const a = device(github, bar());
+  await a.sync.change(a.bar);
+  const b = device(github, bar());
+  await b.sync.pull(b.bar);
+  b.bar[0] = project("alpha", "#abcdef", "#222222");
+  await b.sync.change(b.bar);
+  assert.deepEqual(JSON.parse(github.files.get("look-1001.json")!).colors, ["#abcdef", "#222222"]);
+  b.next();
+  assert.equal((await b.sync.pull(b.bar))?.colors.get("alpha")?.onglet, "#abcdef");
+});

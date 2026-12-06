@@ -76,6 +76,11 @@ export function lookSync(settings: { list: List; idOf: (repository: string) => P
   // The gist read again: the colors and order to apply here; the looks that only this device has are queued.
   async function pullNow(bar: OfTheBar[]): Promise<Applied | null> {
     applying = new Map();
+    // The bar as it is before anything is applied is the reference: the user's first change after this reading is a change to write.
+    for (const [rank, project] of bar.entries()) {
+      const own = lookOf(project, rank);
+      if (own !== null && !lastLocal.has(project.name)) lastLocal.set(project.name, serializeLook(own));
+    }
     const result: ReadResult | null = await list.read().catch(() => null);
     // A throttled or paused reading may be older than what this device wrote: it is not a reading to act on.
     if (result?.content == null || (result.status !== "fresh" && result.status !== "unchanged")) return null;
