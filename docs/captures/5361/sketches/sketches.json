@@ -1,8 +1,0 @@
-{
-  "question": "Which direction for the migration screen and the shared list's states (a project with no local folder, an unreadable repository, a list that is not up to date)?",
-  "sketches": [
-    { "letter": "A", "name": "One flat list, a sentence on each row", "image": "a.png", "reason": "Closest to today's project list. The migration screen is one list, each row says where it was found; the unreadable repository is a yellow row with a Check access button. On the desktop a missing folder is a dashed row with Prepare folder; staleness is a line at the bottom.", "recommended": false },
-    { "letter": "B", "name": "Grouped: ready, then cannot be read", "image": "b.png", "reason": "The migration screen splits the list in two: Ready, and a yellow group Cannot be read, shown and kept. Sources are small tags. On the desktop a missing folder is a quiet tag, an unreadable repository a yellow row with its 404, and the list's age is a yellow 'not up to date' tag with the time of the last list. The problem rows cannot be missed and nothing new is invented.", "recommended": true },
-    { "letter": "C", "name": "A table by source, a banner when out of date", "image": "c.png", "reason": "The migration screen is a table with one column per source (this computer, this station, phone lists) and a Reading column, so the user sees exactly where each project came from and can uncheck a line. On the desktop, a yellow banner on top says the list is not up to date, with Try again. Heavier, and a wider screen idiom than the rest of the app.", "recommended": false }
-  ]
-}
