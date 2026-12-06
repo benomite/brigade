@@ -34,8 +34,6 @@ const inEnglish = (duration: string) => duration.replace(/ j$/, " d");
 
 // --- Un projet -------------------------------------------------------------------
 
-// Depuis quand la plus ancienne décision attend le chef : la tête du bloc `attend` (`decrireAttentes`),
-// en français ou en anglais (`awaiting   2 decisions await the chef — the oldest for 3 d`, #927).
 const since = (awaiting: string | undefined): string | undefined => {
   const [, duration] = /^(?:attend +\d+ décisions? attend(?:ent)? le chef(?: — la plus ancienne)? depuis|awaiting +\d+ decisions? awaits? the chef — (?:the oldest )?for) (.+)$/m.exec(awaiting ?? "") ?? [];
   return duration === undefined ? undefined : inEnglish(duration.trim());
@@ -94,7 +92,7 @@ export function holdHome({ projets: projects }: OptionsHome) {
   return {
     vu: seenOne,
     relire: change,
-    // Hors ligne (#1818), la ligne garde ce qui a été lu en dernier : sa station n'y est pour rien.
+    // Hors ligne, la ligne garde ce qui a été lu en dernier : sa station n'y est pour rien.
     faits(reading: Reading): Home | undefined {
       const { projet: project, a } = reading;
       if (isOutsideLine(reading)) return undefined;
@@ -105,7 +103,7 @@ export function holdHome({ projets: projects }: OptionsHome) {
       }
       return change();
     },
-    // Une lecture de `status`, son bloc `attend` mis à part. Ratée, elle ne dit plus rien ; hors ligne, rien n'en change (#1818).
+    // Une lecture de `status`, son bloc `attend` mis à part. Ratée, elle ne dit plus rien ; hors ligne, rien n'en change.
     status(shownOne: Shown): Home | undefined {
       if (isOutsideLine(shownOne)) return undefined;
       const text = "erreur" in shownOne ? undefined : shownOne.sorties.find(({ commande: command }) => command === "status")?.texte;

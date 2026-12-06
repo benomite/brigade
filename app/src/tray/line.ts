@@ -1,4 +1,4 @@
-// La ligne que dit l'icône unique de la barre des menus (#4079) : les comptes — « 0 cooking · 0 for you » — et l'état de la
+// La ligne que dit l'icône unique de la barre des menus : les comptes — « 0 cooking · 0 for you » — et l'état de la
 // station — « no project on this station » —, au survol et à côté de l'icône, qu'elle soit posée par l'app ou par la station.
 import { kitchenState, lineOf, type ProjectRead } from "../menu-bar.ts";
 

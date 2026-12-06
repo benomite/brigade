@@ -77,7 +77,11 @@ const readers = [
 
 test("every file left in docs/superpowers/ and docs/design/ is named by a doc, a workflow or a test that remains", () => {
   const unread = held.filter((path) => !readers.some((text) => text.includes(basename(path)))).map((path) => relative(ROOT, path));
-  assert.deepEqual(unread, []);
+  assert.deepEqual(
+    unread,
+    [],
+    "Nothing names these files. Fix: add each one to docs/index.md by its file name, or delete it if no one reads it.",
+  );
 });
 
 test("no relative link of a doc points into docs/superpowers/ or docs/design/ at a file that is gone", () => {

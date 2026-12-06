@@ -189,13 +189,13 @@ const repositoryOfProject = async (project: Project) => project.depot ?? (await 
 const memoriesOfRail = new Map<string, MemoryOfReads>();
 const memoryOfRail = (repository: string): MemoryOfReads => memoriesOfRail.get(repository) ?? memoriesOfRail.set(repository, new Map()).get(repository)!;
 // Le compte GitHub de cet ordinateur, pour les cartes de TODO qui l'attendent (#2761, vue/cards-assigned/) : celles
-// qui attendent un autre humain se replient sous « Awaiting others » (#2985).
+// qui attendent un autre humain se replient sous « Awaiting others ».
 const accountConnected = holdTheLogin(() => readTheAccountGitHub({ gh: process.env.BRIGADE_GH_BIN || "gh", env: process.env }));
 // Ces lectures restent loin du budget horaire du jeton du chef (budget-github.ts) : un rail inchangé est un 304 que GitHub ne compte pas,
 // et toutes s'arrêtent quand GitHub dit le budget presque épuisé ou refuse pour dépassement — jusqu'à l'heure où il se remplit.
 const budgetGitHub = holdTheBudgetGitHub();
 const callUnderBudget = budgetGitHub.appeler(callGitHub);
-// Le quota du compte, pour la jauge de l'onglet Stations (#4645) : lu par `/rate_limit`, hors du budget — GitHub ne le compte
+// Le quota du compte, pour la jauge de l'onglet Stations : lu par `/rate_limit`, hors du budget — GitHub ne le compte
 // pas, et la pause ne le retient pas.
 const quotaOfAccount = holdTheQuotaGitHub({ appeler: callGitHub });
 // What a ticket's sheet reads when it opens (details-github.ts): kept until the board's key for the ticket changes, nothing during a pause.
@@ -299,7 +299,7 @@ const menuBar = holdMenuBar({
     };
   },
 });
-// Ce qui empêche l'icône de fond de se montrer, que Settings dit (#3711) : relu toutes les minutes, et l'agent relancé s'il
+// Ce qui empêche l'icône de fond de se montrer, que Settings dit : relu toutes les minutes, et l'agent relancé s'il
 // est tombé. Vide quand elle tourne, ou que le chef l'a retirée.
 let iconOfBackgroundRefused = "";
 async function keepTheIconOfBackground(): Promise<void> {
@@ -801,8 +801,8 @@ app.on("will-quit", () => {
   update.fermer();
   clearInterval(verificationsOfVersion);
   stations.fermer();
-  // La station de l'ordinateur ne s'arrête pas avec l'app (#3630) : l'app cesse seulement de la regarder, même pour
-  // sa mise à jour. Sauf sous Windows, où l'installeur remplace le `node` que la station de fond joue (#3632) : son hôte
+  // La station de l'ordinateur ne s'arrête pas avec l'app : l'app cesse seulement de la regarder, même pour
+  // sa mise à jour. Sauf sous Windows, où l'installeur remplace le `node` que la station de fond joue : son hôte
   // est arrêté, la station avec lui (son entrée fermée), et l'app rouverte la relance.
   const hostOfBackground = quitForUpdate && platform === "win32" ? stationLocale?.pid() : undefined;
   stationLocale?.fermer();
@@ -858,7 +858,7 @@ void app.whenReady().then(() => {
   tint();
   return window.loadFile(join(import.meta.dirname, "vue/index.html"));
 }).catch((error: unknown) => {
-  // Un démarrage qui échoue ne reste pas muet : le chef lit en une phrase que la fenêtre ne s'ouvre pas, et quoi faire (#4071).
+  // Un démarrage qui échoue ne reste pas muet : le chef lit en une phrase que la fenêtre ne s'ouvre pas, et quoi faire.
   console.error(`brigade: the window could not be shown — ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
   dialog.showErrorBox("brigade could not start", `Brigade could not show its window, so quit it and open it again, and if it still does not show, download it again from ${RELEASES_URL} and reinstall it.`);
   app.quit();

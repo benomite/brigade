@@ -16,7 +16,7 @@ export type Done = { libelle: string; valeur: string; exact?: true };
 export type Door = { dit: Done[]; sans?: string; relais?: string; parque?: Parked };
 // Une carte parked (#4238, spec 2026-11-24-simplified-process, règle 13) : qui elle attend — un tiers, ou ce qui la retient
 // —, pour quoi (`quoi`, quand il se dit), jusqu'à quand (nul : aucune date), et `chef` quand c'est le chef qu'elle attend :
-// elle est dans son TODO, et rien d'autre ne l'est (#4261).
+// elle est dans son TODO, et rien d'autre ne l'est.
 export type Parked = { qui: string; quoi?: string; jusqua: string | null; chef?: boolean };
 export const THE_CHEF = "the chef";
 export const parkedOf = (who: string, what: string | undefined, until: string | null): Parked => ({ qui: who, ...(what === undefined ? {} : { quoi: what }), jusqua: until, ...(who === THE_CHEF ? { chef: true } : {}) });

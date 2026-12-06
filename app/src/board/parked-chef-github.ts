@@ -54,7 +54,7 @@ export function designWaiting(comments: readonly Comment[]): { request: DesignRe
   return { request: standing.request, reasons, id: asked.id, answer: said === undefined || typeof said.id !== "number" ? null : { id: said.id, body: said.body as string } };
 }
 
-// When the request the card shows was posted (#4951): the last trusted kitchen comment that asks the chef — a question
+// When the request the card shows was posted: the last trusted kitchen comment that asks the chef — a question
 // (« Parked for the chef »), a merge, a design review or a choice between sketches. A new request after a change restarts it;
 // nul without one, or if GitHub gave no date.
 export function askedAt(comments: readonly Comment[]): string | null {

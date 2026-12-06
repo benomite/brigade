@@ -1,7 +1,7 @@
-// Le process de la station, remplaçable seul (#2190) : la station de fond (station-background/host.ts, #3630) tient la
+// Le process de la station, remplaçable seul : la station de fond (station-background/host.ts, #3630) tient la
 // station de l'ordinateur (workstation/station.ts), mais le runtime qu'elle joue n'est plus forcément celui du paquet de
 // l'app. Quand la station demande « redémarre-moi sur la version X » — sa mise à jour a téléchargé X
-// et ses cooks ont fini (#2189) —, seul ce process est arrêté, et X démarre à sa place : ni
+// et ses cooks ont fini —, seul ce process est arrêté, et X démarre à sa place : ni
 // réinstallation, ni Gatekeeper, ni relance de l'app. La fenêtre, les onglets du second, les shells
 // et leurs sessions `claude` sont des process de l'app, pas de la station : rien ne les touche.
 //
@@ -18,9 +18,9 @@
 //   version d'avant est relancée, et l'issue le dit. Une version ratée n'est pas réessayée.
 // - **Ce qui est gardé survit à son tenant.** La version retenue est notée sous `<versions>/` : la station de
 //   fond relancée relance la station sur elle, sauf si le paquet de l'app en porte une plus récente.
-// - **Le paquet mis à jour relance la station.** La station survit à l'app qui quitte pour sa mise à jour (#3632) et tient en
+// - **Le paquet mis à jour relance la station.** La station survit à l'app qui quitte pour sa mise à jour et tient en
 //   mémoire le runtime d'avant : l'hôte, qui vit, regarde la version du runtime du paquet, et la station repart dessus quand
-//   elle change — le même remplacement de son seul process que pour une release, ses cooks restent sous leurs relais (#4795).
+//   elle change — le même remplacement de son seul process que pour une release, ses cooks restent sous leurs relais.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { PRINCIPAL } from "../workstation/role.ts";
@@ -34,7 +34,7 @@ export const VARIABLE_OF_VERSIONS = "BRIGADE_STATION_VERSIONS";
 // motifs les garde d'accord) : le numéro de la release, puis son point d'entrée.
 export const LINE_OF_RELAUNCH = /^brigade: station update — restart with release (\S+): (.+)$/;
 
-// Ce que l'app donne à la station pour qu'elle se tienne à jour (#2287) : les releases publiées sur GitHub — sauf
+// Ce que l'app donne à la station pour qu'elle se tienne à jour : les releases publiées sur GitHub — sauf
 // si l'environnement dit déjà où les prendre —, et la relance par l'app, qui seule la tient.
 export const environmentOfTheStation = (env: Record<string, string | undefined>): Record<string, string | undefined> => ({
   BRIGADE_MISE_A_JOUR_SOURCE: "github:benomite/brigade",
@@ -59,12 +59,12 @@ export type OptionsProcessOfStation = Omit<OptionsStationLocale, "principal"> & 
   embarque: string;
   versions: string;
   // Où est le runtime de la version X sous `versions` ; par défaut `<versions>/<X>/`. La mise à jour de la
-  // station (#2189) pose le sien sous `<versions>/<X>/runtime/`.
+  // station pose le sien sous `<versions>/<X>/runtime/`.
   dossierDuRuntime?: (version: string) => string;
   demarrageMs?: number;
   pasMs?: number;
   veilleMs?: number;
-  // Entre deux regards sur la version du runtime du paquet de l'app, que sa mise à jour remplace en place (#4795).
+  // Entre deux regards sur la version du runtime du paquet de l'app, que sa mise à jour remplace en place.
   paquetMs?: number;
   surIssue?: (issue: Issue) => void;
   maintenant?: () => Date;
@@ -76,7 +76,7 @@ export type ProcessOfStation = StationLocale & {
   // Redémarre la station sur la version `version` des données de l'app. Rend l'issue, ou nul quand
   // rien n'a été arrêté parce qu'il n'y avait rien à faire.
   redemarrer(version: string): Promise<Issue | null>;
-  // La version que la mise à jour de la station vise tant que son process est remplacé (#3637), nulle sinon.
+  // La version que la mise à jour de la station vise tant que son process est remplacé, nulle sinon.
   redemarrage(): string | null;
   etatDesVersions(): StateOfVersions;
 };
@@ -161,7 +161,7 @@ export function holdProcessOfStation(options: OptionsProcessOfStation): ProcessO
   const { racine: root, versions } = options;
   const folderOfRuntime = options.dossierDuRuntime ?? ((v: string) => join(versions, v));
   const principalOfTheVersion = (v: string) => principalOf(versions, v, folderOfRuntime);
-  // Ce que la station dit passe par là : sa demande de relance (#2287) lance le redémarrage, la ligne reste dite.
+  // Ce que la station dit passe par là : sa demande de relance lance le redémarrage, la ligne reste dite.
   const tell = (line: string) => {
     options.dire(line);
     const [, aimed, main] = LINE_OF_RELAUNCH.exec(line) ?? [];

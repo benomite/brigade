@@ -1,4 +1,4 @@
-// Le dernier rail lu de chaque projet, gardé dans un fichier de l'app (#4620) : un redémarrage ne laisse pas le rail vide
+// Le dernier rail lu de chaque projet, gardé dans un fichier de l'app : un redémarrage ne laisse pas le rail vide
 // quand GitHub est en pause. Un fichier illisible ou absent ne garde rien ; une écriture qui échoue ne casse aucune lecture.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";

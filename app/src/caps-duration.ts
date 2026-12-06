@@ -3,7 +3,7 @@
 // cuisine le signale. Ils vivent dans le dépôt du projet, sur sa branche d'intégration, et le runtime les y relit à
 // chaque rapatriement : changer un plafond, c'est écrire ce fichier sur
 // GitHub, par l'API REST et le jeton du `gh` de ce poste — comme la priorité d'un ticket (priority.ts). Ni box : gardé
-// dans le dépôt, un plafond changé s'y propose par une pull request (#2920), et vaut une fois mergée, au rapatriement
+// dans le dépôt, un plafond changé s'y propose par une pull request, et vaut une fois mergée, au rapatriement
 // suivant de la station.
 //
 // Le seuil du temps perdu par ticket (#2670, `lostTimeMaxMin` : la médiane du temps perdu des tickets récents — l'attente
@@ -45,7 +45,7 @@ export async function readTheFile(client: ClientOfThePriority, repository: strin
   return { contenu: contents, sha };
 }
 
-// Propose le fichier changé par une pull request (#2920) : une branche neuve, partie de la tête de la branche
+// Propose le fichier changé par une pull request : une branche neuve, partie de la tête de la branche
 // d'intégration (`branche` ; null : celle par défaut du dépôt), le fichier écrit sur elle — le `sha` lu à la main, GitHub
 // refuse un fichier changé entre-temps —, puis la PR ouverte vers la branche d'intégration. Rien ne change sur elle tant
 // que la PR n'est pas mergée. Chaque étape refusée lève, avec ce que GitHub a dit.

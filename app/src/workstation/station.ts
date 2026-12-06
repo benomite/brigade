@@ -8,7 +8,7 @@
 //   comme sur un SIGTERM (workstation/envelope.ts) : ses projets s'arrêtent, et GitHub porte l'heure de
 //   son arrêt. Morte d'elle-même, elle est relancée cinq secondes plus tard. Refusée au démarrage (code 2 : une autre
 //   station tenait encore le répertoire, comme à la mise à jour à chaud), elle est retentée d'elle-même, avec un délai
-//   qui double jusqu'à cinq minutes (#3701) : jamais « jusqu'au redémarrage de l'app ».
+//   qui double jusqu'à cinq minutes : jamais « jusqu'au redémarrage de l'app ».
 // - **Elle s'appaire.** La station affiche son code dans son journal, comme sur un serveur ; ce qui la
 //   tient le lit et le fait taper par le geste du champ de la home (stations/stations.ts, par l'app :
 //   station-background/background.ts). Refusé — GitHub ne montre pas encore son gist —, il est retapé à chaque

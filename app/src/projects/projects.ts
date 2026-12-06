@@ -36,33 +36,33 @@ export type ProjectSeen = {
   cuitSur?: CookedOn | null;
   // Son déménagement, tant qu'il n'est pas fini.
   demenagement?: MoveInProgress | null;
-  // Où il en est de son ajout à son premier ticket, tel que le suivi le publie (#1110) ; nul
+  // Où il en est de son ajout à son premier ticket, tel que le suivi le publie ; nul
   // tant qu'elle n'en dit rien.
   onboarding?: Onboarding | null;
-  // Ce qui retient sa cuisine, tel que le suivi le publie (#1117, #1118) : l'accès au dépôt refusé,
+  // Ce qui retient sa cuisine, tel que le suivi le publie : l'accès au dépôt refusé,
   // avec son geste ; un worktree impossible à préparer, avec sa raison et l'heure du prochain essai.
   // Nuls (ou absents) quand rien ne retient.
   acces?: AccessBlocked | null;
-  // Pourquoi la station refuse de le servir, en une phrase, et ce que le chef fait (#1178).
+  // Pourquoi la station refuse de le servir, en une phrase, et ce que le chef fait.
   refus?: Refusal | null;
   worktree?: FailureOfWorktree | null;
-  // Le clone du dépôt en échec, en clair : la cause, le compte GitHub de la station, le geste (#1390).
+  // Le clone du dépôt en échec, en clair : la cause, le compte GitHub de la station, le geste.
   // Absent quand le clone n'échoue pas.
   clone?: FailureOfClone;
-  // Ce qui bloque le projet, tel que le suivi le publie (#1394) : une ligne chacun sur sa page (#1399).
+  // Ce qui bloque le projet, tel que le suivi le publie : une ligne chacun sur sa page.
   // Absent quand rien ne bloque.
   blocages?: Blockage[];
-  // Le temps de son ajout à son premier ticket servi, tel que le suivi le publie (#1401). Absent sans délai publié.
+  // Le temps de son ajout à son premier ticket servi, tel que le suivi le publie. Absent sans délai publié.
   delai?: Delay;
-  // Les temps de ses derniers tickets et son plafond, tels que le suivi les publie (#2346). Absent sans temps publiés.
+  // Les temps de ses derniers tickets et son plafond, tels que le suivi les publie. Absent sans temps publiés.
   temps?: TimePublished;
-  // Ce qui manque à la station pour ses tests, un choix par besoin, tel qu'elle le publie (#1398) — et les
-  // issues que l'app a écrites dans sa demande, que la station n'a peut-être pas encore lues (#1400). Absents quand
+  // Ce qui manque à la station pour ses tests, un choix par besoin, tel qu'elle le publie — et les
+  // issues que l'app a écrites dans sa demande, que la station n'a peut-être pas encore lues. Absents quand
   // il n'y en a pas.
   choix?: Choice[];
   choisis?: Selections;
 };
-// Ce que l'app propose pour une station choisie (#1107) : ce que ce choix implique —
+// Ce que l'app propose pour une station choisie : ce que ce choix implique —
 // toujours allumée, ou arrêtée avec l'app de son ordinateur —, et le nombre de cooks à la fois que
 // ses cœurs permettent, avec d'où il vient.
 export type MachineProposed = { toujoursAllumee: boolean; implique: string; cooks: number; cooksDit: string };
@@ -82,13 +82,13 @@ export type SeenOfProjects = {
   calibrage: CalibrationRecommended;
   sans?: string;
 };
-// Ce que le formulaire d'ajout d'une station montre d'emblée pour cet ordinateur (#1307), tel que l'opération du
+// Ce que le formulaire d'ajout d'une station montre d'emblée pour cet ordinateur, tel que l'opération du
 // runtime le calcule (`defautsDeStation`) : les cooks que ses cœurs
 // permettent et d'où vient ce nombre, le dossier où sa station pose les espaces de travail de ses cooks, et
 // chaque capacité qu'elle peut déclarer, dite détectée ou non. `refus` : cet ordinateur n'a pas pu être lu.
 export type CapacityOfTheMachine = { capacite: string; nom: string; detectee: boolean };
 export type DefaultsOfTheMachine = { cooks: number; cooksDit: string; espaceDeTravail: string; capacites: CapacityOfTheMachine[] } | { refus: string; detail?: string };
-// Les dossiers de la station de cet ordinateur pour un projet (#2489) : son clone, les worktrees de ses cooks.
+// Les dossiers de la station de cet ordinateur pour un projet : son clone, les worktrees de ses cooks.
 export type FoldersOfTheStation = { clone: string; worktrees: string } | { refus: string; detail?: string };
 // Ce que le clone d'un projet sur cet ordinateur dit de lui : son dépôt, sa branche d'intégration.
 export type SaysOfClone = { depot: string | null; base: string | null };
@@ -131,13 +131,13 @@ export function mergeTheTime(a: TimePublished | undefined, b: TimePublished): Ti
   // Le résumé est celui de la première station qui en publie un ; le seuil, celui de la première.
   const resume = a.resume ?? b.resume;
   const figures = a.chiffres ?? b.chiffres;
-  // Le temps de la pass (#3512) aussi : celui de la première station qui en publie un.
+  // Le temps de la pass aussi : celui de la première station qui en publie un.
   const pass = a.passe ?? b.passe;
   return { enregistrements: [...byTicket.values(), ...merge], lostTimeMaxMin: a.lostTimeMaxMin, ...(resume === undefined ? {} : { resume }), ...(figures === undefined ? {} : { chiffres: figures }), ...(pass === undefined || pass === null ? {} : { passe: pass }) };
 }
 
 // La station que l'app recommande : un serveur qui peut cuire maintenant — en ligne. Aucun en ligne : aucune ; une
-// station hors ligne n'est jamais recommandée (#3187).
+// station hors ligne n'est jamais recommandée.
 export function stationRecommended(stations: readonly StationVue[]): string | undefined {
   return stations.find((station) => station.etat === "en-ligne" && station.cuisine !== false && !isOneComputer(station))?.id;
 }
@@ -145,7 +145,7 @@ export function stationRecommended(stations: readonly StationVue[]): string | un
 
 // Le nombre de cooks que les cœurs d'une machine permettent : celui même que la station en dérive
 // (`plafondDesCoeurs`, #1079) — deux cœurs gardés pour le
-// runtime, la pass et ses gates, puis environ un par cook (#3560). 8 cœurs : 6.
+// runtime, la pass et ses gates, puis environ un par cook. 8 cœurs : 6.
 export const cooksOfCores = (cores: number): number => Math.max(1, cores - 2);
 // Une station qui ne publie pas encore ses cœurs : un départ prudent.
 export const COOKS_WITHOUT_CORES = 2;
@@ -164,7 +164,7 @@ export function machineProposed(station: Pick<StationVue, "nom" | "machine" | "c
   };
 }
 
-// La valeur de départ mesurée (#425) : celle sur laquelle la box de brigade tourne, qui a jugé,
+// La valeur de départ mesurée : celle sur laquelle la box de brigade tourne, qui a jugé,
 // découpé et relu sans un désaccord.
 export const CALIBRATION_MEASURE: Calibrated = { modele: "sonnet", effort: "medium" };
 
@@ -248,7 +248,7 @@ export type OptionsProjects = {
   accepterSansBac?: (project: string, station: string) => Promise<void>;
   // Ce que le clone du projet sur cet ordinateur dit de lui (`projetDuClone`)
   // — nul sans clone ici. Une station de plus en prend le dépôt et la branche que la
-  // première ne dit pas : le chef ne les retape pas (#1307).
+  // première ne dit pas : le chef ne les retape pas.
   leClone?: (name: string) => Promise<SaysOfClone | null>;
 };
 
@@ -421,7 +421,7 @@ export function holdProjects(options: OptionsProjects): Projects {
       }
     },
     // Et celles que son onboarding montre : le geste attendu, le ticket de préparation, sa PR ; et celles
-    // du geste d'un clone en échec (#1390) ; et celles où lever un blocage hors de l'app (#1399).
+    // du geste d'un clone en échec ; et celles où lever un blocage hors de l'app.
     pages: () =>
       [...new Set((seenOne?.projets ?? []).flatMap(({ stations, onboarding, clone, blocages: blockages }) => [
         ...stations.flatMap(({ autoriser: allow }) => allow),

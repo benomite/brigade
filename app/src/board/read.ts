@@ -61,10 +61,10 @@ export type BoardRead = {
 // `etiquetee` : quand `parked:chef` a été posé, tel que le kanban l'a lu de la timeline de sa carte — pour une attente sans
 // demande de la cuisine (wait-of-chef.ts, #4951).
 export type IssueParkedForTheChef = { ticket: number; titre: string; url: string; creee: string | null; labels: string[]; assignes?: string[]; etiquetee?: string };
-// Ce que `facts` porte d'un dépôt où le compte GitHub de l'app ne peut pas écrire (#3163) : la vue ouvre alors le projet en
+// Ce que `facts` porte d'un dépôt où le compte GitHub de l'app ne peut pas écrire : la vue ouvre alors le projet en
 // lecture seule, sans aucun geste, et le dit en une ligne.
 export type ReadOnly = { depot: string };
-// `horsLigne` : GitHub n'a pas été joint du tout — pas de réseau, une seule cause (#1818). Ce n'est pas une panne : la vue
+// `horsLigne` : GitHub n'a pas été joint du tout — pas de réseau, une seule cause. Ce n'est pas une panne : la vue
 // garde le dernier rail lu, et le dit hors ligne. Un GitHub joint qui refuse en est une.
 // `faits` n'y est jamais posé : il n'est déclaré (lâche) que pour que `lu.faits` se lise sans rétrécir d'abord.
 // `pause` : la lecture est retenue par la pause du budget GitHub (budget-github.ts, #4620), pas en panne : l'heure où elle reprend
@@ -104,7 +104,7 @@ function refusalOf(repository: string, { status, data }: AnswerGitHub): string {
   return `GitHub refused to read the rail of ${repository} (HTTP ${status})${message === null ? "" : `: ${message}`}.`;
 }
 
-// La lecture d'un projet (#4482) : son kanban, tiré des labels seuls (kitchen-board.ts), et rien du runtime d'avant — ni
+// La lecture d'un projet : son kanban, tiré des labels seuls (kitchen-board.ts), et rien du runtime d'avant — ni
 // prise, ni signe de vie de station, ni ordre de merge, ni fiche. `faits.rail` reste vide : la vue dessine `kitchenBoard`
 // à la place du plan de la cuisine.
 function withTheKanban(readOne: BoardRead, board: KitchenBoard): BoardRead {
@@ -175,7 +175,7 @@ export async function readTheBoardOfRepository({ depot: repository, appeler: cal
     if (injoint) return failure(`GitHub could not be reached to read the rail of ${repository}${said === "" ? "" : `: ${said}`}.`, true);
     return failure(refusal === undefined ? `The rail of ${repository} was not read from GitHub: ${said}.` : refusalOf(repository, refusal));
   }
-  // Un dépôt où le compte ne peut pas écrire s'ouvre en lecture seule (#3163) ; relu à chaque lecture — un 304 ne coûte
+  // Un dépôt où le compte ne peut pas écrire s'ouvre en lecture seule ; relu à chaque lecture — un 304 ne coûte
   // rien —, l'accès gagné rend la vue ordinaire à la suivante. Ce qui ne se lit pas ne décide rien : le rail reste lu.
   const readOnly: ReadOnly | undefined = (await writingOnTheRepository(repository, reader)) === false ? { depot: repository } : undefined;
   const complete = readOnly === undefined ? readOne : { ...readOne, faits: { ...readOne.faits, lectureSeule: readOnly } };

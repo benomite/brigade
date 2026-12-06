@@ -51,7 +51,7 @@ export function githubOfStations(settings: Settings): GitHubOfStations {
       child.stdin?.end(entry === undefined ? "" : JSON.stringify(entry));
     });
 
-  // Une lecture sous condition (#4408) : relue, elle part avec l'ETag de la dernière, et GitHub répond 304 — un appel
+  // Une lecture sous condition : relue, elle part avec l'ETag de la dernière, et GitHub répond 304 — un appel
   // qu'il ne compte pas — tant que rien n'a changé. L'app relisait toutes les 30 s chaque gist de station, morte ou
   // vive, et leur liste : ~1 100 appels comptés par heure sur le quota du compte. `gh` sort en erreur sur un 304, mais
   // écrit la réponse : son statut se lit dans la sortie.

@@ -25,7 +25,6 @@ export const LOG = "fond.log";
 export const STOPPED_BY_A_PERSON = "arret-demande";
 export const HOST = join(import.meta.dirname, "host.ts");
 
-// `version` : celle du runtime que l'hôte a été lancé avec — absente chez un hôte d'avant #4883, dont la version est inconnue.
 export type StateOfBackground = { pid: number; etat: StateStationLocale; redemarrage: string | null; motif: string | null; version?: string };
 
 const STATES: readonly string[] = ["demarree", "relancee", "tenue-ailleurs", "refusee", "arretee"];

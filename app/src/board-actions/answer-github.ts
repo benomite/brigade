@@ -1,4 +1,4 @@
-// La réponse du chef à une carte du chef lue de GitHub (#2434) : un clic sur un choix, ou son
+// La réponse du chef à une carte du chef lue de GitHub : un clic sur un choix, ou son
 // texte, joué par l'app elle-même sur GitHub, avec le jeton du `gh` de ce poste — celui du chef. Ni box, ni tableau de la
 // cuisine, ni station : GitHub est le seul état.
 //

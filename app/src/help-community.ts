@@ -1,4 +1,4 @@
-// L'entrée d'aide de l'app (#3258) : un menu « Help » dont l'entrée ouvre les GitHub Discussions du dépôt — le lieu où
+// L'entrée d'aide de l'app : un menu « Help » dont l'entrée ouvre les GitHub Discussions du dépôt — le lieu où
 // poser une question, partager et proposer — dans le navigateur du poste. Le menu garde les rôles d'édition d'Electron
 // (copier, coller…) : poser un menu à soi remplace celui par défaut.
 import type { MenuItemConstructorOptions } from "electron";

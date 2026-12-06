@@ -1,7 +1,7 @@
 // La fraîcheur d'une station enregistrée sous le compte du chef, telle que son gist la dit — sans E/S : la lecture des
 // stations du compte (stations-of-account.ts) et celle des stations d'un projet sur GitHub (vue/cooks/taken.ts) la lisent.
 
-// La limite de GitHub qui retient une station (#2443) : laquelle, depuis quand, et jusqu'à quand (ISO).
+// La limite de GitHub qui retient une station : laquelle, depuis quand, et jusqu'à quand (ISO).
 export type HeldByGitHub = { limit: string; since: string; until: string };
 
 // La règle de fraîcheur d'un enregistrement : 2 × refreshMs + 30 s sans signe de vie, ou arrêtée depuis, la station est

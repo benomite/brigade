@@ -3,7 +3,7 @@
 // Il ouvre alors le .dmg, vérifie que l'app qu'il porte est bien signée — et, quand celle qui
 // tourne l'est par un développeur identifié, par le même —, la copie à côté de l'installée, prend
 // sa place par deux renommages, puis la rouvre — en nouvelle instance (`open -n`) : l'icône de fond, un process du même
-// paquet, tourne, et un simple `open` ne ferait que la réveiller, sans fenêtre (#4071). Quoi qu'il échoue, l'app en place n'est pas touchée :
+// paquet, tourne, et un simple `open` ne ferait que la réveiller, sans fenêtre. Quoi qu'il échoue, l'app en place n'est pas touchée :
 // il écrit la raison dans `echec.txt`, que l'app rouverte dit, et rouvre l'ancienne.
 //
 // L'installeur est un script `sh` et les outils du système (`hdiutil`, `codesign`, `ditto`, `open`) :

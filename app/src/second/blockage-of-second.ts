@@ -1,4 +1,4 @@
-// Le crochet du second pour une question de blocage (#4121) : la vue du projet que l'app a déposée, mise en texte par
+// Le crochet du second pour une question de blocage : la vue du projet que l'app a déposée, mise en texte par
 // contexte-du-blocage.ts. Déclaré par hook-of-blockage.ts.
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Target } from "./hook-of-the-file.ts";
 import { contextOfBlockage, type VueOfProject } from "./context-of-blockage.ts";
 
-// Le chef demande pourquoi on est bloqués, ou ce qui se passe (#4121).
+// Le chef demande pourquoi on est bloqués, ou ce qui se passe.
 export const QUESTION_OF_BLOCKAGE = /bloqu|blocked|stuck|what('| i)s (happening|going on)|qu'est-ce qui se passe|que se passe/i;
 
 // Un événement de fond (notification de tâche, moniteur) n'est pas un message du chef : il ne reçoit pas la vue.

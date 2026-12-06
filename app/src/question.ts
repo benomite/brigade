@@ -28,7 +28,7 @@ export type Comment = { auteur: string; association: string; a: string; url: str
 export type Written = { auteur: string; a: string; url: string; corps: string };
 // La question : le commentaire du manager, sans ses marqueurs — rien d'autre n'en est retiré —,
 // ses choix s'il en propose, et ce qui a été écrit sur l'issue depuis. `repondue` : le premier de
-// ces commentaires que le manager lira comme une réponse (#503) — de quelqu'un qui a la main sur le
+// ces commentaires que le manager lira comme une réponse — de quelqu'un qui a la main sur le
 // dépôt, et qui n'est pas de lui ; absente, personne n'y a encore répondu.
 export type Question = { url: string; auteur: string; a: string; texte: string; resume: string; choix: Choice[]; depuis: Written[]; repondue?: Written };
 // Ce que la lecture de l'issue donne. `aucune` : l'issue est lue, le manager n'y pose pas de
@@ -37,7 +37,7 @@ export type Read = { a: string } & ({ question: Question } | { aucune: true } | 
 // Ce que la vue envoie : la question qu'elle montre, par son adresse, et la réponse — la lettre
 // d'un choix, ou la phrase du chef. Le texte d'un choix vient de l'issue, jamais de la vue.
 // `vu` : l'adresse du dernier commentaire écrit sous la question que la vue montrait — absente ou
-// vide, elle n'en montrait aucun (#503).
+// vide, elle n'en montrait aucun.
 export type Answer = { question: string; vu?: string } & ({ choix: string } | { texte: string });
 // Ce qu'il en est advenu. `poste` : le commentaire est sur l'issue — `corps` : ce qui a été écrit,
 // `adresse` : la sienne, quand `gh` l'a dite. `refus` : rien n'est parti, et pourquoi ; `lue` : la
@@ -147,7 +147,7 @@ function newOf(question: Question, seenOne: string | undefined): Written[] {
 
 // Répond à la question de l'issue à cette adresse : relue d'abord — ce qui part répond à la
 // question que le chef a lue, et à elle seule, telle qu'il l'a lue : rien n'a été écrit dessous
-// depuis (#503) —, puis le commentaire, par `gh issue comment`.
+// depuis —, puis le commentaire, par `gh issue comment`.
 export async function reply(settings: Settings, address: string, sent: unknown): Promise<Rendered> {
   const answer = answerOf(sent);
   if ("refus" in answer) return { poste: false, refus: answer.refus };

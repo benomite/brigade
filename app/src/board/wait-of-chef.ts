@@ -1,11 +1,11 @@
-// Ce qui attend le chef, lu de GitHub seul (#2460) : le TODO de l'app et la file que le second relaie à son ouverture
+// Ce qui attend le chef, lu de GitHub seul : le TODO de l'app et la file que le second relaie à son ouverture
 // (second/file.ts) sont cette lecture, et elle seule — la même source, les mêmes entrées, le même bloc `awaiting`
 // (rail.ts, `blocAwaiting`). Ni tableau de la cuisine, ni box, ni station : il suffit de joindre GitHub.
 //
-// La règle du chef (#2455) : une entrée de TODO est un fait de GitHub — un label — et lui pose toujours une question. Seules
+// La règle du chef : une entrée de TODO est un fait de GitHub — un label — et lui pose toujours une question. Seules
 // sont lues les issues ouvertes que la cuisine parque pour le chef (`parked:chef`, runtime/src/kitchen/, #4474) : sa carte
 // pose le dernier commentaire de la cuisine qui dit pourquoi, et se répond par Answer (board/parked-chef-github.ts). Une issue
-// au label `parked` attend quelqu'un d'autre que le chef : elle n'est jamais une entrée (#3075, #4129).
+// au label `parked` attend quelqu'un d'autre que le chef : elle n'est jamais une entrée.
 //
 // Chaque entrée dit sa question puis son geste, sur sa ligne du bloc, et porte ce que la carte de TODO en fait (`chef`) ; le
 // bloc les range de la plus ancienne à la plus récente, et dit « nothing awaits the chef » quand il n'y en a aucune. Une
@@ -28,7 +28,7 @@ const BY_PAGE = 100;
 const PAGES_AT_MOST = 10;
 // Une entrée : son ticket, depuis quand elle attend, sa ligne — sa question, puis son geste —, et ce que sa carte de TODO
 // en fait. `quoi` : d'où elle vient — une carte.
-// `depuis` (#4951) : quand la demande que la carte pose a été postée (`askedAt`) ; sans demande de la cuisine — le label posé
+// `depuis` : quand la demande que la carte pose a été postée (`askedAt`) ; sans demande de la cuisine — le label posé
 // à la main —, quand `parked:chef` a été posé, si la lecture du kanban le sait déjà ; sinon nul : aucune durée ne se dit.
 // La création de l'issue n'est jamais une attente.
 export type WaitOfChef = {
@@ -70,7 +70,7 @@ function lineOfTheCard({ sorte: kind, texte: said, design }: CardOfChef): string
 // Ce qui attend le chef dans `depot`, lu de GitHub. `appeler` : le `GET` de l'API — celui de l'app (sous condition, un 304
 // ne coûte rien) ou le `gh` du poste, pour le second. `maintenant` : l'heure de la lecture, jusqu'à laquelle les durées
 // du bloc se comptent.
-// `parqueesPourLeChef` : les issues `parked:chef` que la lecture du rail a tirées de sa liste des issues ouvertes (#4474) —
+// `parqueesPourLeChef` : les issues `parked:chef` que la lecture du rail a tirées de sa liste des issues ouvertes —
 // sans elles, la liste du label est lue.
 export async function readWhatAwaitingTheChef(options: { depot: string; appeler: CallGitHub; maintenant?: () => Date; parqueesPourLeChef?: readonly IssueParkedForTheChef[] }): Promise<WaitRead> {
   const { depot: repository, appeler: call } = options;
@@ -144,7 +144,7 @@ export function withTheWaitOfChef(readOne: BoardRead, { attentes: waits, illisib
     ...(chef === undefined ? {} : { chef }),
   });
   const awaiting = waits.map(said);
-  // On the board, a card the chef answers through a design view says so, and one assigned to someone else is a record (#5277).
+  // On the board, a card the chef answers through a design view says so, and one assigned to someone else is a record.
   const board = readOne.faits.kitchenBoard as KitchenBoard | undefined;
   const placed = board === undefined ? undefined : { ...board, columns: withDesigns(board.columns, new Map(waits.flatMap(({ ticket, chef }) => (chef?.design === undefined ? [] : [[ticket, chef.design] as const]))), new Set(others.map(({ attente }) => attente.ticket))) };
   return {

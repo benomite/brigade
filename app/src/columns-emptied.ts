@@ -1,4 +1,4 @@
-// Une colonne du rail qui passe de cartes à aucune (#2151) : l'app le dit dans son journal, une ligne par colonne, avec la
+// Une colonne du rail qui passe de cartes à aucune : l'app le dit dans son journal, une ligne par colonne, avec la
 // lecture qui l'a fait — son heure, celle où la box a publié le rail lu, ce que chaque colonne porte désormais, et où sont
 // passées les cartes qui l'ont quittée. Ce n'est pas une panne : un cook qui finit vide Taken. C'est ce qui explique la
 // prochaine fois que des cartes disparaissent de la vue alors que GitHub les tient encore.

@@ -1,5 +1,5 @@
-// The agents at work on a project of the new kitchen, for the Agents tab (#4569): read from GitHub alone — the board: a ticket
-// `taken` has a cook, a ticket `in-pass` has the pass, since the label was put on. Nothing is launched on the station (#4683);
+// The agents at work on a project of the new kitchen, for the Agents tab: read from GitHub alone — the board: a ticket
+// `taken` has a cook, a ticket `in-pass` has the pass, since the label was put on. Nothing is launched on the station;
 // no agent at work is an empty list, never an error.
 import type { KitchenBoard } from "./board/kitchen-board.ts";
 

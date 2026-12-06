@@ -1,4 +1,4 @@
-// La session qui prépare un dépôt pour Brigade (#2595, #4632) : l'onglet Second l'ouvre (terminals.ts) avec ses
+// La session qui prépare un dépôt pour Brigade : l'onglet Second l'ouvre (terminals.ts) avec ses
 // instructions dans le prompt système, comme il donne `role.md` au second (second/launch.ts) — aucune commande du
 // plugin n'est tapée ni montrée. Ce qu'elle écrit, elle le fait écrire par `init.sh`, à côté de ce module.
 //

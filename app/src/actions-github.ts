@@ -20,7 +20,7 @@ export const WITHOUT_DONE = {
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// Déparquer un ticket (#4262) : le label `parked` retiré de son issue — et chaque label d'attente d'avant parked
+// Déparquer un ticket : le label `parked` retiré de son issue — et chaque label d'attente d'avant parked
 // (`LABELS_BEFORE_PARKED`) : un ticket que l'un d'eux parque reprend aussi —, sur tout dépôt, sans box. C'est le seul
 // chemin qui le sort de son attente (second/parking.ts) : il reprend exactement où il était. Une issue qui ne porte déjà
 // plus le label : c'est fait.

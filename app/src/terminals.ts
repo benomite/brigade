@@ -31,7 +31,7 @@ export type Launch = {
   lignes: number;
   surSortie(data: string): void;
   surFin(code: number): void;
-  // Ce que le plan du second y ajoute (#1433) : `verbatim`, les `args` sont une
+  // Ce que le plan du second y ajoute : `verbatim`, les `args` sont une
   // ligne déjà écrite pour Windows, que rien ne doit plus citer ; `env`, ce qui s'ajoute à l'environnement du chef.
   verbatim?: boolean;
   env?: Record<string, string>;
@@ -63,11 +63,11 @@ export type Terminal = {
   demandeEcrite?: true;
   // Rien n'est parti dans le second, et le geste n'a pas eu lieu : la vue le dit au chef, avec de quoi réessayer.
   nonParti?: true;
-  // Le second ne part pas (#1435) : pourquoi, et les outils qui manquent — la vue le dit à la place du terminal.
+  // Le second ne part pas : pourquoi, et les outils qui manquent — la vue le dit à la place du terminal.
   empeche?: SaysOfSecond;
   // Il part, mais des outils lui manquent : ce qui en a besoin échouera tant qu'ils ne sont pas installés.
   manque?: SaysOfSecond;
-  // La fenêtre s'est rechargée (#3159) et ce second ne tournait plus : il n'a pas pu être rattaché. Sa note le dit, et la
+  // La fenêtre s'est rechargée et ce second ne tournait plus : il n'a pas pu être rattaché. Sa note le dit, et la
   // vue pose à côté de quoi le reprendre — comme une touche, qui le relance.
   aReprendre?: true;
   // Un shell persistant : la molette y remonte l'historique de sa session (`scroll`), que tmux garde sur l'écran

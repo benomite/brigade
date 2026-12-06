@@ -8,7 +8,7 @@
 // (flux.ts says why); each candidate release is then read by its tag. A release without a package
 // for this device is skipped for the next one down.
 //
-// Nothing dismisses it (#2431): the notice stands as long as the app does not run the newest version.
+// Nothing dismisses it: the notice stands as long as the app does not run the newest version.
 //
 // Every failure — network, bad status, malformed data — gives "no update" and never throws.
 import { isOneMac } from "../platform.ts";
