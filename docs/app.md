@@ -448,3 +448,13 @@ One secret gist on the user's GitHub account holds the list the devices share (d
 - **Replacing a leaked gist** copies every file to a new secret gist, then marks the old one `replaced` without the new link.
 - **Reading** happens at most once a minute per device, sends the ETag (a 304 costs nothing) and never runs during a quota pause.
 - Files are built from fixed fields, and `<id>` is GitHub's numeric repository ID: no repository, client or person name, secret or token is written. Nothing from the gist reaches an agent, a prompt, a file, an environment variable or a command argument.
+
+#### The desktop project list follows the gist (#5365)
+
+Direction: `docs/captures/5361/direction.md` (B). `app/src/shared-list/follow.ts` keeps what the desktop read last; `repositories-gh.ts` turns an ID into a name, and a name into an ID, with this device's own `gh`. `main.ts` reads every 15 seconds; the gist's own rule (once a minute, ETag, no reading during a quota pause) decides whether a call leaves.
+
+- **Adding** a project in the app (the one existing flow, `first-launch.ts`) also writes `project-<id>.json` (`removed: false`, **no station**) with the repository's numeric ID; on an account with no gist, the gist is created. A write GitHub refuses is tried again at the next reading. What cooks the project does not change.
+- **Removing** ("Remove from the app") first writes `removed` for that ID (the file stays); with GitHub unreachable nothing is removed, and the gesture says why. A project that is not in the gist is removed from the file as before.
+- **A project of the gist with no folder here** shows at the end of the project bar, quiet, with the tag "no folder on this computer". Its name is read by this device's own access, never from the gist. A repository this device cannot read (404) stays in the bar as a yellow entry that says 404 and shows its ID, not a name. Clicking either says so; no clone is made until the project is needed. A custom name or acronym stays in the projects file. A gist project that matches a project of the file (by its `depot`, or by its name when it has none) is the same project, shown once.
+- **GitHub cannot be reached:** the bar keeps its last list, and a yellow "not up to date" tag gives the time of the last list read.
+- Tests: `app/test/shared-list-follow.test.ts` (two devices on one fake GitHub).

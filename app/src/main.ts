@@ -16,6 +16,10 @@ import { holdHome, type Home } from "./home.ts";
 import { dropTheVue } from "./second/vue-of-project.ts";
 import { putAside } from "./awaiting.ts";
 import { forTheBar } from "./bar.ts";
+import { sharedList } from "./shared-list/gist.ts";
+import { transportOfGh } from "./shared-list/transport-gh.ts";
+import { repositoriesOfGh } from "./shared-list/repositories-gh.ts";
+import { followTheList } from "./shared-list/follow.ts";
 import { lineOfTheRefusal } from "./station-refusal.ts";
 import { askAtSecond, noteOfTheQuestion } from "./discussion.ts";
 import { noteOfTheHandover, passAtSecond } from "./handover-second.ts";
@@ -363,7 +367,16 @@ function tint(): void {
 // Les projets tels que l'app les montre : ceux du fichier. Un projet qu'une station sert ailleurs est lu du tableau de sa cuisine sur
 // GitHub.
 const projects = () => tracking.configuration().projets;
-const shownEntry = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null), () => stationLocale?.arretee() ?? null, (name) => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheRefusal(rootOfTheStation, name) ?? null : null));
+// La liste partagée (shared-list/) : lue au plus une fois par minute, jamais pendant une pause du quota ; ce que le gist a de plus que le fichier
+// des projets se montre dans la barre, avec le nom que le `gh` de cet ordinateur donne à chaque identifiant.
+const sharedProjects = followTheList({
+  list: sharedList({ transport: transportOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delayMs: 15_000 }), now: Date.now, quotaPause: () => budgetGitHub.enPauseJusqua() !== null }),
+  repositories: repositoriesOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delayMs: 15_000 }),
+  now: Date.now,
+});
+const followTheSharedList = () => void sharedProjects.refresh().then((changed) => changed && tell("configuration", shownEntry(), []));
+const shownEntry = () => ({ ...forTheBarOfFile(), ...sharedProjects.view(projects()) });
+const forTheBarOfFile = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null), () => stationLocale?.arretee() ?? null, (name) => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheRefusal(rootOfTheStation, name) ?? null : null));
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
 const knownOne = (name: unknown) => projects().find((candidate) => candidate.nom === name);
 const declare = (name: unknown) => tracking.configuration().projets.find((candidate) => candidate.nom === name);
@@ -467,9 +480,12 @@ ipcMain.handle("retrait", (_, name: unknown) => {
   const aims = declare(name);
   return aims === undefined ? undefined : removals.etat(aims);
 });
-ipcMain.handle("retirerDeLApp", (_, name: unknown) => {
+ipcMain.handle("retirerDeLApp", async (_, name: unknown) => {
   const aims = declare(name);
-  return aims === undefined ? gone(name) : removals.retirerDeLApp(aims);
+  if (aims === undefined) return gone(name);
+  // Le geste écrit `removed` dans le gist partagé avant de retirer la ligne du fichier ; GitHub injoignable, rien n'est retiré.
+  const refusal = await sharedProjects.remove(await repositoryOfProject(aims));
+  return refusal === undefined ? removals.retirerDeLApp(aims) : { refus: `Not removed — ${refusal}` };
 });
 ipcMain.handle("espace", (_, name: unknown) => terminals.espace(project(name)));
 // La vue s'est rechargée (Cmd+R, #3159) : les pty sont restés ici, elle retrouve chacun, avec ce qu'il avait écrit.
@@ -594,7 +610,11 @@ const openOneProjectOfAStation = openOfAStation({
   ouvrirLaCopie: (options) => openTheLocalCopy({ ...options, gh: ghHere, git: process.env.BRIGADE_GIT_BIN || "git", env: process.env }),
   lireLaBase: async (folder) => (await readClone(process.env.BRIGADE_GIT_BIN || "git", folder)).base,
   configuration: () => tracking.configuration(),
-  ajouter: (project) => tracking.ajouter(project),
+  ajouter: (project) => {
+    const refusal = tracking.ajouter(project);
+    if (refusal === undefined && project.depot !== undefined) void sharedProjects.add(project.depot).then(() => tell("configuration", shownEntry(), []));
+    return refusal;
+  },
   progres: (repository, step) => tell("ouverture", repository, step),
   connexionClaude: async () => connectionOfTheSession(await sessionOfClaude(claudeHere, process.env)),
 });
@@ -845,6 +865,8 @@ void app.whenReady().then(() => {
   checkTheVersion();
   verificationsOfVersion = setInterval(checkTheVersion, CADENCE_OF_VERSIONS_MS);
   tint();
+  followTheSharedList();
+  setInterval(followTheSharedList, 15_000);
   return window.loadFile(join(import.meta.dirname, "vue/index.html"));
 }).catch((error: unknown) => {
   // Un démarrage qui échoue ne reste pas muet : le chef lit en une phrase que la fenêtre ne s'ouvre pas, et quoi faire (#4071).

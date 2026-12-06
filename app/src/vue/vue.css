@@ -112,6 +112,16 @@ pre {
   background: none;
   border: 1px dashed var(--line-control);
 }
+#projets button.partage.illisible {
+  color: var(--jaune);
+  border-color: var(--jaune);
+}
+#liste-pas-a-jour {
+  color: var(--jaune);
+  font-size: 11px;
+  text-align: center;
+  white-space: pre-line;
+}
 #projets button[aria-current="true"] {
   color: var(--ink-on-project);
   background: var(--accent);
