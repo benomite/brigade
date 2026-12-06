@@ -33,6 +33,16 @@ export function lookSync(settings: { list: List; idOf: (repository: string) => P
   const known = new Map<string, string>(); // repository ID -> the look the gist holds, as written
   const lastLocal = new Map<string, string>(); // project name -> the look this device last had for it
   const pending = new Map<string, { repository: string; look: Look }>(); // project name -> the look still to write
+  // project name -> the look just read from the gist and being applied here: the bar passes through intermediate states on its way
+  // there, and those are not the user's changes, so none of them is written back.
+  let applying = new Map<string, string>();
+  let turn: Promise<unknown> = Promise.resolve(); // change, flush and pull run one after the other
+
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const done = turn.then(work, work);
+    turn = done.catch(() => undefined);
+    return done;
+  };
 
   async function idOf(repository: string): Promise<string | null> {
     const held = ids.get(repository);
@@ -43,27 +53,35 @@ export function lookSync(settings: { list: List; idOf: (repository: string) => P
   }
 
   // The bar as it is now: what changed since the last time is queued, then written.
-  async function change(bar: OfTheBar[]): Promise<void> {
+  async function changeNow(bar: OfTheBar[]): Promise<void> {
     const first = lastLocal.size === 0 && pending.size === 0;
     const names = new Set(bar.map((project) => project.name));
     for (const name of [...lastLocal.keys()]) if (!names.has(name)) lastLocal.delete(name);
     for (const name of [...pending.keys()]) if (!names.has(name)) pending.delete(name);
+    const looks = bar.map((project, rank) => lookOf(project, rank));
+    const arrived = [...applying].every(([name, text]) => {
+      const place = bar.findIndex((project) => project.name === name);
+      const look = place < 0 ? null : looks[place]!;
+      return place < 0 || (look !== null && serializeLook(look) === text);
+    });
+    const settling = applying.size > 0;
+    if (arrived) applying = new Map();
     for (const [rank, project] of bar.entries()) {
-      const look = lookOf(project, rank);
+      const look = looks[rank]!;
       if (look === null || project.repository === undefined) continue;
       const text = serializeLook(look);
       const before = lastLocal.get(project.name);
       lastLocal.set(project.name, text);
-      if (first || before === text) continue;
+      if (first || before === text || settling) continue;
       const id = ids.get(project.repository);
       if (id !== undefined && known.get(id) === text) pending.delete(project.name);
       else pending.set(project.name, { repository: project.repository, look });
     }
-    await flush();
+    await flushNow();
   }
 
   // Writes what waits, one file each; the first failure stops and leaves the rest for the next tick.
-  async function flush(): Promise<void> {
+  async function flushNow(): Promise<void> {
     for (const [name, { repository, look }] of [...pending]) {
       const id = await idOf(repository);
       if (id === null) return;
@@ -78,7 +96,8 @@ export function lookSync(settings: { list: List; idOf: (repository: string) => P
   }
 
   // The gist read again: the colors and order to apply here, and the looks that only this device has are queued.
-  async function pull(bar: OfTheBar[]): Promise<Applied | null> {
+  async function pullNow(bar: OfTheBar[]): Promise<Applied | null> {
+    applying = new Map();
     let result: ReadResult;
     try {
       result = await list.read();
@@ -108,9 +127,19 @@ export function lookSync(settings: { list: List; idOf: (repository: string) => P
       ranks.set(project.name, look.rank);
     }
     applied.order = orderApplied(applied.order, ranks);
-    await flush();
+    for (const name of ranks.keys()) {
+      const place = applied.order.indexOf(name);
+      const colors = applied.colors.get(name)!;
+      const target = serializeLook({ colors: ROLES.map((role) => colors[role]!), rank: place });
+      const own = lookOf(bar.find((project) => project.name === name)!, bar.findIndex((project) => project.name === name));
+      if (own === null || serializeLook(own) !== target) applying.set(name, target);
+    }
+    await flushNow();
     return applied;
   }
 
+  const change = (bar: OfTheBar[]) => inTurn(() => changeNow(bar));
+  const flush = () => inTurn(flushNow);
+  const pull = (bar: OfTheBar[]) => inTurn(() => pullNow(bar));
   return { change, flush, pull, waiting: () => pending.size };
 }

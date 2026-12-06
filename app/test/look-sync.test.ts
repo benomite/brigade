@@ -134,3 +134,25 @@ test("orderApplied: looked projects take the places looked projects hold; the ot
   assert.deepEqual(orderApplied(["a", "x", "b", "c"], new Map([["a", 2], ["b", 0], ["c", 1]])), ["b", "x", "c", "a"]);
   assert.deepEqual(orderApplied(["a", "b"], new Map()), ["a", "b"]);
 });
+
+test("applying a two-color look read from the gist writes nothing back, even through its intermediate states", async () => {
+  const github = fakeGitHub();
+  const a = device(github, bar());
+  const b = device(github, bar());
+  await a.sync.change(a.bar);
+  await b.sync.pull(b.bar);
+  a.bar[0] = project("alpha", "#aa0000", "#bb0000");
+  await a.sync.change(a.bar);
+  b.next();
+  const applied = (await b.sync.pull(b.bar))!;
+  const updates = github.state.updates.length;
+  // B applies one color at a time, the file watcher reporting each state, concurrently with a tick.
+  const steps = [project("alpha", "#aa0000", "#222222"), project("alpha", "#aa0000", "#bb0000")];
+  assert.deepEqual(applied.colors.get("alpha"), { onglet: "#aa0000", accent: "#bb0000" });
+  await Promise.all([b.sync.change([steps[0]!, ...b.bar.slice(1)]), b.sync.flush(), b.sync.change([steps[1]!, ...b.bar.slice(1)]), b.sync.flush()]);
+  assert.equal(github.state.updates.length, updates);
+  assert.deepEqual(JSON.parse(github.files.get("look-1001.json")!).colors, ["#aa0000", "#bb0000"]);
+  // The next change by the user is still written.
+  await b.sync.change([project("alpha", "#cc0000", "#bb0000"), ...b.bar.slice(1)]);
+  assert.deepEqual(JSON.parse(github.files.get("look-1001.json")!).colors, ["#cc0000", "#bb0000"]);
+});
