@@ -144,6 +144,11 @@
 #rail .carte-de-station .replie {
   margin: 0;
 }
+@media (max-width: 720px) {
+  #rail .carte-de-station .replie > summary {
+    min-height: 44px;
+  }
+}
 .carte-de-station .details-de-station {
   display: flex;
   flex-direction: column;
