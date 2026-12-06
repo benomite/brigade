@@ -374,15 +374,18 @@ async function until(done: () => boolean): Promise<void> {
   for (let tour = 0; tour < 2000 && !done(); tour++) await repos();
   assert.ok(done(), "the fact never came");
 }
-// Le kanban dessiné (vue/kitchen-board/, #4507) : chaque colonne, les tickets de ses cartes.
-const columnsViews = (vue: Played) =>
-  Object.fromEntries(
-    vue
-      .element("rail")
-      .dessous("section")
-      .filter((pose) => pose.className === "colonne")
-      .map((column) => [column.dataset.colonne, column.dessous("li").flatMap((li) => (li.dataset.ticket === undefined ? [] : [`#${li.dataset.ticket}`]))]),
+// Le kanban dessiné sur l'écran étroit du téléphone (vue/project/narrow/, #5324) : une tuile par colonne, dont un toucher montre
+// les cartes ; chaque colonne, les tickets de ses cartes.
+const columnsViews = (vue: Played) => {
+  const tiles = vue.element("rail").dessous("button").filter((pose) => pose.className === "tuile-de-colonne");
+  return Object.fromEntries(
+    tiles.map((tile) => {
+      tile.click();
+      const panel = vue.element("rail").dessous("div").find((pose) => pose.className === "cartes-de-colonne");
+      return [tile.dataset.colonne, (panel?.dessous("li") ?? []).flatMap((li) => (li.dataset.ticket === undefined ? [] : [`#${li.dataset.ticket}`]))];
+    }),
   );
+};
 // La ligne du TODO du chef, au-dessus des colonnes (vue/kitchen/kitchen.js, `setTheTodo`).
 const lineOfTodo = (vue: Played) => vue.element("rail").dessous("button").find((button) => button.className.split(" ").includes("ligne-du-todo"))?.textContent;
 const caseOf = (vue: Played, name: string): Fake => vue.element("projets").children.find((pose) => pose.ariaLabel?.split(" — ")[0] === name) ?? assert.fail(`no case for ${name} in the bar`);
