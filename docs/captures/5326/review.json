@@ -1,5 +1,5 @@
 {
-  "source": "f140d86b6218aaef3594f4730ac532734cf67e7c",
+  "source": "210a897e0449612b4f88dc12b545c7251a3cd804",
   "screens": [
     {
       "name": "Stations tab, cooked by its box",
@@ -20,14 +20,14 @@
       "after": "stations-tab-ici-refuse-after.png"
     },
     {
-      "name": "Who cooks it, box offline",
-      "note": "Same content; machines use the design tokens, 44px targets on the phone.",
+      "name": "Choose who cooks it, on the Stations tab",
+      "note": "Same content and gestures; the choice block and its machine buttons use the design tokens.",
       "before": "choix-station-qui-cuit-before.png",
       "after": "choix-station-qui-cuit-after.png"
     },
     {
       "name": "Station card with its engine",
-      "note": "Same content; the engine card uses the design tokens.",
+      "note": "Same content; the engine line on this computer's card uses the design tokens.",
       "before": "moteur-carte-before.png",
       "after": "moteur-carte-after.png"
     },
@@ -36,6 +36,12 @@
       "note": "Same content on the phone; the Details summary and the choice machines reach 44px.",
       "before": "stations-tab-cuit-390-before.png",
       "after": "stations-tab-cuit-390-after.png"
+    },
+    {
+      "name": "Stations tab with the GitHub quota",
+      "note": "Same content; the quota block and its detail use the design tokens.",
+      "before": "stations-tab-quota-before.png",
+      "after": "stations-tab-quota-after.png"
     }
   ]
 }
