@@ -18,7 +18,6 @@ import { shareOfCardsAssigned } from "../../../src/vue/cards-assigned/cards-assi
 import { cardOfChefOfTodo } from "../../../src/card-todo.ts";
 import { designReview } from "../../../src/vue/design-review/design-review.js";
 import { setCardOfTodo, REPOS } from "../../../src/vue/components/card-todo/card-todo.js";
-import { setTheCard } from "../../../src/vue/cards-of-chef/cards-of-chef.js";
 import { actionsOfTodo } from "../../../src/vue/kitchen/kitchen.js";
 import { Fake, FakeScreen, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";
 
@@ -286,17 +285,6 @@ describe("the card says Approve screens and opens the view", () => {
     const card = { ticket: 41, titre: "t", ouvrable: true, attendu: true, attend: [], dit: [], fiche: {}, todo } as never;
     assert.deepEqual(actionsOfTodo(card, { etat: () => REPOS, jouer: () => {} } as never), [{ texte: "Approve screens", recommande: true, sorte: "repondre", ouvre: true }]);
   });
-
-  test("phone card: Approve screens in 44px, no field, no Merge", () => {
-    const opened: string[] = [];
-    const [, body] = setTheCard(doc, { carte: { projet: "parade", ticket: 41, todo }, total: 1, brouillon: "", enRoute: false, retour: () => {}, ecrire: () => {}, repondre: () => {}, revue: () => void opened.push("open") }) as unknown as Fake[];
-    const approve = by(body as Fake, "Approve screens");
-    assert.equal(approve.dataset.taille, "grand");
-    assert.equal((body as Fake).dessous("textarea").length, 0);
-    assert.equal((body as Fake).dessous("button").some((one) => /merge/i.test(one.textContent)), false);
-    approve.click();
-    assert.deepEqual(opened, ["open"]);
-  });
 });
 
 describe("from a GitHub request to the opened view", () => {
@@ -360,10 +348,9 @@ describe("from a GitHub request to the opened view", () => {
 
   test("phone: the open card says Approve screens and opens the view in its phone form", async () => {
     const { vue } = await play(true);
-    const list = vue.element("cartes-du-chef");
-    (list.dessous("button").find(({ className }) => className === "carte-a-ouvrir") ?? assert.fail("no card")).click();
+    by(vue.element("tous"), "Answer").click();
     await repos();
-    by(list, "Approve screens").click();
+    by(vue.element("question-ouverte"), "Approve screens").click();
     await repos();
     assert.equal(vue.element("revue-du-design").children[0]?.dataset.telephone, "true");
   });

@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { cardOfChefOfTodo } from "../../../src/card-todo.ts";
 import { designReview } from "../../../src/vue/design-review/design-review.js";
-import { setTheCard } from "../../../src/vue/cards-of-chef/cards-of-chef.js";
 import { actionsOfTodo } from "../../../src/vue/kitchen/kitchen.js";
 import { Fake, repos } from "../../helpers/false-vue.ts";
 
@@ -200,12 +199,7 @@ describe("phone", () => {
 describe("the card says Choose a direction and opens the view", () => {
   const todo = cardOfChefOfTodo({ sorte: "parked:chef", texte: "Choose a direction for the cards", design: "sketches" }) ?? assert.fail("no card");
 
-  test("phone card and board entry", () => {
-    const opened: string[] = [];
-    const [, body] = setTheCard(doc, { carte: { projet: "parade", ticket: 41, todo }, total: 1, brouillon: "", enRoute: false, retour: () => {}, ecrire: () => {}, repondre: () => {}, revue: () => void opened.push("open") }) as unknown as Fake[];
-    by(body as Fake, "Choose a direction").click();
-    assert.deepEqual(opened, ["open"]);
-    assert.equal((body as Fake).dessous("textarea").length, 0);
+  test("board entry", () => {
     const card = { ticket: 41, titre: "t", ouvrable: true, attendu: true, attend: [], dit: [], fiche: {}, todo } as never;
     assert.deepEqual(actionsOfTodo(card, { etat: () => ({}), jouer: () => {} } as never), [{ texte: "Choose a direction", recommande: true, sorte: "repondre", ouvre: true }]);
   });

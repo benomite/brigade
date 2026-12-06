@@ -21,6 +21,8 @@ The app is the design reference. Values live in code and are never copied here: 
 
 **Home** (spec 7.3, `app/src/vue/home/`): the head says `N cooks at work on M projects` and `N tickets need a human` (the first with its answer buttons, the others as cream cards naming their project). Rows follow the left bar's order: 52px active, 38px quiet; a project held, stuck, paused or not read is never quiet, and one not read says so in yellow with the time of its last reading and is not counted. `--accent` never fills an area on Home.
 
+**Home on a phone** (#5323, under 720px): the same Home in one column, head first, then the projects; a project row wraps its sentence under its name and is at least 44px high. Every question is a cream card to tap and opens full screen with a `Back to Home` button and the TODO card; only the first question of the desktop is answered in place. Body text is 15px, a context line 13px, the answer field 16px (`--size-field`).
+
 ## 2. Type and space
 
 Archivo for the interface; JetBrains Mono only for what is copied as is (ticket numbers, paths, commands). Desktop text uses the `--taille-*` sizes, plus `--size-page` for a page's main sentence. On a phone, body text is at least 15px, 13px only for context lines, fields 16px, targets at least 44px. Spacing uses the `--pas-*` steps, and radius `--radius-card` for cards and `--rayon-bouton` for buttons, fields and blocks.

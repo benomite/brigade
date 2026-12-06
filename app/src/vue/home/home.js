@@ -2,7 +2,7 @@
 // The head of Home (#5307, spec 7.3): what the kitchen does now (`N cooks at work on M projects`), what needs a human (`N tickets
 // need a human`: the first ticket with its answer buttons, the others as cream cards naming their project), and the projects that
 // could not be read. It reads nothing: it draws what the app already holds for each project (`readingOf`), and does not touch
-// `document`. Its skin is `home.css`; the rows of the projects are `projects/projects.js`.
+// `document`. On a narrow window every question is a card to tap, and opens full screen (`question.js`). Its skin is `home.css`; the rows of the projects are `projects/projects.js`.
 import { button } from "../components/button/button.js";
 import { card } from "../components/card/card.js";
 import { recommendationOf } from "../bricks.js";
@@ -10,7 +10,7 @@ import { recommendationOf } from "../bricks.js";
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {{ kind: "waiting" } | { kind: "failed" } | { kind: "fresh" | "stale", at: number | null, cooks: number, served?: number }} Reading */
 /** @typedef {{ nom: string, couleur?: string, lecture: Reading, attend: number }} ProjectOfHome */
-/** @typedef {import("../cards-of-chef/cards-of-chef.js").Card} CardOfChef */
+/** @typedef {import("./question.js").Card} CardOfChef */
 
 const plural = (/** @type {number} */ n, /** @type {string} */ word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const hourOf = (/** @type {number} */ at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -50,9 +50,9 @@ export function nameOf(doc, name, color) {
 
 /**
  * @param {Fabrique} doc
- * @param {{ projets: ProjectOfHome[], cartes: CardOfChef[], repondre(card: CardOfChef, rank: number): void, ouvrir(card: CardOfChef): void, ouvrirTicket(card: CardOfChef): void }} home
+ * @param {{ etroit?: boolean, projets: ProjectOfHome[], cartes: CardOfChef[], repondre(card: CardOfChef, rank: number): void, ouvrir(card: CardOfChef): void, ouvrirTicket(card: CardOfChef): void }} home
  */
-export function setTheHead(doc, { projets: projects, cartes: cards, repondre: reply, ouvrir: open, ouvrirTicket: openTicket }) {
+export function setTheHead(doc, { etroit: narrow = false, projets: projects, cartes: cards, repondre: reply, ouvrir: open, ouvrirTicket: openTicket }) {
   const counted = projects.filter(({ lecture: reading }) => reading.kind === "fresh");
   const cooks = counted.reduce((sum, { lecture: reading }) => sum + (reading.kind === "fresh" ? reading.cooks : 0), 0);
   const cooking = counted.filter(({ lecture: reading }) => reading.kind === "fresh" && reading.cooks > 0).length;
@@ -68,7 +68,7 @@ export function setTheHead(doc, { projets: projects, cartes: cards, repondre: re
   mine.forEach((one, rank) => {
     const { todo } = one;
     const item = made(doc, "div", "carte-de-l-accueil", "");
-    if (rank === 0) {
+    if (rank === 0 && !narrow) {
       // The first one is answered here: its question and one button per choice, the recommended one filled.
       const recommended = recommendationOf(todo)?.rang;
       item.dataset.premiere = "";
