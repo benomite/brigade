@@ -75,7 +75,7 @@ export function setTheQuota(doc, quota) {
   root.dataset.ton = shows.ton;
   const head = created(doc, "p");
   head.className = "quota-ligne";
-  head.append(created(doc, "strong", TITLE), created(doc, "span", `${shows.ligne} — ${shows.renouvellement}`));
+  head.append(created(doc, "strong", TITLE), created(doc, "span", `${shows.ligne} · ${shows.renouvellement}`));
   const bar = created(doc, "div");
   bar.className = "quota-barre";
   bar.role = "meter";

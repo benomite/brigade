@@ -12,13 +12,13 @@
   align-items: center;
   gap: var(--pas-1) var(--pas-3);
   padding: var(--pas-3) var(--pas-4);
-  background: var(--case);
-  border: 1px solid var(--trait);
+  background: var(--surface-card);
+  border: 1px solid var(--line-control);
   border-radius: var(--rayon-bouton);
   cursor: pointer;
 }
 .confiance .machine:hover {
-  border-color: var(--trait-fort);
+  border-color: var(--text-muted);
 }
 .confiance .machine[data-choisie="true"] {
   border-color: var(--accent);
@@ -29,7 +29,7 @@
 }
 .confiance .machine small {
   grid-column: 2;
-  color: var(--discret);
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 .confiance .nom-de-machine {
@@ -41,8 +41,13 @@
 }
 .confiance .nom-de-machine .hote {
   font-size: var(--taille-corps);
-  color: var(--texte-doux);
+  color: var(--text-soft);
 }
 .confiance .machine small.hors-ligne {
-  color: var(--texte-doux);
+  color: var(--text-soft);
+}
+@media (max-width: 720px) {
+  .confiance .machine {
+    min-height: 44px;
+  }
 }

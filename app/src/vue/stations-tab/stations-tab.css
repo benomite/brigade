@@ -17,10 +17,10 @@
   flex-direction: column;
   gap: var(--pas-2);
   padding: var(--pas-3) var(--pas-4);
-  background: var(--bandeau);
-  border: 1px solid var(--trait-doux);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
   border-left: 3px solid var(--gris);
-  border-radius: var(--rayon-carte);
+  border-radius: var(--radius-card);
 }
 .haut-des-stations[data-ton="vert"] {
   border-left-color: var(--vert);
@@ -36,7 +36,7 @@
   align-items: center;
   gap: var(--pas-2);
   font-size: var(--taille-intertitre);
-  color: var(--texte);
+  color: var(--text);
 }
 .haut-des-stations .bloque {
   color: var(--jaune);
@@ -49,7 +49,7 @@
   padding: 0;
 }
 .onglet-des-stations .dit-des-stations {
-  color: var(--discret);
+  color: var(--text-muted);
 }
 
 .choix-des-stations {
@@ -57,13 +57,13 @@
   flex-direction: column;
   gap: var(--pas-2);
   padding: var(--pas-3) var(--pas-4);
-  background: var(--carte);
-  border: 1px solid var(--trait);
-  border-radius: var(--rayon-carte);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-list);
+  border-radius: var(--radius-card);
 }
 .choix-des-stations .attendu {
   font-weight: 600;
-  color: var(--texte);
+  color: var(--text);
 }
 .choix-des-stations .choix-de-station {
   display: flex;
@@ -80,7 +80,7 @@
   gap: var(--pas-2);
 }
 .choix-des-stations :is(.hote, .dit, .prix) {
-  color: var(--discret);
+  color: var(--text-muted);
 }
 
 .cartes-des-stations {
@@ -93,10 +93,10 @@
   flex-direction: column;
   gap: var(--pas-2);
   padding: var(--pas-3) var(--pas-4);
-  background: var(--carte);
-  border: 1px solid var(--trait-doux);
-  border-radius: var(--rayon-carte);
-  color: var(--texte);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  color: var(--text);
 }
 .carte-de-station > header {
   display: flex;
@@ -115,12 +115,12 @@
 .carte-de-station h4 .hote,
 .carte-de-station .ce-qu-elle-est {
   font-size: var(--taille-corps);
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .carte-de-station .manque {
   margin: 0;
   font-size: var(--taille-corps);
-  color: var(--texte);
+  color: var(--text);
 }
 .carte-de-station .cooks {
   display: flex;
@@ -139,7 +139,7 @@
 .carte-de-station .cooks span {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--texte-doux);
+  color: var(--text-soft);
 }
 #rail .carte-de-station .replie {
   margin: 0;
@@ -147,4 +147,13 @@
 .carte-de-station .details-de-station {
   display: flex;
   flex-direction: column;
+}
+#rail[data-onglet="stations"] > .bloc-du-projet > h3 {
+  padding: var(--pas-3) var(--pas-4) 0;
+}
+.details-de-station [data-etat="connectee"] {
+  color: var(--vert);
+}
+.details-de-station [data-etat="perdue"] {
+  color: var(--rouge-clair);
 }

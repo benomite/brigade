@@ -33,9 +33,9 @@ export const WORDS = {
   saisirLaCle: "paste the key",
   remplacerLaCle: "paste a new key to replace it",
   aideMoteur: "what this station's cooks run on",
-  aideSecours: "what its cooks run on while the engine has reached its cap — none: they wait",
+  aideSecours: "what its cooks run on while the engine has reached its cap (none: they wait)",
   aideCle: `kept on ${THIS_COMPUTER} as a secret, readable only by your account; it is never shown again`,
-  inconnu: (/** @type {string} */ raw) => `“${raw}” — an engine this app does not know`,
+  inconnu: (/** @type {string} */ raw) => `“${raw}” is an engine this app does not know`,
 };
 
 /** @param {unknown} key @returns {key is Engine} */

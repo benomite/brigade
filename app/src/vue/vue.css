@@ -1302,15 +1302,6 @@ main > header {
   font-size: var(--taille-corps);
   color: var(--texte-doux);
 }
-#rail[data-onglet="stations"] > .bloc-du-projet > h3 {
-  padding: var(--pas-3) var(--pas-4) 0;
-}
-.details-de-station [data-etat="connectee"] {
-  color: var(--vert);
-}
-.details-de-station [data-etat="perdue"] {
-  color: var(--rouge-clair);
-}
 .avis-depot {
   display: flex;
   flex-direction: column;

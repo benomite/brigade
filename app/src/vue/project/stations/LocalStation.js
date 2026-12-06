@@ -36,14 +36,14 @@ import { READING, NOT_REACHED, THIS_COMPUTER } from "../../lexicon.js";
  */
 export { READING };
 export const CLONE = (/** @type {string} */ project) => `where ${THIS_COMPUTER}'s station keeps ${project}'s clone. The station chooses it: it is read here, it does not change`;
-export const WORKTREES = (/** @type {string} */ project) => `where ${THIS_COMPUTER}'s station puts the worktrees of ${project}'s cooks — each cook writes only in its own. The station chooses it: it is read here, it does not change`;
+export const WORKTREES = (/** @type {string} */ project) => `where ${THIS_COMPUTER}'s station puts the worktrees of ${project}'s cooks. Each cook writes only in its own. The station chooses it: it is read here, it does not change`;
 export const CONNECTION = {
   connectee: { dit: "connected", survol: "this station's Claude Code is signed in to your Max account: its cooks can run" },
   perdue: { dit: "lost", survol: "nothing cooks on this station until you log in again" },
   inconnue: { dit: "unknown", survol: "this station could not tell whether its Claude Code is signed in" },
 };
 export const CONNECTION_KILLS = "not said";
-export const CONNECTION_KILLS_HOVER = "this station has not published its Claude connection — it is offline, or its version does not say it";
+export const CONNECTION_KILLS_HOVER = "this station has not published its Claude connection: it is offline, or its version does not say it";
 
 /** @param {Fabrique} doc @param {string} balise @param {string} text @param {string} [classe] */
 function withIt(doc, balise, text, classe) {
@@ -64,7 +64,7 @@ function row(doc, { nom: name, cle: key, niveau: level, valeur: value, controle:
 /** @param {Fabrique} doc @param {StateOfTheStationLocale} etat */
 function folders(doc, { projet: project, dossiers: readOnes }) {
   if (readOnes === undefined) return [row(doc, { nom: "folders", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [withIt(doc, "span", READING)] })];
-  if ("refus" in readOnes) return [row(doc, { nom: "folders", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [lineError(doc, NOT_REACHED("folders"), [readOnes.refus, readOnes.detail ?? ""].filter(Boolean).join(" — "))] })];
+  if ("refus" in readOnes) return [row(doc, { nom: "folders", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [lineError(doc, NOT_REACHED("folders"), [readOnes.refus, readOnes.detail ?? ""].filter(Boolean).join(", "))] })];
   return [
     row(doc, { nom: "clone folder", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [withIt(doc, "span", readOnes.clone, "mono"), hover(doc, CLONE(project))] }),
     row(doc, { nom: "worktrees folder", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [withIt(doc, "span", readOnes.worktrees, "mono"), hover(doc, WORKTREES(project))] }),
