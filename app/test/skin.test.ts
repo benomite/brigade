@@ -156,9 +156,8 @@ describe("les jetons du design", () => {
     assert.equal(HUMAN, tokens.get("--human"));
     assert.equal(INK, tokens.get("--ink-on-project"));
     // Les anciens gardent leurs valeurs.
-    const old = { "--carte": "#1a1d22", "--trait": "#2e333b", "--trait-doux": "#23272d", "--texte": "#ece9e3", "--vert": "#6cc28a", "--jaune": "#e9c46a", "--rouge": "#ee6b5b", "--accent": "#ece6dc", "--bleu": "#7fb2f0" };
+    const old = { "--trait-doux": "#23272d", "--vert": "#6cc28a", "--jaune": "#e9c46a", "--rouge": "#ee6b5b", "--accent": "#ece6dc", "--bleu": "#7fb2f0" };
     for (const [name, value] of Object.entries(old)) assert.equal(tokens.get(name), value, name);
-    assert.equal(tokens.get("--rayon-carte"), "10px");
   });
 
   test("chaque texte se lit (contraste d'au moins 4,5) sur chacun des six fonds, et l'encre du crème sur lui", () => {
