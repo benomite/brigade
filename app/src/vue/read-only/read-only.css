@@ -9,15 +9,8 @@
   padding: var(--pas-1) var(--pas-4);
   color: var(--text-soft);
 }
-#alertes .lecture-seule + * {
-  border-top: 1px solid var(--line-list);
-}
-#alertes .lecture-seule > p {
-  margin: 0;
-}
+#alertes .lecture-seule + * { border-top: 1px solid var(--line-list); }
+#alertes .lecture-seule > p { margin: 0; }
 @media (max-width: 720px) {
-  #alertes .lecture-seule {
-    min-height: 44px;
-    font-size: var(--taille-intertitre);
-  }
+  #alertes .lecture-seule { min-height: 44px; font-size: var(--taille-intertitre); }
 }
