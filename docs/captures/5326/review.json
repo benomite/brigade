@@ -33,7 +33,7 @@
     },
     {
       "name": "Stations tab at 390px",
-      "note": "Same content on the phone; the Details summary and the choice machines reach 44px.",
+      "note": "The tab is read-only at 390px: no gesture, no Details summary, readable and without overflow.",
       "before": "stations-tab-cuit-390-before.png",
       "after": "stations-tab-cuit-390-after.png"
     },
