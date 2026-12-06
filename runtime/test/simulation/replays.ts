@@ -101,6 +101,37 @@ export const FINDINGS: Array<Replay & { finding: string }> = [
       { op: "turn", minutes: 61 },
     ],
   },
+  {
+    finding: "a kitchen stopped right after it merged an epic child's pull request, before it closed the child, finds the child in pass with no open pull request and cooks it again: a merge into an epic's branch does not close the issue (kitchen.ts `merge`, kept-answers.ts)",
+    name: "a child of an epic whose pull request was merged is not cooked again after a kitchen stopped between the merge and the closing",
+    seed: 848,
+    rule: "no-cook-without-cause",
+    steps: [
+      { op: "file", label: "fire" },
+      { op: "file", label: "fire" },
+      { op: "epic", children: 2 },
+      { op: "file", label: "fire" },
+      { op: "turn", minutes: 1 },
+      { op: "turn", minutes: 5 },
+      { op: "turn", minutes: 20 },
+      { op: "crash", call: 9, landed: true },
+    ],
+  },
+  {
+    finding: "a cook launched over the kept answer of the cook before it: a GitHub error that comes after the write landed keeps the answer, the label it set frees the ticket, and the new run replaces the run folder that held the answer (kept-answers.ts, runs.ts `startRun`)",
+    name: "a ticket whose last answer is kept after a GitHub error is not cooked over that answer",
+    seed: 981,
+    rule: "answer-lost",
+    steps: [
+      { op: "file", label: "fire" },
+      { op: "script", role: "cook", act: "crash", target: 1, hold: true },
+      { op: "turn", minutes: 61 },
+      { op: "net", calls: 3, landed: true, reads: false },
+      { op: "release" },
+      { op: "turn", minutes: 1 },
+      { op: "turn", minutes: 5 },
+    ],
+  },
 ];
 
 // Failures the simulation found and the kitchen no longer has: the sequence must break no rule.

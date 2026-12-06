@@ -106,15 +106,22 @@ breaks the rule the fault names) and `replays.test.ts` against the kitchen as it
 
 ## What the simulation found in the kitchen as it is
 
-Before it found any fault the simulation found two real failures. Neither is fixed here (the ticket builds the checker);
-each is kept in `FINDINGS` as a sequence whose test passes while the kitchen still breaks the rule, and fails the day it is fixed.
+Run on the kitchen as it is (seeds 1 to 1,300, 28 steps each), 13 sequences broke a rule, four failures of the kitchen
+and no false alarm left. Neither is fixed here (the ticket builds the checker); each is in `FINDINGS` (`replays.ts`) as a
+sequence whose test passes while the kitchen still breaks the rule, and fails the day it is fixed.
 
-- **A ticket parked with no reason.** After three failed publications `kept-deliveries.ts` (`publish`) parks the ticket
-  with the label first and the comment second. A GitHub error between the two leaves it parked and silent. The other
-  places comment first, then label (#5154).
-- **An epic left open for ever.** An epic whose children are all closed with nothing delivered (a cook found its goal
+- **A ticket parked with no reason** (9 sequences). After three failed publications `kept-deliveries.ts` (`publish`)
+  parks the ticket with the label first and the comment second. A GitHub error between the two leaves it parked and
+  silent. The other places comment first, then label (#5154).
+- **An epic left open for ever** (3). An epic whose children are all closed with nothing delivered (a cook found its goal
   already reached, or the supervisor closed the only child) has no commit on its branch: `openFinishedEpics` skips it and
   `closeFinishedEpics` skips an epic that has a branch.
+- **A merged epic child cooked again** (2). A kitchen stopped right after it merged an epic child's pull request, before
+  it closed the child (a merge into an epic's branch does not close the issue), finds the child in pass with no open pull
+  request and puts it back on the rail: its cook starts again on work that is merged.
+- **A kept answer replaced by a cook** (1). A GitHub error that comes after a write landed keeps the cook's answer in its
+  run folder; if the label that write set frees the ticket, the next cook's `startRun` replaces that folder, answer and
+  all. Here every gesture of the answer had landed; with an answer half applied it would not be so.
 
 ## And TLA+?
 
