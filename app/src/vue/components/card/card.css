@@ -128,3 +128,37 @@
   border-color: var(--human-ink);
   color: var(--human-ink);
 }
+.board-card-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--pas-2);
+  font-size: var(--taille-meta);
+  font-weight: 600;
+  color: var(--text);
+}
+.board-card-mark {
+  width: 9px;
+  height: 9px;
+  background: currentColor;
+}
+.board-card[data-kind="need"] .board-card-mark {
+  transform: rotate(45deg);
+}
+.board-card[data-kind="information"] .board-card-mark {
+  border-radius: 50%;
+}
+.board-card[data-kind="idea"] .board-card-mark {
+  background: none;
+  border: 1px dashed currentColor;
+  border-radius: 50%;
+}
+.board-card[data-kind="idea"] {
+  border-style: dashed;
+}
+.board-card[data-kind="idea"] .board-card-kind {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.board-card[data-kind="idea"] .board-card-title {
+  color: var(--text-soft);
+}

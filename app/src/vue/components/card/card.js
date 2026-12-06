@@ -24,6 +24,9 @@ const button = (doc, text, title, className, gesture) => {
   return made;
 };
 
+/** @type {Record<NonNullable<BoardCard["kind"]>, string>} */
+const KINDS = { idea: "Idea · later", bug: "Bug", need: "Product need", information: "Information" };
+
 // `epic`: the short name of the card's epic, shown small on a large or medium card.
 /** @param {Fabrique} doc @param {BoardCard} item @param {{ epic?: string, gestures: CardGestures }} options */
 export function card(doc, item, { epic, gestures }) {
@@ -39,6 +42,14 @@ export function card(doc, item, { epic, gestures }) {
   if (size !== "small" && epic !== undefined) head.append(block(doc, "span", `epic · ${epic}`, "board-card-epic"));
   // The full title shows on hover, whatever the lines it is cut to.
   const title = button(doc, item.title, `${item.title} (open the sheet of #${item.ticket})`, "board-card-title", () => gestures.openCard(item, title));
+  // A Backlog card opens with its kind (#5321): a mark with its own shape, then the word. An idea is quieter and dashed.
+  if (item.kind !== undefined) {
+    made.dataset.kind = item.kind;
+    const mark = doc.createElement("div");
+    mark.className = "board-card-kind";
+    mark.append(block(doc, "span", "", "board-card-mark"), block(doc, "span", KINDS[item.kind]));
+    made.append(mark);
+  }
   made.append(head, title);
   if (item.summary !== undefined) made.append(block(doc, "p", item.summary, "board-card-summary"));
   // One row of small tags: every fact the card has (a yellow one carries a triangle), and what holds it back. A card with no
