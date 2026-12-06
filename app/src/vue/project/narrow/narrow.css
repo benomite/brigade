@@ -84,7 +84,7 @@ main > header {
   display: none;
   width: 6px;
   height: 12px;
-  margin: 0 var(--pas-2) 4px var(--pas-1);
+  margin: 0 var(--pas-2) var(--pas-1) var(--pas-1);
   border: solid var(--texte);
   border-width: 0 2.5px 2.5px 0;
   transform: rotate(45deg);
