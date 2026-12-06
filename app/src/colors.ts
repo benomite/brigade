@@ -8,7 +8,7 @@
 // que le chef peut écrire à la main (`#rrggbb`).
 //
 // Ce qui se ressemble se mesure : l'écart ΔE CIEDE2000 entre deux couleurs telles qu'affichées sur le fond de
-// l'app (`--fond`). Elles sont opaques : l'écart se prend sur leur valeur.
+// l'app (`--surface-page`). Elles sont opaques : l'écart se prend sur leur valeur.
 
 export const ROLES = ["onglet", "accent"] as const;
 export type Role = (typeof ROLES)[number];

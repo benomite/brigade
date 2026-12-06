@@ -118,7 +118,7 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
 
   test("le fond de la fenêtre, avant que la vue ne se peigne, est celui de la peau", () => {
     const background = /backgroundColor: "(#[0-9a-f]{6})"/.exec(readFileSync(join(ROOT, "app/src/main.ts"), "utf8"))?.[1];
-    assert.equal(background, tokens.get("--fond"));
+    assert.equal(background, tokens.get("--surface-page"));
   });
 
   test("le terminal lit ses couleurs et sa police dans les jetons", async () => {
@@ -156,7 +156,7 @@ describe("les jetons du design", () => {
     assert.equal(HUMAN, tokens.get("--human"));
     assert.equal(INK, tokens.get("--ink-on-project"));
     // Les anciens gardent leurs valeurs.
-    const old = { "--fond": "#121418", "--carte": "#1a1d22", "--trait": "#2e333b", "--barre": "#0e1013", "--trait-doux": "#23272d", "--texte": "#ece9e3", "--vert": "#6cc28a", "--jaune": "#e9c46a", "--rouge": "#ee6b5b", "--accent": "#ece6dc", "--bleu": "#7fb2f0" };
+    const old = { "--carte": "#1a1d22", "--trait": "#2e333b", "--trait-doux": "#23272d", "--texte": "#ece9e3", "--vert": "#6cc28a", "--jaune": "#e9c46a", "--rouge": "#ee6b5b", "--accent": "#ece6dc", "--bleu": "#7fb2f0" };
     for (const [name, value] of Object.entries(old)) assert.equal(tokens.get(name), value, name);
     assert.equal(tokens.get("--rayon-carte"), "10px");
   });
