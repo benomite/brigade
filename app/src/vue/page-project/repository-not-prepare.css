@@ -34,8 +34,3 @@
 .avis-depot p.dit {
   color: var(--text);
 }
-@media (max-width: 720px) {
-  .avis-depot button {
-    min-height: 44px;
-  }
-}

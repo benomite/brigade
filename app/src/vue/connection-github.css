@@ -83,7 +83,7 @@
   #connexion-github .connexion-github {
     padding: var(--pas-4);
   }
-  #connexion-github .connexion-github :is(button, a) {
+  #connexion-github .connexion-github a {
     min-height: 44px;
   }
   #connexion-github .connexion-github input {

@@ -46,7 +46,7 @@
   gap: var(--pas-2);
 }
 @media (max-width: 720px) {
-  .installation-projet :is(button, input) {
+  .installation-projet input {
     min-height: 44px;
   }
 }
