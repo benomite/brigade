@@ -18,7 +18,7 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as Xterm } from "@xterm/xterm";
 import { holdBanner } from "./update/banner.js";
-import { setConnected, setTheListGitHub, holdConnectionGitHub } from "./connection-github.js";
+import { setTheListGitHub, holdConnectionOfPhone } from "./connection-github.js";
 import { setTheProjectsServed, holdTheProjectsServed } from "./projects-served/projects-served.js";
 import { buttonAction, folded, hover } from "./bricks.js";
 import { renderSheet } from "./sheet/sheet.js";
@@ -3263,25 +3263,14 @@ async function forgetThePhone() {
 }
 const connectionOfPhone = element("connexion-github");
 const frameOfTheApp = element("cadre");
-if (phone !== undefined && phone.github === undefined) {
-  frameOfTheApp.hidden = true;
-  connectionOfPhone.hidden = false;
-  holdConnectionGitHub(connectionOfPhone, document, {
-    pont: brigade,
-    apres: (account) => {
-      phoneSeen = { github: { compte: account } };
-      connectionOfPhone.className = "fait";
-      connectionOfPhone.replaceChildren(setConnected(document, account));
-      frameOfTheApp.hidden = false;
-      openAll();
-      show();
-    },
-  });
-} else if (phone !== undefined && phone.github !== undefined) {
-  connectionOfPhone.hidden = false;
-  connectionOfPhone.className = "fait";
-  connectionOfPhone.replaceChildren(setConnected(document, phone.github.compte));
-}
+holdConnectionOfPhone(connectionOfPhone, frameOfTheApp, document, phone, {
+  pont: brigade,
+  apres: (account) => {
+    phoneSeen = { github: { compte: account } };
+    openAll();
+    show();
+  },
+});
 // Le terminal mesure ses cases à l'ouverture : sa police, embarquée, est chargée avant qu'aucun
 // ne s'ouvre. Si elle ne se charge pas, l'app s'ouvre quand même, sur la police de repli.
 await Promise.all(["13px", "bold 13px"].map((body) => document.fonts.load(`${body} ${token("--police-mono")}`))).catch(() => undefined);
