@@ -27,7 +27,7 @@ The card has one gesture, **Answer**, and `Open on GitHub` (`app/src/card-todo.t
 
 A failed answer never posts twice. A refusal from GitHub (a 4xx) wrote nothing: the card says `Nothing was sent. Your answer is still here.`, with `Try again` and `Change my answer`. After a timeout or a 5xx, the app reads the issue's comments before saying anything; it finds its comment or not. After a comment posted without its label change, `Try again` reads the issue, finds the comment, and only removes the label. The forms of the card are in `docs/design.md` section 3.
 
-On the phone, the list of `Awaiting you` shows the cards that have a question (`app/src/vue/cards-of-chef/`): a `parked:chef` card is answered there the same way.
+On the phone, Home lists the cards that have a question, and one opens full screen (`app/src/vue/home/question.js`): a `parked:chef` card is answered there the same way.
 
 ### What is not an answer
 
@@ -35,4 +35,4 @@ On the phone, the list of `Awaiting you` shows the cards that have a question (`
 
 ## Where this was read
 
-Runtime: `runtime/src/kitchen/decide.ts`, `runtime/src/kitchen/kitchen.ts`, `runtime/src/chef-approval.ts`. App: `app/src/board/wait-of-chef.ts`, `app/src/board/parked-chef-github.ts`, `app/src/board/todo-github.ts`, `app/src/card-todo.ts`, `app/src/board-actions/answer-github.ts`, `app/src/vue/components/card-todo/`, `app/src/vue/kitchen/kitchen.js`, `app/src/vue/todo/todo.js`, `app/src/vue/parked/parked-todo.js`, `app/src/vue/vue.js`, `app/src/vue/cards-of-chef/cards-of-chef.js`.
+Runtime: `runtime/src/kitchen/decide.ts`, `runtime/src/kitchen/kitchen.ts`, `runtime/src/chef-approval.ts`. App: `app/src/board/wait-of-chef.ts`, `app/src/board/parked-chef-github.ts`, `app/src/board/todo-github.ts`, `app/src/card-todo.ts`, `app/src/board-actions/answer-github.ts`, `app/src/vue/components/card-todo/`, `app/src/vue/kitchen/kitchen.js`, `app/src/vue/todo/todo.js`, `app/src/vue/parked/parked-todo.js`, `app/src/vue/vue.js`, `app/src/vue/home/question.js`.
