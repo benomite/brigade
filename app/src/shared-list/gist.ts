@@ -138,6 +138,10 @@ export function sharedList(settings: Settings) {
     async writeProject(project: string, value: Project) {
       return write({ [projectFile(project)]: serializeProject(value) });
     },
+    // Several projects in one write, as the migration creates the gist.
+    async writeProjects(projects: string[]) {
+      return write(Object.fromEntries(projects.map((one) => [projectFile(one), serializeProject({ removed: false })])));
+    },
     async writeLook(project: string, value: Look) {
       return write({ [lookFile(project)]: serializeLook(value) });
     },

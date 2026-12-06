@@ -74,6 +74,9 @@ export type Bridge = {
   // `installation`, `erreur` (sa `raison` en une ligne — un flux injoignable ne retient jamais l'app).
   // Le dernier d'avant le démarrage de la vue est dans `demarrage`, chaque changement par `surMiseAJour`.
   miseAJour(): Promise<StateOfUpdate>;
+  migration(): Promise<import("../shared-list/migration.ts").Plan | null>;
+  migrationConfirmee(): Promise<{ refus: string } | undefined>;
+  migrationAnnulee(): Promise<void>;
   // « Installer maintenant » : télécharge la nouvelle version si ce n'est pas fait, l'installe et
   // relance l'app sur elle — rien n'est rendu, elle se ferme —, ou dit pourquoi elle reste sur sa version.
   installerMiseAJour(): Promise<{ refus: string } | undefined>;
