@@ -329,3 +329,17 @@ test("a child left in Backlog says why: `human`, an open `Depends on`, or nothin
   const left = boardOf({ issues, openPrs: [], closedPrs: [], now: NOW.getTime() }).epics?.[0]?.left;
   assert.deepEqual(left, [{ ticket: 11, why: "human" }, { ticket: 12, why: "depends", on: 11 }, { ticket: 13, why: "idle" }, { ticket: 14, why: "parked" }]);
 });
+
+test("a Backlog card carries its kind from its labels: idea, bug, product need, information; other work has none (#5321)", () => {
+  const board = boardOf({
+    issues: [issue(30, ["idea"]), issue(31, ["fix"]), issue(32, ["bug"]), issue(33, ["product", "triage"]), issue(34, ["info"]), issue(35, ["prio:2"]), issue(36, ["idea", "fix"]), issue(37, ["fire", "fix"])],
+    openPrs: [],
+    closedPrs: [],
+    now: NOW.getTime(),
+  });
+  const kinds = Object.fromEntries([30, 31, 32, 33, 34, 35, 36, 37].map((n) => [n, cardOf(board, n).kind]));
+  assert.deepEqual(kinds, { 30: "idea", 31: "bug", 32: "bug", 33: "need", 34: "information", 35: undefined, 36: "idea", 37: undefined });
+  // Ideas stay in the Backlog and stay counted.
+  assert.deepEqual(board.columns.find(({ key }) => key === "backlog")?.cards.map(({ ticket }) => ticket).sort(), [30, 31, 32, 33, 34, 35, 36]);
+  assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(board))), { kitchenBoard: board });
+});
