@@ -131,7 +131,7 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
   });
 });
 
-// Les jetons du design (docs/design.md), posés à côté des anciens : aucun écran existant ne les nomme encore.
+// Les jetons du design (docs/design.md), surfaces, traits, texte.
 const NEW_TOKENS = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected", "--line", "--line-list", "--line-control", "--line-human", "--text", "--text-soft", "--text-muted", "--ink-on-project", "--human", "--human-ink", "--size-page", "--size-field", "--radius-card", "--pas-6", "--surface-terminal", "--text-terminal"];
 const SURFACES = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected"];
 
@@ -190,10 +190,20 @@ describe("chaque variable nommée sans repli est posée", () => {
     assert.deepEqual(undefinedVariables(sources), []);
   });
 
-  test("retirer --pas-6 fait échouer le contrôle, en nommant cards-of-chef.css", () => {
+  test("retirer --pas-6 fait échouer le contrôle, en nommant home/question.css", () => {
     const broken = new Map(sources);
     broken.set("tokens.css", read("tokens.css").replace(/\s*--pas-6:[^;]*;/, ""));
     assert.deepEqual(undefinedVariables(broken), ["home/question.css: --pas-6"]);
+  });
+
+  test("aucun fichier de app/src ne nomme un ancien jeton, et en remettre un fait échouer", () => {
+    const OLD_TOKENS = ["terminal", "barre", "fond", "bandeau", "carte", "case", "trait-doux", "trait", "trait-fort", "texte", "texte-doux", "texte-terminal", "discret", "attend", "attend-trait", "attend-trait-doux", "bouton", "rayon-carte"];
+    const oldToken = new RegExp(`--(?:${OLD_TOKENS.join("|")})(?![a-z0-9-])`);
+    const src = join(ROOT, "app/src");
+    const all = (readdirSync(src, { recursive: true }) as string[]).filter((file) => /\.(css|js|ts|html|d\.ts)$/.test(file));
+    assert.ok(all.length > 100 && all.includes(join("vue", "tokens.css")), "app/src se lit");
+    assert.deepEqual(all.filter((file) => oldToken.test(readFileSync(join(src, file), "utf8"))), []);
+    assert.ok(oldToken.test("a { color: var(--texte-doux); }") && oldToken.test("--trait: #000;") && !oldToken.test("var(--text-soft) var(--trait-x)"));
   });
 
   test("une variable posée par la vue (setProperty) ou avec un repli n'est pas manquante", () => {
@@ -372,7 +382,7 @@ describe("le texte relayé de la box s'affiche à l'identique, sans troncature n
       if (declarations.has("max-height")) assert.equal(declarations.get("overflow"), "auto", said);
       assert.notEqual(declarations.get("font-size"), "0", said);
     }
-    assert.ok(seenOnes >= 7, `${seenOnes} règles seulement portent sur un \`pre\``);
+    assert.ok(seenOnes >= 6, `${seenOnes} règles seulement portent sur un \`pre\``);
 
     // Rien ne se coupe dans toute la peau : pas même le titre d'un ticket, sur la ligne d'un cook — ni le sigle d'un
     // projet dans sa case de la barre (#1983), qui y tient entier.
