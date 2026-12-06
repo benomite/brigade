@@ -19,7 +19,7 @@ const WITHOUT_RULE = new Set([
   "etat-connecte", "compte-connecte", "changer-de-compte", "compte-carte", "recherche", "aide", "enregistre",
   "sur-github", "en-cours", "ouvrir-la-pr", "ajout-de-projet", "refus-action",
   "kanban-de-la-cuisine", "editer", "retirer", "…", "geste-copie", "demander", "dite",
-  "ajout-de-station", "fermer", "resolue-entre-temps",
+  "ajout-de-station", "resolue-entre-temps",
 ]);
 
 const SETS = /(?:className|\.class)\s*=\s*(["'`])([^"'`$]*)\1|classList\.(?:add|toggle)\(\s*(["'`])([^"'`$]*)\3|\bclass=\\?"([^"$\\]*)\\?"/g;

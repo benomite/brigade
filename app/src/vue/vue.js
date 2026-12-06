@@ -30,7 +30,7 @@ import { shapeOf, brand as brandOfPill, pill as pillOfTheFamily } from "./compon
 import { holdTheAgents } from "./agents/agents.js";
 import { keepTheKeyboard } from "./keep-the-keyboard.js";
 import { designReview } from "./design-review/design-review.js";
-import { ELSEWHERE, setTheCard as setTheCardOfChef, setTheList as setTheListOfCards, setTheSend } from "./cards-of-chef/cards-of-chef.js";
+import { cardsAwaiting, setTheQuestion } from "./home/question.js";
 import { FIELD_OF_CARD, detailsOfCard, seenOfTheCard } from "./components/card-todo/card-todo.js";
 import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card-todo/answer.js";
 import { rowOfSecond } from "./todo-card/ask-at-second.js";
@@ -97,6 +97,7 @@ const panelAFicher = () => !narrow() && phoneSeen === undefined && !columnSecond
 screenNarrow?.addEventListener?.("change", () => {
   mark();
   show();
+  renderCard();
 });
 // La liste de ce qui attend le chef, que le process principal range à part (facts.ts) : jamais une colonne à l'écran — ses
 // cartes sont rouges dans la colonne de leur étape (todo/todo.js, ticket 3458).
@@ -136,7 +137,7 @@ const projectOf = (name) => configuration.projets.find((project) => project.nom 
 const element = (id) => /** @type {T} */ (document.getElementById(id));
 const bar = element("projets");
 const all = element("tous");
-const cardsOfChef = element("cartes-du-chef");
+const questionOpen = element("question-ouverte");
 const reviewOfDesign = element("revue-du-design");
 const frameOfApp = element("cadre");
 const principal = /** @type {HTMLElement} */ (document.querySelector("main"));
@@ -1131,9 +1132,10 @@ function renderCard() {
     ...(one.pr === null ? [] : [["PR", `#${one.pr.number}${one.lines === undefined ? "" : `, +${one.lines.added} \u2212${one.lines.removed}`}`]]),
     ...(one.waitsFor === undefined || one.waitsFor.length === 0 ? [] : [["waits for", one.waitsFor.map((n) => `#${n}`).join(", ")]]),
   ];
-  const close = button("close", closeCard, "discret");
+  // Full screen on a narrow window (spec 7.2, 7.6): the close button is the way back to the project.
+  const close = button(narrow() ? "Back to the project" : "close", closeCard, "discret");
   close.className = "fermer";
-  close.title = "close the sheet (Esc)";
+  close.title = narrow() ? "back to the project (Esc)" : "close the sheet (Esc)";
   card.ariaLabel = `the sheet of #${ticket}`;
   card.replaceChildren(
     ...renderSheet(document, {
@@ -1193,7 +1195,8 @@ function renderCardActions(project, cardItem) {
   }
   const issue = issuesOfCards.get(key);
   const list = document.createElement("ul");
-  for (const suggests of proposes) {
+  // `Ask the second` is desktop only (spec 7.2): the second has no place on a narrow window.
+  for (const suggests of proposes.filter(({ id }) => !(narrow() && id === "second"))) {
     const line = document.createElement("li");
     line.dataset.geste = suggests.id;
     line.append(...renderCardAction(project, ticket, suggests, issue !== undefined && "envoi" in issue));
@@ -2088,7 +2091,7 @@ const todoEnv = {
   redraw: (/** @type {Project} */ project) => {
     if (current?.nom === project.nom) setRail(project);
     if (openOne?.projet.nom === project.nom) renderCard();
-    setTheCardsOfChef();
+    renderTheQuestion();
   },
   release: releaseTheCardOf,
   readFacts: () => readTheFacts(),
@@ -2103,85 +2106,28 @@ const stateOfTheCard = (project, ticket, todo) => stateOfTheCardOf(todoEnv, proj
 /** @param {Project} project @param {number} ticket @param {import("../card-todo.ts").Answer} answer */
 const answerAtTheCard = (project, ticket, answer) => answerAtTheCardOf(todoEnv, project, ticket, answer);
 
-// Les cartes qui attendent le chef, à la largeur d'un téléphone (cartes-du-chef/) : celles de la colonne « Awaiting you » de chaque
-// projet lu, avec leur question. La vue : la liste, une carte ouverte (brouillon et refus sont ceux de la carte), ou l'envoi qu'on vient de faire.
-/** @typedef {import("./cards-of-chef/cards-of-chef.js").Card} CardOfChef */
-/** @type {{ vu: "liste" } | { vu: "carte", carte: CardOfChef } | { vu: "envoyee", projet: string, ticket: number }} */
-let vueOfCards = { vu: "liste" };
+// Les cartes qui attendent le chef : celles de la colonne « Awaiting you » de chaque projet lu, avec leur question (home/question.js).
+// À la largeur d'un téléphone (ticket 5323), un toucher ouvre la question en plein écran : la carte de TODO, qui dit l'envoi.
+/** @typedef {import("./home/question.js").Card} CardOfChef */
+/** @type {CardOfChef | undefined} */
+let questionAsked;
 /** @returns {CardOfChef[]} */
-function theCardsOfChef() {
-  return configuration.projets.flatMap((project) => {
-    const held = heldOnes.get(project.nom);
-    // Une carte d'un projet en lecture seule ne se répond pas d'ici (ticket 3163) : elle n'est pas de cette liste.
-    if (held === undefined || !("tableau" in held) || held.tableau.lectureSeule !== undefined) return [];
-    const column = held.tableau.rail.colonnes.find(({ nom: name }) => name === COLUMN_WHO_AWAITING_YOU);
-    return (column?.cartes ?? []).flatMap((cardItem) => {
-      const { todo } = cardItem;
-      if (!cardItem.attendu || todo === undefined || (todo.question === null && todo.choix.length === 0)) return [];
-      const state = stateOfTheCard(project, cardItem.ticket, todo);
-      const seenOne = seenOfTheCard(todo, state).vu;
-      return state.etape === "postee" || seenOne === "attente" || seenOne === "jouee" ? [] : [{ projet: project.nom, ticket: cardItem.ticket, todo }];
-    });
-  });
+const theCardsOfChef = () => cardsAwaiting(configuration.projets, (project) => heldOnes.get(project.nom), COLUMN_WHO_AWAITING_YOU, stateOfTheCard);
+function renderTheQuestion() {
+  if (questionOpen.hidden || questionAsked === undefined) return;
+  const { projet: name, ticket } = questionAsked;
+  const project = configuration.projets.find((oneOf) => oneOf.nom === name);
+  if (project === undefined) return closeTheQuestion();
+  // La carte telle que la dernière lecture la dit ; partie de la liste (répondue), elle garde la dernière qu'on a vue et dit son envoi.
+  const todo = theCardsOfChef().find((oneOf) => oneOf.projet === name && oneOf.ticket === ticket)?.todo ?? questionAsked.todo;
+  questionAsked = { projet: name, ticket, todo };
+  const renderTheField = keepTheKeyboard(document.activeElement, questionOpen);
+  questionOpen.replaceChildren(...setTheQuestion(document, { ticket, projet: name, ...colorOfTheHome(project), carte: setTheCardOfTodoOf(todoEnv, project, ticket, todo)[0], retour: closeTheQuestion }));
+  renderTheField();
 }
-function setTheCardsOfChef() {
-  if (cardsOfChef.hidden) return;
-  const cards = theCardsOfChef();
-  const back = () => {
-    vueOfCards = { vu: "liste" };
-    setTheCardsOfChef();
-  };
-  // Répondue d'ici, la carte ouverte est postée : l'écran dit l'envoi.
-  if (vueOfCards.vu === "carte") {
-    const { projet: project, ticket } = vueOfCards.carte;
-    if (answersAtCards.get(`${project}#${ticket}`)?.etat.etape === "postee") vueOfCards = { vu: "envoyee", projet: project, ticket };
-  }
-  const vue = vueOfCards;
-  if (vue.vu === "envoyee") {
-    const remains = cards.filter(({ projet: project }) => project === vue.projet).length;
-    return cardsOfChef.replaceChildren(...setTheSend(document, { ticket: vue.ticket, projet: vue.projet, reste: remains, total: cards.length, retour: back }));
-  }
-  if (vue.vu === "carte") {
-    const { projet: name, ticket } = vue.carte;
-    const key = `${name}#${ticket}`;
-    // La carte telle que la dernière lecture la dit ; partie du rail, elle ne s'ouvre plus : retour à la liste.
-    const readEntry = cards.find((oneOf) => oneOf.projet === name && oneOf.ticket === ticket);
-    const project = configuration.projets.find((oneOf) => oneOf.nom === name);
-    if (readEntry === undefined || project === undefined) return back();
-    const state = stateOfTheCard(project, ticket, readEntry.todo);
-    const refusal = state.etape === "refus" ? { dit: state.dit, detail: state.detail } : undefined;
-    const renderTheField = keepTheKeyboard(document.activeElement, cardsOfChef);
-    const setOne = setTheCardOfChef(document, {
-      carte: readEntry,
-      total: cards.length,
-      brouillon: draftsOfCards.get(key) ?? "",
-      enRoute: state.etape === "envoi",
-      ...(refusal === undefined ? {} : { refus: refusal }),
-      retour: back,
-      ecrire: (text) => {
-        draftsOfCards.set(key, text);
-        questionsOfDrafts.set(key, readEntry.todo.question ?? readEntry.todo.resume ?? null);
-      },
-      repondre: (answer) => void answerAtTheCard(project, ticket, answer),
-      revue: () => void openDesign(project, ticket, document.activeElement),
-    });
-    cardsOfChef.replaceChildren(...setOne);
-    renderTheField();
-    return;
-  }
-  const cook = homeSeen === undefined ? undefined : homeSeen.projets.filter((line) => stateOfTheLine(line) === "cooking").length;
-  const opinion = phoneSeen?.github === undefined ? [] : setTheListGitHub(document, phoneSeen, configuration.projets.length, () => void forgetThePhone());
-  cardsOfChef.replaceChildren(
-    ...setTheListOfCards(document, {
-      cartes: cards,
-      avis: opinion,
-      ...(cook === undefined ? {} : { ailleurs: ELSEWHERE(cook) }),
-      ouvrir: (cardItem) => {
-        vueOfCards = { vu: "carte", carte: cardItem };
-        setTheCardsOfChef();
-      },
-    }),
-  );
+function closeTheQuestion() {
+  questionAsked = undefined;
+  mark();
 }
 
 // Chaque geste d'une entrée du TODO (cuisine/, `gestesDuTodo`), joué comme sur sa carte : la réponse d'un choix.
@@ -2291,7 +2237,7 @@ async function openDesign(project, ticket, opener) {
     reviewOfDesign.replaceChildren();
     reviewOfDesign.hidden = true;
     frameOfApp.inert = false;
-    const back = /** @type {any} */ (opener !== null && (rail.contains(opener) || cardsOfChef.contains(opener)) ? opener : rail);
+    const back = /** @type {any} */ (opener !== null && (rail.contains(opener) || questionOpen.contains(opener)) ? opener : rail);
     back.focus?.();
   };
   const view = designReview(document, {
@@ -2369,14 +2315,19 @@ function setHome() {
     actionsOfBlock,
   );
   headOfTheHome.replaceChildren(
-    ...(configuration.projets.length === 0 || phoneSeen !== undefined ? [] : setTheHead(document, {
+    ...(configuration.projets.length === 0 ? [] : setTheHead(document, {
+      etroit: narrow(),
       projets: configuration.projets.map((project) => ({ nom: project.nom, ...colorOfTheHome(project), lecture: readings.get(project.nom) ?? { kind: "waiting" }, attend: awaitingOf.get(project.nom) ?? 0 })),
       cartes: theCardsOfChef(),
       repondre: (one, rank) => {
         const project = configuration.projets.find((oneOf) => oneOf.nom === one.projet);
         if (project !== undefined) void answerAtTheCard(project, one.ticket, { question: one.todo.question, choix: rank });
       },
-      ouvrir: (one) => void actionsOfBlock.ouvrir(one.projet),
+      ouvrir: (one) => {
+        if (!narrow()) return void actionsOfBlock.ouvrir(one.projet);
+        questionAsked = one;
+        mark();
+      },
       ouvrirTicket: (one) => {
         const project = configuration.projets.find((oneOf) => oneOf.nom === one.projet);
         if (project !== undefined) void openIssue(project, one.ticket);
@@ -2395,7 +2346,7 @@ function setHome() {
         : ofProjects),
   );
   setAddition(blockOfProjects, phoneSeen === undefined ? buttonOfAddition(document, actionsOfBlock, ofProjects.length === 0) : undefined);
-  setTheCardsOfChef();
+  renderTheQuestion();
 }
 
 // Ce qu'une station dit du projet qu'on lui a confié, et le ton de sa pastille.
@@ -2753,13 +2704,13 @@ function mark() {
   if (openOne !== undefined && openOne.projet.nom !== current?.nom) closeCard();
   // L'espace affiché ne porte pas de signal : il le reprend en le quittant.
   all.hidden = refuses || adds || current !== undefined;
-  // À la largeur d'un téléphone, l'accueil est la liste des cartes qui attendent le chef (ticket 2915) : elle prend la place
-  // de « Tous les projets », sauf sous une station, qui la couvre comme lui.
-  const onTheCards = narrow() && !all.hidden;
-  cardsOfChef.hidden = !onTheCards;
-  if (onTheCards) {
+  // À la largeur d'un téléphone, l'accueil est le même que sur l'ordinateur (ticket 5323) ; une question ouverte le couvre en plein écran.
+  if (current !== undefined || adds) questionAsked = undefined;
+  const onTheQuestion = narrow() && !all.hidden && questionAsked !== undefined;
+  questionOpen.hidden = !onTheQuestion;
+  if (onTheQuestion) {
     all.hidden = true;
-    setTheCardsOfChef();
+    renderTheQuestion();
   }
   addition.hidden = !adds;
   tint();
@@ -3113,7 +3064,7 @@ brigade.surFaits((receivedOne) => {
   else if (!((outsideLine || missed) && keptOne !== undefined && "tableau" in keptOne)) heldOnes.set(receivedOne.projet, receivedOne);
   markPill(receivedOne.projet);
   followTheSetup(receivedOne.projet);
-  setTheCardsOfChef();
+  renderTheQuestion();
   // L'accueil affiché dit ce que cette lecture dit du projet (ce qui cuit, ce qui attend le chef, ce qui n'a pas pu être lu) : il est reposé.
   if (current === undefined && !adds) setHome();
   if (current?.nom === receivedOne.projet) {
