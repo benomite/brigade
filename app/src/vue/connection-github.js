@@ -129,3 +129,26 @@ export function setTheListGitHub(doc, { liste: list }, projects, reconnecter) {
   line.dataset.etat = "injoignable";
   return [line];
 }
+
+// Le premier écran du téléphone : sans compte, la carte de connexion prend la place de l'app (`cadre`, caché) ; connecté,
+// une ligne dit sous quel compte. `apres` : ce que la vue fait une fois le compte connu — retenir le téléphone, ouvrir l'app.
+/** @param {HTMLElement} place @param {HTMLElement} frame @param {Fabrique} doc @param {{ github?: { compte: string | null } } | undefined} phone @param {{ pont: BridgeOfConnection, apres: (account: string | null) => void }} options */
+export function holdConnectionOfPhone(place, frame, doc, phone, { pont: bridge, apres: after }) {
+  if (phone === undefined) return;
+  place.hidden = false;
+  if (phone.github !== undefined) {
+    place.className = "fait";
+    place.replaceChildren(setConnected(doc, phone.github.compte));
+    return;
+  }
+  frame.hidden = true;
+  holdConnectionGitHub(place, doc, {
+    pont: bridge,
+    apres: (account) => {
+      place.className = "fait";
+      place.replaceChildren(setConnected(doc, account));
+      frame.hidden = false;
+      after(account);
+    },
+  });
+}
