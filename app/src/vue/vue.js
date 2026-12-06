@@ -47,7 +47,6 @@ import { lineOfAlert } from "./stations-of-cooking.js";
 import { displacementTracking, isOneComputer, topOf, servingOf, sentenceOfTop, MAY_STILL_COOK, ONE_MINUTE_MS } from "./stations-tab/state.js";
 import { choiceOfDisplacement } from "./stations-tab/choice.js";
 import { keyOf, OR_DISPLACE, setTheTabOfStations, WHO_COOKED as WHO_COOKED_TAB, WHO_OF_OTHER } from "./stations-tab/stations-tab.js";
-import { BY_DEFAULT as ENGINE_BY_DEFAULT } from "./engine/engines.js";
 import { holdTheAccount } from "./addition-project/account.js";
 import { CLONE_IN, setTheScreenOfAddition, readTheProject } from "./addition-project/addition.js";
 import { BRING_BACK } from "./choice-station/choice-station.js";
@@ -61,7 +60,7 @@ import { waitExhausted, RAIL_NOT_READ } from "./wait-of-rail.js";
 import { AGENTS, MENU, KNOW_HOW, STATIONS } from "./project/menu/menu.js";
 import { DONE_SAYS, holdTheAdditionOfStation } from "./project/stations/AddStation.js";
 import { haltStation, actionOfStop, WITHOUT_ACTION } from "./project/stations/StopStation.js";
-import { connectionAtTheStation, linesOfTheStationLocale } from "./project/stations/LocalStation.js";
+import { localStationReader } from "./project/stations/LocalRead.js";
 import { mountThePanel } from "./project/panel-second/panel-second.js";
 import { setAddition, setBlockOfProjects } from "./home/projects/ProjectsBlock.js";
 import { notRead, readingOf, setTheHead } from "./home/home.js";
@@ -1518,7 +1517,7 @@ function tabOfStations(project) {
   const { ajout: addition } = additionOfStationOf(project);
   const stateOfTheAddition = additionOfStation.etatDe(project.nom);
   const reading = narrow();
-  const itsOwnHere = theStationLocale();
+  const itsOwnHere = local.station();
   const broughtBack = top.etat === "hors-ligne" ? BRING_BACK(top.station, top.sorte !== "box") : top.etat === "eteint" ? top.releve : "";
   const toHereByDisplacement = movable.offert && moveChoice.some(({ cle: key }) => key === locale);
   const toHere = !reading && top.etat === "hors-ligne" && !top.ici && (toHereByDisplacement || addition?.donnees.iciOffert === true);
@@ -1548,7 +1547,7 @@ function tabOfStations(project) {
   /** @type {Map<string, any[]>} */
   const details = new Map();
   for (const station of reading ? [] : servingOnes) {
-    details.set(keyOf(station), detailsOfTheStation(project, station));
+    details.set(keyOf(station), local.details(project, station));
   }
 
   const pose = setTheTabOfStations(
@@ -1574,7 +1573,7 @@ function tabOfStations(project) {
       lecture: reading,
       quiCuit: addition !== undefined,
       ...(held !== undefined && "tableau" in held && held.tableau.quotaGithub !== undefined ? { quota: held.tableau.quotaGithub } : {}),
-      ...(stationLocaleRead.projet === project.nom && stationLocaleRead.moteur !== undefined ? { moteurIci: stationLocaleRead.moteur } : {}),
+      ...(local.engineOf(project.nom) === undefined ? {} : { moteurIci: /** @type {string} */ (local.engineOf(project.nom)) }),
     },
     {
       choisirQuiCuit: () => addition?.gestes.ouvrir(),
@@ -1674,77 +1673,17 @@ async function stopTheStation(project, station) {
   if (current?.nom === project.nom) restTheTabStations();
 }
 
-// « Details » d'une station : ses lectures, chacune avec son contrôle. Celles de cet ordinateur — ses dossiers, son bac à
-// sable, sa connexion à Claude (project/stations/LocalStation.js) — ; sa connexion à Claude, pour une autre.
-/** @param {Project} project @param {import("./stations-tab/state.js").Serving} station */
-function detailsOfTheStation(project, station) {
-  const readEntry = (stationsViews?.stations ?? []).find(({ id }) => id === station.id);
-  const here = station.ici ? linesOfThisComputer(project) : readEntry === undefined ? [] : [connectionAtTheStation(document, readEntry)];
-  return here;
-}
-
-// La station de cet ordinateur (project/stations/LocalStation.js) : ses dossiers, son bac à sable, sa connexion à Claude. Lus à
-// l'ouverture de l'onglet, puis toutes les trente secondes ; ses lignes restent posées tant que ce qu'elles montrent ne change pas —
-// le chef peut être en train d'écrire combien de cooks à la fois : une relecture ne le lui ôte pas.
-const REVIEW_OF_THE_STATION_LOCALE_MS = 30_000;
-/** @typedef {Omit<import("./project/stations/LocalStation.js").StateOfTheStationLocale, "poste" | "projet" | "station"> & { projet: string, a: number, moteur?: string }} ReadOfTheStationLocale */
-/** @type {ReadOfTheStationLocale} */
-let stationLocaleRead = { projet: "", a: 0 };
-/** @type {any[] | undefined} */
-let linesOfTheStationLocaleSet;
-let linesOfTheStationLocalePose = "";
-// La station de cet ordinateur, telle que GitHub la publie : nulle sur un appareil qui n'en a pas — un téléphone, un poste
-// de travail —, indéfinie tant qu'elle n'est pas lue.
-function theStationLocale() {
-  if (phoneSeen !== undefined) return null;
-  if (projectsSeen === undefined) return undefined;
-  const locale = projectsSeen.locale ?? null;
-  return locale === null ? null : (stationsViews?.stations ?? []).find(({ id }) => id === locale);
-}
-/** @param {unknown} error */
-const rateSays = (error) => (error instanceof Error ? error.message : String(error));
-/** @param {ReadOfTheStationLocale} readOne */
-function restTheStationLocale(readOne) {
-  if (stationLocaleRead === readOne && current?.nom === readOne.projet && tabOf(current) === STATIONS) setRail(current);
-}
-/** @param {Project} project */
-function readTheStationLocale(project) {
-  const name = project.nom;
-  /** @type {ReadOfTheStationLocale} */
-  const readOne = { projet: name, a: Date.now() };
-  stationLocaleRead = readOne;
-  void Promise.resolve(brigade.dossiersDeLaStation?.(name) ?? { refus: "its folders could not be read", detail: "this app does not read them" }).then(
-    (rendered) => (readOne.dossiers = rendered),
-    (error) => (readOne.dossiers = { refus: "its folders could not be read", detail: rateSays(error) }),
-  ).then(() => restTheStationLocale(readOne));
-  // Le moteur choisi dans ses réglages (moteur/, ticket 3746) — l'abonnement, sans choix gardé : sa carte le dit. Illisible,
-  // la carte n'en dit rien ; la page de la station dit pourquoi.
-  void Promise.resolve(brigade.lireReglagesDeLaStation?.()).then(
-    (readOnes) => {
-      if (readOnes !== undefined && !("refus" in readOnes)) readOne.moteur = readOnes.engine ?? ENGINE_BY_DEFAULT;
-    },
-    () => undefined,
-  ).then(() => restTheStationLocale(readOne));
-}
-/** @param {Project} project @returns {any[]} */
-function linesOfThisComputer(project) {
-  if (stationLocaleRead.projet !== project.nom || Date.now() - stationLocaleRead.a > REVIEW_OF_THE_STATION_LOCALE_MS) readTheStationLocale(project);
-  const readOne = stationLocaleRead;
-  const station = theStationLocale();
-  /** @type {import("./project/stations/LocalStation.js").StateOfTheStationLocale} */
-  const state = {
-    poste: WORKSTATION.nom,
-    projet: project.nom,
-    station: station == null ? station : { id: station.id, nom: station.nom, max: station.max },
-    ...(readOne.dossiers === undefined ? {} : { dossiers: readOne.dossiers }),
-  };
-  const pose = JSON.stringify(state);
-  if (linesOfTheStationLocaleSet !== undefined && pose === linesOfTheStationLocalePose) return linesOfTheStationLocaleSet;
-  linesOfTheStationLocalePose = pose;
-  const created = linesOfTheStationLocale(document, state);
-  linesOfTheStationLocaleSet = created;
-  return created;
-}
+const local = localStationReader({
+  doc: document,
+  pont: brigade,
+  poste: () => WORKSTATION,
+  telephone: () => phoneSeen !== undefined,
+  stations: () => stationsViews?.stations ?? [],
+  locale: () => (projectsSeen === undefined ? undefined : (projectsSeen.locale ?? null)),
+  redessiner: (name) => {
+    if (current?.nom === name && tabOf(current) === STATIONS) setRail(current);
+  },
+});
 
 // Le plan de la cuisine en cinq colonnes — Backlog, le rail en tête, Manager, Cooks, Pass, Served (cuisine/) —, chaque carte parked
 // dans la colonne où elle attend, tel que le process principal l'a rangé (facts.ts) ; ce qui est parked pour le chef rouge est aussi

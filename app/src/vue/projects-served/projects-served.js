@@ -52,7 +52,7 @@ const key = (/** @type {string} */ repository) => repository.toLowerCase();
 /** @param {string} refusal */
 export function refusalSays(refusal) {
   const [line = refusal, ...suite] = refusal.split(" — ");
-  return { ligne: `nothing was written: ${line.replace(/^brigade: /, "")}`, detail: suite.join(" — ") };
+  return { ligne: `nothing was written: ${line.replace(/^brigade: /, "")}`, detail: suite.join(", ") };
 }
 
 /** @param {{ pont: BridgeOfProjectsServed, rendre: () => void }} options */

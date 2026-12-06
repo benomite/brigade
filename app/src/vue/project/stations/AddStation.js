@@ -57,7 +57,7 @@ export function holdTheAdditionOfStation({ servirIci: serveHere, rendre: render 
         if (project !== forIt) return;
         if ("refus" in rendered) {
           const [line = rendered.refus, ...suite] = rendered.refus.replace(/^brigade: /, "").split(" — ");
-          return set(forIt, { ouvert: true, refus: { ligne: `nothing was written: ${line.replace(/^not saved: /, "")}`, detail: [...suite, ...("detail" in rendered && rendered.detail !== undefined ? [rendered.detail] : [])].join(" — ") } });
+          return set(forIt, { ouvert: true, refus: { ligne: `nothing was written: ${line.replace(/^not saved: /, "")}`, detail: [...suite, ...("detail" in rendered && rendered.detail !== undefined ? [rendered.detail] : [])].join(", ") } });
         }
         set(forIt, { ouvert: false, fait: name, ...(absent ? { absente: /** @type {const} */ (true) } : {}), ...(key === HERE ? { ici: /** @type {const} */ (true) } : {}) });
       });
