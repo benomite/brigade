@@ -73,7 +73,15 @@ export function sharedList(settings: Settings) {
 
   // The gist to write to: found, or created now (only a write needs one), then found again in case another device created one too.
   async function forWriting(): Promise<string> {
-    if (id !== null) return id;
+    if (id !== null) {
+      // A device that knew the gist moves on when another device replaced or merged it.
+      const reading = await transport.read(id, null);
+      const main = reading === null || reading.notModified === true ? undefined : reading.files[FILE_MAIN];
+      const parsed = main === undefined ? null : parseMain(main);
+      if (parsed !== null && !parsed.replaced) return id;
+      id = null;
+      cache = null;
+    }
     let found = await find();
     if (found === null) {
       await transport.create({ [FILE_MAIN]: serializeMain(false) });
@@ -101,7 +109,20 @@ export function sharedList(settings: Settings) {
         if (found === null) return { status: "no-gist", content: null };
         id = found.id;
       }
-      const reading = await transport.read(id, cache?.etag ?? null);
+      let reading = await transport.read(id, cache?.etag ?? null);
+      if (reading !== null && reading.notModified !== true) {
+        const main = reading.files[FILE_MAIN];
+        const parsed = main === undefined ? null : parseMain(main);
+        if (parsed !== null && parsed.replaced) {
+          // Replaced or merged elsewhere: look for the live gist again and read that one.
+          id = null;
+          cache = null;
+          const found = await find();
+          if (found === null) return { status: "no-gist", content: null };
+          id = found.id;
+          reading = await transport.read(id, null);
+        }
+      }
       if (reading === null) {
         // The gist is gone: the next reading looks for it again.
         id = null;

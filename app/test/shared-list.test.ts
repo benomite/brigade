@@ -111,6 +111,43 @@ test("replacing copies every file to a new secret gist and marks the old one rep
   assert.equal((await open(github).list.find())!.id, created);
 });
 
+test("a device that knew a gist moves to the new one after a replace or a merge, and writes nothing to the old one", async () => {
+  const github = fakeGitHub();
+  const a = open(github);
+  const b = open(github);
+  await a.list.writeProject("11", { removed: false });
+  assert.equal((await b.list.read()).status, "fresh");
+  // A replaces the gist; B reads, then writes.
+  const created = await a.list.replace();
+  b.time.now += READ_EVERY_MS;
+  const read = await b.list.read();
+  assert.equal(read.status, "fresh");
+  assert.deepEqual([...read.content!.projects.keys()], ["11"]);
+  const oldBefore = JSON.stringify(github.gists.get("100"));
+  await b.list.writeProject("22", { removed: false });
+  assert.equal(JSON.stringify(github.gists.get("100")), oldBefore, "nothing written to the old gist");
+  assert.ok("project-22.json" in github.gists.get(created)!.files);
+  // B writes without reading first: it still checks and moves.
+  const c = open(github);
+  await c.list.read();
+  const again = await a.list.replace();
+  const oldCreated = JSON.stringify(github.gists.get(created));
+  await c.list.writeProject("33", { removed: false });
+  assert.equal(JSON.stringify(github.gists.get(created)), oldCreated);
+  assert.ok("project-33.json" in github.gists.get(again)!.files);
+  // A merge: B sits on a gist that another device marks replaced in favour of an older one.
+  const d = open(github);
+  await d.list.read();
+  github.gists.set("1", { id: "1", createdAt: "2000-01-01T00:00:00Z", secret: true, files: { "brigade.json": serializeMain(false) } });
+  await open(github).list.find();
+  d.time.now += READ_EVERY_MS;
+  await d.list.read();
+  const before = JSON.stringify(github.gists.get(again));
+  await d.list.writeProject("44", { removed: false });
+  assert.equal(JSON.stringify(github.gists.get(again)), before);
+  assert.ok("project-44.json" in github.gists.get("1")!.files);
+});
+
 test("no repository name and no token is ever written to the gist, whatever goes in", async () => {
   const github = fakeGitHub();
   const client = open(github);
