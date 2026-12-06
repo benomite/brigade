@@ -13,7 +13,7 @@ const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: 
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
-export type BoardCard = { ticket: number; title: string; url: string; tries: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind };
+export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind };
 // What a Backlog card is (#5321), from its labels: an idea kept for later (`idea`), a bug (`bug`, `fix`), a product need (`product`,
 // `feature`), an information ticket (`information`, `info`). Any other Backlog card is plain work waiting to start: no kind.
 export type CardKind = "idea" | "bug" | "need" | "information";
@@ -74,6 +74,11 @@ const labelsOf = (issue: Raw): string[] => list(issue.labels).flatMap(({ name })
 
 // The refusals so far: the highest `try:N` label (decide.ts, `triesOf`).
 export const triesOf = (labels: readonly string[]): number => Math.max(0, ...labels.filter((label) => /^try:\d+$/.test(label)).map((label) => Number(label.slice(4))));
+// The tokens a ticket has spent so far: its `spent:<n>` label (`340k`, `1.2m`), written by the kitchen when a run ends.
+export const tokensOf = (labels: readonly string[]): number | undefined => {
+  const found = labels.flatMap((label) => { const m = /^spent:(\d+(?:\.\d)?)([km])$/.exec(label); return m === null ? [] : [Math.round(Number(m[1]) * (m[2] === "m" ? 1_000_000 : 1000))]; });
+  return found.length === 0 ? undefined : Math.max(...found);
+};
 const parked = (labels: readonly string[]) => labels.some((label) => label === PARKED || label.startsWith(`${PARKED}:`) || LEGACY_PARKED.includes(label));
 
 // The column of an open issue, from its labels alone. A parked ticket is parked whatever else it carries; then the furthest
@@ -211,6 +216,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
       ...(summaryOf(issue.body) === undefined ? {} : { summary: summaryOf(issue.body) as string }),
       url: text(issue.html_url),
       tries: triesOf(labels),
+      ...(tokensOf(labels) === undefined ? {} : { tokens: tokensOf(labels) as number }),
       pr: prOf.get(ticket) ?? null,
       ...(epic === null || epic === ticket ? {} : { epic }),
       ...(labels.includes(LABEL_PARKED_CHEF) ? { forTheChef: true as const } : {}),
@@ -339,12 +345,12 @@ export function kitchenBoardRead(value: unknown): { kitchenBoard?: KitchenBoard 
     const { key, title, cards } = object(column) ?? {};
     if (key !== COLUMNS[rank]?.key || typeof title !== "string" || !Array.isArray(cards)) return null;
     const good = cards.flatMap((card: unknown) => {
-      const { ticket, title: name, url, tries, pr, forTheChef, durationMs, lines, epic, notReleased, mergedAt: mergedAtRead, waitsFor: waiting, size, action, urgent, fact, facts, summary, kind } = object(card) ?? {};
+      const { ticket, title: name, url, tries, tokens, pr, forTheChef, durationMs, lines, epic, notReleased, mergedAt: mergedAtRead, waitsFor: waiting, size, action, urgent, fact, facts, summary, kind } = object(card) ?? {};
       const linesRead = object(lines);
       const prRead = pr === null ? null : object(pr);
       const prOk = pr === null || (prRead !== null && typeof prRead.number === "number" && typeof prRead.url === "string");
       if (typeof ticket !== "number" || typeof name !== "string" || typeof url !== "string" || typeof tries !== "number" || !prOk || (size !== undefined && !["large", "medium", "small"].includes(text(size)))) return [];
-      return [{ ticket, ...(size === undefined ? {} : { size: size as "large" }), ...(typeof action === "string" ? { action: action as CardAction } : {}), ...(urgent === true ? { urgent: true as const } : {}), ...(Array.isArray(facts) ? { facts: facts.flatMap((tag: unknown) => (typeof object(tag)?.text === "string" ? [{ text: text(object(tag)?.text), ...(object(tag)?.yellow === true ? { yellow: true as const } : {}) }] : [])) } : {}), ...(typeof summary === "string" ? { summary } : {}), ...(kind === "idea" || kind === "bug" || kind === "need" || kind === "information" ? { kind } : {}), ...(object(fact) === null ? {} : { fact: { text: text(object(fact)?.text), ...(object(fact)?.yellow === true ? { yellow: true as const } : {}) } }), title: name, url, tries, pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, ...(forTheChef === true ? { forTheChef: true as const } : {}), ...(Array.isArray(waiting) && waiting.length > 0 && waiting.every((n) => typeof n === "number") ? { waitsFor: waiting as number[] } : {}), ...(typeof epic === "number" ? { epic } : {}), ...(notReleased === true ? { notReleased: true as const } : {}), ...(typeof mergedAtRead === "number" ? { mergedAt: mergedAtRead } : {}), ...(typeof durationMs === "number" ? { durationMs } : {}), ...(typeof linesRead?.added === "number" && typeof linesRead.removed === "number" ? { lines: { added: linesRead.added, removed: linesRead.removed } } : {}) }];
+      return [{ ticket, ...(size === undefined ? {} : { size: size as "large" }), ...(typeof action === "string" ? { action: action as CardAction } : {}), ...(urgent === true ? { urgent: true as const } : {}), ...(Array.isArray(facts) ? { facts: facts.flatMap((tag: unknown) => (typeof object(tag)?.text === "string" ? [{ text: text(object(tag)?.text), ...(object(tag)?.yellow === true ? { yellow: true as const } : {}) }] : [])) } : {}), ...(typeof summary === "string" ? { summary } : {}), ...(kind === "idea" || kind === "bug" || kind === "need" || kind === "information" ? { kind } : {}), ...(object(fact) === null ? {} : { fact: { text: text(object(fact)?.text), ...(object(fact)?.yellow === true ? { yellow: true as const } : {}) } }), title: name, url, tries, ...(typeof tokens === "number" ? { tokens } : {}), pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, ...(forTheChef === true ? { forTheChef: true as const } : {}), ...(Array.isArray(waiting) && waiting.length > 0 && waiting.every((n) => typeof n === "number") ? { waitsFor: waiting as number[] } : {}), ...(typeof epic === "number" ? { epic } : {}), ...(notReleased === true ? { notReleased: true as const } : {}), ...(typeof mergedAtRead === "number" ? { mergedAt: mergedAtRead } : {}), ...(typeof durationMs === "number" ? { durationMs } : {}), ...(typeof linesRead?.added === "number" && typeof linesRead.removed === "number" ? { lines: { added: linesRead.added, removed: linesRead.removed } } : {}) }];
     });
     return good.length === cards.length ? { key: key as BoardColumnKey, title, cards: good } : null;
   });
