@@ -89,3 +89,20 @@ export function refusalOf(what: string, { status, data }: AnswerGitHub): Error {
   if (status === 401) return new Error(`GitHub refused the app's GitHub sign-in (HTTP 401)${message === null ? "" : `: ${message}`} — sign in to GitHub again`);
   return new Error(`GitHub refused ${what} (HTTP ${status})${message === null ? "" : `: ${message}`}`);
 }
+
+export function postByFetch(options: { fetch?: typeof fetch; delaiMs?: number } = {}): Workstation {
+  const call = options.fetch ?? fetch;
+  const delay = options.delaiMs ?? DELAY_MS;
+  return async (address, headers, body) => {
+    const abandon = new AbortController();
+    const guard = setTimeout(() => abandon.abort(new Error(`GitHub gave no answer within ${Math.round(delay / 1000)} s`)), delay);
+    try {
+      const answer = await call(address, { method: "POST", headers: headers, body: JSON.stringify(body), signal: abandon.signal });
+      return { status: answer.status, data: bodyRead(await answer.text()) };
+    } catch (error) {
+      throw abandon.signal.aborted && abandon.signal.reason instanceof Error ? abandon.signal.reason : error;
+    } finally {
+      clearTimeout(guard);
+    }
+  };
+}

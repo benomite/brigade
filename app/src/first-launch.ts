@@ -11,6 +11,13 @@
 import type { Configuration, Declare } from "./config.ts";
 
 export type Connection = { id: "github-sign-in"; label: string; command: string[] };
+// Un projet qu'une station porte, et la station appairée du chef, telle que son gist la dit.
+export type ProjectCarried = { name: string; repository: string | null };
+export type StationPaired = { id: string; name: string; machine: string; kind: string | null; cooks: boolean; version: string; online: boolean; lastSeen: string; stoppedAt: string | null; projects: ProjectCarried[] };
+export type StationsOfChef =
+  | { state: "listed"; stations: StationPaired[]; unreadable: Array<{ id: string; reason: string }>; reason?: string }
+  | { state: "sign-in-required"; reason: string; action: Connection }
+  | { state: "unavailable"; cause: "gh-missing" | "network" | "timeout" | "rate-limit" | "github"; reason: string; link?: string; detail?: string };
 export type CauseOfFailure = "git-missing" | "gh-missing" | "sign-in-required" | "access-denied" | "repository-missing" | "network" | "timeout" | "folder-taken" | "invalid" | "unknown";
 export type LocalCopy =
   | { state: "open"; project: string; repository: string; folder: string; cloned: boolean }
