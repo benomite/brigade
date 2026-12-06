@@ -11,7 +11,7 @@ const named = new Set([...design.matchAll(/`(--[a-z-]+)`/g)].map(([, name]) => n
 const scale = (name: string) => /^--(taille|pas|rayon|radius|size|police)-/.test(name);
 
 test("know-how.css names only tokens of docs/design.md", () => {
-  const used = [...css.matchAll(/var\((--[a-z0-9-]+)/g)].map(([, name]) => name);
+  const used = [...css.matchAll(/var\((--[a-z0-9-]+)/g)].map(([, name]) => name as string);
   assert.ok(used.length > 10);
   for (const name of used) {
     assert.ok(tokens.includes(`${name}:`), `${name} is not in tokens.css`);
