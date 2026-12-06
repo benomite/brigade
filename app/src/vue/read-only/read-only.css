@@ -1,0 +1,23 @@
+/* The read-only line (ticket 3163): at the head of a project whose repository this GitHub account cannot write to, in
+   words, with its two links. Only the new tokens. */
+#alertes .lecture-seule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pas-2);
+  min-height: 36px;
+  padding: var(--pas-1) var(--pas-4);
+  color: var(--text-soft);
+}
+#alertes .lecture-seule + * {
+  border-top: 1px solid var(--line-list);
+}
+#alertes .lecture-seule > p {
+  margin: 0;
+}
+@media (max-width: 720px) {
+  #alertes .lecture-seule {
+    min-height: 44px;
+    font-size: var(--taille-intertitre);
+  }
+}
