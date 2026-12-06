@@ -1,8 +1,41 @@
 {
-  "source": "cf2a39f5bbdc80e811d943462906bf57fdf7b580",
+  "source": "f140d86b6218aaef3594f4730ac532734cf67e7c",
   "screens": [
-    { "name": "Stations tab, cooked by its box", "note": "Same content and gestures; surfaces, lines and text use the design tokens.", "before": "stations-tab-cuit-before.png", "after": "stations-tab-cuit-after.png" },
-    { "name": "Stations tab, box offline", "note": "Same content and gestures; the top line and the station card use the raised surface.", "before": "stations-tab-hors-ligne-before.png", "after": "stations-tab-hors-ligne-after.png" },
-    { "name": "Stations tab, refused choice", "note": "Same content; the choice block and its machines use the design tokens.", "before": "stations-tab-ici-refuse-before.png", "after": "stations-tab-ici-refuse-after.png" }
+    {
+      "name": "Stations tab, cooked by its box",
+      "note": "Same content and gestures; surfaces, lines and text use the design tokens.",
+      "before": "stations-tab-cuit-before.png",
+      "after": "stations-tab-cuit-after.png"
+    },
+    {
+      "name": "Stations tab, box offline",
+      "note": "Same content and gestures; the top line and the station card use the raised surface.",
+      "before": "stations-tab-hors-ligne-before.png",
+      "after": "stations-tab-hors-ligne-after.png"
+    },
+    {
+      "name": "Stations tab, refused choice",
+      "note": "Same content; the choice block and its machines use the design tokens.",
+      "before": "stations-tab-ici-refuse-before.png",
+      "after": "stations-tab-ici-refuse-after.png"
+    },
+    {
+      "name": "Who cooks it, box offline",
+      "note": "Same content; machines use the design tokens, 44px targets on the phone.",
+      "before": "choix-station-qui-cuit-before.png",
+      "after": "choix-station-qui-cuit-after.png"
+    },
+    {
+      "name": "Station card with its engine",
+      "note": "Same content; the engine card uses the design tokens.",
+      "before": "moteur-carte-before.png",
+      "after": "moteur-carte-after.png"
+    },
+    {
+      "name": "Stations tab at 390px",
+      "note": "Same content on the phone; the Details summary and the choice machines reach 44px.",
+      "before": "stations-tab-cuit-390-before.png",
+      "after": "stations-tab-cuit-390-after.png"
+    }
   ]
 }
