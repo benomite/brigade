@@ -152,8 +152,11 @@ The app opens on **All projects** (the round **T** tile), in the approved look (
   GitHub (a `taken` card says `N cooking`): the home never says `no station` while the stations are not read (it says
   `stations not read yet`), and the tab bar's small word next to Stations is `cooking` when a card is taken, `stopped` when this
   computer's station is not running, and nothing otherwise — never `offline`.
-- On a phone, the home is the list of the chef's cards (`app/src/vue/cards-of-chef/`). With no project, the home offers the
-  GitHub connection and **Add a project**; the update line keeps its place above.
+- On a phone, and in a window under 720 px, the app opens on the same Home as the desktop (#5323): the cooks' state, the tickets
+  that need a human, then the projects in the left bar's order, in one column. Every question is a card to tap: it opens full
+  screen (`app/src/vue/home/question.js`) with the TODO card, which says `Sending "<answer>"…`, then the sent record, or
+  `Nothing was sent. Your answer is still here.` with `Try again`; `Back to Home` returns. The phone has no add button on its
+  Home; with no project it offers the GitHub connection. The update line keeps its place above.
 
 ## The icon bar
 
@@ -168,7 +171,12 @@ A column of tiles: **T**, one tile per project, **+**.
 
 Its menu is **Rail · Stations · Agents · Know-how · Settings** (`app/src/vue/project/menu/menu.js`); Rail opens first and
 the app reopens each project on the last tab you used. On a window under 720 px, and on the phone, a **Second** entry joins
-them and the page is stacked.
+them and the page is stacked. There the project page keeps its order (the question, the state line, the open epics), then
+the six columns as a 3x2 grid of tiles, each with its name and count, never scrolling sideways
+(`app/src/vue/project/narrow/`, #5324): a tap on a tile shows that column's cards below at full width, large first, then
+medium, then small. The first column shown is the first one holding a large card; the choice is kept per project until the app
+reloads. The tile is chosen by a line under it in the project accent and a check mark, never by color alone. It adds no
+reading: the counts and cards are what the board already read.
 
 ### Rail
 
@@ -248,7 +256,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   title, as a 480px panel on the right, over the second, with the project's line on top; the board does not move. In
   order: number and column; full title; the human action or the key fact; useful details (time, tries, epic, priority,
   PR and lines, what it waits for); the latest refusal while it applies; what the ticket asks; what was done, once there
-  is a delivery; history (dated facts only); `Open on GitHub` and `Ask the second`. The details come from the main
+  is a delivery; history (dated facts only); `Open on GitHub` and `Ask the second`. **On the phone and in a window narrower than 720px the sheet takes the full screen** (same threshold as the page), its first button reads `Back to the project` (at least 44px) and closes it, the board and its column as they were, with focus back on the card; `Ask the second` is not offered there. The details come from the main
   process, read when the sheet opens (`details-github.ts`); GitHub's text is shown as text, with no HTML and no remote
   image. If they cannot be read, the sheet keeps what the board knows, says `The rest could not be read` and offers
   `Try again`, which reads again. Esc or the close button closes it and gives the keyboard back to the card.

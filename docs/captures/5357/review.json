@@ -1,0 +1,5 @@
+{
+  "source": "d31ff44a267fe27ce7053bac8b13fcf8bc764529",
+  "screens": [],
+  "reason": "No app code changes: this delivery touches no screens path (app/src/vue/, app/src/colors.ts, app/android/...). It only reorganizes the existing captures of epic #5322 (docs/captures/5322/): three pairs of images already committed are put side by side so review.json goes from 14 to 12 screens, plus one know-how line."
+}

@@ -5,10 +5,10 @@
   flex-direction: column;
   gap: var(--pas-2);
   padding: var(--pas-3) var(--pas-4);
-  background: var(--bandeau);
-  border: 1px solid var(--trait-doux);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
   border-left: 3px solid var(--vert);
-  border-radius: var(--rayon-carte);
+  border-radius: var(--radius-card);
 }
 .quota-github[data-ton="alerte"] {
   border-left-color: var(--orange);
@@ -21,17 +21,17 @@
   flex-wrap: wrap;
   gap: var(--pas-2);
   margin: 0;
-  color: var(--texte);
+  color: var(--text);
 }
 .quota-github .quota-ligne span {
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .quota-github[data-ton="alerte"] .quota-ligne span {
   color: var(--orange);
 }
 .quota-github .quota-barre {
   height: 6px;
-  background: var(--case);
+  background: var(--surface-card);
   border-radius: var(--rayon-pastille);
   overflow: hidden;
 }
@@ -46,5 +46,5 @@
 .quota-github .quota-usage ul {
   margin: 0;
   padding-left: var(--pas-4);
-  color: var(--texte-doux);
+  color: var(--text-soft);
 }

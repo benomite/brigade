@@ -98,6 +98,8 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
 
     const buttons = withoutComments(read("components/button/button.css"));
     const named = [...css.matchAll(/var\((--[a-z0-9-]+)\)/g), ...buttons.matchAll(/var\((--[a-z0-9-]+)\)/g), ...pill.matchAll(/var\((--[a-z0-9-]+)\)/g), ...read("vue.js").matchAll(/jeton\("(--[a-z0-9-]+)"\)/g)].map(([, name = ""]) => name);
+    // Un ancien jeton que seul l'écran d'un autre ticket nomme dort tant que cet écran ne l'a pas quitté : toute la vue le compte.
+    for (const file of files.filter((named) => named.endsWith(".css") && named !== "tokens.css")) for (const [, name = ""] of withoutComments(read(file)).matchAll(/var\((--[a-z0-9-]+)\)/g)) named.push(name);
     assert.ok(named.length > 100, "vue.css ne nomme presque aucune variable");
     for (const name of new Set(named)) assert.ok(tokens.has(name) || name === "--ton", `« ${name} » n'est pas dans tokens.css`);
     // Et aucune n'y dort : ce qui est posé sert.
@@ -116,21 +118,21 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
 
   test("le fond de la fenêtre, avant que la vue ne se peigne, est celui de la peau", () => {
     const background = /backgroundColor: "(#[0-9a-f]{6})"/.exec(readFileSync(join(ROOT, "app/src/main.ts"), "utf8"))?.[1];
-    assert.equal(background, tokens.get("--fond"));
+    assert.equal(background, tokens.get("--surface-page"));
   });
 
   test("le terminal lit ses couleurs et sa police dans les jetons", async () => {
     const vue = await openASpace();
     const [xterm] = vue.xterms;
-    assert.deepEqual(xterm?.options.theme, { background: tokens.get("--terminal"), foreground: tokens.get("--texte-terminal"), cursor: tokens.get("--texte") });
+    assert.deepEqual(xterm?.options.theme, { background: tokens.get("--surface-terminal"), foreground: tokens.get("--text-terminal"), cursor: tokens.get("--text") });
     assert.equal(xterm?.options.fontFamily, tokens.get("--police-mono"));
     // Sa police est chargée avant qu'il ne s'ouvre : il mesure ses cases à l'ouverture.
     assert.deepEqual(vue.polices, [`13px ${tokens.get("--police-mono")}`, `bold 13px ${tokens.get("--police-mono")}`]);
   });
 });
 
-// Les jetons du design (docs/design.md), posés à côté des anciens : aucun écran existant ne les nomme encore.
-const NEW_TOKENS = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected", "--line", "--line-list", "--line-control", "--line-human", "--text", "--text-soft", "--text-muted", "--ink-on-project", "--human", "--human-ink", "--size-page", "--radius-card", "--pas-6"];
+// Les jetons du design (docs/design.md), surfaces, traits, texte.
+const NEW_TOKENS = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected", "--line", "--line-list", "--line-control", "--line-human", "--text", "--text-soft", "--text-muted", "--ink-on-project", "--human", "--human-ink", "--size-page", "--size-field", "--radius-card", "--pas-6", "--surface-terminal", "--text-terminal"];
 const SURFACES = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected"];
 
 // Chaque `var(--x)` sans repli : où elle est nommée, par fichier, et ce qui la pose (une règle CSS, ou la vue par `setProperty`).
@@ -148,15 +150,14 @@ function undefinedVariables(sources: Map<string, string>): string[] {
 
 describe("les jetons du design", () => {
   test("les rôles ont les valeurs du design, et le crème et l'encre de colors.ts sont ceux des jetons", () => {
-    const roles = { "--surface-page": "#151310", "--surface-bar": "#0f0e0c", "--surface-second": "#0c0b09", "--surface-raised": "#211e1a", "--surface-card": "#2a2620", "--surface-selected": "#35302a", "--line": "#35302a", "--line-list": "#39342c", "--line-control": "#7a6a59", "--line-human": "#d8d2c6", "--text": "#f0ebe2", "--text-soft": "#d6cfc3", "--text-muted": "#bdb5a8", "--ink-on-project": "#0f0e0c", "--human": "#f3efe6", "--human-ink": "#1b1c1e", "--size-page": "28px", "--radius-card": "6px", "--pas-6": "32px" };
+    const roles = { "--surface-page": "#151310", "--surface-bar": "#0f0e0c", "--surface-second": "#0c0b09", "--surface-raised": "#211e1a", "--surface-card": "#2a2620", "--surface-selected": "#35302a", "--line": "#35302a", "--line-list": "#39342c", "--line-control": "#7a6a59", "--line-human": "#d8d2c6", "--text": "#f0ebe2", "--text-soft": "#d6cfc3", "--text-muted": "#bdb5a8", "--ink-on-project": "#0f0e0c", "--human": "#f3efe6", "--human-ink": "#1b1c1e", "--size-page": "28px", "--size-field": "16px", "--radius-card": "6px", "--pas-6": "32px", "--surface-terminal": "#0c0d10", "--text-terminal": "#d8d4cc" };
     assert.deepEqual(Object.keys(roles), NEW_TOKENS);
     for (const [name, value] of Object.entries(roles)) assert.equal(tokens.get(name), value, name);
     assert.equal(HUMAN, tokens.get("--human"));
     assert.equal(INK, tokens.get("--ink-on-project"));
     // Les anciens gardent leurs valeurs.
-    const old = { "--fond": "#121418", "--carte": "#1a1d22", "--trait": "#2e333b", "--barre": "#0e1013", "--trait-doux": "#23272d", "--texte": "#ece9e3", "--vert": "#6cc28a", "--jaune": "#e9c46a", "--rouge": "#ee6b5b", "--accent": "#ece6dc", "--bleu": "#7fb2f0" };
+    const old = { "--vert": "#6cc28a", "--jaune": "#e9c46a", "--rouge": "#ee6b5b", "--accent": "#ece6dc", "--bleu": "#7fb2f0" };
     for (const [name, value] of Object.entries(old)) assert.equal(tokens.get(name), value, name);
-    assert.equal(tokens.get("--rayon-carte"), "10px");
   });
 
   test("chaque texte se lit (contraste d'au moins 4,5) sur chacun des six fonds, et l'encre du crème sur lui", () => {
@@ -164,6 +165,7 @@ describe("les jetons du design", () => {
       for (const surface of SURFACES) assert.ok(contrast(tokens.get(text) ?? "", tokens.get(surface) ?? "") >= READABLE, `${text} sur ${surface} : ${contrast(tokens.get(text) ?? "", tokens.get(surface) ?? "").toFixed(2)}`);
     }
     assert.ok(contrast(tokens.get("--human-ink") ?? "", tokens.get("--human") ?? "") >= READABLE);
+    assert.ok(contrast(tokens.get("--text-terminal") ?? "", tokens.get("--surface-terminal") ?? "") >= READABLE, "le terminal se lit");
   });
 
   test("chaque couleur de la palette se lit sous l'encre (4,5) et se distingue du crème (DISTINCT)", () => {
@@ -184,14 +186,24 @@ describe("chaque variable nommée sans repli est posée", () => {
   const sources = new Map(files.filter((file) => /\.(css|js)$/.test(file)).map((file) => [file, read(file)]));
 
   test("dans la vue, aucune `var(--x)` sans repli ne manque", () => {
-    assert.ok(sources.size > 20 && sources.has("cards-of-chef/cards-of-chef.css"), [...sources.keys()].join(", "));
+    assert.ok(sources.size > 20 && sources.has("home/question.css"), [...sources.keys()].join(", "));
     assert.deepEqual(undefinedVariables(sources), []);
   });
 
-  test("retirer --pas-6 fait échouer le contrôle, en nommant cards-of-chef.css", () => {
+  test("retirer --pas-6 fait échouer le contrôle, en nommant home/question.css", () => {
     const broken = new Map(sources);
     broken.set("tokens.css", read("tokens.css").replace(/\s*--pas-6:[^;]*;/, ""));
-    assert.deepEqual(undefinedVariables(broken), ["cards-of-chef/cards-of-chef.css: --pas-6"]);
+    assert.deepEqual(undefinedVariables(broken), ["home/question.css: --pas-6"]);
+  });
+
+  test("aucun fichier de app/src ne nomme un ancien jeton, et en remettre un fait échouer", () => {
+    const OLD_TOKENS = ["terminal", "barre", "fond", "bandeau", "carte", "case", "trait-doux", "trait", "trait-fort", "texte", "texte-doux", "texte-terminal", "discret", "attend", "attend-trait", "attend-trait-doux", "bouton", "rayon-carte"];
+    const oldToken = new RegExp(`--(?:${OLD_TOKENS.join("|")})(?![a-z0-9-])`);
+    const src = join(ROOT, "app/src");
+    const all = (readdirSync(src, { recursive: true }) as string[]).filter((file) => /\.(css|js|ts|html|d\.ts)$/.test(file));
+    assert.ok(all.length > 100 && all.includes(join("vue", "tokens.css")), "app/src se lit");
+    assert.deepEqual(all.filter((file) => oldToken.test(readFileSync(join(src, file), "utf8"))), []);
+    assert.ok(oldToken.test("a { color: var(--texte-doux); }") && oldToken.test("--trait: #000;") && !oldToken.test("var(--text-soft) var(--trait-x)"));
   });
 
   test("une variable posée par la vue (setProperty) ou avec un repli n'est pas manquante", () => {
@@ -281,7 +293,7 @@ describe("les polices : Archivo pour l'interface, JetBrains Mono pour ce qui se 
     const mono = rules(read("vue.css")).filter(({ declarations }) => declarations.get("font-family") === "var(--police-mono)");
     assert.deepEqual(
       mono.map(({ selecteurs: selectors }) => selectors),
-      [[".mono", "pre", "code", "#projets button", ".carte dd", "#rail h4 > span:last-child", ".ajout-d-un-projet .depot button"]],
+      [[".mono", "pre", "code", "#projets button", ".carte dd", "#rail h4 > span:last-child"]],
     );
     // Ce que l'app dit elle-même sur plusieurs lignes revient à la police de l'interface.
     const propos = rules(read("vue.css")).find(({ selecteurs: selectors }) => selectors.includes("pre.propos"));
@@ -370,7 +382,7 @@ describe("le texte relayé de la box s'affiche à l'identique, sans troncature n
       if (declarations.has("max-height")) assert.equal(declarations.get("overflow"), "auto", said);
       assert.notEqual(declarations.get("font-size"), "0", said);
     }
-    assert.ok(seenOnes >= 7, `${seenOnes} règles seulement portent sur un \`pre\``);
+    assert.ok(seenOnes >= 6, `${seenOnes} règles seulement portent sur un \`pre\``);
 
     // Rien ne se coupe dans toute la peau : pas même le titre d'un ticket, sur la ligne d'un cook — ni le sigle d'un
     // projet dans sa case de la barre (#1983), qui y tient entier.
@@ -382,7 +394,7 @@ describe("le texte relayé de la box s'affiche à l'identique, sans troncature n
 
 
 describe("la fenêtre se réduit sans que rien ne se casse", () => {
-  const sheet = rules(read("vue.css"));
+  const sheet = rules(read("vue.css") + read("addition-project/addition-project.css"));
   const rule = (selector: string) => sheet.find(({ selecteurs: selectors }) => selectors.length === 1 && selectors[0] === selector)?.declarations ?? assert.fail(`pas de règle « ${selector} »`);
 
   test("la fenêtre a un plancher, qui est la moitié de sa largeur d'ouverture", () => {
@@ -429,30 +441,30 @@ describe("rien de ce qui est au parking n'apparaît", () => {
   test("un seul thème, sombre : ni thème clair, ni réglage de thème", () => {
     // Les seules requêtes admises sont la largeur de la page étroite (#1186), qui change la mise en page, et « reduce
     // motion », qui fige la poêle (#2984) : ni l'une ni l'autre ne change le thème.
-    const withoutThePageNarrow = (text: string) => text.replaceAll(/@media \(max-width: \d+px\)/g, "").replaceAll("@media (prefers-reduced-motion: reduce)", "").replaceAll("window.matchMedia?.(SCREEN_NARROW)", "");
+    const withoutThePageNarrow = (text: string) => text.replaceAll(/@media \(max-width: \d+px\)/g, "").replaceAll("@media (prefers-reduced-motion: reduce)", "").replaceAll("win.matchMedia?.(SCREEN_NARROW)", "");
     for (const file of files) assert.doesNotMatch(withoutThePageNarrow(read(file)), /@media|color-scheme:(?!\s*dark;)|data-theme|matchMedia|prefers-color-scheme/, file);
   });
 
   test("la page étroite (#1186) a un seul seuil, le même dans la vue et dans sa peau", () => {
-    const threshold = /^const SCREEN_NARROW = "(\(max-width: \d+px\))";$/m.exec(read("vue.js"))?.[1];
-    assert.ok(threshold !== undefined, "vue.js nomme le seuil de la page étroite");
-    assert.deepEqual([...read("vue.css").matchAll(/@media ([^{]*?)\s*\{/g)].map(([, request]) => request), [threshold]);
+    const threshold = /^const SCREEN_NARROW = "(\(max-width: \d+px\))";$/m.exec(read("project/narrow/narrow.js"))?.[1];
+    assert.ok(threshold !== undefined, "project/narrow/narrow.js nomme le seuil de la page étroite");
+    assert.deepEqual([...read("project/narrow/narrow.css").matchAll(/@media ([^{]*?)\s*\{/g)].map(([, request]) => request), [threshold]);
   });
 });
 
 describe("le cadre est fait de cartes, sur fond sombre", () => {
   test("une seule règle fait la carte, et tout ce qui se lit d'un bloc la porte : « Tous les projets », l'ajout, le choix de la cuisine", () => {
     const sheet = rules(read("vue.css"));
-    const card = sheet.find(({ declarations }) => declarations.get("background") === "var(--carte)" && declarations.get("border-radius") === "var(--rayon-carte)" && declarations.get("position") === undefined);
+    const card = sheet.find(({ declarations }) => declarations.get("background") === "var(--surface-card)" && declarations.get("border-radius") === "var(--radius-card)" && declarations.get("position") === undefined);
     // Les groupes de Settings ont leur bloc (settings/settings.css), la liste de Home le sien (home/home.css).
     assert.deepEqual(card?.selecteurs, [".carte"]);
-    assert.equal(card?.declarations.get("border"), "1px solid var(--trait)");
-    assert.equal(sheet.find(({ selecteurs: selectors }) => selectors.join() === "body")?.declarations.get("background"), "var(--fond)");
+    assert.equal(card?.declarations.get("border"), "1px solid var(--line)");
+    assert.equal(sheet.find(({ selecteurs: selectors }) => selectors.join() === "body")?.declarations.get("background"), "var(--surface-page)");
     // Les colonnes du rail, le bloc de ce qui attend, la sortie relayée : chacun son cadre.
-    for (const [selector, background] of [["#rail .colonne", "var(--bandeau)"], [".attend", "var(--attend)"], ["pre", "var(--terminal)"]] as const) {
+    for (const [selector, background] of [["#rail .colonne", "var(--surface-raised)"], [".attend", "var(--surface-card)"], ["pre", "var(--surface-terminal)"]] as const) {
       const rule = sheet.find(({ selecteurs: selectors }) => selectors.length === 1 && selectors[0] === selector);
       assert.equal(rule?.declarations.get("background"), background, selector);
-      assert.match(rule?.declarations.get("border-radius") ?? "", /^var\(--rayon-(carte|bouton)\)$/, selector);
+      assert.match(rule?.declarations.get("border-radius") ?? "", /^var\(--(rayon-bouton|radius-card)\)$/, selector);
     }
   });
 

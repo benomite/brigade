@@ -1,0 +1,47 @@
+{
+  "source": "e8e5dbbb3df1f3c6075f61bb90291c5c55f56d29",
+  "screens": [
+    {
+      "name": "Stations tab, cooked by its box",
+      "note": "Same content and gestures; surfaces, lines and text use the design tokens.",
+      "before": "stations-tab-cuit-before.png",
+      "after": "stations-tab-cuit-after.png"
+    },
+    {
+      "name": "Stations tab, box offline",
+      "note": "Same content and gestures; the top line and the station card use the raised surface.",
+      "before": "stations-tab-hors-ligne-before.png",
+      "after": "stations-tab-hors-ligne-after.png"
+    },
+    {
+      "name": "Stations tab, refused choice",
+      "note": "Same content; the choice block and its machines use the design tokens.",
+      "before": "stations-tab-ici-refuse-before.png",
+      "after": "stations-tab-ici-refuse-after.png"
+    },
+    {
+      "name": "Choose who cooks it, on the Stations tab",
+      "note": "Same content and gestures; the choice block and its machine buttons use the design tokens.",
+      "before": "choix-station-qui-cuit-before.png",
+      "after": "choix-station-qui-cuit-after.png"
+    },
+    {
+      "name": "Station card with its engine",
+      "note": "Same content; the engine line on this computer's card uses the design tokens.",
+      "before": "moteur-carte-before.png",
+      "after": "moteur-carte-after.png"
+    },
+    {
+      "name": "Stations tab at 390px",
+      "note": "The tab is read-only at 390px: no gesture, no Details summary, readable and without overflow.",
+      "before": "stations-tab-cuit-390-before.png",
+      "after": "stations-tab-cuit-390-after.png"
+    },
+    {
+      "name": "Stations tab with the GitHub quota",
+      "note": "Same content; the quota block and its detail use the design tokens.",
+      "before": "stations-tab-quota-before.png",
+      "after": "stations-tab-quota-after.png"
+    }
+  ]
+}

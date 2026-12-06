@@ -3,10 +3,10 @@
 .carte-de-station .moteur-de-la-carte {
   margin: 0;
   font-size: var(--taille-corps);
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .carte-de-station .moteur-de-la-carte strong {
-  color: var(--texte);
+  color: var(--text);
 }
 .carte-de-station .moteur-en-secours {
   display: flex;
@@ -14,5 +14,5 @@
   gap: var(--pas-2);
   margin: 0;
   font-size: var(--taille-corps);
-  color: var(--texte);
+  color: var(--text);
 }

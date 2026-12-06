@@ -13,17 +13,22 @@ The app is the design reference. Values live in code and are never copied here: 
 | Unusual, still handled by the kitchen | the state yellow, always with a triangle and text |
 | Everything else | neutral surfaces, lines and text. Columns have no color: six of equal width, whatever the project color |
 
-- Red is for errors and for removing something. The other state colors stay where a component gives them a meaning, never on board cards.
+- Red is for errors and for removing something: `--rouge-clair` for its text and `--rouge` for its line, in the error line (`components/line-error/`) and in `Remove from the app…`. A confirmation (`components/confirmation/`) is neutral, a raised surface with a `--line-control` rule, whatever it confirms. The other state colors stay where a component gives them a meaning, never on board cards.
 - Outside a project, the accent is close to cream: on Home it only marks focus and the selected item. Cream fills only cards and count pills that need a human.
 - Surfaces, from deepest: `--surface-second`, `--surface-bar`, `--surface-page`, `--surface-raised`, `--surface-card`, `--surface-selected`. Lines: `--line`, `--line-list` in lists, `--line-control` around secondary buttons and fields. Text: `--text`, `--text-soft`, `--text-muted`. Text on a project color: `--ink-on-project`.
 - A project name is text in its color only on the page, left-bar and second surfaces. On a raised, medium or selected surface some palette colors are too dark to read, so the name is normal text with a square of the project color beside it.
+- The terminal has its own two colors, kept from before: `--surface-terminal` for its background and `--text-terminal` for its text (4.5:1 or more, `app/test/skin.test.ts`). The shells in the second and the terminal read nothing else.
 - Contrast: every text token reads at 4.5:1 or more on every surface, and so does `--ink-on-project` on every palette color, which is also at least `DISTINCT` away from cream (`app/test/skin.test.ts`). A custom project color close to cream is warned about; so is one under which the ink is hard to read. It is kept either way (`app/src/colors.ts`).
 
 **Home** (spec 7.3, `app/src/vue/home/`): the head says `N cooks at work on M projects` and `N tickets need a human` (the first with its answer buttons, the others as cream cards naming their project). Rows follow the left bar's order: 52px active, 38px quiet; a project held, stuck, paused or not read is never quiet, and one not read says so in yellow with the time of its last reading and is not counted. `--accent` never fills an area on Home.
 
+**Home on a phone** (under 720px): the same Home in one column, head first, then the projects; a project row wraps its sentence under its name and is at least 44px high. Every question is a cream card to tap and opens full screen with a `Back to Home` button and the TODO card; only the first question of the desktop is answered in place. Body text is 15px, a context line 13px, the answer field 16px (`--size-field`).
+
 ## 2. Type and space
 
 Archivo for the interface; JetBrains Mono only for what is copied as is (ticket numbers, paths, commands). Desktop text uses the `--taille-*` sizes, plus `--size-page` for a page's main sentence. On a phone, body text is at least 15px, 13px only for context lines, fields 16px, targets at least 44px. Spacing uses the `--pas-*` steps, and radius `--radius-card` for cards and `--rayon-bouton` for buttons, fields and blocks.
+
+**The narrow project page** (a phone, or a window under 720px; `app/src/vue/project/narrow/`): the six columns are a 3x2 grid of tiles of at least 56px, always in view, with their counts. The chosen tile carries a line in the project accent (a line, not a fill) and a check mark drawn in borders. Under the grid, the chosen column's cards are the card of section 3 at full width, large first, then medium, then small, body text at 15px and context lines at 13px.
 
 ## 3. One card, three sizes
 

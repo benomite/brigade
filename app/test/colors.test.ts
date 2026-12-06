@@ -63,7 +63,7 @@ describe("la palette", () => {
       STATES.map(({ nom: name, valeur: value }) => [name, value]),
       Object.entries(byName).map(([name, token]) => [name, tokens.get(token)]),
     );
-    assert.equal(tokens.get("--fond"), "#121418");
+    assert.equal(tokens.get("--surface-page"), "#151310");
   });
 
   test(`au moins seize teintes, deux à deux à ΔE ≥ ${DISTINCT}, et chacune à ΔE ≥ ${DISTINCT} de chaque couleur d'état`, () => {
@@ -77,7 +77,7 @@ describe("la palette", () => {
   });
 
   test("chaque teinte se lit sur le fond sombre de la peau, et sous le texte foncé d'une case choisie", () => {
-    const background = tokens.get("--fond") ?? assert.fail("pas de --fond");
+    const background = tokens.get("--surface-page") ?? assert.fail("pas de --surface-page");
     for (const { nom: name, valeur: value } of PALETTE) assert.ok(contrast(value, background) >= 4.5, `${name} : ${contrast(value, background).toFixed(2)}`);
   });
 

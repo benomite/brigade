@@ -1,5 +1,19 @@
-/* The project know-how, a section of Settings (ticket 4239, know-how.js): one part per section of the file, its title and its
-   count, then one row per entry — its text, its source ticket, Edit and Remove; under a row, what its last change returned. */
+/* The project know-how tab (ticket 4239, know-how.js): one part per section of the file, its title and its count, then one row per
+   entry: its text, its source ticket, Edit and Remove; under a row, what its last change returned. Only the tokens of docs/design.md. */
+[data-bloc="know-how"] {
+  padding: var(--pas-3) var(--pas-4);
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+}
+[data-bloc="know-how"] > h3,
+#rail [data-bloc="know-how"] > h3 {
+  font-size: var(--taille-intertitre);
+  font-weight: 600;
+  color: var(--text);
+}
+[data-bloc="know-how"] > p {
+  color: var(--text-soft);
+}
 [data-bloc="know-how"] .section-du-savoir {
   display: flex;
   flex-direction: column;
@@ -15,11 +29,11 @@
   padding: 0;
   font-size: var(--taille-corps);
   font-weight: 600;
-  color: var(--discret);
+  color: var(--text-muted);
 }
 [data-bloc="know-how"] .section-du-savoir > h4 > .compte {
   font-weight: 400;
-  color: var(--texte-doux);
+  color: var(--text-soft);
 }
 [data-bloc="know-how"] ul {
   display: flex;
@@ -34,16 +48,16 @@
   align-items: center;
   gap: var(--pas-1) var(--pas-3);
   padding: var(--pas-1) 0;
-  color: var(--texte);
-  border-top: 1px solid var(--trait-doux);
+  color: var(--text);
+  border-top: 1px solid var(--line-list);
   overflow-wrap: anywhere;
 }
 [data-bloc="know-how"] li.entree-du-savoir > .ticket {
-  color: var(--texte-doux);
+  color: var(--text-soft);
 }
 [data-bloc="know-how"] li.entree-du-savoir > .ticket.sans {
   font-style: italic;
-  color: var(--discret);
+  color: var(--text-muted);
 }
 [data-bloc="know-how"] li.entree-du-savoir > .gestes {
   display: flex;
@@ -52,17 +66,37 @@
 }
 [data-bloc="know-how"] li.entree-du-savoir > input[type="text"] {
   padding: var(--pas-1) var(--pas-2);
+  min-width: 0;
   font: inherit;
-  color: var(--texte);
-  background: var(--fond);
-  border: 1px solid var(--trait);
+  color: var(--text);
+  background: var(--surface-page);
+  border: 1px solid var(--line-control);
   border-radius: var(--rayon-bouton);
 }
 [data-bloc="know-how"] li.entree-du-savoir > .sous {
   grid-column: 1 / -1;
   font-size: var(--taille-corps);
-  color: var(--discret);
+  color: var(--text-muted);
 }
 [data-bloc="know-how"] .savoir-vide {
-  color: var(--texte-doux);
+  color: var(--text-soft);
+}
+/* A phone: body text at 15px, context lines at 13px, the row in one column, every target at 44px. */
+@media (max-width: 720px) {
+  [data-bloc="know-how"] li.entree-du-savoir {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--pas-2) 0;
+    font-size: var(--taille-intertitre);
+  }
+  [data-bloc="know-how"] li.entree-du-savoir > .ticket {
+    font-size: var(--taille-corps);
+  }
+  [data-bloc="know-how"] li.entree-du-savoir > .gestes {
+    flex-wrap: wrap;
+  }
+  [data-bloc="know-how"] li.entree-du-savoir > input[type="text"] {
+    min-height: 44px;
+    box-sizing: border-box;
+    font-size: var(--size-field);
+  }
 }

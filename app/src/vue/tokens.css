@@ -39,25 +39,6 @@
   --police-interface: "Archivo", system-ui, sans-serif;
   --police-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  /* Les fonds, du plus profond au plus proche. */
-  --terminal: #0c0d10;
-  --barre: #0e1013;
-  --fond: #121418;
-  --bandeau: #16181c;
-  --carte: #1a1d22;
-  --case: #1e2126;
-
-  /* Les traits. */
-  --trait-doux: #23272d;
-  --trait: #2e333b;
-  --trait-fort: #3a3f47;
-
-  /* Le texte. */
-  --texte: #ece9e3;
-  --texte-doux: #c9c4bc;
-  --texte-terminal: #d8d4cc;
-  --discret: #a3a7ae;
-
   /* L'accent : ce qui est choisi — l'entrée de la barre, l'onglet —, et ce qui a le clavier.
      Hors d'un projet, un blanc cassé chaud et neutre : l'orange est une couleur de projet, il ne parle pas pour Brigade.
      L'espace d'un projet le remplace par l'accent de ce projet, tant qu'il est affiché. */
@@ -76,11 +57,6 @@
   --bleu: #7fb2f0;
   --gris: #7a808a;
 
-  /* « Ce qui t'attend » : la carte chaude, la même que le bloc soit plein ou vide. */
-  --attend: #1f1b17;
-  --attend-trait: #5c4630;
-  --attend-trait-doux: #3a332a;
-
   --ombre: #0006;
 
   /* Les échelles (#2909) : la maquette dessine ses tailles et ses espacements en valeurs écrites, sans les nommer —
@@ -96,7 +72,6 @@
   --taille-titre: 20px;
 
   /* Les pas d'espacement, de 4 à 32 : marges, retraits et écarts. */
-  --bouton: #22262c;
   --pas-1: 4px;
   --pas-2: 8px;
   --pas-3: 12px;
@@ -104,11 +79,10 @@
   --pas-5: 24px;
 
   /* Les arrondis : une carte, un bouton ou un champ, et le rond complet d'une pastille. */
-  --rayon-carte: 10px;
   --rayon-bouton: 8px;
   --rayon-pastille: 999px;
 
-  /* Les jetons du design (docs/design.md), à côté des anciens : seuls les nouveaux écrans les nomment. */
+  /* Les jetons du design (docs/design.md) : surfaces, traits, texte. */
   --surface-page: #151310;
   --surface-bar: #0f0e0c;
   --surface-second: #0c0b09;
@@ -126,8 +100,12 @@
   --human: #f3efe6;
   --human-ink: #1b1c1e;
   --size-page: 28px;
+  --size-field: 16px;
   --radius-card: 6px;
   --pas-6: 32px;
+  /* Le terminal : son fond et son texte, ceux d'avant, hors de l'échelle chaude des surfaces. */
+  --surface-terminal: #0c0d10;
+  --text-terminal: #d8d4cc;
 
   color-scheme: dark;
 }

@@ -75,3 +75,23 @@ test("the files of #4909, with a new export in the phone's reader, pick app/test
   assert.match(sortie[1]!, /^app fichiers .*packaging\/android\.test\.ts/);
   assert.match(selection(racine, souche, ["app/src/read-github-phone.ts"])[1]!, /packaging\/android\.test\.ts/);
 });
+
+test("a big diff of non-code files runs a bounded number of git commands (#5353)", (t) => {
+  const { racine, souche } = projet(t);
+  const modifies: string[] = [];
+  for (let i = 0; i < 150; i++) {
+    const fichier = `docs/captures/9/shot-${i}.png`;
+    mkdirSync(dirname(join(racine, fichier)), { recursive: true });
+    writeFileSync(join(racine, fichier), "");
+    modifies.push(fichier);
+  }
+  // A `git` that counts its calls, ahead of the real one on the PATH.
+  const faux = join(repertoireTemporaire(t), "faux-git");
+  const journal = join(faux, "appels");
+  mkdirSync(faux, { recursive: true });
+  const vrai = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+  writeFileSync(join(faux, "git"), `#!/bin/sh\necho x >> "${journal}"\nexec "${vrai}" "$@"\n`, { mode: 0o755 });
+  execFileSync("node", [SELECTION, "--souche", souche], { cwd: racine, input: modifies.join("\n"), encoding: "utf8", env: { ...process.env, PATH: `${faux}:${process.env.PATH}` } });
+  const appels = execFileSync("wc", ["-l", journal], { encoding: "utf8" }).trim().split(/\s+/)[0];
+  assert.ok(Number(appels) <= modifies.length + 5, `${appels} git calls for ${modifies.length} files`);
+});
