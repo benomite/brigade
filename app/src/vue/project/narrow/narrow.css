@@ -44,7 +44,7 @@ main > header {
   }
 }
 /* Le projet à la largeur d'un téléphone (#5324) : les six colonnes en trois sur deux, toujours en vue ; un toucher montre les
-   cartes de la colonne, en pleine largeur. La choisie porte un trait à l'accent du projet et une coche, jamais la couleur seule. */
+   cartes de la colonne, en pleine largeur. La choisie porte un trait à l'accent du projet et une coche dessinée en bordure (aucune police n'a à la porter), jamais la couleur seule. */
 .colonnes-etroites {
   display: flex;
   flex-direction: column;
@@ -59,7 +59,7 @@ main > header {
 }
 .tuile-de-colonne {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   column-gap: var(--pas-1);
   min-height: 56px;
@@ -73,6 +73,7 @@ main > header {
   text-align: left;
 }
 .tuile-de-colonne .nom {
+  grid-column: 2;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -81,8 +82,12 @@ main > header {
 }
 .tuile-de-colonne .coche {
   display: none;
-  grid-column: 1 / -1;
-  font-weight: 700;
+  width: 6px;
+  height: 12px;
+  margin: 0 var(--pas-2) 4px var(--pas-1);
+  border: solid var(--texte);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
 }
 .tuile-de-colonne[data-choisie] {
   border-bottom-color: var(--accent);

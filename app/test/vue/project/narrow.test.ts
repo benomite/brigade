@@ -29,7 +29,7 @@ const tickets = () => (panel.children[0] as Fake).children.map((one) => one.data
 
 test("six tiles with their counts, the column of the human's card shown first", () => {
   assert.equal(tiles.children.length, 6);
-  assert.deepEqual(tiles.children.map((one) => `${one.children[0]?.textContent} ${one.children[1]?.textContent}`), ["Backlog 1", "Ready 0", "Cooking 1", "Pass 0", "Parked 3", "Served 1"]);
+  assert.deepEqual(tiles.children.map((one) => `${one.children[1]?.textContent} ${one.children[2]?.textContent}`), ["Backlog 1", "Ready 0", "Cooking 1", "Pass 0", "Parked 3", "Served 1"]);
   assert.deepEqual(tickets(), ["6", "7", "5"]);
 });
 
@@ -41,7 +41,8 @@ test("a tap shows the column's cards, and the selected tile says it without colo
   assert.equal(tile("Cooking").dataset.choisie, "");
   assert.equal(tile("Parked").ariaSelected, "false");
   assert.equal(tile("Parked").dataset.choisie, undefined);
-  assert.equal(tile("Cooking").children[2]?.textContent, "✓");
+  assert.equal(tile("Cooking").children[0]?.className, "coche");
+  assert.equal(tile("Cooking").dataset.choisie, "");
   tile("Pass").click();
   assert.equal(panel.children[0]?.textContent, "no delivery waits for the pass");
 });

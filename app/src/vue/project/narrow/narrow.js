@@ -59,7 +59,7 @@ export function narrowBoard(doc, board, gestures, { selected, select }) {
     tile.className = "tuile-de-colonne";
     tile.dataset.colonne = column.title;
     tile.setAttribute?.("role", "tab");
-    tile.append(block(doc, "span", column.title, "nom"), block(doc, "span", String(column.cards.length), "nombre"), block(doc, "span", "✓", "coche"));
+    tile.append(block(doc, "span", "", "coche"), block(doc, "span", column.title, "nom"), block(doc, "span", String(column.cards.length), "nombre"));
     tile.addEventListener("click", () => {
       shown = column.key;
       select(column.key);
