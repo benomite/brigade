@@ -261,8 +261,10 @@ describe("le téléphone connecté à GitHub lit ses projets, leur rail et leur 
     const { envoyer: send, demandes: requests } = github();
     const { lecture: reading, planifiees: scheduled } = phone({ envoyer: send });
     await Promise.all([reading.faits(1), reading.relire(), reading.relire()]);
-    // La première, puis une seule de plus pour les deux demandes venues pendant elle.
-    assert.equal(requests.filter(({ adresse: address }) => address.includes("/gists?")).length, 2);
+    // La première, puis une seule de plus pour les deux demandes venues pendant elle. La première cherche la liste partagée,
+    // puis, faute de gist partagé, lit les anciens gists (deux demandes de la liste de gists) ; la seconde, dans la minute,
+    // ne cherche pas de nouveau la liste partagée (une demande).
+    assert.equal(requests.filter(({ adresse: address }) => address.includes("/gists?")).length, 3);
     assert.deepEqual(scheduled, [INTERVAL_MS]);
   });
 });
