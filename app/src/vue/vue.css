@@ -1027,51 +1027,6 @@ td) {
   gap: var(--pas-2);
   align-items: center;
 }
-/* Un écran étroit — le téléphone (ticket 1186) : trois colonnes n'y tiennent pas. La barre passe en haut, en une rangée
-   qui défile ; la page du projet prend toute la largeur, et le second, quand son onglet est ouvert, prend la place du
-   centre (vue.js montre l'un ou l'autre). La tête du projet passe à la ligne plutôt que de déborder, et une ligne de
-   station pose son bouton à côté de son nom, son état et ses cooks dessous. Le même seuil que `ECRAN_ETROIT` (vue.js). */
-@media (max-width: 720px) {
-#cadre {
-    flex-direction: column;
-  }
-#projets {
-    flex: none;
-    flex-direction: row;
-    padding: var(--pas-2) var(--pas-3);
-    overflow-x: auto;
-    overflow-y: hidden;
-    border-right: 0;
-    border-bottom: 1px solid var(--trait-doux);
-  }
-#projets button {
-    height: 44px;
-  }
-#projets #entree-ajout {
-    margin-top: 0;
-    margin-left: auto;
-  }
-main {
-    min-height: 0;
-  }
-main[data-conversation] {
-    flex: none;
-  }
-main > header {
-    flex-wrap: wrap;
-  }
-#espace {
-    max-width: none;
-  }
-#second {
-    flex: 1 1 0;
-    min-height: 0;
-    border-left: 0;
-  }
-#second > header {
-    border-top: 0;
-  }
-}
 #outils-du-second {
   padding: var(--pas-3) var(--pas-4);
   border-bottom: 1px solid var(--line-list);
