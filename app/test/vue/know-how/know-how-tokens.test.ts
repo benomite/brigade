@@ -20,5 +20,6 @@ test("know-how.css names only tokens of docs/design.md", () => {
 });
 
 test("on a phone, the entry field is 16px and 44px high", () => {
-  assert.match(css, /@media \(max-width: 720px\)[\s\S]*min-height: 44px[\s\S]*font-size: 16px/);
+  assert.match(css, /@media \(max-width: 720px\)[\s\S]*min-height: 44px[\s\S]*font-size: var\(--size-field\)/);
+  assert.match(tokens, /--size-field: 16px;/);
 });
