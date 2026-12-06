@@ -1,4 +1,5 @@
-/* The ticket sheet: 480px on the right, over the second, under the project's line. The board does not move. */
+/* The ticket sheet: 480px on the right, over the second, under the project's line. The board does not move.
+   On a narrow window or a phone (same 720px threshold as vue.css) it takes the full screen. */
 #feuille {
   position: fixed;
   top: 0;
@@ -99,4 +100,25 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--pas-2) var(--pas-3);
+}
+@media (max-width: 720px) {
+  #feuille {
+    left: 0;
+    width: auto;
+    padding: var(--pas-3);
+    border-left: 0;
+    font-size: var(--taille-intertitre);
+  }
+  #feuille header {
+    align-items: center;
+    gap: var(--pas-3);
+  }
+  #feuille .fermer {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  #feuille h4,
+  #feuille .numero {
+    font-size: var(--taille-intertitre);
+  }
 }

@@ -83,15 +83,17 @@ describe("#4593 : une issue `parked:chef` lue de GitHub est dans le TODO de la v
     });
   }
 
-  test("la liste « Awaiting you » du téléphone dit le même ticket, sa question, et sa carte ouverte porte Answer", async () => {
+  test("Home on the phone says the same ticket and its question, and its full screen card carries Answer (#5323)", async () => {
     const vue = await show([], true);
-    const list = vue.element("cartes-du-chef");
-    assert.equal(list.hidden, false);
-    assert.match(list.textContent, /1 card/);
-    assert.match(list.textContent, new RegExp(`#41 · ${PARADE}`));
-    assert.ok(list.textContent.includes(WHY));
-    (list.dessous("button").find(({ className }) => className === "carte-a-ouvrir") ?? assert.fail("la carte à ouvrir")).click();
+    const home = vue.element("tous");
+    assert.equal(home.hidden, false);
+    assert.match(home.textContent, /1 ticket needs a human/);
+    assert.match(home.textContent, /#41/);
+    assert.ok(home.textContent.includes(WHY));
+    (home.dessous("button").find(({ textContent }) => textContent === "Answer") ?? assert.fail("la carte à ouvrir")).click();
     await repos();
-    assert.ok(list.dessous("button").some(({ textContent }) => textContent === "Answer"), "Answer sur la carte ouverte");
+    const question = vue.element("question-ouverte");
+    assert.equal(question.hidden, false);
+    assert.ok(question.dessous("button").some(({ textContent }) => textContent === "Answer"), "Answer sur la carte ouverte");
   });
 });
