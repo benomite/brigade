@@ -111,7 +111,7 @@ describe("le rail occupe le centre de l'écran principal", () => {
     assert.deepEqual([rule("#centre").get("flex"), rule("#centre").get("min-height"), rule("#centre").get("position")], ["1 1 0", "0", "relative"]);
     assert.deepEqual([rule("#rail").get("flex"), rule("#rail").get("min-height"), rule("#rail").get("overflow-y")], ["1 1 0", "0", "auto"]);
     // La page couvre le centre entier, posée sur lui, et défile dans sa hauteur ; elle a un fond : le rail ne se lit pas au travers.
-    assert.deepEqual([rule("#contenu").get("position"), rule("#contenu").get("inset"), rule("#contenu").get("overflow-y"), rule("#contenu").get("background")], ["absolute", "0", "auto", "var(--fond)"]);
+    assert.deepEqual([rule("#contenu").get("position"), rule("#contenu").get("inset"), rule("#contenu").get("overflow-y"), rule("#contenu").get("background")], ["absolute", "0", "auto", "var(--surface-page)"]);
   });
 
 

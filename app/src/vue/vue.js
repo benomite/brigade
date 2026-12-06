@@ -553,7 +553,7 @@ function pressedPapers({ key, shiftKey, altKey = false, ctrlKey = false, metaKey
 function vue(id) {
   let heldOne = views.get(id);
   if (heldOne === undefined) {
-    const xterm = new Xterm({ fontFamily: token("--police-mono"), fontSize: 13, theme: { background: token("--terminal"), foreground: token("--texte-terminal"), cursor: token("--texte") } });
+    const xterm = new Xterm({ fontFamily: token("--police-mono"), fontSize: 13, theme: { background: token("--surface-terminal"), foreground: token("--text-terminal"), cursor: token("--text") } });
     const adjusts = new FitAddon();
     const frame = document.createElement("div");
     frame.hidden = true;
