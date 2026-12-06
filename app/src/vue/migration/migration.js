@@ -3,12 +3,13 @@
 // are ready, then, in a yellow group, the ones this computer cannot read, each with its 404. A small tag says where each
 // came from. Confirming creates the gist and moves no project to another station; cancelling writes nothing.
 import { buttonAction } from "../bricks.js";
+import { THIS_COMPUTER } from "../lexicon.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../../shared-list/migration.ts").Plan} Plan */
 
 /** @type {Record<string, string>} */
-const TAGS = { computer: "this computer", station: "this station", phone: "phone list" };
+const TAGS = { computer: THIS_COMPUTER, station: "this station", phone: "phone list" };
 
 /** @param {Fabrique} doc @param {string} title @param {Array<{ repository: string, reason?: string, sources: string[] }>} rows @param {string} [kind] */
 function group(doc, title, rows, kind = "pret") {
@@ -43,7 +44,7 @@ export async function holdMigration(place, doc, bridge) {
   };
   const refusal = doc.createElement("p");
   const intro = doc.createElement("p");
-  intro.textContent = "Brigade prepared your list of projects from this computer, this station and your phone's list. Confirming creates your shared list. It does not move any project to another station, and your old lists stay as they are.";
+  intro.textContent = `Brigade prepared your list of projects from ${THIS_COMPUTER}, this station and your phone's list. Confirming creates your shared list. It does not move any project to another station, and your old lists stay as they are.`;
   const confirm = buttonAction(doc, "Confirm the list", () => void bridge.migrationConfirmee().then((refused) => (refused === undefined ? close() : (refusal.textContent = `Nothing was created: ${refused.refus}`))), { recommande: true });
   const cancel = buttonAction(doc, "Not now", () => void bridge.migrationAnnulee().then(close), { sorte: "discret" });
   place.replaceChildren(
