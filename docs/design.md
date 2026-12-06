@@ -13,7 +13,7 @@ The app is the design reference. Values live in code and are never copied here: 
 | Unusual, still handled by the kitchen | the state yellow, always with a triangle and text |
 | Everything else | neutral surfaces, lines and text. Columns have no color: six of equal width, whatever the project color |
 
-- Red is for errors and for removing something. The other state colors stay where a component gives them a meaning, never on board cards.
+- Red is for errors and for removing something: `--rouge-clair` for its text and `--rouge` for its line, in the error line (`components/line-error/`) and in `Remove from the app…`. A confirmation (`components/confirmation/`) is neutral, a raised surface with a `--line-control` rule, whatever it confirms. The other state colors stay where a component gives them a meaning, never on board cards.
 - Outside a project, the accent is close to cream: on Home it only marks focus and the selected item. Cream fills only cards and count pills that need a human.
 - Surfaces, from deepest: `--surface-second`, `--surface-bar`, `--surface-page`, `--surface-raised`, `--surface-card`, `--surface-selected`. Lines: `--line`, `--line-list` in lists, `--line-control` around secondary buttons and fields. Text: `--text`, `--text-soft`, `--text-muted`. Text on a project color: `--ink-on-project`.
 - A project name is text in its color only on the page, left-bar and second surfaces. On a raised, medium or selected surface some palette colors are too dark to read, so the name is normal text with a square of the project color beside it.
