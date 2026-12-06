@@ -7,14 +7,14 @@
   align-items: center;
   gap: var(--pas-1) var(--pas-3);
   padding: var(--pas-2) 0;
-  border-top: 1px solid var(--trait-doux);
+  border-top: 1px solid var(--line-list);
 }
 .reglage > .nom {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--pas-1) var(--pas-2);
-  color: var(--discret);
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 .reglage > .nom .niveau {
@@ -35,18 +35,18 @@
 /* Une valeur qui ne vaut pas — non prise, ou pas dite (`data-retrait`, posé par l'écran) — est en retrait. */
 .reglage[data-retrait] > .valeur strong {
   font-weight: 400;
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .reglage > .valeur small {
   font-size: var(--taille-corps);
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .reglage > .champ :is(input[type="text"], input[type="number"], input:not([type]), select, textarea) {
   padding: var(--pas-1) var(--pas-2);
   font-size: var(--taille-corps);
-  color: var(--texte);
-  background: var(--fond);
-  border: 1px solid var(--trait);
+  color: var(--text);
+  background: var(--surface-page);
+  border: 1px solid var(--line-control);
   border-radius: var(--rayon-bouton);
 }
 .reglage > .champ input[type="text"] {
@@ -59,7 +59,7 @@
   resize: vertical;
 }
 .reglage > .champ :is(input, textarea)::placeholder {
-  color: var(--discret);
+  color: var(--text-muted);
   font-family: var(--police-interface);
 }
 .reglage > .champ .action > button {
@@ -67,7 +67,7 @@
 }
 .fige) {
   font-size: var(--taille-corps);
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .reglage > .champ input[type="number"] {
   width: 72px;
@@ -90,7 +90,7 @@
 .reglage > p.par-pr,
 .reglage > p.dit {
   font-size: var(--taille-corps);
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .reglage > p.dit.fait {
   color: var(--vert);

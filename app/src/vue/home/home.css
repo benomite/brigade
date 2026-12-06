@@ -47,7 +47,7 @@
 }
 .carte-de-l-accueil {
   --recommande-texte: var(--texte);
-  --recommande-fond: var(--bouton);
+  --recommande-fond: var(--surface-card);
   --recommande-trait: var(--texte);
 }
 .carte-de-l-accueil ul {
