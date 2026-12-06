@@ -14,7 +14,6 @@ import type { RepositoryOfChef } from "./github.ts";
 export const MODELS = ["opus", "sonnet", "haiku"] as const;
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
-
 // Une station d'un projet, telle que la home la montre : toutes de la même façon, ce qu'elle en dit et les autorisations
 // GitHub qu'elle attend.
 export type StationOfProject = { id: string; nom: string; etat: StateOfProject | "attendu"; dit: string; autoriser: string[] };
@@ -89,10 +88,8 @@ export type FoldersOfTheStation = { clone: string; worktrees: string } | { refus
 export type Removal = { retire: string } | { refus: string };
 export type { Move } from "./move.ts";
 
-
 const text = (received: unknown) => (typeof received === "string" ? received.trim() : "");
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 
 export function nameOfProject(repository: string): string {
   return (repository.split("/")[1] ?? "")
@@ -136,7 +133,6 @@ export function stationRecommended(stations: readonly StationVue[]): string | un
   return stations.find((station) => station.etat === "en-ligne" && station.cuisine !== false && !isOneComputer(station))?.id;
 }
 
-
 // Le nombre de cooks que les cœurs d'une machine permettent : celui même que la station en dérive
 // (`plafondDesCoeurs`, #1079) — deux cœurs gardés pour le
 // runtime, la pass et ses gates, puis environ un par cook (#3560). 8 cœurs : 6.
@@ -177,11 +173,6 @@ export function warning(station: Pick<StationVue, "nom" | "machine"> | undefined
   if (station === undefined || !isOneComputer(station)) return undefined;
   return `${station.nom} is a computer's app: this project's kitchen stops whenever you close the app there. A server station, always on, is recommended.`;
 }
-
-
-
-
-
 
 // Ce que la demande d'un projet porte pour une station : ce que son appairage dit qu'elle fournit (#1757,
 // stations/document.ts), en plus de ce que le chef a coché — c'est par là que le suivi du projet l'apprend.

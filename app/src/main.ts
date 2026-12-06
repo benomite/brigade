@@ -358,8 +358,7 @@ const tracking = followConfiguration({
     void looks.change(barOf(configuration.projets));
   },
 });
-// Les couleurs et l'ordre suivent le chef d'un poste à l'autre par `look-<id>.json` du gist partagé (shared-list/look-sync.ts, #5367) :
-// jamais `project-<id>.json`, jamais la station. Un changement que GitHub n'a pas pu recevoir attend la minute suivante.
+// Couleurs et ordre suivent le chef par `look-<id>.json` du gist (shared-list/look-sync.ts, #5367), jamais `project-<id>.json` ni la station.
 const barOf = (list: readonly Project[]): OfTheBar[] => list.map(({ nom: name, depot: repository, couleurs: colors }) => ({ name, ...(repository === undefined ? {} : { repository }), ...(colors === undefined ? {} : { colors }) }));
 const gistOfLooks = transportOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delayMs: 30_000 });
 const looks = lookSync({ list: sharedList({ transport: gistOfLooks, now: Date.now, quotaPause: () => false }), idOf: gistOfLooks.repositoryId });
@@ -367,12 +366,9 @@ async function followLooks(): Promise<void> {
   const applied = await looks.pull(barOf(projects()));
   if (applied === null) return;
   for (const [name, colors] of applied.colors) {
-    const own = projects().find((candidate) => candidate.nom === name)?.couleurs;
-    for (const role of ROLES) if (colors[role] !== undefined && colors[role] !== own?.[role]) tracking.changerCouleur(name, role, colors[role]!);
+    for (const role of ROLES) if (colors[role] !== projects().find(({ nom }) => nom === name)?.couleurs?.[role]) tracking.changerCouleur(name, role, colors[role]!);
   }
-  for (const [place, name] of applied.order.entries()) {
-    if (projects()[place]?.nom !== name) tracking.ranger(name, place);
-  }
+  for (const [place, name] of applied.order.entries()) if (projects()[place]?.nom !== name) tracking.ranger(name, place);
   await looks.flush();
 }
 // Les couleurs qui manquent aux projets, tirées et écrites dans le fichier (config.ts). Un fichier

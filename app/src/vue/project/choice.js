@@ -6,7 +6,6 @@
 // disait (même clé, `need:<besoin>`) : la ligne du blocage ne se répète pas dessous. Ce module ne connaît aucun besoin
 // ni aucune issue. Il ne touche pas `document` (bricks.js).
 
-
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../../projects/request.ts").Choice} Choice */
 /** @typedef {import("../../projects/request.ts").Blockage} Blockage */
@@ -15,9 +14,4 @@
 
 export const RECOMMENDED = "recommended";
 export const IN_PROGRESS = "recording your choice…";
-
-
-
-
-
 
