@@ -95,11 +95,11 @@ describe("sa feuille", () => {
     assert.equal(cut.get("text-overflow"), "ellipsis");
   });
 
-  test("le recommandé est rempli de l'accent, son texte sur le fond", () => {
+  test("le recommandé est rempli de l'accent, son texte à l'encre du projet", () => {
     const recommended = declarations(SHEET, '[data-bouton="recommande"]');
     assert.equal(recommended.get("background"), "var(--recommande-fond, var(--accent))");
     assert.equal(recommended.get("border-color"), "var(--recommande-trait, var(--accent))");
-    assert.equal(recommended.get("color"), "var(--recommande-texte, var(--fond))");
+    assert.equal(recommended.get("color"), "var(--recommande-texte, var(--ink-on-project))");
   });
 
   test("elle ne nomme que des jetons posés dans tokens.css", () => {

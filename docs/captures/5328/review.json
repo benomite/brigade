@@ -1,0 +1,6 @@
+{"source":"a637ba4875ad00d9c10bf4ff7f80104abd72c944","screens":[
+{"name":"Know-how list, 1440px","note":"Rows, lines and text use the new tokens.","before":"savoir-faire-liste-before-1440.png","after":"savoir-faire-liste-after-1440.png"},
+{"name":"Know-how list, 390px","note":"One column, 15px text, 44px targets.","before":"savoir-faire-liste-before-390.png","after":"savoir-faire-liste-after-390.png"},
+{"name":"Know-how entry being edited, 1440px","note":"Field with the new line and surface tokens.","before":"savoir-faire-edition-before-1440.png","after":"savoir-faire-edition-after-1440.png"},
+{"name":"Know-how entry being edited, 390px","note":"Field 16px and 44px high.","before":"savoir-faire-edition-before-390.png","after":"savoir-faire-edition-after-390.png"}
+]}
