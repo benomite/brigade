@@ -259,9 +259,9 @@ export function openTheReadGitHub(options: Options) {
     try {
       said = await shared.read();
     } catch (error) {
-      sharedFailure = error;
+      sharedFailure = error instanceof GistRefusal ? new Refusal({ reason: error.status === 401 ? "oublie" : "inattendu", said: error.message }) : error;
       sharedSaid = undefined;
-      throw error instanceof GistRefusal ? new Refusal({ reason: error.status === 401 ? "oublie" : "inattendu", said: error.message }) : error;
+      throw sharedFailure;
     }
     if (said.status === "paused") throw new ReadsInPause(budget.enPauseJusqua() ?? 0);
     if (said.status !== "throttled") {
