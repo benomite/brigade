@@ -1,0 +1,37 @@
+/* The line of a newer version (banner.js): a raised strip, a neutral rule on its left, its link and button in the ink. Only
+   the new tokens. */
+#nouvelle-version {
+  flex: none;
+  color: var(--text);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--line);
+}
+#nouvelle-version .bandeau-mise-a-jour {
+  display: flex;
+  align-items: center;
+  gap: var(--pas-3);
+  min-height: 32px;
+  padding: var(--pas-1) var(--pas-2) var(--pas-1) var(--pas-3);
+  border-left: 3px solid var(--line-control);
+}
+#nouvelle-version .phrase {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+#nouvelle-version .telecharger {
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#nouvelle-version .action {
+  flex: none;
+}
+@media (max-width: 720px) {
+  #nouvelle-version .bandeau-mise-a-jour {
+    flex-wrap: wrap;
+    min-height: 44px;
+    font-size: var(--taille-intertitre);
+  }
+}
