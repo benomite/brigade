@@ -1,5 +1,5 @@
 // A delivery the kitchen could not publish (its push or its pull request failed) is kept on disk and never cooked
-// again (#4880): at each turn, and after a restart, the kitchen retries only the step that failed. Only a failure a
+// again: at each turn, and after a restart, the kitchen retries only the step that failed. Only a failure a
 // cook can change goes back to a cook; three failures in a row on the same commit park the ticket for the supervisor.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -59,7 +59,7 @@ export function keptDeliveries({ dir, clone, git, act, mask, log, toCook, commen
       log(`#${issue.number} delivered`);
     } catch (error) {
       const message = mask((error as Error).message);
-      // A push stopped at its time limit is no attempt (#5100): it is retried, with no count.
+      // A push stopped at its time limit is no attempt: it is retried, with no count.
       const failed = { ...kept, pushed, attempts: kept.attempts + (timedOut(error) ? 0 : 1), error: message, toCook: false };
       save(failed);
       if (failed.attempts >= PUBLISH_ATTEMPTS_MAX) {

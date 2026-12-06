@@ -1,9 +1,9 @@
-// An open epic's branch takes `main` in while the epic is cooked (#4953), so it never falls far behind. When the base is
+// An open epic's branch takes `main` in while the epic is cooked, so it never falls far behind. When the base is
 // green and has moved since the last look, and at most once an hour per epic, the base is merged into the branch with a
 // real merge commit. A conflict pushes nothing and opens one child at `prio:0` naming the files; that open child is the
 // memory against a second one, and the last look (its time and the base's commit) is a file, so a restart keeps both.
 // An epic whose final pull request is at the pass or waits for the chef is not changed, unless it conflicts.
-// A `parked` epic is not looked at, and its look is not written, so it is brought up to date once unparked (#5075).
+// A `parked` epic is not looked at, and its look is not written, so it is brought up to date once unparked.
 // A ticket's branch is never touched: it takes the epic's branch in at its own next step (`prepare`), no try counted.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -70,7 +70,7 @@ export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ is
       await bringIn(epic, quietOf(epic)); // at the pass or waiting for the chef: the branch changes only to say it conflicts
       looks[epic.number] = { at: deps.now(), base: tip };
     }
-    // A branch whose workflows start no run on a push (made before #4919) is never judged: after 15 minutes with none, the base comes in, whatever the hour says (#4954).
+    // A branch whose workflows start no run on a push (made before #4919) is never judged: after 15 minutes with none, the base comes in, whatever the hour says.
     for (const epic of epics.filter((one) => !quietOf(one) && !childOpen(one.number, repairTitle(one.number)))) {
       try {
         const branch = epicBranch(epic.number);

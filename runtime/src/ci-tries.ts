@@ -1,4 +1,4 @@
-// A red CI counts one try per commit (#5088). The commit a try was counted for is kept in `ci-tries.json` in the
+// A red CI counts one try per commit. The commit a try was counted for is kept in `ci-tries.json` in the
 // project's state, so a restart keeps it. A cook that delivers that same commit again costs no try: its result is the
 // old one. The commit's failed jobs run again once; if they fail again, no cook can fix it by delivering it again, so
 // the ticket is parked for the supervisor with the cause, never for the chef.

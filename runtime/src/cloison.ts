@@ -221,7 +221,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
     return ["--bind", compte, home, ...rendre("")];
   };
 
-  // Le dépôt d'un lancement : son répertoire est le dépôt du ticket (#5218), qui emprunte les objets du clone. Le clone n'est
+  // Le dépôt d'un lancement : son répertoire est le dépôt du ticket, qui emprunte les objets du clone. Le clone n'est
   // rendu qu'en lecture seule, réduit à ses `objects` : ni sa `config`, ni ses `hooks`, ni ses références, ni les autres
   // tickets ne s'y lisent ni ne s'y écrivent. Le répertoire est en écriture pour qui y travaille, en lecture pour qui le relit.
   // Un lancement qui part du clone lui-même (le manager, le superviseur) le relit tel quel, en lecture seule.

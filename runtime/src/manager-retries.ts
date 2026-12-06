@@ -1,5 +1,5 @@
 // A ticket the manager gave no usable gesture is asked of it once more; a second unusable answer parks it `parked` for
-// the supervisor with the reason, never `parked:chef` (#5137). The tickets asked once more are kept in
+// the supervisor with the reason, never `parked:chef`. The tickets asked once more are kept in
 // `manager-retries.json` in the project's state, so a restart between the two answers keeps the count.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { LABELS } from "./kitchen/decide.ts";

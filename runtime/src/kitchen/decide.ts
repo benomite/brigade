@@ -18,7 +18,7 @@ export type Issue = {
   capturesOf?: number;
   // An epic the manager split (a `Split by the manager into` comment).
   split?: boolean;
-  // The tickets its split comment names: one no longer open is closed: the epic has started (#5020).
+  // The tickets its split comment names: one no longer open is closed: the epic has started.
   children?: number[];
   // Who opened it and how many comments it has: the kitchen closes only its own alert nobody answered (no-ci.ts).
   author?: string; comments?: number;
@@ -36,7 +36,7 @@ export type PullRequest = {
 };
 
 // `publishing`: tickets whose finished delivery waits to be published (kept-deliveries.ts): never taken, never requeued.
-// `heldReviews`: reviews that just failed to start; they take no place of the pass until they are tried again (#5016).
+// `heldReviews`: reviews that just failed to start; they take no place of the pass until they are tried again.
 export type Running = { cooks: number[]; passes: number[]; manager: boolean; supervisor: boolean; publishing?: number[]; heldReviews?: number[] };
 type Context = {
   places: number;
@@ -97,7 +97,7 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
   // The pass: every delivery whose CI is complete is judged; a red or
   // conflicting one goes back to a cook without a review. A full pass never
-  // blocks a take (#4460).
+  // blocks a take.
   let passFree = context.passPlaces - reviewing.size;
   for (const issue of issues.filter((one) => has(one, LABELS.inPass)).sort(byPriorityThenAge)) {
     if (reviewing.has(issue.number)) continue;
@@ -113,7 +113,7 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
     else if (!unjudged(pr) && !held.has(issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
   }
 
-  // An approved pull request waiting for the chef's merge that stops being mergeable goes back to a cook (#4492).
+  // An approved pull request waiting for the chef's merge that stops being mergeable goes back to a cook.
   for (const issue of issues.filter((one) => has(one, LABELS.parkedChef) && has(one, LABELS.approved)).sort(byPriorityThenAge)) {
     if (prOf.get(issue.number)?.conflicting !== true) continue;
     if (!has(issue, LABELS.epic)) actions.push({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
@@ -128,7 +128,7 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
     if (has(issue, LABELS.taken) && !cooking.has(issue.number) && !publishing.has(issue.number)) actions.push({ kind: "requeue", issue: issue.number, reason: "its cook is gone" });
   }
 
-  // Takes: the top of the backlog, while places are free, from the epics that hold a place (#5020, #5167).
+  // Takes: the top of the backlog, while places are free, from the epics that hold a place.
   const epics = epicPlaces(issues, prs);
   const ready = issues.filter((issue) => has(issue, LABELS.ready) && free(issue, open) && !publishing.has(issue.number) && !epics.waits.has(issue.number)).sort(byPriorityThenAge);
   const places = Math.max(0, context.places - cooking.size);
@@ -136,7 +136,7 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
   // The manager calibrates, splits or parks the next ones when few are ready.
   const uncalibrated = issues.filter((issue) => !has(issue, LABELS.ready) && free(issue, open)).sort(byPriorityThenAge);
-  // First the top epic not yet split (never a split one), whole, once its group's place is free; until then it is never asked (#5167).
+  // First the top epic not yet split (never a split one), whole, once its group's place is free; until then it is never asked.
   const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea) && epics.holder[groupOf(issue)] === undefined).sort(byPriorityThenAge);
   const asked = [...unsplit.slice(0, 1), ...uncalibrated].slice(0, 5);
   if (!context.running.manager && ready.length - places < context.places && asked.length > 0) actions.push({ kind: "manager", issues: asked.map((issue) => issue.number) });

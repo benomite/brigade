@@ -1,5 +1,5 @@
 // A ready ticket that waits says so in the kitchen's log once, and again only when what it waits for changes:
-// the open tickets it depends on, or the epic that holds its group's place (#5020).
+// the open tickets it depends on, or the epic that holds its group's place.
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import { epicPlaces } from "./epic-places.ts";
 

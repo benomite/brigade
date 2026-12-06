@@ -21,7 +21,7 @@
 // pendant que `Get-CimInstance` parcourt la table peut y laisser une erreur, et
 // le reste de la table est bon. Une lecture qui ne rend aucune ligne se refait
 // au tour suivant : sinon une seule lecture ratée, sous la charge, laisse vivre
-// tout l'arbre d'un cook sorti (#2829). Elle ne se refait pas quand PowerShell
+// tout l'arbre d'un cook sorti. Elle ne se refait pas quand PowerShell
 // manque ou a déjà mis tout son délai : le tour suivant ne ferait pas mieux.
 //
 // Un pid se reprend. Un process né avant `depuis` (le lancement de la racine)

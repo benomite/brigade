@@ -1,4 +1,4 @@
-// A pass whose shell Claude Code lost (#5156): from its first "task output swap refused", no command of it ran again.
+// A pass whose shell Claude Code lost: from its first "task output swap refused", no command of it ran again.
 // It judged without running anything, so its answer is not used, even a `VERDICT: merge`: the review runs again and
 // costs no try. Three such reviews in a row park the ticket `parked` for the supervisor, never for the chef. The count
 // is kept in `lost-shell.json` in the project's state, so a restart keeps it.

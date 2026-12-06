@@ -128,7 +128,7 @@ export function ligneDeCmd(fichier: string, args: readonly string[]): string {
 // contenu du fichier, et développe en motif un argument qui porte `*`, `?`, `[`,
 // `{` ou `(`, ou commence par `~`. Un `[]` sans `]` plus loin (`labels[]=fire`)
 // y fait lire le motif au-delà de sa fin : le bash meurt avant le script, sans
-// un mot (#2388). Node ne cite qu'un argument qui porte une espace, une
+// un mot. Node ne cite qu'un argument qui porte une espace, une
 // tabulation ou un guillemet, et rien n'est développé entre guillemets. Un autre
 // argument qui ne se relirait pas tel quel part entre apostrophes, ses
 // contre-obliques doublées : msys2-runtime l'y relit tel quel. Un argument qui
@@ -219,7 +219,7 @@ const OUTILS: OutilsWindows = {
   cmd: process.env.ComSpec || "cmd.exe",
   shells: () => {
     if (shells === null) {
-      // Borné comme tout git du runtime (#5100) : deux minutes.
+      // Borné comme tout git du runtime : deux minutes.
       const lu = lancerSync("git", ["--exec-path"], { encoding: "utf8", windowsHide: true, env: envSansInvite(), timeout: 120_000 });
       shells = shellsDeGit(lu.status === 0 ? lu.stdout.trim() : null);
     }

@@ -25,7 +25,7 @@ const TURN_MS = Number(process.env.BRIGADE_KITCHEN_TURN_SECONDS || 60) * 1000;
 const claudeBin = process.env.BRIGADE_CLAUDE_BIN || "claude";
 const portsFile = process.env.BRIGADE_STATION_PORTES;
 
-// Before any git, gh or agent launch: a vanished working directory or binary restarts the kitchen (#4882).
+// Before any git, gh or agent launch: a vanished working directory or binary restarts the kitchen.
 const footing = footingGuard((line) => console.log(`${new Date().toISOString()} kitchen: ${line}`));
 const log = (project: string) => (line: string) => console.log(`${new Date().toISOString()} ${project}: ${line}`);
 // The project's kitchen, or why it launches no agent.
@@ -39,7 +39,7 @@ function kitchenOf(project: KitchenProject) {
   const launcher = launcherOf({ project: project.name, env: process.env, claude: claudeBin, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf, log: log(project.name) });
   if ("refused" in launcher) return launcher;
   return {
-    // Taken if it has never existed and reported, but not enforced yet (#5149): every turn runs, whatever it says.
+    // Taken if it has never existed and reported, but not enforced yet: every turn runs, whatever it says.
     lock: projectLock({ git, clone: project.clone, id: () => stationId(root), log: log(project.name) }),
     // What the base branch declares, read before each turn. A read stopped at its limit fails the turn: risk and release stay.
     readBase: async () => {
@@ -70,7 +70,7 @@ if (import.meta.main) {
   // On a station whose service may only reach localhost, the kitchen's own `gh` and `git` go through its gate too.
   const stationPort = portsFile && existsSync(portsFile) ? lirePortes(portsFile).station : null;
   if (stationPort !== null) passerParLaPorte(stationPort);
-  // The station's own ID, read once (#5148): a problem is logged, and every project is still served.
+  // The station's own ID, read once: a problem is logged, and every project is still served.
   try { stationId(root); } catch (error) { console.error(`kitchen: the station's ID is unusable — ${(error as Error).message}; every project is still served`); }
   type Served = Exclude<ReturnType<typeof kitchenOf>, { refused: string }>;
   const kitchens = new Map<string, Served>();

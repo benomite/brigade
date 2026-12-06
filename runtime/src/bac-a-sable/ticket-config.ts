@@ -1,4 +1,4 @@
-// The settings of a ticket repository that make git run a program (#5245). The folder's configuration is the agent's to write:
+// The settings of a ticket repository that make git run a program. The folder's configuration is the agent's to write:
 // before a step, the kitchen takes these out of it, whatever name the agent gave a driver, a filter or a remote.
 
 // A section with a subsection (`filter.<name>.clean`): every key of these sections runs, or points to, a program or a file.

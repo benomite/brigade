@@ -1,0 +1,68 @@
+// Every timer of app/src and runtime/src was reviewed: a file may hold only the timers listed here, each with its reason.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import { test } from "node:test";
+
+const ROOT = resolve(import.meta.dirname, "../..");
+
+const GUARD = "a deadline on a child process or a network call: without it a hung peer hangs the caller";
+const POLL = "waits for an outside state (a process, a file, a launchd agent) that sends no event";
+const WATCH = "re-reads a state the outside changes without telling us";
+
+const REVIEWED: Record<string, [number, string]> = {
+  "app/src/local-copy.ts": [1, GUARD],
+  "app/src/terminals.ts": [1, GUARD],
+  "app/src/connection-github.ts": [2, GUARD],
+  "app/src/main.ts": [1, WATCH],
+  "app/src/station-background/launchd.ts": [1, POLL],
+  "app/src/station-background/background.ts": [1, POLL],
+  "app/src/station-background/registration.ts": [1, POLL],
+  "app/src/priority.ts": [1, GUARD],
+  "app/src/update/state.ts": [3, `${GUARD}; ${WATCH}`],
+  "app/src/board/client.ts": [2, GUARD],
+  "app/src/read-github-phone.ts": [1, "debounces the reads of the phone"],
+  "app/src/station-background/host.ts": [2, "the heartbeat that keeps the station held, and the line the icon reads"],
+  "app/src/station-process/supervisor.ts": [3, `${POLL}; ${WATCH}`],
+  "app/src/station-background/attached.ts": [1, WATCH],
+  "app/src/vue/vue.js": [3, "the rail and the stations tab age without a read arriving; the icon is re-read each minute"],
+  "app/src/update-background/survival.ts": [1, POLL],
+  "app/src/workstation/station.ts": [3, `${GUARD}; debounce`],
+  "app/src/stations/stations.ts": [1, WATCH],
+  "app/src/station-background/replacement.ts": [1, POLL],
+  "app/src/tray-background/system.ts": [1, POLL],
+  "runtime/src/ticket-quiet.ts": [1, "the quiet delay of a ticket is a wait by definition"],
+  "runtime/src/reseau.ts": [1, GUARD],
+  "runtime/src/mise-a-jour/mettre-a-jour.ts": [1, POLL],
+  "runtime/src/mise-a-jour/en-service.ts": [1, "announces progress while an update runs"],
+  "runtime/src/connexion-max/connecter-cli.ts": [1, GUARD],
+  "runtime/src/bac-a-sable/ticket-git.ts": [1, GUARD],
+  "runtime/src/bac-a-sable/echappement.ts": [1, "the probe's child may still be writing when it returns"],
+  "runtime/src/relais.ts": [2, "SIGKILL after the grace period of a stop"],
+  "runtime/src/station/portes.ts": [2, `${WATCH}; ${POLL}`],
+  "runtime/src/worktree-git.ts": [2, GUARD],
+  "runtime/src/kitchen/main.ts": [1, "the pace of the kitchen's turns"],
+};
+
+function files(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? files(join(dir, e.name)) : /\.(ts|js)$/.test(e.name) ? [join(dir, e.name)] : [],
+  );
+}
+
+test("no timer outside the reviewed list", () => {
+  const found: Record<string, number> = {};
+  for (const dir of ["app/src", "runtime/src"]) {
+    for (const file of files(join(ROOT, dir))) {
+      const n = (readFileSync(file, "utf8").match(/\bset(Timeout|Interval)\(/g) ?? []).length;
+      if (n > 0) found[relative(ROOT, file)] = n;
+    }
+  }
+  const drift = Object.keys({ ...found, ...REVIEWED }).filter((f) => (found[f] ?? 0) !== (REVIEWED[f]?.[0] ?? 0));
+  assert.deepEqual(
+    drift,
+    [],
+    `timers changed in: ${drift.join(", ")}. Fix: wait for the event instead of a timer; if a timer is the only way, ` +
+      "add its count and its real reason to REVIEWED in runtime/test/timers.test.ts (a timer that stands in for a missing event is a workaround: do not copy it).",
+  );
+});

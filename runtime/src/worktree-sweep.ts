@@ -1,4 +1,4 @@
-// A ticket closed, merged or not, has no use for its worktree: the disk must not grow with the kitchen's work (#4658).
+// A ticket closed, merged or not, has no use for its worktree: the disk must not grow with the kitchen's work.
 import type { Gh } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { listRuns } from "./kitchen/runs.ts";

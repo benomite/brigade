@@ -1,6 +1,6 @@
 // The design review's decisions (spec 8.4), pure: from the trusted comments of a ticket and the version now on the branch, what the kitchen
 // does with a pass that approved it. Only an answer written by the app, naming this PR, these images and this change, approves or sends back.
-// The app imports this file too (#5129): it says an answer is sent only if `standingRequest` reads it as the kitchen does.
+// The app imports this file too: it says an answer is sent only if `standingRequest` reads it as the kitchen does.
 import { readAnswer, readRequest, type DesignAnswer, type DesignRequest, type ReviewRequest } from "./review-file.ts";
 
 // A refusal by the pass, in the kitchen's words: sent back, parked for the supervisor, or recorded on an epic. It cancels every earlier request.
@@ -49,7 +49,7 @@ export type SketchesState =
   | { kind: "others"; text: string };
 
 // `comments`: trusted ones only, oldest first. An answer before the request, or for older images, has no effect; the latest
-// valid answer to the latest request stands. A choice already made outlives a newer request to the chef (#5129). It changes no try.
+// valid answer to the latest request stands. A choice already made outlives a newer request to the chef. It changes no try.
 export function sketchesState(comments: readonly string[]): SketchesState {
   const { sketches } = readThread(comments);
   if (sketches?.request.kind !== "sketches") return { kind: "none" };
@@ -64,7 +64,7 @@ const OTHER_REQUEST = /^\s*(?:(?:The kitchen's \w+: )?Parked for the chef\b|The 
 type Standing = { request: DesignRequest; at: number; answer: { value: DesignAnswer; at: number } | null };
 
 // The design request standing and the chef's latest valid answer to it: the one rule by which the kitchen and the app read the chef's
-// answer (#5129). `comments`: trusted ones only, oldest first; `at` is an index in them. A newer request to the chef replaces the older
+// answer. `comments`: trusted ones only, oldest first; `at` is an index in them. A newer request to the chef replaces the older
 // one, whatever its kind, and an answer to the older one no longer counts. A refusal by the pass, or an applied send-back, ends a review
 // request too; a round of sketches outlives them, since the cook builds the direction chosen. An answer counts when it names the
 // request's PR, images and change (a review) or its images (sketches); the latest that does stands, an invalid one changes nothing.

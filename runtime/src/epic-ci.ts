@@ -1,4 +1,4 @@
-// The CI result of an epic's branch (#4923). A red `epic/<n>` opens one repair ticket, a child of the epic at `prio:0`,
+// The CI result of an epic's branch. A red `epic/<n>` opens one repair ticket, a child of the epic at `prio:0`,
 // so a cook repairs it on that branch; a fix merged on the base reaches the branch by merging the base into it once the
 // base is green: the branch is brought up to date, never repaired twice. Both are plain git and GitHub reads, no agent.
 import { join } from "node:path";
@@ -24,7 +24,7 @@ export async function resultOf(gh: Gh, repo: string, branch: string, sha: string
   return { state: red.length > 0 ? "red" : "green", failures: jobs.flat() };
 }
 
-// Whether any workflow has a run for the commit `sha` of a branch (#4954): none means nothing ever started one.
+// Whether any workflow has a run for the commit `sha` of a branch: none means nothing ever started one.
 export async function hasRun(gh: Gh, repo: string, branch: string, sha: string): Promise<boolean> {
   return (JSON.parse(await gh(["api", `repos/${repo}/actions/runs?branch=${branch}&head_sha=${sha}&per_page=1`])) as { workflow_runs: Run[] }).workflow_runs.length > 0;
 }

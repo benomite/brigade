@@ -1,4 +1,4 @@
-// A temporary GitHub error while the kitchen applies an agent's gesture is retried later, never parked for the chef (#5135).
+// A temporary GitHub error while the kitchen applies an agent's gesture is retried later, never parked for the chef.
 import { LABELS } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 // The rule: the ticket's agent is simply called again (the gesture did not happen, so its ticket comes back to it), and the

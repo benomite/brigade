@@ -1,4 +1,4 @@
-// A split stopped partway is finished from what exists at the next turn (#5136), a few times: then its ticket waits for
+// A split stopped partway is finished from what exists at the next turn, a few times: then its ticket waits for
 // the supervisor and the run is forgotten. The count lives in the run's `applied.json`.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,7 +22,7 @@ export async function replayStoppedSplit(dir: string, error: SplitStopped, { act
 }
 
 // The end of a manager's run: its gestures are applied (replayed from `applied.json` after a stop), the temporary errors
-// are kept for later, and a ticket it gave no usable gesture is asked once more, then parked for the supervisor (#5137).
+// are kept for later, and a ticket it gave no usable gesture is asked once more, then parked for the supervisor.
 type Ended = { dir: string; kind: string; result: string; given?: number[] };
 export async function applyManagerEnd(run: Ended, deps: { apply: (actions: ReturnType<typeof parseAgentActions>, resume: Applied | undefined, failed: Map<number, string>, save: (applied: Applied) => void) => Promise<Set<number>>; onTemporary: (failed: Map<number, string>, acted: Set<number>) => Promise<Set<number>>; managerRetry: (given: number[], unusable: number[], result: string) => Promise<unknown>; issues: Map<number, unknown> }): Promise<void> {
   const file = join(run.dir, "applied.json"), failed = new Map<number, string>();

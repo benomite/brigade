@@ -1,4 +1,4 @@
-// What the kitchen reads in an agent's answer, and which answer it reads (#5101). A background command that ends after
+// What the kitchen reads in an agent's answer, and which answer it reads. A background command that ends after
 // an agent's final answer starts one more turn, so a run may hold several answers: the newest one that holds something
 // the kitchen reads counts alone; when none does, all of them are kept, oldest first. A short reply never replaces a report.
 // The same parsers decide that choice and read the chosen answer afterwards.
@@ -19,7 +19,7 @@ export function parseVerdict(result: string): Verdict | null {
 export const parseDepends = (result: string): string[] => [...(/^DEPENDS:\s*(.+)$/m.exec(result)?.[1] ?? "").matchAll(/#(\d+)/g)].map((match) => `#${match[1]}`);
 // A cook's `PARK: <question>`: a product or design question, for the chef.
 export const parsePark = (result: string): string | null => /^PARK:\s*(.+)$/m.exec(result)?.[1] ?? null;
-// A cook's `STUCK: <question>`: any other question (access, logs, CI, a budget, a scope, a technical choice), for the supervisor (#5300).
+// A cook's `STUCK: <question>`: any other question (access, logs, CI, a budget, a scope, a technical choice), for the supervisor.
 export const parseStuck = (result: string): string | null => /^STUCK:\s*(.+)$/m.exec(result)?.[1] ?? null;
 // A cook's `DONE:` proof: from that line to the end of the answer.
 export function parseDone(result: string): string | null {

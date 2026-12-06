@@ -5,7 +5,7 @@
 // code et les unités qu'il porte, puis son postinst recharge systemd et relance
 // la station. Seul le process de la station est relancé (`KillMode=process`) :
 // ses cooks, portés chacun par un relais, lui survivent, et la station relancée
-// les suit jusqu'à leur fin (#4401). L'installation n'attend donc rien d'eux.
+// les suit jusqu'à leur fin. L'installation n'attend donc rien d'eux.
 //
 // Une version est gardée quand la station relancée sur elle s'est dite en
 // service — sa version, sous le pid que systemd lui donne — et sert au moins

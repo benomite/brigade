@@ -1,4 +1,4 @@
-// Retire les worktrees dont le ticket est fermé ou mergé (#4658). Le worktree d'un
+// Retire les worktrees dont le ticket est fermé ou mergé. Le worktree d'un
 // cook sorti part déjà à sa sortie (`restes-du-cook.ts`) ; celui d'une livraison
 // gardée pour un renvoi, ou d'un cook dont la station a été coupée, resterait
 // jusqu'à la fin des temps. Un ticket ouvert, illisible ou en cuisine garde le sien.

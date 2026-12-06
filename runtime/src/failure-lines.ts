@@ -1,4 +1,4 @@
-// The lines of a failed CI log that a cook is given (#5088): its last lines, and before them every failure that the
+// The lines of a failed CI log that a cook is given: its last lines, and before them every failure that the
 // tail leaves out. A failure is a `✖` line (a failing test, or a rule judged once the tests have passed, as the
 // duration guard of #2129), a `not ok`, a gates `FAIL` or a `##[error]`, with the more indented lines that follow it
 // (the guard's `  - <file> : le test « … » dure … ms, la limite est 2000 ms`).

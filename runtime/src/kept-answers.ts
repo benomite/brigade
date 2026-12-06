@@ -1,5 +1,5 @@
 // A cook's or the pass's answer that a temporary GitHub error stopped partway is kept with its run and applied again at the
-// next turn, restarted or not (#5154). Every gesture done is written in the run's `gestures.json` as it lands, and the replay
+// next turn, restarted or not. Every gesture done is written in the run's `gestures.json` as it lands, and the replay
 // skips it: no comment, try, pull request or merge is made twice. A comment or a closing GitHub did but answered with an error
 // is found among the ticket's comments, a merge by its pull request's state; and a merge stands for its pull request, so the
 // replay reaches what came after it.

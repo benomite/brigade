@@ -1,4 +1,4 @@
-// No process of a cook runs while the kitchen writes in the ticket's folder (#5262). On Linux the cook's enclosure has its own
+// No process of a cook runs while the kitchen writes in the ticket's folder. On Linux the cook's enclosure has its own
 // process namespace: nothing outlives it. On macOS there is none, and the relay (`relais.ts`) signals only the cook's process
 // group: a process that left it (`setsid`, a second fork) lives on, and may write while the kitchen does. So before the kitchen
 // writes in a folder, on macOS, every process that has a file or its current directory under it, or names it on its command

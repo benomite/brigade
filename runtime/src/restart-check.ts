@@ -1,4 +1,4 @@
-// The kitchen's own footing (#4882): its working directory and its binary must exist while it runs. A copy of the app that an
+// The kitchen's own footing: its working directory and its binary must exist while it runs. A copy of the app that an
 // update removed takes both with it, and every `gh` or `git` the kitchen starts then fails with "Unable to read current working
 // directory". Checked before any git, gh or agent launch: when one is gone the kitchen says why once and exits with `RESTART_CODE`,
 // and what holds it (the app, the background host, launchd, systemd) starts it again from the installed app. A kitchen a person

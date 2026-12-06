@@ -121,7 +121,7 @@ export function gestures(gh: Gh, repo: string) {
         await edit();
       });
     },
-    // Closed, read back closed, then commented; a closing that fails says why on the ticket and throws (#4941).
+    // Closed, read back closed, then commented; a closing that fails says why on the ticket and throws.
     close: (issue: number, body: string, reason = "not planned") => closeChecked(gh, repo, issue, body, reason),
     // A branch from the head of another; one that already exists is left as it is.
     createBranch: async (name: string, from: string) => {
@@ -139,7 +139,7 @@ export function gestures(gh: Gh, repo: string) {
       const url = await gh(["issue", "create", ...r, "--title", inert(title), "--body-file", "-", ...(labels.length ? ["--label", labels.join(",")] : [])], inert(body));
       return Number(url.trim().split("/").pop());
     },
-    // The body holds the cook's report under `Closes #N`; a PR already open gets the new delivery's report (#4563).
+    // The body holds the cook's report under `Closes #N`; a PR already open gets the new delivery's report.
     // Returns what it could not do (the description it left or did not reach), "" when the description holds the report.
     openPr: async (issue: number, base: string, title: string, report = ""): Promise<string> => {
       const text = inert(report.trim());
@@ -155,7 +155,7 @@ export function gestures(gh: Gh, repo: string) {
       const now = await gh(["pr", "view", branchOf(issue), ...r, "--json", "body"]).then((out) => (JSON.parse(out) as { body: string }).body, () => null);
       return now?.includes(text) === true ? "" : "the description of the pull request does not contain the report after `gh pr edit`";
     },
-    // The PR of a finished epic, from its branch to the base (#4701).
+    // The PR of a finished epic, from its branch to the base.
     openEpicPr: (epic: number, base: string, title: string, body: string) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(body)),
     prBody: async (pr: number): Promise<string> => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "body"])) as { body: string }).body,
     // The last lines of each failing Actions job's failed steps: the cook has no token to read them. A branch name stands for its head, whose result must be complete.
@@ -163,19 +163,19 @@ export function gestures(gh: Gh, repo: string) {
       const sha = typeof pr === "string" ? pr : (JSON.parse(await gh(["api", `repos/${repo}/pulls/${pr}`])) as { head: { sha: string } }).head.sha;
       const runs = (JSON.parse(await gh(["api", `repos/${repo}/commits/${sha}/check-runs?per_page=100`])) as { check_runs: Array<{ name: string; status?: string; conclusion: string | null; html_url: string }> }).check_runs;
       if (typeof pr === "string" && (runs.length === 0 || runs.some((check) => check.status !== "completed"))) throw new Error(`the result of ${pr} is missing or unfinished`);
-      // `gates` only aggregates the other jobs. A job whose log can't be read is explained by its check-run annotations (the failing test and its assertion), unless it was only cancelled by another failure (#4724). A cancelled part (`fail-fast`) is no failure: it is not read (#4935).
+      // `gates` only aggregates the other jobs. A job whose log can't be read is explained by its check-run annotations (the failing test and its assertion), unless it was only cancelled by another failure. A cancelled part (`fail-fast`) is no failure: it is not read.
       const entries = await Promise.all(runs.filter((check) => FAILED.has((check.conclusion ?? "").toUpperCase()) && (check.conclusion ?? "").toUpperCase() !== "CANCELLED" && check.name !== "gates").map(async (check): Promise<{ name: string; log: string } | null> => {
         const job = /\/job\/(\d+)/.exec(check.html_url)?.[1]; if (job === undefined) return { name: check.name, log: `(no Actions log: ${check.html_url})` };
         const raw = await gh(["run", "view", "--job", job, ...r, "--log-failed"]).catch((error: Error) => error);
         if (typeof raw === "string") return { name: check.name, log: failureLines(raw.trimEnd().split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, "")), lines) }; // each line is `<job>\t<step>\t<text>`: only the text is kept
-        // A warning explains no failure; a failure's message is read whole, as a log: its end holds what ran last (#5088).
+        // A warning explains no failure; a failure's message is read whole, as a log: its end holds what ran last.
         const notes = await gh(["api", `repos/${repo}/check-runs/${job}/annotations?per_page=100`]).then((out) => (JSON.parse(out) as Array<{ path?: string; start_line?: number; message?: string; annotation_level?: string }>).filter((note) => note.message && !["warning", "notice"].includes(note.annotation_level ?? "")), () => []);
         const cause = notes.filter((note) => !/was cancell?ed/i.test(note.message ?? "")).flatMap((note) => `${note.path ? `${note.path}${note.start_line ? `:${note.start_line}` : ""}: ` : ""}${note.message ?? ""}`.trimEnd().split("\n"));
         return notes.length > 0 && cause.length === 0 ? null : { name: check.name, log: failureLines(cause, lines) || `(log unreadable: ${raw.message})` };
       }));
       return entries.filter((entry): entry is { name: string; log: string } => entry !== null).slice(0, max);
     },
-    // The merge names the head it merges: GitHub refuses it if the branch moved since (#4878).
+    // The merge names the head it merges: GitHub refuses it if the branch moved since.
     merge: (pr: number, head: string) => gh(["pr", "merge", String(pr), ...r, "--merge", "--delete-branch", "--match-head-commit", head]),
     ensureLabels: async (names: string[]) => { for (const name of names) await gh(["label", "create", name, ...r, "--force"]).catch(() => ""); },
   };
