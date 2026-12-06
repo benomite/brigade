@@ -24,6 +24,7 @@ import { holdHome, type Home } from "./home.ts";
 import { putAside } from "./awaiting.ts";
 import { forTheBar, type Shown } from "./bar.ts";
 import type { Project } from "./config.ts";
+import type { Colors } from "./colors.ts";
 import { holdFacts, type Drawable } from "./facts.ts";
 import { pageOfFacts } from "./read-only.ts";
 import { openTheActionsGitHub } from "./actions-github-phone.ts";
@@ -38,6 +39,8 @@ import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
 import { FACTS, readOfBoard, STATUS } from "./board/rail.ts";
 import { holdTheBudgetGitHub, readingUnderBudget, ReadsInPause } from "./budget-github.ts";
 import { setTheTrace } from "./phone-connected.ts";
+import { sharedList, type Content } from "./shared-list/gist.ts";
+import { GistRefusal, transportOfPhone } from "./shared-list/transport-phone.ts";
 
 const FILE_SELECTION = "brigade-selection.json";
 function repositoriesSelected(raw: string): string[] {
@@ -49,7 +52,9 @@ function repositoriesSelected(raw: string): string[] {
   }
 }
 
-export type ProjectOfAccount = { nom: string; depot: string };
+// `couleurs`, `refus` : ceux de la liste partagée (shared-list/) — les couleurs de `look-<id>.json`, et pourquoi un dépôt que le
+// compte ne lit pas reste montré, sans nom ni rail, `depot` vide.
+export type ProjectOfAccount = { nom: string; depot: string; couleurs?: Colors; refus?: string };
 // La dernière lecture de la liste : lue, ou ce qui l'a empêchée — un motif, et ce que GitHub ou le réseau en a dit. La
 // forme est celle de la liste du téléphone appairé (vue/bridge.d.ts, `ListeDuTelephone`), ses motifs ceux que GitHub donne.
 export type Reason = { reason: "injoignable" | "oublie" | "inattendu"; said: string };
@@ -169,7 +174,26 @@ export async function readTheProjectsOfAccount(call: CallGitHub): Promise<Projec
   return [...projects.values()].sort((a, b) => a.nom.localeCompare(b.nom) || a.depot.localeCompare(b.depot));
 }
 
-const projectOf = ({ nom: name, depot: repository }: ProjectOfAccount): Project => ({ nom: name, dossier: "", depot: repository });
+const projectOf = ({ nom: name, depot: repository, couleurs: colors, refus: refusal }: ProjectOfAccount): Project => ({ nom: name, dossier: "", ...(repository === "" ? {} : { depot: repository }), ...(colors === undefined ? {} : { couleurs: colors }), ...(refusal === undefined ? {} : { refus: refusal }) });
+
+// La liste partagée (shared-list/) : ses projets non retirés, nommés par l'accès GitHub du téléphone (`/repositories/<id>`), dans
+// l'ordre et aux couleurs de `look-<id>.json` ; sans `look`, après ceux qui en ont, par numéro. Un dépôt que le compte ne lit
+// pas (404, 403) est montré, jamais écarté. La première couleur est celle de l'onglet, la seconde celle de l'accent.
+async function projectsOfSharedList(content: Content, call: CallGitHub): Promise<ProjectOfAccount[]> {
+  const ids = [...content.projects].filter(([, project]) => !project.removed).map(([id]) => id);
+  ids.sort((a, b) => (content.looks.get(a)?.rank ?? Infinity) - (content.looks.get(b)?.rank ?? Infinity) || Number(a) - Number(b));
+  const projects: ProjectOfAccount[] = [];
+  for (const id of ids) {
+    const answer = await call(`/repositories/${id}`);
+    const colors = content.looks.get(id)?.colors ?? [];
+    const looks: Colors = { ...(colors[0] === undefined ? {} : { onglet: colors[0] }), ...(colors[1] === undefined ? {} : { accent: colors[1] }) };
+    const fullName = object(answer.data)?.full_name;
+    if (answer.status === 200 && typeof fullName === "string" && /^[\w.-]+\/[\w.-]+$/.test(fullName)) projects.push({ nom: nameOfProject(fullName), depot: fullName, couleurs: looks });
+    else if (answer.status === 404 || answer.status === 403) projects.push({ nom: `repository-${id}`, depot: "", couleurs: looks, refus: `Your GitHub access cannot read repository ${id} (HTTP ${answer.status}), so its name and its rail are not shown. It is still in your shared list.` });
+    else throw new Refusal({ reason: answer.status === 401 ? "oublie" : "inattendu", said: refusalOf(`repository ${id} of the shared list`, answer).message });
+  }
+  return projects;
+}
 
 export function openTheReadGitHub(options: Options) {
   const { dire: tell } = options;
@@ -187,6 +211,14 @@ export function openTheReadGitHub(options: Options) {
   const memories = new Map<string, MemoryOfReads>();
   const memory = (key: string): MemoryOfReads => memories.get(key) ?? memories.set(key, new Map()).get(key)!;
   const readTheGists = readConditional(call, memory(""));
+  // La liste partagée : lue seule (jamais créée, jamais marquée `replaced`), au plus une fois par minute, jamais pendant la pause.
+  // Sa liste de gists est celle des anciens gists : la même réponse gardée, donc la seconde demande d'une lecture ne coûte rien.
+  const listCall = readTheGists;
+  const shared = sharedList({ transport: transportOfPhone((path, headers) => (path.startsWith("/gists?") ? listCall(path) : call(path, headers))), now: () => now().getTime(), quotaPause: () => budget.enPauseJusqua() !== null, readOnly: true });
+  const readTheRepositories = readConditional(call, memory("repositories"));
+  // Ce que la dernière lecture a dit : le contenu du gist, `null` s'il n'y en a pas (les anciens gists), rien avant la première.
+  let sharedSaid: Content | null | undefined;
+  let sharedFailure: unknown;
 
   const facts = holdFacts();
   let projects: ProjectOfAccount[] = [...(options.connus ?? [])];
@@ -221,7 +253,27 @@ export function openTheReadGitHub(options: Options) {
     if (seenOne !== undefined) tell("surAccueil", seenOne);
   };
 
+  // Les projets du chef : ceux de la liste partagée, et à défaut — aucun gist partagé — ceux des anciens gists des stations.
+  async function readTheList(): Promise<ProjectOfAccount[]> {
+    let said: Awaited<ReturnType<typeof shared.read>>;
+    try {
+      said = await shared.read();
+    } catch (error) {
+      sharedFailure = error instanceof GistRefusal ? new Refusal({ reason: error.status === 401 ? "oublie" : "inattendu", said: error.message }) : error;
+      sharedSaid = undefined;
+      throw sharedFailure;
+    }
+    if (said.status === "paused") throw new ReadsInPause(budget.enPauseJusqua() ?? 0);
+    if (said.status !== "throttled") {
+      sharedSaid = said.content;
+      sharedFailure = undefined;
+    }
+    else if (sharedSaid === undefined) throw sharedFailure ?? new Error("the shared list was not read yet");
+    return sharedSaid === null || sharedSaid === undefined ? readTheProjectsOfAccount(readTheGists) : projectsOfSharedList(sharedSaid, readTheRepositories);
+  }
+
   async function readTheProject({ depot: repository }: ProjectOfAccount): Promise<ReadOfBoardOfRepository> {
+    if (repository === "") return { lu: false, depot: repository, luLe: now().toISOString(), raison: "This repository cannot be read with your GitHub access, so its rail is not shown." };
     try {
       const readOne = await readTheBoardOfRepository({ depot: repository, appeler: call, memoire: memory(repository), maintenant: now });
       const reader = readConditional(call, memory(repository));
@@ -234,7 +286,7 @@ export function openTheReadGitHub(options: Options) {
   async function readAll(): Promise<void> {
     const a = now().toISOString();
     try {
-      const readOnes = await readTheProjectsOfAccount(readTheGists);
+      const readOnes = await readTheList();
       list = { a, lue: true };
       await setTheTraceOneTimes();
       if (JSON.stringify(readOnes) !== JSON.stringify(projects)) {
@@ -312,7 +364,7 @@ export function openTheReadGitHub(options: Options) {
     jeton: options.jeton,
     appeler: call,
     envoyer: options.ecrire ?? withoutWriting,
-    depot: (project) => projects.find(({ nom: name }) => name === project)?.depot,
+    depot: (project) => projects.find(({ nom: name }) => name === project)?.depot || undefined,
     dernier: (project) => last.get(project),
     chef: (project, ticket) => facts.chef(project, ticket),
     ecrit: () => void read(),
