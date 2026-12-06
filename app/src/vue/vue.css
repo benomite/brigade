@@ -118,7 +118,7 @@ pre {
 }
 #liste-pas-a-jour {
   color: var(--jaune);
-  font-size: 11px;
+  font-size: var(--taille-meta);
   text-align: center;
   white-space: pre-line;
 }
