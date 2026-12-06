@@ -270,65 +270,6 @@ main > header,
   padding: var(--pas-2) var(--pas-4);
   border-bottom: 1px solid var(--line-list);
 }
-#blocages-du-projet {
-  padding: var(--pas-2) var(--pas-4);
-  border-bottom: 1px solid var(--line-list);
-}
-#blocages-du-projet h3 {
-  font-weight: 600;
-  color: var(--rouge-clair);
-}
-#blocages-du-projet ul {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-#blocages-du-projet .blocage {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--pas-1);
-  padding: var(--pas-2) 0;
-}
-#blocages-du-projet .blocage + .blocage {
-  border-top: 1px solid var(--line-list);
-}
-#blocages-du-projet p {
-  margin: 0;
-}
-#blocages-du-projet .message {
-  font-weight: 600;
-  color: var(--text);
-}
-#blocages-du-projet .cause,
-#blocages-du-projet .aide-du-blocage {
-  color: var(--text-soft);
-}
-#blocages-du-projet .gestes-du-blocage {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pas-3);
-  margin-top: var(--pas-1);
-}
-#blocages-du-projet .lien-du-blocage {
-  color: var(--accent);
-  overflow-wrap: anywhere;
-}
-#blocages-du-projet details {
-  align-self: stretch;
-  color: var(--text-muted);
-}
-#blocages-du-projet summary {
-  width: fit-content;
-  font-size: var(--taille-corps);
-  cursor: pointer;
-}
-#blocages-du-projet details pre {
-  margin-top: var(--pas-1);
-}
 #choix-du-projet {
   padding: var(--pas-2) var(--pas-4);
   border-bottom: 1px solid var(--line-list);
@@ -353,13 +294,6 @@ main > header,
 #choix-du-projet h4 {
   margin: 0;
   font-size: inherit;
-}
-#choix-du-projet .message {
-  font-weight: 600;
-  color: var(--text);
-}
-#choix-du-projet .cause {
-  color: var(--text-soft);
 }
 #stations-du-projet .en-mouvement {
   color: var(--text-muted);

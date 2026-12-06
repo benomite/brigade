@@ -39,12 +39,6 @@
   --police-interface: "Archivo", system-ui, sans-serif;
   --police-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  /* Les fonds, du plus profond au plus proche. */
-
-  /* Les traits. */
-
-  /* Le texte. */
-
   /* L'accent : ce qui est choisi — l'entrée de la barre, l'onglet —, et ce qui a le clavier.
      Hors d'un projet, un blanc cassé chaud et neutre : l'orange est une couleur de projet, il ne parle pas pour Brigade.
      L'espace d'un projet le remplace par l'accent de ce projet, tant qu'il est affiché. */
@@ -88,7 +82,7 @@
   --rayon-bouton: 8px;
   --rayon-pastille: 999px;
 
-  /* Les jetons du design (docs/design.md), à côté des anciens : seuls les nouveaux écrans les nomment. */
+  /* Les jetons du design (docs/design.md) : surfaces, traits, texte. */
   --surface-page: #151310;
   --surface-bar: #0f0e0c;
   --surface-second: #0c0b09;
