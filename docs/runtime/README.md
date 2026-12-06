@@ -305,6 +305,11 @@ the comment (#4924). The ticket that repairs that base never waits for it: the r
 `repair-main` ticket on `main`, goes back to a cook with its failing tests and counts a try, then parks after the last as any
 ticket; one already waiting when the station is updated goes back at its next turn (#5174).
 
+A ticket's cost is kept on the ticket (#4046; `runtime/src/run-cost.ts`): when a cook or a pass ends, the kitchen adds the tokens of
+its stream (the `usage` of each `result`: input, output and cache writes, not cache reads) to the ticket's `spent:<n>` label (`spent:340k`,
+`spent:1.2m`, two figures so the repository keeps few labels; the sum is a fair size, not a bill). The app reads it with the labels it
+already has and shows it on the card. A write that fails is logged and costs nothing.
+
 A red CI counts one try per commit (#5088; `runtime/src/ci-tries.ts`). The commit a try was counted for is kept in
 `ci-tries.json` in the project's state, so a restart keeps it. A cook that delivers that same commit again, unchanged,
 costs no new try and goes to no new cook: its result is the old one, so the kitchen runs the commit's failed jobs again
