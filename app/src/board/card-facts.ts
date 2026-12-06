@@ -1,6 +1,6 @@
 // What a card gets beyond its labels (docs/app.md, "A card's size and its one key fact", #5277): the size and the one key fact
 // are decided here, so the view only places the card.
-import type { BoardCard, BoardColumn } from "./kitchen-board.ts";
+import type { BoardCard, BoardColumn, CardTag } from "./kitchen-board.ts";
 
 const RANK = { large: 0, medium: 1, small: 2 } as const;
 const MINUTE = 60_000;
@@ -25,6 +25,21 @@ function factOf(card: BoardCard, column: BoardColumn["key"], median: number | nu
   return card.durationMs === undefined ? undefined : { text: time(card.durationMs) };
 }
 
+// Every fact the card has, as small tags in one row (#5319): the time in its column (not in Served: a record), the pull request
+// and its lines, the try, urgent, longer than usual. What holds a card back (`waits for #N`) is drawn by the view, from `waitsFor`.
+function tagsOf(card: BoardCard, column: BoardColumn["key"], median: number | null): CardTag[] {
+  const days = card.durationMs !== undefined && card.durationMs >= 48 * 60 * MINUTE;
+  const slow = median !== null && (column === "cooking" || column === "pass") && card.durationMs !== undefined && card.durationMs > 2 * median && card.durationMs > median + 15 * MINUTE;
+  return [
+    ...(card.durationMs === undefined || column === "served" ? [] : [{ text: `${days ? `${Math.floor((card.durationMs as number) / (24 * 60 * MINUTE))}d` : time(card.durationMs).replace(/ 0m$/, "")} in column` }]),
+    ...(card.pr === null ? [] : [{ text: `PR #${card.pr.number}` }]),
+    ...(card.pr === null || card.lines === undefined ? [] : [{ text: `+${card.lines.added} −${card.lines.removed}` }]),
+    ...(card.tries >= 2 ? [{ text: "last try · 3 of 3", yellow: true as const }] : card.tries === 1 ? [{ text: "try 2 of 3" }] : []),
+    ...(card.urgent === true ? [{ text: "urgent" }] : []),
+    ...(slow ? [{ text: "longer than usual", yellow: true as const }] : []),
+  ];
+}
+
 // Each column in order: large, then medium, then small; within a size, the kitchen's order stays.
 const inOrder = (columns: readonly BoardColumn[]): BoardColumn[] => columns.map((column) => ({ ...column, cards: [...column.cards].sort((a, b) => RANK[a.size ?? "small"] - RANK[b.size ?? "small"]) }));
 
@@ -33,12 +48,12 @@ export function withFacts(columns: readonly BoardColumn[], today: ReadonlySet<nu
   const median = medianOf(columns, today);
   return inOrder(columns.map((column) => ({
     ...column,
-    cards: column.cards.map(({ fact: _old, ...card }) => { const fact = factOf(card, column.key, median); return fact === undefined ? card : { ...card, fact }; }),
+    cards: column.cards.map(({ fact: _old, facts: _tags, ...card }) => { const fact = factOf(card, column.key, median); const facts = tagsOf(card, column.key, median); return { ...card, ...(fact === undefined ? {} : { fact }), facts }; }),
   })));
 }
 
 // The chef's design requests name their action; a card assigned to someone else is small, with no action and the fact it
 // has without one (its median alert is not recomputed: it never had a chance at one while it waited for a human).
-const awayCard = ({ action: _action, fact: _old, ...card }: BoardCard, column: BoardColumn["key"]): BoardCard => { const fact = factOf(card, column, null); return { ...card, size: "small", ...(fact === undefined ? {} : { fact }) }; };
+const awayCard = ({ action: _action, fact: _old, facts: _tags, ...card }: BoardCard, column: BoardColumn["key"]): BoardCard => { const fact = factOf(card, column, null); return { ...card, size: "small", facts: tagsOf(card, column, null), ...(fact === undefined ? {} : { fact }) }; };
 export const withDesigns = (columns: readonly BoardColumn[], designs: ReadonlyMap<number, "review" | "sketches">, away: ReadonlySet<number>): BoardColumn[] =>
   inOrder(columns.map((column) => ({ ...column, cards: column.cards.map((card) => (away.has(card.ticket) ? awayCard(card, column.key) : { ...card, ...(card.action === undefined ? {} : { action: designs.get(card.ticket) === undefined ? card.action : designs.get(card.ticket) === "review" ? "Approve screens" as const : "Choose a direction" as const }) })) })));
