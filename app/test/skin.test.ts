@@ -429,14 +429,14 @@ describe("rien de ce qui est au parking n'apparaît", () => {
   test("un seul thème, sombre : ni thème clair, ni réglage de thème", () => {
     // Les seules requêtes admises sont la largeur de la page étroite (#1186), qui change la mise en page, et « reduce
     // motion », qui fige la poêle (#2984) : ni l'une ni l'autre ne change le thème.
-    const withoutThePageNarrow = (text: string) => text.replaceAll(/@media \(max-width: \d+px\)/g, "").replaceAll("@media (prefers-reduced-motion: reduce)", "").replaceAll("window.matchMedia?.(SCREEN_NARROW)", "");
+    const withoutThePageNarrow = (text: string) => text.replaceAll(/@media \(max-width: \d+px\)/g, "").replaceAll("@media (prefers-reduced-motion: reduce)", "").replaceAll("win.matchMedia?.(SCREEN_NARROW)", "");
     for (const file of files) assert.doesNotMatch(withoutThePageNarrow(read(file)), /@media|color-scheme:(?!\s*dark;)|data-theme|matchMedia|prefers-color-scheme/, file);
   });
 
   test("la page étroite (#1186) a un seul seuil, le même dans la vue et dans sa peau", () => {
-    const threshold = /^const SCREEN_NARROW = "(\(max-width: \d+px\))";$/m.exec(read("vue.js"))?.[1];
-    assert.ok(threshold !== undefined, "vue.js nomme le seuil de la page étroite");
-    assert.deepEqual([...read("vue.css").matchAll(/@media ([^{]*?)\s*\{/g)].map(([, request]) => request), [threshold]);
+    const threshold = /^const SCREEN_NARROW = "(\(max-width: \d+px\))";$/m.exec(read("project/narrow/narrow.js"))?.[1];
+    assert.ok(threshold !== undefined, "project/narrow/narrow.js nomme le seuil de la page étroite");
+    assert.deepEqual([...read("project/narrow/narrow.css").matchAll(/@media ([^{]*?)\s*\{/g)].map(([, request]) => request), [threshold]);
   });
 });
 

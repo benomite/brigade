@@ -1,0 +1,114 @@
+/* Un écran étroit — le téléphone (ticket 1186) : trois colonnes n'y tiennent pas. La barre passe en haut, en une rangée
+   qui défile ; la page du projet prend toute la largeur, et le second, quand son onglet est ouvert, prend la place du
+   centre (vue.js montre l'un ou l'autre). La tête du projet passe à la ligne plutôt que de déborder, et une ligne de
+   station pose son bouton à côté de son nom, son état et ses cooks dessous. Le même seuil que `SCREEN_NARROW` (project/narrow/narrow.js). */
+@media (max-width: 720px) {
+#cadre {
+    flex-direction: column;
+  }
+#projets {
+    flex: none;
+    flex-direction: row;
+    padding: var(--pas-2) var(--pas-3);
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--trait-doux);
+  }
+#projets button {
+    height: 44px;
+  }
+#projets #entree-ajout {
+    margin-top: 0;
+    margin-left: auto;
+  }
+main {
+    min-height: 0;
+  }
+main[data-conversation] {
+    flex: none;
+  }
+main > header {
+    flex-wrap: wrap;
+  }
+#espace {
+    max-width: none;
+  }
+#second {
+    flex: 1 1 0;
+    min-height: 0;
+    border-left: 0;
+  }
+#second > header {
+    border-top: 0;
+  }
+}
+/* Le projet à la largeur d'un téléphone (#5324) : les six colonnes en trois sur deux, toujours en vue ; un toucher montre les
+   cartes de la colonne, en pleine largeur. La choisie porte un trait à l'accent du projet et une coche, jamais la couleur seule. */
+.colonnes-etroites {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-3);
+  padding: var(--pas-2) var(--pas-3) var(--pas-4);
+  font-size: var(--taille-intertitre);
+}
+.tuiles-de-colonnes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--pas-2);
+}
+.tuile-de-colonne {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--pas-1);
+  min-height: 56px;
+  padding: var(--pas-2);
+  background: var(--bandeau);
+  border: 1px solid var(--trait-doux);
+  border-bottom: 4px solid var(--trait-doux);
+  border-radius: var(--rayon-bouton);
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+}
+.tuile-de-colonne .nom {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tuile-de-colonne .nombre {
+  color: var(--discret);
+}
+.tuile-de-colonne .coche {
+  display: none;
+  grid-column: 1 / -1;
+  font-weight: 700;
+}
+.tuile-de-colonne[data-choisie] {
+  border-bottom-color: var(--accent);
+}
+.tuile-de-colonne[data-choisie] .coche {
+  display: block;
+}
+.cartes-de-colonne ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cartes-de-colonne .vide {
+  margin: 0;
+  color: var(--discret);
+}
+.cartes-de-colonne .board-card {
+  padding: var(--pas-3);
+  font-size: var(--taille-intertitre);
+}
+.cartes-de-colonne .board-card :is(.board-card-head, .board-card-summary, .board-card-tags, .board-card-line, p.parque, p.signal) {
+  font-size: var(--taille-corps);
+}
+.cartes-de-colonne :is(.board-card-title, .board-card-number) {
+  min-height: 44px;
+}

@@ -40,7 +40,7 @@ const block = (doc, balise, text) => {
 };
 
 /** @param {string} title */
-const shortTitle = (title) => {
+export const shortTitle = (title) => {
   const bare = title.replace(/^epic\s*[:—-]\s*/i, "").replace(/^#\d+\s*[—-]\s*/, "");
   return bare.length > 28 ? `${bare.slice(0, 27)}…` : bare;
 };
