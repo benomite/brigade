@@ -263,7 +263,14 @@ const autres = modifies.filter((m) => !connus.has(normalize(m)) && !scriptsSeuls
 const citeLeDossier = (t, dossier) => new RegExp(`${dossier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?["'\`]`).test(t);
 // Ajouté (absent de la souche) ou retiré (absent du disque) : le doute, sans souche, le tient pour ajouté.
 const deLaSouche = souche ?? soucheDesGates();
+// Mémorisé par chemin : chaque test et chaque fichier de sa fermeture le redemandent, et une PR de captures
+// compte des centaines de fichiers non code — un `git cat-file` chacun à chaque fois dépassait le délai du plan.
+const neufsOuRetires = new Map();
 const neufOuRetire = (m) => {
+  if (!neufsOuRetires.has(m)) neufsOuRetires.set(m, calculeNeufOuRetire(m));
+  return neufsOuRetires.get(m);
+};
+const calculeNeufOuRetire = (m) => {
   if (!existsSync(m)) return true;
   if (!deLaSouche) return true;
   try {
@@ -279,7 +286,12 @@ const ancetres = (m) => {
   return dossiers;
 };
 const listeLesDossiers = (t, m) => neufOuRetire(m) && ancetres(m).some((d) => citeLeDossier(t, d));
-const cites = (f) => sousTest(f) && autres.some((m) => {
+const citesMemo = new Map();
+const cites = (f) => {
+  if (!citesMemo.has(f)) citesMemo.set(f, calculeCites(f));
+  return citesMemo.get(f);
+};
+const calculeCites = (f) => sousTest(f) && autres.some((m) => {
     const t = textes.get(f);
     // Un helper qui lit tout un dossier (`docs/runtime`) le cite sans nommer ses pages.
     // `.claude/brigade` n'en est pas un : les tests le créent dans leurs faux
