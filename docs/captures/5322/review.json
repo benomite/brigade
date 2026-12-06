@@ -1,5 +1,5 @@
 {
-  "source": "12a7bbd85413436a216d9c26b47e31926f7a8d8b",
+  "source": "12c5ab9440e85e97e70033a20c291e24e0b1f793",
   "screens": [
     {
       "name": "Home",
@@ -38,10 +38,10 @@
       "after": "project-column-tap-700.png"
     },
     {
-      "name": "Stations",
-      "note": "Left: 390px. Right: 1440px.",
-      "before": "stations-390.png",
-      "after": "stations-1440.png"
+      "name": "Stations, then its inline confirmation",
+      "note": "Left: Stations, phone 390px (read-only, no gesture) and desktop 1440px with the « Stop cooking here » gesture, side by side. Right: the confirmation opened in line at 1440px, with the price in one sentence.",
+      "before": "stations.png",
+      "after": "stations-stop-confirm-1440.png"
     },
     {
       "name": "Agents",
@@ -56,28 +56,16 @@
       "after": "know-how-1440.png"
     },
     {
-      "name": "Adding a project",
-      "note": "Left: 390px. Right: 1440px.",
-      "before": "add-project-390.png",
-      "after": "add-project-1440.png"
-    },
-    {
-      "name": "Sign in to GitHub",
-      "note": "Left: 390px. Right: 1440px.",
-      "before": "github-connection-390.png",
-      "after": "github-connection-1440.png"
+      "name": "Adding a project, then Sign in to GitHub",
+      "note": "Left: Adding a project, phone 390px and desktop 1440px side by side. Right: Sign in to GitHub, phone 390px and desktop 1440px side by side.",
+      "before": "add-project.png",
+      "after": "github-connection.png"
     },
     {
       "name": "Error line",
       "note": "Left: 390px. Right: 1440px. Unreadable sheet, Try again.",
       "before": "error-line-390.png",
       "after": "error-line-1440.png"
-    },
-    {
-      "name": "Stations: inline confirmation",
-      "note": "Left: Stations at 1440px, the « Stop cooking here » gesture. Right: its confirmation opened in line, with the price in one sentence. The phone (390px) is read-only and has no such gesture, so no 390px pair.",
-      "before": "stations-1440.png",
-      "after": "stations-stop-confirm-1440.png"
     },
     {
       "name": "Settings",
