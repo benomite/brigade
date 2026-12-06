@@ -88,6 +88,6 @@
   }
   #connexion-github .connexion-github input {
     min-height: 44px;
-    font-size: 16px;
+    font-size: var(--size-field);
   }
 }
