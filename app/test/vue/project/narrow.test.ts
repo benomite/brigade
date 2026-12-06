@@ -59,6 +59,7 @@ test("the skin: three columns, a line (not a fill) for the selected tile, 44px t
   assert.match(css, /min-height: 56px/);
   assert.match(css, /\.cartes-de-colonne :is\(\.board-card-title, \.board-card-number\) \{\s*min-height: 44px/);
   assert.match(css, /\.colonnes-etroites \{[^}]*font-size: var\(--taille-intertitre\)/);
+  assert.doesNotMatch(css, /--(bandeau|trait-doux|texte|discret)\b/);
   assert.doesNotMatch(css, /:\s*#[0-9a-f]{3,8}\b/i);
   assert.doesNotMatch(css, /—[^*]*$/m.test(css) ? /^$/ : /—(?![^]*\*\/)/);
 });

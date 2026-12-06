@@ -13,7 +13,7 @@
     overflow-x: auto;
     overflow-y: hidden;
     border-right: 0;
-    border-bottom: 1px solid var(--trait-doux);
+    border-bottom: 1px solid var(--line);
   }
 #projets button {
     height: 44px;
@@ -64,11 +64,11 @@ main > header {
   column-gap: var(--pas-1);
   min-height: 56px;
   padding: var(--pas-2);
-  background: var(--bandeau);
-  border: 1px solid var(--trait-doux);
-  border-bottom: 4px solid var(--trait-doux);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-bottom: 4px solid var(--line);
   border-radius: var(--rayon-bouton);
-  color: var(--texte);
+  color: var(--text);
   font: inherit;
   text-align: left;
 }
@@ -78,14 +78,14 @@ main > header {
   overflow-wrap: anywhere;
 }
 .tuile-de-colonne .nombre {
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .tuile-de-colonne .coche {
   display: none;
   width: 6px;
   height: 12px;
   margin: 0 var(--pas-2) var(--pas-1) var(--pas-1);
-  border: solid var(--texte);
+  border: solid var(--text);
   border-width: 0 2.5px 2.5px 0;
   transform: rotate(45deg);
 }
@@ -105,7 +105,7 @@ main > header {
 }
 .cartes-de-colonne .vide {
   margin: 0;
-  color: var(--discret);
+  color: var(--text-muted);
 }
 .cartes-de-colonne .board-card {
   padding: var(--pas-3);
