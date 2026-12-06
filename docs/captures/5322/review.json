@@ -1,5 +1,5 @@
 {
-  "source": "5e1b280dc21864234f31eac261b763506608d54c",
+  "source": "f89d9873184952f678773fcb49cbc6c2200fca09",
   "screens": [
     {
       "name": "Home",
@@ -26,16 +26,16 @@
       "after": "project-column-tap-390.png"
     },
     {
-      "name": "Ticket sheet",
-      "note": "Left: phone full screen, 390px. Right: desktop, 1440px.",
+      "name": "Ticket sheet, then design review (phone)",
+      "note": "Left: ticket sheet full screen, phone 390px. Right: design review, phone 390px.",
       "before": "ticket-sheet-390.png",
-      "after": "ticket-sheet-1440.png"
+      "after": "design-review-390.png"
     },
     {
-      "name": "Design review",
-      "note": "Left: phone 390px. Right: desktop 1440px.",
-      "before": "design-review-390.png",
-      "after": "design-review-1440.png"
+      "name": "Project in a narrow desktop window: grid, then a column after a tap",
+      "note": "Left: the grid in a narrow desktop window. Right: a column's cards after a tap.",
+      "before": "project-narrow-700.png",
+      "after": "project-column-tap-700.png"
     },
     {
       "name": "Stations",
