@@ -14,7 +14,6 @@ import type { ReadOfBoardOfRepository, LineOfTheFile, HeadingOfBoard, BoardRead,
 // du rail les demande, la lecture en rend la sortie.
 export const FACTS = "facts";
 export const STATUS = "status";
-export const UPSTREAM = "upstream";
 
 // Une lecture, de la forme de celle de la veille des box (box.ts, `Lecture`) : des sorties, ou l'échec de la lecture de
 // GitHub — `duTableau` la distingue d'une commande en échec, et `erreur` est sa raison en une phrase.

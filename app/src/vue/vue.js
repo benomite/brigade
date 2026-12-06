@@ -13,8 +13,7 @@
 //     l'Entrée du chef qui la fait partir, jamais un clic.
 // Ce qui attend le chef lui arrive déjà mis à part (awaiting.ts) : elle le pose en tête, quel que soit l'onglet.
 // La peau : la vue n'écrit ni couleur ni police — elles sont dans tokens.css, et le terminal y lit les siennes.
-// Elle dit seulement ce qu'un texte est : ce qui se recopie tel quel (`exact`), ce que l'app dit elle-même
-// (`propos`), et — tout le reste d'un `pre` — ce que la box a rendu, posé mot pour mot.
+// Elle dit seulement ce qu'un texte est : tout ce qui est dans un `pre` est ce que la box a rendu, posé mot pour mot.
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as Xterm } from "@xterm/xterm";
 import { holdBanner } from "./update/banner.js";
@@ -31,7 +30,7 @@ import { holdTheAgents } from "./agents/agents.js";
 import { keepTheKeyboard } from "./keep-the-keyboard.js";
 import { designReview } from "./design-review/design-review.js";
 import { cardsAwaiting, setTheQuestion } from "./home/question.js";
-import { FIELD_OF_CARD, detailsOfCard, seenOfTheCard } from "./components/card-todo/card-todo.js";
+import { FIELD_OF_CARD, detailsOfCard } from "./components/card-todo/card-todo.js";
 import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card-todo/answer.js";
 import { rowOfSecond } from "./todo-card/ask-at-second.js";
 import { afterTheRead as afterTheReadOfRepository, UNKNOWN as REPOSITORY_UNKNOWN, sentenceOfRefusal, setOpinionOfRepository } from "./page-project/repository-not-prepare.js";
@@ -65,9 +64,8 @@ import { mountThePanel } from "./project/panel-second/panel-second.js";
 import { setAddition, setBlockOfProjects } from "./home/projects/ProjectsBlock.js";
 import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { holdTheKnowledge } from "./know-how/know-how.js";
-import { lineEmpty } from "./components/line-empty/line-empty.js";
 import { lineReadOnly } from "./read-only/read-only.js";
-import { THIS_COMPUTER, CANCEL, YES, ADD_ONE_PROJECT, NOT_STILL, READ_OF, NOT_REACHED } from "./lexicon.js";
+import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, NOT_STILL, READ_OF, NOT_REACHED } from "./lexicon.js";
 
 // Le format des heures, comme src/format.ts : la vue est un module du navigateur, sans bundler,
 // et ne peut pas importer du TypeScript — la locale est la même, anglaise.
@@ -916,24 +914,6 @@ function refusedKitchen(refusal) {
   return folded(document, { titre: refusal.line, resume: "" }, [block("p", refusal.detail)]);
 }
 
-// Ce qui se recopie tel quel — un numéro de ticket, un identifiant de run, un port : en monospace,
-// et c'est une information, pas un style. Rien d'autre ne l'est que ce que la box a rendu.
-/** @param {string} balise @param {string} text */
-function exact(balise, text) {
-  const created = block(balise, text);
-  created.className = "mono";
-  return created;
-}
-
-// Ce que l'app dit elle-même, sur plusieurs lignes : ses mots, dans la police de l'interface et
-// sans cadre — le cadre et le monospace d'un `pre` restent à ce que la box a rendu.
-/** @param {string} text */
-function propos(text) {
-  const created = block("pre", text);
-  created.className = "propos";
-  return created;
-}
-
 // Ce qui se dit, au survol, d'une lecture de GitHub qui n'a pas rendu la file sur le téléphone.
 const AT_PHONE = "GitHub was reached, and did not give this project's queue as the app expects. This phone tries again every 30 s.";
 
@@ -1487,7 +1467,7 @@ function topOfProject(project, now) {
   // Les tickets `fire` qui attendent : le compteur « rail » de son tableau, lu ; sinon, la ligne n'en dit rien.
   const fire = held !== undefined && "tableau" in held ? held.tableau.compteurs.find(({ libelle: wording }) => wording === "rail")?.nombre : undefined;
   const top = topOf({ servantes: servingOnes, deplacement: displacement, maintenant: now, ...(fire === undefined ? {} : { fire }) });
-  return { vuDuProjet: seenOfProject, lues: readEntries, locale, tenu: held, stations, servantes: servingOnes, deplacement: displacement, haut: top };
+  return { vuDuProjet: seenOfProject, lues: readEntries, locale, tenu: held, servantes: servingOnes, haut: top };
 }
 
 // Cet ordinateur choisi pour un projet réglé pour cuire sur un serveur : d'abord le dire, puis demander confirmation.
@@ -1503,7 +1483,7 @@ function guardHere(project, server, go) {
 /** @param {Project} project */
 function tabOfStations(project) {
   const now = Date.now();
-  const { vuDuProjet: seenOfProject, lues: readEntries, locale, tenu: held, stations, servantes: servingOnes, deplacement: displacement, haut: top } = topOfProject(project, now);
+  const { vuDuProjet: seenOfProject, lues: readEntries, locale, tenu: held, servantes: servingOnes, haut: top } = topOfProject(project, now);
   clearTimeout(minuteOfDisplacement);
   if (top.etat === "deplacement" && top.bloque === null) minuteOfDisplacement = setTimeout(restTheTabStations, top.depuis + ONE_MINUTE_MS - now);
 

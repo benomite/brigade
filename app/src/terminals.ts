@@ -81,8 +81,6 @@ export type Open = { terminal: Terminal; ecrit: string };
 // double, la tête s'en va.
 export const HELD = 1_000_000;
 
-export type Terminals = ReturnType<typeof openTerminals>;
-
 const missing = (tools: readonly ToolSeen[]): ToolMissing[] =>
   tools.flatMap((seenOne) => (seenOne.present ? [] : [{ tool: seenOne.tool, reason: seenOne.reason, install: seenOne.install, link: seenOne.link }]));
 

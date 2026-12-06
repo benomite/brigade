@@ -64,16 +64,6 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-pre.propos {
-  padding: 0;
-  font-family: var(--police-interface);
-  font-size: var(--taille-corps);
-  line-height: 1.45;
-  color: var(--text-soft);
-  background: none;
-  border: 0;
-  border-radius: 0;
-}
 .carte {
   background: var(--surface-card);
   border: 1px solid var(--line);

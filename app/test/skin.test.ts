@@ -295,9 +295,6 @@ describe("les polices : Archivo pour l'interface, JetBrains Mono pour ce qui se 
       mono.map(({ selecteurs: selectors }) => selectors),
       [[".mono", "pre", "code", "#projets button", ".carte dd", "#rail h4 > span:last-child"]],
     );
-    // Ce que l'app dit elle-même sur plusieurs lignes revient à la police de l'interface.
-    const propos = rules(read("vue.css")).find(({ selecteurs: selectors }) => selectors.includes("pre.propos"));
-    assert.equal(propos?.declarations.get("font-family"), "var(--police-interface)");
   });
 });
 
@@ -382,7 +379,7 @@ describe("le texte relayé de la box s'affiche à l'identique, sans troncature n
       if (declarations.has("max-height")) assert.equal(declarations.get("overflow"), "auto", said);
       assert.notEqual(declarations.get("font-size"), "0", said);
     }
-    assert.ok(seenOnes >= 6, `${seenOnes} règles seulement portent sur un \`pre\``);
+    assert.ok(seenOnes >= 5, `${seenOnes} règles seulement portent sur un \`pre\``);
 
     // Rien ne se coupe dans toute la peau : pas même le titre d'un ticket, sur la ligne d'un cook — ni le sigle d'un
     // projet dans sa case de la barre (#1983), qui y tient entier.

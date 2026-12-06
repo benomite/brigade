@@ -15,7 +15,6 @@ import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { repositoryOf } from "./addition.ts";
 
 // `delaiMs` : passé ce délai, une commande de `git` est arrêtée — l'origine se joint par le
 // réseau. `jetable` : où se pose le dossier d'objets jetable ; le dossier temporaire du poste, sinon.
@@ -29,13 +28,6 @@ export type Read = { racine: string; branche: string; suivie: string; tete: stri
 
 // Ce que `git` écrit d'une origine peut redire son adresse, et l'adresse porter un jeton.
 export const withoutToken = (text: string) => text.replace(/:\/\/[^/@\s'"]+@/g, "://…@");
-
-// Ce par quoi deux clones sont ceux d'un même dépôt : le dépôt GitHub de leur origine, quelle
-// que soit l'écriture de l'adresse — sinon l'adresse elle-même.
-export function identity(origin: string): string {
-  const address = origin.trim();
-  return repositoryOf(address)?.toLowerCase() ?? address.replace(/\/+$/, "").replace(/\.git$/, "");
-}
 
 type Rendered = { sortie: string } | { dit: string };
 
@@ -132,10 +124,6 @@ export type Clone = { id: string; etat: State; tete: string; lignes: string[]; c
 // `alerte` : ce que la barre en dit quel que soit l'écran — rien, tant que rien n'est périmé.
 export type Seen = { a: string; clones: Clone[]; alerte?: string };
 
-export const APP = "app";
-
-const commits = (count: number) => `${count} commit${count > 1 ? "s" : ""}`;
-const path = (text: string) => (/^[A-Za-z0-9@%+=:,./_-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`);
 
 
 

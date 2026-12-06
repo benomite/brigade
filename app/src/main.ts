@@ -60,7 +60,7 @@ import { machineChosen, machinesOf } from "./machines.ts";
 import { HEADINGS } from "./tabs.ts";
 import { repositoriesOfChef, readOneRepository } from "./projects/github.ts";
 import { writeSettingsOfTheStation, readSettingsOfTheStation as readTheSettingsOfStation, type Change } from "./settings-of-the-station.ts";
-import { EFFORTS, MODELS, holdProjects, type FoldersOfTheStation, type SeenOfProjects } from "./projects/projects.ts";
+import { EFFORTS, MODELS, holdProjects, type FoldersOfTheStation } from "./projects/projects.ts";
 import { holdKitchensHere } from "./workstation/kitchen-here.ts";
 import { isOneMac, nameOfWorkstation, persistentOn, shellOfWorkstation } from "./platform.ts";
 import { roleOf } from "./workstation/role.ts";
@@ -340,9 +340,6 @@ const removals = holdRemovals({
   chemin: pathConfiguration(),
   retirer: (name) => tracking.retirer(name),
 });
-// Ce que la veille de `status` lit en ce moment, tel que la vue l'a demandé en dernier :
-// rejoué, il se relit avec les projets tels que l'app les montre maintenant.
-let see = () => {};
 
 // Le fichier des projets : créé s'il manque, relu dès qu'il change. Un projet
 // qui a quitté la liste — ou changé de dossier — perd ses terminaux et sa mise
@@ -378,14 +375,6 @@ const projectsOfStations = holdProjects({
   depots: repositoriesOfChef({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 30_000 }),
   // La station de cet ordinateur : c'est elle que la page d'un projet appelle « this computer ».
   locale: () => (role.role === "station" ? localGist(rootOfTheStation) : null),
-  // Le dépôt et la branche d'un projet, lus par `git` dans son clone ici (addition.ts) : une station de plus les en prend quand la première
-  // ne les dit pas.
-  leClone: async (name) => {
-    const folder = projects().find((project) => project.nom === name)?.dossier;
-    if (folder === undefined) return null;
-    const readOne = await readClone(process.env.BRIGADE_GIT_BIN || "git", folder);
-    return { depot: readOne.depot ?? null, base: readOne.base ?? null };
-  },
   surLecture: (seenOne) => {
     tell("projetsDesStations", seenOne);
   },
@@ -738,9 +727,9 @@ ipcMain.handle("ouvrirLectureSeule", (_, name: unknown, page: unknown) => {
   );
 });
 // Un projet refusé n'a pas d'espace, mais sa box se lit quand même.
-ipcMain.on("regarder", (_, name: unknown, request: number) => ((nameOfOpen = name), (see = () => look(projects().filter((candidate) => candidate.nom === name), ["status"], request))()));
+ipcMain.on("regarder", (_, name: unknown, request: number) => ((nameOfOpen = name), look(projects().filter((candidate) => candidate.nom === name), ["status"], request)));
 // « Tous les projets » : le `status` de chacun — ce que l'accueil dit en une ligne et que `faits` ne porte pas.
-ipcMain.on("tous", (_, request: number) => ((nameOfOpen = null), (see = () => look(projects(), ["status"], request))()));
+ipcMain.on("tous", (_, request: number) => ((nameOfOpen = null), look(projects(), ["status"], request)));
 ipcMain.on("faits", (_, request: number) => {
   facts.oublier();
   tellTheHome(home.oublier());
