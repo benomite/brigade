@@ -140,6 +140,7 @@ test("applying a two-color look read from the gist writes nothing back, even thr
   const a = device(github, bar());
   const b = device(github, bar());
   await a.sync.change(a.bar);
+  await b.sync.change(b.bar);
   await b.sync.pull(b.bar);
   a.bar[0] = project("alpha", "#aa0000", "#bb0000");
   await a.sync.change(a.bar);
