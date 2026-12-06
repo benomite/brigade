@@ -821,11 +821,6 @@ main > header,
 #rail p {
   margin: 0;
 }
-#rail .fraicheur {
-  padding: var(--pas-2) var(--pas-4) 0;
-  font-size: var(--taille-corps);
-  color: var(--jaune);
-}
 #rail[data-hors-ligne] > :not(.hors-ligne) {
   opacity: 0.55;
 }
@@ -1048,20 +1043,6 @@ td) {
   background: var(--bandeau);
   border-bottom: 1px solid var(--trait);
   user-select: text;
-}
-#alertes .lecture-seule {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pas-2);
-  min-height: 36px;
-  padding: var(--pas-1) var(--pas-4);
-}
-#alertes .lecture-seule + * {
-  border-top: 1px solid var(--trait-doux);
-}
-#alertes .lecture-seule > p {
-  margin: 0;
 }
 #alertes .ligne > strong {
   flex: 1 1 auto;

@@ -152,8 +152,11 @@ The app opens on **All projects** (the round **T** tile), in the approved look (
   GitHub (a `taken` card says `N cooking`): the home never says `no station` while the stations are not read (it says
   `stations not read yet`), and the tab bar's small word next to Stations is `cooking` when a card is taken, `stopped` when this
   computer's station is not running, and nothing otherwise — never `offline`.
-- On a phone, the home is the list of the chef's cards (`app/src/vue/cards-of-chef/`). With no project, the home offers the
-  GitHub connection and **Add a project**; the update line keeps its place above.
+- On a phone, and in a window under 720 px, the app opens on the same Home as the desktop (#5323): the cooks' state, the tickets
+  that need a human, then the projects in the left bar's order, in one column. Every question is a card to tap: it opens full
+  screen (`app/src/vue/home/question.js`) with the TODO card, which says `Sending "<answer>"…`, then the sent record, or
+  `Nothing was sent. Your answer is still here.` with `Try again`; `Back to Home` returns. The phone has no add button on its
+  Home; with no project it offers the GitHub connection. The update line keeps its place above.
 
 ## The icon bar
 
