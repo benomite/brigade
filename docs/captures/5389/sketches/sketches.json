@@ -1,0 +1,8 @@
+{
+  "question": "Which direction for the conversation with the second in the ticket sheet?",
+  "sketches": [
+    { "letter": "A", "name": "Conversation under the card", "image": "a.png", "reason": "The sheet stays one scroll: the existing sections, then a Conversation section; the gestures and the message field are pinned at the bottom (\"Ask the second\" becomes the field). Once the thread starts, what it asks and the history fold into one line. Nothing is hidden, but a long thread competes with the card for height.", "recommended": false },
+    { "letter": "B", "name": "Two tabs: Card | Conversation", "image": "b.png", "reason": "Under the title, a Card tab keeps every current section and the gestures unchanged (\"Ask the second\" opens the other tab); the Conversation tab gives the thread the full height, with the field at the bottom. Empty, waiting, thread and error are shown on that tab. Smallest change to the card, cleanest thread.", "recommended": true },
+    { "letter": "C", "name": "Conversation first, the card folded", "image": "c.png", "reason": "The thread fills the sheet; the card's content shrinks to one strip under the title that opens in place. The gestures sit right above the field. Best for talking, but the card's facts are one click away.", "recommended": false }
+  ]
+}
