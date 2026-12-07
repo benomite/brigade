@@ -147,6 +147,16 @@ export function sharedList(settings: Settings) {
     async writeLook(project: string, value: Look) {
       return write({ [lookFile(project)]: serializeLook(value) });
     },
+    // The look of a project, only when the gist already exists: a color change never creates it (the migration does), so it cannot skip the migration.
+    async writeLookIfGist(project: string, value: Look): Promise<boolean> {
+      if (id === null) {
+        const found = await find();
+        if (found === null) return false;
+        id = found.id;
+      }
+      await write({ [lookFile(project)]: serializeLook(value) });
+      return true;
+    },
 
     // Removing writes `removed`; the file is never deleted, and a file that is not there is an error, not a removal.
     async removeProject(project: string): Promise<void> {

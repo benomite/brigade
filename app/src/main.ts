@@ -364,8 +364,10 @@ const tracking = followConfiguration({
 });
 // Couleurs et ordre suivent le chef par `look-<id>.json` du gist (shared-list/look-sync.ts, #5367), jamais `project-<id>.json` ni la station.
 const barOf = (list: readonly Project[]): OfTheBar[] => list.map(({ nom: name, depot: repository, couleurs: colors }) => ({ name, ...(repository === undefined ? {} : { repository }), ...(colors === undefined ? {} : { colors }) }));
-const gistOfLooks = transportOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delayMs: 30_000 });
-const looks = lookSync({ list: sharedList({ transport: gistOfLooks, now: Date.now, quotaPause: () => false }), idOf: gistOfLooks.repositoryId });
+// One `sharedList` for the list and the colors: one reading a minute at most, none during a quota pause.
+const gistOfList = transportOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delayMs: 15_000 });
+const theSharedList = sharedList({ transport: gistOfList, now: Date.now, quotaPause: () => budgetGitHub.enPauseJusqua() !== null });
+const looks = lookSync({ list: theSharedList, idOf: gistOfList.repositoryId });
 async function followLooks(): Promise<void> {
   const applied = await looks.pull(barOf(projects()));
   if (applied === null) return;
@@ -387,7 +389,7 @@ const projects = () => tracking.configuration().projets;
 // La liste partagée (shared-list/) : lue au plus une fois par minute, jamais pendant une pause du quota ; ce que le gist a de plus que le fichier
 // des projets se montre dans la barre, avec le nom que le `gh` de cet ordinateur donne à chaque identifiant.
 const sharedProjects = followTheList({
-  list: sharedList({ transport: transportOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delayMs: 15_000 }), now: Date.now, quotaPause: () => budgetGitHub.enPauseJusqua() !== null }),
+  list: theSharedList,
   repositories: repositoriesOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delayMs: 15_000 }),
   now: Date.now,
 });
