@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
+import { kitchenDefects } from "../kitchen-defect.ts";
 import { SplitStopped } from "../split.ts";
 import { temporaryErrors } from "../github-temporary.ts";
 import { keptAnswers, unlessTemporary } from "../kept-answers.ts";
@@ -70,7 +71,7 @@ export function openKitchen(options: KitchenOptions) {
   const now = options.now ?? Date.now;
   const settings = options.settings ?? (() => ({ risk: [], release: "auto" as const, design: "auto" as const, screens: [] }));
   const text = prompts({ ...(options.prompts ?? { dir: DEFAULT_DIR }), design: () => settings()?.design ?? "auto" });
-  const tickets = ticketCooks({ clone: options.clone, worktrees: options.worktrees, git, sandbox: options.sandbox, log });
+  const tickets = ticketCooks({ clone: options.clone, worktrees: options.worktrees, git, sandbox: options.sandbox, log, base });
   mkdirSync(runs, { recursive: true });
   const maskSecrets = masqueDesSecrets(options.secrets ?? {});
   const mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
@@ -224,7 +225,7 @@ export function openKitchen(options: KitchenOptions) {
       case "supervisor": {
         writeFileSync(lastSupervisorFile, String(now()));
         const { running } = listRuns(runs);
-        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], running, now: now(), ...(await mainFacts(gh, repo, base, [...issues.values()])) })));
+        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], running, now: now(), ...(await mainFacts(gh, repo, base, [...issues.values()])), defects: await kitchenDefects(gh) })));
         return log("supervisor called");
       }
     }

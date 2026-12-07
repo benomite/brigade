@@ -16,9 +16,10 @@ export type TicketSandbox = { write: Git; read: Git; uploadPack: (folder: string
 // work that could not be read, which is never "nothing delivered".
 export type Delivery = { kind: "read"; ahead: number; head: string } | { kind: "staged" } | { kind: "unreadable"; reason: string };
 
-type Context = { clone: string; worktrees: string; git: Git; sandbox: TicketSandbox; log: (line: string) => void; quiet?: Quiet };
+// `base`: the integration branch, which every ticket repository holds as `origin/<base>` beside its target (#5385).
+type Context = { clone: string; worktrees: string; git: Git; sandbox: TicketSandbox; log: (line: string) => void; quiet?: Quiet; base?: string };
 
-export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quietFolder() }: Context) {
+export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quietFolder(), base = "main" }: Context) {
   const folderOf = (n: number) => join(worktrees, `${n}-github`);
   const sha = (ref: string) => git(clone, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).then((out) => out.trim(), unlessTimedOut(() => ""));
   // The sandbox has no account: what it commits is signed as the kitchen's git would sign it.
@@ -52,7 +53,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     await quiet(folder);
     await git(clone, ["fetch", "--quiet", "--prune", "origin"]);
     const run = await repo(n);
-    const targetAt = await sha(`refs/remotes/origin/${target}`), published = await sha(`refs/remotes/origin/${branch}`);
+    const targetAt = await sha(`refs/remotes/origin/${target}`), baseAt = target === base ? "" : await sha(`refs/remotes/origin/${base}`), published = await sha(`refs/remotes/origin/${branch}`);
     if (await unreadable(folder)) {
       rmSync(asideOf(n), { recursive: true, force: true });
       renameSync(folder, asideOf(n));
@@ -63,6 +64,9 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
       const start = forReview ? published : (await sha(ticketRef(n))) || published || targetAt;
       await createTicketRepo(git, run.run, clone, folder, branch, start, targetAt === "" ? undefined : { branch: target, commit: targetAt });
     } else if (targetAt !== "") await sandbox.write(folder, ["update-ref", `refs/remotes/origin/${target}`, targetAt]);
+    // The integration branch too, as of this try, so a ticket that merges it (or a child whose base lacks a fix of it) can: the kitchen
+    // puts it there, the folder still has no remote to fetch or push by.
+    if (baseAt !== "") await sandbox.write(folder, ["update-ref", `refs/remotes/origin/${base}`, baseAt]);
     if (forReview) {
       if (published === "") throw new Error(`its branch ${branch} is not published: nothing to review`);
       await point(n, branch);

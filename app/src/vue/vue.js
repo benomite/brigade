@@ -3154,6 +3154,15 @@ function display() {
       return entry;
     }),
   );
+  // Les projets du gist partagé sans dossier ici (shared-list/follow.ts) : un fil discret, jaune si GitHub ne les laisse pas lire.
+  bar.append(...(configuration.partages ?? []).map((shared) => {
+    const entry = icon("", shared.illisible === undefined ? `${shared.nom} · no folder on this computer` : `${shared.nom} · 404`, () => setOpinion({ titre: shared.nom, lignes: [shared.illisible ?? "No folder on this computer: it is prepared when you open the project here."] }));
+    entry.classList.toggle("refuse", true);
+    entry.classList.toggle("partage", true);
+    entry.classList.toggle("illisible", shared.illisible !== undefined);
+    entry.textContent = shared.sigle;
+    return entry;
+  }));
   readTheFacts(false);
   if (configuration.refus !== undefined) {
     // Ce fichier-là ne se répare pas d'ici : l'app n'écrit pas dans ce qu'elle n'a pas compris.
@@ -3181,6 +3190,12 @@ function display() {
   foot.id = "entree-ajout";
   bar.prepend(entry);
   bar.append(foot);
+  if (configuration.listePasAJour !== undefined) {
+    const late = document.createElement("span");
+    late.id = "liste-pas-a-jour";
+    late.textContent = configuration.listePasAJour.lueLe === null ? "not up to date" : `not up to date\nlist of ${new Date(configuration.listePasAJour.lueLe).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    bar.append(late);
+  }
 
   const same = configuration.projets.find((project) => project.nom === current?.nom);
   // Le projet ouvert du premier lancement, arrivé dans le fichier après sa réponse.
