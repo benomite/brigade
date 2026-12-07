@@ -228,6 +228,22 @@ test("a push workflow whose `on:` has a column-0 comment is still read as a push
   assert.doesNotMatch(main, /no run is expected/);
 });
 
+test("a workflow the file text reads as PR-only, but that ran on a push to main, is never reported as 'no run is expected' (#5462)", async () => {
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows/1/runs")) return JSON.stringify({ total_count: 1, workflow_runs: [RUN(1, "CI", "push", "success", "t1")] });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [{ id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: CI\non:\n  pull_request:\n").toString("base64") });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /expected push run missing \(CI declare a push to main\)/);
+  assert.doesNotMatch(main, /no run is expected/);
+});
+
 test("a PR says `Part of #N` when the cook's report says its delivery is partial, `Closes #N` otherwise (#5460)", async () => {
   const bodies: string[] = [];
   const act = gestures(async (args, input) => (bodies.push(input ?? ""), ""), "o/r");
