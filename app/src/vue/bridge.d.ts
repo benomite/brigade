@@ -14,6 +14,7 @@ import type { SeenOfStations } from "../stations/stations.ts";
 import type { Open, Terminal } from "../terminals.ts";
 import type { AccountGitHub, StartOfConnection, EndOfConnection } from "../connection-github.ts";
 import type { Opening, Progress } from "../first-launch.ts";
+import type { Conversation, Sent } from "../card-conversations.ts";
 
 export type Bridge = {
   // `poste` : le nom que l'écran donne à cet ordinateur (« this Mac », « this PC »), et s'il est un Mac — les raccourcis du terminal en dépendent.
@@ -169,6 +170,9 @@ export type Bridge = {
   // dernière lecture du tableau de la cuisine publie pour son cook. Faux : elle ne la publie plus, elle n'est pas en https,
   // ou le poste n'a pas pu l'ouvrir.
   ouvrirPrDuCook(project: string, ticket: number): Promise<boolean>;
+  lireConversationDeCarte(project: string, ticket: number): Promise<Conversation>;
+  envoyerALaCarte(project: string, ticket: number, message: string): Promise<Sent>;
+  surConversationDeCarte(receive: (project: string, ticket: number, conversation: Conversation) => void): void;
   ecrire(id: number, data: string): void;
   redimensionner(id: number, columns: number, lines: number): void;
   // La molette dans un shell persistant : l'historique de sa session, de `lines` lignes — > 0 remonte, < 0 redescend.
