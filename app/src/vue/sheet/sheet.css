@@ -34,11 +34,12 @@
 #feuille .note-fil { color: var(--text-muted); }
 #feuille .attente { display: flex; align-items: center; gap: var(--pas-2); color: var(--text-muted); }
 #feuille .attente::before { content: ""; width: var(--pas-2); height: var(--pas-2); border-radius: var(--rayon-pastille); background: var(--jaune); }
+#feuille .erreur-fil button { flex-shrink: 0; white-space: nowrap; }
 #feuille .erreur-fil { display: flex; align-items: center; justify-content: space-between; gap: var(--pas-3); padding: var(--pas-2) var(--pas-3); border: 1px solid var(--rouge); border-radius: var(--rayon-bouton); color: var(--rouge-clair); }
 #feuille .pied-fil { display: flex; gap: var(--pas-2); align-items: center; padding: var(--pas-2); border: 1px solid var(--line); border-radius: var(--rayon-bouton); }
 #feuille .champ-second { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; }
 #feuille .champ-second:focus { outline: none; }
-#feuille h3 { margin: 0; font-size: var(--taille-titre); line-height: 1.35; }
+#feuille h3 { margin: 0; color: var(--text); font-size: var(--taille-titre); font-weight: 700; line-height: 1.35; }
 #feuille h4 { margin: 0 0 var(--pas-1); color: var(--text-muted); font-size: var(--taille-meta); text-transform: uppercase; }
 #feuille p,
 #feuille ol,
@@ -58,7 +59,9 @@
 #feuille .sans { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pas-2) var(--pas-3); }
 @media (max-width: 720px) {
   #feuille { top: 0; left: 0; width: auto; right: 0; bottom: 0; height: auto; transform: none; border: 0; border-radius: 0; font-size: var(--taille-intertitre); }
-  #feuille header { align-items: center; gap: var(--pas-3); padding: var(--pas-3); }
+  #feuille header { flex-wrap: wrap; align-items: center; gap: var(--pas-3); padding: var(--pas-3); }
+  #feuille .titre-fiche { flex: 1 1 100%; }
+  #feuille .gestes-bandeau { flex-wrap: wrap; }
   #feuille .corps { flex-direction: column; overflow-y: auto; }
   #feuille .faits { flex: none; overflow-y: visible; border-right: 0; border-bottom: 1px solid var(--line); }
   #feuille .conversation { flex: none; }
