@@ -17,8 +17,6 @@
 .confiance .machine[data-choisie="true"] { border-color: var(--accent); }
 .confiance .machine input { margin: 0; accent-color: var(--accent); }
 .confiance .machine small { grid-column: 2; color: var(--text-muted); overflow-wrap: anywhere; }
-.confiance .nom-de-machine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-2); font-size: var(--taille-intertitre); }
-.confiance .nom-de-machine .hote { font-size: var(--taille-corps); color: var(--text-soft); }
 .confiance .machine small.hors-ligne { color: var(--text-soft); }
 @media (max-width: 720px) {
   .confiance .machine { min-height: 44px; }

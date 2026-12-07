@@ -66,7 +66,6 @@ const versions = join(root, "station-update", "releases");
 let last = "";
 let written = "";
 let station: ProcessOfStation | undefined;
-let finished = false;
 
 const note = () => {
   if (station === undefined || handingOver) return;
@@ -173,7 +172,6 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     tell(`brigade: the background station stops (${signal}) — its station stops with it`);
     void station?.arreter().finally(() => {
-      finished = true;
       try {
         writeStateOfBackground(root, { pid: process.pid, etat: "arretee", redemarrage: null, motif: null });
       } catch {

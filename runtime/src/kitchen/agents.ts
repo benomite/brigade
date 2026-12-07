@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { split, SplitStopped } from "../split.ts";
-import { LABELS, type Issue } from "./decide.ts";
+import { LABELS, type Issue, type PullRequest } from "./decide.ts";
 import { ACCEPTED, type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
 import type { Design } from "../design/review-file.ts";
@@ -27,10 +27,11 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
     pass: (input: { issue: number; base: string; pr: number; ticket: string; description: string; captures?: string }) =>
       [role("pass", input), ...design("pass", input), ...(options.design?.() === "chef" && input.captures ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
     manager: (input: { tickets: string[] }) => [role("manager"), ...design("manager"), "# Les prochains tickets", ...input.tickets].join("\n\n"),
-    supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[]; defects?: string; pulls?: string }) =>
+    // An `in-pass` ticket no pass runs for is said so, with its PR's CI: it is not under review.
+    supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[]; defects?: string; pulls?: string; prs?: PullRequest[] }) =>
       [
         role("supervisor"), "# La branche principale", `maintenant : ${new Date(input.now).toISOString()}\n${input.main}`, "# Les tickets garés (`parked`), leur dernier commentaire de la cuisine", input.parked.join("\n\n") || "aucun", "# Les PR ouvertes (lues par la cuisine : tu n'as pas de jeton GitHub)", input.pulls ?? "aucune", "# Les tickets ouverts",
-        input.issues.map((issue) => `#${issue.number} [${issue.labels.join(", ")}] ${issue.title}`).join("\n"), "# Les défauts de la cuisine déjà déposés sur Brigade", input.defects ?? "aucun", "# Les agents qui tournent",
+        input.issues.map((issue) => `#${issue.number} [${issue.labels.join(", ")}] ${issue.title}${issue.labels.includes(LABELS.inPass) && !input.running.some((run) => run.kind === "pass" && run.issue === issue.number) ? ` — aucune passe ne tourne pour lui${((pr) => (pr ? ` ; sa PR #${pr.number} : CI ${pr.checks}${pr.conflicting ? ", en conflit" : ", sans conflit"}` : ""))(input.prs?.find((pr) => pr.issue === issue.number))}` : ""}`).join("\n"), "# Les défauts de la cuisine déjà déposés sur Brigade", input.defects ?? "aucun", "# Les agents qui tournent",
         input.running.map((run) => `${run.name} depuis ${Math.round((input.now - run.started) / 60_000)} min, dernière activité il y a ${lastActivity(run, input.now)} min`).join("\n") || "aucun",
       ].join("\n\n"),
   };
@@ -67,7 +68,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   // A pull request approved by the pass that waits for the chef's merge: no agent unparks or closes it.
   const held = (n: number) => [LABELS.approved, LABELS.parkedChef].every((label) => issues.get(n)?.labels.includes(label));
   // A label the kitchen keeps is refused, and said: the agent's comments on that ticket are not posted, so none says it changed.
-  const refuse = (n: number, label: string) => LOCKED(label) || (label === LABELS.parkedChef && held(n));
+  const refuse = (n: number, label: string) => LOCKED(label) || (label === LABELS.parkedChef && held(n)) || (label === LABELS.epic && issues.get(n)?.split === true); // a split epic keeps `epic`
   const refusedOf = (action: AgentAction) => ("labels" in action && known(action.labels) ? [...(action.add ?? []), ...(action.remove ?? [])].filter((label) => refuse(action.labels, label)) : []);
   const refused = new Set(actions.slice(0, 20).flatMap((action) => (refusedOf(action).length > 0 ? [(action as { labels: number }).labels] : [])));
   const says = `The kitchen's ${who}: `;
@@ -103,7 +104,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
       } else if ("comment" in action && refused.has(action.comment)) {
         log(`${who}: #${action.comment} comment not posted, its label change was refused`);
       } else if ("comment" in action && known(action.comment) && typeof action.body === "string") {
-        await act.comment(action.comment, `${says}${action.body}`);
+        await act.comment(action.comment, `${says}${action.body}`), acted.add(action.comment); // a comment alone: answered, not unusable (#5428)
       } else if ("open" in action && typeof action.open?.title === "string" && opened++ < 2) {
         const n = await act.open(action.open.title, `${action.open.body}\n\nOpened by the kitchen's ${who}.`, (action.open.labels ?? []).filter((label) => !LOCKED(label)));
         log(`${who}: opened #${n}`);

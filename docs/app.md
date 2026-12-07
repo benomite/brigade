@@ -362,6 +362,7 @@ chef's projects, rail and TODO from GitHub alone, with no station (`app/src/read
 (`app/src/actions-github-phone.ts`), and a background poll every 15 minutes notifies a new card that awaits the chef, once,
 and dismisses it when answered (`app/src/notifications-todo.ts`, `app/android/`). The phone adds no project: a project is
 added from a computer.
+**The phone's project list** comes from the shared list gist first (#5368, `app/src/shared-list/`, "The shared list gist" below). It finds the gist with the desktop's rules (`brigade.json` without `replaced`; several: the oldest, then the lowest ID) and only reads: it never creates a gist and never marks one `replaced` (its transport, `shared-list/transport-phone.ts`, throws on a write). It lists every project that is not `removed`, named by the phone's own GitHub access (`/repositories/<id>`), in the order (`rank`) and colors (first color the tab, second the accent) of `look-<id>.json`; a project with no look comes after those that have one. A repository the phone cannot read (404, 403) stays in the list as `repository-<id>`, with its reason and no rail. **With no shared gist the phone reads the old station gists exactly as before.** When GitHub cannot be reached it keeps its last list and says so. The gist is read at most once a minute, with its ETag, and never during a quota pause. Tests: `app/test/shared-list-phone.test.ts`.
 The phone reads each project at most once a minute, like the desktop, and follows the desktop's quota pause
 (`app/src/budget-github.ts`): once GitHub says the quota is used up until a time, no read leaves before it, whether it is
 automatic or started by opening the app, each project keeps its last rail, and the view gets the time. The 15-minute
@@ -437,3 +438,33 @@ the browser (`app/src/help-community.ts`).
   Option/Cmd/Ctrl + arrow or ⌫ move and delete as in a terminal.
 - **node-pty** is the only native module. It ships compiled for macOS and goes through N-API; on Linux the tests on a real pty
   are skipped and say so.
+
+### The shared list gist
+
+One secret gist on the user's GitHub account holds the list the devices share (design: `docs/superpowers/specs/2026-12-01-shared-config-design.md`, "What the gist holds"). `app/src/shared-list/format.ts` is pure (no `node:` import, so the phone bundles it): the formats of `brigade.json` (format version, the marker that identifies the gist, `replaced`), `project-<id>.json` (`removed`; no station yet) and `look-<id>.json` (colors and rank only), strict parsing (every field checked, unknown fields ignored, 4 KB per file), and the rules for several gists. `app/src/shared-list/gist.ts` is the logic over an injected transport (list, read with an ETag, create a secret gist, update named files); `transport-gh.ts` is the desktop's, through the device's `gh`. Tests: `app/test/shared-list.test.ts`.
+
+#### The first preparation of the list (migration step 2)
+
+On the first start after the update, if the account has no shared gist, the app prepares a list (`app/src/shared-list/migration.ts`, shown by `app/src/vue/migration/`) from three sources, all read only: this computer's projects (`app.json`), its own station's file (`<station dir>/kitchen/projects`), and the old station gists the phone reads (`brigade-projets.json`, `brigade-selection.json`). Each repository becomes GitHub's numeric ID with this device's own `gh` access, so a repository written twice, or in another case, is one project. The screen is grouped: **Ready**, then a yellow **Cannot be read** group (a 404, or a name that is not `<owner>/<name>`), each row with a tag for its source. A source that cannot be read is said on the screen, not left out silently. The screen says that confirming moves no project to another station. **Confirming** creates the gist with one `project-<id>.json` per ready project: its ID only, no name, no station. **Cancelling** writes nothing, and the screen comes back at the next start. The old gists and the station's file are never changed or deleted. A user with nothing to migrate sees no screen: the gist is created when they add their first project. Tests: `app/test/shared-list-migration.test.ts`.
+
+- **Finding it** lists the account's gists and keeps those with `brigade.json` without `replaced`. **Several:** the oldest, then the lowest ID; the files only the others have are copied into it, the others are marked `replaced`, the result carries a notice, nothing is deleted.
+- **Creating** happens only at the first write, then the gist is found again (another device may have created one at the same time).
+- **Writing** updates only the files it names; the transport cannot delete a file. Removing writes `removed`; a missing file is an error.
+- **Replacing a leaked gist** copies every file to a new secret gist, then marks the old one `replaced` without the new link.
+- **Reading** happens at most once a minute per device, sends the ETag (a 304 costs nothing) and never runs during a quota pause.
+- Files are built from fixed fields, and `<id>` is GitHub's numeric repository ID: no repository, client or person name, secret or token is written. Nothing from the gist reaches an agent, a prompt, a file, an environment variable or a command argument.
+
+#### The desktop project list follows the gist (#5365)
+
+Direction: `docs/captures/5361/direction.md` (B). `app/src/shared-list/follow.ts` keeps what the desktop read last; `repositories-gh.ts` turns an ID into a name, and a name into an ID, with this device's own `gh`. `main.ts` reads every 15 seconds; the gist's own rule (once a minute, ETag, no reading during a quota pause) decides whether a call leaves.
+
+- **Adding** a project in the app (the one existing flow, `first-launch.ts`) also writes `project-<id>.json` (`removed: false`, **no station**) with the repository's numeric ID; on an account with no gist, the gist is created. A write GitHub refuses is tried again at the next reading. What cooks the project does not change.
+- **Removing** ("Remove from the app") first writes `removed` for that ID (the file stays); with GitHub unreachable nothing is removed, and the gesture says why. A project that is not in the gist is removed from the file as before.
+- **A project of the gist with no folder here** shows at the end of the project bar, quiet, with the tag "no folder on this computer". Its name is read by this device's own access, never from the gist. A repository this device cannot read (404) stays in the bar as a yellow entry that says 404 and shows its ID, not a name. Clicking either says so; no clone is made until the project is needed. A custom name or acronym stays in the projects file. A gist project that matches a project of the file (by its `depot`, or by its name when it has none) is the same project, shown once.
+- **GitHub cannot be reached:** the bar keeps its last list, and a yellow "not up to date" tag gives the time of the last list read.
+- Tests: `app/test/shared-list-follow.test.ts` (two devices on one fake GitHub).
+
+**Colors and order follow the user** (`app/src/shared-list/look-sync.ts`, #5367). Changing a project's colors (`app/src/colors.ts`) or the order of the bar writes `look-<id>.json` and nothing else: never `project-<id>.json`, never the station. The file holds the two colors (tab, accent) as `#rrggbb` and the project's rank in the bar; no name. `<id>` is the repository's numeric ID, asked of GitHub through `gh` for the project's `depot` (a project with no `depot`, or whose ID cannot be told yet, writes nothing).
+- **Reading** (at the start, then every minute, through the gist's own throttle): the colors and order found are applied to the projects file here through the same writes as a change made by hand, which write nothing back. A project the gist has no `look-<id>.json` for keeps its colors here, and its look is written for the other devices.
+- **Offline:** a change that GitHub cannot receive waits in memory and is written at the next tick once GitHub can be reached. While it waits, the older look read from the gist is not applied over it. Unlike a change of station or a removal, colors and order may wait for the network. The queue is not kept across a restart: the projects file is the truth, and a look the gist lacks is written again at the next reading.
+- Tests: `app/test/look-sync.test.ts` (two devices on a fake GitHub).

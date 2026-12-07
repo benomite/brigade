@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LABELS } from "./kitchen/decide.ts";
+import { parseActions } from "./final-answer.ts";
 import { parseAgentActions, type Applied } from "./kitchen/agents.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { SplitStopped } from "./split.ts";
@@ -28,5 +29,7 @@ export async function applyManagerEnd(run: Ended, deps: { apply: (actions: Retur
   const file = join(run.dir, "applied.json"), failed = new Map<number, string>();
   const acted = await deps.apply(parseAgentActions(run.result), readApplied(file), failed, (applied) => writeFileSync(file, JSON.stringify(applied)));
   const later = await deps.onTemporary(failed, acted);
-  if (run.given !== undefined) await deps.managerRetry(run.given, run.given.filter((one) => !acted.has(one) && !later.has(one) && deps.issues.has(one)), run.result);
+  // An empty list of actions says "nothing to do": no ticket is unusable (#5428).
+  const nothing = parseActions(run.result)?.length === 0;
+  if (run.given !== undefined) await deps.managerRetry(run.given, nothing ? [] : run.given.filter((one) => !acted.has(one) && !later.has(one) && deps.issues.has(one)), run.result);
 }

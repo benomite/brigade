@@ -5,6 +5,7 @@ import { execFile } from "../sans-invite.ts";
 import { inert } from "../chef-approval.ts";
 import { closeChecked } from "../checked-close.ts";
 import { failureLines } from "../failure-lines.ts";
+import { baseWorkflows, latestCommitRuns } from "../head-runs.ts";
 import type { Checks, Issue, PullRequest } from "./decide.ts";
 export type Gh = (args: string[], input?: string) => Promise<string>;
 export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) =>
@@ -64,19 +65,18 @@ export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]
     if (cursor !== null) args.push("-F", `cursor=${cursor}`);
     const { repository: data, viewer: you } = JSON.parse(await gh(args)).data;
     viewer ??= you?.login;
+    if (cursor === null) epicBranches = ((data.refs?.nodes ?? []) as Array<{ name: string }>).map((ref) => Number(ref.name)).filter(Number.isInteger);
     for (const raw of data.issues.nodes as RawIssue[]) {
       const labels = raw.labels.nodes.map((label) => label.name);
+      // Split: its split comment is among its last five, or its branch `epic/N` exists (a busy epic's comment is older, #5423).
       const said = labels.includes("epic") ? (raw.comments?.nodes ?? []).find((one) => /^(?:The kitchen's manager: split|Split by the manager) into /.test(one.body)) : undefined;
-      issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, trusted: TRUSTED.has(raw.authorAssociation) || labels.includes(ACCEPTED), split: said === undefined ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, capturesOf: capturesOfBody(raw.body), dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
+      issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, trusted: TRUSTED.has(raw.authorAssociation) || labels.includes(ACCEPTED), split: said === undefined && !epicBranches.includes(raw.number) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, capturesOf: capturesOfBody(raw.body), dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
     }
-    if (cursor === null) {
-      epicBranches = ((data.refs?.nodes ?? []) as Array<{ name: string }>).map((ref) => Number(ref.name)).filter(Number.isInteger);
-      prs = (data.pullRequests.nodes as RawPr[]).flatMap((raw) => {
-        const issue = issueOfBranch(raw.headRefName);
-        if (issue === undefined) return [];
-        return [{ number: raw.number, issue: Number(issue), conflicting: raw.mergeable === "CONFLICTING", head: raw.headRefOid, ...checksOf(raw.commits.nodes[0]?.commit.statusCheckRollup ?? null, raw.commits.nodes[0]?.commit.checkSuites?.nodes) }];
-      });
-    }
+    if (cursor === null) prs = (data.pullRequests.nodes as RawPr[]).flatMap((raw) => {
+      const issue = issueOfBranch(raw.headRefName);
+      if (issue === undefined) return [];
+      return [{ number: raw.number, issue: Number(issue), conflicting: raw.mergeable === "CONFLICTING", head: raw.headRefOid, ...checksOf(raw.commits.nodes[0]?.commit.statusCheckRollup ?? null, raw.commits.nodes[0]?.commit.checkSuites?.nodes) }];
+    });
     cursor = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
   } while (cursor !== null);
   return { issues, prs, epicBranches, viewer };
@@ -101,11 +101,11 @@ export async function trustedComments(gh: Gh, repo: string, issue: number): Prom
 // What the supervisor sees of the base branch (the last completed run of each workflow, whatever its name and trigger; its last merge) and of each parked ticket (its last comment). A read that fails says why.
 export async function mainFacts(gh: Gh, repo: string, base: string, issues: Issue[]): Promise<{ main: string; parked: string[] }> {
   const read = <T>(path: string, show: (data: T) => string) => gh(["api", `repos/${repo}/${path}`]).then((raw) => show(JSON.parse(raw) as T), (error: Error) => `could not be read: ${error.message.slice(0, 200)}`);
-  const runs = await read(`actions/runs?branch=${base}&status=completed&per_page=50`, (data: { workflow_runs: Array<{ workflow_id: number; name: string; event: string; conclusion: string; updated_at: string }> }) =>
-    [...new Map([...data.workflow_runs].reverse().map((run) => [run.workflow_id, run])).values()].map((run) => `${run.name} (${run.event}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé");
-  const merged = await read(`commits?sha=${base}&per_page=1`, (data: Array<{ commit: { committer: { date: string } } }>) => data[0]?.commit.committer.date ?? "inconnue");
+  const workflows = await baseWorkflows(gh, repo, base);
+  const runs = await read(`actions/runs?branch=${base}&status=completed&per_page=100`, (data: { workflow_runs: Array<{ workflow_id: number; name: string; event: string; conclusion: string; created_at?: string; updated_at: string; head_sha?: string }> }) =>
+    [...new Map([...data.workflow_runs].filter((run) => !workflows || workflows.has(run.workflow_id)).sort((a, b) => (a.created_at ?? a.updated_at).localeCompare(b.created_at ?? b.updated_at)).map((run) => [run.workflow_id, run])).values()].map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé");
   const parked = issues.filter((one) => one.labels.includes("parked")).map(async (one) => `#${one.number}: ${(await trustedComments(gh, repo, one.number).catch(() => [])).at(-1)?.body.slice(0, 1500) ?? "(no comment)"}`);
-  return { main: `derniers runs de la branche, un par workflow :\n${runs}\ndernière fusion : ${merged}`, parked: await Promise.all(parked) };
+  return { main: `derniers runs de la branche, un par workflow :\n${runs}\n${await latestCommitRuns(gh, repo, base, workflows)}`, parked: await Promise.all(parked) };
 }
 
 export function gestures(gh: Gh, repo: string) {

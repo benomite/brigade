@@ -7,7 +7,6 @@
 // Un ticket sans cook n'a pas de section.
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend un élément.
 
-
 /** @typedef {import("./bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../board/read.ts").ActivityOfCook} Activity */
 /** @typedef {import("../board/read.ts").StepOfCook} Step */
@@ -19,8 +18,6 @@
 
 export const TITLE = "its cook";
 export const IN_PROGRESS = "cooking";
-
-
 
 // Une durée, comme `status` la dit (board/rail.ts, `dureeEn`).
 /** @param {number} ms */
@@ -34,10 +31,6 @@ export function duration(ms) {
   return `${Math.floor(hours / 24)} d`;
 }
 
-
 /** @param {Step} etape */
 export const action = ({ faitEn: doneIn, cible: target }) => (target === null ? doneIn : `${doneIn} ${target}`);
-
-
-
 

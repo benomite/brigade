@@ -6,29 +6,22 @@ import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
 import { kitchenDefects } from "../kitchen-defect.ts"; import { pullsText } from "../remote-state.ts";
-import { SplitStopped } from "../split.ts";
-import { temporaryErrors } from "../github-temporary.ts";
-import { keptAnswers, unlessTemporary } from "../kept-answers.ts";
-import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
+import { SplitStopped } from "../split.ts"; import { temporaryErrors } from "../github-temporary.ts";
+import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
-import { keepEpicBranchesGreen } from "../epic-ci.ts";
-import { syncEpicBranches } from "../epic-sync.ts";
-import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, openFinishedEpics, userChangesInBody } from "../epics.ts";
+import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches } from "../epic-sync.ts";
+import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody } from "../epics.ts";
 import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
-import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts";
-import { masquerIdentifiants } from "../identifiants.ts";
-import { masqueDesSecrets } from "../masque.ts";
-import { worktreeSweeper } from "../worktree-sweep.ts";
+import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; import { masquerIdentifiants } from "../identifiants.ts";
+import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
-import { keptDeliveries } from "../kept-deliveries.ts";
-import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
+import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
 import type { KitchenSettings } from "../design/review-file.ts";
 import { capturesGate, sketchesDelivery } from "../design/captures.ts";
-import { sketchesState } from "../design/decisions.ts";
-import { previousReport } from "../previous-report.ts";
+import { sketchesState } from "../design/decisions.ts"; import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts";
 import { reviewRepos } from "../review-repo.ts";
-import { noCiWatch } from "../no-ci.ts";
+import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts";
 import { ciTries } from "../ci-tries.ts";
 import { recordCost } from "../run-cost.ts";
 import { managerRetries } from "../manager-retries.ts";
@@ -47,7 +40,7 @@ export type KitchenOptions = {
   sandbox: TicketSandbox;
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
-  ended?: (cwd: string) => void;
+  ended?: (kind: "cook" | "pass", cwd: string) => void; // its Claude Code root goes only if no other agent of its kind runs on the worktree
   moveTickets?: boolean; // on the first turn, tickets in worktrees move, every git step of theirs in `sandbox`
   places: () => number; passPlaces?: number;
   // The base branch's settings (risk zones, who merges an epic's PR, design); null: kitchen.json cannot be read, so nothing is judged or merged.
@@ -225,13 +218,14 @@ export function openKitchen(options: KitchenOptions) {
       case "supervisor": {
         writeFileSync(lastSupervisorFile, String(now()));
         const { running } = listRuns(runs);
-        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], running, now: now(), ...(await mainFacts(gh, repo, base, [...issues.values()])), defects: await kitchenDefects(gh), pulls: await pullsText(gh, repo, null) })));
+        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), ...(await mainFacts(gh, repo, base, [...issues.values()])), defects: await kitchenDefects(gh), pulls: await pullsText(gh, repo, null) })));
         return log("supervisor called");
       }
     }
   }
+  const closeOrphanPrs = closedTicketPrs({ gh, repo, log });
   const sweepClosedWorktrees = worktreeSweeper({ gh, git, repo, clone: options.clone, worktrees: options.worktrees, runs, now, log });
-  const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log });
+  const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), gh, repo, act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log);
   let labelled = false;
   const logWaiting = waitingLog(log);
@@ -246,7 +240,7 @@ export function openKitchen(options: KitchenOptions) {
       labelled = true;
     }
     const listed = listRuns(runs);
-    let state = await readState(gh, repo);
+    let state = await keepEpicLabels(await readState(gh, repo), act, log);
     epicBranches = state.epicBranches;
     openIssues = state.issues;
     if (listed.finished.length > 0) {
@@ -264,16 +258,17 @@ export function openKitchen(options: KitchenOptions) {
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing
           if (error instanceof SplitStopped && (await replayStoppedSplit(run.dir, error, { act, log }))) continue;
         }
-        if (run.worktree !== null) { options.ended?.(run.worktree); reviews.close(run.worktree); }
+        if (run.worktree !== null) { if ((run.kind === "cook" || run.kind === "pass") && !listRuns(runs).running.some((o) => o.worktree === run.worktree && o.kind === run.kind)) options.ended?.(run.kind, run.worktree); reviews.close(run.worktree); }
         await recordCost(run, issue?.labels, act, log); forget(run);
       }
-      state = await readState(gh, repo);
+      state = await keepEpicLabels(await readState(gh, repo), act, log);
     }
     if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, sandbox: options.sandbox, log, busy: listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])) }, state.issues, act, mask);
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
     const publishing = kept.waiting();
     await kept.retry(new Map(state.issues.map((issue) => [issue.number, issue])));
-    await warnNoCi(state);
+    await warnNoCi(state); await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
+    await closeOrphanPrs(new Set(state.issues.map((one) => one.number)), state.prs, new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])))).catch((error: Error) => log(`the pull requests of closed tickets could not be closed — ${error.message}`));
     logWaiting(state.issues, state.prs);
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
     await keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log });

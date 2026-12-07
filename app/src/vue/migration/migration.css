@@ -1,0 +1,19 @@
+/* The first preparation of the shared list (migration.js): a raised strip with two groups, the unreadable one in yellow. */
+#migration {
+  flex: none;
+  padding: var(--pas-3);
+  color: var(--text);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--line);
+}
+#migration .groupe-migration.illisible {
+  border-left: 3px solid var(--jaune);
+  padding-left: var(--pas-2);
+}
+#migration .etiquette-migration {
+  padding: 0 var(--pas-1);
+  color: var(--text-muted);
+  border: 1px solid var(--line-control);
+  border-radius: var(--rayon-pastille);
+  font-size: var(--taille-meta);
+}

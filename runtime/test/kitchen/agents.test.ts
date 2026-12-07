@@ -361,3 +361,27 @@ test("the supervisor's `kitchen` gesture files one prio:0 ticket on Brigade, and
   assert.deepEqual(calls, []);
   assert.match(readFileSync(new URL("../../../agents/kitchen/supervisor.md", import.meta.url), "utf8"), /geste `kitchen`/);
 });
+
+test("no agent removes `epic` from a split epic; the supervisor's prompt says it (#5423, 2)", async () => {
+  const done: string[] = [];
+  const act = { labels: async (n: number, add: string[], remove: string[] = []) => void done.push(`labels #${n} +${add.join(",")} -${remove.join(",")}`) } as unknown as Gestures;
+  const issues = new Map([[5361, { number: 5361, title: "e", labels: ["epic", "fire", "in-pass"], trusted: true, dependsOn: [], split: true }]]);
+  const lines: string[] = [];
+  await applyAgentActions([{ labels: 5361, remove: ["epic", "fire"] }, { calibrate: 5361, model: "opus", effort: "high" }], { act, issues, log: (line) => lines.push(line), who: "supervisor" });
+  assert.deepEqual(done, ["labels #5361 + -fire", "labels #5361 +fire,model:opus,effort:high -"]);
+  assert.ok(lines.includes("supervisor: #5361 label change refused, the kitchen keeps epic"), lines.join("\n"));
+  const prompt = readFileSync(join(import.meta.dirname, "../../../agents/kitchen/supervisor.md"), "utf8");
+  assert.doesNotMatch(prompt, /"remove": \["epic"\]/);
+  assert.match(prompt, /ni `epic` d'une épique découpée/);
+});
+
+test("the supervisor reads which `in-pass` tickets no pass runs for, with their PR's CI, and is told they are not under review (#5423, 3)", () => {
+  const issues: Issue[] = [{ number: 5361, title: "Epic", labels: ["epic", "in-pass"], trusted: true, dependsOn: [] }, { number: 7, title: "Judged", labels: ["in-pass"], trusted: true, dependsOn: [] }];
+  const running = [{ kind: "pass", issue: 7, pr: 8, worktree: null, name: "pass-7", dir: "/nowhere", started: 0 }] as unknown as Parameters<ReturnType<typeof prompts>["supervisor"]>[0]["running"];
+  const text = prompts().supervisor({ issues, running, now: 0, main: "", parked: [], prs: [{ number: 5394, issue: 5361, checks: "success", failing: [], conflicting: false }] });
+  assert.match(text, /#5361 \[epic, in-pass\] Epic — aucune passe ne tourne pour lui ; sa PR #5394 : CI success, sans conflit/);
+  assert.match(text, /#7 \[in-pass\] Judged\n/);
+  const prompt = readFileSync(join(import.meta.dirname, "../../../agents/kitchen/supervisor.md"), "utf8");
+  assert.match(prompt, /N'écris jamais que sa revue est en cours/);
+  assert.match(prompt, /plus de trente minutes \(« updated at »/);
+});

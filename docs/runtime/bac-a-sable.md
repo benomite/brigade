@@ -28,6 +28,24 @@ What stays closed:
 - Unix sockets stay refused (`allowAllUnixSockets: false`).
 - Loopback only is the sandbox's own rule (Seatbelt, as Claude Code applies it for `allowLocalBinding`), not a setting of Brigade: the configuration has no field that picks the address, and this was not verified on a Mac: Brigade's tests run on Linux and cannot probe the kernel. They assert that the configuration sets `allowLocalBinding` and adds no host.
 
+## A project with a Playwright suite (#5450)
+
+A station installs no browser: the Playwright version belongs to the project, and so do the browsers it needs. The
+project downloads them itself, inside the filter, and the station's job is only to let it:
+
+- List the two hosts Playwright downloads browsers from in `.claude/brigade/reseau`: `cdn.playwright.dev` and
+  `playwright.download.prss.microsoft.com`. Without them the filter refuses the download, and `playwright install`
+  dies with "Failed to download Chrome for Testing" (the browser is then missing: `browserType.launch: Executable
+  doesn't exist`). Declare them on the base branch: the list is read there, before each turn.
+- Run `npx playwright install chromium` in `.claude/brigade/worktree-setup.sh`, after the `npm ci`. The browsers land
+  in `~/.cache/ms-playwright`, one of the project's own caches, so the cooks of that project share one download.
+- Proof on a cook station: `npx playwright install --dry-run chromium` shows the browser installed, and a minimal
+  Playwright test that launches Chromium passes.
+
+The kitchen's base list stays closed on purpose (`runtime/src/reseau.ts`): a new outside host is the project's
+declaration, never the station's default. `runtime/test/reseau.test.ts` checks that these two lines are valid and open
+those two hosts only.
+
 ## When the machine has no sandbox
 
 The kitchen does not guess. On macOS, when the detection fails, and on any other system without `bwrap`

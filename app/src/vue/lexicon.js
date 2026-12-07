@@ -22,9 +22,6 @@ export const ADD_ONE_PROJECT = "Add a project";
 /** Passer à la nouvelle version (remplace « Install now »). */
 export const PUT_A_DAY = "Update now";
 
-/** La passe du closer (remplace « cleanup »). */
-export const PASS_OF_CLOSING = "closing pass";
-
 /** Une lecture qui n'a pas abouti : « <quoi> not reached. » (remplace « unavailable », « could not reach »). */
 export const NOT_REACHED = (/** @type {string} */ what) => `${what.charAt(0).toUpperCase()}${what.slice(1)} not reached.`;
 

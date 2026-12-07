@@ -4,7 +4,7 @@
 // linked)"), even once the folder is back. `CLAUDE_CODE_TMPDIR` gives each launch a root of its own, made empty, that
 // no other agent's `claude` uses. Its name is short: Claude Code wants its root under 44 bytes.
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, realpathSync, rmSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = "brigade-cc";
@@ -12,7 +12,11 @@ const ROOT = "brigade-cc";
 const LETTER = { cook: "c", pass: "p", manager: "m", supervisor: "s" } as const;
 type Kind = keyof typeof LETTER;
 
-const placeOf = (temporary: string, kind: Kind, cwd: string) => join(temporary, ROOT, `${LETTER[kind]}${createHash("sha256").update(cwd).digest("hex").slice(0, 10)}`);
+// The name ends with the kitchen's process id: two kitchens (or a restarted one) on the same clone, each launching its
+// supervisor there, never empty the root the other's `claude` is running in (#5425). 1 + 7 + 5 characters: under 44 bytes.
+const prefixOf = (kind: Kind, cwd: string) => `${LETTER[kind]}${createHash("sha256").update(cwd).digest("hex").slice(0, 7)}`;
+const placeOf = (temporary: string, kind: Kind, cwd: string) => join(temporary, ROOT, `${prefixOf(kind, cwd)}${process.pid.toString(36)}`);
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; } };
 
 // Why the common folder is not the kitchen's to work in, or null: it must be a real folder, the runtime's own, that
 // resolves to its place. Anything else may lead elsewhere, and nothing is made or removed through it.
@@ -37,16 +41,22 @@ export function agentTemp(temporary: string, kind: Kind, cwd: string): string {
   const reason = unsound(temporary);
   if (reason !== null) throw new Error(`no agent launched: its Claude Code root would be made through ${reason}`);
   const place = placeOf(temporary, kind, cwd);
+  // What a kitchen that is gone left for this place goes; a living kitchen's root is never touched.
+  const prefix = prefixOf(kind, cwd);
+  for (const name of readdirSync(root)) {
+    const pid = name.startsWith(prefix) ? parseInt(name.slice(prefix.length), 36) : NaN;
+    if (Number.isInteger(pid) && pid !== process.pid && !alive(pid)) rmSync(join(root, name), { recursive: true, force: true });
+  }
   rmSync(place, { recursive: true, force: true });
   mkdirSync(place, { mode: 0o700 });
   return place;
 }
 
-// The agents of a worktree ended: their roots go with them, only through the kitchen's own folder. Otherwise nothing is
-// removed, and the reason is returned.
-export function endAgentTemp(temporary: string, cwd: string): string | null {
+// An agent of a worktree ended: its root goes with it, and only its own (the pass that began on the worktree as its cook
+// ended keeps its root), only through the kitchen's own folder. Otherwise nothing is removed, and the reason is returned.
+export function endAgentTemp(temporary: string, kind: Kind, cwd: string): string | null {
   const reason = lstatSync(join(temporary, ROOT), { throwIfNoEntry: false }) === undefined ? null : unsound(temporary);
   if (reason !== null) return `the Claude Code roots of ${cwd} are kept: ${reason}`;
-  for (const kind of ["cook", "pass"] as const) rmSync(placeOf(temporary, kind, cwd), { recursive: true, force: true });
+  rmSync(placeOf(temporary, kind, cwd), { recursive: true, force: true });
   return null;
 }

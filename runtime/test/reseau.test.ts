@@ -21,6 +21,15 @@ describe("le réseau du projet", { concurrency: 8 }, () => {
     }
   });
 
+  test("un projet Playwright déclare les hôtes de téléchargement des navigateurs : ils passent la porte, et rien d'autre avec eux (#5450)", () => {
+    const { hotes, problemes } = lireDeclaration("registry.npmjs.org\ncdn.playwright.dev\nplaywright.download.prss.microsoft.com\n");
+    assert.deepEqual(problemes, []);
+    const regles = reglesDuProjet(hotes);
+    for (const hote of ["cdn.playwright.dev", "playwright.download.prss.microsoft.com"]) assert.equal(autorise(regles, hote, 443), true, hote);
+    for (const hote of ["playwright.dev", "prss.microsoft.com", "microsoft.com"]) assert.equal(autorise(regles, hote, 443), false, hote);
+    assert.equal(autorise(REGLES_DE_BASE, "cdn.playwright.dev", 443), false);
+  });
+
   test("le dépôt déclare ses registres : un hôte par ligne, ses sous-domaines par `*.`, un autre port par `:port`", () => {
     const { hotes, problemes } = lireDeclaration("# les registres du projet\nregistry.npmjs.org\n\n*.Pythonhosted.org\nbase.exemple.test:5432\nregistry.npmjs.org\n");
     assert.deepEqual(hotes, ["registry.npmjs.org", "*.pythonhosted.org", "base.exemple.test:5432"]);
