@@ -1,5 +1,5 @@
 {
-  "source": "3357addfd68db9fa3b7f1a76db306d23eef55c14",
+  "source": "b3e668110508dd36f6fa9368ab232eff099186ea",
   "screens": [
     { "name": "Migration screen, with an unreadable repository", "note": "The prepared list: Ready first, then a yellow 'Cannot be read' group that keeps the repository with its 404. Each row tags its source. Confirming moves no project to another station.", "before": null, "after": "migration-after.png" },
     { "name": "Project bar, a project with no folder on this computer", "note": "WID is in the shared list but has no folder here: a quiet entry. The yellow one is a repository this device cannot read (404), kept.", "before": "bar-before.png", "after": "bar-after.png" },
