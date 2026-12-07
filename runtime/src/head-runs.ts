@@ -21,7 +21,7 @@ export async function baseWorkflows(gh: Gh, repo: string, base: string): Promise
 
 // Whether the `on:` of a workflow file runs it on a push to `base`. Unsure reads as yes: only a clear "no" is reported.
 export function pushesTo(text: string, base: string): boolean {
-  const lines = text.split("\n").map((line) => line.replace(/\s+#.*$/, "").trimEnd());
+  const lines = text.split("\n").map((line) => line.replace(/(^|\s+)#.*$/, "").trimEnd());
   const at = lines.findIndex((line) => /^["']?on["']?\s*:/.test(line));
   if (at < 0) return true;
   const inline = lines[at]!.replace(/^["']?on["']?\s*:/, "").trim();
@@ -60,7 +60,7 @@ export async function latestCommitRuns(gh: Gh, repo: string, base: string, workf
   const sha = commit.sha.slice(0, 8);
   const shown = typeof runs === "string" ? runs
     : runs.length === 0 && workflows && workflows.size > 0 && [...workflows.values()].every((one) => !one.push) ? `no workflow is triggered by a push to ${base} (${[...workflows.values()].map((one) => one.name).join(", ")} run on other events): no run is expected for this commit, and Actions is not at fault; the PR's CI result is the verdict`
-    : runs.length === 0 ? `NO run exists for it: GitHub Actions did not run on this commit; the runs above are older and say nothing about it\n${await whyNone(gh, repo, base)}`
+    : runs.length === 0 ? `expected push run missing${workflows ? ` (${[...workflows.values()].filter((one) => one.push).map((one) => one.name).join(", ")} declare a push to ${base})` : ""}: NO run exists for it: GitHub Actions did not run on this commit; the runs above are older and say nothing about it\n${await whyNone(gh, repo, base)}`
     : runs.map((run) => `${run.name} [${run.event}] : ${run.conclusion ?? `${run.status}, not finished`}`).join("; ");
   return `dernière fusion : ${date}\nrun(s) du dernier commit ${sha} : ${shown}`;
 }
