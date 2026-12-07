@@ -9,7 +9,7 @@ import type { ReadResult, sharedList } from "./gist.ts";
 export type OfTheBar = { name: string; repository?: string; colors?: Colors };
 export type Applied = { colors: Map<string, Colors>; order: string[] };
 
-type List = Pick<ReturnType<typeof sharedList>, "read" | "writeLook">;
+type List = Pick<ReturnType<typeof sharedList>, "read" | "writeLookIfGist">;
 
 const lookOf = (project: OfTheBar, rank: number): Look | null => {
   const colors = ROLES.map((role) => project.colors?.[role]?.toLowerCase());
@@ -68,7 +68,8 @@ export function lookSync(settings: { list: List; idOf: (repository: string) => P
   async function flushNow(): Promise<void> {
     for (const [name, { repository, look }] of [...pending]) {
       const id = await idOf(repository);
-      if (id === null || (await list.writeLook(id, look).then(() => false, () => true))) return;
+      // No gist yet (the migration has not created it) or GitHub cannot be reached: the look waits.
+      if (id === null || !(await list.writeLookIfGist(id, look).catch(() => false))) return;
       if (pending.get(name)?.look === look) pending.delete(name);
     }
   }
@@ -82,8 +83,8 @@ export function lookSync(settings: { list: List; idOf: (repository: string) => P
       if (own !== null && !lastLocal.has(project.name)) lastLocal.set(project.name, serializeLook(own));
     }
     const result: ReadResult | null = await list.read().catch(() => null);
-    // A throttled or paused reading may be older than what this device wrote: it is not a reading to act on.
-    if (result?.content == null || (result.status !== "fresh" && result.status !== "unchanged")) return null;
+    // The list is shared with the project list, which reads too: a throttled or paused reading is the last one read (a write drops it), so it is applied.
+    if (result?.content == null || result.status === "no-gist") return null;
     const applied: Applied = { colors: new Map(), order: bar.map((project) => project.name) };
     const ranks = new Map<string, number>();
     for (const [at, project] of bar.entries()) {

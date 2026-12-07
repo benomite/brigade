@@ -8,21 +8,24 @@ const IDS: Record<string, string> = { "acme/alpha": "1001", "acme/beta": "1002",
 
 function fakeGitHub() {
   const files = new Map<string, string>([["brigade.json", JSON.stringify({ format: 1, marker: "brigade-shared-list" })]]);
-  const state = { offline: false, updates: [] as string[][] };
+  const state = { offline: false, noGist: false, creates: 0, reads: 0, updates: [] as string[][] };
   const fail = () => {
     if (state.offline) throw new Error("GitHub cannot be reached");
   };
   const transport = (): Transport => ({
     async list() {
       fail();
+      if (state.noGist) return [];
       return [{ id: "9", createdAt: "2026-12-01T10:00:00Z", fileNames: [...files.keys()] }];
     },
     async read(_id, etag): Promise<Reading | null> {
       fail();
+      state.reads++;
       const tag = JSON.stringify([...files]);
       return etag === tag ? { notModified: true } : { files: Object.fromEntries(files), etag: tag };
     },
     async create() {
+      state.creates++;
       return "9";
     },
     async update(_id, changed) {
@@ -169,4 +172,43 @@ test("the first change after a reading, with no change before it, is written and
   assert.deepEqual(JSON.parse(github.files.get("look-1001.json")!).colors, ["#abcdef", "#222222"]);
   b.next();
   assert.equal((await b.sync.pull(b.bar))?.colors.get("alpha")?.onglet, "#abcdef");
+});
+
+test("a color change with no gist creates nothing and writes nothing: the migration stays to do", async () => {
+  const github = fakeGitHub();
+  github.state.noGist = true;
+  const a = device(github, bar());
+  await a.sync.change(a.bar);
+  a.bar[0] = project("alpha", "#aa0000", "#222222");
+  await a.sync.change(a.bar);
+  await a.sync.flush();
+  assert.equal(github.state.creates, 0);
+  assert.deepEqual(github.state.updates, []);
+  assert.equal(a.sync.waiting(), 1);
+  // Once the gist exists (the migration made it), the look waiting is written.
+  github.state.noGist = false;
+  a.next();
+  await a.sync.pull(a.bar);
+  assert.deepEqual(JSON.parse(github.files.get("look-1001.json")!).colors, ["#aa0000", "#222222"]);
+});
+
+test("one shared list for the list and the colors: read at most once a minute, never during a pause", async () => {
+  const github = fakeGitHub();
+  const time = { now: 0, pause: false };
+  const list = sharedList({ transport: github.transport(), now: () => time.now, quotaPause: () => time.pause });
+  const sync = lookSync({ list, idOf: async (repository) => IDS[repository] ?? null });
+  const b = bar();
+  for (const [at, one] of b.entries()) github.files.set(`look-${IDS[one.repository!]}.json`, JSON.stringify({ colors: Object.values(one.colors!), rank: at }));
+  await list.read();
+  const reads = github.state.reads;
+  await sync.pull(b);
+  time.now += 30_000;
+  await list.read();
+  await sync.pull(b);
+  assert.equal(github.state.reads, reads);
+  time.now += READ_EVERY_MS;
+  time.pause = true;
+  await list.read();
+  await sync.pull(b);
+  assert.equal(github.state.reads, reads);
 });
