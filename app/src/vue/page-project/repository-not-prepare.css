@@ -10,27 +10,9 @@
   border-left-width: 6px;
   border-radius: var(--rayon-bouton);
 }
-.avis-depot p.dit {
-  display: flex;
-  align-items: baseline;
-  gap: var(--pas-2);
-  margin: 0;
-}
-.avis-depot p.dit strong {
-  font-weight: 600;
-  line-height: 1.35;
-}
-.avis-depot .controle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pas-2);
-}
-.avis-depot .en-route {
-  font-size: var(--taille-corps);
-  color: var(--text-muted);
-}
+.avis-depot p.dit { display: flex; align-items: baseline; gap: var(--pas-2); margin: 0; }
+.avis-depot p.dit strong { font-weight: 600; line-height: 1.35; }
+.avis-depot .controle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-2); }
+.avis-depot .en-route { font-size: var(--taille-corps); color: var(--text-muted); }
 .avis-depot strong,
-.avis-depot p.dit {
-  color: var(--text);
-}
+.avis-depot p.dit { color: var(--text); }

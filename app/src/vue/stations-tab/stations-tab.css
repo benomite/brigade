@@ -1,16 +1,8 @@
 /* L'onglet Stations d'un projet : la ligne du haut, le choix de station, une carte par station qui sert le projet. Les
    jetons de l'app seulement ; la pastille, la confirmation, la ligne vide et le pli « Details » sont ceux de leurs
    composants. */
-#rail .onglet-des-stations {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-3);
-  padding: var(--pas-4);
-  max-width: 60rem;
-}
-#rail .onglet-des-stations p {
-  margin: 0;
-}
+#rail .onglet-des-stations { display: flex; flex-direction: column; gap: var(--pas-3); padding: var(--pas-4); max-width: 60rem; }
+#rail .onglet-des-stations p { margin: 0; }
 
 .haut-des-stations {
   display: flex;
@@ -22,35 +14,13 @@
   border-left: 3px solid var(--gris);
   border-radius: var(--radius-card);
 }
-.haut-des-stations[data-ton="vert"] {
-  border-left-color: var(--vert);
-}
-.haut-des-stations[data-ton="jaune"] {
-  border-left-color: var(--jaune);
-}
-.haut-des-stations[data-ton="rouge"] {
-  border-left-color: var(--rouge);
-}
-.haut-des-stations .phrase {
-  display: flex;
-  align-items: center;
-  gap: var(--pas-2);
-  font-size: var(--taille-intertitre);
-  color: var(--text);
-}
-.haut-des-stations .bloque {
-  color: var(--jaune);
-}
-.onglet-des-stations .gestes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pas-2);
-  padding: 0;
-}
-.onglet-des-stations .dit-des-stations {
-  color: var(--text-muted);
-}
+.haut-des-stations[data-ton="vert"] { border-left-color: var(--vert); }
+.haut-des-stations[data-ton="jaune"] { border-left-color: var(--jaune); }
+.haut-des-stations[data-ton="rouge"] { border-left-color: var(--rouge); }
+.haut-des-stations .phrase { display: flex; align-items: center; gap: var(--pas-2); font-size: var(--taille-intertitre); color: var(--text); }
+.haut-des-stations .bloque { color: var(--jaune); }
+.onglet-des-stations .gestes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-2); padding: 0; }
+.onglet-des-stations .dit-des-stations { color: var(--text-muted); }
 
 .choix-des-stations {
   display: flex;
@@ -61,33 +31,12 @@
   border: 1px solid var(--line-list);
   border-radius: var(--radius-card);
 }
-.choix-des-stations .attendu {
-  font-weight: 600;
-  color: var(--text);
-}
-.choix-des-stations .choix-de-station {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.choix-des-stations .choix-de-station > li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pas-2);
-}
-.choix-des-stations :is(.hote, .dit, .prix) {
-  color: var(--text-muted);
-}
+.choix-des-stations .attendu { font-weight: 600; color: var(--text); }
+.choix-des-stations .choix-de-station { display: flex; flex-direction: column; gap: var(--pas-2); margin: 0; padding: 0; list-style: none; }
+.choix-des-stations .choix-de-station > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-2); }
+.choix-des-stations :is(.hote, .dit, .prix) { color: var(--text-muted); }
 
-.cartes-des-stations {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-3);
-}
+.cartes-des-stations { display: flex; flex-direction: column; gap: var(--pas-3); }
 .carte-de-station {
   display: flex;
   flex-direction: column;
@@ -98,67 +47,19 @@
   border-radius: var(--radius-card);
   color: var(--text);
 }
-.carte-de-station > header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--pas-2);
-}
-.carte-de-station h4 {
-  display: flex;
-  align-items: baseline;
-  gap: var(--pas-2);
-  margin: 0;
-  font-size: var(--taille-intertitre);
-}
+.carte-de-station > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pas-2); }
+.carte-de-station h4 { display: flex; align-items: baseline; gap: var(--pas-2); margin: 0; font-size: var(--taille-intertitre); }
 .carte-de-station h4 .hote,
-.carte-de-station .ce-qu-elle-est {
-  font-size: var(--taille-corps);
-  color: var(--text-muted);
-}
-.carte-de-station .manque {
-  margin: 0;
-  font-size: var(--taille-corps);
-  color: var(--text);
-}
-.carte-de-station .cooks {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.carte-de-station .cooks li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--pas-2);
-  min-width: 0;
-}
-.carte-de-station .cooks span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--text-soft);
-}
-#rail .carte-de-station .replie {
-  margin: 0;
-}
+.carte-de-station .ce-qu-elle-est { font-size: var(--taille-corps); color: var(--text-muted); }
+.carte-de-station .manque { margin: 0; font-size: var(--taille-corps); color: var(--text); }
+.carte-de-station .cooks { display: flex; flex-direction: column; gap: var(--pas-1); margin: 0; padding: 0; list-style: none; }
+.carte-de-station .cooks li { display: flex; align-items: baseline; gap: var(--pas-2); min-width: 0; }
+.carte-de-station .cooks span { min-width: 0; overflow-wrap: anywhere; color: var(--text-soft); }
+#rail .carte-de-station .replie { margin: 0; }
 @media (max-width: 720px) {
-  #rail .carte-de-station .replie > summary {
-    min-height: 44px;
-  }
+  #rail .carte-de-station .replie > summary { min-height: 44px; }
 }
-.carte-de-station .details-de-station {
-  display: flex;
-  flex-direction: column;
-}
-#rail[data-onglet="stations"] > .bloc-du-projet > h3 {
-  padding: var(--pas-3) var(--pas-4) 0;
-}
-.details-de-station [data-etat="connectee"] {
-  color: var(--vert);
-}
-.details-de-station [data-etat="perdue"] {
-  color: var(--rouge-clair);
-}
+.carte-de-station .details-de-station { display: flex; flex-direction: column; }
+#rail[data-onglet="stations"] > .bloc-du-projet > h3 { padding: var(--pas-3) var(--pas-4) 0; }
+.details-de-station [data-etat="connectee"] { color: var(--vert); }
+.details-de-station [data-etat="perdue"] { color: var(--rouge-clair); }
