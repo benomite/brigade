@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { parseLook, parseMain, parseProject, serializeLook, serializeMain, serializeProject } from "../src/shared-list/format.ts";
 import { READ_EVERY_MS, sharedList, type GistSummary, type Reading, type Transport } from "../src/shared-list/gist.ts";
 import { transportOfGh } from "../src/shared-list/transport-gh.ts";
+import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 type Gist = { id: string; createdAt: string; secret: boolean; files: Record<string, string> };
 
@@ -225,7 +226,7 @@ test("strict parsing: wrong types, unknown fields and oversized files", () => {
   assert.equal(parseProject("not json"), null);
 });
 
-test("the gh transport creates a secret gist and sends the ETag", () => {
+test("the gh transport creates a secret gist and sends the ETag", { skip: WITHOUT_POSIX }, () => {
   const dir = mkdtempSync(join(tmpdir(), "shared-list-"));
   const fake = join(dir, "gh");
   const log = join(dir, "log");
