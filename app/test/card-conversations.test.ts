@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { openCardConversations, type Run } from "../src/card-conversations.ts";
 import { argumentsOfCard } from "../src/second/card/launch.ts";
+import { hooksOfParking } from "../src/second/hook-of-parking.ts";
 
 const ok = (session: string, result: string): Run => ({ code: 0, sortie: [{ type: "system", session_id: session }, { type: "result", result, is_error: false, session_id: session }].map((e) => JSON.stringify(e)).join("\n") });
 const card = (numero: number) => ({ depot: "o/r", numero, dossier: "/p" });
@@ -25,12 +26,24 @@ describe("les conversations des cartes", () => {
     const { calls, registry } = setup([ok("S1", "hello"), ok("S1", "again")]);
     await registry.envoyer("p", card(7), "hi");
     assert.equal(calls.length, 1);
-    const own = argumentsOfCard({ node: "node", depot: "o/r", numero: 7, reprise: false });
+    const own = argumentsOfCard({ node: "node", depot: "o/r", numero: 7, reprise: false, others: [hooksOfParking({ node: "node", cible: { nom: "o/r", depot: "o/r" } })] });
     assert.deepEqual(calls[0]?.slice(0, own.length), own);
     assert.ok(calls[0]?.includes("-p") && calls[0].includes("hi") && calls[0].includes("stream-json") && !calls[0].includes("--resume"));
     await registry.envoyer("p", card(7), "more");
     assert.equal(calls[1]?.[calls[1].indexOf("--resume") + 1], "S1");
     assert.deepEqual(registry.lire("p", 7).messages.map((m) => m.texte), ["hi", "hello", "more", "again"]);
+  });
+
+  test("le lancement réel laisse Bash au second et lui donne la commande de parking", async () => {
+    const { calls, registry } = setup([ok("S", "x")]);
+    await registry.envoyer("p", card(7), "hi");
+    const args = calls[0] ?? [];
+    assert.equal(args[args.indexOf("--allowedTools") + 1], "Bash");
+    const settings = JSON.parse(args[args.indexOf("--settings") + 1] ?? "{}");
+    const commands = settings.hooks.SessionStart.flatMap((h: { hooks: { command: string }[] }) => h.hooks.map((x) => x.command));
+    assert.ok(commands.some((c: string) => c.includes("parking.ts")), "parking hook");
+    assert.ok(commands.some((c: string) => c.includes("guard.ts")), "guard hook");
+    assert.ok(settings.hooks.PreToolUse.some((h: { hooks: { command: string }[] }) => h.hooks.some((x) => x.command.includes("guard.ts"))));
   });
 
   test("deux cartes ont deux conversations et deux sessions", async () => {

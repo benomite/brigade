@@ -1,8 +1,10 @@
 // #5402 — la conversation de chaque carte avec son second, tenue ici, en mémoire seulement : rien n'est écrit sur disque, et un registre neuf
 // (l'app relancée) n'en a aucune. Ouvrir une carte ne lance rien : `claude` part au premier message du chef, en mode headless
 // (`-p`, `--output-format stream-json`) dans le dossier du projet, avec les arguments du second de la carte (second/card/launch.ts). Le
-// numéro de session qu'il rend est gardé ; chaque message suivant relance `claude -p --resume <session>`. Un tour à la fois par carte.
+// `--allowedTools Bash` : en `-p` rien ne peut demander la permission, et le second lit et écrit son issue par `gh` ; le crochet de garde
+// (guard.ts) refuse toujours tout ce qui sort de sa carte. Le crochet de parking lui donne la commande pour parquer. Le numéro de session qu'il rend est gardé ; chaque message suivant relance `claude -p --resume <session>`. Un tour à la fois par carte.
 import { argumentsOfCard } from "./second/card/launch.ts";
+import { hooksOfParking } from "./second/hook-of-parking.ts";
 
 export type Line = { de: "chef" | "second" | "note"; texte: string };
 export type Conversation = { messages: Line[]; enCours: boolean; erreur?: string };
@@ -44,7 +46,7 @@ export function openCardConversations(options: { claude: string; node: string; r
 
   // Un tour de `claude`, en reprise (`session`) ou neuf.
   async function turn(card: { depot: string; numero: number; dossier: string }, message: string, session: string | undefined): Promise<{ session?: string; reponse?: string; erreur?: string; inconnue?: boolean }> {
-    const args = [...argumentsOfCard({ node: options.node, depot: card.depot, numero: card.numero, reprise: false }), "-p", message, "--output-format", "stream-json", "--verbose", ...(session === undefined ? [] : ["--resume", session])];
+    const args = [...argumentsOfCard({ node: options.node, depot: card.depot, numero: card.numero, reprise: false, others: [hooksOfParking({ node: options.node, cible: { nom: card.depot, depot: card.depot } })] }), "--allowedTools", "Bash", "-p", message, "--output-format", "stream-json", "--verbose", ...(session === undefined ? [] : ["--resume", session])];
     let run: Run;
     try {
       run = await options.run(options.claude, args, card.dossier);
