@@ -45,18 +45,8 @@ main > header {
 }
 /* Le projet à la largeur d'un téléphone (#5324) : les six colonnes en trois sur deux, toujours en vue ; un toucher montre les
    cartes de la colonne, en pleine largeur. La choisie porte un trait à l'accent du projet et une coche dessinée en bordure (aucune police n'a à la porter), jamais la couleur seule. */
-.colonnes-etroites {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-3);
-  padding: var(--pas-2) var(--pas-3) var(--pas-4);
-  font-size: var(--taille-intertitre);
-}
-.tuiles-de-colonnes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--pas-2);
-}
+.colonnes-etroites { display: flex; flex-direction: column; gap: var(--pas-3); padding: var(--pas-2) var(--pas-3) var(--pas-4); font-size: var(--taille-intertitre); }
+.tuiles-de-colonnes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pas-2); }
 .tuile-de-colonne {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -72,14 +62,8 @@ main > header {
   font: inherit;
   text-align: left;
 }
-.tuile-de-colonne .nom {
-  grid-column: 2;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.tuile-de-colonne .nombre {
-  color: var(--text-muted);
-}
+.tuile-de-colonne .nom { grid-column: 2; font-weight: 600; overflow-wrap: anywhere; }
+.tuile-de-colonne .nombre { color: var(--text-muted); }
 .tuile-de-colonne .coche {
   display: none;
   width: 6px;
@@ -89,31 +73,10 @@ main > header {
   border-width: 0 2.5px 2.5px 0;
   transform: rotate(45deg);
 }
-.tuile-de-colonne[data-choisie] {
-  border-bottom-color: var(--accent);
-}
-.tuile-de-colonne[data-choisie] .coche {
-  display: block;
-}
-.cartes-de-colonne ol {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.cartes-de-colonne .vide {
-  margin: 0;
-  color: var(--text-muted);
-}
-.cartes-de-colonne .board-card {
-  padding: var(--pas-3);
-  font-size: var(--taille-intertitre);
-}
-.cartes-de-colonne .board-card :is(.board-card-head, .board-card-summary, .board-card-tags, .board-card-line, p.parque, p.signal) {
-  font-size: var(--taille-corps);
-}
-.cartes-de-colonne :is(.board-card-title, .board-card-number) {
-  min-height: 44px;
-}
+.tuile-de-colonne[data-choisie] { border-bottom-color: var(--accent); }
+.tuile-de-colonne[data-choisie] .coche { display: block; }
+.cartes-de-colonne ol { display: flex; flex-direction: column; gap: var(--pas-2); margin: 0; padding: 0; list-style: none; }
+.cartes-de-colonne .vide { margin: 0; color: var(--text-muted); }
+.cartes-de-colonne .board-card { padding: var(--pas-3); font-size: var(--taille-intertitre); }
+.cartes-de-colonne .board-card :is(.board-card-head, .board-card-summary, .board-card-tags, .board-card-line, p.parque, p.signal) { font-size: var(--taille-corps); }
+.cartes-de-colonne :is(.board-card-title, .board-card-number) { min-height: 44px; }

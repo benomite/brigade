@@ -1,11 +1,5 @@
 /* Adding a project (spec 7.3): one raised card with the steps in a column. Only the new tokens. */
-#ajout {
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  padding: var(--pas-5);
-  user-select: text;
-}
+#ajout { flex: 1; min-width: 0; overflow-y: auto; padding: var(--pas-5); user-select: text; }
 .ajout-d-un-projet.carte {
   display: flex;
   flex-direction: column;
@@ -17,26 +11,11 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
 }
-.ajout-d-un-projet h2 {
-  font-size: var(--taille-titre);
-  font-weight: 700;
-  color: var(--text);
-}
-.ajout-d-un-projet p {
-  margin: 0;
-}
-.ajout-d-un-projet :is(.attendu, .dit, .ouverture, .code-de-connexion) {
-  color: var(--text-soft);
-}
-.ajout-d-un-projet .code-de-connexion strong {
-  font-size: var(--taille-intertitre);
-  color: var(--text);
-}
-.ajout-d-un-projet .gestes {
-  gap: var(--pas-2);
-  padding: 0;
-  color: var(--text-muted);
-}
+.ajout-d-un-projet h2 { font-size: var(--taille-titre); font-weight: 700; color: var(--text); }
+.ajout-d-un-projet p { margin: 0; }
+.ajout-d-un-projet :is(.attendu, .dit, .ouverture, .code-de-connexion) { color: var(--text-soft); }
+.ajout-d-un-projet .code-de-connexion strong { font-size: var(--taille-intertitre); color: var(--text); }
+.ajout-d-un-projet .gestes { gap: var(--pas-2); padding: 0; color: var(--text-muted); }
 .ajout-d-un-projet input {
   padding: var(--pas-2) var(--pas-3);
   font-size: var(--taille-corps);
@@ -45,38 +24,13 @@
   border: 1px solid var(--line-control);
   border-radius: var(--rayon-bouton);
 }
-.ajout-d-un-projet input::placeholder {
-  color: var(--text-muted);
-}
-.ajout-d-un-projet .depots {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pas-1);
-  max-height: 360px;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-.ajout-d-un-projet .depot button {
-  font-family: var(--police-mono);
-}
-.ajout-d-un-projet .aucun {
-  color: var(--text-muted);
-}
-.ajout-d-un-projet .coller {
-  display: flex;
-  gap: var(--pas-2);
-}
-.ajout-d-un-projet .colle {
-  flex: 1;
-}
+.ajout-d-un-projet input::placeholder { color: var(--text-muted); }
+.ajout-d-un-projet .depots { display: flex; flex-direction: column; gap: var(--pas-1); max-height: 360px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.ajout-d-un-projet .depot button { font-family: var(--police-mono); }
+.ajout-d-un-projet .aucun { color: var(--text-muted); }
+.ajout-d-un-projet .coller { display: flex; gap: var(--pas-2); }
+.ajout-d-un-projet .colle { flex: 1; }
 @media (max-width: 720px) {
-  #ajout {
-    padding: var(--pas-3);
-  }
-  .ajout-d-un-projet input {
-    min-height: 44px;
-    font-size: var(--size-field);
-  }
+  #ajout { padding: var(--pas-3); }
+  .ajout-d-un-projet input { min-height: 44px; font-size: var(--size-field); }
 }

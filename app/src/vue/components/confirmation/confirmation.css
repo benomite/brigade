@@ -18,53 +18,17 @@
   border-radius: var(--rayon-bouton);
   user-select: text;
 }
-.confirmation > p {
-  flex: 1 1 100%;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.confirmation > p.titre {
-  font-weight: 600;
-}
-.confirmation > p.prix {
-  color: var(--text-soft);
-}
-.confirmation > button {
-  white-space: nowrap;
-}
-.confirmation > strong {
-  flex: 1 1 100%;
-  color: var(--text);
-}
-.confirmation > small {
-  color: var(--text-muted);
-}
-.confirmation pre {
-  flex: 1 1 100%;
-  max-height: 96px;
-  margin: 0;
-  overflow: auto;
-}
-.confirmation .gestes {
-  flex: 1 1 100%;
-  display: flex;
-  flex-flow: row wrap;
-  align-items: baseline;
-  gap: var(--pas-2);
-  margin: 0;
-  padding: 0;
-}
-.confirmation .gestes span {
-  flex: 1 1 180px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
+.confirmation > p { flex: 1 1 100%; margin: 0; overflow-wrap: anywhere; }
+.confirmation > p.titre { font-weight: 600; }
+.confirmation > p.prix { color: var(--text-soft); }
+.confirmation > button { white-space: nowrap; }
+.confirmation > strong { flex: 1 1 100%; color: var(--text); }
+.confirmation > small { color: var(--text-muted); }
+.confirmation pre { flex: 1 1 100%; max-height: 96px; margin: 0; overflow: auto; }
+.confirmation .gestes { flex: 1 1 100%; display: flex; flex-flow: row wrap; align-items: baseline; gap: var(--pas-2); margin: 0; padding: 0; }
+.confirmation .gestes span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 /* Le téléphone : le corps à 15px ; les boutons sont ceux de components/button, à 44px, chacun sur sa ligne. */
 @media (max-width: 720px) {
-  .confirmation {
-    font-size: var(--taille-intertitre);
-  }
-  .confirmation > button {
-    flex: 1 1 100%;
-  }
+  .confirmation { font-size: var(--taille-intertitre); }
+  .confirmation > button { flex: 1 1 100%; }
 }
