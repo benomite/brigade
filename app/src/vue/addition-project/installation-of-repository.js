@@ -18,17 +18,11 @@ import { RETRY } from "../lexicon.js";
 
 export const READY = (/** @type {string} */ repository) => `${repository} is set up for brigade.`;
 export const PREPARE = (/** @type {string} */ repository) => `${repository} is now set up for brigade.`;
-export const PREPARE_LABEL = "set it up";
 export const IN_PROGRESS = (/** @type {string} */ repository) => `Setting up ${repository} for brigade…`;
 export const FAILURE = (/** @type {string} */ repository) => `${repository} could not be set up.`;
 export const UNREADABLE = (/** @type {string} */ repository) => `${repository} could not be checked.`;
 export { RETRY };
 
-// Ce qui manque, dit d'un mot : ses bindings, ses labels — ou rien. Une liste vide ne manque pas.
-/** @param {readonly string[] | boolean | undefined} lack */
-function lack(lack) {
-  return Array.isArray(lack) ? lack.length > 0 : lack === true;
-}
 
 
 

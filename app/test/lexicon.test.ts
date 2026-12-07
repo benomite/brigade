@@ -34,7 +34,7 @@ const RULES: Rule[] = [
 ];
 
 // Les mots retenus : une vue les importe, elle n'en écrit pas de copie. « Add a project » reste libre dans index.html (du HTML ne s'importe pas).
-const HELD = [lexicon.THIS_COMPUTER, lexicon.PASS_OF_CLOSING, lexicon.PUT_A_DAY, lexicon.RETRY, lexicon.ADD_ONE_PROJECT, lexicon.RECORDING, lexicon.CANCEL];
+const HELD = [lexicon.THIS_COMPUTER, lexicon.PUT_A_DAY, lexicon.RETRY, lexicon.ADD_ONE_PROJECT, lexicon.RECORDING, lexicon.CANCEL];
 
 /** Les mots remplacés qui se lisent encore dans les chaînes de la vue, un par ligne : « fichier:ligne règle « texte » ». */
 export function returns(path: string, source: string): string[] {

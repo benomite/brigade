@@ -39,6 +39,10 @@ const bridge = {
   // qui en sort, `installerMiseAJour` installe la nouvelle version et relance l'app — rien n'est
   // rendu, elle se ferme — ou rend `{ refus }`. Chaque changement d'état arrive par `surMiseAJour`.
   miseAJour: () => ipcRenderer.invoke("miseAJour"),
+  // The shared list's first preparation (shared-list/migration.ts): the plan to confirm, or nothing.
+  migration: () => ipcRenderer.invoke("migration"),
+  migrationConfirmee: () => ipcRenderer.invoke("migrationConfirmee"),
+  migrationAnnulee: () => ipcRenderer.invoke("migrationAnnulee"),
   installerMiseAJour: () => ipcRenderer.invoke("installerMiseAJour"),
   // La ligne d'une version plus haute (tickets 1528 et 2431, update/opinion.ts) : le dernier avis — la dernière version,
   // celle qui tourne, le lien direct du paquet de ce poste, le premier lancement — ou rien ; chaque vérification suivante

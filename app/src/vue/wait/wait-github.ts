@@ -6,7 +6,6 @@ import type { Input } from "./input.ts";
 export const LABEL_PARKED = LABELS_OF_ACTIONS.cuisine;
 export const AT_THE_ARRIVAL = "it resumes exactly where it was";
 
-
 // La marque en tête du commentaire de parking ; celle d'avant le ticket 4129, `brigade:waiting`, se lit encore.
 const BRAND = "<!-- brigade:parked";
 // Une date dite avec son année : `2026-11-16 15:05 UTC`.
@@ -28,13 +27,6 @@ export function brandOfWait({ quoi: what, qui: who }: { quoi: string; qui: strin
   ].join("\n");
 }
 
-
-
-
-
-
-
-const number = (ticket: unknown): ticket is number => typeof ticket === "number" && Number.isSafeInteger(ticket) && ticket >= 1;
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 

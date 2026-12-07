@@ -200,3 +200,11 @@ Where a setting lives (see [`reglages.md`](reglages.md)).
 | cet ordinateur (niveau) | `this computer` | The setting kept on one station, private, never in git |
 | toi (niveau) | `you` | The chef's preference in the app |
 | réglages du projet | `project settings` | The `projet.json` fields, read from the repository |
+
+## Shared list gist
+
+| French | English | Object |
+|---|---|---|
+| `gist de la liste partagée` | `shared list gist` | The one secret GitHub gist on the user's account that holds `brigade.json` (format version and marker) and one small file per project (`project-<id>.json`, `look-<id>.json`); `<id>` is GitHub's numeric repository ID. Several found: the oldest, then the lowest ID wins |
+| `remplacé` | `replaced` | The mark in `brigade.json` of a gist that is no longer used (merged into another, or leaked and recreated). Never carries the new link; nothing is deleted |
+| `migration de la liste` | `list migration` | The screen of the first start after the update: the list prepared from this computer's projects, its station's `kitchen/projects` and the old station gists, each project once, with the repositories that cannot be read shown in a yellow group. Confirming creates the shared list gist with no station; cancelling writes nothing |

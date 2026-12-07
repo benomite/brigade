@@ -161,9 +161,8 @@ export function holdStationLocale(options: OptionsStationLocale): StationLocale 
   let last = "";
   let launched = 0;
   let principal = options.principal;
-  // Les démarrages refusés ou impossibles qui se suivent : le délai du suivant double.
-  let flat = 0;
   const flatMs = options.platMs ?? REFUSAL_FLAT_MS;
+  // Les démarrages refusés ou impossibles qui se suivent : le délai du suivant double.
   let trials = 0;
   const delayAfterFailure = () => delayOfRetry(++trials, relaunchMs, flatMs);
   const restart = () => {

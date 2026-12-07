@@ -1,0 +1,10 @@
+{
+  "source": "b3e668110508dd36f6fa9368ab232eff099186ea",
+  "screens": [
+    { "name": "Migration screen, with an unreadable repository", "note": "The prepared list: Ready first, then a yellow 'Cannot be read' group that keeps the repository with its 404. Each row tags its source. Confirming moves no project to another station.", "before": null, "after": "migration-after.png" },
+    { "name": "Project bar, a project with no folder on this computer", "note": "WID is in the shared list but has no folder here: a quiet entry. The yellow one is a repository this device cannot read (404), kept.", "before": "bar-before.png", "after": "bar-after.png" },
+    { "name": "Project bar, not up to date", "note": "GitHub cannot be reached: the last list stays, with a yellow 'not up to date' tag giving the time of the last list.", "before": "bar-before.png", "after": "stale-after.png" },
+    { "name": "Project bar, after a color and order change", "note": "Order and colors come from the shared list: calculus-workspace moved first in orange, mirrorlab turned green.", "before": "bar-before.png", "after": "look-after.png" },
+    { "name": "Phone, project list", "note": "The phone reads the shared list: its order and colors, and a repository the account cannot read is shown, not dropped.", "before": null, "after": "phone-after.png" }
+  ]
+}
