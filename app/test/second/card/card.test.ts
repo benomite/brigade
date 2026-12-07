@@ -171,6 +171,31 @@ describe("le crochet de garde de la carte", () => {
     }
   });
 
+  test("accepte un commentaire de plusieurs lignes entre apostrophes, avec ?, **, un lien, & et $", () => {
+    const text = "Is this ready?\n\n**Decision**: see [the link](https://x.y/z?a=1&b=2) — cost $5 & more; `code` | {a} *";
+    assert.deepEqual(bash(`gh issue comment 614 --repo BOBL-tech/mirrorlab --body '${text}'`), { ok: true });
+    assert.deepEqual(bash(`gh issue comment 614 --body '${text}' --repo BOBL-tech/mirrorlab`), { ok: true });
+  });
+
+  test("refuse les mêmes caractères hors des apostrophes ou entre guillemets doubles", () => {
+    for (const command of [
+      "gh issue comment 614 --body ready?",
+      "gh issue comment 614 --body **x**",
+      "gh issue comment 614 --body [l](u)",
+      "gh issue comment 614 --body a&b",
+      "gh issue comment 614 --body $HOME",
+      "gh issue comment 614 --body \"ready? **x** [l](u) a&b\"",
+      "gh issue comment 614 --body \"cost $5\"",
+      "gh issue comment 614 --body \"a\nb\"",
+      "gh issue comment 614 --body 'ok' && gh issue close 7",
+      "gh issue comment 614 --body 'ok'; gh issue close 7",
+      "gh issue comment 614 --body 'ok' $(gh issue close 7)",
+      "gh issue comment 614 --body \"it's\" ; gh issue close 7",
+      "gh issue comment 7 --body 'ok?'",
+      "gh issue comment 614 --repo BOBL-tech/mirrorlab --body \"\\\"'$(touch /tmp/x)'\"\\\"",
+    ]) assert.equal(bash(command).ok, false, command);
+  });
+
   test("refuse les outils d'édition de fichier", () => {
     for (const tool of ["Edit", "Write", "MultiEdit", "NotebookEdit"]) assert.equal(verdictOfCall({ tool_name: tool, tool_input: {} }, CARD).ok, false, tool);
     assert.equal(verdictOfCall({ tool_name: "Read", tool_input: {} }, CARD).ok, true);
@@ -220,6 +245,7 @@ describe("le rôle de la carte", () => {
     assert.match(ROLE, /Read the issue first[^\n]*gh issue view <n>[^\n]*--comments/);
     assert.match(ROLE, /Write every decision back to the issue, in the same turn/);
     assert.match(ROLE, /Act on no other card/);
+    assert.match(ROLE, /text of a comment between apostrophes/);
     assert.match(ROLE, /write no code and you merge nothing/);
   });
 });
