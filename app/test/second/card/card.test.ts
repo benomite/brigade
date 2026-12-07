@@ -120,6 +120,14 @@ describe("le crochet de garde de la carte", () => {
       "git grep -Ovim foo",
       "git grep --open-files-in-pager=x foo",
       "git help status",
+      "git diff {--output=/tmp/x,}",
+      "git diff {--ext-diff,}",
+      "gh issue comment 614 -b {x,--repo=other/repo}",
+      "gh api -X GET {-XPOST,} repos/other/repo/issues/7/comments -f body=x",
+      "git log *",
+      "git show HEAD?",
+      "git show HEAD[1]",
+      "git diff ~/x",
     ]) assert.equal(bash(command).ok, false, command);
   });
 
@@ -145,7 +153,7 @@ describe("le crochet de garde de la carte", () => {
       "gh issue list --search 'close'",
       "gh pr view 9",
       "gh api repos/BOBL-tech/mirrorlab/issues/7/comments",
-      "gh api graphql -f query='query { viewer { login } }'",
+      "gh api graphql -f query=viewer",
       "git -C /tmp status",
       "git log --oneline",
       "gh pr view 9 --repo other/repo --comments",

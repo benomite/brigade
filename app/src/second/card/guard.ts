@@ -136,9 +136,9 @@ function gitVerdict(words: string[]): Verdict {
   return denied(`git ${sub}: the card's second pushes nothing and changes no code`);
 }
 
-// Ce que la ligne ne doit jamais contenir : de quoi enchaîner, rediriger, substituer ou écrire sur place — `$` compris,
+// Ce que la ligne ne doit jamais contenir : de quoi enchaîner, rediriger, substituer, développer (accolades, jokers, `~`) ou écrire sur place — `$` compris,
 // qui développerait un numéro ou un dépôt que le crochet n'a pas lu.
-const FORBIDDEN = /[;|&<>`$\n\r]|\bsed\s+-\w*i/;
+const FORBIDDEN = /[;|&<>`$\n\r{}*?\[\]~]|\bsed\s+-\w*i/;
 const PARKING = join(import.meta.dirname, "..", "parking.ts");
 
 // Le crochet n'accepte que ce qu'il connaît : `gh`, `git`, et la commande de parking (le `node` de ce poste et son script).
