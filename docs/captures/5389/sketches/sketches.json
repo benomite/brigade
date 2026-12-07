@@ -1,8 +1,0 @@
-{
-  "question": "Which layout for the card popup: the card on the left, the conversation with the second on the right?",
-  "sketches": [
-    { "letter": "A", "name": "Split popup: the card left, the conversation right", "image": "a.png", "reason": "The card opens as a centred popup instead of the drawer. Left (400px): every current section as today (rows, latest refusal, what it asks, history) with Park and Send back pinned at its foot. Right: the thread with the field pinned below; \"Ask the second\" is no longer a button, the field is always there. Empty, waiting, thread and error are all shown on the right. The closest to your picture.", "recommended": true },
-    { "letter": "B", "name": "Split popup with a title band across the top", "image": "b.png", "reason": "Same two columns, but the title, number and state run across the full width with Park and Send back beside Close, so the gestures stay in view. The left column (320px) holds only the facts and the text; the conversation is the widest part. The title reads on one line.", "recommended": false },
-    { "letter": "C", "name": "Split popup, narrow card, folded history", "image": "c.png", "reason": "A narrower left column (300px) keeps the title, rows and what it asks; the latest refusal and the history fold into one line each and open in place. The conversation gets the most width, but two sections are one click away.", "recommended": false }
-  ]
-}
