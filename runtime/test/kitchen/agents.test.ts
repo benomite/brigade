@@ -147,6 +147,15 @@ test("every comment an agent's gesture posts starts with `The kitchen's <role>: 
   ]);
 });
 
+test("the supervisor's `chef` gesture parks a ticket for the chef with the question; no one else may, nor on a PR waiting for the chef's merge (#5385)", async () => {
+  const { act, done } = recorder();
+  const issues = new Map([[5, { number: 5, title: "t", labels: ["taken"], trusted: true, dependsOn: [] }], [6, { number: 6, title: "t", labels: ["approved", "parked:chef"], trusted: true, dependsOn: [] }]]);
+  await applyAgentActions([{ chef: 5, question: "grant the cook access?" }, { chef: 5, question: " " }, { chef: 6, question: "x" }], { act, issues, log: () => {}, who: "supervisor" });
+  await applyAgentActions([{ chef: 5, question: "from the manager" }], { act, issues, log: () => {}, who: "manager" });
+  assert.deepEqual(done, ["labels #5 +parked:chef -", "comment #5: The kitchen's supervisor: Parked for the chef: grant the cook access?"]);
+  assert.match(readFileSync(new URL("../../../agents/kitchen/supervisor.md", import.meta.url), "utf8"), /geste `chef`/);
+});
+
 test("no agent gesture adds or removes `approved`, nor unparks or closes a PR approved for the chef's merge, nor lifts its `parked:chef` (#4878, 9)", async () => {
   const { act, done } = recorder();
   const held = { number: 5, title: "t", labels: ["fire", "parked:chef", "approved"], trusted: true, dependsOn: [] };
@@ -332,4 +341,23 @@ test("the design prompts say what the spec's 8.6 asks of each role: when to draw
   assert.match(read("design-manager"), /premier ticket du découpage est le ticket de choix/);
   assert.match(read("design-manager"), /nomme les deux fichiers\*\*[^\n]*direction\.md[^\n]*direction\.png/);
   assert.match(read("design-pass"), /direction\.md` et `direction\.png`[^\n]*pas des captures/);
+});
+
+test("the supervisor's `kitchen` gesture files one prio:0 ticket on Brigade, and comments on the open one instead of filing twice; no one else may (#5387)", async () => {
+  const calls: string[][] = [];
+  let listed = "[]";
+  const gh = async (args: string[]) => { calls.push(args); return args[1] === "list" ? listed : args[1] === "create" && args[0] === "issue" ? "https://github.com/benomite/brigade/issues/77\n" : ""; };
+  const log: string[] = [];
+  const run = (who: string) => applyAgentActions([{ kitchen: { title: "A cook cannot reach main", body: "facts" } }], { act: {} as Gestures, issues: new Map(), log: (line) => log.push(line), who, gh });
+  await run("supervisor");
+  const create = calls.find((args) => args[0] === "issue" && args[1] === "create")!;
+  assert.deepEqual([create[create.indexOf("-R") + 1], create[create.indexOf("--label") + 1]], ["benomite/brigade", "fire,prio:0,kitchen-defect"]);
+  calls.length = 0; listed = JSON.stringify([{ number: 77, title: "a cook cannot  reach main" }]);
+  await run("supervisor");
+  assert.equal(calls.some((args) => args[0] === "issue" && args[1] === "create"), false);
+  assert.ok(calls.some((args) => args[0] === "issue" && args[1] === "comment" && args[2] === "77"));
+  calls.length = 0;
+  await run("manager");
+  assert.deepEqual(calls, []);
+  assert.match(readFileSync(new URL("../../../agents/kitchen/supervisor.md", import.meta.url), "utf8"), /geste `kitchen`/);
 });
