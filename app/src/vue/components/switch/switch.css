@@ -9,43 +9,11 @@
   border: 1px solid var(--line);
   border-radius: var(--rayon-pastille);
 }
-.bascule:hover:not(:disabled) {
-  border-color: var(--line-control);
-}
-.glissiere {
-  position: relative;
-  width: 30px;
-  height: 16px;
-  background: var(--line-control);
-  border-radius: var(--rayon-pastille);
-}
-.glissiere::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  background: var(--text-muted);
-  border-radius: 50%;
-}
-.bascule[data-etat="allume"] .glissiere {
-  background: var(--vert);
-}
-.bascule[data-etat="allume"] .glissiere::after {
-  left: 16px;
-  background: var(--text);
-}
-.bascule[data-etat="eteint"] {
-  color: var(--text-soft);
-}
-.bascule[data-etat="inconnu"] {
-  color: var(--text-muted);
-  border-style: dashed;
-  cursor: default;
-}
-.bascule[data-etat="inconnu"] .glissiere::after {
-  left: 9px;
-  background: transparent;
-  border: 1px dashed var(--text-muted);
-}
+.bascule:hover:not(:disabled) { border-color: var(--line-control); }
+.glissiere { position: relative; width: 30px; height: 16px; background: var(--line-control); border-radius: var(--rayon-pastille); }
+.glissiere::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: var(--text-muted); border-radius: 50%; }
+.bascule[data-etat="allume"] .glissiere { background: var(--vert); }
+.bascule[data-etat="allume"] .glissiere::after { left: 16px; background: var(--text); }
+.bascule[data-etat="eteint"] { color: var(--text-soft); }
+.bascule[data-etat="inconnu"] { color: var(--text-muted); border-style: dashed; cursor: default; }
+.bascule[data-etat="inconnu"] .glissiere::after { left: 9px; background: transparent; border: 1px dashed var(--text-muted); }
