@@ -12,7 +12,7 @@ import { PLATEFORME_LOCALE } from "./local.ts";
 // The station's gates file, and the project's port in it, read at each launch.
 export type LaunchPlace = EnclosurePlace & { project: string; claude: string; portsFile?: string; portOf: () => number | null; log?: (line: string) => void };
 
-export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch"]; ended: (cwd: string) => void } | { refused: string } {
+export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch"]; ended: (kind: "cook" | "pass", cwd: string) => void } | { refused: string } {
   const enclosure = kitchenEnclosure(place);
   if ("refused" in enclosure) return enclosure;
   // Off macOS, a station that sets no gates file launches nothing: a missing setting never lets an agent run without its gate.
@@ -21,8 +21,8 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   const temporary = place.probes.plateforme === PLATEFORME_LOCALE ? null : resolve(place.env.TMPDIR || tmpdir());
   return {
     // The agent is over: its Claude Code root goes (#5156).
-    ended: (cwd) => {
-      const kept = temporary === null ? null : endAgentTemp(temporary, cwd);
+    ended: (kind, cwd) => {
+      const kept = temporary === null ? null : endAgentTemp(temporary, kind, cwd);
       if (kept !== null) place.log?.(kept);
     },
     launch: (kind, cwd, write, calibration, input) => {

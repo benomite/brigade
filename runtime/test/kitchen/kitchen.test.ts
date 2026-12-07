@@ -183,16 +183,18 @@ test("the kitchen tells the launcher each agent with a worktree has ended, once 
   const fake = fakeGh();
   const issue = fake.add("Add a feature", ["fire"]);
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
-  const ended: string[] = [];
+  const ended: string[] = [], kinds: string[] = [];
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
     launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
-    ended: (cwd) => ended.push(cwd),
+    ended: (kind, cwd) => (kinds.push(`${kind} ${cwd}`), ended.push(cwd)),
     places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
   });
   await until(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
   assert.ok(ended.length >= 2, "the cook and the pass");
   assert.deepEqual([...new Set(ended)], [join(root, "wt", "1-github"), join(root, "wt", "review-1-github")]);
+  // Each agent ends its own kind's root, never the other's (#5408).
+  assert.ok(kinds.includes(`cook ${join(root, "wt", "1-github")}`) && kinds.includes(`pass ${join(root, "wt", "review-1-github")}`), kinds.join("\n"));
 });
 
 test("a ready ticket that waits is logged once over several turns, with what it waits for, and again when that changes", async () => {

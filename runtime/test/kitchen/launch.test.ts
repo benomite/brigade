@@ -122,8 +122,11 @@ test("in bwrap, each agent gets a Claude Code root of its own, made empty, short
   writeFileSync(join(cook, "left"), "");
   assert.equal(rootOf("cook", seven), cook);
   assert.ok(!existsSync(join(cook, "left")));
-  launcher.ended(seven);
-  assert.deepEqual([existsSync(roots[0] as string), existsSync(roots[1] as string), existsSync(roots[2] as string)], [false, false, true]);
+  // The cook ended: only its own root goes. The pass started on its worktree keeps its root, still in use (#5408).
+  launcher.ended("cook", seven);
+  assert.deepEqual([existsSync(roots[0] as string), existsSync(roots[1] as string), existsSync(roots[2] as string)], [false, true, true]);
+  launcher.ended("pass", seven);
+  assert.equal(existsSync(roots[1] as string), false);
 });
 
 // A station in bwrap whose common folder can be swapped, and the folder a link in its place would lead to.
@@ -148,7 +151,7 @@ function swapped() {
 
 test("at the end of a run, nothing is removed through a link in place of the common folder, and the log says why (#5156)", { skip: process.platform === "win32" }, () => {
   const { launcher, lines, seven, own, kept } = swapped();
-  launcher.ended(seven);
+  launcher.ended("cook", seven);
   assert.ok(existsSync(kept), "the folder of the same name elsewhere is kept");
   assert.ok(lstatSync(dirname(own)).isSymbolicLink());
   assert.equal(lines.length, 1, lines.join("\n"));
