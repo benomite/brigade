@@ -63,13 +63,47 @@ pre {
   border: 1px solid transparent;
   border-radius: var(--radius-card);
 }
-#projets .sigle-de-case { display: block; font-size: var(--taille-titre); line-height: 22px; white-space: nowrap; text-align: center; }
-#projets button.teinte { color: var(--teinte); border-color: var(--teinte); }
-#projets button.refuse { color: var(--text-muted); background: none; border: 1px dashed var(--line-control); }
-#projets button[aria-current="true"] { color: var(--ink-on-project); background: var(--accent); border-color: var(--accent); }
-#projets button.teinte[aria-current="true"] { background: var(--teinte); border-color: var(--teinte); }
-#projets button.refuse[aria-current="true"] { border-color: var(--ink-on-project); }
-#projets button.glissee { opacity: 0.4; }
+#projets .sigle-de-case {
+  display: block;
+  font-size: var(--taille-titre);
+  line-height: 22px;
+  white-space: nowrap;
+  text-align: center;
+}
+#projets button.teinte {
+  color: var(--teinte);
+  border-color: var(--teinte);
+}
+#projets button.refuse {
+  color: var(--text-muted);
+  background: none;
+  border: 1px dashed var(--line-control);
+}
+#projets button.partage.illisible {
+  color: var(--jaune);
+  border-color: var(--jaune);
+}
+#liste-pas-a-jour {
+  color: var(--jaune);
+  font-size: var(--taille-meta);
+  text-align: center;
+  white-space: pre-line;
+}
+#projets button[aria-current="true"] {
+  color: var(--ink-on-project);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+#projets button.teinte[aria-current="true"] {
+  background: var(--teinte);
+  border-color: var(--teinte);
+}
+#projets button.refuse[aria-current="true"] {
+  border-color: var(--ink-on-project);
+}
+#projets button.glissee {
+  opacity: 0.4;
+}
 #projets button:is(.depot-avant, .depot-apres)::before {
   content: "";
   position: absolute;

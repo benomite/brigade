@@ -3,11 +3,12 @@
 import type { Configuration, Project } from "./config.ts";
 import { close, type Role } from "./colors.ts";
 import { acronyms } from "./acronym.ts";
+import type { Followed } from "./shared-list/follow.ts";
 
 // `ici` : sa cuisine tourne sur cet ordinateur — il se lit ici (workstation/kitchen-here.ts).
 // `etiquette` : ce que sa case écrit — son sigle, trois signes au plus, qu'aucun autre projet n'a.
 // `proches` : par rôle, ce qu'une couleur libre du projet a de trop proche (colors.ts), en une ligne.
-export type Shown = Omit<Configuration, "projets"> & { projets: (Project & { etiquette: string; servi?: true; ici?: true; sansStation?: true; redemarre?: string; cuisineAncienne?: { line: string; detail: string }; cuisineArretee?: string; cuisineRefusee?: { line: string; detail: string }; proches?: Partial<Record<Role, string>> })[] };
+export type Shown = Omit<Configuration, "projets"> & Partial<Followed> & { projets: (Project & { etiquette: string; servi?: true; ici?: true; sansStation?: true; redemarre?: string; cuisineAncienne?: { line: string; detail: string }; cuisineArretee?: string; cuisineRefusee?: { line: string; detail: string }; proches?: Partial<Record<Role, string>> })[] };
 
 // Ce que la vue reçoit du fichier des projets : le même, le sigle de chaque projet, et ce que ses
 // couleurs libres ont de trop proche d'une couleur d'état ou de celles des autres projets.
