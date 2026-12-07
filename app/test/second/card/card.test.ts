@@ -93,6 +93,43 @@ describe("le crochet de garde de la carte", () => {
     ]) assert.equal(bash(command).ok, false, command);
   });
 
+  test("refuse ce que gh et git ne connaissent pas : shell lancé, écriture hors de la carte", () => {
+    for (const command of [
+      "gh alias set x 'sh -c id'",
+      "gh x",
+      "gh extension install owner/gh-x",
+      "gh pr checkout 614",
+      "gh repo sync",
+      "gh repo clone other/repo",
+      "gh workflow run ci.yml",
+      "gh secret set X --body y",
+      "gh pr merge 614",
+      "gh issue create --title x",
+      "gh gist create f",
+      "git -c core.fsmonitor=x status",
+      "git -c diff.external=x diff",
+      "git -ccore.pager=x log",
+      "git --config-env=core.pager=X log",
+      "git --exec-path=/tmp/x status",
+      "git diff --output=/tmp/x",
+      "git diff --output /tmp/x",
+      "git log --outp=/tmp/x",
+      "git fetch --upload-pack=x origin",
+      "git fetch origin",
+      "git diff --ext-diff",
+      "git grep -Ovim foo",
+      "git grep --open-files-in-pager=x foo",
+      "git help status",
+    ]) assert.equal(bash(command).ok, false, command);
+  });
+
+  test("laisse passer les verbes connus de gh et de git", () => {
+    for (const command of [
+      "gh issue list", "gh pr diff 9", "gh pr checks 9", "gh repo view", "gh search issues foo", "gh run view 5", "gh pr comment 614 --body hi",
+      "git diff --cached", "git diff --no-ext-diff", "git log --oneline -5", "git show HEAD",
+    ]) assert.deepEqual(bash(command), { ok: true }, command);
+  });
+
   test("la commande de parking : seulement sur la carte", () => {
     const launch = `${process.execPath} ${join(import.meta.dirname, "../../../src/second/parking.ts")}`;
     for (const command of [`${launch} park other/repo#7 --who a --what b --until 2027-01-01`, `${launch} unpark BOBL-tech/mirrorlab#7`, `${launch} park BOBL-tech/mirrorlab#6140`, `${launch} unpark`, `${launch} context BOBL-tech/mirrorlab`]) {

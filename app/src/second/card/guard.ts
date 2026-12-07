@@ -10,11 +10,26 @@ export type Card = { depot: string; numero: number };
 export type Verdict = { ok: true } | { ok: false; motif: string };
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
-// Les verbes de `gh` qui écrivent, quel que soit le groupe (`issue`, `pr`, `label`, `release`…).
-const GH_WRITES = new Set(["comment", "edit", "close", "reopen", "lock", "unlock", "transfer", "delete", "pin", "unpin", "create", "merge", "review", "ready", "develop", "clone", "rename", "archive", "set-default"]);
+// Les verbes de `gh` connus, par groupe : les lectures, et les écritures qui ne visent que l'issue ou la PR de la carte.
+// Tout autre groupe ou verbe (`alias`, `extension`, `secret`, `workflow`, `repo sync`, `pr checkout`…) est refusé.
+const GH_READS: Record<string, string[]> = {
+  issue: ["view", "list", "status"],
+  pr: ["view", "list", "status", "diff", "checks"],
+  repo: ["view", "list"],
+  label: ["list"],
+  release: ["view", "list"],
+  run: ["view", "list"],
+  search: ["issues", "prs", "repos", "code", "commits"],
+};
+const GH_CARD_WRITES: Record<string, string[]> = {
+  issue: ["comment", "edit", "close", "reopen"],
+  pr: ["comment", "edit", "close", "reopen"],
+};
 // Les sous-commandes de `git` qui ne changent ni le code ni le dépôt distant.
-const GIT_READS = new Set(["status", "log", "diff", "show", "blame", "grep", "ls-files", "ls-tree", "rev-parse", "rev-list", "describe", "cat-file", "shortlog", "fetch", "help", "version"]);
-const GIT_OPTIONS_WITH_VALUE = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace"]);
+const GIT_READS = new Set(["status", "log", "diff", "show", "blame", "grep", "ls-files", "ls-tree", "rev-parse", "rev-list", "describe", "cat-file", "shortlog", "version"]);
+// Les options de `git` qui lancent un programme ou écrivent un fichier ; les abréviations sans ambiguïté comptent aussi.
+const GIT_FORBIDDEN_LONG = ["--config-env", "--exec-path", "--output", "--upload-pack", "--receive-pack", "--ext-diff", "--open-files-in-pager"];
+const GIT_OPTIONS_WITH_VALUE = new Set(["-C", "--git-dir", "--work-tree", "--namespace"]);
 
 // Les commandes simples d'une ligne de shell, découpées en mots, sans lire les mots cités comme des séparateurs.
 export function simpleCommands(line: string): string[][] {
@@ -77,14 +92,17 @@ const optionValue = (options: Array<[string, string | undefined]>, ...names: str
 function ghVerdict(words: string[], card: Card): Verdict {
   const { positional, options } = ghWords(words.slice(1));
   if (positional[0] === "api") return apiVerdict(positional.slice(1), options, card);
-  const verb = positional[1];
-  if (verb === undefined || !GH_WRITES.has(verb)) return { ok: true };
+  const [group, verb] = [positional[0] ?? "", positional[1] ?? ""];
+  const reads = GH_READS[group]?.includes(verb) ?? false;
+  const writes = GH_CARD_WRITES[group]?.includes(verb) ?? false;
+  if (!reads && !writes) return denied(`gh ${group} ${verb}: not a gh command the card's second knows`);
   const repo = optionValue(options, "-R", "--repo");
-  if (repo !== undefined && repo.toLowerCase() !== card.depot.toLowerCase()) return denied(`gh ${positional[0]} ${verb} on ${repo}: ${OTHER(card)}`);
+  if (reads) return { ok: true };
+  if (repo !== undefined && repo.toLowerCase() !== card.depot.toLowerCase()) return denied(`gh ${group} ${verb} on ${repo}: ${OTHER(card)}`);
   // Toute valeur d'une option inconnue passe pour un mot seul : chaque mot seul doit être la carte, et il en faut un.
   const targets = positional.slice(2);
-  if (["issue", "pr"].includes(positional[0] ?? "") && targets.length > 0 && targets.every((target) => ownNumber(target, card))) return { ok: true };
-  return denied(`gh ${positional[0]} ${verb}${targets.length === 0 ? "" : ` ${targets.join(" ")}`}: ${OTHER(card)}`);
+  if (targets.length > 0 && targets.every((target) => ownNumber(target, card))) return { ok: true };
+  return denied(`gh ${group} ${verb}${targets.length === 0 ? "" : ` ${targets.join(" ")}`}: ${OTHER(card)}`);
 }
 
 // Tout `gh api` qui n'est pas un GET est refusé, sauf sur le chemin de la carte.
@@ -98,9 +116,21 @@ function apiVerdict(positional: string[], options: Array<[string, string | undef
   return own ? { ok: true } : denied(`gh api ${method} ${path}: ${OTHER(card)}`);
 }
 
+const forbiddenGitOption = (word: string): boolean => {
+  const name = word.split("=")[0] ?? "";
+  if (/^-O/.test(word)) return true;
+  return name.startsWith("--") && name.length >= 3 && GIT_FORBIDDEN_LONG.some((option) => option.startsWith(name));
+};
+
 function gitVerdict(words: string[]): Verdict {
+  const bad = words.slice(1).find(forbiddenGitOption);
+  if (bad !== undefined) return denied(`git ${bad}: this option runs a program or writes a file`);
   let i = 1;
-  while (i < words.length && (words[i] ?? "").startsWith("-")) i += GIT_OPTIONS_WITH_VALUE.has(words[i] ?? "") ? 2 : 1;
+  while (i < words.length && (words[i] ?? "").startsWith("-")) {
+    const word = words[i] ?? "";
+    if (word === "-c" || /^-c./.test(word)) return denied(`git ${word}: a config override can run a program`);
+    i += GIT_OPTIONS_WITH_VALUE.has(word) ? 2 : 1;
+  }
   const sub = words[i];
   if (sub === undefined || GIT_READS.has(sub)) return { ok: true };
   return denied(`git ${sub}: the card's second pushes nothing and changes no code`);
