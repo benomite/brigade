@@ -41,6 +41,12 @@ describe("le crochet de garde de la carte", () => {
       "gh issue comment --body 614 7",
       "gh issue edit -b 614 7 --add-label x",
       "gh issue close 614 -Rother/repo",
+      "gh issue close 7 --repo BOBL-tech/mirrorlab",
+      "gh issue comment 614 --body hi",
+      "gh api -X PUT repos/BOBL-tech/mirrorlab/issues/614/../../pulls/9/merge",
+      "gh api -X DELETE 'repos/BOBL-tech/mirrorlab/issues/614/../comments/123'",
+      "gh api -X POST repos/BOBL-tech/mirrorlab/issues/614/./comments",
+      "gh api -X POST repos/BOBL-tech/mirrorlab/issues/614/%2e%2e/comments",
       "gh issue edit 614 7 --add-label x",
       "gh pr edit --add-reviewer 614 7",
       "gh pr merge --author-email 614 7",
@@ -53,16 +59,17 @@ describe("le crochet de garde de la carte", () => {
 
   test("laisse passer les mêmes commandes sur sa propre carte", () => {
     for (const command of [
-      "gh issue comment 614 --body hi",
-      "gh issue edit 614 --add-label prio:1",
-      "gh issue close 614",
+      "gh issue comment 614 --repo BOBL-tech/mirrorlab --body hi",
+      "gh issue edit 614 -R BOBL-tech/mirrorlab --add-label prio:1",
+      "gh issue close 614 --repo https://github.com/BOBL-tech/mirrorlab",
+      "gh api -X POST repos/BOBL-tech/mirrorlab/issues/614/comments",
       "gh issue close https://github.com/BOBL-tech/mirrorlab/issues/614",
       "gh issue comment 614 --repo BOBL-tech/mirrorlab --body hi",
       "gh api repos/BOBL-tech/mirrorlab/issues/614/comments -f body=hi",
       "gh api -X PATCH repos/BOBL-tech/mirrorlab/issues/614 -f state=closed",
       "gh api -XPATCH repos/BOBL-tech/mirrorlab/issues/614 -fstate=closed",
       "gh api -iXPATCH repos/BOBL-tech/mirrorlab/issues/614",
-      "gh issue comment --body 7 614",
+      "gh issue comment --body 7 614 --repo BOBL-tech/mirrorlab",
     ]) assert.deepEqual(bash(command), { ok: true }, command);
   });
 
@@ -142,7 +149,7 @@ describe("le crochet de garde de la carte", () => {
 
   test("laisse passer les verbes connus de gh et de git", () => {
     for (const command of [
-      "gh issue list", "gh pr diff 9", "gh pr checks 9", "gh repo view", "gh search issues foo", "gh run view 5", "gh pr comment 614 --body hi",
+      "gh issue list", "gh pr diff 9", "gh pr checks 9", "gh repo view", "gh search issues foo", "gh run view 5", "gh pr comment 614 --repo BOBL-tech/mirrorlab --body hi",
       "git diff --cached", "git diff --no-ext-diff", "git log --oneline -5", "git show HEAD",
     ]) assert.deepEqual(bash(command), { ok: true }, command);
   });
