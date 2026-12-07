@@ -57,3 +57,20 @@ test("a result, or a new head, restarts the count", async () => {
   await run({ issues: [], prs: [pr("pending", "def5678")] });
   assert.deepEqual(calls, []);
 });
+
+test("a head with no run at all, while another PR has a CI, is restarted like a pending one (#5438)", async () => {
+  const { calls, clock, run } = setup();
+  const other: PullRequest = { ...pr("success"), number: 71, issue: 8, head: "fff" };
+  await run({ issues: [], prs: [pr("none"), other] });
+  clock.t = STUCK_MS;
+  await run({ issues: [], prs: [pr("none"), other] });
+  assert.deepEqual(calls.map((c) => c.slice(0, 2).join(" ")), ["api repos/o/r/actions/runs?head_sha=abc1234&per_page=50", "run cancel", "pr close", "pr reopen"]);
+});
+
+test("a head with no run in a project with no CI at all is left alone", async () => {
+  const { calls, clock, run } = setup();
+  await run({ issues: [], prs: [pr("none")] });
+  clock.t = 2 * STUCK_MS;
+  await run({ issues: [], prs: [pr("none")] });
+  assert.deepEqual(calls, []);
+});
