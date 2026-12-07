@@ -35,8 +35,6 @@ describe("le crochet de garde de la carte", () => {
       "gh api repos/BOBL-tech/mirrorlab/issues/7/comments -fbody=hi",
       "gh api repos/BOBL-tech/mirrorlab/issues/7/comments --raw-field=body=hi",
       "gh api -X PUT repos/other/repo/issues/614/lock",
-      "GH_REPO=other/repo gh issue close 614",
-      "env GH_REPO=other/repo gh issue close 614",
       "gh issue comment --body 614 7",
       "gh issue edit -b 614 7 --add-label x",
       "gh issue close 614 -Rother/repo",
@@ -53,7 +51,6 @@ describe("le crochet de garde de la carte", () => {
   test("laisse passer les mêmes commandes sur sa propre carte", () => {
     for (const command of [
       "gh issue comment 614 --body hi",
-      "gh issue comment #614 --body 'close 7; done'",
       "gh issue edit 614 --add-label prio:1",
       "gh issue close 614",
       "gh issue close https://github.com/BOBL-tech/mirrorlab/issues/614",
@@ -61,9 +58,97 @@ describe("le crochet de garde de la carte", () => {
       "gh api repos/BOBL-tech/mirrorlab/issues/614/comments -f body=hi",
       "gh api -X PATCH repos/BOBL-tech/mirrorlab/issues/614 -f state=closed",
       "gh api -XPATCH repos/BOBL-tech/mirrorlab/issues/614 -fstate=closed",
-      "GH_REPO=BOBL-tech/mirrorlab gh issue close 614",
       "gh issue comment --body 7 614",
     ]) assert.deepEqual(bash(command), { ok: true }, command);
+  });
+
+  test("refuse chaque contournement : enchaîner, rediriger, substituer, lancer un autre programme", () => {
+    for (const command of [
+      "gh issue view 614; gh issue close 7",
+      "gh issue view 614 | sh",
+      "gh issue view 614 & gh issue close 7",
+      "gh issue view 614 && gh issue close 7",
+      "gh issue view 614 > /tmp/x",
+      "gh issue view 614 < /tmp/x",
+      "gh issue close $(echo 7)",
+      "gh issue close `echo 7`",
+      "gh issue close $N",
+      "gh issue view 614\ngh issue close 7",
+      "sed -i s/a/b/ file",
+      "git log --oneline && git diff main",
+      "gh issue comment #614 --body 'close 7; done'",
+      "gh pr close #614",
+      "gh pr comment -b hi #614",
+      "gh pr edit --add-label x #614",
+      "gh issue close 614 #7",
+      "gh issue close 614 \\;",
+      "bash -c 'gh issue close 7'",
+      "sh -c 'gh issue close 7'",
+      "eval gh issue close 7",
+      "exec gh issue close 7",
+      "command gh issue close 7",
+      "env GH_REPO=other/repo gh issue close 614",
+      "GH_REPO=other/repo gh issue close 614",
+      "GH_REPO=BOBL-tech/mirrorlab gh issue close 614",
+      "xargs gh issue close",
+      "/usr/bin/gh issue close 7",
+      "./gh issue close 7",
+      "ls",
+      "node /tmp/evil.ts",
+    ]) assert.equal(bash(command).ok, false, command);
+  });
+
+  test("refuse ce que gh et git ne connaissent pas : shell lancé, écriture hors de la carte", () => {
+    for (const command of [
+      "gh alias set x 'sh -c id'",
+      "gh x",
+      "gh extension install owner/gh-x",
+      "gh pr checkout 614",
+      "gh repo sync",
+      "gh repo clone other/repo",
+      "gh workflow run ci.yml",
+      "gh secret set X --body y",
+      "gh pr merge 614",
+      "gh issue create --title x",
+      "gh gist create f",
+      "git -c core.fsmonitor=x status",
+      "git -c diff.external=x diff",
+      "git -ccore.pager=x log",
+      "git --config-env=core.pager=X log",
+      "git --exec-path=/tmp/x status",
+      "git diff --output=/tmp/x",
+      "git diff --output /tmp/x",
+      "git log --outp=/tmp/x",
+      "git fetch --upload-pack=x origin",
+      "git fetch origin",
+      "git diff --ext-diff",
+      "git grep -Ovim foo",
+      "git grep --open-files-in-pager=x foo",
+      "git help status",
+      "git diff {--output=/tmp/x,}",
+      "git diff {--ext-diff,}",
+      "gh issue comment 614 -b {x,--repo=other/repo}",
+      "gh api -X GET {-XPOST,} repos/other/repo/issues/7/comments -f body=x",
+      "git log *",
+      "git show HEAD?",
+      "git show HEAD[1]",
+      "git diff ~/x",
+    ]) assert.equal(bash(command).ok, false, command);
+  });
+
+  test("laisse passer les verbes connus de gh et de git", () => {
+    for (const command of [
+      "gh issue list", "gh pr diff 9", "gh pr checks 9", "gh repo view", "gh search issues foo", "gh run view 5", "gh pr comment 614 --body hi",
+      "git diff --cached", "git diff --no-ext-diff", "git log --oneline -5", "git show HEAD",
+    ]) assert.deepEqual(bash(command), { ok: true }, command);
+  });
+
+  test("la commande de parking : seulement sur la carte", () => {
+    const launch = `${process.execPath} ${join(import.meta.dirname, "../../../src/second/parking.ts")}`;
+    for (const command of [`${launch} park other/repo#7 --who a --what b --until 2027-01-01`, `${launch} unpark BOBL-tech/mirrorlab#7`, `${launch} park BOBL-tech/mirrorlab#6140`, `${launch} unpark`, `${launch} context BOBL-tech/mirrorlab`]) {
+      assert.equal(bash(command).ok, false, command);
+    }
+    for (const command of [`${launch} park BOBL-tech/mirrorlab#614 --who a --what b --until 2027-01-01`, `${launch} unpark BOBL-tech/mirrorlab#614`]) assert.deepEqual(bash(command), { ok: true }, command);
   });
 
   test("laisse tout lire", () => {
@@ -73,10 +158,10 @@ describe("le crochet de garde de la carte", () => {
       "gh issue list --search 'close'",
       "gh pr view 9",
       "gh api repos/BOBL-tech/mirrorlab/issues/7/comments",
-      "gh api graphql -f query='query { viewer { login } }'",
-      "git log --oneline && git diff main",
+      "gh api graphql -f query=viewer",
       "git -C /tmp status",
-      "ls",
+      "git log --oneline",
+      "gh pr view 9 --repo other/repo --comments",
     ]) assert.deepEqual(bash(command), { ok: true }, command);
   });
 

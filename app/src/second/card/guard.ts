@@ -3,17 +3,33 @@
 // d'édition de fichier — et laisse tout lire. `node guard.ts guard <depot> <n>` lit l'appel d'outil de `claude` sur
 // l'entrée standard ; `node guard.ts context <depot> <n>` rend, à l'ouverture de la session, ce qui dit au second sa carte.
 // Le crochet est un garde-fou, pas une cellule : il lit la commande, il ne l'exécute pas.
+import { join } from "node:path";
 import { EVENT } from "../hook-of-the-file.ts";
 
 export type Card = { depot: string; numero: number };
 export type Verdict = { ok: true } | { ok: false; motif: string };
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
-// Les verbes de `gh` qui écrivent, quel que soit le groupe (`issue`, `pr`, `label`, `release`…).
-const GH_WRITES = new Set(["comment", "edit", "close", "reopen", "lock", "unlock", "transfer", "delete", "pin", "unpin", "create", "merge", "review", "ready", "develop", "clone", "rename", "archive", "set-default"]);
+// Les verbes de `gh` connus, par groupe : les lectures, et les écritures qui ne visent que l'issue ou la PR de la carte.
+// Tout autre groupe ou verbe (`alias`, `extension`, `secret`, `workflow`, `repo sync`, `pr checkout`…) est refusé.
+const GH_READS: Record<string, string[]> = {
+  issue: ["view", "list", "status"],
+  pr: ["view", "list", "status", "diff", "checks"],
+  repo: ["view", "list"],
+  label: ["list"],
+  release: ["view", "list"],
+  run: ["view", "list"],
+  search: ["issues", "prs", "repos", "code", "commits"],
+};
+const GH_CARD_WRITES: Record<string, string[]> = {
+  issue: ["comment", "edit", "close", "reopen"],
+  pr: ["comment", "edit", "close", "reopen"],
+};
 // Les sous-commandes de `git` qui ne changent ni le code ni le dépôt distant.
-const GIT_READS = new Set(["status", "log", "diff", "show", "blame", "grep", "ls-files", "ls-tree", "rev-parse", "rev-list", "describe", "cat-file", "shortlog", "fetch", "help", "version"]);
-const GIT_OPTIONS_WITH_VALUE = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace"]);
+const GIT_READS = new Set(["status", "log", "diff", "show", "blame", "grep", "ls-files", "ls-tree", "rev-parse", "rev-list", "describe", "cat-file", "shortlog", "version"]);
+// Les options de `git` qui lancent un programme ou écrivent un fichier ; les abréviations sans ambiguïté comptent aussi.
+const GIT_FORBIDDEN_LONG = ["--config-env", "--exec-path", "--output", "--upload-pack", "--receive-pack", "--ext-diff", "--open-files-in-pager"];
+const GIT_OPTIONS_WITH_VALUE = new Set(["-C", "--git-dir", "--work-tree", "--namespace"]);
 
 // Les commandes simples d'une ligne de shell, découpées en mots, sans lire les mots cités comme des séparateurs.
 export function simpleCommands(line: string): string[][] {
@@ -43,7 +59,7 @@ export function simpleCommands(line: string): string[][] {
 const ownNumber = (value: string, card: Card): boolean => {
   const url = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)\/?$/.exec(value);
   if (url) return (url[1] ?? "").toLowerCase() === card.depot.toLowerCase() && Number(url[2]) === card.numero;
-  return value.replace(/^#/, "") === String(card.numero);
+  return value === String(card.numero);
 };
 const denied = (motif: string): Verdict => ({ ok: false, motif });
 const OTHER = (card: Card) => `this conversation is the second of card #${card.numero} of ${card.depot}: it writes on that issue only`;
@@ -73,17 +89,20 @@ function ghWords(args: string[]): { positional: string[]; options: Array<[string
 
 const optionValue = (options: Array<[string, string | undefined]>, ...names: string[]): string | undefined => options.filter(([name]) => names.includes(name)).map(([, value]) => value).at(-1);
 
-function ghVerdict(words: string[], card: Card, env: Map<string, string>): Verdict {
+function ghVerdict(words: string[], card: Card): Verdict {
   const { positional, options } = ghWords(words.slice(1));
   if (positional[0] === "api") return apiVerdict(positional.slice(1), options, card);
-  const verb = positional[1];
-  if (verb === undefined || !GH_WRITES.has(verb)) return { ok: true };
-  const repo = optionValue(options, "-R", "--repo") ?? env.get("GH_REPO");
-  if (repo !== undefined && repo.toLowerCase() !== card.depot.toLowerCase()) return denied(`gh ${positional[0]} ${verb} on ${repo}: ${OTHER(card)}`);
+  const [group, verb] = [positional[0] ?? "", positional[1] ?? ""];
+  const reads = GH_READS[group]?.includes(verb) ?? false;
+  const writes = GH_CARD_WRITES[group]?.includes(verb) ?? false;
+  if (!reads && !writes) return denied(`gh ${group} ${verb}: not a gh command the card's second knows`);
+  const repo = optionValue(options, "-R", "--repo");
+  if (reads) return { ok: true };
+  if (repo !== undefined && repo.toLowerCase() !== card.depot.toLowerCase()) return denied(`gh ${group} ${verb} on ${repo}: ${OTHER(card)}`);
   // Toute valeur d'une option inconnue passe pour un mot seul : chaque mot seul doit être la carte, et il en faut un.
   const targets = positional.slice(2);
-  if (["issue", "pr"].includes(positional[0] ?? "") && targets.length > 0 && targets.every((target) => ownNumber(target, card))) return { ok: true };
-  return denied(`gh ${positional[0]} ${verb}${targets.length === 0 ? "" : ` ${targets.join(" ")}`}: ${OTHER(card)}`);
+  if (targets.length > 0 && targets.every((target) => ownNumber(target, card))) return { ok: true };
+  return denied(`gh ${group} ${verb}${targets.length === 0 ? "" : ` ${targets.join(" ")}`}: ${OTHER(card)}`);
 }
 
 // Tout `gh api` qui n'est pas un GET est refusé, sauf sur le chemin de la carte.
@@ -97,30 +116,69 @@ function apiVerdict(positional: string[], options: Array<[string, string | undef
   return own ? { ok: true } : denied(`gh api ${method} ${path}: ${OTHER(card)}`);
 }
 
+const forbiddenGitOption = (word: string): boolean => {
+  const name = word.split("=")[0] ?? "";
+  if (/^-O/.test(word)) return true;
+  return name.startsWith("--") && name.length >= 3 && GIT_FORBIDDEN_LONG.some((option) => option.startsWith(name));
+};
+
 function gitVerdict(words: string[]): Verdict {
+  const bad = words.slice(1).find(forbiddenGitOption);
+  if (bad !== undefined) return denied(`git ${bad}: this option runs a program or writes a file`);
   let i = 1;
-  while (i < words.length && (words[i] ?? "").startsWith("-")) i += GIT_OPTIONS_WITH_VALUE.has(words[i] ?? "") ? 2 : 1;
+  while (i < words.length && (words[i] ?? "").startsWith("-")) {
+    const word = words[i] ?? "";
+    if (word === "-c" || /^-c./.test(word)) return denied(`git ${word}: a config override can run a program`);
+    i += GIT_OPTIONS_WITH_VALUE.has(word) ? 2 : 1;
+  }
   const sub = words[i];
   if (sub === undefined || GIT_READS.has(sub)) return { ok: true };
   return denied(`git ${sub}: the card's second pushes nothing and changes no code`);
 }
 
+// Ce que la ligne ne doit jamais contenir : de quoi enchaîner, rediriger, substituer, développer (accolades, jokers, `~`) ou écrire sur place — `$` compris,
+// qui développerait un numéro ou un dépôt que le crochet n'a pas lu.
+const FORBIDDEN = /[;|&<>`$\n\r{}*?\[\]~]|\bsed\s+-\w*i/;
+// Hors des guillemets, rien que des lettres, chiffres et `-_./:=,@`, et `#` seulement dans un mot : en tête de mot, bash
+// jette le reste de la ligne comme un commentaire, et la commande viserait une autre cible que celle que le crochet a lue.
+const SAFE_CHAR = /[A-Za-z0-9\-_./:=,@#]/;
+function unknownCharacter(line: string): string | undefined {
+  let quote = "";
+  let wordStart = true;
+  for (const c of line) {
+    if (quote) { if (c === quote) quote = ""; continue; }
+    if (c === "'" || c === '"') { quote = c; wordStart = false; }
+    else if (c === " " || c === "\t") wordStart = true;
+    else if (!SAFE_CHAR.test(c) || (c === "#" && wordStart)) return c;
+    else wordStart = false;
+  }
+  return quote ? quote : undefined;
+}
+const PARKING = join(import.meta.dirname, "..", "parking.ts");
+
+// Le crochet n'accepte que ce qu'il connaît : `gh`, `git`, et la commande de parking (le `node` de ce poste et son script).
+function parkingVerdict(words: string[], card: Card): Verdict {
+  const [verb, target] = [words[2], words[3]];
+  if (verb !== "park" && verb !== "unpark") return denied(`${words.slice(2).join(" ")}: only park and unpark are allowed`);
+  if ((target ?? "").toLowerCase() !== `${card.depot}#${card.numero}`.toLowerCase()) return denied(`${verb} ${target ?? ""}: ${OTHER(card)}`);
+  return { ok: true };
+}
+
 export function verdictOfCall(call: { tool_name?: string; tool_input?: { command?: unknown } }, card: Card): Verdict {
   if (call.tool_name !== undefined && EDIT_TOOLS.has(call.tool_name)) return denied(`${call.tool_name}: the card's second writes no code and edits no file`);
   if (call.tool_name !== "Bash" || typeof call.tool_input?.command !== "string") return { ok: true };
-  for (const words of simpleCommands(call.tool_input.command)) {
-    const env = new Map<string, string>();
-    let start = 0;
-    while (start < words.length && (/^\w+=/.test(words[start] ?? "") || words[start] === "env")) {
-      const assignment = /^(\w+)=(.*)$/s.exec(words[start] ?? "");
-      if (assignment) env.set(assignment[1] ?? "", assignment[2] ?? "");
-      start++;
-    }
-    const command = words.slice(start);
-    const verdict = command[0] === "gh" ? ghVerdict(command, card, env) : command[0] === "git" ? gitVerdict(command) : { ok: true as const };
-    if (!verdict.ok) return verdict;
-  }
-  return { ok: true };
+  const line = call.tool_input.command;
+  if (FORBIDDEN.test(line)) return denied(`${line}: no chaining, redirection, substitution or in-place edit — one gh, git or parking command at a time`);
+  const unknown = unknownCharacter(line);
+  if (unknown !== undefined) return denied(`${line}: ${JSON.stringify(unknown)} is not a character the guard knows outside quotes`);
+  const commands = simpleCommands(line);
+  const words = commands[0] ?? [];
+  if (commands.length !== 1) return denied(`${line}: one command at a time`);
+  const first = words[0] ?? "";
+  if (first === "gh") return ghVerdict(words, card);
+  if (first === "git") return gitVerdict(words);
+  if ((first === process.execPath || first === "node") && words[1] === PARKING) return parkingVerdict(words, card);
+  return denied(`${first}: only gh, git and the parking command run here`);
 }
 
 // Ce que le second lit à l'ouverture de sa session : sa carte, et ce qu'il peut en faire.
