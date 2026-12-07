@@ -227,3 +227,14 @@ test("a push workflow whose `on:` has a column-0 comment is still read as a push
   assert.match(main, /expected push run missing \(CI declare a push to main\)/);
   assert.doesNotMatch(main, /no run is expected/);
 });
+
+test("a PR says `Part of #N` when the cook's report says its delivery is partial, `Closes #N` otherwise (#5460)", async () => {
+  const bodies: string[] = [];
+  const act = gestures(async (args, input) => (bodies.push(input ?? ""), ""), "o/r");
+  await act.openPr(7, "main", "t", "Done 1 of 2.\n\nPart of #7\n\nLeft: point 2");
+  await act.openPr(7, "main", "t", "Done. See Part of #7 in text");
+  await act.openPr(8, "main", "t", "Part of #7");
+  assert.match(bodies[0] ?? "", /^Part of #7\n/);
+  assert.match(bodies[1] ?? "", /^Closes #7\n/);
+  assert.match(bodies[2] ?? "", /^Closes #8\n/);
+});

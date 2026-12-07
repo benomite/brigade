@@ -143,7 +143,9 @@ export function gestures(gh: Gh, repo: string) {
     // Returns what it could not do (the description it left or did not reach), "" when the description holds the report.
     openPr: async (issue: number, base: string, title: string, report = ""): Promise<string> => {
       const text = inert(report.trim());
-      const body = `Closes #${issue}${text === "" ? "" : `\n\n${text}`}\n`;
+      // A cook that says its delivery is partial (a line `Part of #N`) does not close its ticket (#5460).
+      const link = new RegExp(`^Part of #${issue}\\s*$`, "m").test(text) ? "Part of" : "Closes";
+      const body = `${link} #${issue}${text === "" ? "" : `\n\n${text}`}\n`;
       let edited = false;
       await gh(["pr", "create", ...r, "--head", branchOf(issue), "--base", base, "--title", `#${issue} — ${title}`, "--body-file", "-"], body).catch(async (error: Error) => {
         if (!/already exists/.test(error.message)) throw error;
