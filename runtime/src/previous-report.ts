@@ -22,7 +22,7 @@ export async function previousReport({ gh, repo, mask, log }: Context, issue: nu
       log(`#${issue} its previous report is not given: PR #${pr} was opened by an author who is not trusted`);
       return "";
     }
-    const report = inert(mask(raw.body ?? "")).trim().replace(new RegExp(`^Closes #${issue}\\b\\s*`), "");
+    const report = inert(mask(raw.body ?? "")).trim().replace(new RegExp(`^(?:Closes|Part of) #${issue}\\b\\s*`), "");
     return report === "" ? "" : `\`\`\`\`\n${report.replaceAll("````", "` ` ` `")}\n\`\`\`\``;
   } catch (error) {
     log(`#${issue} its previous report could not be read — ${(error as Error).message}`);
