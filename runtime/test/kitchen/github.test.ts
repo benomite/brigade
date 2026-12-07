@@ -170,7 +170,7 @@ test("main's reading names the latest commit's runs with their real state, and s
   };
   const none = await mainFacts(answer({ workflow_runs: [] }), "o/r", "main", []);
   assert.match(none.main, /CI \(workflow_dispatch\) : success/);
-  assert.match(none.main, /run\(s\) du dernier commit abcdef01 : NO run exists for it.*Actions did not run/);
+  assert.match(none.main, /run\(s\) du dernier commit abcdef01 : expected push run missing \(CI declare a push to main\): NO run exists for it.*Actions did not run/);
   assert.match(none.main, /Actions DISABLED for the repository; workflows: CI disabled_manually; newest push run on main: CI 01234567 at 2026-12-04T11:06:00Z \(success\)/);
   const queued = await mainFacts(answer({ workflow_runs: [{ name: "CI", event: "push", status: "queued", conclusion: null }] }), "o/r", "main", []);
   assert.match(queued.main, /abcdef01 : CI \[push\] : queued, not finished/);
@@ -211,4 +211,19 @@ test("main's reading checks the workflows' triggers on main: a PR-only CI explai
   assert.match((await mainFacts(gh, "o/r", "main", [])).main, /NO run exists for it/);
   files[".github/workflows/test.yml"] = "name: tests\non:\n  push:\n    branches:\n      - dev\n";
   assert.match((await mainFacts(gh, "o/r", "main", [])).main, /no workflow is triggered by a push to main/);
+});
+
+test("a push workflow whose `on:` has a column-0 comment is still read as a push workflow, and its missing run is called missing (#5456)", async () => {
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [{ id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: CI\non:\n  pull_request:\n# push runs below\n  push:\n    branches: [main]\n").toString("base64") });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /expected push run missing \(CI declare a push to main\)/);
+  assert.doesNotMatch(main, /no run is expected/);
 });
