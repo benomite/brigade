@@ -30,6 +30,9 @@ describe("le crochet de garde de la carte", () => {
       "gh issue comment 7 --body 'a; b' | cat",
       "gh api -XPATCH repos/BOBL-tech/mirrorlab/issues/7 -f state=closed",
       "gh api -XDELETE repos/BOBL-tech/mirrorlab/issues/comments/7",
+      "gh api -iXPUT repos/BOBL-tech/mirrorlab/pulls/7/merge",
+      "gh api -iXDELETE repos/BOBL-tech/mirrorlab/issues/comments/123",
+      "gh pr close -dRother/repo 614",
       "gh api -XPOST repos/BOBL-tech/mirrorlab/issues/7/comments",
       "gh api --method=PATCH repos/BOBL-tech/mirrorlab/issues/7",
       "gh api repos/BOBL-tech/mirrorlab/issues/7/comments -fbody=hi",
@@ -58,6 +61,7 @@ describe("le crochet de garde de la carte", () => {
       "gh api repos/BOBL-tech/mirrorlab/issues/614/comments -f body=hi",
       "gh api -X PATCH repos/BOBL-tech/mirrorlab/issues/614 -f state=closed",
       "gh api -XPATCH repos/BOBL-tech/mirrorlab/issues/614 -fstate=closed",
+      "gh api -iXPATCH repos/BOBL-tech/mirrorlab/issues/614",
       "gh issue comment --body 7 614",
     ]) assert.deepEqual(bash(command), { ok: true }, command);
   });
