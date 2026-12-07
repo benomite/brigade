@@ -36,6 +36,8 @@ import { withWhatAwaitingTheChef } from "./board/wait-of-chef.ts";
 import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
 import { shareOfCardsAssigned, holdTheLogin } from "./vue/cards-assigned/cards-assigned.ts";
 import { tokenOfGh } from "./board/token-gh.ts";
+import { holdTheMigration } from "./shared-list/migration.ts";
+import { readTheProjectsOfAccount } from "./read-github-phone.ts";
 import { keptReadsInFile } from "./board/kept-reads.ts";
 import { readingUnderBudget, holdTheBudgetGitHub } from "./budget-github.ts";
 import { holdTheQuotaGitHub, withTheQuota } from "./quota-github.ts";
@@ -662,6 +664,19 @@ ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown)
     readBase: async (folder) => (await readClone(git, folder)).base ?? undefined,
   });
 });
+// The first start after the update: the list the shared gist starts from (shared-list/migration.ts), shown for confirmation.
+const migration = holdTheMigration({
+  list: sharedList({ transport: transportOfGh({ gh: ghHere, delayMs: 30_000 }), now: Date.now, quotaPause: () => false }),
+  call: callGitHub,
+  sources: {
+    computer: async () => Promise.all(projects().map(repositoryOfProject)),
+    station: async () => (role.role !== "station" ? [] : (await ofRuntime<typeof import("../../runtime/src/kitchen/projects.ts")>("kitchen", "projects.ts")).projectsOfTheKitchen(rootOfTheStation).map(({ repo }) => repo)),
+    phone: async () => (await readTheProjectsOfAccount(callGitHub)).map(({ depot }) => depot),
+  },
+});
+ipcMain.handle("migration", () => migration.see());
+ipcMain.handle("migrationConfirmee", () => migration.confirm().then(() => undefined, (error: Error) => ({ refus: error.message })));
+ipcMain.handle("migrationAnnulee", () => migration.cancel());
 const READY = { ready: true, missingBindings: false, missingLabels: [] };
 ipcMain.handle("checkRepoSetup", () => READY);
 ipcMain.handle("runRepoSetup", () => READY);

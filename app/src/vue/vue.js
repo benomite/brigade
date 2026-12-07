@@ -17,6 +17,7 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as Xterm } from "@xterm/xterm";
 import { holdBanner } from "./update/banner.js";
+import { holdMigration } from "./migration/migration.js";
 import { setTheListGitHub, holdConnectionOfPhone } from "./connection-github.js";
 import { setTheProjectsServed, holdTheProjectsServed } from "./projects-served/projects-served.js";
 import { buttonAction, folded, hover } from "./bricks.js";
@@ -3219,6 +3220,8 @@ projectsSeen ??= startup.projetsDesStations;
 homeSeen ??= startup.accueil;
 updateVue ??= startup.miseAJour;
 bannerOfVersion.suivre(updateVue);
+// The shared list's first preparation, once the view is up: the plan to confirm, or nothing at all.
+if (brigade.migration !== undefined) void holdMigration(element("migration"), document, brigade);
 let configuration = startup.configuration;
 if (brigade.iconeDeFond !== undefined) {
   void settings.readTheIcon();
