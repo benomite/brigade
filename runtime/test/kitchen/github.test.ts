@@ -161,16 +161,54 @@ test("main's reading names the latest commit's runs with their real state, and s
   const answer = (headRuns: unknown) => async (args: string[]) => {
     const path = args[1] ?? "";
     if (path.includes("head_sha=")) return JSON.stringify(headRuns);
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: false });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [{ id: 2, name: "CI", path: ".github/workflows/ci.yml", state: "disabled_manually" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: CI\non:\n  push:\n    branches: [main]\n  pull_request:\n").toString("base64") });
+    if (path.includes("event=push")) return JSON.stringify({ workflow_runs: [{ name: "CI", head_sha: "0123456789", created_at: "2026-12-04T11:06:00Z", conclusion: "success", status: "completed" }] });
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [{ ...RUN(2, "CI", "workflow_dispatch", "success", "2026-12-04T11:06:00Z") }] });
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
   const none = await mainFacts(answer({ workflow_runs: [] }), "o/r", "main", []);
   assert.match(none.main, /CI \(workflow_dispatch\) : success/);
   assert.match(none.main, /run\(s\) du dernier commit abcdef01 : NO run exists for it.*Actions did not run/);
+  assert.match(none.main, /Actions DISABLED for the repository; workflows: CI disabled_manually; newest push run on main: CI 01234567 at 2026-12-04T11:06:00Z \(success\)/);
   const queued = await mainFacts(answer({ workflow_runs: [{ name: "CI", event: "push", status: "queued", conclusion: null }] }), "o/r", "main", []);
   assert.match(queued.main, /abcdef01 : CI \[push\] : queued, not finished/);
   const red = await mainFacts(answer({ workflow_runs: [{ name: "CI", event: "push", status: "completed", conclusion: "failure" }] }), "o/r", "main", []);
   assert.match(red.main, /abcdef01 : CI \[push\] : failure/);
   const refused = await mainFacts(async (args) => { if ((args[1] ?? "").includes("head_sha=")) throw new Error("HTTP 403"); return answer({})(args); }, "o/r", "main", []);
   assert.match(refused.main, /abcdef01 : could not be read: HTTP 403/);
+});
+
+test("main's reading checks the workflows' triggers on main: a PR-only CI explains the missing run, a deleted workflow is left out (#5445)", async () => {
+  const files: Record<string, string> = {
+    ".github/workflows/test.yml": "name: tests\non:\n  pull_request:\n    branches: [main]\n",
+    ".github/workflows/release.yml": "name: release\non:\n  push:\n    tags: ['v*']\n  workflow_dispatch:\n",
+  };
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [
+      { id: 1, name: "tests", path: ".github/workflows/test.yml", state: "active" },
+      { id: 2, name: "release", path: ".github/workflows/release.yml", state: "active" },
+      { id: 3, name: "preprod", path: ".github/workflows/preprod.yml", state: "active" }] });
+    if (path.includes("/contents/")) {
+      const file = files[path.slice(path.indexOf("/contents/") + 10).split("?")[0]!];
+      if (!file) throw new Error("HTTP 404: Not Found");
+      return JSON.stringify({ content: Buffer.from(file).toString("base64") });
+    }
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("event=push")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [RUN(1, "tests", "pull_request", "success", "t1"), RUN(3, "preprod", "push", "success", "t2")] });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /no workflow is triggered by a push to main \(tests, release run on other events\).*Actions is not at fault/);
+  assert.doesNotMatch(main, /did not run|disabled, minutes/);
+  assert.doesNotMatch(main, /preprod/);
+  assert.match(main, /tests \(pull_request\)/);
+  files[".github/workflows/test.yml"] = "name: tests\non: [push, pull_request]\n";
+  assert.match((await mainFacts(gh, "o/r", "main", [])).main, /NO run exists for it/);
+  files[".github/workflows/test.yml"] = "name: tests\non:\n  push:\n    branches:\n      - dev\n";
+  assert.match((await mainFacts(gh, "o/r", "main", [])).main, /no workflow is triggered by a push to main/);
 });
