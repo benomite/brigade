@@ -79,9 +79,17 @@ function ghWords(args: string[]): { positional: string[]; options: Array<[string
       if (eq > 0) options.push([word.slice(0, eq), word.slice(eq + 1)]);
       else options.push([word, LONG_VALUED.has(word) ? args[++i] : undefined]);
     } else if (/^-[A-Za-z]/.test(word)) {
-      const name = word.slice(0, 2);
-      if (!SHORT_VALUED.has(name)) options.push([name, undefined]);
-      else options.push([name, word.length > 2 ? word.slice(word[2] === "=" ? 3 : 2) : args[++i]]);
+      // Un groupe d'options courtes se lit lettre à lettre, comme gh : la première lettre qui prend une valeur prend le reste du mot.
+      for (let j = 1; j < word.length; j++) {
+        const name = `-${word[j]}`;
+        if (!SHORT_VALUED.has(name)) {
+          options.push([name, undefined]);
+          continue;
+        }
+        const rest = word.slice(j + 1);
+        options.push([name, rest.length > 0 ? (rest[0] === "=" ? rest.slice(1) : rest) : args[++i]]);
+        break;
+      }
     } else positional.push(word);
   }
   return { positional, options };
