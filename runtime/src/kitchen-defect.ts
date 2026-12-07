@@ -7,17 +7,17 @@ export const BRIGADE_REPO = "benomite/brigade";
 export const DEFECT_LABELS = ["fire", "prio:0", "kitchen-defect"];
 const same = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
 
-// The ticket number, and whether it was just opened (false: a comment was added to the open ticket about the same defect).
-export async function fileKitchenDefect(gh: Gh, defect: { title: string; body: string }, says: string, repo = BRIGADE_REPO): Promise<{ number: number; opened: boolean }> {
+// What was done, for the log: the ticket opened, or the comment added to the open ticket about the same defect.
+export async function fileKitchenDefect(gh: Gh, defect: { title: string; body: string }, says: string, repo = BRIGADE_REPO): Promise<string> {
   const open = JSON.parse(await gh(["issue", "list", "-R", repo, "--state", "open", "--label", "kitchen-defect", "--limit", "100", "--json", "number,title"])) as Array<{ number: number; title: string }>;
   const found = open.find((one) => same(one.title, defect.title));
   if (found) {
     await gh(["issue", "comment", String(found.number), "-R", repo, "--body-file", "-"], `${inert(`${says}Seen again.\n\n${defect.body}`)}`);
-    return { number: found.number, opened: false };
+    return `kitchen defect already filed, commented on ${repo}#${found.number}`;
   }
   for (const name of DEFECT_LABELS) await gh(["label", "create", name, "-R", repo, "--force"]).catch(() => "");
   const url = await gh(["issue", "create", "-R", repo, "--title", inert(defect.title), "--label", DEFECT_LABELS.join(","), "--body-file", "-"], inert(`${defect.body}\n\nFiled by the kitchen's supervisor.`));
-  return { number: Number(url.trim().split("/").pop()), opened: true };
+  return `kitchen defect filed as ${repo}#${url.trim().split("/").pop()}`;
 }
 
 // What the supervisor sees of the defects it filed: each open one, and the last closed ones (a closed one is merged: its cause is gone).

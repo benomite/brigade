@@ -9,8 +9,7 @@ import { ACCEPTED, type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
 import type { Design } from "../design/review-file.ts";
 import { parseActions } from "../final-answer.ts";
-import { askChef } from "../ask-chef.ts";
-import { fileKitchenDefect } from "../kitchen-defect.ts";
+import { askChef } from "../ask-chef.ts"; import { fileKitchenDefect } from "../kitchen-defect.ts";
 import { isTemporary } from "../github-temporary.ts";
 export type Prompts = { dir: string; design?: () => Design };
 // Next to the runtime in a station's package, at the repository's root in a clone.
@@ -48,8 +47,7 @@ export type AgentAction =
   | { split: number; tickets: Array<{ title: string; body: string }> }
   | { park: number; reason: string }
   | { unpark: number }
-  | { chef: number; question: string }
-  | { kitchen: { title: string; body: string } }
+  | { chef: number; question: string } | { kitchen: { title: string; body: string } }
   | { labels: number; add?: string[]; remove?: string[] }
   | { comment: number; body: string }
   | { close: number; reason: string }
@@ -90,12 +88,9 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
       } else if ("park" in action && known(action.park) && typeof action.reason === "string") {
         const forChef = who !== "supervisor" ? " for the chef" : "";
         await act.labels(action.park, [forChef ? LABELS.parkedChef : LABELS.parked]);
-        await act.comment(action.park, `${says}Parked${forChef}: ${action.reason}`);
-        did(action.park, `parked${forChef}`);
+        await act.comment(action.park, `${says}Parked${forChef}: ${action.reason}`); did(action.park, `parked${forChef}`);
       } else if ("chef" in action && who === "supervisor" && known(action.chef) && !held(action.chef) && typeof action.question === "string" && action.question.trim() !== "") { await askChef(act, action.chef, says, action.question); did(action.chef, "parked for the chef");
-      } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string" && typeof action.kitchen.body === "string") {
-        const filed = await fileKitchenDefect(context.gh, action.kitchen, says, context.brigade);
-        log(`${who}: kitchen defect ${filed.opened ? "filed as" : "already filed, commented on"} ${context.brigade ?? "Brigade"}#${filed.number}`);
+      } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string" && typeof action.kitchen.body === "string") { log(`${who}: ${await fileKitchenDefect(context.gh, action.kitchen, says, context.brigade)}`);
       } else if ("unpark" in action && known(action.unpark) && !held(action.unpark)) {
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]); log(`${who}: #${action.unpark} unparked`);
       } else if ("labels" in action && known(action.labels)) {
@@ -104,8 +99,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         if (add.length + remove.length > 0) { await act.labels(action.labels, add, remove); log(`${who}: #${action.labels} labels +${add.join(",")} -${remove.join(",")}`); }
         if (refusedOf(action).length > 0) log(`${who}: #${action.labels} label change refused, the kitchen keeps ${refusedOf(action).join(", ")}`);
       } else if ("close" in action && known(action.close) && !held(action.close) && typeof action.reason === "string") {
-        await act.close(action.close, `${says}Closed: ${action.reason}`);
-        did(action.close, "closed");
+        await act.close(action.close, `${says}Closed: ${action.reason}`); did(action.close, "closed");
       } else if ("comment" in action && refused.has(action.comment)) {
         log(`${who}: #${action.comment} comment not posted, its label change was refused`);
       } else if ("comment" in action && known(action.comment) && typeof action.body === "string") {
