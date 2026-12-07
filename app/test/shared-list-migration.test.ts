@@ -123,3 +123,28 @@ test("a repository name that is not owner/name is shown, and never sent to GitHu
   assert.ok(!github.requests.some((path) => path.includes("..")));
   assert.match(plan!.notes[0]!, /phone source could not be read: offline/);
 });
+
+test("a write that fails keeps the plan: a second confirmation writes again, and only then the screen is gone", async () => {
+  const github = fakeGitHub();
+  const dir = station();
+  const real = sharedList({ transport: github.transport, now: () => 0, quotaPause: () => false });
+  let failures = 1;
+  const migration = holdTheMigration({
+    list: {
+      find: () => real.find(),
+      writeProjects: async (ids) => {
+        if (failures-- > 0) throw new Error("GitHub said no");
+        return real.writeProjects(ids);
+      },
+    },
+    call: github.call,
+    sources: { computer: () => ["chef/parade"], station: () => projectsOfTheKitchen(dir).map(({ repo }) => repo), phone: () => [] },
+  });
+  await migration.see();
+  await assert.rejects(migration.confirm(), /GitHub said no/);
+  assert.notEqual(await migration.see(), null, "the screen stays after a failure");
+  await migration.confirm();
+  assert.equal(github.gists.length, 1);
+  assert.ok("project-111.json" in github.gists[0]!.files);
+  assert.equal(await migration.see(), null);
+});

@@ -69,8 +69,9 @@ export function holdTheMigration(options: { list: Pick<ReturnType<typeof sharedL
     see,
     async confirm(): Promise<void> {
       const seen = await see();
-      plan = Promise.resolve(null);
+      // The plan is kept until the write succeeds: after a failure, a second confirmation writes again.
       if (seen !== null && seen.ready.length > 0) await options.list.writeProjects(seen.ready.map(({ id }) => id));
+      plan = Promise.resolve(null);
     },
     cancel(): void {
       plan = Promise.resolve(null);
