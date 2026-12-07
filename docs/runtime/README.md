@@ -123,6 +123,8 @@ A cook's take and end go through its ticket repository (`runtime/src/ticket-cook
 which runs in the clone only. At a take, the folder is made (from the commit the clone last fetched of the ticket, else
 `origin/<branch>`, else the target) or reused, `origin/<target>` is set to the clone's, and the target is merged in by the sandboxed
 runner (`bac-a-sable/ticket-git.ts`: no network, a write only in the folder); a conflict is left to the cook. At its end, the same
+(#5385) At every take the folder also gets `origin/<integration branch>` (`main`) beside its target, as the clone has it then, written by the kitchen: a "merge main into epic/<n>" ticket, or a child whose base lacks a fix of `main`, can merge it. The folder still has no remote, so the cook can neither fetch nor push.
+The supervisor's `chef` gesture (`{"chef": <n>, "question": "…"}`) is its only way to the chef: it writes `parked:chef` and the question, which the chef sees in TODO (#5385).
 runner commits what the cook left, counts the commits ahead of the base, and sets the ticket's branch at its head; the clone then
 fetches that branch under `refs/brigade/tickets/<n>` (`ticket-fetch.ts`, its `upload-pack` run in the same enclosure,
 `bac-a-sable/ticket-sandbox.ts`). `kept-deliveries.ts` keeps and pushes that fetched commit from the clone: same branch, same

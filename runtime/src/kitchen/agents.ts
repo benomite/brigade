@@ -46,6 +46,7 @@ export type AgentAction =
   | { split: number; tickets: Array<{ title: string; body: string }> }
   | { park: number; reason: string }
   | { unpark: number }
+  | { chef: number; question: string }
   | { labels: number; add?: string[]; remove?: string[] }
   | { comment: number; body: string }
   | { close: number; reason: string }
@@ -88,6 +89,11 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         await act.labels(action.park, [forChef ? LABELS.parkedChef : LABELS.parked]);
         await act.comment(action.park, `${says}Parked${forChef}: ${action.reason}`);
         did(action.park, `parked${forChef}`);
+      } else if ("chef" in action && who === "supervisor" && known(action.chef) && !held(action.chef) && typeof action.question === "string" && action.question.trim() !== "") {
+        // The only way the supervisor asks the chef: a TODO card with the question (#5385). Never a comment that says it was "reported".
+        await act.labels(action.chef, [LABELS.parkedChef]);
+        await act.comment(action.chef, `${says}Parked for the chef: ${action.question}`);
+        did(action.chef, "parked for the chef");
       } else if ("unpark" in action && known(action.unpark) && !held(action.unpark)) {
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]);
         log(`${who}: #${action.unpark} unparked`);
