@@ -10,6 +10,7 @@ import type { Run } from "./runs.ts";
 import type { Design } from "../design/review-file.ts";
 import { parseActions } from "../final-answer.ts";
 import { askChef } from "../ask-chef.ts";
+import { fileKitchenDefect } from "../kitchen-defect.ts";
 import { isTemporary } from "../github-temporary.ts";
 export type Prompts = { dir: string; design?: () => Design };
 // Next to the runtime in a station's package, at the repository's root in a clone.
@@ -27,10 +28,10 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
     pass: (input: { issue: number; base: string; pr: number; ticket: string; description: string; captures?: string }) =>
       [role("pass", input), ...design("pass", input), ...(options.design?.() === "chef" && input.captures ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
     manager: (input: { tickets: string[] }) => [role("manager"), ...design("manager"), "# Les prochains tickets", ...input.tickets].join("\n\n"),
-    supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[] }) =>
+    supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[]; defects?: string }) =>
       [
         role("supervisor"), "# La branche principale", `maintenant : ${new Date(input.now).toISOString()}\n${input.main}`, "# Les tickets garés (`parked`), leur dernier commentaire de la cuisine", input.parked.join("\n\n") || "aucun", "# Les tickets ouverts",
-        input.issues.map((issue) => `#${issue.number} [${issue.labels.join(", ")}] ${issue.title}`).join("\n"), "# Les agents qui tournent",
+        input.issues.map((issue) => `#${issue.number} [${issue.labels.join(", ")}] ${issue.title}`).join("\n"), "# Les défauts de la cuisine déjà déposés sur Brigade", input.defects ?? "aucun", "# Les agents qui tournent",
         input.running.map((run) => `${run.name} depuis ${Math.round((input.now - run.started) / 60_000)} min, dernière activité il y a ${lastActivity(run, input.now)} min`).join("\n") || "aucun",
       ].join("\n\n"),
   };
@@ -48,6 +49,7 @@ export type AgentAction =
   | { park: number; reason: string }
   | { unpark: number }
   | { chef: number; question: string }
+  | { kitchen: { title: string; body: string } }
   | { labels: number; add?: string[]; remove?: string[] }
   | { comment: number; body: string }
   | { close: number; reason: string }
@@ -58,7 +60,7 @@ const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 // Labels an agent never sets or removes: the try count, trust and the pass's approval stay the kitchen's.
 const LOCKED = (label: string) => /^try:/.test(label) || label === ACCEPTED || label === LABELS.taken || label === LABELS.inPass || label === LABELS.approved;
 // Applies what an agent asked for, and says which tickets it acted on.
-export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string; resume?: Applied; save?: (applied: Applied) => void; failed?: Map<number, string> }): Promise<Set<number>> {
+export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string; brigade?: string; resume?: Applied; save?: (applied: Applied) => void; failed?: Map<number, string> }): Promise<Set<number>> {
   const acted = new Set<number>(context.resume?.acted); // temporary errors of earlier turns are kept, to be retried:
   for (const [n, message] of context.resume?.failed ?? []) context.failed?.set(n, message);
   const { act, issues, log, who, base = "main" } = context;
@@ -91,6 +93,9 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         await act.comment(action.park, `${says}Parked${forChef}: ${action.reason}`);
         did(action.park, `parked${forChef}`);
       } else if ("chef" in action && who === "supervisor" && known(action.chef) && !held(action.chef) && typeof action.question === "string" && action.question.trim() !== "") { await askChef(act, action.chef, says, action.question); did(action.chef, "parked for the chef");
+      } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string" && typeof action.kitchen.body === "string") {
+        const filed = await fileKitchenDefect(context.gh, action.kitchen, says, context.brigade);
+        log(`${who}: kitchen defect ${filed.opened ? "filed as" : "already filed, commented on"} ${context.brigade ?? "Brigade"}#${filed.number}`);
       } else if ("unpark" in action && known(action.unpark) && !held(action.unpark)) {
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]); log(`${who}: #${action.unpark} unparked`);
       } else if ("labels" in action && known(action.labels)) {
