@@ -47,7 +47,7 @@ export type KitchenOptions = {
   sandbox: TicketSandbox;
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
-  ended?: (kind: "cook" | "pass", cwd: string) => void;
+  ended?: (kind: "cook" | "pass", cwd: string) => void; // its Claude Code root goes only if no other agent of its kind runs on the worktree
   moveTickets?: boolean; // on the first turn, tickets in worktrees move, every git step of theirs in `sandbox` (#5221)
   places: () => number; passPlaces?: number;
   // The base branch's settings (risk zones, who merges an epic's PR, design); null: kitchen.json cannot be read, so nothing is judged or merged.
@@ -264,11 +264,7 @@ export function openKitchen(options: KitchenOptions) {
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing (#5100)
           if (error instanceof SplitStopped && (await replayStoppedSplit(run.dir, error, { act, log }))) continue;
         }
-        if (run.worktree !== null) {
-          // Its root goes only if no other agent of its kind already runs on the worktree (a relaunch that began while its outcome was applied).
-          if ((run.kind === "cook" || run.kind === "pass") && !listRuns(runs).running.some((other) => other.worktree === run.worktree && other.kind === run.kind)) options.ended?.(run.kind, run.worktree);
-          reviews.close(run.worktree);
-        }
+        if (run.worktree !== null) { if ((run.kind === "cook" || run.kind === "pass") && !listRuns(runs).running.some((o) => o.worktree === run.worktree && o.kind === run.kind)) options.ended?.(run.kind, run.worktree); reviews.close(run.worktree); }
         await recordCost(run, issue?.labels, act, log); forget(run);
       }
       state = await readState(gh, repo);
