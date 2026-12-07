@@ -80,9 +80,10 @@ function ghVerdict(words: string[], card: Card, env: Map<string, string>): Verdi
   if (verb === undefined || !GH_WRITES.has(verb)) return { ok: true };
   const repo = optionValue(options, "-R", "--repo") ?? env.get("GH_REPO");
   if (repo !== undefined && repo.toLowerCase() !== card.depot.toLowerCase()) return denied(`gh ${positional[0]} ${verb} on ${repo}: ${OTHER(card)}`);
-  const target = positional[2];
-  if (["issue", "pr"].includes(positional[0] ?? "") && target !== undefined && ownNumber(target, card)) return { ok: true };
-  return denied(`gh ${positional[0]} ${verb}${target === undefined ? "" : ` ${target}`}: ${OTHER(card)}`);
+  // Toute valeur d'une option inconnue passe pour un mot seul : chaque mot seul doit être la carte, et il en faut un.
+  const targets = positional.slice(2);
+  if (["issue", "pr"].includes(positional[0] ?? "") && targets.length > 0 && targets.every((target) => ownNumber(target, card))) return { ok: true };
+  return denied(`gh ${positional[0]} ${verb}${targets.length === 0 ? "" : ` ${targets.join(" ")}`}: ${OTHER(card)}`);
 }
 
 // Tout `gh api` qui n'est pas un GET est refusé, sauf sur le chemin de la carte.

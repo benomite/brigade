@@ -40,6 +40,9 @@ describe("le crochet de garde de la carte", () => {
       "gh issue comment --body 614 7",
       "gh issue edit -b 614 7 --add-label x",
       "gh issue close 614 -Rother/repo",
+      "gh issue edit 614 7 --add-label x",
+      "gh pr edit --add-reviewer 614 7",
+      "gh pr merge --author-email 614 7",
     ]) {
       const verdict = bash(command);
       assert.equal(verdict.ok, false, command);
