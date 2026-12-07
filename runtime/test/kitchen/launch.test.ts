@@ -3,7 +3,9 @@
 // not at all.
 import assert from "node:assert/strict";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import { basename, delimiter, dirname, join, posix } from "node:path";
 import { test } from "node:test";
 import type { Sondes } from "../../src/bac-a-sable/detection.ts";
@@ -139,14 +141,14 @@ function swapped() {
   const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees"), log: (line) => lines.push(line) });
   assert.ok("launch" in launcher);
   const seven = join(state, "worktrees", "7-github");
-  const rootOf = () => launcher.launch("cook", seven, true, CALIBRATION, "input").env.CLAUDE_CODE_TMPDIR as string;
+  const rootOf = (kind: "cook" | "supervisor" | "manager" = "cook", cwd: string = seven) => launcher.launch(kind, cwd, kind === "cook", CALIBRATION, "input").env.CLAUDE_CODE_TMPDIR as string;
   const own = rootOf();
   // A folder of the same name elsewhere, and a link to it in place of the common folder.
   mkdirSync(join(elsewhere, basename(own)), { recursive: true });
   writeFileSync(join(elsewhere, basename(own), "kept"), "");
   rmSync(dirname(own), { recursive: true });
   symlinkSync(elsewhere, dirname(own));
-  return { launcher, lines, seven, own, rootOf, kept: join(elsewhere, basename(own), "kept") };
+  return { launcher, lines, seven, clone, own, rootOf, kept: join(elsewhere, basename(own), "kept") };
 }
 
 test("at the end of a run, nothing is removed through a link in place of the common folder, and the log says why (#5156)", { skip: process.platform === "win32" }, () => {
@@ -190,6 +192,29 @@ test("a launch on a worktree whose root holds a stale or linked tasks folder han
   assert.deepEqual(lines, []);
 });
 
+test("the supervisor and the manager, launched from the clone, each get a real, empty root of their own, even over a stale or linked one (#5425)", { skip: process.platform === "win32" }, () => {
+  const { clone, rootOf, lines } = swapped();
+  const uid = process.getuid?.() ?? 1001;
+  const supervisor = (kind: "supervisor" | "manager") => rootOf(kind, clone);
+  const first = supervisor("supervisor");
+  assert.notEqual(first, supervisor("manager"), "the supervisor never shares the manager's root");
+  // The supervisor's root left stale by the previous pass: a link to a tasks tree, and then a link inside it.
+  const stale = join(dirname(first), "..", "stale-tasks");
+  mkdirSync(join(stale, `claude-${uid}`, "slug", "session", "tasks"), { recursive: true });
+  rmSync(first, { recursive: true });
+  symlinkSync(stale, first);
+  assert.equal(supervisor("supervisor"), first);
+  assert.ok(lstatSync(first).isDirectory() && !lstatSync(first).isSymbolicLink());
+  assert.deepEqual(readdirSync(first), []);
+  symlinkSync(stale, join(first, `claude-${uid}`));
+  assert.equal(supervisor("supervisor"), first);
+  assert.deepEqual(readdirSync(first), []);
+  assert.ok(existsSync(join(stale, `claude-${uid}`, "slug", "session", "tasks")), "what the links led to is kept");
+  // Claude Code wants its root under 44 bytes.
+  assert.ok(Buffer.byteLength(join("/tmp", "brigade-cc", basename(first), `claude-${uid}`)) <= 44);
+  assert.deepEqual(lines, []);
+});
+
 test("on darwin, the launch keeps Claude Code's own temporary root (#5156)", () => {
   const launcher = launcherOf(place(mac()));
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
@@ -223,4 +248,36 @@ test("worktrees sit beside the project's clone, outside the station dir, and the
   assert.ok(settingsOf(launcher.launch("cook", wt, true, CALIBRATION, "ticket").args).sandbox.filesystem.allowWrite.includes(wt));
   const before = launcherOf({ ...place(forbidden), worktrees: `${station}/kitchen/secondes/worktrees` });
   assert.ok("refused" in before, "the old layout must stay refused");
+});
+
+test("two kitchens launching the supervisor on the same clone never empty each other's root; a dead kitchen's is cleared (#5425)", { skip: process.platform === "win32" }, () => {
+  const { clone, rootOf } = swapped();
+  const mine = rootOf("supervisor", clone);
+  const prefix = basename(mine).slice(0, 8);
+  // Another kitchen, alive (this test's parent process), is running its supervisor on the same clone: its root has a file.
+  const other = join(dirname(mine), `${prefix}${process.ppid.toString(36)}`);
+  mkdirSync(other);
+  writeFileSync(join(other, "tasks-in-use"), "");
+  // A kitchen that is gone (a pid no process holds) left its own.
+  const gone = join(dirname(mine), `${prefix}${(2 ** 22 + 5).toString(36)}`);
+  mkdirSync(gone);
+  assert.equal(rootOf("supervisor", clone), mine);
+  assert.ok(existsSync(join(other, "tasks-in-use")), "the living kitchen's root is untouched");
+  assert.ok(!existsSync(gone), "the dead kitchen's root is cleared");
+  assert.notEqual(other, mine);
+});
+
+test("another kitchen, a real process, launching its supervisor on the same clone and TMPDIR leaves this kitchen's root alone (#5425)", { skip: process.platform === "win32" }, () => {
+  const { clone, rootOf } = swapped();
+  const mine = rootOf("supervisor", clone);
+  writeFileSync(join(mine, "tasks-in-use"), "");
+  const module = pathToFileURL(join(import.meta.dirname, "../../src/bac-a-sable/agent-temp.ts")).href;
+  const script = `import { agentTemp } from ${JSON.stringify(module)}; process.stdout.write(agentTemp(process.argv[1], "supervisor", process.argv[2]) + "\\n" + process.pid.toString(36));`;
+  const ran = spawnSync(process.execPath, ["--input-type=module", "-e", script, dirname(dirname(mine)), clone], { encoding: "utf8" });
+  assert.equal(ran.status, 0, ran.stderr);
+  const [theirs, pid] = ran.stdout.split("\n") as [string, string];
+  assert.ok(basename(mine).endsWith(process.pid.toString(36)), mine);
+  assert.ok(basename(theirs).endsWith(pid), theirs);
+  assert.notEqual(theirs, mine);
+  assert.ok(existsSync(join(mine, "tasks-in-use")), "this kitchen's root keeps its file");
 });
