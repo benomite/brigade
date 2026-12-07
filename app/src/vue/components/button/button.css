@@ -19,28 +19,16 @@
   border-radius: var(--rayon-bouton);
   cursor: pointer;
 }
-[data-bouton]:hover:not(:disabled) {
-  border-color: var(--text-muted);
-}
+[data-bouton]:hover:not(:disabled) { border-color: var(--text-muted); }
 [data-bouton="recommande"] {
   font-weight: 600;
   color: var(--recommande-texte, var(--ink-on-project));
   background: var(--recommande-fond, var(--accent));
   border-color: var(--recommande-trait, var(--accent));
 }
-[data-bouton="recommande"]:hover:not(:disabled) {
-  border-color: var(--text);
-}
-[data-bouton="discret"] {
-  padding: 0 var(--pas-3);
-  color: var(--text-soft);
-  background: transparent;
-  border-color: transparent;
-}
-[data-bouton="discret"]:hover:not(:disabled) {
-  color: var(--text);
-  border-color: transparent;
-}
+[data-bouton="recommande"]:hover:not(:disabled) { border-color: var(--text); }
+[data-bouton="discret"] { padding: 0 var(--pas-3); color: var(--text-soft); background: transparent; border-color: transparent; }
+[data-bouton="discret"]:hover:not(:disabled) { color: var(--text); border-color: transparent; }
 /* Le discret en petit lien, sous un compte : `data-boutons="lien"` sur la rangée (ticket 4085). */
 [data-boutons="lien"][data-boutons="lien"] [data-bouton="discret"] {
   min-height: 0;
@@ -50,58 +38,20 @@
   color: var(--text-muted);
   text-decoration: underline;
 }
-[data-bouton="danger"] {
-  font-weight: 600;
-  color: var(--rouge-clair);
-  background: transparent;
-  border-color: var(--rouge);
-}
-[data-bouton="danger"]:hover:not(:disabled) {
-  border-color: var(--rouge-clair);
-}
+[data-bouton="danger"] { font-weight: 600; color: var(--rouge-clair); background: transparent; border-color: var(--rouge); }
+[data-bouton="danger"]:hover:not(:disabled) { border-color: var(--rouge-clair); }
 /* Coupé : un libellé trop long reste sur une ligne, d'une ellipse ; le bouton le porte entier au survol. */
-[data-bouton] > .coupe {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-[data-bouton][aria-pressed="true"] {
-  border-color: var(--accent);
-}
-[data-bouton]:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
+[data-bouton] > .coupe { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-bouton][aria-pressed="true"] { border-color: var(--accent); }
+[data-bouton]:disabled { opacity: 0.5; cursor: default; }
 [data-bouton][data-taille="grand"],
-[data-boutons="grands"] [data-bouton] {
-  min-height: 44px;
-  padding: 0 var(--pas-5);
-  font-size: var(--taille-intertitre);
-}
+[data-boutons="grands"] [data-bouton] { min-height: 44px; padding: 0 var(--pas-5); font-size: var(--taille-intertitre); }
 /* À la largeur d'un téléphone, le même seuil que vue.css (`ECRAN_ETROIT`) : chaque bouton est le grand. */
 @media (max-width: 720px) {
-  [data-bouton] {
-    min-height: 44px;
-    padding: 0 var(--pas-5);
-    font-size: var(--taille-intertitre);
-  }
+  [data-bouton] { min-height: 44px; padding: 0 var(--pas-5); font-size: var(--taille-intertitre); }
 }
 
 /* On a card of the board (components/card): ink on the cream of a card a human must answer; the recommended one is filled. */
-.board-card [data-bouton] {
-  padding: 0 var(--pas-4);
-  color: var(--human-ink);
-  background: transparent;
-  border: 1px solid var(--human-ink);
-}
-.board-card [data-bouton="recommande"] {
-  color: var(--human);
-  background: var(--human-ink);
-}
-.board-card [data-bouton="discret"] {
-  align-self: flex-start;
-  padding: 0 var(--pas-1);
-  border-color: transparent;
-  text-decoration: underline;
-}
+.board-card [data-bouton] { padding: 0 var(--pas-4); color: var(--human-ink); background: transparent; border: 1px solid var(--human-ink); }
+.board-card [data-bouton="recommande"] { color: var(--human); background: var(--human-ink); }
+.board-card [data-bouton="discret"] { align-self: flex-start; padding: 0 var(--pas-1); border-color: transparent; text-decoration: underline; }
