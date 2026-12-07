@@ -192,6 +192,7 @@ describe("le crochet de garde de la carte", () => {
       "gh issue comment 614 --body 'ok' $(gh issue close 7)",
       "gh issue comment 614 --body \"it's\" ; gh issue close 7",
       "gh issue comment 7 --body 'ok?'",
+      "gh issue comment 614 --repo BOBL-tech/mirrorlab --body \"\\\"'$(touch /tmp/x)'\"\\\"",
     ]) assert.equal(bash(command).ok, false, command);
   });
 

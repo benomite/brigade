@@ -145,8 +145,14 @@ const SAFE_CHAR = /[A-Za-z0-9\-_./:=,@#]/;
 function unknownCharacter(line: string): string | undefined {
   let quote = "";
   let wordStart = true;
-  for (const c of line) {
-    if (quote) { if (c === quote) quote = ""; continue; }
+  for (let i = 0; i < line.length; i++) {
+    const c = line.charAt(i);
+    if (quote) {
+      // Entre guillemets doubles, `\` protège le caractère suivant (comme bash) : `\"` ne ferme rien.
+      if (c === "\\" && quote === '"') i++;
+      else if (c === quote) quote = "";
+      continue;
+    }
     if (c === "'" || c === '"') { quote = c; wordStart = false; }
     else if (c === " " || c === "\t") wordStart = true;
     else if (!SAFE_CHAR.test(c) || (c === "#" && wordStart)) return c;
@@ -158,10 +164,13 @@ function unknownCharacter(line: string): string | undefined {
 function outsideApostrophes(line: string): string {
   let quote = "";
   let kept = "";
-  for (const c of line) {
+  for (let i = 0; i < line.length; i++) {
+    const c = line.charAt(i);
     if (quote === "'") { if (c === "'") { quote = ""; kept += c; } continue; }
-    if (quote) { if (c === quote) quote = ""; }
-    else if (c === "'" || c === '"') quote = c;
+    if (quote) {
+      if (c === "\\") { kept += c + line.charAt(i + 1); i++; continue; }
+      if (c === quote) quote = "";
+    } else if (c === "'" || c === '"') quote = c;
     kept += c;
   }
   return kept;
