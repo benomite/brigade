@@ -12,6 +12,7 @@ import type { Sondes } from "../../src/bac-a-sable/detection.ts";
 import type { Git } from "../../src/kitchen/kitchen.ts";
 import { projectHosts } from "../../src/bac-a-sable/kitchen-sandbox.ts";
 import { launcherOf } from "../../src/bac-a-sable/kitchen-launch.ts";
+import { rootId, swapReport } from "../../src/bac-a-sable/agent-temp.ts";
 import { readProjects, worktreesOf, type KitchenProject } from "../../src/kitchen/projects.ts";
 
 // The simulated Mac's places are a Mac's: on Windows, the host's temporary
@@ -156,8 +157,9 @@ test("at the end of a run, nothing is removed through a link in place of the com
   launcher.ended("cook", seven);
   assert.ok(existsSync(kept), "the folder of the same name elsewhere is kept");
   assert.ok(lstatSync(dirname(own)).isSymbolicLink());
-  assert.equal(lines.length, 1, lines.join("\n"));
-  assert.match(lines[0] as string, /^the Claude Code roots of .*7-github are kept: .*brigade-cc is a link$/);
+  const kept2 = lines.filter((line) => !line.includes("Claude Code root "));
+  assert.equal(kept2.length, 1, lines.join("\n"));
+  assert.match(kept2[0] as string, /^the Claude Code roots of .*7-github are kept: .*brigade-cc is a link$/);
 });
 
 test("a launch replaces a link or a file in place of the common folder, and keeps the folder of the same name it led to (#5156)", { skip: process.platform === "win32" }, () => {
@@ -189,7 +191,7 @@ test("a launch on a worktree whose root holds a stale or linked tasks folder han
   assert.equal(rootOf(), own);
   assert.deepEqual(readdirSync(own), []);
   assert.ok(existsSync(join(stale, `claude-${uid}`)), "what the link led to is kept");
-  assert.deepEqual(lines, []);
+  assert.deepEqual(lines.filter((line) => !line.includes("Claude Code root")), []);
 });
 
 test("the supervisor and the manager, launched from the clone, each get a real, empty root of their own, even over a stale or linked one (#5425)", { skip: process.platform === "win32" }, () => {
@@ -212,7 +214,7 @@ test("the supervisor and the manager, launched from the clone, each get a real, 
   assert.ok(existsSync(join(stale, `claude-${uid}`, "slug", "session", "tasks")), "what the links led to is kept");
   // Claude Code wants its root under 44 bytes.
   assert.ok(Buffer.byteLength(join("/tmp", "brigade-cc", basename(first), `claude-${uid}`)) <= 44);
-  assert.deepEqual(lines, []);
+  assert.deepEqual(lines.filter((line) => !line.includes("Claude Code root")), []);
 });
 
 test("on darwin, the launch keeps Claude Code's own temporary root (#5156)", () => {
@@ -298,4 +300,25 @@ test("two passes in a row: the supervisor's root stays a real, empty folder unde
     symlinkSync(dirname(kept), dirname(root));
   }
   assert.ok(existsSync(kept), "what the link led to is kept");
+});
+
+test("a launch logs the identity of the root it made, and a refusal in an agent's stream is reported with the state of each folder of its path (#5455)", { skip: process.platform === "win32" }, () => {
+  const { clone, rootOf, own, lines, kept } = swapped();
+  const root = rootOf("supervisor", clone);
+  assert.ok(lines.some((line) => line.includes(`Claude Code root ${root} is dev:ino ${rootId(root)}`)), lines.join("\n"));
+  const stream = join(dirname(root), "stream.jsonl");
+  const refused = (path: string) => JSON.stringify({ type: "user", text: `task output swap refused (tasks dir moved or linked): ${path}. To recover: restart` });
+  const tasks = join(root, "claude-1001", "slug", "session", "tasks", "b1.output");
+  writeFileSync(stream, "{}\n");
+  assert.equal(swapReport(stream), null, "no refusal, nothing to report");
+  // The root as made, then a link in place of its Claude Code folder, as a moved folder would look.
+  mkdirSync(join(root, "elsewhere"));
+  symlinkSync(join(root, "elsewhere"), join(root, "claude-1001"));
+  writeFileSync(stream, `${refused(tasks)}\n`);
+  const report = swapReport(stream) as string;
+  assert.match(report, /refused a task output \(tasks dir moved or linked\)/);
+  assert.match(report, new RegExp(`${join(root, "claude-1001").replaceAll("/", "\\/")}: link uid \\d+ dev:ino \\d+:\\d+ changed \\S+ real ${realpathSync(join(root, "elsewhere")).replaceAll("/", "\\/")}`));
+  assert.match(report, new RegExp(`${join(root, "claude-1001", "slug").replaceAll("/", "\\/")}: absent`));
+  assert.match(report, /mounts covering it: /);
+  assert.ok(own.length > 0 && existsSync(kept));
 });
