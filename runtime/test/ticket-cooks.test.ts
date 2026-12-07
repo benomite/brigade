@@ -98,6 +98,35 @@ test("a ticket repository is made once and reused: a new take takes the target i
   assert.equal(readFileSync(join(folder, "work.txt"), "utf8"), "w\n");
 });
 
+test("an epic that diverged from main, with a CSS conflict, gets its merge ticket served: the cook's repository holds main and the epic's branch, and no way to fetch or push (#5385)", async () => {
+  const s = station(), tickets = s.cooks();
+  const as = ["-c", "user.name=s", "-c", "user.email=s@s"];
+  const seed = join(s.root, "seed");
+  sh(s.root, "clone", "-q", join(s.root, "origin.git"), seed);
+  writeFileSync(join(seed, "app.css"), "a { color: red; }\n");
+  sh(seed, "add", "-A"); sh(seed, ...as, "commit", "-qm", "css"); sh(seed, "push", "-q", "origin", "HEAD:main");
+  sh(seed, "switch", "-q", "-c", "epic/9"); writeFileSync(join(seed, "app.css"), "a { color: blue; }\n");
+  sh(seed, ...as, "commit", "-qam", "epic css"); sh(seed, "push", "-q", "origin", "epic/9");
+  sh(seed, "switch", "-q", "main"); writeFileSync(join(seed, "app.css"), "a { color: green; }\n");
+  sh(seed, ...as, "commit", "-qam", "main css"); sh(seed, "push", "-q", "origin", "main");
+  // The merge ticket's target is the epic's branch; main is not its target.
+  const folder = await tickets.prepare(10, "cook/10-github", "epic/9");
+  assert.equal(sh(folder, "rev-parse", "origin/main"), sh(seed, "rev-parse", "main"));
+  assert.equal(sh(folder, "rev-parse", "origin/epic/9"), sh(seed, "rev-parse", "epic/9"));
+  assert.equal(sh(folder, "remote"), "", "no remote to fetch or push by");
+  // The cook merges main, resolves the conflict, and its work reaches the clone.
+  assert.throws(() => sh(folder, "merge", "--no-edit", "origin/main"));
+  writeFileSync(join(folder, "app.css"), "a { color: green; }\n");
+  sh(folder, "add", "-A"); sh(folder, ...as, "commit", "-qm", "merge main");
+  const read = await tickets.finish(10, "cook/10-github", "epic/9");
+  assert.ok(read.kind === "read" && read.ahead === 2);
+  assert.equal(sh(s.clone, "show", `${ticketRef(10)}:app.css`), "a { color: green; }");
+  // A later take sees main as it is then.
+  writeFileSync(join(seed, "more.txt"), "m\n"); sh(seed, "add", "-A"); sh(seed, ...as, "commit", "-qm", "more"); sh(seed, "push", "-q", "origin", "main");
+  await tickets.prepare(10, "cook/10-github", "epic/9");
+  assert.equal(sh(folder, "rev-parse", "origin/main"), sh(seed, "rev-parse", "main"));
+});
+
 test("a cook's work is committed in its folder and fetched into the clone under the kitchen's reference, whichever branch its head is on (#5218)", async () => {
   const s = station(), tickets = s.cooks();
   const folder = await tickets.prepare(4, "cook/4-github", "main");

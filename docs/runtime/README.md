@@ -127,6 +127,11 @@ runner commits what the cook left, counts the commits ahead of the base, and set
 fetches that branch under `refs/brigade/tickets/<n>` (`ticket-fetch.ts`, its `upload-pack` run in the same enclosure,
 `bac-a-sable/ticket-sandbox.ts`). `kept-deliveries.ts` keeps and pushes that fetched commit from the clone: same branch, same
 pull request, same checks. A repository git cannot read is never "nothing delivered": see below.
+(#5385) At every take the folder also gets `origin/<integration branch>` (`main`) beside its target, as the clone has it then, written by the kitchen: a "merge main into epic/<n>" ticket, or a child whose base lacks a fix of `main`, can merge it. The folder still has no remote, so the cook can neither fetch nor push.
+The supervisor's `chef` gesture (`{"chef": <n>, "question": "…"}`) is its only way to the chef: it writes `parked:chef` and the question, which the chef sees in TODO (#5385).
+The supervisor's `kitchen` gesture (`{"kitchen": {"title": "…", "body": "…"}}`, `kitchen-defect.ts`) files a defect of the kitchen itself as one `fire`, `prio:0`, `kitchen-defect` ticket on `benomite/brigade`; an open ticket with the same title gets a comment instead, so a defect is never filed twice. The supervisor sees the filed defects (open and closed) in its input, parks what they block and unparks it once they are closed. It writes nothing of a private served project there. A defect only the chef can lift goes through `chef`, as a card in TODO (#5387).
+
+No agent gets a GitHub token and a ticket repository has no remote: what an agent cannot read of GitHub, the kitchen reads with its own `gh` and writes in the prompt (`runtime/src/remote-state.ts`). The supervisor gets the open PRs; a cook gets the PRs (open, merged or closed) whose head or base is its own branch, its base or its epic's branch, so it can tell whether its PR was merged without a `fetch` (#5390).
 
 The kitchen's git runs outside the agents' sandbox, so it follows strict rules, all in `runtime/src/worktree-git.ts` (#5078).
 It runs in the clone and in the kitchen's own worktrees of it (for epics and for the base before a red CI), and never in a
