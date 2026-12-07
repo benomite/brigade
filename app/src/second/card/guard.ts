@@ -61,6 +61,10 @@ const ownNumber = (value: string, card: Card): boolean => {
   if (url) return (url[1] ?? "").toLowerCase() === card.depot.toLowerCase() && Number(url[2]) === card.numero;
   return value === String(card.numero);
 };
+const ownRepo = (value: string, card: Card): boolean => {
+  const name = /^https:\/\/github\.com\/([^/]+\/[^/]+?)\/?$/.exec(value)?.[1] ?? value;
+  return name.toLowerCase() === card.depot.toLowerCase();
+};
 const denied = (motif: string): Verdict => ({ ok: false, motif });
 const OTHER = (card: Card) => `this conversation is the second of card #${card.numero} of ${card.depot}: it writes on that issue only`;
 
@@ -106,10 +110,12 @@ function ghVerdict(words: string[], card: Card): Verdict {
   if (!reads && !writes) return denied(`gh ${group} ${verb}: not a gh command the card's second knows`);
   const repo = optionValue(options, "-R", "--repo");
   if (reads) return { ok: true };
-  if (repo !== undefined && repo.toLowerCase() !== card.depot.toLowerCase()) return denied(`gh ${group} ${verb} on ${repo}: ${OTHER(card)}`);
+  if (repo !== undefined && !ownRepo(repo, card)) return denied(`gh ${group} ${verb} on ${repo}: ${OTHER(card)}`);
   // Toute valeur d'une option inconnue passe pour un mot seul : chaque mot seul doit être la carte, et il en faut un.
   const targets = positional.slice(2);
-  if (targets.length > 0 && targets.every((target) => ownNumber(target, card))) return { ok: true };
+  // Sans `--repo`, `gh` peut viser un autre dépôt (`upstream`) : seule une URL de la carte porte son dépôt.
+  const named = repo !== undefined || targets.every((target) => target.includes("://"));
+  if (named && targets.length > 0 && targets.every((target) => ownNumber(target, card))) return { ok: true };
   return denied(`gh ${group} ${verb}${targets.length === 0 ? "" : ` ${targets.join(" ")}`}: ${OTHER(card)}`);
 }
 
@@ -120,7 +126,10 @@ function apiVerdict(positional: string[], options: Array<[string, string | undef
   const sends = options.some(([name]) => ["-f", "-F", "--field", "--raw-field", "--input"].includes(name));
   const method = (optionValue(options, "-X", "--method") ?? (sends ? "POST" : "GET")).toUpperCase();
   if (method === "GET") return { ok: true };
-  const own = new RegExp(`^/?repos/${card.depot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:issues|pulls)/${card.numero}(?:/|$)`, "i").test(path);
+  // Après `issues|pulls/<n>`, seuls des segments simples : ni `.`, ni `..`, ni `%` ne font sortir le chemin de la carte.
+  const segments = path.replace(/^\//, "").split("/");
+  const [root, owner, name, kind, number, ...rest] = segments;
+  const own = !path.includes("%") && root === "repos" && `${owner}/${name}`.toLowerCase() === card.depot.toLowerCase() && (kind === "issues" || kind === "pulls") && number === String(card.numero) && rest.every((segment) => /^[A-Za-z0-9_-]+$/.test(segment));
   return own ? { ok: true } : denied(`gh api ${method} ${path}: ${OTHER(card)}`);
 }
 
@@ -212,7 +221,7 @@ export function verdictOfCall(call: { tool_name?: string; tool_input?: { command
 
 // Ce que le second lit à l'ouverture de sa session : sa carte, et ce qu'il peut en faire.
 export function contextOfCard(card: Card): string {
-  return `You are the second of card #${card.numero} of ${card.depot} (https://github.com/${card.depot}/issues/${card.numero}). The card is \`${card.depot}#${card.numero}\`; \`gh issue view ${card.numero} --repo ${card.depot} --comments\` reads it. A hook of the app refuses any write on another issue or pull request, any push, any change of code. Put the text of a comment between apostrophes (\`--body '…'\`): it may then hold several lines, \`?\`, Markdown, \`&\` and \`$\`; outside apostrophes, or between double quotes, those characters are refused.`;
+  return `You are the second of card #${card.numero} of ${card.depot} (https://github.com/${card.depot}/issues/${card.numero}). The card is \`${card.depot}#${card.numero}\`; \`gh issue view ${card.numero} --repo ${card.depot} --comments\` reads it. A hook of the app refuses any write that does not carry \`--repo ${card.depot}\` (or \`-R\`), any write on another issue or pull request, any push, any change of code. Put the text of a comment between apostrophes (\`--body '…'\`): it may then hold several lines, \`?\`, Markdown, \`&\` and \`$\`; outside apostrophes, or between double quotes, those characters are refused.`;
 }
 
 if (import.meta.main) {
