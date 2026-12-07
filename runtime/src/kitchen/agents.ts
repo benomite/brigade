@@ -104,7 +104,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
       } else if ("comment" in action && refused.has(action.comment)) {
         log(`${who}: #${action.comment} comment not posted, its label change was refused`);
       } else if ("comment" in action && known(action.comment) && typeof action.body === "string") {
-        await act.comment(action.comment, `${says}${action.body}`);
+        await act.comment(action.comment, `${says}${action.body}`), acted.add(action.comment); // a comment alone: answered, not unusable (#5428)
       } else if ("open" in action && typeof action.open?.title === "string" && opened++ < 2) {
         const n = await act.open(action.open.title, `${action.open.body}\n\nOpened by the kitchen's ${who}.`, (action.open.labels ?? []).filter((label) => !LOCKED(label)));
         log(`${who}: opened #${n}`);

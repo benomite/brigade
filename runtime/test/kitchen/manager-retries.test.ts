@@ -55,3 +55,24 @@ test("a restart between the two answers keeps the count: the second unusable ans
   assert.deepEqual(k.lines(), ["manager called on #1", "#1 asked of the manager once more — it gave no usable gesture", "manager called on #1", "#1 parked for the supervisor — the manager gave no usable gesture, twice"]);
   assert.equal(k.fake.issues.get(1)?.labels.includes("parked:chef"), false);
 });
+
+const answer = (actions: unknown[]) => JSON.stringify({ type: "result", result: `Nothing to change.\n\`\`\`json\n${JSON.stringify({ actions })}\n\`\`\`` });
+
+test("a manager answer made only of a comment, twice: the comment is published and the ticket is never counted nor parked (#5428)", async () => {
+  const k = kitchenOf(answer([{ comment: 1, body: "Nothing to change here." }]), answer([{ comment: 1, body: "Still nothing." }]));
+  const kitchen = k.open();
+  await until(() => (k.fake.issues.get(1)?.comments.length ?? 0) >= 2, kitchen.turn);
+  for (let i = 0; i < 2; i++) await kitchen.turn();
+  assert.equal(k.fake.issues.get(1)?.comments[0], "The kitchen's manager: Nothing to change here.");
+  assert.equal(k.fake.issues.get(1)?.labels.some((label) => label.startsWith("parked")), false);
+  assert.equal(k.lines().some((line) => line.includes("no usable gesture")), false);
+});
+
+test("a manager answer with an empty action list, twice: nothing is counted and nothing is parked (#5428)", async () => {
+  const k = kitchenOf(answer([]), answer([]));
+  const kitchen = k.open();
+  await until(() => k.lines().filter((line) => line === "manager called on #1").length >= 2, kitchen.turn);
+  for (let i = 0; i < 2; i++) await kitchen.turn();
+  assert.equal(k.fake.issues.get(1)?.labels.some((label) => label.startsWith("parked")), false);
+  assert.equal(k.lines().some((line) => line.includes("no usable gesture")), false);
+});
