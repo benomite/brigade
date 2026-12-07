@@ -2,7 +2,7 @@
 // sandbox, with the project's network allowlist; elsewhere inside bwrap — or
 // not at all.
 import assert from "node:assert/strict";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, posix } from "node:path";
 import { test } from "node:test";
@@ -164,6 +164,27 @@ test("a launch replaces a link or a file in place of the common folder, and keep
   writeFileSync(dirname(own), "");
   assert.equal(rootOf(), own);
   assert.ok(statSync(own).isDirectory());
+});
+
+test("a launch on a worktree whose root holds a stale or linked tasks folder hands Claude Code a real, empty root (#5408)", { skip: process.platform === "win32" }, () => {
+  const { own, rootOf, lines } = swapped();
+  const uid = process.getuid?.() ?? 1001;
+  // The common folder is sound again, but this worktree's root is a link to a folder holding a stale tasks tree.
+  const stale = join(dirname(own), "..", "stale-tasks");
+  rmSync(dirname(own), { force: true });
+  mkdirSync(join(stale, `claude-${uid}`, "slug", "session", "tasks"), { recursive: true });
+  mkdirSync(dirname(own));
+  symlinkSync(stale, own);
+  assert.equal(rootOf(), own);
+  assert.ok(lstatSync(own).isDirectory() && !lstatSync(own).isSymbolicLink());
+  assert.deepEqual(readdirSync(own), []);
+  assert.ok(existsSync(join(stale, `claude-${uid}`, "slug", "session", "tasks")), "what the link led to is kept");
+  // A real root of the same place that holds a link in place of Claude Code's `claude-<uid>` folder: made empty too.
+  symlinkSync(stale, join(own, `claude-${uid}`));
+  assert.equal(rootOf(), own);
+  assert.deepEqual(readdirSync(own), []);
+  assert.ok(existsSync(join(stale, `claude-${uid}`)), "what the link led to is kept");
+  assert.deepEqual(lines, []);
 });
 
 test("on darwin, the launch keeps Claude Code's own temporary root (#5156)", () => {
