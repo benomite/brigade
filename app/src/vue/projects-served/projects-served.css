@@ -1,9 +1,3 @@
-.projets-servis .depot {
-  font-size: var(--taille-corps);
-}
-.projets-servis .servi {
-  color: var(--vert);
-}
-.projets-servis .pas-servi {
-  color: var(--text-muted);
-}
+.projets-servis .depot { font-size: var(--taille-corps); }
+.projets-servis .servi { color: var(--vert); }
+.projets-servis .pas-servi { color: var(--text-muted); }

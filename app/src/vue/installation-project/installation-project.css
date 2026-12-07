@@ -1,6 +1,4 @@
-#installation-projet {
-  padding: var(--pas-3) var(--pas-4) 0;
-}
+#installation-projet { padding: var(--pas-3) var(--pas-4) 0; }
 .installation-projet {
   display: flex;
   flex-direction: column;
@@ -11,42 +9,13 @@
   border-radius: var(--radius-card);
   background: var(--surface-raised);
 }
-.installation-projet .attendu {
-  margin: 0;
-  font-size: var(--taille-intertitre);
-  font-weight: 600;
-  color: var(--text);
-}
-.installation-projet .phrase {
-  margin: 0;
-  color: var(--text);
-}
-.installation-projet .choix-de-station {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pas-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.installation-projet .choix-de-station > li {
-  display: flex;
-  align-items: center;
-  gap: var(--pas-2);
-}
-.installation-projet .dit {
-  color: var(--text-muted);
-}
-.installation-projet .hote {
-  color: var(--text-soft);
-}
-.installation-projet .gestes {
-  display: flex;
-  align-items: center;
-  gap: var(--pas-2);
-}
+.installation-projet .attendu { margin: 0; font-size: var(--taille-intertitre); font-weight: 600; color: var(--text); }
+.installation-projet .phrase { margin: 0; color: var(--text); }
+.installation-projet .choix-de-station { display: flex; flex-wrap: wrap; gap: var(--pas-2); margin: 0; padding: 0; list-style: none; }
+.installation-projet .choix-de-station > li { display: flex; align-items: center; gap: var(--pas-2); }
+.installation-projet .dit { color: var(--text-muted); }
+.installation-projet .hote { color: var(--text-soft); }
+.installation-projet .gestes { display: flex; align-items: center; gap: var(--pas-2); }
 @media (max-width: 720px) {
-  .installation-projet input {
-    min-height: 44px;
-  }
+  .installation-projet input { min-height: 44px; }
 }

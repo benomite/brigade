@@ -1,15 +1,7 @@
 /* The line above a stale rail (rail-read-stale.js): yellow for the unusual, with a triangle and words, never color alone.
    The error line that takes its place when nothing was read is components/line-error. */
-#rail .fraicheur {
-  padding: var(--pas-2) var(--pas-4) 0;
-  font-size: var(--taille-corps);
-  color: var(--jaune);
-}
-#rail .fraicheur.perime::before {
-  content: "\25B2\00a0";
-}
+#rail .fraicheur { padding: var(--pas-2) var(--pas-4) 0; font-size: var(--taille-corps); color: var(--jaune); }
+#rail .fraicheur.perime::before { content: "\25B2\00a0"; }
 @media (max-width: 720px) {
-  #rail .fraicheur {
-    font-size: var(--taille-intertitre);
-  }
+  #rail .fraicheur { font-size: var(--taille-intertitre); }
 }

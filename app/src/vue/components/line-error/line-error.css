@@ -12,15 +12,8 @@
   font-size: var(--taille-corps) !important;
   color: var(--rouge-clair) !important;
 }
-[data-ligne="erreur"]:empty {
-  display: none;
-}
-[data-ligne="erreur"] > span:first-child {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+[data-ligne="erreur"]:empty { display: none; }
+[data-ligne="erreur"] > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-ligne="erreur"]:not(:empty)::before {
   content: "!";
   flex: none;

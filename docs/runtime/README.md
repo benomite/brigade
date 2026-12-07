@@ -13,6 +13,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | [`bac-a-sable.md`](bac-a-sable.md) | What an agent may do on the network, on Linux (`bwrap`) and on macOS (Claude Code's sandbox) |
 | [`isolation-and-network-filter.md`](isolation-and-network-filter.md) | The rule: isolation and the network filter on every station, and the lethal trifecta reason |
 | [`adversarial-tests.md`](adversarial-tests.md) | Each hostile ticket repository case and the test that covers it, for the security review |
+| [`simulation.md`](simulation.md) | The kitchen against thousands of random sequences of events: the worlds, the rules it must always keep, the faults put back as proof, how to search |
 
 ## What runs
 
@@ -524,6 +525,9 @@ check some of them, and their `FAIL` line names the rule; they judge only the fi
 - **No process launched by a station asks a question.** Every process the runtime launches goes through
   `runtime/src/sans-invite.ts` (`GIT_TERMINAL_PROMPT=0`, a failing askpass, `GH_PROMPT_DISABLED=1`, `ssh -o
   BatchMode=yes`). A module that imports `node:child_process` directly fails `test/sans-invite.test.ts`.
+- **A rule the kitchen must keep in every state is judged by the simulation** (`runtime/test/simulation/rules.ts`, [`simulation.md`](simulation.md)),
+  not only by the test of the ticket that taught it. A change that fixes a failure the simulation found removes its
+  `finding` line from `replays.ts`.
 - **Cooks do not write `CHANGELOG.md`**: the changelog is the release notes `publier-app` writes from the merged PR (an epic's "What changes for the user", a lone ticket's title); an epic's release raises the app's minor version, a lone ticket's the patch. Design: [`2026-11-27-epic-branches-design.md`](../superpowers/specs/2026-11-27-epic-branches-design.md), plan: [`2026-11-27-epic-branches.md`](../superpowers/plans/2026-11-27-epic-branches.md).
 - **A conflict with the base is resolved by the ticket's cook**, in its own branch: it merges the base, resolves the
   conflicts and commits the merge. A conflict is never handed to a new ticket.
