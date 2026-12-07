@@ -59,7 +59,7 @@ export function simpleCommands(line: string): string[][] {
 const ownNumber = (value: string, card: Card): boolean => {
   const url = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)\/?$/.exec(value);
   if (url) return (url[1] ?? "").toLowerCase() === card.depot.toLowerCase() && Number(url[2]) === card.numero;
-  return value.replace(/^#/, "") === String(card.numero);
+  return value === String(card.numero);
 };
 const denied = (motif: string): Verdict => ({ ok: false, motif });
 const OTHER = (card: Card) => `this conversation is the second of card #${card.numero} of ${card.depot}: it writes on that issue only`;
@@ -139,6 +139,21 @@ function gitVerdict(words: string[]): Verdict {
 // Ce que la ligne ne doit jamais contenir : de quoi enchaîner, rediriger, substituer, développer (accolades, jokers, `~`) ou écrire sur place — `$` compris,
 // qui développerait un numéro ou un dépôt que le crochet n'a pas lu.
 const FORBIDDEN = /[;|&<>`$\n\r{}*?\[\]~]|\bsed\s+-\w*i/;
+// Hors des guillemets, rien que des lettres, chiffres et `-_./:=,@`, et `#` seulement dans un mot : en tête de mot, bash
+// jette le reste de la ligne comme un commentaire, et la commande viserait une autre cible que celle que le crochet a lue.
+const SAFE_CHAR = /[A-Za-z0-9\-_./:=,@#]/;
+function unknownCharacter(line: string): string | undefined {
+  let quote = "";
+  let wordStart = true;
+  for (const c of line) {
+    if (quote) { if (c === quote) quote = ""; continue; }
+    if (c === "'" || c === '"') { quote = c; wordStart = false; }
+    else if (c === " " || c === "\t") wordStart = true;
+    else if (!SAFE_CHAR.test(c) || (c === "#" && wordStart)) return c;
+    else wordStart = false;
+  }
+  return quote ? quote : undefined;
+}
 const PARKING = join(import.meta.dirname, "..", "parking.ts");
 
 // Le crochet n'accepte que ce qu'il connaît : `gh`, `git`, et la commande de parking (le `node` de ce poste et son script).
@@ -154,6 +169,8 @@ export function verdictOfCall(call: { tool_name?: string; tool_input?: { command
   if (call.tool_name !== "Bash" || typeof call.tool_input?.command !== "string") return { ok: true };
   const line = call.tool_input.command;
   if (FORBIDDEN.test(line)) return denied(`${line}: no chaining, redirection, substitution or in-place edit — one gh, git or parking command at a time`);
+  const unknown = unknownCharacter(line);
+  if (unknown !== undefined) return denied(`${line}: ${JSON.stringify(unknown)} is not a character the guard knows outside quotes`);
   const commands = simpleCommands(line);
   const words = commands[0] ?? [];
   if (commands.length !== 1) return denied(`${line}: one command at a time`);
