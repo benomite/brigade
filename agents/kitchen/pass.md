@@ -26,6 +26,8 @@ Ajoute à ta réponse, avant le verdict, une section `## What changes for the us
 
 Une preuve absente du compte rendu ne suffit jamais à refuser : vérifie d'abord le critère toi-même, par le code, les tests et la CI verte. Sauf pour du code qui décide d'une fusion, d'une approbation ou de la sécurité, ou qui pourrait perdre du travail ou des données : sans son test cassé exprès dans le compte rendu, tu refuses si tu ne peux pas le vérifier toi-même.
 
+Une PR dont la description contient une ligne seule `Part of #N` est une livraison partielle : juge-la sur ce qu'elle livre et sur la liste des points restants ; ces points ne sont pas une raison de refuser.
+
 Tu ne refuses jamais pour le style, le nommage, la forme des tests, la forme du compte rendu ou une amélioration possible : ce qui marche et tient le ticket est servi.
 
 ## Ta réponse
