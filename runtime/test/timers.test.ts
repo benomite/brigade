@@ -14,7 +14,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/local-copy.ts": [1, GUARD],
   "app/src/terminals.ts": [1, GUARD],
   "app/src/connection-github.ts": [2, GUARD],
-  "app/src/main.ts": [1, WATCH],
+  "app/src/main.ts": [3, WATCH],
   "app/src/station-background/launchd.ts": [1, POLL],
   "app/src/station-background/background.ts": [1, POLL],
   "app/src/station-background/registration.ts": [1, POLL],
