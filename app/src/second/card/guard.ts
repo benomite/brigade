@@ -25,7 +25,7 @@ export function simpleCommands(line: string): string[][] {
   const endWord = () => { if (started) words.push(word); word = ""; started = false; };
   const endCommand = () => { endWord(); if (words.length > 0) commands.push(words); words = []; };
   for (let i = 0; i < line.length; i++) {
-    const c = line[i];
+    const c = line.charAt(i);
     if (quote) {
       if (c === quote) quote = "";
       else if (c === "\\" && quote === '"' && i + 1 < line.length) word += line[++i];
@@ -42,7 +42,7 @@ export function simpleCommands(line: string): string[][] {
 
 const ownNumber = (value: string, card: Card): boolean => {
   const url = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)\/?$/.exec(value);
-  if (url) return url[1].toLowerCase() === card.depot.toLowerCase() && Number(url[2]) === card.numero;
+  if (url) return (url[1] ?? "").toLowerCase() === card.depot.toLowerCase() && Number(url[2]) === card.numero;
   return value.replace(/^#/, "") === String(card.numero);
 };
 const denied = (motif: string): Verdict => ({ ok: false, motif });
@@ -50,8 +50,9 @@ const OTHER = (card: Card) => `this conversation is the second of card #${card.n
 
 function optionRepo(words: string[]): string | undefined {
   for (let i = 0; i < words.length; i++) {
-    if (words[i] === "-R" || words[i] === "--repo") return words[i + 1];
-    if (words[i].startsWith("--repo=")) return words[i].slice(7);
+    const word = words[i] ?? "";
+    if (word === "-R" || word === "--repo") return words[i + 1];
+    if (word.startsWith("--repo=")) return word.slice(7);
   }
 }
 
@@ -63,7 +64,7 @@ function ghVerdict(words: string[], card: Card): Verdict {
   if (verb === undefined || !GH_WRITES.has(verb)) return { ok: true };
   if (repo !== undefined && repo.toLowerCase() !== card.depot.toLowerCase()) return denied(`gh ${positional[0]} ${verb} on ${repo}: ${OTHER(card)}`);
   const target = positional[2];
-  if (["issue", "pr"].includes(positional[0]) && target !== undefined && ownNumber(target, card)) return { ok: true };
+  if (["issue", "pr"].includes(positional[0] ?? "") && target !== undefined && ownNumber(target, card)) return { ok: true };
   return denied(`gh ${positional[0]} ${verb}${target === undefined ? "" : ` ${target}`}: ${OTHER(card)}`);
 }
 
@@ -81,7 +82,7 @@ function apiVerdict(words: string[], card: Card, repo: string | undefined): Verd
 
 function gitVerdict(words: string[]): Verdict {
   let i = 1;
-  while (i < words.length && words[i].startsWith("-")) i += GIT_OPTIONS_WITH_VALUE.has(words[i]) ? 2 : 1;
+  while (i < words.length && (words[i] ?? "").startsWith("-")) i += GIT_OPTIONS_WITH_VALUE.has(words[i] ?? "") ? 2 : 1;
   const sub = words[i];
   if (sub === undefined || GIT_READS.has(sub)) return { ok: true };
   return denied(`git ${sub}: the card's second pushes nothing and changes no code`);

@@ -92,7 +92,7 @@ describe("les arguments de lancement du second d'une carte", () => {
   test("portent le rôle de la carte, le crochet de garde, le numéro et le dépôt", () => {
     assert.equal(args[args.indexOf("--append-system-prompt-file") + 1], ROLE_OF_CARD);
     assert.notEqual(ROLE_OF_CARD, ROLE_OF_SECOND);
-    const hooks = JSON.parse(args[args.indexOf("--settings") + 1]).hooks;
+    const hooks = JSON.parse(args[args.indexOf("--settings") + 1] ?? "").hooks;
     const guard = hooks.PreToolUse[0].hooks[0].command;
     assert.match(guard, /guard\.ts' 'guard' 'BOBL-tech\/mirrorlab' '614'/);
     assert.match(hooks.SessionStart[0].hooks[0].command, /'context' 'BOBL-tech\/mirrorlab' '614'/);
