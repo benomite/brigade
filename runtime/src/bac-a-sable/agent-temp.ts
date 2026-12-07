@@ -42,11 +42,11 @@ export function agentTemp(temporary: string, kind: Kind, cwd: string): string {
   return place;
 }
 
-// The agents of a worktree ended: their roots go with them, only through the kitchen's own folder. Otherwise nothing is
-// removed, and the reason is returned.
-export function endAgentTemp(temporary: string, cwd: string): string | null {
+// An agent of a worktree ended: its root goes with it, and only its own (the pass that began on the worktree as its cook
+// ended keeps its root), only through the kitchen's own folder. Otherwise nothing is removed, and the reason is returned.
+export function endAgentTemp(temporary: string, kind: Kind, cwd: string): string | null {
   const reason = lstatSync(join(temporary, ROOT), { throwIfNoEntry: false }) === undefined ? null : unsound(temporary);
   if (reason !== null) return `the Claude Code roots of ${cwd} are kept: ${reason}`;
-  for (const kind of ["cook", "pass"] as const) rmSync(placeOf(temporary, kind, cwd), { recursive: true, force: true });
+  rmSync(placeOf(temporary, kind, cwd), { recursive: true, force: true });
   return null;
 }

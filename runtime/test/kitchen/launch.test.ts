@@ -2,7 +2,7 @@
 // sandbox, with the project's network allowlist; elsewhere inside bwrap — or
 // not at all.
 import assert from "node:assert/strict";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, posix } from "node:path";
 import { test } from "node:test";
@@ -122,8 +122,11 @@ test("in bwrap, each agent gets a Claude Code root of its own, made empty, short
   writeFileSync(join(cook, "left"), "");
   assert.equal(rootOf("cook", seven), cook);
   assert.ok(!existsSync(join(cook, "left")));
-  launcher.ended(seven);
-  assert.deepEqual([existsSync(roots[0] as string), existsSync(roots[1] as string), existsSync(roots[2] as string)], [false, false, true]);
+  // The cook ended: only its own root goes. The pass started on its worktree keeps its root, still in use (#5408).
+  launcher.ended("cook", seven);
+  assert.deepEqual([existsSync(roots[0] as string), existsSync(roots[1] as string), existsSync(roots[2] as string)], [false, true, true]);
+  launcher.ended("pass", seven);
+  assert.equal(existsSync(roots[1] as string), false);
 });
 
 // A station in bwrap whose common folder can be swapped, and the folder a link in its place would lead to.
@@ -148,7 +151,7 @@ function swapped() {
 
 test("at the end of a run, nothing is removed through a link in place of the common folder, and the log says why (#5156)", { skip: process.platform === "win32" }, () => {
   const { launcher, lines, seven, own, kept } = swapped();
-  launcher.ended(seven);
+  launcher.ended("cook", seven);
   assert.ok(existsSync(kept), "the folder of the same name elsewhere is kept");
   assert.ok(lstatSync(dirname(own)).isSymbolicLink());
   assert.equal(lines.length, 1, lines.join("\n"));
@@ -164,6 +167,27 @@ test("a launch replaces a link or a file in place of the common folder, and keep
   writeFileSync(dirname(own), "");
   assert.equal(rootOf(), own);
   assert.ok(statSync(own).isDirectory());
+});
+
+test("a launch on a worktree whose root holds a stale or linked tasks folder hands Claude Code a real, empty root (#5408)", { skip: process.platform === "win32" }, () => {
+  const { own, rootOf, lines } = swapped();
+  const uid = process.getuid?.() ?? 1001;
+  // The common folder is sound again, but this worktree's root is a link to a folder holding a stale tasks tree.
+  const stale = join(dirname(own), "..", "stale-tasks");
+  rmSync(dirname(own), { force: true });
+  mkdirSync(join(stale, `claude-${uid}`, "slug", "session", "tasks"), { recursive: true });
+  mkdirSync(dirname(own));
+  symlinkSync(stale, own);
+  assert.equal(rootOf(), own);
+  assert.ok(lstatSync(own).isDirectory() && !lstatSync(own).isSymbolicLink());
+  assert.deepEqual(readdirSync(own), []);
+  assert.ok(existsSync(join(stale, `claude-${uid}`, "slug", "session", "tasks")), "what the link led to is kept");
+  // A real root of the same place that holds a link in place of Claude Code's `claude-<uid>` folder: made empty too.
+  symlinkSync(stale, join(own, `claude-${uid}`));
+  assert.equal(rootOf(), own);
+  assert.deepEqual(readdirSync(own), []);
+  assert.ok(existsSync(join(stale, `claude-${uid}`)), "what the link led to is kept");
+  assert.deepEqual(lines, []);
 });
 
 test("on darwin, the launch keeps Claude Code's own temporary root (#5156)", () => {
