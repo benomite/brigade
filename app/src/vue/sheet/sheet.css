@@ -39,6 +39,7 @@
 #feuille .pied-fil { display: flex; gap: var(--pas-2); align-items: center; padding: var(--pas-2); border: 1px solid var(--line); border-radius: var(--rayon-bouton); }
 #feuille .champ-second { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; }
 #feuille .champ-second:focus { outline: none; }
+#feuille .envoyer { flex-shrink: 0; white-space: nowrap; }
 #feuille h3 { margin: 0; color: var(--text); font-size: var(--taille-titre); font-weight: 700; line-height: 1.35; }
 #feuille h4 { margin: 0 0 var(--pas-1); color: var(--text-muted); font-size: var(--taille-meta); text-transform: uppercase; }
 #feuille p,
