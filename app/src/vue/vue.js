@@ -1945,9 +1945,9 @@ function forgetTheAnswersStale(project, columns) {
   const scopes = cardsScopes(project, columns);
   for (const key of answersAtCards.keys()) if (key.startsWith(`${project.nom}#`) && !scopes.has(key)) answersAtCards.delete(key);
   // Un brouillon vide part avec sa carte ; un autre reste, sur une carte résolue (ticket 2151).
-  for (const [key, text] of messageDraftsOfCards) {
+  for (const [key, text] of draftsOfCards) {
     if (!key.startsWith(`${project.nom}#`) || scopes.has(key) || text.trim() !== "") continue;
-    messageDraftsOfCards.delete(key);
+    draftsOfCards.delete(key);
     questionsOfDrafts.delete(key);
   }
   for (const [key, { question }] of answersAtCards) if (key.startsWith(`${project.nom}#`) && scopes.get(key) !== question) answersAtCards.delete(key);
@@ -2035,7 +2035,7 @@ function releaseTheCardOf(project, ticket) {
 /** @param {Project} project @param {import("../facts.ts").Rail} readOne */
 function setTheCardsResolved(project, readOne) {
   const scopes = cardsScopes(project, readOne.colonnes);
-  return [...messageDraftsOfCards].flatMap(([key, text]) => {
+  return [...draftsOfCards].flatMap(([key, text]) => {
     if (!key.startsWith(`${project.nom}#`) || scopes.has(key) || text.trim() === "") return [];
     const ticket = Number(key.slice(project.nom.length + 1));
     const cardItem = cardOfTheBoard(document, /** @type {any} */ ({ ticket, title: `Ticket #${ticket}`, size: "large" }), { gestures: { openIssue: () => void openIssue(project, ticket), openCard: () => undefined, showCard: () => undefined } });
@@ -2056,9 +2056,9 @@ function setTheCardsResolved(project, readOne) {
     input.ariaLabel = `your text for #${ticket}`;
     input.dataset.cle = key;
     input.dataset.champ = FIELD_OF_CARD;
-    input.addEventListener("input", () => void messageDraftsOfCards.set(key, input.value));
+    input.addEventListener("input", () => void draftsOfCards.set(key, input.value));
     const setAside = button("dismiss", () => {
-      messageDraftsOfCards.delete(key);
+      draftsOfCards.delete(key);
       questionsOfDrafts.delete(key);
       releaseTheCard(cardItem, false);
       if (current?.nom === project.nom) setRail(project);
@@ -2076,7 +2076,7 @@ const todoEnv = {
   document,
   brigade,
   answers: answersAtCards,
-  drafts: messageDraftsOfCards,
+  drafts: draftsOfCards,
   questions: questionsOfDrafts,
   seconds: requestsAtSecond,
   redraw: (/** @type {Project} */ project) => {

@@ -203,6 +203,18 @@ describe("the conversation of the sheet", () => {
     assert.deepEqual(calls, ["again please"]);
   });
 
+  test("an unsent message stays in the conversation field: the rail gets no kept TODO draft from it", async () => {
+    const { vue, open } = await play();
+    const sheet = await open();
+    field(sheet).value = "not sent yet";
+    field(sheet).declencher("input");
+    sheet.declencher("keydown", { key: "Escape" });
+    vue.dire("surFaits", { ...holdFacts().recevoir({ projet: PROJECT, demande: 0, a: FACTS.lu, publieLe: FACTS.lu, sorties: [{ commande: "facts", texte: JSON.stringify(FACTS) }] } as never), demande: vue.dernier("faits")[0] as number });
+    assert.equal(vue.element("rail").dessous("textarea").length, 0);
+    assert.ok(!/not sent yet|kept after its card left TODO/.test(vue.element("rail").textContent));
+    assert.equal(field(await open()).value, "not sent yet");
+  });
+
   test("a refused send says why", async () => {
     const { open } = await play({ envoyerALaCarte: () => ({ refus: "nothing was sent: the message is empty" }) });
     const sheet = await open();
