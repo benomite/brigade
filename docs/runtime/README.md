@@ -131,7 +131,7 @@ pull request, same checks. A repository git cannot read is never "nothing delive
 The supervisor's `chef` gesture (`{"chef": <n>, "question": "…"}`) is its only way to the chef: it writes `parked:chef` and the question, which the chef sees in TODO (#5385).
 The supervisor's `kitchen` gesture (`{"kitchen": {"title": "…", "body": "…"}}`, `kitchen-defect.ts`) files a defect of the kitchen itself as one `fire`, `prio:0`, `kitchen-defect` ticket on `benomite/brigade`; an open ticket with the same title gets a comment instead, so a defect is never filed twice. The supervisor sees the filed defects (open and closed) in its input, parks what they block and unparks it once they are closed. It writes nothing of a private served project there. A defect only the chef can lift goes through `chef`, as a card in TODO (#5387).
 
-No agent gets a GitHub token and a ticket repository has no remote: what an agent cannot read of GitHub, the kitchen reads with its own `gh` and writes in the prompt (`runtime/src/remote-state.ts`). The supervisor gets the open PRs; a cook gets the PRs (open, merged or closed) whose head or base is its own branch, its base or its epic's branch, so it can tell whether its PR was merged without a `fetch` (#5390).
+No agent gets a GitHub token and a ticket repository has no remote: what an agent cannot read of GitHub, the kitchen reads with its own `gh` and writes in the prompt (`runtime/src/remote-state.ts`). The supervisor gets the open PRs, with when each last moved (`updated at`), and each `in-pass` ticket no pass runs for is marked so, with its PR's CI and conflict: it is not under review, and one green and unmoved for thirty minutes is a kitchen defect (#5423); a cook gets the PRs (open, merged or closed) whose head or base is its own branch, its base or its epic's branch, so it can tell whether its PR was merged without a `fetch` (#5390).
 
 The kitchen's git runs outside the agents' sandbox, so it follows strict rules, all in `runtime/src/worktree-git.ts` (#5078).
 It runs in the clone and in the kitchen's own worktrees of it (for epics and for the base before a red CI), and never in a
@@ -202,7 +202,10 @@ alert no longer holds.` It closes only an issue with that title opened by its ow
 All of it is read from the turn's one GraphQL query (each pull request's head, each issue's author and comment count,
 the kitchen's own login): no new GitHub call at each turn. The rules live in `runtime/src/no-ci.ts`.
 The kitchen also reads each `epic`'s split state (a `The kitchen's manager: split into` comment, `Split by the manager into` before #4878) and the `epic/<n>` branches of
-the repository; a pull request headed `epic/<n>` belongs to epic `<n>` (#4697). With no uncalibrated ticket and a short rail, the manager is called on the top `epic` not yet split (never on a
+the repository; a pull request headed `epic/<n>` belongs to epic `<n>` (#4697). The query reads only an issue's last five comments, so an
+open issue whose `epic/<n>` branch exists is split, whatever its comments, and an epic whatever its labels: a lost `epic` label is put back
+at the turn that reads it (`keepEpicLabels`, `runtime/src/epics.ts`), and no agent removes it from a split epic, so its pull request is
+always judged on its branch (#5423). With no uncalibrated ticket and a short rail, the manager is called on the top `epic` not yet split (never on a
 split one, and only when its group of epics holds no place, below) and splits it whole: up to 30 children, opened `fire` at the epic's priority, and the branch `epic/<n>` created from
 `main` before they open (#4700). The supervisor no longer splits epics. The design is in
 `docs/superpowers/specs/2026-11-27-epic-branches-design.md`, its plan in `docs/superpowers/plans/2026-11-27-epic-branches.md`.

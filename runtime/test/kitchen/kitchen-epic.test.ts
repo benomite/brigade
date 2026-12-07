@@ -526,3 +526,23 @@ test("a refused proof counts a try and sends the ticket back to a cook (#4822)",
   assert.match(ticket.comments.join("\n"), /^Sent back to a cook \(try 1\/3\): refused by the pass: /m);
 });
 
+
+// #5361: refused twice, its fix child merged, then calibrated as a plain ticket (no `epic`, `fire`, a model): its PR stayed in pass with no verdict.
+test("an epic re-qualified after its fix child, without its `epic` label, gets it back and its pass verdict on its epic branch (#5423, 1, 4)", async () => {
+  const { fake, epic, ticket, kitchen, lines } = epicKitchen("auto", [], SOUND);
+  ticket.labels = ["fire", "in-pass", "prio:1", "model:opus", "effort:high", "try:2"];
+  ticket.comments.push(...["refused 1/3", "child #11 opened", "refused 2/3", "child #12 opened", "child merged", "calibrated"]);
+  await until(() => ticket.closed, kitchen.turn);
+  assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
+  assert.ok(lines.includes(`#${epic} gets its epic label back: its branch epic/${epic} exists`), lines.join("\n"));
+  assert.ok(lines.includes(`#${epic} in review (PR #50)`), lines.join("\n"));
+});
+
+test("an epic whose split comment is past its last five comments is never given to the manager, so it keeps `epic` (#5423, 2)", async () => {
+  const { fake, epic, ticket, kitchen, lines } = epicKitchen("auto", [], SOUND);
+  (fake.prs[0] as FakePr).running = true;
+  ticket.comments.push(...["one", "two", "three", "four", "five"]);
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.deepEqual(lines.filter((line) => line.startsWith("manager called")), [], lines.join("\n"));
+  assert.ok(ticket.labels.includes("epic"));
+});

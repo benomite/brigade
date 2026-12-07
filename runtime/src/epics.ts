@@ -99,6 +99,19 @@ export async function backToThePass(state: { issues: Issue[]; prs: Array<{ issue
   }
 }
 
+// An open issue whose branch `epic/N` exists is an epic, whatever its labels say (#5423): a lost `epic` label is put back, and this
+// turn already reads it, so its pull request is judged on its epic branch even if GitHub refuses the label.
+export async function keepEpicLabels<State extends { issues: Issue[]; epicBranches: number[] }>(state: State, act: Pick<Gestures, "labels">, log: (line: string) => void): Promise<State> {
+  for (const epic of state.issues.filter((one) => state.epicBranches.includes(one.number) && !one.labels.includes(LABELS.epic))) {
+    epic.labels.push(LABELS.epic);
+    await act.labels(epic.number, [LABELS.epic]).then(
+      () => log(`#${epic.number} gets its epic label back: its branch ${epicBranch(epic.number)} exists`),
+      (error: Error) => log(`#${epic.number} epic label not put back — ${error.message}`),
+    );
+  }
+  return state;
+}
+
 // The ticket that takes an epic's captures when its final PR has none, or old ones (spec 8.3); the caller opens only one at a time.
 export const openCapturesChild = (act: Opener, epic: Issue, reason: string): Promise<number> =>
   openEpicChild(act, epic, "take its captures", `Captures of epic #${epic.number}\n\nTake the captures of epic #${epic.number}: ${reason}.`, reason);
