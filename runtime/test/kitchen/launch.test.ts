@@ -247,3 +247,20 @@ test("worktrees sit beside the project's clone, outside the station dir, and the
   const before = launcherOf({ ...place(forbidden), worktrees: `${station}/kitchen/secondes/worktrees` });
   assert.ok("refused" in before, "the old layout must stay refused");
 });
+
+test("two kitchens launching the supervisor on the same clone never empty each other's root; a dead kitchen's is cleared (#5425)", { skip: process.platform === "win32" }, () => {
+  const { clone, rootOf } = swapped();
+  const mine = rootOf("supervisor", clone);
+  const prefix = basename(mine).slice(0, 8);
+  // Another kitchen, alive (this test's parent process), is running its supervisor on the same clone: its root has a file.
+  const other = join(dirname(mine), `${prefix}${process.ppid.toString(36)}`);
+  mkdirSync(other);
+  writeFileSync(join(other, "tasks-in-use"), "");
+  // A kitchen that is gone (a pid no process holds) left its own.
+  const gone = join(dirname(mine), `${prefix}${(2 ** 22 + 5).toString(36)}`);
+  mkdirSync(gone);
+  assert.equal(rootOf("supervisor", clone), mine);
+  assert.ok(existsSync(join(other, "tasks-in-use")), "the living kitchen's root is untouched");
+  assert.ok(!existsSync(gone), "the dead kitchen's root is cleared");
+  assert.notEqual(other, mine);
+});
