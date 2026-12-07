@@ -7,7 +7,7 @@ import { demarrageDuTelephone, HAUTEUR, LARGEUR } from "./telephone-commun.ts";
 const PROJETS: Project[] = [
   { nom: "widgets", dossier: "", depot: "acme/widgets", couleurs: { onglet: "#f2994a", accent: "#f2994a" } },
   { nom: "gadgets", dossier: "", depot: "acme/gadgets", couleurs: { onglet: "#25c0c5", accent: "#25c0c5" } },
-  { nom: "Repository 1002", dossier: "", refus: "GitHub answers 404: this account cannot read this repository" },
+  { nom: "repository-1002", dossier: "", refus: "Your GitHub access cannot read repository 1002 (HTTP 404), so its name and its rail are not shown. It is still in your shared list." },
 ];
 
 export const ecran: Ecran = {
