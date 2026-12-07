@@ -139,14 +139,14 @@ function swapped() {
   const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees"), log: (line) => lines.push(line) });
   assert.ok("launch" in launcher);
   const seven = join(state, "worktrees", "7-github");
-  const rootOf = () => launcher.launch("cook", seven, true, CALIBRATION, "input").env.CLAUDE_CODE_TMPDIR as string;
+  const rootOf = (kind: "cook" | "supervisor" | "manager" = "cook", cwd: string = seven) => launcher.launch(kind, cwd, kind === "cook", CALIBRATION, "input").env.CLAUDE_CODE_TMPDIR as string;
   const own = rootOf();
   // A folder of the same name elsewhere, and a link to it in place of the common folder.
   mkdirSync(join(elsewhere, basename(own)), { recursive: true });
   writeFileSync(join(elsewhere, basename(own), "kept"), "");
   rmSync(dirname(own), { recursive: true });
   symlinkSync(elsewhere, dirname(own));
-  return { launcher, lines, seven, own, rootOf, kept: join(elsewhere, basename(own), "kept") };
+  return { launcher, lines, seven, clone, own, rootOf, kept: join(elsewhere, basename(own), "kept") };
 }
 
 test("at the end of a run, nothing is removed through a link in place of the common folder, and the log says why (#5156)", { skip: process.platform === "win32" }, () => {
@@ -187,6 +187,29 @@ test("a launch on a worktree whose root holds a stale or linked tasks folder han
   assert.equal(rootOf(), own);
   assert.deepEqual(readdirSync(own), []);
   assert.ok(existsSync(join(stale, `claude-${uid}`)), "what the link led to is kept");
+  assert.deepEqual(lines, []);
+});
+
+test("the supervisor and the manager, launched from the clone, each get a real, empty root of their own, even over a stale or linked one (#5425)", { skip: process.platform === "win32" }, () => {
+  const { clone, rootOf, lines } = swapped();
+  const uid = process.getuid?.() ?? 1001;
+  const supervisor = (kind: "supervisor" | "manager") => rootOf(kind, clone);
+  const first = supervisor("supervisor");
+  assert.notEqual(first, supervisor("manager"), "the supervisor never shares the manager's root");
+  // The supervisor's root left stale by the previous pass: a link to a tasks tree, and then a link inside it.
+  const stale = join(dirname(first), "..", "stale-tasks");
+  mkdirSync(join(stale, `claude-${uid}`, "slug", "session", "tasks"), { recursive: true });
+  rmSync(first, { recursive: true });
+  symlinkSync(stale, first);
+  assert.equal(supervisor("supervisor"), first);
+  assert.ok(lstatSync(first).isDirectory() && !lstatSync(first).isSymbolicLink());
+  assert.deepEqual(readdirSync(first), []);
+  symlinkSync(stale, join(first, `claude-${uid}`));
+  assert.equal(supervisor("supervisor"), first);
+  assert.deepEqual(readdirSync(first), []);
+  assert.ok(existsSync(join(stale, `claude-${uid}`, "slug", "session", "tasks")), "what the links led to is kept");
+  // Claude Code wants its root under 44 bytes.
+  assert.ok(Buffer.byteLength(join("/tmp", "brigade-cc", basename(first), `claude-${uid}`)) <= 44);
   assert.deepEqual(lines, []);
 });
 
