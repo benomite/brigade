@@ -1068,6 +1068,8 @@ const cardOfBoard = (one, column) => ({ ticket: one.ticket, ouvrable: true, atte
 
 /** @param {Project} project @param {import("../facts.ts").Card} cardItem @param {HTMLElement} back */
 function openCard(project, cardItem, back) {
+  // Opening only reads the conversation: nothing is started before the chef's first message.
+  void readConversation(project, cardItem.ticket);
   cardsActions.delete(`${project.nom}#${cardItem.ticket}`);
   cardRefusals.delete(`${project.nom}#${cardItem.ticket}`);
   issuesOfCards.delete(`${project.nom}#${cardItem.ticket}`);
@@ -1117,6 +1119,44 @@ function followBoardCard(grid) {
   if (fresh !== undefined) openOne.retour = fresh;
 }
 
+// The conversation of each card with its second (main process, card-conversations.ts), kept by `project#ticket`, with the
+// chef's unsent text and the reason a send was refused.
+/** @type {Map<string, import("../card-conversations.ts").Conversation>} */
+const conversationsOfCards = new Map();
+/** @type {Map<string, string>} */
+const messageDraftsOfCards = new Map();
+/** @type {Map<string, string>} */
+const refusalsOfSends = new Map();
+
+/** @param {Project} project @param {number} ticket */
+async function readConversation(project, ticket) {
+  try {
+    const read = await brigade.lireConversationDeCarte(project.nom, ticket);
+    if (read !== undefined) conversationsOfCards.set(`${project.nom}#${ticket}`, read);
+  } catch (error) {
+    refusalsOfSends.set(`${project.nom}#${ticket}`, error instanceof Error ? error.message : String(error));
+  }
+  if (cardOf(project, ticket)) renderCard();
+}
+
+/** @param {Project} project @param {number} ticket @param {string} message */
+async function sendToCard(project, ticket, message) {
+  const key = `${project.nom}#${ticket}`;
+  refusalsOfSends.delete(key);
+  try {
+    const sent = await brigade.envoyerALaCarte(project.nom, ticket, message);
+    if (sent !== undefined && "refus" in sent) refusalsOfSends.set(key, sent.refus);
+  } catch (error) {
+    refusalsOfSends.set(key, error instanceof Error ? error.message : String(error));
+  }
+  if (cardOf(project, ticket)) renderCard();
+}
+
+brigade.surConversationDeCarte((projectName, ticket, conversation) => {
+  conversationsOfCards.set(`${projectName}#${ticket}`, conversation);
+  if (openOne?.projet.nom === projectName && openOne.carte.ticket === ticket) renderCard();
+});
+
 // The sheet (sheet/sheet.js): what the board knows of the ticket, then what the main process read on GitHub when it opened.
 function renderCard() {
   card.hidden = openOne === undefined;
@@ -1135,7 +1175,7 @@ function renderCard() {
     ...(one.waitsFor === undefined || one.waitsFor.length === 0 ? [] : [["waits for", one.waitsFor.map((n) => `#${n}`).join(", ")]]),
   ];
   // Full screen on a narrow window (spec 7.2, 7.6): the close button is the way back to the project.
-  const close = button(narrow() ? "Back to the project" : "close", closeCard, "discret");
+  const close = button(narrow() ? "Back to the project" : "Close", closeCard, "discret");
   close.className = "fermer";
   close.title = narrow() ? "back to the project (Esc)" : "close the sheet (Esc)";
   card.ariaLabel = `the sheet of #${ticket}`;
@@ -1151,8 +1191,14 @@ function renderCard() {
       bouton: (text, gesture) => button(text, gesture),
       fermer: close,
       relire: () => void readDetails(project, cardItem),
+      conversation: conversationsOfCards.get(key),
+      ...(refusalsOfSends.has(key) ? { refus: refusalsOfSends.get(key) } : {}),
+      brouillon: messageDraftsOfCards.get(key) ?? "",
+      surBrouillon: (text) => void messageDraftsOfCards.set(key, text),
+      envoyer: (text) => void sendToCard(project, ticket, text),
+      gestes: renderCardActions(project, cardItem),
       // The chef's TODO card of a ticket, on its sheet too: the kanban carries none, this is where the chef answers.
-      pied: [...(cardItem.attendu && cardItem.todo !== undefined ? setTheCardOfTodoOf(todoEnv, project, ticket, cardItem.todo) : []), renderCardActions(project, cardItem)],
+      pied: cardItem.attendu && cardItem.todo !== undefined ? setTheCardOfTodoOf(todoEnv, project, ticket, cardItem.todo) : [],
     }),
   );
 }
@@ -1197,8 +1243,8 @@ function renderCardActions(project, cardItem) {
   }
   const issue = issuesOfCards.get(key);
   const list = document.createElement("ul");
-  // `Ask the second` is desktop only (spec 7.2): the second has no place on a narrow window.
-  for (const suggests of proposes.filter(({ id }) => !(narrow() && id === "second"))) {
+  // The field of the conversation is the way to the second now: no `Ask the second` button.
+  for (const suggests of proposes.filter(({ id }) => id !== "second")) {
     const line = document.createElement("li");
     line.dataset.geste = suggests.id;
     line.append(...renderCardAction(project, ticket, suggests, issue !== undefined && "envoi" in issue));

@@ -11,6 +11,7 @@ import { PALETTE } from "../../../src/colors.ts";
 import { holdFacts, type Facts } from "../../../src/facts.ts";
 import { HEADINGS } from "../../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
+import type { Conversation } from "../../../src/card-conversations.ts";
 import type { Details } from "../../../src/details-github.ts";
 import { FakeScreen, type Fake, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";
 
@@ -63,12 +64,12 @@ describe("the ticket sheet", () => {
   test("a click on the title opens it, in the order of the spec", async () => {
     const { sheet } = await open(async () => DETAILS);
     assert.equal(sheet.hidden, false);
-    assert.equal(sheet.children[0]?.children[0]?.textContent, PROJECT);
-    assert.deepEqual(sheet.children.slice(1, 4).map(({ textContent }) => textContent), ["#14 · Cooking", "Pick the apples before the frost", "Try 2 of 3"]);
+    assert.deepEqual(sheet.dessous("p").slice(0, 2).map(({ textContent }) => textContent), [`${PROJECT} · #14 · Cooking`, "Try 2 of 3"]);
+    assert.equal(sheet.dessous("h3")[0]?.textContent, "Pick the apples before the frost");
     assert.deepEqual(sheet.dessous("dl")[0]?.children.map((row) => row.children.map(({ textContent }) => textContent)), [["time", "25 min"], ["tries", "1 of 3"], ["epic", "#9"], ["PR", "#40, +12 \u22123"], ["waits for", "#12"]]);
     assert.deepEqual(texts(sheet, "h4"), ["Latest refusal", "What it asks", "What was done", "History"]);
-    assert.deepEqual(texts(sheet, "button").filter((text) => /GitHub|second/.test(text)), ["Open on GitHub", "Ask the second"]);
-    const order = ["Latest refusal", "What it asks", "What was done", "History", "Open on GitHub"].map((word) => sheet.textContent.indexOf(word));
+    assert.deepEqual(texts(sheet, "button").filter((text) => /GitHub|second/.test(text)), ["Open on GitHub"]);
+    const order = ["Latest refusal", "What it asks", "What was done", "History"].map((word) => sheet.textContent.indexOf(word));
     assert.deepEqual(order, order.toSorted((a, b) => a - b));
   });
 
@@ -123,19 +124,120 @@ describe("the ticket sheet", () => {
   });
 });
 
+describe("the conversation of the sheet", () => {
+  const field = (sheet: Fake) => sheet.dessous("input").find(({ className }) => className === "champ-second") ?? assert.fail("no field");
+  const send = (sheet: Fake) => sheet.dessous("button").find(({ textContent }) => textContent === "Send") ?? assert.fail("no send");
+  async function play(over: { envoyerALaCarte?: (p: string, t: number, m: string) => unknown } = {}) {
+    const held = new Map<number, Conversation>();
+    const calls: string[] = [];
+    const vue = await playTheVue({
+      demarrage: startup,
+      espace: () => [],
+      gestesDeFiche: () => [],
+      lireDetailsDeFiche: async () => DETAILS,
+      lireConversationDeCarte: (_p: string, ticket: number) => held.get(ticket) ?? { messages: [], enCours: false },
+      envoyerALaCarte: (...args: [string, number, string]) => { calls.push(args[2]); return (over.envoyerALaCarte?.(...args) ?? { envoye: true }) as never; },
+    } as never);
+    (vue.element("projets").children.at(1) ?? assert.fail("no entry")).click();
+    await repos();
+    vue.dire("surFaits", { ...holdFacts().recevoir({ projet: PROJECT, demande: 0, a: FACTS.lu, publieLe: FACTS.lu, sorties: [{ commande: "facts", texte: JSON.stringify(FACTS) }] } as never), demande: vue.dernier("faits")[0] as number });
+    const open = async () => {
+      titleOf(vue.element("rail").dessous("li").find(({ dataset }) => dataset.ticket === "14") ?? assert.fail("no card")).click();
+      await repos();
+      return vue.element("feuille");
+    };
+    return { vue, held, calls, open };
+  }
+  const say = (vue: Played, conversation: Conversation) => vue.dire("surConversationDeCarte", PROJECT, 14, conversation);
+
+  test("opening shows an empty field and starts nothing: no send before a message", async () => {
+    const { vue, calls, open } = await play();
+    const sheet = await open();
+    assert.match(sheet.textContent, /Nothing said yet\. Your first message starts the second on this card\./);
+    assert.equal(field(sheet).placeholder, "Ask the second about #14…");
+    assert.equal(field(sheet).disabled, false);
+    assert.equal(calls.length, 0);
+    assert.equal(vue.appels.filter(({ geste }) => geste === "envoyerALaCarte").length, 0);
+    assert.equal(vue.appels.filter(({ geste }) => geste === "lireConversationDeCarte").length, 1);
+  });
+
+  test("a message goes to the send IPC, the thread follows the events: waiting, then the answer", async () => {
+    const { vue, calls, open } = await play();
+    const sheet = await open();
+    field(sheet).value = "Why was this sent back?";
+    send(sheet).click();
+    await repos();
+    assert.deepEqual(calls, ["Why was this sent back?"]);
+    say(vue, { messages: [{ de: "chef", texte: "Why was this sent back?" }], enCours: true });
+    assert.match(sheet.textContent, /Why was this sent back\?/);
+    assert.match(sheet.textContent, /The second is answering…/);
+    assert.equal(field(sheet).disabled, true);
+    assert.equal(field(sheet).placeholder, "Wait for the answer…");
+    say(vue, { messages: [{ de: "chef", texte: "Why was this sent back?" }, { de: "second", texte: "<b>The timer</b> ignores winter." }], enCours: false });
+    assert.ok(!/answering/.test(sheet.textContent));
+    assert.match(sheet.textContent, /second<b>The timer<\/b> ignores winter\./);
+    assert.equal(field(sheet).disabled, false);
+  });
+
+  test("closing and reopening the same card shows its thread; another card has its own", async () => {
+    const { vue, held, open } = await play();
+    held.set(14, { messages: [{ de: "chef", texte: "hello" }, { de: "second", texte: "hi" }], enCours: false });
+    const sheet = await open();
+    assert.match(sheet.textContent, /hello/);
+    sheet.declencher("keydown", { key: "Escape" });
+    held.set(14, { messages: [{ de: "chef", texte: "hello" }, { de: "second", texte: "hi" }, { de: "chef", texte: "and then?" }], enCours: false });
+    await open();
+    assert.match(sheet.textContent, /and then\?/);
+    assert.equal(field(sheet).disabled, false);
+    say(vue, { messages: [], enCours: false });
+    assert.match(sheet.textContent, /Nothing said yet/);
+  });
+
+  test("an error shows its reason and a retry that sends the last message again", async () => {
+    const { vue, calls, open } = await play();
+    const sheet = await open();
+    say(vue, { messages: [{ de: "chef", texte: "again please" }], enCours: false, erreur: "it did not start" });
+    assert.match(sheet.textContent, /The second could not answer: it did not start/);
+    (sheet.dessous("button").find(({ textContent }) => textContent === "Try again") ?? assert.fail("no retry")).click();
+    await repos();
+    assert.deepEqual(calls, ["again please"]);
+  });
+
+  test("an unsent message stays in the conversation field: the rail gets no kept TODO draft from it", async () => {
+    const { vue, open } = await play();
+    const sheet = await open();
+    field(sheet).value = "not sent yet";
+    field(sheet).declencher("input");
+    sheet.declencher("keydown", { key: "Escape" });
+    vue.dire("surFaits", { ...holdFacts().recevoir({ projet: PROJECT, demande: 0, a: FACTS.lu, publieLe: FACTS.lu, sorties: [{ commande: "facts", texte: JSON.stringify(FACTS) }] } as never), demande: vue.dernier("faits")[0] as number });
+    assert.equal(vue.element("rail").dessous("textarea").length, 0);
+    assert.ok(!/not sent yet|kept after its card left TODO/.test(vue.element("rail").textContent));
+    assert.equal(field(await open()).value, "not sent yet");
+  });
+
+  test("a refused send says why", async () => {
+    const { open } = await play({ envoyerALaCarte: () => ({ refus: "nothing was sent: the message is empty" }) });
+    const sheet = await open();
+    field(sheet).value = "x";
+    send(sheet).click();
+    await repos();
+    assert.match(sheet.textContent, /nothing was sent: the message is empty/);
+  });
+});
+
 describe("the sheet on a narrow window or a phone (spec 7.2, 7.6)", () => {
   const css = (file: string) => readFileSync(join(import.meta.dirname, "../../../src/vue", file), "utf8");
 
-  test("it is full screen: the skin has the same 720px threshold as the page, with no 480px width inside it", () => {
+  test("it is full screen: the skin has the same 720px threshold as the page, popup width outside, none inside it", () => {
     const narrow = /@media \(max-width: 720px\) \{([\s\S]*)\}\s*$/.exec(css("sheet/sheet.css"))?.[1] ?? assert.fail("no narrow rule");
     assert.match(narrow, /#feuille \{[^}]*left: 0;[^}]*width: auto;/);
     assert.doesNotMatch(narrow, /480px/);
-    assert.match(css("sheet/sheet.css"), /^#feuille \{[^}]*width: 480px;/m);
+    assert.match(css("sheet/sheet.css"), /^#feuille \{[^}]*width: min\(1040px,/m);
     assert.match(narrow, /font-size: var\(--taille-intertitre\)/);
     assert.match(narrow, /\.fermer \{[^}]*min-height: 44px;/);
   });
 
-  test("the way back says so, closes the sheet and gives focus back to the card; Ask the second is not offered", async () => {
+  test("the way back says so, closes the sheet and gives focus back to the card; the second has its field", async () => {
     const { vue, voucher, sheet } = await open(async () => DETAILS, new FakeScreen(true));
     const back = sheet.dessous("button").find(({ className }) => className === "fermer") ?? assert.fail("no back button");
     assert.equal(back.textContent, "Back to the project");
@@ -146,10 +248,10 @@ describe("the sheet on a narrow window or a phone (spec 7.2, 7.6)", () => {
     assert.equal(voucher.focalise, before + 1);
   });
 
-  test("on a wide window it stays the panel: `close` and Ask the second", async () => {
+  test("on a wide window it stays the popup: `Close` and the field", async () => {
     const { sheet } = await open(async () => DETAILS, new FakeScreen(false));
-    assert.equal((sheet.dessous("button").find(({ className }) => className === "fermer") ?? assert.fail("no close")).textContent, "close");
-    assert.ok(texts(sheet, "button").includes("Ask the second"));
+    assert.equal((sheet.dessous("button").find(({ className }) => className === "fermer") ?? assert.fail("no close")).textContent, "Close");
+    assert.ok(texts(sheet, "button").includes("Send"));
   });
 
   test("a window that narrows while it is open turns it into the full-screen sheet", async () => {
