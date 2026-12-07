@@ -3,7 +3,9 @@
 // not at all.
 import assert from "node:assert/strict";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
+import { pathToFileURL } from "node:url";
 import { basename, delimiter, dirname, join, posix } from "node:path";
 import { test } from "node:test";
 import type { Sondes } from "../../src/bac-a-sable/detection.ts";
@@ -263,4 +265,19 @@ test("two kitchens launching the supervisor on the same clone never empty each o
   assert.ok(existsSync(join(other, "tasks-in-use")), "the living kitchen's root is untouched");
   assert.ok(!existsSync(gone), "the dead kitchen's root is cleared");
   assert.notEqual(other, mine);
+});
+
+test("another kitchen, a real process, launching its supervisor on the same clone and TMPDIR leaves this kitchen's root alone (#5425)", { skip: process.platform === "win32" }, () => {
+  const { clone, rootOf } = swapped();
+  const mine = rootOf("supervisor", clone);
+  writeFileSync(join(mine, "tasks-in-use"), "");
+  const module = pathToFileURL(join(import.meta.dirname, "../../src/bac-a-sable/agent-temp.ts")).href;
+  const script = `import { agentTemp } from ${JSON.stringify(module)}; process.stdout.write(agentTemp(process.argv[1], "supervisor", process.argv[2]) + "\\n" + process.pid.toString(36));`;
+  const ran = spawnSync(process.execPath, ["--input-type=module", "-e", script, dirname(dirname(mine)), clone], { encoding: "utf8" });
+  assert.equal(ran.status, 0, ran.stderr);
+  const [theirs, pid] = ran.stdout.split("\n") as [string, string];
+  assert.ok(basename(mine).endsWith(process.pid.toString(36)), mine);
+  assert.ok(basename(theirs).endsWith(pid), theirs);
+  assert.notEqual(theirs, mine);
+  assert.ok(existsSync(join(mine, "tasks-in-use")), "this kitchen's root keeps its file");
 });
