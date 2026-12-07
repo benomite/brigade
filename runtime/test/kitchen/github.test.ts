@@ -156,3 +156,21 @@ test("readState reads who the kitchen is, each issue's author and comment count,
   assert.deepEqual([state.issues[0]?.author, state.issues[0]?.comments], ["kitchen", 0]);
   assert.deepEqual([state.prs[0]?.head, state.prs[0]?.checks], ["abc123", "none"]);
 });
+
+test("main's reading names the latest commit's runs with their real state, and says plainly when none exists (#5434)", async () => {
+  const answer = (headRuns: unknown) => async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify(headRuns);
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [{ ...RUN(2, "CI", "workflow_dispatch", "success", "2026-12-04T11:06:00Z") }] });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const none = await mainFacts(answer({ workflow_runs: [] }), "o/r", "main", []);
+  assert.match(none.main, /CI \(workflow_dispatch\) : success/);
+  assert.match(none.main, /run\(s\) du dernier commit abcdef01 : NO run exists for it.*Actions did not run/);
+  const queued = await mainFacts(answer({ workflow_runs: [{ name: "CI", event: "push", status: "queued", conclusion: null }] }), "o/r", "main", []);
+  assert.match(queued.main, /abcdef01 : CI \[push\] : queued, not finished/);
+  const red = await mainFacts(answer({ workflow_runs: [{ name: "CI", event: "push", status: "completed", conclusion: "failure" }] }), "o/r", "main", []);
+  assert.match(red.main, /abcdef01 : CI \[push\] : failure/);
+  const refused = await mainFacts(async (args) => { if ((args[1] ?? "").includes("head_sha=")) throw new Error("HTTP 403"); return answer({})(args); }, "o/r", "main", []);
+  assert.match(refused.main, /abcdef01 : could not be read: HTTP 403/);
+});

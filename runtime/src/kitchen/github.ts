@@ -5,6 +5,7 @@ import { execFile } from "../sans-invite.ts";
 import { inert } from "../chef-approval.ts";
 import { closeChecked } from "../checked-close.ts";
 import { failureLines } from "../failure-lines.ts";
+import { latestCommitRuns } from "../head-runs.ts";
 import type { Checks, Issue, PullRequest } from "./decide.ts";
 export type Gh = (args: string[], input?: string) => Promise<string>;
 export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) =>
@@ -102,9 +103,8 @@ export async function mainFacts(gh: Gh, repo: string, base: string, issues: Issu
   const read = <T>(path: string, show: (data: T) => string) => gh(["api", `repos/${repo}/${path}`]).then((raw) => show(JSON.parse(raw) as T), (error: Error) => `could not be read: ${error.message.slice(0, 200)}`);
   const runs = await read(`actions/runs?branch=${base}&status=completed&per_page=100`, (data: { workflow_runs: Array<{ workflow_id: number; name: string; event: string; conclusion: string; created_at?: string; updated_at: string; head_sha?: string }> }) =>
     [...new Map([...data.workflow_runs].sort((a, b) => (a.created_at ?? a.updated_at).localeCompare(b.created_at ?? b.updated_at)).map((run) => [run.workflow_id, run])).values()].map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé");
-  const merged = await read(`commits?sha=${base}&per_page=1`, (data: Array<{ commit: { committer: { date: string } } }>) => data[0]?.commit.committer.date ?? "inconnue");
   const parked = issues.filter((one) => one.labels.includes("parked")).map(async (one) => `#${one.number}: ${(await trustedComments(gh, repo, one.number).catch(() => [])).at(-1)?.body.slice(0, 1500) ?? "(no comment)"}`);
-  return { main: `derniers runs de la branche, un par workflow :\n${runs}\ndernière fusion : ${merged}`, parked: await Promise.all(parked) };
+  return { main: `derniers runs de la branche, un par workflow :\n${runs}\n${await latestCommitRuns(gh, repo, base)}`, parked: await Promise.all(parked) };
 }
 
 export function gestures(gh: Gh, repo: string) {
