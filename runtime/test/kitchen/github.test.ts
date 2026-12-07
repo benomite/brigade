@@ -97,6 +97,13 @@ test("main's verdict is read from the last run of each workflow, whatever its na
   assert.doesNotMatch(main, /CI \(push\)/);
 });
 
+test("main's last run of a workflow is the newest by creation, whatever the order the API answers in, and names its commit (#5431)", async () => {
+  const run = (event: string, created_at: string, head_sha: string) => ({ ...RUN(2, "CI", event, "success", created_at), created_at, head_sha });
+  const { main } = await factsOf(() => ({ workflow_runs: [run("workflow_dispatch", "2026-12-04T10:00:00Z", "aaaaaaaa11"), run("push", "2026-12-07T11:17:00Z", "bbbbbbbb22")] }));
+  assert.match(main, /CI \(push bbbbbbbb\) : success à 2026-12-07T11:17:00Z/);
+  assert.doesNotMatch(main, /workflow_dispatch/);
+});
+
 test("a main whose runs cannot be read says so with the reason, not 'inconnu' (#4822)", async () => {
   const facts = await mainFacts(async () => { throw new Error("gh: HTTP 403 rate limit"); }, "o/r", "main", []);
   assert.match(facts.main, /could not be read: gh: HTTP 403 rate limit/);
