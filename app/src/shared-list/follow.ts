@@ -34,11 +34,12 @@ export function followTheList(settings: { list: ReturnType<typeof sharedList>; r
           pending.delete(id);
         }
         const { status, content } = await list.read();
-        if (content !== null && (status === "fresh" || status === "unchanged" || status === "no-gist")) {
+        // A throttled or paused reading is the last real one (the bar's colors read the same list): its content is used as is.
+        if (content !== null) {
           const wanted = [...content.projects].filter(([, project]) => !project.removed).map(([id]) => id);
           for (const id of wanted) await nameOf(id);
           ids = wanted;
-          readAt = settings.now();
+          if (status === "fresh" || status === "unchanged" || readAt === null) readAt = settings.now();
           stale = false;
         }
       } catch {

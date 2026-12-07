@@ -48,6 +48,8 @@ export function sharedList(settings: Settings) {
   let id: string | null = null;
   let cache: { etag: string | null; content: Content } | null = null;
   let lastRead = -Infinity;
+  // The error of the last real reading, until one succeeds.
+  let lastError: unknown = null;
 
   const mark = (gist: string) => transport.update(gist, { [FILE_MAIN]: serializeMain(true) });
 
@@ -99,42 +101,57 @@ export function sharedList(settings: Settings) {
     cache = null;
   }
 
+  async function readNow(): Promise<ReadResult> {
+    lastRead = settings.now();
+    if (id === null) {
+      const found = await find();
+      if (found === null) return { status: "no-gist", content: null };
+      id = found.id;
+    }
+    let reading = await transport.read(id, cache?.etag ?? null);
+    if (reading !== null && reading.notModified !== true) {
+      const main = reading.files[FILE_MAIN];
+      const parsed = main === undefined ? null : parseMain(main);
+      if (parsed !== null && parsed.replaced) {
+        // Replaced or merged elsewhere: look for the live gist again and read that one.
+        id = null;
+        cache = null;
+        const found = await find();
+        if (found === null) return { status: "no-gist", content: null };
+        id = found.id;
+        reading = await transport.read(id, null);
+      }
+    }
+    if (reading === null) {
+      // The gist is gone: the next reading looks for it again.
+      id = null;
+      cache = null;
+      return { status: "no-gist", content: null };
+    }
+    if (reading.notModified === true && cache !== null) return { status: "unchanged", content: cache.content };
+    if (reading.notModified === true) throw new Error("GitHub answered 304 to a reading that sent no ETag");
+    cache = { etag: reading.etag, content: contentOf(reading.files) };
+    return { status: "fresh", content: cache.content };
+  }
+
   return {
     find,
 
     async read(): Promise<ReadResult> {
-      if (settings.quotaPause()) return { status: "paused", content: cache?.content ?? null };
-      if (settings.now() - lastRead < READ_EVERY_MS) return { status: "throttled", content: cache?.content ?? null };
-      lastRead = settings.now();
-      if (id === null) {
-        const found = await find();
-        if (found === null) return { status: "no-gist", content: null };
-        id = found.id;
+      const status = settings.quotaPause() ? "paused" : settings.now() - lastRead < READ_EVERY_MS ? "throttled" : null;
+      if (status !== null) {
+        // The last real reading, whichever reader made it: its error is shown to every reader.
+        if (lastError !== null) throw lastError;
+        return { status, content: cache?.content ?? null };
       }
-      let reading = await transport.read(id, cache?.etag ?? null);
-      if (reading !== null && reading.notModified !== true) {
-        const main = reading.files[FILE_MAIN];
-        const parsed = main === undefined ? null : parseMain(main);
-        if (parsed !== null && parsed.replaced) {
-          // Replaced or merged elsewhere: look for the live gist again and read that one.
-          id = null;
-          cache = null;
-          const found = await find();
-          if (found === null) return { status: "no-gist", content: null };
-          id = found.id;
-          reading = await transport.read(id, null);
-        }
+      try {
+        const result = await readNow();
+        lastError = null;
+        return result;
+      } catch (error) {
+        lastError = error;
+        throw error;
       }
-      if (reading === null) {
-        // The gist is gone: the next reading looks for it again.
-        id = null;
-        cache = null;
-        return { status: "no-gist", content: null };
-      }
-      if (reading.notModified === true && cache !== null) return { status: "unchanged", content: cache.content };
-      if (reading.notModified === true) throw new Error("GitHub answered 304 to a reading that sent no ETag");
-      cache = { etag: reading.etag, content: contentOf(reading.files) };
-      return { status: "fresh", content: cache.content };
     },
 
     async writeProject(project: string, value: Project) {

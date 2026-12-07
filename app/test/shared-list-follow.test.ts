@@ -1,6 +1,7 @@
 // The desktop project list follows the shared gist (#5365): two devices on one fake GitHub, fictional data.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { lookSync } from "../src/shared-list/look-sync.ts";
 import { followTheList } from "../src/shared-list/follow.ts";
 import { READ_EVERY_MS, sharedList, type Transport } from "../src/shared-list/gist.ts";
 import type { Repositories } from "../src/shared-list/repositories-gh.ts";
@@ -31,7 +32,7 @@ function fakeGitHub() {
     },
   };
   // What a device can read: its own access, by repository. `unreadable` is what it gets a 404 for.
-  const device = (unreadable: string[] = []) => {
+  const device = (unreadable: string[] = [], shared?: { list?: ReturnType<typeof sharedList> }) => {
     const clock = { now: Date.parse("2026-12-01T10:00:00Z"), pause: false };
     const access: Repositories = {
       async nameOf(id) {
@@ -43,7 +44,9 @@ function fakeGitHub() {
         return repositories.get(name) ?? null;
       },
     };
-    const follow = followTheList({ list: sharedList({ transport, now: () => clock.now, quotaPause: () => clock.pause }), repositories: access, now: () => clock.now });
+    const list = sharedList({ transport, now: () => clock.now, quotaPause: () => clock.pause });
+    if (shared) shared.list = list;
+    const follow = followTheList({ list, repositories: access, now: () => clock.now });
     return { follow, clock };
   };
   return { gists, state, device };
@@ -160,4 +163,38 @@ test("an add that GitHub refused is written at the next reading", async () => {
   a.clock.now += READ_EVERY_MS;
   await a.follow.refresh();
   assert.ok("project-101.json" in github.gists.get("g1")!);
+});
+
+test("the project list and the colors read one list across several minutes: the first reader's reading serves the other, GitHub unreachable included", async () => {
+  const github = fakeGitHub();
+  const a = github.device();
+  await a.follow.add("acme/widgets");
+  const shared: { list?: ReturnType<typeof sharedList> } = {};
+  const b = github.device([], shared);
+  const colors = lookSync({ list: shared.list!, idOf: async () => null });
+  const tick = async () => {
+    // The colors read first, as at a tick; the project list then finds a throttled reading.
+    await colors.pull([]);
+    await b.follow.refresh();
+  };
+  await tick();
+  assert.deepEqual(names(b.follow.view([])), ["acme/widgets"]);
+  // Another device adds a project; a minute later the bar has it though the colors' reading came first.
+  await a.follow.add("acme/gadgets");
+  b.clock.now += READ_EVERY_MS;
+  await tick();
+  assert.deepEqual(names(b.follow.view([])), ["acme/widgets", "acme/gadgets"]);
+  // GitHub unreachable: the colors' failed reading shows as "not up to date" in the bar, and again the minute after.
+  github.state.down = true;
+  b.clock.now += READ_EVERY_MS;
+  await tick();
+  assert.ok(b.follow.view([]).listePasAJour);
+  b.clock.now += READ_EVERY_MS;
+  await tick();
+  assert.ok(b.follow.view([]).listePasAJour);
+  assert.deepEqual(names(b.follow.view([])), ["acme/widgets", "acme/gadgets"]);
+  github.state.down = false;
+  b.clock.now += READ_EVERY_MS;
+  await tick();
+  assert.equal(b.follow.view([]).listePasAJour, undefined);
 });
