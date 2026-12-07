@@ -3155,7 +3155,7 @@ function display() {
   );
   // Les projets du gist partagé sans dossier ici (shared-list/follow.ts) : un fil discret, jaune si GitHub ne les laisse pas lire.
   bar.append(...(configuration.partages ?? []).map((shared) => {
-    const entry = icon("", shared.illisible === undefined ? `${shared.nom} · no folder on this computer` : `${shared.nom} · 404`, () => setOpinion({ titre: shared.nom, lignes: [shared.illisible ?? "No folder on this computer: it is prepared when you open the project here."] }));
+    const entry = icon("", shared.illisible === undefined ? `${shared.nom} · no folder on ${THIS_COMPUTER}` : `${shared.nom} · 404`, () => setOpinion({ titre: shared.nom, lignes: [shared.illisible ?? `No folder on ${THIS_COMPUTER}: it is prepared when you open the project here.`] }));
     entry.classList.toggle("refuse", true);
     entry.classList.toggle("partage", true);
     entry.classList.toggle("illisible", shared.illisible !== undefined);
