@@ -92,6 +92,9 @@ test("with GitHub unreachable, the last list shows with its not up to date sign"
   const view = b.follow.view([]);
   assert.deepEqual(names(view), ["acme/widgets"]);
   assert.deepEqual(view.listePasAJour, { lueLe: readAt });
+  // A reading that comes back throttled (no minute passed) does not clear the sign.
+  await b.follow.refresh();
+  assert.deepEqual(b.follow.view([]).listePasAJour, { lueLe: readAt });
   github.state.down = false;
   b.clock.now += READ_EVERY_MS;
   await b.follow.refresh();

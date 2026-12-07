@@ -39,8 +39,8 @@ export function followTheList(settings: { list: ReturnType<typeof sharedList>; r
           for (const id of wanted) await nameOf(id);
           ids = wanted;
           readAt = settings.now();
+          stale = false;
         }
-        stale = false;
       } catch {
         stale = true;
       }
