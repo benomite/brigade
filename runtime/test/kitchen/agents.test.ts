@@ -147,6 +147,15 @@ test("every comment an agent's gesture posts starts with `The kitchen's <role>: 
   ]);
 });
 
+test("the supervisor's `chef` gesture parks a ticket for the chef with the question; no one else may, nor on a PR waiting for the chef's merge (#5385)", async () => {
+  const { act, done } = recorder();
+  const issues = new Map([[5, { number: 5, title: "t", labels: ["taken"], trusted: true, dependsOn: [] }], [6, { number: 6, title: "t", labels: ["approved", "parked:chef"], trusted: true, dependsOn: [] }]]);
+  await applyAgentActions([{ chef: 5, question: "grant the cook access?" }, { chef: 5, question: " " }, { chef: 6, question: "x" }], { act, issues, log: () => {}, who: "supervisor" });
+  await applyAgentActions([{ chef: 5, question: "from the manager" }], { act, issues, log: () => {}, who: "manager" });
+  assert.deepEqual(done, ["labels #5 +parked:chef -", "comment #5: The kitchen's supervisor: Parked for the chef: grant the cook access?"]);
+  assert.match(readFileSync(new URL("../../../agents/kitchen/supervisor.md", import.meta.url), "utf8"), /geste `chef`/);
+});
+
 test("no agent gesture adds or removes `approved`, nor unparks or closes a PR approved for the chef's merge, nor lifts its `parked:chef` (#4878, 9)", async () => {
   const { act, done } = recorder();
   const held = { number: 5, title: "t", labels: ["fire", "parked:chef", "approved"], trusted: true, dependsOn: [] };

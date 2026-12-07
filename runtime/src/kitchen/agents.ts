@@ -9,6 +9,7 @@ import { ACCEPTED, type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
 import type { Design } from "../design/review-file.ts";
 import { parseActions } from "../final-answer.ts";
+import { askChef } from "../ask-chef.ts";
 import { isTemporary } from "../github-temporary.ts";
 export type Prompts = { dir: string; design?: () => Design };
 // Next to the runtime in a station's package, at the repository's root in a clone.
@@ -46,6 +47,7 @@ export type AgentAction =
   | { split: number; tickets: Array<{ title: string; body: string }> }
   | { park: number; reason: string }
   | { unpark: number }
+  | { chef: number; question: string }
   | { labels: number; add?: string[]; remove?: string[] }
   | { comment: number; body: string }
   | { close: number; reason: string }
@@ -88,9 +90,9 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         await act.labels(action.park, [forChef ? LABELS.parkedChef : LABELS.parked]);
         await act.comment(action.park, `${says}Parked${forChef}: ${action.reason}`);
         did(action.park, `parked${forChef}`);
+      } else if ("chef" in action && who === "supervisor" && known(action.chef) && !held(action.chef) && typeof action.question === "string" && action.question.trim() !== "") { await askChef(act, action.chef, says, action.question); did(action.chef, "parked for the chef");
       } else if ("unpark" in action && known(action.unpark) && !held(action.unpark)) {
-        await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]);
-        log(`${who}: #${action.unpark} unparked`);
+        await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]); log(`${who}: #${action.unpark} unparked`);
       } else if ("labels" in action && known(action.labels)) {
         const allowed = (labels: string[] = []) => labels.filter((label) => !refuse(action.labels, label));
         const [add, remove] = [allowed(action.add), allowed(action.remove)];
@@ -103,8 +105,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         log(`${who}: #${action.comment} comment not posted, its label change was refused`);
       } else if ("comment" in action && known(action.comment) && typeof action.body === "string") {
         await act.comment(action.comment, `${says}${action.body}`);
-      } else if ("open" in action && typeof action.open?.title === "string" && opened < 2) {
-        opened += 1;
+      } else if ("open" in action && typeof action.open?.title === "string" && opened++ < 2) {
         const n = await act.open(action.open.title, `${action.open.body}\n\nOpened by the kitchen's ${who}.`, (action.open.labels ?? []).filter((label) => !LOCKED(label)));
         log(`${who}: opened #${n}`);
       } else {
@@ -117,8 +118,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
       if (isTemporary(error) && typeof n === "number") context.failed?.set(n, (error as Error).message);
       log(`${who}: gesture failed — ${(error as Error).message}`);
     }
-    index += 1;
-    saved();
+    index += 1; saved();
   }
   return acted;
 }

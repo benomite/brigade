@@ -127,6 +127,8 @@ runner commits what the cook left, counts the commits ahead of the base, and set
 fetches that branch under `refs/brigade/tickets/<n>` (`ticket-fetch.ts`, its `upload-pack` run in the same enclosure,
 `bac-a-sable/ticket-sandbox.ts`). `kept-deliveries.ts` keeps and pushes that fetched commit from the clone: same branch, same
 pull request, same checks. A repository git cannot read is never "nothing delivered": see below.
+(#5385) At every take the folder also gets `origin/<integration branch>` (`main`) beside its target, as the clone has it then, written by the kitchen: a "merge main into epic/<n>" ticket, or a child whose base lacks a fix of `main`, can merge it. The folder still has no remote, so the cook can neither fetch nor push.
+The supervisor's `chef` gesture (`{"chef": <n>, "question": "…"}`) is its only way to the chef: it writes `parked:chef` and the question, which the chef sees in TODO (#5385).
 
 The kitchen's git runs outside the agents' sandbox, so it follows strict rules, all in `runtime/src/worktree-git.ts` (#5078).
 It runs in the clone and in the kitchen's own worktrees of it (for epics and for the base before a red CI), and never in a
