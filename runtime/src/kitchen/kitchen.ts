@@ -28,7 +28,7 @@ import { sketchesState } from "../design/decisions.ts";
 import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts";
 import { reviewRepos } from "../review-repo.ts";
-import { noCiWatch } from "../no-ci.ts";
+import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts";
 import { ciTries } from "../ci-tries.ts";
 import { recordCost } from "../run-cost.ts";
 import { managerRetries } from "../manager-retries.ts";
@@ -231,7 +231,7 @@ export function openKitchen(options: KitchenOptions) {
     }
   }
   const sweepClosedWorktrees = worktreeSweeper({ gh, git, repo, clone: options.clone, worktrees: options.worktrees, runs, now, log });
-  const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log });
+  const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), gh, repo, act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log);
   let labelled = false;
   const logWaiting = waitingLog(log);
@@ -273,7 +273,7 @@ export function openKitchen(options: KitchenOptions) {
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
     const publishing = kept.waiting();
     await kept.retry(new Map(state.issues.map((issue) => [issue.number, issue])));
-    await warnNoCi(state);
+    await warnNoCi(state); await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
     logWaiting(state.issues, state.prs);
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
     await keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log });
