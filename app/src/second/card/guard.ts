@@ -136,8 +136,8 @@ function gitVerdict(words: string[]): Verdict {
   return denied(`git ${sub}: the card's second pushes nothing and changes no code`);
 }
 
-// Ce que la ligne ne doit jamais contenir : de quoi enchaîner, rediriger, substituer, développer (accolades, jokers, `~`) ou écrire sur place — `$` compris,
-// qui développerait un numéro ou un dépôt que le crochet n'a pas lu.
+// Ce que la ligne ne doit jamais contenir, hors des apostrophes : de quoi enchaîner, rediriger, substituer, développer (accolades, jokers, `~`) ou écrire sur place — `$` compris,
+// qui développerait un numéro ou un dépôt que le crochet n'a pas lu. Entre apostrophes, bash ne développe rien : le texte d'un commentaire y passe tel quel.
 const FORBIDDEN = /[;|&<>`$\n\r{}*?\[\]~]|\bsed\s+-\w*i/;
 // Hors des guillemets, rien que des lettres, chiffres et `-_./:=,@`, et `#` seulement dans un mot : en tête de mot, bash
 // jette le reste de la ligne comme un commentaire, et la commande viserait une autre cible que celle que le crochet a lue.
@@ -154,6 +154,18 @@ function unknownCharacter(line: string): string | undefined {
   }
   return quote ? quote : undefined;
 }
+// La ligne sans le contenu de ses apostrophes (même lecture des guillemets que `unknownCharacter` : une apostrophe entre guillemets doubles n'ouvre rien).
+function outsideApostrophes(line: string): string {
+  let quote = "";
+  let kept = "";
+  for (const c of line) {
+    if (quote === "'") { if (c === "'") { quote = ""; kept += c; } continue; }
+    if (quote) { if (c === quote) quote = ""; }
+    else if (c === "'" || c === '"') quote = c;
+    kept += c;
+  }
+  return kept;
+}
 const PARKING = join(import.meta.dirname, "..", "parking.ts");
 
 // Le crochet n'accepte que ce qu'il connaît : `gh`, `git`, et la commande de parking (le `node` de ce poste et son script).
@@ -168,7 +180,7 @@ export function verdictOfCall(call: { tool_name?: string; tool_input?: { command
   if (call.tool_name !== undefined && EDIT_TOOLS.has(call.tool_name)) return denied(`${call.tool_name}: the card's second writes no code and edits no file`);
   if (call.tool_name !== "Bash" || typeof call.tool_input?.command !== "string") return { ok: true };
   const line = call.tool_input.command;
-  if (FORBIDDEN.test(line)) return denied(`${line}: no chaining, redirection, substitution or in-place edit — one gh, git or parking command at a time`);
+  if (FORBIDDEN.test(outsideApostrophes(line))) return denied(`${line}: no chaining, redirection, substitution or in-place edit — one gh, git or parking command at a time`);
   const unknown = unknownCharacter(line);
   if (unknown !== undefined) return denied(`${line}: ${JSON.stringify(unknown)} is not a character the guard knows outside quotes`);
   const commands = simpleCommands(line);
@@ -183,7 +195,7 @@ export function verdictOfCall(call: { tool_name?: string; tool_input?: { command
 
 // Ce que le second lit à l'ouverture de sa session : sa carte, et ce qu'il peut en faire.
 export function contextOfCard(card: Card): string {
-  return `You are the second of card #${card.numero} of ${card.depot} (https://github.com/${card.depot}/issues/${card.numero}). The card is \`${card.depot}#${card.numero}\`; \`gh issue view ${card.numero} --repo ${card.depot} --comments\` reads it. A hook of the app refuses any write on another issue or pull request, any push, any change of code.`;
+  return `You are the second of card #${card.numero} of ${card.depot} (https://github.com/${card.depot}/issues/${card.numero}). The card is \`${card.depot}#${card.numero}\`; \`gh issue view ${card.numero} --repo ${card.depot} --comments\` reads it. A hook of the app refuses any write on another issue or pull request, any push, any change of code. Put the text of a comment between apostrophes (\`--body '…'\`): it may then hold several lines, \`?\`, Markdown, \`&\` and \`$\`; outside apostrophes, or between double quotes, those characters are refused.`;
 }
 
 if (import.meta.main) {
