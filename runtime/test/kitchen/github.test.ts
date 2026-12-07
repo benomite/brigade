@@ -125,6 +125,17 @@ test("every text the kitchen posts has its Brigade markers made inert, but for t
   assert.deepEqual(calls[0]?.args, ["pr", "merge", "100", "-R", "o/r", "--merge", "--delete-branch", "--match-head-commit", "1234abcd"]);
 });
 
+test("readState tells an epic with a branch is split even when its split comment is past its last five comments (#5423, 2)", async () => {
+  const node = (number: number, labels: string[]) => ({ number, title: "t", body: "", authorAssociation: "OWNER", labels: { nodes: labels.map((name) => ({ name })) }, comments: { totalCount: 9, nodes: [{ body: "refused" }] } });
+  const answer = { data: { repository: {
+    issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node(5361, ["epic", "in-pass"]), node(5362, ["fire", "in-pass"]), node(9, ["epic"])] },
+    pullRequests: { nodes: [] },
+    refs: { nodes: [{ name: "5361" }, { name: "5362" }] },
+  } } };
+  const state = await readState(async () => JSON.stringify(answer), "o/r");
+  assert.deepEqual(state.issues.map((one) => one.split), [true, true, undefined]);
+});
+
 test("readState reads who the kitchen is, each issue's author and comment count, and each PR's head, in its one query (#4981)", async () => {
   const answer = { data: { viewer: { login: "kitchen" }, repository: {
     issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ number: 4980, title: "t", body: "", author: { login: "kitchen" }, authorAssociation: "OWNER", labels: { nodes: [] }, comments: { totalCount: 0, nodes: [] } }] },

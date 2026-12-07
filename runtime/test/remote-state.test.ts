@@ -35,3 +35,8 @@ test("the cook and the supervisor prompts carry the PRs the kitchen read (#5390)
   assert.doesNotMatch(text.cook({ issue: 5, base: "main", worktree: "/w", ticket: "T", pr: 0, previous: "" }), /PR de ton ticket/);
   assert.match(text.supervisor({ issues: [], running: [], now: 0, main: "", parked: [], pulls: "#8 cook/9-github → main : open" }), /#8 cook\/9-github → main : open/);
 });
+
+test("an open PR says when it last moved: the supervisor tells a pass that never came (#5423, 3)", async () => {
+  const open = [{ ...pulls[1], updated_at: "2026-12-07T10:29:00Z" }];
+  assert.match(await pullsText(async () => JSON.stringify(open), "o/r", null), /#8 cook\/9-github → main : open, updated at 2026-12-07T10:29:00Z — other/);
+});

@@ -2,11 +2,11 @@
 // and a ticket repository has no remote. The pull requests come from `gh pr list`, run by the kitchen with its own account.
 import { TRUSTED, type Gh } from "./kitchen/github.ts";
 
-type Pull = { number: number; title: string; state: string; draft: boolean; head: { ref: string }; base: { ref: string }; merged_at: string | null; author_association: string };
+type Pull = { number: number; title: string; state: string; draft: boolean; head: { ref: string }; base: { ref: string }; merged_at: string | null; updated_at?: string; author_association: string };
 
-// One line a pull request: its branches, and whether it is open, merged or closed.
+// One line a pull request: its branches, whether it is open, merged or closed, and when an open one last moved (#5423).
 const line = (pull: Pull): string =>
-  `#${pull.number} ${pull.head.ref} → ${pull.base.ref} : ${pull.merged_at ? `merged at ${pull.merged_at}` : pull.draft ? "open (draft)" : pull.state} — ${pull.title}`;
+  `#${pull.number} ${pull.head.ref} → ${pull.base.ref} : ${pull.merged_at ? `merged at ${pull.merged_at}` : `${pull.draft ? "open (draft)" : pull.state}${pull.state === "open" && pull.updated_at ? `, updated at ${pull.updated_at}` : ""}`} — ${pull.title}`;
 
 // The pull requests an agent would have asked `gh` for. `branches` null: the open ones (the supervisor); else every one, open,
 // merged or closed, of a trusted author only, whose head or base is one of those branches (a cook: its own and its epic's). A read that fails says why.
