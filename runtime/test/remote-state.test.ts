@@ -16,9 +16,9 @@ test("the kitchen reads the PRs for a cook: its own and its epic's, merged or no
   assert.match(cook, /#7 cook\/5-github → epic\/4 : merged at 2026-12-07T08:00:00Z/);
   assert.match(cook, /#9 .*open \(draft\)/);
   assert.doesNotMatch(cook, /#8/);
-  assert.ok(seen[0].includes("all"));
+  assert.ok(seen[0]?.includes("all"));
   assert.match(await pullsText(gh, "o/r", null), /#8 cook\/9-github → main : open/);
-  assert.ok(seen[1].includes("open"));
+  assert.ok(seen[1]?.includes("open"));
 });
 
 test("a read that fails is said in the prompt, not hidden (#5390)", async () => {
