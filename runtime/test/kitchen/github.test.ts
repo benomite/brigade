@@ -161,12 +161,16 @@ test("main's reading names the latest commit's runs with their real state, and s
   const answer = (headRuns: unknown) => async (args: string[]) => {
     const path = args[1] ?? "";
     if (path.includes("head_sha=")) return JSON.stringify(headRuns);
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: false });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [{ name: "CI", state: "disabled_manually" }] });
+    if (path.includes("event=push")) return JSON.stringify({ workflow_runs: [{ name: "CI", head_sha: "0123456789", created_at: "2026-12-04T11:06:00Z", conclusion: "success", status: "completed" }] });
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [{ ...RUN(2, "CI", "workflow_dispatch", "success", "2026-12-04T11:06:00Z") }] });
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
   const none = await mainFacts(answer({ workflow_runs: [] }), "o/r", "main", []);
   assert.match(none.main, /CI \(workflow_dispatch\) : success/);
   assert.match(none.main, /run\(s\) du dernier commit abcdef01 : NO run exists for it.*Actions did not run/);
+  assert.match(none.main, /Actions DISABLED for the repository; workflows: CI disabled_manually; newest push run on main: CI 01234567 at 2026-12-04T11:06:00Z \(success\)/);
   const queued = await mainFacts(answer({ workflow_runs: [{ name: "CI", event: "push", status: "queued", conclusion: null }] }), "o/r", "main", []);
   assert.match(queued.main, /abcdef01 : CI \[push\] : queued, not finished/);
   const red = await mainFacts(answer({ workflow_runs: [{ name: "CI", event: "push", status: "completed", conclusion: "failure" }] }), "o/r", "main", []);
