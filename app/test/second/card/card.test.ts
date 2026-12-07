@@ -28,6 +28,18 @@ describe("le crochet de garde de la carte", () => {
       "gh issue create --title x",
       "echo ok && gh issue close 7",
       "gh issue comment 7 --body 'a; b' | cat",
+      "gh api -XPATCH repos/BOBL-tech/mirrorlab/issues/7 -f state=closed",
+      "gh api -XDELETE repos/BOBL-tech/mirrorlab/issues/comments/7",
+      "gh api -XPOST repos/BOBL-tech/mirrorlab/issues/7/comments",
+      "gh api --method=PATCH repos/BOBL-tech/mirrorlab/issues/7",
+      "gh api repos/BOBL-tech/mirrorlab/issues/7/comments -fbody=hi",
+      "gh api repos/BOBL-tech/mirrorlab/issues/7/comments --raw-field=body=hi",
+      "gh api -X PUT repos/other/repo/issues/614/lock",
+      "GH_REPO=other/repo gh issue close 614",
+      "env GH_REPO=other/repo gh issue close 614",
+      "gh issue comment --body 614 7",
+      "gh issue edit -b 614 7 --add-label x",
+      "gh issue close 614 -Rother/repo",
     ]) {
       const verdict = bash(command);
       assert.equal(verdict.ok, false, command);
@@ -45,6 +57,9 @@ describe("le crochet de garde de la carte", () => {
       "gh issue comment 614 --repo BOBL-tech/mirrorlab --body hi",
       "gh api repos/BOBL-tech/mirrorlab/issues/614/comments -f body=hi",
       "gh api -X PATCH repos/BOBL-tech/mirrorlab/issues/614 -f state=closed",
+      "gh api -XPATCH repos/BOBL-tech/mirrorlab/issues/614 -fstate=closed",
+      "GH_REPO=BOBL-tech/mirrorlab gh issue close 614",
+      "gh issue comment --body 7 614",
     ]) assert.deepEqual(bash(command), { ok: true }, command);
   });
 

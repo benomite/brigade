@@ -48,36 +48,52 @@ const ownNumber = (value: string, card: Card): boolean => {
 const denied = (motif: string): Verdict => ({ ok: false, motif });
 const OTHER = (card: Card) => `this conversation is the second of card #${card.numero} of ${card.depot}: it writes on that issue only`;
 
-function optionRepo(words: string[]): string | undefined {
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i] ?? "";
-    if (word === "-R" || word === "--repo") return words[i + 1];
-    if (word.startsWith("--repo=")) return word.slice(7);
+// Les options de `gh` qui prennent une valeur : leur valeur n'est jamais une cible (`--body 614 7` vise 7).
+const SHORT_VALUED = new Set(["-X", "-H", "-f", "-F", "-q", "-t", "-R", "-b", "-a", "-l", "-m", "-p", "-r", "-c", "-B"]);
+const LONG_VALUED = new Set(["--method", "--header", "--field", "--raw-field", "--input", "--jq", "--template", "--preview", "--hostname", "--cache", "--repo", "--body", "--body-file", "--title", "--label", "--add-label", "--remove-label", "--assignee", "--add-assignee", "--remove-assignee", "--milestone", "--project", "--add-project", "--remove-project", "--reason", "--comment", "--duplicate-of", "--base", "--head", "--subject", "--match-head-commit", "--author", "--search", "--state", "--limit", "--json", "--app"]);
+
+// Les mots de `gh` après son nom : les options (collées ou non : `-XPATCH`, `-fbody=x`, `--repo=a/b`) et les mots seuls.
+function ghWords(args: string[]): { positional: string[]; options: Array<[string, string | undefined]> } {
+  const positional: string[] = [];
+  const options: Array<[string, string | undefined]> = [];
+  for (let i = 0; i < args.length; i++) {
+    const word = args[i] ?? "";
+    if (word.startsWith("--") && word.length > 2) {
+      const eq = word.indexOf("=");
+      if (eq > 0) options.push([word.slice(0, eq), word.slice(eq + 1)]);
+      else options.push([word, LONG_VALUED.has(word) ? args[++i] : undefined]);
+    } else if (/^-[A-Za-z]/.test(word)) {
+      const name = word.slice(0, 2);
+      if (!SHORT_VALUED.has(name)) options.push([name, undefined]);
+      else options.push([name, word.length > 2 ? word.slice(word[2] === "=" ? 3 : 2) : args[++i]]);
+    } else positional.push(word);
   }
+  return { positional, options };
 }
 
-function ghVerdict(words: string[], card: Card): Verdict {
-  const repo = optionRepo(words);
-  const positional = words.slice(1).filter((word, i, all) => !word.startsWith("-") && !["-R", "--repo", "-X", "--method"].includes(all[i - 1] ?? ""));
-  if (positional[0] === "api") return apiVerdict(words, card, repo);
+const optionValue = (options: Array<[string, string | undefined]>, ...names: string[]): string | undefined => options.filter(([name]) => names.includes(name)).map(([, value]) => value).at(-1);
+
+function ghVerdict(words: string[], card: Card, env: Map<string, string>): Verdict {
+  const { positional, options } = ghWords(words.slice(1));
+  if (positional[0] === "api") return apiVerdict(positional.slice(1), options, card);
   const verb = positional[1];
   if (verb === undefined || !GH_WRITES.has(verb)) return { ok: true };
+  const repo = optionValue(options, "-R", "--repo") ?? env.get("GH_REPO");
   if (repo !== undefined && repo.toLowerCase() !== card.depot.toLowerCase()) return denied(`gh ${positional[0]} ${verb} on ${repo}: ${OTHER(card)}`);
   const target = positional[2];
   if (["issue", "pr"].includes(positional[0] ?? "") && target !== undefined && ownNumber(target, card)) return { ok: true };
   return denied(`gh ${positional[0]} ${verb}${target === undefined ? "" : ` ${target}`}: ${OTHER(card)}`);
 }
 
-function apiVerdict(words: string[], card: Card, repo: string | undefined): Verdict {
-  const args = words.slice(1);
-  const method = args.find((word, i) => args[i - 1] === "-X" || args[i - 1] === "--method")?.toUpperCase() ?? args.find((word) => word.startsWith("--method="))?.slice(9).toUpperCase();
-  const sends = args.some((word) => ["-f", "-F", "--field", "--raw-field", "--input"].includes(word) || /^--(?:raw-)?field=|^--input=/.test(word));
-  const path = args.find((word, i) => !word.startsWith("-") && word !== "api" && !["-X", "--method", "-H", "--header", "-f", "-F", "--field", "--raw-field", "--input", "--jq", "-q", "--template", "-t"].includes(args[i - 1] ?? "")) ?? "";
-  if (path === "graphql") return args.some((word) => /\bmutation\b/.test(word)) ? denied(`gh api graphql mutation: ${OTHER(card)}`) : { ok: true };
-  if ((method === undefined || method === "GET") && !sends) return { ok: true };
-  if (repo !== undefined && repo.toLowerCase() !== card.depot.toLowerCase()) return denied(`gh api ${method ?? "POST"} on ${repo}: ${OTHER(card)}`);
+// Tout `gh api` qui n'est pas un GET est refusé, sauf sur le chemin de la carte.
+function apiVerdict(positional: string[], options: Array<[string, string | undefined]>, card: Card): Verdict {
+  const path = positional[0] ?? "";
+  if (path === "graphql") return [...options.map(([, value]) => value ?? ""), ...positional].some((word) => /\bmutation\b/.test(word)) ? denied(`gh api graphql mutation: ${OTHER(card)}`) : { ok: true };
+  const sends = options.some(([name]) => ["-f", "-F", "--field", "--raw-field", "--input"].includes(name));
+  const method = (optionValue(options, "-X", "--method") ?? (sends ? "POST" : "GET")).toUpperCase();
+  if (method === "GET") return { ok: true };
   const own = new RegExp(`^/?repos/${card.depot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:issues|pulls)/${card.numero}(?:/|$)`, "i").test(path);
-  return own ? { ok: true } : denied(`gh api ${method ?? "POST"} ${path}: ${OTHER(card)}`);
+  return own ? { ok: true } : denied(`gh api ${method} ${path}: ${OTHER(card)}`);
 }
 
 function gitVerdict(words: string[]): Verdict {
@@ -92,9 +108,15 @@ export function verdictOfCall(call: { tool_name?: string; tool_input?: { command
   if (call.tool_name !== undefined && EDIT_TOOLS.has(call.tool_name)) return denied(`${call.tool_name}: the card's second writes no code and edits no file`);
   if (call.tool_name !== "Bash" || typeof call.tool_input?.command !== "string") return { ok: true };
   for (const words of simpleCommands(call.tool_input.command)) {
-    const start = words.findIndex((word) => !/^\w+=/.test(word));
-    const command = words.slice(start < 0 ? words.length : start);
-    const verdict = command[0] === "gh" ? ghVerdict(command, card) : command[0] === "git" ? gitVerdict(command) : { ok: true as const };
+    const env = new Map<string, string>();
+    let start = 0;
+    while (start < words.length && (/^\w+=/.test(words[start] ?? "") || words[start] === "env")) {
+      const assignment = /^(\w+)=(.*)$/s.exec(words[start] ?? "");
+      if (assignment) env.set(assignment[1] ?? "", assignment[2] ?? "");
+      start++;
+    }
+    const command = words.slice(start);
+    const verdict = command[0] === "gh" ? ghVerdict(command, card, env) : command[0] === "git" ? gitVerdict(command) : { ok: true as const };
     if (!verdict.ok) return verdict;
   }
   return { ok: true };
