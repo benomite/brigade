@@ -95,7 +95,7 @@ test("on Linux with BRIGADE_STATION_PORTES not set, no agent is launched and the
   const base = { ...place(linux), env, state, clone, worktrees: join(state, "worktrees") };
   const without = launcherOf(base);
   assert.ok("refused" in without);
-  assert.equal(without.refused, "no agent launched: on linux no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set");
+  assert.equal(without.refused, "no agent launched: on linux no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set (a test that spawns the kitchen sets it to a missing file)");
   const shut = launcherOf({ ...base, portsFile: "/ports" });
   assert.ok("launch" in shut);
   assert.throws(() => shut.launch("cook", join(state, "worktrees", "7-github"), true, CALIBRATION, "ticket"), /no network gate is open for demo/);
