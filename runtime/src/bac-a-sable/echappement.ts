@@ -4,7 +4,6 @@
 // le bac à sable ne laisse rien écrire. Le fichier existe : le bac à sable laisse sortir. Ce que le cook n'a pas pu exécuter
 // de la commande (sa trace dans son worktree manque) ne prouve rien : c'est « inconnu », et la cuisine s'ouvre aussi peu.
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { argumentsDuBacASable, type ConfigDeBacASable } from "./configuration.ts";
 
@@ -46,7 +45,7 @@ function monter(fabriquer: (worktree: string) => ConfigDeBacASable, temporaire: 
   };
 }
 
-export function probeEscape(fabriquer: (worktree: string) => ConfigDeBacASable, executer: RunProbe, temporaire: string = tmpdir()): Echappement {
+export function probeEscape(fabriquer: (worktree: string) => ConfigDeBacASable, executer: RunProbe, temporaire: string): Echappement {
   const sonde = monter(fabriquer, temporaire);
   try {
     executer(sonde.args, sonde.consigne, sonde.travail);
@@ -57,7 +56,7 @@ export function probeEscape(fabriquer: (worktree: string) => ConfigDeBacASable, 
   }
 }
 
-export async function probeEscapeAsync(fabriquer: (worktree: string) => ConfigDeBacASable, executer: RunProbeAsync, temporaire: string = tmpdir()): Promise<Echappement> {
+export async function probeEscapeAsync(fabriquer: (worktree: string) => ConfigDeBacASable, executer: RunProbeAsync, temporaire: string): Promise<Echappement> {
   const sonde = monter(fabriquer, temporaire);
   try {
     await executer(sonde.args, sonde.consigne, sonde.travail);

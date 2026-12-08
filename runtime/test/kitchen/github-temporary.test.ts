@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { TEMPORARY_LIMIT } from "../../src/github-temporary.ts";
-import { fakeGh, origin, until } from "../support/fake-kitchen.ts";
+import { fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
 import { gestures, type Gh } from "../../src/kitchen/github.ts";
 import { split } from "../../src/split.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
@@ -34,7 +34,7 @@ function setup(failures: number) {
 
 test("one temporary GitHub error on a gesture: the manager is called again, the ticket is never parked for the chef nor given a try", async () => {
   const { fake, issue, kitchen, lines } = setup(1);
-  await until(() => fake.issues.get(issue)?.labels.includes("model:sonnet") === true, kitchen.turn);
+  await turnsUntil(() => fake.issues.get(issue)?.labels.includes("model:sonnet") === true, kitchen.turn);
   const labels = fake.issues.get(issue)?.labels ?? [];
   assert.ok(labels.includes("model:sonnet"), lines.join("\n"));
   assert.deepEqual(labels.filter((label) => label.startsWith("parked") || label.startsWith("try:")), [], lines.join("\n"));
@@ -43,7 +43,7 @@ test("one temporary GitHub error on a gesture: the manager is called again, the 
 
 test("a temporary GitHub error that lasts: the ticket is parked for the supervisor, with the GitHub error in the reason", async () => {
   const { fake, issue, kitchen, lines } = setup(100);
-  await until(() => fake.issues.get(issue)?.labels.includes("parked") === true, kitchen.turn);
+  await turnsUntil(() => fake.issues.get(issue)?.labels.includes("parked") === true, kitchen.turn);
   const ticket = fake.issues.get(issue);
   assert.deepEqual(ticket?.labels.filter((label) => label.startsWith("parked") || label.startsWith("try:")), ["parked"], lines.join("\n"));
   assert.equal(lines.filter((line) => line.startsWith("manager called")).length, TEMPORARY_LIMIT, lines.join("\n"));

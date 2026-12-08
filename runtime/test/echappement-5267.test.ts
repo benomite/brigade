@@ -78,7 +78,7 @@ test("an unknown verdict refuses the cook until a probe holds; a sorti stays a r
   for (const verdict of ["inconnu", "sorti"] as const) {
     const refus = kitchenEnclosure({
       env: { HOME: "/Users/chef" }, state: "/s", clone: "/c", worktrees: "/w", hosts: () => [],
-      probes: { plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300", echappement: () => ({ verdict, raison: "why" }) },
+      probes: { plateforme: "darwin", existe: () => true, temporaire: () => "/tmp", versionDeClaude: () => "2.1.300", echappement: () => ({ verdict, raison: "why" }) },
     });
     assert.ok("refused" in refus && refus.cause === "sandbox-unusable", verdict);
   }

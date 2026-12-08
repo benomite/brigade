@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";
-import { AGENT, fakeGh, origin, sh, until, type FakeIssue } from "../support/fake-kitchen.ts";
+import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
@@ -54,7 +54,7 @@ const FAILING: [string, (args: string[], previous: string[]) => string | null][]
 for (const [name, broken] of FAILING) {
   test(`a cook's end whose git ${name} fails is parked for the supervisor, not "nothing delivered" (#5102, 1, 3)`, async () => {
     const k = kitchenWith(UNCOMMITTED, broken);
-    await until(() => k.lines.some((line) => line.startsWith("#1 parked") || line.startsWith("#1 sent back") || line === "#1 delivered"), k.kitchen.turn);
+    await turnsUntil(() => k.lines.some((line) => line.startsWith("#1 parked") || line.startsWith("#1 sent back") || line === "#1 delivered"), k.kitchen.turn);
     const ticket = k.fake.issues.get(k.issue) as FakeIssue;
     assert.ok(k.lines.some((line) => line.startsWith("#1 parked for the supervisor — git cannot tell what its cook delivered")), k.lines.join("\n"));
     assert.ok(ticket.labels.includes("parked"), ticket.labels.join(", "));
@@ -77,7 +77,7 @@ for (const [name, broken] of FAILING) {
 
 test("a cook that really delivered nothing is still sent back, with a try counted (#5102, 2)", async () => {
   const k = kitchenWith(IDLE, () => null);
-  await until(() => k.lines.some((line) => line.startsWith("#1 sent back")), k.kitchen.turn);
+  await turnsUntil(() => k.lines.some((line) => line.startsWith("#1 sent back")), k.kitchen.turn);
   const ticket = k.fake.issues.get(k.issue) as FakeIssue;
   assert.ok(k.lines.some((line) => line.startsWith("#1 sent back — the cook delivered nothing")), k.lines.join("\n"));
   assert.ok(ticket.labels.includes("try:1"), ticket.labels.join(", "));
@@ -87,7 +87,7 @@ test("a cook that really delivered nothing is still sent back, with a try counte
 test("a ticket repository git cannot read is parked for the supervisor, with its folder kept and no try counted (#5218)", async () => {
   // The cook commits, then breaks its repository.
   const k = kitchenWith(AGENT.replace(`echo '{"type":"result","result":"Done`, `rm .git/HEAD; echo '{"type":"result","result":"Done`), () => null);
-  await until(() => k.lines.some((line) => line.startsWith("#1 parked") || line.startsWith("#1 sent back") || line === "#1 delivered"), k.kitchen.turn);
+  await turnsUntil(() => k.lines.some((line) => line.startsWith("#1 parked") || line.startsWith("#1 sent back") || line === "#1 delivered"), k.kitchen.turn);
   const ticket = k.fake.issues.get(k.issue) as FakeIssue;
   assert.ok(k.lines.some((line) => line.startsWith("#1 parked for the supervisor — git cannot tell what its cook delivered")), k.lines.join("\n"));
   assert.deepEqual(ticket.labels.filter((label) => label.startsWith("try:")), []);
