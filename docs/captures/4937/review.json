@@ -1,1 +1,5 @@
-{ "source": "50dcbe480a415fb1c7a3138d8f14c3f1fb8ce596", "screens": [], "reason": "Pure code move: the sheet's open/close/follow, conversation, gestures and held TODO card move from app/src/vue/vue.js to their own modules, same behaviour. No markup or style changes, so nothing changes on screen." }
+{
+  "source": "c38b452b6a25722858d8e78231cf861367bf190f",
+  "screens": [],
+  "reason": "Pure code move: setCooking, guardHere, setTheRail, forgetTheAnswersStale and signOutsideLine move from app/src/vue/vue.js to app/src/vue/rail/, same behaviour. No markup or style changes, so nothing changes on screen."
+}
