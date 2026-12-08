@@ -9,11 +9,11 @@ import type { Issue, PullRequest } from "../src/kitchen/decide.ts";
 const issue = (labels: string[]): Issue => ({ number: 7, title: "epic", labels, trusted: true, dependsOn: [] });
 const pr = (checks: PullRequest["checks"], head = "abc1234"): PullRequest => ({ number: 70, issue: 7, checks, failing: [], conflicting: false, head });
 
-function setup() {
+function setup(runs: unknown[] = [{ id: 5, status: "queued" }, { id: 6, status: "completed" }]) {
   const calls: string[][] = [], said: string[] = [], labelled: Array<[number, string[], string[]]> = [], clock = { t: 0 };
   const gh = async (args: string[]) => {
     calls.push(args);
-    return args[0] === "api" ? JSON.stringify({ workflow_runs: [{ id: 5, status: "queued" }, { id: 6, status: "completed" }] }) : "";
+    return args[0] === "api" ? JSON.stringify({ workflow_runs: runs }) : "";
   };
   const act = { labels: async (n: number, add: string[], remove: string[] = []) => void labelled.push([n, add, remove]), comment: async (_n: number, body: string) => { said.push(body); return ""; } };
   const run = stuckCiWatch({ file: join(mkdtempSync(join(tmpdir(), "stuck-")), "s.json"), gh, repo: "o/r", act, now: () => clock.t, log: () => {} });
@@ -37,12 +37,13 @@ test("a CI pending past the timeout is cancelled and restarted once, then the ti
   assert.deepEqual(calls.map((c) => c.slice(0, 2).join(" ")), ["api repos/o/r/actions/runs?head_sha=abc1234&per_page=50", "run cancel", "pr close", "pr reopen"]);
   assert.deepEqual(calls[1], ["run", "cancel", "5", "-R", "o/r"]);
   await run(state);
-  assert.equal(calls.length, 4, "restarted once per head");
+  assert.equal(calls.filter((c) => c[0] === "pr").length, 2, "restarted once per head");
   assert.deepEqual(labelled, []);
   clock.t = 2 * STUCK_MS;
   await run(state);
   assert.deepEqual(labelled, [[7, ["parked"], ["in-pass", "taken"]]]);
   assert.match(said[0] as string, /pending for 60 minutes/);
+  assert.match(said[0] as string, /run 5 \(undefined, undefined\): queued; run 6 .*: completed/);
 });
 
 test("a result, or a new head, restarts the count", async () => {
@@ -73,4 +74,29 @@ test("a head with no run in a project with no CI at all is left alone", async ()
   clock.t = 2 * STUCK_MS;
   await run({ issues: [], prs: [pr("none")] });
   assert.deepEqual(calls, []);
+});
+
+test("every run of the head over while a suite stays unfinished gives the PR the runs' verdict (#5484)", async () => {
+  const done = (id: number, conclusion: string) => ({ id, name: "CI", event: "pull_request", status: "completed", conclusion });
+  for (const [conclusion, expected] of [["success", "success"], ["failure", "failure"]] as const) {
+    const { calls, clock, run } = setup([done(9, conclusion)]);
+    const stale = pr("pending");
+    await run({ issues: [], prs: [stale] });
+    clock.t = STUCK_MS;
+    await run({ issues: [], prs: [stale] });
+    assert.equal(stale.checks, expected);
+    assert.deepEqual(calls.map((c) => c[0]), ["api"], "nothing cancelled or reopened");
+  }
+  const { clock, run } = setup([done(9, "cancelled")]), cancelled = pr("pending");
+  await run({ issues: [], prs: [cancelled] });
+  clock.t = STUCK_MS;
+  await run({ issues: [], prs: [cancelled] });
+  assert.equal(cancelled.checks, "pending", "runs the kitchen cancelled are no verdict");
+});
+
+test("the parking comment says GitHub created no run when the head has none (#5484)", async () => {
+  const { said, clock, run } = setup([]);
+  const state = { issues: [issue(["epic", "in-pass"])], prs: [pr("none"), { ...pr("success"), number: 71, issue: 8, head: "fff" }] };
+  for (const t of [0, STUCK_MS, 2 * STUCK_MS]) { clock.t = t; await run(state); }
+  assert.match(said[0] as string, /GitHub created no workflow run for this commit/);
 });
