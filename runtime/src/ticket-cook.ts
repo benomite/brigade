@@ -1,4 +1,4 @@
-// A cook's ticket repository, from its take to its delivery (#5218, design: docs/superpowers/specs/2026-12-02-ticket-repos-design.md).
+// A cook's ticket repository, from its take to its delivery (design: docs/superpowers/specs/2026-12-02-ticket-repos-design.md).
 // The kitchen's own git runs in the clone only; every step in a ticket's folder (bringing in the target, committing what a cook left,
 // reading its head) goes through the sandboxed runner, and its work comes out by `ticket-fetch.ts`, into the clone.
 import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
@@ -16,7 +16,7 @@ export type TicketSandbox = { write: Git; read: Git; uploadPack: (folder: string
 // work that could not be read, which is never "nothing delivered".
 export type Delivery = { kind: "read"; ahead: number; head: string } | { kind: "staged" } | { kind: "unreadable"; reason: string };
 
-// `base`: the integration branch, which every ticket repository holds as `origin/<base>` beside its target (#5385).
+// `base`: the integration branch, which every ticket repository holds as `origin/<base>` beside its target.
 type Context = { clone: string; worktrees: string; git: Git; sandbox: TicketSandbox; log: (line: string) => void; quiet?: Quiet; base?: string };
 
 export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quietFolder(), base = "main" }: Context) {

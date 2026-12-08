@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { auMoins, detecter, SEATBELT, sondesDeLaMachine, VERSION_MINIMALE, type Sondes } from "../../src/bac-a-sable/detection.ts";
 
-const MAC: Sondes = { plateforme: "darwin", existe: (chemin) => chemin === SEATBELT, versionDeClaude: () => "2.1.300 (Claude Code)\n" };
+const MAC: Sondes = { plateforme: "darwin", existe: (chemin) => chemin === SEATBELT, temporaire: () => "/tmp", versionDeClaude: () => "2.1.300 (Claude Code)\n" };
 
 test("un Mac avec Seatbelt et un `claude` récent : le bac à sable est disponible, et la version est dite", () => {
   assert.deepEqual(detecter(MAC), { disponible: true, version: "2.1.300" });

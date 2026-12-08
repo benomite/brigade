@@ -11,7 +11,7 @@ import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { parseVerdict } from "../../src/final-answer.ts";
 import { lostShells, shellLost } from "../../src/lost-shell.ts";
-import { fakeGh, origin, sh, until } from "../support/fake-kitchen.ts";
+import { fakeGh, origin, sh, turnsUntil } from "../support/fake-kitchen.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 const RECORDED = join(import.meta.dirname, "pass-5112-lost-shell.jsonl");
@@ -84,7 +84,7 @@ function kitchenOf(pass: string) {
 
 test("a pass that could run no command: its merge is not used, the review runs again with no try, and the third in a row parks the ticket for the supervisor (#5156, 2)", async () => {
   const k = kitchenOf(RECORDED);
-  await until(() => k.ticket.labels.includes("parked"), k.kitchen.turn, 20);
+  await turnsUntil(() => k.ticket.labels.includes("parked"), k.kitchen.turn, 20);
   const said = k.lines.filter((line) => line.startsWith("#1 reviewed again") || line.startsWith("#1 parked"));
   assert.deepEqual(said, [
     "#1 reviewed again, no try counted — Claude Code refused every command of the pass (1/3)",
@@ -98,7 +98,7 @@ test("a pass that could run no command: its merge is not used, the review runs a
 
 test("a pass with one command refused for another reason: its VERDICT: merge is used (#5156, 3)", async () => {
   const k = kitchenOf(streamOf(OTHER_REFUSAL));
-  await until(() => k.fake.prs[0]?.merged === true, k.kitchen.turn, 20);
+  await turnsUntil(() => k.fake.prs[0]?.merged === true, k.kitchen.turn, 20);
   assert.equal(k.fake.prs[0]?.merged, true, k.lines.join("\n"));
   assert.ok(!k.lines.some((line) => line.includes("reviewed again")), k.lines.join("\n"));
 });

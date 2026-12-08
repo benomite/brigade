@@ -33,7 +33,7 @@ export function holdTheRail(env) {
   // Les projets dont la rangée des colonnes a déjà été placée à l'ouverture : ensuite, la lecture suivante garde le défilement du chef.
   const rowsPlaced = new Set();
   // Le projet et l'onglet que le rail montrait à sa dernière pose : redessiné pour le même, il garde le défilement de la
-  // page — un clic sur une carte (« Give it to a station ») ne la ramène pas en haut (ticket 2133).
+  // page — un clic sur une carte (« Give it to a station ») ne la ramène pas en haut.
   let railPoseOf = "";
   // La dernière rangée posée de chaque projet : c'est d'elle que la lecture suivante reprend le défilement.
   /** @type {Map<string, HTMLElement>} */
@@ -53,13 +53,13 @@ export function holdTheRail(env) {
       setTabStations(project);
       return renderTheKeyboard(resumption);
     }
-    // Agents (ticket 4224) : l'onglet tenu par agents/, relu pour un autre projet ; posé une fois, il garde le champ où le chef écrit.
+    // Agents : l'onglet tenu par agents/, relu pour un autre projet ; posé une fois, il garde le champ où le chef écrit.
     if (tab === AGENTS) {
       agentsOfProject.montrer(project.nom);
       if (rail.children[0] !== agentsOfProject.element) rail.replaceChildren(agentsOfProject.element);
       return;
     }
-    // Know-how (ticket 4570) : le bloc du savoir-faire, lu sur GitHub (know-how/), posé seul ; un champ en cours de frappe n'est pas reposé.
+    // Know-how : le bloc du savoir-faire, lu sur GitHub (know-how/), posé seul ; un champ en cours de frappe n'est pas reposé.
     if (tab === KNOW_HOW) {
       setCooking(project);
       const tape = /** @type {HTMLElement | null} */ (document.activeElement);
@@ -83,18 +83,18 @@ export function holdTheRail(env) {
       ? [block("p", project.cuisineArretee ?? STATION_STOPPED), ...(project.cuisineArretee === undefined || brigade.relancerLaStation === undefined ? [] : [button("Start it again", () => void brigade.relancerLaStation?.())])]
       : [];
     if (!ofBoard && !itselfLit(project)) return rail.replaceChildren(...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), block("h3", sayOfNoRail(project)));
-    // Sur Rail, en tête, la ligne qui dit ce qui y demande un geste (ticket 1185).
+    // Sur Rail, en tête, la ligne qui dit ce qui y demande un geste.
     // Le bon posé pour chaque carte, celles des stations comprises : celui de la fiche ouverte y reprend le clavier.
     /** @type {Map<import("../../facts.ts").Card, HTMLElement>} */
     const setEntries = new Map();
     setCooking(project);
     /** @param {(HTMLElement | string)[]} poses */
     const set = (...poses) => rail.replaceChildren(...stopped, ...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [olderKitchen(project.cuisineAncienne)]), ...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), ...poses);
-    // Hors ligne sans rien de lu avant : le signe seul, sans erreur ni rail vide (ticket 1818).
+    // Hors ligne sans rien de lu avant : le signe seul, sans erreur ni rail vide.
     if (outsideLine !== undefined && (held === undefined || !("tableau" in held))) return set(signOutsideLine(document, outsideLine));
     // Ce que dit le rail qui n'est pas lu : la carte du projet le dit déjà, sur Cooks.
     if (held === undefined) {
-      // Une minute sans rien lu : la page le dit, elle n'attend pas toujours (ticket 2055).
+      // Une minute sans rien lu : la page le dit, elle n'attend pas toujours.
       const exhausted = waitExhausted(waitsOfRail, project.nom, Date.now());
       return set(block("h3", exhausted ? RAIL_NOT_READ : `the rail: first read of ${nameOfStep("facts")} in progress…`));
     }
@@ -112,7 +112,7 @@ export function holdTheRail(env) {
     /** @type {import("../../facts.ts").Column[]} */
     const readEntries = held.tableau.rail.colonnes;
     forgetTheAnswersStale(env.answersHeld, project, readEntries);
-    // TODO n'est pas une colonne : ses cartes sont rouges, et l'entrée « TODO (N) » les range (ticket 3458).
+    // TODO n'est pas une colonne : ses cartes sont rouges, et l'entrée « TODO (N) » les range.
     const { colonnes: columns, autres: ofOthers } = tidyTheRail(readEntries);
     // Toutes les cartes lues : la fiche ouverte les suit.
     const theCards = readEntries.flatMap(({ cartes: itsOwn, autres: ofOthers }) => [...itsOwn, ...(ofOthers ?? [])]);
@@ -128,7 +128,7 @@ export function holdTheRail(env) {
       );
       return list;
     };
-    // Le kanban d'un projet (ticket 4482), tiré des labels seuls (kitchen-board/). Le TODO du chef reste la ligne au-dessus des colonnes.
+    // Le kanban d'un projet, tiré des labels seuls (kitchen-board/). Le TODO du chef reste la ligne au-dessus des colonnes.
     const gestures = {
       openIssue: (/** @type {number} */ ticket) => void openIssue(project, ticket),
       openPr: (/** @type {number} */ ticket) => void openPr(project, ticket),
@@ -177,9 +177,9 @@ export function holdTheRail(env) {
     const sameRail = railPoseOf === project.nom;
     const topOfRail = rail.scrollTop;
     railPoseOf = project.nom;
-    // Hors ligne, le rail lu en dernier est atténué, et le signe dit depuis quand à la place de son âge (ticket 1818).
+    // Hors ligne, le rail lu en dernier est atténué, et le signe dit depuis quand à la place de son âge.
     if (outsideLine !== undefined) rail.dataset.horsLigne = "";
-    // Au-dessus des colonnes, au plus une ligne (ticket 3523) : une lecture hors ligne ou périmée, qui offre de relire.
+    // Au-dessus des colonnes, au plus une ligne : une lecture hors ligne ou périmée, qui offre de relire.
     /** @param {HTMLElement[]} lines */
     const rereadable = (lines) => {
       if (lines.length === 0 || aOneAction(lines)) return lines;
@@ -202,7 +202,7 @@ export function holdTheRail(env) {
   }
 
   // La rangée des colonnes, une fois posée : la lecture qui suit garde le défilement du chef ; à l'ouverture du rail, la
-  // première colonne d'une grande carte (ce qui attend un humain) est à gauche de la vue, sans qu'il défile (ticket 1556).
+  // première colonne d'une grande carte (ce qui attend un humain) est à gauche de la vue, sans qu'il défile.
   /** @param {Project} project @param {HTMLElement} grid @param {{ gauche: number, haut: number } | undefined} scrolls */
   function placeTheRow(project, grid, scrolls) {
     rows.set(project.nom, grid);
@@ -227,7 +227,7 @@ export function holdTheRail(env) {
   /** @param {ReturnType<typeof resumptionOfKeyboard>} resumption */
   function renderTheKeyboard(resumption) {
     if (resumption === undefined) return;
-    // Une entrée du TODO tient le clavier aussi (ticket 4646) : on y répond par ses touches.
+    // Une entrée du TODO tient le clavier aussi : on y répond par ses touches.
     const resumed = /** @type {HTMLInputElement[]} */ ([...rail.querySelectorAll("input, textarea, li")]).find(({ dataset }) => dataset.cle === resumption.cle && dataset.champ === resumption.champ);
     resumed?.focus();
     if (resumed !== undefined && resumption.debut !== null && resumption.fin !== null) resumed.setSelectionRange?.(resumption.debut, resumption.fin);

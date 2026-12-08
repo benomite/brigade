@@ -381,7 +381,7 @@ export function openTheReadGitHub(options: Options) {
     tous: (request: number) => lookThe(projects.map(({ nom: name }) => name), request),
     regarder: (project: string, request: number) => lookThe([project], request),
     relire: () => read(),
-    // Un lien de la ligne d'un projet en lecture seule (ticket 3163) : la page, pour le seul dépôt que sa dernière lecture
+    // Un lien de la ligne d'un projet en lecture seule : la page, pour le seul dépôt que sa dernière lecture
     // dit en lecture seule — rien sinon.
     pageDeLaLectureSeule: (project: unknown, page: unknown): string | undefined => (typeof project === "string" ? pageOfFacts(last.get(project)?.faits, page) : undefined),
   };

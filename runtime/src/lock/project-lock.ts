@@ -1,4 +1,4 @@
-// What a station knows of one project's lock (#5149, plan 2026-12-01-one-station-lock.md, task 3): read before each of
+// What a station knows of one project's lock (plan 2026-12-01-one-station-lock.md, task 3): read before each of
 // the project's turns, taken when it has never existed, and logged when it changes. In this first release it blocks
 // nothing: the kitchen runs every turn, whatever it says.
 import { markOf, moveLock, readLock, STOPPED } from "./lock.ts";

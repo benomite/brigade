@@ -59,7 +59,7 @@ export const PLAYED = "Played by the kitchen";
 export const NOT_PLAYED = "not played by the kitchen";
 export const RECOMMENDED = "Recommended";
 export const DETAILS = "details";
-// The discreet button that opens the field of a card that has its choices (ticket 2922).
+// The discreet button that opens the field of a card that has its choices.
 export const IN_MY_WORDS = "answer in my own words";
 export { REQUEST_IN_ROUTE, ASK } from "../../todo-card/ask-at-second.js";
 // The free-text field, as the view recognises it to give the keyboard back when the rail is drawn again.
@@ -92,7 +92,6 @@ export function seenOfTheCard(card, state) {
   return sending === undefined ? { vu: "repos" } : seenOfBoard(sending);
 }
 
-// The whole comment, behind one closed fold.
 /** @param {Fabrique} doc @param {string} text */
 export function detailsOfCard(doc, text) {
   const fold = doc.createElement("details");
@@ -159,7 +158,7 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   // In this order: what happens, the question, the recommended answer, the buttons; the rest is behind "details".
   const head = [];
   if (resume !== undefined) head.push(created(doc, "p", resume, "resume-carte"));
-  // A gesture the chef does himself reads whole, with its "copy" button (ticket 3132).
+  // A gesture the chef does himself reads whole, with its "copy" button.
   const action = actionOfTheQuestion(question);
   if (action !== null) head.push(blockOfAction(doc, action, actions.copier ?? (() => undefined)));
   else if (question !== null) head.push(created(doc, "p", question, "question-carte"));
@@ -173,7 +172,7 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   const remains = card.contexte === undefined ? [] : [detailsOfCard(doc, card.contexte)];
 
   const choice = created(doc, "div", undefined, "choix-carte");
-  // The recommended answer (ticket 3434) is filled; the others are not. What the button does is on hover (ticket 3086).
+  // The recommended answer is filled; the others are not. What the button does is on hover.
   card.choix.forEach(({ texte: text, prix: price }, rank) => {
     const group = buttonAction(doc, text, () => actions.repondre({ question, choix: rank + 1 }), { recommande: rank + 1 === recommended?.rang });
     const button = group.children?.[0];
@@ -202,7 +201,7 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
     if (sendButton !== undefined) sendButton.disabled = input.value.trim() === "";
   });
   sentence.append(input, send);
-  // A card with choices folds its field behind a button (ticket 2922); without choice, or with a typed text, it stays open.
+  // A card with choices folds its field behind a button; without choice, or with a typed text, it stays open.
   const folded = card.choix.length > 0 && draft === "";
   sentence.hidden = folded;
   const openTheField = buttonOfTheFamily(doc, card.fusion !== undefined ? ASK_A_CHANGE : IN_MY_WORDS, undefined, { sorte: "discret" });

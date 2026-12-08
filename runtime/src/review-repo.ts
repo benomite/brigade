@@ -1,4 +1,4 @@
-// The repository a pass judges in (#5219, design "One repository per ticket"): made fresh, with `ticket-repo.ts`, at exactly the
+// The repository a pass judges in (design "One repository per ticket"): made fresh, with `ticket-repo.ts`, at exactly the
 // commit judged (the pushed branch, whatever the cook's folder holds), in a folder of its own that is never the cook's, mounted
 // read-only for the pass, and removed when the review ends. The kitchen's merge of the base before a red CI is read again goes in
 // another folder, a worktree of the clone no agent ever runs in.

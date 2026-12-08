@@ -2,7 +2,7 @@
 import { hourShort } from "../rail-age.js";
 import { THIS_COMPUTER } from "../lexicon.js";
 
-// Le signe de l'app hors ligne (ticket 1818), à la place de toute erreur.
+// Le signe de l'app hors ligne, à la place de toute erreur.
 /** @param {{ createElement(tag: string): any }} doc @param {string} since */
 export function signOutsideLine(doc, since) {
   const sign = doc.createElement("p");

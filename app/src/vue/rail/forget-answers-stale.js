@@ -10,7 +10,7 @@ import { cardsScopes } from "../cards-scopes.js";
 export function forgetTheAnswersStale({ answers: answersAtCards, drafts: draftsOfCards, questions: questionsOfDrafts }, project, columns) {
   const scopes = cardsScopes(project, columns);
   for (const key of answersAtCards.keys()) if (key.startsWith(`${project.nom}#`) && !scopes.has(key)) answersAtCards.delete(key);
-  // Un brouillon vide part avec sa carte ; un autre reste, sur une carte résolue (ticket 2151).
+  // Un brouillon vide part avec sa carte ; un autre reste, sur une carte résolue.
   for (const [key, text] of draftsOfCards) {
     if (!key.startsWith(`${project.nom}#`) || scopes.has(key) || text.trim() !== "") continue;
     draftsOfCards.delete(key);
