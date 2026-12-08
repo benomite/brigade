@@ -94,14 +94,26 @@ test("every run of the head over while a suite stays unfinished gives the PR the
   assert.equal(cancelled.checks, "pending", "runs the kitchen cancelled are no verdict");
 });
 
-test("a pending that comes from a commit status or a check run, not a stale Actions suite, gets no verdict from the runs (#5484)", async () => {
-  const { calls, clock, run } = setup([{ id: 9, name: "CI", event: "pull_request", status: "completed", conclusion: "success" }]);
+test("a pending with no unfinished Actions suite takes the runs' verdict too, re-runs after close/reopen included (#5519)", async () => {
+  const done = (id: number, name: string, conclusion: string) => ({ id, name, event: "pull_request", status: "completed", conclusion });
+  const { calls, clock, run } = setup([done(1, "CI", "cancelled"), done(2, "lint", "cancelled"), done(3, "CI", "success"), done(4, "lint", "success"), done(5, "e2e", "success"), done(6, "app", "success"), done(7, "docs", "skipped")]);
   const waiting = pr("pending");
   await run({ issues: [], prs: [waiting] });
   clock.t = STUCK_MS;
   await run({ issues: [], prs: [waiting] });
-  assert.equal(waiting.checks, "pending");
-  assert.ok(calls.some((c) => c[0] === "pr"), "restarted as before");
+  assert.equal(waiting.checks, "success");
+  assert.deepEqual(calls.map((c) => c[0]), ["api"], "nothing cancelled, reopened or parked");
+});
+
+test("a head that reads no check while another PR has one takes the runs' verdict when all its runs are over (#5527)", async () => {
+  const done = (id: number, name: string, conclusion: string) => ({ id, name, event: "pull_request", status: "completed", conclusion });
+  const { calls, clock, run } = setup([done(1, "CI", "success"), done(2, "CI", "success"), done(3, "CI", "success"), done(4, "CI", "success"), done(5, "CI", "success")]);
+  const bare = pr("none"), other = { ...pr("success", "other"), number: 71, issue: 8 };
+  await run({ issues: [], prs: [bare, other] });
+  clock.t = STUCK_MS;
+  await run({ issues: [], prs: [bare, other] });
+  assert.equal(bare.checks, "success");
+  assert.deepEqual(calls.map((c) => c[0]), ["api"], "nothing cancelled, reopened or parked");
 });
 
 test("the parking comment says GitHub created no run when the head has none (#5484)", async () => {
