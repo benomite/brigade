@@ -27,7 +27,7 @@ import { linesOfEngine } from "../engine/CardEngine.js";
  * `haut` la ligne du haut ; `ramener` : comment ramener la station hors ligne — ou, éteint, l'allumer —, au survol ;
  * `versIci` : cet ordinateur peut reprendre sa cuisine, le bouton qui l'y déménage est offert ; `cuireIci` :
  * personne ne le cuit et cet ordinateur peut le servir, « Cook it on this computer » est offert.
- * `servantes` une carte chacune ; `enCuisson` : la lecture de leurs cooks dit encore vrai (la poêle, ticket 2984).
+ * `servantes` une carte chacune ; `enCuisson` : la lecture de leurs cooks dit encore vrai (la poêle).
  * `choix` le choix ouvert : titre, choix, s'il déménage la cuisine (son prix se dit), celui qui s'écrit, le refus du
  * dernier.
  * `dit` ce que le dernier geste a rendu, en une ligne — refusé, son détail au survol.
@@ -36,16 +36,16 @@ import { linesOfEngine } from "../engine/CardEngine.js";
  * `details` les lignes de « Details » de chaque station, par sa clé (`cleDe`) ; `ouverts` : celles dont « Details » est
  * déplié ;
  * `arret.id` : la clé de la station qui s'arrête.
- * `lecture` l'écran étroit : il se lit sans rien régler (ticket 1186) — ni geste, ni « Details ».
+ * `lecture` l'écran étroit : il se lit sans rien régler — ni geste, ni « Details ».
  * `quota` le quota GitHub du compte (`quotaGithub` des faits) : la affiche, en tête, et son détail par station et
  * projet
- * (stations-quota/, ticket 3483) ; absent, pas de quota affiché.
- * `moteurIci` le moteur que la station de cet ordinateur a choisi dans ses réglages (moteur/, ticket 3746) : sa carte
+ * (stations-quota/) ; absent, pas de quota affiché.
+ * `moteurIci` le moteur que la station de cet ordinateur a choisi dans ses réglages (moteur/) : sa carte
  * le
  * dit quand le runtime n'en publie rien.
  * ouvert, il remplace les gestes de la ligne du haut. Absent, le bouton est offert, son panneau fermé.
- * `quiCuit` « Choose who cooks it » est offert : l'app connaît le dépôt du projet, et peut y écrire (ticket 3163) ; et,
- * quand une station le sert déjà, « Add a station » (ticket 3402).
+ * `quiCuit` « Choose who cooks it » est offert : l'app connaît le dépôt du projet, et peut y écrire ; et,
+ * quand une station le sert déjà, « Add a station ».
  * @typedef {{
  * projet: string,
  * poste: string,

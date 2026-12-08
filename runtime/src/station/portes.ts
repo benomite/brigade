@@ -12,6 +12,7 @@
 // démarrage, ceux des portes de l'ancienne installation : un cook en vol à la
 // bascule retrouve sa porte au port qu'il connaît.
 import { chownSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { sleep } from "../sleep.ts";
 import { dirname, isAbsolute, join } from "node:path";
 import { AUTRES_HOTES, compterLesRefus, ouvrirPorte, type OptionsPorte, type Porte } from "../porte.ts";
 import { KITCHEN_ALLOWLIST, publishedList, doorRefusals } from "../porte-journal.ts";
@@ -211,6 +212,6 @@ export async function attendrePorteDeLaStation(fichier: string, options: { dire:
       options.dire(`brigade : la station attend sa porte — ${UNITE_DES_PORTES} n'a pas encore écrit son port dans ${fichier} (journalctl -u ${UNITE_DES_PORTES})`);
       dit = true;
     }
-    await new Promise((resoudre) => setTimeout(resoudre, pas));
+    await sleep(pas);
   }
 }

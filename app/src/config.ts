@@ -169,7 +169,6 @@ function withProject(path: string, project: Declare, home: string): { neuf: stri
   return refusal === undefined ? { neuf: fresh } : { refus: refusal };
 }
 
-// Ce que l'app n'y lit pas y reste.
 export function addProject(path: string, project: Declare, home = homedir()): string | undefined {
   const withIt = withProject(path, project, home);
   return "refus" in withIt ? withIt.refus : rewrite(path, withIt.neuf);

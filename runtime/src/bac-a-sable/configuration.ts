@@ -4,7 +4,7 @@
 // dans les caches du projet, nulle part ailleurs ; il ne lit ni `~/.ssh`, ni
 // les identifiants du chef, ni ses accès de prod ; il ne joint que les hôtes
 // de la liste réseau du projet — liste vide, aucun. Il peut ouvrir un port
-// local (`allowLocalBinding`, #3541 : Gradle parle à son démon par un port
+// local (`allowLocalBinding` : Gradle parle à son démon par un port
 // local), sur la boucle locale seulement ; cela n'ajoute aucun hôte joignable.
 //
 // Deux couches, parce que le bac à sable ne garde que les commandes du shell :

@@ -1,4 +1,4 @@
-// La trace du téléphone connecté : l'app Android, une fois connectée au compte GitHub du chef (le ticket 2500),
+// La trace du téléphone connecté : l'app Android, une fois connectée au compte GitHub du chef,
 // pose dans ce compte un gist secret qui porte `brigade-telephone.json` — et rien d'autre. Le desktop la lit. Aucune liaison
 // directe : comme les stations (stations/document.ts), le téléphone écrit sur GitHub, le desktop y lit.
 //
@@ -19,7 +19,6 @@ export function doorTheTrace(gist: unknown): boolean {
   return typeof files === "object" && files !== null && FILE_PHONE in files;
 }
 
-// Ce que le fichier de la trace porte.
 export const documentOfPhone = (connectedThe: Date): string => `${JSON.stringify({ brigade: "telephone", format: 1, connecteLe: connectedThe.toISOString() }, null, 2)}\n`;
 
 // Vrai : un gist du compte porte la trace. Lève quand GitHub refuse la liste, ou ne répond pas.

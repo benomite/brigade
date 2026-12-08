@@ -29,7 +29,6 @@ export type CommandRequested = string | ((...readEntries: never[]) => string);
 // Les titres de `status` sur onze colonnes.
 const TITLE = 11;
 const line = (title: string, value: string) => `${title.padEnd(TITLE)}${value}`;
-// Le bord du bloc `awaiting`, que le second relit.
 const HEAD_AWAITING = "awaiting";
 const END_AWAITING = "end awaiting";
 

@@ -47,7 +47,6 @@ function tagsOf(card: BoardCard, column: BoardColumn["key"], median: number | nu
 // Each column in order: large, then medium, then small; within a size, the kitchen's order stays.
 const inOrder = (columns: readonly BoardColumn[]): BoardColumn[] => columns.map((column) => ({ ...column, cards: [...column.cards].sort((a, b) => RANK[a.size ?? "small"] - RANK[b.size ?? "small"]) }));
 
-// Each card's fact, then the order of each column.
 export function withFacts(columns: readonly BoardColumn[], today: ReadonlySet<number>): BoardColumn[] {
   const median = medianOf(columns, today);
   return inOrder(columns.map((column) => ({

@@ -2,6 +2,7 @@
 // `brigade.station`) sort avec un code d'échec quand son `node` ou son runtime a disparu, et launchd le relance. Un hôte
 // que launchd ne tient pas (lancé par l'app, ou resté d'avant le chargement de l'agent) ne serait relancé par personne.
 import { execFile } from "node:child_process";
+import { sleep } from "../sleep.ts";
 import { existsSync } from "node:fs";
 import { holdingOfTheStation, renderTheStation } from "../workstation/station.ts";
 import { LABEL, LAUNCHD_WAIT_MS, bootstrapped, removed, type System } from "./registration.ts";
@@ -57,7 +58,7 @@ export async function handOverToLaunchd(o: { run: Launchctl; uid: number; plist:
   while (Date.now() < end) {
     const pid = pidOfTheAgent(await o.run(["print", target]));
     if (pid !== undefined && pid !== o.pid && alive(pid) && holdingOfTheStation(o.root) === pid) return undefined;
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await sleep(200);
   }
   return `the host launchd started did not take the station within ${Math.round(o.waitMs / 1000)} s`;
 }

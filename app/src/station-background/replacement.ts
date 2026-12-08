@@ -20,6 +20,7 @@
 // - **Rien n'est démarré par lui** : sans hôte qui tourne (la station a été arrêtée par le chef, « Quit the station »), rien
 //   n'est remplacé ni lancé.
 import { execFileSync, spawn } from "node:child_process";
+import { sleep } from "../sleep.ts";
 import { closeSync, existsSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { isOneMac } from "../platform.ts";
@@ -43,7 +44,6 @@ const alive = (pid: number): boolean => {
     return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 };
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // Prend le verrou du répertoire de la station : `wx`, ou celui d'un process mort (ou trop ancien), repris. `undefined` : tenu.
 function takeTheLock(root: string): (() => void) | undefined {

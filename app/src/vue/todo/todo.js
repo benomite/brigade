@@ -13,8 +13,8 @@
 export const LIST_OF_CHEF = "Awaiting you";
 const ON_THE_RAIL = "On the rail";
 
-// Une carte rouge : elle est parked, et c'est le chef qu'elle attend (tickets 4238, 4261) — rien d'autre. Ce qu'attend un
-// autre humain du projet (« Awaiting others », ticket 2985), un tiers, ou une date, même passée, ne l'attend pas.
+// Une carte rouge : elle est parked, et c'est le chef qu'elle attend — rien d'autre. Ce qu'attend un
+// autre humain du projet (« Awaiting others »), un tiers, ou une date, même passée, ne l'attend pas.
 /** @param {Card} card */
 export const isRed = (card) => card.parque?.chef === true;
 
@@ -23,7 +23,7 @@ export const columnOf = (card, names) => (card.etape !== undefined && names.incl
 
 /**
  * Le rail tel que la vue le pose : ses colonnes sans la liste du chef, chaque carte de celle-ci rouge en tête de la
- * colonne de son étape, les autres rouges (parked pour le chef, ticket 4261) en tête de la leur. `compte` : le nombre de cartes qui
+ * colonne de son étape, les autres rouges (parked pour le chef) en tête de la leur. `compte` : le nombre de cartes qui
  * attendent le chef — `?` quand la liste n'est pas lue ; `autres` : ce qui attend un autre humain du projet.
  * @param {readonly Column[]} readEntries
  * @returns {{ colonnes: Column[], compte: string, autres: Card[] | undefined }}

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXCEPTIONS } from "./exceptions.ts";
-import { modeDemande } from "./reporteur.ts";
+import { modeDemande, texteDesEchecs } from "./reporteur.ts";
 import { chemin, gardesDuDepot, gardesDuFichier, jugerLesDurees, jugerLesGardes, fichiersDeTest, fichiersDuTitre, lignesChangees, racineDuRuntime, testTouche, valeur, verdict } from "./regle.ts";
 
 test("aucune garde de plus de 2 s hors de la liste d'exceptions, et aucune exception de garde périmée", () => {
@@ -178,4 +178,10 @@ test("sur la PR qui fusionne main dans une épopée, un test lent venu de main e
   assert.equal(depuisLaSouche.echecs.length, 1);
   assert.match(depuisLaSouche.echecs[0] ?? "", /de l'épopée.*2100 ms/);
   assert.match(depuisLaSouche.rapport.join("\n"), /venu de main.*2100 ms/);
+});
+
+test("l'échec de la garde de durée nomme le remède : exceptions.ts, avec le titre exact (#5503)", () => {
+  const lignes = texteDesEchecs(["test/x.test.ts : le test « lent » dure 3010 ms, la limite est 2000 ms"]);
+  assert.match(lignes.join("\n"), /le test « lent » dure 3010 ms/);
+  assert.match(lignes.at(-1) ?? "", /runtime\/test\/garde-duree\/exceptions\.ts/);
 });

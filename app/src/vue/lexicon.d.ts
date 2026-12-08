@@ -1,5 +1,5 @@
 // Les types de lexicon.js, pour le contrôle de types du runtime, qui charge la vue sans `allowJs`
-// (ticket 3924). Un mot ajouté au lexique s'ajoute ici.
+//. Un mot ajouté au lexique s'ajoute ici.
 export declare const THIS_COMPUTER: string;
 export declare const CANCEL: string;
 export declare const YES: (verbe: string) => string;

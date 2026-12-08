@@ -1,4 +1,4 @@
-// A ticket's repository of its own (#5216, design "One repository per ticket"): `<worktrees>/<n>-github` made in an empty
+// A ticket's repository of its own (design "One repository per ticket"): `<worktrees>/<n>-github` made in an empty
 // folder from the project's clone, which it borrows the objects of (`objects/info/alternates`) instead of copying them.
 // Only the creation uses the kitchen's own git, and it runs in the clone (`git init <folder>`), never in the folder; every
 // other step goes through `run`, the sandboxed runner (a plain one in tests), so the kitchen's git never runs in a folder an

@@ -16,7 +16,7 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   const enclosure = kitchenEnclosure(place);
   if ("refused" in enclosure) return enclosure;
   // Off macOS, a station that sets no gates file launches nothing: a missing setting never lets an agent run without its gate.
-  if (place.probes.plateforme !== PLATEFORME_LOCALE && !place.portsFile) return { refused: `no agent launched: on ${place.probes.plateforme} no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set` };
+  if (place.probes.plateforme !== PLATEFORME_LOCALE && !place.portsFile) return { refused: `no agent launched: on ${place.probes.plateforme} no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set (a test that spawns the kitchen sets it to a missing file)` };
   // In bwrap, every agent's /tmp is the station's: each gets its own Claude Code root there.
   const temporary = place.probes.plateforme === PLATEFORME_LOCALE ? null : resolve(place.env.TMPDIR || tmpdir());
   return {
@@ -32,7 +32,6 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
       // On a station with gates, an agent never leaves without its project's.
       if (place.portsFile && port === null) throw new Error(`no network gate is open for ${place.project}: no agent leaves without one`);
       const own = temporary === null ? {} : { CLAUDE_CODE_TMPDIR: agentTemp(temporary, kind, cwd) };
-      // Where its root was made, to compare with what a later refusal finds (#5455).
       if (own.CLAUDE_CODE_TMPDIR !== undefined) place.log?.(`${kind} of ${cwd}: Claude Code root ${own.CLAUDE_CODE_TMPDIR} is dev:ino ${rootId(own.CLAUDE_CODE_TMPDIR)}`);
       const env = environnementClaude({ ...base, ...own, ...(port === null ? {} : variablesDeRelais(port)) }, place.env);
       const launch = enclosure.wrap(place.claude, argumentsClaude(calibration), cwd, write);

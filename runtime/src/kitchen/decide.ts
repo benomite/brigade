@@ -33,7 +33,7 @@ export type PullRequest = {
   conflicting: boolean;
   // Its head commit: a new head gets its own ten minutes to start a CI (no-ci.ts).
   head?: string;
-  // Pending only because a GitHub Actions check suite reads unfinished (not a commit status, not a check run): stuck-ci.ts may read the runs instead (#5484).
+  // Pending only because a GitHub Actions check suite reads unfinished (not a commit status, not a check run): stuck-ci.ts may read the runs instead.
   suite?: boolean;
 };
 

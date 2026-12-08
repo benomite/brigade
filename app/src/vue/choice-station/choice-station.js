@@ -1,5 +1,5 @@
 // @ts-check
-// Choisir la station d'un projet (ticket 3187) : ce que le formulaire « Choose the machine that cooks
+// Choisir la station d'un projet : ce que le formulaire « Choose the machine that cooks
 // <projet> » (vue.js, `poserLaConfiance`) et la question « Who cooks it » (parcours-premier-projet/) disent des machines
 // à choisir, en un seul endroit.
 //   - L'ordre : cet ordinateur d'abord, nommé « this computer », son nom d'hôte ensuite.
