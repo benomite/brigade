@@ -12,7 +12,7 @@ import type { Sondes } from "../../src/bac-a-sable/detection.ts";
 import type { Git } from "../../src/kitchen/kitchen.ts";
 import { projectHosts } from "../../src/bac-a-sable/kitchen-sandbox.ts";
 import { launcherOf } from "../../src/bac-a-sable/kitchen-launch.ts";
-import { rootId, swapReport } from "../../src/bac-a-sable/agent-temp.ts";
+import { agentTemp, endAgentTemp, rootId, swapReport } from "../../src/bac-a-sable/agent-temp.ts";
 import { readProjects, worktreesOf, type KitchenProject } from "../../src/shared/projects.ts";
 
 // The simulated Mac's places are a Mac's: on Windows, the host's temporary
@@ -318,4 +318,15 @@ test("the report of a refusal never throws, whatever the refused path goes throu
     mkdirSync(join(dir, "dir.jsonl"));
     assert.equal(swapReport(join(dir, "dir.jsonl")), null, "an unreadable stream reports nothing");
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("an agent's Claude Code root is a real path even when the temporary folder is, or sits under, a link: Claude Code refuses its first command through one (#5455)", { skip: process.platform === "win32" }, () => {
+  const disk = realpathSync(mkdtempSync(join(tmpdir(), "kitchen-link-")));
+  mkdirSync(join(disk, "real"));
+  symlinkSync(join(disk, "real"), join(disk, "link"));
+  const place = agentTemp(join(disk, "link"), "cook", "/work/7-github");
+  assert.equal(realpathSync(place), place, `${place} runs through a link`);
+  assert.ok(place.startsWith(join(disk, "real")));
+  assert.equal(endAgentTemp(join(disk, "link"), "cook", "/work/7-github"), null);
+  assert.equal(existsSync(place), false, "the root of the ended agent goes, through the same real path");
 });
