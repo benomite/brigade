@@ -1,0 +1,11 @@
+{
+  "source": "d130273f2a89b05cbdfca3b953d776513cf36c1c",
+  "screens": [
+    {
+      "name": "Ticket sheet, its history",
+      "note": "The history is now the ticket's life on one line: a dot per step (ready to cook, each cook's try, each delivery, the pass's verdicts, a send-back as a yellow triangle), each stretch as long as its step lasted, the whole time and tokens above. Pointer, click or arrow keys scrub it; the line under it says the step shown: when, what, how long, what its runs spent. Here the second cook's try is shown. Same ticket and data on both sides; before, main did not read the ready, approved, cost or try-number steps.",
+      "before": "sheet-history-before.png",
+      "after": "sheet-history-after.png"
+    }
+  ]
+}

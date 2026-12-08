@@ -4,6 +4,7 @@
 // `document`: it receives what creates an element (a fake in the tests). Skin: `sheet.css`.
 
 import { RETRY } from "../lexicon.js";
+import { renderTimeline } from "./timeline.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../details-github.ts").Details | undefined} Details */
@@ -23,7 +24,6 @@ const section = (doc, title, body) => {
   made.append(block(doc, "h4", title), ...body);
   return made;
 };
-const WORDS = { filed: "filed", taken: "taken by a cook", delivered: "delivered", "sent back": "sent back", parked: "parked", answered: "answered", merged: "merged", released: "released" };
 
 /** @param {Fabrique} doc @param {Model} m */
 function renderConversation(doc, m) {
@@ -117,9 +117,7 @@ export function renderSheet(doc, m) {
     if (d.refusal !== undefined) out.push(section(doc, "Latest refusal", [block(doc, "p", d.refusal, "texte")]));
     out.push(section(doc, "What it asks", [block(doc, "p", d.asks, "texte")]));
     if (d.done !== undefined) out.push(section(doc, "What was done", [block(doc, "p", d.done, "texte")]));
-    const history = doc.createElement("ol");
-    history.append(...d.history.map(({ event, at, try: n }) => block(doc, "li", `${at.slice(0, 10)} ${at.slice(11, 16)} · ${WORDS[event]}${n === undefined ? "" : `, try ${n}`}`)));
-    out.push(section(doc, "History", d.history.length === 0 ? [block(doc, "p", "No dated fact.")] : [history]));
+    out.push(section(doc, "History", d.history.length === 0 ? [block(doc, "p", "No dated fact.")] : renderTimeline(doc, `${m.projet}#${m.ticket}`, d.history)));
   }
   const head = doc.createElement("header");
   const title = doc.createElement("div");

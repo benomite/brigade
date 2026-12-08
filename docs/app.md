@@ -256,7 +256,11 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   title, as a 480px panel on the right, over the second, with the project's line on top; the board does not move. In
   order: number and column; full title; the human action or the key fact; useful details (time, tries, epic, priority,
   PR and lines, what it waits for); the latest refusal while it applies; what the ticket asks; what was done, once there
-  is a delivery; history (dated facts only); `Open on GitHub` and `Ask the second`. **On the phone and in a window narrower than 720px the sheet takes the full screen** (same threshold as the page), its first button reads `Back to the project` (at least 44px) and closes it, the board and its column as they were, with focus back on the card; `Ask the second` is not offered there. The details come from the main
+  is a delivery; history (dated facts only), drawn as the ticket's life on one line (#4045, `sheet/timeline.js`): a dot per step
+  (filed, ready to cook, each cook's try, each delivery, the pass's verdicts — sent back, a yellow triangle, or approved —,
+  parked, answered, merged, released), each stretch as long as its step lasted, the whole time and tokens above it. Passing
+  the pointer over a stretch, a click, or the arrow keys (Home, End) scrub it; the line under it says the step shown: when,
+  what, how long it lasted, what its runs spent. It opens on the last step and keeps the one shown while the app runs; `Open on GitHub` and `Ask the second`. **On the phone and in a window narrower than 720px the sheet takes the full screen** (same threshold as the page), its first button reads `Back to the project` (at least 44px) and closes it, the board and its column as they were, with focus back on the card; `Ask the second` is not offered there. The details come from the main
   process, read when the sheet opens (`details-github.ts`); GitHub's text is shown as text, with no HTML and no remote
   image. If they cannot be read, the sheet keeps what the board knows, says `The rest could not be read` and offers
   `Try again`, which reads again. Esc or the close button closes it and gives the keyboard back to the card.
@@ -285,7 +289,7 @@ is never the recommended choice for a project set to cook on a server; choosing 
 cook the project and that it must be removed there before, then asks for a confirmation. Home, the rail, Stations, the menu bar
 and the phone say the same thing (`app/test/station-truth.test.ts`).
 
-A ticket's sheet details (`app/src/details-github.ts`, handler `lireDetailsDeFiche`) are read when the sheet opens: the issue, its comments, its timeline and its PR (history with dates, what it asks, what was done, the latest refusal while it applies, what it waits for, the epic), as plain text with no HTML or remote image. They are kept until the board's key for the ticket changes, never polled, not started during a quota pause, and a failed reading says `not read: …` so the sheet can offer a retry that reads again.
+A ticket's sheet details (`app/src/details-github.ts`, handler `lireDetailsDeFiche`) are read when the sheet opens: the issue, its comments, its timeline and its PR (history with dates, each step's tokens from the `spent:` labels the kitchen adds after a run — the rise is paid to the step that run worked in —, what it asks, what was done, the latest refusal while it applies, what it waits for, the epic), as plain text with no HTML or remote image. They are kept until the board's key for the ticket changes, never polled, not started during a quota pause, and a failed reading says `not read: …` so the sheet can offer a retry that reads again.
 
 ### Agents
 

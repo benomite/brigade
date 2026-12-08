@@ -45,6 +45,36 @@ describe("the details of a sheet (#5279)", () => {
     ]);
   });
 
+  test("each step of a ticket's life, from its labels, with what its runs spent from it to the next step (#4045)", async () => {
+    const life = [
+      label("labeled", "fire", "2026-01-01T09:00:00Z"),
+      label("labeled", "taken", "2026-01-01T10:00:00Z"),
+      label("labeled", "in-pass", "2026-01-01T12:00:00Z"),
+      label("labeled", "spent:300k", "2026-01-01T12:00:05Z"),
+      label("labeled", "try:1", "2026-01-01T13:00:00Z"),
+      label("unlabeled", "spent:300k", "2026-01-01T13:00:05Z"),
+      label("labeled", "spent:340k", "2026-01-01T13:00:05Z"),
+      label("labeled", "fire", "2026-01-01T13:00:10Z"),
+      label("labeled", "taken", "2026-01-01T14:00:00Z"),
+      label("labeled", "in-pass", "2026-01-01T15:00:00Z"),
+      label("labeled", "spent:1.2m", "2026-01-01T15:00:04Z"),
+      label("labeled", "approved", "2026-01-01T16:00:00Z"),
+      label("labeled", "spent:1.3m", "2026-01-01T16:00:03Z"),
+    ];
+    const got = await holdTheDetailsGitHub({ appeler: fake({ "/issues/7/timeline": life, "/pulls/8": { ...pull, base: { ref: "main" } } }).call, enPause: () => null }).lire("o/r", 7, 8, key("a"));
+    assert.deepEqual((got as { history: unknown }).history, [
+      { event: "filed", at: "2026-01-01T08:00:00.000Z" },
+      { event: "qualified", at: "2026-01-01T09:00:00.000Z" },
+      { event: "taken", at: "2026-01-01T10:00:00.000Z", tokens: 300_000 },
+      { event: "delivered", at: "2026-01-01T12:00:00.000Z", tokens: 40_000 },
+      { event: "sent back", at: "2026-01-01T13:00:00.000Z", try: 1 },
+      { event: "taken", at: "2026-01-01T14:00:00.000Z", try: 2, tokens: 860_000 },
+      { event: "delivered", at: "2026-01-01T15:00:00.000Z", tokens: 100_000 },
+      { event: "approved", at: "2026-01-01T16:00:00.000Z" },
+      { event: "merged", at: "2026-01-07T08:00:00.000Z" },
+    ]);
+  });
+
   test("acceptance criteria, else the body start; the PR text loses its closing lines; HTML and images are text", async () => {
     const got = (await holdTheDetailsGitHub({ appeler: fake({ "/issues/7": { ...issue, body: "x".repeat(900) } }).call, enPause: () => null }).lire("o/r", 7, null, key("n"))) as { asks: string; history: unknown[] };
     assert.equal(got.asks.length, 400);
