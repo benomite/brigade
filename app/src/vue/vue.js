@@ -69,6 +69,7 @@ import { lineReadOnly } from "./read-only/read-only.js";
 import { hourOf, hourShort, ageOfRail, staleSentence } from "./rail-age.js";
 import { sentenceOfMoveStep } from "./move-step.js";
 import { nameOfStep } from "./name-of-step.js";
+import { cardOfBoard } from "./card-of-board.js";
 import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { resolvedBetweenTime } from "./resolved-between-time.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
@@ -974,10 +975,6 @@ function renderCardOfOthers(project, cardItem) {
 // La fiche d'un ticket, par-dessus le rail : son numéro, son titre entier, sa priorité, son issue et sa PR, chaque ligne telle que la
 // box l'a donnée ou, en italique, pourquoi elle ne l'a pas (card.ts) : rien n'est deviné. Les adresses restent au process principal.
 // La fermer, par son bouton ou Échap, rend le rail où il était, défilé où il l'était.
-// A kitchen board card, as the sheet takes it: what the board knows of it is kept whole in `tableau`.
-/** @param {import("../board/kitchen-board.ts").BoardCard} one @param {string} column @returns {import("../facts.ts").Card} */
-const cardOfBoard = (one, column) => ({ ticket: one.ticket, ouvrable: true, attendu: false, attend: [], dit: [], fiche: { titre: { valeur: one.title }, priorite: { sans: "not read" }, issue: true, ...(one.pr === null ? {} : { pr: true }) }, tableau: { carte: one, colonne: column.charAt(0).toUpperCase() + column.slice(1) } });
-
 /** @param {Project} project @param {import("../facts.ts").Card} cardItem @param {HTMLElement} back */
 function openCard(project, cardItem, back) {
   // Opening only reads the conversation: nothing is started before the chef's first message.
