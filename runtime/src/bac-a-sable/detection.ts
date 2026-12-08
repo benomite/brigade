@@ -15,6 +15,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFile, execFileSync } from "../sans-invite.ts";
 import type { ConfigDeBacASable } from "./configuration.ts";
+import type { SandboxDetectionModule } from "../shared/sandbox-probes.ts";
 import { probeEscapeAsync, type Echappement } from "./echappement.ts";
 
 export type Detection = { disponible: true; version: string } | { disponible: false; raison: string };
@@ -115,3 +116,7 @@ export function sondesDeLaMachine(bin: string): Sondes {
     },
   };
 }
+
+// The app names this shape (shared/sandbox-probes.ts): this module must keep it, or this line fails to compile.
+type Conforme<T extends true> = T;
+export type ModuleDeLApp = Conforme<typeof import("./detection.ts") extends SandboxDetectionModule ? true : false>;
