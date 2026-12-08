@@ -71,6 +71,7 @@ import { sentenceOfMoveStep } from "./move-step.js";
 import { nameOfStep } from "./name-of-step.js";
 import { cardOfBoard } from "./card-of-board.js";
 import { cardsScopes } from "./cards-scopes.js";
+import { kitchenState } from "./kitchen-state.js";
 import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { resolvedBetweenTime } from "./resolved-between-time.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
@@ -2210,16 +2211,6 @@ function setHome() {
   );
   setAddition(blockOfProjects, phoneSeen === undefined ? buttonOfAddition(document, actionsOfBlock, ofProjects.length === 0) : undefined);
   renderTheQuestion();
-}
-
-// Ce qu'une station dit du projet qu'on lui a confié, et le ton de sa pastille.
-/** @param {import("../projects/projects.ts").StationOfProject["etat"]} state */
-function kitchenState(state) {
-  if (state === "servi") return { dit: "served", ton: "vert" };
-  if (state === "a-autoriser") return { dit: "waiting for your authorization on GitHub", ton: "jaune" };
-  if (state === "en-preparation") return { dit: "being prepared", ton: "gris" };
-  if (state === "refuse") return { dit: "refused", ton: "rouge" };
-  return { dit: "not read yet", ton: "gris" };
 }
 
 // Une station déclarée par le projet qui n'en sert pas le dépôt : ce n'est pas qu'elle est hors ligne.
