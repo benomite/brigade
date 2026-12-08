@@ -1,5 +1,5 @@
 {
-  "source": "86b2741cb282ab774ed8c338d0012a7defd7dad1",
+  "source": "e4a4bcbbacf99ae670b10dffe673ff187891bdb4",
   "screens": [],
-  "reason": "Pure code move: the remembered-tab storage moves from app/src/vue/vue.js to app/src/vue/tab-memory.js, same behaviour. No markup or style changes, so nothing changes on screen."
+  "reason": "Pure code move: the home, the move of a kitchen, the first launch, the addition and the opening of a project move from app/src/vue/vue.js to their own modules, same behaviour. No markup or style changes, so nothing changes on screen."
 }
