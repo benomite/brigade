@@ -1,0 +1,1 @@
+{ "source": "ef58c1d2fa40cad9a114add0039d9f997ed1a9c7", "screens": [], "reason": "Runtime and prompt change only: the supervisor facts text gains failing-job logs; no path under screens is touched." }
