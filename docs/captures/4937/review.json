@@ -1,1 +1,1 @@
-{ "source": "e974516cb20bed415401a3c8b21e3cfbbb31f08c", "screens": [], "reason": "Only comments changed under app/src/vue/ (ticket numbers and a few redundant comments removed); no code, markup or style differs, so nothing changes on screen." }
+{ "source": "50dcbe480a415fb1c7a3138d8f14c3f1fb8ce596", "screens": [], "reason": "Pure code move: the sheet's open/close/follow, conversation, gestures and held TODO card move from app/src/vue/vue.js to their own modules, same behaviour. No markup or style changes, so nothing changes on screen." }
