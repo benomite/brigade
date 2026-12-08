@@ -1,0 +1,5 @@
+{
+  "source": "3f54756d47c15e2bf3782075dd6c13afb6390224",
+  "screens": [],
+  "reason": "Comments only: this delivery removes ticket numbers from comment lines in app/src, including files under app/src/vue/. No code, style value or markup changes, so nothing changes on screen."
+}
