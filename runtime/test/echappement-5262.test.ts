@@ -17,7 +17,7 @@ const mac = { skip: posixOnly("the probe and the Mac sandbox check build POSIX p
 const fabriquer = (worktree: string) => configurer({ worktree, caches: [], hotes: [], home: "/Users/chef" });
 // A `claude` that ran the command: what the probe's command does, as far as the test says.
 const jouer = (trace: boolean, sortie: boolean) => (_args: string[], entree: string) => {
-  const quoi = /touch '([^']+)'; \/usr\/bin\/open -g -j -n '([^']+)'/.exec(entree)!;
+  const quoi = /touch '([^']+)'; \/usr\/bin\/open -W -g -j -n '([^']+)'/.exec(entree)!;
   if (trace) writeFileSync(quoi[1]!, "");
   if (sortie) writeFileSync(join(quoi[2]!, "..", "sorti"), "");
 };

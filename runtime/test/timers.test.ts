@@ -1,4 +1,5 @@
 // Every timer of app/src and runtime/src was reviewed: a file may hold only the timers listed here, each with its reason.
+// A call to the shared `sleep` counts as a timer: the helper only hides its setTimeout (its own file is the one place not counted).
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -15,14 +16,20 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/terminals.ts": [1, GUARD],
   "app/src/connection-github.ts": [2, GUARD],
   "app/src/main.ts": [3, WATCH],
-  "app/src/sleep.ts": [1, POLL],
-  "runtime/src/sleep.ts": [1, POLL],
+  "app/src/station-background/background.ts": [1, POLL],
+  "app/src/station-background/launchd.ts": [1, POLL],
+  "app/src/station-background/registration.ts": [3, POLL],
+  "app/src/station-background/replacement.ts": [6, POLL],
+  "app/src/tray-background/system.ts": [1, POLL],
+  "app/src/update-background/survival.ts": [1, POLL],
+  "runtime/src/kitchen/main.ts": [1, "the pace of the kitchen's turns"],
+  "runtime/src/mise-a-jour/mettre-a-jour.ts": [1, POLL],
   "app/src/priority.ts": [1, GUARD],
   "app/src/update/state.ts": [3, `${GUARD}; ${WATCH}`],
   "app/src/board/client.ts": [2, GUARD],
   "app/src/read-github-phone.ts": [1, "debounces the reads of the phone"],
   "app/src/station-background/host.ts": [2, "the heartbeat that keeps the station held, and the line the icon reads"],
-  "app/src/station-process/supervisor.ts": [2, WATCH],
+  "app/src/station-process/supervisor.ts": [3, `${WATCH}; ${POLL}`],
   "app/src/station-background/attached.ts": [1, WATCH],
   "app/src/vue/vue.js": [3, "the rail and the stations tab age without a read arriving; the icon is re-read each minute"],
   "app/src/workstation/station.ts": [3, `${GUARD}; debounce`],
@@ -33,7 +40,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "runtime/src/connexion-max/connecter-cli.ts": [1, GUARD],
   "runtime/src/bac-a-sable/ticket-git.ts": [1, GUARD],
   "runtime/src/relais.ts": [2, "SIGKILL after the grace period of a stop"],
-  "runtime/src/station/portes.ts": [1, WATCH],
+  "runtime/src/station/portes.ts": [2, `${WATCH}; ${POLL}`],
   "runtime/src/worktree-git.ts": [2, GUARD],
 };
 
@@ -47,7 +54,9 @@ test("no timer outside the reviewed list", () => {
   const found: Record<string, number> = {};
   for (const dir of ["app/src", "runtime/src"]) {
     for (const file of files(join(ROOT, dir))) {
-      const n = (readFileSync(file, "utf8").match(/\bset(Timeout|Interval)\(/g) ?? []).length;
+      if (/(^|\/)sleep\.ts$/.test(file)) continue;
+      const code = readFileSync(file, "utf8").split("\n").filter((l) => !l.startsWith("import ")).join("\n");
+      const n = (code.match(/\bset(Timeout|Interval)\(|\bsleep\(|[=?]\s*sleep\b/g) ?? []).length;
       if (n > 0) found[relative(ROOT, file).replaceAll("\\", "/")] = n;
     }
   }
@@ -55,7 +64,7 @@ test("no timer outside the reviewed list", () => {
   assert.deepEqual(
     drift,
     [],
-    `timers changed in: ${drift.join(", ")}. Fix: wait for the event instead of a timer; if a timer is the only way, ` +
+    `timers changed in: ${drift.join(", ")}. Fix: wait for the event instead of a timer or a sleep (a process exit, a file watch, a callback); if a timer is the only way, ` +
       "add its count and its real reason to REVIEWED in runtime/test/timers.test.ts (a timer that stands in for a missing event is a workaround: do not copy it).",
   );
 });

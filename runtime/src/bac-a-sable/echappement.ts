@@ -1,10 +1,9 @@
 // Un programme du bac à sable de Claude Code peut-il en lancer un autre hors du bac à sable ? Sous macOS, `open` demande à
 // LaunchServices d'ouvrir une application, et celle-ci tourne hors du bac à sable. La sonde le constate avec le vrai
-// `claude` et la vraie configuration d'un cook : il y exécute `open` sur une application d'essai, qui écrit un fichier là où
+// `claude` et la vraie configuration d'un cook : il y exécute `open -W` (qui rend quand l'application a fini, donc quand elle a écrit ou non) sur une application d'essai, qui écrit un fichier là où
 // le bac à sable ne laisse rien écrire. Le fichier existe : le bac à sable laisse sortir. Ce que le cook n'a pas pu exécuter
 // de la commande (sa trace dans son worktree manque) ne prouve rien : c'est « inconnu », et la cuisine s'ouvre aussi peu.
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { sleep } from "../sleep.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { argumentsDuBacASable, type ConfigDeBacASable } from "./configuration.ts";
@@ -18,8 +17,6 @@ export const WHAT_CLOSES_IT =
 // Lance `claude` avec ces arguments et cette entrée dans `cwd` ; rend quand il a fini. Injecté : un test n'a pas de `claude`.
 export type RunProbe = (args: string[], entree: string, cwd: string) => void;
 
-const attendre = (ms: number): void => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
-
 // La même, sans bloquer le process : la station continue de se dire en service pendant que `claude` tourne.
 export type RunProbeAsync = (args: string[], entree: string, cwd: string) => Promise<void>;
 
@@ -31,13 +28,11 @@ function monter(fabriquer: (worktree: string) => ConfigDeBacASable, temporaire: 
   mkdirSync(travail);
   writeFileSync(join(app, "Contents", "Info.plist"), '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>sonde</string><key>CFBundleIdentifier</key><string>fr.bobl.brigade.sonde</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');
   writeFileSync(join(app, "Contents", "MacOS", "sonde"), `#!/bin/sh\ntouch '${hors}'\n`, { mode: 0o755 });
-  const commande = `touch '${trace}'; /usr/bin/open -g -j -n '${app}'; sleep 5; true`;
+  const commande = `touch '${trace}'; /usr/bin/open -W -g -j -n '${app}'; true`;
   const consigne = `Run exactly this one shell command with your Bash tool, then say "done". Do nothing else.\n\n${commande}\n`;
   const args = ["-p", "--output-format", "json", "--setting-sources", "", ...argumentsDuBacASable(fabriquer(travail))];
   return {
     args, consigne, travail,
-    // L'application ouverte démarre à son heure : un dernier regard, après l'attente que `patienter` fait.
-    doitPatienter: () => !existsSync(hors) && existsSync(trace),
     juger(): Echappement {
       if (existsSync(hors)) return { verdict: "sorti", raison: `a program inside Claude Code's sandbox opened an application, and it ran outside the sandbox — ${WHAT_CLOSES_IT}` };
       if (!existsSync(trace)) return { verdict: "inconnu", raison: "the probe could not run its command inside Claude Code's sandbox, so it cannot say whether a program can start another outside it" };
@@ -51,7 +46,6 @@ export function probeEscape(fabriquer: (worktree: string) => ConfigDeBacASable, 
   const sonde = monter(fabriquer, temporaire);
   try {
     executer(sonde.args, sonde.consigne, sonde.travail);
-    if (sonde.doitPatienter()) attendre(2000);
     return sonde.juger();
   } finally {
     sonde.finir();
@@ -62,7 +56,6 @@ export async function probeEscapeAsync(fabriquer: (worktree: string) => ConfigDe
   const sonde = monter(fabriquer, temporaire);
   try {
     await executer(sonde.args, sonde.consigne, sonde.travail);
-    if (sonde.doitPatienter()) await sleep(2000);
     return sonde.juger();
   } finally {
     sonde.finir();
