@@ -70,6 +70,7 @@ import { hourOf, hourShort, ageOfRail, staleSentence } from "./rail-age.js";
 import { sentenceOfMoveStep } from "./move-step.js";
 import { nameOfStep } from "./name-of-step.js";
 import { cardOfBoard } from "./card-of-board.js";
+import { cardsScopes } from "./cards-scopes.js";
 import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { resolvedBetweenTime } from "./resolved-between-time.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
@@ -1847,9 +1848,6 @@ function forgetTheAnswersStale(project, columns) {
   for (const [key, { question }] of answersAtCards) if (key.startsWith(`${project.nom}#`) && scopes.get(key) !== question) answersAtCards.delete(key);
 }
 
-// Les cartes de TODO que des colonnes portent, par projet et ticket, et la question de chacune.
-/** @param {Project} project @param {import("../facts.ts").Column[]} columns @returns {Map<string, string | null>} */
-const cardsScopes = (project, columns) => new Map(columns.flatMap(({ cartes: cards, autres: others }) => [...cards, ...(others ?? [])]).flatMap(({ ticket, todo }) => (todo === undefined ? [] : [[`${project.nom}#${ticket}`, todo.question]])));
 
 // La ligne d'une carte tenue que la lecture ne porte plus, à côté du champ du chef — retirée quand elle la porte de nouveau.
 /** @param {HTMLElement} cardItem @param {string | undefined} said */
