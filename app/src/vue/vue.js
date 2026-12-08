@@ -68,6 +68,7 @@ import { holdTheKnowledge } from "./know-how/know-how.js";
 import { lineReadOnly } from "./read-only/read-only.js";
 import { hourShort, ageOfRail, staleSentence } from "./rail-age.js";
 import { reasonOfTheFailure } from "./reason-of-failure.js";
+import { resolvedBetweenTime } from "./resolved-between-time.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
 import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, NOT_STILL, READ_OF, NOT_REACHED } from "./lexicon.js";
 
@@ -1858,25 +1859,6 @@ function forgetTheAnswersStale(project, columns) {
 // Les cartes de TODO que des colonnes portent, par projet et ticket, et la question de chacune.
 /** @param {Project} project @param {import("../facts.ts").Column[]} columns @returns {Map<string, string | null>} */
 const cardsScopes = (project, columns) => new Map(columns.flatMap(({ cartes: cards, autres: others }) => [...cards, ...(others ?? [])]).flatMap(({ ticket, todo }) => (todo === undefined ? [] : [[`${project.nom}#${ticket}`, todo.question]])));
-
-// Ce qu'une lecture dit d'une carte de TODO où le chef a tapé : rien, si elle est encore dans TODO avec la même question (n'importe
-// laquelle, `question` indéfinie) ; sinon, en une ligne, ce qu'elle est devenue — son texte, lui, reste.
-/** @param {import("../facts.ts").Rail} readOne @param {number} ticket @param {string | null | undefined} question @returns {string | undefined} */
-function resolvedBetweenTime(readOne, ticket, question) {
-  const column = readOne.colonnes.find(({ cartes: cards, autres: others }) => [...cards, ...(others ?? [])].some((cardItem) => cardItem.ticket === ticket));
-  const itsOwnOne = [...(column?.cartes ?? []), ...(column?.autres ?? [])].find((cardItem) => cardItem.ticket === ticket);
-  if (column?.nom === COLUMN_WHO_AWAITING_YOU && itsOwnOne?.todo !== undefined) return question === undefined || itsOwnOne.todo.question === question ? undefined : `its question changed meanwhile — ${TEXT_GUARD}`;
-  const become =
-    column === undefined
-      ? readOne.hors.some((cardItem) => cardItem.ticket === ticket)
-        ? "is now outside the columns"
-        : "has left the rail"
-      : column.nom === COLUMN_WHO_AWAITING_YOU
-        ? "no longer takes an answer on its card"
-        : `is now in ${column.nom}`;
-  return `resolved meanwhile: #${ticket} ${become} — ${TEXT_GUARD}`;
-}
-const TEXT_GUARD = "your text is kept here, nothing was sent";
 
 // La ligne d'une carte tenue que la lecture ne porte plus, à côté du champ du chef — retirée quand elle la porte de nouveau.
 /** @param {HTMLElement} cardItem @param {string | undefined} said */
