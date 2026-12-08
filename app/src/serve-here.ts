@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SEATBELT, VERSION_MINIMALE, auMoins } from "../../runtime/src/shared/sandbox-probes.ts";
+import { SEATBELT, MINIMUM_VERSION, atLeast } from "../../runtime/src/shared/sandbox-probes.ts";
 import type { LocalCopy } from "./first-launch.ts";
 import { isOneMac } from "./platform.ts";
 
@@ -17,7 +17,7 @@ export function probesOfThisMachine(claude: string): () => Probes {
   return () => {
     let version: string | null = null;
     try { version = execFileSync(claude, ["--version"], { encoding: "utf8", timeout: 30_000, stdio: ["ignore", "pipe", "ignore"] }); } catch {}
-    return { platform: process.platform, seatbelt: existsSync(SEATBELT), claude: version, minimum: VERSION_MINIMALE, atLeast: auMoins };
+    return { platform: process.platform, seatbelt: existsSync(SEATBELT), claude: version, minimum: MINIMUM_VERSION, atLeast: atLeast };
   };
 }
 type Options = {

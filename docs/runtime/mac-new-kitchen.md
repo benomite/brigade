@@ -37,7 +37,7 @@ the project's network allowlist (`.claude/brigade/reseau` on its base branch). S
 (`runtime/src/bac-a-sable/detection.ts`) needs:
 
 - Seatbelt: `/usr/bin/sandbox-exec` exists;
-- a `claude` recent enough to read the sandbox configuration (`VERSION_MINIMALE` in `detection.ts`);
+- a `claude` recent enough to read the sandbox configuration (`MINIMUM_VERSION` in `shared/sandbox-probes.ts`);
 - `HOME` set to an absolute path, and absolute paths in the project's caches variable, `BRIGADE_SANDBOX_CACHES`.
 
 ## When the sandbox is missing

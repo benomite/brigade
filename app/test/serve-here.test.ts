@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { auMoins, VERSION_MINIMALE } from "../../runtime/src/bac-a-sable/detection.ts";
+import { atLeast, MINIMUM_VERSION } from "../../runtime/src/shared/sandbox-probes.ts";
 import { readProjects } from "../../runtime/src/shared/projects.ts";
 import type { LocalCopy } from "../src/first-launch.ts";
 import { serveHere } from "../src/serve-here.ts";
@@ -13,7 +13,7 @@ import { serveHere } from "../src/serve-here.ts";
 type Options = Parameters<typeof serveHere>[0];
 type Probes = ReturnType<Options["probes"]>;
 
-const MAC: Probes = { platform: "darwin", seatbelt: true, claude: `${VERSION_MINIMALE} (Claude Code)`, minimum: VERSION_MINIMALE, atLeast: auMoins };
+const MAC: Probes = { platform: "darwin", seatbelt: true, claude: `${MINIMUM_VERSION} (Claude Code)`, minimum: MINIMUM_VERSION, atLeast: atLeast };
 const made: string[] = [];
 const station = () => {
   const dir = mkdtempSync(join(tmpdir(), "serve-here-"));

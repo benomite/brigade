@@ -9,13 +9,13 @@ export const SEATBELT = "/usr/bin/sandbox-exec";
 // joindrait les hôtes hors de la liste, et le bac à sable bâti des seuls
 // réglages de `--settings` quand `--setting-sources` coupe les autres sources
 // (v2.1.246) — c'est ainsi qu'un cook est lancé (`claude.ts`).
-export const VERSION_MINIMALE = "2.1.246";
+export const MINIMUM_VERSION = "2.1.246";
 
 export const VERSION = /(\d+)\.(\d+)\.(\d+)/;
 
-// Vrai si `version` est au moins `minimale` — deux « majeur.mineur.correctif ».
-export function auMoins(version: string, minimale: string): boolean {
-  const [a, b] = [version, minimale].map((texte) => (VERSION.exec(texte) ?? []).slice(1).map(Number));
+// Vrai si `version` est au moins `minimum` — deux « majeur.mineur.correctif ».
+export function atLeast(version: string, minimum: string): boolean {
+  const [a, b] = [version, minimum].map((text) => (VERSION.exec(text) ?? []).slice(1).map(Number));
   if (a?.length !== 3 || b?.length !== 3) return false;
   for (let rang = 0; rang < 3; rang++) if (a[rang] !== b[rang]) return (a[rang] ?? 0) > (b[rang] ?? 0);
   return true;
