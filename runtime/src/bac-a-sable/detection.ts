@@ -118,5 +118,5 @@ export function sondesDeLaMachine(bin: string): Sondes {
 }
 
 // The app names this shape (shared/sandbox-probes.ts): this module must keep it, or this line fails to compile.
-type Conforme<T extends true> = T;
-export type ModuleDeLApp = Conforme<typeof import("./detection.ts") extends SandboxDetectionModule ? true : false>;
+type MustHold<T extends true> = T;
+export type SandboxModuleCheck = MustHold<typeof import("./detection.ts") extends SandboxDetectionModule ? true : false>;
