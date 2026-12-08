@@ -289,7 +289,7 @@ const views = new Map();
 // La page où chaque projet a été laissé : on y revient. Aucune : le rail a le centre.
 /** @type {Map<string, string>} */
 const leaves = new Map();
-const tabs = tabMemory(window.localStorage, [RAIL, STATIONS, AGENTS, KNOW_HOW, CONVERSATION]);
+const tabs = tabMemory(storageOfTheVue(), [RAIL, STATIONS, AGENTS, KNOW_HOW, CONVERSATION]);
 // La conversation n'est un onglet que sur un écran étroit : retenue, elle s'ouvre sur Rail sur un écran large.
 /** @param {Project} project */
 const tabOf = (project) => {
