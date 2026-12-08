@@ -5,7 +5,7 @@ import { execFile } from "../sans-invite.ts";
 import { inert } from "../chef-approval.ts";
 import { closeChecked } from "../checked-close.ts";
 import { failureLines } from "../failure-lines.ts";
-import { baseWorkflows, latestCommitRuns } from "../head-runs.ts";
+import { baseWorkflows, latestCommitRuns, type BranchRun } from "../head-runs.ts";
 import type { Checks, Issue, PullRequest } from "./decide.ts";
 export type Gh = (args: string[], input?: string) => Promise<string>;
 export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) =>
@@ -102,10 +102,12 @@ export async function trustedComments(gh: Gh, repo: string, issue: number): Prom
 export async function mainFacts(gh: Gh, repo: string, base: string, issues: Issue[]): Promise<{ main: string; parked: string[] }> {
   const read = <T>(path: string, show: (data: T) => string) => gh(["api", `repos/${repo}/${path}`]).then((raw) => show(JSON.parse(raw) as T), (error: Error) => `could not be read: ${error.message.slice(0, 200)}`);
   const workflows = await baseWorkflows(gh, repo, base);
-  const runs = await read(`actions/runs?branch=${base}&status=completed&per_page=100`, (data: { workflow_runs: Array<{ workflow_id: number; name: string; event: string; conclusion: string; created_at?: string; updated_at: string; head_sha?: string }> }) =>
-    [...new Map([...data.workflow_runs].filter((run) => !workflows || workflows.has(run.workflow_id)).sort((a, b) => (a.created_at ?? a.updated_at).localeCompare(b.created_at ?? b.updated_at)).map((run) => [run.workflow_id, run])).values()].map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé");
+  const fetched = await gh(["api", `repos/${repo}/actions/runs?branch=${base}&status=completed&per_page=100`]).then((raw) => (JSON.parse(raw) as { workflow_runs: BranchRun[] }).workflow_runs, (error: Error) => `could not be read: ${error.message.slice(0, 200)}`);
+  const own = typeof fetched === "string" || !workflows ? [] : (await Promise.all([...workflows.keys()].map((id) => gh(["api", `repos/${repo}/actions/workflows/${id}/runs?branch=${base}&status=completed&per_page=1`]).then((raw) => (JSON.parse(raw) as { workflow_runs?: BranchRun[] }).workflow_runs ?? [], () => [] as BranchRun[])))).flat();
+  const newest = typeof fetched === "string" ? [] : [...new Map([...fetched, ...own].filter((run) => !workflows || workflows.has(run.workflow_id)).sort((a, b) => (a.created_at ?? a.updated_at).localeCompare(b.created_at ?? b.updated_at)).map((run) => [run.workflow_id, run])).values()];
+  const runs = typeof fetched === "string" ? fetched : newest.map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé";
   const parked = issues.filter((one) => one.labels.includes("parked")).map(async (one) => `#${one.number}: ${(await trustedComments(gh, repo, one.number).catch(() => [])).at(-1)?.body.slice(0, 1500) ?? "(no comment)"}`);
-  return { main: `derniers runs de la branche, un par workflow :\n${runs}\n${await latestCommitRuns(gh, repo, base, workflows)}`, parked: await Promise.all(parked) };
+  return { main: `derniers runs de la branche, un par workflow :\n${runs}\n${await latestCommitRuns(gh, repo, base, workflows, newest)}`, parked: await Promise.all(parked) };
 }
 
 export function gestures(gh: Gh, repo: string) {
@@ -143,7 +145,9 @@ export function gestures(gh: Gh, repo: string) {
     // Returns what it could not do (the description it left or did not reach), "" when the description holds the report.
     openPr: async (issue: number, base: string, title: string, report = ""): Promise<string> => {
       const text = inert(report.trim());
-      const body = `Closes #${issue}${text === "" ? "" : `\n\n${text}`}\n`;
+      // A cook that says its delivery is partial (a line `Part of #N`) does not close its ticket (#5460).
+      const link = new RegExp(`^Part of #${issue}\\s*$`, "m").test(text) ? "Part of" : "Closes";
+      const body = `${link} #${issue}${text === "" ? "" : `\n\n${text}`}\n`;
       let edited = false;
       await gh(["pr", "create", ...r, "--head", branchOf(issue), "--base", base, "--title", `#${issue} — ${title}`, "--body-file", "-"], body).catch(async (error: Error) => {
         if (!/already exists/.test(error.message)) throw error;

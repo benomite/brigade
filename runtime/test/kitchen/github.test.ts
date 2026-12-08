@@ -227,3 +227,145 @@ test("a push workflow whose `on:` has a column-0 comment is still read as a push
   assert.match(main, /expected push run missing \(CI declare a push to main\)/);
   assert.doesNotMatch(main, /no run is expected/);
 });
+
+test("workflows with no push in their `on:` (push only in comments, a concurrency expression, or a removed trigger) are never expected to have a push run (#5468)", async () => {
+  const ci = "name: CI\n# runs on push to main through tests.yml\non:\n  pull_request:\n    branches: [main]\n  workflow_call:\nconcurrency:\n  group: ${{ github.event_name == 'push' && github.sha || github.ref }}\n";
+  const deploy = "name: Deploy to Preprod\non:\n  workflow_dispatch:\n  # push:\n  #   branches: [main]\n";
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [RUN(3, "tests", "push", "success", "t1")] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows/") && path.includes("/runs")) return JSON.stringify({ total_count: 1, workflow_runs: [RUN(1, "CI", "push", "success", "t1")] });
+    if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [
+      { id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" },
+      { id: 2, name: "Deploy to Preprod", path: ".github/workflows/deploy.yml", state: "active" },
+      { id: 3, name: "tests", path: ".github/workflows/tests.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from(path.includes("ci.yml") ? ci : path.includes("deploy") ? deploy : "name: tests\non:\n  push:\n    branches: [main]\n").toString("base64") });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.doesNotMatch(main, /expected push run missing/);
+  assert.doesNotMatch(main, /CI, Deploy|Deploy to Preprod declare/);
+});
+
+test("a last commit with only a scheduled run says the push runs of CI and Deploy are missing, naming both (#5462)", async () => {
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [RUN(3, "Nightly", "schedule", "success", "t1")] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [
+      { id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" },
+      { id: 2, name: "Deploy", path: ".github/workflows/deploy.yml", state: "active" },
+      { id: 3, name: "Nightly", path: ".github/workflows/nightly.yml", state: "active" }] });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from(path.includes("nightly") ? "name: Nightly\non:\n  schedule:\n    - cron: '0 3 * * *'\n" : "name: X\non:\n  push:\n    branches: [main]\n").toString("base64") });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /Nightly \[schedule\] : success/);
+  assert.match(main, /expected push run missing \(CI, Deploy declare a push to main, no push run on this commit\)/);
+  assert.match(main, /Cause, read from the API: Actions enabled/);
+  assert.match(main, /query repos\/o\/r\/actions\/runs\?branch=main&event=push&per_page=1 returned total_count=\?/);
+  assert.doesNotMatch(main, /no run is expected/);
+});
+
+test("a push workflow with a `paths` filter is expected only for a commit that touches those paths (#5466)", async () => {
+  const gh = (changed: string[]) => async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [RUN(3, "Nightly", "schedule", "success", "t1")] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [
+      { id: 1, name: "android", path: ".github/workflows/android.yml", state: "active" },
+      { id: 2, name: "ignoring", path: ".github/workflows/ignoring.yml", state: "active" },
+      { id: 3, name: "Nightly", path: ".github/workflows/nightly.yml", state: "active" }] });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from(
+      path.includes("nightly") ? "name: Nightly\non:\n  schedule:\n    - cron: '0 3 * * *'\n"
+      : path.includes("ignoring") ? "name: ignoring\non:\n  push:\n    branches: [main]\n    paths-ignore:\n      - 'docs/**'\n      - '*.md'\n"
+      : "name: android\non:\n  push:\n    branches: [main]\n    paths:\n      - 'app/**'\n      - '.github/workflows/android.yml'\n").toString("base64") });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("/commits/abcdef")) return JSON.stringify({ files: changed.map((filename) => ({ filename })) });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const runtimeOnly = (await mainFacts(gh(["runtime/src/head-runs.ts", "docs/a.md"]), "o/r", "main", [])).main;
+  assert.match(runtimeOnly, /expected push run missing \(ignoring declare a push to main, no push run/);
+  assert.doesNotMatch(runtimeOnly, /android/);
+  const docsOnly = (await mainFacts(gh(["docs/a.md", "README.md"]), "o/r", "main", [])).main;
+  assert.doesNotMatch(docsOnly, /expected push run missing/);
+  const app = (await mainFacts(gh(["app/src/x.ts"]), "o/r", "main", [])).main;
+  assert.match(app, /expected push run missing \(android, ignoring declare a push to main, no push run/);
+  const unknown = (await mainFacts(async (args) => { if ((args[1] ?? "").includes("/commits/abcdef")) throw new Error("HTTP 500"); return gh([])(args); }, "o/r", "main", [])).main;
+  assert.match(unknown, /expected push run missing \(android, ignoring declare/);
+});
+
+test("with no run at all, a commit matching no push workflow's paths says no run is expected (#5466)", async () => {
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [{ id: 1, name: "pages", path: ".github/workflows/pages.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: pages\non:\n  push:\n    branches: [main]\n    paths: [site/**]\n").toString("base64") });
+    if (path.includes("/actions/workflows/1/runs")) return JSON.stringify({ total_count: 0, workflow_runs: [] });
+    if (path.includes("/commits/abcdef")) return JSON.stringify({ files: [{ filename: "runtime/a.ts" }] });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /no run is expected for this commit: pages declare a push to main only for changes to certain paths/);
+  assert.doesNotMatch(main, /expected push run missing/);
+});
+
+test("a PR says `Part of #N` when the cook's report says its delivery is partial, `Closes #N` otherwise (#5460)", async () => {
+  const bodies: string[] = [];
+  const act = gestures(async (args, input) => (bodies.push(input ?? ""), ""), "o/r");
+  await act.openPr(7, "main", "t", "Done 1 of 2.\n\nPart of #7\n\nLeft: point 2");
+  await act.openPr(7, "main", "t", "Done. See Part of #7 in text");
+  await act.openPr(8, "main", "t", "Part of #7");
+  assert.match(bodies[0] ?? "", /^Part of #7\n/);
+  assert.match(bodies[1] ?? "", /^Closes #7\n/);
+  assert.match(bodies[2] ?? "", /^Closes #8\n/);
+});
+
+test("main's reading shows CI's push run next to a schedule run when the branch's list holds only the schedule runs; a schedule-only workflow never declares a push (#5465)", async () => {
+  const push = { ...RUN(1, "CI", "push", "success", "2026-12-05T12:47:00Z"), head_sha: "a3c628b111" };
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [{ name: "CI", event: "push", status: "completed", conclusion: "success" }, { name: "Rappel", event: "schedule", status: "completed", conclusion: "success" }] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [
+      { id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" },
+      { id: 3, name: "Rappel", path: ".github/workflows/rappel.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from(path.includes("rappel") ? "name: Rappel\non:\n  schedule:\n    - cron: '0 3 * * *'\n  workflow_dispatch:\n" : "name: CI\non:\n  pull_request:\n  push:\n    branches: [main]\n").toString("base64") });
+    if (path.includes("/actions/workflows/1/runs")) return JSON.stringify({ workflow_runs: [push] });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [RUN(3, "Rappel", "schedule", "success", "2026-12-08T03:00:00Z")] });
+    return JSON.stringify([{ sha: "a3c628b1119999", commit: { committer: { date: "2026-12-05T12:46:11Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /CI \(push a3c628b1\) : success à 2026-12-05T12:47:00Z/);
+  assert.match(main, /Rappel \(schedule\)/);
+  assert.match(main, /CI \[push\] : success/);
+  assert.match(main, /Rappel \[schedule\] : success/);
+  assert.doesNotMatch(main, /expected push run missing|Rappel declare/);
+});
+
+test("main's reading says a workflow's newest push run belongs to an older commit, and that unreadable workflow files leave the push run unknown (#5471)", async () => {
+  const old = { ...RUN(1, "CI", "push", "success", "2026-10-23T15:36:18Z"), head_sha: "5ce13c3d00" };
+  const gh = (listed: boolean) => async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [{ name: "Rappel", event: "schedule", status: "completed", conclusion: "success" }] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.endsWith("/actions/workflows")) return JSON.stringify({ workflows: [] });
+    if (path.includes("/actions/workflows?")) { if (!listed) throw new Error("boom"); return JSON.stringify({ workflows: [{ id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" }] }); }
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: CI\non:\n  pull_request:\n  push:\n    branches: [main]\n").toString("base64") });
+    if (path.includes("/actions/workflows/1/runs")) return JSON.stringify({ workflow_runs: [old] });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [old] });
+    return JSON.stringify([{ sha: "a3c628b1119999", commit: { committer: { date: "2026-12-05T12:46:11Z" } } }]);
+  };
+  const read = (await mainFacts(gh(true), "o/r", "main", [])).main;
+  assert.match(read, /expected push run missing \(CI declare a push to main/);
+  assert.match(read, /CI: its newest push run on main is for 5ce13c3d \(2026-10-23T15:36:18Z\), not for the last commit a3c628b1/);
+  const blind = (await mainFacts(gh(false), "o/r", "main", [])).main;
+  assert.match(blind, /not for the last commit a3c628b1/);
+  assert.match(blind, /workflow files could not be read: whether a push run is expected/);
+});

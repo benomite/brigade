@@ -27,7 +27,7 @@ import { recordCost } from "../run-cost.ts";
 import { managerRetries } from "../manager-retries.ts";
 import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts";
-import { ciLogsOf } from "../ci-logs.ts";
+import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
 import { swapReport } from "../bac-a-sable/agent-temp.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts";
 import { moveAtStart } from "../ticket-move.ts";
@@ -218,7 +218,7 @@ export function openKitchen(options: KitchenOptions) {
       }
       case "supervisor": {
         writeFileSync(lastSupervisorFile, String(now()));
-        const { running } = listRuns(runs);
+        const { running } = listRuns(runs); await refreshClone((args) => git(options.clone, args), base, log);
         startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), ...(await mainFacts(gh, repo, base, [...issues.values()])), defects: await kitchenDefects(gh), pulls: await pullsText(gh, repo, null) })));
         return log("supervisor called");
       }
