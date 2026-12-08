@@ -45,6 +45,11 @@ test("a PR whose GitHub Actions workflow still runs is pending even when every c
   assert.deepEqual(checksOf(green), { checks: "success", failing: [] });
 });
 
+test("an unfinished Actions suite is flagged even when a check run also reads unfinished, so the runs' verdict can apply (#5497)", () => {
+  const stale = { state: "PENDING", contexts: { nodes: [{ __typename: "CheckRun", name: "build", status: "IN_PROGRESS", conclusion: null }] } };
+  assert.deepEqual(checksOf(stale, [{ status: "IN_PROGRESS", app: { slug: "github-actions" } }]), { checks: "pending", failing: [], suite: true });
+});
+
 test("a `gh` that exits before reading its input is a failed call, not a crash of the kitchen", { skip: posixOnly("the fake gh is a #!/bin/sh script") }, async (t) => {
   const gh = join(repertoireTemporaire(t), "gh");
   writeFileSync(gh, "#!/bin/sh\necho refused >&2\nexit 1\n");
