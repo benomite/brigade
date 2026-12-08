@@ -12,6 +12,7 @@
 //   relit à son essai suivant.
 // - **Ce qu'elle dit** va à son journal, `fond.log`, sous son répertoire.
 import { spawn } from "node:child_process";
+import { sleep } from "../sleep.ts";
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { holdingOfTheStation, type StateStationLocale } from "../workstation/station.ts";
@@ -99,7 +100,7 @@ export async function joinOrLaunch(options: { racine: string; lancer: () => void
     if (said !== null && said.etat === "refusee" && (before === null || said.pid !== before.pid || before.etat !== "refusee")) return { refus: `the background station refused to start — ${said.motif ?? "no reason given"}` };
     if (holding !== undefined && (said === null || said.pid !== holding || said.etat !== "refusee")) return { lancee: holding };
     if (Date.now() >= end) return { refus: `the background station did not start within ${Math.round((options.attenteMs ?? 30_000) / 1000)} s — its log: ${join(root, LOG)}` };
-    await new Promise((resolve) => setTimeout(resolve, options.pasMs ?? 200));
+    await sleep(options.pasMs ?? 200);
   }
 }
 

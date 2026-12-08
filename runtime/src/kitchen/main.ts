@@ -1,6 +1,7 @@
 // The kitchen's entry point on a station: one loop that serves every project of `<BRIGADE_STATION_DIR>/kitchen/projects`
 // (format in projects.ts, read at every turn: no restart). Settings: `.brigade/kitchen.json` on the base branch (design/review-file.ts): {"risk": ["runtime/"], "release": "auto"|"chef", "design": "auto"|"chef", "screens": []}.
 import { existsSync, readFileSync } from "node:fs";
+import { sleep } from "../sleep.ts";
 import { join } from "node:path";
 import { sondesDeLaMachine, startTurn } from "../bac-a-sable/detection.ts";
 import { projectHosts } from "../bac-a-sable/kitchen-sandbox.ts";
@@ -108,6 +109,6 @@ if (import.meta.main) {
         if (turns >= 2) refusals.set(project.name, `turn failed ${turns} times in a row — ${message}`);
       }
     }
-    await new Promise((resolve) => setTimeout(resolve, TURN_MS));
+    await sleep(TURN_MS);
   }
 }

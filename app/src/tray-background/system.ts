@@ -12,6 +12,7 @@
 //
 // Rien de cela ne lève : ce qui échoue est rendu en une ligne, que l'icône dit.
 import { spawn } from "node:child_process";
+import { sleep } from "../sleep.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isOneMac } from "../platform.ts";
@@ -160,7 +161,7 @@ const WAIT_AFTER_LAUNCH_MS = 3000;
 // Sur un Mac, l'agent de l'icône tourne-t-il ? Sinon, il est relancé (`launchctl kickstart`), puis relu. Rend ce qui
 // l'empêche de tourner, ou rien — ailleurs que sur un Mac, rien : l'icône y a sa valeur `Run`, sans agent à relire.
 // À rejouer toutes les minutes : un agent tombé revient dans la minute, même si launchd ne l'a pas relancé.
-export async function keepTheIcon(s: System, wait: (ms: number) => Promise<void> = (ms) => new Promise((finished) => setTimeout(finished, ms))): Promise<string | undefined> {
+export async function keepTheIcon(s: System, wait: (ms: number) => Promise<void> = sleep): Promise<string | undefined> {
   if (!isOneMac(s.plateforme)) return undefined;
   const refusal = await registerTheBackground(s);
   if (refusal !== undefined) return refusal;
