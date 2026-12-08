@@ -1,5 +1,5 @@
 {
-  "source": "05982f7aa1bdea4d21cdfab0ace30dd19f513e96",
+  "source": "29be099d3906ba0bcdde37b2de6d524030035a9a",
   "screens": [],
-  "reason": "Pure code move: the name of a station step (\"the station's “facts” step\") is computed in app/src/vue/name-of-step.js instead of vue.js, with the same text. No markup or style changes, so nothing changes on screen."
+  "reason": "Pure code move: the hour format (hourOf) moves from app/src/vue/vue.js to app/src/vue/rail-age.js, unchanged. No markup or style changes, so nothing changes on screen."
 }
