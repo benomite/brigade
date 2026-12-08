@@ -1,5 +1,5 @@
 {
-  "source": "21747eb61bc917cc7416b319b193389aca4f8366",
+  "source": "05982f7aa1bdea4d21cdfab0ace30dd19f513e96",
   "screens": [],
-  "reason": "Pure code move: the sentence of a kitchen move's step is computed in app/src/vue/move-step.js instead of vue.js, with the same text, and the identity wrapper nameSays is removed. No markup or style changes, so nothing changes on screen."
+  "reason": "Pure code move: the name of a station step (\"the station's “facts” step\") is computed in app/src/vue/name-of-step.js instead of vue.js, with the same text. No markup or style changes, so nothing changes on screen."
 }
