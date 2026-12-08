@@ -1,5 +1,5 @@
 {
-  "source": "0b8625586a44f8ca780ef11ebc99017d08616986",
+  "source": "5e8a33111a9ce0a12d5657651acee46bf473f6d1",
   "screens": [],
-  "reason": "Pure code move: reasonOfTheFailure goes from app/src/vue/vue.js to app/src/vue/reason-of-failure.js unchanged, and vue.js imports it. No markup or style changes, so nothing changes on screen."
+  "reason": "Pure code move: the 'up to date N min ago' sentence is computed in app/src/vue/rail-age.js instead of vue.js, with the same text and the same 2-minute threshold. No markup or style changes, so nothing changes on screen."
 }
