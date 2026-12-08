@@ -2,7 +2,7 @@
 // machine. Elle est lancée comme le système lance celle d'un serveur — le même point d'entrée
 // (`PRINCIPAL`, role.ts), le même répertoire tenu (`BRIGADE_STATION_DIR`), la même
 // configuration des projets, la même présence sur GitHub —, et rien d'autre ne change. Ce qui la tient
-// est la station de fond (station-background/host.ts, #3630), qui ne dépend pas de l'app.
+// est la station de fond (station-background/host.ts), qui ne dépend pas de l'app.
 //
 // - **Elle vit avec ce qui la tient.** Son entrée fermée — l'hôte arrêté, ou tué —, elle s'arrête
 //   comme sur un SIGTERM (workstation/envelope.ts) : ses projets s'arrêtent, et GitHub porte l'heure de
@@ -28,7 +28,7 @@ import type { Pairing } from "../stations/stations.ts";
 // Ce que la station écrit quand elle attend d'être appairée — sa ligne, sur un serveur comme ici.
 const CODE_SHOWS = /tape ce code dans l'app : ([0-9A-Z]{4}-[0-9A-Z]{4})/;
 const REFUSAL = 2;
-// Le code de sortie de la cuisine qui a perdu son dossier ou son binaire (runtime/src/restart-check.ts, #4882).
+// Le code de sortie de la cuisine qui a perdu son dossier ou son binaire (runtime/src/restart-check.ts).
 const RESTART = 75;
 const REFUSAL_MAX_MS = 300_000;
 // Pendant la première minute d'échecs, le délai ne grandit pas : une mise à jour à chaud démarre dans la minute.
@@ -54,7 +54,7 @@ export type OptionsStationLocale = {
   gardeMs?: number;
   // Joué avant chaque lancement du process de la station. Il ne lève pas ; la station part quand il a fini.
   avantLancement?: () => Promise<void>;
-  // Le point d'entrée de l'app installée, relu quand la cuisine demande à repartir (#4882, code 75) : le chemin tenu en
+  // Le point d'entrée de l'app installée, relu quand la cuisine demande à repartir (code 75) : le chemin tenu en
   // mémoire peut être celui d'une copie de l'app que la mise à jour a retirée. Rien : celui qu'on tient reste.
   installee?: () => string | undefined;
   // La station vient de se lancer, ou de s'arrêter : `tourne()` a changé.

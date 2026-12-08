@@ -52,7 +52,7 @@ const bridge = {
   telechargerVersion: (url) => ipcRenderer.invoke("telechargerVersion", url),
   depotsDuChef: () => ipcRenderer.invoke("depotsDuChef"),
   lireUnDepot: (repository) => ipcRenderer.invoke("lireUnDepot", repository),
-  // Le dépôt choisi dans « Add a project » est-il prêt pour brigade, puis sa préparation (#2627) : le constat
+  // Le dépôt choisi dans « Add a project » est-il prêt pour brigade, puis sa préparation : le constat
   // `{ ready, missingBindings, missingLabels }`, ou un rejet dont le message est la phrase du refus.
   checkRepoSetup: (repo) => ipcRenderer.invoke("checkRepoSetup", repo).then(findingOrRejection),
   runRepoSetup: (repo) => ipcRenderer.invoke("runRepoSetup", repo).then(findingOrRejection),

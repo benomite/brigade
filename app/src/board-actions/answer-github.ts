@@ -9,7 +9,7 @@
 //   2. `parked:chef` est retiré : le ticket retourne sur le rail, et son cook lit la réponse. Un `merge` n'appelle jamais le
 //      merge de GitHub (ticket 4878) : la réponse marquée `gesture=merge` part à la cuisine, qui merge la PR si elle est encore
 //      le changement que le chef a vu (runtime/src/chef-approval.ts) ; l'app le dit envoyé à la cuisine, jamais mergé.
-// Un échec en route ne répond jamais deux fois (spec 7.4) : si le commentaire a pu être écrit (délai dépassé, erreur 5xx, geste
+// Un échec en route ne répond jamais deux fois : si le commentaire a pu être écrit (délai dépassé, erreur 5xx, geste
 // refusé), l'app relit l'issue avant de dire quoi que ce soit, et n'achève que l'étape manquante.
 // La carte quitte TODO à la lecture suivante : ses labels ont changé, et une question que suit une réponse n'en pose plus
 // (board/set-aside-github.ts).
@@ -39,7 +39,7 @@ async function play(repository: string, ticket: number, client: ClientOfTheAnswe
   return removed.length === 0 ? "nothing else to change on the issue" : `${removed.join(" and ")} removed`;
 }
 
-// When the app first tried to post an answer (repository, issue, comment): a retry reads GitHub for it first (spec 7.4).
+// When the app first tried to post an answer (repository, issue, comment): a retry reads GitHub for it first.
 export const attempts = new Map<string, number>();
 const SKEW_MS = 5 * 60_000;
 

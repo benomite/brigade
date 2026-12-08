@@ -1,5 +1,5 @@
 // @ts-check
-// A question of Home, full screen on a narrow window (#5323, spec 7.6): a back button with the ticket and its project, then the
+// A question of Home, full screen on a narrow window: a back button with the ticket and its project, then the
 // TODO card of that ticket (components/card-todo), which says the answer's way: `Sending "<answer>"…`, the sent record, or
 // `Nothing was sent. Your answer is still here.` with `Try again`. The cards that wait for the chef are listed here too.
 // It touches no `document`: it receives what creates an element. Its skin is `question.css`.

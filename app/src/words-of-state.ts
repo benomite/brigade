@@ -14,7 +14,7 @@ export type Done = { libelle: string; valeur: string; exact?: true };
 // `relais` : ce que `status` écrit du ticket sous sa ligne `rail`, mot pour mot,
 // quand l'app n'a pas su le découper.
 export type Door = { dit: Done[]; sans?: string; relais?: string; parque?: Parked };
-// Une carte parked (#4238, spec 2026-11-24-simplified-process, règle 13) : qui elle attend — un tiers, ou ce qui la retient
+// Une carte parked (spec 2026-11-24-simplified-process, règle 13) : qui elle attend — un tiers, ou ce qui la retient
 // —, pour quoi (`quoi`, quand il se dit), jusqu'à quand (nul : aucune date), et `chef` quand c'est le chef qu'elle attend :
 // elle est dans son TODO, et rien d'autre ne l'est.
 export type Parked = { qui: string; quoi?: string; jusqua: string | null; chef?: boolean };

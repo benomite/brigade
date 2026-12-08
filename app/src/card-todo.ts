@@ -1,4 +1,4 @@
-// La carte de TODO (#1281, épique #1277) : une carte du chef lue de GitHub — un ticket parqué pour lui (`parked:chef`,
+// La carte de TODO : une carte du chef lue de GitHub — un ticket parqué pour lui (`parked:chef`,
 // runtime/src/kitchen/), une question du manager — porte une seule question,
 // ses choix. La carte du rail la montre telle quelle : la question, un bouton
 // par choix, un champ pour répondre en texte libre.
@@ -11,7 +11,7 @@ import { shapeOfChef, type CardOfChef } from "./board/todo-github.ts";
 export type ChoiceRead = { texte: string; suite: string };
 export type CardRead = { type: string; question: string | null; choix: ChoiceRead[] };
 
-// La dernière réponse du chef à la carte, que la vue sait montrer (vue/components/card-todo/card-todo.js, #1841) : son commentaire, la
+// La dernière réponse du chef à la carte, que la vue sait montrer (vue/components/card-todo/card-todo.js) : son commentaire, la
 // réponse dite en mots, son heure, et ce que la box en a fait. Aucune lecture ne la porte plus : le tableau de la cuisine
 // qui la donnait n'est plus écrit.
 export type SendSeen = { commentaire: number; reponse: string; le: string } & ({ etat: "attente" } | { etat: "joue"; dit: string } | { etat: "refuse"; dit: string; raison: string });
@@ -22,7 +22,7 @@ export type ChoiceOfCard = { texte: string; prix: string };
 // « Open on GitHub » — celle d'un ticket que la nouvelle cuisine parque pour le chef, absents ailleurs.
 export type CardOfTodo = { sorte: string; resume?: string; question: string | null; contexte?: string; choix: ChoiceOfCard[]; prixDuTexte: string; repondre?: string; surGithub?: true; envoi?: SendSeen; design?: "review" | "sketches"; fusion?: { pr: number; fichiers: string[] }; tache?: true };
 
-// `fusion` : la carte attend le merge du chef (spec 7.4) : la PR et les fichiers protégés que la cuisine nomme. `tache` : le ticket est
+// `fusion` : la carte attend le merge du chef : la PR et les fichiers protégés que la cuisine nomme. `tache` : le ticket est
 // une tâche `human` : son titre et un bouton vers GitHub, rien à répondre ici.
 
 // Ce que la vue envoie : la question qu'elle montre — nulle sur une carte à un seul geste ; rien ne part
@@ -64,7 +64,7 @@ export function cardOfChefOfTodo(card: CardOfChef): CardOfTodo | undefined {
   if (question === null) return undefined;
   // Un ticket que la nouvelle cuisine parque pour le chef : ce qu'elle en dit, un seul geste — Answer, qui poste le
   // texte du chef et retire `parked:chef` —, et « Open on GitHub ». Aucun choix : le commentaire de la cuisine n'en propose pas.
-  // A `human` ticket (spec 7.4): its title and a button to GitHub, nothing to answer here.
+  // A `human` ticket: its title and a button to GitHub, nothing to answer here.
   if (card.tache === true) return { sorte: kind, question, choix: [], prixDuTexte: "", surGithub: true, tache: true };
   // A design request has no choice and no answer field: the card only opens its view.
   if (card.design !== undefined) return { sorte: kind, question, ...(context === "" ? {} : { contexte: context }), choix: [], prixDuTexte: "", surGithub: true, design: card.design };

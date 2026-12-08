@@ -1,4 +1,4 @@
-// Les cartes de TODO de la personne connectée (ticket 2761, épique 2748) : le compte GitHub que le `gh` de cet ordinateur tient
+// Les cartes de TODO de la personne connectée (ticket 2761) : le compte GitHub que le `gh` de cet ordinateur tient
 // voit les cartes qui l'attendent, et y répond par les gestes mêmes du chef — la carte reste celle que la lecture de GitHub
 // donne (board/wait-of-chef.ts), seule la liste change. Celles qui attendent un autre humain du projet ne sont pas
 // perdues : elles se replient sous « Awaiting others », en lecture seule, chacune avec qui elle attend (ticket 2985). La règle :

@@ -121,7 +121,7 @@ export function holdConnectionGitHub(options: ConnectionOptions): () => Promise<
 // HTTPS — le protocole des clones.
 export const signInToGitHub = (gh: string): string[] => [gh, "auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"];
 
-// Le compte GitHub que ce `gh` tient (#2475, épique #2473) : le premier lancement et « Add a project » le disent, « Connected to
+// Le compte GitHub que ce `gh` tient : le premier lancement et « Add a project » le disent, « Connected to
 // GitHub as … », sans que le chef ait rien à taper. La question est `gh api user --jq .login` ; son échec se lit par le
 // jugement d'un `gh` en échec (`failureOfGh`) — un `gh` sans compte n'est pas une panne, c'est l'étape à faire.
 export type AccountGitHub = { login: string } | { nonConnecte: true } | { refus: string; detail?: string; lien?: string };

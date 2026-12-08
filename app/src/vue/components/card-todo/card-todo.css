@@ -52,7 +52,7 @@
   border: 1px solid var(--human-ink);
   border-radius: var(--rayon-bouton);
 }
-/* A narrow window and the phone (#5323): choices and sentences at 15px, a context line at 13px, the field at 16px. */
+/* A narrow window and the phone: choices and sentences at 15px, a context line at 13px, the field at 16px. */
 @media (max-width: 720px) {
   .board-card[data-form] :is(div.choix-carte, div.phrase, div.refus-carte, p.refus, p.legende-carte, p.recommandation-carte, ul.fichiers-proteges) {
     font-size: var(--taille-intertitre);

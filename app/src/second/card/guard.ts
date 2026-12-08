@@ -1,4 +1,4 @@
-// Le crochet `PreToolUse` du second d'une carte (#5401) : il refuse, avec le motif, tout ce qui écrit ailleurs que sur
+// Le crochet `PreToolUse` du second d'une carte : il refuse, avec le motif, tout ce qui écrit ailleurs que sur
 // l'issue de la carte — un `gh` qui écrit sur une autre issue ou PR, un `git` qui pousse ou change le code, un outil
 // d'édition de fichier — et laisse tout lire. `node guard.ts guard <depot> <n>` lit l'appel d'outil de `claude` sur
 // l'entrée standard ; `node guard.ts context <depot> <n>` rend, à l'ouverture de la session, ce qui dit au second sa carte.

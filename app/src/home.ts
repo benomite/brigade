@@ -18,7 +18,7 @@ import { COMMAND as FACTS, understand, isOutsideLine, type Facts } from "./facts
 // Les tons des pastilles de la peau (vue.css) : vert, jaune — l'orange de la maquette —, rouge, gris ; bleu, le calme d'une
 // pause.
 export type Your = "vert" | "jaune" | "rouge" | "gris" | "bleu";
-// `attend` : combien de décisions attendent le chef, absent quand aucune (la pastille « N awaiting you » de l'accueil, #2912).
+// `attend` : combien de décisions attendent le chef, absent quand aucune (la pastille « N awaiting you » de l'accueil).
 export type LineOfProject = { nom: string; ton: Your; dit: string; survol: string; attend?: number };
 export type Home = { projets: LineOfProject[] };
 

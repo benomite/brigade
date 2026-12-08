@@ -1,5 +1,5 @@
 // @ts-check
-// The top of a project's page (#5283, spec 7.1): the state line, then the first question waiting for the chef (kitchen.js,
+// The top of a project's page: the state line, then the first question waiting for the chef (kitchen.js,
 // `setTheTodo`), then the open epics in three groups side by side. Both pieces are read from what the main process groups
 // (facts.ts, `haut`): this module only draws them, and does not touch `document`.
 

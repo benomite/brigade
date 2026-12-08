@@ -1,4 +1,4 @@
-// Main est vert ? (#5278, épique #5275) : la tête de la branche de base du projet ouvert, ses checks et ses statuts, lus de
+// Main est vert ? : la tête de la branche de base du projet ouvert, ses checks et ses statuts, lus de
 // GitHub avec la lecture du rail — au plus une fois par minute, par des lectures conditionnelles (un 304 ne coûte rien),
 // et jamais pendant la pause du budget (budget-github.ts : l'appel sous budget lève `ReadsInPause`, le dernier résultat reste).
 // `green` : tout est fini et bon ; `checking` : quelque chose n'est pas fini ; `red` : quelque chose a échoué ; nul : aucun

@@ -1,5 +1,5 @@
-// L'état de la cuisine hors de l'app (#3631, epic #3629) : l'icône de la barre des menus du Mac et de la zone de
-// notification de Windows (#3269, menu-bar.ts), tenue à côté de la station de fond plutôt que par l'app, pour
+// L'état de la cuisine hors de l'app : l'icône de la barre des menus du Mac et de la zone de
+// notification de Windows (menu-bar.ts), tenue à côté de la station de fond plutôt que par l'app, pour
 // rester là l'app fermée. Ce module en est le cœur, sans Electron : la ligne — combien de projets la station sert —, le
 // menu — ouvrir l'app, la quitter — et la confirmation que quitter demande, seul geste qui arrête la cuisine.
 //

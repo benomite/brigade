@@ -1,4 +1,4 @@
-// #5402 — la conversation de chaque carte avec son second, tenue ici, en mémoire seulement : rien n'est écrit sur disque, et un registre neuf
+// la conversation de chaque carte avec son second, tenue ici, en mémoire seulement : rien n'est écrit sur disque, et un registre neuf
 // (l'app relancée) n'en a aucune. Ouvrir une carte ne lance rien : `claude` part au premier message du chef, en mode headless
 // (`-p`, `--output-format stream-json`) dans le dossier du projet, avec les arguments du second de la carte (second/card/launch.ts). Le
 // `--allowedTools Bash` : en `-p` rien ne peut demander la permission, et le second lit et écrit son issue par `gh` ; le crochet de garde

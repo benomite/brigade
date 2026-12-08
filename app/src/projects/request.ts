@@ -8,12 +8,12 @@
 //     chacun — servi, à autoriser sur GitHub (avec les pages où le faire), en
 //     préparation, refusé (et pourquoi), ou secondaire — et où il cuit (`cuitSur`, `ici`), et où en
 //     est son déménagement (`bascule`) ; et, pour chaque projet dont elle est la principale, où en
-//     est son onboarding (`onboarding`, #1110).
+//     est son onboarding (`onboarding`).
 // Un déménagement de sa cuisine ajoute à la demande `remise`, sur la
 // station qu'il quitte, et `reprise`, sur celle qui le reprend : l'app les relit et les réécrit tels
 // quels — sans eux, le déménagement en cours ne serait plus qu'un changement de principale.
 // `fournit` : ce que la machine de la station sait faire en plus de coder, coché par le chef à son
-// ajout, et ce que l'appairage de la station dit qu'elle fournit (#1757, stations/document.ts) ; la station
+// ajout, et ce que l'appairage de la station dit qu'elle fournit (stations/document.ts) ; la station
 // le déclare à son journal, jamais dans le dépôt. Relu et réécrit tel quel.
 // Aucune liaison directe entre l'app et la station : c'est tout ce qu'elles se disent.
 
@@ -92,14 +92,14 @@ export type Selections = Record<string, string>;
 export type Delay = { ajouteLe: string; serviLe: string | null; duree: number | null };
 // Les temps des derniers tickets mesurés du projet, tels que sa principale les lit dans `.claude/brigade/` :
 // les enregistrements (secondes entières ; la vue écarte les illisibles) et le seuil du temps
-// perdu par ticket en minutes (`lostTimeMaxMin`, #2670 : la médiane du temps perdu des tickets récents ; le temps total n'a pas de plafond).
+// perdu par ticket en minutes (`lostTimeMaxMin` : la médiane du temps perdu des tickets récents ; le temps total n'a pas de plafond).
 // `resume` : le résumé que la mesure écrit dans `temps-tickets.json`, relayé tel quel — la vue ne le recalcule pas.
 // `passe` : le temps de chaque phase de la pass sur 7 jours, relayé tel quel.
 // `chiffres` : les quatre chiffres du projet que la station publie, relayés tels quels.
 export type TimePublished = { enregistrements: unknown[]; lostTimeMaxMin: number; resume?: unknown; chiffres?: unknown; passe?: unknown };
 // `secondaires` : les stations que l'app appaire au projet en plus de sa principale, telles que la principale les
 // tient (#1756 ; plus publiées depuis #2713) — déclarées à son journal, chacune par son gist, avec ce qu'elle
-// fournit, si elle est atteinte, et pourquoi en une phrase — pas atteinte, le geste du chef qui y remédie (`geste`, #1758). Seule la principale les publie ; absentes sans elles.
+// fournit, si elle est atteinte, et pourquoi en une phrase — pas atteinte, le geste du chef qui y remédie (`geste`). Seule la principale les publie ; absentes sans elles.
 export type SecondaryHeld = { nom: string; station: string; gist: string; cooks: number; fournit: string[]; atteinte: boolean; dit: string; geste?: string };
 // `rejoindre` : le chef a ajouté le projet à cette station alors qu'une autre le servait déjà (#1789 ;
 // plus écrit depuis #2713) — elle en a rejoint la cuisine, celle que `principale` fait tourner, ou elle refuse

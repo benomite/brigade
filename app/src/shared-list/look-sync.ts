@@ -1,4 +1,4 @@
-// Colors and order through `look-<id>.json` (#5367): a change of colors or of the bar's order is written as that file alone (never
+// Colors and order through `look-<id>.json`: a change of colors or of the bar's order is written as that file alone (never
 // `project-<id>.json`, never the station), another device applies what it reads; a change that cannot be written waits for the next tick.
 // Only `#rrggbb` colors and a rank are written: the name of a project never leaves this device.
 import { isColor, ROLES, type Colors } from "../colors.ts";

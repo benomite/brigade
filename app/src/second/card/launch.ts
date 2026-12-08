@@ -1,4 +1,4 @@
-// Ce que `claude` reçoit pour le second d'une carte (#5401) : le rôle de la carte, et des réglages qui portent son crochet
+// Ce que `claude` reçoit pour le second d'une carte : le rôle de la carte, et des réglages qui portent son crochet
 // de garde (guard.ts) et ce qui lui dit sa carte — son numéro et son dépôt. Rien n'est lancé ici : le lancement passe ces
 // arguments à `claude`, comme pour le second du projet (../launch.ts, dont `settingsOfSecond` est repris).
 import { join, sep } from "node:path";

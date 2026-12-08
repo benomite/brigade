@@ -1,4 +1,4 @@
-// The open epics in the three groups of a project's page (#5280, spec 7.1) and the state line's facts, from the board alone.
+// The open epics in the three groups of a project's page and the state line's facts, from the board alone.
 import type { BoardCard, BoardEpic, KitchenBoard } from "./kitchen-board.ts";
 
 export type EpicEntry = { epic: BoardEpic; cooks: number; humanToo: boolean; todo?: string; reason?: string };

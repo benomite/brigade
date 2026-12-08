@@ -390,10 +390,10 @@ main > header,
 }
 #rail .colonnes {
   display: grid;
-  /* Autant de pistes que de colonnes, quel qu'en soit le nombre : jamais de deuxième ligne. Six colonnes de 206px (un titre sur trois lignes y est lisible, #5319) tiennent dès 1440px, le second replié ; ouvert, la rangée défile de côté. */
+  /* Autant de pistes que de colonnes, quel qu'en soit le nombre : jamais de deuxième ligne. Six colonnes de 206px (un titre sur trois lignes y est lisible) tiennent dès 1440px, le second replié ; ouvert, la rangée défile de côté. */
   grid-auto-flow: column;
   grid-auto-columns: minmax(206px, 1fr);
-  /* Chaque colonne descend jusqu'en bas du rail, sous la bande (#2486) : aucun vide sous une colonne courte. */
+  /* Chaque colonne descend jusqu'en bas du rail, sous la bande : aucun vide sous une colonne courte. */
   align-items: stretch;
   gap: var(--pas-2);
   padding: var(--pas-2) var(--pas-4) var(--pas-4);

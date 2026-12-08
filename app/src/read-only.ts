@@ -1,4 +1,4 @@
-// Les deux pages que la ligne d'un projet en lecture seule ouvre (#3163, vue/read-only/) : comment obtenir l'écriture
+// Les deux pages que la ligne d'un projet en lecture seule ouvre (vue/read-only/) : comment obtenir l'écriture
 // sur le dépôt — c'est son propriétaire qui y invite —, ou le forker. Le process principal ne les ouvre que pour le dépôt
 // que la dernière lecture du projet dit en lecture seule (board/read.ts, `lectureSeule`) : la vue ne donne pas
 // d'adresse, seulement ce qu'elle veut ouvrir.

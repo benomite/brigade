@@ -1,4 +1,4 @@
-// Le budget GitHub de l'app (#3007, épique #2994) : l'app lit GitHub avec le jeton du `gh` du chef — 5 000 demandes
+// Le budget GitHub de l'app : l'app lit GitHub avec le jeton du `gh` du chef — 5 000 demandes
 // par heure, que le `gh` du chef dépense aussi. Six projets ouverts toute la journée, l'app seule doit rester loin
 // dessous (au plus 1 000 demandes comptées par heure). Trois freins, posés sur la lecture du rail (main.ts) :
 //   - les lectures conditionnelles : l'ETag gardé repart en `If-None-Match`, et un 304 ne coûte rien

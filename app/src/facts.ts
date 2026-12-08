@@ -48,7 +48,7 @@ export type Facts = {
   etat: string;
   lu: string;
   quotaGithub?: QuotaGithub;
-  // Le dépôt du projet, quand le compte GitHub de l'app ne peut pas y écrire (board/read.ts, `lectureSeule`, #3163) ; absent sinon, et quand GitHub ne l'a pas dit.
+  // Le dépôt du projet, quand le compte GitHub de l'app ne peut pas y écrire (board/read.ts, `lectureSeule`) ; absent sinon, et quand GitHub ne l'a pas dit.
   lectureSeule?: { depot: string };
   kitchenBoard?: KitchenBoard;
   compteurs: { rail: number; auTravail: number; aLaPass: number; attend: number; livres24h: number };
@@ -375,7 +375,7 @@ export function holdFacts() {
         undefined;
       return url != null && openable(url) ? url : undefined;
     },
-    // La carte du chef d'un ticket, lue de GitHub à la dernière lecture (#2434, board/todo-github.ts) : celle à laquelle le
+    // La carte du chef d'un ticket, lue de GitHub à la dernière lecture (board/todo-github.ts) : celle à laquelle le
     // chef répond sur GitHub même. Rien pour un ticket qui n'en a pas.
     chef(project: unknown, ticket: unknown): CardOfChef | undefined {
       const given = typeof project === "string" ? heldOnes.get(project)?.faits : undefined;

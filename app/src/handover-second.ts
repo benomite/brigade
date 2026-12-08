@@ -1,4 +1,4 @@
-// La passation d'une carte de TODO au second (ticket 3133, épique 3128) : « ask the second », sur la carte, écrit dans le
+// La passation d'une carte de TODO au second (ticket 3133) : « ask the second », sur la carte, écrit dans le
 // second du projet un premier message tout prêt — le numéro de l'issue, la question de la carte (ou « no question found
 // on #N »), et ce que l'issue dit : son titre et son dernier message utile. Le chef ne colle rien ; c'est son Entrée qui
 // le fait partir, comme pour tout ce que l'app écrit dans le second (terminals.ts, `inscrire`).

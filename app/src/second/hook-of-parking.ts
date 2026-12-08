@@ -1,4 +1,4 @@
-// Le crochet `SessionStart` qui donne au second la commande pour parquer et déparquer un ticket (parking.ts, #4262), tel
+// Le crochet `SessionStart` qui donne au second la commande pour parquer et déparquer un ticket (parking.ts), tel
 // que les réglages du lancement de l'onglet Second le déclarent (launch.ts, `--settings`) : `node parking.ts context
 // <depot>`, à l'ouverture de la session, à sa reprise et après chaque compaction. Comme hook-of-the-file.ts, ce module
 // ne lit rien : seul Node s'y importe.

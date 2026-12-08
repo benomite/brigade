@@ -133,7 +133,7 @@ const tell = (channel: string, ...facts: unknown[]) => {
 
 // Lancée depuis le dépôt, l'app ne regarde rien : son clone la met à jour. Ce qu'elle télécharge vit sous `mise-a-jour/`, le même chemin
 // sur un Mac et sous Windows : seuls l'installeur publié qu'elle lit et ce qui le joue sont du poste. Vrai quand l'app se ferme pour
-// s'installer : la station et ses cooks ne s'arrêtent pas avec elle (update-background/survival.ts, #3632).
+// s'installer : la station et ses cooks ne s'arrêtent pas avec elle (update-background/survival.ts).
 let quitForUpdate = false;
 const folderOfUpdate = join(dirname(pathConfiguration()), "mise-a-jour");
 const installer = installerOfWorkstation({ plateforme: platform, ressources: process.resourcesPath, executable: process.execPath, pid: process.pid, dossier: folderOfUpdate });
@@ -175,9 +175,9 @@ const terminals = openTerminals({
   planDuSecond: (folder, args) => ({ state: "ready", launch: { command: process.env.BRIGADE_CLAUDE_BIN || "claude", args: [...args], verbatim: false, folder: folder, env: {} }, missing: [], tools: [] }),
   souvenirs: memoriesInFile(join(dirname(pathConfiguration()), "shells.json")),
   node: locations.node,
-  // La session qui prépare un dépôt : ses instructions, posées à côté du fichier des projets (setup/setup.ts, #4632).
+  // La session qui prépare un dépôt : ses instructions, posées à côté du fichier des projets (setup/setup.ts).
   preparation: () => setTheSetup(join(dirname(pathConfiguration()), FOLDER_OF_SETUP)),
-  // La file que le second lit à son ouverture vient de GitHub seul, par le `gh` du poste (second/file.ts, #2460).
+  // La file que le second lit à son ouverture vient de GitHub seul, par le `gh` du poste (second/file.ts).
   gh: process.env.BRIGADE_GH_BIN || "gh",
   claude: process.env.BRIGADE_CLAUDE_BIN || "claude",
   shell: shellHere.commande,
@@ -211,7 +211,7 @@ const repositoryOfProject = async (project: Project) => project.depot ?? (await 
 // aussitôt après un geste, par des lectures conditionnelles dont un 304 ne coûte rien.
 const memoriesOfRail = new Map<string, MemoryOfReads>();
 const memoryOfRail = (repository: string): MemoryOfReads => memoriesOfRail.get(repository) ?? memoriesOfRail.set(repository, new Map()).get(repository)!;
-// Le compte GitHub de cet ordinateur, pour les cartes de TODO qui l'attendent (#2761, vue/cards-assigned/) : celles
+// Le compte GitHub de cet ordinateur, pour les cartes de TODO qui l'attendent (vue/cards-assigned/) : celles
 // qui attendent un autre humain se replient sous « Awaiting others ».
 const accountConnected = holdTheLogin(() => readTheAccountGitHub({ gh: process.env.BRIGADE_GH_BIN || "gh", env: process.env }));
 // Ces lectures restent loin du budget horaire du jeton du chef (budget-github.ts) : un rail inchangé est un 304 que GitHub ne compte pas,
@@ -265,7 +265,7 @@ const standby = openStandbyOfBoard({
 // Ce qui se dessine (pastille de chaque projet, carte, rail, bannière d'arrêt) a sa veille, qui lit tous les projets : la barre est
 // toujours affichée. Les questions du manager que le chef a répondues (answered.ts) quittent TODO pour WAITING sans attendre le manager.
 const facts = holdFacts();
-// Chaque colonne du rail qui passe de cartes à aucune est dite (columns-emptied.ts, #2151) : sur la sortie d'erreur de
+// Chaque colonne du rail qui passe de cartes à aucune est dite (columns-emptied.ts) : sur la sortie d'erreur de
 // l'app, et dans `rail-columns.log`, à côté du fichier des projets — la lecture qui l'a fait s'y relit après coup.
 const logOfColumns = join(dirname(pathConfiguration()), "rail-columns.log");
 const columnsOfRail = holdTheColumns((line) => {
@@ -378,7 +378,7 @@ const tracking = followConfiguration({
     void looks.change(barOf(configuration.projets));
   },
 });
-// Couleurs et ordre suivent le chef par `look-<id>.json` du gist (shared-list/look-sync.ts, #5367), jamais `project-<id>.json` ni la station.
+// Couleurs et ordre suivent le chef par `look-<id>.json` du gist (shared-list/look-sync.ts), jamais `project-<id>.json` ni la station.
 const barOf = (list: readonly Project[]): OfTheBar[] => list.map(({ nom: name, depot: repository, couleurs: colors }) => ({ name, ...(repository === undefined ? {} : { repository }), ...(colors === undefined ? {} : { colors }) }));
 // One `sharedList` for the list and the colors: one reading a minute at most, none during a quota pause.
 const gistOfList = transportOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delayMs: 15_000 });
@@ -523,7 +523,7 @@ ipcMain.handle("retirerDeLApp", async (_, name: unknown) => {
   return refusal === undefined ? removals.retirerDeLApp(aims) : { refus: `Not removed — ${refusal}` };
 });
 ipcMain.handle("espace", (_, name: unknown) => terminals.espace(project(name)));
-// La vue s'est rechargée (Cmd+R, #3159) : les pty sont restés ici, elle retrouve chacun, avec ce qu'il avait écrit.
+// La vue s'est rechargée (Cmd+R) : les pty sont restés ici, elle retrouve chacun, avec ce qu'il avait écrit.
 ipcMain.handle("terminauxOuverts", () => terminals.ouverts());
 // « + shell » : les machines où ouvrir un shell (machines.ts) — ce poste. La vue n'en reçoit que l'identifiant et le titre.
 const machinesOfProject = (aims: Project) => machinesOf();
@@ -720,7 +720,7 @@ ipcMain.handle("ouvrirLaPage", (_, url: unknown) => {
 // `gh` de ce poste.
 const clientOfLabels = clientOfThePriority({ jeton: tokenOfGh({ gh: ghHere, delaiMs: 10_000 }), appeler: callGitHub, envoyer: sendByFetch() });
 const branchOfProject = (project: Project) => project.base ?? projectsOfStations.vu()?.projets.find(({ nom: name }) => name === project.nom)?.base ?? null;
-// Le savoir-faire du projet, sous Settings (#4239, vue/know-how/) : `.brigade/know-how.md` lu sur sa branche
+// Le savoir-faire du projet, sous Settings (vue/know-how/) : `.brigade/know-how.md` lu sur sa branche
 // d'intégration, et une entrée changée ou retirée proposée par une pull request vers elle, comme un plafond.
 const knowledgeOf = (name: unknown) => ({ nom: name, projet: knownOne(name), depotDe: repositoryOfProject, brancheDe: branchOfProject, client: clientOfLabels });
 ipcMain.handle("savoirDuProjet", (_, name: unknown) => readTheKnowledgeOfProject(knowledgeOf(name)));
@@ -778,7 +778,7 @@ ipcMain.handle("repondreCarte", async (_, name: unknown, ticket: unknown, answer
   if ("repondue" in rendered) boards.oublier();
   return rendered;
 });
-// A design request (spec 8.4): its images are read from the project's own repository, and the answer is one comment, never a merge.
+// A design request: its images are read from the project's own repository, and the answer is one comment, never a merge.
 ipcMain.handle("readDesign", async (_, name: unknown, ticket: unknown) => {
   const aims = knownOne(name);
   return aims === undefined || typeof ticket !== "number" ? { refused: "this project or ticket is not known" } : readDesign({ repository: await repositoryOfProject(aims), ticket, read: clientOfLabels.lire });

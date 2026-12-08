@@ -1,4 +1,4 @@
-// What a card gets beyond its labels (docs/app.md, "A card's size and its one key fact", #5277): the size and the one key fact
+// What a card gets beyond its labels (docs/app.md, "A card's size and its one key fact"): the size and the one key fact
 // are decided here, so the view only places the card.
 import type { BoardCard, BoardColumn, CardTag } from "./kitchen-board.ts";
 

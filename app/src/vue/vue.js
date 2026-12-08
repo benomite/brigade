@@ -1816,7 +1816,7 @@ function setTheRail(project) {
     openCard: (/** @type {import("../board/kitchen-board.ts").BoardCard} */ one, /** @type {HTMLElement} */ element) => openCard(project, cardOnTheRail(project.nom, one.ticket) ?? cardOfBoard(one, held.tableau.kitchenBoard?.columns.find((column) => column.cards.includes(one))?.key ?? ""), element),
   };
   const board = held.tableau.kitchenBoard;
-  // A narrow screen (#5324): the six columns as a 3x2 grid of tiles, a tap showing a column's cards; the choice is kept per project.
+  // A narrow screen: the six columns as a 3x2 grid of tiles, a tap showing a column's cards; the choice is kept per project.
   const grid = board === undefined ? document.createElement("div") : narrow() ? narrowBoard(document, board, gestures, { selected: columnsChosen.get(project.nom), select: (key) => void columnsChosen.set(project.nom, key) }) : kitchenBoardGrid(document, board, gestures);
   // Le TODO du chef : une ligne, « 2 wait for you », dont un clic montre les tickets parked pour lui, une entrée chacun (question,
   // boutons, numéro qui ouvre sa carte). Un projet en lecture seule : ses cartes se lisent, aucun bouton ne les tranche d'ici.
@@ -1842,7 +1842,7 @@ function setTheRail(project) {
   outsideTodo.className = "a-cote-du-todo";
   outsideTodo.append(...aSide);
   const underTheColumns = aSide.length === 0 ? [] : [outsideTodo];
-  // The top of the project (#5283): the state line, the first question, the open epics in three groups, then the board.
+  // The top of the project: the state line, the first question, the open epics in three groups, then the board.
   const { haut: top } = held.tableau;
   const headOfProject = top === undefined ? [] : [setTheStateLine(document, top.ligne, { now: Date.now(), dim: outsideLine !== undefined || outdated !== undefined }), ...(todo === undefined ? [] : [todo]), setTheEpicBand(document, top.epics, (ticket) => void openIssue(project, ticket))];
   // La fiche ouverte suit la lecture : elle dit ce que la dernière dit de son ticket.
@@ -2098,7 +2098,7 @@ const ACTIONS_OF_TODO = {
   repondre: (project, ticket, answer) => void answerAtTheCard(project, ticket, /** @type {import("../card-todo.ts").Answer} */ (answer)),
 };
 
-// Le projet pas préparé pour Brigade (ticket 2628, épique 2584) : `checkRepoSetup` le lit une fois, à la première pose ;
+// Le projet pas préparé pour Brigade (ticket 2628) : `checkRepoSetup` le lit une fois, à la première pose ;
 // `runRepoSetup` le prépare, le même geste que l'ajout d'un projet. Préparé, l'avis s'en va sans recharger.
 /** @param {Project} project @param {"page" | "todo"} place */
 function opinionOfRepository(project, place) {

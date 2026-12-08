@@ -1,5 +1,5 @@
 // @ts-check
-// The project on a narrow screen: the phone, or a desktop window under 720px (spec 7.6). The six columns are a 3x2 grid of
+// The project on a narrow screen: the phone, or a desktop window under 720px. The six columns are a 3x2 grid of
 // tiles, each with its name and its count, always in view; a tap on a tile shows that column's cards below, at full width,
 // large first, then medium, then small. The selected tile is marked by a line in the project accent and by a check mark, never
 // by color alone. The cards are components/card. This module does not touch `document`: it receives what creates an element.

@@ -1,4 +1,4 @@
-// Ce que joue la commande de parking du second (parking.ts, #4262) : les deux mêmes fonctions que les boutons de l'app — `parquer`
+// Ce que joue la commande de parking du second (parking.ts) : les deux mêmes fonctions que les boutons de l'app — `parquer`
 // (vue/wait/wait-github.ts) et `deparquer` (actions-github.ts) —, écrites sur l'issue du ticket, sur tout dépôt
 // GitHub, sans commande ni shell de la box, par le jeton du `gh` de ce poste. Un ticket parqué ou déparqué par le second
 // est donc dans l'état exact où l'app le met. Le second la lance sous la forme que son début de session lui donne

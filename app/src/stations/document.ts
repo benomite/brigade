@@ -5,7 +5,7 @@
 // tapé le bon code. Aucune liaison directe entre l'app et la station : c'est
 // tout ce qu'elles se disent.
 //
-// L'appairage porte aussi ce que la station fournit (`fournit`, #1757), quand
+// L'appairage porte aussi ce que la station fournit (`fournit`), quand
 // c'est l'app de sa machine qui l'appaire — elle seule voit la machine : un Mac
 // fournit `macos`, plus ce que l'installation y détecte (provides.ts).
 // L'app le reprend dans la demande de chaque projet où la station est ajoutée

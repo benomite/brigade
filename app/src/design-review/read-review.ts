@@ -49,7 +49,7 @@ export async function readDesign({ repository, ticket, read }: { repository: str
     const waiting = designWaiting(await commentsOf(read, repository, ticket));
     if (waiting === null) throw new Refused("no design request waits on this ticket: it was answered or replaced");
     const { request, reasons } = waiting;
-    // A child of an epic draws its sketches in the epic's folder (spec 8.3); a ticket with no such folder, in its own.
+    // A child of an epic draws its sketches in the epic's folder; a ticket with no such folder, in its own.
     const epic = request.kind === "sketches" ? /^Epic: #(\d+)/m.exec(String(object((await read(`/repos/${repository}/issues/${ticket}`)).data).body ?? ""))?.[1] : undefined;
     const folders = request.kind === "review" ? [`docs/captures/${ticket}`] : [...(epic === undefined ? [] : [`docs/captures/${epic}/sketches`]), `docs/captures/${ticket}/sketches`];
     let folder = folders[0] as string;

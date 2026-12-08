@@ -1,4 +1,4 @@
-// Les plafonds de durée d'un projet, réglés depuis Kitchen > Health (#2490, épique #2484) : les seuils de dérive que le
+// Les plafonds de durée d'un projet, réglés depuis Kitchen > Health : les seuils de dérive que le
 // chef déclare (`drift.*` de `.claude/brigade/projet.json`) — au-delà, la
 // cuisine le signale. Ils vivent dans le dépôt du projet, sur sa branche d'intégration, et le runtime les y relit à
 // chaque rapatriement : changer un plafond, c'est écrire ce fichier sur
@@ -6,7 +6,7 @@
 // dans le dépôt, un plafond changé s'y propose par une pull request, et vaut une fois mergée, au rapatriement
 // suivant de la station.
 //
-// Le seuil du temps perdu par ticket (#2670, `lostTimeMaxMin` : la médiane du temps perdu des tickets récents — l'attente
+// Le seuil du temps perdu par ticket (`lostTimeMaxMin` : la médiane du temps perdu des tickets récents — l'attente
 // avant la prise, les cuissons ratées, les renvois ; le temps total d'un ticket n'a pas de plafond) est aussi un plafond
 // de durée, mais il ne s'écrit pas d'ici : ce n'est pas un seuil `drift.*`, et la station ne le relit que dans l'arbre
 // de son clone. La page le montre, tel que la station le publie, sans champ.
