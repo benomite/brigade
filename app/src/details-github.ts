@@ -4,7 +4,7 @@ import type { CallGitHub } from "./board/client.ts";
 import { tokensOf } from "./board/kitchen-board.ts";
 import { LABELS } from "../../runtime/src/shared/labels.ts";
 
-// One step of a ticket's life; `tokens`: what its runs spent from this step to the next (#4045), when the kitchen wrote it.
+// One step of a ticket's life; `tokens`: what its runs spent from this step to the next, when the kitchen wrote it.
 export type Event = { event: "filed" | "qualified" | "taken" | "delivered" | "sent back" | "approved" | "parked" | "answered" | "merged" | "released"; at: string; try?: number; tokens?: number };
 export type Details = { sans: string } | { history: Event[]; asks: string; done?: string; refusal?: string; waitsFor?: number[]; epic?: number };
 export type CardKey = { key: string; waitsFor?: number[]; epic?: number };

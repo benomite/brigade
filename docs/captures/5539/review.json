@@ -1,0 +1,1 @@
+{ "source": "f37629389014868fb836d902f37802142d048cb4", "screens": [], "reason": "Le diff ne retire que la mention (#4045) de deux commentaires (app/src/details-github.ts et app/src/vue/sheet/timeline.js) : aucun code exécutable ne change, donc rien ne change à l'écran." }

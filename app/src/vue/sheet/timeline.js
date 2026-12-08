@@ -1,5 +1,5 @@
 // @ts-check
-// A ticket's life on one line (#4045): a mark for each step, each stretch as long as its step lasted, so a long wait or a
+// A ticket's life on one line: a mark for each step, each stretch as long as its step lasted, so a long wait or a
 // send-back shows at a glance. Scrubbed with the pointer (passing over a stretch shows its step) or the arrow keys; the line
 // under it says the step: when, what, how long, what it cost. Does not touch `document` (sheet.js). Skin: `sheet.css`.
 
