@@ -276,3 +276,22 @@ test("a PR says `Part of #N` when the cook's report says its delivery is partial
   assert.match(bodies[1] ?? "", /^Closes #7\n/);
   assert.match(bodies[2] ?? "", /^Closes #8\n/);
 });
+
+test("main lists CI's push run of the last merge next to the schedule run, though a busy workflow fills the branch window and the commit query omits the push run (#5465)", async () => {
+  const sha = "abcdef0123456789";
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("/actions/workflows/1/runs?branch=main&status=completed")) return JSON.stringify({ workflow_runs: [{ ...RUN(1, "CI", "push", "success", "2026-12-05T12:50:00Z"), created_at: "2026-12-05T12:47:00Z", head_sha: sha }] });
+    if (path.includes("/actions/workflows/1/runs?branch=main&event=push")) return JSON.stringify({ workflow_runs: [{ name: "CI", event: "push", status: "completed", conclusion: "success", head_sha: sha }] });
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [RUN(2, "Reminder", "schedule", "success", "t")] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [{ id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" }, { id: 2, name: "Reminder", path: ".github/workflows/r.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from(path.includes("ci.yml") ? "name: CI\non:\n  pull_request:\n  push:\n    branches: [main]\n" : "name: Reminder\non:\n  schedule:\n    - cron: '*/5 * * * *'\n").toString("base64") });
+    if (path.includes("/actions/runs?branch=main&status=completed")) return JSON.stringify({ workflow_runs: Array.from({ length: 100 }, (_, i) => ({ ...RUN(2, "Reminder", "schedule", "success", `2026-12-08T00:${String(i).padStart(2, "0")}:00Z`), created_at: `2026-12-08T00:${String(i).padStart(2, "0")}:00Z` })) });
+    return JSON.stringify([{ sha, commit: { committer: { date: "2026-12-05T12:46:11Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /CI \(push abcdef01\) : success/);
+  assert.match(main, /run\(s\) du dernier commit abcdef01 : .*Reminder \[schedule\] : success.*CI \[push\] : success|run\(s\) du dernier commit abcdef01 : .*CI \[push\] : success.*Reminder \[schedule\]/);
+  assert.doesNotMatch(main, /expected push run missing/);
+});

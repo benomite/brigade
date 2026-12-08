@@ -67,7 +67,10 @@ export async function latestCommitRuns(gh: Gh, repo: string, base: string, workf
   if (typeof commit === "string") return commit;
   const date = commit?.commit.committer.date ?? "inconnue";
   if (!commit?.sha) return `dernière fusion : ${date}`;
-  const runs = await gh(["api", `repos/${repo}/actions/runs?head_sha=${commit.sha}&per_page=50`]).then((raw) => (JSON.parse(raw) as { workflow_runs: Run[] }).workflow_runs, fail);
+  const byCommit = await gh(["api", `repos/${repo}/actions/runs?head_sha=${commit.sha}&per_page=50`]).then((raw) => (JSON.parse(raw) as { workflow_runs: Run[] }).workflow_runs, fail);
+  // The commit query can leave out a push run (#5465): each push workflow is also asked for its own push runs on the branch, and those of this commit join the list.
+  const pushes = typeof byCommit === "string" || !workflows ? [] : (await Promise.all([...workflows].filter(([, one]) => one.push).map(([id]) => gh(["api", `repos/${repo}/actions/workflows/${id}/runs?branch=${base}&event=push&per_page=10`]).then((raw) => ((JSON.parse(raw) as { workflow_runs?: Array<Run & { head_sha?: string }> }).workflow_runs ?? []).filter((run) => run.head_sha === commit.sha), () => [] as Run[])))).flat();
+  const runs = typeof byCommit === "string" ? byCommit : [...byCommit, ...pushes.filter((run) => !byCommit.some((one) => one.name === run.name && one.event === run.event))];
   const sha = commit.sha.slice(0, 8);
   const shown = typeof runs === "string" ? runs
     : runs.length === 0 && workflows && workflows.size > 0 && [...workflows.values()].every((one) => !one.push) ? `no workflow is triggered by a push to ${base} (${[...workflows.values()].map((one) => one.name).join(", ")} run on other events): no run is expected for this commit, and Actions is not at fault; the PR's CI result is the verdict`
