@@ -24,8 +24,8 @@ export function answerOf(body: string): { approves: boolean; text: string } {
 }
 
 // The kitchen's request: its first words name the pull request (the app's card reads them), its last line is the marker
-// with the fingerprint of the change the chef is shown and the commit the pass judged. A request posted before #4878
-// has no marker: it has no fingerprint; one posted before #5198 names no commit.
+// with the fingerprint of the change the chef is shown and the commit the pass judged. A request posted early
+// has no marker: it has no fingerprint; one posted later names no commit.
 export const REQUEST = (pr: number) => `The pass approves PR #${pr}, but `;
 export const requestMarker = (pr: number, change: string, head: string) => `\n\n<!-- brigade:merge-request pr=${pr} change=${change} head=${head} -->`;
 const REQUEST_LINE = /^The pass approves PR #(\d+), but /;
@@ -131,7 +131,7 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
   if (state?.kind === "ask" || (state?.kind === "approved" && state.head !== head) || (seen !== null && seen.kind !== "review" && asked === null && wanted === undefined) || (seen?.kind === "bad" && wanted === undefined)) return again();
   const approves = seen?.kind === "bad" ? false : state === null ? asked?.pr === pr.number && asked.answer?.approves === true : state.kind === "approved";
   // A risk zone's or a release's approval is for the commit the pass judged too: a branch that moved since, or a request
-  // posted before #5198 that names no commit, is judged again by the pass, which merges it with no new request if its change is the same.
+  // posted earlier that names no commit, is judged again by the pass, which merges it with no new request if its change is the same.
   if (approves && state === null && asked?.head !== head) return again();
   // The CI read is for the PR's head: for any other commit than the one to merge, it says nothing, and the merge waits.
   if (approves && (unjudged(pr) || (pr.head !== undefined && pr.head !== head))) return true;
