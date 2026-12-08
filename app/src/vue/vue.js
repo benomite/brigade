@@ -72,6 +72,7 @@ import { nameOfStep } from "./name-of-step.js";
 import { cardOfBoard } from "./card-of-board.js";
 import { cardsScopes } from "./cards-scopes.js";
 import { kitchenState } from "./kitchen-state.js";
+import { tabMemory } from "./tab-memory.js";
 import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { resolvedBetweenTime } from "./resolved-between-time.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
@@ -288,36 +289,14 @@ const views = new Map();
 // La page où chaque projet a été laissé : on y revient. Aucune : le rail a le centre.
 /** @type {Map<string, string>} */
 const leaves = new Map();
-// L'onglet que chaque projet montre sous ses pages : le dernier ouvert, retenu dans le stockage de la vue ; Rail par défaut.
-const KEY_OF_TABS = "brigade.onglets-des-projets";
-/** @type {Map<string, string> | undefined} */
-let tabsHeld;
-function retainedOnes() {
-  if (tabsHeld !== undefined) return tabsHeld;
-  tabsHeld = new Map();
-  try {
-    const readOnes = JSON.parse(window.localStorage?.getItem(KEY_OF_TABS) ?? "{}");
-    for (const [name, id] of Object.entries(readOnes ?? {})) if ([RAIL, STATIONS, AGENTS, KNOW_HOW, CONVERSATION].includes(id)) tabsHeld.set(name, id);
-  } catch {
-    // Illisible : chaque projet s'ouvre sur Rail, et le prochain choix le réécrit.
-  }
-  return tabsHeld;
-}
+const tabs = tabMemory(window.localStorage, [RAIL, STATIONS, AGENTS, KNOW_HOW, CONVERSATION]);
 // La conversation n'est un onglet que sur un écran étroit : retenue, elle s'ouvre sur Rail sur un écran large.
 /** @param {Project} project */
 const tabOf = (project) => {
-  const retained = retainedOnes().get(project.nom) ?? RAIL;
+  const retained = tabs.tabOf(project.nom) ?? RAIL;
   return retained === CONVERSATION && !narrow() ? RAIL : retained;
 };
-/** @param {string} name @param {string} id */
-function retain(name, id) {
-  retainedOnes().set(name, id);
-  try {
-    window.localStorage?.setItem(KEY_OF_TABS, JSON.stringify(Object.fromEntries(retainedOnes())));
-  } catch {
-    // Sans stockage, l'onglet se retient le temps de la session.
-  }
-}
+const retain = tabs.retain;
 // Le shell que chaque projet montre à droite, à la place du second. Aucun : c'est le second.
 /** @type {Map<string, number>} */
 const aRight = new Map();
