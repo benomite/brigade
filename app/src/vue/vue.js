@@ -67,6 +67,7 @@ import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { holdTheKnowledge } from "./know-how/know-how.js";
 import { lineReadOnly } from "./read-only/read-only.js";
 import { hourShort, ageOfRail, staleSentence } from "./rail-age.js";
+import { sentenceOfMoveStep } from "./move-step.js";
 import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { resolvedBetweenTime } from "./resolved-between-time.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
@@ -2306,16 +2307,11 @@ function orCooked(project, stations) {
   return undefined;
 }
 
-/** @param {string} name */
-function nameSays(name) {
-  return name;
-}
-
 // Un déménagement en route, après la station où il cuit encore : vers où, et où il en est au survol.
 /** @param {import("../projects/projects.ts").MoveInProgress} inProgress */
 function inMovement(inProgress) {
-  const step = inProgress.etape === "demandee" ? "asked: it cooks here until the other is ready" : inProgress.etape === "acceptee" ? "accepted: its kitchen is closing here" : "handed over: it opens there in a moment";
-  const said = block("span", ` · moving to ${nameSays(inProgress.vers)}…`);
+  const step = sentenceOfMoveStep(inProgress.etape);
+  const said = block("span", ` · moving to ${inProgress.vers}…`);
   said.className = "en-mouvement";
   said.title = [`moving ${step}`, inProgress.dit].filter((line) => line !== "").join("\n");
   return said;
@@ -2362,7 +2358,7 @@ function setTheMove(project, or, inProgress, readEntries) {
   if (!offert) closeMove();
 
   const ofIt = moveSaysFor.projet === project.nom && moveSaysFor.dit !== "";
-  const refusalByIt = inProgress !== null && inProgress.etape === "refusee" ? `${project.nom} stays on ${nameSays(inProgress.de)}: ${nameSays(inProgress.vers)} refused to take it over — ${inProgress.dit}` : "";
+  const refusalByIt = inProgress !== null && inProgress.etape === "refusee" ? `${project.nom} stays on ${inProgress.de}: ${inProgress.vers} refused to take it over — ${inProgress.dit}` : "";
   const said = ofIt ? moveSaysFor.dit : refusalByIt;
   const refusal = ofIt ? moveSaysFor.refus : refusalByIt !== "";
   moveSays.classList.toggle("refus", refusal);
