@@ -14,7 +14,7 @@ import type { CallGitHub } from "../../../app/src/board/client.ts";
 const HEADER = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010000", "hex");
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
-import { readRequest, type DesignAnswer } from "../../src/design/review-file.ts";
+import { readRequest, type DesignAnswer } from "../../src/shared/design/review-file.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import { listRuns, type Kind } from "../../src/kitchen/runs.ts";
 import { fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";

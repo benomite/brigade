@@ -16,7 +16,7 @@ import { sleep } from "../sleep.ts";
 import { dirname, isAbsolute, join } from "node:path";
 import { AUTRES_HOTES, compterLesRefus, ouvrirPorte, type OptionsPorte, type Porte } from "../porte.ts";
 import { KITCHEN_ALLOWLIST, publishedList, doorRefusals } from "../porte-journal.ts";
-import { projectsOfTheKitchen } from "../kitchen/projects.ts";
+import { projectsOfTheKitchen } from "../shared/projects.ts";
 import { REGLES_DE_BASE } from "../reseau.ts";
 import { InvalidConfig } from "../invalid-config.ts";
 import { CONFIGURATION, lireFichierDeConfiguration } from "./configuration.ts";

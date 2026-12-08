@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { answerDesign } from "../../src/design-review/answer-design.ts";
-import { answerBody, type DesignAnswer, type DesignRequest } from "../../../runtime/src/design/review-file.ts";
+import { answerBody, type DesignAnswer, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
 import { openTheActionsGitHub } from "../../src/actions-github-phone.ts";
 import { HEAD, TICKET, requestComment, world, comment } from "./fake-design.ts";
 

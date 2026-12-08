@@ -11,7 +11,7 @@ import { putAside } from "../../src/awaiting.ts";
 import { holdFacts, type Facts } from "../../src/facts.ts";
 import { lineOfProject } from "../../src/home.ts";
 import { probe, type NotifiedEntries, type Notification } from "../../src/notifications-todo.ts";
-import { requestMarker } from "../../../runtime/src/design/review-file.ts";
+import { requestMarker } from "../../../runtime/src/shared/design/review-file.ts";
 
 const REPOSITORY = "acme/kitchen";
 type Comment = { id?: number; body: string; created_at: string; author_association: string };

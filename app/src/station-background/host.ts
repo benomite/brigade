@@ -22,7 +22,7 @@ import { environmentOfTheStation, holdProcessOfStation, versionOfRuntime, type P
 import { askPairing, writeStateOfBackground, type StateOfBackground } from "./background.ts";
 import { plist, writeThePidForTheIcon } from "./registration.ts";
 import { handOverToLaunchd, launchdOf, runLaunchctl } from "./launchd.ts";
-import { identityOf, runningBinary } from "../../../runtime/src/restart-check.ts";
+import { identityOf, runningBinary } from "../../../runtime/src/shared/restart-check.ts";
 
 const [, , root, embedded] = process.argv;
 if (root === undefined || root === "" || embedded === undefined || embedded === "") {

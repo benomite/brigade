@@ -6,8 +6,8 @@ import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { freeRed, openEpicChild } from "./epics.ts";
 import { checkCaptures, type Captures } from "./design/captures.ts";
-import { CHEF_CHANGE, CHEF_WHY, REFUSAL, REFUSED, requestBody, reviewState, reviewWords } from "./design/decisions.ts";
-import { requestMarker as designMarker, type KitchenSettings } from "./design/review-file.ts";
+import { CHEF_CHANGE, CHEF_WHY, REFUSAL, REFUSED, requestBody, reviewState, reviewWords } from "./shared/design/decisions.ts";
+import { requestMarker as designMarker, type KitchenSettings } from "./shared/design/review-file.ts";
 export { REFUSED };
 
 // A Brigade marker (`<!-- brigade:… -->`) in a text an agent wrote is made inert: it shows, and never counts.

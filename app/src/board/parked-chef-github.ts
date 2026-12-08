@@ -4,9 +4,9 @@
 // Answer : la réponse du chef est postée sur l'issue et `parked:chef` retiré — le ticket retourne sur le rail
 // (board-actions/answer-github.ts). Rien n'est lu du runtime d'avant : l'issue et ses commentaires, sur GitHub.
 import type { CardOfChef } from "./todo-github.ts";
-import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
-import { readRequest, requestMarker, type DesignRequest } from "../../../runtime/src/design/review-file.ts";
-import { standingRequest } from "../../../runtime/src/design/decisions.ts";
+import { LABELS } from "../../../runtime/src/shared/labels.ts";
+import { readRequest, requestMarker, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
+import { standingRequest } from "../../../runtime/src/shared/design/decisions.ts";
 
 export const LABEL_PARKED_CHEF = LABELS.parkedChef;
 export const KIND_PARKED_CHEF = "parked-chef";

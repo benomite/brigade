@@ -8,7 +8,7 @@ import type { AnswerGitHub, CallGitHub } from "../src/board/client.ts";
 import { sharedList, type Reading, type Transport } from "../src/shared-list/gist.ts";
 import { holdTheMigration } from "../src/shared-list/migration.ts";
 import { readTheProjectsOfAccount } from "../src/read-github-phone.ts";
-import { projectsOfTheKitchen } from "../../runtime/src/kitchen/projects.ts";
+import { projectsOfTheKitchen } from "../../runtime/src/shared/projects.ts";
 
 const IDS: Record<string, number> = { "chef/parade": 111, "chef/cantine": 222, "chef/vitrine": 333, "chef/office": 444 };
 const OLD_GISTS: Record<string, Record<string, string>> = {

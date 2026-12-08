@@ -14,11 +14,11 @@ import { ghCli } from "./github.ts";
 import { launcherOf } from "../bac-a-sable/kitchen-launch.ts";
 import { gitCli, openKitchen } from "./kitchen.ts";
 import { watchSettings } from "../design/settings-of-base.ts";
-import { footingGuard } from "../restart-check.ts";
+import { footingGuard } from "../shared/restart-check.ts";
 import { stationId } from "../lock/station-id.ts";
 import { projectLock } from "../lock/project-lock.ts";
 import { ticketSandbox } from "../bac-a-sable/ticket-sandbox.ts";
-import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "./projects.ts";
+import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/projects.ts";
 
 masquerLaConsole();
 const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE_STATION_DIR is not set"), process.exit(2));

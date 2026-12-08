@@ -13,7 +13,7 @@ import type { Git } from "../../src/kitchen/kitchen.ts";
 import { projectHosts } from "../../src/bac-a-sable/kitchen-sandbox.ts";
 import { launcherOf } from "../../src/bac-a-sable/kitchen-launch.ts";
 import { rootId, swapReport } from "../../src/bac-a-sable/agent-temp.ts";
-import { readProjects, worktreesOf, type KitchenProject } from "../../src/kitchen/projects.ts";
+import { readProjects, worktreesOf, type KitchenProject } from "../../src/shared/projects.ts";
 
 // The simulated Mac's places are a Mac's: on Windows, the host's temporary
 // directory is not a path the sandbox profile takes. Only Linux's bwrap test

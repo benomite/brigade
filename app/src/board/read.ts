@@ -8,7 +8,7 @@
 import type { CallGitHub, AnswerGitHub } from "./client.ts";
 import { writingOnTheRepository } from "./writing.ts";
 import { readKitchenBoard, type KitchenBoard } from "./kitchen-board.ts";
-import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
+import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { LABEL_PARKED_CHEF } from "./parked-chef-github.ts";
 import { readConditional, type MemoryOfReads } from "./rail-github.ts";
 

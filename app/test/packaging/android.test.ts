@@ -14,7 +14,7 @@ import { ANDROID, dependancesDeLaVue, demarrageDuPont, majeureDuJdk, NATIF, plat
 import { APP, Arret, IDENTIFIANT, NOM, type Executer } from "../../packaging/construire.ts";
 import { CACHE_OF_COMPILATION } from "../helpers/cache-of-compilation.ts";
 import { PACKAGES } from "../helpers/posix.ts";
-import { reviewHash } from "../../../runtime/src/design/review-file.ts";
+import { reviewHash } from "../../../runtime/src/shared/design/review-file.ts";
 import { HEAD, TICKET, png, requestComment, world } from "../design-review/fake-design.ts";
 
 const COMMAND = join(APP, "packaging", "android.ts");

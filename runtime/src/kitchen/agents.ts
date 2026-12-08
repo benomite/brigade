@@ -7,7 +7,7 @@ import { split, SplitStopped } from "../split.ts";
 import { LABELS, type Issue, type PullRequest } from "./decide.ts";
 import { ACCEPTED, type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
-import type { Design } from "../design/review-file.ts";
+import type { Design } from "../shared/design/review-file.ts";
 import { parseActions } from "../final-answer.ts";
 import { askChef } from "../ask-chef.ts"; import { fileKitchenDefect } from "../kitchen-defect.ts";
 import { isTemporary } from "../github-temporary.ts";

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { answerBody, parseReview, parseSketches, readAnswer, readRequest, readSettings, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest } from "../../src/design/review-file.ts";
+import { answerBody, parseReview, parseSketches, readAnswer, readRequest, readSettings, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest } from "../../src/shared/design/review-file.ts";
 import { settingsOfBase, watchSettings } from "../../src/design/settings-of-base.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
@@ -147,7 +147,7 @@ test("readRequest needs its marker alone on its line, outside any quote or code 
 });
 
 test("review-file.ts has no `node:` import: the app imports it", () => {
-  const text = readFileSync(join(import.meta.dirname, "../../src/design/review-file.ts"), "utf8");
+  const text = readFileSync(join(import.meta.dirname, "../../src/shared/design/review-file.ts"), "utf8");
   assert.doesNotMatch(text, /\bfrom\s+["']node:|\bimport\s*\(?\s*["']node:|\brequire\s*\(/);
   assert.doesNotMatch(text, /^import .* from "(?![.]\/)/m);
 });

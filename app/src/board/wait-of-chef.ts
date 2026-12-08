@@ -13,7 +13,7 @@
 import type { Share } from "../vue/cards-assigned/cards-assigned.ts";
 import type { CallGitHub } from "./client.ts";
 import type { IssueParkedForTheChef, ReadOfBoardOfRepository, LineOfTheFile, BoardRead } from "./read.ts";
-import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
+import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { withDesigns } from "./card-facts.ts";
 import type { KitchenBoard } from "./kitchen-board.ts";
 import { blockAwaiting } from "./rail.ts";

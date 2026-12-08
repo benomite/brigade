@@ -1,8 +1,8 @@
 // The design review's decisions (#4907, spec 8.4): what the kitchen does with a pass that approved a delivery, from the comments alone.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHEF_CHANGE, OPENING, requestBody, reviewState, SKETCHES_OPENING, sketchesState } from "../../src/design/decisions.ts";
-import { answerBody, requestMarker, type DesignAnswer, type ReviewRequest } from "../../src/design/review-file.ts";
+import { CHEF_CHANGE, OPENING, requestBody, reviewState, SKETCHES_OPENING, sketchesState } from "../../src/shared/design/decisions.ts";
+import { answerBody, requestMarker, type DesignAnswer, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 
 const IMAGES = "a".repeat(64), OTHER = "b".repeat(64), CHANGE = "c0ffee", HEAD = "1".repeat(40);
 const current = { pr: 100, images: IMAGES, change: CHANGE };
