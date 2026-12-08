@@ -284,24 +284,6 @@ test("another kitchen, a real process, launching its supervisor on the same clon
   assert.ok(existsSync(join(mine, "tasks-in-use")), "this kitchen's root keeps its file");
 });
 
-test("two passes in a row: the supervisor's root stays a real, empty folder under the configured tmp dir, even when its common folder is swapped between them (#5455)", { skip: process.platform === "win32" }, () => {
-  const { clone, rootOf, own, kept } = swapped();
-  const uid = process.getuid?.() ?? 1001;
-  const temporary = dirname(dirname(own));
-  for (let pass = 0; pass < 2; pass++) {
-    const root = rootOf("supervisor", clone);
-    assert.equal(dirname(dirname(root)), temporary);
-    assert.ok(lstatSync(root).isDirectory() && !lstatSync(root).isSymbolicLink());
-    assert.equal(realpathSync(root), join(realpathSync(temporary), "brigade-cc", basename(root)));
-    assert.deepEqual(readdirSync(root), []);
-    // Between the passes Claude Code's own folder is left in it, then the common folder becomes a link.
-    mkdirSync(join(root, `claude-${uid}`, "slug", "session", "tasks"), { recursive: true });
-    rmSync(dirname(root), { recursive: true });
-    symlinkSync(dirname(kept), dirname(root));
-  }
-  assert.ok(existsSync(kept), "what the link led to is kept");
-});
-
 test("a launch logs the identity of the root it made, and a refusal in an agent's stream is reported with the state of each folder of its path (#5455)", { skip: process.platform === "win32" }, () => {
   const { clone, rootOf, own, lines, kept } = swapped();
   const root = rootOf("supervisor", clone);

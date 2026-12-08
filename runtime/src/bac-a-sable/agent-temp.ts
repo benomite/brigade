@@ -5,7 +5,7 @@
 // no other agent's `claude` uses. Its name is short: Claude Code wants its root under 44 bytes.
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 
 const ROOT = "brigade-cc";
 // One letter per kind: a cook and the pass of the same worktree never share a root.
@@ -49,9 +49,6 @@ export function agentTemp(temporary: string, kind: Kind, cwd: string): string {
   }
   rmSync(place, { recursive: true, force: true });
   mkdirSync(place, { mode: 0o700 });
-  // What Claude Code will build its tasks folder in is checked as made: a real folder of ours, under the real common folder.
-  const made = lstatSync(place);
-  if (!made.isDirectory() || realpathSync(place) !== join(realpathSync(root), basename(place))) throw new Error(`no agent launched: its Claude Code root ${place} is not a real folder of the common one`);
   return place;
 }
 
