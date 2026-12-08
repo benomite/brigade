@@ -1,5 +1,5 @@
 {
-  "source": "86b2741cb282ab774ed8c338d0012a7defd7dad1",
+  "source": "f30d355df7f66755ccb5acebd9f7f86570640e6b",
   "screens": [],
-  "reason": "Pure code move: the remembered-tab storage moves from app/src/vue/vue.js to app/src/vue/tab-memory.js, same behaviour. No markup or style changes, so nothing changes on screen."
+  "reason": "Pure code move: the sheet's open/close/follow, conversation, gestures and held TODO card move from app/src/vue/vue.js to their own modules, same behaviour. No markup or style changes, so nothing changes on screen."
 }
