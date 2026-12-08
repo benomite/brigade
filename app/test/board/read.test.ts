@@ -204,6 +204,8 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "app/src/board/rail-github.ts",
     "app/src/board/read.ts",
     "app/src/board/writing.ts",
+    // A cook's plan, as the kitchen keeps it in its comment, no import (#4052).
+    "runtime/src/shared/cook-plan.ts",
     // La règle des dépendances, la même que la cuisine, sans import (ticket 4837).
     "runtime/src/shared/dependencies.ts",
     // The design request standing, read as the kitchen reads it (#5129), no I/O.

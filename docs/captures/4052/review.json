@@ -1,0 +1,7 @@
+{
+  "source": "5ffbd88e0e20b9c3aa6ecaf367294e7f69b9935a",
+  "screens": [
+    { "name": "Project board, Cooking card", "note": "The card now shows its cook's plan under its title: a check for each done step, a turning ring for the step in progress, a clock for the next ones. Each step is one line, whole on hover.", "before": "board-before.png", "after": "board-after.png" },
+    { "name": "Project on a phone, Cooking column", "note": "The same plan on the phone's card, at the 13px size of a context line.", "before": "phone-before.png", "after": "phone-after.png" }
+  ]
+}

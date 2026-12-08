@@ -19,7 +19,7 @@ import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, ty
 import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts";
-import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts";
+import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
 import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
 import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
@@ -220,7 +220,7 @@ export function openKitchen(options: KitchenOptions) {
   const closeOrphanPrs = closedTicketPrs({ gh, repo, log });
   const sweepClosedWorktrees = worktreeSweeper({ gh, git, repo, clone: options.clone, worktrees: options.worktrees, runs, now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), gh, repo, act, now, log });
-  const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log);
+  const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ gh, repo, mask, log });
   let labelled = false;
   const logWaiting = waitingLog(log);
   const onTemporary = temporaryErrors({ act, log });
@@ -233,7 +233,7 @@ export function openKitchen(options: KitchenOptions) {
       await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]);
       labelled = true;
     }
-    const listed = listRuns(runs);
+    const listed = listRuns(runs); await publishPlans([...listed.running, ...listed.finished]); // a cook's plan, on its ticket (#4052)
     let state = await keepEpicLabels(await readState(gh, repo), act, log);
     epicBranches = state.epicBranches;
     openIssues = state.issues;

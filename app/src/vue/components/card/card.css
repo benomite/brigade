@@ -51,3 +51,17 @@
 .board-card[data-kind="idea"] { border-style: dashed; }
 .board-card[data-kind="idea"] .board-card-kind { font-weight: 400; color: var(--text-muted); }
 .board-card[data-kind="idea"] .board-card-title { color: var(--text-soft); }
+/* A cooking card's plan: one step a line, cut to the card (in full on hover). Its mark is drawn in borders and stays
+   neutral: a check for done, a turning ring for in progress, a clock for next. */
+.board-card-plan { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; font-size: var(--taille-meta); color: var(--text-soft); }
+.board-card-plan li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.board-card-step { display: inline-block; box-sizing: border-box; width: 9px; height: 9px; margin-right: var(--pas-1); vertical-align: -1px; }
+.board-card-plan li[data-state="done"] { color: var(--text-muted); }
+.board-card-plan li[data-state="done"] .board-card-step { position: relative; }
+.board-card-plan li[data-state="done"] .board-card-step::after { content: ""; position: absolute; top: -1px; left: 2px; width: 5px; height: 9px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); box-sizing: border-box; }
+.board-card-plan li[data-state="doing"] { font-weight: 600; color: var(--text); }
+.board-card-plan li[data-state="doing"] .board-card-step { border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: board-card-step-turns 1s linear infinite; }
+.board-card-plan li[data-state="next"] .board-card-step { position: relative; border: 1px solid currentColor; border-radius: 50%; }
+.board-card-plan li[data-state="next"] .board-card-step::after { content: ""; position: absolute; top: 1px; left: 3px; width: 2px; height: 3px; border: solid currentColor; border-width: 0 0 1px 1px; }
+@keyframes board-card-step-turns { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .board-card-plan li[data-state="doing"] .board-card-step { animation: none; } }

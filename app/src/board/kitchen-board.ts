@@ -7,12 +7,14 @@ import { ticketOfThePR } from "./rail-github.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { withFacts } from "./card-facts.ts";
 import { waitsFor } from "../../../runtime/src/shared/dependencies.ts";
+import { PLAN_HEAD, planIn, type PlanStep } from "../../../runtime/src/shared/cook-plan.ts";
+import { isTrusted } from "./parked-chef-github.ts";
 
 const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: LABEL_PARKED_CHEF } = LABELS;
 // The old process's waiting labels, which the kitchen still reads as parked (decide.ts, `LEGACY_PARKED`).
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
-export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind };
+export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[] };
 // What a Backlog card is, from its labels: an idea kept for later (`idea`), a bug (`bug`, `fix`), a product need (`product`,
 // `feature`), an information ticket (`information`, `info`). Any other Backlog card is plain work waiting to start: no kind.
 export type CardKind = "idea" | "bug" | "need" | "information";
@@ -106,10 +108,20 @@ function leftOf(ticket: number, labels: readonly string[], body: unknown, column
 
 const DAY_MS = 24 * 3_600_000;
 
+// A Cooking card's plan: the last trusted comment that holds the kitchen's copy of it, among those since `since` (the cook's
+// take); null without one, or when the comments cannot be read.
+async function planOf(read: (path: string) => Promise<unknown>, repository: string, ticket: number, since: number): Promise<PlanStep[] | null> {
+  const comments = list(await read(`/repos/${repository}/issues/${ticket}/comments?since=${new Date(since).toISOString()}&per_page=100`).catch(() => null));
+  const kept = comments.reverse().find((one) => isTrusted(one) && text(one.body).startsWith(PLAN_HEAD));
+  return kept === undefined ? null : planIn(text(kept.body), PLAN_HEAD);
+}
+
 const labelsOfColumn = (column: BoardColumnKey, labels: readonly string[]): string[] =>
   column === "cooking" ? [TAKEN] : column === "pass" ? [IN_PASS] : column === "ready" ? [FIRE] : column === "parked" ? labels.filter((label) => parked([label])) : [];
 
-// What a card shows beyond its labels, from the issue's timeline and its pull request — the only reads a card costs. Nothing
+// What a card shows beyond its labels, from the issue's timeline and its pull request — the only reads a card costs, with a
+// Cooking card's comments since its cook took it, for its cook's plan: the kitchen edits one comment, so the read is a
+// free 304 until the plan moves. Nothing
 // else of a card is looked for: the kitchen writes no station on GitHub (its comments, its commits and its labels name none,
 // and it assigns nobody), so a card shows none.
 // What the two reads give is kept (`kept`, one map per repository) under what decides it, and read again only when that
@@ -153,7 +165,8 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
           ]);
           const end = column.key === "served" ? (card.pr === null ? NaN : (mergedAt.get(card.pr.number) ?? NaN)) : now;
           const start = column.key === "served" ? Math.max(...(puts ?? []).filter((time) => time <= end)) : Math.max(...(puts ?? []));
-          return { ...card, ...(Number.isFinite(start) && Number.isFinite(end) && end >= start ? { durationMs: end - start } : {}), ...(lines === null || lines === undefined ? {} : { lines }) };
+          const plan = column.key === "cooking" && Number.isFinite(start) ? await planOf(read, repository, card.ticket, start) : null;
+          return { ...card, ...(Number.isFinite(start) && Number.isFinite(end) && end >= start ? { durationMs: end - start } : {}), ...(lines === null || lines === undefined ? {} : { lines }), ...(plan === null ? {} : { plan }) };
         }),
       ),
     })),
@@ -367,6 +380,10 @@ export const CARD_READERS: { [K in keyof Required<BoardCard>]: (value: unknown) 
   facts: (v) => (Array.isArray(v) ? v.flatMap((one: unknown) => tag(one) ?? []) : undefined),
   summary: (v) => (typeof v === "string" ? v : undefined),
   kind: (v) => (v === "idea" || v === "bug" || v === "need" || v === "information" ? v : undefined),
+  plan: (v) => {
+    const steps = (Array.isArray(v) ? v : []).flatMap((one: unknown) => { const step = object(one); return typeof step?.text === "string" && ["done", "doing", "next"].includes(text(step.state)) ? [{ text: step.text, state: step.state as PlanStep["state"] }] : []; });
+    return Array.isArray(v) && steps.length === v.length && steps.length > 0 ? steps : undefined;
+  },
 };
 const REQUIRED_CARD_FIELDS: readonly (keyof BoardCard)[] = ["ticket", "title", "url", "tries", "pr"];
 // A card as the view may read it, or null when a required field is missing or the size is not one of the three.
