@@ -1,5 +1,5 @@
 // Les gestes du chef depuis le téléphone, écrits sur GitHub même : avec la session GitHub du chef
-// (le ticket 2500, le jeton du coffre du téléphone), l'app Android écrit sur l'issue du ticket ce que le desktop y écrit
+// (le jeton du coffre du téléphone), l'app Android écrit sur l'issue du ticket ce que le desktop y écrit
 // pour le même geste — par le même code (main.ts, `repondreCarte`), et le même client
 // (priority.ts, `clientDeLaPriorite`) : seul ce qui porte la demande change, le HTTP natif de Capacitor
 // (`ecritureParCapacitor`) au lieu du `fetch` du desktop. Aucune station n'est jointe, aucune adresse de station n'est

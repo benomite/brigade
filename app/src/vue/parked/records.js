@@ -8,7 +8,6 @@
 // `title` : le titre du ticket, quand sa carte le dit.
 /** @typedef {{ ticket: number, who: string, what: string | null, until: string | null, step: string | null, title?: string }} ParkedRecord */
 
-// Qui un ticket parked pour le chef attend.
 export const CHEF = "the chef";
 
 // Une échéance de la box, un instant ISO, se dit par son jour ; un fait se dit tel quel.

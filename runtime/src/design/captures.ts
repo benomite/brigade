@@ -133,7 +133,7 @@ async function staleAt(run: Run, source: string, head: string, base: string, tou
 export async function checkSketches(input: { git: Git; cwd: string; head: string; base: string; folder: string }): Promise<{ sketches: Sketches; images: string } | { bad: string }> {
   const { git, cwd, head, base, folder } = input;
   const run: Run = (...args) => git(cwd, args);
-  const outside = (await run("diff", "--name-only", "-z", `${base}...${head}`)).split("\0").filter(Boolean).find((path) => !path.startsWith(`${folder}/`));
+  const outside = (await run("diff", "--name-only", "--no-renames", "-z", `${base}...${head}`)).split("\0").filter(Boolean).find((path) => !path.startsWith(`${folder}/`));
   if (outside !== undefined) return { bad: `${outside} is changed beside the sketches: a delivery of sketches changes nothing outside ${folder}/` };
   const files = await folderOf(run, head, folder);
   const file = files.get("sketches.json");

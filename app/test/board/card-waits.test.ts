@@ -1,5 +1,5 @@
 // A ready or backlog card the kitchen holds back says which open tickets it waits for (#4837): one rule with the kitchen
-// (runtime/src/dependencies.ts), and no read added per card.
+// (runtime/src/shared/dependencies.ts), and no read added per card.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { boardOf, readKitchenBoard, type BoardCard, type KitchenBoard } from "../../src/board/kitchen-board.ts";

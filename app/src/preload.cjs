@@ -44,7 +44,7 @@ const bridge = {
   migrationConfirmee: () => ipcRenderer.invoke("migrationConfirmee"),
   migrationAnnulee: () => ipcRenderer.invoke("migrationAnnulee"),
   installerMiseAJour: () => ipcRenderer.invoke("installerMiseAJour"),
-  // La ligne d'une version plus haute (tickets 1528 et 2431, update/opinion.ts) : le dernier avis — la dernière version,
+  // La ligne d'une version plus haute (update/opinion.ts) : le dernier avis — la dernière version,
   // celle qui tourne, le lien direct du paquet de ce poste, le premier lancement — ou rien ; chaque vérification suivante
   // par `surAvisDeVersion`. `telechargerVersion` ouvre ce lien dans le navigateur. Rien ne l'écarte.
   avisDeVersion: () => ipcRenderer.invoke("avisDeVersion"),
@@ -62,26 +62,26 @@ const bridge = {
   demenagerLaCuisine: (name, to) => ipcRenderer.invoke("demenagerLaCuisine", name, to),
   autoriserSurGitHub: (url) => ipcRenderer.invoke("autoriserSurGitHub", url),
   agentsAtWork: (project) => ipcRenderer.invoke("agentsAtWork", project),
-  // La fiche du projet, sous Settings (ticket 4240) : lue et écrite dans le dossier du projet (card-project/card-project-folder.ts).
+  // La fiche du projet, sous Settings : lue et écrite dans le dossier du projet (card-project/card-project-folder.ts).
   lireUnFichierDuProjet: (project, path) => ipcRenderer.invoke("lireUnFichierDuProjet", project, path),
   ecrireUnFichierDuProjet: (project, path, text) => ipcRenderer.invoke("ecrireUnFichierDuProjet", project, path, text),
-  // Les plafonds de durée du projet, sur Kitchen > Health (ticket 2490) : lus et écrits dans son dépôt, sur GitHub.
-  // Le closer du projet, sur Kitchen > Health (ticket 2491) : ses passes, ses vérifications en plus et ses réglages, sur GitHub.
+  // Les plafonds de durée du projet, sur Kitchen > Health : lus et écrits dans son dépôt, sur GitHub.
+  // Le closer du projet, sur Kitchen > Health : ses passes, ses vérifications en plus et ses réglages, sur GitHub.
   savoirDuProjet: (project) => ipcRenderer.invoke("savoirDuProjet", project),
   changerLeSavoir: (project, change) => ipcRenderer.invoke("changerLeSavoir", project, change),
   ouvrirLaProposition: (url) => ipcRenderer.invoke("ouvrirLaProposition", url),
-  // Les GitHub Apps de la station de cet ordinateur (ticket 2317) : ce qu'elle en a, et en ranger une — jamais la clé en retour.
-  // Les projets que la station de cet ordinateur sert (ticket 2359) : sa liste, et un projet ajouté ou retiré.
+  // Les GitHub Apps de la station de cet ordinateur : ce qu'elle en a, et en ranger une — jamais la clé en retour.
+  // Les projets que la station de cet ordinateur sert : sa liste, et un projet ajouté ou retiré.
   projetsServis: () => ipcRenderer.invoke("projetsServis"),
   servirUnProjet: (repository, served) => ipcRenderer.invoke("servirUnProjet", repository, served),
   // Un projet ouvert d'un clic — chaque étape de sa copie arrive par `surOuverture` — ; la connexion à
   // GitHub, dont la fin arrive par `surConnexionGitHub` ; une page qu'un échec a nommée.
   ouvrirDUneStation: (name, repository, base) => ipcRenderer.invoke("ouvrirDUneStation", name, repository, base),
   seConnecterAGitHub: () => ipcRenderer.invoke("seConnecterAGitHub"),
-  // Le compte GitHub de cet ordinateur, que dit l'étape du compte du parcours d'ajout (ticket 2475).
+  // Le compte GitHub de cet ordinateur, que dit l'étape du compte du parcours d'ajout.
   compteGitHub: () => ipcRenderer.invoke("compteGitHub"),
   ouvrirLaPage: (url) => ipcRenderer.invoke("ouvrirLaPage", url),
-  // Les stations enregistrées sous le compte GitHub du chef (ticket 1706), et les projets que chacune sert, écrits dans
+  // Les stations enregistrées sous le compte GitHub du chef, et les projets que chacune sert, écrits dans
   // son gist.
   repondreCarte: (project, ticket, answer) => ipcRenderer.invoke("repondreCarte", project, ticket, answer),
   readDesign: (project, ticket) => ipcRenderer.invoke("readDesign", project, ticket),

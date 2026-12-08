@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
-import { fakeGh, until } from "../support/fake-kitchen.ts";
+import { fakeGh, turnsUntil } from "../support/fake-kitchen.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 const NONE = JSON.stringify({ type: "result", result: "none" });
@@ -31,7 +31,7 @@ function kitchenOf(first: string, second: string) {
 test("a second answer that works: the ticket is calibrated, never parked (#5137, 1)", async () => {
   const k = kitchenOf(NONE, CALIBRATES);
   const kitchen = k.open();
-  await until(() => k.lines().some((line) => line.includes("calibrated")), kitchen.turn);
+  await turnsUntil(() => k.lines().some((line) => line.includes("calibrated")), kitchen.turn);
   // The ticket is then taken, by a cook this test does not need.
   assert.deepEqual(k.lines().slice(0, 4), ["manager called on #1", "#1 asked of the manager once more — it gave no usable gesture", "manager called on #1", "manager: #1 calibrated sonnet/low"]);
   assert.deepEqual(k.fake.issues.get(1)?.labels.filter((label) => label.startsWith("parked")), []);
@@ -40,7 +40,7 @@ test("a second answer that works: the ticket is calibrated, never parked (#5137,
 test("a second answer that is not usable either: parked for the supervisor with the reason, never for the chef (#5137, 2)", async () => {
   const k = kitchenOf(NONE, JSON.stringify({ type: "result", result: "I cannot tell." }));
   const kitchen = k.open();
-  await until(() => k.fake.issues.get(1)?.labels.includes("parked") === true, kitchen.turn);
+  await turnsUntil(() => k.fake.issues.get(1)?.labels.includes("parked") === true, kitchen.turn);
   assert.deepEqual(k.lines(), ["manager called on #1", "#1 asked of the manager once more — it gave no usable gesture", "manager called on #1", "#1 parked for the supervisor — the manager gave no usable gesture, twice"]);
   assert.equal(k.fake.issues.get(1)?.labels.includes("parked:chef"), false);
   assert.equal(k.fake.issues.get(1)?.comments.at(-1), "Parked for the supervisor: the manager gave no usable gesture for it, twice. Its last words: I cannot tell.");
@@ -49,9 +49,9 @@ test("a second answer that is not usable either: parked for the supervisor with 
 test("a restart between the two answers keeps the count: the second unusable answer parks the ticket for the supervisor (#5137, 3)", async () => {
   const k = kitchenOf(NONE, NONE);
   const before = k.open();
-  await until(() => k.lines().some((line) => line.startsWith("#1 asked")), before.turn);
+  await turnsUntil(() => k.lines().some((line) => line.startsWith("#1 asked")), before.turn);
   const after = k.open();
-  await until(() => k.fake.issues.get(1)?.labels.includes("parked") === true, after.turn);
+  await turnsUntil(() => k.fake.issues.get(1)?.labels.includes("parked") === true, after.turn);
   assert.deepEqual(k.lines(), ["manager called on #1", "#1 asked of the manager once more — it gave no usable gesture", "manager called on #1", "#1 parked for the supervisor — the manager gave no usable gesture, twice"]);
   assert.equal(k.fake.issues.get(1)?.labels.includes("parked:chef"), false);
 });
@@ -61,7 +61,7 @@ const answer = (actions: unknown[]) => JSON.stringify({ type: "result", result: 
 test("a manager answer made only of a comment, twice: the comment is published and the ticket is never counted nor parked (#5428)", async () => {
   const k = kitchenOf(answer([{ comment: 1, body: "Nothing to change here." }]), answer([{ comment: 1, body: "Still nothing." }]));
   const kitchen = k.open();
-  await until(() => (k.fake.issues.get(1)?.comments.length ?? 0) >= 2, kitchen.turn);
+  await turnsUntil(() => (k.fake.issues.get(1)?.comments.length ?? 0) >= 2, kitchen.turn);
   for (let i = 0; i < 2; i++) await kitchen.turn();
   assert.equal(k.fake.issues.get(1)?.comments[0], "The kitchen's manager: Nothing to change here.");
   assert.equal(k.fake.issues.get(1)?.labels.some((label) => label.startsWith("parked")), false);
@@ -71,7 +71,7 @@ test("a manager answer made only of a comment, twice: the comment is published a
 test("a manager answer with an empty action list, twice: nothing is counted and nothing is parked (#5428)", async () => {
   const k = kitchenOf(answer([]), answer([]));
   const kitchen = k.open();
-  await until(() => k.lines().filter((line) => line === "manager called on #1").length >= 2, kitchen.turn);
+  await turnsUntil(() => k.lines().filter((line) => line === "manager called on #1").length >= 2, kitchen.turn);
   for (let i = 0; i < 2; i++) await kitchen.turn();
   assert.equal(k.fake.issues.get(1)?.labels.some((label) => label.startsWith("parked")), false);
   assert.equal(k.lines().some((line) => line.includes("no usable gesture")), false);

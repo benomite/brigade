@@ -9,7 +9,6 @@ const text = (value: unknown): value is string => typeof value === "string";
 const hour = (value: unknown): value is string => text(value) && !Number.isNaN(Date.parse(value));
 const number = (ticket: unknown): ticket is number => typeof ticket === "number" && Number.isSafeInteger(ticket) && ticket >= 1;
 
-// Un instant de GitHub : son jour et son heure, en UTC.
 const instant = (iso: string) => `${new Date(iso).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 const UNREADABLE = "not read: GitHub did not return the issue in the expected shape";

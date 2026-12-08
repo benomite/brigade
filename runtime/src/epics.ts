@@ -7,7 +7,6 @@ import type { Git } from "./kitchen/kitchen.ts";
 import { unlessTimedOut } from "./worktree-git.ts";
 import { join } from "node:path";
 
-// The manager's split comment: `The kitchen's manager: split into #…` since #4878, `Split by the manager into #…` before.
 export const SPLIT = /^(?:The kitchen's manager: split|Split by the manager) into /;
 export async function closeFinishedEpics(
   issues: Issue[],
@@ -41,7 +40,7 @@ export const closeMergedChild = async (act: Pick<Gestures, "close">, issue: Issu
 };
 
 // One child for an epic whose branch cannot reach `main` by itself; the epic waits while it is open. The epic records why
-// in a comment: a refusal by the pass recorded there cancels the chef's earlier approvals (chef-approval.ts, #4878).
+// in a comment: a refusal by the pass recorded there cancels the chef's earlier approvals (chef-approval.ts).
 type Opener = Pick<Gestures, "open" | "comment">;
 export async function openEpicChild(act: Opener, epic: Issue, title: string, body: string, why: string, priority = epic.labels.filter((label) => /^prio:\d+$/.test(label))): Promise<number> {
   const child = await act.open(`Epic #${epic.number}: ${title}`, `Epic: #${epic.number}\n\n${body}`, ["fire", ...priority]);
@@ -99,7 +98,7 @@ export async function backToThePass(state: { issues: Issue[]; prs: Array<{ issue
   }
 }
 
-// An open issue whose branch `epic/N` exists is an epic, whatever its labels say (#5423): a lost `epic` label is put back, and this
+// An open issue whose branch `epic/N` exists is an epic, whatever its labels say: a lost `epic` label is put back, and this
 // turn already reads it, so its pull request is judged on its epic branch even if GitHub refuses the label.
 export async function keepEpicLabels<State extends { issues: Issue[]; epicBranches: number[] }>(state: State, act: Pick<Gestures, "labels">, log: (line: string) => void): Promise<State> {
   for (const epic of state.issues.filter((one) => state.epicBranches.includes(one.number) && !one.labels.includes(LABELS.epic))) {
@@ -151,7 +150,7 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
       }
       await git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
       const raw = JSON.parse(await gh(["issue", "list", "-R", repo, "--state", "all", "--limit", "100", "--search", `"Epic: #${epic.number}" in:body`, "--json", "number,title,body,stateReason"])) as Array<{ number: number; title: string; body: string; stateReason?: string }>;
-      // A ticket closed as not planned (one replaced by its split, #4967) is no work of the epic.
+      // A ticket closed as not planned (one replaced by its split) is no work of the epic.
       const children = raw.filter((one) => new RegExp(`^Epic: #${epic.number}\\b`, "m").test(one.body) && one.stateReason !== "NOT_PLANNED").map((one) => `- #${one.number} — ${one.title}`);
       const body = (await gh(["api", `repos/${repo}/issues/${epic.number}`]).then((out) => (JSON.parse(out) as { body: string | null }).body ?? ""));
       await act.openEpicPr(epic.number, base, epic.title, [`Closes #${epic.number}`, doneWhen(body), children.length > 0 ? `## Children\n\n${children.join("\n")}` : ""].filter((part) => part !== "").join("\n\n"));

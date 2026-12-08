@@ -1,4 +1,4 @@
-/* The Agents tab (ticket 4224, rebuilt by 4569, on the design tokens by 5327): one line per agent at work, in a raised block. Only tokens named in docs/design.md carry a value. */
+/* The Agents tab (on the design tokens): one line per agent at work, in a raised block. Only tokens named in docs/design.md carry a value. */
 .agents { display: flex; flex-direction: column; gap: var(--pas-2); padding: var(--pas-3) var(--pas-4); }
 .agents > ul { display: flex; flex-direction: column; gap: var(--pas-2); margin: 0; padding: 0; list-style: none; }
 .agent-au-travail {

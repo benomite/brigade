@@ -20,7 +20,7 @@ export const SETTING_SOURCES: string[] = [];
 
 // There is no default calibration: whoever launches supplies the model and the effort. `--disallowedTools` comes last,
 // it swallows everything after it. The instruction is not here: it goes in the cook's input, never on its command line
-// (Linux caps one argument at 128 KiB, and `spawn` fails with `E2BIG`, #3655).
+// (Linux caps one argument at 128 KiB, and `spawn` fails with `E2BIG`).
 export function argumentsClaude(calibration: { model: string; effort: string }, session?: string): string[] {
   return [
     "-p",

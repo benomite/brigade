@@ -10,7 +10,7 @@
 // fournit `macos`, plus ce que l'installation y détecte (provides.ts).
 // L'app le reprend dans la demande de chaque projet où la station est ajoutée
 // (projects/projects.ts) : c'est là que la station principale du projet le lit.
-// Une station appairée d'ailleurs, ou avant #1757, n'en dit rien.
+// Une station appairée d'ailleurs n'en dit rien.
 import { createHash } from "node:crypto";
 import { capacitiesRead } from "../projects/request.ts";
 

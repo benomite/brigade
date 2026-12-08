@@ -566,7 +566,7 @@ ipcMain.handle("demanderAuSecond", (_, name: unknown, ticket: unknown) => {
   const aims = knownOne(name);
   return aims === undefined ? { refus: gone(name).refus } : askAtSecond((command) => terminals.inscrire(aims, command, noteOfTheQuestion), aims, ticket);
 });
-// « ask the second », sur une carte de TODO (ticket 3133) : la carte passée au second — son numéro, sa question, ce que
+// « ask the second », sur une carte de TODO : la carte passée au second — son numéro, sa question, ce que
 // son issue dit, lue de GitHub par le poste —, écrite dans le second du projet sans Entrée (handover-second.ts).
 ipcMain.handle("passerAuSecond", (_, name: unknown, ticket: unknown, question: unknown) => {
   const aims = knownOne(name);

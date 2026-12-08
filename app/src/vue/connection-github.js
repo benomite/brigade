@@ -1,5 +1,5 @@
 // @ts-check
-// La connexion du téléphone à GitHub (le ticket 2500) : le premier écran de l'app Android sur une
+// La connexion du téléphone à GitHub : le premier écran de l'app Android sur une
 // installation neuve. Le téléphone lit les projets du chef sur GitHub, sous son compte, sans station : il n'y a ni code
 // d'appairage à taper, ni QR à scanner, ni adresse de station. Ce qu'on attend du chef, en tête, en une phrase ; dessous,
 // un bouton, « sign in with GitHub ». Le pont du téléphone (app/android/web/pont.js) mène le login avec GitHub : la vue
@@ -105,7 +105,7 @@ export function setConnected(doc, account) {
   return line;
 }
 
-// Connecté, « All projects » liste les projets lus sur GitHub (le ticket 2501). Au-dessus de leurs lignes, la section dit
+// Connecté, « All projects » liste les projets lus sur GitHub. Au-dessus de leurs lignes, la section dit
 // en une phrase ce qui manque à la liste — rien quand elle vient d'être lue et en porte : sa première lecture en cours,
 // un compte dont aucune station ne sert de projet, ou ce qui l'empêche ; les projets déjà connus restent dessous. Une
 // connexion que GitHub refuse le dit, avec le geste qui la refait. `reconnecter` : ce geste.

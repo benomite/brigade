@@ -1,4 +1,4 @@
-// Le lexique de l'app : un mot par chose, sur tous les écrans (épique 2897, ticket 2910). Toute vue qui montre l'un de ces mots l'importe d'ici, et n'en déclare pas de
+// Le lexique de l'app : un mot par chose, sur tous les écrans (épique 2897). Toute vue qui montre l'un de ces mots l'importe d'ici, et n'en déclare pas de
 // copie : `test/lexicon.test.ts` échoue si un mot que le lexique a remplacé revient dans une chaîne d'une vue.
 
 /** L'ordinateur sur lequel l'app tourne (remplace « this machine », « this Mac », « this PC »). */

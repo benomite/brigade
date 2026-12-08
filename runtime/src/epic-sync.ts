@@ -70,7 +70,7 @@ export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ is
       await bringIn(epic, quietOf(epic)); // at the pass or waiting for the chef: the branch changes only to say it conflicts
       looks[epic.number] = { at: deps.now(), base: tip };
     }
-    // A branch whose workflows start no run on a push (made before #4919) is never judged: after 15 minutes with none, the base comes in, whatever the hour says.
+    // A branch whose workflows start no run on a push is never judged: after 15 minutes with none, the base comes in, whatever the hour says.
     for (const epic of epics.filter((one) => !quietOf(one) && !childOpen(one.number, repairTitle(one.number)))) {
       try {
         const branch = epicBranch(epic.number);

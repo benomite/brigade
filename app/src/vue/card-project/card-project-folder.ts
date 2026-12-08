@@ -1,4 +1,4 @@
-// La fiche du projet, côté process principal (ticket 4240) : `.brigade/fiche-projet.json`, lu et écrit dans le dossier du
+// La fiche du projet, côté process principal : `.brigade/fiche-projet.json`, lu et écrit dans le dossier du
 // projet sur ce poste — celui que le fichier des projets lui donne (config.ts). La vue (card-project.js) demande un
 // chemin relatif au dossier ; seul celui de la fiche est lu ou écrit ici, rien d'autre du dossier.
 //   - un fichier absent se lit `null` : la vue dit que le projet n'a pas encore de fiche ;

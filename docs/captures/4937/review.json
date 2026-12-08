@@ -1,5 +1,1 @@
-{
-  "source": "86b2741cb282ab774ed8c338d0012a7defd7dad1",
-  "screens": [],
-  "reason": "Pure code move: the remembered-tab storage moves from app/src/vue/vue.js to app/src/vue/tab-memory.js, same behaviour. No markup or style changes, so nothing changes on screen."
-}
+{ "source": "e974516cb20bed415401a3c8b21e3cfbbb31f08c", "screens": [], "reason": "Only comments changed under app/src/vue/ (ticket numbers and a few redundant comments removed); no code, markup or style differs, so nothing changes on screen." }

@@ -74,7 +74,7 @@ test("on darwin with the sandbox missing, no agent is launched and the one-line 
 });
 
 test("on Linux, the launch goes through bwrap unchanged, without Claude Code's sandbox", () => {
-  const linux: Sondes = { plateforme: "linux", existe: () => false, versionDeClaude: () => null };
+  const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const bwrap = process.execPath;
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone] = [join(disk, "state"), join(disk, "depot")];
@@ -88,14 +88,14 @@ test("on Linux, the launch goes through bwrap unchanged, without Claude Code's s
 });
 
 test("on Linux with BRIGADE_STATION_PORTES not set, no agent is launched and the reason names the variable; with it set, the gate is still required", () => {
-  const linux: Sondes = { plateforme: "linux", existe: () => false, versionDeClaude: () => null };
+  const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone] = [join(disk, "state"), join(disk, "depot")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: join(disk, "tmp"), BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
   const base = { ...place(linux), env, state, clone, worktrees: join(state, "worktrees") };
   const without = launcherOf(base);
   assert.ok("refused" in without);
-  assert.equal(without.refused, "no agent launched: on linux no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set");
+  assert.equal(without.refused, "no agent launched: on linux no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set (a test that spawns the kitchen sets it to a missing file)");
   const shut = launcherOf({ ...base, portsFile: "/ports" });
   assert.ok("launch" in shut);
   assert.throws(() => shut.launch("cook", join(state, "worktrees", "7-github"), true, CALIBRATION, "ticket"), /no network gate is open for demo/);
@@ -106,7 +106,7 @@ test("on darwin, no gates file is needed: nothing changes", () => {
 });
 
 test("in bwrap, each agent gets a Claude Code root of its own, made empty, short enough, and gone with its worktree's agents (#5156)", () => {
-  const linux: Sondes = { plateforme: "linux", existe: () => false, versionDeClaude: () => null };
+  const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone, temporary] = [join(disk, "state"), join(disk, "depot"), join(disk, "tmp")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: temporary, BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
@@ -134,7 +134,7 @@ test("in bwrap, each agent gets a Claude Code root of its own, made empty, short
 
 // A station in bwrap whose common folder can be swapped, and the folder a link in its place would lead to.
 function swapped() {
-  const linux: Sondes = { plateforme: "linux", existe: () => false, versionDeClaude: () => null };
+  const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone, temporary, elsewhere] = [join(disk, "state"), join(disk, "depot"), join(disk, "tmp"), join(disk, "elsewhere")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: temporary, BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
@@ -225,7 +225,7 @@ test("on darwin, the launch keeps Claude Code's own temporary root (#5156)", () 
 
 test("off macOS without bwrap — Windows, a Linux desktop —, no agent is launched and the one-line reason says why", () => {
   for (const plateforme of ["win32", "linux"] as const) {
-    const launcher = launcherOf(place({ plateforme, existe: () => false, versionDeClaude: () => null }));
+    const launcher = launcherOf(place({ plateforme, existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null }));
     assert.ok("refused" in launcher, plateforme);
     assert.equal(launcher.refused, `no agent launched: on ${plateforme} every agent runs inside the bwrap partition, and BRIGADE_SANDBOX_BIN is not set`);
   }

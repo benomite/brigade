@@ -1,5 +1,5 @@
 // @ts-check
-// The Agents tab of a project's view (ticket 4224, rebuilt by 4569 for the new kitchen), beside Rail, Stations and Settings: one
+// The Agents tab of a project's view beside Rail, Stations and Settings: one
 // line per agent at work — its kind (cook, pass, manager, supervisor), its ticket, since when, and on which station — read
 // from GitHub and from what the kitchen writes on its station (agents/source.js). With none at work, one line says
 // `No agent at work`; a station that cannot be read says why in one sentence beneath; a reading that fails says the agents
