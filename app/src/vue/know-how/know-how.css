@@ -1,4 +1,4 @@
-/* The project know-how tab (ticket 4239, know-how.js): one part per section of the file, its title and its count, then one row per
+/* The project know-how tab (know-how.js): one part per section of the file, its title and its count, then one row per
    entry: its text, its source ticket, Edit and Remove; under a row, what its last change returned. Only the tokens of docs/design.md. */
 [data-bloc="know-how"] { padding: var(--pas-3) var(--pas-4); color: var(--text); border-bottom: 1px solid var(--line); }
 [data-bloc="know-how"] > h3,

@@ -12,7 +12,6 @@ import { RETRY } from "../lexicon.js";
 /** @typedef {import("./../bricks.js").Fabrique} Fabrique */
 /** @typedef {{ ready: boolean, missingBindings: string[], missingLabels: string[] }} Preparation */
 
-// Où l'avis est posé : la page du projet, ou son TODO.
 /** @typedef {"page" | "todo"} Place */
 
 // L'état d'un projet, vu d'ici.

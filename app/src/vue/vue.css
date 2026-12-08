@@ -398,7 +398,7 @@ main > header,
   gap: var(--pas-2);
   padding: var(--pas-2) var(--pas-4) var(--pas-4);
   /* Une seule rangée, jamais empilée : trop étroite, la rangée défile de côté — aucune colonne ne passe dessous, aucune n'est
-     écrasée (ticket 1556). Elle défile aussi de haut en bas, pour que les têtes (collantes) restent en vue. */
+     écrasée. Elle défile aussi de haut en bas, pour que les têtes (collantes) restent en vue. */
   overflow-x: auto;
   overflow-y: auto;
 }

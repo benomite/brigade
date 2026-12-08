@@ -17,7 +17,7 @@ export type ShapeOfChef = { question: string | null; choix: ChoiceOfChef[]; cont
 // Un choix : `- [<geste>] <libellé>`, sur sa ligne. Une case à cocher de GitHub (`- [ ]`, `- [x]`) n'en est pas un.
 const CHOICE = new RegExp(`^\\s*[-*]\\s*\\[(${ACTIONS_OF_CHEF.join("|")})\\]\\s+(\\S.*)$`, "i");
 // La question dite en clair : sans titre, citation ni gras autour. Un titre est un `#` suivi d'un blanc : `#30 is sensitive`,
-// la question de la carte « review before merge » (ticket 3224), garde son numéro.
+// la question de la carte « review before merge », garde son numéro.
 const inClear = (line: string) => line.replace(/^\s*(?:#+(?=\s)|>)\s*/, "").replace(/\*\*|__/g, "").trim();
 
 // La forme d'une carte du chef, lue de son texte : la question est sa première ligne écrite ; chaque ligne

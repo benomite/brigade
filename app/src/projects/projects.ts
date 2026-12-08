@@ -33,7 +33,6 @@ export type ProjectSeen = {
   servi: string | null;
   // Où il cuit, tel que ses stations le disent ; nul tant qu'aucune ne le dit.
   cuitSur?: CookedOn | null;
-  // Son déménagement, tant qu'il n'est pas fini.
   demenagement?: MoveInProgress | null;
   // Où il en est de son ajout à son premier ticket, tel que le suivi le publie ; nul
   // tant qu'elle n'en dit rien.
@@ -174,8 +173,7 @@ export function warning(station: Pick<StationVue, "nom" | "machine"> | undefined
   return `${station.nom} is a computer's app: this project's kitchen stops whenever you close the app there. A server station, always on, is recommended.`;
 }
 
-// Ce que la demande d'un projet porte pour une station : ce que son appairage dit qu'elle fournit (#1757,
-// stations/document.ts), en plus de ce que le chef a coché — c'est par là que le suivi du projet l'apprend.
+// Ce que la demande d'un projet porte pour une station : ce que son appairage dit qu'elle fournit (stations/document.ts), en plus de ce que le chef a coché — c'est par là que le suivi du projet l'apprend.
 export function withWhatItProvides(station: Pick<StationVue, "fournit">, project: ProjectRequest): ProjectRequest {
   const provides = capacitiesRead([...(project.fournit ?? []), ...(station.fournit ?? [])]);
   return provides.length === 0 || provides.join("+") === (project.fournit ?? []).join("+") ? project : { ...project, fournit: provides };

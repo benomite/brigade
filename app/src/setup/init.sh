@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The app's repository setup (#2595, #4632), the part that writes: sets a repository up for Brigade on
+# The app's repository setup, the part that writes: sets a repository up for Brigade on
 # the GitHub-only path — no box, no ssh, no plugin. Run from the project's folder by the setup session,
 # following `instructions.md` next to it, once it has settled what it cannot compute (the test command).
 #
@@ -16,7 +16,7 @@
 #      the badge is offered once: `yes` puts its snippet as the first content of `README.md`, `no`
 #      leaves the README as it is, and either way `.claude/brigade/badge` records that it was offered.
 #      That file present, the badge is never offered nor inserted again — a badge the chef deleted
-#      by hand is never put back (#3255).
+#      by hand is never put back.
 #   3. a commit, a push and a pull request against the integration branch: the user merges it.
 # The user's checkout is never touched: no branch switched, no file written in it.
 #
@@ -134,7 +134,7 @@ else
 fi
 # The network list: under the station's filter an install reaches only the hosts the project names, and the base list
 # carries no package registry. Without its registry the install dies, node_modules stays empty, and the cooks can run
-# neither the tests nor the type checker (#5483).
+# neither the tests nor the type checker.
 RESEAU=.claude/brigade/reseau
 REGISTRIES=""
 case "$INSTALL" in *npm*|*pnpm*|*yarn*|*npx*) REGISTRIES="registry.npmjs.org" ;; esac

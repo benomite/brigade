@@ -1,9 +1,9 @@
 // @ts-check
-// Ce que les stations d'un projet font tourner, et la ligne d'alerte de Rail (ticket 1185).
-//   - Les cooks en cours d'une station, une ligne chacun — et, avant eux, ce qu'elle fait tourner à côté (ticket 1971) : la
+// Ce que les stations d'un projet font tourner, et la ligne d'alerte de Rail.
+//   - Les cooks en cours d'une station, une ligne chacun — et, avant eux, ce qu'elle fait tourner à côté : la
 //     pass qui juge une livraison, le manager qui juge ou découpe une issue, le triage, le closer qui nettoie le projet —,
-//     sur la carte de chaque station de l'onglet Stations (stations-tab/, ticket 3195).
-//   - Dans « Details » de la carte d'une station, le plafond du projet sur elle comme sa box le dit (ticket 1292), et en une
+//     sur la carte de chaque station de l'onglet Stations (stations-tab/).
+//   - Dans « Details » de la carte d'une station, le plafond du projet sur elle comme sa box le dit, et en une
 //     phrase ce qui la sature quand elle l'est.
 //   - Sur l'onglet Rail, la ligne qui dit ce qui, du côté des cooks, demande un geste au chef — une station saturée, un
 //     projet refusé, l'accès au dépôt bloqué — avec de quoi ouvrir l'onglet Stations. Une seule ligne, quel que soit le
@@ -35,7 +35,7 @@ const DETAIL_OF_GIT = /\s*\(git: ([^)]*)\)\.?$/;
 // `refusee` : l'une d'elles y dit déjà un refus ;
 // `acces`, `refus` : ce que la station du projet publie de l'accès au dépôt et de son refus (projets/demande.ts).
 // Plusieurs causes tiennent sur la même ligne, la plus urgente d'abord : l'accès, que seul le chef lève.
-// `clone` : le clone du dépôt en échec (ticket 1390) — sa cause dit plus que le refus qui l'accompagne, et le remplace.
+// `clone` : le clone du dépôt en échec — sa cause dit plus que le refus qui l'accompagne, et le remplace.
 /**
  * @param {Fabrique} doc
  * @param {{ refusee: boolean, acces: Access | null, clone?: Clone | null, refus: Refusal | null, ouvrir: () => void }} options

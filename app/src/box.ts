@@ -7,8 +7,7 @@ export type Output = { commande: string; texte: string };
 // n'a rien rendu. Fausse : rien ne le prouve — la commande n'a pas pu être lancée, ou
 // il a fallu l'arrêter sans qu'elle ait dit jusqu'où elle était allée.
 // `cas` : toujours nul — la lecture de GitHub ne dit aucun cas de refus de la station. Ce qui a été écrit est dans `erreur`.
-// `duTableau` : ce n'est pas la station d'ici qui a échoué, mais la lecture du projet sur GitHub (board/rail.ts,
-// #1694) — `erreur` est alors sa raison, en une phrase.
+// `duTableau` : ce n'est pas la station d'ici qui a échoué, mais la lecture du projet sur GitHub (board/rail.ts) — `erreur` est alors sa raison, en une phrase.
 export type Failure = { erreur: string; atteinte: boolean; cas: null; duTableau?: true; pasPublie?: true; horsLigne?: true; pause?: PauseOfReads };
 // `a` : l'instant où la lecture a fini. Une lecture a des sorties, ou une
 // erreur — jamais les deux.

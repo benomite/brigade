@@ -55,7 +55,7 @@ export function localStationReader(deps) {
       (rendered) => (readOne.dossiers = rendered),
       (error) => (readOne.dossiers = { refus: "its folders could not be read", detail: says(error) }),
     ).then(() => rest(readOne));
-    // Le moteur choisi dans ses réglages (moteur/, ticket 3746) — l'abonnement, sans choix gardé : sa carte le dit. Illisible,
+    // Le moteur choisi dans ses réglages (moteur/) — l'abonnement, sans choix gardé : sa carte le dit. Illisible,
     // la carte n'en dit rien ; la page de la station dit pourquoi.
     void Promise.resolve(deps.pont.lireReglagesDeLaStation?.()).then(
       (readOnes) => {

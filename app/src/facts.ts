@@ -54,7 +54,7 @@ export type Facts = {
   compteurs: { rail: number; auTravail: number; aLaPass: number; attend: number; livres24h: number };
   // Ce qui attend le chef, une entrée par ticket (board/wait-of-chef.ts) ; absent, la liste n'est pas lue.
   attend?: Expected[];
-  // Ce qui attend un autre humain du projet que le compte connecté (ticket 2985) : hors de `attend`, et de toute colonne
+  // Ce qui attend un autre humain du projet que le compte connecté : hors de `attend`, et de toute colonne
   // — TODO le replie sous « Awaiting others ». Absent quand rien n'attend un autre humain.
   attendAutres?: ExpectedOfOthers[];
 };
@@ -122,7 +122,7 @@ function expectedRead(readOne: Record<string, unknown>, which: string): Expected
 }
 
 // L'entrée de TODO d'un ticket que `faits` porte : celle qui attend le compte connecté, ou un autre humain du projet — la
-// carte de l'un et de l'autre s'ouvre et se répond de même (ticket 3071).
+// carte de l'un et de l'autre s'ouvre et se répond de même.
 export const entryOf = (facts: Pick<Facts, "attend" | "attendAutres"> | undefined, ticket: unknown): Expected | undefined =>
   facts?.attend?.find((candidate) => candidate.ticket === ticket) ?? facts?.attendAutres?.find((candidate) => candidate.ticket === ticket);
 

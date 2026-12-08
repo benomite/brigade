@@ -67,7 +67,7 @@ export type FailureOfWorktree = { ticket: number; raison: string; prochainEssai:
 // `clone` : la station ne parvient pas à cloner le dépôt —
 // la cause en une phrase, le geste, où le faire, ses pages GitHub, le compte GitHub de la station, ce que
 // gh et git ont dit (`detail`, que la page ne montre que derrière « details ») et l'écart entre deux essais,
-// en secondes. Absent quand le clone n'échoue pas, ou d'une station d'avant #1390.
+// en secondes. Absent quand le clone n'échoue pas.
 export type FailureOfClone = { cause: string; raison: string; geste: string; ou: string; liens: string[]; compte: string | null; detail: string; reessaieToutesLes: number };
 // `refus` : pourquoi la station ne sert pas le projet, pour le chef — un code stable, une phrase, et ce
 // que le chef fait. Absent quand rien n'est refusé.
@@ -75,17 +75,15 @@ export type Refusal = { code: string; message: string; action: string };
 // `blocages` : ce qui bloque le projet, de son ajout à son service —
 // pour chacun, une clé stable, ce qui est bloqué et pourquoi en une phrase chacun, et, s'il y a lieu, le geste que
 // l'app sait faire (`action`, son identifiant), la page de GitHub où le faire hors de l'app (`link`) et ce qu'une
-// commande a dit (`detail`, que la page ne montre que replié). Absent quand rien ne bloque, ou d'une station d'avant #1394.
+// commande a dit (`detail`, que la page ne montre que replié). Absent quand rien ne bloque.
 export type Blockage = { id: string; message: string; cause: string; action?: string; link?: string; detail?: string };
 // `choix` : ce qui manque à la principale pour les tests du projet, un choix par besoin —
 // sa clé (`need:<besoin>`, celle du blocage qui l'attend), le besoin, ce qui
 // manque et pourquoi en une phrase chacun, ses issues (chacune son libellé et ce qui en suit), et s'il attend le
-// chef (`pending`) ou s'il est tranché (`chosen`, l'issue retenue). Absent quand rien ne manque, ou d'une station
-// d'avant #1398.
+// chef (`pending`) ou s'il est tranché (`chosen`, l'issue retenue). Absent quand rien ne manque.
 // `recommended` : posé (vrai) par la station seulement quand elle conseille cette issue.
 export type OptionOfChoice = { id: string; label: string; consequence: string; recommended?: true };
 export type Choice = { id: string; need: string; message: string; cause: string; options: OptionOfChoice[] } & ({ status: "pending" } | { status: "chosen"; selected: string; selectedAt: string });
-// Ce que le chef retient, par identifiant de choix.
 export type Selections = Record<string, string>;
 // Le temps de l'ajout du projet à son premier ticket servi : `ajouteLe` (ISO),
 // `serviLe` (ISO, ou null tant qu'aucun ticket n'est servi) et `duree` (millisecondes, figée, ou null).
@@ -98,11 +96,10 @@ export type Delay = { ajouteLe: string; serviLe: string | null; duree: number | 
 // `chiffres` : les quatre chiffres du projet que la station publie, relayés tels quels.
 export type TimePublished = { enregistrements: unknown[]; lostTimeMaxMin: number; resume?: unknown; chiffres?: unknown; passe?: unknown };
 // `secondaires` : les stations que l'app appaire au projet en plus de sa principale, telles que la principale les
-// tient (#1756 ; plus publiées depuis #2713) — déclarées à son journal, chacune par son gist, avec ce qu'elle
+// tient — déclarées à son journal, chacune par son gist, avec ce qu'elle
 // fournit, si elle est atteinte, et pourquoi en une phrase — pas atteinte, le geste du chef qui y remédie (`geste`). Seule la principale les publie ; absentes sans elles.
 export type SecondaryHeld = { nom: string; station: string; gist: string; cooks: number; fournit: string[]; atteinte: boolean; dit: string; geste?: string };
-// `rejoindre` : le chef a ajouté le projet à cette station alors qu'une autre le servait déjà (#1789 ;
-// plus écrit depuis #2713) — elle en a rejoint la cuisine, celle que `principale` fait tourner, ou elle refuse
+// `rejoindre` : le chef a ajouté le projet à cette station alors qu'une autre le servait déjà : elle en a rejoint la cuisine, celle que `principale` fait tourner, ou elle refuse
 // en une phrase (`phrase`), sans en ouvrir une seconde. Absent quand aucune autre station ne le sert.
 export type Join = { issue: "rejointe"; principale: string } | { issue: "refusee"; phrase: string };
 export type TrackingOfProject = { nom: string; etat: StateOfProject; dit: string; autoriser: string[]; serviLe: string | null; cuitSur: string | null; ici: boolean; bascule: Toggle | null; acces: AccessBlocked | null; refus: Refusal | null; worktree: FailureOfWorktree | null; clone?: FailureOfClone; blocages?: Blockage[]; delai?: Delay; temps?: TimePublished; choix?: Choice[]; secondaires?: SecondaryHeld[]; rejoindre?: Join; depot: string | null; base: string | null; cooks: number | null };
@@ -112,7 +109,6 @@ const STEPS: readonly string[] = ["demandee", "acceptee", "refusee", "remise", "
 const text = (value: unknown): value is string => typeof value === "string";
 const date = (value: unknown): string | null => (text(value) && !Number.isNaN(Date.parse(value)) ? value : null);
 const nameOfStation = (value: unknown): value is string => text(value) && value.trim() !== "" && value.length <= 100;
-// Une capacité, telle que la station la lit (`CAPACITE`).
 export const CAPACITY = /^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u;
 // Les capacités lisibles, chacune une fois : la station ignore les autres.
 export const capacitiesRead = (readEntries: unknown): string[] =>
@@ -310,8 +306,7 @@ export function readTracking(raw: string | undefined): TrackingOfProject[] {
   }
 }
 
-// Où en est un projet neuf, de son ajout à son premier ticket (#1110,
-// `Onboarding`) : la station principale l'écrit dans son suivi, sous `onboarding`, par nom de projet.
+// Où en est un projet neuf, de son ajout à son premier ticket (`Onboarding`) : la station principale l'écrit dans son suivi, sous `onboarding`, par nom de projet.
 // Quatre étapes dans l'ordre, chacune faite, courante ou à venir, avec sa phrase et, courante, le
 // geste attendu du chef ; le ticket qui prépare le dépôt, son état, et, en échec, pourquoi et quand
 // il repart. L'app n'en ouvre que des pages de GitHub.

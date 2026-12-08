@@ -1,4 +1,4 @@
-// Le sigle d'un projet : ce que sa case écrit dans la barre (ticket 1983) — trois signes au plus, en
+// Le sigle d'un projet : ce que sa case écrit dans la barre — trois signes au plus, en
 // grand, sur une ligne, jamais coupé. Son nom entier est au survol de la case, et en tête de son espace.
 //
 // Il se tire du nom, et de ceux des autres projets de l'app : deux projets n'ont jamais le même. Un nom

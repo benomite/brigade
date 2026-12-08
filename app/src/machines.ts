@@ -8,7 +8,6 @@ export type Machine = { id: string; titre: string; cible: Target };
 
 export const WORKSTATION = "poste";
 
-// Les machines proposées : ce poste.
 export function machinesOf(): Machine[] {
   return [{ id: WORKSTATION, titre: HERE, cible: { lieu: "poste" } }];
 }
