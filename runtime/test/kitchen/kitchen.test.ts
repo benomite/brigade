@@ -123,6 +123,25 @@ test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
 });
 
+test("a PR whose Actions runs are all over while a check suite stays unfinished is merged by the pass once the runs' verdict is read (#5484)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  fake.options.headRuns = [{ id: 7, name: "tests", event: "pull_request", status: "completed", conclusion: "success" }];
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [], clock = { t: Date.now() };
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
+    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => clock.t, log: (line) => lines.push(line),
+  });
+  await until(() => fake.prs.length > 0, kitchen.turn);
+  (fake.prs[0] as FakePr).running = true;
+  await until(() => fake.issues.get(issue)?.closed === true, async () => { clock.t += 20 * 60_000; await kitchen.turn(); });
+  assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
+  assert.ok(lines.some((line) => line.includes("verdict from the runs: success")), lines.join("\n"));
+});
+
 test("two reviews that never start do not stop a third one, and are tried again 5 minutes later (#5016, 2)", async () => {
   const { root, clone, agent } = origin();
   const fake = fakeGh();
