@@ -1,5 +1,5 @@
 {
-  "source": "9e541378a4c89930859398c06d0392341c358e3f",
+  "source": "dd149148242cf29f77c560d6e18ea6f063e5881a",
   "screens": [],
-  "reason": "Pure code move: cardOfBoard moves from app/src/vue/vue.js to app/src/vue/card-of-board.js, unchanged. No markup or style changes, so nothing changes on screen."
+  "reason": "Pure code move: cardsScopes moves from app/src/vue/vue.js to app/src/vue/cards-scopes.js, unchanged. No markup or style changes, so nothing changes on screen."
 }
