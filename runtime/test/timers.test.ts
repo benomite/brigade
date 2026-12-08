@@ -55,7 +55,7 @@ test("no timer outside the reviewed list", () => {
   for (const dir of ["app/src", "runtime/src"]) {
     for (const file of files(join(ROOT, dir))) {
       const n = (readFileSync(file, "utf8").match(/\bset(Timeout|Interval)\(/g) ?? []).length;
-      if (n > 0) found[relative(ROOT, file)] = n;
+      if (n > 0) found[relative(ROOT, file).replaceAll("\\", "/")] = n;
     }
   }
   const drift = Object.keys({ ...found, ...REVIEWED }).filter((f) => (found[f] ?? 0) !== (REVIEWED[f]?.[0] ?? 0));
