@@ -101,7 +101,7 @@ async function changedFiles(gh: Gh, repo: string, sha: string): Promise<string[]
   }, () => null);
 }
 
-export type BranchRun = { workflow_id: number; name: string; event: string; conclusion: string; created_at?: string; updated_at: string; head_sha?: string };
+export type BranchRun = { id?: number; workflow_id: number; name: string; event: string; conclusion: string; created_at?: string; updated_at: string; head_sha?: string };
 
 export async function latestCommitRuns(gh: Gh, repo: string, base: string, workflows: Workflows | null = null, latest: BranchRun[] = []): Promise<string> {
   const fail = (error: Error) => `could not be read: ${error.message.slice(0, 200)}`;

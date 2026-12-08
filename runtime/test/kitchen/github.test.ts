@@ -374,3 +374,11 @@ test("main's reading says a workflow's newest push run belongs to an older commi
   assert.match(blind, /not for the last commit a3c628b1/);
   assert.match(blind, /workflow files could not be read: whether a push run is expected/);
 });
+
+test("main's facts carry the failing jobs and the tail of their logs, for a repair-main ticket on a private repository (#5542)", async () => {
+  const gh = async (args: string[]) => args[0] === "run" ? "tests\tRun tests\t2026 ✖ guard fails\nboom: expected 1" : args[1]?.includes("/jobs") ? JSON.stringify({ jobs: [{ id: 9, name: "tests", conclusion: "failure" }] })
+    : args[1]?.includes("/actions/runs") ? JSON.stringify({ workflow_runs: [{ id: 5, ...RUN(2, "CI", "push", "failure", "t1") }] }) : args[1]?.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
+  const { main } = await mainFacts(gh, "o/r", "main", [], (raw) => raw.replace("boom", "***"));
+  assert.match(main, /failing jobs[^]*CI \/ tests/);
+  assert.match(main, /\*\*\*: expected 1/);
+});

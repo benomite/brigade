@@ -212,7 +212,7 @@ export function openKitchen(options: KitchenOptions) {
       case "supervisor": {
         writeFileSync(lastSupervisorFile, String(now()));
         const { running } = listRuns(runs); await refreshClone((args) => git(options.clone, args), base, log);
-        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), ...(await mainFacts(gh, repo, base, [...issues.values()])), defects: await kitchenDefects(gh), pulls: await pullsText(gh, repo, null) })));
+        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), ...(await mainFacts(gh, repo, base, [...issues.values()], mask)), defects: await kitchenDefects(gh), pulls: await pullsText(gh, repo, null) })));
         return log("supervisor called");
       }
     }
