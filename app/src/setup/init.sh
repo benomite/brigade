@@ -132,6 +132,22 @@ if [ ! -e .claude/brigade/worktree-setup.sh ]; then
 else
   echo "unchanged: .claude/brigade/worktree-setup.sh already there" >&2
 fi
+# The network list: under the station's filter an install reaches only the hosts the project names, and the base list
+# carries no package registry. Without its registry the install dies, node_modules stays empty, and the cooks can run
+# neither the tests nor the type checker (#5483).
+RESEAU=.claude/brigade/reseau
+REGISTRIES=""
+case "$INSTALL" in *npm*|*pnpm*|*yarn*|*npx*) REGISTRIES="registry.npmjs.org" ;; esac
+case "$INSTALL" in *yarn*) REGISTRIES="$REGISTRIES registry.yarnpkg.com" ;; esac
+if [ -n "$REGISTRIES" ] && [ ! -e "$RESEAU" ]; then
+  {
+    echo "# .claude/brigade/reseau — one host per line"
+    echo "# The worktree setup installs the dependencies: under the station's filter, their registry must be named here."
+    for HOST in $REGISTRIES; do echo "$HOST"; done
+  } >"$RESEAU"
+  git add "$RESEAU"
+  echo "written: $RESEAU, the package registry the install reaches" >&2
+fi
 # The badge: offered once. The record is what stops a second offer, whatever became of the snippet.
 BADGE_RECORD=.claude/brigade/badge
 if [ -n "$BADGE" ] && [ ! -e "$BADGE_RECORD" ]; then
