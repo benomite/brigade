@@ -36,14 +36,14 @@ import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTod
 import { rowOfSecond } from "./todo-card/ask-at-second.js";
 import { afterTheRead as afterTheReadOfRepository, UNKNOWN as REPOSITORY_UNKNOWN, sentenceOfRefusal, setOpinionOfRepository } from "./page-project/repository-not-prepare.js";
 import { setOpinionOfTodo } from "./todo/opinion-todo.js";
-import { setTheOthers } from "./todo/others.js";
 import { LIST_OF_CHEF, isRed, tidyTheRail } from "./todo/todo.js";
-import { kitchenBoardGrid, shortDuration } from "./kitchen-board/kitchen-board.js";
-import { narrowBoard, narrowScreen } from "./project/narrow/narrow.js";
-import { setTheStateLine, setTheEpicBand } from "./project/top/top.js";
-import { aOneAction, whatAwaitingYou, lineParked, setTheTodo } from "./kitchen/kitchen.js";
+import { shortDuration } from "./kitchen-board/kitchen-board.js";
+import { narrowScreen } from "./project/narrow/narrow.js";
+import { lineParked } from "./kitchen/kitchen.js";
 import { setRepositoryHeld } from "./installation-project/repository-held.js";
-import { lineOfAlert } from "./stations-of-cooking.js";
+import { setCooking as setCookingOf } from "./rail/set-cooking.js";
+import { holdGuardHere } from "./rail/guard-here.js";
+import { holdTheRail } from "./rail/set-the-rail.js";
 import { displacementTracking, isOneComputer, topOf, servingOf, sentenceOfTop, MAY_STILL_COOK, ONE_MINUTE_MS } from "./stations-tab/state.js";
 import { choiceOfDisplacement } from "./stations-tab/choice.js";
 import { keyOf, OR_DISPLACE, setTheTabOfStations, WHO_COOKED as WHO_COOKED_TAB, WHO_OF_OTHER } from "./stations-tab/stations-tab.js";
@@ -55,8 +55,6 @@ import { setTheRequestOfStation, holdTheRequestsOfStation, addTheStation } from 
 import { repositoryPastesBy, NOT_ONE_REPOSITORY } from "./addition-project/step-project.js";
 import { buttonOfAddition, stateOfTheLine, linesOfProjects, nowOfTheLine } from "./home/projects/projects.js";
 import { tellTheRead, setTheRead } from "./rail-read-stale.js";
-import { setThePause } from "./cooks/github-pause.js";
-import { waitExhausted, RAIL_NOT_READ } from "./wait-of-rail.js";
 import { AGENTS, MENU, KNOW_HOW, STATIONS } from "./project/menu/menu.js";
 import { DONE_SAYS, holdTheAdditionOfStation } from "./project/stations/AddStation.js";
 import { haltStation, actionOfStop, WITHOUT_ACTION } from "./project/stations/StopStation.js";
@@ -66,10 +64,8 @@ import { setAddition, setBlockOfProjects } from "./home/projects/ProjectsBlock.j
 import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { holdTheKnowledge } from "./know-how/know-how.js";
 import { lineReadOnly } from "./read-only/read-only.js";
-import { hourOf, hourShort, ageOfRail, staleSentence } from "./rail-age.js";
+import { hourShort, staleSentence } from "./rail-age.js";
 import { sentenceOfMoveStep } from "./move-step.js";
-import { nameOfStep } from "./name-of-step.js";
-import { cardOfBoard } from "./card-of-board.js";
 import { cardsScopes } from "./cards-scopes.js";
 import { kitchenState } from "./kitchen-state.js";
 import { tabMemory } from "./tab-memory.js";
@@ -106,17 +102,6 @@ screenNarrow?.addEventListener?.("change", () => {
 // La liste de ce qui attend le chef, que le process principal range à part (facts.ts) : jamais une colonne à l'écran — ses
 // cartes sont rouges dans la colonne de leur étape (todo/todo.js, ticket 3458).
 const COLUMN_WHO_AWAITING_YOU = LIST_OF_CHEF;
-// The column a narrow screen shows, per project (project/narrow/narrow.js).
-/** @type {Map<string, string>} */
-const columnsChosen = new Map();
-// Les projets dont la rangée des colonnes a déjà été placée à l'ouverture : ensuite, la lecture suivante garde le défilement du chef.
-const rowsPlaced = new Set();
-// Le projet et l'onglet que le rail montrait à sa dernière pose : redessiné pour le même, il garde le défilement de la
-// page — un clic sur une carte (« Give it to a station ») ne la ramène pas en haut (ticket 2133).
-let railPoseOf = "";
-// La dernière rangée posée de chaque projet : c'est d'elle que la lecture suivante reprend le défilement.
-/** @type {Map<string, HTMLElement>} */
-const rows = new Map();
 /** @typedef {import("../removal.ts").Removal} Removal */
 /** @typedef {import("../delay.ts").Seen} SeenOfCode */
 
@@ -1272,14 +1257,6 @@ function signStale({ raison: reason }, readOne) {
   const saidOne = tellTheRead({ reading: true, readAt: readOne, stale: true, refusal: { kind: "other" } }, { maintenant: Date.now(), pourquoi: reason, panneauVisible: panelAFicher() });
   return setTheRead(document, saidOne);
 }
-// Le signe de l'app hors ligne (ticket 1818), à la place de toute erreur.
-/** @param {string} since */
-function signOutsideLine(since) {
-  const sign = block("p", `offline since ${hourShort(since)}`);
-  sign.className = "hors-ligne";
-  sign.title = `GitHub cannot be reached from ${THIS_COMPUTER}: what is shown is the last state the app read. It is read again on its own when the network comes back.`;
-  return sign;
-}
 // Le réseau revient : la lecture n'attend pas son tour.
 window.addEventListener?.("online", () => {
   if (outsideLines.size > 0) readTheFacts();
@@ -1323,20 +1300,9 @@ function restTheLabelOfStation(project) {
 // Ce que dit la page d'un projet qui cuit sur cet ordinateur quand la station de cet ordinateur ne tourne pas.
 const STATION_STOPPED = `${THIS_COMPUTER}'s station is not running`;
 
-// La ligne d'alerte de Rail, d'après les derniers faits du projet — rien tant que sa box ne répond pas — et ce que la station publie
-// de l'accès à son dépôt et de son refus (projets/demande.ts) ; elle ouvre Stations, qui le détaille.
 /** @param {Project} project */
 function setCooking(project) {
-  const seenOne = projectsSeen?.projets.find(({ nom: name }) => name === project.nom);
-  const alert = lineOfAlert(document, {
-    refusee: false,
-    acces: seenOne?.acces ?? seenOne?.worktree?.acces ?? null,
-    clone: seenOne?.clone ?? null,
-    refus: seenOne?.refus ?? null,
-    ouvrir: () => chooseTab(STATIONS),
-  });
-  alertOfKitchen.hidden = alert === null;
-  alertOfKitchen.replaceChildren(...(alert === null ? [] : [alert]));
+  setCookingOf({ document, alertOfKitchen, open: () => chooseTab(STATIONS) }, projectsSeen?.projets.find(({ nom: name }) => name === project.nom));
 }
 
 // L'onglet Stations (stations-tab/) : un seul composant — la ligne du haut, une carte par station qui sert le projet, le choix de
@@ -1411,15 +1377,7 @@ function topOfProject(project, now) {
   return { vuDuProjet: seenOfProject, lues: readEntries, locale, tenu: held, servantes: servingOnes, haut: top };
 }
 
-// Cet ordinateur choisi pour un projet réglé pour cuire sur un serveur : d'abord le dire, puis demander confirmation.
-/** @type {{ projet: string, serveur: string, partir: () => void } | undefined} */
-let warnedHere;
-/** @param {Project} project @param {{ nom: string } | undefined} server @param {() => void} go */
-function guardHere(project, server, go) {
-  if (server === undefined) return go();
-  warnedHere = { projet: project.nom, serveur: server.nom, partir: go };
-  restTheTabStations();
-}
+const { guardHere, warned: warnedHere, confirm: confirmHere, giveUp: giveUpHere } = holdGuardHere(() => restTheTabStations());
 
 /** @param {Project} project */
 function tabOfStations(project) {
@@ -1482,7 +1440,7 @@ function tabOfStations(project) {
       versIci: toHere,
       cuireIci: cookHere,
       ...(server === undefined ? {} : { serveur: server.nom }),
-      ...(warnedHere?.projet === project.nom ? { avertir: MAY_STILL_COOK(warnedHere.serveur, project.nom) } : {}),
+      ...(warnedHere()?.projet === project.nom ? { avertir: MAY_STILL_COOK(/** @type {{ serveur: string }} */ (warnedHere()).serveur, project.nom) } : {}),
       servantes: servingOnes,
       enCuisson: false,
       ...(choice === undefined ? {} : { choix: choice }),
@@ -1519,15 +1477,8 @@ function tabOfStations(project) {
           addition.gestes.servirIci();
         });
       },
-      confirmerIci: () => {
-        const go = warnedHere?.partir;
-        warnedHere = undefined;
-        go?.();
-      },
-      renoncerIci: () => {
-        warnedHere = undefined;
-        restTheTabStations();
-      },
+      confirmerIci: confirmHere,
+      renoncerIci: giveUpHere,
       choisir: (oneOf) => {
         if (move?.projet === project.nom && or !== undefined) {
           const station = movable.destinations.find(({ id }) => id === oneOf.cle);
@@ -1616,217 +1567,20 @@ function setRail(project) {
   // Le chef répond sur une carte de TODO (ticket 2151) : rien du rail ne bouge sous ses mains.
   if (keepTheCardInMain(project)) return;
   // Le haut du rail se replie en quittant le projet, ou son rail pour Stations : rien n'y reste déplié d'une visite à l'autre (tickets 3523, 4354).
-  if ((railPoseOf !== undefined && railPoseOf !== project.nom) || tabOf(project) !== RAIL) for (const name of new Set([project.nom, railPoseOf ?? project.nom])) unfoldsOfTop.delete(name);
+  if ((railOf.poseOf() !== project.nom) || tabOf(project) !== RAIL) for (const name of new Set([project.nom, railOf.poseOf()])) unfoldsOfTop.delete(name);
   setTheRail(project);
   restTheLabelOfStation(project);
 }
-/** @param {Project} project */
-function setTheRail(project) {
-  const held = heldOnes.get(project.nom);
-  rail.hidden = false;
-  const tab = tabOf(project);
-  rail.dataset.onglet = [STATIONS, AGENTS, KNOW_HOW].includes(tab) ? tab : RAIL;
-  rail.ariaLabel = tab === STATIONS ? "The stations" : tab === AGENTS ? "The agents" : tab === KNOW_HOW ? "The know-how" : "The rail";
-  // Stations : la liste de ses stations, « Add a station », les réglages de chacune, la station de cet ordinateur.
-  if (tab === STATIONS) {
-    setCooking(project);
-    const resumption = resumptionOfKeyboard();
-    setTabStations(project);
-    return renderTheKeyboard(resumption);
-  }
-  // Agents (ticket 4224) : l'onglet tenu par agents/, relu pour un autre projet ; posé une fois, il garde le champ où le chef écrit.
-  if (tab === AGENTS) {
-    agentsOfProject.montrer(project.nom);
-    if (rail.children[0] !== agentsOfProject.element) rail.replaceChildren(agentsOfProject.element);
-    return;
-  }
-  // Know-how (ticket 4570) : le bloc du savoir-faire, lu sur GitHub (know-how/), posé seul ; un champ en cours de frappe n'est pas reposé.
-  if (tab === KNOW_HOW) {
-    setCooking(project);
-    const tape = /** @type {HTMLElement | null} */ (document.activeElement);
-    if (!gestureOfKnowHow && tape?.tagName === "INPUT" && rail.contains(tape)) return;
-    rail.replaceChildren(knowledgeOfProject(project).poser());
-    return;
-  }
-  const outsideLine = outsideLines.get(project.nom);
-  const outdated = stale.get(project.nom);
-  delete rail.dataset.horsLigne;
-  markRead(project);
-  // Plus de rail, plus de fiche par-dessus.
-  if (rail.hidden && openOne !== undefined) closeCard();
-  if (rail.hidden) return rail.replaceChildren();
-  // Aucune station connue ne sert le projet : la page dit pourquoi. Sur Rail, son rail se lit quand même sur GitHub : lu, c'est le même
-  // rail que celui d'un projet servi ici, TODO en tête avec ses cartes et leurs gestes. Hors ligne, le signe seul, comme pour tout rail.
-  const ofBoard = (held !== undefined && "tableau" in held) || outsideLine !== undefined;
-  // Le quota de GitHub retient la lecture, sans rail gardé : ce n'est pas qu'aucune station ne sert le projet.
-  if (!ofBoard && held !== undefined && "pause" in held && held.pause !== undefined) return rail.replaceChildren(setThePause(document, held.pause));
-  const stopped = project.sansStation === true
-    ? [block("p", project.cuisineArretee ?? STATION_STOPPED), ...(project.cuisineArretee === undefined || brigade.relancerLaStation === undefined ? [] : [button("Start it again", () => void brigade.relancerLaStation?.())])]
-    : [];
-  if (!ofBoard && !itselfLit(project)) return rail.replaceChildren(...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), block("h3", sayOfNoRail(project)));
-  // Sur Rail, en tête, la ligne qui dit ce qui y demande un geste (ticket 1185).
-  // Le bon posé pour chaque carte, celles des stations comprises : celui de la fiche ouverte y reprend le clavier.
-  /** @type {Map<import("../facts.ts").Card, HTMLElement>} */
-  const setEntries = new Map();
-  setCooking(project);
-  /** @param {(HTMLElement | string)[]} poses */
-  const set = (...poses) => rail.replaceChildren(...stopped, ...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [olderKitchen(project.cuisineAncienne)]), ...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), ...poses);
-  // Hors ligne sans rien de lu avant : le signe seul, sans erreur ni rail vide (ticket 1818).
-  if (outsideLine !== undefined && (held === undefined || !("tableau" in held))) return set(signOutsideLine(outsideLine));
-  // Ce que dit le rail qui n'est pas lu : la carte du projet le dit déjà, sur Cooks.
-  if (held === undefined) {
-    // Une minute sans rien lu : la page le dit, elle n'attend pas toujours (ticket 2055).
-    const exhausted = waitExhausted(waitsOfRail, project.nom, Date.now());
-    return set(block("h3", exhausted ? RAIL_NOT_READ : `the rail: first read of ${nameOfStep("facts")} in progress…`));
-  }
-  waitsOfRail.delete(project.nom);
-  // La box ne répond pas : rien de ce que dit le rail n'est lu à neuf. Il garde sa dernière lecture, marquée, et les tickets `fire`
-  // que GitHub dit encore passent au-dessus (fire.ts) ; le téléphone ne lit pas GitHub : rien n'y passe.
-  const atPhone = phoneSeen !== undefined;
-  if (held === undefined || !("tableau" in held)) {
-    // Le téléphone n'a pas de panneau à droite : ce qui a été obtenu se dit sous le titre, en une ligne, son détail au survol.
-    if (atPhone && held !== undefined && "erreur" in held) return set(block("h3", `the rail is not drawn — tried at ${hourOf(held.a)}`), ...obtainedInOneLine(project, held, AT_PHONE));
-    // Sans rien lu : une ligne d'erreur, sans renvoi ; ce que l'app a obtenu s'y ajoute si le panneau est à l'écran.
-    const without = held === undefined ? [] : setTheRead(document, tellTheRead({ reading: null, readAt: null, stale: false, refusal: { kind: "other" } }, { maintenant: Date.now(), essaiA: held.a, titre: held.titre, pourquoi: reasonOfTheFailure(held), panneauVisible: panelAFicher() }));
-    return set(setTheStateLine(document, undefined, { now: Date.now(), dim: false }), ...without);
-  }
-  const readEntries = held.tableau.rail.colonnes;
-  forgetTheAnswersStale(project, readEntries);
-  // TODO n'est pas une colonne : ses cartes sont rouges, et l'entrée « TODO (N) » les range (ticket 3458).
-  const { colonnes: columns, autres: ofOthers } = tidyTheRail(readEntries);
-  // Toutes les cartes lues : la fiche ouverte les suit.
-  const theCards = readEntries.flatMap(({ cartes: itsOwn, autres: ofOthers }) => [...itsOwn, ...(ofOthers ?? [])]);
-  /** @param {import("../facts.ts").Card[]} cards */
-  const cardsList = (cards) => {
-    const list = document.createElement("ol");
-    list.append(
-      ...cards.map((cardItem) => {
-        const made = renderCardOfOthers(project, cardItem);
-        setEntries.set(cardItem, made);
-        return made;
-      }),
-    );
-    return list;
-  };
-  // Le kanban d'un projet (ticket 4482), tiré des labels seuls (kitchen-board/). Le TODO du chef reste la ligne au-dessus des colonnes.
-  const gestures = {
-    openIssue: (/** @type {number} */ ticket) => void openIssue(project, ticket),
-    openPr: (/** @type {number} */ ticket) => void openPr(project, ticket),
-    // A card's question waits at the top of the project, in the chef's TODO: go there, or to the issue when there is no TODO.
-    showCard: (/** @type {number} */ ticket) => {
-      if (todo === undefined) void openIssue(project, ticket);
-      else todo.scrollIntoView({ block: "start" });
-    },
-    openCard: (/** @type {import("../board/kitchen-board.ts").BoardCard} */ one, /** @type {HTMLElement} */ element) => openCard(project, cardOnTheRail(project.nom, one.ticket) ?? cardOfBoard(one, held.tableau.kitchenBoard?.columns.find((column) => column.cards.includes(one))?.key ?? ""), element),
-  };
-  const board = held.tableau.kitchenBoard;
-  // A narrow screen: the six columns as a 3x2 grid of tiles, a tap showing a column's cards; the choice is kept per project.
-  const grid = board === undefined ? document.createElement("div") : narrow() ? narrowBoard(document, board, gestures, { selected: columnsChosen.get(project.nom), select: (key) => void columnsChosen.set(project.nom, key) }) : kitchenBoardGrid(document, board, gestures);
-  // Le TODO du chef : une ligne, « 2 wait for you », dont un clic montre les tickets parked pour lui, une entrée chacun (question,
-  // boutons, numéro qui ouvre sa carte). Un projet en lecture seule : ses cartes se lisent, aucun bouton ne les tranche d'ici.
-  const todo = setTheTodo(document, {
-    cartes: whatAwaitingYou(columns),
-    ouvrir: (cardItem) => (cardItem.todo?.design !== undefined ? void openDesign(project, cardItem.ticket, document.activeElement) : openCard(project, cardItem, setEntries.get(cardItem) ?? rail)),
-    ...(readOnlyOf(project) === undefined ? { gestes: { etat: (ticket, todo) => stateOfTheCard(project, ticket, todo), jouer: (ticket, kind, answer) => ACTIONS_OF_TODO[kind](project, ticket, answer) } } : {}),
-    deplie: { get ouvert() { return unfoldsOf(project.nom).has("todo"); }, set ouvert(yes) { void (yes ? unfoldsOf(project.nom).add("todo") : unfoldsOf(project.nom).delete("todo")); } },
-    ...(foldsOfTodo.get(project.nom) ?? foldsOfTodo.set(project.nom, { answered: new Map(), later: new Set() }).get(project.nom)),
-  });
-  // À côté du TODO, hors des colonnes : le projet pas préparé pour Brigade, qui n'est pas un ticket ; les réponses tapées sur une
-  // carte partie entre-temps, résolues ; puis ce qui attend un autre humain du projet, replié.
-  const aSide = [opinionOfRepository(project, "todo")].flatMap((opinion) => opinion ?? []);
-  const resolved = setTheCardsResolved(project, held.tableau.rail);
-  if (resolved.length > 0) {
-    const list = document.createElement("ol");
-    list.append(...resolved);
-    aSide.push(list);
-  }
-  const fromOtherPeople = setTheOthers(document, { autres: ofOthers, cartes: cardsList, deplie: othersUnfolded.has(project.nom), deplier: (opened) => void (opened ? othersUnfolded.add(project.nom) : othersUnfolded.delete(project.nom)) });
-  if (fromOtherPeople !== undefined) aSide.push(fromOtherPeople);
-  const outsideTodo = document.createElement("div");
-  outsideTodo.className = "a-cote-du-todo";
-  outsideTodo.append(...aSide);
-  const underTheColumns = aSide.length === 0 ? [] : [outsideTodo];
-  // The top of the project: the state line, the first question, the open epics in three groups, then the board.
-  const { haut: top } = held.tableau;
-  const headOfProject = top === undefined ? [] : [setTheStateLine(document, top.ligne, { now: Date.now(), dim: outsideLine !== undefined || outdated !== undefined }), ...(todo === undefined ? [] : [todo]), setTheEpicBand(document, top.epics, (ticket) => void openIssue(project, ticket))];
-  // La fiche ouverte suit la lecture : elle dit ce que la dernière dit de son ticket.
-  if (openOne !== undefined) followCard(theCards, setEntries);
-  const resumption = resumptionOfKeyboard();
-  const oldOne = rows.get(project.nom);
-  const scrolls = oldOne === undefined ? undefined : { gauche: oldOne.scrollLeft, haut: oldOne.scrollTop };
-  const sameRail = railPoseOf === project.nom;
-  const topOfRail = rail.scrollTop;
-  railPoseOf = project.nom;
-  // Hors ligne, le rail lu en dernier est atténué, et le signe dit depuis quand à la place de son âge (ticket 1818).
-  if (outsideLine !== undefined) rail.dataset.horsLigne = "";
-  // Au-dessus des colonnes, au plus une ligne (ticket 3523) : une lecture hors ligne ou périmée, qui offre de relire.
-  /** @param {HTMLElement[]} lines */
-  const rereadable = (lines) => {
-    if (lines.length === 0 || aOneAction(lines)) return lines;
-    const frame = document.createElement("div");
-    frame.className = "relisible";
-    frame.append(...lines, button("read again", () => readTheFacts()));
-    return [frame];
-  };
-  const status = [rereadable(outsideLine !== undefined ? [signOutsideLine(outsideLine)] : outdated !== undefined ? signStale(outdated, held.a) : held.pause !== undefined ? [] : freshness(held.a))].find((lines) => lines.length > 0 && aOneAction(lines)) ?? [];
-  const age = held.publieLe === undefined ? undefined : ageOfRail(held.publieLe, held.a);
-  // Sans ligne d'état ni bandeau, la rangée des colonnes la porte : l'âge n'est jamais perdu, jamais une ligne de plus.
-  if (age !== undefined) for (const carrier of [status[0], grid]) if (carrier !== undefined && !carrier.title) carrier.title = age;
-  // Les lectures retenues pour le quota GitHub : une ligne au-dessus du rail, qui part avec la pause.
-  const lineOfPause = held.pause === undefined ? [] : [setThePause(document, held.pause)];
-  set(...lineOfPause, ...status, ...(top === undefined && todo !== undefined ? [todo] : []), ...headOfProject, grid, ...underTheColumns);
-  renderTheKeyboard(resumption);
-  followBoardCard(grid);
-  placeTheRow(project, grid, scrolls);
-  if (sameRail) rail.scrollTop = topOfRail;
-}
-
-// La rangée des colonnes, une fois posée : la lecture qui suit garde le défilement du chef ; à l'ouverture du rail, la
-// première colonne d'une grande carte (ce qui attend un humain) est à gauche de la vue, sans qu'il défile (ticket 1556).
-/** @param {Project} project @param {HTMLElement} grid @param {{ gauche: number, haut: number } | undefined} scrolls */
-function placeTheRow(project, grid, scrolls) {
-  rows.set(project.nom, grid);
-  if (narrow()) return;
-  if (rowsPlaced.has(project.nom) && scrolls !== undefined) {
-    grid.scrollLeft = scrolls.gauche;
-    grid.scrollTop = scrolls.haut;
-    return;
-  }
-  const active = /** @type {HTMLElement | undefined} */ ([...grid.children].find((column) => /** @type {HTMLElement} */ (column).querySelector?.('[data-size="large"]')));
-  if (active === undefined || active.getBoundingClientRect === undefined) return;
-  rowsPlaced.add(project.nom);
-  grid.scrollLeft = Math.max(0, active.getBoundingClientRect().left - grid.getBoundingClientRect().left + grid.scrollLeft - 16);
-}
-
-// Le champ où le chef tapait garde le clavier, et son curseur : le rail redessiné le lui rend — celui d'une carte, d'un
-// formulaire, ou d'une ligne du tableau de la cuisine.
-function resumptionOfKeyboard() {
-  const tape = /** @type {HTMLInputElement | null | undefined} */ (document.activeElement);
-  return tape?.dataset?.cle === undefined ? undefined : { cle: tape.dataset.cle, champ: tape.dataset.champ, debut: tape.selectionStart, fin: tape.selectionEnd };
-}
-/** @param {ReturnType<typeof resumptionOfKeyboard>} resumption */
-function renderTheKeyboard(resumption) {
-  if (resumption === undefined) return;
-  // Une entrée du TODO tient le clavier aussi (ticket 4646) : on y répond par ses touches.
-  const resumed = /** @type {HTMLInputElement[]} */ ([...rail.querySelectorAll("input, textarea, li")]).find(({ dataset }) => dataset.cle === resumption.cle && dataset.champ === resumption.champ);
-  resumed?.focus();
-  if (resumed !== undefined && resumption.debut !== null && resumption.fin !== null) resumed.setSelectionRange?.(resumption.debut, resumption.fin);
-}
-
-// Une carte de TODO à laquelle le chef vient de répondre reste dans sa colonne, disant sa réponse envoyée (card-todo.js). Une réponse
-// que les faits lus ne portent plus — la carte a quitté TODO, ou pose une autre question — est oubliée, et son brouillon avec.
-/** @param {Project} project @param {import("../facts.ts").Column[]} columns */
-function forgetTheAnswersStale(project, columns) {
-  const scopes = cardsScopes(project, columns);
-  for (const key of answersAtCards.keys()) if (key.startsWith(`${project.nom}#`) && !scopes.has(key)) answersAtCards.delete(key);
-  // Un brouillon vide part avec sa carte ; un autre reste, sur une carte résolue (ticket 2151).
-  for (const [key, text] of draftsOfCards) {
-    if (!key.startsWith(`${project.nom}#`) || scopes.has(key) || text.trim() !== "") continue;
-    draftsOfCards.delete(key);
-    questionsOfDrafts.delete(key);
-  }
-  for (const [key, { question }] of answersAtCards) if (key.startsWith(`${project.nom}#`) && scopes.get(key) !== question) answersAtCards.delete(key);
-}
+const railOf = holdTheRail({
+  document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, closeCard, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, openCard, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, followCard, followBoardCard, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL,
+  answersHeld: { answers: answersAtCards, drafts: draftsOfCards, questions: questionsOfDrafts },
+  stateOfTheCard: (/** @type {Project} */ project, /** @type {number} */ ticket, /** @type {any} */ todo) => stateOfTheCard(project, ticket, todo),
+  openOne: () => openOne,
+  phoneSeen: () => phoneSeen,
+  gestureOfKnowHow: () => gestureOfKnowHow,
+  actionsOfTodo: () => ACTIONS_OF_TODO,
+});
+const { setTheRail } = railOf;
 
 
 // La ligne d'une carte tenue que la lecture ne porte plus, à côté du champ du chef — retirée quand elle la porte de nouveau.
