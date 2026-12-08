@@ -19,7 +19,7 @@ test("le cook du Mac écrit et retire node_modules de son worktree et les caches
   const { sandbox, permissions } = config();
   const { allowWrite, denyWrite } = sandbox.filesystem;
   const ouvert = (lieu: string) => allowWrite.some((racine) => lieu === racine || lieu.startsWith(`${racine}/`));
-  for (const lieu of [`${WORKTREE}/node_modules`, `${WORKTREE}/node_modules/.pnpm/lock.yaml`, `${HOME}/Library/pnpm/store/v10`, `${HOME}/Library/Caches/pnpm/metadata`, `${HOME}/.npm/_cacache`, `${HOME}/.local/share/pnpm`]) {
+  for (const lieu of [`${WORKTREE}/node_modules`, `${WORKTREE}/node_modules/.pnpm/lock.yaml`, `${HOME}/Library/pnpm/store/v10`, `${HOME}/Library/Caches/pnpm/metadata`, `${HOME}/.npm/_cacache`, `${HOME}/.local/share/pnpm`, `${HOME}/.cache/ms-playwright/chromium-1100/chrome-linux/chrome`, `${HOME}/Library/Caches/ms-playwright/chromium-1100`]) {
     assert.equal(ouvert(lieu), true, lieu);
   }
   for (const relatif of CACHES_DES_PAQUETS) assert.ok(allowWrite.includes(`${HOME}/${relatif}`), relatif);

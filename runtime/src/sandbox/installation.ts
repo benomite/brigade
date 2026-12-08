@@ -19,6 +19,10 @@ export const CACHES_DES_PAQUETS = [
   ".yarn",
   ".cache/yarn",
   "Library/Caches/Yarn",
+  // Les navigateurs de Playwright : `playwright install` les pose là, un projet
+  // dont la CI lance Playwright en a besoin pour rejouer son e2e (#5541).
+  ".cache/ms-playwright",
+  "Library/Caches/ms-playwright",
 ];
 
 // Les lieux du compte où l'installation écrit pour ce cook.
