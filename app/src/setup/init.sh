@@ -148,6 +148,17 @@ if [ -n "$REGISTRIES" ] && [ ! -e "$RESEAU" ]; then
   git add "$RESEAU"
   echo "written: $RESEAU, the package registry the install reaches" >&2
 fi
+if [ -n "$REGISTRIES" ] && [ -e "$RESEAU" ]; then
+  # A list that already exists without the registry: add the missing host, keep the rest.
+  for HOST in $REGISTRIES; do
+    if ! grep -qxF "$HOST" "$RESEAU"; then
+      [ -z "$(tail -c1 "$RESEAU")" ] || echo >>"$RESEAU"
+      echo "$HOST" >>"$RESEAU"
+      git add "$RESEAU"
+      echo "updated: $RESEAU, now names $HOST" >&2
+    fi
+  done
+fi
 # The badge: offered once. The record is what stops a second offer, whatever became of the snippet.
 BADGE_RECORD=.claude/brigade/badge
 if [ -n "$BADGE" ] && [ ! -e "$BADGE_RECORD" ]; then
