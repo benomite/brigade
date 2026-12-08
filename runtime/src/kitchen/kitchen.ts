@@ -23,12 +23,10 @@ import { redAgainstBase } from "../red-against-base.ts";
 import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts";
 import { ciTries } from "../ci-tries.ts";
-import { recordCost } from "../run-cost.ts";
-import { managerRetries } from "../manager-retries.ts";
+import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts";
 import { lostShells, shellLost } from "../lost-shell.ts";
-import { waitingLog } from "../waiting-log.ts";
+import { waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
 import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
-import { swapReport } from "../bac-a-sable/agent-temp.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts";
 import { moveAtStart } from "../ticket-move.ts";
 import { gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
@@ -259,8 +257,7 @@ export function openKitchen(options: KitchenOptions) {
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing (#5100)
           if (error instanceof SplitStopped && (await replayStoppedSplit(run.dir, error, { act, log }))) continue;
         }
-        const refused = swapReport(join(run.dir, "stream.jsonl"));
-        if (refused !== null) log(`${run.name} ended: ${refused}`);
+        const refused = swapReport(join(run.dir, "stream.jsonl")); if (refused !== null) log(`${run.name} ended: ${refused}`);
         if (run.worktree !== null) { if ((run.kind === "cook" || run.kind === "pass") && !listRuns(runs).running.some((o) => o.worktree === run.worktree && o.kind === run.kind)) options.ended?.(run.kind, run.worktree); reviews.close(run.worktree); }
         await recordCost(run, issue?.labels, act, log); forget(run);
       }
