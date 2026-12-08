@@ -133,6 +133,21 @@ test("un --install npm déclare le registre dans le réseau du projet : sans lui
   assert.match(git("--git-dir", origin, "show", "brigade/init:.claude/brigade/worktree-setup.sh"), /npm ci/);
 });
 
+test("un réseau déjà là sans le registre le reçoit, ses autres hôtes gardés (#5483)", { skip: WITHOUT_POSIX }, async (t) => {
+  const { git, origin, dossier: folder, ouvrir: open, initialiser: initialize } = trial(t);
+  await open();
+  mkdirSync(join(folder, ".claude", "brigade"), { recursive: true });
+  writeFileSync(join(folder, ".claude", "brigade", "reseau"), "# mes hôtes\nexample.org");
+  git("-C", folder, "add", ".");
+  git("-C", folder, "commit", "-q", "-m", "reseau");
+  git("-C", folder, "push", "-q", "origin", "main");
+
+  initialize("--test", "npm test", "--install", "npm ci");
+
+  const hosts = git("--git-dir", origin, "show", "brigade/init:.claude/brigade/reseau").split("\n").filter((l) => l !== "" && !l.startsWith("#"));
+  assert.deepEqual(hosts, ["example.org", "registry.npmjs.org"]);
+});
+
 test("sans installation, la préparation ne déclare aucun hôte (#5483)", { skip: WITHOUT_POSIX }, async (t) => {
   const { git, origin, ouvrir: open, initialiser: initialize } = trial(t);
   await open();

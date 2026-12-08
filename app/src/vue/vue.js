@@ -66,6 +66,9 @@ import { setAddition, setBlockOfProjects } from "./home/projects/ProjectsBlock.j
 import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { holdTheKnowledge } from "./know-how/know-how.js";
 import { lineReadOnly } from "./read-only/read-only.js";
+import { hourShort, ageOfRail, staleSentence } from "./rail-age.js";
+import { reasonOfTheFailure } from "./reason-of-failure.js";
+import { resolvedBetweenTime } from "./resolved-between-time.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
 import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, NOT_STILL, READ_OF, NOT_REACHED } from "./lexicon.js";
 
@@ -418,14 +421,6 @@ const outsideLines = new Map();
 // première de la série, et la raison de la dernière. Il part à la première lecture qui dessine le rail.
 /** @type {Map<string, { depuis: string, raison: string }>} */
 const stale = new Map();
-// Ce qu'une lecture ratée dit d'elle-même, en une ligne.
-/** @param {Drawable} receivedOne */
-function reasonOfTheFailure(receivedOne) {
-  if ("tableau" in receivedOne) return "";
-  const said = "informe" in receivedOne ? receivedOne.informe : receivedOne.erreur;
-  return said.trim().split("\n")[0] ?? "";
-}
-const hourShort = (/** @type {number | string} */ instant) => new Date(instant).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 let factsRequest = 0;
 // Les projets dont une lecture des faits est partie de la vue — la première, ou une relecture — et n'a pas encore de
 // réponse : le haut de leur rail bat doucement, sans phrase, jusqu'à ce que `surFaits` la rende (ticket 1818).
@@ -1289,25 +1284,13 @@ card.addEventListener("keydown", (event) => {
   closeCard();
 });
 
-// Le haut du rail ne dit rien d'une lecture récente. Passé ce délai sans lecture neuve — la box est
-// relue toutes les trente secondes —, une mention discrète dit depuis quand.
-const READ_OLD_MS = 120_000;
 /** @param {number | string} a */
 function freshness(a) {
-  const age = Date.now() - new Date(a).getTime();
-  if (!(age > READ_OLD_MS)) return [];
-  const minutes = Math.floor(age / 60_000);
-  const said = block("p", `up to date ${minutes} min ago — the station has not answered since`);
+  const stale = staleSentence(a, Date.now());
+  if (stale === undefined) return [];
+  const said = block("p", stale);
   said.className = "fraicheur";
   return [said];
-}
-// L'âge du rail montré (ticket 2054), au survol de la ligne d'état et du bandeau, jamais une ligne de plus : l'heure où la box a lu
-// l'état qu'elle a publié — pas celle où l'app a lu GitHub, qui est toujours récente. Périmé, le signe de fraîcheur le dit à part.
-/** @param {string} publishedThe @param {string} readOne */
-function ageOfRail(publishedThe, readOne) {
-  const minutes = Math.floor(Math.max(0, Date.parse(readOne) - Date.parse(publishedThe)) / 60_000);
-  const age = minutes < 1 ? "less than a minute" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
-  return `rail as GitHub said it ${age} ago, at ${hourShort(publishedThe)} — the box publishes its rail on GitHub, and the app reads it every 30 seconds: this is the age of what the box published, not of the app's reading`;
 }
 // Le rail gardé d'une lecture ratée en ligne (ticket 2151), à la place de son âge : périmé, l'heure de la lecture montrée et
 // son âge en clair (ticket 3008, rail-read-stale.js). Les détails de la dernière lecture ratée ne s'y écrivent que si
@@ -1876,25 +1859,6 @@ function forgetTheAnswersStale(project, columns) {
 // Les cartes de TODO que des colonnes portent, par projet et ticket, et la question de chacune.
 /** @param {Project} project @param {import("../facts.ts").Column[]} columns @returns {Map<string, string | null>} */
 const cardsScopes = (project, columns) => new Map(columns.flatMap(({ cartes: cards, autres: others }) => [...cards, ...(others ?? [])]).flatMap(({ ticket, todo }) => (todo === undefined ? [] : [[`${project.nom}#${ticket}`, todo.question]])));
-
-// Ce qu'une lecture dit d'une carte de TODO où le chef a tapé : rien, si elle est encore dans TODO avec la même question (n'importe
-// laquelle, `question` indéfinie) ; sinon, en une ligne, ce qu'elle est devenue — son texte, lui, reste.
-/** @param {import("../facts.ts").Rail} readOne @param {number} ticket @param {string | null | undefined} question @returns {string | undefined} */
-function resolvedBetweenTime(readOne, ticket, question) {
-  const column = readOne.colonnes.find(({ cartes: cards, autres: others }) => [...cards, ...(others ?? [])].some((cardItem) => cardItem.ticket === ticket));
-  const itsOwnOne = [...(column?.cartes ?? []), ...(column?.autres ?? [])].find((cardItem) => cardItem.ticket === ticket);
-  if (column?.nom === COLUMN_WHO_AWAITING_YOU && itsOwnOne?.todo !== undefined) return question === undefined || itsOwnOne.todo.question === question ? undefined : `its question changed meanwhile — ${TEXT_GUARD}`;
-  const become =
-    column === undefined
-      ? readOne.hors.some((cardItem) => cardItem.ticket === ticket)
-        ? "is now outside the columns"
-        : "has left the rail"
-      : column.nom === COLUMN_WHO_AWAITING_YOU
-        ? "no longer takes an answer on its card"
-        : `is now in ${column.nom}`;
-  return `resolved meanwhile: #${ticket} ${become} — ${TEXT_GUARD}`;
-}
-const TEXT_GUARD = "your text is kept here, nothing was sent";
 
 // La ligne d'une carte tenue que la lecture ne porte plus, à côté du champ du chef — retirée quand elle la porte de nouveau.
 /** @param {HTMLElement} cardItem @param {string | undefined} said */

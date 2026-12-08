@@ -1,5 +1,5 @@
 {
-  "source": "82ef27ee1c9ca5ee03d06a52faa8bb2667f25c12",
+  "source": "c2d034ab6d97df2cc92410b3eb067543e32f6398",
   "screens": [],
-  "reason": "Pure code move: the terminal key helpers (displace, linesOfWheel, pressedPapers) go from app/src/vue/vue.js to app/src/vue/terminal-keys.js unchanged, and vue.js imports them. No markup or style changes, so nothing changes on screen."
+  "reason": "Pure code move: the 'resolved meanwhile' sentence of a held TODO card is computed in app/src/vue/resolved-between-time.js instead of vue.js, with the same text and the same conditions. No markup or style changes, so nothing changes on screen."
 }
