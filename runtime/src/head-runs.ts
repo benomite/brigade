@@ -73,7 +73,11 @@ export async function latestCommitRuns(gh: Gh, repo: string, base: string, workf
     : runs.length === 0 && workflows && workflows.size > 0 && [...workflows.values()].every((one) => !one.push) ? `no workflow is triggered by a push to ${base} (${[...workflows.values()].map((one) => one.name).join(", ")} run on other events): no run is expected for this commit, and Actions is not at fault; the PR's CI result is the verdict`
     : runs.length === 0 ? `expected push run missing${workflows ? ` (${[...workflows.values()].filter((one) => one.push).map((one) => one.name).join(", ")} declare a push to ${base})` : ""}: NO run exists for it: GitHub Actions did not run on this commit; the runs above are older and say nothing about it\n${await whyNone(gh, repo, base)}`
     : runs.map((run) => `${run.name} [${run.event}] : ${run.conclusion ?? `${run.status}, not finished`}`).join("; ");
-  return `dernière fusion : ${date}\nrun(s) du dernier commit ${sha} : ${shown}`;
+  // Runs exist but a push workflow has none of event push on this commit (only a schedule ran, say): its push run is missing.
+  const absent = typeof runs === "string" || !workflows ? [] : [...workflows.values()].filter((one) => one.push && !runs.some((run) => run.name === one.name && run.event === "push")).map((one) => one.name);
+  const missing = absent.length > 0 && typeof runs !== "string" && runs.length > 0
+    ? `\nexpected push run missing (${absent.join(", ")} declare a push to ${base}, no push run on this commit): GitHub Actions did not run ${absent.join(", ")} for it\n${await whyNone(gh, repo, base)}` : "";
+  return `dernière fusion : ${date}\nrun(s) du dernier commit ${sha} : ${shown}${missing}`;
 }
 
 // Why a commit has no run, from the API: Actions switched off, a workflow disabled, and the newest push run on the branch.
@@ -82,9 +86,10 @@ async function whyNone(gh: Gh, repo: string, base: string): Promise<string> {
   const lines = await Promise.all([
     read(`repos/${repo}/actions/permissions`, (data: { enabled?: boolean }) => `Actions ${data.enabled === false ? "DISABLED for the repository" : "enabled for the repository"}`),
     read(`repos/${repo}/actions/workflows`, (data: { workflows: Array<{ name: string; state: string }> }) => `workflows: ${data.workflows.map((one) => `${one.name} ${one.state}`).join(", ") || "none"}`),
-    read(`repos/${repo}/actions/runs?branch=${base}&event=push&per_page=1`, (data: { workflow_runs: Array<{ name: string; head_sha: string; created_at: string; conclusion: string | null; status: string }> }) => {
+    read(`repos/${repo}/actions/runs?branch=${base}&event=push&per_page=1`, (data: { total_count?: number; workflow_runs: Array<{ name: string; head_sha: string; created_at: string; conclusion: string | null; status: string }> }) => {
       const last = data.workflow_runs[0];
-      return last ? `newest push run on ${base}: ${last.name} ${last.head_sha.slice(0, 8)} at ${last.created_at} (${last.conclusion ?? last.status})` : `no push run on ${base} at all`;
+      const query = `query repos/${repo}/actions/runs?branch=${base}&event=push&per_page=1 returned total_count=${data.total_count ?? "?"}`;
+      return last ? `newest push run on ${base}: ${last.name} ${last.head_sha.slice(0, 8)} at ${last.created_at} (${last.conclusion ?? last.status}) [${query}]` : `no push run on ${base} at all [${query}]`;
     }),
   ]);
   return `Cause, read from the API: ${lines.join("; ")}`;
