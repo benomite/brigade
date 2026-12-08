@@ -16,19 +16,11 @@ export async function baseWorkflows(gh: Gh, repo: string, base: string): Promise
   const found = await Promise.all(listed.filter((one) => one.state !== "deleted").map(async (one) => {
     const text = await gh(["api", `repos/${repo}/contents/${one.path}?ref=${base}`]).then((raw) => Buffer.from((JSON.parse(raw) as { content: string }).content, "base64").toString("utf8"), (error: Error) => (/404|not found/i.test(error.message) ? null : ""));
     if (text === null) return null;
-    // The file's text can fool the reading (#5462): a workflow that ever ran on a push to the base does declare one.
-    const push = text === "" || pushesTo(text, base) || await ranOnPush(gh, repo, one.id, base);
+    // Only the parsed `on:` decides (#5468): an old push run (a trigger since removed, a `workflow_call` from a push workflow) proves nothing.
+    const push = text === "" || pushesTo(text, base);
     return [one.id, { name: one.name, push, ...pushPaths(text) }] as const;
   }));
   return new Map(found.filter((one) => one !== null));
-}
-
-// Whether GitHub ever ran this workflow for a push to the base; a read that fails says yes (unsure reads as yes).
-async function ranOnPush(gh: Gh, repo: string, id: number, base: string): Promise<boolean> {
-  return gh(["api", `repos/${repo}/actions/workflows/${id}/runs?event=push&branch=${base}&per_page=1`]).then((raw) => {
-    const data = JSON.parse(raw) as { total_count?: number; workflow_runs?: unknown[] };
-    return (data.total_count ?? 0) > 0 || (data.workflow_runs?.length ?? 0) > 0;
-  }, () => true);
 }
 
 // Whether the `on:` of a workflow file runs it on a push to `base`. Unsure reads as yes: only a clear "no" is reported.
