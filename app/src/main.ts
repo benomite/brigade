@@ -83,7 +83,7 @@ import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
 import { openTheLocalCopy, sessionOfClaude } from "./local-copy.ts";
-import { probesOfTheRuntime, serveHere } from "./serve-here.ts";
+import { probesOfThisMachine, serveHere } from "./serve-here.ts";
 import { titleOf } from "./question.ts";
 import { openTurns } from "./input.ts";
 import { holdRemovals } from "./removal.ts";
@@ -677,7 +677,7 @@ ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown)
   if (served !== true) return { refus: "a project is given back to the box from its own Stations tab, not from this computer's list" };
   const repo = typeof repository === "string" ? repository.trim() : "";
   const known = projects().find((project) => project.depot?.toLowerCase() === repo.toLowerCase());
-  const probes = await probesOfTheRuntime(locations.runtime, claudeHere);
+  const probes = probesOfThisMachine(claudeHere);
   const git = process.env.BRIGADE_GIT_BIN || "git";
   return serveHere({
     stationDir: rootOfTheStation,

@@ -15,7 +15,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFile, execFileSync } from "../sans-invite.ts";
 import type { ConfigDeBacASable } from "./configuration.ts";
-import type { SandboxDetectionModule } from "../shared/sandbox-probes.ts";
+import { SEATBELT, VERSION_MINIMALE, VERSION, auMoins } from "../shared/sandbox-probes.ts";
 import { probeEscapeAsync, type Echappement } from "./echappement.ts";
 
 export type Detection = { disponible: true; version: string } | { disponible: false; raison: string };
@@ -34,25 +34,7 @@ export type Sondes = {
   echappement?(fabriquer: (worktree: string) => ConfigDeBacASable): Echappement;
 };
 
-// L'outil par lequel le bac à sable de Claude Code monte Seatbelt.
-export const SEATBELT = "/usr/bin/sandbox-exec";
-
-// La version de `claude` la plus ancienne qui lit toute la configuration du
-// bac à sable : `network.strictAllowlist` (v2.1.219), sans quoi un cook
-// joindrait les hôtes hors de la liste, et le bac à sable bâti des seuls
-// réglages de `--settings` quand `--setting-sources` coupe les autres sources
-// (v2.1.246) — c'est ainsi qu'un cook est lancé (`claude.ts`).
-export const VERSION_MINIMALE = "2.1.246";
-
-const VERSION = /(\d+)\.(\d+)\.(\d+)/;
-
-// Vrai si `version` est au moins `minimale` — deux « majeur.mineur.correctif ».
-export function auMoins(version: string, minimale: string): boolean {
-  const [a, b] = [version, minimale].map((texte) => (VERSION.exec(texte) ?? []).slice(1).map(Number));
-  if (a?.length !== 3 || b?.length !== 3) return false;
-  for (let rang = 0; rang < 3; rang++) if (a[rang] !== b[rang]) return (a[rang] ?? 0) > (b[rang] ?? 0);
-  return true;
-}
+export { SEATBELT, VERSION_MINIMALE, auMoins };
 
 export function detecter(sondes: Sondes): Detection {
   if (sondes.plateforme !== "darwin") return { disponible: false, raison: `le bac à sable des cooks est celui de macOS, et cette machine tourne sous ${sondes.plateforme}` };
@@ -116,7 +98,3 @@ export function sondesDeLaMachine(bin: string): Sondes {
     },
   };
 }
-
-// The app names this shape (shared/sandbox-probes.ts): this module must keep it, or this line fails to compile.
-type MustHold<T extends true> = T;
-export type SandboxModuleCheck = MustHold<typeof import("./detection.ts") extends SandboxDetectionModule ? true : false>;
