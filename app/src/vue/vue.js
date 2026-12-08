@@ -66,6 +66,7 @@ import { setAddition, setBlockOfProjects } from "./home/projects/ProjectsBlock.j
 import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { holdTheKnowledge } from "./know-how/know-how.js";
 import { lineReadOnly } from "./read-only/read-only.js";
+import { hourShort, ageOfRail } from "./rail-age.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
 import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, NOT_STILL, READ_OF, NOT_REACHED } from "./lexicon.js";
 
@@ -425,7 +426,6 @@ function reasonOfTheFailure(receivedOne) {
   const said = "informe" in receivedOne ? receivedOne.informe : receivedOne.erreur;
   return said.trim().split("\n")[0] ?? "";
 }
-const hourShort = (/** @type {number | string} */ instant) => new Date(instant).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 let factsRequest = 0;
 // Les projets dont une lecture des faits est partie de la vue — la première, ou une relecture — et n'a pas encore de
 // réponse : le haut de leur rail bat doucement, sans phrase, jusqu'à ce que `surFaits` la rende (ticket 1818).
@@ -1300,14 +1300,6 @@ function freshness(a) {
   const said = block("p", `up to date ${minutes} min ago — the station has not answered since`);
   said.className = "fraicheur";
   return [said];
-}
-// L'âge du rail montré (ticket 2054), au survol de la ligne d'état et du bandeau, jamais une ligne de plus : l'heure où la box a lu
-// l'état qu'elle a publié — pas celle où l'app a lu GitHub, qui est toujours récente. Périmé, le signe de fraîcheur le dit à part.
-/** @param {string} publishedThe @param {string} readOne */
-function ageOfRail(publishedThe, readOne) {
-  const minutes = Math.floor(Math.max(0, Date.parse(readOne) - Date.parse(publishedThe)) / 60_000);
-  const age = minutes < 1 ? "less than a minute" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
-  return `rail as GitHub said it ${age} ago, at ${hourShort(publishedThe)} — the box publishes its rail on GitHub, and the app reads it every 30 seconds: this is the age of what the box published, not of the app's reading`;
 }
 // Le rail gardé d'une lecture ratée en ligne (ticket 2151), à la place de son âge : périmé, l'heure de la lecture montrée et
 // son âge en clair (ticket 3008, rail-read-stale.js). Les détails de la dernière lecture ratée ne s'y écrivent que si
