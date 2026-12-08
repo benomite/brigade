@@ -10,6 +10,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test-hang-guard/garde.test.ts", test: "a hanging test fails at the limit, naming file, title and what it still held; an opted-in test and a quick one pass" },
   { file: "test/bac-a-sable/configuration.test.ts", test: "sous l'environnement du bac à sable, pnpm 10 démarre, installe et lance un script sans chercher sa version ; sans les réglages, il meurt de ENGINE_IDENTITY_UNVERIFIABLE" },
   { file: "test/bac-a-sable/configuration.test.ts", test: "une commande refusée porte la consigne : en raison du refus quand elle vise les tests ou les linters, en contexte sinon, sans rien autoriser ni refuser de plus" },
+  { file: "test/kitchen/kitchen.test.ts", test: "a chef's merge answer still holds after the branch is brought up to date and passes again: the ticket is not parked again" },
   { file: "test/depot.test.ts", test: "ce que le projet ignore ne fait pas bouger l'empreinte : ni dépendances, ni logs" },
   { file: "test/depot.test.ts", test: "ce qui est livré d'une branche est ce que l'origine en a reçu : une récolte posée après le push n'en fait pas partie" },
   { file: "test/depot.test.ts", test: "ce qui traîne dans un worktree est commité sur sa branche, sous le nom de la brigade — jamais ce que le projet ignore" },
