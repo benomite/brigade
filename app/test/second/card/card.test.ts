@@ -155,7 +155,8 @@ describe("le crochet de garde de la carte", () => {
   });
 
   test("la commande de parking : seulement sur la carte", () => {
-    const launch = `${process.execPath} ${join(import.meta.dirname, "../../../src/second/parking.ts")}`;
+    // Entre apostrophes, comme le crochet de parking les écrit : sous Windows, les `\` du chemin ne sont lus littéralement que là.
+    const launch = `'${process.execPath}' '${join(import.meta.dirname, "../../../src/second/parking.ts")}'`;
     for (const command of [`${launch} park other/repo#7 --who a --what b --until 2027-01-01`, `${launch} unpark BOBL-tech/mirrorlab#7`, `${launch} park BOBL-tech/mirrorlab#6140`, `${launch} unpark`, `${launch} context BOBL-tech/mirrorlab`]) {
       assert.equal(bash(command).ok, false, command);
     }
