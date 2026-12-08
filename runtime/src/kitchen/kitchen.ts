@@ -243,6 +243,8 @@ export function openKitchen(options: KitchenOptions) {
     epicBranches = state.epicBranches;
     openIssues = state.issues;
     if (listed.finished.length > 0) {
+      // The runs' verdict of a stuck suite is read before the passes that ended are applied: a pass's merge reads it (#5484).
+      await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
       const issues = new Map(state.issues.map((issue) => [issue.number, issue]));
       const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
       for (const run of listed.finished) {

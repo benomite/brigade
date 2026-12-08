@@ -20,7 +20,7 @@ export function fakeGh() {
   // `origin`: the bare repository a merge's head is checked against, as GitHub does with `--match-head-commit`.
   // `failCreates`: the next `gh pr create` calls that fail; `createdThenFails`: the next ones that open the PR, then fail.
   // `base`: the check-runs of the base's head (none: its result is missing), each with its job's log.
-  const options = { base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, results: new Map<string, { sha: string; conclusion: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }>, reruns: [] as string[], failReruns: false, failWhen: null as null | ((args: string[]) => boolean) };
+  const options = { headRuns: [] as unknown[], base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, results: new Map<string, { sha: string; conclusion: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }>, reruns: [] as string[], failReruns: false, failWhen: null as null | ((args: string[]) => boolean) };
   // What GitHub reports as a PR's head: the tip of its branch in the origin when there is one, else a made-up one.
   const tipOf = (p: FakePr) => {
     if (p.sha !== undefined) return p.sha;
@@ -83,6 +83,8 @@ export function fakeGh() {
     if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 1000) throw new Error("failed to get run log: cancelled");
     if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 950) return options.epicRuns[Number(args[3]) - 950]?.log ?? "";
     if (args[0] === "run" && args[1] === "view" && Number(args[3]) >= 900) return options.base[Number(args[3]) - 900]?.log ?? "";
+    // Every run of a head commit, whatever its branch (#5484): `headRuns`, as the stuck-CI watch reads them.
+    if (args[0] === "api" && args[1]?.includes("/actions/runs?head_sha=")) return JSON.stringify({ workflow_runs: options.headRuns });
     // The runs of a branch's head commit (#4923): the result set for that very commit, none for any other.
     if (args[0] === "api" && args[1]?.includes("/actions/runs?branch=") && args[1].includes("head_sha=")) {
       const [, branch = "", sha = ""] = /branch=([^&]+)&head_sha=(\w+)/.exec(args[1]) ?? [];

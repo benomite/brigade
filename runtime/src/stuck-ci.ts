@@ -27,7 +27,7 @@ export function stuckCiWatch({ file, gh, repo, act, now, log }: Deps) {
       const all = await gh(["api", `repos/${repo}/actions/runs?head_sha=${head}&per_page=50`]).then((out) => (JSON.parse(out) as { workflow_runs: Run[] }).workflow_runs, () => [] as Run[]);
       const runs = all.filter((run) => run.status !== "completed"), latest = [...new Map(all.sort((a, b) => a.id - b.id).map((run) => [run.name, run])).values()];
       entry.runs = all.length === 0 ? "GitHub created no workflow run for this commit" : all.map((run) => `run ${run.id} (${run.name}, ${run.event}): ${run.status}${run.conclusion ? `/${run.conclusion}` : ""}`).join("; ");
-      if (pr.checks === "pending" && all.length > 0 && runs.length === 0 && !latest.some((run) => run.conclusion === "cancelled")) {
+      if (pr.checks === "pending" && pr.suite === true && all.length > 0 && runs.length === 0 && !latest.some((run) => run.conclusion === "cancelled")) {
         pr.failing = latest.filter((run) => !OK.has(run.conclusion ?? "")).map((run) => run.name), pr.checks = pr.failing.length > 0 ? "failure" : "success";
         log(`PR #${pr.number}: every run of ${head.slice(0, 7)} is over but a check suite stays unfinished — verdict from the runs: ${pr.checks} (${entry.runs})`);
         continue;

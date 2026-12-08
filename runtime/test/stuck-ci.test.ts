@@ -7,7 +7,7 @@ import { stuckCiWatch, STUCK_MS } from "../src/stuck-ci.ts";
 import type { Issue, PullRequest } from "../src/kitchen/decide.ts";
 
 const issue = (labels: string[]): Issue => ({ number: 7, title: "epic", labels, trusted: true, dependsOn: [] });
-const pr = (checks: PullRequest["checks"], head = "abc1234"): PullRequest => ({ number: 70, issue: 7, checks, failing: [], conflicting: false, head });
+const pr = (checks: PullRequest["checks"], head = "abc1234", suite = false): PullRequest => ({ number: 70, issue: 7, checks, failing: [], conflicting: false, head, ...(suite ? { suite } : {}) });
 
 function setup(runs: unknown[] = [{ id: 5, status: "queued" }, { id: 6, status: "completed" }]) {
   const calls: string[][] = [], said: string[] = [], labelled: Array<[number, string[], string[]]> = [], clock = { t: 0 };
@@ -80,18 +80,28 @@ test("every run of the head over while a suite stays unfinished gives the PR the
   const done = (id: number, conclusion: string) => ({ id, name: "CI", event: "pull_request", status: "completed", conclusion });
   for (const [conclusion, expected] of [["success", "success"], ["failure", "failure"]] as const) {
     const { calls, clock, run } = setup([done(9, conclusion)]);
-    const stale = pr("pending");
+    const stale = pr("pending", "abc1234", true);
     await run({ issues: [], prs: [stale] });
     clock.t = STUCK_MS;
     await run({ issues: [], prs: [stale] });
     assert.equal(stale.checks, expected);
     assert.deepEqual(calls.map((c) => c[0]), ["api"], "nothing cancelled or reopened");
   }
-  const { clock, run } = setup([done(9, "cancelled")]), cancelled = pr("pending");
+  const { clock, run } = setup([done(9, "cancelled")]), cancelled = pr("pending", "abc1234", true);
   await run({ issues: [], prs: [cancelled] });
   clock.t = STUCK_MS;
   await run({ issues: [], prs: [cancelled] });
   assert.equal(cancelled.checks, "pending", "runs the kitchen cancelled are no verdict");
+});
+
+test("a pending that comes from a commit status or a check run, not a stale Actions suite, gets no verdict from the runs (#5484)", async () => {
+  const { calls, clock, run } = setup([{ id: 9, name: "CI", event: "pull_request", status: "completed", conclusion: "success" }]);
+  const waiting = pr("pending");
+  await run({ issues: [], prs: [waiting] });
+  clock.t = STUCK_MS;
+  await run({ issues: [], prs: [waiting] });
+  assert.equal(waiting.checks, "pending");
+  assert.ok(calls.some((c) => c[0] === "pr"), "restarted as before");
 });
 
 test("the parking comment says GitHub created no run when the head has none (#5484)", async () => {
