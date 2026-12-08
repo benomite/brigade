@@ -97,7 +97,7 @@ test("the kitchen's files read no marker of an answer themselves: they use the p
   const dir = join(import.meta.dirname, "../src/kitchen");
   for (const file of readdirSync(dir)) {
     const text = readFileSync(join(dir, file), "utf8");
-    assert.doesNotMatch(text, /\/\^(?:\\s\*)?(?:VERDICT|DEPENDS|PARK|DONE|SKETCHES)|```json\\s/, file);
+    assert.doesNotMatch(text, /\/\^(?:\\s\*)?(?:VERDICT|DEPENDS|PARK|DONE|SKETCHES)|```json\\s/, `${file} reads an answer marker itself: call the parser in runtime/src/final-answer.ts (add one there if none fits)`);
   }
 });
 
