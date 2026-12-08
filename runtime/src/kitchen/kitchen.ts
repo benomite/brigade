@@ -16,19 +16,14 @@ import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; imp
 import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
-import type { KitchenSettings } from "../design/review-file.ts";
-import { capturesGate, sketchesDelivery } from "../design/captures.ts";
-import { sketchesState } from "../design/decisions.ts"; import { previousReport } from "../previous-report.ts";
-import { redAgainstBase } from "../red-against-base.ts";
-import { reviewRepos } from "../review-repo.ts";
-import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts";
-import { ciTries } from "../ci-tries.ts";
+import type { KitchenSettings } from "../design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../design/decisions.ts"; import { previousReport } from "../previous-report.ts";
+import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
+import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts";
 import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
 import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
-import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts";
-import { moveAtStart } from "../ticket-move.ts";
+import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
 import { gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
 
 export { gitCli, type Git };
