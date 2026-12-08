@@ -1,4 +1,4 @@
-// A defect of the kitchen itself is filed as a `prio:0` ticket on Brigade's own repository, where its cooks can repair it (#5387).
+// A defect of the kitchen itself is filed as a `prio:0` ticket on Brigade's own repository, where its cooks can repair it.
 // The supervisor asks by gesture, and the kitchen files: the agent gets no new way out. The same defect is never filed twice.
 import { inert } from "./chef-approval.ts";
 import type { Gh } from "./kitchen/github.ts";

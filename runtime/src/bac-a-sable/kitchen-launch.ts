@@ -32,7 +32,6 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
       // On a station with gates, an agent never leaves without its project's.
       if (place.portsFile && port === null) throw new Error(`no network gate is open for ${place.project}: no agent leaves without one`);
       const own = temporary === null ? {} : { CLAUDE_CODE_TMPDIR: agentTemp(temporary, kind, cwd) };
-      // Where its root was made, to compare with what a later refusal finds (#5455).
       if (own.CLAUDE_CODE_TMPDIR !== undefined) place.log?.(`${kind} of ${cwd}: Claude Code root ${own.CLAUDE_CODE_TMPDIR} is dev:ino ${rootId(own.CLAUDE_CODE_TMPDIR)}`);
       const env = environnementClaude({ ...base, ...own, ...(port === null ? {} : variablesDeRelais(port)) }, place.env);
       const launch = enclosure.wrap(place.claude, argumentsClaude(calibration), cwd, write);

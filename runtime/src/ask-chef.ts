@@ -1,4 +1,4 @@
-// The supervisor's way to ask the chef: a TODO card carrying the question (#5385), never a comment that says it was "reported".
+// The supervisor's way to ask the chef: a TODO card carrying the question, never a comment that says it was "reported".
 import { LABELS } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 

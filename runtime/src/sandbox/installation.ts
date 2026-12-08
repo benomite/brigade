@@ -3,7 +3,7 @@
 // macOS. Son `node_modules` est dans son worktree, déjà ouvert en écriture.
 // Ces caches sont ceux du compte, communs à tous les cooks. Sans eux, `pnpm install` meurt
 // d'« Operation not permitted » (ERR_PNPM_PACKAGE_MANAGER_REMOVE_MODULES_DIR) et
-// le setup du worktree laisse `node_modules` incomplet (mirrorlab#674, #675).
+// le setup du worktree laisse `node_modules` incomplet.
 //
 // Pur : rien n'est lu ni écrit. Les chemins sortent absolus, sous le compte.
 import { posix } from "node:path";
