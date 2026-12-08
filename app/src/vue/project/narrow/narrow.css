@@ -78,5 +78,5 @@ main > header {
 .cartes-de-colonne ol { display: flex; flex-direction: column; gap: var(--pas-2); margin: 0; padding: 0; list-style: none; }
 .cartes-de-colonne .vide { margin: 0; color: var(--text-muted); }
 .cartes-de-colonne .board-card { padding: var(--pas-3); font-size: var(--taille-intertitre); }
-.cartes-de-colonne .board-card :is(.board-card-head, .board-card-summary, .board-card-tags, .board-card-line, p.parque, p.signal) { font-size: var(--taille-corps); }
+.cartes-de-colonne .board-card :is(.board-card-head, .board-card-summary, .board-card-tags, .board-card-plan, .board-card-line, p.parque, p.signal) { font-size: var(--taille-corps); }
 .cartes-de-colonne :is(.board-card-title, .board-card-number) { min-height: 44px; }

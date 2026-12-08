@@ -38,6 +38,8 @@ const appeler: CallGitHub = async (chemin) => {
   if (/\/pulls\/\d+$/.test(chemin)) return ok({ additions: 120, deletions: 14, created_at: "2026-10-13T09:30:00Z" });
   if (chemin === `/repos/${DEPOT}`) return ok({ default_branch: "main", permissions: { push: true } });
   if (chemin.includes("/check-runs")) return ok({ check_runs: [{ conclusion: "success" }] });
+  // The kitchen's copy of the cook's plan of #33, read by its Cooking card (#4052).
+  if (/\/issues\/33\/comments\?since=/.test(chemin)) return ok([{ id: 7, body: "The kitchen: its cook's plan\n\n- [x] Read the invoice model and its tests\n- [x] Write the failing test for the PDF layout\n- [>] Render the PDF with the totals and the VAT lines\n- [ ] Commit and take the screenshots", author_association: "OWNER", created_at: heure(1) }]);
   if (/\/issues\/35\/comments/.test(chemin)) return ok([{ id: 9, body: "Parked for the chef: the third refusal — the ticket does not say whether the free tier keeps the CSV export.", author_association: "OWNER", created_at: "2026-10-13T09:50:00Z" }]);
   if (/\/issues\/\d+\/(comments|events)/.test(chemin)) return ok([]);
   return { status: 404, data: { message: "Not Found" } };

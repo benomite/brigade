@@ -109,4 +109,6 @@ test("the marks are neutral, a check, a turning ring and a clock, and the ring s
   assert.match(css, /data-state="doing"\] \.board-card-step \{[^}]*animation: board-card-step-turns/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.board-card-plan li\[data-state="doing"\] \.board-card-step \{ animation: none; \} \}/);
   assert.doesNotMatch(css.slice(css.indexOf(".board-card-plan")), /--(jaune|rouge|vert|human|accent)/, "no state color on a board card");
+  const narrow = readFileSync(join(import.meta.dirname, "../../src/vue/project/narrow/narrow.css"), "utf8");
+  assert.match(narrow, /\.cartes-de-colonne \.board-card :is\([^)]*\.board-card-plan[^)]*\) \{ font-size: var\(--taille-corps\); \}/, "on a phone, a step is a 13px context line");
 });
