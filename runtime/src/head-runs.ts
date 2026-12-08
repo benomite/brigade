@@ -16,19 +16,11 @@ export async function baseWorkflows(gh: Gh, repo: string, base: string): Promise
   const found = await Promise.all(listed.filter((one) => one.state !== "deleted").map(async (one) => {
     const text = await gh(["api", `repos/${repo}/contents/${one.path}?ref=${base}`]).then((raw) => Buffer.from((JSON.parse(raw) as { content: string }).content, "base64").toString("utf8"), (error: Error) => (/404|not found/i.test(error.message) ? null : ""));
     if (text === null) return null;
-    // The file's text can fool the reading (#5462): a workflow that ever ran on a push to the base does declare one.
-    const push = text === "" || pushesTo(text, base) || await ranOnPush(gh, repo, one.id, base);
+    // The file on the base is the truth (#5465): a past push run says nothing, a workflow reached only through workflow_call or whose push trigger was removed once ran on pushes too.
+    const push = text === "" || pushesTo(text, base);
     return [one.id, { name: one.name, push, ...pushPaths(text) }] as const;
   }));
   return new Map(found.filter((one) => one !== null));
-}
-
-// Whether GitHub ever ran this workflow for a push to the base; a read that fails says yes (unsure reads as yes).
-async function ranOnPush(gh: Gh, repo: string, id: number, base: string): Promise<boolean> {
-  return gh(["api", `repos/${repo}/actions/workflows/${id}/runs?event=push&branch=${base}&per_page=1`]).then((raw) => {
-    const data = JSON.parse(raw) as { total_count?: number; workflow_runs?: unknown[] };
-    return (data.total_count ?? 0) > 0 || (data.workflow_runs?.length ?? 0) > 0;
-  }, () => true);
 }
 
 // Whether the `on:` of a workflow file runs it on a push to `base`. Unsure reads as yes: only a clear "no" is reported.
@@ -127,21 +119,22 @@ export async function latestCommitRuns(gh: Gh, repo: string, base: string, workf
   const shown = typeof runs === "string" ? runs
     : runs.length === 0 && workflows && workflows.size > 0 && [...workflows.values()].every((one) => !one.push) ? `no workflow is triggered by a push to ${base} (${[...workflows.values()].map((one) => one.name).join(", ")} run on other events): no run is expected for this commit, and Actions is not at fault; the PR's CI result is the verdict`
     : runs.length === 0 && workflows && workflows.size > 0 && expected.length === 0 ? `no run is expected for this commit: ${[...workflows.values()].filter((one) => one.push).map((one) => one.name).join(", ")} declare a push to ${base} only for changes to certain paths, and this commit touches none of them; Actions is not at fault`
-    : runs.length === 0 ? `expected push run missing${workflows ? ` (${expected.map((one) => one.name).join(", ")} declare a push to ${base})` : ""}: NO run exists for it: GitHub Actions did not run on this commit; the runs above are older and say nothing about it\n${await whyNone(gh, repo, base)}`
+    : runs.length === 0 ? `expected push run missing${workflows ? ` (${expected.map((one) => one.name).join(", ")} declare a push to ${base})` : ""}: NO run exists for it: GitHub Actions did not run on this commit; the runs above are older and say nothing about it\n${await whyNone(gh, repo, base, workflows)}`
     : runs.map((run) => `${run.name} [${run.event}] : ${run.conclusion ?? `${run.status}, not finished`}`).join("; ");
   // Runs exist but a push workflow has none of event push on this commit (only a schedule ran, say): its push run is missing.
   const absent = typeof runs === "string" || !workflows ? [] : expected.filter((one) => !runs.some((run) => run.name === one.name && run.event === "push")).map((one) => one.name);
   const missing = absent.length > 0 && typeof runs !== "string" && runs.length > 0
-    ? `\nexpected push run missing (${absent.join(", ")} declare a push to ${base}, no push run on this commit): GitHub Actions did not run ${absent.join(", ")} for it\n${await whyNone(gh, repo, base)}` : "";
+    ? `\nexpected push run missing (${absent.join(", ")} declare a push to ${base}, no push run on this commit): GitHub Actions did not run ${absent.join(", ")} for it\n${await whyNone(gh, repo, base, workflows)}` : "";
   return `dernière fusion : ${date}\nrun(s) du dernier commit ${sha} : ${shown}${missing}`;
 }
 
 // Why a commit has no run, from the API: Actions switched off, a workflow disabled, and the newest push run on the branch.
-async function whyNone(gh: Gh, repo: string, base: string): Promise<string> {
+async function whyNone(gh: Gh, repo: string, base: string, workflows: Workflows | null): Promise<string> {
   const read = <T>(path: string, show: (data: T) => string) => gh(["api", path]).then((raw) => show(JSON.parse(raw) as T), (error: Error) => `could not be read: ${error.message.slice(0, 200)}`);
   const lines = await Promise.all([
     read(`repos/${repo}/actions/permissions`, (data: { enabled?: boolean }) => `Actions ${data.enabled === false ? "DISABLED for the repository" : "enabled for the repository"}`),
-    read(`repos/${repo}/actions/workflows`, (data: { workflows: Array<{ name: string; state: string }> }) => `workflows: ${data.workflows.map((one) => `${one.name} ${one.state}`).join(", ") || "none"}`),
+    // Only the workflows whose file is on the base branch (#5465): the API list also holds names with no file there.
+    read(`repos/${repo}/actions/workflows?per_page=100`, (data: { workflows: Array<{ id: number; name: string; state: string }> }) => `workflows: ${data.workflows.filter((one) => !workflows || workflows.has(one.id)).map((one) => `${one.name} ${one.state}`).join(", ") || "none"}`),
     read(`repos/${repo}/actions/runs?branch=${base}&event=push&per_page=1`, (data: { total_count?: number; workflow_runs: Array<{ name: string; head_sha: string; created_at: string; conclusion: string | null; status: string }> }) => {
       const last = data.workflow_runs[0];
       const query = `query repos/${repo}/actions/runs?branch=${base}&event=push&per_page=1 returned total_count=${data.total_count ?? "?"}`;

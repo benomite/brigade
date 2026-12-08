@@ -228,20 +228,30 @@ test("a push workflow whose `on:` has a column-0 comment is still read as a push
   assert.doesNotMatch(main, /no run is expected/);
 });
 
-test("a workflow the file text reads as PR-only, but that ran on a push to main, is never reported as 'no run is expected' (#5462)", async () => {
+test("workflows reached only by workflow_call, dispatch-only with a commented push, or schedule-only are not expected to have a push run (#5465)", async () => {
+  const files: Record<string, string> = {
+    "ci.yml": "name: CI\non:\n  pull_request:\n    branches: [main]\n  workflow_call:\n",
+    "deploy.yml": "name: Deploy\non:\n  # push:\n  #   branches: [main]\n  workflow_dispatch:\n",
+    "nightly.yml": "name: Nightly\non:\n  schedule:\n    - cron: '0 3 * * *'\n  workflow_dispatch:\n",
+    "tests.yml": "name: tests\non:\n  push:\n    branches: [main]\n",
+  };
   const gh = async (args: string[]) => {
     const path = args[1] ?? "";
-    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [RUN(4, "tests", "push", "success", "t1"), RUN(3, "Nightly", "schedule", "success", "t2")] });
     if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
-    if (path.includes("/actions/workflows/1/runs")) return JSON.stringify({ total_count: 1, workflow_runs: [RUN(1, "CI", "push", "success", "t1")] });
-    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [{ id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" }] });
-    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: CI\non:\n  pull_request:\n").toString("base64") });
+    if (path.includes("/actions/workflows/")) return JSON.stringify({ total_count: 5, workflow_runs: [RUN(1, "CI", "push", "success", "t0")] });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [
+      { id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" },
+      { id: 2, name: "Deploy", path: ".github/workflows/deploy.yml", state: "active" },
+      { id: 3, name: "Nightly", path: ".github/workflows/nightly.yml", state: "active" },
+      { id: 4, name: "tests", path: ".github/workflows/tests.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from(files[path.slice(path.lastIndexOf("/") + 1).split("?")[0]!]!).toString("base64") });
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
   const { main } = await mainFacts(gh, "o/r", "main", []);
-  assert.match(main, /expected push run missing \(CI declare a push to main\)/);
-  assert.doesNotMatch(main, /no run is expected/);
+  assert.match(main, /tests \[push\] : success; Nightly \[schedule\] : success/);
+  assert.doesNotMatch(main, /expected push run missing/);
 });
 
 test("a last commit with only a scheduled run says the push runs of CI and Deploy are missing, naming both (#5462)", async () => {
@@ -286,7 +296,7 @@ test("a push workflow with a `paths` filter is expected only for a commit that t
   };
   const runtimeOnly = (await mainFacts(gh(["runtime/src/head-runs.ts", "docs/a.md"]), "o/r", "main", [])).main;
   assert.match(runtimeOnly, /expected push run missing \(ignoring declare a push to main, no push run/);
-  assert.doesNotMatch(runtimeOnly, /android/);
+  assert.doesNotMatch(runtimeOnly, /missing \(android/);
   const docsOnly = (await mainFacts(gh(["docs/a.md", "README.md"]), "o/r", "main", [])).main;
   assert.doesNotMatch(docsOnly, /expected push run missing/);
   const app = (await mainFacts(gh(["app/src/x.ts"]), "o/r", "main", [])).main;
