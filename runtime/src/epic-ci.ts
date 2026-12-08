@@ -10,7 +10,7 @@ import type { Git } from "./kitchen/kitchen.ts";
 import { unlessTimedOut } from "./worktree-git.ts";
 
 export const repairTitle = (epic: number) => `Epic #${epic}: repair the red branch ${epicBranch(epic)}`;
-type Failure = { run: string; job: number; name: string };
+export type Failure = { run: string; job: number; name: string };
 export type Result = { state: "green" | "red" | "waiting"; failures: Failure[] };
 type Run = { id: number; workflow_id: number; name: string; status: string; conclusion: string | null };
 
@@ -30,7 +30,7 @@ export async function hasRun(gh: Gh, repo: string, branch: string, sha: string):
 }
 
 // What a failing job says: its failures, each with its lines (the duration guard's slow test and limit), else the last lines of its log.
-async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask: (raw: string) => string): Promise<string> {
+export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask: (raw: string) => string): Promise<string> {
   const lines = await Promise.all(failures.slice(0, 5).map(async (one) => {
     const log = await gh(["run", "view", "--job", String(one.job), "-R", repo, "--log-failed"]).then((raw) => raw.split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, "")), () => ["(log unreadable)"]);
     const tests = failureBlocks(log, 3).slice(0, 20);

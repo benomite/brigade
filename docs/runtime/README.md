@@ -314,6 +314,8 @@ the comment (#4924). The ticket that repairs that base never waits for it: the r
 `repair-main` ticket on `main`, goes back to a cook with its failing tests and counts a try, then parks after the last as any
 ticket; one already waiting when the station is updated goes back at its next turn (#5174).
 
+The supervisor's facts about `main` carry, for each red run, its failing jobs and the tail of their logs, masked (#5542; `mainFacts`): the kitchen holds the GitHub token, a cook and the supervisor do not, so a `repair-main` ticket copies them into its body.
+
 A ticket's cost is kept on the ticket (#4046; `runtime/src/run-cost.ts`): when a cook or a pass ends, the kitchen adds the tokens of
 its stream (the `usage` of each `result`: input, output and cache writes, not cache reads) to the ticket's `spent:<n>` label (`spent:340k`,
 `spent:1.2m`, two figures so the repository keeps few labels; the sum is a fair size, not a bill). The app reads it with the labels it
