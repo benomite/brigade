@@ -54,7 +54,7 @@ test("no timer outside the reviewed list", () => {
   const found: Record<string, number> = {};
   for (const dir of ["app/src", "runtime/src"]) {
     for (const file of files(join(ROOT, dir))) {
-      if (/(^|\/)sleep\.ts$/.test(file)) continue;
+      if (/(^|[\\/])sleep\.ts$/.test(file)) continue;
       const code = readFileSync(file, "utf8").split("\n").filter((l) => !l.startsWith("import ")).join("\n");
       const n = (code.match(/\bset(Timeout|Interval)\(|\bsleep\(|[=?]\s*sleep\b/g) ?? []).length;
       if (n > 0) found[relative(ROOT, file).replaceAll("\\", "/")] = n;
