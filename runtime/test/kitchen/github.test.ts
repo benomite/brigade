@@ -326,3 +326,25 @@ test("a PR says `Part of #N` when the cook's report says its delivery is partial
   assert.match(bodies[1] ?? "", /^Closes #7\n/);
   assert.match(bodies[2] ?? "", /^Closes #8\n/);
 });
+
+test("main's reading shows CI's push run next to a schedule run when the branch's list holds only the schedule runs; a schedule-only workflow never declares a push (#5465)", async () => {
+  const push = { ...RUN(1, "CI", "push", "success", "2026-12-05T12:47:00Z"), head_sha: "a3c628b111" };
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [{ name: "CI", event: "push", status: "completed", conclusion: "success" }, { name: "Rappel", event: "schedule", status: "completed", conclusion: "success" }] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [
+      { id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" },
+      { id: 3, name: "Rappel", path: ".github/workflows/rappel.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from(path.includes("rappel") ? "name: Rappel\non:\n  schedule:\n    - cron: '0 3 * * *'\n  workflow_dispatch:\n" : "name: CI\non:\n  pull_request:\n  push:\n    branches: [main]\n").toString("base64") });
+    if (path.includes("/actions/workflows/1/runs")) return JSON.stringify({ workflow_runs: [push] });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [RUN(3, "Rappel", "schedule", "success", "2026-12-08T03:00:00Z")] });
+    return JSON.stringify([{ sha: "a3c628b1119999", commit: { committer: { date: "2026-12-05T12:46:11Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /CI \(push a3c628b1\) : success à 2026-12-05T12:47:00Z/);
+  assert.match(main, /Rappel \(schedule\)/);
+  assert.match(main, /CI \[push\] : success/);
+  assert.match(main, /Rappel \[schedule\] : success/);
+  assert.doesNotMatch(main, /expected push run missing|Rappel declare/);
+});
