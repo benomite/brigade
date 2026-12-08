@@ -66,17 +66,13 @@ import { setAddition, setBlockOfProjects } from "./home/projects/ProjectsBlock.j
 import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { holdTheKnowledge } from "./know-how/know-how.js";
 import { lineReadOnly } from "./read-only/read-only.js";
-import { hourShort, ageOfRail, staleSentence } from "./rail-age.js";
+import { hourOf, hourShort, ageOfRail, staleSentence } from "./rail-age.js";
 import { sentenceOfMoveStep } from "./move-step.js";
 import { nameOfStep } from "./name-of-step.js";
 import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { resolvedBetweenTime } from "./resolved-between-time.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
 import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, NOT_STILL, READ_OF, NOT_REACHED } from "./lexicon.js";
-
-// Le format des heures, comme src/format.ts : la vue est un module du navigateur, sans bundler,
-// et ne peut pas importer du TypeScript — la locale est la même, anglaise.
-const hourOf = (/** @type {number | string | Date} */ instant) => new Date(instant).toLocaleTimeString("en-US");
 
 /** @typedef {import("../terminals.ts").Terminal} Terminal */
 /** @typedef {import("../bar.ts").Shown} Configuration */

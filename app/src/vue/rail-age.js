@@ -1,5 +1,8 @@
 // @ts-check
 // Les heures et l'âge du rail, en phrases : des fonctions pures, sans DOM.
+// Le format des heures, comme src/format.ts : la vue est un module du navigateur, sans bundler,
+// et ne peut pas importer du TypeScript — la locale est la même, anglaise.
+export const hourOf = (/** @type {number | string | Date} */ instant) => new Date(instant).toLocaleTimeString("en-US");
 export const hourShort = (/** @type {number | string} */ instant) => new Date(instant).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 // L'âge du rail montré, au survol de la ligne d'état et du bandeau, jamais une ligne de plus : l'heure où la box a lu
 // l'état qu'elle a publié — pas celle où l'app a lu GitHub, qui est toujours récente. Périmé, le signe de fraîcheur le dit à part.
