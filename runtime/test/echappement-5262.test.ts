@@ -23,19 +23,19 @@ const jouer = (trace: boolean, sortie: boolean) => (_args: string[], entree: str
 };
 
 test("the probe says a program that opens an application outside the sandbox is out", mac, () => {
-  const verdict = probeEscape(fabriquer, jouer(true, true));
+  const verdict = probeEscape(fabriquer, jouer(true, true), tmpdir());
   assert.equal(verdict.verdict, "sorti");
   assert.ok("raison" in verdict && verdict.raison.includes(WHAT_CLOSES_IT));
 });
 
 test("the probe holds when the application never starts, and knows nothing when the command did not run", mac, () => {
-  assert.deepEqual(probeEscape(fabriquer, jouer(true, false)), { verdict: "tenu" });
-  assert.equal(probeEscape(fabriquer, jouer(false, false)).verdict, "inconnu");
+  assert.deepEqual(probeEscape(fabriquer, jouer(true, false), tmpdir()), { verdict: "tenu" });
+  assert.equal(probeEscape(fabriquer, jouer(false, false), tmpdir()).verdict, "inconnu");
 });
 
 test("the probe writes its application and trace outside what the sandbox lets the cook write", mac, () => {
   let travail = "";
-  probeEscape((worktree) => (travail = worktree, fabriquer(worktree)), (_a, entree) => { assert.ok(entree.includes(travail)); assert.ok(!entree.includes(`${travail}/Sonde`)); });
+  probeEscape((worktree) => (travail = worktree, fabriquer(worktree)), (_a, entree) => { assert.ok(entree.includes(travail)); assert.ok(!entree.includes(`${travail}/Sonde`)); }, tmpdir());
   assert.ok(!existsSync(travail), "the probe leaves nothing behind");
 });
 

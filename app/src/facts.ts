@@ -3,7 +3,7 @@
 // place. Une couleur ne se pose que sur un mot de la liste fermée : un mot inconnu s'affiche tel quel, sans couleur. Le rail est le kanban
 // de la cuisine (board/kitchen-board.ts), que la vue dessine tel quel ; TODO — ce que le chef peut trancher maintenant — se range d'après
 // `attend`, et les numéros en tête des lignes du bloc `attend` de `status` (awaiting.ts), qui dit le geste en mots.
-import { kitchenBoardRead, type BoardCard, type KitchenBoard } from "./board/kitchen-board.ts";
+import { boardOfFacts, type BoardCard, type KitchenBoard } from "./board/kitchen-board.ts";
 import { ticketsOf, saysOf, type Shown } from "./awaiting.ts";
 import { THE_CHEF, wordOfState, parkedOf, type Door } from "./words-of-state.ts";
 import { lineAwaitingMe, lineUnreadable, type LineOfCard } from "./line-card.ts";
@@ -142,7 +142,7 @@ export function understand(output: string): Facts | { informe: string } {
       lu: hour(root.lu, "lu"),
       ...quotaRead(root.quotaGithub),
       ...readOnlyRead(root.lectureSeule),
-      ...kitchenBoardRead(root.kitchenBoard),
+      ...boardOfFacts(root.kitchenBoard),
       compteurs: {
         rail: whole(counters.rail, "compteurs.rail"),
         auTravail: whole(counters.auTravail, "compteurs.auTravail"),
