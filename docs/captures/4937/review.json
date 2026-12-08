@@ -1,5 +1,5 @@
 {
-  "source": "3f54756d47c15e2bf3782075dd6c13afb6390224",
+  "source": "82ef27ee1c9ca5ee03d06a52faa8bb2667f25c12",
   "screens": [],
-  "reason": "Comments only: this delivery removes ticket numbers from comment lines in app/src, including files under app/src/vue/. No code, style value or markup changes, so nothing changes on screen."
+  "reason": "Pure code move: the terminal key helpers (displace, linesOfWheel, pressedPapers) go from app/src/vue/vue.js to app/src/vue/terminal-keys.js unchanged, and vue.js imports them. No markup or style changes, so nothing changes on screen."
 }
