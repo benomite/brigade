@@ -18,7 +18,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as Xterm } from "@xterm/xterm";
 import { holdBanner } from "./update/banner.js";
 import { holdMigration } from "./migration/migration.js";
-import { setTheListGitHub, holdConnectionOfPhone } from "./connection-github.js";
+import { holdConnectionOfPhone } from "./connection-github.js";
 import { setTheProjectsServed, holdTheProjectsServed } from "./projects-served/projects-served.js";
 import { buttonAction, folded, hover } from "./bricks.js";
 import { renderSheet } from "./sheet/sheet.js";
@@ -51,32 +51,34 @@ import { holdTheRail } from "./rail/set-the-rail.js";
 import { displacementTracking, isOneComputer, topOf, servingOf, sentenceOfTop, MAY_STILL_COOK, ONE_MINUTE_MS } from "./stations-tab/state.js";
 import { choiceOfDisplacement } from "./stations-tab/choice.js";
 import { keyOf, OR_DISPLACE, setTheTabOfStations, WHO_COOKED as WHO_COOKED_TAB, WHO_OF_OTHER } from "./stations-tab/stations-tab.js";
-import { holdTheAccount } from "./addition-project/account.js";
-import { CLONE_IN, setTheScreenOfAddition, readTheProject } from "./addition-project/addition.js";
 import { BRING_BACK } from "./choice-station/choice-station.js";
 import { choiceOfStation, HERE } from "./stations-tab/choice.js";
 import { setTheRequestOfStation, holdTheRequestsOfStation, addTheStation } from "./installation-project/installation-project.js";
-import { repositoryPastesBy, NOT_ONE_REPOSITORY } from "./addition-project/step-project.js";
-import { buttonOfAddition, stateOfTheLine, linesOfProjects, nowOfTheLine } from "./home/projects/projects.js";
 import { tellTheRead, setTheRead } from "./rail-read-stale.js";
 import { AGENTS, MENU, KNOW_HOW, STATIONS } from "./project/menu/menu.js";
 import { DONE_SAYS, holdTheAdditionOfStation } from "./project/stations/AddStation.js";
 import { haltStation, actionOfStop, WITHOUT_ACTION } from "./project/stations/StopStation.js";
 import { localStationReader } from "./project/stations/LocalRead.js";
 import { mountThePanel } from "./project/panel-second/panel-second.js";
-import { setAddition, setBlockOfProjects } from "./home/projects/ProjectsBlock.js";
-import { notRead, readingOf, setTheHead } from "./home/home.js";
-import { holdTheKnowledge } from "./know-how/know-how.js";
+import { setBlockOfProjects } from "./home/projects/ProjectsBlock.js";
 import { lineReadOnly } from "./read-only/read-only.js";
 import { hourShort, staleSentence } from "./rail-age.js";
-import { sentenceOfMoveStep } from "./move-step.js";
+import { inMovement, holdTheMove } from "./move-of-kitchen.js";
+import { holdTheKnowledgeOfProjects } from "./knowledge-of-projects.js";
+import { findAgainTheTerminals } from "./terminals-found-again.js";
+import { markRepository } from "./mark-of-drop.js";
+import { forgetThePhone } from "./phone-forgotten.js";
+import { holdTheOpening } from "./opening-of-project.js";
+import { holdTheAddition } from "./addition-of-project.js";
+import { holdTheOpeningOfProject } from "./open-project.js";
+import { holdTheHome, colorOfTheHome } from "./home-of-projects.js";
 import { cardsScopes } from "./cards-scopes.js";
 import { kitchenState } from "./kitchen-state.js";
 import { tabMemory } from "./tab-memory.js";
 import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { resolvedBetweenTime } from "./resolved-between-time.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
-import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, NOT_STILL, READ_OF, NOT_REACHED } from "./lexicon.js";
+import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, READ_OF, NOT_REACHED } from "./lexicon.js";
 
 /** @typedef {import("../terminals.ts").Terminal} Terminal */
 /** @typedef {import("../bar.ts").Shown} Configuration */
@@ -264,6 +266,8 @@ const choiceOfMove = document.createElement("section");
 choiceOfMove.className = "demenagement";
 choiceOfMove.ariaLabel = "Move the kitchen";
 choiceOfMove.hidden = true;
+// Le déménagement dont le choix est ouvert — pour quel projet —, s'il part, et vers quelle station (son gist).
+const theMove = holdTheMove(choiceOfMove);
 const moveSays = document.createElement("p");
 moveSays.className = "demenagement-dit";
 moveSays.ariaLive = "polite";
@@ -445,9 +449,6 @@ let stationsViews;
 // Les projets des stations (projects/projects.ts). Indéfini : pas encore lus.
 /** @type {import("../projects/projects.ts").SeenOfProjects | undefined} */
 let projectsSeen;
-// Le déménagement dont le choix est ouvert — pour quel projet —, s'il part, et vers quelle station (son gist).
-/** @type {{ projet: string, part: boolean, vers?: string } | undefined} */
-let move;
 // Ce que le dernier déménagement a rendu, et pour quel projet : dit sous la ligne de ses stations —
 // refusé, sa raison, et son détail au survol.
 let moveSaysFor = { projet: "", dit: "", refus: false, detail: "" };
@@ -1221,8 +1222,8 @@ function tabOfStations(project) {
 
   /** @type {import("./stations-tab/stations-tab.js").SeenOfTheTab["choix"]} */
   let choice;
-  if (!reading && move?.projet === project.nom && or !== undefined) {
-    choice = { titre: OR_DISPLACE(project.nom, or.ici && or.nom === "" ? WORKSTATION.nom : or.nom), choix: moveChoice, deplacement: true, ...(move.vers === undefined ? {} : { enCours: move.vers }) };
+  if (!reading && theMove.now?.projet === project.nom && or !== undefined) {
+    choice = { titre: OR_DISPLACE(project.nom, or.ici && or.nom === "" ? WORKSTATION.nom : or.nom), choix: moveChoice, deplacement: true, ...(theMove.now.vers === undefined ? {} : { enCours: theMove.now.vers }) };
   } else if (!reading && addition !== undefined && stateOfTheAddition.ouvert) {
     const offered = choiceOfStation({ ici: addition.donnees.iciOffert, hote: itsOwnHere?.nom ?? "", serveur: server?.nom });
     choice = { titre: servingOnes.length > 0 ? WHO_OF_OTHER(project.nom) : WHO_COOKED_TAB(project.nom), choix: offered, deplacement: false, ...(stateOfTheAddition.enCours === undefined ? {} : { enCours: stateOfTheAddition.enCours }), ...(stateOfTheAddition.refus === undefined ? {} : { refus: stateOfTheAddition.refus }) };
@@ -1276,7 +1277,7 @@ function tabOfStations(project) {
       versIci: () => {
         if (toHereByDisplacement && locale !== null && or !== undefined) {
           return guardHere(project, server, () => {
-            move = { projet: project.nom, part: false };
+            theMove.open(project.nom);
             void relocate(project, locale, { nomme: itsOwnHere?.nom ?? WORKSTATION.nom, depuis: or.nom, garder: false });
           });
         }
@@ -1296,7 +1297,7 @@ function tabOfStations(project) {
       confirmerIci: confirmHere,
       renoncerIci: giveUpHere,
       choisir: (oneOf) => {
-        if (move?.projet === project.nom && or !== undefined) {
+        if (theMove.now?.projet === project.nom && or !== undefined) {
           const station = movable.destinations.find(({ id }) => id === oneOf.cle);
           return void relocate(project, oneOf.cle, { nomme: station?.nom ?? oneOf.nom, depuis: or.ici && or.nom === "" ? WORKSTATION.nom : or.nom, garder: oneOf.cle === or.id });
         }
@@ -1304,8 +1305,8 @@ function tabOfStations(project) {
         if (oneOf.cle === HERE) return guardHere(project, server, () => addition.gestes.servirIci());
       },
       annuler: () => {
-        if (move?.projet === project.nom) {
-          closeMove();
+        if (theMove.now?.projet === project.nom) {
+          theMove.close();
           return restTheTabStations();
         }
         addition?.gestes.annuler();
@@ -1387,6 +1388,8 @@ function setRail(project) {
   setTheRail(project);
   restTheLabelOfStation(project);
 }
+// Le savoir-faire du projet (know-how/), sous son onglet : lu sur GitHub par le process principal.
+const knowledgeOfProject = holdTheKnowledgeOfProjects(document, { pont: brigade, reposer: (project, keep) => restTheKnowHow(/** @type {Project} */ (project), keep) });
 const railOf = holdTheRail({
   document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL,
   answersHeld: { answers: answersAtCards, drafts: draftsOfCards, questions: questionsOfDrafts },
@@ -1664,78 +1667,31 @@ async function openPr(project, ticket) {
   show();
 }
 
-// Le N de « TODO (N) » d'un projet dont le rail est lu, que l'accueil montre aussi : le même compte, des mêmes cartes.
-// Rien tant que ce qui attend le chef n'est pas lu : l'accueil garde alors ce que le process principal en dit (home.ts).
-/** @param {string} name @returns {number | undefined} */
-function accountOfTodo(name) {
-  const held = heldOnes.get(name);
-  if (held === undefined || !("tableau" in held)) return undefined;
-  const { compte: account } = tidyTheRail(held.tableau.rail.colonnes);
-  return account === "?" ? undefined : Number(account);
-}
+const { setHome } = holdTheHome(document, {
+  homeSeen: () => homeSeen,
+  configuration: () => configuration,
+  heldOnes,
+  outsideLines,
+  stale,
+  stationsViews: () => stationsViews,
+  phoneSeen: () => phoneSeen,
+  serverOf,
+  narrow,
+  theCardsOfChef,
+  answerAtTheCard,
+  openIssue,
+  open: (project) => open(project),
+  openAddition: () => openAddition(),
+  pill,
+  ask: (one) => (questionAsked = one),
+  mark,
+  renderTheQuestion,
+  forgetThePhone: () => forgetThePhone(brigade, location),
+  headOfTheHome,
+  projectsOfTheHome,
+  blockOfProjects,
+});
 
-// L'accueil : les projets dans l'ordre du fichier, puis les stations, puis la santé — tels que le
-// process principal les a dits (home.ts). Un projet qu'il ne dit pas encore attend sa première lecture.
-/** @param {Project} project */
-const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.onglet) === undefined ? {} : { couleur: couleurs?.accent ?? couleurs?.onglet };
-function setHome() {
-  const lines = new Map((homeSeen?.projets ?? []).map((line) => [line.nom, line]));
-  // Une ligne par projet (home/projects/) : son état parmi les quatre, ses stations, et toute la ligne l'ouvre.
-  const actionsOfBlock = { ouvrir: (/** @type {string} */ name) => {
-      const project = configuration.projets.find((oneOf) => oneOf.nom === name);
-      if (project !== undefined) void open(project);
-    }, ajouter: openAddition, pastille: pill };
-  const readings = new Map(configuration.projets.map((project) => [project.nom, readingOf(heldOnes.get(project.nom), outsideLines.has(project.nom) || stale.has(project.nom))]));
-  const awaitingOf = new Map(configuration.projets.map((project) => [project.nom, accountOfTodo(project.nom) ?? lines.get(project.nom)?.attend ?? 0]));
-  const ofProjects = linesOfProjects(
-    document,
-    configuration.projets.map((project) => {
-      /** @type {import("../home.ts").LineOfProject} */
-      const expected = { nom: project.nom, ton: "gris", dit: "first read in progress…", survol: "" };
-      const line = lines.get(project.nom) ?? expected;
-      const server = serverOf(project)?.nom;
-      const stations = [...(stationsViews?.stations ?? []).filter(({ projets: projects }) => projects.includes(project.nom)).map(({ nom: name }) => name), ...(server === undefined ? [] : [server])].filter((name, rank, all) => all.indexOf(name) === rank);
-      const reading = readings.get(project.nom) ?? { kind: "waiting" };
-      const awaiting = reading.kind === "fresh" || reading.kind === "waiting" ? awaitingOf.get(project.nom) : 0;
-      const unread = notRead(reading);
-      return { nom: project.nom, etat: stateOfTheLine(line), stations, ...(stationsViews === undefined ? { pasLues: true } : {}), maintenant: nowOfTheLine(line), ...(awaiting ? { attend: awaiting } : {}), ...(unread === undefined ? {} : { nonLu: unread }), ...(reading.kind === "fresh" && reading.served !== undefined ? { servis: reading.served } : {}), ...colorOfTheHome(project), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
-    }),
-    actionsOfBlock,
-  );
-  headOfTheHome.replaceChildren(
-    ...(configuration.projets.length === 0 ? [] : setTheHead(document, {
-      etroit: narrow(),
-      projets: configuration.projets.map((project) => ({ nom: project.nom, ...colorOfTheHome(project), lecture: readings.get(project.nom) ?? { kind: "waiting" }, attend: awaitingOf.get(project.nom) ?? 0 })),
-      cartes: theCardsOfChef(),
-      repondre: (one, rank) => {
-        const project = configuration.projets.find((oneOf) => oneOf.nom === one.projet);
-        if (project !== undefined) void answerAtTheCard(project, one.ticket, { question: one.todo.question, choix: rank });
-      },
-      ouvrir: (one) => {
-        if (!narrow()) return void actionsOfBlock.ouvrir(one.projet);
-        questionAsked = one;
-        mark();
-      },
-      ouvrirTicket: (one) => {
-        const project = configuration.projets.find((oneOf) => oneOf.nom === one.projet);
-        if (project !== undefined) void openIssue(project, one.ticket);
-      },
-    })),
-  );
-  // Sur le téléphone, les projets sont ceux qu'il lit sur GitHub, connecté (connection-github.js) : la section dit ce
-  // qui manque à leur liste.
-  projectsOfTheHome.replaceChildren(
-    ...(phoneSeen?.github !== undefined
-      ? [...setTheListGitHub(document, phoneSeen, ofProjects.length, () => void forgetThePhone()), ...ofProjects]
-      : ofProjects.length === 0
-        ? (phoneSeen === undefined
-          ? [block("p", `${NOT_STILL("project")} “+” in the bar adds one.`)]
-          : [block("p", `${NOT_STILL("project on this phone")} A project is added from a computer.`)])
-        : ofProjects),
-  );
-  setAddition(blockOfProjects, phoneSeen === undefined ? buttonOfAddition(document, actionsOfBlock, ofProjects.length === 0) : undefined);
-  renderTheQuestion();
-}
 
 // Une station déclarée par le projet qui n'en sert pas le dépôt : ce n'est pas qu'elle est hors ligne.
 const NOT_SERVES_NOT = "does not serve this project";
@@ -1810,16 +1766,6 @@ function orCooked(project, stations) {
   return undefined;
 }
 
-// Un déménagement en route, après la station où il cuit encore : vers où, et où il en est au survol.
-/** @param {import("../projects/projects.ts").MoveInProgress} inProgress */
-function inMovement(inProgress) {
-  const step = sentenceOfMoveStep(inProgress.etape);
-  const said = block("span", ` · moving to ${inProgress.vers}…`);
-  said.className = "en-mouvement";
-  said.title = [`moving ${step}`, inProgress.dit].filter((line) => line !== "").join("\n");
-  return said;
-}
-
 // Si la cuisine d'un projet peut déménager — et vers quelles stations —, ou pourquoi pas, en une phrase : un projet que l'app
 // a confié à une station, qui cuit sur l'une d'elles, sans déménagement accepté en route, et une autre station où aller.
 /**
@@ -1855,10 +1801,10 @@ function displacementOf(project, or, inProgress, readEntries) {
  * @param {import("../projects/projects.ts").MoveInProgress | null} inProgress @param {boolean} readEntries
  */
 function setTheMove(project, or, inProgress, readEntries) {
-  if (move !== undefined && move.projet !== project.nom) closeMove();
+  if (theMove.now !== undefined && theMove.now.projet !== project.nom) theMove.close();
   const { offert, destinations } = displacementOf(project, or, inProgress, readEntries);
-  openTheMove.hidden = !offert || move !== undefined;
-  if (!offert) closeMove();
+  openTheMove.hidden = !offert || theMove.now !== undefined;
+  if (!offert) theMove.close();
 
   const ofIt = moveSaysFor.projet === project.nom && moveSaysFor.dit !== "";
   const refusalByIt = inProgress !== null && inProgress.etape === "refusee" ? `${project.nom} stays on ${inProgress.de}: ${inProgress.vers} refused to take it over — ${inProgress.dit}` : "";
@@ -1868,10 +1814,10 @@ function setTheMove(project, or, inProgress, readEntries) {
   moveSays.replaceChildren(...(said === "" ? [] : [block("span", said)]), ...(ofIt && moveSaysFor.detail !== "" ? [hover(document, moveSaysFor.detail)] : []));
   moveSays.hidden = said === "";
 
-  if (move === undefined || or === undefined) return;
+  if (theMove.now === undefined || or === undefined) return;
   const since = or.ici && or.nom === "" ? WORKSTATION.nom : or.nom;
   const recommended = projectsSeen?.recommandee ?? null;
-  const aims = move;
+  const aims = theMove.now;
   // Chaque machine est un bouton ; celle que l'app recommande — toujours allumée — se distingue ; ce qu'implique le choix est au survol.
   const machines = destinations.map((station) => {
     const keep = station.id === or.id;
@@ -1893,7 +1839,7 @@ function setTheMove(project, or, inProgress, readEntries) {
   const cancel = /** @type {HTMLButtonElement} */ (button(CANCEL, undefined, "discret"));
   cancel.disabled = aims.part;
   cancel.addEventListener("click", () => {
-    closeMove();
+    theMove.close();
     setStationsOfProject();
   });
   theMachines.append(cancel);
@@ -1902,22 +1848,17 @@ function setTheMove(project, or, inProgress, readEntries) {
 }
 function openTheChoiceOfMachine() {
   if (current === undefined) return;
-  move = { projet: current.nom, part: false };
+  theMove.open(current.nom);
   moveSaysFor = { projet: "", dit: "", refus: false, detail: "" };
   setStationsOfProject();
   restTheTabStations();
 }
 openTheMove.addEventListener("click", openTheChoiceOfMachine);
-function closeMove() {
-  move = undefined;
-  choiceOfMove.hidden = true;
-  choiceOfMove.replaceChildren();
-}
 // Déménager : l'opération du runtime part, par le process principal ; la ligne ne dit que ce que les stations publient.
 /** @param {Project} project @param {string} to @param {{ nomme: string, depuis: string, garder: boolean }} dits */
 async function relocate(project, to, { nomme: named, depuis: since, garder: keep }) {
-  if (move === undefined || move.projet !== project.nom) return;
-  const aims = move;
+  if (theMove.now === undefined || theMove.now.projet !== project.nom) return;
+  const aims = theMove.now;
   aims.part = true;
   aims.vers = to;
   moveSaysFor = { projet: project.nom, dit: `asking your stations to move ${project.nom}'s kitchen…`, refus: false, detail: "" };
@@ -1939,7 +1880,7 @@ async function relocate(project, to, { nomme: named, depuis: since, garder: keep
   } catch (error) {
     moveSaysFor = { projet: project.nom, dit: `${project.nom} stays on ${since}: nothing was sent`, refus: true, detail: error instanceof Error ? error.message : String(error) };
   }
-  if (move === aims) closeMove();
+  if (theMove.now === aims) theMove.close();
   if (current?.nom === project.nom) setStationsOfProject();
   restTheTabStations();
 }
@@ -1956,7 +1897,7 @@ function setStationsOfProject() {
   const named = [];
   const inProgress = projectsSeen?.projets.find(({ nom: name }) => name === project.nom)?.demenagement ?? null;
   // Ne reste ici que le déménagement en route — et, pour un projet que personne ne cuit, la phrase qui le dit, avec le geste qui le confie.
-  if (stations.length > 0 || or !== undefined || named.length > 0) lineOfStationsOfProject.replaceChildren(...(inProgress !== null && inProgress.etape !== "refusee" ? [inMovement(inProgress)] : []));
+  if (stations.length > 0 || or !== undefined || named.length > 0) lineOfStationsOfProject.replaceChildren(...(inProgress !== null && inProgress.etape !== "refusee" ? [inMovement(document, inProgress)] : []));
   else lineOfStationsOfProject.textContent = readEntries ? `No station cooks ${project.nom} yet.` : READ_OF("your stations on GitHub");
   setTheMove(project, or, inProgress, readEntries);
   const seenOne = projectsSeen?.projets.find(({ nom: name }) => name === project.nom);
@@ -1980,14 +1921,11 @@ function setStationsOfProject() {
   openTheMove.hidden = true;
   stationsOfProject.hidden =
     rows ||
-    (itselfLit(project) && (repositoryHeld.hidden || saysByTheAlert) && move?.projet !== project.nom) ||
+    (itselfLit(project) && (repositoryHeld.hidden || saysByTheAlert) && theMove.now?.projet !== project.nom) ||
     (onStations && repositoryHeld.hidden) ||
-    ((repositoryHeld.hidden || saysByTheAlert) && move?.projet !== project.nom && moveSays.hidden && lineOfStationsOfProject.hidden);
+    ((repositoryHeld.hidden || saysByTheAlert) && theMove.now?.projet !== project.nom && moveSays.hidden && lineOfStationsOfProject.hidden);
 }
 
-// Le savoir-faire du projet (know-how/), sous son onglet : lu sur GitHub par le process principal.
-/** @type {Map<string, ReturnType<typeof holdTheKnowledge>>} */
-const knowledgeOfProjects = new Map();
 // Le bloc se repose là où il est montré : sous son onglet — sauf sous un champ où le chef écrit, `garder`, ce que tout redessin du dehors fait aussi —, ou nulle part.
 /** @param {Project} project @param {boolean} [keep] */
 function restTheKnowHow(project, keep = false) {
@@ -2001,13 +1939,6 @@ function restTheKnowHow(project, keep = false) {
 }
 // Seuls les gestes du bloc (éditer, annuler, proposer) reposent le champ ; tout autre setRail (minuterie, survol, lectures) le laisse.
 let gestureOfKnowHow = false;
-/** @param {Project} project */
-function knowledgeOfProject(project) {
-  const held = knowledgeOfProjects.get(project.nom) ?? holdTheKnowledge(document, { lire: () => brigade.savoirDuProjet(project.nom), changer: (change) => brigade.changerLeSavoir(project.nom, change), ouvrir: (url) => void brigade.ouvrirLaProposition(url), reposer: (keep) => restTheKnowHow(project, keep) });
-  knowledgeOfProjects.set(project.nom, held);
-  return held;
-}
-
 // Tout ce qui se dessine du projet affiché, d'après ses derniers faits ; le rail en est, quel que soit l'onglet.
 function draw() {
   band.hidden = true;
@@ -2047,24 +1978,6 @@ function resumeTheScreen() {
   else if (readOne.ajout === true) adds = true;
 }
 
-// La fenêtre s'est rechargée : les terminaux ouverts avant sont restés au process principal ; chacun retrouve son onglet
-// et ce qu'il avait écrit, rien n'est relancé. Une lecture qui échoue n'empêche pas la vue de s'ouvrir : chaque terminal revient alors
-// à l'ouverture de son projet (`espace`), sans ce qu'il avait écrit.
-async function findAgainTheTerminals() {
-  /** @type {import("../terminals.ts").Open[]} */
-  let openOnes = [];
-  try {
-    openOnes = (await brigade.terminauxOuverts?.()) ?? [];
-  } catch {
-    openOnes = [];
-  }
-  for (const { terminal, ecrit: written } of openOnes) {
-    receive(terminal);
-    if (written !== "") vue(terminal.id).xterm.write(written);
-  }
-  terminalsFoundAgain = true;
-}
-
 // L'entrée de la barre affichée : celle du projet courant, la première — « Tous les projets » — ou la dernière, l'ajout.
 // Un fichier refusé n'a ni l'une ni l'autre : sa raison prend la place du terminal.
 function mark() {
@@ -2101,47 +2014,16 @@ function openAll() {
   brigade.tous(++request);
 }
 
-// L'ouverture d'un projet, depuis « Add a project » : sa copie se fait, chaque étape se dit sous la liste, puis il entre
-// dans le fichier, et son espace s'ouvre. La connexion à GitHub qui manque se fait d'un bouton, de l'accueil comme de
-// « Add a project » ; faite, une ouverture qu'elle retenait repart d'elle-même.
-/** @type {{ connexion?: import("./addition-project/connection.js").Connection, ouverture?: import("./addition-project/addition.js").Opening }} */
-const first = {};
-// Le projet ouvert, que le fichier n'a peut-être pas encore rendu : son espace s'ouvre dès qu'il y est.
-/** @type {string | undefined} */
-let firstAOpen;
-// Le compte GitHub de cet ordinateur (addition-project/account.js), que dit l'écran « Add a project » :
-// lu une fois à son ouverture, et relu au bout d'une connexion — ou d'un changement de compte, qui en est une.
-const accountOfJourney = holdTheAccount({ pont: brigade, rendre: () => setTheFirst() });
-/** @returns {import("./addition-project/account.js").StateOfAccount} */
-const stateOfJourney = () => ({ ...accountOfJourney.etat, ...(first.connexion === undefined ? {} : { connexion: first.connexion }) });
-/** @type {Pick<import("./addition-project/addition.js").ActionsOfTheAddition, "ouvrir" | "seConnecter" | "changerDeCompte" | "relireLeCompte" | "ouvrirLaPage"> & { seConnecterAClaude?: () => void }} */
-const actionsOfFirst = {
-  ouvrir: (station, project, repository, base) => void openOfAStation(station, project, repository, base),
-  seConnecter: () => void itselfConnectAGitHub(),
-  changerDeCompte: () => void itselfConnectAGitHub(),
-  relireLeCompte: () => void accountOfJourney.lire(),
-  ouvrirLaPage: (url) => void brigade.ouvrirLaPage?.(url),
-};
-// Reposé à chaque changement : la connexion lancée se dit sur l'accueil, et l'écran « Add a project » dit aussi le compte,
-// la connexion en route et le dépôt qui s'ouvre.
-function setTheFirst() {
-  if (adds) setTheAddition();
-}
-
-// Un projet qu'« Add a project » vient d'ouvrir : chaque lecture de son rail relit sa mise en place, tant qu'elle n'est pas
-// faite — sa PR de mise en place mergée, la lecture suivante le dit prêt, et la question « qui le cuit »
-// se juge. Un dépôt qui ne peut pas s'écrire n'est pas suivi.
-/** @param {string} name */
-function followTheSetup(name) {
-  if (!setupsFollowed.has(name)) return;
-  const project = projectOf(name);
-  const step = repositories.get(name)?.etape;
-  if (project === undefined || readOnlyOf(project) !== undefined) return;
-  if (step === "prepare") return void setupsFollowed.delete(name);
-  if (step === "en-route" || preparationsInRead.has(name)) return;
-  preparationsInRead.add(name);
-  void readTheRepository(project).finally(() => preparationsInRead.delete(name));
-}
+const theOpening = holdTheOpening({
+  pont: brigade,
+  adds: () => adds,
+  phone: () => phoneSeen,
+  setTheAddition: () => theAddition.setTheAddition(),
+  readTheRepositories: () => theAddition.readTheRepositories(),
+  setOpinion,
+  projectOf,
+  open: (project) => open(project),
+});
 
 // Une station sert le projet : celle de cet ordinateur l'a dans sa liste (projets-servis/), une station dit le servir
 // (stations/stations.ts), ses stations disent où il cuit (`cuitSur`), ou sa cuisine tourne ici. Une station à qui il est
@@ -2202,194 +2084,43 @@ function setTheRequestOfStationHere() {
   sectionOfTheRequest.hidden = false;
 }
 
-// `base` : la branche par défaut que GitHub a donnée du dépôt (l'écran « Add a project ») — à défaut, celle que l'origine
-// de sa copie désigne.
-/** @param {string} station @param {string} project @param {string} repository @param {string} [base] */
-async function openOfAStation(station, project, repository, base) {
-  // Le clone demande Git et le GitHub CLI : l'un manque, son écran le dit, et l'ouverture repart une fois installé.
-  first.ouverture = { station, projet: project, depot: repository, ...(base === undefined ? {} : { base }) };
-  setTheFirst();
-  /** @type {import("../first-launch.ts").Opening} */
-  let issue;
-  try {
-    issue = (await brigade.ouvrirDUneStation?.(project, repository, ...(base === undefined ? [] : [base]))) ?? { state: "failed", project: project, repository: repository, cause: "unknown", reason: `${project} could not be opened: the app gave no answer.` };
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    issue = { state: "failed", project: project, repository: repository, cause: "unknown", reason: `${project} could not be opened: the app failed while opening it.`, detail };
-  }
-  // Ratée, ou retenue tant que Claude Code n'est pas connecté sur cet ordinateur : rien n'a démarré.
-  if (issue.state !== "open") {
-    first.ouverture = { station, projet: project, depot: repository, ...(base === undefined ? {} : { base }), echec: issue };
-    return setTheFirst();
-  }
-  delete first.ouverture;
-  if ("cloned" in issue && issue.cloned) setOpinion({ titre: CLONE_IN(issue.folder), lignes: [] });
-  // Ajouté, il est déjà arrivé par `surConfiguration` — sinon, son espace s'ouvre dès qu'il y arrive.
-  const opened = projectOf(issue.project);
-  if (opened !== undefined) return void open(opened);
-  firstAOpen = issue.project;
-  setTheFirst();
-}
 
-async function itselfConnectAGitHub() {
-  first.connexion = { enRoute: true };
-  setTheFirst();
-  /** @type {import("../connection-github.ts").StartOfConnection} */
-  let start;
-  try {
-    start = (await brigade.seConnecterAGitHub?.()) ?? { refus: "GitHub sign-in could not be started: the app gave no answer." };
-  } catch (error) {
-    start = { refus: "GitHub sign-in could not be started: the app failed while starting it.", detail: error instanceof Error ? error.message : String(error) };
-  }
-  if ("connecte" in start) return connectedAGitHub();
-  first.connexion = start;
-  setTheFirst();
-}
-
-// Connecté : le compte est relu, et une ouverture que la connexion retenait repart.
-function connectedAGitHub() {
-  delete first.connexion;
-  accountOfJourney.apresLaConnexion();
-  const retainedOne = first.ouverture?.echec?.cause === "sign-in-required" ? first.ouverture : undefined;
-  if (adds) void readTheRepositoriesOfTheAddition();
-  if (retainedOne !== undefined) void openOfAStation(retainedOne.station, retainedOne.projet, retainedOne.depot, retainedOne.base);
-}
-
-brigade.surOuverture?.((repository, step) => {
-  const { ouverture: opening } = first;
-  if (opening === undefined || opening.depot !== repository || opening.echec !== undefined) return;
-  opening.etape = step;
-  setTheFirst();
+const theAddition = holdTheAddition(document, {
+  pont: brigade,
+  screen: addition,
+  opening: theOpening,
+  adds: () => adds,
+  enter: () => {
+    current = undefined;
+    adds = true;
+  },
+  phone: () => phone,
+  mark,
+  projectOf,
+  readOnlyOf,
+  repositories,
+  readTheRepository,
 });
-// Le login de Claude Code fini : l'ouverture qu'il retenait repart — connecté, la cuisine démarre ; sinon, « log in » revient.
-// Sur le téléphone, la connexion à GitHub est celle de son premier écran (connection-github.js) : elle n'est pas d'ici.
-brigade.surConnexionGitHub?.((end) => {
-  if (phoneSeen !== undefined) return;
-  if ("connecte" in end) return connectedAGitHub();
-  first.connexion = end;
-  // Une connexion qui n'a pas abouti — un changement de compte abandonné : le compte est relu, tel qu'il est resté.
-  accountOfJourney.apresLaConnexion();
+const { openAddition, followTheSetup } = theAddition;
+
+const open = holdTheOpeningOfProject({
+  pont: brigade,
+  enter: (project) => {
+    current = project;
+    notWritten = notWrittenSecond = "";
+    adds = false;
+  },
+  current: () => current,
+  nextRequest: () => ++request,
+  mark,
+  draw,
+  show,
+  settings,
+  servedOnes,
+  receive,
+  rightOf: (project) => aRight.get(project),
+  focus: (id) => (aFocus = id),
 });
-
-// L'écran « Add a project » (addition-project/addition.js) : il ne fait que choisir le dépôt. Ses dépôts se
-// relisent à chaque ouverture — les derniers poussés d'abord —, la recherche et le collage restent d'un passage à l'autre.
-// Un dépôt choisi s'ouvre comme un projet du premier lancement : sa copie reprise ou clonée, il entre dans la colonne de
-// gauche, et sa page s'ouvre (`ouvrirDUneStation`).
-/** @type {import("./addition-project/addition.js").StateOfTheAddition} */
-const stateOfTheAddition = { saisie: { recherche: "", colle: "" } };
-let readOfRepositoriesOfTheAddition = 0;
-/** @type {import("./addition-project/addition.js").ActionsOfTheAddition} */
-const actionsOfTheAddition = {
-  ...actionsOfFirst,
-  choisir: (chosen) => chooseTheRepository(chosen),
-  coller: (text) => void pasteOneRepository(text),
-  relire: () => void readTheRepositoriesOfTheAddition(),
-};
-
-function openAddition() {
-  // Reposé sur lui-même — le fichier des projets a changé pendant qu'il est montré —, il ne relit pas les dépôts.
-  const alreadyThe = adds;
-  current = undefined;
-  adds = true;
-  delete stateOfTheAddition.refus;
-  // Une ouverture ratée, laissée là, ne reste pas sur un nouvel ajout ; celle qui court, si.
-  if (first.ouverture?.echec !== undefined) delete first.ouverture;
-  mark();
-  setTheAddition();
-  if (phone !== undefined) return;
-  accountOfJourney.lireUneFois();
-  if (!alreadyThe) void readTheRepositoriesOfTheAddition();
-}
-
-function setTheAddition() {
-  addition.replaceChildren(setTheScreenOfAddition(document, { ...stateOfTheAddition, ...stateOfJourney(), ...(phone === undefined ? {} : { telephone: true }), ...(first.ouverture === undefined ? {} : { ouverture: first.ouverture }) }, actionsOfTheAddition));
-}
-
-// Les dépôts du compte, lus sur GitHub : la dernière lecture demandée l'emporte ; ratée, l'écran le dit et offre de relire.
-async function readTheRepositoriesOfTheAddition() {
-  const requested = ++readOfRepositoriesOfTheAddition;
-  delete stateOfTheAddition.depots;
-  if (adds) setTheAddition();
-  /** @type {NonNullable<import("./addition-project/addition.js").StateOfTheAddition["depots"]>} */
-  let readOnes;
-  try {
-    readOnes = (await brigade.depotsDuChef()) ?? { refus: "the app gave no answer" };
-  } catch (error) {
-    readOnes = { refus: error instanceof Error ? error.message : String(error) };
-  }
-  if (requested !== readOfRepositoriesOfTheAddition) return;
-  stateOfTheAddition.depots = readOnes;
-  if (adds) setTheAddition();
-}
-
-// Un dépôt choisi : le projet porte son nom, en minuscules, comme au premier lancement, et sa branche d'intégration est
-// celle que GitHub donne.
-/** @param {{ depot: string, base: string }} chosen */
-function chooseTheRepository(chosen) {
-  delete stateOfTheAddition.refus;
-  const readOne = readTheProject("", chosen.depot);
-  if ("refus" in readOne) {
-    stateOfTheAddition.refus = readOne.refus;
-    return setTheAddition();
-  }
-  setupsFollowed.add(readOne.nom);
-  void openOfAStation("", readOne.nom, readOne.depot, chosen.base).then(() => {
-    // Retenue tant que Claude Code n'est pas connecté : elle repart à la fin du login, son projet reste suivi.
-    if (first.ouverture?.echec?.state === "login") return;
-    if (first.ouverture?.echec !== undefined && first.ouverture.projet === readOne.nom) setupsFollowed.delete(readOne.nom);
-    // Le projet était déjà lu — dans le fichier avant d'être choisi : sa lecture tenue décide sans attendre la suivante.
-    else followTheSetup(readOne.nom);
-  });
-}
-
-// Un dépôt collé — lien GitHub ou `owner/name`, public et pas au chef compris — : lu sur GitHub, puis ouvert ; ce qui
-// n'en est pas un, ou que GitHub ne rend pas, se dit sous le champ.
-/** @param {string} text */
-async function pasteOneRepository(text) {
-  const name = repositoryPastesBy(text);
-  delete stateOfTheAddition.refus;
-  if (name === null) {
-    stateOfTheAddition.refus = NOT_ONE_REPOSITORY;
-    return setTheAddition();
-  }
-  /** @type {{ depot: string, base: string } | { refus: string }} */
-  let resolved;
-  try {
-    resolved = (await brigade.lireUnDepot(name)) ?? { refus: `${name} could not be read on GitHub: the app gave no answer.` };
-  } catch (error) {
-    resolved = { refus: `${name} could not be read on GitHub: ${error instanceof Error ? error.message : String(error)}.` };
-  }
-  if ("refus" in resolved) {
-    stateOfTheAddition.refus = resolved.refus;
-    return setTheAddition();
-  }
-  stateOfTheAddition.saisie.colle = "";
-  chooseTheRepository(resolved);
-}
-
-/** @param {Project} project */
-async function open(project) {
-  current = project;
-  notWritten = notWrittenSecond = "";
-  adds = false;
-  mark();
-  // Dès maintenant : la carte et la bannière du projet quitté ne restent pas sur celui-ci
-  // pendant que son espace s'ouvre.
-  draw();
-  settings.open(project);
-  void servedOnes.lire();
-  brigade.regarder(project.nom, ++request);
-  // Un projet qui ne s'ouvre pas n'a pas de second : sa colonne dit pourquoi.
-  if (project.refus !== undefined) return show();
-  // Le pont du téléphone n'ouvre aucun terminal : il ne rend rien.
-  const terminals = (await brigade.espace(project.nom)) ?? [];
-  terminals.forEach(receive);
-  // Le chef a pu cliquer ailleurs pendant que l'espace s'ouvrait. Sinon, le terminal montré à
-  // droite prend le clavier : le second, ou le shell où le chef l'avait laissé.
-  if (current !== project) return;
-  aFocus = aRight.get(project.nom) ?? terminals.find(({ genre: kind }) => kind === "second")?.id;
-  show();
-}
 
 // Un terminal fermé : sa vue s'en va, et ce qu'il écrit encore n'est plus montré.
 /** @param {number} id */
@@ -2520,7 +2251,7 @@ function renderTidyable(entry, project) {
     const of = configuration.projets.findIndex(({ nom: name }) => name === slides?.nom);
     const to = configuration.projets.indexOf(project);
     slides.rang = of === to ? undefined : to;
-    markRepository(slides.rang === undefined ? undefined : entry, of > to ? "avant" : "apres");
+    markRepository(bar, slides.rang === undefined ? undefined : entry, of > to ? "avant" : "apres");
   });
   // Lâchée sur elle-même : le clic que le glisser a pris.
   entry.addEventListener("drop", (event) => {
@@ -2533,18 +2264,9 @@ function renderTidyable(entry, project) {
   entry.addEventListener("dragend", finishSlides);
 }
 
-// Le trait qui dit où la case glissée atterrira : sur une seule case à la fois, aucune si elle survole la sienne ou a quitté la barre.
-/** @param {HTMLElement | undefined} entry @param {"avant" | "apres"} or */
-function markRepository(entry, or) {
-  for (const other of bar.children) {
-    other.classList.toggle("depot-avant", other === entry && or === "avant");
-    other.classList.toggle("depot-apres", other === entry && or === "apres");
-  }
-}
-
 function finishSlides() {
   slides = undefined;
-  markRepository(undefined, "avant");
+  markRepository(bar, undefined, "avant");
   for (const entry of bar.children) entry.classList.toggle("glissee", false);
 }
 
@@ -2565,7 +2287,7 @@ bar.addEventListener("drop", (event) => {
 bar.addEventListener("dragleave", (event) => {
   if (slides === undefined || bar.contains(/** @type {Node | null} */ (event.relatedTarget))) return;
   slides.rang = undefined;
-  markRepository(undefined, "avant");
+  markRepository(bar, undefined, "avant");
 });
 
 // Le projet rangé : le process principal l'écrit dans le fichier des projets, le nouvel ordre revient par `surConfiguration`.
@@ -2657,8 +2379,7 @@ function display() {
 
   const same = configuration.projets.find((project) => project.nom === current?.nom);
   // Le projet ouvert du premier lancement, arrivé dans le fichier après sa réponse.
-  const expected = firstAOpen === undefined ? undefined : projectOf(firstAOpen);
-  if (expected !== undefined) firstAOpen = undefined;
+  const expected = theOpening.takeTheOpened(projectOf);
   if (expected !== undefined) void open(expected);
   else if (same !== undefined) void open(same);
   else if (adds) openAddition();
@@ -2704,11 +2425,6 @@ brigade.surOuvrirProjet(async (name) => {
   if (sheet.one !== undefined) sheet.close();
 });
 brigade.surOuvrirCarte?.((name, ticket) => void openTicketSinceTheCosts(name, ticket));
-// GitHub refuse la connexion de ce téléphone : elle est effacée, et l'app se rouvre sur la connexion à GitHub.
-async function forgetThePhone() {
-  await brigade.oublierLeTelephone?.();
-  location.reload();
-}
 const connectionOfPhone = element("connexion-github");
 const frameOfTheApp = element("cadre");
 holdConnectionOfPhone(connectionOfPhone, frameOfTheApp, document, phone, {
@@ -2722,7 +2438,8 @@ holdConnectionOfPhone(connectionOfPhone, frameOfTheApp, document, phone, {
 // Le terminal mesure ses cases à l'ouverture : sa police, embarquée, est chargée avant qu'aucun
 // ne s'ouvre. Si elle ne se charge pas, l'app s'ouvre quand même, sur la police de repli.
 await Promise.all(["13px", "bold 13px"].map((body) => document.fonts.load(`${body} ${token("--police-mono")}`))).catch(() => undefined);
-await findAgainTheTerminals();
+await findAgainTheTerminals(brigade, { receive, write: (id, text) => vue(id).xterm.write(text) });
+terminalsFoundAgain = true;
 resumeTheScreen();
 display();
 // Posée une fois la première liste rendue : ce qui change ensuite la remplace.
