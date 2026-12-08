@@ -1,5 +1,5 @@
 {
-  "source": "5e8a33111a9ce0a12d5657651acee46bf473f6d1",
+  "source": "c2d034ab6d97df2cc92410b3eb067543e32f6398",
   "screens": [],
-  "reason": "Pure code move: the 'up to date N min ago' sentence is computed in app/src/vue/rail-age.js instead of vue.js, with the same text and the same 2-minute threshold. No markup or style changes, so nothing changes on screen."
+  "reason": "Pure code move: the 'resolved meanwhile' sentence of a held TODO card is computed in app/src/vue/resolved-between-time.js instead of vue.js, with the same text and the same conditions. No markup or style changes, so nothing changes on screen."
 }
