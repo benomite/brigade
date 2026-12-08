@@ -57,7 +57,6 @@ export function summaryOf(body: unknown): string | undefined {
   }
   return undefined;
 }
-// How long ago a served ticket merged, for its summary.
 const agoOf = (ms: number): string => (ms < 3_600_000 ? `${Math.max(1, Math.floor(ms / 60_000))} min` : ms < 48 * 3_600_000 ? `${Math.floor(ms / 3_600_000)} h` : `${Math.floor(ms / 86_400_000)} d`);
 
 type Raw = Record<string, unknown>;

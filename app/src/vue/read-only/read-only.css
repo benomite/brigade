@@ -1,4 +1,4 @@
-/* The read-only line (ticket 3163): at the head of a project whose repository this GitHub account cannot write to, in
+/* The read-only line: at the head of a project whose repository this GitHub account cannot write to, in
    words, with its two links. Only the new tokens. */
 #alertes .lecture-seule {
   display: flex;

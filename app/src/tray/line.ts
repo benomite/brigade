@@ -9,7 +9,6 @@ export type StateOfTheStation = { pause: boolean } | "illisible";
 export function lineOfBackground(projects: readonly ProjectRead[], station: StateOfTheStation): string {
   if (projects.length === 0) return "no project on this station";
   const line = lineOf(kitchenState(projects));
-  // Rien de lu : `ligneDe` dit déjà « not read yet ».
   if (station === "illisible") return line;
   return `${line}${station.pause ? " · paused" : ""}`;
 }

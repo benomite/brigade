@@ -10,7 +10,6 @@ import { lineError } from "../components/line-error/line-error.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
-// Le mot est celui de la fiche (card-actions.ts).
 export const ASK = "ask the second";
 export const REQUEST_IN_ROUTE = "asking the second…";
 
@@ -20,7 +19,7 @@ export const REQUEST_IN_ROUTE = "asking the second…";
  * @param {number} ticket
  * @param {{ envoi: true } | { parti: string } | { refus: string } | undefined} second
  * @param {() => void} ask
- * @param {string} [wording] le mot du bouton — celui de la carte de TODO par défaut ; une carte refusée dit « Ask the second » (ticket 3147)
+ * @param {string} [wording] le mot du bouton — celui de la carte de TODO par défaut ; une carte refusée dit « Ask the second »
  */
 export function rowOfSecond(doc, ticket, second, ask, wording = ASK) {
   const row = doc.createElement("p");

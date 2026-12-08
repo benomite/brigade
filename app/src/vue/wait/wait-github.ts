@@ -6,7 +6,7 @@ import type { Input } from "./input.ts";
 export const LABEL_PARKED = LABELS_OF_ACTIONS.cuisine;
 export const AT_THE_ARRIVAL = "it resumes exactly where it was";
 
-// La marque en tête du commentaire de parking ; celle d'avant le ticket 4129, `brigade:waiting`, se lit encore.
+// La marque en tête du commentaire de parking ; l'ancienne, `brigade:waiting`, se lit encore.
 const BRAND = "<!-- brigade:parked";
 // Une date dite avec son année : `2026-11-16 15:05 UTC`.
 const dateSaid = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;

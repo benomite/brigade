@@ -62,7 +62,7 @@ function accessSays(doc, access, copy) {
   return pose;
 }
 
-// Le refus de la station (ticket 1178), tel qu'elle le publie : la phrase qui dit pourquoi, puis ce que
+// Le refus de la station, tel qu'elle le publie : la phrase qui dit pourquoi, puis ce que
 // le chef fait. Jamais le texte brut du fichier `en-service`, ni un chemin : le code n'est qu'au survol.
 /** @param {Fabrique} doc @param {Refusal} refusal */
 function refusalSays(doc, refusal) {
@@ -73,7 +73,7 @@ function refusalSays(doc, refusal) {
   return pose;
 }
 
-// Le clone du dépôt en échec (ticket 1390), tel que la station le publie : la cause en une phrase — elle
+// Le clone du dépôt en échec, tel que la station le publie : la cause en une phrase — elle
 // nomme le compte GitHub de la station —, le geste, un bouton par page de GitHub où le faire, et quand la
 // station réessaie. Ce que gh et git ont dit n'est jamais le message : il reste derrière « details ».
 export const DETAILS = "details";

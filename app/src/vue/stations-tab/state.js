@@ -35,7 +35,7 @@ import { THIS_COMPUTER } from "../lexicon.js";
  * Une station qui sert le projet, telle que sa carte la montre : son état et ses mots (`dit`) ; `note` : ce qui la retient
  * encore — sa machine pleine, la limite de GitHub, son refus et sa raison. `cooks`, `agents` : ce qu'elle tient du projet à
  * l'instant. `prise` : le nom sous lequel sa cuisson la nomme (`<machine>/claude`), quand elle la nomme — celui de sa
- * déclaration et de son plafond. `moteur` : l'état de son moteur, tel que sa ligne de cuisson le publie (ticket 3746).
+ * déclaration et de son plafond. `moteur` : l'état de son moteur, tel que sa ligne de cuisson le publie.
  * @typedef {{ id: string, nom: string, prise?: string, ici: boolean, sorte: Kind, etat: StateOfStation, dit: string, note?: string, lacks?: string, moteur?: import("../engine/engines.js").Status }} Serving
  */
 /**
@@ -111,7 +111,7 @@ export function servingOf({ projet: project, stations = [], declarees: declaredE
   }
   if (to !== undefined && !servingOnes.some(({ nom: name }) => name === to)) servingOnes.push({ id: "", nom: to, ici: false, sorte: "ordinateur", etat: "demarre", dit: "" });
   // La liste de cet ordinateur fait foi pour lui : retiré, sa carte part ; ajouté, il a la sienne dès qu'elle est écrite.
-  // Une cuisine qui tourne ici pour le projet sans qu'il soit sur la liste ne le cuit donc pas (ticket 3399).
+  // Une cuisine qui tourne ici pour le projet sans qu'il soit sur la liste ne le cuit donc pas.
   const kept = hereServes === false ? servingOnes.filter((servingOne) => !servingOne.ici) : servingOnes;
   if (hereServes === true && !kept.some((servingOne) => servingOne.ici)) {
     const itsOwnOne = stations.find(({ id }) => id === locale);
@@ -162,7 +162,7 @@ export function blockageOf({ de: of, vers: to, etape: step, dit: said, deEnLigne
 /**
  * La ligne du haut, dans exactement un de cinq états. Un déménagement en route l'emporte ; puis le projet éteint (`eteint`, ce
  * que la bande en dit — indéfini quand il est allumé, pas encore lu ou pas lu : ce n'est pas « éteint ») : aucune station ne
- * le cuit, en ligne ou non (ticket 3454) ; puis les stations en ligne qui servent le projet ; puis celles qui le servent,
+ * le cuit, en ligne ou non ; puis les stations en ligne qui servent le projet ; puis celles qui le servent,
  * toutes hors ligne ; sinon, personne — et, lu, combien de tickets `fire` attendent sur son rail (`fire`, le compteur « rail »
  * de son tableau).
  * @param {{ servantes: readonly Serving[], deplacement: Displacement | null, maintenant: number, fire?: number, eteint?: { dit: string, releve: string } }} lu

@@ -6,7 +6,7 @@
 //
 // Une ligne d'en-tête dit ce que sert cet ordinateur — et, à l'installation, qu'il n'en sert aucun : la liste est vide,
 // et la station ne prend aucun ticket. Puis une ligne par projet de l'app : son nom, son dépôt, `served` ou `not
-// served` — chaque ligne est la rangée de réglage de l'app (components/setting, ticket 2920), sans contrôle. Un projet
+// served` — chaque ligne est la rangée de réglage de l'app (components/setting), sans contrôle. Un projet
 // dont l'app ne connaît pas le dépôt le dit au survol. Un dépôt de la liste qu'aucun projet de l'app ne porte garde sa
 // ligne, `served` : le chef voit tout ce qui cuit ici.
 //
@@ -24,7 +24,7 @@ import { THIS_COMPUTER, NOT_REACHED, READING } from "../lexicon.js";
 /**
  * Ce que l'écran demande au process principal. Absents, ou `projetsServis` qui ne rend rien : cet appareil n'a pas de
  * station (un téléphone), et rien ne se pose. `servirUnProjet` : l'écriture de la liste, que l'onglet Stations d'un projet
- * fait (ticket 3402) — cet écran ne l'appelle pas.
+ * fait — cet écran ne l'appelle pas.
  * @typedef {{
  *   projetsServis?(): Promise<ReadOfProjectsServed | undefined>,
  *   servirUnProjet?(repository: string, served: boolean): Promise<ReadOfProjectsServed>,

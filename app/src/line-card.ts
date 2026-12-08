@@ -6,7 +6,6 @@ export const AWAITS_YOUR_DECISION = "waits for your decision";
 
 
 
-// Qui m'attend : ce qu'on attend du chef, en une phrase.
 export const lineAwaitingMe = (sentence: string | undefined): LineOfCard => (sentence === undefined ? { ligne: AWAITS_YOUR_DECISION, repere: true } : { ligne: sentence });
 
 
