@@ -1,0 +1,59 @@
+{
+  "source": "7350342ac6191f45985a1003037196954505d5d7",
+  "screens": [
+    {
+      "name": "Sheet, conversation empty, 1440px",
+      "note": "Empty: dashed note, field active, nothing started. Before: the base sheet has no conversation.",
+      "before": "conversation-vide-1440-before.png",
+      "after": "conversation-vide-1440-after.png"
+    },
+    {
+      "name": "Sheet, conversation empty, 390px",
+      "note": "Empty: dashed note, field active, nothing started. Before: the base sheet has no conversation. Title band wraps; conversation under the facts.",
+      "before": "conversation-vide-390-before.png",
+      "after": "conversation-vide-390-after.png"
+    },
+    {
+      "name": "Sheet, conversation waiting, 1440px",
+      "note": "Waiting: message right-aligned, yellow-dot line, field disabled. Before: the base sheet has no conversation.",
+      "before": "conversation-attente-1440-before.png",
+      "after": "conversation-attente-1440-after.png"
+    },
+    {
+      "name": "Sheet, conversation waiting, 390px",
+      "note": "Waiting: message right-aligned, yellow-dot line, field disabled. Before: the base sheet has no conversation. Title band wraps; conversation under the facts.",
+      "before": "conversation-attente-390-before.png",
+      "after": "conversation-attente-390-after.png"
+    },
+    {
+      "name": "Sheet, conversation thread, 1440px",
+      "note": "Thread: chef bubbles right, the second's answers left with an accent bar. Before: the base sheet has no conversation.",
+      "before": "conversation-fil-1440-before.png",
+      "after": "conversation-fil-1440-after.png"
+    },
+    {
+      "name": "Sheet, conversation thread, 390px",
+      "note": "Thread: chef bubbles right, the second's answers left with an accent bar. Before: the base sheet has no conversation. Title band wraps; conversation under the facts.",
+      "before": "conversation-fil-390-before.png",
+      "after": "conversation-fil-390-after.png"
+    },
+    {
+      "name": "Sheet, conversation error, 1440px",
+      "note": "Error: red-bordered line with its reason and Try again. Before: the base sheet has no conversation.",
+      "before": "conversation-erreur-1440-before.png",
+      "after": "conversation-erreur-1440-after.png"
+    },
+    {
+      "name": "Sheet, conversation error, 390px",
+      "note": "Error: red-bordered line with its reason and Try again. Before: the base sheet has no conversation. Title band wraps; conversation under the facts.",
+      "before": "conversation-erreur-390-before.png",
+      "after": "conversation-erreur-390-after.png"
+    },
+    {
+      "name": "Sheet with a TODO card and a thread, 1440px",
+      "note": "The TODO card stays in the left column, the thread on the right.",
+      "before": "todo-card-1440-before.png",
+      "after": "todo-card-1440-after.png"
+    }
+  ]
+}

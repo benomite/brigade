@@ -1,28 +1,46 @@
-/* The ticket sheet: 480px on the right, over the second, under the project's line. The board does not move.
+/* The ticket sheet: a centred popup, a title band over two columns (320px of facts, the conversation). The board does not move.
    On a narrow window or a phone (same 720px threshold as vue.css) it takes the full screen. */
 #feuille {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: 50%;
+  left: 50%;
   z-index: 4;
   display: flex;
   flex-direction: column;
-  gap: var(--pas-3);
-  width: 480px;
-  max-width: 100%;
-  padding: var(--pas-4) var(--pas-5);
-  overflow-y: auto;
+  width: min(1040px, calc(100% - var(--pas-5) * 2));
+  height: min(720px, calc(100% - var(--pas-5) * 2));
+  transform: translate(-50%, -50%);
+  overflow: hidden;
   overflow-wrap: anywhere;
   user-select: text;
   background: var(--surface-raised);
-  border-left: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-bouton);
   color: var(--text);
 }
 #feuille[hidden] { display: none; }
 #feuille:focus { outline: none; }
-#feuille header { display: flex; justify-content: space-between; align-items: baseline; color: var(--text-muted); }
-#feuille h3 { margin: 0; font-size: var(--taille-titre); line-height: 1.35; }
+#feuille header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--pas-4); padding: var(--pas-3) var(--pas-5); border-bottom: 1px solid var(--line); color: var(--text-muted); }
+#feuille .titre-fiche { display: flex; flex-direction: column; gap: var(--pas-1); min-width: 0; }
+#feuille .gestes-bandeau { display: flex; flex-shrink: 0; align-items: flex-start; gap: var(--pas-3); }
+#feuille .corps { display: flex; flex: 1; min-height: 0; }
+#feuille .faits { display: flex; flex: 0 0 320px; flex-direction: column; gap: var(--pas-3); padding: var(--pas-4) var(--pas-5); overflow-y: auto; border-right: 1px solid var(--line); }
+#feuille .conversation { display: flex; flex: 1; flex-direction: column; gap: var(--pas-3); min-width: 0; padding: var(--pas-4) var(--pas-5); }
+#feuille .fil { display: flex; flex: 1; flex-direction: column; gap: var(--pas-3); min-height: 0; overflow-y: auto; }
+#feuille .vide { padding: var(--pas-2) var(--pas-3); border: 1px dashed var(--line); border-radius: var(--rayon-bouton); color: var(--text-muted); }
+#feuille .message-chef { align-self: flex-end; max-width: 80%; padding: var(--pas-2) var(--pas-3); border-radius: var(--rayon-bouton); background: var(--surface-selected); white-space: pre-wrap; }
+#feuille .message-second { display: flex; flex-direction: column; padding-left: var(--pas-3); border-left: 2px solid var(--accent); }
+#feuille .message-second .qui { color: var(--text-muted); font-size: var(--taille-meta); }
+#feuille .note-fil { color: var(--text-muted); }
+#feuille .attente { display: flex; align-items: center; gap: var(--pas-2); color: var(--text-muted); }
+#feuille .attente::before { content: ""; width: var(--pas-2); height: var(--pas-2); border-radius: var(--rayon-pastille); background: var(--jaune); }
+#feuille .erreur-fil button { flex-shrink: 0; white-space: nowrap; }
+#feuille .erreur-fil { display: flex; align-items: center; justify-content: space-between; gap: var(--pas-3); padding: var(--pas-2) var(--pas-3); border: 1px solid var(--rouge); border-radius: var(--rayon-bouton); color: var(--rouge-clair); }
+#feuille .pied-fil { display: flex; gap: var(--pas-2); align-items: center; padding: var(--pas-2); border: 1px solid var(--line); border-radius: var(--rayon-bouton); }
+#feuille .champ-second { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; }
+#feuille .champ-second:focus { outline: none; }
+#feuille .envoyer { flex-shrink: 0; white-space: nowrap; }
+#feuille h3 { margin: 0; color: var(--text); font-size: var(--taille-titre); font-weight: 700; line-height: 1.35; }
 #feuille h4 { margin: 0 0 var(--pas-1); color: var(--text-muted); font-size: var(--taille-meta); text-transform: uppercase; }
 #feuille p,
 #feuille ol,
@@ -41,8 +59,13 @@
 #feuille .gestes-fiche .dit { margin: 0; color: var(--text-soft); }
 #feuille .sans { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pas-2) var(--pas-3); }
 @media (max-width: 720px) {
-  #feuille { left: 0; width: auto; padding: var(--pas-3); border-left: 0; font-size: var(--taille-intertitre); }
-  #feuille header { align-items: center; gap: var(--pas-3); }
+  #feuille { top: 0; left: 0; width: auto; right: 0; bottom: 0; height: auto; transform: none; border: 0; border-radius: 0; font-size: var(--taille-intertitre); }
+  #feuille header { flex-wrap: wrap; align-items: center; gap: var(--pas-3); padding: var(--pas-3); }
+  #feuille .titre-fiche { flex: 1 1 100%; }
+  #feuille .gestes-bandeau { flex-wrap: wrap; }
+  #feuille .corps { flex-direction: column; overflow-y: auto; }
+  #feuille .faits { flex: none; overflow-y: visible; border-right: 0; border-bottom: 1px solid var(--line); }
+  #feuille .conversation { flex: none; }
   #feuille .fermer { min-height: 44px; min-width: 44px; }
   #feuille h4,
   #feuille .numero { font-size: var(--taille-intertitre); }

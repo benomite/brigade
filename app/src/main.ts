@@ -19,6 +19,8 @@ import { forTheBar } from "./bar.ts";
 import { repositoriesOfGh } from "./shared-list/repositories-gh.ts";
 import { followTheList } from "./shared-list/follow.ts";
 import { lineOfTheRefusal } from "./station-refusal.ts";
+import { execFile } from "node:child_process";
+import { openCardConversations } from "./card-conversations.ts";
 import { askAtSecond, noteOfTheQuestion } from "./discussion.ts";
 import { noteOfTheHandover, passAtSecond } from "./handover-second.ts";
 import { discussionOfGitHub } from "./card-github.ts";
@@ -183,6 +185,20 @@ const terminals = openTerminals({
   persistantIci: persistentOn(platform),
   surSortie: (id, data) => tell("sortie", id, data),
   surEtat: (terminal) => tell("etat", terminal),
+});
+
+// Les conversations des cartes avec leur second (card-conversations.ts) : en mémoire, un `claude -p` par message, dans le dossier du projet.
+const cardConversations = openCardConversations({
+  claude: process.env.BRIGADE_CLAUDE_BIN || "claude",
+  node: locations.node,
+  run: (command, args, folder) =>
+    new Promise((resolve) =>
+      execFile(command, args, { cwd: folder, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+        const code = error === null ? 0 : typeof error.code === "number" ? error.code : null;
+        resolve({ code, sortie: `${stdout}\n${stderr}`, ...(code === null && error !== null ? { erreur: error.message } : {}) });
+      }),
+    ),
+  surChangement: (project, ticket) => tell("conversationDeCarte", project, ticket, cardConversations.lire(project, ticket)),
 });
 
 // Le rail d'un projet — colonnes, cartes, file TODO, état de la cuisine, bande — se lit des issues, labels et PR de son dépôt
@@ -534,6 +550,12 @@ ipcMain.handle("demander", (_, name: unknown, ticket: unknown) => {
 });
 // Les gestes de la fiche d'un ticket, à cet instant (card-actions.ts) : d'après la carte cliquée, ceux qui tranchent ce qu'on attend du
 // chef, puis ceux que la table du chef permet pour son état, dont l'action est branchée, chacun avec son prix.
+ipcMain.handle("lireConversationDeCarte", (_, name: unknown, ticket: unknown) => (typeof name === "string" && typeof ticket === "number" ? cardConversations.lire(name, ticket) : { messages: [], enCours: false }));
+ipcMain.handle("envoyerALaCarte", async (_, name: unknown, ticket: unknown, message: unknown) => {
+  const aims = knownOne(name);
+  if (aims === undefined || typeof ticket !== "number") return { refus: "nothing was sent: the card names no ticket of a known project" };
+  return cardConversations.envoyer(aims.nom, { depot: await repositoryOfProject(aims), numero: ticket, dossier: aims.dossier }, message);
+});
 ipcMain.handle("gestesDeFiche", (_, card: unknown) => actionsOfCard(card));
 // La question qu'une carte de T'attend pose, telle qu'écrite sur son issue (question.ts), lue par le `gh` du poste à l'ouverture de la
 // fiche. Rien pour un ticket que le bloc `attend` ne nomme pas : seule une entrée qui t'attend se lit ainsi.

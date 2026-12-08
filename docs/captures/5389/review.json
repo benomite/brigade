@@ -1,0 +1,53 @@
+{
+  "source": "ccf2641d9a00a2cdee060bf891c7b779f2ea31bf",
+  "screens": [
+    {
+      "name": "Sheet, conversation: empty field, 1440px",
+      "note": "Final state of the epic branch: empty field.",
+      "before": null,
+      "after": "conversation-vide-1440-after.png"
+    },
+    {
+      "name": "Sheet, conversation: empty field, 390px",
+      "note": "Final state of the epic branch: empty field.",
+      "before": null,
+      "after": "conversation-vide-390-after.png"
+    },
+    {
+      "name": "Sheet, conversation: a message waiting for its answer, 1440px",
+      "note": "Final state of the epic branch: a message waiting for its answer.",
+      "before": null,
+      "after": "conversation-attente-1440-after.png"
+    },
+    {
+      "name": "Sheet, conversation: a message waiting for its answer, 390px",
+      "note": "Final state of the epic branch: a message waiting for its answer.",
+      "before": null,
+      "after": "conversation-attente-390-after.png"
+    },
+    {
+      "name": "Sheet, conversation: a thread of a few exchanges, 1440px",
+      "note": "Final state of the epic branch: a thread of a few exchanges.",
+      "before": null,
+      "after": "conversation-fil-1440-after.png"
+    },
+    {
+      "name": "Sheet, conversation: a thread of a few exchanges, 390px",
+      "note": "Final state of the epic branch: a thread of a few exchanges.",
+      "before": null,
+      "after": "conversation-fil-390-after.png"
+    },
+    {
+      "name": "Sheet, conversation: an error, 1440px",
+      "note": "Final state of the epic branch: an error.",
+      "before": null,
+      "after": "conversation-erreur-1440-after.png"
+    },
+    {
+      "name": "Sheet, conversation: an error, 390px",
+      "note": "Final state of the epic branch: an error.",
+      "before": null,
+      "after": "conversation-erreur-390-after.png"
+    }
+  ]
+}
