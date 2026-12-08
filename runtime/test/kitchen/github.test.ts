@@ -266,6 +266,51 @@ test("a last commit with only a scheduled run says the push runs of CI and Deplo
   assert.doesNotMatch(main, /no run is expected/);
 });
 
+test("a push workflow with a `paths` filter is expected only for a commit that touches those paths (#5466)", async () => {
+  const gh = (changed: string[]) => async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [RUN(3, "Nightly", "schedule", "success", "t1")] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [
+      { id: 1, name: "android", path: ".github/workflows/android.yml", state: "active" },
+      { id: 2, name: "ignoring", path: ".github/workflows/ignoring.yml", state: "active" },
+      { id: 3, name: "Nightly", path: ".github/workflows/nightly.yml", state: "active" }] });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from(
+      path.includes("nightly") ? "name: Nightly\non:\n  schedule:\n    - cron: '0 3 * * *'\n"
+      : path.includes("ignoring") ? "name: ignoring\non:\n  push:\n    branches: [main]\n    paths-ignore:\n      - 'docs/**'\n      - '*.md'\n"
+      : "name: android\non:\n  push:\n    branches: [main]\n    paths:\n      - 'app/**'\n      - '.github/workflows/android.yml'\n").toString("base64") });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("/commits/abcdef")) return JSON.stringify({ files: changed.map((filename) => ({ filename })) });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const runtimeOnly = (await mainFacts(gh(["runtime/src/head-runs.ts", "docs/a.md"]), "o/r", "main", [])).main;
+  assert.match(runtimeOnly, /expected push run missing \(ignoring declare a push to main, no push run/);
+  assert.doesNotMatch(runtimeOnly, /android/);
+  const docsOnly = (await mainFacts(gh(["docs/a.md", "README.md"]), "o/r", "main", [])).main;
+  assert.doesNotMatch(docsOnly, /expected push run missing/);
+  const app = (await mainFacts(gh(["app/src/x.ts"]), "o/r", "main", [])).main;
+  assert.match(app, /expected push run missing \(android, ignoring declare a push to main, no push run/);
+  const unknown = (await mainFacts(async (args) => { if ((args[1] ?? "").includes("/commits/abcdef")) throw new Error("HTTP 500"); return gh([])(args); }, "o/r", "main", [])).main;
+  assert.match(unknown, /expected push run missing \(android, ignoring declare/);
+});
+
+test("with no run at all, a commit matching no push workflow's paths says no run is expected (#5466)", async () => {
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [{ id: 1, name: "pages", path: ".github/workflows/pages.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: pages\non:\n  push:\n    branches: [main]\n    paths: [site/**]\n").toString("base64") });
+    if (path.includes("/actions/workflows/1/runs")) return JSON.stringify({ total_count: 0, workflow_runs: [] });
+    if (path.includes("/commits/abcdef")) return JSON.stringify({ files: [{ filename: "runtime/a.ts" }] });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /no run is expected for this commit: pages declare a push to main only for changes to certain paths/);
+  assert.doesNotMatch(main, /expected push run missing/);
+});
+
 test("a PR says `Part of #N` when the cook's report says its delivery is partial, `Closes #N` otherwise (#5460)", async () => {
   const bodies: string[] = [];
   const act = gestures(async (args, input) => (bodies.push(input ?? ""), ""), "o/r");
