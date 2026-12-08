@@ -233,7 +233,7 @@ describe("la source du design", () => {
   test("aucun fichier suivi hors de docs/superpowers/ ne nomme l'ancienne maquette, et le dossier n'existe plus", () => {
     assert.equal(existsSync(join(ROOT, gone)), false);
     const named = tracked().filter((file) => !file.startsWith("docs/superpowers/") && !/\.(png|woff2|ico|icns|gz|zip)$/.test(file) && readFileSync(join(ROOT, file), "utf8").includes(gone));
-    assert.deepEqual(named, [], `these files name the removed mockup folder ${gone}: delete the mention (the design source is docs/design.md)`);
+    assert.deepEqual(named, [], `these files name the removed mockup folder ${gone}: ${named.join(", ")} — delete the mention (the design source is docs/design.md)`);
   });
 
   test("docs/design.md existe, tient en 150 lignes, et nomme les jetons sans en copier les valeurs", () => {
