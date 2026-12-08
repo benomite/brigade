@@ -1,0 +1,1 @@
+{ "source": "67f667e018deaa05767d82e138e12a2506202e1b", "screens": [], "reason": "Only import paths and type comments change in app/src/vue/ (bridge.d.ts, design-review.js point to runtime/src/shared/); no markup, style or behaviour of any screen changes." }

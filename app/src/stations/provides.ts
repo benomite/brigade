@@ -2,7 +2,7 @@
 // la station de sa machine (workstation/station.ts) l'écrit dans son appairage (document.ts), et le
 // reprend dans la demande de chaque projet où la station est ajoutée (projects/projects.ts). La station
 // principale du projet le lit là, et la déclare à son journal avec ces capacités
-// (retiré par #2713) — sans une commande du chef.
+// sans une commande du chef.
 //
 // Un Mac fournit toujours `macos` : c'est le système même. S'y ajoute chaque capacité que le runtime
 // détecte sur la machine (`capacitesDeLaMachine`) — Chrome,

@@ -27,7 +27,7 @@ export type Bridge = {
   // de son nom. Rend la raison, s'il ne l'a pas été. Écrit, il arrive par `surConfiguration`.
   changerSigle(project: string, acronym: string | null): Promise<string | undefined>;
   // Montre ou retire l'état de la cuisine de la barre des menus du Mac, de la zone de notification de Windows
-  // (menu-bar.ts, ticket 3269). Rend la raison, si rien n'a été écrit. Écrit, il arrive par `surConfiguration`. Pas sur le téléphone.
+  // (menu-bar.ts). Rend la raison, si rien n'a été écrit. Écrit, il arrive par `surConfiguration`. Pas sur le téléphone.
   changerBarreDeMenus?(active: boolean): Promise<string | undefined>;
   iconeDeFond?(): Promise<string>;
   // « Start it again » : un essai de plus pour la station de cet ordinateur, quand l'app a cessé de la relancer. Rend la raison, s'il rate.
@@ -41,7 +41,7 @@ export type Bridge = {
   // l'avis à montrer — ou pourquoi il n'est pas retiré. Retiré, il part par `surConfiguration`.
   retirerDeLApp(project: string): Promise<{ avis: Opinion } | { refus: string }>;
   espace(project: string): Promise<Terminal[]>;
-  // Tous les terminaux ouverts, de tous les projets, et ce que chacun a écrit (ticket 3159) : une vue rechargée les retrouve,
+  // Tous les terminaux ouverts, de tous les projets, et ce que chacun a écrit : une vue rechargée les retrouve,
   // sans rien relancer. Un pont qui n'en tient pas (le téléphone) ne le porte pas.
   terminauxOuverts?(): Promise<Open[]>;
   // « + shell » : les machines où un shell persistant peut s'ouvrir — ce poste, la box, les stations.
@@ -59,7 +59,7 @@ export type Bridge = {
   // état, et dont l'action est branchée.
   gestesDeFiche(card: { ticket: number; etat?: string; ouvrable: boolean; attendu: boolean; pr?: boolean }): Promise<import("../card-actions.ts").Proposes[]>;
   demanderAuSecond(project: string, ticket: number): Promise<Terminal | { refus: string }>;
-  // Passe une carte de TODO au second (handover-second.ts, ticket 3133) : son numéro, sa question — nulle, « no
+  // Passe une carte de TODO au second (handover-second.ts) : son numéro, sa question — nulle, « no
   // question found » —, et ce que son issue dit, écrits dans le second du projet sans Entrée.
   passerAuSecond(project: string, ticket: number, question: string | null): Promise<Terminal | { refus: string }>;
   // Le titre d'une issue que la box ne donne pas, lu par le `gh` du poste à l'adresse que la box a rendue.
@@ -81,7 +81,7 @@ export type Bridge = {
   // « Installer maintenant » : télécharge la nouvelle version si ce n'est pas fait, l'installe et
   // relance l'app sur elle — rien n'est rendu, elle se ferme —, ou dit pourquoi elle reste sur sa version.
   installerMiseAJour(): Promise<{ refus: string } | undefined>;
-  // La ligne d'une version plus haute (les tickets 1528 et 2431, update/opinion.ts) : la plus haute version publiée
+  // La ligne d'une version plus haute (update/opinion.ts) : la plus haute version publiée
   // au-dessus de celle qui tourne, la version qui tourne, le lien direct du paquet de ce poste et le premier lancement — ou
   // rien, si l'app est à jour ou si ce poste ne se met pas à jour par là (lancée depuis le dépôt). Rien ne l'écarte.
   // `avisDeVersion` rend la dernière vérification, `surAvisDeVersion` reçoit chacune de celles qui suivent.
@@ -89,11 +89,11 @@ export type Bridge = {
   avisDeVersion(): Promise<OpinionOfVersion | undefined>;
   surAvisDeVersion(receive: (opinion: OpinionOfVersion | undefined) => void): void;
   telechargerVersion(url: string): Promise<boolean>;
-  // L'app Android seule (le ticket 2501) : la liste des projets vient d'être lue sur GitHub, ou ne l'a pas été — `liste`
+  // L'app Android seule : la liste des projets vient d'être lue sur GitHub, ou ne l'a pas été — `liste`
   // dit laquelle. Les projets eux-mêmes arrivent par `surConfiguration`.
   surTelephone?(receive: (phone: Phone) => void): void;
-  // Le chef a touché la notification d'une carte de TODO sur le téléphone (le ticket 2747), ou cliqué une question dans le
-  // menu de la barre des menus sur un ordinateur (ticket 3269) — sa fiche s'ouvre.
+  // Le chef a touché la notification d'une carte de TODO sur le téléphone, ou cliqué une question dans le
+  // menu de la barre des menus sur un ordinateur — sa fiche s'ouvre.
   surOuvrirCarte?(receive: (project: string, ticket: number) => void): void;
   // GitHub refuse la connexion de ce téléphone : le pont efface son jeton, et la vue revient à la connexion à GitHub.
   oublierLeTelephone?(): Promise<void>;
@@ -102,31 +102,31 @@ export type Bridge = {
   depotsDuChef(): Promise<{ depots: RepositoryOfChef[] } | { refus: string }>;
   // Un dépôt quelconque lu par son nom `owner/repo` (public et pas au chef compris) : sa branche par défaut, ou le refus en une phrase.
   lireUnDepot(repository: string): Promise<RepositoryOfChef | { refus: string }>;
-  // Le dépôt choisi dans le parcours d'ajout est-il prêt pour brigade — ses bindings, ses labels (ticket 2627, contrat
-  // du runtime, ticket 2626, joué sur la copie locale du dépôt) ; puis sa préparation, qui rend la même forme ou rejette avec
+  // Le dépôt choisi dans le parcours d'ajout est-il prêt pour brigade — ses bindings, ses labels (contrat
+  // du runtime, joué sur la copie locale du dépôt) ; puis sa préparation, qui rend la même forme ou rejette avec
   // sa raison en une phrase.
   checkRepoSetup(repo: string): Promise<import("./addition-project/installation-of-repository.js").StateOfRepository>;
   runRepoSetup(repo: string): Promise<import("./addition-project/installation-of-repository.js").StateOfRepository>;
-  // Les dossiers de la station de cet ordinateur pour un projet (ticket 2489) : son clone, les worktrees de ses cooks —
+  // Les dossiers de la station de cet ordinateur pour un projet : son clone, les worktrees de ses cooks —
   // ou pourquoi ils ne se lisent pas. Absent d'un pont qui n'en a pas (le téléphone).
   dossiersDeLaStation?(name: string): Promise<import("../projects/projects.ts").FoldersOfTheStation>;
-  // Les dossiers et la porte réseau de la station de cet ordinateur (ticket 2644) : lus, et changés depuis sa page.
+  // Les dossiers et la porte réseau de la station de cet ordinateur : lus, et changés depuis sa page.
   lireReglagesDeLaStation?(): Promise<import("../settings-of-the-station.ts").Settings | import("../settings-of-the-station.ts").Refusal>;
   ecrireReglagesDeLaStation?(change: import("../settings-of-the-station.ts").Change): Promise<{ fait: string } | import("../settings-of-the-station.ts").Refusal>;
   // Déménage la cuisine d'un projet vers une station appairée — son gist (projects/move.ts).
   demenagerLaCuisine(name: string, to: string): Promise<Move>;
   // Ouvre dans le navigateur une page où autoriser brigade sur GitHub — une de celles qu'une station a publiées —,
-  // ou une page que le parcours d'un projet neuf montre (ticket 1111) : son geste, son ticket de préparation, sa PR.
+  // ou une page que le parcours d'un projet neuf montre : son geste, son ticket de préparation, sa PR.
   autoriserSurGitHub(url: string): Promise<boolean>;
   ouvrirLaProposition(url: string): Promise<boolean>;
-  // La fiche du projet, sous Settings (ticket 4240) : un fichier du projet, le chemin relatif à son dossier — seul
+  // La fiche du projet, sous Settings : un fichier du projet, le chemin relatif à son dossier — seul
   // `.brigade/fiche-projet.json` (card-project/card-project-folder.ts). `null` : il n'y est pas. Optionnels : un pont qui
   // ne les porte pas (le téléphone) ne montre pas la section.
   lireUnFichierDuProjet?(project: string, path: string): Promise<string | null>;
   ecrireUnFichierDuProjet?(project: string, path: string, text: string): Promise<void>;
   savoirDuProjet(project: string): Promise<import("./know-how/know-how-github.ts").ReadOfKnowledge>;
   changerLeSavoir(project: string, change: import("./know-how/know-how-github.ts").ChangeOfKnowledge): Promise<import("./know-how/know-how-github.ts").RenderedOfKnowledge>;
-  // Les projets que la station de cet ordinateur sert sur GitHub seul (ticket 2359, projets-servis/) : la liste qu'elle
+  // Les projets que la station de cet ordinateur sert sur GitHub seul (projets-servis/) : la liste qu'elle
   // tient, et un projet ajouté ou retiré — chaque écriture rend la liste écrite. Absents, ou rien de rendu : pas de station.
   projetsServis?(): Promise<import("./projects-served/projects-served.js").ReadOfProjectsServed | undefined>;
   servirUnProjet?(repository: string, served: boolean): Promise<import("./projects-served/projects-served.js").ReadOfProjectsServed>;
@@ -135,23 +135,23 @@ export type Bridge = {
   // ou pourquoi il ne l'est pas. `base` : la branche par défaut que GitHub a donnée du dépôt, sa branche d'intégration.
   ouvrirDUneStation?(name: string, repository: string, base?: string): Promise<Opening>;
   // Lance la connexion à GitHub par le `gh` de cet ordinateur : rend le code à taper et sa page, déjà ouverte — ou pourquoi
-  // rien n'est parti. Sa fin arrive par `surConnexionGitHub`. Sur le téléphone (le ticket 2500), le pont la mène
+  // rien n'est parti. Sa fin arrive par `surConnexionGitHub`. Sur le téléphone, le pont la mène
   // lui-même avec GitHub, sans station : le jeton qu'elle rend reste dans son coffre, et la vue ne le voit jamais.
   seConnecterAGitHub?(): Promise<StartOfConnection>;
-  // Le compte GitHub que le `gh` de cet ordinateur tient (ticket 2475, connection-github.ts) : son login, aucun, ou
+  // Le compte GitHub que le `gh` de cet ordinateur tient (connection-github.ts) : son login, aucun, ou
   // pourquoi il ne se lit pas. L'étape du compte du parcours d'ajout le dit, et le relit au bout d'une connexion.
   compteGitHub?(): Promise<AccountGitHub>;
   // Ouvre une page qu'un échec du runtime a nommée (installer `gh`, demander l'accès), ou celle qui dit comment obtenir
-  // un outil qui manque au second (ticket 1435) ; rend faux pour toute autre.
+  // un outil qui manque au second ; rend faux pour toute autre.
   ouvrirLaPage?(url: string): Promise<boolean>;
-  // Les agents au travail d'un projet (ticket 4569, agents/source.js) : lus sur GitHub et sur sa station.
+  // Les agents au travail d'un projet (agents/source.js) : lus sur GitHub et sur sa station.
   agentsAtWork?(project: string): Promise<unknown>;
   // La réponse du chef à la carte de TODO d'un ticket (card-todo.ts) : un choix par son rang, ou son texte. Rien pour un projet sans box.
   repondreCarte(project: string, ticket: number, answer: import("../card-todo.ts").Answer): Promise<import("../card-todo.ts").Rendered | undefined>;
   // A design request's images and questions, and the chef's answer: one comment, never a merge (design-review/).
   readDesign(project: string, ticket: number): Promise<import("../design-review/read-review.ts").DesignSeen | { refused: string }>;
-  answerDesign(project: string, ticket: number, answer: import("../../../runtime/src/design/review-file.ts").DesignAnswer): Promise<import("../design-review/answer-design.ts").DesignSent>;
-  // Un lien de la ligne d'un projet en lecture seule (ticket 3163, vue/read-only/) : comment obtenir l'écriture sur son
+  answerDesign(project: string, ticket: number, answer: import("../../../runtime/src/shared/design/review-file.ts").DesignAnswer): Promise<import("../design-review/answer-design.ts").DesignSent>;
+  // Un lien de la ligne d'un projet en lecture seule (vue/read-only/) : comment obtenir l'écriture sur son
   // dépôt, ou le forker — ouvert pour le seul dépôt que la dernière lecture dit en lecture seule (read-only.ts).
   ouvrirLectureSeule?(project: string, page: import("../read-only.ts").PageOfTheReadOnly): Promise<boolean>;
   // Le projet dont l'espace est affiché : sa box est lue, elle seule — `status`, pour le panneau.
@@ -169,7 +169,7 @@ export type Bridge = {
   // a rendue pour elle n'est pas en https, il n'est plus dans les derniers faits lus, ou le poste
   // n'a pas pu l'ouvrir.
   ouvrirPr(project: string, ticket: number): Promise<boolean>;
-  // La PR du cook d'un ticket, ouverte dans le navigateur (activity-of-cook.js, ticket 1846) : l'adresse est celle que la
+  // La PR du cook d'un ticket, ouverte dans le navigateur (activity-of-cook.js) : l'adresse est celle que la
   // dernière lecture du tableau de la cuisine publie pour son cook. Faux : elle ne la publie plus, elle n'est pas en https,
   // ou le poste n'a pas pu l'ouvrir.
   ouvrirPrDuCook(project: string, ticket: number): Promise<boolean>;
@@ -214,10 +214,10 @@ declare global {
   }
 }
 
-// `liste` : la dernière lecture de la liste des projets sur GitHub (le ticket 2501), absente avant la première. Lue, ou ce
+// `liste` : la dernière lecture de la liste des projets sur GitHub, absente avant la première. Lue, ou ce
 // qui l'a empêchée : ce qui ne se joint pas (`injoignable`, `inattendu`), ou `oublie`, la session GitHub refusée.
 export type ListOfPhone = { a: string; lue: true } | { a: string; lue: false; reason: "injoignable" | "inattendu" | "oublie"; said: string };
-// Le téléphone, tel que le pont de l'app Android le garde : `github`, sa connexion à GitHub (le ticket 2500) — le compte
+// Le téléphone, tel que le pont de l'app Android le garde : `github`, sa connexion à GitHub — le compte
 // sous lequel il lit, nul quand GitHub ne l'a pas dit ; absente tant qu'il n'y est pas connecté, et la vue s'ouvre alors
 // sur la connexion.
 export type Phone = { github?: { compte: string | null }; liste?: ListOfPhone };

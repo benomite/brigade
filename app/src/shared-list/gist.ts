@@ -48,7 +48,6 @@ export function sharedList(settings: Settings) {
   let id: string | null = null;
   let cache: { etag: string | null; content: Content } | null = null;
   let lastRead = -Infinity;
-  // The error of the last real reading, until one succeeds.
   let lastError: unknown = null;
 
   const mark = (gist: string) => transport.update(gist, { [FILE_MAIN]: serializeMain(true) });

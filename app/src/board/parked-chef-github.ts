@@ -4,15 +4,15 @@
 // Answer : la réponse du chef est postée sur l'issue et `parked:chef` retiré — le ticket retourne sur le rail
 // (board-actions/answer-github.ts). Rien n'est lu du runtime d'avant : l'issue et ses commentaires, sur GitHub.
 import type { CardOfChef } from "./todo-github.ts";
-import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
-import { readRequest, requestMarker, type DesignRequest } from "../../../runtime/src/design/review-file.ts";
-import { standingRequest } from "../../../runtime/src/design/decisions.ts";
+import { LABELS } from "../../../runtime/src/shared/labels.ts";
+import { readRequest, requestMarker, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
+import { standingRequest } from "../../../runtime/src/shared/design/decisions.ts";
 
 export const LABEL_PARKED_CHEF = LABELS.parkedChef;
 export const KIND_PARKED_CHEF = "parked-chef";
 // Les auteurs dont un commentaire de la cuisine se croit : la cuisine écrit avec le `gh` de sa station.
 const OF_TRUST = ["OWNER", "MEMBER", "COLLABORATOR"];
-// Le parcage d'un agent de la cuisine commence par son rôle depuis le ticket 4878 : `The kitchen's manager: Parked for the chef`.
+// Le parcage d'un agent de la cuisine commence par son rôle : `The kitchen's manager: Parked for the chef`.
 const OF_THE_KITCHEN = /^\s*(?:The kitchen's \w+: )?Parked for the chef\b/;
 // Sans commentaire de la cuisine — le label posé à la main : la carte le dit, et demande quand même.
 const WITHOUT_WHY = "Parked for the chef, with no kitchen comment that says why: read the issue, then answer.";

@@ -1,6 +1,6 @@
 // A fake GitHub for a design request: one folder at `HEAD`, its blobs, the ticket's comments, and the writes the app makes.
-import { requestMarker, type DesignRequest } from "../../../runtime/src/design/review-file.ts";
-import { SKETCHES_OPENING } from "../../../runtime/src/design/decisions.ts";
+import { requestMarker, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
+import { SKETCHES_OPENING } from "../../../runtime/src/shared/design/decisions.ts";
 import type { AnswerGitHub } from "../../src/board/client.ts";
 import type { ClientOfTheAnswer } from "../../src/board-actions/answer-github.ts";
 
@@ -57,5 +57,5 @@ export function world(options: { files: Record<string, FakeFile>; sketches?: boo
 }
 
 export const comment = (id: number, body: string, author_association = "OWNER"): FakeComment => ({ id, body, author_association, created_at: "2026-11-29T09:00:00Z" });
-// The kitchen's own words open each kind of request (runtime/src/design/decisions.ts): without them, its marker is no request.
+// The kitchen's own words open each kind of request (runtime/src/shared/design/decisions.ts): without them, its marker is no request.
 export const requestComment = (id: number, request: DesignRequest, reasons = request.kind === "review" ? "Parked for the chef: the pass approved PR #12, but the chef approves screens." : `${SKETCHES_OPENING}Which layout?`) => comment(id, `${reasons}\n\n${requestMarker(request)}`);

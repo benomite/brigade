@@ -71,7 +71,6 @@ function folders(doc, { projet: project, dossiers: readOnes }) {
   ];
 }
 
-// La connexion à Claude, telle que la station la publie.
 /** @param {Fabrique} doc @param {Station | undefined} station */
 function connection(doc, station) {
   const max = station?.max ?? null;

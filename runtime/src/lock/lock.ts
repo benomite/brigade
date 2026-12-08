@@ -1,4 +1,4 @@
-// A project's lock (#5149, plan 2026-12-01-one-station-lock.md, task 2): `refs/brigade/station` on GitHub points to a
+// A project's lock (plan 2026-12-01-one-station-lock.md, task 2): `refs/brigade/station` on GitHub points to a
 // commit that names its holder, a station's random ID or `stopped`. The commit is computed the same way on every machine,
 // with no git and no network, so a mark is compared without reading any object. Every change is a push with a lease on
 // the exact commit that was read; the reference is never deleted, and a lock that cannot be read is never a free one.

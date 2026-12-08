@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readDesign } from "../../src/design-review/read-review.ts";
-import { sketchesHash, reviewHash } from "../../../runtime/src/design/review-file.ts";
+import { sketchesHash, reviewHash } from "../../../runtime/src/shared/design/review-file.ts";
 import { HEAD, TICKET, png, requestComment, world, type FakeFile } from "./fake-design.ts";
 
 // Fixed values of runtime/test/design/review-file.test.ts, computed outside the code: blob IDs b1, b2.

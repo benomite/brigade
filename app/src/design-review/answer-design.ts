@@ -4,7 +4,7 @@ import type { ClientOfTheAnswer } from "../board-actions/answer-github.ts";
 import { postOnce } from "../board-actions/post-once.ts";
 import { LABEL_PARKED_CHEF, designWaiting } from "../board/parked-chef-github.ts";
 import { LENGTH_MAX } from "../discussion.ts";
-import { answerBody, readAnswer, type DesignAnswer } from "../../../runtime/src/design/review-file.ts";
+import { answerBody, readAnswer, type DesignAnswer } from "../../../runtime/src/shared/design/review-file.ts";
 import { commentsOf } from "./read-review.ts";
 
 const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();

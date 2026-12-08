@@ -14,10 +14,10 @@ import type { CallGitHub } from "../../../app/src/board/client.ts";
 const HEADER = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010000", "hex");
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
-import { readRequest, type DesignAnswer } from "../../src/design/review-file.ts";
+import { readRequest, type DesignAnswer } from "../../src/shared/design/review-file.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import { listRuns, type Kind } from "../../src/kitchen/runs.ts";
-import { fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
+import { fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 
 const COOK = `#!/bin/sh
 input=$(cat)
@@ -123,7 +123,7 @@ function circuit(design: "auto" | "chef", from?: Kept) {
   // The answer the chef gives to what they just saw.
   const reply = (seen: DesignSeen, decision: "approve" | "send-back" | "choose", text = ""): DesignAnswer =>
     seen.kind === "review" && decision !== "choose" ? { decision, pr: seen.request.pr, images: seen.request.images, change: seen.request.change, text } : { decision: "choose", choice: "B", images: seen.request.images, text };
-  const turns = (condition: () => boolean) => until(condition, kitchen.turn, 0);
+  const turns = (condition: () => boolean) => turnsUntil(condition, kitchen.turn, 0);
   const merged = () => fake.prs.filter((pr) => pr.merged).length;
   const launches = (kind: Kind) => launched.filter((one) => one === kind).length;
   return { root, seed, fake, lines, cooks, launched, kitchen, restart, ticket, read, see, answer, reply, waits, turns, merged, launches };

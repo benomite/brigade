@@ -3,6 +3,7 @@
 // kitchen reads the same state and decides the same thing.
 // Spec: docs/superpowers/specs/2026-11-26-agents-in-prompts.md.
 import { epicPlaces, groupOf } from "../epic-places.ts";
+import { LABELS } from "../shared/labels.ts";
 export type Checks = "pending" | "success" | "failure" | "none";
 export type Issue = {
   number: number;
@@ -33,7 +34,7 @@ export type PullRequest = {
   conflicting: boolean;
   // Its head commit: a new head gets its own ten minutes to start a CI (no-ci.ts).
   head?: string;
-  // Pending only because a GitHub Actions check suite reads unfinished (not a commit status, not a check run): stuck-ci.ts may read the runs instead (#5484).
+  // Pending only because a GitHub Actions check suite reads unfinished (not a commit status, not a check run): stuck-ci.ts may read the runs instead.
   suite?: boolean;
 };
 
@@ -58,18 +59,7 @@ export type Action =
   | { kind: "manager"; issues: number[] }
   | { kind: "supervisor" };
 
-export const LABELS = {
-  ready: "fire",
-  taken: "taken",
-  inPass: "in-pass",
-  parked: "parked",
-  parkedChef: "parked:chef",
-  // Beside `parked:chef`: the pass approved its pull request, which waits for the chef's merge.
-  approved: "approved",
-  idea: "idea",
-  epic: "epic",
-  human: "human",
-} as const;
+export { LABELS };
 
 // A delivery with no test verdict (CI unfinished, or none) is neither judged nor merged.
 export const unjudged = (pr: PullRequest) => pr.checks === "pending" || pr.checks === "none";

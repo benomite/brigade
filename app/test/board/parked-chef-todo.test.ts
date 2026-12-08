@@ -13,7 +13,7 @@ import { WITHOUT_SH, fakeGhToken } from "./fake-gh-token.ts";
 import { designWaiting, parkedChefCard } from "../../src/board/parked-chef-github.ts";
 import { cardOfChefOfTodo } from "../../src/card-todo.ts";
 import { answerOnGithub } from "../../src/board-actions/answer-github.ts";
-import { requestMarker } from "../../../runtime/src/design/review-file.ts";
+import { requestMarker } from "../../../runtime/src/shared/design/review-file.ts";
 
 const REPOSITORY = "acme/parade";
 const READ = "2026-11-26T09:00:00.000Z";

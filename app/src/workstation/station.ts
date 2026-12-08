@@ -28,7 +28,7 @@ import type { Pairing } from "../stations/stations.ts";
 // Ce que la station écrit quand elle attend d'être appairée — sa ligne, sur un serveur comme ici.
 const CODE_SHOWS = /tape ce code dans l'app : ([0-9A-Z]{4}-[0-9A-Z]{4})/;
 const REFUSAL = 2;
-// Le code de sortie de la cuisine qui a perdu son dossier ou son binaire (runtime/src/restart-check.ts).
+// Le code de sortie de la cuisine qui a perdu son dossier ou son binaire (runtime/src/shared/restart-check.ts).
 const RESTART = 75;
 const REFUSAL_MAX_MS = 300_000;
 // Pendant la première minute d'échecs, le délai ne grandit pas : une mise à jour à chaud démarre dans la minute.

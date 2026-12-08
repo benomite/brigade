@@ -10,7 +10,7 @@ import { execFile, spawn } from "node:child_process";
 
 // Ce que la vue montre une fois le login parti : le code à taper, et la page où le taper.
 // `connecte` : `gh` a fini sans code à taper — il l'était déjà. `compte` : le compte GitHub connecté, quand on le
-// sait — le pont du téléphone le dit (app/android/web/pont.js, le ticket 2500), `gh` ici non.
+// sait — le pont du téléphone le dit (app/android/web/pont.js), `gh` ici non.
 export type Connected = { connecte: true; compte?: string | null };
 export type StartOfConnection = { code: string; page: string } | Connected | { refus: string; detail?: string };
 export type EndOfConnection = Connected | { refus: string; detail?: string };

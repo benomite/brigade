@@ -1,11 +1,11 @@
-// The project know-how file (tickets 4234, 4239): one file per project, `.brigade/know-how.md`, that every cook
+// The project know-how file: one file per project, `.brigade/know-how.md`, that every cook
 // reads first and adds to (agents/kitchen/cook.md). Markdown with three sections, `## Conventions`, `## Pitfalls`, `## Tools`;
 // each entry is one line, `- text (#ticket)`. This module reads its entries and rewrites one of them — the text of an
 // entry, or the entry removed —, leaving every other line of the file byte for byte. It writes nothing anywhere: the
 // caller delivers the new text (the app proposes it by a pull request, know-how-github.ts).
 
 export const KNOW_HOW_FILE = ".brigade/know-how.md";
-// Since ticket 4621 a cook writes its lesson in its own file there, `<ticket>.md`, so that two deliveries never conflict.
+// A cook writes its lesson in its own file there, `<ticket>.md`, so that two deliveries never conflict.
 export const KNOW_HOW_DIR = ".brigade/know-how";
 
 // An entry: its section (the `## ` heading above it, "" before any heading), its text without the ticket, its source

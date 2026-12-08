@@ -78,7 +78,7 @@ function setTheEntry(doc, entry, state, { editer: edit, taper: type, annuler: ca
   const actions = created(doc, "span");
   actions.className = "gestes";
   if (state?.edition !== undefined) {
-    // No Save button (ticket 2920): the field applies on its `change` — Enter, or leaving it — when its text is a new one; the
+    // No Save button: the field applies on its `change` — Enter, or leaving it — when its text is a new one; the
     // text left as it was, or emptied, closes it; Escape closes it.
     const field = created(doc, "input");
     field.type = "text";

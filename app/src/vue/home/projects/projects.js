@@ -1,5 +1,5 @@
 // @ts-check
-// Le bloc « Projects » de l'accueil (ticket 2639) : une ligne par projet, qui dit d'un coup d'œil où il en
+// Le bloc « Projects » de l'accueil : une ligne par projet, qui dit d'un coup d'œil où il en
 // est — il cuit, il attend le chef, il est retenu, il est au repos — et les stations qui le cuisinent ; tout un clic
 // l'ouvre. Sous la liste, « Add a project » lance le parcours d'ajout unique (parcours-projet/) : ce
 // bloc ne le refait pas, il appelle son point d'entrée (`ajouter`).
@@ -28,9 +28,9 @@ export const STATES = {
   cooking: { dit: "cooking", ton: "vert" },
   waiting: { dit: "waiting for the chef", ton: "jaune" },
   held: { dit: "held", ton: "rouge" },
-  // Le rail bloqué (rail-bloque/, ticket 3358) : des tickets qu'aucun manager ne prend.
+  // Le rail bloqué (rail-bloque/) : des tickets qu'aucun manager ne prend.
   stuck: { dit: "stuck", ton: "rouge" },
-  // La pause de quota GitHub du compte (pause-quota/, ticket 3482) : rien n'y est en panne, il reprend seul.
+  // La pause de quota GitHub du compte (pause-quota/) : rien n'y est en panne, il reprend seul.
   paused: { dit: "paused", ton: "bleu" },
   idle: { dit: "idle", ton: "gris" },
   // La cuisine retenue par son disjoncteur : sa cause (home.ts, `causes`) devient l'état, en place de « stuck » si le

@@ -16,7 +16,7 @@ import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; imp
 import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
-import type { KitchenSettings } from "../design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../design/decisions.ts"; import { previousReport } from "../previous-report.ts";
+import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts";
@@ -238,7 +238,7 @@ export function openKitchen(options: KitchenOptions) {
     epicBranches = state.epicBranches;
     openIssues = state.issues;
     if (listed.finished.length > 0) {
-      // The runs' verdict of a stuck suite is read before the passes that ended are applied: a pass's merge reads it (#5484).
+      // The runs' verdict of a stuck suite is read before the passes that ended are applied: a pass's merge reads it.
       await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
       const issues = new Map(state.issues.map((issue) => [issue.number, issue]));
       const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));

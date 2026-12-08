@@ -226,9 +226,13 @@ export function origin() {
   return { root, clone, agent, seed };
 }
 
-export async function until(condition: () => boolean, turn: () => Promise<void>, pauseMs = 100) {
-  for (let i = 0; i < 100 && !condition(); i++) {
+// Runs the kitchen's turns until `condition` holds. A condition still false after TURNS turns throws, naming it: giving up
+// silently left the test reading a state that never came (#5253). A many-turn test passes a short `pauseMs` (the 2 s guard).
+export const TURNS = 100;
+export async function turnsUntil(condition: () => boolean, turn: () => Promise<void>, pauseMs = 100) {
+  for (let i = 0; i < TURNS && !condition(); i++) {
     await turn();
     await new Promise((resolve) => setTimeout(resolve, pauseMs));
   }
+  if (!condition()) throw new Error(`turnsUntil: still false after ${TURNS} turns: ${condition.toString()}. Assert why the kitchen did not get there (its log, the fake GitHub's writes) instead of waiting longer.`);
 }

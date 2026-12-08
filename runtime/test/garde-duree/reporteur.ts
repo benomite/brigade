@@ -67,9 +67,14 @@ export async function* juge(source: AsyncIterable<{ type: string; data: any }>, 
   if (rapport.length > 0) sortie.push("", `ℹ garde de durée (#2129), mode ${mode.genre} : tests de plus de 2 s, signalés sans faire échouer`, ...rapport.map((f) => `  - ${f}`));
   if (echecs.length > 0) {
     process.exitCode = 1;
-    sortie.push("", "✖ garde de durée (#2129) : aucun test ne dure plus de 2 s", ...echecs.map((f) => `  - ${f}`));
+    sortie.push("", ...texteDesEchecs(echecs));
   }
   if (sortie.length > 0) yield [...sortie, ""].join("\n");
+}
+
+// Les lignes d'un échec : chaque faute, puis le remède (un test lent se coupe ou se déclare ; le nom exact est dans la faute).
+export function texteDesEchecs(echecs: string[]): string[] {
+  return ["✖ garde de durée (#2129) : aucun test ne dure plus de 2 s", ...echecs.map((f) => `  - ${f}`), "  → coupe le test, ou ajoute { file, test } avec son titre exact à runtime/test/garde-duree/exceptions.ts (un test de cuisine en vrai git en a besoin ; une exception qui n'est plus utile s'y retire)"];
 }
 
 // Cherche chaque titre une fois, en rendant la main entre deux : `fichiersDuTitre` garde ce qu'il a trouvé pour ces sources.

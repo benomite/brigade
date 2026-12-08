@@ -29,7 +29,7 @@ export async function hasRun(gh: Gh, repo: string, branch: string, sha: string):
   return (JSON.parse(await gh(["api", `repos/${repo}/actions/runs?branch=${branch}&head_sha=${sha}&per_page=1`])) as { workflow_runs: Run[] }).workflow_runs.length > 0;
 }
 
-// What a failing job says: its failures, each with its lines (the duration guard's slow test and limit, #5088), else the last lines of its log.
+// What a failing job says: its failures, each with its lines (the duration guard's slow test and limit), else the last lines of its log.
 async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask: (raw: string) => string): Promise<string> {
   const lines = await Promise.all(failures.slice(0, 5).map(async (one) => {
     const log = await gh(["run", "view", "--job", String(one.job), "-R", repo, "--log-failed"]).then((raw) => raw.split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, "")), () => ["(log unreadable)"]);

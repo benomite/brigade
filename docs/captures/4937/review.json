@@ -1,5 +1,5 @@
 {
-  "source": "86b2741cb282ab774ed8c338d0012a7defd7dad1",
+  "source": "e19566d29445bd5e9b87341565c127556ff21e64",
   "screens": [],
-  "reason": "Pure code move: the remembered-tab storage moves from app/src/vue/vue.js to app/src/vue/tab-memory.js, same behaviour. No markup or style changes, so nothing changes on screen."
+  "reason": "Epic #4937 only moves code (vue.js split into modules, sandbox probes, timers), replaces helper functions and removes comments. No markup, style, colour, icon or resource changes, so nothing changes on screen."
 }

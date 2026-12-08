@@ -7,7 +7,7 @@
 //   1. un commentaire est posté sur l'issue : `<!-- brigade:reponse gesture=<geste> -->`, puis le libellé du choix, ou le
 //      texte du chef — il reste dans l'issue, c'est là que le cook le lit ;
 //   2. `parked:chef` est retiré : le ticket retourne sur le rail, et son cook lit la réponse. Un `merge` n'appelle jamais le
-//      merge de GitHub (ticket 4878) : la réponse marquée `gesture=merge` part à la cuisine, qui merge la PR si elle est encore
+//      merge de GitHub : la réponse marquée `gesture=merge` part à la cuisine, qui merge la PR si elle est encore
 //      le changement que le chef a vu (runtime/src/chef-approval.ts) ; l'app le dit envoyé à la cuisine, jamais mergé.
 // Un échec en route ne répond jamais deux fois : si le commentaire a pu être écrit (délai dépassé, erreur 5xx, geste
 // refusé), l'app relit l'issue avant de dire quoi que ce soit, et n'achève que l'étape manquante.

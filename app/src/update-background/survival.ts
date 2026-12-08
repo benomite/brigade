@@ -8,6 +8,7 @@
 // Une station reprise n'a plus d'entrée à fermer : l'app l'arrête par un SIGTERM sur son pid
 // (`arreterLaSurvivante`), ce que l'entrée fermée lui donnait.
 import { execFileSync } from "node:child_process";
+import { sleep } from "../sleep.ts";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -75,6 +76,6 @@ export async function stopTheSurviving(pid: number, guardMs: number, isAlive: (p
       }
       return;
     }
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await sleep(50);
   }
 }

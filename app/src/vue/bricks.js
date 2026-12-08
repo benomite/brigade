@@ -6,7 +6,7 @@
 // la confirmation d'un geste est dans components/confirmation.
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien
 // et les tests un faux. Il ne pose rien dans la page, et ne câble aucun écran : il rend des éléments. Ses boutons sont
-// ceux de la famille unique (components/button, ticket 2916).
+// ceux de la famille unique (components/button).
 
 import { button } from "./components/button/button.js";
 
@@ -19,8 +19,8 @@ export function priceSays(price) {
   return typeof price === "string" ? price.trim() : "";
 }
 
-// La réponse qu'une carte de TODO recommande (ticket 3434) : le rang de son choix, à partir de 1, et pourquoi en une ligne — nul
-// quand elle ne le dit pas. Une carte qui ne dit rien de sa recommandation recommande son premier choix (ticket 2922) ; celle
+// La réponse qu'une carte de TODO recommande : le rang de son choix, à partir de 1, et pourquoi en une ligne — nul
+// quand elle ne le dit pas. Une carte qui ne dit rien de sa recommandation recommande son premier choix ; celle
 // qui dit n'en recommander aucune (un écart du manager sans fondement pour en recommander une) n'en met aucune en avant. Rien
 // sans question ni choix.
 /**
@@ -90,7 +90,7 @@ export function buttonAction(doc, wording, action, { recommande: recommended = f
 }
 
 
-// Un bloc replié derrière une ligne (ticket 1456) : ce qui sert rarement — une lecture brute, un historique, un
+// Un bloc replié derrière une ligne : ce qui sert rarement — une lecture brute, un historique, un
 // réglage — se montre fermé, sa ligne disant son titre et, en quelques mots, ce qu'il contient ; l'ouvrir montre le
 // reste. `ouvert` : ce que le chef en a laissé — la vue le retient d'une lecture à l'autre, que le bloc reposé ne se
 // referme pas sous ses yeux ; `basculer` le lui dit. `aide` : ce qu'il est, au survol de sa ligne.
@@ -107,7 +107,7 @@ export function folded(doc, { titre: title, resume, aide: help, ouvert: opened =
   return root;
 }
 
-// Un bloc qui n'a rien à dire — tout à zéro, rien en cours — tient en une ligne, pas un tableau (ticket 1456) : son
+// Un bloc qui n'a rien à dire — tout à zéro, rien en cours — tient en une ligne, pas un tableau : son
 // titre, et ce qu'il dirait, en mots.
 /** @param {Fabrique} doc @param {string} title @param {string} said */
 export function oneLine(doc, title, said) {

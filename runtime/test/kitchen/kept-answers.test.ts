@@ -10,7 +10,7 @@ import { openKitchen } from "../support/plain-kitchen.ts";
 import { TEMPORARY_LIMIT } from "../../src/github-temporary.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import { fakeGh, origin, sh, until } from "../support/fake-kitchen.ts";
+import { fakeGh, origin, sh, turnsUntil } from "../support/fake-kitchen.ts";
 
 // `back`: the answer sends the ticket back to a cook.
 type Setup = { labels: string[]; kind: Kind; result: string; pr?: boolean; work?: boolean; epic?: boolean; back?: boolean };
@@ -107,7 +107,7 @@ const baseline = (name: string, setup: Setup): Promise<End> => {
   if (!baselines.has(name)) baselines.set(name, (async () => {
     const a = answer(setup);
     const kitchen = a.open();
-    await until(() => finished(a), kitchen.turn, 10);
+    await turnsUntil(() => finished(a), kitchen.turn, 10);
     return a.end();
   })());
   return baselines.get(name) as Promise<End>;
@@ -135,7 +135,7 @@ for (const [name, setup, calls] of ANSWERS) {
         if (setup.back && !ticket.comments.some((body) => /^(Sent back to a cook|Parked for the supervisor: refused)/.test(body))) assert.deepEqual(ticket.labels, setup.labels, a.lines.join("\n"));
         assert.ok(!ticket.labels.includes("parked:chef") || /PARK:/.test(setup.result), a.lines.join("\n"));
         if (restart) kitchen = a.open();
-        await until(() => finished(a), kitchen.turn, 10);
+        await turnsUntil(() => finished(a), kitchen.turn, 10);
         assert.deepEqual(a.end(), await baseline(name, setup), a.lines.join("\n"));
       });
     }
@@ -163,7 +163,7 @@ test("an error that lasts parks the ticket for the supervisor with no try, keeps
   // The supervisor unparks it once GitHub answers again: the cook's answer is applied, as try 1.
   a.control.refuse = () => false;
   ticket.labels = ticket.labels.filter((label) => label !== "parked");
-  await until(() => a.runs().length === 0, kitchen.turn, 10);
+  await turnsUntil(() => a.runs().length === 0, kitchen.turn, 10);
   assert.deepEqual(ticket.labels.filter((label) => label.startsWith("parked") || label.startsWith("try:") || label === "taken"), ["try:1"], a.lines.join("\n"));
   assert.equal(ticket.comments.filter((body) => body.startsWith("Sent back to a cook (try 1/3): the cook delivered nothing")).length, 1, ticket.comments.join("\n---\n"));
 });
@@ -176,7 +176,7 @@ for (const [name, result, labels, comment] of [
 ] as Array<[string, string, string[], RegExp]>) {
   test(`${name} (#5300)`, async () => {
     const a = answer({ labels: ["fire", "taken"], kind: "cook", result });
-    await until(() => finished(a), a.open().turn, 10);
+    await turnsUntil(() => finished(a), a.open().turn, 10);
     const ticket = a.ticket();
     assert.deepEqual([...ticket.labels].filter((one) => one.startsWith("parked")), labels, a.lines.join("\n"));
     assert.ok(ticket.comments.some((body) => comment.test(body)), a.lines.join("\n"));

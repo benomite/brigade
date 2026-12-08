@@ -35,7 +35,7 @@ export function epicPlaces(issues: readonly Issue[], prs: readonly PullRequest[]
   const waits = new Map<number, number>();
   for (const one of issues) {
     const epic = epics.find((candidate) => candidate.number === one.epic);
-    // A nested epic split before #4967 is work of its parent: its children never wait for that parent.
+    // A nested epic split earlier is work of its parent: its children never wait for that parent.
     if (epic !== undefined && !holder.includes(epic) && !holder.some((h) => h !== undefined && h.number === epic.epic) && free(one, open) && !started.has(one.number) && !needed.has(one.number)) waits.set(one.number, (holder[groupOf(epic)] ?? epic).number);
   }
   return { holder, waits };

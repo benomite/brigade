@@ -22,6 +22,7 @@
 //   mémoire le runtime d'avant : l'hôte, qui vit, regarde la version du runtime du paquet, et la station repart dessus quand
 //   elle change — le même remplacement de son seul process que pour une release, ses cooks restent sous leurs relais.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { sleep } from "../sleep.ts";
 import { dirname, join } from "node:path";
 import { PRINCIPAL } from "../workstation/role.ts";
 import { holdStationLocale, type StateStationLocale, type OptionsStationLocale, type StationLocale } from "../workstation/station.ts";
@@ -84,7 +85,7 @@ export type ProcessOfStation = StationLocale & {
 type InService = { version: string; pid: number; depuis: string; servis: string[]; refuses: Record<string, string> };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const pause = sleep;
 
 export function compareVersions(a: string, b: string): number {
   const numbers = (v: string) => (v.split("+")[0] ?? "").split(/[^0-9]+/).filter((n) => n !== "").map(Number);

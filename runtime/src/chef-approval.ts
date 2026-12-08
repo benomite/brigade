@@ -6,8 +6,8 @@ import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { freeRed, openEpicChild } from "./epics.ts";
 import { checkCaptures, type Captures } from "./design/captures.ts";
-import { CHEF_CHANGE, CHEF_WHY, REFUSAL, REFUSED, requestBody, reviewState, reviewWords } from "./design/decisions.ts";
-import { requestMarker as designMarker, type KitchenSettings } from "./design/review-file.ts";
+import { CHEF_CHANGE, CHEF_WHY, REFUSAL, REFUSED, requestBody, reviewState, reviewWords } from "./shared/design/decisions.ts";
+import { requestMarker as designMarker, type KitchenSettings } from "./shared/design/review-file.ts";
 export { REFUSED };
 
 // A Brigade marker (`<!-- brigade:… -->`) in a text an agent wrote is made inert: it shows, and never counts.
@@ -24,8 +24,9 @@ export function answerOf(body: string): { approves: boolean; text: string } {
 }
 
 // The kitchen's request: its first words name the pull request (the app's card reads them), its last line is the marker
-// with the fingerprint of the change the chef is shown and the commit the pass judged. A request posted before #4878
-// has no marker: it has no fingerprint; one posted before #5198 names no commit.
+// with the fingerprint of the change the chef is shown and the commit the pass judged. Older requests may have no
+// marker, so no fingerprint; somewhat less old ones have a marker without `head=`, so they name no commit.
+// Requests posted today always carry both.
 export const REQUEST = (pr: number) => `The pass approves PR #${pr}, but `;
 export const requestMarker = (pr: number, change: string, head: string) => `\n\n<!-- brigade:merge-request pr=${pr} change=${change} head=${head} -->`;
 const REQUEST_LINE = /^The pass approves PR #(\d+), but /;
@@ -131,7 +132,7 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
   if (state?.kind === "ask" || (state?.kind === "approved" && state.head !== head) || (seen !== null && seen.kind !== "review" && asked === null && wanted === undefined) || (seen?.kind === "bad" && wanted === undefined)) return again();
   const approves = seen?.kind === "bad" ? false : state === null ? asked?.pr === pr.number && asked.answer?.approves === true : state.kind === "approved";
   // A risk zone's or a release's approval is for the commit the pass judged too: a branch that moved since, or a request
-  // posted before #5198 that names no commit, is judged again by the pass, which merges it with no new request if its change is the same.
+  // posted earlier that names no commit, is judged again by the pass, which merges it with no new request if its change is the same.
   if (approves && state === null && asked?.head !== head) return again();
   // The CI read is for the PR's head: for any other commit than the one to merge, it says nothing, and the merge waits.
   if (approves && (unjudged(pr) || (pr.head !== undefined && pr.head !== head))) return true;
