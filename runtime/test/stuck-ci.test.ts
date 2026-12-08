@@ -105,6 +105,17 @@ test("a pending with no unfinished Actions suite takes the runs' verdict too, re
   assert.deepEqual(calls.map((c) => c[0]), ["api"], "nothing cancelled, reopened or parked");
 });
 
+test("a head that reads no check while another PR has one takes the runs' verdict when all its runs are over (#5527)", async () => {
+  const done = (id: number, name: string, conclusion: string) => ({ id, name, event: "pull_request", status: "completed", conclusion });
+  const { calls, clock, run } = setup([done(1, "CI", "success"), done(2, "CI", "success"), done(3, "CI", "success"), done(4, "CI", "success"), done(5, "CI", "success")]);
+  const bare = pr("none"), other = { ...pr("success", "other"), number: 71, issue: 8 };
+  await run({ issues: [], prs: [bare, other] });
+  clock.t = STUCK_MS;
+  await run({ issues: [], prs: [bare, other] });
+  assert.equal(bare.checks, "success");
+  assert.deepEqual(calls.map((c) => c[0]), ["api"], "nothing cancelled, reopened or parked");
+});
+
 test("the parking comment says GitHub created no run when the head has none (#5484)", async () => {
   const { said, clock, run } = setup([]);
   const state = { issues: [issue(["epic", "in-pass"])], prs: [pr("none"), { ...pr("success"), number: 71, issue: 8, head: "fff" }] };
