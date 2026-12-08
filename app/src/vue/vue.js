@@ -28,6 +28,10 @@ import { button as buttonOfTheFamily } from "./components/button/button.js";
 import { card as cardOfTheBoard } from "./components/card/card.js";
 import { shapeOf, brand as brandOfPill, pill as pillOfTheFamily } from "./components/pill/pill.js";
 import { holdTheAgents } from "./agents/agents.js";
+import { openCardOf } from "./card-open.js";
+import { conversationsOfCards } from "./card-conversation.js";
+import { renderCardActions, readActions } from "./card-actions-view.js";
+import { heldCardOf } from "./card-held.js";
 import { keepTheKeyboard } from "./keep-the-keyboard.js";
 import { designReview } from "./design-review/design-review.js";
 import { cardsAwaiting, setTheQuestion } from "./home/question.js";
@@ -36,14 +40,14 @@ import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTod
 import { rowOfSecond } from "./todo-card/ask-at-second.js";
 import { afterTheRead as afterTheReadOfRepository, UNKNOWN as REPOSITORY_UNKNOWN, sentenceOfRefusal, setOpinionOfRepository } from "./page-project/repository-not-prepare.js";
 import { setOpinionOfTodo } from "./todo/opinion-todo.js";
-import { setTheOthers } from "./todo/others.js";
 import { LIST_OF_CHEF, isRed, tidyTheRail } from "./todo/todo.js";
-import { kitchenBoardGrid, shortDuration } from "./kitchen-board/kitchen-board.js";
-import { narrowBoard, narrowScreen } from "./project/narrow/narrow.js";
-import { setTheStateLine, setTheEpicBand } from "./project/top/top.js";
-import { aOneAction, whatAwaitingYou, lineParked, setTheTodo } from "./kitchen/kitchen.js";
+import { shortDuration } from "./kitchen-board/kitchen-board.js";
+import { narrowScreen } from "./project/narrow/narrow.js";
+import { lineParked } from "./kitchen/kitchen.js";
 import { setRepositoryHeld } from "./installation-project/repository-held.js";
-import { lineOfAlert } from "./stations-of-cooking.js";
+import { setCooking as setCookingOf } from "./rail/set-cooking.js";
+import { holdGuardHere } from "./rail/guard-here.js";
+import { holdTheRail } from "./rail/set-the-rail.js";
 import { displacementTracking, isOneComputer, topOf, servingOf, sentenceOfTop, MAY_STILL_COOK, ONE_MINUTE_MS } from "./stations-tab/state.js";
 import { choiceOfDisplacement } from "./stations-tab/choice.js";
 import { keyOf, OR_DISPLACE, setTheTabOfStations, WHO_COOKED as WHO_COOKED_TAB, WHO_OF_OTHER } from "./stations-tab/stations-tab.js";
@@ -51,8 +55,6 @@ import { BRING_BACK } from "./choice-station/choice-station.js";
 import { choiceOfStation, HERE } from "./stations-tab/choice.js";
 import { setTheRequestOfStation, holdTheRequestsOfStation, addTheStation } from "./installation-project/installation-project.js";
 import { tellTheRead, setTheRead } from "./rail-read-stale.js";
-import { setThePause } from "./cooks/github-pause.js";
-import { waitExhausted, RAIL_NOT_READ } from "./wait-of-rail.js";
 import { AGENTS, MENU, KNOW_HOW, STATIONS } from "./project/menu/menu.js";
 import { DONE_SAYS, holdTheAdditionOfStation } from "./project/stations/AddStation.js";
 import { haltStation, actionOfStop, WITHOUT_ACTION } from "./project/stations/StopStation.js";
@@ -60,7 +62,7 @@ import { localStationReader } from "./project/stations/LocalRead.js";
 import { mountThePanel } from "./project/panel-second/panel-second.js";
 import { setBlockOfProjects } from "./home/projects/ProjectsBlock.js";
 import { lineReadOnly } from "./read-only/read-only.js";
-import { hourOf, hourShort, ageOfRail, staleSentence } from "./rail-age.js";
+import { hourShort, staleSentence } from "./rail-age.js";
 import { inMovement, holdTheMove } from "./move-of-kitchen.js";
 import { holdTheKnowledgeOfProjects } from "./knowledge-of-projects.js";
 import { findAgainTheTerminals } from "./terminals-found-again.js";
@@ -70,8 +72,6 @@ import { holdTheOpening } from "./opening-of-project.js";
 import { holdTheAddition } from "./addition-of-project.js";
 import { holdTheOpeningOfProject } from "./open-project.js";
 import { holdTheHome, colorOfTheHome } from "./home-of-projects.js";
-import { nameOfStep } from "./name-of-step.js";
-import { cardOfBoard } from "./card-of-board.js";
 import { cardsScopes } from "./cards-scopes.js";
 import { kitchenState } from "./kitchen-state.js";
 import { tabMemory } from "./tab-memory.js";
@@ -107,17 +107,6 @@ screenNarrow?.addEventListener?.("change", () => {
 // La liste de ce qui attend le chef, que le process principal range à part (facts.ts) : jamais une colonne à l'écran — ses
 // cartes sont rouges dans la colonne de leur étape (todo/todo.js).
 const COLUMN_WHO_AWAITING_YOU = LIST_OF_CHEF;
-// The column a narrow screen shows, per project (project/narrow/narrow.js).
-/** @type {Map<string, string>} */
-const columnsChosen = new Map();
-// Les projets dont la rangée des colonnes a déjà été placée à l'ouverture : ensuite, la lecture suivante garde le défilement du chef.
-const rowsPlaced = new Set();
-// Le projet et l'onglet que le rail montrait à sa dernière pose : redessiné pour le même, il garde le défilement de la
-// page — un clic sur une carte (« Give it to a station ») ne la ramène pas en haut.
-let railPoseOf = "";
-// La dernière rangée posée de chaque projet : c'est d'elle que la lecture suivante reprend le défilement.
-/** @type {Map<string, HTMLElement>} */
-const rows = new Map();
 /** @typedef {import("../removal.ts").Removal} Removal */
 /** @typedef {import("../delay.ts").Seen} SeenOfCode */
 
@@ -348,10 +337,6 @@ const answersAtCards = new Map();
 const draftsOfCards = new Map();
 /** @type {Map<string, string | null>} */
 const questionsOfDrafts = new Map();
-// La carte de TODO où le chef répond : tant que le clavier y est, aucune lecture ne redessine le rail du projet. Ce
-// qui arrive entre-temps est tenu (`gele`) et posé quand le clavier la quitte. `bon` : la carte posée ; `carte` : sa partie de TODO.
-/** @type {{ projet: string, ticket: number, question: string | null | undefined, bon: HTMLElement, carte: HTMLElement, gele: boolean } | undefined} */
-let cardInMain;
 // Pourquoi le dernier bouton cliqué n'a rien fait : dit sous les onglets de pages, jusqu'au prochain geste —
 // ou, quand c'est le second qui n'a rien reçu, à droite, sous les onglets des terminaux.
 let notWritten = "";
@@ -424,10 +409,6 @@ const repositories = new Map();
 // Dans la barre, la pastille de chaque projet qui a une box.
 /** @type {Map<string, HTMLElement>} */
 const pills = new Map();
-// La fiche ouverte par-dessus le rail : son projet, la carte cliquée — telle que la dernière lecture
-// la donne —, et son bon, qui reprend le clavier quand elle se ferme. Aucune : le rail est seul.
-/** @type {{ projet: Project, carte: import("../facts.ts").Card, retour: HTMLElement } | undefined} */
-let openOne;
 // Le titre des tickets que la box ne nomme pas, lu par le process principal (question.ts, `titreDe`),
 // par `<projet>#<ticket>` : `{ titre }`, ou `{ sans }` quand l'issue n'a pas pu être lue.
 /** @type {Map<string, { titre: string } | { sans: string } | undefined>} */
@@ -453,6 +434,12 @@ const cardRefusals = new Map();
 // que le pont du téléphone rend —, ou écrit dans le second, que l'écran étroit ne montre pas à côté de la fiche.
 /** @type {Map<string, { envoi: string } | { fait: string, detail: string } | { second: true }>} */
 const issuesOfCards = new Map();
+// The sheet laid over the rail (card-open.js), its conversation (card-conversation.js), its gestures (card-actions-view.js) and the
+// TODO card the keyboard holds (card-held.js).
+const sheet = openCardOf({ card, rail, forgotten: [cardsActions, cardRefusals, issuesOfCards, requestsAtSecond], readConversation: (project, ticket) => talks.read(project, ticket), readActions: (project, one) => readActions(actionsEnv, project, one), readDetails: (project, one) => readDetails(project, one), render: () => renderCard() });
+const talks = conversationsOfCards({ brigade, isOpen: (project, ticket) => sheet.cardOf(project, ticket), isOpenByName: (name, ticket) => sheet.one?.projet.nom === name && sheet.one.carte.ticket === ticket, render: () => renderCard() });
+const actionsEnv = { document, brigade, block: (/** @type {string} */ tag, /** @type {string} */ text) => block(tag, text), actions: cardsActions, issues: issuesOfCards, refusals: cardRefusals, isOpen: (/** @type {Project} */ project, /** @type {import("../facts.ts").Card} */ one) => sheet.cardOf(project, one.ticket) && sheet.one?.carte === one, render: () => renderCard(), openIssue: (/** @type {Project} */ project, /** @type {number} */ ticket) => openIssue(project, ticket), openPr: (/** @type {Project} */ project, /** @type {number} */ ticket) => openPr(project, ticket), ask: (/** @type {number} */ ticket) => ask(ticket) };
+const heldCard = heldCardOf({ rail, current: () => current, setRail: (project) => setRail(project) });
 // La mise à jour de l'app installée, telle que la dernière lecture la dit (mise-a-jour/etat.ts). Indéfini : pas encore reçue.
 /** @type {import("../update/state.ts").StateOfUpdate | undefined} */
 let updateVue;
@@ -746,7 +733,7 @@ function chooseTab(id) {
   if (id === AGENTS) agentsOfProject.lire(current.nom);
   leaves.delete(current.nom);
   notWritten = "";
-  if (openOne !== undefined) closeCard();
+  if (sheet.one !== undefined) sheet.close();
   show();
 }
 
@@ -907,15 +894,15 @@ function renderCardOfOthers(project, cardItem) {
   const named = title ?? /** @type {{ titre?: string } | undefined} */ (titles.get(cardKey))?.titre;
   // A card that asks the chef something is the TODO card (components/card-todo): its own frame.
   if (expected && cardItem.todo !== undefined) {
-    const [made] = setTheCardOfTodoOf(todoEnv, project, ticket, cardItem.todo, { title: named, openSheet: (element) => openCard(project, cardItem, element) });
-    return holdInMain(project, ticket, cardItem.todo.question, made, made);
+    const [made] = setTheCardOfTodoOf(todoEnv, project, ticket, cardItem.todo, { title: named, openSheet: (element) => sheet.open(project, cardItem, element) });
+    return heldCard.hold(project, ticket, cardItem.todo.question, made, made);
   }
   // Une carte du chef sans carte de TODO est grande (crème) et dit « awaiting you » ; les autres sont moyennes.
   const asksTheChef = expected || isRed(cardItem);
   const gestures = {
     // An address that is not https is not opened: the number stays, the click does nothing.
     openIssue: () => { if (openable) void openIssue(project, ticket); },
-    openCard: (/** @type {unknown} */ _, /** @type {HTMLElement} */ element) => openCard(project, cardItem, element),
+    openCard: (/** @type {unknown} */ _, /** @type {HTMLElement} */ element) => sheet.open(project, cardItem, element),
     showCard: () => undefined,
   };
   const made = cardOfTheBoard(document, /** @type {any} */ ({ ticket, title: named ?? `Ticket #${ticket}`, size: asksTheChef ? "large" : "medium", ...(cardItem.ligne === undefined ? {} : { fact: { text: cardItem.ligne } }) }), { gestures });
@@ -927,7 +914,7 @@ function renderCardOfOthers(project, cardItem) {
   made.addEventListener("click", (/** @type {Event} */ event) => {
     const target = /** @type {Element | null | undefined} */ (event.target);
     if (target?.closest?.("button, a, summary, input, textarea, select, form") || String(globalThis.getSelection?.() ?? "") !== "") return;
-    openCard(project, cardItem, made);
+    sheet.open(project, cardItem, made);
   });
   // Une carte parked le dit : qui elle attend, jusqu'à quand.
   if (cardItem.parque !== undefined) {
@@ -952,106 +939,12 @@ function renderCardOfOthers(project, cardItem) {
   return made;
 }
 
-// La fiche d'un ticket, par-dessus le rail : son numéro, son titre entier, sa priorité, son issue et sa PR, chaque ligne telle que la
-// box l'a donnée ou, en italique, pourquoi elle ne l'a pas (card.ts) : rien n'est deviné. Les adresses restent au process principal.
-// La fermer, par son bouton ou Échap, rend le rail où il était, défilé où il l'était.
-/** @param {Project} project @param {import("../facts.ts").Card} cardItem @param {HTMLElement} back */
-function openCard(project, cardItem, back) {
-  // Opening only reads the conversation: nothing is started before the chef's first message.
-  void readConversation(project, cardItem.ticket);
-  cardsActions.delete(`${project.nom}#${cardItem.ticket}`);
-  cardRefusals.delete(`${project.nom}#${cardItem.ticket}`);
-  issuesOfCards.delete(`${project.nom}#${cardItem.ticket}`);
-  requestsAtSecond.delete(`${project.nom}#${cardItem.ticket}`);
-  openOne = { projet: project, carte: cardItem, retour: back };
-  void readActions(project, cardItem);
-  void readDetails(project, cardItem);
-  card.focus();
-}
-
-function closeCard() {
-  const back = openOne?.retour;
-  openOne = undefined;
-  renderCard();
-  if (back !== undefined && rail.contains(back)) back.focus();
-}
-
-// Une nouvelle lecture redessine le rail : la fiche ouverte prend ce qu'elle dit de son ticket (la même carte, celle de la même colonne
-// s'il en a deux). Un ticket absent garde sa fiche ; une fiche inchangée n'est pas reposée, et garde le clavier.
-/** @param {import("../facts.ts").Card[]} cards @param {Map<import("../facts.ts").Card, HTMLElement>} setEntries */
-function followCard(cards, setEntries) {
-  if (openOne === undefined || openOne.carte.tableau !== undefined) return;
-  const { carte: before } = openOne;
-  const itsOwn = cards.filter(({ ticket }) => ticket === before.ticket);
-  const fresh = itsOwn.find(({ attendu: expected }) => expected === before.attendu) ?? itsOwn[0];
-  if (fresh === undefined) return;
-  openOne.retour = setEntries.get(fresh) ?? openOne.retour;
-  openOne.carte = fresh;
-  /** @param {import("../facts.ts").Card} setOne */
-  const said = (setOne) => JSON.stringify([setOne.fiche, setOne.attend.length > 0]);
-  // Ce qui décide de ses gestes a changé — un geste vient d'agir, ou la cuisine l'a pris : ils sont relus.
-  /** @param {import("../facts.ts").Card} setOne */
-  const decide = (setOne) => JSON.stringify([setOne.ouvrable, setOne.attendu]);
-  if (decide(fresh) !== decide(before)) void readActions(openOne.projet, fresh);
-  if (said(fresh) !== said(before)) renderCard();
-}
-
-// A board card's sheet: the redraw made new card elements, so focus goes back to the new card of the same ticket and column.
-/** @param {HTMLElement} grid */
-function followBoardCard(grid) {
-  const column = openOne?.carte.tableau?.colonne.toLowerCase();
-  if (openOne === undefined || column === undefined) return;
-  const { ticket } = openOne.carte;
-  const inColumn = /** @type {HTMLElement[]} */ ([...grid.children]).find((one) => one.dataset.colonne?.toLowerCase() === column);
-  const voucher = /** @type {HTMLElement[]} */ ([...(inColumn?.querySelectorAll("li") ?? [])]).find((one) => one.dataset.ticket === String(ticket));
-  const fresh = /** @type {HTMLElement[]} */ ([...(voucher?.querySelectorAll("button") ?? [])]).find((one) => one.className === "board-card-title");
-  if (fresh !== undefined) openOne.retour = fresh;
-}
-
-// The conversation of each card with its second (main process, card-conversations.ts), kept by `project#ticket`, with the
-// chef's unsent text and the reason a send was refused.
-/** @type {Map<string, import("../card-conversations.ts").Conversation>} */
-const conversationsOfCards = new Map();
-/** @type {Map<string, string>} */
-const messageDraftsOfCards = new Map();
-/** @type {Map<string, string>} */
-const refusalsOfSends = new Map();
-
-/** @param {Project} project @param {number} ticket */
-async function readConversation(project, ticket) {
-  try {
-    const read = await brigade.lireConversationDeCarte(project.nom, ticket);
-    if (read !== undefined) conversationsOfCards.set(`${project.nom}#${ticket}`, read);
-  } catch (error) {
-    refusalsOfSends.set(`${project.nom}#${ticket}`, error instanceof Error ? error.message : String(error));
-  }
-  if (cardOf(project, ticket)) renderCard();
-}
-
-/** @param {Project} project @param {number} ticket @param {string} message */
-async function sendToCard(project, ticket, message) {
-  const key = `${project.nom}#${ticket}`;
-  refusalsOfSends.delete(key);
-  try {
-    const sent = await brigade.envoyerALaCarte(project.nom, ticket, message);
-    if (sent !== undefined && "refus" in sent) refusalsOfSends.set(key, sent.refus);
-  } catch (error) {
-    refusalsOfSends.set(key, error instanceof Error ? error.message : String(error));
-  }
-  if (cardOf(project, ticket)) renderCard();
-}
-
-brigade.surConversationDeCarte((projectName, ticket, conversation) => {
-  conversationsOfCards.set(`${projectName}#${ticket}`, conversation);
-  if (openOne?.projet.nom === projectName && openOne.carte.ticket === ticket) renderCard();
-});
-
 // The sheet (sheet/sheet.js): what the board knows of the ticket, then what the main process read on GitHub when it opened.
 function renderCard() {
-  card.hidden = openOne === undefined;
+  card.hidden = sheet.one === undefined;
   rail.inert = !content.hidden || !card.hidden;
-  if (openOne === undefined) return card.replaceChildren();
-  const { projet: project, carte: cardItem } = openOne;
+  if (sheet.one === undefined) return card.replaceChildren();
+  const { projet: project, carte: cardItem } = sheet.one;
   const { ticket, fiche, tableau: board } = cardItem;
   const key = `${project.nom}#${ticket}`;
   const one = board?.carte;
@@ -1064,7 +957,7 @@ function renderCard() {
     ...(one.waitsFor === undefined || one.waitsFor.length === 0 ? [] : [["waits for", one.waitsFor.map((n) => `#${n}`).join(", ")]]),
   ];
   // Full screen on a narrow window (spec 7.2, 7.6): the close button is the way back to the project.
-  const close = button(narrow() ? "Back to the project" : "Close", closeCard, "discret");
+  const close = button(narrow() ? "Back to the project" : "Close", sheet.close, "discret");
   close.className = "fermer";
   close.title = narrow() ? "back to the project (Esc)" : "close the sheet (Esc)";
   card.ariaLabel = `the sheet of #${ticket}`;
@@ -1080,12 +973,12 @@ function renderCard() {
       bouton: (text, gesture) => button(text, gesture),
       fermer: close,
       relire: () => void readDetails(project, cardItem),
-      conversation: conversationsOfCards.get(key),
-      ...(refusalsOfSends.has(key) ? { refus: refusalsOfSends.get(key) } : {}),
-      brouillon: messageDraftsOfCards.get(key) ?? "",
-      surBrouillon: (text) => void messageDraftsOfCards.set(key, text),
-      envoyer: (text) => void sendToCard(project, ticket, text),
-      gestes: renderCardActions(project, cardItem),
+      conversation: talks.conversations.get(key),
+      ...(talks.refusals.has(key) ? { refus: talks.refusals.get(key) } : {}),
+      brouillon: talks.drafts.get(key) ?? "",
+      surBrouillon: (text) => void talks.drafts.set(key, text),
+      envoyer: (text) => void talks.send(project, ticket, text),
+      gestes: renderCardActions(actionsEnv, project, cardItem),
       // The chef's TODO card of a ticket, on its sheet too: the kanban carries none, this is where the chef answers.
       pied: cardItem.attendu && cardItem.todo !== undefined ? setTheCardOfTodoOf(todoEnv, project, ticket, cardItem.todo) : [],
     }),
@@ -1107,94 +1000,8 @@ async function readDetails(project, cardItem) {
   } catch (error) {
     read = { sans: `not read: ${error instanceof Error ? error.message : String(error)}` };
   }
-  if (!cardOf(project, ticket) || openOne?.carte !== cardItem) return;
+  if (!sheet.cardOf(project, ticket) || sheet.one?.carte !== cardItem) return;
   detailsOfCards.set(key, read);
-  renderCard();
-}
-
-// Les gestes de la fiche : ouvrir l'issue, la PR, demander au second (card-actions.ts), un bouton chacun. Ce que fait un
-// clic se lit à droite, dans le second ; ce qui ne part pas se dit sous la liste.
-/** @param {Project} project @param {import("../facts.ts").Card} cardItem */
-function renderCardActions(project, cardItem) {
-  const { ticket } = cardItem;
-  const key = `${project.nom}#${ticket}`;
-  const section = document.createElement("section");
-  section.className = "gestes-fiche";
-  section.ariaLabel = `what you can do on #${ticket}`;
-  const proposes = cardsActions.get(key);
-  if (proposes === undefined) {
-    section.append(block("p", READ_OF("what can be done")));
-    return section;
-  }
-  if ("sans" in proposes) {
-    section.append(lineError(document, NOT_REACHED("actions"), proposes.sans));
-    return section;
-  }
-  const issue = issuesOfCards.get(key);
-  const list = document.createElement("ul");
-  // The field of the conversation is the way to the second now: no `Ask the second` button.
-  for (const suggests of proposes.filter(({ id }) => id !== "second")) {
-    const line = document.createElement("li");
-    line.dataset.geste = suggests.id;
-    line.append(...renderCardAction(project, ticket, suggests, issue !== undefined && "envoi" in issue));
-    list.append(line);
-  }
-  section.append(list);
-  const refusal = cardRefusals.get(key);
-  if (refusal !== undefined) {
-    section.append(lineError(document, refusal.dit, refusal.detail, { classe: "refus" }));
-  }
-  // Ce qui est parti : en route, fait — ce que la station a répondu au survol —, ou écrit dans le second.
-  if (issue !== undefined) {
-    const said = block("p", "envoi" in issue ? `${issue.envoi}: sent, waiting for the answer…` : "fait" in issue ? issue.fait : "sent to the second: its answer is in the Second tab");
-    said.className = "dit";
-    said.ariaLive = "polite";
-    if ("fait" in issue && issue.detail !== "") said.title = issue.detail;
-    section.append(said);
-  }
-  return section;
-}
-
-// Ce qu'un geste de la fiche pose : son bouton, son prix au survol. `occupe` : un geste de la fiche attend sa réponse — aucun ne part.
-/** @param {Project} project @param {number} ticket @param {import("../card-actions.ts").Proposes} suggests @param {boolean} busy @returns {HTMLElement[]} */
-function renderCardAction(project, ticket, suggests, busy) {
-  const { id, libelle: wording, prix: price } = suggests;
-  /** @param {() => void} gesture @param {string} [help] */
-  const action = (gesture, help) => {
-    const pose = buttonAction(document, wording, gesture, { prix: price });
-    if (help !== undefined) pose.children[0].title = help;
-    if (busy) pose.children[0].disabled = true;
-    return pose;
-  };
-  switch (id) {
-    case "issue":
-      return [action(() => void openIssue(project, ticket), `open issue #${ticket} in the browser`)];
-    case "pr":
-      return [action(() => void openPr(project, ticket), `open #${ticket}'s merged PR in the browser`)];
-    case "second": {
-      const request = action(() => void ask(ticket), `write into the second a request about #${ticket} — nothing is sent: you press Enter`);
-      const target = request.children[0];
-      target.className = "demander";
-      target.dataset.geste = "demande";
-      return [request];
-    }
-  }
-}
-
-// Les gestes de la fiche de cette carte, demandés au process principal. Une réponse qui n'est plus
-// celle de la carte ouverte — la lecture l'a changée entre-temps — ne se pose pas.
-/** @param {Project} project @param {import("../facts.ts").Card} cardItem */
-async function readActions(project, cardItem) {
-  const { ticket, ouvrable: openable, attendu: expected } = cardItem;
-  /** @type {import("../card-actions.ts").Proposes[] | { sans: string }} */
-  let readOnes;
-  try {
-    readOnes = (await brigade.gestesDeFiche({ ticket, ouvrable: openable, attendu: expected })) ?? [];
-  } catch (error) {
-    readOnes = { sans: `what can be done was not read: ${error instanceof Error ? error.message : String(error)}` };
-  }
-  if (!cardOf(project, ticket) || openOne?.carte !== cardItem) return;
-  cardsActions.set(`${project.nom}#${ticket}`, readOnes);
   renderCard();
 }
 
@@ -1206,9 +1013,9 @@ async function askAtSecond(project, ticket, write = () => brigade.demanderAuSeco
   const key = `${project.nom}#${ticket}`;
   const before = requestsAtSecond.get(key);
   if (before !== undefined && "envoi" in before) return;
-  releaseTheCardOf(project.nom, ticket);
+  heldCard.releaseOf(project.nom, ticket);
   const rest = () => {
-    if (cardOf(project, ticket)) renderCard();
+    if (sheet.cardOf(project, ticket)) renderCard();
     if (current?.nom === project.nom) setRail(project);
   };
   requestsAtSecond.set(key, { envoi: true });
@@ -1231,10 +1038,6 @@ async function askAtSecond(project, ticket, write = () => brigade.demanderAuSeco
   show();
 }
 
-// La fiche ouverte est-elle celle de ce ticket : ce qui revient pour lui ne se pose que là.
-/** @param {Project} project @param {number} ticket */
-const cardOf = (project, ticket) => openOne?.projet.nom === project.nom && openOne.carte.ticket === ticket;
-
 // Le titre de ce ticket, lu sur son issue par le process principal. À son arrivée le rail est redessiné.
 /** @param {Project} project @param {number} ticket */
 async function readTitle(project, ticket) {
@@ -1252,7 +1055,7 @@ async function readTitle(project, ticket) {
 card.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   event.stopPropagation();
-  closeCard();
+  sheet.close();
 });
 
 /** @param {number | string} a */
@@ -1270,14 +1073,6 @@ function freshness(a) {
 function signStale({ raison: reason }, readOne) {
   const saidOne = tellTheRead({ reading: true, readAt: readOne, stale: true, refusal: { kind: "other" } }, { maintenant: Date.now(), pourquoi: reason, panneauVisible: panelAFicher() });
   return setTheRead(document, saidOne);
-}
-// Le signe de l'app hors ligne, à la place de toute erreur.
-/** @param {string} since */
-function signOutsideLine(since) {
-  const sign = block("p", `offline since ${hourShort(since)}`);
-  sign.className = "hors-ligne";
-  sign.title = `GitHub cannot be reached from ${THIS_COMPUTER}: what is shown is the last state the app read. It is read again on its own when the network comes back.`;
-  return sign;
 }
 // Le réseau revient : la lecture n'attend pas son tour.
 window.addEventListener?.("online", () => {
@@ -1322,20 +1117,9 @@ function restTheLabelOfStation(project) {
 // Ce que dit la page d'un projet qui cuit sur cet ordinateur quand la station de cet ordinateur ne tourne pas.
 const STATION_STOPPED = `${THIS_COMPUTER}'s station is not running`;
 
-// La ligne d'alerte de Rail, d'après les derniers faits du projet — rien tant que sa box ne répond pas — et ce que la station publie
-// de l'accès à son dépôt et de son refus (projets/demande.ts) ; elle ouvre Stations, qui le détaille.
 /** @param {Project} project */
 function setCooking(project) {
-  const seenOne = projectsSeen?.projets.find(({ nom: name }) => name === project.nom);
-  const alert = lineOfAlert(document, {
-    refusee: false,
-    acces: seenOne?.acces ?? seenOne?.worktree?.acces ?? null,
-    clone: seenOne?.clone ?? null,
-    refus: seenOne?.refus ?? null,
-    ouvrir: () => chooseTab(STATIONS),
-  });
-  alertOfKitchen.hidden = alert === null;
-  alertOfKitchen.replaceChildren(...(alert === null ? [] : [alert]));
+  setCookingOf({ document, alertOfKitchen, open: () => chooseTab(STATIONS) }, projectsSeen?.projets.find(({ nom: name }) => name === project.nom));
 }
 
 // L'onglet Stations (stations-tab/) : un seul composant — la ligne du haut, une carte par station qui sert le projet, le choix de
@@ -1410,15 +1194,7 @@ function topOfProject(project, now) {
   return { vuDuProjet: seenOfProject, lues: readEntries, locale, tenu: held, servantes: servingOnes, haut: top };
 }
 
-// Cet ordinateur choisi pour un projet réglé pour cuire sur un serveur : d'abord le dire, puis demander confirmation.
-/** @type {{ projet: string, serveur: string, partir: () => void } | undefined} */
-let warnedHere;
-/** @param {Project} project @param {{ nom: string } | undefined} server @param {() => void} go */
-function guardHere(project, server, go) {
-  if (server === undefined) return go();
-  warnedHere = { projet: project.nom, serveur: server.nom, partir: go };
-  restTheTabStations();
-}
+const { guardHere, warned: warnedHere, confirm: confirmHere, giveUp: giveUpHere } = holdGuardHere(() => restTheTabStations());
 
 /** @param {Project} project */
 function tabOfStations(project) {
@@ -1481,7 +1257,7 @@ function tabOfStations(project) {
       versIci: toHere,
       cuireIci: cookHere,
       ...(server === undefined ? {} : { serveur: server.nom }),
-      ...(warnedHere?.projet === project.nom ? { avertir: MAY_STILL_COOK(warnedHere.serveur, project.nom) } : {}),
+      ...(warnedHere()?.projet === project.nom ? { avertir: MAY_STILL_COOK(/** @type {{ serveur: string }} */ (warnedHere()).serveur, project.nom) } : {}),
       servantes: servingOnes,
       enCuisson: false,
       ...(choice === undefined ? {} : { choix: choice }),
@@ -1518,15 +1294,8 @@ function tabOfStations(project) {
           addition.gestes.servirIci();
         });
       },
-      confirmerIci: () => {
-        const go = warnedHere?.partir;
-        warnedHere = undefined;
-        go?.();
-      },
-      renoncerIci: () => {
-        warnedHere = undefined;
-        restTheTabStations();
-      },
+      confirmerIci: confirmHere,
+      renoncerIci: giveUpHere,
       choisir: (oneOf) => {
         if (theMove.now?.projet === project.nom && or !== undefined) {
           const station = movable.destinations.find(({ id }) => id === oneOf.cle);
@@ -1615,215 +1384,26 @@ function setRail(project) {
   // Le chef répond sur une carte de TODO : rien du rail ne bouge sous ses mains.
   if (keepTheCardInMain(project)) return;
   // Le haut du rail se replie en quittant le projet, ou son rail pour Stations : rien n'y reste déplié d'une visite à l'autre.
-  if ((railPoseOf !== undefined && railPoseOf !== project.nom) || tabOf(project) !== RAIL) for (const name of new Set([project.nom, railPoseOf ?? project.nom])) unfoldsOfTop.delete(name);
+  if ((railOf.poseOf() !== project.nom) || tabOf(project) !== RAIL) for (const name of new Set([project.nom, railOf.poseOf()])) unfoldsOfTop.delete(name);
   setTheRail(project);
   restTheLabelOfStation(project);
 }
-/** @param {Project} project */
-function setTheRail(project) {
-  const held = heldOnes.get(project.nom);
-  rail.hidden = false;
-  const tab = tabOf(project);
-  rail.dataset.onglet = [STATIONS, AGENTS, KNOW_HOW].includes(tab) ? tab : RAIL;
-  rail.ariaLabel = tab === STATIONS ? "The stations" : tab === AGENTS ? "The agents" : tab === KNOW_HOW ? "The know-how" : "The rail";
-  // Stations : la liste de ses stations, « Add a station », les réglages de chacune, la station de cet ordinateur.
-  if (tab === STATIONS) {
-    setCooking(project);
-    const resumption = resumptionOfKeyboard();
-    setTabStations(project);
-    return renderTheKeyboard(resumption);
-  }
-  // Agents : l'onglet tenu par agents/, relu pour un autre projet ; posé une fois, il garde le champ où le chef écrit.
-  if (tab === AGENTS) {
-    agentsOfProject.montrer(project.nom);
-    if (rail.children[0] !== agentsOfProject.element) rail.replaceChildren(agentsOfProject.element);
-    return;
-  }
-  // Know-how : le bloc du savoir-faire, lu sur GitHub (know-how/), posé seul ; un champ en cours de frappe n'est pas reposé.
-  if (tab === KNOW_HOW) {
-    setCooking(project);
-    const tape = /** @type {HTMLElement | null} */ (document.activeElement);
-    if (!gestureOfKnowHow && tape?.tagName === "INPUT" && rail.contains(tape)) return;
-    rail.replaceChildren(knowledgeOfProject(project).poser());
-    return;
-  }
-  const outsideLine = outsideLines.get(project.nom);
-  const outdated = stale.get(project.nom);
-  delete rail.dataset.horsLigne;
-  markRead(project);
-  if (rail.hidden && openOne !== undefined) closeCard();
-  if (rail.hidden) return rail.replaceChildren();
-  // Aucune station connue ne sert le projet : la page dit pourquoi. Sur Rail, son rail se lit quand même sur GitHub : lu, c'est le même
-  // rail que celui d'un projet servi ici, TODO en tête avec ses cartes et leurs gestes. Hors ligne, le signe seul, comme pour tout rail.
-  const ofBoard = (held !== undefined && "tableau" in held) || outsideLine !== undefined;
-  // Le quota de GitHub retient la lecture, sans rail gardé : ce n'est pas qu'aucune station ne sert le projet.
-  if (!ofBoard && held !== undefined && "pause" in held && held.pause !== undefined) return rail.replaceChildren(setThePause(document, held.pause));
-  const stopped = project.sansStation === true
-    ? [block("p", project.cuisineArretee ?? STATION_STOPPED), ...(project.cuisineArretee === undefined || brigade.relancerLaStation === undefined ? [] : [button("Start it again", () => void brigade.relancerLaStation?.())])]
-    : [];
-  if (!ofBoard && !itselfLit(project)) return rail.replaceChildren(...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), block("h3", sayOfNoRail(project)));
-  // Sur Rail, en tête, la ligne qui dit ce qui y demande un geste.
-  // Le bon posé pour chaque carte, celles des stations comprises : celui de la fiche ouverte y reprend le clavier.
-  /** @type {Map<import("../facts.ts").Card, HTMLElement>} */
-  const setEntries = new Map();
-  setCooking(project);
-  /** @param {(HTMLElement | string)[]} poses */
-  const set = (...poses) => rail.replaceChildren(...stopped, ...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [olderKitchen(project.cuisineAncienne)]), ...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), ...poses);
-  // Hors ligne sans rien de lu avant : le signe seul, sans erreur ni rail vide.
-  if (outsideLine !== undefined && (held === undefined || !("tableau" in held))) return set(signOutsideLine(outsideLine));
-  // Ce que dit le rail qui n'est pas lu : la carte du projet le dit déjà, sur Cooks.
-  if (held === undefined) {
-    // Une minute sans rien lu : la page le dit, elle n'attend pas toujours.
-    const exhausted = waitExhausted(waitsOfRail, project.nom, Date.now());
-    return set(block("h3", exhausted ? RAIL_NOT_READ : `the rail: first read of ${nameOfStep("facts")} in progress…`));
-  }
-  waitsOfRail.delete(project.nom);
-  // La box ne répond pas : rien de ce que dit le rail n'est lu à neuf. Il garde sa dernière lecture, marquée, et les tickets `fire`
-  // que GitHub dit encore passent au-dessus (fire.ts) ; le téléphone ne lit pas GitHub : rien n'y passe.
-  const atPhone = phoneSeen !== undefined;
-  if (held === undefined || !("tableau" in held)) {
-    // Le téléphone n'a pas de panneau à droite : ce qui a été obtenu se dit sous le titre, en une ligne, son détail au survol.
-    if (atPhone && held !== undefined && "erreur" in held) return set(block("h3", `the rail is not drawn — tried at ${hourOf(held.a)}`), ...obtainedInOneLine(project, held, AT_PHONE));
-    // Sans rien lu : une ligne d'erreur, sans renvoi ; ce que l'app a obtenu s'y ajoute si le panneau est à l'écran.
-    const without = held === undefined ? [] : setTheRead(document, tellTheRead({ reading: null, readAt: null, stale: false, refusal: { kind: "other" } }, { maintenant: Date.now(), essaiA: held.a, titre: held.titre, pourquoi: reasonOfTheFailure(held), panneauVisible: panelAFicher() }));
-    return set(setTheStateLine(document, undefined, { now: Date.now(), dim: false }), ...without);
-  }
-  const readEntries = held.tableau.rail.colonnes;
-  forgetTheAnswersStale(project, readEntries);
-  // TODO n'est pas une colonne : ses cartes sont rouges, et l'entrée « TODO (N) » les range.
-  const { colonnes: columns, autres: ofOthers } = tidyTheRail(readEntries);
-  const theCards = readEntries.flatMap(({ cartes: itsOwn, autres: ofOthers }) => [...itsOwn, ...(ofOthers ?? [])]);
-  /** @param {import("../facts.ts").Card[]} cards */
-  const cardsList = (cards) => {
-    const list = document.createElement("ol");
-    list.append(
-      ...cards.map((cardItem) => {
-        const made = renderCardOfOthers(project, cardItem);
-        setEntries.set(cardItem, made);
-        return made;
-      }),
-    );
-    return list;
-  };
-  // Le kanban d'un projet, tiré des labels seuls (kitchen-board/). Le TODO du chef reste la ligne au-dessus des colonnes.
-  const gestures = {
-    openIssue: (/** @type {number} */ ticket) => void openIssue(project, ticket),
-    openPr: (/** @type {number} */ ticket) => void openPr(project, ticket),
-    // A card's question waits at the top of the project, in the chef's TODO: go there, or to the issue when there is no TODO.
-    showCard: (/** @type {number} */ ticket) => {
-      if (todo === undefined) void openIssue(project, ticket);
-      else todo.scrollIntoView({ block: "start" });
-    },
-    openCard: (/** @type {import("../board/kitchen-board.ts").BoardCard} */ one, /** @type {HTMLElement} */ element) => openCard(project, cardOnTheRail(project.nom, one.ticket) ?? cardOfBoard(one, held.tableau.kitchenBoard?.columns.find((column) => column.cards.includes(one))?.key ?? ""), element),
-  };
-  const board = held.tableau.kitchenBoard;
-  // A narrow screen: the six columns as a 3x2 grid of tiles, a tap showing a column's cards; the choice is kept per project.
-  const grid = board === undefined ? document.createElement("div") : narrow() ? narrowBoard(document, board, gestures, { selected: columnsChosen.get(project.nom), select: (key) => void columnsChosen.set(project.nom, key) }) : kitchenBoardGrid(document, board, gestures);
-  // Le TODO du chef : une ligne, « 2 wait for you », dont un clic montre les tickets parked pour lui, une entrée chacun (question,
-  // boutons, numéro qui ouvre sa carte). Un projet en lecture seule : ses cartes se lisent, aucun bouton ne les tranche d'ici.
-  const todo = setTheTodo(document, {
-    cartes: whatAwaitingYou(columns),
-    ouvrir: (cardItem) => (cardItem.todo?.design !== undefined ? void openDesign(project, cardItem.ticket, document.activeElement) : openCard(project, cardItem, setEntries.get(cardItem) ?? rail)),
-    ...(readOnlyOf(project) === undefined ? { gestes: { etat: (ticket, todo) => stateOfTheCard(project, ticket, todo), jouer: (ticket, kind, answer) => ACTIONS_OF_TODO[kind](project, ticket, answer) } } : {}),
-    deplie: { get ouvert() { return unfoldsOf(project.nom).has("todo"); }, set ouvert(yes) { void (yes ? unfoldsOf(project.nom).add("todo") : unfoldsOf(project.nom).delete("todo")); } },
-    ...(foldsOfTodo.get(project.nom) ?? foldsOfTodo.set(project.nom, { answered: new Map(), later: new Set() }).get(project.nom)),
-  });
-  // À côté du TODO, hors des colonnes : le projet pas préparé pour Brigade, qui n'est pas un ticket ; les réponses tapées sur une
-  // carte partie entre-temps, résolues ; puis ce qui attend un autre humain du projet, replié.
-  const aSide = [opinionOfRepository(project, "todo")].flatMap((opinion) => opinion ?? []);
-  const resolved = setTheCardsResolved(project, held.tableau.rail);
-  if (resolved.length > 0) {
-    const list = document.createElement("ol");
-    list.append(...resolved);
-    aSide.push(list);
-  }
-  const fromOtherPeople = setTheOthers(document, { autres: ofOthers, cartes: cardsList, deplie: othersUnfolded.has(project.nom), deplier: (opened) => void (opened ? othersUnfolded.add(project.nom) : othersUnfolded.delete(project.nom)) });
-  if (fromOtherPeople !== undefined) aSide.push(fromOtherPeople);
-  const outsideTodo = document.createElement("div");
-  outsideTodo.className = "a-cote-du-todo";
-  outsideTodo.append(...aSide);
-  const underTheColumns = aSide.length === 0 ? [] : [outsideTodo];
-  // The top of the project: the state line, the first question, the open epics in three groups, then the board.
-  const { haut: top } = held.tableau;
-  const headOfProject = top === undefined ? [] : [setTheStateLine(document, top.ligne, { now: Date.now(), dim: outsideLine !== undefined || outdated !== undefined }), ...(todo === undefined ? [] : [todo]), setTheEpicBand(document, top.epics, (ticket) => void openIssue(project, ticket))];
-  // La fiche ouverte suit la lecture : elle dit ce que la dernière dit de son ticket.
-  if (openOne !== undefined) followCard(theCards, setEntries);
-  const resumption = resumptionOfKeyboard();
-  const oldOne = rows.get(project.nom);
-  const scrolls = oldOne === undefined ? undefined : { gauche: oldOne.scrollLeft, haut: oldOne.scrollTop };
-  const sameRail = railPoseOf === project.nom;
-  const topOfRail = rail.scrollTop;
-  railPoseOf = project.nom;
-  // Hors ligne, le rail lu en dernier est atténué, et le signe dit depuis quand à la place de son âge.
-  if (outsideLine !== undefined) rail.dataset.horsLigne = "";
-  // Au-dessus des colonnes, au plus une ligne : une lecture hors ligne ou périmée, qui offre de relire.
-  /** @param {HTMLElement[]} lines */
-  const rereadable = (lines) => {
-    if (lines.length === 0 || aOneAction(lines)) return lines;
-    const frame = document.createElement("div");
-    frame.className = "relisible";
-    frame.append(...lines, button("read again", () => readTheFacts()));
-    return [frame];
-  };
-  const status = [rereadable(outsideLine !== undefined ? [signOutsideLine(outsideLine)] : outdated !== undefined ? signStale(outdated, held.a) : held.pause !== undefined ? [] : freshness(held.a))].find((lines) => lines.length > 0 && aOneAction(lines)) ?? [];
-  const age = held.publieLe === undefined ? undefined : ageOfRail(held.publieLe, held.a);
-  // Sans ligne d'état ni bandeau, la rangée des colonnes la porte : l'âge n'est jamais perdu, jamais une ligne de plus.
-  if (age !== undefined) for (const carrier of [status[0], grid]) if (carrier !== undefined && !carrier.title) carrier.title = age;
-  // Les lectures retenues pour le quota GitHub : une ligne au-dessus du rail, qui part avec la pause.
-  const lineOfPause = held.pause === undefined ? [] : [setThePause(document, held.pause)];
-  set(...lineOfPause, ...status, ...(top === undefined && todo !== undefined ? [todo] : []), ...headOfProject, grid, ...underTheColumns);
-  renderTheKeyboard(resumption);
-  followBoardCard(grid);
-  placeTheRow(project, grid, scrolls);
-  if (sameRail) rail.scrollTop = topOfRail;
-}
-
-// La rangée des colonnes, une fois posée : la lecture qui suit garde le défilement du chef ; à l'ouverture du rail, la
-// première colonne d'une grande carte (ce qui attend un humain) est à gauche de la vue, sans qu'il défile.
-/** @param {Project} project @param {HTMLElement} grid @param {{ gauche: number, haut: number } | undefined} scrolls */
-function placeTheRow(project, grid, scrolls) {
-  rows.set(project.nom, grid);
-  if (narrow()) return;
-  if (rowsPlaced.has(project.nom) && scrolls !== undefined) {
-    grid.scrollLeft = scrolls.gauche;
-    grid.scrollTop = scrolls.haut;
-    return;
-  }
-  const active = /** @type {HTMLElement | undefined} */ ([...grid.children].find((column) => /** @type {HTMLElement} */ (column).querySelector?.('[data-size="large"]')));
-  if (active === undefined || active.getBoundingClientRect === undefined) return;
-  rowsPlaced.add(project.nom);
-  grid.scrollLeft = Math.max(0, active.getBoundingClientRect().left - grid.getBoundingClientRect().left + grid.scrollLeft - 16);
-}
-
-// Le champ où le chef tapait garde le clavier, et son curseur : le rail redessiné le lui rend — celui d'une carte, d'un
-// formulaire, ou d'une ligne du tableau de la cuisine.
-function resumptionOfKeyboard() {
-  const tape = /** @type {HTMLInputElement | null | undefined} */ (document.activeElement);
-  return tape?.dataset?.cle === undefined ? undefined : { cle: tape.dataset.cle, champ: tape.dataset.champ, debut: tape.selectionStart, fin: tape.selectionEnd };
-}
-/** @param {ReturnType<typeof resumptionOfKeyboard>} resumption */
-function renderTheKeyboard(resumption) {
-  if (resumption === undefined) return;
-  // Une entrée du TODO tient le clavier aussi : on y répond par ses touches.
-  const resumed = /** @type {HTMLInputElement[]} */ ([...rail.querySelectorAll("input, textarea, li")]).find(({ dataset }) => dataset.cle === resumption.cle && dataset.champ === resumption.champ);
-  resumed?.focus();
-  if (resumed !== undefined && resumption.debut !== null && resumption.fin !== null) resumed.setSelectionRange?.(resumption.debut, resumption.fin);
-}
-
-// Une carte de TODO à laquelle le chef vient de répondre reste dans sa colonne, disant sa réponse envoyée (card-todo.js). Une réponse
-// que les faits lus ne portent plus — la carte a quitté TODO, ou pose une autre question — est oubliée, et son brouillon avec.
-/** @param {Project} project @param {import("../facts.ts").Column[]} columns */
-function forgetTheAnswersStale(project, columns) {
-  const scopes = cardsScopes(project, columns);
-  for (const key of answersAtCards.keys()) if (key.startsWith(`${project.nom}#`) && !scopes.has(key)) answersAtCards.delete(key);
-  // Un brouillon vide part avec sa carte ; un autre reste, sur une carte résolue.
-  for (const [key, text] of draftsOfCards) {
-    if (!key.startsWith(`${project.nom}#`) || scopes.has(key) || text.trim() !== "") continue;
-    draftsOfCards.delete(key);
-    questionsOfDrafts.delete(key);
-  }
-  for (const [key, { question }] of answersAtCards) if (key.startsWith(`${project.nom}#`) && scopes.get(key) !== question) answersAtCards.delete(key);
-}
+// Le savoir-faire du projet (know-how/), sous son onglet : lu sur GitHub par le process principal.
+const knowledgeOfProject = holdTheKnowledgeOfProjects(document, { pont: brigade, reposer: (project, keep) => restTheKnowHow(/** @type {Project} */ (project), keep) });
+const railOf = holdTheRail({
+  document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL,
+  answersHeld: { answers: answersAtCards, drafts: draftsOfCards, questions: questionsOfDrafts },
+  stateOfTheCard: (/** @type {Project} */ project, /** @type {number} */ ticket, /** @type {any} */ todo) => stateOfTheCard(project, ticket, todo),
+  openOne: () => sheet.one,
+  closeCard: () => sheet.close(),
+  openCard: (/** @type {Project} */ project, /** @type {import("../facts.ts").Card} */ cardItem, /** @type {HTMLElement} */ back) => sheet.open(project, cardItem, back),
+  followCard: (/** @type {import("../facts.ts").Card[]} */ cards, /** @type {Map<import("../facts.ts").Card, HTMLElement>} */ setEntries) => sheet.follow(cards, setEntries),
+  followBoardCard: (/** @type {HTMLElement} */ grid) => sheet.followBoard(grid),
+  phoneSeen: () => phoneSeen,
+  gestureOfKnowHow: () => gestureOfKnowHow,
+  actionsOfTodo: () => ACTIONS_OF_TODO,
+});
+const { setTheRail } = railOf;
 
 
 // La ligne d'une carte tenue que la lecture ne porte plus, à côté du champ du chef — retirée quand elle la porte de nouveau.
@@ -1843,42 +1423,13 @@ function tellTheCardResolved(cardItem, said) {
 // carte dit seulement si elle ne la porte plus. Une lecture ratée n'en dit rien. Faux : rien n'est tenu dans ce rail.
 /** @param {Project} project */
 function keepTheCardInMain(project) {
-  const inMain = cardInMain;
+  const inMain = heldCard.held();
   if (inMain === undefined || inMain.projet !== project.nom || !rail.contains(inMain.bon)) return false;
   rail.hidden = false;
   inMain.gele = true;
   const held = heldOnes.get(project.nom);
   if (held !== undefined && "tableau" in held) tellTheCardResolved(inMain.carte, resolvedBetweenTime(held.tableau.rail, inMain.ticket, inMain.question));
   return true;
-}
-
-// Une carte de TODO posée se tient tant que le clavier y est : son champ, ses choix, ses boutons.
-// `question` : celle de la carte — indéfinie pour une carte résolue, qui n'en attend plus aucune.
-/** @param {Project} project @param {number} ticket @param {string | null | undefined} question @param {HTMLElement} entry @param {HTMLElement} cardItem */
-function holdInMain(project, ticket, question, entry, cardItem) {
-  cardItem.addEventListener("focusin", () => {
-    if (cardInMain?.carte !== cardItem) cardInMain = { projet: project.nom, ticket, question, bon: entry, carte: cardItem, gele: false };
-  });
-  cardItem.addEventListener("focusout", (event) => {
-    const to = /** @type {HTMLElement | null | undefined} */ (event.relatedTarget);
-    if (to != null && cardItem.contains(to)) return;
-    // Le clavier part ailleurs dans le rail : la lecture tenue attend la suivante.
-    releaseTheCard(cardItem, to == null || !rail.contains(to));
-  });
-  return cardItem;
-}
-
-// Le clavier quitte la carte tenue : ce qui est arrivé entre-temps se pose, si `redessiner` ; un geste de la carte redessine lui-même.
-/** @param {HTMLElement} cardItem @param {boolean} redraw */
-function releaseTheCard(cardItem, redraw) {
-  if (cardInMain?.carte !== cardItem) return;
-  const { projet: project, gele: frozen } = cardInMain;
-  cardInMain = undefined;
-  if (redraw && frozen && current?.nom === project && !rail.hidden) setRail(current);
-}
-/** @param {string} project @param {number} ticket */
-function releaseTheCardOf(project, ticket) {
-  if (cardInMain?.projet === project && cardInMain.ticket === ticket) releaseTheCard(cardInMain.carte, false);
 }
 
 // Les cartes de TODO parties entre-temps dont le chef a gardé un texte, en bas de TODO : numéro, question, devenir, et son texte à recopier ou écarter.
@@ -1910,14 +1461,14 @@ function setTheCardsResolved(project, readOne) {
     const setAside = button("dismiss", () => {
       draftsOfCards.delete(key);
       questionsOfDrafts.delete(key);
-      releaseTheCard(cardItem, false);
+      heldCard.release(cardItem, false);
       if (current?.nom === project.nom) setRail(project);
     }, "discret");
     setAside.title = "forget this text: nothing was sent, and nothing will be";
     sentence.append(input, setAside);
     cardItem.append(sentence);
     tellTheCardResolved(cardItem, resolvedBetweenTime(readOne, ticket, undefined));
-    return [holdInMain(project, ticket, undefined, cardItem, cardItem)];
+    return [heldCard.hold(project, ticket, undefined, cardItem, cardItem)];
   });
 }
 
@@ -1931,10 +1482,10 @@ const todoEnv = {
   seconds: requestsAtSecond,
   redraw: (/** @type {Project} */ project) => {
     if (current?.nom === project.nom) setRail(project);
-    if (openOne?.projet.nom === project.nom) renderCard();
+    if (sheet.one?.projet.nom === project.nom) renderCard();
     renderTheQuestion();
   },
-  release: releaseTheCardOf,
+  release: heldCard.releaseOf,
   readFacts: () => readTheFacts(),
   readOnly: (/** @type {Project} */ project) => readOnlyOf(project) !== undefined,
   askAtSecond,
@@ -2062,7 +1613,7 @@ function openCostCard(name, ticket, back) {
   const cardItem =
     cardOnTheRail(name, ticket) ??
     { ticket, ouvrable: false, attendu: false, attend: [], dit: [], fiche: { titre: without, priorite: without, issue: without } };
-  openCard(project, cardItem, back);
+  sheet.open(project, cardItem, back);
 }
 
 // The design review (design-review/): full screen over the app, which is inert behind it. Closing sends nothing and gives the keyboard back to the card that opened it.
@@ -2375,8 +1926,6 @@ function setStationsOfProject() {
     ((repositoryHeld.hidden || saysByTheAlert) && theMove.now?.projet !== project.nom && moveSays.hidden && lineOfStationsOfProject.hidden);
 }
 
-// Le savoir-faire du projet (know-how/), sous son onglet : lu sur GitHub par le process principal.
-const knowledgeOfProject = holdTheKnowledgeOfProjects(document, { pont: brigade, reposer: (project, keep) => restTheKnowHow(/** @type {Project} */ (project), keep) });
 // Le bloc se repose là où il est montré : sous son onglet — sauf sous un champ où le chef écrit, `garder`, ce que tout redessin du dehors fait aussi —, ou nulle part.
 /** @param {Project} project @param {boolean} [keep] */
 function restTheKnowHow(project, keep = false) {
@@ -2436,7 +1985,7 @@ function mark() {
   const refuses = configuration.refus !== undefined;
   const shownEntry = adds ? [...bar.children].findIndex(({ id }) => id === "entree-ajout") : current === undefined ? 0 : configuration.projets.indexOf(current) + 1;
   [...bar.children].forEach((entry, rank) => (entry.ariaCurrent = String(rank === shownEntry)));
-  if (openOne !== undefined && openOne.projet.nom !== current?.nom) closeCard();
+  if (sheet.one !== undefined && sheet.one.projet.nom !== current?.nom) sheet.close();
   // L'espace affiché ne porte pas de signal : il le reprend en le quittant.
   all.hidden = refuses || adds || current !== undefined;
   // À la largeur d'un téléphone, l'accueil est le même que sur l'ordinateur ; une question ouverte le couvre en plein écran.
@@ -2873,7 +2422,7 @@ brigade.surOuvrirProjet(async (name) => {
   if (current?.nom !== name) await open(project);
   // Le chef a pu cliquer ailleurs pendant que l'espace s'ouvrait.
   if (current?.nom !== name) return;
-  if (openOne !== undefined) closeCard();
+  if (sheet.one !== undefined) sheet.close();
 });
 brigade.surOuvrirCarte?.((name, ticket) => void openTicketSinceTheCosts(name, ticket));
 const connectionOfPhone = element("connexion-github");
