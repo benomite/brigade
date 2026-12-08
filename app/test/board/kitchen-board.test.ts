@@ -95,7 +95,9 @@ test("nothing of the old runtime is read: no claim, no event, no check run, no s
   const read = paths.map((path) => path.replace(/[?&](per_page|page)=\d+/g, ""));
   assert.deepEqual([...new Set(read)].sort(), [
     `/repos/${REPOSITORY}`,
+    // The Cooking card's comments since its take: its cook's plan (#4052).
     `/repos/${REPOSITORY}/issues/2/timeline`,
+    `/repos/${REPOSITORY}/issues/3/comments?since=2026-11-26T08:00:00.000Z`,
     `/repos/${REPOSITORY}/issues/3/timeline`,
     `/repos/${REPOSITORY}/issues/4/timeline`,
     `/repos/${REPOSITORY}/issues/5/timeline`,
@@ -356,7 +358,7 @@ test("a card field with no reader in boardOfFacts does not compile, and every fi
   void forgotten;
   const full: Required<BoardCard> = {
     ticket: 7, title: "t", url: "u", tries: 2, tokens: 340_000, pr: { number: 8, url: "p" }, forTheChef: true, waitsFor: [3], durationMs: 5, lines: { added: 4, removed: 1 },
-    epic: 9, notReleased: true, mergedAt: 11, size: "small", action: "Answer", urgent: true, fact: { text: "f", yellow: true }, facts: [{ text: "a" }, { text: "b", yellow: true }], summary: "s", kind: "need",
+    epic: 9, notReleased: true, mergedAt: 11, size: "small", action: "Answer", urgent: true, fact: { text: "f", yellow: true }, facts: [{ text: "a" }, { text: "b", yellow: true }], summary: "s", kind: "need", plan: [{ text: "p", state: "doing" }],
   };
   const columns = ["backlog", "ready", "cooking", "pass", "parked", "served"].map((key) => ({ key, title: key, cards: key === "pass" ? [full] : [] }));
   assert.deepEqual(boardOfFacts(JSON.parse(JSON.stringify({ columns }))), { kitchenBoard: { columns } });

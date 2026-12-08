@@ -319,6 +319,15 @@ its stream (the `usage` of each `result`: input, output and cache writes, not ca
 `spent:1.2m`, two figures so the repository keeps few labels; the sum is a fair size, not a bill). The app reads it with the labels it
 already has and shows it on the card. A write that fails is logged and costs nothing.
 
+A cook's plan is kept on the ticket (#4052; `runtime/src/cook-plan.ts`, format in `runtime/src/shared/cook-plan.ts`): its
+instruction asks it to write, in its messages, a `PLAN:` line followed by one line per step (`- [x]` done, `- [>]` in progress,
+`- [ ]` next) when it knows its steps and after each one. At each turn the kitchen reads the last such block of the cook's own
+messages (not a subagent's, nor a tool's output) in its stream, at most eight steps of 100 characters, masked, and keeps it in
+one comment of its own that starts with `The kitchen: its cook's plan`: posted the first time, edited only when the plan
+changes, posted again if someone deleted it. The comment's id is kept in the run's folder (`plan.json`), so a restarted kitchen
+edits the same one; a new run posts its own. A cook that writes no plan gets no comment. A write that fails is logged and tried
+again at the next turn.
+
 A red CI counts one try per commit (#5088; `runtime/src/ci-tries.ts`). The commit a try was counted for is kept in
 `ci-tries.json` in the project's state, so a restart keeps it. A cook that delivers that same commit again, unchanged,
 costs no new try and goes to no new cook: its result is the old one, so the kitchen runs the commit's failed jobs again
