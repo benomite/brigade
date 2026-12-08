@@ -1,5 +1,5 @@
 {
-  "source": "29be099d3906ba0bcdde37b2de6d524030035a9a",
+  "source": "9e541378a4c89930859398c06d0392341c358e3f",
   "screens": [],
-  "reason": "Pure code move: the hour format (hourOf) moves from app/src/vue/vue.js to app/src/vue/rail-age.js, unchanged. No markup or style changes, so nothing changes on screen."
+  "reason": "Pure code move: cardOfBoard moves from app/src/vue/vue.js to app/src/vue/card-of-board.js, unchanged. No markup or style changes, so nothing changes on screen."
 }
