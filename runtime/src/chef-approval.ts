@@ -24,8 +24,9 @@ export function answerOf(body: string): { approves: boolean; text: string } {
 }
 
 // The kitchen's request: its first words name the pull request (the app's card reads them), its last line is the marker
-// with the fingerprint of the change the chef is shown and the commit the pass judged. A request posted early
-// has no marker: it has no fingerprint; one posted later names no commit.
+// with the fingerprint of the change the chef is shown and the commit the pass judged. Older requests may have no
+// marker, so no fingerprint; somewhat less old ones have a marker without `head=`, so they name no commit.
+// Requests posted today always carry both.
 export const REQUEST = (pr: number) => `The pass approves PR #${pr}, but `;
 export const requestMarker = (pr: number, change: string, head: string) => `\n\n<!-- brigade:merge-request pr=${pr} change=${change} head=${head} -->`;
 const REQUEST_LINE = /^The pass approves PR #(\d+), but /;
