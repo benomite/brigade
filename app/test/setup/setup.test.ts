@@ -123,6 +123,25 @@ test("un dépôt neuf ouvert par l'app se prépare par sa session : les labels p
   execFileSync(join(trialOfGates, ".claude", "brigade", "gates.sh"), [trialOfGates]);
 });
 
+test("un --install npm déclare le registre dans le réseau du projet : sans lui, la cloison coupe l'installation et les cooks n'ont ni jest ni tsc (#5483)", { skip: WITHOUT_POSIX }, async (t) => {
+  const { git, origin, ouvrir: open, initialiser: initialize } = trial(t);
+  await open();
+
+  initialize("--test", "npm test", "--install", "npm ci");
+
+  assert.equal(git("--git-dir", origin, "show", "brigade/init:.claude/brigade/reseau").split("\n").filter((l) => l !== "" && !l.startsWith("#")).join(","), "registry.npmjs.org");
+  assert.match(git("--git-dir", origin, "show", "brigade/init:.claude/brigade/worktree-setup.sh"), /npm ci/);
+});
+
+test("sans installation, la préparation ne déclare aucun hôte (#5483)", { skip: WITHOUT_POSIX }, async (t) => {
+  const { git, origin, ouvrir: open, initialiser: initialize } = trial(t);
+  await open();
+
+  initialize("--test", "true");
+
+  assert.doesNotMatch(git("--git-dir", origin, "ls-tree", "-r", "--name-only", "brigade/init"), /reseau/);
+});
+
 test("la préparation renomme l'ancien label hors-cuisine en served-elsewhere, sans rien supprimer", { skip: WITHOUT_POSIX }, async (t) => {
   const { ouvrir: open, initialiser: initialize, appelsDeGh: callsOfGh, labelsDuDepot: labelsOfRepository } = trial(t);
   await open();
