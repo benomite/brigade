@@ -7,7 +7,7 @@ import { split, SplitStopped } from "../split.ts";
 import { LABELS, type Issue, type PullRequest } from "./decide.ts";
 import { ACCEPTED, type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
-import type { Design } from "../design/review-file.ts";
+import type { Design } from "../shared/design/review-file.ts";
 import { parseActions } from "../final-answer.ts";
 import { askChef } from "../ask-chef.ts"; import { fileKitchenDefect } from "../kitchen-defect.ts";
 import { isTemporary } from "../github-temporary.ts";
@@ -84,7 +84,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         await act.labels(action.calibrate, [LABELS.ready, `model:${action.model}`, `effort:${action.effort}`], old);
         did(action.calibrate, `calibrated ${action.model}/${action.effort}`);
       } else if ("split" in action && who === "manager" && known(action.split) && Array.isArray(action.tickets) && action.tickets.length > 0 && action.tickets.length <= 30) {
-        // A child of an epic is replaced by children of that epic; any other ticket becomes an epic (split.ts, #4967), or waits for its group's epic.
+        // A child of an epic is replaced by children of that epic; any other ticket becomes an epic (split.ts), or waits for its group's epic.
         did(action.split, ((children) => (children.length > 0 ? `split into ${children.join(", ")}` : "not split: it waits for its group's epic"))(await split({ ...context, base, says }, issues.get(action.split) as Issue, action.tickets)));
       } else if ("park" in action && known(action.park) && typeof action.reason === "string") {
         const forChef = who !== "supervisor" ? " for the chef" : "";
@@ -104,7 +104,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
       } else if ("comment" in action && refused.has(action.comment)) {
         log(`${who}: #${action.comment} comment not posted, its label change was refused`);
       } else if ("comment" in action && known(action.comment) && typeof action.body === "string") {
-        await act.comment(action.comment, `${says}${action.body}`), acted.add(action.comment); // a comment alone: answered, not unusable (#5428)
+        await act.comment(action.comment, `${says}${action.body}`), acted.add(action.comment); // a comment alone: answered, not unusable
       } else if ("open" in action && typeof action.open?.title === "string" && opened++ < 2) {
         const n = await act.open(action.open.title, `${action.open.body}\n\nOpened by the kitchen's ${who}.`, (action.open.labels ?? []).filter((label) => !LOCKED(label)));
         log(`${who}: opened #${n}`);

@@ -8,7 +8,7 @@
 import type { CallGitHub, AnswerGitHub } from "./client.ts";
 import { writingOnTheRepository } from "./writing.ts";
 import { readKitchenBoard, type KitchenBoard } from "./kitchen-board.ts";
-import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
+import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { LABEL_PARKED_CHEF } from "./parked-chef-github.ts";
 import { readConditional, type MemoryOfReads } from "./rail-github.ts";
 
@@ -167,7 +167,6 @@ export async function readTheBoardOfRepository({ depot: repository, appeler: cal
   try {
     const { board, open } = await readKitchenBoard({ depot: repository, appeler: tracking, now: readThe.getTime(), ...(memory === undefined ? {} : { kept: keptOfTheCards(memory) }) });
     readOne = withTheKanban(empty(repository, readThe.toISOString()), board);
-    // TODO lit ses issues `parked:chef` de la liste déjà lue.
     const putIn = new Map((board.columns.find(({ key }) => key === "parked")?.cards ?? []).flatMap(({ ticket, durationMs }) => (durationMs === undefined ? [] : [[ticket, new Date(readThe.getTime() - durationMs).toISOString()] as const])));
     parkedForTheChef = open.filter(({ labels }) => labels.includes(LABEL_PARKED_CHEF) || labels.includes(LABELS.human)).map((issue) => { const etiquetee = putIn.get(issue.ticket); return etiquetee === undefined ? issue : { ...issue, etiquetee }; });
   } catch (error) {

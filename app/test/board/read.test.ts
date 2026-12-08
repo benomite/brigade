@@ -193,7 +193,7 @@ function graph(entry: string): string[] {
 }
 
 // #4507 : la lecture du rail ne charge rien du runtime d'avant — de `runtime/src`, seuls les labels de la cuisine.
-test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge que les labels de la cuisine (runtime/src/kitchen/)", () => {
+test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge que les labels de la cuisine (runtime/src/shared/)", () => {
   assert.deepEqual(graph("app/src/board/read.ts"), [
     // La taille et le fait clé d'une carte, sans E/S (ticket 5277).
     "app/src/board/card-facts.ts",
@@ -204,16 +204,15 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "app/src/board/rail-github.ts",
     "app/src/board/read.ts",
     "app/src/board/writing.ts",
-    // The design request standing, read as the kitchen reads it (#5129), no I/O.
-    "runtime/src/design/decisions.ts",
-    // The design request's marker, no I/O and no `node:` module (spec 8.4).
-    "runtime/src/design/limits.ts",
-    "runtime/src/design/review-file.ts",
-    // Les labels de la cuisine, et les places des épiques qu'elle lit (ticket 5020), sans E/S.
-    "runtime/src/epic-places.ts",
-    "runtime/src/kitchen/decide.ts",
     // La règle des dépendances, la même que la cuisine, sans import (ticket 4837).
-    "runtime/src/kitchen/dependencies.ts",
+    "runtime/src/shared/dependencies.ts",
+    // The design request standing, read as the kitchen reads it (#5129), no I/O.
+    "runtime/src/shared/design/decisions.ts",
+    // The design request's marker, no I/O and no `node:` module (spec 8.4).
+    "runtime/src/shared/design/limits.ts",
+    "runtime/src/shared/design/review-file.ts",
+    // Les labels de la cuisine, sans E/S.
+    "runtime/src/shared/labels.ts",
   ]);
   // Le jeton du desktop : `gh auth token`, et rien d'autre.
   assert.deepEqual(graph("app/src/board/token-gh.ts"), ["app/src/board/token-gh.ts", "node:child_process"]);

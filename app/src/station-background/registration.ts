@@ -13,6 +13,7 @@
 //
 // Rien de cela ne lève : ce qui échoue est rendu en une ligne.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { sleep } from "../sleep.ts";
 import { dirname, join } from "node:path";
 import { isOneMac } from "../platform.ts";
 import { LOG } from "./background.ts";
@@ -62,7 +63,7 @@ const failure = (what: string, { code, sortie: output }: { code: number | null; 
 export const LAUNCHD_WAIT_MS = 30_000;
 const LAUNCHD_POLL_MS = 250;
 const TEMPORARY_REFUSAL = 5;
-const clock = (s: System) => ({ now: s.maintenant ?? Date.now, sleep: s.dormir ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))) });
+const clock = (s: System) => ({ now: s.maintenant ?? Date.now, sleep: s.dormir ?? sleep });
 
 // Attend que launchd ait retiré l'agent (`print` ne le montre plus) ; `false` s'il y est encore à la fin de l'attente.
 export async function removed(s: System, target: string): Promise<boolean> {

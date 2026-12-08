@@ -5,7 +5,7 @@
 // quitte le TODO. C'est le TODO que le rail pose (kitchen.js, `poserLeTodo`), qui lui donne les boutons de chaque
 // carte. `choices` : les mêmes pour chaque item, ou ceux de son ticket — le recommandé, plein. `open` : son numéro
 // ouvre sa carte, d'un clic (`openTitle` au survol). En lecture seule (`readOnly`, la raison), l'item se lit sans
-// bouton. Au clavier (ticket 4646) : un item qui a le focus se répond — `1` à `5` ses choix, Entrée le recommandé,
+// bouton. Au clavier : un item qui a le focus se répond — `1` à `5` ses choix, Entrée le recommandé,
 // Échap le replie sur une ligne (« later »), qu'Entrée rouvre. Répondu, à la souris ou au clavier, un item se replie
 // sur une ligne qui dit la réponse envoyée, et le focus passe au suivant. Ce module ne touche pas `document` : il
 // reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.

@@ -1,5 +1,5 @@
 // Les gestes du chef depuis le téléphone, écrits sur GitHub même : avec la session GitHub du chef
-// (le ticket 2500, le jeton du coffre du téléphone), l'app Android écrit sur l'issue du ticket ce que le desktop y écrit
+// (le jeton du coffre du téléphone), l'app Android écrit sur l'issue du ticket ce que le desktop y écrit
 // pour le même geste — par le même code (main.ts, `repondreCarte`), et le même client
 // (priority.ts, `clientDeLaPriorite`) : seul ce qui porte la demande change, le HTTP natif de Capacitor
 // (`ecritureParCapacitor`) au lieu du `fetch` du desktop. Aucune station n'est jointe, aucune adresse de station n'est
@@ -21,7 +21,7 @@ import type { CardOfChef } from "./board/todo-github.ts";
 import { answerOnGithub } from "./board-actions/answer-github.ts";
 import { readDesign } from "./design-review/read-review.ts";
 import { answerDesign } from "./design-review/answer-design.ts";
-import type { DesignAnswer } from "../../runtime/src/design/review-file.ts";
+import type { DesignAnswer } from "../../runtime/src/shared/design/review-file.ts";
 
 export type Options = {
   // Le jeton GitHub du chef — celui du coffre du téléphone ; nul sans lui, et GitHub dit ce qu'il refuse.

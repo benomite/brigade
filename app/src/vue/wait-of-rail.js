@@ -1,5 +1,5 @@
 // @ts-check
-// Le rail d'un projet qui n'a encore rien rendu n'attend pas sans fin (ticket 2055) : au bout d'une minute, la page dit en
+// Le rail d'un projet qui n'a encore rien rendu n'attend pas sans fin : au bout d'une minute, la page dit en
 // une ligne qu'elle n'a rien lu, plutôt que « first read … in progress » pour toujours. Ce module ne touche ni `document`
 // ni l'horloge : il reçoit l'instant.
 

@@ -13,7 +13,7 @@ const LETTER = { cook: "c", pass: "p", manager: "m", supervisor: "s" } as const;
 type Kind = keyof typeof LETTER;
 
 // The name ends with the kitchen's process id: two kitchens (or a restarted one) on the same clone, each launching its
-// supervisor there, never empty the root the other's `claude` is running in (#5425). 1 + 7 + 5 characters: under 44 bytes.
+// supervisor there, never empty the root the other's `claude` is running in. 1 + 7 + 5 characters: under 44 bytes.
 const prefixOf = (kind: Kind, cwd: string) => `${LETTER[kind]}${createHash("sha256").update(cwd).digest("hex").slice(0, 7)}`;
 const placeOf = (temporary: string, kind: Kind, cwd: string) => join(temporary, ROOT, `${prefixOf(kind, cwd)}${process.pid.toString(36)}`);
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; } };
@@ -71,7 +71,7 @@ export function endAgentTemp(given: string, kind: Kind, cwd: string): string | n
 
 export const rootId = (place: string) => { const seen = lstatSync(place); return `${seen.dev}:${seen.ino}`; };
 
-// What the kitchen writes when an agent's own output says Claude Code refused a task output (#5455): the cause was never
+// What the kitchen writes when an agent's own output says Claude Code refused a task output: the cause was never
 // seen, so each folder of the refused path is described as it is now (kind, owner, inode, change time, real path), with
 // the mounts that cover it. A folder moved or linked under the agent shows as another inode, a link or a changed real path.
 const SWAP = /task output swap refused \(([^)]*)\): (\/[^\s"\\]+)/;

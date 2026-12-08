@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { recordCost, spentLabel, tokensOfLabel, tokensOfStream } from "../../src/run-cost.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
-import { AGENT, fakeGh, origin, until } from "../support/fake-kitchen.ts";
+import { AGENT, fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
 import type { Finished, Kind } from "../../src/kitchen/runs.ts";
 
@@ -51,6 +51,6 @@ test("through the kitchen, the cook's and the pass's tokens end as one `spent` l
   writeFileSync(agent, AGENT.replace(`,"result":"Done:`, `,"usage":{"output_tokens":3000},"result":"Done:`).replace(`'{"type":"result","result":"fine`, `'{"type":"result","usage":{"output_tokens":40000},"result":"fine`), { mode: 0o755 });
   const env = { ...ENV_GIT }, lines: string[] = [];
   const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
-  await until(() => (fake.issues.get(issue)?.labels ?? []).some((label) => label === "spent:43k"), kitchen.turn);
+  await turnsUntil(() => (fake.issues.get(issue)?.labels ?? []).some((label) => label === "spent:43k"), kitchen.turn);
   assert.deepEqual((fake.issues.get(issue)?.labels ?? []).filter((label) => label.startsWith("spent:")), ["spent:43k"], lines.join("\n"));
 });

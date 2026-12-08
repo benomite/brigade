@@ -9,8 +9,8 @@ import { answerDesign } from "../../../app/src/design-review/answer-design.ts";
 import { designWaiting } from "../../../app/src/board/parked-chef-github.ts";
 import type { AnswerGitHub } from "../../../app/src/board/client.ts";
 import { trustedComments } from "../../src/kitchen/github.ts";
-import { CHEF_CHANGE, requestBody, reviewState, SKETCHES_OPENING, sketchesState } from "../../src/design/decisions.ts";
-import { answerBody, readAnswer, requestMarker, type DesignAnswer, type DesignRequest, type ReviewRequest, type SketchesRequest } from "../../src/design/review-file.ts";
+import { CHEF_CHANGE, requestBody, reviewState, SKETCHES_OPENING, sketchesState } from "../../src/shared/design/decisions.ts";
+import { answerBody, readAnswer, requestMarker, type DesignAnswer, type DesignRequest, type ReviewRequest, type SketchesRequest } from "../../src/shared/design/review-file.ts";
 
 const IMAGES = "a".repeat(64), OTHER = "b".repeat(64), HEAD = "1".repeat(40), TICKET = 41;
 const review: ReviewRequest = { kind: "review", pr: 12, head: HEAD, images: IMAGES, change: "c0ffee" };
@@ -122,6 +122,6 @@ test("a direction chosen, then a parking: the app shows no round and says change
 });
 
 test("decisions.ts, which the app imports, imports nothing but review-file.ts", () => {
-  const text = readFileSync(join(import.meta.dirname, "../../src/design/decisions.ts"), "utf8");
+  const text = readFileSync(join(import.meta.dirname, "../../src/shared/design/decisions.ts"), "utf8");
   assert.deepEqual([...text.matchAll(/^import .* from ["']([^"']+)["']/gm)].map(([, from]) => from), ["./review-file.ts"]);
 });

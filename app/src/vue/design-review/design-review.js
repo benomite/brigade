@@ -13,7 +13,7 @@ import { CANCEL, READING, RETRY } from "../lexicon.js";
 
 /** @typedef {{ createElement(tag: string): any }} Fabrique */
 /** @typedef {Extract<import("../../design-review/read-review.ts").DesignSeen, { kind: "review" }>} Review */
-/** @typedef {import("../../../../runtime/src/design/review-file.ts").DesignAnswer} DesignAnswer */
+/** @typedef {import("../../../../runtime/src/shared/design/review-file.ts").DesignAnswer} DesignAnswer */
 /** @typedef {Extract<import("../../design-review/read-review.ts").DesignSeen, { kind: "sketches" }>} Sketches */
 /** @typedef {import("../../design-review/answer-design.ts").DesignSent} DesignSent */
 

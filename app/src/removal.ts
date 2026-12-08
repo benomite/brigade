@@ -4,7 +4,6 @@
 // « Désinstaller »).
 import type { Project } from "./config.ts";
 
-// Le libellé du geste.
 export const REMOVE = "Remove from the app";
 const DOC = "docs/installer.md";
 
@@ -28,7 +27,6 @@ export function holdRemovals(options: {
   const REMAINS = "Its terminals open here are stopped; nothing else in its folder on this workstation is touched — a brigade plugin you installed yourself stays.";
 
   return {
-    // Le geste d'un projet, tel que le panneau le pose.
     etat({ nom: name }: Project): Removal {
       return {
         projet: name,

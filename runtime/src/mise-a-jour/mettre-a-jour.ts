@@ -18,6 +18,7 @@
 // c'est ce que la station relaie au journal de chaque projet, et ce que la
 // file dit.
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { sleep } from "../sleep.ts";
 import { join } from "node:path";
 import { CONFIGURATION, lireFichierDeConfiguration } from "../station/configuration.ts";
 import { lireEnService } from "./en-service.ts";
@@ -47,7 +48,7 @@ export const GARDE_MS = 120_000;
 const PAS_MS = 250;
 
 const message = (erreur: unknown) => (erreur instanceof Error ? erreur.message : String(erreur));
-const pause = (ms: number) => new Promise<void>((resoudre) => setTimeout(resoudre, ms));
+const pause = sleep;
 
 // Ce qu'un passage a laissé : l'état exposé, et l'issue de la mise à jour
 // qu'il a faite — nulle s'il n'en a fait aucune.

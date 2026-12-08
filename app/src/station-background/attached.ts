@@ -22,7 +22,6 @@ type OptionsStationOfBackground = {
   relancerParLaunchd?: () => Promise<Registration>;
   appairer: (code: string) => Promise<Pairing>;
   dire: (line: string) => void;
-  // La station tourne, ou ne tourne plus.
   surChangement?: () => void;
   pasMs?: number;
   attenteMs?: number;
@@ -39,9 +38,7 @@ export type StationOfBackground = {
   // `demarree` : lancée par cette app ; `tenue-ailleurs` : elle tournait déjà, l'app l'a rejointe.
   etat(): StateStationLocale;
   tourne(): boolean;
-  // Le pid du process qui la tient, tant qu'il vit.
   pid(): number | undefined;
-  // La release vers laquelle elle redémarre, nulle sinon.
   redemarrage(): string | null;
   // Que l'app a fini de la trouver : rejointe, lancée, ou refusée.
   pret: Promise<Attachment>;
@@ -49,7 +46,6 @@ export type StationOfBackground = {
   arretee(): string | undefined;
   // « Start it again » : un seul essai de plus. Rend la raison s'il rate.
   relancer(): Promise<string | undefined>;
-  // Cesse de la regarder. La station continue.
   fermer(): void;
 };
 

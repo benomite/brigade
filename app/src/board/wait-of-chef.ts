@@ -13,7 +13,7 @@
 import type { Share } from "../vue/cards-assigned/cards-assigned.ts";
 import type { CallGitHub } from "./client.ts";
 import type { IssueParkedForTheChef, ReadOfBoardOfRepository, LineOfTheFile, BoardRead } from "./read.ts";
-import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
+import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { withDesigns } from "./card-facts.ts";
 import type { KitchenBoard } from "./kitchen-board.ts";
 import { blockAwaiting } from "./rail.ts";
@@ -135,7 +135,7 @@ export const blockOfChef = ({ lu: readOne, attentes: waits, illisibles: unreadab
 
 // La lecture du rail, dont ce qui attend le chef est cette lecture, et rien d'autre : la file du bloc `awaiting` de
 // `status` et `faits.attend`, que TODO dessine, dans le même ordre. `autres` : les entrées qui attendent un autre humain
-// que le compte connecté, que TODO replie sous « Awaiting others » (`faits.attendAutres`, ticket 2985) — hors de la file.
+// que le compte connecté, que TODO replie sous « Awaiting others » (`faits.attendAutres`) — hors de la file.
 export function withTheWaitOfChef(readOne: BoardRead, { attentes: waits, illisibles: unreadable, autres: others = [] }: { attentes: readonly WaitOfChef[]; illisibles: readonly string[]; autres?: Share<WaitOfChef>["autres"] }): BoardRead {
   const said = ({ ticket, titre: title, url, chef }: WaitOfChef) => ({
     ticket,

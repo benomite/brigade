@@ -1,0 +1,123 @@
+// @ts-check
+import { setTheListGitHub } from "./connection-github.js";
+import { tidyTheRail } from "./todo/todo.js";
+import { buttonOfAddition, stateOfTheLine, linesOfProjects, nowOfTheLine } from "./home/projects/projects.js";
+import { setAddition } from "./home/projects/ProjectsBlock.js";
+import { notRead, readingOf, setTheHead } from "./home/home.js";
+import { NOT_STILL } from "./lexicon.js";
+
+/** @typedef {import("../bar.ts").Shown["projets"][number]} Project */
+
+/** @param {Document} document @param {string} balise @param {string} text */
+const block = (document, balise, text) => {
+  const created = document.createElement(balise);
+  created.textContent = text;
+  return created;
+};
+
+// L'accueil : les projets dans l'ordre du fichier, puis les stations, puis la santé — tels que le
+// process principal les a dits (home.ts). Un projet qu'il ne dit pas encore attend sa première lecture.
+/** @param {Project} project */
+export const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.onglet) === undefined ? {} : { couleur: couleurs?.accent ?? couleurs?.onglet };
+
+/**
+ * @typedef {{
+ *   homeSeen: () => import("../home.ts").Home | undefined,
+ *   configuration: () => import("../bar.ts").Shown,
+ *   heldOnes: Map<string, import("../facts.ts").Drawable>,
+ *   outsideLines: Map<string, string>,
+ *   stale: Map<string, unknown>,
+ *   stationsViews: () => import("../stations/stations.ts").SeenOfStations | undefined,
+ *   phoneSeen: () => import("./bridge.d.ts").Phone | undefined,
+ *   serverOf: (project: Project) => { nom: string } | undefined,
+ *   narrow: () => boolean,
+ *   theCardsOfChef: () => any,
+ *   answerAtTheCard: (project: Project, ticket: number, answer: { question: string | null, choix: number }) => unknown,
+ *   openIssue: (project: Project, ticket: number) => unknown,
+ *   open: (project: Project) => unknown,
+ *   openAddition: () => void,
+ *   pill: (word: string, your: string | undefined) => HTMLElement,
+ *   ask: (one: any) => void,
+ *   mark: () => void,
+ *   renderTheQuestion: () => void,
+ *   forgetThePhone: () => unknown,
+ *   headOfTheHome: HTMLElement,
+ *   projectsOfTheHome: HTMLElement,
+ *   blockOfProjects: HTMLElement,
+ * }} EnvOfTheHome
+ */
+
+/** @param {Document} document @param {EnvOfTheHome} env */
+export function holdTheHome(document, env) {
+  const { heldOnes } = env;
+  // Le N de « TODO (N) » d'un projet dont le rail est lu, que l'accueil montre aussi : le même compte, des mêmes cartes.
+  // Rien tant que ce qui attend le chef n'est pas lu : l'accueil garde alors ce que le process principal en dit (home.ts).
+  /** @param {string} name @returns {number | undefined} */
+  function accountOfTodo(name) {
+    const held = heldOnes.get(name);
+    if (held === undefined || !("tableau" in held)) return undefined;
+    const { compte: account } = tidyTheRail(held.tableau.rail.colonnes);
+    return account === "?" ? undefined : Number(account);
+  }
+
+  function setHome() {
+    const lines = new Map((env.homeSeen()?.projets ?? []).map((line) => [line.nom, line]));
+    // Une ligne par projet (home/projects/) : son état parmi les quatre, ses stations, et toute la ligne l'ouvre.
+    const actionsOfBlock = { ouvrir: (/** @type {string} */ name) => {
+        const project = env.configuration().projets.find((oneOf) => oneOf.nom === name);
+        if (project !== undefined) void env.open(project);
+      }, ajouter: env.openAddition, pastille: env.pill };
+    const readings = new Map(env.configuration().projets.map((project) => [project.nom, readingOf(env.heldOnes.get(project.nom), env.outsideLines.has(project.nom) || env.stale.has(project.nom))]));
+    const awaitingOf = new Map(env.configuration().projets.map((project) => [project.nom, accountOfTodo(project.nom) ?? lines.get(project.nom)?.attend ?? 0]));
+    const ofProjects = linesOfProjects(
+      document,
+      env.configuration().projets.map((project) => {
+        /** @type {import("../home.ts").LineOfProject} */
+        const expected = { nom: project.nom, ton: "gris", dit: "first read in progress…", survol: "" };
+        const line = lines.get(project.nom) ?? expected;
+        const server = env.serverOf(project)?.nom;
+        const stations = [...(env.stationsViews()?.stations ?? []).filter(({ projets: projects }) => projects.includes(project.nom)).map(({ nom: name }) => name), ...(server === undefined ? [] : [server])].filter((name, rank, all) => all.indexOf(name) === rank);
+        const reading = readings.get(project.nom) ?? { kind: "waiting" };
+        const awaiting = reading.kind === "fresh" || reading.kind === "waiting" ? awaitingOf.get(project.nom) : 0;
+        const unread = notRead(reading);
+        return { nom: project.nom, etat: stateOfTheLine(line), stations, ...(env.stationsViews() === undefined ? { pasLues: true } : {}), maintenant: nowOfTheLine(line), ...(awaiting ? { attend: awaiting } : {}), ...(unread === undefined ? {} : { nonLu: unread }), ...(reading.kind === "fresh" && reading.served !== undefined ? { servis: reading.served } : {}), ...colorOfTheHome(project), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
+      }),
+      actionsOfBlock,
+    );
+    env.headOfTheHome.replaceChildren(
+      ...(env.configuration().projets.length === 0 ? [] : setTheHead(document, {
+        etroit: env.narrow(),
+        projets: env.configuration().projets.map((project) => ({ nom: project.nom, ...colorOfTheHome(project), lecture: readings.get(project.nom) ?? { kind: "waiting" }, attend: awaitingOf.get(project.nom) ?? 0 })),
+        cartes: env.theCardsOfChef(),
+        repondre: (one, rank) => {
+          const project = env.configuration().projets.find((oneOf) => oneOf.nom === one.projet);
+          if (project !== undefined) void env.answerAtTheCard(project, one.ticket, { question: one.todo.question, choix: rank });
+        },
+        ouvrir: (one) => {
+          if (!env.narrow()) return void actionsOfBlock.ouvrir(one.projet);
+          env.ask(one);
+          env.mark();
+        },
+        ouvrirTicket: (one) => {
+          const project = env.configuration().projets.find((oneOf) => oneOf.nom === one.projet);
+          if (project !== undefined) void env.openIssue(project, one.ticket);
+        },
+      })),
+    );
+    // Sur le téléphone, les projets sont ceux qu'il lit sur GitHub, connecté (connection-github.js) : la section dit ce
+    // qui manque à leur liste.
+    env.projectsOfTheHome.replaceChildren(
+      ...(env.phoneSeen()?.github !== undefined
+        ? [...setTheListGitHub(document, /** @type {NonNullable<ReturnType<typeof env.phoneSeen>>} */ (env.phoneSeen()), ofProjects.length, () => void env.forgetThePhone()), ...ofProjects]
+        : ofProjects.length === 0
+          ? (env.phoneSeen() === undefined
+            ? [block(document, "p", `${NOT_STILL("project")} “+” in the bar adds one.`)]
+            : [block(document, "p", `${NOT_STILL("project on this phone")} A project is added from a computer.`)])
+          : ofProjects),
+    );
+    setAddition(env.blockOfProjects, env.phoneSeen() === undefined ? buttonOfAddition(document, actionsOfBlock, ofProjects.length === 0) : undefined);
+    env.renderTheQuestion();
+  }
+
+  return { setHome, accountOfTodo };
+}

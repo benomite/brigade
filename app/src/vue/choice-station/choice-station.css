@@ -1,4 +1,4 @@
-/* Les machines du choix de la station d'un projet (ticket 1107, puis 3187) : une par ligne, entière, cliquable d'un bout
+/* Les machines du choix de la station d'un projet (puis 3187) : une par ligne, entière, cliquable d'un bout
    à l'autre. Cet ordinateur porte « this computer », puis son nom d'hôte, plus discret. Une machine hors ligne dit sur une
    ligne à elle depuis quand, et le geste qui la ramène. */
 .confiance .machines { display: flex; flex-direction: column; gap: var(--pas-2); }

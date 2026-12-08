@@ -1,6 +1,6 @@
 // Ce que le second écrit sur GitHub avec la même fonction que l'app (second/parking.ts) : déparquer un ticket, sur son issue,
 // sans box. Aucune station ne lit autre chose que les issues, leurs labels et leurs commentaires.
-import { LABELS } from "../../runtime/src/kitchen/decide.ts";
+import { LABELS } from "../../runtime/src/shared/labels.ts";
 import { refusalOf } from "./board/client.ts";
 import type { ClientOfThePriority } from "./priority.ts";
 

@@ -19,7 +19,7 @@ export const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 export const ACCEPTED = "accepted";
 export const branchOf = (issue: number) => `cook/${issue}-github`;
 export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];
-import { dependenciesOf, dependsOn } from "./dependencies.ts";
+import { dependenciesOf, dependsOn } from "../shared/dependencies.ts";
 import { capturesOfBody } from "../design/captures.ts";
 export { dependsOn };
 const QUERY = `query($owner: String!, $name: String!, $cursor: String) {
@@ -41,7 +41,7 @@ type RawPr = { number: number; headRefName: string; headRefOid?: string; mergeab
 type RawIssue = { number: number; title: string; body: string; author?: { login: string } | null; authorAssociation: string; labels: { nodes: Array<{ name: string }> }; blockedBy?: { nodes: Array<{ number: number; state: string }> }; comments?: { totalCount?: number; nodes: Array<{ body: string }> } };
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR"]);
 // A workflow still running is pending even when every check it has created so far is green: jobs that wait on
-// another job's output (a planned matrix) appear only later (#4589 was merged red that way). Other apps' suites
+// another job's output (a planned matrix) appear only later. Other apps' suites
 // can stay queued forever, so only GitHub Actions' count.
 export function checksOf(rollup: { state: string; contexts: { nodes: Context[] } } | null, suites: Suite[] = []): { checks: Checks; failing: string[]; suite?: boolean } {
   if (suites.some((one) => one.app?.slug === "github-actions" && one.status !== "COMPLETED")) return { checks: "pending", failing: [], suite: true };
@@ -68,7 +68,7 @@ export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]
     if (cursor === null) epicBranches = ((data.refs?.nodes ?? []) as Array<{ name: string }>).map((ref) => Number(ref.name)).filter(Number.isInteger);
     for (const raw of data.issues.nodes as RawIssue[]) {
       const labels = raw.labels.nodes.map((label) => label.name);
-      // Split: its split comment is among its last five, or its branch `epic/N` exists (a busy epic's comment is older, #5423).
+      // Split: its split comment is among its last five, or its branch `epic/N` exists (a busy epic's comment is older).
       const said = labels.includes("epic") ? (raw.comments?.nodes ?? []).find((one) => /^(?:The kitchen's manager: split|Split by the manager) into /.test(one.body)) : undefined;
       issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, trusted: TRUSTED.has(raw.authorAssociation) || labels.includes(ACCEPTED), split: said === undefined && !epicBranches.includes(raw.number) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, capturesOf: capturesOfBody(raw.body), dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
     }
@@ -145,7 +145,7 @@ export function gestures(gh: Gh, repo: string) {
     // Returns what it could not do (the description it left or did not reach), "" when the description holds the report.
     openPr: async (issue: number, base: string, title: string, report = ""): Promise<string> => {
       const text = inert(report.trim());
-      // A cook that says its delivery is partial (a line `Part of #N`) does not close its ticket (#5460).
+      // A cook that says its delivery is partial (a line `Part of #N`) does not close its ticket.
       const link = new RegExp(`^Part of #${issue}\\s*$`, "m").test(text) ? "Part of" : "Closes";
       const body = `${link} #${issue}${text === "" ? "" : `\n\n${text}`}\n`;
       let edited = false;

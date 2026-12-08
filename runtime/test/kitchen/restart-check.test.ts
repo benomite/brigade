@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { holdStationLocale } from "../../../app/src/workstation/station.ts";
-import { RESTART_CODE, footingGuard, whyRestart } from "../../src/restart-check.ts";
+import { RESTART_CODE, footingGuard, whyRestart } from "../../src/shared/restart-check.ts";
 
 const MAIN = join(import.meta.dirname, "../../src/kitchen/main.ts");
 const ENV = { ...process.env, BRIGADE_KITCHEN_TURN_SECONDS: "0.05" };

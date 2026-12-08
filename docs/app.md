@@ -209,7 +209,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   Each child's card carries `epic · <short title>`, and a child in Served merged on the epic's branch says `not released yet`; its epic's name is in the card's muted ink (contrast over 4.5:1). A lone ticket looks as it did, and with no open epic the board is exactly what it was. The groups and the state line are decided in the main process (`haut` of the board, `app/src/facts.ts`): the view only draws them.
 - **A card the kitchen holds back** (#4837): a card in Ready or Backlog that waits for open tickets carries `waits for #A, #B`
   (links to their issues; the same on the phone). The list comes from one function shared with the kitchen
-  (`waitsFor`, `runtime/src/kitchen/dependencies.ts`): the declarations of the body (`Depends on #N`, see `dependsOn`) and GitHub's
+  (`waitsFor`, `runtime/src/shared/dependencies.ts`): the declarations of the body (`Depends on #N`, see `dependsOn`) and GitHub's
   "blocked by" links, only those still open. The card stays in its column and is counted there; a closed dependency is not
   shown and the line goes with the last one. No read is added per card: the links come from one read only for an issue whose
   `issue_dependencies_summary.blocked_by` is above zero, kept while the issue is not updated.
@@ -232,7 +232,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   `readDesign`). Blobs are kept by ID; an image that cannot be read says so and is retried alone. The answer is one comment, exactly
   the marker of `answerBody` and the chef's words, then `parked:chef` removed (`app/src/design-review/answer-design.ts`,
   `answerDesign`). It first reads the comments again: if the request changed, nothing is posted (`changed`). It never merges. The
-  app reads the request and its answer with the kitchen's own rule (`standingRequest` in `runtime/src/design/decisions.ts`, #5129):
+  app reads the request and its answer with the kitchen's own rule (`standingRequest` in `runtime/src/shared/design/decisions.ts`, #5129):
   only a comment that starts with the kitchen's words and carries the marker is a request, a newer request to the chef (another
   design request, a parking, a risk zone's merge request) replaces it, and the latest valid answer to it stands. After posting, it
   reads the comments once more and says `sent` only if its answer is that latest valid answer; a newer request or a later answer

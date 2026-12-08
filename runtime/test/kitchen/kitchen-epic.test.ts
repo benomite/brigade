@@ -8,9 +8,9 @@ import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { gestures } from "../../src/kitchen/github.ts";
-import { AGENT, fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
+import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
-import { answerBody, readRequest, type ReviewRequest } from "../../src/design/review-file.ts";
+import { answerBody, readRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
@@ -20,7 +20,7 @@ import { riskKitchen, gate, epicKitchen, SOUND } from "../support/kitchen-scenes
 
 test("an approved epic PR with release auto and no risk path is merged and the epic closes (#4702)", async () => {
   const { fake, ticket, kitchen, lines } = epicKitchen("auto", [], SOUND);
-  await until(() => ticket.closed, kitchen.turn);
+  await turnsUntil(() => ticket.closed, kitchen.turn);
   assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
   assert.equal(ticket.closed, true);
   assert.equal(ticket.labels.includes("parked:chef"), false);
@@ -29,19 +29,19 @@ test("an approved epic PR with release auto and no risk path is merged and the e
 
 test("with release chef an approved epic PR waits with parked:chef + approved and is merged on the chef's merge (#4702)", async () => {
   const { fake, ticket, kitchen, lines } = epicKitchen("chef", [], SOUND);
-  await until(() => ticket.labels.includes("parked:chef"), kitchen.turn);
+  await turnsUntil(() => ticket.labels.includes("parked:chef"), kitchen.turn);
   assert.ok(ticket.labels.includes("approved"), lines.join("\n"));
   assert.equal(fake.prs[0]?.merged, false);
   ticket.comments.push("<!-- brigade:reponse gesture=resume -->\nmerge");
   ticket.labels = ticket.labels.filter((label) => label !== "parked:chef");
-  await until(() => ticket.closed, kitchen.turn);
+  await turnsUntil(() => ticket.closed, kitchen.turn);
   assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
   assert.deepEqual(ticket.labels.filter((label) => label === "parked:chef" || label === "approved"), []);
 });
 
 test("a risk path in the epic's diff makes it wait for the chef even with release auto (#4702)", async () => {
   const { fake, ticket, kitchen, lines } = epicKitchen("auto", ["feature"], SOUND);
-  await until(() => ticket.labels.includes("parked:chef"), kitchen.turn);
+  await turnsUntil(() => ticket.labels.includes("parked:chef"), kitchen.turn);
   assert.ok(ticket.labels.includes("approved"), lines.join("\n"));
   assert.equal(fake.prs[0]?.merged, false);
   assert.equal(ticket.closed, false);
@@ -50,7 +50,7 @@ test("a risk path in the epic's diff makes it wait for the chef even with releas
 
 test("a refused epic PR opens one child carrying the reason, the epic stays in-pass, and the user changes join the PR's body (#4702)", async () => {
   const { fake, epic, ticket, kitchen, lines } = epicKitchen("auto", [], "Not there yet.\n## What changes for the user\nHalf of it.\nVERDICT: refuse — the export is missing");
-  await until(() => fake.issues.size > 1, kitchen.turn);
+  await turnsUntil(() => fake.issues.size > 1, kitchen.turn);
   await kitchen.turn();
   const children = [...fake.issues.values()].filter((one) => one.number !== epic);
   assert.equal(children.length, 1, lines.join("\n"));
@@ -65,13 +65,13 @@ test("a refused epic PR opens one child carrying the reason, the epic stays in-p
 
 test("on an epic, a chef's answer that asks for a change opens exactly one child with the chef's exact words, even after a restart (#4878, 3)", async () => {
   const { fake, epic, ticket, kitchen, restart, lines } = epicKitchen("chef", [], SOUND);
-  await until(() => ticket.labels.includes("parked:chef"), kitchen.turn);
+  await turnsUntil(() => ticket.labels.includes("parked:chef"), kitchen.turn);
   const words = "Rename the export button to \"Download\", then it can go.\n\nAnd keep the old column order.";
   ticket.comments.push(`<!-- brigade:reponse gesture=resume -->\n${words}`);
   ticket.labels = ticket.labels.filter((label) => label !== "parked:chef");
   // The kitchen stops once the child is open, before the epic's labels; the next one takes over.
   fake.stopAt((args) => args[1] === "edit" && args[2] === String(epic) && args.includes("in-pass"));
-  await Promise.race([until(() => false, kitchen.turn), fake.stopped]);
+  await Promise.race([turnsUntil(() => false, kitchen.turn), fake.stopped]);
   const again = restart();
   for (let i = 0; i < 3; i++) await again.turn();
   const children = [...fake.issues.values()].filter((one) => one.body.startsWith(`Epic: #${epic}\n`));
@@ -89,12 +89,12 @@ test("with kitchen.json unreadable no pass starts and nothing merges, while a co
   const lines: string[] = [];
   let readable = false;
   const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => (readable ? { risk: [], release: "auto", design: "auto", screens: [] } : null), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
-  await until(() => lines.includes("#1 delivered"), kitchen.turn);
+  await turnsUntil(() => lines.includes("#1 delivered"), kitchen.turn);
   for (let i = 0; i < 3; i++) await kitchen.turn();
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered"]);
   assert.equal(fake.prs[0]?.merged, false);
   readable = true;
-  await until(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
+  await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
   assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
 });
 
@@ -106,16 +106,16 @@ test("a pass that ran when kitchen.json became unreadable does not merge: its ti
   const lines: string[] = [];
   let readable = true;
   const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => (readable ? { risk: [], release: "auto", design: "auto", screens: [] } : null), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
-  await until(() => lines.includes("#1 in review (PR #100)"), kitchen.turn);
+  await turnsUntil(() => lines.includes("#1 in review (PR #100)"), kitchen.turn);
   readable = false;
-  await until(() => lines.some((line) => line.includes("not merged")), kitchen.turn);
+  await turnsUntil(() => lines.some((line) => line.includes("not merged")), kitchen.turn);
   for (let i = 0; i < 3; i++) await kitchen.turn();
   const ticket = fake.issues.get(issue) as FakeIssue;
   assert.equal(fake.prs[0]?.merged, false);
   assert.ok(ticket.labels.includes("in-pass"), ticket.labels.join(","));
   assert.equal(lines.filter((line) => line.endsWith("in review (PR #100)")).length, 1);
   readable = true;
-  await until(() => ticket.closed, kitchen.turn);
+  await turnsUntil(() => ticket.closed, kitchen.turn);
   assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
   assert.equal(lines.filter((line) => line.endsWith("in review (PR #100)")).length, 2);
 });
@@ -128,7 +128,7 @@ test("an approved ticket stays as it is while kitchen.json is unreadable, and is
   assert.deepEqual(lines, []);
   assert.ok(ticket.labels.includes("approved"));
   gate.unreadable = false;
-  await until(() => ticket.closed, kitchen.turn);
+  await turnsUntil(() => ticket.closed, kitchen.turn);
   assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
 });
 
@@ -271,7 +271,7 @@ function childSplit() {
 
 test("a split child's tickets are children of its epic, cooked and merged on epic/<epic>; it never becomes an epic and gets no branch (#4967, 1)", async () => {
   const { fake, epic, child, kitchen, replacements, startedEarly, lines, bare } = childSplit();
-  await until(() => replacements().length === 2 && replacements().every((one) => one.closed), kitchen.turn, 20);
+  await turnsUntil(() => replacements().length === 2 && replacements().every((one) => one.closed), kitchen.turn, 20);
   const [one, two] = replacements() as [FakeIssue, FakeIssue];
   assert.deepEqual([one.title, two.title], ["Part one", "Part two"], lines.join("\n"));
   for (const ticket of [one, two]) {
@@ -291,7 +291,7 @@ test("a split child's tickets are children of its epic, cooked and merged on epi
 
 test("a split child closes as not planned with a comment naming its replacements, and what waited for it waits for all of them, in its body and its links (#4967, 2, 3)", async () => {
   const { fake, child, byBody, byLink, kitchen, replacements, lines } = childSplit();
-  await until(() => fake.issues.get(child)?.closed === true, kitchen.turn, 20);
+  await turnsUntil(() => fake.issues.get(child)?.closed === true, kitchen.turn, 20);
   const [one, two] = replacements().map((r) => r.number) as [number, number];
   const split = fake.issues.get(child) as FakeIssue;
   assert.equal(split.reason, "not planned", lines.join("\n"));
@@ -309,10 +309,10 @@ for (let stop = 1; stop <= SPLIT_WRITES.length; stop++) {
     const { fake, child, byBody, byLink, kitchen, restart, replacements, startedEarly, lines } = childSplit();
     const seen: string[] = [];
     fake.stopAt((args) => writeOf(args) !== null && seen.push(writeOf(args) as string) === stop);
-    await Promise.race([until(() => false, kitchen.turn, 20), fake.stopped]);
+    await Promise.race([turnsUntil(() => false, kitchen.turn, 20), fake.stopped]);
     assert.deepEqual(seen, SPLIT_WRITES.slice(0, stop), lines.join("\n"));
     const again = restart();
-    await until(() => fake.issues.get(child)?.closed === true, again.turn, 20);
+    await turnsUntil(() => fake.issues.get(child)?.closed === true, again.turn, 20);
     await again.turn();
     const [one, two] = replacements().map((r) => r.number) as [number, number];
     assert.deepEqual(replacements().map((r) => r.title), ["Part one", "Part two"], lines.join("\n"));
@@ -338,7 +338,7 @@ test("a lone ticket, and an epic with no parent, split as before: a branch epic/
     const lines: string[] = [];
     // One place for the manager to be called; none once the split is done, so no child is cooked.
     const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(process.env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: manager, args: [], input, cwd, env: process.env, secrets: {} }), places: () => (fake.issues.size > 1 ? 0 : 1), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
-    await until(() => fake.issues.size === 3, kitchen.turn, 20);
+    await turnsUntil(() => fake.issues.size === 3, kitchen.turn, 20);
     const split = fake.issues.get(ticket) as FakeIssue;
     const children = [...fake.issues.values()].filter((one) => one.number !== ticket);
     assert.deepEqual(children.map((one) => [one.title, one.body, one.labels]), [["Part one", `First half.\n\nEpic: #${ticket}\nSplit from #${ticket}.`, ["fire", "prio:3"]], ["Part two", `Second half.\n\nEpic: #${ticket}\nSplit from #${ticket}.`, ["fire", "prio:3"]]], lines.join("\n"));
@@ -367,13 +367,13 @@ for (let stop = 1; stop <= LONE_WRITES.length; stop++) {
     const { fake, ticket, kitchen, restart, children, done, lines } = loneSplit();
     const seen: string[] = [];
     fake.stopAt((args) => writeOf(args) !== null && seen.push(writeOf(args) as string) === stop);
-    await Promise.race([until(() => false, kitchen.turn, 20), fake.stopped]);
+    await Promise.race([turnsUntil(() => false, kitchen.turn, 20), fake.stopped]);
     assert.deepEqual(seen, LONE_WRITES.slice(0, stop), lines.join("\n"));
     // Until every child exists, the parent has neither its label nor its comment.
     const parent = fake.issues.get(ticket) as FakeIssue;
     if (stop <= 3) assert.deepEqual([parent.labels.includes("epic"), parent.comments], [false, []]);
     const again = restart();
-    await until(done, again.turn, 20);
+    await turnsUntil(done, again.turn, 20);
     await again.turn();
     assert.deepEqual(children().map((one) => one.title), ["Part one", "Part two"], lines.join("\n"));
     assert.deepEqual([parent.labels.includes("epic"), parent.comments], [true, [`The kitchen's manager: split into #${children()[0]?.number}, #${children()[1]?.number}.`]]);
@@ -390,10 +390,10 @@ test("a child created on GitHub whose creation answered with an error is found a
   };
   const { fake, ticket, kitchen, children, done, lines } = loneSplit(failing);
   await kitchen.turn(); await kitchen.turn();
-  await until(() => !armed, kitchen.turn, 20);
+  await turnsUntil(() => !armed, kitchen.turn, 20);
   assert.equal(children().length, 1);
   assert.deepEqual([(fake.issues.get(ticket) as FakeIssue).labels.includes("epic"), (fake.issues.get(ticket) as FakeIssue).comments], [false, []]);
-  await until(done, kitchen.turn, 20);
+  await turnsUntil(done, kitchen.turn, 20);
   assert.deepEqual(children().map((one) => one.title), ["Part one", "Part two"], lines.join("\n"));
   assert.equal(lines.filter((line) => line.startsWith("manager called")).length, 1);
 });
@@ -405,7 +405,7 @@ test("a split that keeps failing replays only itself, then parks its ticket and 
   };
   const before = [{ open: { title: "Side ticket", body: "Aside." } }, { comment: 1, body: "Noted." }];
   const { fake, ticket, kitchen, lines } = loneSplit(failing, before);
-  await until(() => (fake.issues.get(ticket) as FakeIssue).labels.includes("parked"), kitchen.turn, 40);
+  await turnsUntil(() => (fake.issues.get(ticket) as FakeIssue).labels.includes("parked"), kitchen.turn, 40);
   const side = [...fake.issues.values()].filter((one) => one.title === "Side ticket");
   assert.equal(side.length, 1, lines.join("\n"));
   const parent = fake.issues.get(ticket) as FakeIssue;
@@ -427,7 +427,7 @@ test("a temporary error on a gesture before a split that stops is kept through t
   const { fake, ticket, kitchen, children, done, lines } = loneSplit(failing, [{ comment: 2, body: "Noted." }], 1);
   const other = fake.add("Other work", ["prio:3"], "Elsewhere.");
   assert.equal(other, 2);
-  await until(done, kitchen.turn, 40);
+  await turnsUntil(done, kitchen.turn, 40);
   assert.deepEqual(children().filter((one) => one.number !== other).map((one) => one.title), ["Part one", "Part two"], lines.join("\n"));
   assert.equal(lines.some((line) => line.includes("#2 GitHub answered with a temporary error, retried later")), true, lines.join("\n"));
   assert.equal((fake.issues.get(other) as FakeIssue).labels.includes("parked:chef"), false, lines.join("\n"));
@@ -456,7 +456,7 @@ test("a nested epic split before #4967 keeps its branch: its child is merged on 
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
   const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
-  await until(() => fake.prs.some((pr) => pr.head === `epic/${nested}`), kitchen.turn, 20);
+  await turnsUntil(() => fake.prs.some((pr) => pr.head === `epic/${nested}`), kitchen.turn, 20);
   assert.deepEqual(fake.prs.map((pr) => [pr.head, pr.base, pr.merged]), [[`cook/${child}-github`, `epic/${nested}`, true], [`epic/${nested}`, "main", false]], lines.join("\n"));
   assert.match(fake.prs[1]?.body ?? "", new RegExp(`## Children\n\n- #${child} — Child of the nested epic$`));
   assert.equal(heads()[0], topHead, "the parent epic's branch does not move");
@@ -505,7 +505,7 @@ async function alreadyDone(verdict: string, tries: string[] = []) {
     places: () => 1, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
   });
   const ticket = fake.issues.get(issue) as FakeIssue;
-  return { fake, ticket, kitchen, until: (condition: () => boolean) => until(condition, kitchen.turn) };
+  return { fake, ticket, kitchen, until: (condition: () => boolean) => turnsUntil(condition, kitchen.turn) };
 }
 
 test("a cook that proves its ticket is already done: the accepted proof closes it with no try counted, and no PR is opened (#4822)", async () => {
@@ -532,7 +532,7 @@ test("an epic re-qualified after its fix child, without its `epic` label, gets i
   const { fake, epic, ticket, kitchen, lines } = epicKitchen("auto", [], SOUND);
   ticket.labels = ["fire", "in-pass", "prio:1", "model:opus", "effort:high", "try:2"];
   ticket.comments.push(...["refused 1/3", "child #11 opened", "refused 2/3", "child #12 opened", "child merged", "calibrated"]);
-  await until(() => ticket.closed, kitchen.turn);
+  await turnsUntil(() => ticket.closed, kitchen.turn);
   assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
   assert.ok(lines.includes(`#${epic} gets its epic label back: its branch epic/${epic} exists`), lines.join("\n"));
   assert.ok(lines.includes(`#${epic} in review (PR #50)`), lines.join("\n"));

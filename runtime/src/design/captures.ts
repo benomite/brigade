@@ -1,12 +1,12 @@
 // A delivery's captures, checked before the pass (spec 8.3): `docs/captures/<n>/review.json` and its PNG files are read from the commit,
 // never from the worktree, and must be valid and current. Nothing here trusts a file name, a mode or an image's own words.
-import { parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches } from "./review-file.ts";
+import { parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches } from "../shared/design/review-file.ts";
 import type { Git } from "../kitchen/kitchen.ts";
 import type { Issue } from "../kitchen/decide.ts";
 import type { Gestures } from "../kitchen/github.ts";
 import { countEpicTry, openCapturesChild, type EpicTries } from "../epics.ts";
-import { sketchesState } from "./decisions.ts";
-import { LIMITS, pngProblem } from "./limits.ts";
+import { sketchesState } from "../shared/design/decisions.ts";
+import { LIMITS, pngProblem } from "../shared/design/limits.ts";
 import { unlessTimedOut } from "../worktree-git.ts";
 
 export type Captures =
@@ -133,7 +133,7 @@ async function staleAt(run: Run, source: string, head: string, base: string, tou
 export async function checkSketches(input: { git: Git; cwd: string; head: string; base: string; folder: string }): Promise<{ sketches: Sketches; images: string } | { bad: string }> {
   const { git, cwd, head, base, folder } = input;
   const run: Run = (...args) => git(cwd, args);
-  const outside = (await run("diff", "--name-only", "-z", `${base}...${head}`)).split("\0").filter(Boolean).find((path) => !path.startsWith(`${folder}/`));
+  const outside = (await run("diff", "--name-only", "--no-renames", "-z", `${base}...${head}`)).split("\0").filter(Boolean).find((path) => !path.startsWith(`${folder}/`));
   if (outside !== undefined) return { bad: `${outside} is changed beside the sketches: a delivery of sketches changes nothing outside ${folder}/` };
   const files = await folderOf(run, head, folder);
   const file = files.get("sketches.json");

@@ -1,5 +1,5 @@
 {
-  "source": "c81fd807847bf982ecec3cef0cf65cd4c4387ec8",
+  "source": "e19566d29445bd5e9b87341565c127556ff21e64",
   "screens": [],
-  "reason": "Pure code move: kitchenState moves from app/src/vue/vue.js to app/src/vue/kitchen-state.js, unchanged. No markup or style changes, so nothing changes on screen."
+  "reason": "Epic #4937 only moves code (vue.js split into modules, sandbox probes, timers), replaces helper functions and removes comments. No markup, style, colour, icon or resource changes, so nothing changes on screen."
 }
