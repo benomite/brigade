@@ -68,12 +68,14 @@ export const rootId = (place: string) => { const seen = lstatSync(place); return
 // the mounts that cover it. A folder moved or linked under the agent shows as another inode, a link or a changed real path.
 const SWAP = /task output swap refused \(([^)]*)\): (\/[^\s"\\]+)/;
 export function swapReport(stream: string): string | null {
-  const found = existsSync(stream) ? SWAP.exec(readFileSync(stream, "utf8")) : null;
+  let found: RegExpExecArray | null = null;
+  try { found = existsSync(stream) ? SWAP.exec(readFileSync(stream, "utf8")) : null; } catch { return null; }
   if (found === null) return null;
   const folders: string[] = [];
   for (let at = dirname(found[2] as string); at !== dirname(at); at = dirname(at)) folders.unshift(at);
   const describe = (folder: string) => {
-    const seen = lstatSync(folder, { throwIfNoEntry: false });
+    let seen;
+    try { seen = lstatSync(folder, { throwIfNoEntry: false }); } catch (error) { return `${folder}: ${(error as NodeJS.ErrnoException).code ?? "unreadable"}`; }
     if (seen === undefined) return `${folder}: absent`;
     const kind = seen.isSymbolicLink() ? "link" : seen.isDirectory() ? "folder" : "other";
     let real = "?";

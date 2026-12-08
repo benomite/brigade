@@ -304,3 +304,18 @@ test("a launch logs the identity of the root it made, and a refusal in an agent'
   assert.match(report, /mounts covering it: /);
   assert.ok(own.length > 0 && existsSync(kept));
 });
+
+test("the report of a refusal never throws, whatever the refused path goes through (#5455)", { skip: process.platform === "win32" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "swap-"));
+  try {
+    const file = join(dir, "file");
+    writeFileSync(file, "x");
+    const stream = join(dir, "stream.jsonl");
+    for (const path of [join(file, "x", "y"), "/root/x/y/z.output"]) {
+      writeFileSync(stream, `task output swap refused (tasks dir moved or linked): ${path}\n`);
+      assert.equal(typeof swapReport(stream), "string", path);
+    }
+    mkdirSync(join(dir, "dir.jsonl"));
+    assert.equal(swapReport(join(dir, "dir.jsonl")), null, "an unreadable stream reports nothing");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
