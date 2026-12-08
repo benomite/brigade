@@ -44,7 +44,7 @@ const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", 
 // another job's output (a planned matrix) appear only later (#4589 was merged red that way). Other apps' suites
 // can stay queued forever, so only GitHub Actions' count.
 export function checksOf(rollup: { state: string; contexts: { nodes: Context[] } } | null, suites: Suite[] = []): { checks: Checks; failing: string[]; suite?: boolean } {
-  if (suites.some((one) => one.app?.slug === "github-actions" && one.status !== "COMPLETED")) return { checks: "pending", failing: [], ...(checksOf(rollup, []).checks === "pending" ? {} : { suite: true }) };
+  if (suites.some((one) => one.app?.slug === "github-actions" && one.status !== "COMPLETED")) return { checks: "pending", failing: [], suite: true };
   if (rollup === null) return { checks: "none", failing: [] };
   const contexts = rollup.contexts.nodes;
   const failing = contexts.filter((one) => FAILED.has(one.conclusion ?? one.state ?? "")).map((one) => one.name ?? one.context ?? "?");
