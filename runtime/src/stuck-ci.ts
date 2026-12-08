@@ -3,7 +3,7 @@
 // head's unfinished Actions runs are cancelled and the PR is closed and reopened, which starts its `pull_request` workflows
 // again; a head with no check at all (a push made with GITHUB_TOKEN starts no `pull_request` run, #5438) counts the same
 // while another pull request has a check, i.e. while the project has a CI; if it is still pending `STUCK_MS` later, its ticket is parked for the supervisor with the cause, never left in pass.
-// When every run of the head is over yet a check suite still reads unfinished (a stale suite no restart can end, #5484), the verdict is the runs': the PR is
+// When every run of the head is over yet the PR still reads pending (a stale suite, check run or status no restart can end, #5484, #5519), the verdict is the runs': the PR is
 // handed on with it. The parking comment names the runs of the head and their states.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
@@ -27,9 +27,9 @@ export function stuckCiWatch({ file, gh, repo, act, now, log }: Deps) {
       const all = await gh(["api", `repos/${repo}/actions/runs?head_sha=${head}&per_page=50`]).then((out) => (JSON.parse(out) as { workflow_runs: Run[] }).workflow_runs, () => [] as Run[]);
       const runs = all.filter((run) => run.status !== "completed"), latest = [...new Map(all.sort((a, b) => a.id - b.id).map((run) => [run.name, run])).values()];
       entry.runs = all.length === 0 ? "GitHub created no workflow run for this commit" : all.map((run) => `run ${run.id} (${run.name}, ${run.event}): ${run.status}${run.conclusion ? `/${run.conclusion}` : ""}`).join("; ");
-      if (pr.checks === "pending" && pr.suite === true && all.length > 0 && runs.length === 0 && !latest.some((run) => run.conclusion === "cancelled")) {
+      if (pr.checks === "pending" && all.length > 0 && runs.length === 0 && !latest.some((run) => run.conclusion === "cancelled")) {
         pr.failing = latest.filter((run) => !OK.has(run.conclusion ?? "")).map((run) => run.name), pr.checks = pr.failing.length > 0 ? "failure" : "success";
-        log(`PR #${pr.number}: every run of ${head.slice(0, 7)} is over but a check suite stays unfinished — verdict from the runs: ${pr.checks} (${entry.runs})`);
+        log(`PR #${pr.number}: every run of ${head.slice(0, 7)} is over but the PR still reads pending — verdict from the runs: ${pr.checks} (${entry.runs})`);
         continue;
       }
       if (entry.retriggered === undefined) {
