@@ -19,7 +19,7 @@ export const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 export const ACCEPTED = "accepted";
 export const branchOf = (issue: number) => `cook/${issue}-github`;
 export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];
-import { dependenciesOf, dependsOn } from "./dependencies.ts";
+import { dependenciesOf, dependsOn } from "../shared/dependencies.ts";
 import { capturesOfBody } from "../design/captures.ts";
 export { dependsOn };
 const QUERY = `query($owner: String!, $name: String!, $cursor: String) {

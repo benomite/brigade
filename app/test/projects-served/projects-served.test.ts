@@ -4,13 +4,13 @@
 // ajouté à la liste s'y lit servi, et la ligne « aucun projet » s'en va ; rouvert, l'écran le montre encore servi ;
 // retiré, la ligne revient. L'écran est joué devant un faux document ; derrière son pont, la station lit pour de bon, comme
 // le process principal (main.ts), le fichier des projets de sa cuisine par `projectsOfTheKitchen` du runtime
-// (runtime/src/kitchen/projects.ts) : le test y écrit et en retire les lignes, dans un répertoire du test.
+// (runtime/src/shared/projects.ts) : le test y écrit et en retire les lignes, dans un répertoire du test.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
-import { projectsFile, projectsOfTheKitchen } from "../../../runtime/src/kitchen/projects.ts";
+import { projectsFile, projectsOfTheKitchen } from "../../../runtime/src/shared/projects.ts";
 import {
   HELP,
   NO,

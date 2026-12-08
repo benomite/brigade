@@ -5,6 +5,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { SandboxDetectionModule } from "../../runtime/src/shared/sandbox-probes.ts";
 import type { LocalCopy } from "./first-launch.ts";
 import { isOneMac } from "./platform.ts";
 
@@ -14,7 +15,7 @@ export type ReadOfServed = { depots: string[] } | { refus: string; detail?: stri
 type Probes = { platform: string; seatbelt: boolean; claude: string | null; minimum: string; atLeast(version: string, minimum: string): boolean };
 // The runtime's own detection, loaded from the runtime folder the app runs with (the kitchen's launch uses the same module).
 export async function probesOfTheRuntime(runtimeDir: string, claude: string): Promise<() => Probes> {
-  const detection = (await import(pathToFileURL(join(runtimeDir, "src", "bac-a-sable", "detection.ts")).href)) as typeof import("../../runtime/src/bac-a-sable/detection.ts");
+  const detection = (await import(pathToFileURL(join(runtimeDir, "src", "bac-a-sable", "detection.ts")).href)) as SandboxDetectionModule;
   return () => {
     const probes = detection.sondesDeLaMachine(claude);
     return { platform: probes.plateforme, seatbelt: probes.existe(detection.SEATBELT), claude: probes.versionDeClaude(), minimum: detection.VERSION_MINIMALE, atLeast: detection.auMoins };

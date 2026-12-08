@@ -19,7 +19,7 @@ Add one line to `<BRIGADE_STATION_DIR>/kitchen/projects` (create the `kitchen/` 
   it again. Stopping it stops no agent: agents in flight keep running under their relays.
 
 Before it starts any git, `gh` or agent step, the kitchen checks that its working directory and its binary
-exist (`runtime/src/restart-check.ts`, #4882). An app update that removes the copy of the app the kitchen runs from
+exist (`runtime/src/shared/restart-check.ts`, #4882). An app update that removes the copy of the app the kitchen runs from
 takes both with it, and every `gh` would then fail with `Unable to read current working directory`. When one is
 gone the kitchen logs once, `restarting from the installed app: its working directory <path> no longer exists` (or
 `its binary <path> ...`), and exits with code 75; what holds it (`app/src/workstation/station.ts`) starts it again from the installed app: on code 75 it reads the installed app's

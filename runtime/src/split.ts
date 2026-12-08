@@ -10,7 +10,7 @@
 import { epicOfGroup, groupOf } from "./epic-places.ts";
 import { epicBranch, siblingDependencies } from "./epics.ts";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
-import { dependsOn } from "./kitchen/dependencies.ts";
+import { dependsOn } from "./shared/dependencies.ts";
 import { TRUSTED, trustedComments, type Gestures, type Gh } from "./kitchen/github.ts";
 
 // `issues`: the open tickets of this turn; a lone ticket split becomes an epic there too, for the rest of the answer.

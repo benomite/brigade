@@ -4,9 +4,9 @@
 // station gist, no `facts`, no merge order, no ticket sheet.
 import type { CallGitHub } from "./client.ts";
 import { ticketOfThePR } from "./rail-github.ts";
-import { LABELS } from "../../../runtime/src/kitchen/decide.ts";
+import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { withFacts } from "./card-facts.ts";
-import { waitsFor } from "../../../runtime/src/kitchen/dependencies.ts";
+import { waitsFor } from "../../../runtime/src/shared/dependencies.ts";
 
 const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: LABEL_PARKED_CHEF } = LABELS;
 // The old process's waiting labels, which the kitchen still reads as parked (decide.ts, `LEGACY_PARKED`).

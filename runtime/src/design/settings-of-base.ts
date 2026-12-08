@@ -1,6 +1,6 @@
 // The project's `.brigade/kitchen.json` on its base branch. Missing from the base (an empty `git ls-tree`) is `null`, so the defaults;
 // a Git command that fails, or a file that cannot be read, is `unreadable`: nothing merges, and the reason is logged once, not at every turn.
-import { readSettings, type KitchenSettings } from "./review-file.ts";
+import { readSettings, type KitchenSettings } from "../shared/design/review-file.ts";
 import type { Git } from "../kitchen/kitchen.ts";
 import { timedOut } from "../worktree-git.ts";
 

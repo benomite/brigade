@@ -8,8 +8,8 @@ import { test } from "node:test";
 import { readDesign } from "../../../app/src/design-review/read-review.ts";
 import { HEAD as APP_HEAD, TICKET, png, requestComment, world, type FakeFile } from "../../../app/test/design-review/fake-design.ts";
 import { checkCaptures } from "../../src/design/captures.ts";
-import { LIMITS, misleading, pngProblem, visible } from "../../src/design/limits.ts";
-import { parseReview, parseSketches, reviewHash } from "../../src/design/review-file.ts";
+import { LIMITS, misleading, pngProblem, visible } from "../../src/shared/design/limits.ts";
+import { parseReview, parseSketches, reviewHash } from "../../src/shared/design/review-file.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
 const git: Git = (cwd, args, input, bytes) => gitCli(process.env, cwd)(cwd, args, input, bytes);

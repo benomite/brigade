@@ -587,13 +587,13 @@ ipcMain.handle("depotsDuChef", () => projectsOfStations.depots());
 // Un dépôt quelconque, lu par son nom — public et pas au chef compris : sa branche par défaut, ou le refus.
 const readTheRepository = readOneRepository({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 30_000 });
 ipcMain.handle("lireUnDepot", (_, repository: unknown) => readTheRepository(repository));
-// Les dossiers de la cuisine de cet ordinateur pour un projet : son clone (runtime/src/kitchen/projects.ts) et les worktrees de ses cooks
+// Les dossiers de la cuisine de cet ordinateur pour un projet : son clone (runtime/src/shared/projects.ts) et les worktrees de ses cooks
 // (runtime/src/kitchen/main.ts). Ils se lisent, ils ne se changent pas. Un téléphone n'a pas de station.
 ipcMain.handle("dossiersDeLaStation", async (_, name: unknown): Promise<FoldersOfTheStation> => {
   if (role.role !== "station") return { refus: "this device runs no station" };
   if (typeof name !== "string" || name === "") return { refus: "its folders could not be read", detail: `${String(name)} is not a project name` };
   try {
-    const { projectsOfTheKitchen } = await ofRuntime<typeof import("../../runtime/src/kitchen/projects.ts")>("kitchen", "projects.ts");
+    const { projectsOfTheKitchen } = await ofRuntime<typeof import("../../runtime/src/shared/projects.ts")>("shared", "projects.ts");
     const served = projectsOfTheKitchen(rootOfTheStation).find((project) => project.name === name);
     return { clone: served?.clone ?? join(rootOfTheStation, name, "depot"), worktrees: join(rootOfTheStation, "kitchen", name, "worktrees") };
   } catch (error) {
@@ -663,11 +663,11 @@ ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown
   const opening = await openOneProjectOfAStation(name, repository, base);
   return opening.state === "failed" && "link" in opening ? holdThePage(opening) : opening;
 });
-// Les projets que la cuisine de cet ordinateur sert : les dépôts de son fichier des projets (runtime/src/kitchen/projects.ts), écrits sur
+// Les projets que la cuisine de cet ordinateur sert : les dépôts de son fichier des projets (runtime/src/shared/projects.ts), écrits sur
 // la station avec leur clone ; l'app ne les écrit pas.
 ipcMain.handle("projetsServis", async () => {
   if (role.role !== "station") return undefined;
-  const { projectsOfTheKitchen } = await ofRuntime<typeof import("../../runtime/src/kitchen/projects.ts")>("kitchen", "projects.ts");
+  const { projectsOfTheKitchen } = await ofRuntime<typeof import("../../runtime/src/shared/projects.ts")>("shared", "projects.ts");
   return { depots: projectsOfTheKitchen(rootOfTheStation).map(({ repo }) => repo) };
 });
 // « This computer » sur un projet : sa ligne entre dans le fichier des projets de la cuisine de cet ordinateur (serve-here.ts), que la
@@ -694,7 +694,7 @@ const migration = holdTheMigration({
   call: callGitHub,
   sources: {
     computer: async () => Promise.all(projects().map(repositoryOfProject)),
-    station: async () => (role.role !== "station" ? [] : (await ofRuntime<typeof import("../../runtime/src/kitchen/projects.ts")>("kitchen", "projects.ts")).projectsOfTheKitchen(rootOfTheStation).map(({ repo }) => repo)),
+    station: async () => (role.role !== "station" ? [] : (await ofRuntime<typeof import("../../runtime/src/shared/projects.ts")>("shared", "projects.ts")).projectsOfTheKitchen(rootOfTheStation).map(({ repo }) => repo)),
     phone: async () => (await readTheProjectsOfAccount(callGitHub)).map(({ depot }) => depot),
   },
 });

@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { Kitchen, Locale } from "../box.ts";
 
 // Les projets que cuit la cuisine d'une station, dans son ordre : le premier champ de chaque ligne qui
-// en a au moins deux (nom, dépôt), comme runtime/src/kitchen/projects.ts. Les blancs et les commentaires
+// en a au moins deux (nom, dépôt), comme runtime/src/shared/projects.ts. Les blancs et les commentaires
 // ne servent rien. Un fichier absent ou illisible : aucun.
 export function servedBy(root: string): string[] {
   let text: string;

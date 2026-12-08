@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { isParked, LABELS, type Issue } from "./kitchen/decide.ts";
 import { branchOf, type Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
-import { SKETCHES_OPENING, sketchesState } from "./design/decisions.ts";
-import { requestMarker } from "./design/review-file.ts";
+import { SKETCHES_OPENING, sketchesState } from "./shared/design/decisions.ts";
+import { requestMarker } from "./shared/design/review-file.ts";
 import { timedOut } from "./worktree-git.ts";
 
 export const PUBLISH_ATTEMPTS_MAX = 3;

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { auMoins, VERSION_MINIMALE } from "../../runtime/src/bac-a-sable/detection.ts";
-import { readProjects } from "../../runtime/src/kitchen/projects.ts";
+import { readProjects } from "../../runtime/src/shared/projects.ts";
 import type { LocalCopy } from "../src/first-launch.ts";
 import { serveHere } from "../src/serve-here.ts";
 
