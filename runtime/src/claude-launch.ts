@@ -3,7 +3,7 @@
 // What a cook must not do itself: only the pass merges, and the station pushes. A good-faith guard, not a fence — the
 // fence is that it gets no GitHub token and the repository's branch protection lets only the pass's identity merge.
 // `git merge` is not listed: its instruction asks it to merge the base into its branch before its final gates, and a
-// local merge touches no base — only a push would (#3789).
+// local merge touches no base — only a push would.
 const FORBIDDEN = ["Bash(gh pr merge:*)", "Bash(git push:*)"];
 
 // The variables through which `claude` would bill the kitchen by token, outside the Max plan.

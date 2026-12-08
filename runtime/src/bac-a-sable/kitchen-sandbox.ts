@@ -13,7 +13,7 @@ import { timedOut } from "../worktree-git.ts";
 import { dansLeBacASableLocal, lireCaches, verifier, PLATEFORME_LOCALE, type BacASableLocal } from "./local.ts";
 
 // The project's network allowlist, as its base branch declares it; unreadable or absent, the base hosts alone.
-// A read stopped at its limit is thrown again (#5100): the turn fails, and no agent runs with the wrong hosts.
+// A read stopped at its limit is thrown again: the turn fails, and no agent runs with the wrong hosts.
 export async function projectHosts(git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string): Promise<Regle[]> {
   try {
     return reglesDuProjet(lireDeclaration(await git(clone, ["show", `origin/${base}:${DECLARATION_RESEAU}`])).hotes);

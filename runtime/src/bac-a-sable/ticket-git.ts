@@ -1,4 +1,4 @@
-// A git command of the kitchen in a ticket's own repository (#5214), run inside the agents' bwrap enclosure (the flags are
+// A git command of the kitchen in a ticket's own repository, run inside the agents' bwrap enclosure (the flags are
 // those of `cloison.ts`): no network, a write only in the ticket's folder (none for a reading), and of the project's clone
 // only the `objects` the ticket repository borrows, read-only. Nothing the folder holds can start a program outside it.
 import { existsSync, realpathSync, statSync } from "node:fs";

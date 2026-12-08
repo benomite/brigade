@@ -1,5 +1,5 @@
 // Les gestes de la fiche d'un ticket : ouvrir l'issue, ouvrir la PR (s'il y en a une), demander au second, chacun avec son
-// prix (#639) — nul, rien ne change ni ne se dépense. Jamais une commande à recopier ni à envoyer : un bouton, qui la joue.
+// prix — nul, rien ne change ni ne se dépense. Jamais une commande à recopier ni à envoyer : un bouton, qui la joue.
 // Un geste n'apparaît que si son action est branchée (`ACTIONS`). Ce module ne lance rien : il dit ce qui se propose.
 
 export type CardId = "issue" | "pr" | "second";

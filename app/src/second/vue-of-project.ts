@@ -1,4 +1,4 @@
-// La vue du projet que le second lit à « pourquoi on est bloqués ? » (#4121) : les cartes du rail que le chef voit, tirées
+// La vue du projet que le second lit à « pourquoi on est bloqués ? » : les cartes du rail que le chef voit, tirées
 // du tableau que l'app dessine — rien n'y est recalculé : un état lu est dit tel quel — et déposées, un fichier par projet,
 // là où le crochet du second (blockage-of-second.ts) les lit.
 import { mkdirSync, writeFileSync } from "node:fs";

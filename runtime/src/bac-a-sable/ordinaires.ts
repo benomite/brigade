@@ -63,7 +63,7 @@ export function constater(dit: unknown, hotes: Regle[]): Constat {
 // Le fichier où la station remet son ticket au cook de ce run : à côté de son
 // worktree, comme son flux — hors de ce qui se commite. Dans le bac à sable,
 // `gh` n'a aucun identifiant (`~/.config/gh` et le trousseau sont refusés) :
-// le cook n'y lirait pas son ticket, et s'arrêterait sans rien faire (#2095).
+// le cook n'y lirait pas son ticket, et s'arrêterait sans rien faire.
 export function ticketRemisAuCook(poste: Pick<Poste, "worktrees">, run: string): string {
   return `${posix.join(poste.worktrees, run)}.ticket.md`;
 }

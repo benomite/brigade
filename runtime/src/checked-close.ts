@@ -1,4 +1,4 @@
-// A ticket the kitchen closes is closed for real (#4941): `gh issue close --comment` posts its comment
+// A ticket the kitchen closes is closed for real: `gh issue close --comment` posts its comment
 // first, so a refused or lost closing left a ticket saying "Closed" while it stayed open. The kitchen now
 // closes, reads the ticket's state back, and only then says why it closed it. A closing that fails says so
 // on the ticket once, with the reason, and throws: no caller reports it as done.

@@ -1,4 +1,4 @@
-// Le crochet PermissionRequest du cook d'un ticket de setup (#2888) : lit sur
+// Le crochet PermissionRequest du cook d'un ticket de setup : lit sur
 // l'entrée standard l'écriture que `claude` s'apprête à demander, et
 // l'autorise si c'est Write ou Edit d'un fichier sous `.claude/brigade/` du
 // worktree qu'il reçoit en argument (encodé, `encodeURIComponent`). Sinon il ne

@@ -24,8 +24,8 @@ if (process.argv.includes(ARGUMENT_BACKGROUND)) {
 } else {
   const installedOne = isInstalled({ ressources: process.resourcesPath, src: join(import.meta.dirname, "..") });
   // Une autre app tourne déjà : le verrou d'Electron lui passe la main, et elle ramène sa fenêtre. Sans autre app, celle-ci
-  // montre la sienne, que le verrou d'Electron lui soit rendu ou non (#3864) — l'icône de fond ne le tient plus. Le pid
-  // laissé par l'app quittée, repris par un autre process — l'icône, l'hôte de la station —, n'est pas une app (#4071).
+  // montre la sienne, que le verrou d'Electron lui soit rendu ou non — l'icône de fond ne le tient plus. Le pid
+  // laissé par l'app quittée, repris par un autre process — l'icône, l'hôte de la station —, n'est pas une app.
   // Quand `ps` ne lit pas la commande, `memeProcess` dit non et la place est prise : au pire deux fenêtres, jamais aucune.
   // Dans l'app installée seulement : les essais depuis le dépôt ne gardent pas de place.
   const oneOtherAppRuns = (): boolean => {

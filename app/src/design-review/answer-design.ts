@@ -29,7 +29,7 @@ export async function answerDesign({ repository, ticket, answer, client }: { rep
   // This very answer already stands (a retry): nothing is posted again. Otherwise only a copy after the standing answer is this one.
   const posted = waiting.answer !== null && same(waiting.answer.body, body) ? { posted: waiting.answer.id } : await postOnce({ repository, ticket, body, after: waiting.answer?.id ?? waiting.id, client });
   if (!("posted" in posted)) return posted;
-  // Sent only if the kitchen will read it (#5129): the latest valid answer to the request that stands then. A newer request, or a
+  // Sent only if the kitchen will read it: the latest valid answer to the request that stands then. A newer request, or a
   // later answer, and it is not: the label stays, and the view reads the ticket again.
   let thread;
   try {

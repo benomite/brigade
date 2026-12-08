@@ -11,22 +11,21 @@ import { waitsFor } from "../../../runtime/src/kitchen/dependencies.ts";
 const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: LABEL_PARKED_CHEF } = LABELS;
 // The old process's waiting labels, which the kitchen still reads as parked (decide.ts, `LEGACY_PARKED`).
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
-
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
 export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind };
-// What a Backlog card is (#5321), from its labels: an idea kept for later (`idea`), a bug (`bug`, `fix`), a product need (`product`,
+// What a Backlog card is, from its labels: an idea kept for later (`idea`), a bug (`bug`, `fix`), a product need (`product`,
 // `feature`), an information ticket (`information`, `info`). Any other Backlog card is plain work waiting to start: no kind.
 export type CardKind = "idea" | "bug" | "need" | "information";
 export const kindOf = (labels: readonly string[]): CardKind | undefined =>
   labels.includes(LABELS.idea) ? "idea" : labels.some((l) => l === "bug" || l === "fix") ? "bug" : labels.some((l) => l === "product" || l === "feature") ? "need" : labels.some((l) => l === "information" || l === "info") ? "information" : undefined;
-// One small tag of a card (#5319): every fact the card has, in a row under its summary; a yellow one carries a triangle.
+// One small tag of a card: every fact the card has, in a row under its summary; a yellow one carries a triangle.
 export type CardTag = { text: string; yellow?: true };
 export type CardAction = "Answer" | "Choose a direction" | "Approve screens" | "Review and merge" | "See what to do";
 export type BoardColumn = { key: BoardColumnKey; title: string; cards: BoardCard[] };
 // An open epic (label `epic`) and how far its children are: `children` is every child, open or closed; `done` those closed
 // and those whose pull request was merged on `epic/<n>`; `pr`, its open pull request `epic/<n>` → `main`.
 export type BoardEpic = { number: number; title: string; url: string; children: number; done: number; backlog: number; ready: number; cooking: number; pass: number; parked: number; left: EpicLeft[]; pr: { number: number; url: string } | null; forTheChef: boolean; isParked: boolean };
-// Why an open child that is neither ready, cooking nor in the pass is not moving (#4835): it carries `human`, it waits for the
+// Why an open child that is neither ready, cooking nor in the pass is not moving: it carries `human`, it waits for the
 // open ticket `on` (`Depends on #N`), it is parked, or nothing holds it back but the kitchen's turn.
 export type EpicLeft = { ticket: number; why: "human" | "depends" | "parked" | "idle"; on?: number };
 // `epics` is absent when no epic is open: the board is then what it was before epics.
@@ -44,7 +43,7 @@ const COLUMNS: readonly { key: BoardColumnKey; title: string }[] = [
   { key: "served", title: "Served" },
 ];
 
-// The line a card shows under its title (#5319): what the ticket asks, its first line of prose, without markdown and cut at
+// The line a card shows under its title: what the ticket asks, its first line of prose, without markdown and cut at
 // 160 characters. Headings, lists of metadata (`Epic: #N`, `Depends on #N`, `Captures of epic #N`), code fences, quotes and
 // comments are not prose.
 export function summaryOf(body: unknown): string | undefined {
@@ -98,7 +97,7 @@ const priority = (labels: readonly string[]): number => {
   return found.length === 0 ? 9 : Math.min(...found);
 };
 
-// Why an open child waits (#4835), from what the board already read: its labels and the open tickets its body depends on.
+// Why an open child waits, from what the board already read: its labels and the open tickets its body depends on.
 function leftOf(ticket: number, labels: readonly string[], body: unknown, column: "backlog" | "parked", open: ReadonlySet<number>, blockedBy: readonly number[]): EpicLeft {
   if (labels.includes(LABELS.human)) return { ticket, why: "human" };
   const on = waitsFor(text(body), blockedBy, open).find((n) => n !== ticket);
@@ -115,7 +114,7 @@ const labelsOfColumn = (column: BoardColumnKey, labels: readonly string[]): stri
 // else of a card is looked for: the kitchen writes no station on GitHub (its comments, its commits and its labels name none,
 // and it assigns nobody), so a card shows none.
 // What the two reads give is kept (`kept`, one map per repository) under what decides it, and read again only when that
-// changes (#4627): the times its column's labels were put, while the issue's labels are the same — a busy cook's comments
+// changes: the times its column's labels were put, while the issue's labels are the same — a busy cook's comments
 // change the timeline's ETag at every read, and each read then paid a counted request per card —; the lines of its pull
 // request, while its head commit is the same.
 // One entry per slot (a ticket, or a pull request), replaced when its key changes: a card back to the same labels reads again (the priority is no step of a card: it changes no time).
@@ -203,7 +202,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     }
     if (unreleased.has(ticket) && !epicNumbers.has(ticket)) continue;
     const column = columnOf(labels);
-    // A ready or backlog card the kitchen holds back says which open tickets it waits for (#4837): the kitchen's own rule.
+    // A ready or backlog card the kitchen holds back says which open tickets it waits for: the kitchen's own rule.
     const waits = column === "ready" || column === "backlog" ? waitsFor(text(issue.body), blockedBy.get(ticket) ?? [], openNumbers).filter((n) => n !== ticket) : [];
     const human = labels.includes(LABELS.human) || labels.includes(LABEL_PARKED_CHEF);
     const action: CardAction | undefined = labels.includes(LABEL_PARKED_CHEF) ? (labels.includes(LABELS.approved) ? "Review and merge" : "Answer") : labels.includes(LABELS.human) ? "See what to do" : undefined;
@@ -316,7 +315,7 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
   }));
   const allClosed = [...closedPrs, ...onEpics.filter((pr) => !closedPrs.some((one) => one.number === pr.number))];
   // GitHub's "blocked by" links: the list tells how many an issue has (`issue_dependencies_summary`), so only an issue that has
-  // one is read — never a card without (#4627, #4837). Kept while the issue is not updated.
+  // one is read — never a card without. Kept while the issue is not updated.
   const blockedBy = new Map<number, number[]>();
   await Promise.all(issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && ["backlog", "ready"].includes(columnOf(labelsOf(issue))) && Number(object(issue.issue_dependencies_summary)?.blocked_by) > 0).map(async (issue) => {
     const ticket = issue.number as number;

@@ -23,7 +23,7 @@ export type DocumentStation = {
   // Les cœurs de sa machine : l'app en tire le nombre de cooks qu'elle propose (projects/projects.ts).
   // Absents d'une station qui ne les publie pas encore.
   coeurs?: number;
-  // Faux : elle ne fait tourner aucun cook — un téléphone (#1158). Une station qui ne le publie pas cuisine.
+  // Faux : elle ne fait tourner aucun cook — un téléphone. Une station qui ne le publie pas cuisine.
   cuisine?: false;
   version: string;
   projets: string[];

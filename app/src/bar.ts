@@ -15,10 +15,10 @@ export type Shown = Omit<Configuration, "projets"> & Partial<Followed> & { proje
 // `servi` : ceux qu'une station sert, ici ou ailleurs : leur rail se lit. `ici` : ceux dont la cuisine tourne sur cet ordinateur. `stationTourne` :
 // la station de cet ordinateur tourne-t-elle ? Sinon, ceux de `ici` portent `sansStation` : rien ne
 // peut être lu de leur cuisine, et leur page le dit en une ligne. `redemarrage` : la version que la mise à jour de la station
-// de cet ordinateur vise tant qu'elle la redémarre (#3637) ; ceux de `ici` portent alors `redemarre`, cette version : leur station
+// de cet ordinateur vise tant qu'elle la redémarre ; ceux de `ici` portent alors `redemarre`, cette version : leur station
 // n'est pas hors ligne, elle se relance. `ancienne` : la ligne qui dit que la cuisine de cet ordinateur tourne sur une version plus
-// ancienne que l'app, et pourquoi son remplacement a échoué (#4885) ; ceux de `ici` la portent, `cuisineAncienne`. `arretee` : la ligne de l'app qui a cessé de relancer la station après trois essais
-// ratés (#4974) ; ceux de `ici` la portent, `cuisineArretee`. `refusee` : la ligne que la station de cet ordinateur dit d'un projet qu'elle refuse de cuire, et pourquoi (#5267) ; ceux de `ici` la portent, `cuisineRefusee`.
+// ancienne que l'app, et pourquoi son remplacement a échoué ; ceux de `ici` la portent, `cuisineAncienne`. `arretee` : la ligne de l'app qui a cessé de relancer la station après trois essais
+// ratés ; ceux de `ici` la portent, `cuisineArretee`. `refusee` : la ligne que la station de cet ordinateur dit d'un projet qu'elle refuse de cuire, et pourquoi ; ceux de `ici` la portent, `cuisineRefusee`.
 export function forTheBar(configuration: Configuration, served: (project: Project) => boolean = () => false, here: (name: string) => boolean = () => false, stationRuns: () => boolean = () => true, restart: () => string | null = () => null, older: () => { line: string; detail: string } | null = () => null, stopped: () => string | null = () => null, refused: (name: string) => { line: string; detail: string } | null = () => null): Shown {
   const labels = acronyms(configuration.projets);
   const version = restart();

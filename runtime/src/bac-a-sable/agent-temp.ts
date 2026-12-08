@@ -1,4 +1,4 @@
-// Each agent's own temporary root for Claude Code (#5156). Without it, every `claude` of the station keeps its task
+// Each agent's own temporary root for Claude Code. Without it, every `claude` of the station keeps its task
 // outputs under the same `<tmp>/claude-<uid>`, shared by all the agents of all the projects: removed or replaced under a
 // running agent, Claude Code refuses each of its commands from then on ("task output swap refused (tasks dir moved or
 // linked)"), even once the folder is back. `CLAUDE_CODE_TMPDIR` gives each launch a root of its own, made empty, that

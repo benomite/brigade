@@ -1,4 +1,4 @@
-// The station's own random ID (#5148): what its projects' lock will name (plan 2026-12-01-one-station-lock.md, task 1).
+// The station's own random ID: what its projects' lock will name (plan 2026-12-01-one-station-lock.md, task 1).
 // `<stationDir>/kitchen/station-id.json` holds `{"format":1,"id":"<32 hex>","machine":"<64 hex>"|null}`, mode 0600, and is
 // created once. `machine` is a SHA-256 of what identifies the computer: a station folder copied to another computer
 // (Migration Assistant, a restored backup) gets a new ID, and the old file is kept aside. What identifies the computer

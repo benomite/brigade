@@ -78,9 +78,9 @@ export type Board = {
   compteurs: { libelle: string; nombre: number }[];
   rail: Rail;
   kitchenBoard?: KitchenBoard;
-  // The top of the project (#5283): the open epics in their groups, and the state line, from the board and main's reading.
+  // The top of the project: the open epics in their groups, and the state line, from the board and main's reading.
   haut?: { epics: EpicGroups; ligne: StateLine };
-  // Le dépôt du projet quand le compte GitHub de l'app ne peut pas y écrire (#3163) : la vue l'ouvre en lecture seule —
+  // Le dépôt du projet quand le compte GitHub de l'app ne peut pas y écrire : la vue l'ouvre en lecture seule —
   // tout s'y voit, aucun geste n'y est offert, et une ligne en tête le dit. Absent : la vue ordinaire.
   lectureSeule?: { depot: string };
   quotaGithub?: QuotaGithub;
@@ -173,7 +173,7 @@ export function understand(output: string): Facts | { informe: string } {
 
 export const isOutsideLine = (reading: object): boolean => "horsLigne" in reading && reading.horsLigne === true;
 // Une lecture de GitHub qui a raté, hors ligne ou non — GitHub qui limite les appels, refuse, ne répond pas à temps
-// (board/rail.ts, `duTableau`) : elle ne dit rien de ce que GitHub tient encore. Rien de ce qui était lu ne s'en efface (#2151) ; la vue garde le dernier rail lu, et dit depuis quand il est périmé.
+// (board/rail.ts, `duTableau`) : elle ne dit rien de ce que GitHub tient encore. Rien de ce qui était lu ne s'en efface ; la vue garde le dernier rail lu, et dit depuis quand il est périmé.
 export const isMissedOfBoard = (reading: object): boolean => "erreur" in reading && "duTableau" in reading && reading.duTableau === true;
 
 export function titleOfFailure({ atteinte: reached, duTableau: ofBoard }: Failure, withoutAnswer = "REACHED, BUT `facts` DID NOT ANSWER"): string {
@@ -246,7 +246,7 @@ export function rail(facts: Facts, awaiting?: BlockRead): Rail {
     const url = gives?.url;
     const title = gives?.titre === undefined || gives.titre === "" ? undefined : gives.titre;
     const said = saidOnes.get(ticket) ?? (ofOthers.has(ticket) ? [] : undefined);
-    // La carte du chef lue de GitHub, dans la forme de toute carte de TODO (#2434) : sa question n'est dite qu'une fois, sur
+    // La carte du chef lue de GitHub, dans la forme de toute carte de TODO : sa question n'est dite qu'une fois, sur
     // la carte — la ligne dit ce que sa sorte attend du chef, jamais la question.
     const ofChef = said === undefined || gives?.chef === undefined ? undefined : cardOfChefOfTodo(gives.chef);
     const line: LineOfCard =
@@ -271,7 +271,7 @@ export function rail(facts: Facts, awaiting?: BlockRead): Rail {
       ...(ofChef === undefined ? {} : { todo: ofChef }),
       dit: [],
     };
-    // Ce qui attend le chef, ou un autre humain du projet, est parked pour lui (#4261) : pour sa question — ou ce que sa
+    // Ce qui attend le chef, ou un autre humain du projet, est parked pour lui : pour sa question — ou ce que sa
     // carte attend —, sans date. Parked pour le chef, c'est une carte de son TODO.
     if (said === undefined) return setOne;
     const others = saidOnes.has(ticket) ? undefined : ofOthers.get(ticket)?.qui.join(", ");
@@ -323,7 +323,7 @@ export function holdFacts() {
   const blocks = new Map<string, BlockRead>();
   return {
     // Hors ligne, ou d'un tableau qui ne s'est pas lu, les derniers faits lus restent : la fiche, ses adresses et le rail
-    // gardé s'y lisent encore (#1818, #2151).
+    // gardé s'y lisent encore.
     recevoir(reading: Reading): Drawable {
       const { faits: facts, recue: receivedOne } = read(reading, blocks.get(reading.projet));
       if (facts === undefined && isMissedOfBoard(reading)) return receivedOne;

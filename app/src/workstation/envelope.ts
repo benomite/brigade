@@ -31,7 +31,7 @@ const stop = () => void station.kill("SIGTERM");
 for (const signal of ["SIGTERM", "SIGINT"] as const) process.on(signal, stop);
 
 // Une entrée fermée — l'app quitte, ou meurt d'un coup — arrête la station comme un SIGTERM, le même geste sur toutes les
-// plateformes, Windows compris. Sauf quand l'app se ferme pour sa mise à jour : la station continue, ses cooks aussi (#3632).
+// plateformes, Windows compris. Sauf quand l'app se ferme pour sa mise à jour : la station continue, ses cooks aussi.
 process.stdin.on("error", () => {});
 process.stdin.once("end", () => {
   if (!mustSurvive(process.env.BRIGADE_STATION_DIR)) stop();

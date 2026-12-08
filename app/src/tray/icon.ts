@@ -1,4 +1,4 @@
-// L'image de l'icône de l'état de la cuisine (#3269), la même pour celle de l'app (main.ts) et celle de fond (#3631) :
+// L'image de l'icône de l'état de la cuisine, la même pour celle de l'app (main.ts) et celle de fond :
 // le dessin de la barre des menus, et sous Windows le nombre de questions qui attendent peint dessus.
 import { readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,12 +24,12 @@ export function pilled(image: NativeImage, questions: number): NativeImage {
   return painted.isEmpty() ? image : painted;
 }
 
-// Le seul `new Tray` de l'app (#4079) : l'app et l'icône de la station de fond sont deux process, et la barre des menus ne
+// Le seul `new Tray` de l'app : l'app et l'icône de la station de fond sont deux process, et la barre des menus ne
 // montre qu'une icône. Celui qui la pose tient un fichier de pid, à côté du fichier de configuration ; l'autre n'en pose pas
 // tant que le premier vit, et la pose à sa lecture suivante s'il s'est arrêté. Le pid d'un process qui n'est plus est libre.
 const lockOfTheIcon = () => join(dirname(pathConfiguration()), "icone.pid");
 
-// Le pid rendu par le système à un autre process ne tient pas la place (#4071). L'app et l'icône de fond sont le même binaire,
+// Le pid rendu par le système à un autre process ne tient pas la place. L'app et l'icône de fond sont le même binaire,
 // l'une sans argument, l'autre avec `--tray-fond` : on compare leurs lignes de commande sans cet argument.
 const withoutTheArgumentOfBackground = (pid: number): string | undefined => readTheCommand(pid)?.replace(new RegExp(`\\s+${ARGUMENT}(?=\\s|$)`, "g"), "");
 

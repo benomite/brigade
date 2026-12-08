@@ -21,13 +21,13 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
   // Only a `chef` project's agents read the design rules (`design-<role>.md`, spec 8.1); in `auto` a prompt is its role's file and its input.
   const design = (name: string, values: Record<string, string | number> = {}) => (options.design?.() === "chef" ? [role(`design-${name}`, values)] : []);
   return {
-    // A ticket sent back gets the report of its open pull request, and how to make its own one complete report (#4920).
+    // A ticket sent back gets the report of its open pull request, and how to make its own one complete report.
     cook: (input: { issue: number; base: string; worktree: string; ticket: string; pr: number; previous: string; aside?: string; remote?: string }) => [role("cook", input), ...design("cook", input), "# Ton ticket", input.ticket, ...(input.remote ? ["# Les PR de ton ticket et de son epic sur GitHub (lues par la cuisine : tu n'as pas de remote, ne cherche pas à fetcher)", input.remote] : []), ...(input.aside ? [`Ton ancien dossier, illisible pour git, est gardé dans ${input.aside} : tu y retrouves ce qui n'a pas été livré ; ton dossier de travail est neuf.`] : []), ...(input.previous === "" ? [] : [role("cook-again", input), input.previous])].join("\n\n"),
     // `captures`: what the kitchen found in the delivery's captures (design only), told to the pass.
     pass: (input: { issue: number; base: string; pr: number; ticket: string; description: string; captures?: string }) =>
       [role("pass", input), ...design("pass", input), ...(options.design?.() === "chef" && input.captures ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
     manager: (input: { tickets: string[] }) => [role("manager"), ...design("manager"), "# Les prochains tickets", ...input.tickets].join("\n\n"),
-    // An `in-pass` ticket no pass runs for is said so, with its PR's CI: it is not under review (#5423).
+    // An `in-pass` ticket no pass runs for is said so, with its PR's CI: it is not under review.
     supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[]; defects?: string; pulls?: string; prs?: PullRequest[] }) =>
       [
         role("supervisor"), "# La branche principale", `maintenant : ${new Date(input.now).toISOString()}\n${input.main}`, "# Les tickets garés (`parked`), leur dernier commentaire de la cuisine", input.parked.join("\n\n") || "aucun", "# Les PR ouvertes (lues par la cuisine : tu n'as pas de jeton GitHub)", input.pulls ?? "aucune", "# Les tickets ouverts",
@@ -65,26 +65,26 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   const { act, issues, log, who, base = "main" } = context;
   // An agent acts only on open, trusted tickets.
   const known = (n: unknown): n is number => typeof n === "number" && issues.get(n)?.trusted === true;
-  // A pull request approved by the pass that waits for the chef's merge: no agent unparks or closes it (#4878).
+  // A pull request approved by the pass that waits for the chef's merge: no agent unparks or closes it.
   const held = (n: number) => [LABELS.approved, LABELS.parkedChef].every((label) => issues.get(n)?.labels.includes(label));
-  // A label the kitchen keeps is refused, and said: the agent's comments on that ticket are not posted, so none says it changed (#5175).
-  const refuse = (n: number, label: string) => LOCKED(label) || (label === LABELS.parkedChef && held(n)) || (label === LABELS.epic && issues.get(n)?.split === true); // a split epic keeps `epic` (#5423)
+  // A label the kitchen keeps is refused, and said: the agent's comments on that ticket are not posted, so none says it changed.
+  const refuse = (n: number, label: string) => LOCKED(label) || (label === LABELS.parkedChef && held(n)) || (label === LABELS.epic && issues.get(n)?.split === true); // a split epic keeps `epic`
   const refusedOf = (action: AgentAction) => ("labels" in action && known(action.labels) ? [...(action.add ?? []), ...(action.remove ?? [])].filter((label) => refuse(action.labels, label)) : []);
   const refused = new Set(actions.slice(0, 20).flatMap((action) => (refusedOf(action).length > 0 ? [(action as { labels: number }).labels] : [])));
   const says = `The kitchen's ${who}: `;
   const did = (n: number, what: string) => { acted.add(n); log(`${who}: #${n} ${what}`); };
   let opened = 0; // bounds on what one answer may create: a confused agent cannot flood the backlog
-  // A replay starts after the gestures already done (#5136): none of them is done twice.
+  // A replay starts after the gestures already done: none of them is done twice.
   let index = context.resume?.done ?? 0;
   const saved = () => context.save?.({ done: index, acted: [...acted], tries: context.resume?.tries ?? 0, failed: [...(context.failed ?? [])] });
   for (const action of actions.slice(0, 20).slice(index)) {
     try {
       if ("calibrate" in action && known(action.calibrate) && MODELS.has(action.model) && EFFORTS.has(action.effort)) {
-        const old = issues.get(action.calibrate)?.labels.filter((label) => label.startsWith("model:") || label.startsWith("effort:") || (label === LABELS.epic && issues.get(action.calibrate)?.split !== true)) ?? []; // an epic not split, calibrated as one ticket, loses `epic`: a cook takes it (#5167)
+        const old = issues.get(action.calibrate)?.labels.filter((label) => label.startsWith("model:") || label.startsWith("effort:") || (label === LABELS.epic && issues.get(action.calibrate)?.split !== true)) ?? []; // an epic not split, calibrated as one ticket, loses `epic`: a cook takes it
         await act.labels(action.calibrate, [LABELS.ready, `model:${action.model}`, `effort:${action.effort}`], old);
         did(action.calibrate, `calibrated ${action.model}/${action.effort}`);
       } else if ("split" in action && who === "manager" && known(action.split) && Array.isArray(action.tickets) && action.tickets.length > 0 && action.tickets.length <= 30) {
-        // A child of an epic is replaced by children of that epic; any other ticket becomes an epic (split.ts, #4967), or waits for its group's epic (#5167).
+        // A child of an epic is replaced by children of that epic; any other ticket becomes an epic (split.ts, #4967), or waits for its group's epic.
         did(action.split, ((children) => (children.length > 0 ? `split into ${children.join(", ")}` : "not split: it waits for its group's epic"))(await split({ ...context, base, says }, issues.get(action.split) as Issue, action.tickets)));
       } else if ("park" in action && known(action.park) && typeof action.reason === "string") {
         const forChef = who !== "supervisor" ? " for the chef" : "";
@@ -112,8 +112,8 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         log(`${who}: gesture ignored — ${JSON.stringify(action).slice(0, 200)}`);
       }
     } catch (error) {
-      if (error instanceof SplitStopped) { saved(); throw error; } // the kitchen replays the rest of the answer at its next turn (#5136)
-      // A temporary GitHub error: the ticket is told apart, to be retried later (#5135).
+      if (error instanceof SplitStopped) { saved(); throw error; } // the kitchen replays the rest of the answer at its next turn
+      // A temporary GitHub error: the ticket is told apart, to be retried later.
       const n = Object.values(action).find((value) => typeof value === "number");
       if (isTemporary(error) && typeof n === "number") context.failed?.set(n, (error as Error).message);
       log(`${who}: gesture failed — ${(error as Error).message}`);

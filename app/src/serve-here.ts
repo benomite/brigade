@@ -1,4 +1,4 @@
-// « Which station also cooks <project>? → this computer » (#4568): the project joins this computer's new kitchen, as
+// « Which station also cooks <project>? → this computer »: the project joins this computer's new kitchen, as
 // docs/runtime/mac-new-kitchen.md says — one line `<name> <owner/repo> <base> [CLONE=<path>]` in
 // `<station dir>/kitchen/projects`, which the station rereads on its own. The clone is the one the app already holds when
 // it is a copy of the repository, else one made at `<station dir>/<name>/depot`. A refusal is one sentence naming its cause.

@@ -1,4 +1,4 @@
-// La discussion d'une carte, lue de GitHub — jamais de la box (#1735). Le `gh` du poste lit l'issue du ticket dans le dépôt du
+// La discussion d'une carte, lue de GitHub — jamais de la box. Le `gh` du poste lit l'issue du ticket dans le dépôt du
 // projet. Une issue absente de GitHub se dit en une phrase.
 import { failure, launch, type Settings } from "./question.ts";
 import type { Discussion, MessageSays } from "./discussion.ts";

@@ -34,7 +34,7 @@ export function groupEpics(board: KitchenBoard): EpicGroups {
 
 export type StateLine = { cooks: number; lastMerge: { ticket: number; at: number } | null; readAt: number | null; stale: boolean; unread: boolean; main?: "green" | "checking" | "red" };
 
-// `main` is what the reading of main's head says (#5278); nothing read, or no check, says nothing. A failed reading keeps the last state, stale.
+// `main` is what the reading of main's head says; nothing read, or no check, says nothing. A failed reading keeps the last state, stale.
 export function stateLine(board: KitchenBoard | null, readAt: number | null, failed: boolean, main?: "green" | "checking" | "red" | null): StateLine {
   if (board === null || readAt === null) return { cooks: 0, lastMerge: null, readAt: null, stale: false, unread: true };
   const served = board.columns.flatMap((column) => column.cards).filter((card): card is BoardCard & { mergedAt: number } => typeof card.mergedAt === "number");

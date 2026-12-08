@@ -1,4 +1,4 @@
-// La commande de parking du second (#4262) : parquer et déparquer un ticket sur son issue, sur tout dépôt GitHub, sans
+// La commande de parking du second : parquer et déparquer un ticket sur son issue, sur tout dépôt GitHub, sans
 // commande ni shell de la box, par les deux mêmes fonctions que les boutons de l'app (action-of-parking.ts) et le jeton du
 // `gh` de ce poste. Le second la lance sous la forme que son début de session lui donne :
 //   node parking.ts park <owner>/<repo>#<n> --who <who> --what <what> --until <YYYY-MM-DD>

@@ -1,5 +1,5 @@
 // Un programme du bac à sable de Claude Code peut-il en lancer un autre hors du bac à sable ? Sous macOS, `open` demande à
-// LaunchServices d'ouvrir une application, et celle-ci tourne hors du bac à sable (#5262). La sonde le constate avec le vrai
+// LaunchServices d'ouvrir une application, et celle-ci tourne hors du bac à sable. La sonde le constate avec le vrai
 // `claude` et la vraie configuration d'un cook : il y exécute `open` sur une application d'essai, qui écrit un fichier là où
 // le bac à sable ne laisse rien écrire. Le fichier existe : le bac à sable laisse sortir. Ce que le cook n'a pas pu exécuter
 // de la commande (sa trace dans son worktree manque) ne prouve rien : c'est « inconnu », et la cuisine s'ouvre aussi peu.
@@ -19,7 +19,7 @@ export type RunProbe = (args: string[], entree: string, cwd: string) => void;
 
 const attendre = (ms: number): void => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
 
-// La même, sans bloquer le process : la station continue de se dire en service pendant que `claude` tourne (#5271).
+// La même, sans bloquer le process : la station continue de se dire en service pendant que `claude` tourne.
 export type RunProbeAsync = (args: string[], entree: string, cwd: string) => Promise<void>;
 
 // Le décor de la sonde, et de quoi juger ce que le cook y a laissé. `finir` rase le décor.

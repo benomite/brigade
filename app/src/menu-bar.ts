@@ -1,4 +1,4 @@
-// L'état de la cuisine hors de la fenêtre (#3269) : une icône dans la barre des menus du Mac, dans la zone de
+// L'état de la cuisine hors de la fenêtre : une icône dans la barre des menus du Mac, dans la zone de
 // notification de Windows. Elle dit d'un coup d'œil combien de cooks cuisent et combien de questions attendent le chef
 // — « 3 cooking · 1 for you » —, son clic liste ces questions, et le clic sur l'une ouvre l'app sur sa carte. Le chef
 // la retire dans Settings (`barreDeMenus` du fichier des projets, config.ts).
@@ -77,7 +77,7 @@ export function menuOf(state: StateOfTheKitchen): Entry[] {
 
 // L'icône tenue : posée quand le réglage est allumé, retirée quand il est éteint, redite seulement quand ce qu'elle dit
 // change. `creer` rend l'icône du système, ou la raison pour laquelle elle n'a pas pu être posée — dite une fois.
-// `ligne` dit la ligne de l'icône : celle de la cuisine par défaut, celle qui porte aussi l'état de la station quand l'app la donne (#4079).
+// `ligne` dit la ligne de l'icône : celle de la cuisine par défaut, celle qui porte aussi l'état de la station quand l'app la donne.
 export function holdMenuBar({ creer: create, dire: tell = (line) => console.error(line), ligne: line = (_projects, state) => lineOf(state) }: { creer: () => Icon; dire?: (line: string) => void; ligne?: (projects: readonly ProjectRead[], state: StateOfTheKitchen) => string }) {
   let icon: Icon | undefined;
   let saidOne = "";

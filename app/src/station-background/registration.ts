@@ -1,4 +1,4 @@
-// La station de fond à l'ouverture de session (#3630) : l'app installée l'y inscrit, pour qu'elle tourne sans que l'app
+// La station de fond à l'ouverture de session : l'app installée l'y inscrit, pour qu'elle tourne sans que l'app
 // soit ouverte. Rejoué à chaque ouverture de l'app, il ne réécrit que ce qui a changé, et n'arrête jamais une station
 // qui tourne.
 //
@@ -25,7 +25,7 @@ const VALUE_RUN = "brigade-station";
 // installée (tray-background/system.ts, `stationDeFondInstallee`), et « Quit the station » arrête son hôte (`station.pid`).
 export const REGISTERED_BY_THE_APP = "inscrite-par-l-app";
 const BRAND = "Written by the brigade app (app/src/station-background/registration.ts)";
-// Ce que l'app écrivait avant le renommage en anglais (#4413) : ces plists sont les siens, ils sont réécrits (#4603).
+// Ce que l'app écrivait avant le renommage en anglais : ces plists sont les siens, ils sont réécrits.
 const OLD_BRANDS = ["Written by the brigade app (app/src/station-fond/inscription.ts)"];
 
 type Run = (command: string, args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
@@ -58,7 +58,7 @@ const xml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt
 const failure = (what: string, { code, sortie: output }: { code: number | null; sortie: string }) => `${what} (${code === null ? "it could not be run" : `exit code ${code}`})${output.trim() === "" ? "" : `: ${output.trim()}`}`;
 
 // Ce que launchd met à retirer un service, et à accepter un `bootstrap` qu'il refuse « pour l'instant » (code 5, `Input/output
-// error`, le 30 novembre 2026) : au plus ces durées, puis le remplacement échoue comme avant (#4971).
+// error`, le 30 novembre 2026) : au plus ces durées, puis le remplacement échoue comme avant.
 export const LAUNCHD_WAIT_MS = 30_000;
 const LAUNCHD_POLL_MS = 250;
 const TEMPORARY_REFUSAL = 5;

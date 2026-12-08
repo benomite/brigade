@@ -1,5 +1,5 @@
 // An epic the manager split stays open after its children close, and a child that depends on it would wait for ever:
-// the kitchen closes it once every child is closed (#4672).
+// the kitchen closes it once every child is closed.
 import { isParked, LABELS, triesOf, TRIES_MAX, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Gh } from "./kitchen/github.ts";
@@ -64,7 +64,7 @@ export const epicTries = (git: Git, clone: string, comments: EpicTries["comments
 // One try of an epic's final PR, in its own `try:N` label: a pass refusal, a red CI, missing or old captures. A head already written in
 // a comment of the epic counts once, so a turn read again or a restart adds nothing. The third parks the epic for the supervisor.
 // A conflict and the chef's send-back never come here; nor does the red CI of a head the chef approved (`FREE_RED`). Only the
-// comments after the epic's last return to the pass (`BACK`) count: its tries start again from zero (#5105).
+// comments after the epic's last return to the pass (`BACK`) count: its tries start again from zero.
 const TRY_COMMENT = /^The kitchen: try (\d+)\/\d+ of this epic's pull request, at ([0-9a-f]{40,64}): /;
 const FREE_RED = /^The kitchen: the CI of this epic's pull request is red at ([0-9a-f]{40,64}) after the chef approved it/;
 export const freeRed = (head: string) => `The kitchen: the CI of this epic's pull request is red at ${head} after the chef approved it: it goes back to the pass, and this red costs no try.`;
@@ -85,7 +85,7 @@ export async function countEpicTry(act: Pick<Gestures, "labels" | "comment">, ep
 }
 
 // An epic parked at its third try loses `in-pass`; unparked with its pull request still open, nothing else would move it: it goes
-// back to the pass, its tries from zero. The comment comes first: a kitchen stopped before the labels writes both again (#5105).
+// back to the pass, its tries from zero. The comment comes first: a kitchen stopped before the labels writes both again.
 export async function backToThePass(state: { issues: Issue[]; prs: Array<{ issue: number }> }, act: Pick<Gestures, "labels" | "comment">, log: (line: string) => void): Promise<void> {
   const still = (one: Issue) => isParked(one) || one.labels.some((label) => label === LABELS.inPass || label === LABELS.approved || label === LABELS.taken || label === LABELS.human);
   for (const epic of state.issues.filter((one) => one.trusted && one.labels.includes(LABELS.epic) && state.prs.some((pr) => pr.issue === one.number) && !still(one))) {
@@ -128,7 +128,7 @@ export const doneWhen = (body: string): string => {
 type Deps = { act: Pick<Gestures, "labels" | "open" | "comment" | "openEpicPr">; git: Git; gh: Gh; repo: string; clone: string; worktrees: string; base: string; log: (line: string) => void };
 
 // An epic with a branch, no open child, no open PR and a branch ahead of the base gets the base merged in, then its PR;
-// a conflict opens one child instead (#4701). It is not looked at again while that child or PR is open.
+// a conflict opens one child instead. It is not looked at again while that child or PR is open.
 export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ issue: number }>; epicBranches: number[] }, deps: Deps): Promise<void> {
   const { act, git, gh, repo, clone, base, log } = deps;
   const busy = new Set([...state.issues.flatMap((one) => (one.epic === undefined ? [] : [one.epic])), ...state.prs.map((pr) => pr.issue)]);
@@ -165,7 +165,7 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
   }
 }
 
-// The pass's `## What changes for the user` on an epic PR: the release notes read it from the PR's body (#4698); a later pass replaces it.
+// The pass's `## What changes for the user` on an epic PR: the release notes read it from the PR's body; a later pass replaces it.
 const USER_SECTION = /^## What changes for the user\n[\s\S]*?(?=^#{1,2} |^VERDICT:|(?![\s\S]))/m;
 export const userChanges = (answer: string): string => USER_SECTION.exec(answer)?.[0].trim() ?? "";
 export async function userChangesInBody(gh: Gh, repo: string, pr: number, answer: string): Promise<void> {

@@ -97,7 +97,7 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
 
   const why = await staleAt(run, review.source, head, base, touches);
   if (why !== null) {
-    // Current at the commit that last wrote `review.json`, old only since: a change made after them, that whoever took them could not see (#5107).
+    // Current at the commit that last wrote `review.json`, old only since: a change made after them, that whoever took them could not see.
     const taken = (await run("log", "-1", "--format=%H", head, "--", `${folder}/review.json`)).trim();
     const later = taken !== "" && (await staleAt(run, review.source, taken, base, touches)) === null;
     return { kind: "bad", reason: `the captures are out of date: ${why}; take them again from a new commit and put its SHA in "source"`, ...(later ? { later } : {}) };
@@ -106,7 +106,7 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
 }
 
 // Why captures of `source` are out of date at `head`, or `null`: something in `screens` changed since, beyond what a clean update
-// from the base brought. A git stopped at its time limit is no answer: it is thrown (#5100).
+// from the base brought. A git stopped at its time limit is no answer: it is thrown.
 async function staleAt(run: Run, source: string, head: string, base: string, touches: (path: string) => boolean): Promise<string | null> {
   if (!(await run("merge-base", "--is-ancestor", source, head).then(() => true, unlessTimedOut(() => false)))) return `"source" ${source} is not a commit of this branch`;
   const since = (await run("rev-list", "--parents", `${source}..${head}`, `^${base}`)).split("\n").filter(Boolean).map((line) => line.split(" ") as [string, ...string[]]);
@@ -117,7 +117,7 @@ async function staleAt(run: Run, source: string, head: string, base: string, tou
       continue;
     }
     // A merge counts when, under `screens`, it is exactly what `git merge` of its parents gives, with no conflict there: on a conflict
-    // `merge-tree` still writes its tree, then the conflicted paths. One resolved outside `screens` changes nothing on screen (#5107).
+    // `merge-tree` still writes its tree, then the conflicted paths. One resolved outside `screens` changes nothing on screen.
     const out = parents.length === 2 ? await run("merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", parents[0] as string, parents[1] as string).catch(unlessTimedOut((error: Error & { stdout?: string }) => error.stdout ?? "")) : "";
     const [merged = "", ...conflicts] = out.split("\0").filter(Boolean);
     if (!/^[0-9a-f]{40,64}$/.test(merged)) return `merge ${commit.slice(0, 10)} was not a clean merge of its parents`;
@@ -202,14 +202,14 @@ export function capturesGate(deps: { git: Git; clone: string; base: string; sett
         return null;
       }
     }
-    // Only a trusted ticket of the epic is its captures ticket (#5107): any other child takes none.
+    // Only a trusted ticket of the epic is its captures ticket: any other child takes none.
     if (child && (issue.capturesOf !== issue.epic || !issue.trusted)) return "";
     const result = await checkCaptures({ git: deps.git, cwd: deps.clone, head, base: `origin/${child ? `epic/${n}` : deps.base}`, folder: `docs/captures/${n}`, settings, required: child });
     if (result.kind === "bad") {
       if (!issue.labels.includes("epic")) await deps.sendBack(issue, result.reason, true);
       else if (!deps.issues().some((one) => one.trusted && one.epic === issue.number && one.capturesOf === issue.number)) {
         // A try of the epic's own, counted once for this head: at the third it is parked and no captures ticket opens. Captures made old
-        // by a change after them (one the chef, the pass or a conflict asked for) cost no try: they are taken again (#5107).
+        // by a change after them (one the chef, the pass or a conflict asked for) cost no try: they are taken again.
         if (result.later !== true && (await countEpicTry(deps.act, issue, result.reason, head, await deps.tries.comments(issue.number))) === "parked") deps.log(`#${issue.number} epic parked for the supervisor after 3 tries — ${result.reason}`);
         else deps.log(`#${issue.number} epic: captures child #${await openCapturesChild(deps.act, issue, result.reason)} opened${result.later === true ? ", at no try" : ""} — ${result.reason}`);
       }

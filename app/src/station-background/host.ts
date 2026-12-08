@@ -1,4 +1,4 @@
-// L'hôte de la station de fond (#3630) : le process qui tient la station de cet ordinateur sans l'app. Joué par `node`
+// L'hôte de la station de fond : le process qui tient la station de cet ordinateur sans l'app. Joué par `node`
 // — lancé à l'ouverture de session (registration.ts), ou par l'app qui n'en trouve aucun (background.ts) — :
 //
 //   node host.ts <répertoire de la station> <point d'entrée de la station livrée avec l'app>
@@ -11,7 +11,7 @@
 //   dit et s'en va (code 0 : launchd ne le relance pas). Il la tient toute sa vie — réécrite si elle manque, sa date
 //   rafraîchie deux fois par seconde (workstation/station.ts ne croit pas une marque d'avant le démarrage du système) — et la rend à
 //   sa sortie, quelle qu'elle soit : un pid mort que le système redonnerait n'empêche pas la station suivante.
-// - **Une station qui refuse de démarrer** (code 2) ne le fait pas partir (#3701) : l'hôte l'écrit dans `fond.json` et la
+// - **Une station qui refuse de démarrer** (code 2) ne le fait pas partir : l'hôte l'écrit dans `fond.json` et la
 //   retente d'elle-même (workstation/station.ts), cinq secondes d'abord — une mise à jour à chaud qui trouve encore l'ancienne
 //   station sur le répertoire démarre dès qu'elle est partie, sans geste du chef.
 import { utimesSync } from "node:fs";
@@ -81,9 +81,9 @@ const note = () => {
   }
 };
 
-// Le `node` de l'app qu'une mise à jour a retiré ou renommé (#4400), ou son runtime (#4882) : chaque lancement échouerait en ENOENT,
+// Le `node` de l'app qu'une mise à jour a retiré ou renommé, ou son runtime : chaque lancement échouerait en ENOENT,
 // sans dossier où travailler. Tenu par launchd, l'hôte s'en va avec un code d'échec : launchd le relance depuis le plist que
-// l'app a réécrit. Que launchd ne tient pas (#4972), personne ne le relancerait : il passe la station à un hôte que launchd
+// l'app a réécrit. Que launchd ne tient pas, personne ne le relancerait : il passe la station à un hôte que launchd
 // tient, et ne part qu'une fois celui-ci en train de tourner ; sinon il reste, et dit pourquoi.
 // Les deux sont jugés sur le fichier et le dossier eux-mêmes, pas sur leur chemin : la mise à jour renomme l'app puis remet une
 // autre à la même place, et le chemin existe de nouveau.
@@ -107,7 +107,7 @@ const leaveWhenGone = async () => {
   const uid = process.getuid?.() ?? 0;
   const managed = await launchdOf(runLaunchctl, uid, process.pid);
   if (managed === "no-launchd") {
-    // Linux, Windows : aucun gestionnaire ne relance l'hôte, et il n'a rien à qui passer la main (#4975). Il s'en va sans l'attendre :
+    // Linux, Windows : aucun gestionnaire ne relance l'hôte, et il n'a rien à qui passer la main. Il s'en va sans l'attendre :
     // l'app ouverte relance la station depuis ses fichiers d'aujourd'hui dans la minute (attached.ts), sinon l'ouverture de session ou de l'app.
     tell(`brigade: the background station stops — ${what}; no service manager restarts it, the app starts it again from its current files`);
     process.exit(0);
@@ -158,7 +158,7 @@ const hold = () => holdProcessOfStation({
   avantLancement: async () => {
     await leaveWhenGone();
   },
-  // La cuisine demande à repartir de l'app installée (#4882) : l'hôte relit où elle est — retirée, il s'en va.
+  // La cuisine demande à repartir de l'app installée : l'hôte relit où elle est — retirée, il s'en va.
   installee: () => (void leaveWhenGone(), undefined),
   surChangement: note,
   surIssue: note,

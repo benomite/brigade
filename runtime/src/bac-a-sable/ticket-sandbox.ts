@@ -1,4 +1,4 @@
-// The sandbox of a ticket repository's git (#5218): the runners of `ticket-git.ts`, and the `upload-pack` the clone's fetch
+// The sandbox of a ticket repository's git: the runners of `ticket-git.ts`, and the `upload-pack` the clone's fetch
 // reads a ticket repository through (`ticket-fetch.ts`), in the same enclosure, read-only, with no network.
 import { realpathSync } from "node:fs";
 import type { TicketSandbox } from "../ticket-cook.ts";

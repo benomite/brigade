@@ -1,4 +1,4 @@
-// L'icône de fond (#3631) et le système : ce qui la lance à l'ouverture de session, et ce que « Quit the station » arrête.
+// L'icône de fond et le système : ce qui la lance à l'ouverture de session, et ce que « Quit the station » arrête.
 // L'icône est un process du binaire de l'app, lancé avec `--tray-fond` (entry.ts) : seul Electron sait la dessiner, et
 // la station de fond est un `node` sans Electron. L'app l'inscrit à l'ouverture de session à côté de la station que
 // posent les installeurs (docs/installation-station.md) — sans toucher à eux :
@@ -30,8 +30,6 @@ export function writeTheVersionOfBackground(folder: string, version: string): vo
   writeFileSync(join(folder, VERSION_OF_BACKGROUND), version);
 }
 
-// L'icône qui tourne est-elle d'une autre version que l'app, d'après ce qu'elle a écrit dans ses données (`dossierDeLApp`
-// est celui de l'app) ? Rien de lisible compte comme une autre : une icône d'avant #4071 n'en écrit pas.
 export function backgroundStale(folderOfTheApp: string, version: string): boolean {
   try {
     const writtenOne = readFileSync(join(folderOfTheApp, FOLDER_OF_BACKGROUND, VERSION_OF_BACKGROUND), "utf8").trim();
@@ -61,7 +59,7 @@ type System = {
   binaire: string;
   executer: Run;
   // L'icône qui tourne est d'une autre version que l'app (`fondPerime`) : launchd ne la relance pas d'elle-même après
-  // une mise à jour, et elle garderait le code d'avant (#4071).
+  // une mise à jour, et elle garderait le code d'avant.
   fondPerime?: boolean;
   // Le répertoire de la station : « Quit the station » y pose que c'est une personne qui l'arrête, pour que l'app ne la relance pas.
   racine?: string;
@@ -82,7 +80,7 @@ export function stationOfBackgroundInstalled(s: Pick<System, "plateforme" | "mai
 
 const xml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-// L'agent launchd de l'icône : lancé à l'ouverture de session, relancé quelle que soit sa sortie — un 0 compris (#3711) : rien d'autre ne le ramène. Une
+// L'agent launchd de l'icône : lancé à l'ouverture de session, relancé quelle que soit sa sortie — un 0 compris : rien d'autre ne le ramène. Une
 // deuxième icône s'efface en quittant, et launchd la relance au bout de `ThrottleInterval` : l'agent tient la place.
 function plistOfBackground(binary: string, log: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>

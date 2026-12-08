@@ -1,4 +1,4 @@
-// Le process de l'icône de fond (#3631), lancé par entry.ts quand le binaire de l'app reçoit `--tray-fond` — à
+// Le process de l'icône de fond, lancé par entry.ts quand le binaire de l'app reçoit `--tray-fond` — à
 // l'ouverture de session par son agent launchd ou sa valeur `Run` (system.ts), et par l'app à chaque ouverture. Il n'a
 // pas de fenêtre : une icône dans la barre des menus du Mac ou la zone de notification de Windows, qui reste là l'app
 // fermée. Toutes les quinze secondes, il relit les projets que la station de cet ordinateur sert, et redit la ligne et le
@@ -27,7 +27,7 @@ app.setPath("userData", join(app.getPath("userData"), FOLDER_OF_BACKGROUND));
 if (takeThePlace(join(app.getPath("userData"), "tray.pid")) !== undefined) app.exit(0);
 else {
   // La version de l'icône qui tient la place, que l'app relit pour relancer une icône restée sur le code d'avant une mise à
-  // jour (#4071). Non écrite, l'app la relance à chacune de ses ouvertures, sans plus.
+  // jour. Non écrite, l'app la relance à chacune de ses ouvertures, sans plus.
   try {
     writeTheVersionOfBackground(app.getPath("userData"), app.getVersion());
   } catch (error) {
@@ -37,7 +37,7 @@ else {
 // Ni fenêtre, ni icône dans le Dock.
 app.on("window-all-closed", () => {});
 // Sur un Mac, l'icône est un process du paquet de l'app : un clic sur l'app (Dock, Finder, Launchpad) pendant qu'elle tourne
-// lui est adressé, et ne lançait rien — l'app quittée ne se rouvrait plus (#4071). Il ouvre l'app, sauf celui que le
+// lui est adressé, et ne lançait rien — l'app quittée ne se rouvrait plus. Il ouvre l'app, sauf celui que le
 // lancement de l'icône émet lui-même (`clicSurLApp`).
 const startup = Date.now();
 app.on("activate", () => {
@@ -60,7 +60,7 @@ let inProgress = false;
 function openTheApp(): void {
   const args = locations.facon === "installee" ? [] : [app.getAppPath()];
   const child = spawn(process.execPath, args, { detached: true, stdio: "ignore", windowsHide: false });
-  // Une app qui ne s'ouvre pas est dite en une phrase, avec quoi faire (#4071) ; la raison du système va au journal.
+  // Une app qui ne s'ouvre pas est dite en une phrase, avec quoi faire ; la raison du système va au journal.
   child.once("error", (error) => {
     console.error(`brigade: the app could not be opened — ${error.message}`);
     void dialog.showMessageBox({ type: "error", message: "brigade could not be opened", detail: `Brigade could not open its window, so try again from this icon, and if it still does not open, download it again from ${RELEASES_URL} and reinstall it.` });
@@ -110,7 +110,7 @@ function set(active: boolean): void {
       console.error(`brigade: the station's icon could not be read: ${ICON_OF_THE_BAR}`);
       return;
     }
-    // Une seule icône dans la barre (#4079) : tenue par l'app, elle n'en pose pas — et la pose quand l'app part.
+    // Une seule icône dans la barre : tenue par l'app, elle n'en pose pas — et la pose quand l'app part.
     try {
       icon = createIfFree(image, platform);
     } catch (error) {

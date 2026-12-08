@@ -13,7 +13,7 @@
 // station qu'il quitte, et `reprise`, sur celle qui le reprend : l'app les relit et les réécrit tels
 // quels — sans eux, le déménagement en cours ne serait plus qu'un changement de principale.
 // `fournit` : ce que la machine de la station sait faire en plus de coder, coché par le chef à son
-// ajout (#1307), et ce que l'appairage de la station dit qu'elle fournit (#1757, stations/document.ts) ; la station
+// ajout, et ce que l'appairage de la station dit qu'elle fournit (#1757, stations/document.ts) ; la station
 // le déclare à son journal, jamais dans le dépôt. Relu et réécrit tel quel.
 // Aucune liaison directe entre l'app et la station : c'est tout ce qu'elles se disent.
 
@@ -44,8 +44,8 @@ export type ProjectRequest = {
   reprise?: { de: string; gist: string; demandeLe: string };
   // Les capacités de la machine de cette station, en plus de coder (`navigateur-headless`, `android`…).
   fournit?: string[];
-  // L'issue que le chef retient pour chaque besoin qui manque à la principale (#1400), par identifiant de choix :
-  // `{ "need:postgres": "provide-here" }`. La station la pose à son journal à sa lecture suivante (#1398).
+  // L'issue que le chef retient pour chaque besoin qui manque à la principale, par identifiant de choix :
+  // `{ "need:postgres": "provide-here" }`. La station la pose à son journal à sa lecture suivante.
   choix?: Selections;
 };
 
@@ -55,47 +55,47 @@ export type StateOfProject = "servi" | "a-autoriser" | "en-preparation" | "refus
 export type StepOfToggle = "demandee" | "acceptee" | "refusee" | "remise" | "recue";
 export type Toggle = { de: string; vers: string; demandeLe: string; etape: StepOfToggle };
 // `cuitSur` : la station où il cuit, telle que celle-ci la connaît ; `ici` : il cuit sur celle-ci, et
-// c'est l'ordinateur du chef. Une station d'avant le déménagement (#1094) n'en dit rien.
+// c'est l'ordinateur du chef. Une station d'avant le déménagement n'en dit rien.
 // `acces` : le dépôt refuse à la station de le récupérer ou d'y pousser, avec le geste qui le lève
-// (#1117) ; `worktree` : sa cuisine ne parvient pas à préparer un
-// worktree, avec la raison et l'heure du prochain essai (#1118).
+// ; `worktree` : sa cuisine ne parvient pas à préparer un
+// worktree, avec la raison et l'heure du prochain essai.
 // Absents quand la station n'en dit rien.
 // `depot`, `base`, `cooks` : ce que la station sert du projet — son dépôt, sa branche d'intégration et son
 // plafond de cooks —, d'où l'app reprend ce qu'une station de plus doit servir ; nuls quand elle n'en dit rien.
 export type AccessBlocked = { bloque: "fetch" | "push"; raison: string; geste: string };
 export type FailureOfWorktree = { ticket: number; raison: string; prochainEssai: string | null; acces: AccessBlocked | null };
-// `clone` : la station ne parvient pas à cloner le dépôt (#1390) —
+// `clone` : la station ne parvient pas à cloner le dépôt —
 // la cause en une phrase, le geste, où le faire, ses pages GitHub, le compte GitHub de la station, ce que
 // gh et git ont dit (`detail`, que la page ne montre que derrière « details ») et l'écart entre deux essais,
 // en secondes. Absent quand le clone n'échoue pas, ou d'une station d'avant #1390.
 export type FailureOfClone = { cause: string; raison: string; geste: string; ou: string; liens: string[]; compte: string | null; detail: string; reessaieToutesLes: number };
-// `refus` : pourquoi la station ne sert pas le projet, pour le chef (#1177) — un code stable, une phrase, et ce
+// `refus` : pourquoi la station ne sert pas le projet, pour le chef — un code stable, une phrase, et ce
 // que le chef fait. Absent quand rien n'est refusé.
 export type Refusal = { code: string; message: string; action: string };
-// `blocages` : ce qui bloque le projet, de son ajout à son service (#1394) —
+// `blocages` : ce qui bloque le projet, de son ajout à son service —
 // pour chacun, une clé stable, ce qui est bloqué et pourquoi en une phrase chacun, et, s'il y a lieu, le geste que
 // l'app sait faire (`action`, son identifiant), la page de GitHub où le faire hors de l'app (`link`) et ce qu'une
 // commande a dit (`detail`, que la page ne montre que replié). Absent quand rien ne bloque, ou d'une station d'avant #1394.
 export type Blockage = { id: string; message: string; cause: string; action?: string; link?: string; detail?: string };
-// `choix` : ce qui manque à la principale pour les tests du projet, un choix par besoin (#1398) —
+// `choix` : ce qui manque à la principale pour les tests du projet, un choix par besoin —
 // sa clé (`need:<besoin>`, celle du blocage qui l'attend), le besoin, ce qui
 // manque et pourquoi en une phrase chacun, ses issues (chacune son libellé et ce qui en suit), et s'il attend le
 // chef (`pending`) ou s'il est tranché (`chosen`, l'issue retenue). Absent quand rien ne manque, ou d'une station
 // d'avant #1398.
-// `recommended` : posé (vrai) par la station seulement quand elle conseille cette issue (#1534).
+// `recommended` : posé (vrai) par la station seulement quand elle conseille cette issue.
 export type OptionOfChoice = { id: string; label: string; consequence: string; recommended?: true };
 export type Choice = { id: string; need: string; message: string; cause: string; options: OptionOfChoice[] } & ({ status: "pending" } | { status: "chosen"; selected: string; selectedAt: string });
 // Ce que le chef retient, par identifiant de choix.
 export type Selections = Record<string, string>;
-// Le temps de l'ajout du projet à son premier ticket servi (#1401) : `ajouteLe` (ISO),
+// Le temps de l'ajout du projet à son premier ticket servi : `ajouteLe` (ISO),
 // `serviLe` (ISO, ou null tant qu'aucun ticket n'est servi) et `duree` (millisecondes, figée, ou null).
 export type Delay = { ajouteLe: string; serviLe: string | null; duree: number | null };
-// Les temps des derniers tickets mesurés du projet, tels que sa principale les lit dans `.claude/brigade/` (#2346) :
+// Les temps des derniers tickets mesurés du projet, tels que sa principale les lit dans `.claude/brigade/` :
 // les enregistrements (secondes entières ; la vue écarte les illisibles) et le seuil du temps
 // perdu par ticket en minutes (`lostTimeMaxMin`, #2670 : la médiane du temps perdu des tickets récents ; le temps total n'a pas de plafond).
-// `resume` : le résumé que la mesure écrit dans `temps-tickets.json` (#2659), relayé tel quel — la vue ne le recalcule pas.
-// `passe` : le temps de chaque phase de la pass sur 7 jours (#3512), relayé tel quel.
-// `chiffres` : les quatre chiffres du projet que la station publie (#2672), relayés tels quels.
+// `resume` : le résumé que la mesure écrit dans `temps-tickets.json`, relayé tel quel — la vue ne le recalcule pas.
+// `passe` : le temps de chaque phase de la pass sur 7 jours, relayé tel quel.
+// `chiffres` : les quatre chiffres du projet que la station publie, relayés tels quels.
 export type TimePublished = { enregistrements: unknown[]; lostTimeMaxMin: number; resume?: unknown; chiffres?: unknown; passe?: unknown };
 // `secondaires` : les stations que l'app appaire au projet en plus de sa principale, telles que la principale les
 // tient (#1756 ; plus publiées depuis #2713) — déclarées à son journal, chacune par son gist, avec ce qu'elle
@@ -353,8 +353,6 @@ function readOneOnboarding(readOne: unknown): Onboarding | null {
   return { etat: state as Onboarding["etat"], termine: finished === true, courante: text(current) ? current : null, etapes: readEntries, preparation: readPreparation(preparation), sansBacASable: typeof withoutSandbox === "boolean" ? withoutSandbox : null, decisionAttendue: decisionExpected === true };
 }
 
-// L'onboarding de chaque projet dont la station est la principale, par son nom. Absent, illisible,
-// ou d'une station d'avant #1110 : rien.
 export function readOnboarding(raw: string | undefined): Record<string, Onboarding> {
   if (raw === undefined) return {};
   try {

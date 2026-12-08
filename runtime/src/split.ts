@@ -1,8 +1,8 @@
-// The manager's split (#4967). A lone ticket, or an epic with no parent, becomes an epic with its own branch `epic/<n>`, as
+// The manager's split. A lone ticket, or an epic with no parent, becomes an epic with its own branch `epic/<n>`, as
 // before. A ticket that is already an epic's child (`Epic: #N`) never becomes a second level of epic: its tickets are opened
 // as children of #N (cooked and merged on `epic/N`), every open ticket that waited for it waits for all of them, in its body
 // and in GitHub's "blocked by" links, then it closes as not planned. It closes last, so nothing that waits for it starts
-// early and its epic always has an open child. A split that stops in the middle (#5136) throws `SplitStopped`: the kitchen keeps
+// early and its epic always has an open child. A split that stops in the middle throws `SplitStopped`: the kitchen keeps
 // the manager's run and replays its answer at its next turn, restarted or not, without asking the manager again. What is already
 // done is found again on GitHub and never done twice: every child ends on `Split from #<n>.`, so a child GitHub created but
 // answered with an error is found like the others. The parent's label and comment, or the replaced ticket's rewiring and closing,
@@ -45,7 +45,7 @@ async function finish(context: SplitContext, issue: Issue, tickets: ReadonlyArra
   if (issue.epic === undefined) {
     const { gh, repo } = context;
     const children = gh === undefined || repo === undefined ? [] : await opened(gh, repo, issue.number);
-    // One epic at a time per group (#5167): while another epic of its group is unfinished, a lone ticket whose split has not
+    // One epic at a time per group: while another epic of its group is unfinished, a lone ticket whose split has not
     // started (no child yet) waits, labelled `epic` and not split; the manager is called on it once the place is free.
     const other = children.length === 0 ? epicOfGroup([...context.issues.values()], groupOf(issue), issue.number) : undefined;
     if (other !== undefined) {

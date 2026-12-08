@@ -52,7 +52,7 @@ export function confirmationOfQuit(): { message: string; detail: string; quitter
   };
 }
 
-// Un `activate` adressé à l'icône est-il un clic du chef sur l'app (#4071) ? Electron l'émet aussi au lancement du process,
+// Un `activate` adressé à l'icône est-il un clic du chef sur l'app ? Electron l'émet aussi au lancement du process,
 // quand launchd démarre l'agent à l'ouverture de session : celui des premières secondes est ignoré, sans quoi la fenêtre
 // s'ouvrirait à chaque connexion.
 const ACTIVATE_IGNORE_MS = 2_000;

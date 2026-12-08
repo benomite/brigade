@@ -66,8 +66,8 @@ export function detecter(sondes: Sondes): Detection {
 
 // Le constat de la sonde, gardé pour toute la station : elle fait tourner un `claude`, des minutes parfois. Un « tenu » et
 // un « sorti » se gardent — un Mac qui laisse sortir un programme ne change pas sans que la station redémarre ; un
-// « inconnu » (réseau coupé, quota, `claude` en panne) ne se garde pas, il se refait au tour suivant (#5267) : une seule
-// sonde par tour pour tous les projets, et elle tourne en fond, sans figer la boucle de la station (#5271). Tant qu'elle
+// « inconnu » (réseau coupé, quota, `claude` en panne) ne se garde pas, il se refait au tour suivant : une seule
+// sonde par tour pour tous les projets, et elle tourne en fond, sans figer la boucle de la station. Tant qu'elle
 // n'a pas conclu, chaque projet est refusé.
 type Constat = { garde?: Echappement; enCours: boolean; tour: number; inconnu?: { tour: number; constat: Echappement } };
 const constats = new Map<string, Constat>();

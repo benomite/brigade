@@ -1,4 +1,4 @@
-// Une mise à jour de l'app ne coupe ni la station ni ses cooks (#3632). Installer l'app, c'est la
+// Une mise à jour de l'app ne coupe ni la station ni ses cooks. Installer l'app, c'est la
 // fermer : la station de l'ordinateur, que l'app tient par son entrée (workstation/envelope.ts), s'arrêterait
 // avec elle, et ses cooks avec. Pour une mise à jour, l'app pose donc `survit-a-l-app` dans le
 // répertoire de la station avant de fermer : l'entrée fermée ne l'arrête plus, la station continue

@@ -41,7 +41,7 @@ export function requestOf(project: string, ticket: number, lines: readonly strin
   return CONTROL.test(request) ? { refus: REFUSAL_CONTROL } : { demande: request };
 }
 
-// La demande depuis la fiche d'un ticket qui ne t'attend pas (#639) : la file n'en dit rien,
+// La demande depuis la fiche d'un ticket qui ne t'attend pas : la file n'en dit rien,
 // la phrase nomme ce que le rail en donne — son mot d'état, son titre —, et rien d'autre.
 // `etat` : absent, il n'est pas sur le rail que la box donne, et la phrase ne devine pas où il en est.
 export function requestOnTheTicket(project: string, ticket: number, state?: string, title?: string): { demande: string } | { refus: string } {

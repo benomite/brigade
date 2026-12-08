@@ -213,7 +213,7 @@ export async function openTheStation(o: Options): Promise<Registration> {
 }
 
 // Sur un Mac, l'hôte que launchd ne tient pas (lancé par l'app, ou resté d'avant le chargement de l'agent, #4968) passe sous
-// launchd (#4973). Ce qui garantit que les cooks ne sont ni arrêtés ni interrompus : seul l'hôte reçoit SIGTERM — sa cuisine
+// launchd. Ce qui garantit que les cooks ne sont ni arrêtés ni interrompus : seul l'hôte reçoit SIGTERM — sa cuisine
 // s'arrête avec lui —, jamais les agents, qui restent sous leurs relais (comme au remplacement par launchd, ci-dessus) ; la
 // cuisine que launchd lance ensuite collecte leurs résultats. Ce qui garantit qu'il n'y a jamais deux hôtes ni deux cuisines :
 // l'ancien est mort, et la marque `app.pid` rendue, avant que launchd ne charge l'agent ; l'hôte de launchd ne démarre donc qu'à
@@ -294,7 +294,7 @@ async function stopTheHost(s: System, pid: number): Promise<string | undefined> 
   return undefined;
 }
 
-// L'échec d'un remplacement (#4885) : `remplacement.echec`, dans le répertoire de la station. Il dit quelle version de l'app a
+// L'échec d'un remplacement : `remplacement.echec`, dans le répertoire de la station. Il dit quelle version de l'app a
 // essayé, combien de fois, quelle version tourne encore et pourquoi le remplacement a échoué ; la ligne de l'app le lit.
 export const FAILURE = "remplacement.echec";
 // Un essai, puis un seul de plus à l'ouverture suivante : ensuite l'app n'essaie plus avant sa prochaine mise à jour.
@@ -308,7 +308,7 @@ export const readTheFailure = (root: string): Failure | undefined => {
 
 // La ligne que l'app montre tant que l'ancienne cuisine tourne : une phrase, et la cause de l'échec dans le détail. Elle n'est
 // vraie que si la cuisine en service est plus ancienne que l'app : à la version de l'app ou plus haut, l'échec est oublié ; une
-// version illisible n'est jamais dite ancienne (#4989).
+// version illisible n'est jamais dite ancienne.
 export function lineOfTheOlderKitchen(root: string, appVersion: string): { line: string; detail: string } | undefined {
   const f = readTheFailure(root);
   const running = readKitchen(root);
@@ -325,7 +325,7 @@ const filesOf = (plistText: string) => [...(/<array>([\s\S]*?)<\/array>/.exec(pl
 
 // Remplace l'hôte périmé, s'il y en a un (sous le verrou de l'appelant) ; rend ce qui l'a empêché, ou rien. Ne lève pas.
 // Un remplacement qui échoue remet l'ancienne cuisine, si ses fichiers existent encore, note l'échec, et n'est repris qu'une fois
-// à l'ouverture suivante (#4885).
+// à l'ouverture suivante.
 export async function replaceTheOldHost(o: Options): Promise<string | undefined> {
   const { system: s, dire: tell } = o;
   if (!hasAHost(s.plateforme) || o.version === "unknown") return undefined;

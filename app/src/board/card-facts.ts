@@ -28,7 +28,7 @@ function factOf(card: BoardCard, column: BoardColumn["key"], median: number | nu
   return card.durationMs === undefined ? undefined : { text: time(card.durationMs) };
 }
 
-// Every fact the card has, as small tags in one row (#5319): the time in its column (not in Served: a record), the pull request
+// Every fact the card has, as small tags in one row: the time in its column (not in Served: a record), the pull request
 // and its lines, the try, urgent, longer than usual. What holds a card back (`waits for #N`) is drawn by the view, from `waitsFor`.
 function tagsOf(card: BoardCard, column: BoardColumn["key"], median: number | null): CardTag[] {
   const days = card.durationMs !== undefined && card.durationMs >= 48 * 60 * MINUTE;

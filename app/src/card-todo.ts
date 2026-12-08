@@ -13,13 +13,13 @@ export type CardRead = { type: string; question: string | null; choix: ChoiceRea
 
 // La dernière réponse du chef à la carte, que la vue sait montrer (vue/components/card-todo/card-todo.js, #1841) : son commentaire, la
 // réponse dite en mots, son heure, et ce que la box en a fait. Aucune lecture ne la porte plus : le tableau de la cuisine
-// qui la donnait n'est plus écrit (#2061).
+// qui la donnait n'est plus écrit.
 export type SendSeen = { commentaire: number; reponse: string; le: string } & ({ etat: "attente" } | { etat: "joue"; dit: string } | { etat: "refuse"; dit: string; raison: string });
 
 export type ChoiceOfCard = { texte: string; prix: string };
-// `contexte` : ce que le commentaire d'une carte du chef lue de GitHub dit après sa question (#2434) — absent ailleurs.
+// `contexte` : ce que le commentaire d'une carte du chef lue de GitHub dit après sa question — absent ailleurs.
 // `repondre` : le libellé du bouton de la réponse libre, quand ce n'est pas « send » ; `surGithub` : la carte a son bouton
-// « Open on GitHub » — celle d'un ticket que la nouvelle cuisine parque pour le chef (#4474), absents ailleurs.
+// « Open on GitHub » — celle d'un ticket que la nouvelle cuisine parque pour le chef, absents ailleurs.
 export type CardOfTodo = { sorte: string; resume?: string; question: string | null; contexte?: string; choix: ChoiceOfCard[]; prixDuTexte: string; repondre?: string; surGithub?: true; envoi?: SendSeen; design?: "review" | "sketches"; fusion?: { pr: number; fichiers: string[] }; tache?: true };
 
 // `fusion` : la carte attend le merge du chef (spec 7.4) : la PR et les fichiers protégés que la cuisine nomme. `tache` : le ticket est
@@ -49,7 +49,7 @@ export function questionOfChef({ texte: text }: CardOfChef): string | null {
   return shapeOfChef(text).question;
 }
 
-// La situation d'une carte du chef, en une ligne (#3086) : la première phrase de ce que son commentaire dit après la question,
+// La situation d'une carte du chef, en une ligne : la première phrase de ce que son commentaire dit après la question,
 // entière — jamais coupée en son milieu. Le reste du commentaire est derrière « details ». Rien quand il ne dit rien.
 function situationOf(context: string): string | undefined {
   const line = context.split("\n").find((one) => one.trim() !== "")?.trim();
@@ -62,7 +62,7 @@ export function cardOfChefOfTodo(card: CardOfChef): CardOfTodo | undefined {
   const { choix: choice, contexte: context } = shapeOfChef(text);
   const question = questionOfChef(card);
   if (question === null) return undefined;
-  // Un ticket que la nouvelle cuisine parque pour le chef (#4474) : ce qu'elle en dit, un seul geste — Answer, qui poste le
+  // Un ticket que la nouvelle cuisine parque pour le chef : ce qu'elle en dit, un seul geste — Answer, qui poste le
   // texte du chef et retire `parked:chef` —, et « Open on GitHub ». Aucun choix : le commentaire de la cuisine n'en propose pas.
   // A `human` ticket (spec 7.4): its title and a button to GitHub, nothing to answer here.
   if (card.tache === true) return { sorte: kind, question, choix: [], prixDuTexte: "", surGithub: true, tache: true };

@@ -1,7 +1,7 @@
 // La file du projet, lue pour le second par un crochet `SessionStart` (startup, resume, compact) : à l'ouverture
 // de la session et après chaque compaction, `claude` joue ce module, qui lit sur GitHub ce qui attend le chef et le rend
 // comme contexte additionnel — le second la voit sans y penser (role.md, « On opening »). Rien que GitHub, par le `gh`
-// du poste (#1845) : ni box jointe, ni station, ni tableau de la cuisine (#2460).
+// du poste : ni box jointe, ni station, ni tableau de la cuisine.
 //
 // La lecture est celle du TODO de l'app (board/wait-of-chef.ts) : les issues du dépôt, leurs labels, leurs
 // commentaires — les mêmes entrées, chacune avec sa question et son geste, dans le même bloc `awaiting`, bords compris ;
@@ -36,7 +36,7 @@ export function contextOfTheFile(target: Target, reading: Reading): string {
   return `${header} Read at ${reading.lu}, on ${reading.depot}.\n\n${reading.texte.replace(/\s+$/, "")}`;
 }
 
-// Ce que le second sait d'un dépôt où le compte GitHub du poste ne peut pas écrire (#3163) : la ligne que la vue pose en
+// Ce que le second sait d'un dépôt où le compte GitHub du poste ne peut pas écrire : la ligne que la vue pose en
 // tête du projet, et ce qu'elle implique pour lui — on lui parle pour comprendre, il ne change rien. Rien quand le compte
 // y écrit, ou quand GitHub ne l'a pas dit (`ecritureSurLeDepot`).
 export function contextOfTheWriting(repository: string, writing: boolean | null): string {

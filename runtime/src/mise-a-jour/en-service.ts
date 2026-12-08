@@ -16,7 +16,7 @@ export const EN_SERVICE = "en-service";
 // `refuses` : les projets de la configuration que la station n'a pas pu
 // ouvrir, et pourquoi. `causes` : la cause de chacun pour le chef
 // (`projets/refusal-codes.ts`) — absent quand aucun n'est refusé, et d'une station
-// d'avant ce champ. `locks` : le verrou de chaque projet servi (#5149), sans
+// d'avant ce champ. `locks` : le verrou de chaque projet servi, sans
 // son motif, qui ne va qu'au journal — absent d'une station d'avant ce champ ;
 // un lecteur plus ancien l'ignore.
 export type Locks = Record<string, LockState["state"]>;

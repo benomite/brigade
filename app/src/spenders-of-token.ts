@@ -1,4 +1,4 @@
-// Qui a dépensé le jeton du chef cette heure (#4620) : ce que GitHub dit dépensé (`x-ratelimit`) et ce que l'app a compté
+// Qui a dépensé le jeton du chef cette heure : ce que GitHub dit dépensé (`x-ratelimit`) et ce que l'app a compté
 // elle-même, sur la même heure de GitHub — le compte de l'app repart quand le sien repart (`x-ratelimit-reset`, #4979). Le reste
 // est le runtime d'une station et le `gh` des agents, que l'app ne distingue pas. Deux heures différentes, ou une part de l'app
 // plus grande que le total, et le rapport dit qu'il ne sait pas : jamais une part impossible.

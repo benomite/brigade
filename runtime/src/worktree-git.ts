@@ -1,4 +1,4 @@
-// The git of the kitchen, which runs outside the agents' sandbox (#5078). It runs in the clone and in the kitchen's own
+// The git of the kitchen, which runs outside the agents' sandbox. It runs in the clone and in the kitchen's own
 // worktrees of it, never in a ticket's folder (each ticket has a repository of its own, which the sandboxed runner serves).
 // No hook script, no file watcher and no signing program is started, and git never works inside a submodule.
 import { lstatSync, readdirSync, realpathSync, rmSync } from "node:fs";
@@ -8,7 +8,7 @@ import { execFile, spawn, type ChildProcess } from "./sans-invite.ts";
 // `bytes`: the output is given byte for byte, one character per byte (for a binary file), not read as UTF-8.
 export type Git = (cwd: string, args: string[], input?: string, bytes?: boolean) => Promise<string>;
 
-// How long a git command of the kitchen may run (#5100): one that never ends would stop every project of the station. Two
+// How long a git command of the kitchen may run: one that never ends would stop every project of the station. Two
 // minutes, as the old runtime gave; a command that waits on the remote gets five times as long. `BRIGADE_GIT_LIMIT_SECONDS`
 // (a test's) sets the first.
 export type GitLimits = { local: number; network: number };
@@ -21,7 +21,7 @@ const NETWORK = new Set(["fetch", "push", "pull", "ls-remote", "clone"]);
 export const limitOf = (args: readonly string[], limits: GitLimits): number => (NETWORK.has(args.find((arg, i) => !arg.startsWith("-") && args[i - 1] !== "-c") ?? "") ? limits.network : limits.local);
 
 // A failure that says nothing of the ticket: it counts no try, parks nothing, and its work is read again later. A command
-// stopped at its limit is one, and so will be a project's lock this station does not hold (#5149).
+// stopped at its limit is one, and so will be a project's lock this station does not hold.
 export class Undecided extends Error {}
 export class GitTimeout extends Undecided {}
 export const timedOut = (error: unknown): boolean => error instanceof Undecided;

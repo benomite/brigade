@@ -17,7 +17,7 @@
 // interdit — l'outil Edit écrirait n'importe où. La configuration désactive
 // donc ce mode, et dit celui dans lequel le cook part.
 //
-// Le cook d'un ticket de setup (#2888) part en mode `default` : `claude`
+// Le cook d'un ticket de setup part en mode `default` : `claude`
 // demande toute écriture sous un `.claude/` avant de lire les règles `allow`,
 // et `dontAsk` refuse toute demande — aucune règle n'y ouvre `.claude/brigade/`.
 // Lancé en `-p`, `claude` n'y pose aucune question : chaque demande va au
@@ -199,7 +199,7 @@ export function configurer(cook: Cook): ConfigDeBacASable {
   const worktree = chemin(cook.worktree, home, "worktree");
   // Les `ports` de la déclaration n'ajoutent rien ici : le bac à sable de
   // Claude Code n'ouvre la boucle locale qu'en entier (`allowLocalBinding`),
-  // sans champ qui la borne à un port, et l'ouvre déjà (#3541).
+  // sans champ qui la borne à un port, et l'ouvre déjà.
   const declares = cook.lecture === true ? [] : (cook.declaration?.ecriture ?? []).map((entree) => ecritureDeclaree(entree, { worktree, home, interdits, etat: cook.etat }));
   const ecrits = cook.lecture === true ? [] : unique([worktree, ...cook.caches.map((cache) => chemin(cache, home, "cache du projet")), ...droitsDInstallation(home), ...declares]);
   for (const lieu of ecrits) {
@@ -274,7 +274,7 @@ export function argumentsDuBacASable(config: ConfigDeBacASable): string[] {
 // continuer sans) garde ce que `--settings` tient sans le noyau : `dontAsk`,
 // les lectures et écritures interdites refusées à ses outils, WebFetch borné à
 // la liste réseau du projet, Edit borné à son worktree et aux caches. Bash reste
-// ouvert : la garde du cook (#3506), posée après par `garderLeCook`, en est la
+// ouvert : la garde du cook, posée après par `garderLeCook`, en est la
 // frontière. Mêmes sources et mêmes règles que `configurer`.
 export type CookSansBac = { worktree: string; caches: string[]; hotes: Regle[]; home: string; lit?: string[] };
 

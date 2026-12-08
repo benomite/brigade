@@ -51,9 +51,9 @@ export function holdTheBudgetGitHub(options: { maintenant?: () => number; seuil?
   // Ce que GitHub dit dépensé sur le budget quand la pause en cours a été posée, et ce que l'app avait compté de la même heure de
   // GitHub ; absent s'il ne le dit pas.
   let spending: { github: CountOfHour; app: CountOfHour } | null = null;
-  // Les demandes que GitHub a comptées pour l'app dans son heure en cours : le compte repart quand son `x-ratelimit-reset` avance (#4979).
+  // Les demandes que GitHub a comptées pour l'app dans son heure en cours : le compte repart quand son `x-ratelimit-reset` avance.
   let hour: CountOfHour | null = null;
-  // Le reste et le total que GitHub disait quand la pause a été posée (#4620) ; absents s'il ne les dit pas.
+  // Le reste et le total que GitHub disait quand la pause a été posée ; absents s'il ne les dit pas.
   let remaining: { restant: number; total: number } | null = null;
   const parties: number[] = [];
   const counted: number[] = [];

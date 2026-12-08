@@ -1,11 +1,11 @@
 // L'app installée se tient à jour d'elle-même, sur les versions que publie le workflow publier-app
 // (flux.ts) : le chef ne télécharge rien.
 //
-// Au lancement, puis tous les quarts d'heure (#2431) — et quand la vue le demande —, elle regarde si une
+// Au lancement, puis tous les quarts d'heure — et quand la vue le demande —, elle regarde si une
 // version plus haute que la sienne est publiée. S'il y en a une, elle l'annonce (`disponible`, avec
 // son numéro) et la télécharge aussitôt, vérifiée contre la taille et le sha512 publiés
 // (`telechargement`, puis `prete`). Prête, elle relit le flux à chaque vérification : une version plus haute sortie
-// depuis se télécharge à sa place (#4494). Ensuite, deux chemins : le chef dit « installer maintenant » —
+// depuis se télécharge à sa place. Ensuite, deux chemins : le chef dit « installer maintenant » —
 // elle se ferme, l'installeur la remplace et la rouvre (installation.ts) —, ou il ne dit rien, et la
 // version téléchargée s'installe à son lancement suivant, avant que rien n'y démarre. Tout cela est
 // le même sur un Mac et sous Windows : seuls l'installeur téléchargé (le .dmg, ou le setup .exe) et
@@ -228,7 +228,7 @@ export function holdUpdate(options: OptionsUpdate): Update {
     // Depuis le dépôt, rien ne se lit ; en route, ou en train de s'installer, la version ne se relit pas.
     if (state.etat === "inactive" || state.etat === "telechargement" || state.etat === "installation") return Promise.resolve(state);
     return (verification ??= (async () => {
-      // Prête, la version relit le flux sans changer d'état (#4494) : une plus haute sortie depuis se télécharge à
+      // Prête, la version relit le flux sans changer d'état : une plus haute sortie depuis se télécharge à
       // sa place, et l'ancienne s'en va — l'app n'offre jamais d'installer moins que la dernière qu'elle connaît.
       // Rien de plus haut, ou un flux muet : la version prête le reste.
       const readyOne = state.etat === "prete" ? state.nouvelle : undefined;

@@ -118,7 +118,7 @@ export function holdConnectionGitHub(options: ConnectionOptions): () => Promise<
 }
 
 // Le geste qui connecte ce `gh` : dans le navigateur, sans rien demander au terminal que la connexion ne demande pas, et en
-// HTTPS — le protocole des clones (#1390).
+// HTTPS — le protocole des clones.
 export const signInToGitHub = (gh: string): string[] => [gh, "auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"];
 
 // Le compte GitHub que ce `gh` tient (#2475, épique #2473) : le premier lancement et « Add a project » le disent, « Connected to

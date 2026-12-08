@@ -1,4 +1,4 @@
-// Ce que l'hôte sait de launchd (#4972) : le gère-t-il, et sinon, lui passer la station. Un hôte lancé par launchd (l'agent
+// Ce que l'hôte sait de launchd : le gère-t-il, et sinon, lui passer la station. Un hôte lancé par launchd (l'agent
 // `brigade.station`) sort avec un code d'échec quand son `node` ou son runtime a disparu, et launchd le relance. Un hôte
 // que launchd ne tient pas (lancé par l'app, ou resté d'avant le chargement de l'agent) ne serait relancé par personne.
 import { execFile } from "node:child_process";

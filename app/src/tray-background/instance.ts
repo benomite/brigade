@@ -1,4 +1,4 @@
-// Le verrou d'instance de l'icône de fond et de l'app (#3864) : un fichier qui porte le pid de celui qui tient la place, dans
+// Le verrou d'instance de l'icône de fond et de l'app : un fichier qui porte le pid de celui qui tient la place, dans
 // ses données à lui. Le verrou d'instance unique d'Electron ne sert plus qu'à l'app : tenu par l'icône, il passait la main
 // de l'app à un process sans fenêtre, et l'app rouverte ne montrait rien.
 import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
@@ -31,7 +31,7 @@ export function readTheCommand(pid: number, platform: NodeJS.Platform = process.
 }
 
 // Le pid laissé par un process qui s'est arrêté est rendu par le système à un autre — l'icône de fond, l'hôte de la station,
-// n'importe quel process (#4071). Ne tient la place que celui qui est lancé comme ce process-ci : le même binaire, les mêmes
+// n'importe quel process. Ne tient la place que celui qui est lancé comme ce process-ci : le même binaire, les mêmes
 // arguments — l'ancien `-psn_…` que le Mac ajoutait parfois, et les guillemets qu'un raccourci Windows met autour du binaire,
 // mis à part. Une commande qui ne se lit pas ne prouve rien : `undefined`.
 const withoutPsn = (command: string) => command.replace(/\s+-psn_\S+/g, "").replaceAll('"', "").trim();
@@ -47,7 +47,7 @@ const otherProcess = (pid: number, itself: number): boolean => launchesAsItself(
 
 // Le pid d'un autre process qui tient déjà la place ; `undefined` si elle est libre — fichier absent, illisible, d'un
 // process mort, ou d'un process que `estTenant` ne reconnaît pas — par défaut, un process qu'on sait lancé autrement que
-// celui-ci : le pid d'une icône arrêtée peut être rendu à l'app, ou à l'hôte de la station (#4071). Une place libre est
+// celui-ci : le pid d'une icône arrêtée peut être rendu à l'app, ou à l'hôte de la station. Une place libre est
 // réécrite avec le pid de ce process.
 export function heldBy(file: string, itself: number = process.pid, isHolding: (pid: number) => boolean = (pid) => !otherProcess(pid, itself)): number | undefined {
   let pid = 0;

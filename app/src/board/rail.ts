@@ -18,9 +18,9 @@ export const STATUS = "status";
 // Une lecture, de la forme de celle de la veille des box (box.ts, `Lecture`) : des sorties, ou l'échec de la lecture de
 // GitHub — `duTableau` la distingue d'une commande en échec, et `erreur` est sa raison en une phrase.
 export type OutputOfBoard = { commande: string; texte: string };
-// `horsLigne` : GitHub n'a pas été joint (read.ts) — l'app est hors ligne, rien n'est en panne (#1818).
+// `horsLigne` : GitHub n'a pas été joint (read.ts) — l'app est hors ligne, rien n'est en panne.
 export type FailureOfBoard = { erreur: string; atteinte: true; cas: null; duTableau: true; pasPublie?: true; horsLigne?: true; pause?: PauseOfReads };
-// `publieLe` : l'heure où l'état montré a été lu sur GitHub — l'âge du rail (#2054).
+// `publieLe` : l'heure où l'état montré a été lu sur GitHub — l'âge du rail.
 export type ReadOfRail = { projet: string; demande: number; a: string } & ({ sorties: OutputOfBoard[]; publieLe?: string; pause?: PauseOfReads; mainVerte?: BoardRead["mainVerte"] } | FailureOfBoard);
 // Une commande demandée : son texte — ou ce qui le compose d'après les sorties d'avant (box.ts, `Commande`), que la
 // lecture ne rend pas.
@@ -53,7 +53,7 @@ const linesOfHeading = ({ titre: title, lignes: lines }: HeadingOfBoard): string
 // comptent jusqu'à la lecture (`lu`). Ce qui attend le chef lu de GitHub (wait-of-chef.ts, #2460) passe par lui :
 // l'app et le second en lisent le même bloc.
 export function blockAwaiting({ file, bilans, lu: readOne }: { file: readonly LineOfTheFile[]; bilans: readonly string[]; lu: string }): string[] {
-  // Une attente dont le début n'est pas connu ne dit aucune durée (#4951).
+  // Une attente dont le début n'est pas connu ne dit aucune durée.
   const since = (instant: string | null, before = "") => (instant === null ? "" : `${before}for ${durationIn(Date.parse(readOne) - Date.parse(instant))}`);
   const oldest = file.find(({ depuis }) => depuis !== null)?.depuis ?? null;
   const head =
@@ -114,7 +114,7 @@ export function readOfBoard(readOne: ReadOfBoardOfRepository, project: string, r
   return { projet: project, demande: request, a: readOne.luLe, sorties: outputs, publieLe: readOne.luLe, ...(readOne.pause === undefined ? {} : { pause: readOne.pause }), ...(readOne.mainVerte === undefined ? {} : { mainVerte: readOne.mainVerte }) };
 }
 
-// Le dernier rail lu de chaque projet, gardé sur disque pour survivre à un redémarrage de l'app (#4620) : sous la pause du
+// Le dernier rail lu de chaque projet, gardé sur disque pour survivre à un redémarrage de l'app : sous la pause du
 // budget GitHub, un rail lu avant s'affiche, avec son âge, au lieu de rien.
 export type KeptReads = { lire(name: string): BoardRead | undefined; ecrire(name: string, readOne: BoardRead): void };
 
@@ -143,7 +143,7 @@ export function holdReadsOfBoard<P extends { nom: string }>(options: { lire: (pr
     },
     dernier(name: unknown): BoardRead | undefined {
       if (typeof name !== "string") return undefined;
-      // Après un redémarrage, la dernière lecture gardée sur disque (#4620) tient lieu de la dernière lue.
+      // Après un redémarrage, la dernière lecture gardée sur disque tient lieu de la dernière lue.
       const kept = succeeded.get(name) ?? options.garde?.lire(name);
       if (kept !== undefined && !succeeded.has(name)) succeeded.set(name, kept);
       return kept;

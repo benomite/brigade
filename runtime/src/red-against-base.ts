@@ -1,6 +1,6 @@
-// A red CI read against its base's (#4924): the tests only the ticket fails go back to a cook; when every failing test
+// A red CI read against its base's: the tests only the ticket fails go back to a cook; when every failing test
 // also fails on the base, the ticket waits for the base with no try counted. The waits live in `base-waits.json`. The ticket
-// that repairs that base never waits for itself (#5174): its red CI goes back to a cook and counts a try, as any other.
+// that repairs that base never waits for itself: its red CI goes back to a cook and counts a try, as any other.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { repairTitle } from "./epic-ci.ts";
@@ -15,7 +15,7 @@ type Context = { act: Gestures; state: string; base: string; now: () => number; 
 const repairs = (issue: Issue, target: string, base: string) => (issue.epic !== undefined && issue.title === repairTitle(issue.epic) && target === epicBranch(issue.epic)) || (issue.labels.includes("repair-main") && target === base);
 
 export function redAgainstBase({ act, state, base, now, baseFor, mergeIn }: Context) {
-  // The tests a ref's CI fails (`null`: its result is missing, unfinished or unreadable). A failing job that names no test counts as one test, unless it is the base's; a part with an empty log (cancelled by `fail-fast`) counts for none (#4935).
+  // The tests a ref's CI fails (`null`: its result is missing, unfinished or unreadable). A failing job that names no test counts as one test, unless it is the base's; a part with an empty log (cancelled by `fail-fast`) counts for none.
   const failingOn = (ref: number | string) => act.failedLogs(ref, Infinity, Infinity).then((logs) => logs.filter((one) => one.log.trim() !== "").flatMap((one) => {
     const named = [...one.log.matchAll(/✖ (.+?) \(\d+(?:\.\d+)?ms\)$/gm)].map((found) => found[1] as string);
     if (named.length === 0 && typeof ref === "string") throw new Error(`no test named in ${one.name}`);
