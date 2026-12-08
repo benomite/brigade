@@ -1,5 +1,5 @@
 {
-  "source": "e4a4bcbbacf99ae670b10dffe673ff187891bdb4",
+  "source": "125ba6fa72caa3efa116b1c3f12a83ecdbcce47c",
   "screens": [],
   "reason": "Pure code move: the home, the move of a kitchen, the first launch, the addition and the opening of a project move from app/src/vue/vue.js to their own modules, same behaviour. No markup or style changes, so nothing changes on screen."
 }
