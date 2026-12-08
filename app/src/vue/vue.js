@@ -67,6 +67,7 @@ import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { holdTheKnowledge } from "./know-how/know-how.js";
 import { lineReadOnly } from "./read-only/read-only.js";
 import { hourShort, ageOfRail } from "./rail-age.js";
+import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
 import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, NOT_STILL, READ_OF, NOT_REACHED } from "./lexicon.js";
 
@@ -419,13 +420,6 @@ const outsideLines = new Map();
 // première de la série, et la raison de la dernière. Il part à la première lecture qui dessine le rail.
 /** @type {Map<string, { depuis: string, raison: string }>} */
 const stale = new Map();
-// Ce qu'une lecture ratée dit d'elle-même, en une ligne.
-/** @param {Drawable} receivedOne */
-function reasonOfTheFailure(receivedOne) {
-  if ("tableau" in receivedOne) return "";
-  const said = "informe" in receivedOne ? receivedOne.informe : receivedOne.erreur;
-  return said.trim().split("\n")[0] ?? "";
-}
 let factsRequest = 0;
 // Les projets dont une lecture des faits est partie de la vue — la première, ou une relecture — et n'a pas encore de
 // réponse : le haut de leur rail bat doucement, sans phrase, jusqu'à ce que `surFaits` la rende (ticket 1818).

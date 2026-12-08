@@ -1,5 +1,5 @@
 {
-  "source": "4a5000868d1c72226b88a504579da44ab641ae1a",
+  "source": "0b8625586a44f8ca780ef11ebc99017d08616986",
   "screens": [],
-  "reason": "Pure code move: hourShort and ageOfRail go from app/src/vue/vue.js to app/src/vue/rail-age.js unchanged, and vue.js imports them. No markup or style changes, so nothing changes on screen."
+  "reason": "Pure code move: reasonOfTheFailure goes from app/src/vue/vue.js to app/src/vue/reason-of-failure.js unchanged, and vue.js imports it. No markup or style changes, so nothing changes on screen."
 }
