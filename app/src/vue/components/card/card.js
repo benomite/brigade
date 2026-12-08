@@ -26,6 +26,10 @@ const button = (doc, text, title, className, gesture) => {
 
 /** @type {Record<NonNullable<BoardCard["kind"]>, string>} */
 const KINDS = { idea: "Idea · later", bug: "Bug", need: "Product need", information: "Information" };
+// A cooking card's plan, as its cook writes it: one line per step, its mark drawn in CSS (a check, a turning ring, a
+// clock), its state said in words to whoever cannot see the mark.
+/** @type {Record<import("../../../../../runtime/src/shared/cook-plan.ts").PlanStep["state"], string>} */
+const STEPS = { done: "done", doing: "in progress", next: "next" };
 
 // `epic`: the short name of the card's epic, shown small on a large or medium card.
 /** @param {Fabrique} doc @param {BoardCard} item @param {{ epic?: string, gestures: CardGestures }} options */
@@ -52,6 +56,18 @@ export function card(doc, item, { epic, gestures }) {
   }
   made.append(head, title);
   if (item.summary !== undefined) made.append(block(doc, "p", item.summary, "board-card-summary"));
+  if (item.plan !== undefined) {
+    const plan = doc.createElement("ol");
+    plan.className = "board-card-plan";
+    for (const step of item.plan) {
+      const line = block(doc, "li", step.text);
+      line.dataset.state = step.state;
+      line.title = `${STEPS[step.state]}: ${step.text}`;
+      line.prepend(block(doc, "span", "", "board-card-step"));
+      plan.append(line);
+    }
+    made.append(plan);
+  }
   // One row of small tags: every fact the card has (a yellow one carries a triangle), and what holds it back. A card with no
   // `facts` (awaiting others, a kept answer) shows its one fact as a line of words.
   const tags = doc.createElement("div");
