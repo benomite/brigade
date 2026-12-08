@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "./plain-kitchen.ts";
 import { gestures } from "../../src/kitchen/github.ts";
-import { AGENT, fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
+import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
 import { answerBody, readRequest, type ReviewRequest } from "../../src/design/review-file.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
@@ -56,10 +56,10 @@ export async function riskKitchen(body = "", stopAt?: (args: string[]) => boolea
   if (body !== "") return { fake, ticket: fake.issues.get(issue) as FakeIssue, kitchen, lines, seed, clone };
   if (stopAt !== undefined) {
     fake.stopAt(stopAt);
-    await Promise.race([until(() => false, kitchen.turn), fake.stopped]);
+    await Promise.race([turnsUntil(() => false, kitchen.turn), fake.stopped]);
     kitchen = open();
   }
-  await until(() => fake.issues.get(issue)?.labels.includes("parked:chef") === true, kitchen.turn);
+  await turnsUntil(() => fake.issues.get(issue)?.labels.includes("parked:chef") === true, kitchen.turn);
   const ticket = fake.issues.get(issue) as FakeIssue;
   assert.match(ticket.comments.at(-1) ?? "", /^The pass approves PR #100, but it touches a risk zone/);
   // Its last line names the PR, the fingerprint of the change the chef is shown, the PR's own diff on its risk files (#4878),

@@ -1,7 +1,7 @@
-// Les cartes de TODO de la personne connectée (ticket 2761) : le compte GitHub que le `gh` de cet ordinateur tient
+// Les cartes de TODO de la personne connectée : le compte GitHub que le `gh` de cet ordinateur tient
 // voit les cartes qui l'attendent, et y répond par les gestes mêmes du chef — la carte reste celle que la lecture de GitHub
 // donne (board/wait-of-chef.ts), seule la liste change. Celles qui attendent un autre humain du projet ne sont pas
-// perdues : elles se replient sous « Awaiting others », en lecture seule, chacune avec qui elle attend (ticket 2985). La règle :
+// perdues : elles se replient sous « Awaiting others », en lecture seule, chacune avec qui elle attend. La règle :
 //   - une carte attend ses assignés sur GitHub ; sans assigné, elle attend le chef — `chef` de `.claude/brigade/projet.json`
 //     sur la branche par défaut du dépôt, ou, sans lui, le propriétaire du dépôt — jamais une organisation (3052) ;
 //   - le compte connecté voit en propre les cartes qui l'attendent, lui parmi d'autres ; les autres attendent quelqu'un
@@ -33,7 +33,7 @@ export function shareTheCards<T extends { assignes?: readonly string[] }>(waits:
 }
 
 // Le propriétaire du dépôt quand c'est une personne ; `organisation` pour une organisation (elle n'est pas un humain qu'on
-// attend : le compte connecté est alors le chef par défaut, ticket 3052) ; `null` quand le dépôt ne se lit pas.
+// attend : le compte connecté est alors le chef par défaut) ; `null` quand le dépôt ne se lit pas.
 async function ownerHuman(call: CallGitHub, repository: string, organisation: string | null): Promise<string | null> {
   const readOne = await call(`/repos/${repository}`);
   if (readOne.status !== 200) return null;

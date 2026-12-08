@@ -13,7 +13,6 @@
 // dans le même dossier hors de l'onglet Second n'a donc ni le rôle, ni ces crochets.
 import { join } from "node:path";
 
-// Le texte du rôle, tel que l'app le livre.
 export const ROLE_OF_SECOND = join(import.meta.dirname, "role.md");
 
 // Les crochets de `claude`, par événement (`UserPromptSubmit`, `PreToolUse`, `Stop`, `SessionStart`…).

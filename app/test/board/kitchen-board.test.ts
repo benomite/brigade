@@ -2,7 +2,7 @@
 // rail reading itself (read.ts), against a fake GitHub that answers by path — nothing goes to the network.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardOf, columnOf, kitchenBoardRead, readKitchenBoard, tokensOf, triesOf, type KitchenBoard } from "../../src/board/kitchen-board.ts";
+import { CARD_READERS, boardOf, columnOf, boardOfFacts, readKitchenBoard, tokensOf, triesOf, type BoardCard, type KitchenBoard } from "../../src/board/kitchen-board.ts";
 import type { CallGitHub, AnswerGitHub } from "../../src/board/client.ts";
 import type { MemoryOfReads } from "../../src/board/rail-github.ts";
 import { readTheBoardOfRepository, type BoardRead } from "../../src/board/read.ts";
@@ -138,10 +138,10 @@ test("each column in the kitchen's order: priority, then age; Served, the latest
 
 test("`kitchenBoard` read back from `facts`: the board as written, and nothing from a malformed one", () => {
   const board = boardOf({ issues: OPEN, openPrs: OPEN_PRS, closedPrs: CLOSED_PRS, now: NOW.getTime() });
-  assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(board))), { kitchenBoard: board });
-  assert.deepEqual(kitchenBoardRead(undefined), {});
-  assert.deepEqual(kitchenBoardRead({ columns: board.columns.slice(1) }), {});
-  assert.deepEqual(kitchenBoardRead({ columns: board.columns.map((column) => ({ ...column, cards: [{ ticket: "1" }] })) }), {});
+  assert.deepEqual(boardOfFacts(JSON.parse(JSON.stringify(board))), { kitchenBoard: board });
+  assert.deepEqual(boardOfFacts(undefined), {});
+  assert.deepEqual(boardOfFacts({ columns: board.columns.slice(1) }), {});
+  assert.deepEqual(boardOfFacts({ columns: board.columns.map((column) => ({ ...column, cards: [{ ticket: "1" }] })) }), {});
 });
 
 test("a card shows how long it has been in its column, and a served one how long it took; a card with a PR shows its lines", async () => {
@@ -158,7 +158,7 @@ test("a card shows how long it has been in its column, and a served one how long
   assert.deepEqual(cardOf(board, 6).lines, { added: 12, removed: 3 });
   assert.equal(cardOf(board, 3).lines, undefined, "no PR, no lines");
   assert.ok(!JSON.stringify(board).includes("station"), "no station: GitHub holds none");
-  assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(board))), { kitchenBoard: board });
+  assert.deepEqual(boardOfFacts(JSON.parse(JSON.stringify(board))), { kitchenBoard: board });
 });
 
 test("a reading of the timeline or the PR GitHub refuses leaves the card without it, and the board is still read", async () => {
@@ -264,7 +264,7 @@ test("a child merged on its epic's branch is in Served, marked not released, eve
   assert.equal(cardOf(board, 11).epic, 10);
   assert.equal(board.epics?.[0]?.done, 1);
   assert.equal(board.epics?.[0]?.children, 2);
-  assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(board))), { kitchenBoard: board });
+  assert.deepEqual(boardOfFacts(JSON.parse(JSON.stringify(board))), { kitchenBoard: board });
 });
 
 test("with no open epic, the board is what it was: no `epics`, no `epic` on a card", () => {
@@ -303,11 +303,11 @@ test("a child the kitchen split counts for nothing, closed as not planned; each 
   assert.deepEqual([board.epics?.[0]?.children, board.epics?.[0]?.done, board.epics?.[0]?.ready], [2, 1, 1]);
 });
 
-test("kitchenBoardRead keeps rejecting a malformed epic", () => {
+test("boardOfFacts keeps rejecting a malformed epic", () => {
   const good = boardOf({ issues: [epicIssue(10), child(11, 10)], openPrs: [], closedPrs: [], now: NOW.getTime() });
-  assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(good))), { kitchenBoard: good });
-  assert.deepEqual(kitchenBoardRead({ ...good, epics: [{ ...good.epics![0], done: "4" }] }), {});
-  assert.deepEqual(kitchenBoardRead({ ...good, epics: "x" }), {});
+  assert.deepEqual(boardOfFacts(JSON.parse(JSON.stringify(good))), { kitchenBoard: good });
+  assert.deepEqual(boardOfFacts({ ...good, epics: [{ ...good.epics![0], done: "4" }] }), {});
+  assert.deepEqual(boardOfFacts({ ...good, epics: "x" }), {});
 });
 
 // #4835: the line adds up, and says what the epic waits for.
@@ -341,11 +341,23 @@ test("a Backlog card carries its kind from its labels: idea, bug, product need, 
   assert.deepEqual(kinds, { 30: "idea", 31: "bug", 32: "bug", 33: "need", 34: "information", 35: undefined, 36: "idea", 37: undefined });
   // Ideas stay in the Backlog and stay counted.
   assert.deepEqual(board.columns.find(({ key }) => key === "backlog")?.cards.map(({ ticket }) => ticket).sort(), [30, 31, 32, 33, 34, 35, 36]);
-  assert.deepEqual(kitchenBoardRead(JSON.parse(JSON.stringify(board))), { kitchenBoard: board });
+  assert.deepEqual(boardOfFacts(JSON.parse(JSON.stringify(board))), { kitchenBoard: board });
 });
 
 test("a card's tokens come from its `spent:` label, the highest if it carries two, and from nothing else (#4046)", () => {
   assert.equal(tokensOf(["fire", "spent:1.2m"]), 1_200_000);
   assert.equal(tokensOf(["spent:43k", "spent:340k", "try:2"]), 340_000);
   assert.equal(tokensOf(["fire", "spent:lots", "spent:"]), undefined);
+});
+
+test("a card field with no reader in boardOfFacts does not compile, and every field of a card survives the main process", () => {
+  // @ts-expect-error — a field added to BoardCard needs its reader in CARD_READERS (kitchen-board.ts) or it never reaches the view.
+  const forgotten: { [K in keyof Required<BoardCard & { newField: number }>]: unknown } = CARD_READERS;
+  void forgotten;
+  const full: Required<BoardCard> = {
+    ticket: 7, title: "t", url: "u", tries: 2, tokens: 340_000, pr: { number: 8, url: "p" }, forTheChef: true, waitsFor: [3], durationMs: 5, lines: { added: 4, removed: 1 },
+    epic: 9, notReleased: true, mergedAt: 11, size: "small", action: "Answer", urgent: true, fact: { text: "f", yellow: true }, facts: [{ text: "a" }, { text: "b", yellow: true }], summary: "s", kind: "need",
+  };
+  const columns = ["backlog", "ready", "cooking", "pass", "parked", "served"].map((key) => ({ key, title: key, cards: key === "pass" ? [full] : [] }));
+  assert.deepEqual(boardOfFacts(JSON.parse(JSON.stringify({ columns }))), { kitchenBoard: { columns } });
 });

@@ -1,4 +1,4 @@
-// Takes a ticket's work out of its repository (#5217, design: docs/superpowers/specs/2026-12-02-ticket-repos-design.md).
+// Takes a ticket's work out of its repository (design: docs/superpowers/specs/2026-12-02-ticket-repos-design.md).
 // The ticket repository is untrusted: the clone's git fetches from it as from any foreign repository, and only runs in the clone.
 // The side that reads the ticket repository (`upload-pack`) is a program the caller gives, run in the agent sandbox, read-only:
 // its configuration, hooks and `uploadpack.*` settings are read there and nowhere else.

@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { gestures } from "../../src/kitchen/github.ts";
-import { AGENT, fakeGh, origin, sh, until, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
+import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
 import { answerBody, readRequest, type ReviewRequest } from "../../src/design/review-file.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
@@ -294,7 +294,7 @@ async function replay30November(fresh: boolean) {
   places = 2;
   // The children's pull requests: once both are merged, the epic's own one opens on main.
   const children = () => fake.prs.filter((pr) => pr.base === `epic/${epic}`);
-  await until(() => children().every((pr) => pr.merged), turn);
+  await turnsUntil(() => children().every((pr) => pr.merged), turn);
   return { waiting, tookIn, tries: tries(), repairs: repairs(), cooks: launched.filter((kind) => kind === "cook").length, merged: children().map((pr) => pr.merged), tickets: tickets(), out };
 }
 

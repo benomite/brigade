@@ -3,8 +3,7 @@
 // Ce module compose les demandes ; ce qui les porte est donné par la plateforme — le `fetch` du desktop (`envoyerParFetch`).
 import { clientGitHub, bodyRead, DELAY_MS, type CallGitHub, type AnswerGitHub } from "./board/client.ts";
 
-// Un `POST` ou un `DELETE` à cette adresse — ou un `PUT`, un `PATCH`, pour la réponse à une carte du chef (#2434,
-// board-actions/answer-github.ts) —, avec ces en-têtes et ce corps — un objet, que la plateforme écrit en JSON.
+// Un `POST` ou un `DELETE` à cette adresse — ou un `PUT`, un `PATCH`, pour la réponse à une carte du chef (board-actions/answer-github.ts), avec ces en-têtes et ce corps — un objet, que la plateforme écrit en JSON.
 // Lève quand rien n'a répondu.
 export type MethodOfWriting = "POST" | "DELETE" | "PUT" | "PATCH";
 export type SendGitHub = (method: MethodOfWriting, address: string, headers: Record<string, string>, body?: unknown) => Promise<AnswerGitHub>;

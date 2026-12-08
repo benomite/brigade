@@ -1,5 +1,5 @@
 // @ts-check
-// The ticket sheet, a popup (spec 7.2; direction of ticket 5400): a title band, the card's facts on the left, the conversation with its second on the right: what the board knows, then what the main process read on GitHub when it opened
+// The ticket sheet, a popup: a title band, the card's facts on the left, the conversation with its second on the right: what the board knows, then what the main process read on GitHub when it opened
 // (details-github.ts). GitHub's text goes in with `textContent`: never HTML, never an image. This module does not touch
 // `document`: it receives what creates an element (a fake in the tests). Skin: `sheet.css`.
 

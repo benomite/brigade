@@ -27,8 +27,8 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
   /** @type {Set<string>} */
   const setupsFollowed = new Set();
   // Un projet qu'« Add a project » vient d'ouvrir : chaque lecture de son rail relit sa mise en place, tant qu'elle n'est pas
-  // faite (ticket 3170) — sa PR de mise en place mergée, la lecture suivante le dit prêt, et la question « qui le cuit »
-  // (ticket 3400) se juge. Un dépôt qui ne peut pas s'écrire (ticket 3163) n'est pas suivi.
+  // faite — sa PR de mise en place mergée, la lecture suivante le dit prêt, et la question « qui le cuit »
+  // se juge. Un dépôt qui ne peut pas s'écrire n'est pas suivi.
   /** @param {string} name */
   function followTheSetup(name) {
     if (!setupsFollowed.has(name)) return;
@@ -42,7 +42,7 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
   }
 
 
-  // L'écran « Add a project » (ticket 3181, addition-project/addition.js) : il ne fait que choisir le dépôt. Ses dépôts se
+  // L'écran « Add a project » (addition-project/addition.js) : il ne fait que choisir le dépôt. Ses dépôts se
   // relisent à chaque ouverture — les derniers poussés d'abord —, la recherche et le collage restent d'un passage à l'autre.
   // Un dépôt choisi s'ouvre comme un projet du premier lancement : sa copie reprise ou clonée, il entre dans la colonne de
   // gauche, et sa page s'ouvre (`ouvrirDUneStation`).
@@ -104,7 +104,7 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
     }
     setupsFollowed.add(readOne.nom);
     void openOfAStation("", readOne.nom, readOne.depot, chosen.base).then(() => {
-      // Retenue tant que Claude Code n'est pas connecté (ticket 4057) : elle repart à la fin du login, son projet reste suivi.
+      // Retenue tant que Claude Code n'est pas connecté : elle repart à la fin du login, son projet reste suivi.
       if (first.ouverture?.echec?.state === "login") return;
       if (first.ouverture?.echec !== undefined && first.ouverture.projet === readOne.nom) setupsFollowed.delete(readOne.nom);
       // Le projet était déjà lu — dans le fichier avant d'être choisi : sa lecture tenue décide sans attendre la suivante.

@@ -201,7 +201,7 @@ export function openingSaid(doc, opening, state, action) {
   }
   const { echec: failure } = opening;
   const retry = buttonAction(doc, RETRY, () => action.ouvrir(opening.station, opening.projet, opening.depot, opening.base));
-  // Claude Code pas connecté (ticket 4057) : rien n'a commencé. « log in » lance son login ; la copie repart quand il finit.
+  // Claude Code pas connecté : rien n'a commencé. « log in » lance son login ; la copie repart quand il finit.
   if (failure.state === "login") {
     return [
       lineError(doc, sentence(doc, "span", failure.reason), undefined, { classe: "refus" }),

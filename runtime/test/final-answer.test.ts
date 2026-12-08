@@ -9,7 +9,7 @@ import { finalAnswer, parseActions, parseDepends, parseDone, parsePark, parseStu
 import { listRuns, type Kind } from "../src/kitchen/runs.ts";
 import { gitCli } from "../src/kitchen/kitchen.ts";
 import { openKitchen } from "./support/plain-kitchen.ts";
-import { fakeGh, origin, until } from "./support/fake-kitchen.ts";
+import { fakeGh, origin, turnsUntil } from "./support/fake-kitchen.ts";
 import { ENV_GIT } from "./outils.ts";
 
 // The stream of #4960's cook (PR 4964): its report, then a background command's notification, then a short reply to it.
@@ -125,9 +125,9 @@ esac
     launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
     places: () => 2, secrets: {}, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
-  await until(() => fake.prs.length > 0, kitchen.turn);
+  await turnsUntil(() => fake.prs.length > 0, kitchen.turn);
   assert.equal(fake.prs[0]?.body, `Closes #${issue}\n\n${REPORT}\n\n${REPLY}\n`, lines.join("\n"));
-  await until(() => (fake.issues.get(issue)?.comments.join("\n") ?? "").includes("criterion 2 is not shown"), kitchen.turn);
+  await turnsUntil(() => (fake.issues.get(issue)?.comments.join("\n") ?? "").includes("criterion 2 is not shown"), kitchen.turn);
   assert.match(fake.issues.get(issue)?.comments.join("\n") ?? "", /criterion 2 is not shown in the report/, lines.join("\n"));
   assert.equal(fake.prs[0]?.merged, false);
 });

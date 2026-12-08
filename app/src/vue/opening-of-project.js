@@ -25,7 +25,7 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
   // Le projet ouvert, que le fichier n'a peut-être pas encore rendu : son espace s'ouvre dès qu'il y est.
   /** @type {string | undefined} */
   let firstAOpen;
-  // Le compte GitHub de cet ordinateur (addition-project/account.js, ticket 2475), que dit l'écran « Add a project » :
+  // Le compte GitHub de cet ordinateur (addition-project/account.js), que dit l'écran « Add a project » :
   // lu une fois à son ouverture, et relu au bout d'une connexion — ou d'un changement de compte, qui en est une.
   const accountOfJourney = holdTheAccount({ pont: brigade, rendre: () => setTheFirst() });
   /** @returns {import("./addition-project/account.js").StateOfAccount} */
@@ -61,7 +61,7 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
       const detail = error instanceof Error ? error.message : String(error);
       issue = { state: "failed", project: project, repository: repository, cause: "unknown", reason: `${project} could not be opened: the app failed while opening it.`, detail };
     }
-    // Ratée, ou retenue tant que Claude Code n'est pas connecté sur cet ordinateur (ticket 4057) : rien n'a démarré.
+    // Ratée, ou retenue tant que Claude Code n'est pas connecté sur cet ordinateur : rien n'a démarré.
     if (issue.state !== "open") {
       first.ouverture = { station, projet: project, depot: repository, ...(base === undefined ? {} : { base }), echec: issue };
       return setTheFirst();

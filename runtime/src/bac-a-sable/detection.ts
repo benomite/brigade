@@ -26,8 +26,9 @@ export type Sondes = {
   // La sortie de `claude --version`, null s'il n'a pas répondu.
   versionDeClaude(): string | null;
   // Le répertoire temporaire de la machine, où partent les jugements du
-  // manager. Par défaut, celui du process.
-  temporaire?: () => string;
+  // manager. Sans valeur par défaut : un test d'un Mac simulé le donne en chemin POSIX, le `tmpdir()` de l'hôte étant un
+  // chemin de lecteur sous Windows (#5273).
+  temporaire(): string;
   // Si un programme du bac à sable peut en lancer un autre hors de lui (`echappement.ts`). Absente : on ne sonde pas.
   echappement?(fabriquer: (worktree: string) => ConfigDeBacASable): Echappement;
 };
@@ -104,7 +105,7 @@ export function sondesDeLaMachine(bin: string): Sondes {
       const enfant = execFile(bin, args, { cwd, timeout: 180_000 }, () => fin());
       enfant.stdin?.on("error", () => {});
       enfant.stdin?.end(entree);
-    }))),
+    }), tmpdir())),
     versionDeClaude() {
       try {
         return execFileSync(bin, ["--version"], { encoding: "utf8", timeout: 30_000, stdio: ["ignore", "pipe", "ignore"] });

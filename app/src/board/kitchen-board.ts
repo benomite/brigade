@@ -57,7 +57,6 @@ export function summaryOf(body: unknown): string | undefined {
   }
   return undefined;
 }
-// How long ago a served ticket merged, for its summary.
 const agoOf = (ms: number): string => (ms < 3_600_000 ? `${Math.max(1, Math.floor(ms / 60_000))} min` : ms < 48 * 3_600_000 ? `${Math.floor(ms / 3_600_000)} h` : `${Math.floor(ms / 86_400_000)} d`);
 
 type Raw = Record<string, unknown>;
@@ -335,22 +334,62 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
   return { board: await detailsOf(bare, issues, openPrs, allClosed, read, repository, now, kept), open };
 }
 
+// How each field of a card crosses the main process: one reader per field of `BoardCard`, and the type has no field left out
+// (`-?` and no extra key), so a new field that has no reader here does not compile — it can no longer vanish between the main
+// process and the view (#4046, #5319, #5321). A reader gives `undefined` for a value it does not take: an optional field is then
+// left out, a required one (`REQUIRED_CARD_FIELDS`) refuses the card.
+const tag = (value: unknown): CardTag | undefined => {
+  const one = object(value);
+  return typeof one?.text === "string" ? { text: one.text, ...(one.yellow === true ? { yellow: true as const } : {}) } : undefined;
+};
+const link = (value: unknown): { number: number; url: string } | undefined => {
+  const one = object(value);
+  return typeof one?.number === "number" && typeof one.url === "string" ? { number: one.number, url: one.url } : undefined;
+};
+export const CARD_READERS: { [K in keyof Required<BoardCard>]: (value: unknown) => BoardCard[K] | undefined } = {
+  ticket: (v) => (typeof v === "number" ? v : undefined),
+  title: (v) => (typeof v === "string" ? v : undefined),
+  url: (v) => (typeof v === "string" ? v : undefined),
+  tries: (v) => (typeof v === "number" ? v : undefined),
+  pr: (v) => (v === null ? null : link(v)),
+  tokens: (v) => (typeof v === "number" ? v : undefined),
+  forTheChef: (v) => (v === true ? true : undefined),
+  waitsFor: (v) => (Array.isArray(v) && v.length > 0 && v.every((n) => typeof n === "number") ? (v as number[]) : undefined),
+  durationMs: (v) => (typeof v === "number" ? v : undefined),
+  lines: (v) => { const one = object(v); return typeof one?.added === "number" && typeof one.removed === "number" ? { added: one.added, removed: one.removed } : undefined; },
+  epic: (v) => (typeof v === "number" ? v : undefined),
+  notReleased: (v) => (v === true ? true : undefined),
+  mergedAt: (v) => (typeof v === "number" ? v : undefined),
+  size: (v) => (v === "large" || v === "medium" || v === "small" ? v : undefined),
+  action: (v) => (typeof v === "string" ? (v as CardAction) : undefined),
+  urgent: (v) => (v === true ? true : undefined),
+  fact: (v) => tag(v) ?? (object(v) === null ? undefined : { text: "" }),
+  facts: (v) => (Array.isArray(v) ? v.flatMap((one: unknown) => tag(one) ?? []) : undefined),
+  summary: (v) => (typeof v === "string" ? v : undefined),
+  kind: (v) => (v === "idea" || v === "bug" || v === "need" || v === "information" ? v : undefined),
+};
+const REQUIRED_CARD_FIELDS: readonly (keyof BoardCard)[] = ["ticket", "title", "url", "tries", "pr"];
+// A card as the view may read it, or null when a required field is missing or the size is not one of the three.
+const cardRead = (value: unknown): BoardCard | null => {
+  const raw = object(value) ?? {};
+  const card: Record<string, unknown> = {};
+  for (const [field, reader] of Object.entries(CARD_READERS) as [keyof BoardCard, (v: unknown) => unknown][]) {
+    const got = reader(raw[field]);
+    if (got !== undefined) card[field] = got;
+    else if (REQUIRED_CARD_FIELDS.includes(field) || (field === "size" && raw.size !== undefined)) return null;
+  }
+  return card as BoardCard;
+};
+
 // `kitchenBoard`, from the root of `facts` (facts.ts, `comprendre`): nothing malformed sets it — the view then draws the
 // rail it reads, never a made-up board.
-export function kitchenBoardRead(value: unknown): { kitchenBoard?: KitchenBoard } {
+export function boardOfFacts(value: unknown): { kitchenBoard?: KitchenBoard } {
   const columns = object(value)?.columns;
   if (!Array.isArray(columns) || columns.length !== COLUMNS.length) return {};
   const read = columns.map((column: unknown, rank) => {
     const { key, title, cards } = object(column) ?? {};
     if (key !== COLUMNS[rank]?.key || typeof title !== "string" || !Array.isArray(cards)) return null;
-    const good = cards.flatMap((card: unknown) => {
-      const { ticket, title: name, url, tries, tokens, pr, forTheChef, durationMs, lines, epic, notReleased, mergedAt: mergedAtRead, waitsFor: waiting, size, action, urgent, fact, facts, summary, kind } = object(card) ?? {};
-      const linesRead = object(lines);
-      const prRead = pr === null ? null : object(pr);
-      const prOk = pr === null || (prRead !== null && typeof prRead.number === "number" && typeof prRead.url === "string");
-      if (typeof ticket !== "number" || typeof name !== "string" || typeof url !== "string" || typeof tries !== "number" || !prOk || (size !== undefined && !["large", "medium", "small"].includes(text(size)))) return [];
-      return [{ ticket, ...(size === undefined ? {} : { size: size as "large" }), ...(typeof action === "string" ? { action: action as CardAction } : {}), ...(urgent === true ? { urgent: true as const } : {}), ...(Array.isArray(facts) ? { facts: facts.flatMap((tag: unknown) => (typeof object(tag)?.text === "string" ? [{ text: text(object(tag)?.text), ...(object(tag)?.yellow === true ? { yellow: true as const } : {}) }] : [])) } : {}), ...(typeof summary === "string" ? { summary } : {}), ...(kind === "idea" || kind === "bug" || kind === "need" || kind === "information" ? { kind } : {}), ...(object(fact) === null ? {} : { fact: { text: text(object(fact)?.text), ...(object(fact)?.yellow === true ? { yellow: true as const } : {}) } }), title: name, url, tries, ...(typeof tokens === "number" ? { tokens } : {}), pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, ...(forTheChef === true ? { forTheChef: true as const } : {}), ...(Array.isArray(waiting) && waiting.length > 0 && waiting.every((n) => typeof n === "number") ? { waitsFor: waiting as number[] } : {}), ...(typeof epic === "number" ? { epic } : {}), ...(notReleased === true ? { notReleased: true as const } : {}), ...(typeof mergedAtRead === "number" ? { mergedAt: mergedAtRead } : {}), ...(typeof durationMs === "number" ? { durationMs } : {}), ...(typeof linesRead?.added === "number" && typeof linesRead.removed === "number" ? { lines: { added: linesRead.added, removed: linesRead.removed } } : {}) }];
-    });
+    const good = cards.flatMap((card: unknown) => cardRead(card) ?? []);
     return good.length === cards.length ? { key: key as BoardColumnKey, title, cards: good } : null;
   });
   if (!read.every((column) => column !== null)) return {};

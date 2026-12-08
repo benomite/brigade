@@ -32,7 +32,7 @@ export function holdTheOpeningOfProject({ pont: brigade, enter, current, nextReq
     brigade.regarder(project.nom, nextRequest());
     // Un projet qui ne s'ouvre pas n'a pas de second : sa colonne dit pourquoi.
     if (project.refus !== undefined) return show();
-    // Le pont du téléphone n'ouvre aucun terminal : il ne rend rien (ticket 1165).
+    // Le pont du téléphone n'ouvre aucun terminal : il ne rend rien.
     const terminals = (await brigade.espace(project.nom)) ?? [];
     terminals.forEach(receive);
     // Le chef a pu cliquer ailleurs pendant que l'espace s'ouvrait. Sinon, le terminal montré à
