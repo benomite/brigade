@@ -1,8 +1,11 @@
 // What a ticket's sheet reads when it opens (spec 7.2 and 9): the issue, its comments, its timeline and its PR, given as
 // plain text. Kept per ticket until the board's key for it changes; never polled; nothing starts during a quota pause.
 import type { CallGitHub } from "./board/client.ts";
+import { tokensOf } from "./board/kitchen-board.ts";
+import { LABELS } from "../../runtime/src/shared/labels.ts";
 
-export type Event = { event: "filed" | "taken" | "delivered" | "sent back" | "parked" | "answered" | "merged" | "released"; at: string; try?: number };
+// One step of a ticket's life; `tokens`: what its runs spent from this step to the next (#4045), when the kitchen wrote it.
+export type Event = { event: "filed" | "qualified" | "taken" | "delivered" | "sent back" | "approved" | "parked" | "answered" | "merged" | "released"; at: string; try?: number; tokens?: number };
 export type Details = { sans: string } | { history: Event[]; asks: string; done?: string; refusal?: string; waitsFor?: number[]; epic?: number };
 export type CardKey = { key: string; waitsFor?: number[]; epic?: number };
 
@@ -32,6 +35,18 @@ async function read(call: CallGitHub, path: string): Promise<unknown> {
   return answer.data;
 }
 
+// Each `spent:<n>` label is the ticket's running total, written just after a run's outcome (run-cost.ts): what it added
+// is paid to the step that run worked in, the one before the last step it follows. Rounded, as the label is.
+function costSteps(steps: Event[], spent: readonly { at: string; total: number }[]): void {
+  let before = 0;
+  for (const { at, total } of spent.toSorted((a, b) => a.at.localeCompare(b.at))) {
+    const after = steps.filter((step) => step.at <= at).length;
+    const step = steps[Math.max(0, after - 2)];
+    if (step !== undefined && total > before) step.tokens = (step.tokens ?? 0) + total - before;
+    before = Math.max(before, total);
+  }
+}
+
 async function readDetails(call: CallGitHub, repository: string, ticket: number, pr: number | null, card: CardKey): Promise<Details> {
   const base = `/repos/${repository}`;
   const [issue, comments, timeline, pull] = await Promise.all([
@@ -47,18 +62,30 @@ async function readDetails(call: CallGitHub, repository: string, ticket: number,
   };
   const opened = object(issue);
   add("filed", opened.created_at);
+  const spent: { at: string; total: number }[] = [];
   for (const item of list(timeline)) {
     const name = text(object(item.label).name);
-    if (item.event === "labeled" && name === "taken") add("taken", item.created_at);
+    const [at, tokens] = [dated(item.created_at), tokensOf([name])];
+    if (item.event === "labeled" && name === LABELS.ready && !found.some(({ event }) => event === "qualified")) add("qualified", item.created_at);
+    else if (item.event === "labeled" && name === LABELS.taken) add("taken", item.created_at);
+    else if (item.event === "labeled" && name === LABELS.inPass) add("delivered", item.created_at);
     else if (item.event === "labeled" && /^try:\d+$/.test(name)) add("sent back", item.created_at, { try: Number(name.slice(4)) });
+    else if (item.event === "labeled" && name === LABELS.approved) add("approved", item.created_at);
     else if (item.event === "labeled" && /^parked(:|$)/.test(name)) add("parked", item.created_at);
-    else if (item.event === "unlabeled" && name === "parked:chef") add("answered", item.created_at);
+    else if (item.event === "unlabeled" && name === LABELS.parkedChef) add("answered", item.created_at);
+    else if (item.event === "labeled" && at !== null && tokens !== undefined) spent.push({ at, total: tokens });
   }
   const merged = object(pull);
-  add("delivered", merged.created_at);
+  if (!found.some(({ event }) => event === "delivered")) add("delivered", merged.created_at);
   add("merged", merged.merged_at);
   if (dated(merged.merged_at) !== null && text(object(merged.base).ref).startsWith("epic/")) add("released", opened.closed_at);
   found.sort((a, b) => a.at.localeCompare(b.at));
+  costSteps(found, spent);
+  // A cook's try after a refusal says which: `try 2`; the first says nothing, as on the card.
+  for (const [rank, step] of found.entries()) {
+    const back = found.slice(0, rank).findLast(({ event }) => event === "sent back")?.try;
+    if (step.event === "taken" && back !== undefined) step.try = back + 1;
+  }
   // The refusal applies while the ticket is not merged: the comment written with the latest `try:N` label.
   const back = found.filter((one) => one.event === "sent back").at(-1);
   const refusal = back === undefined || dated(merged.merged_at) !== null ? undefined : list(comments).filter((one) => (dated(one.created_at) ?? "9") <= new Date(Date.parse(back.at) + 60_000).toISOString()).at(-1);

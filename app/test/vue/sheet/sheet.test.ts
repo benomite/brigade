@@ -73,10 +73,13 @@ describe("the ticket sheet", () => {
     assert.deepEqual(order, order.toSorted((a, b) => a - b));
   });
 
-  test("the history holds only dated facts", async () => {
+  test("the history is the ticket's life on one line, a stretch per dated fact, its last step said (#4045)", async () => {
     const { sheet } = await open(async () => DETAILS);
-    assert.deepEqual(texts(sheet, "li").filter((text) => /^\d{4}-/.test(text)), ["2026-11-30 09:00 · filed", "2026-11-30 09:10 · taken by a cook", "2026-11-30 11:00 · sent back, try 1"]);
-    assert.ok(texts(sheet, "ol").every((text) => /^(\d{4}-\d\d-\d\d \d\d:\d\d · [a-z ,0-9]+)+$/.test(text)));
+    const line = sheet.dessous("div").find(({ className }) => className === "frise") ?? assert.fail("no timeline");
+    assert.deepEqual(line.children.map(({ dataset }) => dataset.event), ["filed", "taken", "sent back"]);
+    assert.deepEqual(texts(sheet, "p").filter((text) => /in all|^\d{4}-/.test(text)), ["2 h in all", "2026-11-30 11:00 · sent back, try 1"]);
+    line.children[1]?.declencher("pointerenter");
+    assert.ok(texts(sheet, "p").includes("2026-11-30 09:10 · taken by a cook · 1 h 50 min"));
   });
 
   test("Esc closes it and puts focus back on the card; so does the close button", async () => {

@@ -58,6 +58,20 @@
 #feuille .prix,
 #feuille .gestes-fiche .dit { margin: 0; color: var(--text-soft); }
 #feuille .sans { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--pas-2) var(--pas-3); }
+/* A ticket's life on one line (timeline.js): a dot per step, each stretch as long as its step; a send-back is the state yellow
+   with a triangle, the step shown is larger and its stretch brighter. */
+#feuille .duree-totale,
+#feuille .etape { color: var(--text-soft); }
+#feuille .frise { display: flex; align-items: center; height: var(--pas-5); margin: var(--pas-1) 0; cursor: pointer; }
+#feuille .frise:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#feuille .troncon { display: flex; flex: var(--duree, 0) 1 var(--pas-3); align-items: center; min-width: var(--pas-3); height: 100%; }
+#feuille .troncon::before { content: ""; flex: none; width: var(--pas-2); height: var(--pas-2); border-radius: var(--rayon-pastille); background: var(--text-muted); }
+#feuille .troncon::after { content: ""; flex: 1; height: 2px; background: var(--line-control); }
+#feuille .troncon:last-child::after { display: none; }
+#feuille .troncon[data-event="sent back"]::before { border-radius: 0; background: var(--jaune); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+#feuille .troncon.choisi::before { width: var(--pas-3); height: var(--pas-3); }
+#feuille .troncon.choisi:not([data-event="sent back"])::before { background: var(--text); }
+#feuille .troncon.choisi::after { background: var(--text-soft); }
 @media (max-width: 720px) {
   #feuille { top: 0; left: 0; width: auto; right: 0; bottom: 0; height: auto; transform: none; border: 0; border-radius: 0; font-size: var(--taille-intertitre); }
   #feuille header { flex-wrap: wrap; align-items: center; gap: var(--pas-3); padding: var(--pas-3); }
