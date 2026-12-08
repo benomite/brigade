@@ -1,5 +1,5 @@
 {
-  "source": "c81fd807847bf982ecec3cef0cf65cd4c4387ec8",
+  "source": "48b4321f4e35c5f8bc5f10839ce6749ca0308ee3",
   "screens": [],
-  "reason": "Pure code move: kitchenState moves from app/src/vue/vue.js to app/src/vue/kitchen-state.js, unchanged. No markup or style changes, so nothing changes on screen."
+  "reason": "Pure code move: the remembered-tab storage moves from app/src/vue/vue.js to app/src/vue/tab-memory.js, same behaviour. No markup or style changes, so nothing changes on screen."
 }
