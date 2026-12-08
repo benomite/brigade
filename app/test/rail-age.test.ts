@@ -1,7 +1,7 @@
 // L'âge du rail et l'heure courte (vue/rail-age.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ageOfRail, hourShort } from "../src/vue/rail-age.js";
+import { ageOfRail, hourShort, staleSentence } from "../src/vue/rail-age.js";
 
 describe("rail age", () => {
   it("says the age of what the box published, never negative", () => {
@@ -12,5 +12,10 @@ describe("rail age", () => {
   });
   it("writes the short hour in English", () => {
     assert.match(hourShort("2026-12-08T10:05:00Z"), /^\d{1,2}:05 (AM|PM)$/);
+  });
+  it("says nothing of a recent read, and how long ago of an old one", () => {
+    const now = Date.parse("2026-12-08T10:10:00Z");
+    assert.equal(staleSentence("2026-12-08T10:08:30Z", now), undefined);
+    assert.equal(staleSentence("2026-12-08T10:05:00Z", now), "up to date 5 min ago — the station has not answered since");
   });
 });

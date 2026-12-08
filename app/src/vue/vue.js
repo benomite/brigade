@@ -66,7 +66,7 @@ import { setAddition, setBlockOfProjects } from "./home/projects/ProjectsBlock.j
 import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { holdTheKnowledge } from "./know-how/know-how.js";
 import { lineReadOnly } from "./read-only/read-only.js";
-import { hourShort, ageOfRail } from "./rail-age.js";
+import { hourShort, ageOfRail, staleSentence } from "./rail-age.js";
 import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
 import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, NOT_STILL, READ_OF, NOT_REACHED } from "./lexicon.js";
@@ -1283,15 +1283,11 @@ card.addEventListener("keydown", (event) => {
   closeCard();
 });
 
-// Le haut du rail ne dit rien d'une lecture récente. Passé ce délai sans lecture neuve — la box est
-// relue toutes les trente secondes —, une mention discrète dit depuis quand.
-const READ_OLD_MS = 120_000;
 /** @param {number | string} a */
 function freshness(a) {
-  const age = Date.now() - new Date(a).getTime();
-  if (!(age > READ_OLD_MS)) return [];
-  const minutes = Math.floor(age / 60_000);
-  const said = block("p", `up to date ${minutes} min ago — the station has not answered since`);
+  const stale = staleSentence(a, Date.now());
+  if (stale === undefined) return [];
+  const said = block("p", stale);
   said.className = "fraicheur";
   return [said];
 }
