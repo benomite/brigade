@@ -244,6 +244,28 @@ test("a workflow the file text reads as PR-only, but that ran on a push to main,
   assert.doesNotMatch(main, /no run is expected/);
 });
 
+test("a last commit with only a scheduled run says the push runs of CI and Deploy are missing, naming both (#5462)", async () => {
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [RUN(3, "Nightly", "schedule", "success", "t1")] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [
+      { id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" },
+      { id: 2, name: "Deploy", path: ".github/workflows/deploy.yml", state: "active" },
+      { id: 3, name: "Nightly", path: ".github/workflows/nightly.yml", state: "active" }] });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from(path.includes("nightly") ? "name: Nightly\non:\n  schedule:\n    - cron: '0 3 * * *'\n" : "name: X\non:\n  push:\n    branches: [main]\n").toString("base64") });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /Nightly \[schedule\] : success/);
+  assert.match(main, /expected push run missing \(CI, Deploy declare a push to main, no push run on this commit\)/);
+  assert.match(main, /Cause, read from the API: Actions enabled/);
+  assert.match(main, /query repos\/o\/r\/actions\/runs\?branch=main&event=push&per_page=1 returned total_count=\?/);
+  assert.doesNotMatch(main, /no run is expected/);
+});
+
 test("a PR says `Part of #N` when the cook's report says its delivery is partial, `Closes #N` otherwise (#5460)", async () => {
   const bodies: string[] = [];
   const act = gestures(async (args, input) => (bodies.push(input ?? ""), ""), "o/r");
