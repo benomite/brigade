@@ -474,7 +474,7 @@ describe("le cadre est fait de cartes, sur fond sombre", () => {
     for (const { selecteurs: selectors } of rules(read("vue.css"))) {
       for (const selector of selectors) {
         for (const [, id = ""] of selector.matchAll(/#([a-z-]+)/g)) assert.ok(ids.has(id), `${selector} : aucun élément « #${id} »`);
-        for (const [, classe = ""] of selector.matchAll(/\.([a-z-]+)/g)) assert.ok(classes.has(classe), `${selector} : aucune classe « .${classe} »`);
+        for (const [, classe = ""] of selector.matchAll(/\.([a-z-]+)/g)) assert.ok(classes.has(classe), `${selector} : aucune classe « .${classe} » (une classe posée par une constante n'est pas vue : écris-la en littéral, className = "…")`);
       }
     }
   });
