@@ -31,9 +31,16 @@ function unsound(temporary: string): string | null {
   return real === join(realpathSync(temporary), ROOT) ? null : `${root} resolves to ${real}`;
 }
 
+// The temporary folder by its real path: Claude Code refuses its task outputs when the path it was given runs through a
+// link (the real path of its tasks folder differs from the one written), and a TMPDIR that is, or sits under, a link
+// would hand it exactly that, on its very first command (#5455).
+const canonical = (temporary: string) => { try { return realpathSync(temporary); } catch { return temporary; } };
+
 // Made fresh at each launch: the kitchen never runs two agents of one kind on one folder at once, so what is there is
 // what the previous one left. A link or a file in place of the common folder is removed first, never followed.
-export function agentTemp(temporary: string, kind: Kind, cwd: string): string {
+export function agentTemp(given: string, kind: Kind, cwd: string): string {
+  mkdirSync(given, { recursive: true });
+  const temporary = canonical(given);
   const root = join(temporary, ROOT);
   const found = lstatSync(root, { throwIfNoEntry: false });
   if (found !== undefined && !found.isDirectory()) rmSync(root, { force: true });
@@ -54,7 +61,8 @@ export function agentTemp(temporary: string, kind: Kind, cwd: string): string {
 
 // An agent of a worktree ended: its root goes with it, and only its own (the pass that began on the worktree as its cook
 // ended keeps its root), only through the kitchen's own folder. Otherwise nothing is removed, and the reason is returned.
-export function endAgentTemp(temporary: string, kind: Kind, cwd: string): string | null {
+export function endAgentTemp(given: string, kind: Kind, cwd: string): string | null {
+  const temporary = canonical(given);
   const reason = lstatSync(join(temporary, ROOT), { throwIfNoEntry: false }) === undefined ? null : unsound(temporary);
   if (reason !== null) return `the Claude Code roots of ${cwd} are kept: ${reason}`;
   rmSync(placeOf(temporary, kind, cwd), { recursive: true, force: true });
