@@ -123,8 +123,12 @@ test("in bwrap, each agent gets a Claude Code root of its own, made empty, short
   assert.equal(new Set(roots).size, 4, roots.join(" "));
   // What the previous agent of the same place left is gone: each launch starts empty.
   writeFileSync(join(cook, "left"), "");
-  assert.equal(rootOf("cook", seven), cook);
-  assert.ok(!existsSync(join(cook, "left")));
+  const again = rootOf("cook", seven);
+  assert.notEqual(again, cook, "a launch never reuses the root of the previous one (#5545)");
+  assert.ok(!existsSync(cook), "the previous launch's root goes at the next launch");
+  assert.deepEqual(readdirSync(again), []);
+  assert.ok(Buffer.byteLength(join("/tmp", "brigade-cc", basename(again), `claude-${process.getuid?.() ?? 1001}`)) <= 44);
+  roots[0] = again;
   // The cook ended: only its own root goes. The pass started on its worktree keeps its root, still in use (#5408).
   launcher.ended("cook", seven);
   assert.deepEqual([existsSync(roots[0] as string), existsSync(roots[1] as string), existsSync(roots[2] as string)], [false, true, true]);
@@ -164,13 +168,13 @@ test("at the end of a run, nothing is removed through a link in place of the com
 
 test("a launch replaces a link or a file in place of the common folder, and keeps the folder of the same name it led to (#5156)", { skip: process.platform === "win32" }, () => {
   const { own, rootOf, kept } = swapped();
-  assert.equal(rootOf(), own);
+  const [next, nextOf] = [rootOf(), rootOf];
+  assert.ok(dirname(next) === dirname(own) && statSync(next).isDirectory());
   assert.ok(lstatSync(dirname(own)).isDirectory() && !lstatSync(dirname(own)).isSymbolicLink());
   assert.ok(existsSync(kept), "the folder of the same name elsewhere is kept");
   rmSync(dirname(own), { recursive: true });
   writeFileSync(dirname(own), "");
-  assert.equal(rootOf(), own);
-  assert.ok(statSync(own).isDirectory());
+  assert.ok(statSync(nextOf()).isDirectory());
 });
 
 test("a launch on a worktree whose root holds a stale or linked tasks folder hands Claude Code a real, empty root (#5408)", { skip: process.platform === "win32" }, () => {
@@ -182,14 +186,15 @@ test("a launch on a worktree whose root holds a stale or linked tasks folder han
   mkdirSync(join(stale, `claude-${uid}`, "slug", "session", "tasks"), { recursive: true });
   mkdirSync(dirname(own));
   symlinkSync(stale, own);
-  assert.equal(rootOf(), own);
-  assert.ok(lstatSync(own).isDirectory() && !lstatSync(own).isSymbolicLink());
-  assert.deepEqual(readdirSync(own), []);
+  let root = rootOf();
+  assert.ok(lstatSync(root).isDirectory() && !lstatSync(root).isSymbolicLink());
+  assert.deepEqual(readdirSync(root), []);
+  assert.ok(!existsSync(own), "the stale link of the previous root is gone");
   assert.ok(existsSync(join(stale, `claude-${uid}`, "slug", "session", "tasks")), "what the link led to is kept");
   // A real root of the same place that holds a link in place of Claude Code's `claude-<uid>` folder: made empty too.
-  symlinkSync(stale, join(own, `claude-${uid}`));
-  assert.equal(rootOf(), own);
-  assert.deepEqual(readdirSync(own), []);
+  symlinkSync(stale, join(root, `claude-${uid}`));
+  root = rootOf();
+  assert.deepEqual(readdirSync(root), []);
   assert.ok(existsSync(join(stale, `claude-${uid}`)), "what the link led to is kept");
   assert.deepEqual(lines.filter((line) => !line.includes("Claude Code root")), []);
 });
@@ -205,15 +210,15 @@ test("the supervisor and the manager, launched from the clone, each get a real, 
   mkdirSync(join(stale, `claude-${uid}`, "slug", "session", "tasks"), { recursive: true });
   rmSync(first, { recursive: true });
   symlinkSync(stale, first);
-  assert.equal(supervisor("supervisor"), first);
-  assert.ok(lstatSync(first).isDirectory() && !lstatSync(first).isSymbolicLink());
-  assert.deepEqual(readdirSync(first), []);
-  symlinkSync(stale, join(first, `claude-${uid}`));
-  assert.equal(supervisor("supervisor"), first);
-  assert.deepEqual(readdirSync(first), []);
+  let current = supervisor("supervisor");
+  assert.ok(lstatSync(current).isDirectory() && !lstatSync(current).isSymbolicLink());
+  assert.deepEqual(readdirSync(current), []);
+  symlinkSync(stale, join(current, `claude-${uid}`));
+  current = supervisor("supervisor");
+  assert.deepEqual(readdirSync(current), []);
   assert.ok(existsSync(join(stale, `claude-${uid}`, "slug", "session", "tasks")), "what the links led to is kept");
   // Claude Code wants its root under 44 bytes.
-  assert.ok(Buffer.byteLength(join("/tmp", "brigade-cc", basename(first), `claude-${uid}`)) <= 44);
+  assert.ok(Buffer.byteLength(join("/tmp", "brigade-cc", basename(current), `claude-${uid}`)) <= 44);
   assert.deepEqual(lines.filter((line) => !line.includes("Claude Code root")), []);
 });
 
@@ -263,7 +268,7 @@ test("two kitchens launching the supervisor on the same clone never empty each o
   // A kitchen that is gone (a pid no process holds) left its own.
   const gone = join(dirname(mine), `${prefix}${(2 ** 22 + 5).toString(36)}`);
   mkdirSync(gone);
-  assert.equal(rootOf("supervisor", clone), mine);
+  assert.ok(basename(rootOf("supervisor", clone)).startsWith(`${prefix}${process.pid.toString(36)}.`));
   assert.ok(existsSync(join(other, "tasks-in-use")), "the living kitchen's root is untouched");
   assert.ok(!existsSync(gone), "the dead kitchen's root is cleared");
   assert.notEqual(other, mine);
@@ -278,8 +283,8 @@ test("another kitchen, a real process, launching its supervisor on the same clon
   const ran = spawnSync(process.execPath, ["--input-type=module", "-e", script, dirname(dirname(mine)), clone], { encoding: "utf8" });
   assert.equal(ran.status, 0, ran.stderr);
   const [theirs, pid] = ran.stdout.split("\n") as [string, string];
-  assert.ok(basename(mine).endsWith(process.pid.toString(36)), mine);
-  assert.ok(basename(theirs).endsWith(pid), theirs);
+  assert.ok(basename(mine).includes(`${process.pid.toString(36)}.`), mine);
+  assert.ok(basename(theirs).includes(`${pid}.`), theirs);
   assert.notEqual(theirs, mine);
   assert.ok(existsSync(join(mine, "tasks-in-use")), "this kitchen's root keeps its file");
 });
