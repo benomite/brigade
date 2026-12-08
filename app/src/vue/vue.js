@@ -68,6 +68,7 @@ import { holdTheKnowledge } from "./know-how/know-how.js";
 import { lineReadOnly } from "./read-only/read-only.js";
 import { hourShort, ageOfRail, staleSentence } from "./rail-age.js";
 import { sentenceOfMoveStep } from "./move-step.js";
+import { nameOfStep } from "./name-of-step.js";
 import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { resolvedBetweenTime } from "./resolved-between-time.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
@@ -121,10 +122,6 @@ const rows = new Map();
 
 const brigade = window.brigade;
 
-// Le geste d'un projet, tel que la vue le nomme : par son nom d'étape entre guillemets, « status » —
-// jamais par la commande qui le lance, qui ne s'affiche pas (le chef le joue par son bouton).
-/** @param {Project} _project @param {string} command */
-const gesture = (_project, command) => `the station's “${command.split(" ").filter((m, i, all) => !all.slice(0, i + 1).some((t) => /^[-<]/.test(t))).join(" ")}” step`;
 // Ce qui se lit d'un projet : une station le sert (`servi`) — ou cet ordinateur, quand c'est sa station
 // qui fait tourner sa cuisine (`ici`, workstation/kitchen-here.ts).
 // Un rail lu sur GitHub se montre toujours : la station de cet ordinateur arrêtée (`sansStation`) ne s'écrit qu'au-dessus.
@@ -1706,7 +1703,7 @@ function setTheRail(project) {
   if (held === undefined) {
     // Une minute sans rien lu : la page le dit, elle n'attend pas toujours (ticket 2055).
     const exhausted = waitExhausted(waitsOfRail, project.nom, Date.now());
-    return set(block("h3", exhausted ? RAIL_NOT_READ : `the rail: first read of ${gesture(project, "facts")} in progress…`));
+    return set(block("h3", exhausted ? RAIL_NOT_READ : `the rail: first read of ${nameOfStep("facts")} in progress…`));
   }
   waitsOfRail.delete(project.nom);
   // La box ne répond pas : rien de ce que dit le rail n'est lu à neuf. Il garde sa dernière lecture, marquée, et les tickets `fire`
