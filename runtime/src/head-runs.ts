@@ -101,7 +101,9 @@ async function changedFiles(gh: Gh, repo: string, sha: string): Promise<string[]
   }, () => null);
 }
 
-export async function latestCommitRuns(gh: Gh, repo: string, base: string, workflows: Workflows | null = null): Promise<string> {
+export type BranchRun = { workflow_id: number; name: string; event: string; conclusion: string; created_at?: string; updated_at: string; head_sha?: string };
+
+export async function latestCommitRuns(gh: Gh, repo: string, base: string, workflows: Workflows | null = null, latest: BranchRun[] = []): Promise<string> {
   const fail = (error: Error) => `could not be read: ${error.message.slice(0, 200)}`;
   const commit = await gh(["api", `repos/${repo}/commits?sha=${base}&per_page=1`]).then((raw) => (JSON.parse(raw) as Array<{ sha?: string; commit: { committer: { date: string } } }>)[0], fail);
   if (typeof commit === "string") return commit;
@@ -122,7 +124,11 @@ export async function latestCommitRuns(gh: Gh, repo: string, base: string, workf
   const absent = typeof runs === "string" || !workflows ? [] : expected.filter((one) => !runs.some((run) => run.name === one.name && run.event === "push")).map((one) => one.name);
   const missing = absent.length > 0 && typeof runs !== "string" && runs.length > 0
     ? `\nexpected push run missing (${absent.join(", ")} declare a push to ${base}, no push run on this commit): GitHub Actions did not run ${absent.join(", ")} for it\n${await whyNone(gh, repo, base)}` : "";
-  return `dernière fusion : ${date}\nrun(s) du dernier commit ${sha} : ${shown}${missing}`;
+  // A workflow's newest push run that belongs to an older commit is not main's current verdict, whatever the parsing says (#5471).
+  const stale = typeof runs === "string" ? [] : latest.filter((run) => run.event === "push" && run.head_sha && run.head_sha !== commit.sha && !runs.some((one) => one.name === run.name && one.event === "push") && (!workflows || workflows.get(run.workflow_id)?.push))
+    .map((run) => `\n${run.name}: its newest push run on ${base} is for ${run.head_sha!.slice(0, 8)} (${run.updated_at}), not for the last commit ${sha}: it says nothing about this commit`);
+  const unknown = workflows ? "" : "\nthe workflow files could not be read: whether a push run is expected for this commit is unknown";
+  return `dernière fusion : ${date}\nrun(s) du dernier commit ${sha} : ${shown}${missing}${stale.join("")}${unknown}`;
 }
 
 // Why a commit has no run, from the API: Actions switched off, a workflow disabled, and the newest push run on the branch.

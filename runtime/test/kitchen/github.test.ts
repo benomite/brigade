@@ -348,3 +348,24 @@ test("main's reading shows CI's push run next to a schedule run when the branch'
   assert.match(main, /Rappel \[schedule\] : success/);
   assert.doesNotMatch(main, /expected push run missing|Rappel declare/);
 });
+
+test("main's reading says a workflow's newest push run belongs to an older commit, and that unreadable workflow files leave the push run unknown (#5471)", async () => {
+  const old = { ...RUN(1, "CI", "push", "success", "2026-10-23T15:36:18Z"), head_sha: "5ce13c3d00" };
+  const gh = (listed: boolean) => async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [{ name: "Rappel", event: "schedule", status: "completed", conclusion: "success" }] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.endsWith("/actions/workflows")) return JSON.stringify({ workflows: [] });
+    if (path.includes("/actions/workflows?")) { if (!listed) throw new Error("boom"); return JSON.stringify({ workflows: [{ id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" }] }); }
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: CI\non:\n  pull_request:\n  push:\n    branches: [main]\n").toString("base64") });
+    if (path.includes("/actions/workflows/1/runs")) return JSON.stringify({ workflow_runs: [old] });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [old] });
+    return JSON.stringify([{ sha: "a3c628b1119999", commit: { committer: { date: "2026-12-05T12:46:11Z" } } }]);
+  };
+  const read = (await mainFacts(gh(true), "o/r", "main", [])).main;
+  assert.match(read, /expected push run missing \(CI declare a push to main/);
+  assert.match(read, /CI: its newest push run on main is for 5ce13c3d \(2026-10-23T15:36:18Z\), not for the last commit a3c628b1/);
+  const blind = (await mainFacts(gh(false), "o/r", "main", [])).main;
+  assert.match(blind, /not for the last commit a3c628b1/);
+  assert.match(blind, /workflow files could not be read: whether a push run is expected/);
+});
