@@ -1,4 +1,4 @@
-// Un ticket que la nouvelle cuisine parque pour le chef (runtime/src/kitchen/, #4474) : le label `parked:chef`, et un
+// Un ticket que la nouvelle cuisine parque pour le chef (runtime/src/kitchen/) : le label `parked:chef`, et un
 // commentaire de la cuisine qui commence par « Parked for the chef » et dit pourquoi — le cook qui a écrit `PARK:`, le
 // manager, ou les renvois épuisés. Sa carte de TODO pose ce commentaire, le dernier, tel quel ; elle n'a qu'un geste,
 // Answer : la réponse du chef est postée sur l'issue et `parked:chef` retiré — le ticket retourne sur le rail
@@ -42,7 +42,7 @@ export function riskZoneWaiting(comments: readonly Comment[]): { pr: number; tex
   return found === null || last === undefined ? null : { pr: Number(found[1]), texte: (last.body as string).replace(MARK, "").trim() };
 }
 
-// A design request (spec 8.4, 8.6): the one that stands as the kitchen reads it (`standingRequest`, #5129), among trusted comments. A
+// A design request (spec 8.4, 8.6): the one that stands as the kitchen reads it (`standingRequest`), among trusted comments. A
 // newer request to the chef replaces it. `id`: the request's comment, which an answer follows; `answer`: the latest valid answer to it.
 export function designWaiting(comments: readonly Comment[]): { request: DesignRequest; reasons: string; id: number; answer: { id: number; body: string } | null } | null {
   const trusted = comments.filter(isTrusted);

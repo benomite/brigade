@@ -50,7 +50,7 @@ const linesOfHeading = ({ titre: title, lignes: lines }: HeadingOfBoard): string
 
 // Le bloc `awaiting` de `status` : sa tête, une ligne par attente — son nom,
 // depuis combien de temps, ce qui attend et le geste, son titre —, puis ce qui n'est pas une décision. Les durées se
-// comptent jusqu'à la lecture (`lu`). Ce qui attend le chef lu de GitHub (wait-of-chef.ts, #2460) passe par lui :
+// comptent jusqu'à la lecture (`lu`). Ce qui attend le chef lu de GitHub (wait-of-chef.ts) passe par lui :
 // l'app et le second en lisent le même bloc.
 export function blockAwaiting({ file, bilans, lu: readOne }: { file: readonly LineOfTheFile[]; bilans: readonly string[]; lu: string }): string[] {
   // Une attente dont le début n'est pas connu ne dit aucune durée.

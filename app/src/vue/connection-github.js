@@ -1,5 +1,5 @@
 // @ts-check
-// La connexion du téléphone à GitHub (le ticket 2500, épique 2498) : le premier écran de l'app Android sur une
+// La connexion du téléphone à GitHub (le ticket 2500) : le premier écran de l'app Android sur une
 // installation neuve. Le téléphone lit les projets du chef sur GitHub, sous son compte, sans station : il n'y a ni code
 // d'appairage à taper, ni QR à scanner, ni adresse de station. Ce qu'on attend du chef, en tête, en une phrase ; dessous,
 // un bouton, « sign in with GitHub ». Le pont du téléphone (app/android/web/pont.js) mène le login avec GitHub : la vue

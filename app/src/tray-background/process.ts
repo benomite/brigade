@@ -23,7 +23,7 @@ const INTERVAL_MS = 15_000;
 
 // Ses propres données, à part de celles de l'app : les deux tournent en même temps. Un seul process d'icône par compte.
 app.setPath("userData", join(app.getPath("userData"), FOLDER_OF_BACKGROUND));
-// Pas le verrou d'Electron, réservé à l'app (entry.ts, #3864) : un fichier de pid dans ses données.
+// Pas le verrou d'Electron, réservé à l'app (entry.ts) : un fichier de pid dans ses données.
 if (takeThePlace(join(app.getPath("userData"), "tray.pid")) !== undefined) app.exit(0);
 else {
   // La version de l'icône qui tient la place, que l'app relit pour relancer une icône restée sur le code d'avant une mise à

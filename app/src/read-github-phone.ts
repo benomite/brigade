@@ -227,7 +227,7 @@ export function openTheReadGitHub(options: Options) {
   const last = new Map<string, BoardRead>();
   const home = holdHome({ projets: () => projects.map(({ nom: name }) => ({ nom: name })) });
   let list: ListRead | undefined;
-  // La trace du téléphone connecté (#3303, phone-connected.ts) : posée une fois par lancement, après une liste lue ;
+  // La trace du téléphone connecté (phone-connected.ts) : posée une fois par lancement, après une liste lue ;
   // ratée, elle se repose à la lecture suivante. Sans `ecrire`, rien ne part.
   let drawn = false;
   const setTheTraceOneTimes = async () => {

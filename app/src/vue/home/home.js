@@ -1,5 +1,5 @@
 // @ts-check
-// The head of Home (#5307, spec 7.3): what the kitchen does now (`N cooks at work on M projects`), what needs a human (`N tickets
+// The head of Home: what the kitchen does now (`N cooks at work on M projects`), what needs a human (`N tickets
 // need a human`: the first ticket with its answer buttons, the others as cream cards naming their project), and the projects that
 // could not be read. It reads nothing: it draws what the app already holds for each project (`readingOf`), and does not touch
 // `document`. On a narrow window every question is a card to tap, and opens full screen (`question.js`). Its skin is `home.css`; the rows of the projects are `projects/projects.js`.
@@ -35,7 +35,7 @@ export function notRead(reading) {
 /** @param {Fabrique} doc @param {string} tag @param {string} className @param {string} text */
 const made = (doc, tag, className, text) => Object.assign(doc.createElement(tag), { className, textContent: text });
 
-// The name of a project on a raised surface: normal text, with a square of its color beside it (spec 6.1).
+// The name of a project on a raised surface: normal text, with a square of its color beside it.
 /** @param {Fabrique} doc @param {string} name @param {string | undefined} color */
 export function nameOf(doc, name, color) {
   const root = made(doc, "span", "nom-de-projet", "");

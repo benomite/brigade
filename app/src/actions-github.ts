@@ -7,7 +7,7 @@ import type { ClientOfThePriority } from "./priority.ts";
 // Ce que la fonction rend : le geste fait, son adresse au survol — ou pourquoi rien n'est parti, son détail au survol.
 export type Written = { fait: string; detail: string } | { refus: string; detail: string };
 
-// Le label du ticket parqué (`parked`) : le retirer le déparque, et le ticket reprend où il était (#4129, d'abord `waiting`).
+// Le label du ticket parqué (`parked`) : le retirer le déparque, et le ticket reprend où il était (d'abord `waiting`).
 export const LABELS_OF_ACTIONS = { cuisine: LABELS.parked } as const;
 // Les labels d'attente d'avant parked que la cuisine lit encore comme parqués (runtime/src/kitchen/decide.ts).
 const LABEL_PARKED_CHEF = "parked:chef";

@@ -1,5 +1,5 @@
 // @ts-check
-// Le rail quand sa dernière lecture de GitHub n'a pas abouti (ticket 3008, épique 2994). L'état de lecture que la vue reçoit :
+// Le rail quand sa dernière lecture de GitHub n'a pas abouti (ticket 3008). L'état de lecture que la vue reçoit :
 // `{ reading, readAt, stale, refusal }`. Avec une lecture, même périmée, le rail se dessine d'elle et une ligne dit son âge
 // en clair — « read 4 min ago » — ; quand GitHub limite les appels du compte, la ligne le dit en mots, avec l'heure de reprise
 // et l'heure de la lecture montrée. Sans lecture, une ligne d'erreur seule. Jamais de renvoi vers un panneau : les détails de

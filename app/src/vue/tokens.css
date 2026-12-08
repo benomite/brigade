@@ -59,7 +59,7 @@
 
   --ombre: #0006;
 
-  /* Les échelles (#2909) : la maquette dessine ses tailles et ses espacements en valeurs écrites, sans les nommer —
+  /* Les échelles : la maquette dessine ses tailles et ses espacements en valeurs écrites, sans les nommer —
      ces noms sont donc choisis ici. Une feuille de la vue ne donne une taille de texte, un espacement ou un arrondi
      que par l'un de ces jetons ; une valeur hors de l'échelle va au pas le plus proche, le plus grand à égalité —
      sauf un arrondi de moins de 4px, qui adoucissait un signe de quelques pixels : il tombe à 0, et le carré reste un

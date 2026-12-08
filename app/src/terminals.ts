@@ -281,7 +281,7 @@ export function openTerminals(options: {
   const theBlockage = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfBlockage({ node: options.node, cible: held.cible }));
 
   // La commande qui parque et déparque un ticket comme les boutons de l'app, donnée à chaque début de session
-  // (second/parking.ts, déclarée par second/hook-of-parking.ts, #4262).
+  // (second/parking.ts, déclarée par second/hook-of-parking.ts).
   const theParking = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfParking({ node: options.node, cible: held.cible }));
 
   function launchSecond(held: Held, resumption: boolean): void {

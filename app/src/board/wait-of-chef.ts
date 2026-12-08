@@ -3,7 +3,7 @@
 // (rail.ts, `blocAwaiting`). Ni tableau de la cuisine, ni box, ni station : il suffit de joindre GitHub.
 //
 // La règle du chef : une entrée de TODO est un fait de GitHub — un label — et lui pose toujours une question. Seules
-// sont lues les issues ouvertes que la cuisine parque pour le chef (`parked:chef`, runtime/src/kitchen/, #4474) : sa carte
+// sont lues les issues ouvertes que la cuisine parque pour le chef (`parked:chef`, runtime/src/kitchen/) : sa carte
 // pose le dernier commentaire de la cuisine qui dit pourquoi, et se répond par Answer (board/parked-chef-github.ts). Une issue
 // au label `parked` attend quelqu'un d'autre que le chef : elle n'est jamais une entrée.
 //
@@ -22,7 +22,7 @@ import { shapeOfChef, type CardOfChef } from "./todo-github.ts";
 
 const { parked: LABEL_PARKED } = LABELS;
 const KIND_HUMAN = "human-task";
-// Parqué (`parked`, #4129) : il attend quelqu'un d'autre que le chef — jamais une entrée.
+// Parqué (`parked`) : il attend quelqu'un d'autre que le chef — jamais une entrée.
 const awaitingOneOther = (labels: readonly string[]) => labels.includes(LABEL_PARKED);
 const BY_PAGE = 100;
 const PAGES_AT_MOST = 10;
@@ -39,7 +39,7 @@ export type WaitOfChef = {
   quoi: "carte";
   ligne: string;
   chef?: CardOfChef;
-  // Les logins de ses assignés sur GitHub, quand elle en a : qui elle attend, à la place du chef (vue/cards-assigned/, #2761).
+  // Les logins de ses assignés sur GitHub, quand elle en a : qui elle attend, à la place du chef (vue/cards-assigned/).
   assignes?: string[];
 };
 // Ce que la lecture rend : les entrées et l'heure de la lecture — ou pourquoi rien ne se lit. `horsLigne` : GitHub n'a
@@ -157,7 +157,7 @@ export function withTheWaitOfChef(readOne: BoardRead, { attentes: waits, illisib
 
 // La lecture du rail, avec ce qui attend le chef lu de GitHub comme le second le lit (main.ts) : l'app ne dit jamais autre
 // chose que lui. Pas lu : une lecture ratée, jamais un TODO vide. `partager` : les cartes qui attendent le compte connecté,
-// et celles qui attendent un autre humain (vue/cards-assigned/, #2761, #2985).
+// et celles qui attendent un autre humain (vue/cards-assigned/).
 export async function withWhatAwaitingTheChef(readOne: ReadOfBoardOfRepository, call: CallGitHub, share?: (waits: WaitOfChef[]) => Promise<Share<WaitOfChef>>): Promise<ReadOfBoardOfRepository> {
   if (!readOne.lu) return readOne;
   const wait = await readWhatAwaitingTheChef({ depot: readOne.depot, appeler: call, maintenant: () => new Date(readOne.luLe), ...(readOne.parqueesPourLeChef === undefined ? {} : { parqueesPourLeChef: readOne.parqueesPourLeChef }) });

@@ -1,4 +1,4 @@
-/* The Settings page (spec 7.5): two raised blocks, "In this app" and "In the repository", then the removal. Only the new tokens.
+/* The Settings page: two raised blocks, "In this app" and "In the repository", then the removal. Only the new tokens.
    The rows are components/setting; here they take the new lines and text. */
 #etat { min-width: 0; padding-bottom: var(--pas-4); user-select: text; }
 #etat > .groupe {

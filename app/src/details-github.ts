@@ -1,4 +1,4 @@
-// What a ticket's sheet reads when it opens (#5279, spec 7.2 and 9): the issue, its comments, its timeline and its PR, given as
+// What a ticket's sheet reads when it opens (spec 7.2 and 9): the issue, its comments, its timeline and its PR, given as
 // plain text. Kept per ticket until the board's key for it changes; never polled; nothing starts during a quota pause.
 import type { CallGitHub } from "./board/client.ts";
 

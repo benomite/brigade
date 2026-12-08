@@ -1,11 +1,11 @@
-// Le premier lancement de l'app sur un ordinateur neuf (#1434, épique #1427) : le chef y retrouve
+// Le premier lancement de l'app sur un ordinateur neuf : le chef y retrouve
 // les stations qu'il a déjà appairées et les projets qu'elles portent, et en ouvre un d'un clic,
 // sans choisir de dossier. L'app n'y lit rien elle-même : les stations sont celles que le process principal
 // lit, la copie locale aussi — elle reprend une copie qui existe, ou clone le
 // dépôt dans le dossier que l'app gère, et dit où elle en est. Ce module fait le reste : la copie
 // ouverte, le projet entre dans le fichier des projets (config.ts), avec son dépôt et sa branche
 // d'intégration : la branche par défaut que GitHub a donnée du dépôt, quand la vue la passe (l'écran
-// « Add a project », #3181), sinon celle que l'origine de la copie désigne. La vue l'ouvre alors.
+// « Add a project »), sinon celle que l'origine de la copie désigne. La vue l'ouvre alors.
 // Avant la copie, l'app demande si Claude Code est connecté sur cet ordinateur : pas connecté, rien ne
 // démarre, et la vue propose « log in » ; la cuisine démarre une fois le chef connecté, à l'ouverture suivante.
 import type { Configuration, Declare } from "./config.ts";
@@ -27,7 +27,7 @@ export type Session = "connectee" | "absente" | "introuvable" | "inconnue";
 
 // Ce que l'ouverture d'un projet rend à la vue : la copie du runtime — ouverte, ou pourquoi elle ne
 // l'est pas —, ou une copie faite que le fichier des projets n'a pas prise (`not-added`), et pourquoi —, ou rien de
-// commencé tant que Claude Code n'est pas connecté sur cet ordinateur (`login`, #4057).
+// commencé tant que Claude Code n'est pas connecté sur cet ordinateur (`login`).
 export type Opening =
   | LocalCopy
   | { state: "failed"; project: string; repository: string; cause: "not-added" | "busy"; reason: string; detail?: string }

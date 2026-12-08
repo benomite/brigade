@@ -157,7 +157,7 @@ export async function registerTheStationOfBackground(s: System, reload = false):
     }
     const domain = `gui/${s.uid}`;
     // Chargé, un plist inchangé n'est pas rechargé : ce serait arrêter la station qui tourne ; un agent qui ne tourne pas
-    // est lancé. Un plist réécrit est rechargé (bootout puis bootstrap, #4400) : launchd garde sinon l'ancienne définition
+    // est lancé. Un plist réécrit est rechargé (bootout puis bootstrap) : launchd garde sinon l'ancienne définition
     // (un `node` renommé par la mise à jour) jusqu'à la prochaine ouverture de session.
     if ((await s.executer("launchctl", ["print", `${domain}/${LABEL}`])).code === 0) {
       if (change || reload) {

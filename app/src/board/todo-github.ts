@@ -1,5 +1,5 @@
-// Les cartes du chef sur GitHub (#2221, épique #2209) : la sorte et le texte d'une carte, que l'app pose dans la forme de
-// toute carte de TODO (#2434, card-todo.ts, `carteDuChefDeTodo`) : la question, un bouton par choix, un champ libre. Le texte
+// Les cartes du chef sur GitHub : la sorte et le texte d'une carte, que l'app pose dans la forme de
+// toute carte de TODO (card-todo.ts, `carteDuChefDeTodo`) : la question, un bouton par choix, un champ libre. Le texte
 // porte ses choix, un par ligne après la question : `- [<geste>] <libellé>`, le geste parmi ceux de la forme unique. Un texte
 // sans choix se lit comme une question libre ; sa réponse joue `resume`. La réponse part du `gh` du chef
 // (board-actions/answer-github.ts).

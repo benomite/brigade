@@ -43,7 +43,7 @@ main > header {
     border-top: 0;
   }
 }
-/* Le projet à la largeur d'un téléphone (#5324) : les six colonnes en trois sur deux, toujours en vue ; un toucher montre les
+/* Le projet à la largeur d'un téléphone : les six colonnes en trois sur deux, toujours en vue ; un toucher montre les
    cartes de la colonne, en pleine largeur. La choisie porte un trait à l'accent du projet et une coche dessinée en bordure (aucune police n'a à la porter), jamais la couleur seule. */
 .colonnes-etroites { display: flex; flex-direction: column; gap: var(--pas-3); padding: var(--pas-2) var(--pas-3) var(--pas-4); font-size: var(--taille-intertitre); }
 .tuiles-de-colonnes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pas-2); }

@@ -1,4 +1,4 @@
-// The kanban of a project (runtime/src/kitchen/, #4482, #4507): the kitchen keeps its whole state in GitHub labels
+// The kanban of a project (runtime/src/kitchen/): the kitchen keeps its whole state in GitHub labels
 // (docs/superpowers/specs/2026-11-26-agents-in-prompts.md), so the board is read from them alone — the open issues, the
 // open pull requests and those merged in the last 24 hours. Nothing of the old runtime is read: no claim comment, no
 // station gist, no `facts`, no merge order, no ticket sheet.
@@ -31,7 +31,7 @@ export type EpicLeft = { ticket: number; why: "human" | "depends" | "parked" | "
 // `epics` is absent when no epic is open: the board is then what it was before epics.
 export type KitchenBoard = { columns: BoardColumn[]; epics?: BoardEpic[] };
 // An open issue of the board, as the TODO of the chef reads it (wait-of-chef.ts, `parqueesPourLeChef`): `assignes`, the
-// logins of its assignees, who it waits for instead of the chef (vue/cards-assigned/, #2761).
+// logins of its assignees, who it waits for instead of the chef (vue/cards-assigned/).
 export type OpenIssue = { ticket: number; titre: string; url: string; creee: string | null; labels: string[]; assignes?: string[] };
 
 const COLUMNS: readonly { key: BoardColumnKey; title: string }[] = [

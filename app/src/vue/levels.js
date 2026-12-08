@@ -1,5 +1,5 @@
 // @ts-check
-// À quel niveau vit chaque réglage que l'app montre (ticket 1310, épique 1301) : « project » — dans le dépôt du
+// À quel niveau vit chaque réglage que l'app montre (ticket 1310) : « project » — dans le dépôt du
 // projet, il change par une PR —, « this machine » — sur la station, privé, jamais dans git — ou « you » — les
 // préférences du chef dans l'app, comme les couleurs d'un projet. Une seule table dit le niveau de chacun ; la vue
 // pose l'étiquette par `niveauDe`, qui lève sur un réglage que la table ne connaît pas : un réglage montré sans

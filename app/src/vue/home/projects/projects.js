@@ -1,5 +1,5 @@
 // @ts-check
-// Le bloc « Projects » de l'accueil (ticket 2639, épique 2497) : une ligne par projet, qui dit d'un coup d'œil où il en
+// Le bloc « Projects » de l'accueil (ticket 2639) : une ligne par projet, qui dit d'un coup d'œil où il en
 // est — il cuit, il attend le chef, il est retenu, il est au repos — et les stations qui le cuisinent ; tout un clic
 // l'ouvre. Sous la liste, « Add a project » lance le parcours d'ajout unique (parcours-projet/) : ce
 // bloc ne le refait pas, il appelle son point d'entrée (`ajouter`).
@@ -17,7 +17,7 @@ export const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
 /** @typedef {"cooking" | "waiting" | "held" | "stuck" | "paused" | "idle" | "breaker"} StateOfProject */
 // `maintenant` : ce qui s'y passe, en une phrase (home.ts) ; `attend` : combien de décisions attendent le chef, absent quand aucune.
 // `nonLu` : the yellow sentence of a project that could not be read, which never looks quiet; `servis` : its tickets served in
-// 24 hours, only when it was read; `couleur` : its color, a square beside its name (spec 6.1).
+// 24 hours, only when it was read; `couleur` : its color, a square beside its name.
 /** @typedef {{ nom: string, etat: StateOfProject, stations: string[], maintenant: string, attend?: number, survol?: string, pasLues?: boolean, nonLu?: string, servis?: number, couleur?: string }} ProjectOfBlock */
 /** @typedef {{ ouvrir(name: string): void, ajouter(): void, pastille?(said: string, your: string): any }} ActionsOfBlock */
 

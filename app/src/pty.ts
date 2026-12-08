@@ -13,7 +13,7 @@ const PRECOMPILED = join(dirname(require.resolve("node-pty/package.json")), "pre
 // échoue alors par « posix_spawnp failed ». Windows n'en a pas.
 const HELP = join(PRECOMPILED, "spawn-helper");
 
-// Lancée d'un lieu en lecture seule (l'app ouverte depuis l'image disque, #4269), l'app ne peut pas rendre l'aide
+// Lancée d'un lieu en lecture seule (l'app ouverte depuis l'image disque), l'app ne peut pas rendre l'aide
 // exécutable (EROFS). Si elle l'est déjà, tout va bien ; sinon aucun terminal ne s'ouvrira, et l'app doit le dire.
 // Toute autre erreur reste levée : ce n'est pas ce cas-là.
 export function helpUsable(
@@ -57,7 +57,7 @@ export function openPty(launch: Launch): Pty {
   // pas : il n'est donc chargé qu'ici, à l'usage. Ce module, lui, se charge
   // partout — c'est ce qui laisse `ptyDisponible` répondre sur Linux.
   const { spawn } = require("node-pty") as typeof import("node-pty");
-  // Une ligne déjà écrite pour Windows (le plan du second, #1433) part telle quelle : node-pty la prend en une chaîne.
+  // Une ligne déjà écrite pour Windows (le plan du second) part telle quelle : node-pty la prend en une chaîne.
   const pty = spawn(launch.commande, launch.verbatim === true ? launch.args.join(" ") : launch.args, {
     name: "xterm-256color",
     cwd: launch.dossier,

@@ -1,5 +1,5 @@
 // Le point d'entrée du binaire de l'app (`main` de app/package.json) : avec `--tray-fond`, il est l'icône de la station
-// de fond (process.ts, #3631) ; avec `--station-fond`, il lance la station de fond (station-background/startup.ts, #3630) ;
+// de fond (process.ts) ; avec `--station-fond`, il lance la station de fond (station-background/startup.ts) ;
 // sans, il est l'app (main.ts).
 //
 // L'app installée ne garde qu'un process : relancée — depuis l'icône de fond, le Dock, le menu Démarrer —, elle ramène
@@ -33,7 +33,7 @@ if (process.argv.includes(ARGUMENT_BACKGROUND)) {
     return !app.requestSingleInstanceLock() && otherApp !== undefined;
   };
   const passTheMain = installedOne && oneOtherAppRuns();
-  // Ouverte d'un lieu en lecture seule (l'image disque, #4269) : une phrase, puis on quitte sans erreur.
+  // Ouverte d'un lieu en lecture seule (l'image disque) : une phrase, puis on quitte sans erreur.
   const readOnly = !passTheMain && (await import("../pty.ts")).helpUnusable;
   if (readOnly) {
     dialog.showErrorBox("Brigade", "Drag Brigade into the Applications folder first, then open it from there.");

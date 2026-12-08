@@ -39,11 +39,11 @@ export type ActivityOfCook = {
 };
 export type BoardRead = {
   lu: true;
-  // Posée par la pause du budget (budget-github.ts, #4620) sur le rail gardé qu'elle rend : la lecture n'est pas neuve, GitHub la retient jusque-là.
+  // Posée par la pause du budget (budget-github.ts) sur le rail gardé qu'elle rend : la lecture n'est pas neuve, GitHub la retient jusque-là.
   pause?: PauseOfReads;
   depot: string;
   luLe: string;
-  // Main est-il vert ? (main-green-github.ts, #5278) ; posé pour le projet ouvert seul.
+  // Main est-il vert ? (main-green-github.ts) ; posé pour le projet ouvert seul.
   mainVerte?: { etat: "green" | "checking" | "red" | null; luLe: string };
   // Les rubriques de `status` que GitHub dit : le rail et les cooks.
   cuisine: { rubriques: HeadingOfBoard[] };
@@ -54,12 +54,12 @@ export type BoardRead = {
   bilans: string[];
   lignesDuRail: LineOfRail[];
   activites: ActivityOfCook[];
-  // Les issues ouvertes que la cuisine parque pour le chef (`parked:chef`, #4474), tirées de la liste du kanban : TODO les
+  // Les issues ouvertes que la cuisine parque pour le chef (`parked:chef`), tirées de la liste du kanban : TODO les
   // lit sans une lecture de plus (wait-of-chef.ts). Absent quand cette liste n'a pas été lue.
   parqueesPourLeChef?: IssueParkedForTheChef[];
 };
 // `etiquetee` : quand `parked:chef` a été posé, tel que le kanban l'a lu de la timeline de sa carte — pour une attente sans
-// demande de la cuisine (wait-of-chef.ts, #4951).
+// demande de la cuisine (wait-of-chef.ts).
 export type IssueParkedForTheChef = { ticket: number; titre: string; url: string; creee: string | null; labels: string[]; assignes?: string[]; etiquetee?: string };
 // Ce que `facts` porte d'un dépôt où le compte GitHub de l'app ne peut pas écrire : la vue ouvre alors le projet en
 // lecture seule, sans aucun geste, et le dit en une ligne.
@@ -67,7 +67,7 @@ export type ReadOnly = { depot: string };
 // `horsLigne` : GitHub n'a pas été joint du tout — pas de réseau, une seule cause. Ce n'est pas une panne : la vue
 // garde le dernier rail lu, et le dit hors ligne. Un GitHub joint qui refuse en est une.
 // `faits` n'y est jamais posé : il n'est déclaré (lâche) que pour que `lu.faits` se lise sans rétrécir d'abord.
-// `pause` : la lecture est retenue par la pause du budget GitHub (budget-github.ts, #4620), pas en panne : l'heure où elle reprend
+// `pause` : la lecture est retenue par la pause du budget GitHub (budget-github.ts), pas en panne : l'heure où elle reprend
 // (ISO), et ce que GitHub dit rester du budget quand il le dit.
 export type PauseOfReads = { jusqua: string; restant?: number; total?: number };
 export type BoardNotRead = { lu: false; depot: string; luLe: string; raison: string; horsLigne?: true; pause?: PauseOfReads; faits?: any };

@@ -1,6 +1,6 @@
 // @ts-check
-// The design review screen (spec 8.5): the chef sees each changed screen before and after, then approves them or sends
-// them back with a comment. The same view shows sketches (spec 8.6): the chef chooses one, or asks for others. Full screen
+// The design review screen: the chef sees each changed screen before and after, then approves them or sends
+// them back with a comment. The same view shows sketches: the chef chooses one, or asks for others. Full screen
 // over the app; on a phone, one image at a time. It decides nothing by itself:
 // `send` posts the one answer, `retry` reads the request again, `close` leaves with nothing sent.
 // Names, notes, reasons and the request's text are set as text, never as HTML. Built once, then only redrawn by

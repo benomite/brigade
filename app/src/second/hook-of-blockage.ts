@@ -1,4 +1,4 @@
-// Le crochet du second pour une question de blocage (blockage-of-second.ts, #4121), tel que les réglages du lancement
+// Le crochet du second pour une question de blocage (blockage-of-second.ts), tel que les réglages du lancement
 // de l'onglet Second le déclarent (launch.ts, `--settings`) : `node blockage-of-second.ts <nom>` à chaque message du
 // chef (`UserPromptSubmit`). Comme hook-of-the-file.ts, ce module ne lit rien : seul Node s'y importe.
 import { join, sep } from "node:path";

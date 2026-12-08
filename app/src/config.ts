@@ -24,7 +24,7 @@ export type Project = { nom: string; dossier: string; depot?: string; base?: str
 // `nonRelu` : il a changé depuis, et sa relecture a été refusée — les projets
 // sont ceux d'avant, et la raison est celle du fichier tel qu'il est.
 // `barreDeMenus` : `false`, le chef a retiré l'état de la cuisine de la barre des menus du Mac et de la zone de
-// notification de Windows (menu-bar.ts, #3269) ; absent, il y est.
+// notification de Windows (menu-bar.ts) ; absent, il y est.
 export type Configuration = { chemin: string; projets: Project[]; refus?: string; nonRelu?: string; barreDeMenus?: boolean };
 export type Declare = { nom: string; dossier: string; depot?: string; base?: string; calibrage?: ProjectCalibration };
 
@@ -262,7 +262,7 @@ export function changeAcronym(path: string, name: string, acronym: unknown, home
 
 
 // Montre ou retire l'état de la cuisine de la barre des menus du Mac et de la zone de notification de Windows
-// (menu-bar.ts, #3269) — rien d'autre du fichier. Rend la raison, si rien n'a été écrit.
+// (menu-bar.ts) — rien d'autre du fichier. Rend la raison, si rien n'a été écrit.
 export function changeMenuBar(path: string, active: unknown, home = homedir()): string | undefined {
   if (typeof active !== "boolean") return "nothing was written: whether the kitchen's state shows in the menu bar is true or false";
   const opened = reread(path, home);

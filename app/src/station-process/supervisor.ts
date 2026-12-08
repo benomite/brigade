@@ -1,4 +1,4 @@
-// Le process de la station, remplaçable seul : la station de fond (station-background/host.ts, #3630) tient la
+// Le process de la station, remplaçable seul : la station de fond (station-background/host.ts) tient la
 // station de l'ordinateur (workstation/station.ts), mais le runtime qu'elle joue n'est plus forcément celui du paquet de
 // l'app. Quand la station demande « redémarre-moi sur la version X » — sa mise à jour a téléchargé X
 // et ses cooks ont fini —, seul ce process est arrêté, et X démarre à sa place : ni

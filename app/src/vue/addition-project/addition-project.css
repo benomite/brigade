@@ -1,4 +1,4 @@
-/* Adding a project (spec 7.3): one raised card with the steps in a column. Only the new tokens. */
+/* Adding a project: one raised card with the steps in a column. Only the new tokens. */
 #ajout { flex: 1; min-width: 0; overflow-y: auto; padding: var(--pas-5); user-select: text; }
 .ajout-d-un-projet.carte {
   display: flex;

@@ -1,4 +1,4 @@
-// La station de cet ordinateur, en fond (#3630, épique #3629) : un process à elle, qui ne dépend pas de l'app. L'app qui
+// La station de cet ordinateur, en fond : un process à elle, qui ne dépend pas de l'app. L'app qui
 // s'ouvre la trouve et s'y rattache ; elle ne la lance que si aucune ne tourne, et ne l'arrête jamais en quittant. Ce
 // module est ce que l'app et ce process partagent, sans Electron :
 //

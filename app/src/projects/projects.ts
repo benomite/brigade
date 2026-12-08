@@ -134,7 +134,7 @@ export function stationRecommended(stations: readonly StationVue[]): string | un
 }
 
 // Le nombre de cooks que les cœurs d'une machine permettent : celui même que la station en dérive
-// (`plafondDesCoeurs`, #1079) — deux cœurs gardés pour le
+// (`plafondDesCoeurs`) — deux cœurs gardés pour le
 // runtime, la pass et ses gates, puis environ un par cook. 8 cœurs : 6.
 export const cooksOfCores = (cores: number): number => Math.max(1, cores - 2);
 // Une station qui ne publie pas encore ses cœurs : un départ prudent.

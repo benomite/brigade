@@ -73,7 +73,7 @@ const folderOfTheStationWindows = (s: Pick<System, "localAppData">) => (s.localA
 export function stationOfBackgroundInstalled(s: Pick<System, "plateforme" | "maison" | "localAppData">): boolean {
   if (isOneMac(s.plateforme)) return existsSync(join(s.maison, "Library", "LaunchAgents", `${LABEL_OF_THE_STATION}.plist`));
   const folder = folderOfTheStationWindows(s);
-  // Le lanceur de l'installeur, ou la station de fond que l'app a inscrite elle-même (station-background/registration.ts, #3630).
+  // Le lanceur de l'installeur, ou la station de fond que l'app a inscrite elle-même (station-background/registration.ts).
   if (s.plateforme === "win32") return folder !== undefined && (existsSync(join(folder, "lancer-station.ps1")) || existsSync(join(folder, REGISTERED_BY_THE_APP)));
   return false;
 }

@@ -42,7 +42,7 @@ export function card(doc, item, { epic, gestures }) {
   if (size !== "small" && epic !== undefined) head.append(block(doc, "span", `epic · ${epic}`, "board-card-epic"));
   // The full title shows on hover, whatever the lines it is cut to.
   const title = button(doc, item.title, `${item.title} (open the sheet of #${item.ticket})`, "board-card-title", () => gestures.openCard(item, title));
-  // A Backlog card opens with its kind (#5321): a mark with its own shape, then the word. An idea is quieter and dashed.
+  // A Backlog card opens with its kind: a mark with its own shape, then the word. An idea is quieter and dashed.
   if (item.kind !== undefined) {
     made.dataset.kind = item.kind;
     const mark = doc.createElement("div");

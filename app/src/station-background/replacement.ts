@@ -1,4 +1,4 @@
-// L'app mise à jour remplace l'hôte qui tourne sur du vieux code (#4883, #4884, épique #4881). L'hôte (host.ts) survit aux
+// L'app mise à jour remplace l'hôte qui tourne sur du vieux code. L'hôte (host.ts) survit aux
 // mises à jour de l'app : un hôte lancé avant un correctif le garde, et sa station avec lui. À son ouverture, sur un Mac, sous
 // Windows et sous Linux, l'app regarde l'hôte qui tient la station :
 //
@@ -201,7 +201,7 @@ export async function holderOf(s: System, pid: number): Promise<{ pid: number | 
 
 // Ce que l'app fait de la station à son ouverture : sous le verrou, l'hôte périmé est remplacé, puis la station est inscrite.
 // Deux apps ouvertes ensemble passent l'une après l'autre ; la seconde trouve un hôte à jour. Un remplacement qui échoue (ou
-// qu'un échec d'avant interdit, #4885) n'inscrit rien : l'inscription réécrirait le plist de la nouvelle version et
+// qu'un échec d'avant interdit) n'inscrit rien : l'inscription réécrirait le plist de la nouvelle version et
 // rechargerait l'agent, à chaque ouverture.
 export async function openTheStation(o: Options): Promise<Registration> {
   return underTheLock(o.system.racine, async () => {
@@ -212,7 +212,7 @@ export async function openTheStation(o: Options): Promise<Registration> {
   });
 }
 
-// Sur un Mac, l'hôte que launchd ne tient pas (lancé par l'app, ou resté d'avant le chargement de l'agent, #4968) passe sous
+// Sur un Mac, l'hôte que launchd ne tient pas (lancé par l'app, ou resté d'avant le chargement de l'agent) passe sous
 // launchd. Ce qui garantit que les cooks ne sont ni arrêtés ni interrompus : seul l'hôte reçoit SIGTERM — sa cuisine
 // s'arrête avec lui —, jamais les agents, qui restent sous leurs relais (comme au remplacement par launchd, ci-dessus) ; la
 // cuisine que launchd lance ensuite collecte leurs résultats. Ce qui garantit qu'il n'y a jamais deux hôtes ni deux cuisines :

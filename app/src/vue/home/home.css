@@ -1,4 +1,4 @@
-/* Home (#5307, spec 7.3): the head (what cooks, what needs a human), then the projects in the left bar's order. Cream fills only
+/* Home: the head (what cooks, what needs a human), then the projects in the left bar's order. Cream fills only
    the cards and the counts of what needs a human; `--accent` (#ece6dc) never fills an area here. */
 #tous h3 { margin-top: var(--pas-2); font-size: var(--taille-corps); color: var(--text-muted); overflow-wrap: anywhere; }
 #accueil-tete { display: flex; flex-direction: column; gap: var(--pas-2); }
@@ -59,7 +59,7 @@
   line-height: 22px;
   text-align: center;
 }
-/* A narrow window and the phone (#5323, spec 7.6): the same Home in one column. Body text 15px, a context line 13px, every row and
+/* A narrow window and the phone: the same Home in one column. Body text 15px, a context line 13px, every row and
    target 44px; a project row wraps its sentence under its name instead of squeezing it. */
 @media (max-width: 720px) {
   #tous { font-size: var(--taille-intertitre); }

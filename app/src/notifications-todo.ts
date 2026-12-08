@@ -1,4 +1,4 @@
-// La notification d'une carte de TODO (#2747, épique #2498) : l'app Android prévient le chef quand une carte lui est
+// La notification d'une carte de TODO : l'app Android prévient le chef quand une carte lui est
 // posée, sans qu'il ait ouvert l'app. Une carte de TODO se reconnaît au signal même que l'app lit pour la dessiner
 // (board/wait-of-chef.ts, `lireCeQuiAttendLeChef`) : aucun nouveau marquage sur GitHub, et tout le reste — une autre
 // issue, un commentaire, un label, un statut — n'est pas une entrée de cette lecture, donc ne dit rien.

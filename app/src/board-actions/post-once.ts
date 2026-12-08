@@ -1,4 +1,4 @@
-// A comment posted once (spec 8.4): GitHub may accept it and still time out, and a retry must not post it twice. After a timeout or
+// A comment posted once: GitHub may accept it and still time out, and a retry must not post it twice. After a timeout or
 // a 5xx, the comments after `after` are read: the same trusted body is the comment posted. A body that is not found is never
 // "not sent", because GitHub may show a comment late.
 import type { ClientOfTheAnswer } from "./answer-github.ts";
