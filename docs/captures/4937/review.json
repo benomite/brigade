@@ -1,5 +1,5 @@
 {
-  "source": "385b332a5d3af3ff66982358ff8ee74913dcb9e7",
+  "source": "e19566d29445bd5e9b87341565c127556ff21e64",
   "screens": [],
-  "reason": "Pure code move: the home, the move of a kitchen, the first launch, the addition and the opening of a project move from app/src/vue/vue.js to their own modules, same behaviour. No markup or style changes, so nothing changes on screen."
+  "reason": "Epic #4937 only moves code (vue.js split into modules, sandbox probes, timers), replaces helper functions and removes comments. No markup, style, colour, icon or resource changes, so nothing changes on screen."
 }
