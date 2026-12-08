@@ -336,7 +336,7 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
 
 // How each field of a card crosses the main process: one reader per field of `BoardCard`, and the type has no field left out
 // (`-?` and no extra key), so a new field that has no reader here does not compile — it can no longer vanish between the main
-// process and the view (#4046, #5319, #5321). A reader gives `undefined` for a value it does not take: an optional field is then
+// process and the view. A reader gives `undefined` for a value it does not take: an optional field is then
 // left out, a required one (`REQUIRED_CARD_FIELDS`) refuses the card.
 const tag = (value: unknown): CardTag | undefined => {
   const one = object(value);
