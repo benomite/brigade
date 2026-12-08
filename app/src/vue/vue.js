@@ -1564,7 +1564,7 @@ const local = localStationReader({
 function setRail(project) {
   // Le chef répond sur une carte de TODO : rien du rail ne bouge sous ses mains.
   if (keepTheCardInMain(project)) return;
-  // Le haut du rail se replie en quittant le projet, ou son rail pour Stations : rien n'y reste déplié d'une visite à l'autre (tickets 3523, 4354).
+  // Le haut du rail se replie en quittant le projet, ou son rail pour Stations : rien n'y reste déplié d'une visite à l'autre.
   if ((railOf.poseOf() !== project.nom) || tabOf(project) !== RAIL) for (const name of new Set([project.nom, railOf.poseOf()])) unfoldsOfTop.delete(name);
   setTheRail(project);
   restTheLabelOfStation(project);
