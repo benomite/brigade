@@ -15,7 +15,12 @@ type Kind = keyof typeof LETTER;
 // The name ends with the kitchen's process id: two kitchens (or a restarted one) on the same clone, each launching its
 // supervisor there, never empty the root the other's `claude` is running in. 1 + 7 + 5 characters: under 44 bytes.
 const prefixOf = (kind: Kind, cwd: string) => `${LETTER[kind]}${createHash("sha256").update(cwd).digest("hex").slice(0, 7)}`;
-const placeOf = (temporary: string, kind: Kind, cwd: string) => join(temporary, ROOT, `${prefixOf(kind, cwd)}${process.pid.toString(36)}`);
+// Each launch has a root of its own, even on the same worktree: a `claude` of the previous launch still winding down can
+// never write into, or have removed under it, the root of the next (#5545). The last character counts the launches (36
+// then wrap, the name stays under 44 bytes with `claude-<uid>`); the place of each (kind, worktree) is kept for its end.
+const launched = new Map<string, string>();
+let launches = 0;
+const keyOf = (temporary: string, kind: Kind, cwd: string) => `${temporary}\0${prefixOf(kind, cwd)}`;
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; } };
 
 // Why the common folder is not the kitchen's to work in, or null: it must be a real folder, the runtime's own, that
@@ -47,15 +52,19 @@ export function agentTemp(given: string, kind: Kind, cwd: string): string {
   mkdirSync(root, { recursive: true, mode: 0o700 });
   const reason = unsound(temporary);
   if (reason !== null) throw new Error(`no agent launched: its Claude Code root would be made through ${reason}`);
-  const place = placeOf(temporary, kind, cwd);
-  // What a kitchen that is gone left for this place goes; a living kitchen's root is never touched.
   const prefix = prefixOf(kind, cwd);
+  const key = keyOf(temporary, kind, cwd);
+  // What a kitchen that is gone left for this place goes; a living kitchen's root is never touched. This kitchen's own
+  // previous root of the place (its agent is over, or never to run again) goes too.
   for (const name of readdirSync(root)) {
     const pid = name.startsWith(prefix) ? parseInt(name.slice(prefix.length), 36) : NaN;
-    if (Number.isInteger(pid) && pid !== process.pid && !alive(pid)) rmSync(join(root, name), { recursive: true, force: true });
+    if (Number.isInteger(pid) && (pid === process.pid ? join(root, name) === launched.get(key) : !alive(pid))) rmSync(join(root, name), { recursive: true, force: true });
   }
+  launches = (launches + 1) % 36;
+  const place = join(root, `${prefix}${process.pid.toString(36)}.${launches.toString(36)}`);
   rmSync(place, { recursive: true, force: true });
   mkdirSync(place, { mode: 0o700 });
+  launched.set(key, place);
   return place;
 }
 
@@ -65,7 +74,10 @@ export function endAgentTemp(given: string, kind: Kind, cwd: string): string | n
   const temporary = canonical(given);
   const reason = lstatSync(join(temporary, ROOT), { throwIfNoEntry: false }) === undefined ? null : unsound(temporary);
   if (reason !== null) return `the Claude Code roots of ${cwd} are kept: ${reason}`;
-  rmSync(placeOf(temporary, kind, cwd), { recursive: true, force: true });
+  const key = keyOf(temporary, kind, cwd);
+  const place = launched.get(key);
+  if (place !== undefined) rmSync(place, { recursive: true, force: true });
+  launched.delete(key);
   return null;
 }
 
