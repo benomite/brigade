@@ -2,7 +2,7 @@
 // qui fait passer un process par la porte. Aucune connexion ne sort d'ici.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { autorise, configReseau, lireDeclaration, REGLES_DE_BASE, REGLES_DE_LA_STATION, reglesDuProjet, sonderLeFiltre, variablesDeRelais, type Envoyer } from "../src/reseau.ts";
+import { autorise, configReseau, lireDeclaration, REGLES_DE_BASE, STATION_RULES, reglesDuProjet, sonderLeFiltre, variablesDeRelais, type Envoyer } from "../src/reseau.ts";
 import { InvalidConfig } from "../src/invalid-config.ts";
 
 // Un envoi qui finit comme le test le dit — ou ne finit pas.
@@ -22,8 +22,8 @@ describe("le réseau du projet", { concurrency: 8 }, () => {
   });
 
   test("seule la porte de la station laisse passer le stockage des journaux de GitHub ; un cook ne l'atteint pas (#5561)", () => {
-    assert.equal(autorise(REGLES_DE_LA_STATION, "productionresultssa3.blob.core.windows.net", 443), true);
-    for (const hote of ["windows.net", "core.windows.net", "blob.core.windows.net.pirate.test"]) assert.equal(autorise(REGLES_DE_LA_STATION, hote, 443), false, hote);
+    assert.equal(autorise(STATION_RULES, "productionresultssa3.blob.core.windows.net", 443), true);
+    for (const hote of ["windows.net", "core.windows.net", "blob.core.windows.net.pirate.test"]) assert.equal(autorise(STATION_RULES, hote, 443), false, hote);
     for (const hote of ["productionresultssa3.blob.core.windows.net", "blob.core.windows.net", "pirate.blob.core.windows.net"]) assert.equal(autorise(REGLES_DE_BASE, hote, 443), false, hote);
   });
 

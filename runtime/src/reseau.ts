@@ -25,7 +25,7 @@ export const REGLES_DE_BASE: Regle[] = [...domaines("anthropic", "anthropic.com"
 // d'un job vers son stockage (`productionresultssa*.blob.core.windows.net`) et
 // la porte le refusait en 403 (#5561). N'importe qui peut créer un compte sur
 // ce stockage : c'est une sortie d'exfiltration, donc jamais dans le socle des cooks.
-export const REGLES_DE_LA_STATION: Regle[] = [...REGLES_DE_BASE, ...domaines("github", "blob.core.windows.net")];
+export const STATION_RULES: Regle[] = [...REGLES_DE_BASE, ...domaines("github", "blob.core.windows.net")];
 
 export const POURQUOI: Record<Origine, string> = {
   anthropic: "Anthropic — the model, through the Max connection",
