@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, test } from "node:test";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -12,7 +13,7 @@ const ECRANS = join(ROOT, "scripts/capture-ecran/ecrans");
 async function gallery(): Promise<string[]> {
   const found: string[] = [];
   for (const file of readdirSync(ECRANS).filter((name) => name.endsWith(".ts")).sort()) {
-    if (((await import(join(ECRANS, file))) as { ecran?: unknown }).ecran !== undefined) found.push(file.slice(0, -3));
+    if (((await import(pathToFileURL(join(ECRANS, file)).href)) as { ecran?: unknown }).ecran !== undefined) found.push(file.slice(0, -3));
   }
   return found;
 }
@@ -24,7 +25,7 @@ const names = (line: string) => [...line.matchAll(/`([^`]+)`/g)].map((match) => 
 function features(markdown: string): Feature[] {
   const found: Feature[] = [];
   for (const block of markdown.split(/^## /m).slice(1)) {
-    const [name = "", ...lines] = block.split("\n");
+    const [name = "", ...lines] = block.split(/\r?\n/);
     const line = (key: string) => lines.find((candidate) => candidate.startsWith(`- ${key}: `))?.slice(key.length + 4) ?? "";
     found.push({ name: name.trim(), reach: line("Reach"), screens: names(line("Screens")), tests: names(line("Tests")), ...(line("Diagram") === "" ? {} : { diagram: names(line("Diagram"))[0] ?? "" }) });
   }
