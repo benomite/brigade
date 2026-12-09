@@ -425,3 +425,34 @@ test("a workflow file that fails to read is never reported as an expected push r
   const { main } = await mainFacts(gh, "o/r", "main", []);
   assert.doesNotMatch(main, /expected push run missing/);
 });
+
+// A failing job of a reusable workflow (`<caller> / <called>`): its steps and log tail, or the exact reason it has none (#5553).
+const reusable = (log: "ok" | "refused") => async (args: string[]) => {
+  const path = args[1] ?? "";
+  if (args[0] === "run") { if (log === "ok") return "deploy / call\tBuild\t2026-12-09T10:02:00Z ##[error]Process completed with exit code 1.\n"; throw new Error("HTTP 403: log gone"); }
+  if (path.includes("/jobs/9/logs")) throw new Error("HTTP 410: Gone");
+  if (path.includes("/check-runs/9/annotations")) return JSON.stringify([{ annotation_level: "failure", message: "Deployment rejected by reviewer" }]);
+  if (path.includes("/check-runs/9")) return JSON.stringify({ output: { title: "Environment approval", summary: "Rejected", text: null } });
+  if (path.includes("/actions/runs/5/jobs")) return JSON.stringify({ jobs: [{ id: 9, name: "deploy / call", conclusion: "failure", started_at: log === "ok" ? "t" : null, steps: log === "ok" ? [{ name: "Set up job", conclusion: "success" }, { name: "Build", conclusion: "failure" }] : [] }] });
+  if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [{ id: 5, workflow_id: 2, name: "Deploy", event: "workflow_dispatch", conclusion: "failure", updated_at: "t3" }] });
+  if (path.includes("/commits?")) return JSON.stringify([{ commit: { committer: { date: "2026-12-09T10:00:00Z" } } }]);
+  return "[]";
+};
+
+test("the main facts give a reusable-workflow job's steps and log tail", async () => {
+  const { main } = await mainFacts(reusable("ok"), "o/r", "main", []);
+  assert.match(main, /Deploy \/ deploy \/ call:\s+steps: Set up job success; Build failure/);
+  assert.match(main, /Process completed with exit code 1/);
+  assert.doesNotMatch(main, /log unreadable/);
+});
+
+test("the main facts say why a failing job has no log: the status, the job never started, its annotations and output", async () => {
+  const { main } = await mainFacts(reusable("refused"), "o/r", "main", []);
+  assert.match(main, /steps: none listed by GitHub/);
+  assert.match(main, /gh run view --log-failed: HTTP 403: log gone/);
+  assert.match(main, /logs API: HTTP 410: Gone/);
+  assert.match(main, /the job never started/);
+  assert.match(main, /failure: Deployment rejected by reviewer/);
+  assert.match(main, /Environment approval/);
+  assert.doesNotMatch(main, /log unreadable/);
+});
