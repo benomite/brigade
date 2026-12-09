@@ -43,10 +43,12 @@ export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask
     const stepLine = steps.length > 0 ? `steps: ${steps.map((step) => `${step.name} ${step.conclusion ?? step.status ?? "?"}`).join("; ")}` : "steps: none listed by GitHub";
     const strip = (raw: string) => raw.split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, ""));
     const reasons: string[] = [];
-    let log = await gh(["run", "view", "--job", String(one.job), "-R", repo, "--log-failed"]).then(strip, (error: Error) => { reasons.push(`gh run view --log-failed: ${error.message}`); return [] as string[]; });
+    // A failed fetch of the log blob reads `Get "<very long URL>": <cause>`: the cause goes first, so a reader that cuts the line short still sees it.
+    const why = (via: string, error: Error) => { const cause = /^[^]*?"\s*:\s*([^"]+)$/.exec(error.message.trim())?.[1]; return `${cause ? `${cause.trim()} (` : ""}${via}: ${error.message}${cause ? ")" : ""}`; };
+    let log = await gh(["run", "view", "--job", String(one.job), "-R", repo, "--log-failed"]).then(strip, (error: Error) => { reasons.push(why("gh run view --log-failed", error)); return [] as string[]; });
     if (log.filter(Boolean).length === 0) {
       if (reasons.length === 0) reasons.push("gh run view --log-failed returned an empty log");
-      log = await gh(["api", `repos/${repo}/actions/jobs/${one.job}/logs`]).then((raw) => raw.split("\n"), (error: Error) => { reasons.push(`logs API: ${error.message}`); return [] as string[]; });
+      log = await gh(["api", `repos/${repo}/actions/jobs/${one.job}/logs`]).then((raw) => raw.split("\n"), (error: Error) => { reasons.push(why("logs API", error)); return [] as string[]; });
     }
     if (log.filter(Boolean).length > 0) return `- ${one.run} / ${one.name}:\n${[`  ${stepLine}`, ...tail(log).map((line) => `  ${line.trim()}`)].join("\n")}`;
     const never = ran.length === 0 ? `the job never started (no step ran${one.startedAt ? "" : ", no start time"}): it waited for or was refused its environment approval, or the runner never came; ` : "";
