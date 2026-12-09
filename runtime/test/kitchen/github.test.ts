@@ -456,3 +456,11 @@ test("the main facts say why a failing job has no log: the status, the job never
   assert.match(main, /Environment approval/);
   assert.doesNotMatch(main, /log unreadable/);
 });
+
+test("the main facts print a log fetch error in full, the blob URL included (#5556)", async () => {
+  const url = `Get "https://productionresultssa31.blob.core.windows.net/actions-results/${"a".repeat(300)}/logs/job/job-logs.txt?sig=x": dial tcp: lookup failed`;
+  const gh = async (args: string[]) => { if (args[0] === "run" || (args[1] ?? "").includes("/jobs/9/logs")) throw new Error(url); return reusable("refused")(args); };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.ok(main.includes(`gh run view --log-failed: ${url}`));
+  assert.ok(main.includes(`logs API: ${url}`));
+});
