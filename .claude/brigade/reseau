@@ -1,3 +1,5 @@
 # .claude/brigade/reseau — un hôte par ligne
 # Le setup de worktree de ce dépôt fait un `npm ci` : sous cloison, le registre doit être nommé ici.
 registry.npmjs.org
+# GitHub redirige les logs de job vers le stockage Azure de ses résultats d'Actions (productionresultssa<N>.blob.core.windows.net) : la lecture de main en a besoin pour lire le log d'un job rouge (#5556).
+*.blob.core.windows.net
