@@ -408,6 +408,24 @@ test("a workflow whose only trigger is `release` (block, list or string form, ev
   }
 });
 
+test("a workflow declaring only `push: tags`, or whose content GitHub did not inline, is never expected to have a push run (#5566)", async () => {
+  for (const release of ["name: R\non:\n  push:\n    tags:\n      - 'v*'\n  release:\n    types: [published]\n", "name: R\non:\n  push:\n    tags: ['v*']\n", ""]) {
+    const gh = async (args: string[]) => {
+      const path = args[1] ?? "";
+      if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [RUN(1, "CI", "push", "success", "t1")] });
+      if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+      if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [
+        { id: 1, name: "CI", path: ".github/workflows/ci.yml", state: "active" },
+        { id: 2, name: "Release", path: ".github/workflows/release.yml", state: "active" }] });
+      if (path.includes("/contents/")) return JSON.stringify(path.includes("release") && !release ? { encoding: "none", content: "" } : { content: Buffer.from(path.includes("release") ? release : "name: CI\non:\n  push:\n    branches: [main]\n").toString("base64") });
+      if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+      return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+    };
+    const { main } = await mainFacts(gh, "o/r", "main", []);
+    assert.doesNotMatch(main, /expected push run missing/, JSON.stringify(release));
+  }
+});
+
 test("a workflow file that fails to read is never reported as an expected push run missing (#5547)", async () => {
   const gh = async (args: string[]) => {
     const path = args[1] ?? "";
