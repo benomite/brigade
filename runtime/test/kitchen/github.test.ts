@@ -463,4 +463,6 @@ test("the main facts print a log fetch error in full, the blob URL included (#55
   const { main } = await mainFacts(gh, "o/r", "main", []);
   assert.ok(main.includes(`gh run view --log-failed: ${url}`));
   assert.ok(main.includes(`logs API: ${url}`));
+  // The cause comes before the long URL, so a reader that cuts the line short still sees it (#5558).
+  assert.ok(main.includes("dial tcp: lookup failed (gh run view --log-failed:"));
 });
