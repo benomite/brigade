@@ -40,13 +40,21 @@ export type Fetcher = (url: string, init: { redirect?: "manual"; headers?: Recor
 export async function blobLog(gh: Gh, repo: string, job: number, fetcher: Fetcher = fetch): Promise<string> {
   const token = (await gh(["auth", "token"])).trim();
   const refuse = (what: string, error: unknown) => { const e = error as Error & { cause?: { code?: string; message?: string } }; return new Error(`${what}: ${e.message}${e.cause ? ` (${[e.cause.code, e.cause.message].filter(Boolean).join(" ")})` : ""}`); };
-  const api = await fetcher(`https://api.github.com/repos/${repo}/actions/jobs/${job}/logs`, { redirect: "manual", headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "brigade" }, signal: AbortSignal.timeout(30_000) }).catch((error) => { throw refuse("GET api.github.com logs", error); });
-  const target = api.headers.get("location");
-  if (target === null) { if (!api.ok) throw new Error(`GET api.github.com logs: HTTP ${api.status}`); return api.text(); }
-  const host = new URL(target).host;
-  const blob = await fetcher(target, { signal: AbortSignal.timeout(30_000) }).catch((error) => { throw refuse(`GET ${host}`, error); });
-  if (!blob.ok) throw new Error(`GET ${host}: HTTP ${blob.status}`);
-  return blob.text();
+  // A signed blob URL can be refused (403) for a reason its answer names (clock, expired signature): each try asks for a fresh redirect, and the last refusal is told with the blob's own error code and message.
+  let refused = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const api = await fetcher(`https://api.github.com/repos/${repo}/actions/jobs/${job}/logs`, { redirect: "manual", headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "brigade" }, signal: AbortSignal.timeout(30_000) }).catch((error) => { throw refuse("GET api.github.com logs", error); });
+    const target = api.headers.get("location");
+    if (target === null) { if (!api.ok) throw new Error(`GET api.github.com logs: HTTP ${api.status}`); return api.text(); }
+    const host = new URL(target).host;
+    const blob = await fetcher(target, { headers: { Accept: "*/*", "User-Agent": "brigade" }, signal: AbortSignal.timeout(30_000) }).catch((error) => { throw refuse(`GET ${host}`, error); });
+    if (blob.ok) return blob.text();
+    const code = blob.headers.get("x-ms-error-code");
+    const said = (await blob.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 300);
+    refused = `GET ${host}: HTTP ${blob.status}${code ? ` ${code}` : ""}${said ? ` ${said}` : ""} (server date ${blob.headers.get("date") ?? "?"}, station date ${new Date().toUTCString()})`;
+    if (blob.status !== 403) break;
+  }
+  throw new Error(refused);
 }
 
 export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask: (raw: string) => string, fetcher?: Fetcher): Promise<string> {
