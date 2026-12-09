@@ -102,3 +102,43 @@ test("a pass with one command refused for another reason: its VERDICT: merge is 
   assert.equal(k.fake.prs[0]?.merged, true, k.lines.join("\n"));
   assert.ok(!k.lines.some((line) => line.includes("reviewed again")), k.lines.join("\n"));
 });
+
+// A ticket for a cook; each cook answers `stream` (a file of stream lines) and leaves a commit.
+function kitchenOfCook(stream: string) {
+  const { root, clone } = origin();
+  const agent = join(root, "lost-cook.sh");
+  writeFileSync(agent, `#!/bin/sh\ncat >/dev/null\ngit checkout -q -b cook/1-github 2>/dev/null\necho work > feature.txt\ngit add feature.txt\ngit -c user.email=c@k -c user.name=cook commit -qm "#1 — work"\ncat '${stream.replaceAll("\\", "/")}'\n`, { mode: 0o755 });
+  const fake = fakeGh();
+  const issue = fake.add("Do it", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  let cooks = 0;
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
+    launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "cook") cooks += 1; return { command: agent, args: [], input, cwd, env, secrets: {} }; },
+    places: () => 2, secrets: {}, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
+  });
+  return { fake, ticket: fake.issues.get(issue) as NonNullable<ReturnType<typeof fake.issues.get>>, lines, kitchen, cooks: () => cooks };
+}
+
+test("a cook that could run no command: its work is not delivered, a new cook takes the ticket with no try, and the third in a row parks it for the supervisor (#5563)", async () => {
+  const lost = streamOf([bash("t1", "npm test"), result("t1", SWAP, true), bash("t2", "git commit"), result("t2", SWAP, true), JSON.stringify({ type: "result", result: "STUCK: Bash is unusable on my station" })]);
+  const k = kitchenOfCook(lost);
+  await turnsUntil(() => k.ticket.labels.includes("parked"), k.kitchen.turn, 20);
+  const said = k.lines.filter((line) => line.startsWith("#1 sent to a cook again") || line.startsWith("#1 parked"));
+  assert.deepEqual(said, [
+    "#1 sent to a cook again, no try counted — Claude Code refused every command of its cook (1/3)",
+    "#1 sent to a cook again, no try counted — Claude Code refused every command of its cook (2/3)",
+    "#1 parked for the supervisor — 3 cooks in a row could run no command",
+  ], k.lines.join("\n"));
+  assert.equal(k.cooks(), 3);
+  assert.deepEqual(k.ticket.labels.filter((label) => label.startsWith("try:") || label === "taken" || label === "in-pass" || label === "parked:chef"), []);
+  assert.ok(!k.ticket.comments.some((body) => body.startsWith("Parked for the supervisor by its cook")), "the cook's own STUCK is not used");
+});
+
+test("a cook whose shell came back after a refusal is delivered as before (#5563)", async () => {
+  const ran = streamOf([bash("t1", "npm test"), result("t1", SWAP, true), bash("t2", "ls"), result("t2", "ok"), JSON.stringify({ type: "result", result: "Done." })]);
+  const k = kitchenOfCook(ran);
+  await turnsUntil(() => k.lines.some((line) => line.startsWith("#1 delivered") || line.startsWith("#1 sent back")), k.kitchen.turn, 20);
+  assert.ok(!k.lines.some((line) => line.includes("sent to a cook again")), k.lines.join("\n"));
+});

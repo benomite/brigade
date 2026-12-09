@@ -56,5 +56,22 @@ export function lostShells({ file, act, log }: Deps) {
     },
     // A pass that could run its commands: the count starts again from zero.
     ran: (issue: number) => (read()[issue] === undefined ? undefined : keep(issue, 0)),
+    // The cook lost its shell: it could neither test nor commit, so what it says is not used. True: the ticket goes back to
+    // a cook with no try counted (a new launch has a new root); false at the third in a row, the ticket parked (#5563).
+    async lostCook(issue: Issue): Promise<boolean> {
+      const key = -issue.number, count = (read()[key] ?? 0) + 1;
+      if (count < LOST_MAX) {
+        keep(key, count);
+        log(`#${issue.number} sent to a cook again, no try counted — Claude Code refused every command of its cook (${count}/${LOST_MAX})`);
+        return true;
+      }
+      keep(key, 0);
+      await act.labels(issue.number, [LABELS.parked], [LABELS.taken]);
+      await act.comment(issue.number, `Parked for the supervisor: Claude Code refused every command of its cook ${LOST_MAX} times in a row ("${REFUSAL}"), so none could run its tests or commit.`);
+      log(`#${issue.number} parked for the supervisor — ${LOST_MAX} cooks in a row could run no command`);
+      return false;
+    },
+    // A cook that could run its commands: the count starts again from zero.
+    cookRan: (issue: number) => (read()[-issue] === undefined ? undefined : keep(-issue, 0)),
   };
 }
