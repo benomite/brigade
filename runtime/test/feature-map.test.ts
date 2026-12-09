@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 
 const ROOT = join(import.meta.dirname, "..", "..");
-const ECRANS = join(ROOT, "scripts", "capture-ecran", "ecrans");
+// The folder is cited whole: a screen added there selects this test (tests-touches.mjs, #4921).
+const ECRANS = join(ROOT, "scripts/capture-ecran/ecrans");
 
 // The gallery's screens, as capture.ts lists them (each file of ecrans/ that exports `ecran`), without its browser.
 async function gallery(): Promise<string[]> {
