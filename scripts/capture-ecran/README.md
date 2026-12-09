@@ -169,3 +169,24 @@ Son `dit` est tout ce qui le décrit : un écran ajouté n'écrit rien dans ce R
   est repris dans `cuisine()`. Si `main.ts` change ce qu'il envoie à la vue, `cuisine()` est à suivre.
 - Les terminaux ne font tourner ni `claude` ni shell : ils affichent ce qu'un envoi `surSortie` y écrit.
 - Ce qui ne se voit qu'au survol n'a pas d'étape.
+
+## Piloter l'app : `drive.ts`
+
+```sh
+node scripts/capture-ecran/drive.ts tous-les-projets "click:parade — open" read calls shot:/tmp/x.png
+node scripts/capture-ecran/drive.ts tous-les-projets random:1:25
+node scripts/capture-ecran/drive.ts --list
+```
+
+Même bac à sable que la capture : la vraie vue, le faux pont (donc ni GitHub, ni `claude`, ni quota, ni réseau), et aucune
+sortie de plus — `drive.ts` n'ouvre rien que `capture.ts` n'ouvre pas. L'écran de la galerie est le point de départ ; les pas
+se jouent dans l'ordre : `click:<nom accessible>` (un seul élément doit porter ce nom, sinon l'erreur donne les noms de
+l'écran), `read` (le texte, le focus, les éléments), `calls` (les gestes du pont et leur sort), `shot:<fichier.png>`.
+
+`random:<graine>:<n>` joue n actions au hasard (la même graine rejoue les mêmes), et après chacune vérifie : une réponse
+n'est jamais envoyée deux fois par une action, un ticket n'est jamais deux fois dans les colonnes, le focus ne tombe jamais
+sur rien alors que l'élément utilisé est toujours là. Elle sort en 1 en disant la règle, la graine et le pas. Une exception
+de la vue la fait échouer aussi — mais le faux pont ne répond pas à tout : `+ shell` y lève (`machines` sans réponse), ce
+qui est le faux, pas la vue. Les règles sont dans `RULES` (`drive.ts`) : en ajouter une, c'est une ligne. « Une vieille lecture
+n'est jamais montrée comme courante » n'y est pas encore : elle demande des données qui changent, que le faux pont figé ne
+rend pas.

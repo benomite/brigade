@@ -77,6 +77,9 @@
   // noté : capture.ts vérifie que la vue a bien démarré.
   /** @type {string[]} */
   const invoques = [];
+  // Les mêmes gestes avec leurs arguments et ce qu'ils sont devenus (`en cours`, `rendu`, `rejet`) : drive.ts les lit.
+  /** @type {{ nom: string, args: unknown[], issue: "en cours" | "rendu" | "rejet" }[]} */
+  const appels = [];
   window.brigade = new Proxy(
     {},
     {
@@ -84,14 +87,27 @@
         if (typeof nom !== "string" || nom === "then") return undefined;
         if (nom.startsWith("sur")) return (/** @type {(...args: unknown[]) => void} */ ecouter) => void ecoutes.set(nom, ecouter);
         if (Object.hasOwn(lectures, nom)) return lectures[nom];
-        return () => {
+        return (/** @type {unknown[]} */ ...args) => {
           invoques.push(nom);
+          const appel = { nom, args: structuredClone(args), issue: "en cours" };
+          appels.push(appel);
           const reponse = donnees.reponses[nom];
           // Une réponse `{ __enAttente: true }` ne vient jamais : la capture montre ce que la vue pose en l'attendant.
           if (reponse !== null && typeof reponse === "object" && "__enAttente" in reponse) return new Promise(() => undefined);
           // Une réponse `{ __rejet: "…" }` rejette, avec ce message : la capture montre ce que la vue pose d'un échec.
-          if (reponse !== null && typeof reponse === "object" && "__rejet" in reponse) return new Promise((_, rejeter) => plusTard(() => rejeter(new Error(String(reponse.__rejet)))));
-          return new Promise((rendre) => plusTard(() => rendre(structuredClone(reponse))));
+          if (reponse !== null && typeof reponse === "object" && "__rejet" in reponse)
+            return new Promise((_, rejeter) =>
+              plusTard(() => {
+                appel.issue = "rejet";
+                rejeter(new Error(String(reponse.__rejet)));
+              }),
+            );
+          return new Promise((rendre) =>
+            plusTard(() => {
+              appel.issue = "rendu";
+              rendre(structuredClone(reponse));
+            }),
+          );
         };
       },
     },
@@ -104,6 +120,7 @@
   const IMAGES_STABLES = 5;
   window.__capture = {
     demandes: invoques,
+    appels,
     async calme() {
       let stables = 0;
       let vus = -1;

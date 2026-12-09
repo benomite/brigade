@@ -7,7 +7,7 @@
 // à l'octet près : l'heure, le fuseau, la langue, la taille et les polices sont arrêtés.
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve, sep } from "node:path";
-import type { Donnees, Ecran } from "./ecrans/commun.ts";
+import type { Donnees, Ecran, Etape } from "./ecrans/commun.ts";
 import { type Evenement, lancer, navigateur, type Pilote } from "./navigateur.ts";
 
 // Les heures que la vue reçoit sont calculées ici aussi, par les modules de l'app : même fuseau.
@@ -48,21 +48,45 @@ export async function ecrans(): Promise<Map<string, Ecran>> {
 type Accrocs = { refusees: string[]; absentes: string[]; exceptions: string[] };
 
 // Rend l'écran et rend son PNG — ou lève, en disant ce qui a accroché.
-export async function capturer(ecran: Ecran, { largeur, hauteur, densite }: { largeur?: number; hauteur?: number; densite?: number } = {}): Promise<Buffer> {
+export async function capturer(ecran: Ecran, taille: Taille = {}): Promise<Buffer> {
+  return avecNavigateur(ecran, taille, (pilote, mesure) => rendre(ecran, mesure, pilote, taille.densite ?? 1));
+}
+
+// Ouvre l'écran dans un navigateur (ses étapes jouées) et laisse `faire` le piloter : la session ne vit que le temps de `faire`.
+export async function piloter<T>(ecran: Ecran, taille: Taille, faire: (session: Session) => Promise<T>): Promise<T> {
+  return avecNavigateur(ecran, taille, async (pilote, mesure) => {
+    const session = await ouvrir(ecran, mesure, pilote, taille.densite ?? 1);
+    for (const etape of ecran.etapes) await jouer(session, etape);
+    return faire(session);
+  });
+}
+
+type Taille = { largeur?: number; hauteur?: number; densite?: number };
+
+async function avecNavigateur<T>(ecran: Ecran, { largeur, hauteur }: Taille, travail: (pilote: Pilote, taille: { largeur: number; hauteur: number }) => Promise<T>): Promise<T> {
   const taille = { largeur: largeur ?? ecran.largeur, hauteur: hauteur ?? ecran.hauteur };
   const pilote = lancer(navigateur(), taille);
   let garde: NodeJS.Timeout | undefined;
   // Rien ne reste pendu : un navigateur qui s'arrête, ou une capture trop longue, la fait échouer.
   const delai = new Promise<never>((_, lacher) => (garde = setTimeout(() => lacher(new Error(`la capture a dépassé ${DELAI_MS / 1000} s`)), DELAI_MS)));
   try {
-    return await Promise.race([rendre(ecran, taille, pilote, densite ?? 1), pilote.arrete, delai]);
+    return await Promise.race([travail(pilote, taille), pilote.arrete, delai]);
   } finally {
     clearTimeout(garde);
     await pilote.fermer();
   }
 }
 
-async function rendre(ecran: Ecran, taille: { largeur: number; hauteur: number }, pilote: Pilote, densite: number): Promise<Buffer> {
+// Une page ouverte sur un écran, au démarrage de la vue : ce qu'il faut pour la jouer, la lire, la photographier.
+export type Session = {
+  dire(methode: string, params?: Record<string, unknown>): Promise<unknown>;
+  evaluer(expression: string): Promise<unknown>;
+  // Attend la page posée, puis refuse ce qui a accroché depuis (`apres` dit où).
+  poser(apres: string): Promise<void>;
+  photographier(): Promise<Buffer>;
+};
+
+async function ouvrir(ecran: Ecran, taille: { largeur: number; hauteur: number }, pilote: Pilote, densite: number): Promise<Session> {
   const donnees: Donnees = ecran.donnees();
   const pont = readFileSync(join(ICI, "pont.js"), "utf8");
   const accrocs: Accrocs = { refusees: [], absentes: [], exceptions: [] };
@@ -98,72 +122,87 @@ async function rendre(ecran: Ecran, taille: { largeur: number; hauteur: number }
   };
   await poser("au démarrage de la vue");
   if (ecran.page === undefined && !((await evaluer("window.__capture.demandes.includes('demarrage')")) as boolean)) throw new Error("la vue n'a pas démarré : elle n'a jamais demandé `demarrage` au pont");
-  for (const etape of ecran.etapes) {
-    if ("glisser" in etape) {
-      // Un glisser, comme le navigateur le rejoue : `dragstart` sur ce qui part, `dragover` sur ce qu'il survole — et, lâché,
-      // `drop` là, puis `dragend` sur ce qui est parti. Le même transfert les porte tous.
-      const geste = `glisser ${etape.glisser} sur ${etape.sur}`;
-      const lacher = etape.lacher === true ? `cible.dispatchEvent(evenement("drop")); source.dispatchEvent(evenement("dragend"));` : "";
-      const trouves = (await evaluer(
-        `(() => { const sources = document.querySelectorAll(${JSON.stringify(etape.glisser)}); const cibles = document.querySelectorAll(${JSON.stringify(etape.sur)});` +
-          ` if (sources.length !== 1 || cibles.length !== 1) return [sources.length, cibles.length]; const [source] = sources; const [cible] = cibles;` +
-          ` const dataTransfer = new DataTransfer(); const evenement = (type) => new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });` +
-          ` source.dispatchEvent(evenement("dragstart")); cible.dispatchEvent(evenement("dragover")); ${lacher} return [1, 1]; })()`,
-      )) as [number, number];
-      if (trouves[0] !== 1 || trouves[1] !== 1) throw new Error(`étape « ${geste} » : ${trouves[0]} et ${trouves[1]} élément(s) trouvé(s), il en faut un de chaque`);
-      await poser(`après « ${geste} »`);
-      continue;
-    }
-    if ("soulever" in etape) {
-      // Un appui long au doigt (ticket 1348) : `touchstart` sur ce qui est soulevé, la vue attend la fin de l'appui, puis le doigt
-      // mène la carte au centre de `vers` (`touchmove`) — et, `lacher`, le lève là (`touchend`). Les mêmes événements que le navigateur.
-      const geste = `soulever ${etape.soulever} vers ${etape.vers}`;
-      const lever = etape.lacher === true ? `source.dispatchEvent(contact("touchend", [])); ` : "";
-      const trouves = (await evaluer(
-        `(async () => { const sources = document.querySelectorAll(${JSON.stringify(etape.soulever)}); const cibles = document.querySelectorAll(${JSON.stringify(etape.vers)});` +
-          ` if (sources.length !== 1 || cibles.length !== 1) return [sources.length, cibles.length]; const [source] = sources; const [cible] = cibles;` +
-          ` const centre = (element) => { const r = element.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };` +
-          ` const toucher = (element) => { const [clientX, clientY] = centre(element); return new Touch({ identifier: 1, target: source, clientX, clientY }); };` +
-          ` const contact = (type, doigts) => new TouchEvent(type, { bubbles: true, cancelable: true, touches: doigts, targetTouches: doigts, changedTouches: [toucher(type === "touchstart" ? source : cible)] });` +
-          ` source.dispatchEvent(contact("touchstart", [toucher(source)])); await new Promise((fini) => setTimeout(fini, 700));` +
-          ` source.dispatchEvent(contact("touchmove", [toucher(cible)])); ${lever}return [1, 1]; })()`,
-      )) as [number, number];
-      if (trouves[0] !== 1 || trouves[1] !== 1) throw new Error(`étape « ${geste} » : ${trouves[0]} et ${trouves[1]} élément(s) trouvé(s), il en faut un de chaque`);
-      await poser(`après « ${geste} »`);
-      continue;
-    }
-    if ("defiler" in etape) {
-      // Un défilement : l'élément `defiler` est amené à l'écran, comme le doigt qui fait glisser la rangée des colonnes d'un téléphone.
-      const trouves = (await evaluer(`(() => { const trouves = document.querySelectorAll(${JSON.stringify(etape.defiler)}); if (trouves.length === 1) trouves[0].scrollIntoView({ block: "start", inline: "center" }); return trouves.length; })()`)) as number;
-      if (trouves !== 1) throw new Error(`étape « defiler ${etape.defiler} » : ${trouves} élément(s) trouvé(s), il en faut un`);
-      await poser(`après « defiler ${etape.defiler} »`);
-      continue;
-    }
-    if ("survoler" in etape) {
-      // Un survol de la souris : `mouseenter` sur l'élément, comme le pointeur qui s'y pose — une bulle d'aide s'ouvre.
-      const trouves = (await evaluer(`(() => { const trouves = document.querySelectorAll(${JSON.stringify(etape.survoler)}); if (trouves.length === 1) trouves[0].dispatchEvent(new MouseEvent("mouseenter")); return trouves.length; })()`)) as number;
-      if (trouves !== 1) throw new Error(`étape « survoler ${etape.survoler} » : ${trouves} élément(s) trouvé(s), il en faut un`);
-      await poser(`après « survoler ${etape.survoler} »`);
-      continue;
-    }
-    // Un clic, ou un texte tapé dans un champ — sa valeur posée, et l'`input` que la frappe déclencherait ; dans une
-    // liste (`select`), une valeur choisie, et le `change` que le choix déclencherait aussi (#1739) ; `valider` : le champ
-    // quitté ou validé par Entrée, son `change` aussi — un réglage s'applique là (#2920).
-    const [geste, selecteur, faire] =
-      "cliquer" in etape
-        ? ["cliquer", etape.cliquer, "trouves[0].click();"]
-        : [
-            "saisir",
-            etape.saisir,
-            `trouves[0].value = ${JSON.stringify(etape.texte)}; trouves[0].dispatchEvent(new Event("input")); if (${etape.valider === true} || trouves[0] instanceof HTMLSelectElement) trouves[0].dispatchEvent(new Event("change"));`,
-          ];
-    const trouves = (await evaluer(`(() => { const trouves = document.querySelectorAll(${JSON.stringify(selecteur)}); if (trouves.length === 1) { ${faire} } return trouves.length; })()`)) as number;
-    if (trouves !== 1) throw new Error(`étape « ${geste} ${selecteur} » : ${trouves} élément(s) trouvé(s), il en faut un`);
-    await poser(`après « ${geste} ${selecteur} »`);
+  return {
+    dire,
+    evaluer,
+    poser,
+    async photographier() {
+      const { data } = (await dire("Page.captureScreenshot", { format: "png" })) as { data: string };
+      verifier(accrocs, "à la capture");
+      return Buffer.from(data, "base64");
+    },
+  };
+}
+
+// Une étape de l'écran, jouée dans la page ; elle se pose après.
+async function jouer({ evaluer, poser }: Session, etape: Etape): Promise<void> {
+  if ("glisser" in etape) {
+    // Un glisser, comme le navigateur le rejoue : `dragstart` sur ce qui part, `dragover` sur ce qu'il survole — et, lâché,
+    // `drop` là, puis `dragend` sur ce qui est parti. Le même transfert les porte tous.
+    const geste = `glisser ${etape.glisser} sur ${etape.sur}`;
+    const lacher = etape.lacher === true ? `cible.dispatchEvent(evenement("drop")); source.dispatchEvent(evenement("dragend"));` : "";
+    const trouves = (await evaluer(
+      `(() => { const sources = document.querySelectorAll(${JSON.stringify(etape.glisser)}); const cibles = document.querySelectorAll(${JSON.stringify(etape.sur)});` +
+        ` if (sources.length !== 1 || cibles.length !== 1) return [sources.length, cibles.length]; const [source] = sources; const [cible] = cibles;` +
+        ` const dataTransfer = new DataTransfer(); const evenement = (type) => new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });` +
+        ` source.dispatchEvent(evenement("dragstart")); cible.dispatchEvent(evenement("dragover")); ${lacher} return [1, 1]; })()`,
+    )) as [number, number];
+    if (trouves[0] !== 1 || trouves[1] !== 1) throw new Error(`étape « ${geste} » : ${trouves[0]} et ${trouves[1]} élément(s) trouvé(s), il en faut un de chaque`);
+    await poser(`après « ${geste} »`);
+    return;
   }
-  const { data } = (await dire("Page.captureScreenshot", { format: "png" })) as { data: string };
-  verifier(accrocs, "à la capture");
-  return Buffer.from(data, "base64");
+  if ("soulever" in etape) {
+    // Un appui long au doigt (ticket 1348) : `touchstart` sur ce qui est soulevé, la vue attend la fin de l'appui, puis le doigt
+    // mène la carte au centre de `vers` (`touchmove`) — et, `lacher`, le lève là (`touchend`). Les mêmes événements que le navigateur.
+    const geste = `soulever ${etape.soulever} vers ${etape.vers}`;
+    const lever = etape.lacher === true ? `source.dispatchEvent(contact("touchend", [])); ` : "";
+    const trouves = (await evaluer(
+      `(async () => { const sources = document.querySelectorAll(${JSON.stringify(etape.soulever)}); const cibles = document.querySelectorAll(${JSON.stringify(etape.vers)});` +
+        ` if (sources.length !== 1 || cibles.length !== 1) return [sources.length, cibles.length]; const [source] = sources; const [cible] = cibles;` +
+        ` const centre = (element) => { const r = element.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };` +
+        ` const toucher = (element) => { const [clientX, clientY] = centre(element); return new Touch({ identifier: 1, target: source, clientX, clientY }); };` +
+        ` const contact = (type, doigts) => new TouchEvent(type, { bubbles: true, cancelable: true, touches: doigts, targetTouches: doigts, changedTouches: [toucher(type === "touchstart" ? source : cible)] });` +
+        ` source.dispatchEvent(contact("touchstart", [toucher(source)])); await new Promise((fini) => setTimeout(fini, 700));` +
+        ` source.dispatchEvent(contact("touchmove", [toucher(cible)])); ${lever}return [1, 1]; })()`,
+    )) as [number, number];
+    if (trouves[0] !== 1 || trouves[1] !== 1) throw new Error(`étape « ${geste} » : ${trouves[0]} et ${trouves[1]} élément(s) trouvé(s), il en faut un de chaque`);
+    await poser(`après « ${geste} »`);
+    return;
+  }
+  if ("defiler" in etape) {
+    // Un défilement : l'élément `defiler` est amené à l'écran, comme le doigt qui fait glisser la rangée des colonnes d'un téléphone.
+    const trouves = (await evaluer(`(() => { const trouves = document.querySelectorAll(${JSON.stringify(etape.defiler)}); if (trouves.length === 1) trouves[0].scrollIntoView({ block: "start", inline: "center" }); return trouves.length; })()`)) as number;
+    if (trouves !== 1) throw new Error(`étape « defiler ${etape.defiler} » : ${trouves} élément(s) trouvé(s), il en faut un`);
+    await poser(`après « defiler ${etape.defiler} »`);
+    return;
+  }
+  if ("survoler" in etape) {
+    // Un survol de la souris : `mouseenter` sur l'élément, comme le pointeur qui s'y pose — une bulle d'aide s'ouvre.
+    const trouves = (await evaluer(`(() => { const trouves = document.querySelectorAll(${JSON.stringify(etape.survoler)}); if (trouves.length === 1) trouves[0].dispatchEvent(new MouseEvent("mouseenter")); return trouves.length; })()`)) as number;
+    if (trouves !== 1) throw new Error(`étape « survoler ${etape.survoler} » : ${trouves} élément(s) trouvé(s), il en faut un`);
+    await poser(`après « survoler ${etape.survoler} »`);
+    return;
+  }
+  // Un clic, ou un texte tapé dans un champ — sa valeur posée, et l'`input` que la frappe déclencherait ; dans une
+  // liste (`select`), une valeur choisie, et le `change` que le choix déclencherait aussi (#1739) ; `valider` : le champ
+  // quitté ou validé par Entrée, son `change` aussi — un réglage s'applique là (#2920).
+  const [geste, selecteur, faire] =
+    "cliquer" in etape
+      ? ["cliquer", etape.cliquer, "trouves[0].click();"]
+      : [
+          "saisir",
+          etape.saisir,
+          `trouves[0].value = ${JSON.stringify(etape.texte)}; trouves[0].dispatchEvent(new Event("input")); if (${etape.valider === true} || trouves[0] instanceof HTMLSelectElement) trouves[0].dispatchEvent(new Event("change"));`,
+        ];
+  const trouves = (await evaluer(`(() => { const trouves = document.querySelectorAll(${JSON.stringify(selecteur)}); if (trouves.length === 1) { ${faire} } return trouves.length; })()`)) as number;
+  if (trouves !== 1) throw new Error(`étape « ${geste} ${selecteur} » : ${trouves} élément(s) trouvé(s), il en faut un`);
+  await poser(`après « ${geste} ${selecteur} »`);
+}
+
+async function rendre(ecran: Ecran, taille: { largeur: number; hauteur: number }, pilote: Pilote, densite: number): Promise<Buffer> {
+  const session = await ouvrir(ecran, taille, pilote, densite);
+  for (const etape of ecran.etapes) await jouer(session, etape);
+  return session.photographier();
 }
 
 // La galerie : chaque écran (ou ceux de `names`) dans un PNG de `dir`, un à la fois, et un `index.html` qui les montre avec leur

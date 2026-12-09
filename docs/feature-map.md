@@ -1,0 +1,184 @@
+# Feature map
+
+What Brigade's app does, in the words a user (and a ticket) uses. One section per feature: what it does, how a user reaches it, what proves it works. Name a feature in a ticket by its heading.
+
+`runtime/test/feature-map.test.ts` keeps this page true: every gallery screen (`node scripts/capture-ecran/capture.ts --liste`) belongs to exactly one feature, and every screen, test file and doc named here exists. A new screen without a feature, or a feature whose proof was deleted, turns that test red. To see a screen: `node scripts/capture-ecran/capture.ts <screen> <file.png>`; to click through it: `node scripts/capture-ecran/drive.ts` (see `scripts/capture-ecran/README.md`).
+
+A section has four lines: a sentence, `Reach`, `Screens` (gallery names, comma-separated) and `Tests` (repository paths).
+
+## Home
+
+All the projects on one page: who is at work, what needs a human, the stations of the account.
+
+- Reach: open the app, or click `Home` in the left bar.
+- Screens: `tous-les-projets`, `tous-les-projets-installee`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`
+- Tests: `app/test/home-vue.test.ts`, `app/test/home.test.ts`
+
+## Left bar
+
+One tile per project, with its acronym and color, in the order the user chose.
+
+- Reach: always visible on the left of the app.
+- Screens: `barre-des-projets`, `barre-sigle-ecrit`, `barre-sigle-reglage`, `couleurs`, `couleurs-libre`
+- Tests: `app/test/bar.test.ts`, `app/test/colors.test.ts`
+
+## Shared project list
+
+The list of projects follows the user across their computers and phone (a GitHub gist).
+
+- Reach: the left bar, after signing in on a second device; a one-time migration screen on the first run.
+- Screens: `liste-partagee-barre`, `liste-partagee-couleur-ordre`, `liste-partagee-migration`, `liste-partagee-pas-a-jour`, `telephone-liste-partagee`
+- Tests: `app/test/shared-list.test.ts`, `app/test/shared-list-migration.test.ts`, `app/test/shared-list-phone.test.ts`
+
+## First launch
+
+The first screens on a new computer: sign in to GitHub, pick the stations and projects.
+
+- Reach: open a freshly installed app.
+- Screens: `premier-lancement`, `premier-lancement-connexion`, `premier-lancement-indisponible`, `avis-de-fond`
+- Tests: `app/test/first-launch.test.ts`, `app/test/first-launch-login.test.ts`
+
+## Add a project
+
+Pick one of the account's repositories with a click; the app prepares it and says who cooks it.
+
+- Reach: `Add a project` in the left bar.
+- Screens: `ajout`, `installation-projet-sans-station`, `depart-du-projet`
+- Tests: `app/test/addition-of-project.test.ts`, `app/test/addition.test.ts`
+
+## Onboarding of a project
+
+The four steps from a new project to its first ticket: who cooks it, repository setup, ready.
+
+- Reach: open a project that is not ready yet.
+- Screens: `parcours-premier-projet`, `parcours-en-echec`, `parcours-pret`, `parcours-sans-bac`, `depot-refuse`
+- Tests: `app/test/journey-project-end-to-end.test.ts`
+
+## Project board
+
+A project's tickets as six columns, each ticket a card of three sizes; the main branch's state on top.
+
+- Reach: click a project in the left bar.
+- Screens: `espace-projet`, `espace-projet-ici`, `espace-projet-cuisine-neuve`, `espace-projet-cuisine-neuve-chef`, `espace-projet-cuisine-neuve-telephone`, `espace-projet-cuisine-refusee`, `espace-projet-epopees`, `espace-projet-epopees-telephone`, `espace-projet-station-arretee`, `espace-projet-second-replie`, `projet-5275-tableau`, `projet-5275-lecture-ratee`, `projet-5275-main-en-cours`, `projet-5275-main-rouge`, `projet-5319-tableau`, `projet-5319-tableau-cobalt`, `projet-5321-tableau`, `projet-5275-couleur-cobalt`, `projet-5275-couleur-mint`, `projet-5275-couleur-olive`, `projet-5275-couleur-peach`, `projet-5275-couleur-raspberry`, `projet-blocages`, `projet-choix`, `projet-refuse`, `rail-lecture-perimee`, `rail-pause-rail-garde`, `rail-pause-sans-rail`
+- Tests: `app/test/board/kitchen-board-view.test.ts`, `app/test/board/rail-github.test.ts`, `app/test/rail-paused.test.ts`
+
+## Ticket times
+
+The median and p75 time of a served ticket, and the time since a project was added.
+
+- Reach: the band at the top of a project.
+- Screens: `rail-temps`, `projet-delai-court`, `projet-delai-fige`, `projet-temps-depasse`, `projet-temps-normal`, `projet-temps-vide`
+- Tests: `app/test/delay.test.ts`
+
+## Ticket sheet
+
+A card opened: its details, its life as a line, the conversation with the second.
+
+- Reach: click a card's title on the board.
+- Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`
+- Tests: `app/test/card-open.test.ts`, `app/test/details-github.test.ts`
+
+## Conversation with the second
+
+Ask the second about a ticket from its sheet: empty, waiting, a thread, an error.
+
+- Reach: open a ticket's sheet, then the conversation.
+- Screens: `feuille-conversation-attente`, `feuille-conversation-erreur`, `feuille-conversation-fil`, `feuille-conversation-vide`, `feuille-conversation-telephone-attente`, `feuille-conversation-telephone-erreur`, `feuille-conversation-telephone-fil`, `feuille-conversation-telephone-vide`, `feuille-todo-conversation`
+- Tests: `app/test/card-conversation.test.ts`, `app/test/card-conversations.test.ts`
+
+## TODO card
+
+A question or a merge for the chef: choose, write, send; what was sent and where it stands.
+
+- Reach: a cream card on Home or in a project's TODO column, then `Answer`.
+- Screens: `todo-card-merge`, `todo-card-not-sent`, `todo-card-question`, `todo-card-sent`, `todo-card-task`, `telephone-reponse-envoyee`
+- Tests: `app/test/card-todo.test.ts`, `app/test/vue-todo-card-action.test.ts`, `app/test/question.test.ts`
+
+## Design review
+
+Approve a change that touches the screens: before and after side by side, `Approve and merge` or `Send back`.
+
+- Reach: a card that says `Approve screens`.
+- Screens: `design-review`, `design-review-eleven`, `design-review-eleven-tall`, `design-review-image-error`, `design-review-new-screen`, `design-review-phone`, `design-review-unknown`
+- Tests: `app/test/design-review/answer-design.test.ts`, `app/test/design-review/read-review.test.ts`, `app/test/vue/design-review/design-review.test.ts`, `scripts/capture-ecran/test/design-review-keyboard.test.ts`
+- Diagram: `docs/design-review-flow.md`
+
+## Design sketches
+
+Choose a direction among two or three sketches before the code is written.
+
+- Reach: a card that says `Choose a direction`.
+- Screens: `design-sketches`, `design-sketches-phone`, `design-sketches-tall`
+- Tests: `app/test/vue/design-review/design-sketches.test.ts`
+
+## Stations tab
+
+Who cooks a project: this computer, a station, nobody; stop, move, quota, engine.
+
+- Reach: a project, then `Stations`.
+- Screens: `stations-tab-ajoute`, `stations-tab-arret`, `stations-tab-cuit`, `stations-tab-deplacement`, `stations-tab-hors-ligne`, `stations-tab-ici-refuse`, `stations-tab-non-servi`, `stations-tab-personne`, `stations-tab-quota`, `choix-station-qui-cuit`, `moteur-carte`, `cooks-box-hors-fichier`
+- Tests: `app/test/stations-tab`, `app/test/serve-here.test.ts`, `app/test/quota-github.test.ts`
+
+## Move the kitchen
+
+Move where a project is cooked between a station and this computer.
+
+- Reach: a project's space, `move the kitchen`.
+- Screens: `demenager-choix`, `demenager-refuse`, `demenager-sur-ce-mac`, `demenager-sur-ce-pc`
+- Tests: `app/test/move-of-kitchen.test.ts`, `app/test/move-step.test.ts`
+
+## Agents tab
+
+Who is at work on a project: one cook per taken ticket, the pass, the manager.
+
+- Reach: a project, then `Agents`.
+- Screens: `onglet-agents`, `onglet-agents-telephone`, `onglet-agents-vide`
+- Tests: `app/test/agents/agents-tab.test.ts`, `app/test/agents/agents-at-work.test.ts`
+
+## Know-how tab
+
+The project's lessons: list, edit in place, remove.
+
+- Reach: a project, then `Know-how`.
+- Screens: `savoir-faire-liste`, `savoir-faire-edition`, `savoir-faire-vide`
+- Tests: `app/test/knowledge-of-projects.test.ts`
+
+## Settings tab
+
+A project's settings: what the app keeps (label, colors, menu bar) and what the repository shares.
+
+- Reach: a project, then `Settings`.
+- Screens: `reglages`
+- Tests: `app/test/tabs-of-project.test.ts`, `app/test/accent.test.ts`
+
+## Shell beside the project
+
+A persistent shell of this computer shown at the right of a project.
+
+- Reach: the shell button in a project's space (desktop only).
+- Screens: `shell-ce-mac`, `shell-ce-pc`
+- Tests: `app/test/shells.test.ts`
+
+## App updates
+
+The app's own update: available, downloading, ready, error, outdated; a newer version published.
+
+- Reach: the line at the top of Home.
+- Screens: `mise-a-jour-depassee-installer-mac`, `mise-a-jour-depassee-mac`, `mise-a-jour-disponible-mac`, `mise-a-jour-disponible-pc`, `mise-a-jour-erreur-mac`, `mise-a-jour-erreur-pc`, `mise-a-jour-prete-mac`, `mise-a-jour-prete-pc`, `mise-a-jour-telechargement-mac`, `mise-a-jour-telechargement-pc`, `mise-a-jour-verification-mac`, `mise-a-jour-verification-pc`, `nouvelle-version-mac`, `nouvelle-version-windows`, `tous-les-projets-mise-a-jour`
+- Tests: `app/test/banner-update`, `app/test/update`
+
+## Phone
+
+The Android app: sign in with a code, Home, answer a card.
+
+- Reach: install and open the Android app.
+- Screens: `telephone-lancement`, `telephone-connexion-code`, `telephone-connexion-refus`, `telephone-connecte`
+- Tests: `app/test/phone-connected.test.ts`, `app/test/phone-forgotten.test.ts`
+
+## Components
+
+Every component of the interface in all its states, on one page.
+
+- Reach: not a user screen; the gallery's page of components.
+- Screens: `components`
+- Tests: `app/test/bricks.test.ts`, `app/test/skin.test.ts`
