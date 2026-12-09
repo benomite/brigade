@@ -19,7 +19,7 @@ and it is not usable — <reason>`, again only when the reason changes; it tries
 
 | An agent may | Detail |
 |---|---|
-| Reach the allowed hosts | Only the hosts of the project's network list, plus the ones Claude Code and GitHub need to work (`anthropic.com`, `claude.ai`, `claude.com`, `github.com`, `githubusercontent.com`, `blob.core.windows.net` — where GitHub keeps job logs — and their subdomains). A host outside the list is refused in every permission mode (`strictAllowlist`). An empty project list adds none. |
+| Reach the allowed hosts | Only the hosts of the project's network list, plus the ones Claude Code and GitHub need to work (`anthropic.com`, `claude.ai`, `claude.com`, `github.com`, `githubusercontent.com` and their subdomains). A host outside the list is refused in every permission mode (`strictAllowlist`). An empty project list adds none. |
 | Open a local port, on loopback only | `allowLocalBinding` is `true`: a command may listen on a port of `localhost` (`127.0.0.1`, `::1`). Examples: Gradle, which talks to its daemon through a local port; a local test server started by a test suite. |
 
 What stays closed:
