@@ -35,7 +35,21 @@ export async function hasRun(gh: Gh, repo: string, branch: string, sha: string):
 
 // What a failing job says: its steps with their conclusions, then its failures with their lines (the duration guard's slow test and limit), else the last lines of its log.
 // A log that cannot be had says why (the HTTP status, the job never started) and gives the job's annotations and check-run output.
-export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask: (raw: string) => string): Promise<string> {
+// When `gh` cannot follow GitHub's redirect to the log blob, the redirect is followed here with the station's own network stack, and a failure is told whole (status, or the network error and its cause).
+export type Fetcher = (url: string, init: { redirect?: "manual"; headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; headers: { get(name: string): string | null }; text(): Promise<string> }>;
+export async function blobLog(gh: Gh, repo: string, job: number, fetcher: Fetcher = fetch): Promise<string> {
+  const token = (await gh(["auth", "token"])).trim();
+  const refuse = (what: string, error: unknown) => { const e = error as Error & { cause?: { code?: string; message?: string } }; return new Error(`${what}: ${e.message}${e.cause ? ` (${[e.cause.code, e.cause.message].filter(Boolean).join(" ")})` : ""}`); };
+  const api = await fetcher(`https://api.github.com/repos/${repo}/actions/jobs/${job}/logs`, { redirect: "manual", headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "brigade" }, signal: AbortSignal.timeout(30_000) }).catch((error) => { throw refuse("GET api.github.com logs", error); });
+  const target = api.headers.get("location");
+  if (target === null) { if (!api.ok) throw new Error(`GET api.github.com logs: HTTP ${api.status}`); return api.text(); }
+  const host = new URL(target).host;
+  const blob = await fetcher(target, { signal: AbortSignal.timeout(30_000) }).catch((error) => { throw refuse(`GET ${host}`, error); });
+  if (!blob.ok) throw new Error(`GET ${host}: HTTP ${blob.status}`);
+  return blob.text();
+}
+
+export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask: (raw: string) => string, fetcher?: Fetcher): Promise<string> {
   const tail = (log: string[]) => { const tests = failureBlocks(log, 3).slice(0, 20); return (tests.length > 0 ? tests : failureLines(log.filter(Boolean), 15).split("\n")); };
   const lines = await Promise.all(failures.slice(0, 5).map(async (one) => {
     const steps = one.steps ?? [];
@@ -50,6 +64,7 @@ export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask
       if (reasons.length === 0) reasons.push("gh run view --log-failed returned an empty log");
       log = await gh(["api", `repos/${repo}/actions/jobs/${one.job}/logs`]).then((raw) => raw.split("\n"), (error: Error) => { reasons.push(why("logs API", error)); return [] as string[]; });
     }
+    if (log.filter(Boolean).length === 0) log = await blobLog(gh, repo, one.job, fetcher).then((raw) => strip(raw), (error: Error) => { reasons.push(`direct fetch: ${error.message}`); return [] as string[]; });
     if (log.filter(Boolean).length > 0) return `- ${one.run} / ${one.name}:\n${[`  ${stepLine}`, ...tail(log).map((line) => `  ${line.trim()}`)].join("\n")}`;
     const never = ran.length === 0 ? `the job never started (no step ran${one.startedAt ? "" : ", no start time"}): it waited for or was refused its environment approval, or the runner never came; ` : "";
     const notes = await gh(["api", `repos/${repo}/check-runs/${one.job}/annotations?per_page=100`]).then((out) => (JSON.parse(out) as Array<{ path?: string; message?: string; annotation_level?: string }>).map((note) => `${note.annotation_level ?? "?"}: ${note.path ? `${note.path}: ` : ""}${note.message ?? ""}`.trim()), (error: Error) => [`annotations could not be read: ${error.message.slice(0, 120)}`]);
