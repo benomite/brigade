@@ -93,6 +93,12 @@ export function openKitchen(options: KitchenOptions) {
   async function onCookEnd(run: Finished, issue: Issue | undefined) {
     if (issue === undefined || run.issue === null || run.worktree === null) return;
     const wt = run.worktree;
+    // A cook that could run no command delivered nothing it checked: its answer is not used, a new cook takes the ticket.
+    if (shellLost(join(run.dir, "stream.jsonl"))) {
+      if (await lostShell.lostCook(issue)) await sendBack(issue, "Claude Code refused every command of its cook (\"task output swap refused\"): it could run no test and no commit, so a new cook takes the ticket", false);
+      return;
+    }
+    lostShell.cookRan(issue.number);
     // A ticket that must wait for others goes back to the backlog and waits on its own: no try, no question.
     const on = parseDepends(run.result);
     if (on.length > 0) {
