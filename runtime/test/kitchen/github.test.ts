@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { blobLog, whatFailed } from "../../src/epic-ci.ts";
 import { checksOf, dependsOn, ghCli, gestures, issueOfBranch, mainFacts, readState } from "../../src/kitchen/github.ts";
 import { repertoireTemporaire } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
@@ -429,6 +430,7 @@ test("a workflow file that fails to read is never reported as an expected push r
 // A failing job of a reusable workflow (`<caller> / <called>`): its steps and log tail, or the exact reason it has none (#5553).
 const reusable = (log: "ok" | "refused") => async (args: string[]) => {
   const path = args[1] ?? "";
+  if (args[0] === "auth") throw new Error("no token in tests");
   if (args[0] === "run") { if (log === "ok") return "deploy / call\tBuild\t2026-12-09T10:02:00Z ##[error]Process completed with exit code 1.\n"; throw new Error("HTTP 403: log gone"); }
   if (path.includes("/jobs/9/logs")) throw new Error("HTTP 410: Gone");
   if (path.includes("/check-runs/9/annotations")) return JSON.stringify([{ annotation_level: "failure", message: "Deployment rejected by reviewer" }]);
@@ -465,4 +467,25 @@ test("the main facts print a log fetch error in full, the blob URL included (#55
   assert.ok(main.includes(`logs API: ${url}`));
   // The cause comes before the long URL, so a reader that cuts the line short still sees it (#5558).
   assert.ok(main.includes("dial tcp: lookup failed (gh run view --log-failed:"));
+});
+
+// The redirect to GitHub's log blob is followed by the station itself when gh cannot (#5558).
+const blobGh = async (args: string[]) => { if (args[0] === "auth") return "tok\n"; throw new Error(`Get "https://blob.example/${"a".repeat(200)}": proxyconnect tcp: refused`); };
+const job = [{ run: "Deploy", job: 9, name: "deploy / call", steps: [{ name: "Build", conclusion: "failure" }], startedAt: "t" }];
+const reply = (status: number, headers: Record<string, string>, body = "") => ({ ok: status < 400, status, headers: { get: (name: string) => headers[name.toLowerCase()] ?? null }, text: async () => body });
+
+test("a log that gh cannot fetch is fetched from the blob redirect: the failing line reaches the facts", async () => {
+  const seen: string[] = [];
+  const fetcher = async (url: string) => { seen.push(url); return url.includes("api.github.com") ? reply(302, { location: "https://blob.example/log" }) : reply(200, {}, "2026-12-09T10:02:00Z build\n2026-12-09T10:02:01Z ##[error]Process completed with exit code 1.\n"); };
+  const out = await whatFailed(blobGh, "o/r", job, (raw) => raw, fetcher);
+  assert.match(out, /Process completed with exit code 1/);
+  assert.doesNotMatch(out, /no log:/);
+  assert.deepEqual(seen, ["https://api.github.com/repos/o/r/actions/jobs/9/logs", "https://blob.example/log"]);
+});
+
+test("when the blob cannot be reached either, the facts carry the status or the network cause in full", async () => {
+  const down = async (url: string) => { if (url.includes("api.github.com")) return reply(302, { location: "https://blob.example/log?sig=x" }); throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND", message: "getaddrinfo ENOTFOUND blob.example" } }); };
+  assert.match(await whatFailed(blobGh, "o/r", job, (raw) => raw, down), /direct fetch: GET blob\.example: fetch failed \(ENOTFOUND getaddrinfo ENOTFOUND blob\.example\)/);
+  await assert.rejects(blobLog(blobGh, "o/r", 9, async (url) => url.includes("api.github.com") ? reply(302, { location: "https://blob.example/log" }) : reply(403, {})), /GET blob\.example: HTTP 403/);
+  await assert.rejects(blobLog(blobGh, "o/r", 9, async () => reply(404, {})), /api\.github\.com logs: HTTP 404/);
 });
