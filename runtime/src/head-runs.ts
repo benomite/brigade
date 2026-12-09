@@ -15,11 +15,12 @@ export async function baseWorkflows(gh: Gh, repo: string, base: string): Promise
   const listed = await gh(["api", `repos/${repo}/actions/workflows?per_page=100`]).then((raw) => (JSON.parse(raw) as { workflows: Array<{ id: number; name: string; path: string; state: string }> }).workflows, () => null);
   if (!listed) return null;
   const found = await Promise.all(listed.filter((one) => one.state !== "deleted").map(async (one) => {
-    const text = await gh(["api", `repos/${repo}/contents/${one.path}?ref=${base}`]).then((raw) => Buffer.from((JSON.parse(raw) as { content: string }).content, "base64").toString("utf8"), (error: Error) => (/404|not found/i.test(error.message) ? null : undefined));
+    const text = await gh(["api", `repos/${repo}/contents/${one.path}?ref=${base}`]).then((raw) => Buffer.from((JSON.parse(raw) as { content?: string }).content ?? "", "base64").toString("utf8"), (error: Error) => (/404|not found/i.test(error.message) ? null : undefined));
     if (text === null) return null;
     // Only the parsed `on:` decides: an old push run (a trigger since removed, a `workflow_call` from a push workflow) proves nothing.
     // A file that could not be read (undefined) proves nothing either way: no push run is claimed missing for it (#5547).
-    if (text === undefined) return [one.id, { name: one.name, push: false }] as WorkflowEntry;
+    // Content GitHub does not inline (a file over 1 MB comes back empty) has no `on:` to read: it proves nothing either.
+    if (text === undefined || !/^\uFEFF?\s*["']?on["']?\s*:/m.test(text)) return [one.id, { name: one.name, push: false }] as WorkflowEntry;
     const push = pushesTo(text, base);
     return [one.id, { name: one.name, push, ...pushPaths(text) }] as WorkflowEntry;
   }));
