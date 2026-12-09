@@ -14,10 +14,12 @@ export async function baseWorkflows(gh: Gh, repo: string, base: string): Promise
   const listed = await gh(["api", `repos/${repo}/actions/workflows?per_page=100`]).then((raw) => (JSON.parse(raw) as { workflows: Array<{ id: number; name: string; path: string; state: string }> }).workflows, () => null);
   if (!listed) return null;
   const found = await Promise.all(listed.filter((one) => one.state !== "deleted").map(async (one) => {
-    const text = await gh(["api", `repos/${repo}/contents/${one.path}?ref=${base}`]).then((raw) => Buffer.from((JSON.parse(raw) as { content: string }).content, "base64").toString("utf8"), (error: Error) => (/404|not found/i.test(error.message) ? null : ""));
+    const text = await gh(["api", `repos/${repo}/contents/${one.path}?ref=${base}`]).then((raw) => Buffer.from((JSON.parse(raw) as { content: string }).content, "base64").toString("utf8"), (error: Error) => (/404|not found/i.test(error.message) ? null : undefined));
     if (text === null) return null;
     // Only the parsed `on:` decides: an old push run (a trigger since removed, a `workflow_call` from a push workflow) proves nothing.
-    const push = text === "" || pushesTo(text, base);
+    // A file that could not be read (undefined) proves nothing either way: no push run is claimed missing for it (#5547).
+    if (text === undefined) return [one.id, { name: one.name, push: false }] as const;
+    const push = pushesTo(text, base);
     return [one.id, { name: one.name, push, ...pushPaths(text) }] as const;
   }));
   return new Map(found.filter((one) => one !== null));
