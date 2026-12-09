@@ -486,6 +486,13 @@ test("a log that gh cannot fetch is fetched from the blob redirect: the failing 
 test("when the blob cannot be reached either, the facts carry the status or the network cause in full", async () => {
   const down = async (url: string) => { if (url.includes("api.github.com")) return reply(302, { location: "https://blob.example/log?sig=x" }); throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND", message: "getaddrinfo ENOTFOUND blob.example" } }); };
   assert.match(await whatFailed(blobGh, "o/r", job, (raw) => raw, down), /direct fetch: GET blob\.example: fetch failed \(ENOTFOUND getaddrinfo ENOTFOUND blob\.example\)/);
-  await assert.rejects(blobLog(blobGh, "o/r", 9, async (url) => url.includes("api.github.com") ? reply(302, { location: "https://blob.example/log" }) : reply(403, {})), /GET blob\.example: HTTP 403/);
+  await assert.rejects(blobLog(blobGh, "o/r", 9, async (url) => url.includes("api.github.com") ? reply(302, { location: "https://blob.example/log" }) : reply(403, { "x-ms-error-code": "AuthenticationFailed" }, "Server failed to authenticate the request")), /GET blob\.example: HTTP 403 AuthenticationFailed Server failed to authenticate/);
   await assert.rejects(blobLog(blobGh, "o/r", 9, async () => reply(404, {})), /api\.github\.com logs: HTTP 404/);
+});
+
+test("a blob that refuses a signed URL once is asked again with a fresh redirect, and the log is read (#5561)", async () => {
+  const asked: string[] = [];
+  const fetcher = async (url: string) => { asked.push(url); if (url.includes("api.github.com")) return reply(302, { location: `https://blob.example/log?n=${asked.length}` }); return asked.length === 2 ? reply(403, {}, "expired") : reply(200, {}, "2026-12-09T10:02:01Z ##[error]Process completed with exit code 1.\n"); };
+  assert.match(await blobLog(blobGh, "o/r", 9, fetcher), /exit code 1/);
+  assert.equal(asked.filter((url) => url.includes("api.github.com")).length, 2);
 });
