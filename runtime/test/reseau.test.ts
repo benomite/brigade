@@ -21,6 +21,11 @@ describe("le réseau du projet", { concurrency: 8 }, () => {
     }
   });
 
+  test("le socle laisse passer le stockage des journaux de GitHub, vers lequel il redirige : sans lui la porte répond 403 (#5561)", () => {
+    assert.equal(autorise(REGLES_DE_BASE, "productionresultssa3.blob.core.windows.net", 443), true);
+    for (const hote of ["windows.net", "core.windows.net", "blob.core.windows.net.pirate.test"]) assert.equal(autorise(REGLES_DE_BASE, hote, 443), false, hote);
+  });
+
   test("un projet Playwright déclare les hôtes de téléchargement des navigateurs : ils passent la porte, et rien d'autre avec eux (#5450)", () => {
     const { hotes, problemes } = lireDeclaration("registry.npmjs.org\ncdn.playwright.dev\nplaywright.download.prss.microsoft.com\n");
     assert.deepEqual(problemes, []);

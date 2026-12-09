@@ -35,6 +35,8 @@ const HOTES_DE_LA_STATION = [
   "*.github.com",
   "githubusercontent.com",
   "*.githubusercontent.com",
+  "blob.core.windows.net",
+  "*.blob.core.windows.net",
 ];
 
 test("l'écriture n'est ouverte que dans le worktree et les caches du projet — au bac à sable comme aux outils de `claude`", () => {

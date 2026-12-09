@@ -514,3 +514,14 @@ test("a blob that refuses a signed URL once is asked again with a fresh redirect
   assert.match(await blobLog(blobGh, "o/r", 9, fetcher), /exit code 1/);
   assert.equal(asked.filter((url) => url.includes("api.github.com")).length, 2);
 });
+
+test("a blob that answers after the timeout is told as a timeout naming the host, not as 'Request was cancelled' (#5561)", async () => {
+  const slow = async (url: string, init: { signal?: AbortSignal }) => {
+    if (url.includes("api.github.com")) return reply(302, { location: "https://blob.example/log" });
+    const timer = AbortSignal.timeout(1);
+    await new Promise((resolve) => timer.addEventListener("abort", resolve));
+    Object.defineProperty(init.signal, "aborted", { value: true });
+    throw new TypeError("Request was cancelled.");
+  };
+  await assert.rejects(blobLog(blobGh, "o/r", 9, slow as never), /GET blob\.example: timed out after 120 s/);
+});

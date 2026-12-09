@@ -18,8 +18,10 @@ const PORTS_PAR_DEFAUT = [443, 80];
 const domaines = (origine: Origine, ...hotes: string[]): Regle[] => hotes.map((hote) => ({ hote, sousDomaines: true, port: null, origine }));
 
 // Ce sans quoi aucun cook ne travaille. Aucun registre de paquets : ceux du
-// projet sont ceux qu'il nomme.
-export const REGLES_DE_BASE: Regle[] = [...domaines("anthropic", "anthropic.com", "claude.ai", "claude.com"), ...domaines("github", "github.com", "githubusercontent.com")];
+// projet sont ceux qu'il nomme. `blob.core.windows.net` : GitHub redirige le
+// journal d'un job vers son stockage (`productionresultssa*.blob.core.windows.net`) ;
+// la porte le refusait en 403 et aucun journal ne se lisait (#5561).
+export const REGLES_DE_BASE: Regle[] = [...domaines("anthropic", "anthropic.com", "claude.ai", "claude.com"), ...domaines("github", "github.com", "githubusercontent.com", "blob.core.windows.net")];
 
 export const POURQUOI: Record<Origine, string> = {
   anthropic: "Anthropic — the model, through the Max connection",
