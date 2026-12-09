@@ -2,7 +2,7 @@
 
 What Brigade's app does, in the words a user (and a ticket) uses. One section per feature: what it does, how a user reaches it, what proves it works. Name a feature in a ticket by its heading.
 
-`scripts/capture-ecran/test/feature-map.test.ts` keeps this page true: every gallery screen (`node scripts/capture-ecran/capture.ts --liste`) belongs to exactly one feature, and every screen, test file and doc named here exists. A new screen without a feature, or a feature whose proof was deleted, turns that test red. To see a screen: `node scripts/capture-ecran/capture.ts <screen> <file.png>`; to click through it: `node scripts/capture-ecran/drive.ts` (see `scripts/capture-ecran/README.md`).
+`runtime/test/feature-map.test.ts` keeps this page true: every gallery screen (`node scripts/capture-ecran/capture.ts --liste`) belongs to exactly one feature, and every screen, test file and doc named here exists. A new screen without a feature, or a feature whose proof was deleted, turns that test red. To see a screen: `node scripts/capture-ecran/capture.ts <screen> <file.png>`; to click through it: `node scripts/capture-ecran/drive.ts` (see `scripts/capture-ecran/README.md`).
 
 A section has four lines: a sentence, `Reach`, `Screens` (gallery names, comma-separated) and `Tests` (repository paths).
 

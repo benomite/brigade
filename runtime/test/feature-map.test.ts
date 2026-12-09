@@ -1,11 +1,20 @@
 // The feature map (docs/feature-map.md) stays true: it names every gallery screen once, and only things that exist.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { ecrans } from "../capture.ts";
 
-const ROOT = join(import.meta.dirname, "..", "..", "..");
+const ROOT = join(import.meta.dirname, "..", "..");
+const ECRANS = join(ROOT, "scripts", "capture-ecran", "ecrans");
+
+// The gallery's screens, as capture.ts lists them (each file of ecrans/ that exports `ecran`), without its browser.
+async function gallery(): Promise<string[]> {
+  const found: string[] = [];
+  for (const file of readdirSync(ECRANS).filter((name) => name.endsWith(".ts")).sort()) {
+    if (((await import(join(ECRANS, file))) as { ecran?: unknown }).ecran !== undefined) found.push(file.slice(0, -3));
+  }
+  return found;
+}
 type Feature = { name: string; reach: string; screens: string[]; tests: string[]; diagram?: string };
 
 const names = (line: string) => [...line.matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? "");
@@ -36,7 +45,7 @@ describe("the feature map", () => {
   test("every gallery screen belongs to exactly one feature", async () => {
     const owners = new Map<string, string[]>();
     for (const feature of all) for (const screen of feature.screens) owners.set(screen, [...(owners.get(screen) ?? []), feature.name]);
-    const known = [...(await ecrans()).keys()];
+    const known = await gallery();
     assert.deepEqual(known.filter((screen) => !owners.has(screen)), [], "screens with no feature: add each to a section of docs/feature-map.md");
     assert.deepEqual([...owners.keys()].filter((screen) => !known.includes(screen)), [], "the map names screens the gallery no longer has");
     assert.deepEqual([...owners].filter(([, by]) => by.length > 1), [], "a screen is in two features");
