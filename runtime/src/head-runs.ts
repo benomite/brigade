@@ -36,7 +36,7 @@ export function pushPaths(text: string): { paths: string[] | null; pathsIgnore: 
 
 function pushFilters(text: string, base: string): { push: boolean; paths: string[] | null; pathsIgnore: string[] | null } {
   const none = { paths: null, pathsIgnore: null };
-  const lines = text.split("\n").map((line) => line.replace(/(^|\s+)#.*$/, "").trimEnd());
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((line) => line.replace(/(^|\s+)#.*$/, "").trimEnd());
   const at = lines.findIndex((line) => /^["']?on["']?\s*:/.test(line));
   if (at < 0) return { push: true, ...none };
   const inline = lines[at]!.replace(/^["']?on["']?\s*:/, "").trim();
