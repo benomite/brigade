@@ -5,7 +5,7 @@ import { execFile } from "../sans-invite.ts";
 import { inert } from "../chef-approval.ts";
 import { closeChecked } from "../checked-close.ts";
 import { failureLines } from "../failure-lines.ts";
-import { whatFailed } from "../epic-ci.ts";
+import { failingJobs, type JobRow, whatFailed } from "../epic-ci.ts";
 import { baseWorkflows, latestCommitRuns, type BranchRun } from "../head-runs.ts";
 import type { Checks, Issue, PullRequest } from "./decide.ts";
 export type Gh = (args: string[], input?: string) => Promise<string>;
@@ -109,7 +109,7 @@ export async function mainFacts(gh: Gh, repo: string, base: string, issues: Issu
   const runs = typeof fetched === "string" ? fetched : newest.map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé";
   const parked = issues.filter((one) => one.labels.includes("parked")).map(async (one) => `#${one.number}: ${(await trustedComments(gh, repo, one.number).catch(() => [])).at(-1)?.body.slice(0, 1500) ?? "(no comment)"}`);
   // The kitchen holds the token, the cook and the supervisor do not: it reads the failing jobs and the tail of their logs for them (#5542).
-  const failing = await Promise.all(newest.filter((run) => run.id && ["failure", "timed_out", "startup_failure"].includes(run.conclusion)).map((run) => gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`]).then((raw) => (JSON.parse(raw) as { jobs: Array<{ id: number; name: string; conclusion: string | null }> }).jobs.filter((job) => job.conclusion === "failure").map((job) => ({ run: run.name, job: job.id, name: job.name })), () => [])));
+  const failing = await Promise.all(newest.filter((run) => run.id && ["failure", "timed_out", "startup_failure"].includes(run.conclusion)).map((run) => gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`]).then((raw) => failingJobs(run.name, (JSON.parse(raw) as { jobs: JobRow[] }).jobs), () => [])));
   const failed = failing.flat().length > 0 ? `\nfailing jobs of those runs, with the tail of their logs (put it in a repair-main ticket's body):\n${await whatFailed(gh, repo, failing.flat(), mask)}` : "";
   return { main: `derniers runs de la branche, un par workflow :\n${runs}\n${await latestCommitRuns(gh, repo, base, workflows, newest)}${failed}`, parked: await Promise.all(parked) };
 }
