@@ -1,0 +1,8 @@
+{
+  "question": "Which direction for the newcomer path: A (one stage at a time), B (a rail of three steps) or C (the board from the start)?",
+  "sketches": [
+    { "letter": "A", "name": "One stage at a time", "image": "a.png", "reason": "A single centered stage per step, no board until the end: fewest words, one action per screen. The newcomer never sees the real app before the demo is over.", "recommended": false },
+    { "letter": "B", "name": "A rail of three steps", "image": "b.png", "reason": "Prerequisites, Demo, Your project: the rail shows the whole path and where the newcomer stands. The welcome lists each missing prerequisite with its button, the demo ticket is followed live, and the last step leads to their own project.", "recommended": true },
+    { "letter": "C", "name": "The board from the start", "image": "c.png", "reason": "The demo is a real project on the real board: the ticket moves across the columns, so the newcomer learns the real screen. Welcome is a sheet over the board; the path is less explicit.", "recommended": false }
+  ]
+}
