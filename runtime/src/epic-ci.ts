@@ -74,7 +74,21 @@ export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask
     const cut = post > 0 && all.slice(0, post).some((line) => line.trim() !== "") ? all.slice(0, post) : all;
     // The failing step's own output starts at its `##[group]Run` line, not at the job's set-up header.
     const log = lastRun >= 0 && lastRun < cut.length ? cut.slice(lastRun) : cut;
-    const tests = failureBlocks(log, 3).filter((line) => !/^##\[error\]/.test(bare(line)));
+    // A Playwright `github` reporter annotation is one `##[error]` line whose newlines are `%0A`: it is given whole (message, Locator, Expected/Received, code frame), once per failing test, however often the log repeats it.
+    const decode = (text: string) => text.replace(/%0D/gi, "").replace(/%0A/gi, "\n").replace(/%25/g, "%");
+    const annotations = new Map<string, string[]>();
+    const rest = log.filter((line) => {
+      const text = bare(line);
+      if (!/^##\[error\]\s*\d+\) /.test(text)) return true;
+      const [head = "", ...body] = decode(text.replace(/^##\[error\]\s*/, "")).split("\n");
+      const full = [`##[error] ${head.trim()}`, ...body.filter((one) => one.trim() !== "").map((one) => `  ${one.trimEnd()}`)].slice(0, 40);
+      const key = head.trim();
+      if (!annotations.has(key) || full.length > (annotations.get(key) as string[]).length) annotations.set(key, full);
+      return false;
+    });
+    const whole = [...annotations.values()].flat();
+    const tests = failureBlocks(rest, 3).filter((line) => !/^##\[error\]/.test(bare(line)));
+    if (whole.length > 0) return [...failureBlocks(rest, 3).slice(0, 10), ...whole.slice(0, 160)];
     return tests.length > 0 ? failureBlocks(log, 3).slice(0, 20) : failureLines(log.filter(Boolean), 15).split("\n");
   };
   const lines = await Promise.all(failures.slice(0, 5).map(async (one) => {
