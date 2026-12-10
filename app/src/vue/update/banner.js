@@ -107,8 +107,8 @@ export function setBanner(doc, line, opinion, state, { telecharger: fetchDownloa
   return root;
 }
 
-/** @param {HTMLElement} place @param {Fabrique} doc @param {{ telecharger: (url: string) => unknown, installer: () => Promise<{ refus: string } | undefined> | { refus: string } | undefined }} bridge */
-export function holdBanner(place, doc, bridge) {
+/** @param {HTMLElement} place @param {Fabrique} doc @param {{ telecharger: (url: string) => unknown, installer: () => Promise<{ refus: string } | undefined> | { refus: string } | undefined }} bridge @param {() => number} [now] */
+export function holdBanner(place, doc, bridge, now = Date.now) {
   /** @type {Opinion | undefined} */
   let opinion;
   /** @type {StateOfUpdate | undefined} */
@@ -116,8 +116,11 @@ export function holdBanner(place, doc, bridge) {
   /** @type {string | undefined} */
   let refusal;
   let asked = false;
+  // The end of the quiet first minutes of a fresh install: no banner until then.
+  /** @type {number | null} */
+  let quietUntil = null;
   const set = () => {
-    const line = lineOfVersion(opinion, state);
+    const line = quietUntil !== null && now() < quietUntil ? undefined : lineOfVersion(opinion, state);
     place.hidden = line === undefined;
     place.replaceChildren(
       ...(line === undefined
@@ -139,6 +142,11 @@ export function holdBanner(place, doc, bridge) {
     );
   };
   return {
+    /** @param {number | null} end */
+    taire(end) {
+      quietUntil = end;
+      set();
+    },
     /** @param {Opinion | undefined | null} received */
     recevoir(received) {
       opinion = received ?? undefined;

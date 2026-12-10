@@ -10,7 +10,7 @@
 // lire et écrire un fichier du projet, le chemin relatif à son dossier — `lire` rend `null`, ou rejette avec le code
 // `ENOENT`, quand le fichier n'y est pas.
 
-import { hover } from "../bricks.js";
+import { created, hover } from "../bricks.js";
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
@@ -49,13 +49,6 @@ const WORDS = {
   /** @param {string} name */
   requis: (name) => `${name} cannot be empty: nothing was saved.`,
 };
-
-/** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
-  const pose = doc.createElement(balise);
-  if (text !== undefined) pose.textContent = text;
-  return pose;
-}
 
 /** @param {unknown} error */
 const message = (error) => (error instanceof Error ? error.message : String(error));

@@ -1,18 +1,15 @@
-// Les plafonds de durée d'un projet, réglés depuis Kitchen > Health : les seuils de dérive que le
-// chef déclare (`drift.*` de `.claude/brigade/projet.json`) — au-delà, la
-// cuisine le signale. Ils vivent dans le dépôt du projet, sur sa branche d'intégration, et le runtime les y relit à
-// chaque rapatriement : changer un plafond, c'est écrire ce fichier sur
-// GitHub, par l'API REST et le jeton du `gh` de ce poste — comme la priorité d'un ticket (priority.ts). Ni box : gardé
-// dans le dépôt, un plafond changé s'y propose par une pull request, et vaut une fois mergée, au rapatriement
-// suivant de la station.
+// Les plafonds de durée d'un projet, réglés depuis Kitchen > Health : les seuils de dérive que le chef déclare (`drift.*` de
+// `.claude/brigade/projet.json`) — au-delà, la cuisine le signale. Ils vivent dans le dépôt du projet, sur sa branche d'intégration, et
+// le runtime les y relit à chaque rapatriement : changer un plafond, c'est écrire ce fichier sur GitHub, par l'API REST et le jeton du
+// `gh` de ce poste — comme la priorité d'un ticket (priority.ts). Ni box : un plafond changé s'y propose par une pull request, et vaut
+// une fois mergée, au rapatriement suivant de la station.
 //
-// Le seuil du temps perdu par ticket (`lostTimeMaxMin` : la médiane du temps perdu des tickets récents — l'attente
-// avant la prise, les cuissons ratées, les renvois ; le temps total d'un ticket n'a pas de plafond) est aussi un plafond
-// de durée, mais il ne s'écrit pas d'ici : ce n'est pas un seuil `drift.*`, et la station ne le relit que dans l'arbre
-// de son clone. La page le montre, tel que la station le publie, sans champ.
+// Le seuil du temps perdu par ticket (`lostTimeMaxMin` : la médiane du temps perdu des tickets récents — attente avant la prise,
+// cuissons ratées, renvois) est aussi un plafond de durée, mais il ne s'écrit pas d'ici : ce n'est pas un seuil `drift.*`, et la station
+// ne le relit que dans l'arbre de son clone. La page le montre, tel que la station le publie, sans champ.
 //
-// L'app ne juge que ce que le runtime refuserait de lire (`SEUILS_DU_PROJET`) : un nombre au-dessus de zéro, entier
-// quand le seuil l'est. Ce module compose les demandes ; ce qui les porte est donné (`ClientDeLaPriorite`).
+// L'app ne juge que ce que le runtime refuserait de lire (`SEUILS_DU_PROJET`) : un nombre au-dessus de zéro, entier quand le seuil
+// l'est. Ce module compose les demandes ; ce qui les porte est donné (`ClientDeLaPriorite`).
 import type { ClientOfThePriority } from "./priority.ts";
 import { refusalOf } from "./board/client.ts";
 
@@ -45,10 +42,9 @@ export async function readTheFile(client: ClientOfThePriority, repository: strin
   return { contenu: contents, sha };
 }
 
-// Propose le fichier changé par une pull request : une branche neuve, partie de la tête de la branche
-// d'intégration (`branche` ; null : celle par défaut du dépôt), le fichier écrit sur elle — le `sha` lu à la main, GitHub
-// refuse un fichier changé entre-temps —, puis la PR ouverte vers la branche d'intégration. Rien ne change sur elle tant
-// que la PR n'est pas mergée. Chaque étape refusée lève, avec ce que GitHub a dit.
+// Propose le fichier changé par une pull request : une branche neuve, partie de la tête de la branche d'intégration (`branche` ; null :
+// celle par défaut du dépôt), le fichier écrit sur elle — le `sha` lu à la main, GitHub refuse un fichier changé entre-temps —, puis la
+// PR ouverte vers la branche d'intégration. Rien ne change sur elle tant que la PR n'est pas mergée. Chaque étape refusée lève.
 export async function proposeTheFile(
   client: ClientOfThePriority,
   repository: string,
@@ -70,9 +66,8 @@ export async function proposeTheFile(
   const freshOne = `brigade/setting-${said.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40)}-${Date.now().toString(36)}`;
   const created = await client.ecrire("POST", `/repos/${repository}/git/refs`, { ref: `refs/heads/${freshOne}`, sha: object });
   if (created.status !== 201) throw refusalOf(`the branch ${freshOne}`, created);
-  // La branche créée, un échec du fichier ou de la PR la retire : chaque essai raté n'en laisse pas une de plus sur le
-  // dépôt. Un retrait refusé ne cache pas l'échec : il s'ajoute à son détail, le nom de la branche restée. Une PR
-  // ouverte garde sa branche.
+  // Un échec du fichier ou de la PR retire la branche créée : chaque essai raté n'en laisse pas une de plus sur le dépôt. Un retrait
+  // refusé ne cache pas l'échec : le nom de la branche restée s'ajoute à son détail. Une PR ouverte garde sa branche.
   let openRead: unknown;
   try {
     // `texte` null deletes the file (its `sha` is then required by GitHub).

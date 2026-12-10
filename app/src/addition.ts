@@ -1,7 +1,6 @@
-// Ce qu'un clone dit de lui-même, lu par le `git` du poste : le dépôt GitHub de son origine, et la
-// branche que son origine désigne. L'écran « Add a project » ne demande plus ni dossier, ni dépôt, ni
-// branche : un projet s'ouvre d'un dépôt choisi (first-launch.ts), et c'est la branche de
-// sa copie qui sert d'intégration quand GitHub n'a pas donné la sienne. Rien ne part ailleurs.
+// Ce qu'un clone dit de lui-même, lu par le `git` du poste : le dépôt GitHub de son origine, et la branche que son origine désigne.
+// « Add a project » ne demande plus ni dossier, ni dépôt, ni branche : un projet s'ouvre d'un dépôt choisi (first-launch.ts), et la
+// branche de sa copie sert d'intégration quand GitHub n'a pas donné la sienne. Rien ne part ailleurs.
 import { execFile } from "node:child_process";
 
 // Un dépôt GitHub : `<owner>/<name>`, sans adresse ni `.git`.

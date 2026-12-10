@@ -1,30 +1,22 @@
-// Les stations du chef sur la home : celles qu'il a appairées, lues sur GitHub
-// toutes les trente secondes, chacune en une ligne — « online · version X · no
-// project », ou « offline for 4 min · … ». Le gist d'une station reste quand
-// elle s'éteint : elle passe hors ligne, elle ne quitte pas la liste. Une
-// lecture ratée garde la liste d'avant, et dit pourquoi elle n'est pas fraîche.
+// Les stations du chef sur la home : celles qu'il a appairées, lues sur GitHub toutes les trente secondes, chacune en une
+// ligne (« online · version X · no project », « offline for 4 min · … »). Une station éteinte passe hors ligne sans quitter la
+// liste ; une lecture ratée garde la liste d'avant et dit pourquoi elle n'est pas fraîche.
 //
-// L'appairage : le chef tape le code que la station affiche. L'app cherche,
-// parmi les gists de station du compte, celui qui publie l'empreinte de ce
-// code, et y écrit l'appairage — la station le lit à son signe de vie suivant.
-// Un code mal formé, inconnu ou échu est refusé en une ligne, et rien n'est écrit.
+// L'appairage : le chef tape le code de la station ; l'app cherche parmi les gists de station du compte celui qui publie
+// l'empreinte de ce code et y écrit l'appairage. Un code mal formé, inconnu ou échu est refusé en une ligne, sans rien écrire.
 import { capacitiesRead } from "../projects/request.ts";
 import { documentOfPairing, fingerprint, FILE_PAIRING, FILE_STATION, readPairing, readDocument, normalize, type DocumentPairing, type DocumentStation, type PublishedConnection } from "./document.ts";
 import { followTheVersions, type VersionsViews } from "./versions.ts";
 import type { GistOfStation, GitHubOfStations } from "./github.ts";
 
 export type StateOfStation = "en-ligne" | "hors-ligne" | "illisible";
-// Une station telle que la home la montre. `id` : son gist. `cuisine` : faux d'un téléphone, qui ne fait tourner aucun cook ; `coeurs` : ceux de sa machine,
-// quand elle les publie. Et, pour la liste de l'accueil (home.ts), ce que la ligne dit déjà, en
-// morceaux : `dit`, son état en quelques mots
-// (« online », « offline for 12 min ») ; sa `version` ; les `projets` qu'elle porte ; sa connexion Max
-// telle qu'elle la publie — nulle quand elle n'en dit rien, ou qu'elle se tait ; `versionDit`, sa ligne de
-// mise à jour (`ligneDeVersion`), vide quand il n'y a rien à en dire. `fournit` : ce que son appairage
-// dit qu'elle fournit (document.ts) — absent quand il n'en dit rien.
+// Une station telle que la home la montre. `id` : son gist. `cuisine` : faux d'un téléphone ; `coeurs` : ceux de sa machine, si
+// publiés. Pour la liste de l'accueil (home.ts) : `dit`, son état en quelques mots (« online », « offline for 12 min ») ; sa
+// `version` ; ses `projets` ; sa connexion Max, nulle si elle n'en dit rien ; `versionDit`, sa ligne de mise à jour
+// (`ligneDeVersion`) ; `fournit`, ce que son appairage dit qu'elle fournit (document.ts).
 export type StationVue = { id: string; nom: string; machine: string; coeurs?: number; cuisine?: false; fournit?: string[]; etat: StateOfStation; ligne: string; dit: string; version: string; projets: string[]; max: PublishedConnection["etat"] | null; maxDepuis?: string | null; versionDit?: string };
-// `sans` : pourquoi la dernière lecture n'a pas abouti — la liste est alors celle d'avant.
-// `limite` : c'est GitHub qui limite les appels du compte, et `reprise`, l'heure où il les rend —
-// nulle quand il ne l'a pas dite.
+// `sans` : pourquoi la dernière lecture n'a pas abouti (la liste est celle d'avant). `limite` : GitHub limite les appels du
+// compte, `reprise` l'heure où il les rend, nulle s'il ne l'a pas dite.
 export type SeenOfStations = { a: string; stations: StationVue[]; sans?: string; limite?: { reprise: string | null } };
 // `detail` : ce que GitHub a répondu, quand c'est lui qui a manqué — il se lit au survol, jamais à plat.
 export type RemovalOfStation = { retiree: string } | { refus: string; detail?: string };
@@ -32,9 +24,7 @@ export type Pairing = { appairee: string } | { refus: string; detail?: string };
 
 export const CADENCE_MS = 30_000;
 
-// La station est dite hors ligne quand elle a manqué deux signes de vie : à
-// la minute près, sans qu'un signe en retard de quelques secondes ne la fasse
-// clignoter.
+// La station est dite hors ligne quand elle a manqué deux signes de vie, à la minute près (un signe en retard ne la fait pas clignoter).
 export const outsideLineAfter = (cadenceMs: number) => 2 * cadenceMs + 30_000;
 
 export function duration(ms: number): string {
@@ -55,10 +45,8 @@ export function stateOf(document: DocumentStation, now: number): { etat: StateOf
   return since === null ? { etat: "en-ligne", dit: "online" } : { etat: "hors-ligne", dit: `offline for ${duration(now - since)}` };
 }
 
-// La ligne de mise à jour de la page d'une station : « up to date · on this version for 3 days ».
-// Une station hors ligne n'est dite à jour de rien ; une mise à jour ratée ne dit pas « up to date ».
-// `depuisLe` : l'instant où l'app a vu la station passer à cette version (`versions.ts`) — la
-// station ne publie pas cette date ; sans elle, la ligne ne dit pas depuis quand.
+// La ligne de mise à jour de la page d'une station (« up to date · on this version for 3 days »). Une station hors ligne n'est
+// dite à jour de rien, une mise à jour ratée ne dit pas « up to date » ; `depuisLe` (versions.ts) manque : pas de durée.
 export function lineOfVersion(document: DocumentStation, now: number, sinceThe: string | null = null): string {
   if (stateOf(document, now).etat !== "en-ligne") return "";
   const since = sinceThe === null ? "" : `on this version for ${duration(now - Date.parse(sinceThe))}`;

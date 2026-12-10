@@ -1,12 +1,7 @@
-// La station de l'ordinateur, telle que l'app la lance : `node envelope.ts <main.ts>`. Le
-// point d'entrée est celui d'un serveur (`PRINCIPAL`, role.ts), joué tel quel ; seule sa
-// vie change de tenant — l'app, au lieu du système.
-//
-// Son entrée est un tuyau que l'app garde ouvert. Fermé — l'app quitte, ou meurt d'un coup —, la
-// station reçoit ce qu'un SIGTERM lui donne sur un serveur : elle arrête ses projets et écrit sur
-// GitHub l'heure de son arrêt. Le signal est émis dans son process, et non envoyé par le système :
-// c'est le même geste sur toutes les plateformes, Windows compris. Joué par Node seul : rien ne
-// s'importe ici hors de Node.
+// La station de l'ordinateur, telle que l'app la lance : `node envelope.ts <main.ts>`, le point d'entrée d'un serveur
+// (`PRINCIPAL`, role.ts) joué tel quel. Son entrée est un tuyau que l'app garde ouvert ; fermé (l'app quitte ou meurt), la
+// station reçoit ce qu'un SIGTERM lui donne : elle arrête ses projets et écrit sur GitHub l'heure de son arrêt. Le signal est
+// émis dans son process, donc identique sur toutes les plateformes. Joué par Node seul.
 import { spawn } from "node:child_process";
 import { mustSurvive } from "../update-background/survival.ts";
 

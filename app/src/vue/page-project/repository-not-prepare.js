@@ -8,6 +8,7 @@
 import { buttonAction, hover } from "./../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { RETRY } from "../lexicon.js";
+import { created } from "../bricks.js";
 
 /** @typedef {import("./../bricks.js").Fabrique} Fabrique */
 /** @typedef {{ ready: boolean, missingBindings: string[], missingLabels: string[] }} Preparation */
@@ -64,13 +65,6 @@ export function sentenceOfRefusal(error) {
   const raw = (error instanceof Error ? error.message : typeof error === "string" ? error : "").trim();
   const sentence = raw.split(/\r?\n/)[0] ?? "";
   return sentence === "" ? "The setup failed." : sentence;
-}
-
-/** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
-  const pose = doc.createElement(balise);
-  if (text !== undefined) pose.textContent = text;
-  return pose;
 }
 
 // L'avis dans son état, ou rien : un projet préparé, ou pas encore lu, ne montre rien.

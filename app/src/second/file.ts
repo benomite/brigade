@@ -1,18 +1,15 @@
-// La file du projet, lue pour le second par un crochet `SessionStart` (startup, resume, compact) : à l'ouverture
-// de la session et après chaque compaction, `claude` joue ce module, qui lit sur GitHub ce qui attend le chef et le rend
-// comme contexte additionnel — le second la voit sans y penser (role.md, « On opening »). Rien que GitHub, par le `gh`
-// du poste : ni box jointe, ni station, ni tableau de la cuisine.
+// La file du projet, lue pour le second par un crochet `SessionStart` (startup, resume, compact) : à l'ouverture de la session et après
+// chaque compaction, `claude` joue ce module, qui lit sur GitHub ce qui attend le chef et le rend comme contexte additionnel (role.md,
+// « On opening »). Rien que GitHub, par le `gh` du poste : ni box jointe, ni station, ni tableau de la cuisine.
 //
-// La lecture est celle du TODO de l'app (board/wait-of-chef.ts) : les issues du dépôt, leurs labels, leurs
-// commentaires — les mêmes entrées, chacune avec sa question et son geste, dans le même bloc `awaiting`, bords compris ;
-// « nothing awaits the chef » quand rien n'attend. Le second et l'app ne se contredisent pas : ils lisent la même chose.
+// La lecture est celle du TODO de l'app (board/wait-of-chef.ts) : mêmes entrées, chacune avec sa question et son geste, même bloc
+// `awaiting`, bords compris ; « nothing awaits the chef » quand rien n'attend. Le second et l'app lisent la même chose.
 //
-// Le crochet n'est que dans les réglages du lancement de l'onglet Second (launch.ts, `--settings`), qui le déclarent
-// par hook-of-the-file.ts : aucun fichier du projet ne le porte, une session `claude` ordinaire du même dossier ne le
-// joue pas.
+// Le crochet n'est que dans les réglages du lancement de l'onglet Second (launch.ts, `--settings`), déclaré par hook-of-the-file.ts :
+// aucun fichier du projet ne le porte, une session `claude` ordinaire du même dossier ne le joue pas.
 //
-// Une file qu'on n'a pas pu lire est dite telle, dans les mots de role.md, au lieu d'échouer en silence — et le crochet
-// sort toujours en 0 : il ne bloque jamais la session.
+// Une file qu'on n'a pas pu lire est dite telle, dans les mots de role.md, au lieu d'échouer en silence — et le crochet sort toujours
+// en 0 : il ne bloque jamais la session.
 import { execFile } from "node:child_process";
 import { repositoryOfTheOrigin } from "../addition.ts";
 import { blockOfChef, readWhatAwaitingTheChef } from "../board/wait-of-chef.ts";
@@ -36,9 +33,9 @@ export function contextOfTheFile(target: Target, reading: Reading): string {
   return `${header} Read at ${reading.lu}, on ${reading.depot}.\n\n${reading.texte.replace(/\s+$/, "")}`;
 }
 
-// Ce que le second sait d'un dépôt où le compte GitHub du poste ne peut pas écrire : la ligne que la vue pose en
-// tête du projet, et ce qu'elle implique pour lui — on lui parle pour comprendre, il ne change rien. Rien quand le compte
-// y écrit, ou quand GitHub ne l'a pas dit (`ecritureSurLeDepot`).
+// Ce que le second sait d'un dépôt où le compte GitHub du poste ne peut pas écrire : la ligne que la vue pose en tête du projet, et ce
+// qu'elle implique — on lui parle pour comprendre, il ne change rien. Rien quand le compte y écrit, ou que GitHub ne l'a pas dit
+// (`ecritureSurLeDepot`).
 export function contextOfTheWriting(repository: string, writing: boolean | null): string {
   if (writing !== false) return "";
   return `Read-only: your GitHub account cannot write to ${repository}. The chef can talk with you to understand what is happening on this project, but you cannot change anything there: no issue filed or edited, no label, no comment, no merge, no push. Say so at the top of your first answer, and again whenever the chef asks for a change there.`;
@@ -48,9 +45,8 @@ export function contextOfTheWriting(repository: string, writing: boolean | null)
 export const outputOfHook = (context: string): string =>
   JSON.stringify({ hookSpecificOutput: { hookEventName: EVENT, additionalContext: context } });
 
-// Le `GET` de l'API de GitHub par le `gh` du poste — son compte, son jeton, son réseau. Un refus de GitHub est une
-// réponse (son code, le corps qu'il a rendu) ; un `gh` absent, arrêté ou qui ne dit pas de code HTTP lève. La lecture de
-// ce qui attend le chef fait plusieurs vagues d'appels (les listes, puis les commentaires, puis les poses de label) : tous
+// Le `GET` de l'API de GitHub par le `gh` du poste — son compte, son jeton, son réseau. Un refus de GitHub est une réponse (son code, son
+// corps) ; un `gh` absent, arrêté ou sans code HTTP lève. La lecture de ce qui attend le chef fait plusieurs vagues d'appels : tous
 // partagent une échéance, `delaiMs` après la création de l'appel, et un appel qui la passe lève comme un GitHub muet.
 export function callByGh(gh: string, delayMs: number = DELAY_MS): CallGitHub {
   const deadline = Date.now() + delayMs;

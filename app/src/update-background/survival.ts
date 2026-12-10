@@ -1,12 +1,7 @@
-// Une mise à jour de l'app ne coupe ni la station ni ses cooks. Installer l'app, c'est la
-// fermer : la station de l'ordinateur, que l'app tient par son entrée (workstation/envelope.ts), s'arrêterait
-// avec elle, et ses cooks avec. Pour une mise à jour, l'app pose donc `survit-a-l-app` dans le
-// répertoire de la station avant de fermer : l'entrée fermée ne l'arrête plus, la station continue
-// seule. L'app rouverte, sur la nouvelle version, la reprend au lieu d'en lancer une seconde
-// (workstation/station.ts) : elle lit son pid dans `en-service`, que la station écrit d'elle-même.
-//
-// Une station reprise n'a plus d'entrée à fermer : l'app l'arrête par un SIGTERM sur son pid
-// (`arreterLaSurvivante`), ce que l'entrée fermée lui donnait.
+// Une mise à jour de l'app ne coupe ni la station ni ses cooks : avant de fermer, l'app pose `survit-a-l-app` dans le
+// répertoire de la station, que l'entrée fermée (workstation/envelope.ts) n'arrête alors plus. L'app rouverte la reprend au
+// lieu d'en lancer une seconde (workstation/station.ts), par son pid dans `en-service`, et l'arrête par un SIGTERM sur ce pid
+// (`arreterLaSurvivante`).
 import { execFileSync } from "node:child_process";
 import { sleep } from "../sleep.ts";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";

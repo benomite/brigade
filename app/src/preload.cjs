@@ -48,6 +48,7 @@ const bridge = {
   // celle qui tourne, le lien direct du paquet de ce poste, le premier lancement — ou rien ; chaque vérification suivante
   // par `surAvisDeVersion`. `telechargerVersion` ouvre ce lien dans le navigateur. Rien ne l'écarte.
   avisDeVersion: () => ipcRenderer.invoke("avisDeVersion"),
+  finDuSilence: () => ipcRenderer.invoke("finDuSilence"),
   surAvisDeVersion: (receive) => void ipcRenderer.on("avisDeVersion", (_, opinion) => receive(opinion)),
   telechargerVersion: (url) => ipcRenderer.invoke("telechargerVersion", url),
   depotsDuChef: () => ipcRenderer.invoke("depotsDuChef"),

@@ -6,7 +6,7 @@
 // principal (projets/demande.ts) ; le runtime efface l'état dès que le geste est fait, et la page, relue, revient à son
 // message. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js).
 
-import { buttonAction, sentence } from "../bricks.js";
+import { buttonAction, created, sentence } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
@@ -30,13 +30,6 @@ export function nextTrialSays(nextTrial, now) {
 
 // Le détail de git, que la raison de l'accès porte entre parenthèses à sa fin : au survol, pas à l'écran.
 const DETAIL_OF_GIT = /\s*\(git: ([^)]*)\)\.?$/;
-
-/** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
-  const pose = doc.createElement(balise);
-  if (text !== undefined) pose.textContent = text;
-  return pose;
-}
 
 export const COPY = "copy the command";
 export const COPIED = "copied";

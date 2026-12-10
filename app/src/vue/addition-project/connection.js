@@ -3,7 +3,7 @@
 // abouti. Une phrase y garde ses mots entre accents graves en code, son détail au survol. Ce module ne touche pas
 // `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
-import { buttonAction, sentence } from "../bricks.js";
+import { buttonAction, created, sentence } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { RETRY } from "../lexicon.js";
 
@@ -19,14 +19,6 @@ export const REOPEN_THE_PAGE = "open the GitHub page again";
 export const buttonOfThePage = (url) => (url.startsWith("https://cli.github.com") ? "get the GitHub CLI" : url.startsWith("https://git-scm.com") ? "get Git" : "open the page on GitHub");
 /** @param {string} code */
 export const tapeTheCode = (code) => `Type the code ${code} on the GitHub page that opened in your browser.`;
-
-/** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
-  const pose = doc.createElement(balise);
-  if (text !== undefined) pose.textContent = text;
-  return pose;
-}
-
 
 /** @param {Fabrique} doc @param {any[]} buttons */
 export function actions(doc, buttons) {

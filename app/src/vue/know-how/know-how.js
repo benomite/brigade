@@ -7,7 +7,7 @@
 // most once a minute —, keeps what the chef types, drawn again after each gesture. This module does not touch
 // `document`: it receives what creates an element.
 
-import { hover } from "../bricks.js";
+import { created, hover } from "../bricks.js";
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
@@ -32,13 +32,6 @@ const OUTSIDE_SECTION = "Outside any section";
 const IN_PROGRESS = "opening the pull request…";
 const EDITION = "Enter proposes the new text, Escape cancels";
 const SECTIONS = ["Conventions", "Pitfalls", "Tools"];
-
-/** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
-  const pose = doc.createElement(balise);
-  if (text !== undefined) pose.textContent = text;
-  return pose;
-}
 
 /** @param {readonly Entry[]} entries @returns {[string, Entry[]][]} */
 function bySection(entries) {

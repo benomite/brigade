@@ -1,8 +1,7 @@
-// Un ticket que la nouvelle cuisine parque pour le chef (runtime/src/kitchen/) : le label `parked:chef`, et un
-// commentaire de la cuisine qui commence par « Parked for the chef » et dit pourquoi — le cook qui a écrit `PARK:`, le
-// manager, ou les renvois épuisés. Sa carte de TODO pose ce commentaire, le dernier, tel quel ; elle n'a qu'un geste,
-// Answer : la réponse du chef est postée sur l'issue et `parked:chef` retiré — le ticket retourne sur le rail
-// (board-actions/answer-github.ts). Rien n'est lu du runtime d'avant : l'issue et ses commentaires, sur GitHub.
+// Un ticket que la nouvelle cuisine parque pour le chef (runtime/src/kitchen/) : le label `parked:chef`, et un commentaire de la cuisine
+// qui commence par « Parked for the chef » et dit pourquoi — le cook qui a écrit `PARK:`, le manager, ou les renvois épuisés. Sa carte de
+// TODO pose ce commentaire, le dernier, tel quel ; elle n'a qu'un geste, Answer : la réponse du chef est postée sur l'issue et
+// `parked:chef` retiré — le ticket retourne sur le rail (board-actions/answer-github.ts). Rien n'est lu du runtime d'avant.
 import type { CardOfChef } from "./todo-github.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { readRequest, requestMarker, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
