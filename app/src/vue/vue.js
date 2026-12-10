@@ -2186,6 +2186,14 @@ brigade.surMiseAJour((seenOne) => {
 const bannerOfVersion = holdBanner(element("nouvelle-version"), document, { telecharger: (url) => brigade.telechargerVersion(url), installer: () => brigade.installerMiseAJour() });
 brigade.surAvisDeVersion((opinion) => bannerOfVersion.recevoir(opinion));
 void Promise.resolve(brigade.avisDeVersion()).then((opinion) => bannerOfVersion.recevoir(opinion), () => undefined);
+void Promise.resolve(brigade.finDuSilence?.()).then(
+  (end) => {
+    bannerOfVersion.taire(end ?? null);
+    // The banner shows itself when the quiet minutes end.
+    if (end != null) setTimeout(() => bannerOfVersion.taire(end), Math.max(0, end - Date.now()) + 500);
+  },
+  () => undefined,
+);
 // Les stations relues : ce que la page d'une station en montre suit — leurs lignes de l'accueil viennent par `surAccueil`.
 brigade.surStations((seenOne) => {
   stationsViews = seenOne;
