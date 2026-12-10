@@ -372,6 +372,7 @@ export const CARD_READERS: { [K in keyof Required<BoardCard>]: (value: unknown) 
   pr: (v) => (v === null ? null : link(v)),
   tokens: (v) => (typeof v === "number" ? v : undefined),
   forTheChef: (v) => (v === true ? true : undefined),
+  untrusted: (v) => (v === true ? true : undefined),
   waitsFor: (v) => (Array.isArray(v) && v.length > 0 && v.every((n) => typeof n === "number") ? (v as number[]) : undefined),
   durationMs: (v) => (typeof v === "number" ? v : undefined),
   lines: (v) => { const one = object(v); return typeof one?.added === "number" && typeof one.removed === "number" ? { added: one.added, removed: one.removed } : undefined; },
