@@ -1,0 +1,1 @@
+{ "source": "c6d66e5d604648c1315a3f46651332b5fc489d15", "screens": [], "reason": "Pure size cut with no behaviour change: shared helpers, comments, and removal of elements that were always hidden (the unconditionally hidden 'move the kitchen' button, #arret) and of CSS rules that matched nothing. No screen is drawn differently." }
