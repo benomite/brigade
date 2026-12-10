@@ -4,7 +4,7 @@
 //   node scripts/app-release/paquets.ts renommer --version <v> --dossier <dir>
 //   node scripts/app-release/paquets.ts fichiers --version <v> [--plateforme Mac|Windows|Linux|Android] [--signe]
 //
-// `notes` writes the release notes (Markdown) on stdout: one table, a row per package, with its
+// `notes` writes the release notes (Markdown) on stdout: what Brigade is, then one table, a row per package, with its
 // platform and the steps to open it when it is unsigned. Without `--commit` it is a dry run on
 // no particular commit; nothing is published either way. `renommer` gives the files that the
 // builds wrote (`Brigade-<v>-arm64.dmg`, …) the names the release carries, which include the
@@ -74,6 +74,10 @@ export type OptionsNotes = { produit: Produit; version: string; signe: boolean; 
 
 const cellule = (texte: string) => texte.replaceAll("|", "\\|");
 
+// What opens every release's notes, before the table: what Brigade is, and where to try it.
+export const INTRODUCTION =
+  "Brigade is a team of AI agents that works your GitHub tickets: you write the ticket, a cook takes it, the pass merges it. Ready to try it? See [Try it](https://github.com/benomite/brigade#try-it).";
+
 export function notes({ produit, version, signe, commit }: OptionsNotes): string {
   const paquets = produit === "app" ? paquetsDeLApp(version, signe) : paquetsDeLaStation();
   const titre = produit === "app" ? `The Brigade app ${version}` : `The Brigade station ${version}`;
@@ -86,6 +90,8 @@ export function notes({ produit, version, signe, commit }: OptionsNotes): string
         ? "These builds are signed: the Mac app is notarized and the Windows installer is signed, so they open without a warning. The steps below only apply to an unsigned build, and to the Linux AppImage, which is not signed."
         : "These builds are unsigned: the first time you open one, your system warns you. Follow the steps of its row.";
   const lignes = [
+    INTRODUCTION,
+    "",
     `${titre}${origine}.`,
     "",
     etat,
