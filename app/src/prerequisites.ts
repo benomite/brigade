@@ -3,7 +3,7 @@
 // l'app mène elle-même (`github-sign-in`, `claude-login`). Le login de Claude Code se lance d'ici, sans terminal : `claude
 // auth login` ouvre le navigateur, et rend connecté, annulé, ou raté avec sa raison.
 import { execFile, spawn } from "node:child_process";
-import type { ActionOfPrerequisite, Prerequisites, ResultOfClaudeLogin, StateOfPrerequisite } from "../../runtime/src/shared/prerequisites.ts";
+import type { ActionOfPrerequisite, Prerequisites, ResultOfClaudeLogin, StateOfPrerequisite } from "./vue/bridge.d.ts";
 import { readTheAccountGitHub } from "./connection-github.ts";
 import { sessionOfClaude } from "./local-copy.ts";
 

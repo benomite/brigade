@@ -96,7 +96,7 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
     const retainedOne = first.ouverture;
     const failure = retainedOne?.echec;
     if (retainedOne === undefined || failure?.state !== "login") return;
-    /** @type {import("../../../runtime/src/shared/prerequisites.ts").ResultOfClaudeLogin} */
+    /** @type {import("./bridge.d.ts").ResultOfClaudeLogin} */
     let result;
     try {
       result = (await brigade.seConnecterAClaude?.()) ?? { state: "failed", reason: "The Claude Code login could not be started: the app gave no answer." };
