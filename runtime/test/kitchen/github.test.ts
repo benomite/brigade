@@ -562,3 +562,15 @@ test("the tail is the failing step's output of a reusable workflow's job, whose 
   assert.match(out, /exit code 125/);
   assert.doesNotMatch(out, /Secret source|orphan/);
 });
+
+test("a failing Playwright test's tail gives its whole error annotation once: Expected/Received and the failing source line (#5575)", async () => {
+  const note = (n: number, title: string, line: number) => `##[error]  ${n}) [chromium] › e2e/a.spec.ts:${line}:5 › ${title} ───%0A%0A    Error: expect(locator).toHaveCount(expected) failed%0A%0A    Locator: getByRole('row')%0A    Expected: 3%0A    Received: 2%0A%0A      > ${line} |   await expect(rows).toHaveCount(3);%0A        at e2e/a.spec.ts:${line}:30`;
+  const log = ["##[group]Run npx playwright test", note(1, "first", 12), note(1, "first", 12), note(2, "second", 40), "##[error]Process completed with exit code 1.", "Post job cleanup."].map((line) => `2026-12-10T10:00:00.0000000Z ${line}`).join("\n");
+  const fetcher = async (url: string) => url.includes("api.github.com") ? reply(302, { location: "https://blob.example/log" }) : reply(200, {}, log);
+  const out = await whatFailed(blobGh, "o/r", job, (raw) => raw, fetcher);
+  assert.equal(out.split("1) [chromium]").length, 2);
+  assert.match(out, /Expected: 3/);
+  assert.match(out, /Received: 2/);
+  assert.match(out, /at e2e\/a\.spec\.ts:12:30/);
+  assert.match(out, /at e2e\/a\.spec\.ts:40:30/);
+});
