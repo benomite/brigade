@@ -118,3 +118,17 @@ test("a served card says when it merged, as its summary", () => {
   const done = boardOf({ issues: [], openPrs: [], closedPrs: [{ number: 5, title: "#5 — x", html_url: "https://github.com/o/r/pull/5", head: { ref: "cook/5-a" }, merged_at: "2026-11-26T11:35:00Z" }], now: NOW }).columns.find((c) => c.key === "served");
   assert.equal(done?.cards[0]?.summary, "Merged 25 min ago.");
 });
+
+test("a fire card the kitchen skips for its author says so; the publication alert, a writer's and an accepted one say nothing (#5577)", () => {
+  const outsider = { author_association: "NONE", user: { login: "someone", type: "User" } };
+  const by = cards(
+    issue(1, ["fire", "prio:1"], outsider),
+    issue(2, ["fire"], { ...outsider, title: "publier-app: v1.4.0 was not published, a build failed", user: { login: "github-actions[bot]", type: "Bot" } }),
+    issue(3, ["fire"], { author_association: "OWNER" }),
+    issue(4, ["fire", "accepted"], outsider),
+    issue(5, [], outsider),
+  );
+  assert.deepEqual(by[1]?.fact, { text: "Not taken: its author is not trusted", yellow: true });
+  assert.deepEqual(by[1]?.facts?.[0], { text: "not taken: author not trusted", yellow: true });
+  assert.deepEqual([2, 3, 4, 5].map((n) => by[n]?.untrusted), [undefined, undefined, undefined, undefined]);
+});

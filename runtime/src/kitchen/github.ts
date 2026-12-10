@@ -16,8 +16,8 @@ export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) 
     child.stdin?.on("error", () => {});
     child.stdin?.end(input ?? "");
   });
-export const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
-export const ACCEPTED = "accepted";
+import { TRUSTED, trustedIssue } from "../shared/trust.ts";
+export { ACCEPTED, TRUSTED } from "../shared/trust.ts";
 export const branchOf = (issue: number) => `cook/${issue}-github`;
 export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];
 import { dependenciesOf, dependsOn } from "../shared/dependencies.ts";
@@ -27,7 +27,7 @@ const QUERY = `query($owner: String!, $name: String!, $cursor: String) {
   viewer { login } repository(owner: $owner, name: $name) {
     issues(states: OPEN, first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: ASC}) {
       pageInfo { hasNextPage endCursor }
-      nodes { number title body author { login } authorAssociation labels(first: 30) { nodes { name } } blockedBy(first: 20) { nodes { number state } } comments(last: 5) { totalCount nodes { body } } }
+      nodes { number title body author { login __typename } authorAssociation labels(first: 30) { nodes { name } } blockedBy(first: 20) { nodes { number state } } comments(last: 5) { totalCount nodes { body } } }
     }
     refs(refPrefix: "refs/heads/epic/", first: 100) { nodes { name } }
     pullRequests(states: OPEN, first: 100) {
@@ -39,7 +39,7 @@ const QUERY = `query($owner: String!, $name: String!, $cursor: String) {
 type Context = { __typename: string; name?: string; conclusion?: string | null; status?: string; context?: string; state?: string };
 type Suite = { status: string; app: { slug: string } | null };
 type RawPr = { number: number; headRefName: string; headRefOid?: string; mergeable: string; commits: { nodes: Array<{ commit: { checkSuites?: { nodes: Suite[] }; statusCheckRollup: { state: string; contexts: { nodes: Context[] } } | null } }> } };
-type RawIssue = { number: number; title: string; body: string; author?: { login: string } | null; authorAssociation: string; labels: { nodes: Array<{ name: string }> }; blockedBy?: { nodes: Array<{ number: number; state: string }> }; comments?: { totalCount?: number; nodes: Array<{ body: string }> } };
+type RawIssue = { number: number; title: string; body: string; author?: { login: string; __typename?: string } | null; authorAssociation: string; labels: { nodes: Array<{ name: string }> }; blockedBy?: { nodes: Array<{ number: number; state: string }> }; comments?: { totalCount?: number; nodes: Array<{ body: string }> } };
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR"]);
 // A workflow still running is pending even when every check it has created so far is green: jobs that wait on
 // another job's output (a planned matrix) appear only later. Other apps' suites
@@ -71,7 +71,7 @@ export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]
       const labels = raw.labels.nodes.map((label) => label.name);
       // Split: its split comment is among its last five, or its branch `epic/N` exists (a busy epic's comment is older).
       const said = labels.includes("epic") ? (raw.comments?.nodes ?? []).find((one) => /^(?:The kitchen's manager: split|Split by the manager) into /.test(one.body)) : undefined;
-      issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, trusted: TRUSTED.has(raw.authorAssociation) || labels.includes(ACCEPTED), split: said === undefined && !epicBranches.includes(raw.number) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, capturesOf: capturesOfBody(raw.body), dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
+      issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, trusted: trustedIssue({ association: raw.authorAssociation, labels, title: raw.title, login: raw.author?.login, bot: raw.author?.__typename === "Bot" }), split: said === undefined && !epicBranches.includes(raw.number) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, capturesOf: capturesOfBody(raw.body), dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
     }
     if (cursor === null) prs = (data.pullRequests.nodes as RawPr[]).flatMap((raw) => {
       const issue = issueOfBranch(raw.headRefName);
@@ -87,8 +87,8 @@ export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]
 // comments of trusted authors. Untrusted text never reaches an agent.
 export async function ticketText(gh: Gh, repo: string, issue: number): Promise<string> {
   // The REST API, not `gh issue view`: only it says each author's association.
-  const raw = JSON.parse(await gh(["api", `repos/${repo}/issues/${issue}`])) as { title: string; body: string | null; author_association: string; labels: Array<{ name: string }> };
-  const trusted = TRUSTED.has(raw.author_association) || raw.labels.some((label) => label.name === ACCEPTED);
+  const raw = JSON.parse(await gh(["api", `repos/${repo}/issues/${issue}`])) as { title: string; body: string | null; author_association: string; user?: { login: string; type: string } | null; labels: Array<{ name: string }> };
+  const trusted = trustedIssue({ association: raw.author_association, labels: raw.labels.map((label) => label.name), title: raw.title, login: raw.user?.login, bot: raw.user?.type === "Bot" });
   const comments = (await trustedComments(gh, repo, issue)).map((one) => `--- ${one.author} ---\n${one.body}`);
   return [`# #${issue} ${raw.title}`, trusted ? (raw.body ?? "") : "(body withheld: its author is not trusted)", ...(comments.length > 0 ? ["## Comments", ...comments] : [])].join("\n\n");
 }
