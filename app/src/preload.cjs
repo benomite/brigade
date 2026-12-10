@@ -76,6 +76,7 @@ const bridge = {
   servirUnProjet: (repository, served) => ipcRenderer.invoke("servirUnProjet", repository, served),
   // Un projet ouvert d'un clic — chaque étape de sa copie arrive par `surOuverture` — ; la connexion à
   // GitHub, dont la fin arrive par `surConnexionGitHub` ; une page qu'un échec a nommée.
+  creerLaDemo: () => ipcRenderer.invoke("creerLaDemo"),
   ouvrirDUneStation: (name, repository, base) => ipcRenderer.invoke("ouvrirDUneStation", name, repository, base),
   seConnecterAGitHub: () => ipcRenderer.invoke("seConnecterAGitHub"),
   // Le compte GitHub de cet ordinateur, que dit l'étape du compte du parcours d'ajout.
