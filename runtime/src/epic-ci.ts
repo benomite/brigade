@@ -39,15 +39,18 @@ export async function hasRun(gh: Gh, repo: string, branch: string, sha: string):
 export type Fetcher = (url: string, init: { redirect?: "manual"; headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; headers: { get(name: string): string | null }; text(): Promise<string> }>;
 export async function blobLog(gh: Gh, repo: string, job: number, fetcher: Fetcher = fetch): Promise<string> {
   const token = (await gh(["auth", "token"])).trim();
-  const refuse = (what: string, error: unknown) => { const e = error as Error & { cause?: { code?: string; message?: string } }; return new Error(`${what}: ${e.message}${e.cause ? ` (${[e.cause.code, e.cause.message].filter(Boolean).join(" ")})` : ""}`); };
+  // A fetch cut by its own timeout reads "Request was cancelled": the message names the timeout instead, so it is not taken for a refusal.
+  const refuse = (what: string, error: unknown, signal?: AbortSignal) => { if (signal?.aborted) return new Error(`${what}: timed out after ${what.startsWith("GET api") ? 30 : 120} s (no answer, not a refusal)`); const e = error as Error & { cause?: { code?: string; message?: string } }; return new Error(`${what}: ${e.message}${e.cause ? ` (${[e.cause.code, e.cause.message].filter(Boolean).join(" ")})` : ""}`); };
   // A signed blob URL can be refused (403) for a reason its answer names (clock, expired signature): each try asks for a fresh redirect, and the last refusal is told with the blob's own error code and message.
   let refused = "";
   for (let attempt = 0; attempt < 3; attempt++) {
-    const api = await fetcher(`https://api.github.com/repos/${repo}/actions/jobs/${job}/logs`, { redirect: "manual", headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "brigade" }, signal: AbortSignal.timeout(30_000) }).catch((error) => { throw refuse("GET api.github.com logs", error); });
+    const apiSignal = AbortSignal.timeout(30_000);
+    const api = await fetcher(`https://api.github.com/repos/${repo}/actions/jobs/${job}/logs`, { redirect: "manual", headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "brigade" }, signal: apiSignal }).catch((error) => { throw refuse("GET api.github.com logs", error, apiSignal); });
     const target = api.headers.get("location");
     if (target === null) { if (!api.ok) throw new Error(`GET api.github.com logs: HTTP ${api.status}`); return api.text(); }
     const host = new URL(target).host;
-    const blob = await fetcher(target, { headers: { Accept: "*/*", "User-Agent": "brigade" }, signal: AbortSignal.timeout(30_000) }).catch((error) => { throw refuse(`GET ${host}`, error); });
+    const blobSignal = AbortSignal.timeout(120_000);
+    const blob = await fetcher(target, { headers: { Accept: "*/*", "User-Agent": "brigade" }, signal: blobSignal }).catch((error) => { throw refuse(`GET ${host}`, error, blobSignal); });
     if (blob.ok) return blob.text();
     const code = blob.headers.get("x-ms-error-code");
     const said = (await blob.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 300);

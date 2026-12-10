@@ -17,7 +17,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import { AUTRES_HOTES, compterLesRefus, ouvrirPorte, type OptionsPorte, type Porte } from "../porte.ts";
 import { KITCHEN_ALLOWLIST, publishedList, doorRefusals } from "../porte-journal.ts";
 import { projectsOfTheKitchen } from "../shared/projects.ts";
-import { REGLES_DE_BASE } from "../reseau.ts";
+import { STATION_RULES } from "../reseau.ts";
 import { InvalidConfig } from "../invalid-config.ts";
 import { CONFIGURATION, lireFichierDeConfiguration } from "./configuration.ts";
 
@@ -138,7 +138,7 @@ export async function tenirPortes(options: OptionsPortes): Promise<PortesTenues>
       const surRefus = compterLesRefus((refus) =>
         dire(`brigade : sortie de la station refusée — ${refus.host === AUTRES_HOTES ? "d'autres hôtes encore" : `${refus.host}:${refus.port}`}${refus.count > 1 ? ` (${refus.count} tentatives)` : ""}`),
       );
-      station = await ouvrirSur("la station", avant.station, () => REGLES_DE_BASE, surRefus, dire);
+      station = await ouvrirSur("la station", avant.station, () => STATION_RULES, surRefus, dire);
       change = true;
       dire(`brigade : porte de la station ouverte — 127.0.0.1:${station.port} (Anthropic et GitHub seulement)`);
     }

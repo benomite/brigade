@@ -21,6 +21,12 @@ const domaines = (origine: Origine, ...hotes: string[]): Regle[] => hotes.map((h
 // projet sont ceux qu'il nomme.
 export const REGLES_DE_BASE: Regle[] = [...domaines("anthropic", "anthropic.com", "claude.ai", "claude.com"), ...domaines("github", "github.com", "githubusercontent.com")];
 
+// Ce que joint la station elle-même, pas un cook : GitHub redirige le journal
+// d'un job vers son stockage (`productionresultssa*.blob.core.windows.net`) et
+// la porte le refusait en 403 (#5561). N'importe qui peut créer un compte sur
+// ce stockage : c'est une sortie d'exfiltration, donc jamais dans le socle des cooks.
+export const STATION_RULES: Regle[] = [...REGLES_DE_BASE, ...domaines("github", "blob.core.windows.net")];
+
 export const POURQUOI: Record<Origine, string> = {
   anthropic: "Anthropic — the model, through the Max connection",
   github: "GitHub — the repository, the issues, the archives",
