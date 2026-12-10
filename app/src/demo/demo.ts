@@ -1,23 +1,19 @@
 // Le dépôt de démonstration : le premier ticket servi d'un nouveau venu se fait sur `<login>/brigade-demo`, que l'app
-// crée sur son compte GitHub, déjà préparé (content.ts), avec un seul ticket que le cook fait en quelques minutes.
-// Chaque étape converge : un dépôt déjà là est repris, jamais recréé, et son ticket de démo est rouvert ou
-// remplacé s'il a été servi. Ne lève pas : un échec est un état, avec sa cause et une phrase qui dit quoi faire.
-// Le projet entre ensuite dans le fichier des projets comme tout projet (first-launch.ts, `ajouter`).
+// crée sur son compte GitHub, déjà préparé (content.ts), avec un seul ticket. Chaque étape converge (dépôt et ticket repris).
+// Ne lève pas : un échec est un état, avec sa cause et une phrase qui dit quoi faire.
 import { execFile } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { BASE, CONTENT, DEMO_BODY, DEMO_LABELS, DEMO_TITLE, MARKER } from "./content.ts";
-
 export const NAME = "brigade-demo";
 export type Result = { code: number; stdout: string; stderr: string };
 export type Run = (command: "gh" | "git", args: string[], options?: { cwd?: string }) => Promise<Result>;
 export type CauseOfDemo = "gh-missing" | "sign-in-required" | "network" | "name-taken" | "access-denied" | "unknown";
-const CREATE = "create"; // un mot seul : aucun chemin de l'app n'ouvre d'issue sur ses propres mesures (budget-github.test.ts)
+const CREATE = "create"; // seul : budget-github.test.ts interdit le littéral `issue create`
 export type Demo =
   | { state: "ready"; project: string; repository: string; base: string; reused: boolean; issue: { url: string; opened: boolean } }
   | { state: "failed"; project: string; repository: string; cause: CauseOfDemo; reason: string; detail?: string };
-
 const LABELS = join(import.meta.dirname, "..", "setup", "labels.tsv");
 const FAILURES: Array<[RegExp, CauseOfDemo, string]> = [
   [/executable file not found|ENOENT|command not found/i, "gh-missing", "The GitHub tool (gh) is not installed on this computer: install it from cli.github.com, then try the demo again."],
@@ -26,23 +22,19 @@ const FAILURES: Array<[RegExp, CauseOfDemo, string]> = [
   [/http 403|permission|must have admin|resource not accessible|saml|single sign-on|scope|http 404/i, "access-denied", "GitHub refused to create the demo on your account: sign in with an account that can create repositories (gh auth login), then try the demo again."],
 ];
 const UNKNOWN = "The demo could not be set up: try again in a moment.";
-
 const run: Run = (command, args, options) =>
   new Promise((render) =>
     execFile(process.env[command === "gh" ? "BRIGADE_GH_BIN" : "BRIGADE_GIT_BIN"] || command, args, { cwd: options?.cwd, timeout: 120_000, encoding: "utf8", windowsHide: true }, (error, stdout, stderr) =>
       render({ code: error === null ? 0 : typeof error.code === "number" ? error.code : 1, stdout, stderr: error !== null && typeof error.code !== "number" ? `${error.message} ${stderr}` : stderr }),
     ),
   );
-
 const failedOf = (repository: string, result: Result): Demo => {
   const said = `${result.stderr} ${result.stdout}`.trim();
   const [, cause, reason] = FAILURES.find(([pattern]) => pattern.test(said)) ?? [, "unknown" as const, UNKNOWN];
   return { state: "failed", project: NAME, repository, cause, reason, detail: said.slice(0, 2000) };
 };
-
 // Privé : un dépôt public serait une publication que le nouveau venu n'a pas décidée ; la cuisine sert les deux pareil.
 const VISIBILITY = "--private";
-
 async function pushContent(repository: string, runner: Run): Promise<Result> {
   const folder = mkdtempSync(join(tmpdir(), "brigade-demo-"));
   try {
@@ -64,9 +56,7 @@ async function pushContent(repository: string, runner: Run): Promise<Result> {
     rmSync(folder, { recursive: true, force: true });
   }
 }
-
 type Issue = { number: number; state: string; url: string; title: string };
-
 export async function createTheDemo(runner: Run = run): Promise<Demo> {
   const gh = (...args: string[]) => runner("gh", args);
   const who = await gh("api", "user", "--jq", ".login");
@@ -75,8 +65,7 @@ export async function createTheDemo(runner: Run = run): Promise<Demo> {
   const repository = `${login}/${NAME}`;
   const fail = (result: Result) => failedOf(repository, result);
   const ready = (reused: boolean, url: string, opened: boolean): Demo => ({ state: "ready", project: NAME, repository, base: BASE, reused, issue: { url, opened } });
-
-  // 1. Le dépôt : repris s'il porte la marque de la démo, rempli s'il est vide, refusé s'il est à autre chose.
+  // 1. Le dépôt : repris (marque de la démo), rempli (vide) ou refusé (autre).
   let reused = false;
   const seen = await gh("repo", "view", repository, "--json", "isEmpty");
   if (seen.code === 0) {
@@ -95,16 +84,14 @@ export async function createTheDemo(runner: Run = run): Promise<Demo> {
   } else {
     return fail(seen);
   }
-
-  // 2. Les labels du rail : le catalogue de la préparation, créé ou corrigé.
+  // 2. Les labels du rail.
   for (const line of readFileSync(LABELS, "utf8").split("\n")) {
     const [name, color, description] = line.split("\t");
     if (!name) continue;
     const done = await gh("label", "create", name, "--repo", repository, "--color", color ?? "", "--description", description ?? "", "--force");
     if (done.code !== 0) return fail(done);
   }
-
-  // 3. Le ticket de démo : l'ouvert est repris ; un fermé que personne n'a servi est rouvert ; servi (une PR fusionnée), un neuf est ouvert.
+  // 3. Le ticket : l'ouvert est repris, un fermé non servi rouvert, sinon un neuf.
   const listed = await gh("issue", "list", "--repo", repository, "--state", "all", "--limit", "100", "--json", "number,state,url,title");
   if (listed.code !== 0) return fail(listed);
   const known = (JSON.parse(listed.stdout || "[]") as Issue[]).filter((issue) => issue.title === DEMO_TITLE);

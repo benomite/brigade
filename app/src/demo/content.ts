@@ -1,23 +1,17 @@
 // Le contenu du dépôt de démonstration : un petit projet Node avec une vraie commande de test, ce que `setup/init.sh`
 // écrit d'un dépôt préparé (bloc `## Équipe multi-agents`, `gates.sh`, `worktree-setup.sh`), un `.brigade/kitchen.json`
 // en `design: auto` et la CI que la cuisine exige. Il vit dans le paquet de l'app et n'appelle pas la session de préparation.
-// Le chef fusionne lui-même la PR : le runtime attend sa fusion pour une PR qui touche une zone à risque de
-// `.brigade/kitchen.json` (docs/runtime/README.md, « The chef's approval ») ; la zone est `src/`, que le ticket change.
+// Le chef fusionne la PR : le runtime l'attend pour une zone à risque (docs/runtime/README.md) ; ici `src/`, que le ticket change.
 export const TEST_COMMAND = "npm test";
 export const BASE = "main";
 export const MARKER = ".brigade/demo";
-
 export const DEMO_TITLE = "Make the greeting friendlier";
 export const DEMO_BODY = `The greeting is too curt. Change \`greeting()\` in \`src/greeting.js\` so it returns \`Hello, world!\` instead of \`Hello\`, and update its test in \`test/greeting.test.js\` to match.
-
 A one-line change and its test, done by a cook in a few minutes. When its pull request is ready, merge it yourself.`;
-
 // Modèle et effort déjà posés, et `fire` pour que la cuisine le prenne tout de suite.
 export const DEMO_LABELS = ["fire", "model:sonnet", "effort:low", "prio:1"];
-
 const GATES = `#!/usr/bin/env bash\n# The project's gates: the exit code IS the verdict. Usage: gates.sh [<worktree>]\nset -euo pipefail\ncd "\${1:-\$(git rev-parse --show-toplevel)}"\n${TEST_COMMAND}\n`;
 const WORKTREE_SETUP = "#!/usr/bin/env bash\n# Makes a worktree runnable (stdout: only `export` lines). Usage: worktree-setup.sh <n> <worktree>\nset -euo pipefail\n: # nothing to install\n";
-
 const CLAUDE = `# brigade-demo
 A tiny project for trying Brigade.
 ## Équipe multi-agents (plugin brigade)
@@ -29,10 +23,8 @@ A tiny project for trying Brigade.
 - **Dev local** : tests: \`${TEST_COMMAND}\`
 - **Doc vivante** : none
 `;
-
 // Le YAML en une ligne (flot) : checkout, Node 22, puis gates.sh, que la cuisine exige verdict sur une PR.
 const CI = "{name: CI, on: [pull_request], jobs: {tests: {runs-on: ubuntu-latest, steps: [{uses: actions/checkout@v4}, {uses: actions/setup-node@v4, with: {node-version: 22}}, {run: .claude/brigade/gates.sh}]}}}\n";
-
 // path → [content, executable]
 export const CONTENT: Record<string, [string, boolean]> = {
   "README.md": ["# brigade-demo\n\nA tiny project the Brigade app made for you, to see a ticket cooked and merged.\n", false],
