@@ -6,7 +6,7 @@
 // —, et la vue passe à sa page. Ni dossier, ni branche : celle d'intégration est la branche par défaut que GitHub donne
 // du dépôt. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
-import { buttonAction, sentence } from "../bricks.js";
+import { buttonAction, created, sentence } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { ADD_ONE_PROJECT, READ_OF, NOT_REACHED, RETRY } from "../lexicon.js";
 import { setTheAccount, ITSELF_CONNECT } from "./account.js";
@@ -72,13 +72,6 @@ export const SINCE_ONE_COMPUTER = "A project is added from a computer, and this 
 const HOME = /^(?:\/home|\/Users)\/[^/]+(?=\/|$)|^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/i;
 /** @param {string} folder */
 export const CLONE_IN = (folder) => `Cloned into ${folder.replace(HOME, "~")}`;
-
-/** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
-  const pose = doc.createElement(balise);
-  if (text !== undefined) pose.textContent = text;
-  return pose;
-}
 
 /** @param {Fabrique} doc @param {StateOfTheAddition} state @param {ActionsOfTheAddition} action */
 export function setTheScreenOfAddition(doc, state, action) {

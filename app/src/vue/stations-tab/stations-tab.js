@@ -4,7 +4,7 @@
 // station ». Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js), ce qu'elle a lu
 // et les gestes.
 
-import { buttonAction, folded, hover } from "../bricks.js";
+import { buttonAction, created, folded, hover } from "../bricks.js";
 import { confirmationOfAction } from "../components/confirmation/confirmation.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
@@ -25,27 +25,19 @@ import { linesOfEngine } from "../engine/CardEngine.js";
  * `projet` son nom ; `poste` : le nom que l'écran donne à cet ordinateur (« this Mac »).
  * `lues` les stations sont lues : sans elles, l'onglet ne dit ni qui cuit ni que personne ne cuit.
  * `haut` la ligne du haut ; `ramener` : comment ramener la station hors ligne — ou, éteint, l'allumer —, au survol ;
- * `versIci` : cet ordinateur peut reprendre sa cuisine, le bouton qui l'y déménage est offert ; `cuireIci` :
- * personne ne le cuit et cet ordinateur peut le servir, « Cook it on this computer » est offert.
+ * `versIci` : le bouton qui déménage la cuisine ici est offert ; `cuireIci` : personne ne le cuit et cet ordinateur
+ * peut le servir, « Cook it on this computer » est offert.
  * `servantes` une carte chacune ; `enCuisson` : la lecture de leurs cooks dit encore vrai (la poêle).
  * `choix` le choix ouvert : titre, choix, s'il déménage la cuisine (son prix se dit), celui qui s'écrit, le refus du
- * dernier.
- * `dit` ce que le dernier geste a rendu, en une ligne — refusé, son détail au survol.
+ * dernier. `dit` ce que le dernier geste a rendu, en une ligne — refusé, son détail au survol.
  * `deplacable` le déménagement est offert ; sinon, pourquoi, au survol du bouton.
  * `arret` la station dont « Stop cooking here » attend sa confirmation, ou qui s'arrête (`enCours`).
  * `details` les lignes de « Details » de chaque station, par sa clé (`cleDe`) ; `ouverts` : celles dont « Details » est
- * déplié ;
- * `arret.id` : la clé de la station qui s'arrête.
- * `lecture` l'écran étroit : il se lit sans rien régler — ni geste, ni « Details ».
- * `quota` le quota GitHub du compte (`quotaGithub` des faits) : la affiche, en tête, et son détail par station et
- * projet
- * (stations-quota/) ; absent, pas de quota affiché.
- * `moteurIci` le moteur que la station de cet ordinateur a choisi dans ses réglages (moteur/) : sa carte
- * le
- * dit quand le runtime n'en publie rien.
- * ouvert, il remplace les gestes de la ligne du haut. Absent, le bouton est offert, son panneau fermé.
- * `quiCuit` « Choose who cooks it » est offert : l'app connaît le dépôt du projet, et peut y écrire ; et,
- * quand une station le sert déjà, « Add a station ».
+ * déplié. `lecture` l'écran étroit : il se lit sans rien régler.
+ * `quota` le quota GitHub du compte (`quotaGithub` des faits), en tête, détail par station et projet (stations-quota/).
+ * `moteurIci` le moteur que la station de cet ordinateur a choisi dans ses réglages : sa carte le dit quand le runtime
+ * n'en publie rien. `quiCuit` « Choose who cooks it » est offert et, quand une station le sert déjà, « Add a station ».
+ * `serveur`, `avertir` : le serveur où le projet est réglé pour cuire, et l'avertissement qui remplace les gestes.
  * @typedef {{
  * projet: string,
  * poste: string,
@@ -115,14 +107,6 @@ export const STOP_LABEL = (project, station) => `Stop cooking ${project} on ${st
 /** @param {string} project @param {string} station */
 export const PRICE_OF_THE_STOP = (project, station) => `${station} takes no more of ${project}'s tickets; its cooks in flight finish.`;
 export const YES_STOP = YES("stop cooking here");
-
-// Chaque classe est posée en clair, `className = "…"` : la peau ne vise que des classes que la vue pose (skin.test.ts).
-/** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
-  const pose = doc.createElement(balise);
-  if (text !== undefined) pose.textContent = text;
-  return pose;
-}
 
 /** @param {Top} top */
 export const yourOfTop = (top) => (top.vert ? "vert" : top.etat === "deplacement" || top.etat === "redemarre" ? "jaune" : top.etat === "hors-ligne" ? "rouge" : "gris");

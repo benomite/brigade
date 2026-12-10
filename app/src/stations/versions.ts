@@ -1,9 +1,7 @@
-// Depuis quand une station tourne sur sa version : la station ne le publie pas, l'app le déduit de
-// ce qu'elle voit. Chaque lecture compare la version publiée à la dernière vue ; quand elle change,
-// l'instant est noté — c'est le « depuis » de la ligne de mise à jour. À la toute première lecture
-// d'une station, l'app ne sait pas depuis quand elle est sur sa version : rien n'est dit, plutôt
-// qu'une durée fausse. Le « depuis » compte donc de la lecture qui a vu le changement : une
-// station mise à jour pendant que l'app était fermée est datée de sa première lecture après.
+// Depuis quand une station tourne sur sa version : l'app le déduit de ce qu'elle voit, la station ne le publie pas. Chaque
+// lecture compare la version publiée à la dernière vue et note l'instant du changement (le « depuis » de la ligne de mise à
+// jour). À la première lecture rien n'est dit plutôt qu'une durée fausse ; une station mise à jour app fermée est datée de
+// sa première lecture après.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 

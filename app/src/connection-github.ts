@@ -1,11 +1,10 @@
-// Connecter cet ordinateur à GitHub, d'un bouton : le geste est celui qu'il faut quand les stations du chef ne se lisent pas, ou
-// qu'un projet ne se clone pas, faute de compte — `gh auth login --web`, par le `gh` de l'ordinateur. L'app le lance sans
-// terminal : `gh` dit un code à usage unique et la page où le taper. L'app ouvre cette page dans le navigateur — ou laisse `gh`
-// l'ouvrir quand il attend Entrée —, et la vue montre le code. La connexion faite, ou ratée, la vue en est avertie, et relit les
-// stations.
+// Connecter cet ordinateur à GitHub, d'un bouton : le geste est celui qu'il faut quand les stations du chef ne se lisent pas, ou qu'un
+// projet ne se clone pas, faute de compte — `gh auth login --web`, par le `gh` de l'ordinateur. L'app le lance sans terminal : `gh` dit
+// un code à usage unique et la page où le taper. L'app ouvre cette page dans le navigateur — ou laisse `gh` l'ouvrir quand il attend
+// Entrée —, et la vue montre le code. La connexion faite, ou ratée, la vue en est avertie, et relit les stations.
 //
-// Un seul login à la fois : un second clic, pendant que le premier attend le chef, rend le même code. Au-delà de la garde, le
-// login est arrêté, et un clic le relance.
+// Un seul login à la fois : un second clic, pendant que le premier attend le chef, rend le même code. Au-delà de la garde, le login est
+// arrêté, et un clic le relance.
 import { execFile, spawn } from "node:child_process";
 
 // Ce que la vue montre une fois le login parti : le code à taper, et la page où le taper.
@@ -127,9 +126,9 @@ export function holdConnectionGitHub(options: ConnectionOptions): () => Promise<
 // HTTPS — le protocole des clones.
 export const signInToGitHub = (gh: string): string[] => [gh, "auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"];
 
-// Le compte GitHub que ce `gh` tient : le premier lancement et « Add a project » le disent, « Connected to
-// GitHub as … », sans que le chef ait rien à taper. La question est `gh api user --jq .login` ; son échec se lit par le
-// jugement d'un `gh` en échec (`failureOfGh`) — un `gh` sans compte n'est pas une panne, c'est l'étape à faire.
+// Le compte GitHub que ce `gh` tient : le premier lancement et « Add a project » le disent, « Connected to GitHub as … ». La question
+// est `gh api user --jq .login` ; son échec se lit par le jugement d'un `gh` en échec (`failureOfGh`) — un `gh` sans compte n'est pas
+// une panne, c'est l'étape à faire.
 export type AccountGitHub = { login: string } | { nonConnecte: true } | { refus: string; detail?: string; lien?: string };
 
 type FailureOfGh = (gh: string, delayMs: number, error: { code?: string | number | null; killed?: boolean; message: string }, errors: string) => { state: "sign-in-required" } | { state: "unavailable"; cause: string; detail?: string; link?: string };

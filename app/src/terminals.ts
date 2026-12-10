@@ -1,10 +1,9 @@
 // Le registre des terminaux : un second par projet, et les shells ouverts à côté. Il vit dans le process principal — aucune vue ne
-// tient un pty : changer d'espace, ou d'onglet, ne peut rien interrompre.
+// tient un pty : changer d'espace ou d'onglet ne peut rien interrompre.
 //
-// Un shell ouvert par « + shell » est persistant (persistence.ts) : il vit dans une session, sur la machine choisie (machines.ts),
-// et l'app s'en souvient (memories.ts). Fermer l'app ne fait que s'en détacher ; seule sa fermeture par le chef détruit la
-// session. Le shell qu'un geste ouvre pour y écrire sa commande, lui, finit avec l'app — comme, sous Windows, celui de « + shell »
-// : il n'y a pas de session où le tenir.
+// Un shell de « + shell » est persistant (persistence.ts) : il vit dans une session, sur la machine choisie (machines.ts), et l'app
+// s'en souvient (memories.ts). Fermer l'app s'en détache ; seule sa fermeture par le chef détruit la session. Le shell qu'un geste
+// ouvre pour sa commande finit avec l'app — comme, sous Windows, celui de « + shell » : pas de session où le tenir.
 import { accountOf, textBanner } from "./banner.ts";
 import type { Project } from "./config.ts";
 import { HERE, WITHOUT_SESSION } from "./platform.ts";
@@ -31,8 +30,8 @@ export type Launch = {
   lignes: number;
   surSortie(data: string): void;
   surFin(code: number): void;
-  // Ce que le plan du second y ajoute : `verbatim`, les `args` sont une
-  // ligne déjà écrite pour Windows, que rien ne doit plus citer ; `env`, ce qui s'ajoute à l'environnement du chef.
+  // Ce que le plan du second y ajoute : `verbatim`, les `args` sont une ligne déjà écrite pour Windows, que rien ne doit plus citer ;
+  // `env`, ce qui s'ajoute à l'environnement du chef.
   verbatim?: boolean;
   env?: Record<string, string>;
 };
@@ -47,8 +46,7 @@ type PlanOfSecond =
   | { state: "cannot-start"; reason: string; tools?: readonly ToolSeen[] };
 export type SaysOfSecond = { reason: string; tools: ToolMissing[] };
 
-// Ce que la vue montre d'un terminal. `note` est ce que l'app en dit — c'est là
-// que se lit « fil repris » ou « session neuve ».
+// Ce que la vue montre d'un terminal. `note` est ce que l'app en dit : « fil repris » ou « session neuve ».
 export type Terminal = {
   id: number;
   projet: string;
@@ -58,8 +56,7 @@ export type Terminal = {
   arrete: boolean;
   // Où l'on est et avec quel compte — « box parade-box · debian » — pour un shell persistant.
   bandeau?: string;
-  // La note est celle d'une demande écrite dans ce second, que l'Entrée du chef n'a pas encore
-  // envoyée : elle disparaît à l'Entrée. Absent, rien n'y est écrit — la note dit pourquoi.
+  // La note est celle d'une demande écrite dans ce second, pas encore envoyée : elle disparaît à l'Entrée. Absent, rien n'y est écrit.
   demandeEcrite?: true;
   // Rien n'est parti dans le second, et le geste n'a pas eu lieu : la vue le dit au chef, avec de quoi réessayer.
   nonParti?: true;
@@ -67,18 +64,15 @@ export type Terminal = {
   empeche?: SaysOfSecond;
   // Il part, mais des outils lui manquent : ce qui en a besoin échouera tant qu'ils ne sont pas installés.
   manque?: SaysOfSecond;
-  // La fenêtre s'est rechargée et ce second ne tournait plus : il n'a pas pu être rattaché. Sa note le dit, et la
-  // vue pose à côté de quoi le reprendre — comme une touche, qui le relance.
+  // La fenêtre s'est rechargée et ce second ne tournait plus : il n'a pas pu être rattaché. La vue pose à côté de quoi le reprendre.
   aReprendre?: true;
-  // Un shell persistant : la molette y remonte l'historique de sa session (`scroll`), que tmux garde sur l'écran
-  // alterné, où xterm.js n'en a aucun.
+  // Un shell persistant : la molette y remonte l'historique de sa session (`scroll`), que tmux garde sur l'écran alterné.
   scrollsSession?: true;
 };
 
 export type Open = { terminal: Terminal; ecrit: string };
 
-// Ce que l'app garde de ce qu'un terminal a écrit, pour une vue qui se recharge : le dernier million de caractères. Au
-// double, la tête s'en va.
+// Ce que l'app garde de ce qu'un terminal a écrit, pour une vue qui se recharge : le dernier million de caractères (au double, la tête s'en va).
 export const HELD = 1_000_000;
 
 const missing = (tools: readonly ToolSeen[]): ToolMissing[] =>
@@ -99,20 +93,20 @@ type Held = Terminal & {
   persistant?: { rang: number; session: Session };
   ici?: string;
   ecrit: string;
-  // Le défilement de la session d'un shell persistant : ce qui part vers elle, dans l'ordre — un défilement, puis ce
-  // que le chef tape —, les lignes qui attendent le prochain, et si son historique a pu être remonté depuis la dernière frappe.
+  // Le défilement d'un shell persistant : ce qui part vers sa session dans l'ordre, les lignes qui attendent le prochain défilement, et
+  // si son historique a pu être remonté depuis la dernière frappe.
   queue?: Promise<void>;
   notches?: number;
   inHistory?: boolean;
 };
 
-// Ce qui ne s'écrit jamais dans un terminal à la place du chef : un retour à la ligne enverrait la commande, et tout autre
-// caractère de contrôle y est une touche. Qui prépare une commande (actions.ts) la refuse par la même règle.
+// Ce qui ne s'écrit jamais dans un terminal à la place du chef : un retour à la ligne enverrait la commande, tout autre caractère de
+// contrôle y est une touche. Qui prépare une commande (actions.ts) la refuse par la même règle.
 export const CONTROL = /[\x00-\x1f\x7f]/;
 export const WITHOUT_WRITE = "nothing is written: the command carries a control character, and a line break would have sent it — check “nom” of this project in the projects file";
 
-// Ce qu'une vue rechargée rejoue : la fin de ce qui a été écrit, à partir d'un début de ligne quand elle a été coupée —
-// une séquence d'échappement tranchée en deux n'y laisse pas sa moitié.
+// Ce qu'une vue rechargée rejoue : la fin de ce qui a été écrit, à partir d'un début de ligne si elle a été coupée (pas de séquence
+// d'échappement tranchée).
 function sinceOneLine(written: string): string {
   if (written.length <= HELD) return written;
   const end = written.slice(-HELD);
@@ -126,8 +120,8 @@ export function openTerminals(options: {
   // Le shell de ce poste, et ses arguments — `-l` par défaut : un shell de connexion (platform.ts).
   shell: string;
   argsDuShell?: readonly string[];
-  // Un shell de ce poste tient-il une session persistante ? Oui par défaut ; non sous Windows, qui n'a
-  // ni `tmux` ni `screen` : « + shell » y ouvre un shell qui finit avec son terminal, et rien ne s'en retient.
+  // Un shell de ce poste tient-il une session persistante ? Oui par défaut ; non sous Windows, sans `tmux` ni `screen` : « + shell » y
+  // ouvre un shell qui finit avec son terminal.
   persistantIci?: boolean;
   surSortie(id: number, data: string): void;
   surEtat(terminal: Terminal): void;
@@ -141,8 +135,7 @@ export function openTerminals(options: {
   node?: string;
   // Le `gh` par lequel ce crochet lit la file sur GitHub — jamais posé hors des essais.
   gh?: string;
-  // Pose les instructions de la session qui prépare un dépôt (setup/setup.ts) et rend leur chemin. Par défaut, dans un
-  // dossier temporaire, avec le runtime à côté de l'app et le `node` du PATH.
+  // Pose les instructions de la session qui prépare un dépôt (setup/setup.ts) et rend leur chemin. Par défaut, dans un dossier temporaire.
   preparation?(): string;
   compte?(target: Target): string;
   detruire?(session: Session): Promise<{ detruite: true } | { erreur: string }>;
@@ -160,23 +153,19 @@ export function openTerminals(options: {
   const destroy = options.detruire ?? ((session: Session) => destroySession(session));
   const scrolls = options.scroll ?? ((session: Session, lines: number) => scrollSession(session, lines));
 
-  const shows = ({ id, projet: project, genre: kind, titre: title, note, arrete: stops, bandeau: banner, demandeEcrite: requestWritten, nonParti: notGone, empeche: prevents, manque: lack, aReprendre: aResume, persistant: persistent }: Held): Terminal => ({
-    id,
-    projet: project,
-    genre: kind,
-    titre: title,
-    note,
-    arrete: stops,
-    ...(banner === undefined ? {} : { bandeau: banner }),
-    ...(requestWritten === undefined ? {} : { demandeEcrite: requestWritten }),
-    ...(notGone === undefined ? {} : { nonParti: notGone }),
-    ...(prevents === undefined ? {} : { empeche: prevents }),
-    ...(lack === undefined ? {} : { manque: lack }),
-    ...(aResume === undefined ? {} : { aReprendre: aResume }),
-    ...(persistent === undefined ? {} : { scrollsSession: true as const }),
+  // Ce que la vue en voit : les champs qui ne sont posés que quand ils disent quelque chose, sans les clés vides.
+  const SOMETIMES = ["bandeau", "demandeEcrite", "nonParti", "empeche", "manque", "aReprendre"] as const;
+  const shows = (held: Held): Terminal => ({
+    id: held.id,
+    projet: held.projet,
+    genre: held.genre,
+    titre: held.titre,
+    note: held.note,
+    arrete: held.arrete,
+    ...(Object.fromEntries(SOMETIMES.filter((key) => held[key] !== undefined).map((key) => [key, held[key]])) as Pick<Terminal, (typeof SOMETIMES)[number]>),
+    ...(held.persistant === undefined ? {} : { scrollsSession: true as const }),
   });
-  // Ce qui part vers la session d'un shell persistant passe après ce qui y est déjà parti : une frappe ne
-  // double jamais le défilement qui la précède.
+  // Ce qui part vers la session d'un shell persistant passe après ce qui y est déjà parti : une frappe ne double jamais un défilement.
   function inOrder(held: Held, step: () => Promise<void> | void): void {
     const next = (held.queue ?? Promise.resolve()).then(step);
     held.queue = next;
@@ -192,8 +181,7 @@ export function openTerminals(options: {
     return held;
   }
 
-  // Le second ne part pas : sa note dit pourquoi, et la vue montre à la place du terminal chaque outil qui manque. Une touche — ou
-  // « try again » — refait le plan.
+  // Le second ne part pas : sa note dit pourquoi, et la vue montre chaque outil qui manque. Une touche — ou « try again » — refait le plan.
   function prevent(held: Held, reason: string, tools: readonly ToolSeen[] = []): void {
     held.pty = undefined;
     held.saisie = undefined;
@@ -202,8 +190,7 @@ export function openTerminals(options: {
     held.empeche = { reason, tools: missing(tools) };
   }
 
-  // `args` : ce que le programme reçoit — ou, pour le second, ce qu'en fait son lancement avec les crochets
-  // de ses tours (second/launch.ts).
+  // `args` : ce que le programme reçoit — ou, pour le second, ce qu'en fait son lancement avec les crochets de ses tours (second/launch.ts).
   function launch(held: Held, command: string, args: string[] | ((hooks: Hooks) => string[]), onEnd: (code: number) => void): void {
     held.arrete = false;
     delete held.empeche;
@@ -212,8 +199,7 @@ export function openTerminals(options: {
     const turns = held.genre === "second" ? options.tours?.(held.id) : undefined;
     const all =
       typeof args === "function" ? args(turns === undefined ? {} : hooksOfTurns(turns.chemin)) : turns === undefined ? args : [...args, "--settings", settingsFile(turns.chemin)];
-    // Le second part comme le runtime le dit : le `claude` que le PATH donne, et sous Windows ce qui le lance — ou il ne part pas,
-    // et dit pourquoi.
+    // Le second part comme le runtime le dit : le `claude` du PATH, ou sous Windows ce qui le lance — ou il ne part pas, et dit pourquoi.
     let launching: Pick<Launch, "commande" | "args" | "verbatim" | "env"> = { commande: command, args: all };
     if (held.genre === "second" && options.planDuSecond !== undefined) {
       const plan = options.planDuSecond(held.dossier, all);
@@ -249,9 +235,8 @@ export function openTerminals(options: {
         options.surSortie(held.id, data);
       },
       surFin: (code) => {
-        // À la fermeture de l'app, tout meurt : il n'y a plus rien à dire, ni à relancer.
-        // Pareil pour un terminal dont le projet a quitté la liste.
-        // Et pour un pty que l'app a remplacé : la fin de l'ancien ne dit rien du nouveau.
+        // Rien à dire ni à relancer : à la fermeture de l'app, pour un terminal dont le projet a quitté la liste, ou pour un pty
+        // remplacé (la fin de l'ancien ne dit rien du nouveau).
         if (closes || heldOnes.get(held.id) !== held || held.lances !== launches) return;
         held.pty = undefined;
         input?.renoncer();
@@ -270,20 +255,16 @@ export function openTerminals(options: {
   const TITLE_OTHER = "Claude";
   const preparation = options.preparation ?? setTheSetupInTemporary;
 
-  // Le second reprend le fil de ce dossier si `claude` en a un, avec le rôle. Ce fil est la dernière conversation du dossier, pas
-  // forcément celle d'un second : la note le dit. Quand `claude --continue` sort en erreur, une session neuve part, une seule
-  // fois, avec le rôle. La file du projet, lue à chaque début de session et après chaque compaction (second/file.ts, déclaré par
+  // Les crochets du second : la file du projet, lue à chaque début de session et après chaque compaction (second/file.ts, déclaré par
   // second/hook-of-the-file.ts).
   const theFile = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfTheFile({ node: options.node, gh: options.gh ?? "gh", cible: held.cible }));
-
-  // La vue du projet, rendue à une question de blocage du chef (second/blockage-of-second.ts, déclaré par
-  // second/hook-of-blockage.ts).
+  // La vue du projet, rendue à une question de blocage du chef (second/blockage-of-second.ts, second/hook-of-blockage.ts).
   const theBlockage = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfBlockage({ node: options.node, cible: held.cible }));
-
-  // La commande qui parque et déparque un ticket comme les boutons de l'app, donnée à chaque début de session
-  // (second/parking.ts, déclarée par second/hook-of-parking.ts).
+  // La commande qui parque et déparque un ticket, donnée à chaque début de session (second/parking.ts, second/hook-of-parking.ts).
   const theParking = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfParking({ node: options.node, cible: held.cible }));
 
+  // Le second reprend le fil de ce dossier si `claude` en a un, avec le rôle — la dernière conversation du dossier, pas forcément celle
+  // d'un second : la note le dit. Si `claude --continue` sort en erreur, une session neuve part, une seule fois.
   function launchSecond(held: Held, resumption: boolean): void {
     held.titre = TITLE_SECOND;
     if (resumption) held.note = `thread resumed: \`claude --continue\`, the latest conversation in this folder — whichever it is, not necessarily a second's; it runs ${ROLE}`;
@@ -299,11 +280,10 @@ export function openTerminals(options: {
     });
   }
 
-  // Un bouton écrit sa commande dans le second du projet, et rien qui l'envoie : c'est le chef qui fait Entrée. L'app ne lit pas
-  // le terminal — elle ne sait pas s'il était en train de taper, ni ce que `claude` affiche : devant un dialogue ou en mode vim,
-  // ce qui est écrit est pris pour des touches. La note ne promet donc pas que rien n'est parti. Un second qui ne tourne pas est
-  // lancé d'abord, et rien n'y est écrit. `dit` : ce que la note rend de ce qui est écrit, quand ce n'est pas une commande
-  // (request.ts), selon que le second était devant un dialogue.
+  // Un bouton écrit sa commande dans le second du projet, et rien qui l'envoie : c'est le chef qui fait Entrée. L'app ne lit pas le
+  // terminal : devant un dialogue ou en mode vim, ce qui est écrit est pris pour des touches, et la note ne promet donc pas que rien
+  // n'est parti. Un second qui ne tourne pas est lancé d'abord, sans rien y écrire. `dit` : la note d'un texte qui n'est pas une
+  // commande (request.ts), selon que le second était devant un dialogue.
   function register(project: Project, command: string, said?: (inFrontOneDialog: boolean) => string): Terminal {
     const second = secondOf(project);
     delete second.nonParti;
@@ -331,11 +311,10 @@ export function openTerminals(options: {
     return shows(second);
   }
 
-  // Un geste direct : sa commande part vraiment — écrite dans le second, puis envoyée par l'app — et sa sortie se lit dans son
-  // fil. Elle ne part que d'un second dit libre (input.ts) : occupé, devant un dialogue, saisie entamée ou état inconnu, rien
-  // n'est écrit, et le refus dit pourquoi (écrite dans un second occupé, elle serait mise en file et partirait seule, plus tard).
-  // L'Entrée n'est faite que sur preuve : `claude` s'est montré en mode shell. Sans preuve, la commande reste écrite, et la note
-  // dit que rien n'est parti.
+  // Un geste direct : sa commande part vraiment — écrite dans le second, puis envoyée par l'app — et sa sortie se lit dans son fil.
+  // Elle ne part que d'un second dit libre (input.ts) : occupé, devant un dialogue, saisie entamée ou état inconnu, rien n'est écrit
+  // (elle serait mise en file et partirait seule, plus tard), et le refus dit pourquoi. L'Entrée n'est faite que sur preuve :
+  // `claude` s'est montré en mode shell. Sans preuve, la commande reste écrite, et la note dit que rien n'est parti.
   function send(project: Project, command: string): Promise<Terminal | { refus: string }> {
     if (CONTROL.test(command)) return Promise.resolve({ refus: WITHOUT_WRITE });
     const second = secondOf(project);
@@ -382,11 +361,9 @@ export function openTerminals(options: {
     return held;
   }
 
-
   const reminder = (): Reminder => options.souvenirs?.lire() ?? {};
 
-  // Un rang neuf dans le projet : ni celui d'un shell ouvert depuis le lancement, ni celui d'un
-  // shell dont l'app se souvient — deux onglets n'ont pas le même titre, deux shells pas la même session.
+  // Un rang neuf dans le projet : ni celui d'un shell ouvert depuis le lancement, ni celui d'un shell dont l'app se souvient.
   function rankNew(project: string): number {
     const rank = Math.max(shellsOpen.get(project) ?? 0, reminder()[project]?.dernier ?? 0) + 1;
     shellsOpen.set(project, rank);
@@ -413,8 +390,7 @@ export function openTerminals(options: {
   const titleOf = (rank: number) => `shell ${rank}`;
   const whereIs = (folder: string) => `${HERE}, in ${folder}`;
 
-  // Lance le shell dans sa session — la même commande la crée ou s'y rattache. Il finit quand sa
-  // session finit (le chef y a tapé `exit`) : il quitte l'espace, et l'app l'oublie.
+  // Lance le shell dans sa session — la même commande la crée ou s'y rattache. Il finit avec elle (`exit`) : il quitte l'espace.
   function attach(project: Project, persistent: NonNullable<Held["persistant"]>, comment: string): Held {
     const { session } = persistent;
     const held = hold(project, "shell", titleOf(persistent.rang));
@@ -445,12 +421,12 @@ export function openTerminals(options: {
 
   function comeBack(project: Project): void {
     const remembered = [...(reminder()[project.nom]?.shells ?? [])].sort((a, b) => a.rang - b.rang);
-    for (const { rang: rank, session, cible: target } of remembered) if (persistentHere) attach(project, { rang: rank, session: { nom: session, cible: target } }, "persistent shell, reattached");
+    if (!persistentHere) return;
+    for (const { rang: rank, session, cible: target } of remembered) attach(project, { rang: rank, session: { nom: session, cible: target } }, "persistent shell, reattached");
   }
 
   return {
-    // Les terminaux d'un projet. Le premier appel lance son second, et ramène les shells
-    // persistants que l'app avait à sa dernière fermeture ; les suivants les retrouvent tels qu'ils sont.
+    // Les terminaux d'un projet. Le premier appel lance son second et ramène les shells persistants de la dernière fermeture.
     espace(project: Project): Terminal[] {
       if (of(project.nom).length === 0) {
         launchSecond(hold(project, "second", TITLE_SECOND), true);
@@ -459,10 +435,9 @@ export function openTerminals(options: {
       return of(project.nom).map(shows);
     },
 
-    // Tous les terminaux ouverts, de tous les projets, pour une vue qui se recharge : chacun y retrouve son onglet et ce qu'il
-    // avait écrit. Rien n'est lancé : un second qui tourne est rattaché tel quel, et ce qu'il écrit ensuite arrive par
-    // `surSortie`. Un second qui ne tourne plus a une note et de quoi le reprendre ; un second qui ne part pas (`empeche`) garde
-    // la sienne, et son « try again ».
+    // Tous les terminaux ouverts, pour une vue qui se recharge : chacun y retrouve son onglet et ce qu'il avait écrit. Rien n'est
+    // lancé : un second qui tourne est rattaché tel quel ; un second qui ne tourne plus a une note et de quoi le reprendre ; un second
+    // qui ne part pas (`empeche`) garde la sienne, et son « try again ».
     ouverts(): Open[] {
       return [...heldOnes.values()].map((held) => {
         if (held.genre === "second" && held.pty === undefined && held.empeche === undefined) {
@@ -492,8 +467,8 @@ export function openTerminals(options: {
       return shows(attach(project, { rang: rank, session }, "persistent shell"));
     },
 
-    // Le chef ferme un shell : il quitte l'espace tout de suite, l'app l'oublie, et sa session est détruite. Rend la raison, quand
-    // elle n'a pas pu l'être : elle reste alors sur sa machine. Le second ne se ferme pas ainsi.
+    // Le chef ferme un shell : il quitte l'espace, l'app l'oublie, et sa session est détruite. Rend la raison si elle ne l'a pas pu
+    // être : elle reste alors sur sa machine. Le second ne se ferme pas ainsi.
     async fermerShell(id: number): Promise<{ ferme: true } | { refus: string }> {
       const held = heldOnes.get(id);
       if (held === undefined || held.genre !== "shell") return { refus: "nothing was closed: this shell is no longer open" };
@@ -509,9 +484,8 @@ export function openTerminals(options: {
       return { refus: `${held.titre} is closed, but its session \`${session.nom}\` could not be destroyed on ${HERE}: it is no longer listed, and stays there until it is destroyed — ${destroyed.erreur}` };
     },
 
-    // `ecrit` : une commande à écrire dans ce shell, sans rien qui l'envoie — pour un
-    // geste qui réclame un vrai terminal, ce que le `!` du second ne donne pas. Un shell
-    // de connexion garde ce qui lui arrive avant son invite : la commande l'y attend.
+    // `ecrit` : une commande à écrire dans ce shell, sans rien qui l'envoie — pour un geste qui réclame un vrai terminal, ce que le `!`
+    // du second ne donne pas. Un shell de connexion garde ce qui lui arrive avant son invite.
     shell(project: Project, written?: string): Terminal {
       const held = shellHere(project, `shell on ${HERE}, in ${project.dossier}`);
       if (written !== undefined && CONTROL.test(written)) held.note = WITHOUT_WRITE;
@@ -522,9 +496,8 @@ export function openTerminals(options: {
       return shows(held);
     },
 
-    // La session qui prépare le dépôt, dans l'onglet du second : une conversation neuve, avec les instructions de la préparation
-    // dans son prompt système. Un second qui tourne déjà n'est pas remplacé : la demande d'une ligne qui nomme ces instructions y
-    // est écrite, comme par un bouton.
+    // La session qui prépare le dépôt, dans l'onglet du second : une conversation neuve, avec les instructions dans son prompt système.
+    // Un second qui tourne déjà n'est pas remplacé : la demande d'une ligne qui nomme ces instructions y est écrite, comme par un bouton.
     setup(project: Project): Terminal {
       const second = secondOf(project);
       let instructions: string;
@@ -569,8 +542,7 @@ export function openTerminals(options: {
       }
     },
 
-    // La molette dans un shell persistant : l'historique de sa session. Les crans qui arrivent pendant qu'un
-    // défilement part s'additionnent : un seul part ensuite, avec leur somme.
+    // La molette dans un shell persistant : l'historique de sa session. Les crans qui arrivent pendant qu'un défilement part s'additionnent.
     scroll(id: number, lines: number): void {
       const held = heldOnes.get(id);
       if (held?.persistant === undefined || held.pty === undefined || !Number.isInteger(lines) || lines === 0) return;

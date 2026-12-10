@@ -21,9 +21,8 @@ export type Parked = { qui: string; quoi?: string; jusqua: string | null; chef?:
 export const THE_CHEF = "the chef";
 export const parkedOf = (who: string, what: string | undefined, until: string | null): Parked => ({ qui: who, ...(what === undefined ? {} : { quoi: what }), jusqua: until, ...(who === THE_CHEF ? { chef: true } : {}) });
 
-// Où cuit un ticket en cours : sur la box, ou sur le Mac du chef — une station distante, qui
-// tire son travail depuis son poste. C'est ce que `faits` dit de la station qui le tient
-// (`stations[].distante`), rien d'autre : une station qu'il ne donne pas n'est nulle part.
+// Où cuit un ticket en cours : sur la box, ou sur le Mac du chef — une station distante. C'est ce que `faits` dit de la station qui le
+// tient (`stations[].distante`), rien d'autre : une station qu'il ne donne pas n'est nulle part.
 export const ON_THE_BOX = "main station";
 export const ON_THE_MAC = "Mac";
 export const placeOf = ({ distante: remote }: { distante: boolean }): string => (remote ? ON_THE_MAC : ON_THE_BOX);
@@ -36,10 +35,8 @@ export const WORDS_OF_KITCHEN: Readonly<Record<string, string>> = { ouverte: "op
 const IN_ENGLISH: Readonly<Record<string, string>> = { ...WORDS_OF_CARD, ...WORDS_OF_KITCHEN };
 export const wordOfState = (state: string): string => IN_ENGLISH[state] ?? state;
 
-// Ce qui est entre l'état et le titre d'une ligne — l'un et l'autre viennent de
-// `faits`, et la bornent : la priorité, puis le détail. Rien, si elle n'est pas
-// celle que le runtime écrit pour cet état et ce titre. `etat` : le mot que la
-// ligne écrit, dans sa langue — c'est lui qui choisit la forme du détail.
+// Ce qui est entre l'état et le titre d'une ligne, que `faits` borne : la priorité, puis le détail. Rien, si elle n'est pas celle que le
+// runtime écrit pour cet état et ce titre. `etat` : le mot que la ligne écrit, dans sa langue — il choisit la forme du détail.
 function middle(line: string, state: string, title: string): { etat: string; priorite: string; detail: string } | undefined {
   for (const written of [state, ...(IN_ENGLISH[state] === undefined ? [] : [IN_ENGLISH[state]])]) {
     const [head, foot] = [`${written}  `, `  ${title}`];

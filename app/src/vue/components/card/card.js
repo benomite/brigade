@@ -4,17 +4,11 @@
 // the one key fact come from the main process (board/card-facts.ts): this module only places them. Skin: `card.css`. It does
 // not touch `document`: it receives what creates an element (a fake in the tests).
 
+import { block } from "../../bricks.js";
+
 /** @typedef {import("../../../board/kitchen-board.ts").BoardCard} BoardCard */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {{ openCard(card: BoardCard, element: any): void, openIssue(ticket: number): void, showCard(ticket: number): void }} CardGestures */
-
-/** @param {Fabrique} doc @param {string} tag @param {string} text @param {string} [className] */
-const block = (doc, tag, text, className) => {
-  const made = doc.createElement(tag);
-  made.textContent = text;
-  if (className !== undefined) made.className = className;
-  return made;
-};
 
 /** @param {Fabrique} doc @param {string} text @param {string} title @param {string} className @param {() => void} gesture */
 const button = (doc, text, title, className, gesture) => {

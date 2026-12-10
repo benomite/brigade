@@ -1,15 +1,11 @@
-// La station de fond à l'ouverture de session : l'app installée l'y inscrit, pour qu'elle tourne sans que l'app
-// soit ouverte. Rejoué à chaque ouverture de l'app, il ne réécrit que ce qui a changé, et n'arrête jamais une station
-// qui tourne.
+// La station de fond à l'ouverture de session : l'app l'y inscrit à chaque ouverture, ne réécrit que ce qui a changé et
+// n'arrête jamais une station qui tourne.
 //
-// - **Sur un Mac**, l'agent launchd `brigade.station` (`~/Library/LaunchAgents/brigade.station.plist`) — celui que pose
-//   l'installeur de docs/installation-station.md, que l'icône de fond connaît déjà (tray-background/system.ts) : il joue
-//   l'hôte (host.ts) par le `node` de l'app. Pas encore chargé, il est chargé, et lance l'hôte ; chargé, il est lancé
-//   s'il ne tourne pas. Un agent posé par l'installeur est laissé tel quel (celui que l'app a écrit, sous l'une de ses marques, est le sien) : c'est sa station qui tourne.
-// - **Sous Windows**, la valeur `brigade-station` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` : le binaire
-//   de l'app avec `--station-fond` (tray-background/entry.ts), qui lance l'hôte sans console et s'en va. Le lanceur de
-//   l'installeur présent (`%LOCALAPPDATA%\brigade-station\lancer-station.ps1`), rien n'est écrit.
-// - **Ailleurs** (Linux de bureau), rien ne s'inscrit : l'app lance l'hôte à son ouverture, il survit à sa fermeture.
+// - Mac : l'agent launchd `brigade.station` (celui de docs/installation-station.md) joue l'hôte (host.ts) par le `node` de
+//   l'app ; chargé s'il ne l'est pas, lancé s'il ne tourne pas. Un agent de l'installeur est laissé tel quel.
+// - Windows : la valeur `brigade-station` de `HKCU\...\Run`, le binaire de l'app avec `--station-fond` (tray-background/entry.ts) ;
+//   rien n'est écrit si le lanceur de l'installeur (`lancer-station.ps1`) est présent.
+// - Ailleurs : rien ; l'app lance l'hôte à son ouverture.
 //
 // Rien de cela ne lève : ce qui échoue est rendu en une ligne.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -136,15 +132,18 @@ ${env.map(([key = "", value = ""]) => `    <key>${key}</key>\n    <string>${xml(
 // Inscrit la station de fond à l'ouverture de session. `par` dit ce qui la tient : launchd (l'agent est chargé et
 // lancé — l'hôte démarre de lui-même), la valeur `Run` (l'app lance l'hôte cette fois-ci), l'installeur, ou rien.
 // `reload` : l'agent chargé est rechargé même si son plist n'a pas changé — le remplacement de l'hôte (replacement.ts).
+export const readText = (path: string): string | undefined => {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+};
+
 export async function registerTheStationOfBackground(s: System, reload = false): Promise<Registration> {
   if (isOneMac(s.plateforme)) {
     const path = plist(s);
-    let written: string | undefined;
-    try {
-      written = readFileSync(path, "utf8");
-    } catch {
-      written = undefined;
-    }
+    const written = readText(path);
     if (!plistIsTheApps(written)) return { par: "installeur" };
     const wanted = plistOfTheStation(s);
     const change = written !== wanted;
