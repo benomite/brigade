@@ -534,3 +534,20 @@ test("the tail of a whole job log is the failing step's output, not the post-job
   assert.match(out, /Process completed with exit code 1/);
   assert.doesNotMatch(out, /Post Run actions\/checkout|unset-all|orphan processes|Node\.js 20/);
 });
+
+test("the tail keeps the failing step's output when the post-job section is long and unmarked by groups (#5571)", async () => {
+  const cleanup = Array.from({ length: 30 }, (_, i) => `cleanup line ${i}`);
+  const log = ["﻿##[group]Run ./deploy.sh", "deploying", "boom: cannot reach host", "##[error]Process completed with exit code 1.", ...cleanup, "##[warning]Node.js 20 actions are deprecated"].map((line) => `2026-12-10T10:00:00.0000000Z ${line}`).join("\n");
+  const fetcher = async (url: string) => url.includes("api.github.com") ? reply(302, { location: "https://blob.example/log" }) : reply(200, {}, log);
+  const out = await whatFailed(blobGh, "o/r", job, (raw) => raw, fetcher);
+  assert.match(out, /boom: cannot reach host/);
+  assert.doesNotMatch(out, /cleanup line|Node\.js 20/);
+});
+
+test("the tail stops at 'Evaluate and set job outputs' after a long failing step (#5571)", async () => {
+  const log = ["##[group]Run ./deploy.sh", "boom: cannot reach host", "##[error]Process completed with exit code 1.", "Evaluate and set job outputs", ...Array.from({ length: 20 }, (_, i) => `Set output ${i}`), "Cleaning up orphan processes"].map((line) => `2026-12-10T10:00:00.0000000Z ${line}`).join("\n");
+  const fetcher = async (url: string) => url.includes("api.github.com") ? reply(302, { location: "https://blob.example/log" }) : reply(200, {}, log);
+  const out = await whatFailed(blobGh, "o/r", job, (raw) => raw, fetcher);
+  assert.match(out, /boom: cannot reach host/);
+  assert.doesNotMatch(out, /Set output|orphan/);
+});
