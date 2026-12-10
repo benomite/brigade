@@ -15,7 +15,7 @@ function medianOf(columns: readonly BoardColumn[], today: ReadonlySet<number>): 
   return served.length < 5 ? null : ((served[Math.floor((served.length - 1) / 2)] as number) + (served[Math.floor(served.length / 2)] as number)) / 2;
 }
 
-// The first fact that applies, if any: a human action; what a parked card waits for (#5580: never its urgency); a ready ticket the kitchen skips for its author; the last try; longer than usual (Cooking and Pass only); urgent; the
+// The first fact that applies, if any: a human action; what a parked card waits for (never its urgency); a ready ticket the kitchen skips for its author; the last try; longer than usual (Cooking and Pass only); urgent; the
 // second try; the pull request and its lines; the time.
 function factOf(card: BoardCard, column: BoardColumn["key"], median: number | null): BoardCard["fact"] {
   const changed = card.lines === undefined ? "" : `, +${card.lines.added} −${card.lines.removed}`;
