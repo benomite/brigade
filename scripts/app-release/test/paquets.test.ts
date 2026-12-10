@@ -94,3 +94,15 @@ test("renaming keeps the AppImage under its name", () => {
   assert.deepEqual(renommer(dossier, "1.2.3"), ["brigade-1.2.3-linux-x64.AppImage"]);
   assert.deepEqual(readdirSync(dossier), ["brigade-1.2.3-linux-x64.AppImage"]);
 });
+
+test("the notes open with what Brigade is and the Try it link, with no ticket number in the first paragraph", () => {
+  for (const produit of ["app", "station"] as const) {
+    const texte = notes({ produit, version: "1.0.0" });
+    const premier = texte.split("\n\n")[0];
+    assert.match(texte.split("\n")[0], /^Brigade is a team of AI agents/);
+    assert.match(premier, /you write the ticket, a cook takes it, the pass merges it/);
+    assert.match(premier, /\(https:\/\/github\.com\/benomite\/brigade#try-it\)/);
+    assert.doesNotMatch(premier, /#\d+/);
+    assert.ok(texte.indexOf("| Package |") > premier.length);
+  }
+});
