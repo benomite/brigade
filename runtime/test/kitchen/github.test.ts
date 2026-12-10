@@ -551,3 +551,14 @@ test("the tail stops at 'Evaluate and set job outputs' after a long failing step
   assert.match(out, /boom: cannot reach host/);
   assert.doesNotMatch(out, /Set output|orphan/);
 });
+
+test("the tail is the failing step's output of a reusable workflow's job, whose set-up header names 'Complete job name' (#5573)", async () => {
+  const header = ["##[group]Set up job", "Current runner version: '2.330.0'", "##[group]GITHUB_TOKEN Permissions", "Contents: read", "##[endgroup]", "Secret source: Actions", "Prepare workflow directory", "Uses: o/r/.github/workflows/image.yml@refs/heads/main (abc)", "##[group] Inputs", "  tag: v1", "##[endgroup]", "Complete job name: deploy / build", "##[endgroup]"];
+  const steps = ["##[group]Run actions/checkout@v4", "Syncing repository", "##[endgroup]", "##[group]Run ./build.sh", "building image", "docker: pull access denied", "##[error]Process completed with exit code 125.", "Post job cleanup.", "Cleaning up orphan processes"];
+  const log = [...header, ...steps].map((line) => `2026-12-09T10:00:00.0000000Z ${line}`).join("\n");
+  const fetcher = async (url: string) => url.includes("api.github.com") ? reply(302, { location: "https://blob.example/log" }) : reply(200, {}, log);
+  const out = await whatFailed(blobGh, "o/r", job, (raw) => raw, fetcher);
+  assert.match(out, /docker: pull access denied/);
+  assert.match(out, /exit code 125/);
+  assert.doesNotMatch(out, /Secret source|orphan/);
+});

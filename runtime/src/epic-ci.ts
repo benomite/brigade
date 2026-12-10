@@ -65,11 +65,15 @@ export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask
   const tail = (all: string[]) => {
     const stamp = /^\d{4}-\d\d-\d\dT[\d:.]+Z /;
     const bare = (line: string) => line.replace(/^\ufeff/, "").replace(stamp, "").trim();
-    // The runner's own lines close the failing step; when none is recognised, the last `##[error]` line does.
-    const marker = all.findIndex((line) => /^(##\[group\]Post |Post job cleanup\.?|Cleaning up orphan processes|Evaluate and set job outputs|##\[group\]Complete job|Complete job\b)/.test(bare(line)));
+    // The runner's own lines close the failing step; when none is recognised, the last `##[error]` line does. The job's set-up header names `Complete job name: …` too, so only the lines after the last `##[error]` (or after the last step's `##[group]Run`) can close it.
     const lastError = all.reduce((at, line, i) => (/^##\[error\]/.test(bare(line)) ? i : at), -1);
-    const post = marker > 0 ? marker : lastError >= 0 ? lastError + 1 : -1;
-    const log = post > 0 && all.slice(0, post).some((line) => line.trim() !== "") ? all.slice(0, post) : all;
+    const lastRun = all.reduce((at, line, i) => (/^##\[group\]Run /.test(bare(line)) && (lastError < 0 || i < lastError) ? i : at), -1);
+    const from = Math.max(lastError, lastRun, 0);
+    const found = all.slice(from).findIndex((line, i) => i > 0 && /^(##\[group\]Post |Post job cleanup\.?|Cleaning up orphan processes|Evaluate and set job outputs|##\[group\]Complete job|Complete job$)/.test(bare(line)));
+    const post = found > 0 ? from + found : lastError >= 0 ? lastError + 1 : -1;
+    const cut = post > 0 && all.slice(0, post).some((line) => line.trim() !== "") ? all.slice(0, post) : all;
+    // The failing step's own output starts at its `##[group]Run` line, not at the job's set-up header.
+    const log = lastRun >= 0 && lastRun < cut.length ? cut.slice(lastRun) : cut;
     const tests = failureBlocks(log, 3).filter((line) => !/^##\[error\]/.test(bare(line)));
     return tests.length > 0 ? failureBlocks(log, 3).slice(0, 20) : failureLines(log.filter(Boolean), 15).split("\n");
   };
