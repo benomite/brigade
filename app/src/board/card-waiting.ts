@@ -1,4 +1,4 @@
-// What a parked card waits for (#5580): a ticket parked for someone other than the chef (`parked`, the old `waiting`) reads
+// What a parked card waits for: a ticket parked for someone other than the chef (`parked`, the old `waiting`) reads
 // as waiting first — who it waits for, for what, and the follow-up date — from the kitchen's last word that parked it:
 // `Parked for the supervisor: <reason>`, `Parked for the supervisor by its cook: <question>`, or an agent's
 // `The kitchen's supervisor: Parked: for <who>: <reason>`. Its priority is no longer its fact: it only says where it goes when it comes back.
