@@ -1,0 +1,6 @@
+{
+  "source": "ed0bd4ca5c577353adf061b0ceaaa5de5ebfb9b2",
+  "screens": [
+    { "name": "Board, a prio:0 card parked for another project's cook (#36, Parked)", "note": "The card no longer says 'urgent': under its title it says who it waits for, for what, and its follow-up date; its priority stays as a small tag, 'prio 0 when back'. A card that is not waiting (#30, Ready) stays 'urgent'.", "before": "board-waiting-before.png", "after": "board-waiting-after.png" }
+  ]
+}
