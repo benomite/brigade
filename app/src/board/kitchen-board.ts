@@ -218,7 +218,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     // A ready or backlog card the kitchen holds back says which open tickets it waits for: the kitchen's own rule.
     const waits = column === "ready" || column === "backlog" ? waitsFor(text(issue.body), blockedBy.get(ticket) ?? [], openNumbers).filter((n) => n !== ticket) : [];
     const human = labels.includes(LABELS.human) || labels.includes(LABEL_PARKED_CHEF);
-    // A ready card the kitchen never takes for its author (runtime/src/shared/trust.ts, #5577); unknown when GitHub gave no association.
+    // A ready card the kitchen never takes for its author (runtime/src/shared/trust.ts); unknown when GitHub gave no association.
     const user = object(issue.user);
     const untrusted = column === "ready" && typeof issue.author_association === "string" && !trustedIssue({ association: issue.author_association, labels, title: text(issue.title), login: text(user?.login), bot: user?.type === "Bot" });
     const action: CardAction | undefined = labels.includes(LABEL_PARKED_CHEF) ? (labels.includes(LABELS.approved) ? "Review and merge" : "Answer") : labels.includes(LABELS.human) ? "See what to do" : undefined;
