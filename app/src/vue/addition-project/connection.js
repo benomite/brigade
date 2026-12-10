@@ -5,6 +5,7 @@
 
 import { buttonAction, sentence } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
+import { RETRY } from "../lexicon.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../../connection-github.ts").StartOfConnection} StartOfConnection */
@@ -12,7 +13,6 @@ import { lineError } from "../components/line-error/line-error.js";
 /** @typedef {{ enRoute: true } | StartOfConnection | EndOfConnection} Connection */
 
 export const CONNECTION_IN_ROUTE = "signing in…";
-export const TRY_AGAIN = "Try again";
 export const REOPEN_THE_PAGE = "open the GitHub page again";
 // Le bouton d'une page qu'un échec nomme : « get the GitHub CLI » pour `gh`, « get Git » pour `git`, sinon la page de GitHub.
 /** @param {string} url */
@@ -58,6 +58,6 @@ export function connectionSaid(doc, connection, wording, action, { recommande: r
     return [...pose, said, actions(doc, [buttonAction(doc, REOPEN_THE_PAGE, () => action.ouvrirLaPage(page))])];
   }
   const refusal = lineError(doc, sentence(doc, "span", connection.refus), connection.detail, { classe: "refus" });
-  if (connection.nouvelEssai === true) refusal.append(buttonAction(doc, TRY_AGAIN, action.seConnecter, { recommande: true }));
+  if (connection.nouvelEssai === true) refusal.append(buttonAction(doc, RETRY, action.seConnecter, { recommande: true }));
   return [...pose, refusal];
 }
