@@ -232,12 +232,16 @@ const agentsOfProject = holdTheAgents(document);
 const othersUnfolded = new Set();
 const lineOfStationsOfProject = Object.assign(document.createElement("p"), { ariaLive: "polite" });
 // Déménager : le choix de la machine s'ouvre sous la ligne avec ce que ça coûte ; refusé, la raison se dit sous la ligne.
+const openTheMove = /** @type {HTMLButtonElement} */ (button("move the kitchen", undefined));
+openTheMove.className = "ajout-de-station";
+openTheMove.dataset.geste = "demenager";
+openTheMove.hidden = true;
 const choiceOfMove = Object.assign(document.createElement("section"), { className: "demenagement", ariaLabel: "Move the kitchen", hidden: true });
 const theMove = holdTheMove(choiceOfMove);
 const moveSays = Object.assign(document.createElement("p"), { className: "demenagement-dit", ariaLive: "polite" });
 // Ce qui retient la cuisine du projet : l'accès au dépôt refusé, avec son geste, ou un worktree impossible à préparer, avec sa raison et l'heure du prochain essai.
 const repositoryHeld = Object.assign(document.createElement("div"), { hidden: true });
-stationsOfProject.append(lineOfStationsOfProject, choiceOfMove, moveSays, repositoryHeld);
+stationsOfProject.append(lineOfStationsOfProject, openTheMove, choiceOfMove, moveSays, repositoryHeld);
 
 /** @type {Map<number, { terminal: Terminal, xterm: Xterm, ajuste: FitAddon, cadre: HTMLDivElement }>} */
 const views = new Map();
@@ -1596,6 +1600,7 @@ const refusalOfMove = (project, inProgress) => (inProgress !== null && inProgres
 function setTheMove(project, or, inProgress, readEntries) {
   if (theMove.now !== undefined && theMove.now.projet !== project.nom) theMove.close();
   const { offert, destinations } = displacementOf(project, or, inProgress, readEntries);
+  openTheMove.hidden = !offert || theMove.now !== undefined;
   if (!offert) theMove.close();
 
   const ofIt = moveSaysFor.projet === project.nom && moveSaysFor.dit !== "";
@@ -1631,6 +1636,7 @@ function openTheChoiceOfMachine() {
   setStationsOfProject();
   restTheTabStations();
 }
+openTheMove.addEventListener("click", openTheChoiceOfMachine);
 /** @param {Project} project @param {string} to @param {{ nomme: string, depuis: string, garder: boolean }} dits */
 async function relocate(project, to, { nomme: named, depuis: since, garder: keep }) {
   if (theMove.now === undefined || theMove.now.projet !== project.nom) return;
@@ -1685,7 +1691,8 @@ function setStationsOfProject() {
   // Sur Stations, l'onglet dit lui-même qui cuit le projet : seul ce qui retient sa cuisine, son parcours et le choix de sa machine restent en tête.
   const onStations = tabOf(project) === STATIONS;
   lineOfStationsOfProject.hidden = onStations || lineOfStationsOfProject.childElementCount === 0;
-  if (onStations) for (const pose of [moveSays, choiceOfMove]) pose.hidden = true;
+  if (onStations) for (const pose of [moveSays, choiceOfMove, openTheMove]) pose.hidden = true;
+  openTheMove.hidden = true;
   stationsOfProject.hidden =
     rows ||
     (itselfLit(project) && (repositoryHeld.hidden || saysByTheAlert) && theMove.now?.projet !== project.nom) ||
