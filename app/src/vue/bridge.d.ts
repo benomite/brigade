@@ -89,6 +89,8 @@ export type Bridge = {
   avisDeVersion(): Promise<OpinionOfVersion | undefined>;
   surAvisDeVersion(receive: (opinion: OpinionOfVersion | undefined) => void): void;
   telechargerVersion(url: string): Promise<boolean>;
+  // The end (epoch ms) of the quiet first minutes of a fresh install, when no update banner shows; null otherwise.
+  finDuSilence?(): Promise<number | null>;
   // L'app Android seule : la liste des projets vient d'être lue sur GitHub, ou ne l'a pas été — `liste`
   // dit laquelle. Les projets eux-mêmes arrivent par `surConfiguration`.
   surTelephone?(receive: (phone: Phone) => void): void;

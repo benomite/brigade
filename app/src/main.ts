@@ -25,6 +25,7 @@ import { askAtSecond, noteOfTheQuestion } from "./discussion.ts";
 import { noteOfTheHandover, passAtSecond } from "./handover-second.ts";
 import { discussionOfGitHub } from "./card-github.ts";
 import { pathConfiguration, EXAMPLE, type Project } from "./config.ts";
+import { quietUntil, withoutLateWhenQuiet } from "./first-launch-quiet.ts";
 import { readTheAgents } from "./team-of-the-box.ts";
 import { writeInTheProject, readInTheProject } from "./vue/card-project/card-project-folder.ts";
 import { choice, whole, PALETTE, ROLES } from "./colors.ts";
@@ -134,6 +135,8 @@ const opens = (url: string | undefined) => (url === undefined ? Promise.resolve(
 // sous Windows. `quitForUpdate` : l'app se ferme pour s'installer, sans arrêter la station ni ses cooks (update-background/survival.ts).
 let quitForUpdate = false;
 const folderOfUpdate = join(dirname(pathConfiguration()), "mise-a-jour");
+// Read before the projects file is created below: the first minutes of a fresh install show no update banner nor "not up to date".
+const quietOfFirstLaunch = quietUntil({ record: join(dirname(pathConfiguration()), "first-launch.json"), projectsFile: pathConfiguration(), now: Date.now() });
 const installer = installerOfWorkstation({ plateforme: platform, ressources: process.resourcesPath, executable: process.execPath, pid: process.pid, dossier: folderOfUpdate });
 // Les deux vérifications ensemble lisent l'API de GitHub au plus trois fois par quart d'heure, loin de ses 60 lectures par heure.
 const CADENCE_OF_VERSIONS_MS = 15 * 60 * 1000;
@@ -403,7 +406,8 @@ const sharedProjects = followTheList({
   now: Date.now,
 });
 const followTheSharedList = () => void sharedProjects.refresh().then((changed) => changed && tell("configuration", shownEntry(), []));
-const shownEntry = () => ({ ...forTheBarOfFile(), ...sharedProjects.view(projects()) });
+const shownEntry = () => ({ ...forTheBarOfFile(), ...withoutLateWhenQuiet(sharedProjects.view(projects()), quietOfFirstLaunch, Date.now()) });
+if (quietOfFirstLaunch !== null && Date.now() < quietOfFirstLaunch) setTimeout(() => tell("configuration", shownEntry(), []), quietOfFirstLaunch - Date.now() + 1000).unref();
 const forTheBarOfFile = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null), () => stationLocale?.arretee() ?? null, (name) => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheRefusal(rootOfTheStation, name) ?? null : null));
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
 const knownOne = (name: unknown) => projects().find((candidate) => candidate.nom === name);
@@ -732,6 +736,7 @@ ipcMain.handle("miseAJour", () => update.vu());
 ipcMain.handle("installerMiseAJour", () => update.installerMaintenant());
 // La ligne d'une version plus haute : le dernier avis, et son lien ouvert dans le navigateur — celui de l'avis, et lui seul.
 ipcMain.handle("avisDeVersion", () => opinionOfVersion);
+ipcMain.handle("finDuSilence", () => quietOfFirstLaunch);
 ipcMain.handle("telechargerVersion", async (_, url: unknown) => {
   return opens(typeof url === "string" && (await opinionOfVersion)?.url === url ? url : undefined);
 });
