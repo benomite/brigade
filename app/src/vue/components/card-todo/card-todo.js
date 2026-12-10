@@ -30,7 +30,6 @@ import { blockOfAction, actionOfTheQuestion } from "../../todo-card/action.js";
  *   | { etape: "postee", reponse: Answer, commentaire: number }
  *   | { etape: "refus", dit: string, detail: string, reponse?: Answer, incertain?: true }} State
  */
-// What the card shows, from that gesture and from the board (`attente`: sent, waiting; `jouee`: played).
 /**
  * @typedef {{ vu: "repos" }
  *   | { vu: "envoi" }
@@ -59,7 +58,6 @@ export const PLAYED = "Played by the kitchen";
 export const NOT_PLAYED = "not played by the kitchen";
 export const RECOMMENDED = "Recommended";
 export const DETAILS = "details";
-// The discreet button that opens the field of a card that has its choices.
 export const IN_MY_WORDS = "answer in my own words";
 export { REQUEST_IN_ROUTE, ASK } from "../../todo-card/ask-at-second.js";
 // The free-text field, as the view recognises it to give the keyboard back when the rail is drawn again.
@@ -137,7 +135,6 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   if (sentOne) root.dataset.envoi = seenOne.vu;
   root.ariaLabel = question === null ? `what #${ticket} awaits from you` : `the question #${ticket} asks you`;
 
-  // The sent forms: a small record.
   if (inRoute || sentOne) {
     const said = inRoute ? (answerInRoute === undefined ? "" : answerSaid(card, answerInRoute)) : seenOne.reponse;
     root.append(created(doc, "p", inRoute ? SENDING(said) : `"${said}"`, "reponse-envoyee"));
@@ -158,7 +155,6 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   // In this order: what happens, the question, the recommended answer, the buttons; the rest is behind "details".
   const head = [];
   if (resume !== undefined) head.push(created(doc, "p", resume, "resume-carte"));
-  // A gesture the chef does himself reads whole, with its "copy" button.
   const action = actionOfTheQuestion(question);
   if (action !== null) head.push(blockOfAction(doc, action, actions.copier ?? (() => undefined)));
   else if (question !== null) head.push(created(doc, "p", question, "question-carte"));
@@ -172,7 +168,6 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   const remains = card.contexte === undefined ? [] : [detailsOfCard(doc, card.contexte)];
 
   const choice = created(doc, "div", undefined, "choix-carte");
-  // The recommended answer is filled; the others are not. What the button does is on hover.
   card.choix.forEach(({ texte: text, prix: price }, rank) => {
     const group = buttonAction(doc, text, () => actions.repondre({ question, choix: rank + 1 }), { recommande: rank + 1 === recommended?.rang });
     const button = group.children?.[0];

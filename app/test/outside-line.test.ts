@@ -28,15 +28,12 @@ describe("les faits, hors ligne (#1818)", () => {
     const receivedOne = facts.recevoir(outsideLine(1));
     assert.ok(isOutsideLine(receivedOne));
     assert.equal(facts.attendre(putAside(outsideLine(1))), undefined);
-    const keptOne = facts.redessiner(PARADE);
-    assert.ok(keptOne !== undefined && "tableau" in keptOne);
-    assert.equal(keptOne.a, a(0));
+    assert.equal(facts.dernier(PARADE)?.a, a(0));
     assert.equal(facts.adresse(PARADE, 14), "https://github.com/benomite/brigade/issues/14");
     // Une vraie panne du tableau ne retire rien non plus (#2151) : GitHub tient encore ce qui était lu.
     facts.recevoir(unreadable(2));
     assert.equal(facts.attendre(putAside(unreadable(2))), undefined);
-    const always = facts.redessiner(PARADE);
-    assert.ok(always !== undefined && "tableau" in always);
+    assert.equal(facts.dernier(PARADE)?.a, a(0));
     assert.equal(facts.adresse(PARADE, 14), "https://github.com/benomite/brigade/issues/14");
   });
 

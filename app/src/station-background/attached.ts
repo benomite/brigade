@@ -1,8 +1,6 @@
-// L'app et la station de fond : à son ouverture, l'app inscrit la station à l'ouverture de session
-// (registration.ts), puis la rejoint si elle tourne, ou la lance (background.ts). Ensuite elle la regarde : tourne-t-elle,
-// redémarre-t-elle sur une release, attend-elle d'être appairée — le code qu'elle affiche est tapé par le geste de la
-// home, comme quand l'app la tenait. En quittant, l'app ne fait que cesser de regarder : la station continue, et ses
-// cooks avec elle.
+// L'app et la station de fond : à son ouverture, l'app inscrit la station à l'ouverture de session (registration.ts), puis la
+// rejoint si elle tourne ou la lance (background.ts), et la regarde : tourne-t-elle, redémarre-t-elle sur une release,
+// attend-elle d'être appairée (le geste de la home tape son code). En quittant, l'app cesse de regarder ; la station continue.
 import type { StateStationLocale } from "../workstation/station.ts";
 import { holdingOfTheStation } from "../workstation/station.ts";
 import { rmSync, existsSync, statSync } from "node:fs";

@@ -1,19 +1,10 @@
-// Où l'app installée trouve ses nouvelles versions : les releases GitHub du dépôt de brigade
-// dont l'étiquette est `app-v<version>`, que publie le workflow publier-app
-// (app/packaging/README.md). Chacune porte l'installeur de chaque poste et ses métadonnées — sa
-// version, le nom de l'installeur, son sha512 (base64) et sa taille : le .dmg et `latest-mac.yml`
-// pour le Mac, le setup .exe et `latest.yml` pour Windows (app/packaging/WINDOWS.md). Une app lit
-// celles de son poste, et rien d'autre ne change de l'un à l'autre.
+// Où l'app installée trouve ses versions : les releases GitHub de brigade étiquetées `app-v<version>` (workflow publier-app,
+// app/packaging/README.md), chacune avec l'installeur de chaque poste et ses métadonnées (version, nom, sha512 base64, taille).
 //
-// Les étiquettes se lisent par l'API de GitHub (`git/matching-refs/tags/app-v`), pas dans la
-// liste des releases : celles de la station s'y publient par dizaines chaque jour et
-// repousseraient celles de l'app hors de la première page. La nouvelle version est la plus
-// haute au-dessus de la sienne dont les métadonnées de son poste sont publiées : une étiquette
-// posée dont la release ne les porte pas encore (le workflow tourne, ou a échoué, ou ne publie que
-// l'autre poste) n'en est pas une.
+// Les étiquettes se lisent par `git/matching-refs/tags/app-v`, pas par la liste des releases, que celles de la station
+// repousseraient. La nouvelle version est la plus haute dont les métadonnées du poste sont publiées.
 //
-// Une installation d'essai lit les siennes ailleurs (`BRIGADE_APP_MISE_A_JOUR_SOURCE`) : un
-// serveur qui répond comme GitHub, l'API et les téléchargements sous la même adresse.
+// Une installation d'essai lit `BRIGADE_APP_MISE_A_JOUR_SOURCE` : un serveur qui répond comme GitHub.
 
 export const REPOSITORY = "benomite/brigade";
 export const LABEL = "app-v";

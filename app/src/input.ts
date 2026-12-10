@@ -1,28 +1,20 @@
-// Ce que l'app sait de la saisie du second, sans lire son écran : de quoi dire s'il est libre — à son invite, saisie vide —
-// avant d'y faire partir un geste direct (terminals.ts, `envoyer`). Relevé sur le vrai `claude` (2.1.296), dans un pty, le
-// 2026-10-13 — une commande `!…` écrite dans sa saisie :
-// - libre, suivie d'Entrée : elle s'exécute aussitôt, sa sortie s'affiche dans
-//   le fil, et le second en tire un court tour à lui (il la commente) ;
-// - occupé : elle n'est ni perdue ni exécutée, elle est mise en file, et part
-//   seule à la fin du tour — quand le chef ne regarde plus ;
-// - devant un dialogue (une permission, `/model`) : ses caractères sont des
-//   touches, et une Entrée y valide le choix montré ;
+// Ce que l'app sait de la saisie du second, sans lire son écran : de quoi dire s'il est libre — à son invite, saisie vide — avant d'y
+// faire partir un geste direct (terminals.ts, `envoyer`). Relevé sur le vrai `claude` (2.1.296), dans un pty, le 2026-10-13 — une
+// commande `!…` écrite dans sa saisie :
+// - libre, suivie d'Entrée : elle s'exécute aussitôt, sa sortie s'affiche dans le fil, et le second en tire un court tour à lui ;
+// - occupé : elle n'est ni perdue ni exécutée, elle est mise en file, et part seule à la fin du tour — quand le chef ne regarde plus ;
+// - devant un dialogue (une permission, `/model`) : ses caractères sont des touches, et une Entrée y valide le choix montré ;
 // - à la suite d'une frappe du chef : le tout part comme un message au second.
-// Écrire à l'aveugle n'est donc pas envoyer. L'app ne lit toujours pas l'écran ;
-// elle tient trois témoins, et ne dit le second libre que s'ils s'accordent :
-// - ses tours, que `claude` annonce lui-même par ses crochets (`reglages`) : un
-//   tour commence à `UserPromptSubmit` ou `PreToolUse`, finit à `Stop`. Devant un
-//   dialogue de permission le tour n'est pas fini — c'est ce que le titre ne dit pas ;
-// - le titre que `claude` donne à son terminal : « ✳ … » quand il attend le
-//   chef, « ◐ … » ou « ◑ … » quand il tourne — y compris pour une commande `!`
-//   ou un tour qu'il lance de lui-même, que les crochets n'annoncent pas ;
-// - ce que le chef y a tapé, que l'app relaie : tant que sa dernière touche
-//   n'est pas Entrée, sa saisie n'est pas dite vide.
-// Et une preuve, avant l'Entrée : écrite à une invite vide, une commande `!…`
-// fait passer `claude` en mode shell, et il l'affiche (`PREUVE`). Ni une frappe
-// en cours, ni un dialogue ne la donnent : sans elle, l'app ne fait pas Entrée.
-// Tout cela tient à ce que `claude` montre aujourd'hui. Qu'un de ces signes
-// change, et plus rien ne part : le geste dit pourquoi, il ne devine pas.
+// Écrire à l'aveugle n'est donc pas envoyer. L'app ne lit toujours pas l'écran ; elle tient trois témoins, et ne dit le second libre que
+// s'ils s'accordent :
+// - ses tours, que `claude` annonce par ses crochets (`reglages`) : un tour commence à `UserPromptSubmit` ou `PreToolUse`, finit à
+//   `Stop`. Devant un dialogue de permission le tour n'est pas fini — c'est ce que le titre ne dit pas ;
+// - le titre que `claude` donne à son terminal : « ✳ … » quand il attend le chef, « ◐ … » ou « ◑ … » quand il tourne — y compris pour
+//   une commande `!` ou un tour qu'il lance de lui-même, que les crochets n'annoncent pas ;
+// - ce que le chef y a tapé, que l'app relaie : tant que sa dernière touche n'est pas Entrée, sa saisie n'est pas dite vide.
+// Et une preuve, avant l'Entrée : écrite à une invite vide, une commande `!…` fait passer `claude` en mode shell, et il l'affiche
+// (`PREUVE`). Ni une frappe en cours, ni un dialogue ne la donnent : sans elle, l'app ne fait pas Entrée.
+// Tout cela tient à ce que `claude` montre aujourd'hui. Qu'un de ces signes change, et plus rien ne part : le geste dit pourquoi.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
@@ -35,10 +27,8 @@ export type Turns = { chemin: string; lire(): string; vider(): void };
 const TOUR = "tour";
 const END = "fin";
 
-// Les réglages donnés à `claude` (`--settings`) : trois crochets, qui n'écrivent
-// qu'un mot dans le fichier des tours — rien sur leur sortie, que `claude` lirait.
-// Sous Windows, `claude` joue ses crochets par le `bash` de Git, qui lit `C:/…` : le chemin y part
-// avec des barres obliques.
+// Les réglages donnés à `claude` (`--settings`) : trois crochets, qui n'écrivent qu'un mot dans le fichier des tours — rien sur leur
+// sortie, que `claude` lirait. Sous Windows, `claude` joue ses crochets par le `bash` de Git, qui lit `C:/…` : barres obliques.
 export function settingsFile(path: string, separator: string = sep): string {
   return JSON.stringify({ hooks: hooksOfTurns(path, separator) });
 }

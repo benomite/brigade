@@ -6,7 +6,7 @@
 // pourquoi il ne se lit pas : connecté, il ne dit pas le compte, qui se change dans les réglages. Ce module ne touche
 // pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
-import { buttonAction, sentence } from "../bricks.js";
+import { buttonAction, created, sentence } from "../bricks.js";
 import { buttonOfThePage, connectionSaid, actions } from "./connection.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { READ_OF, THIS_COMPUTER } from "../lexicon.js";
@@ -37,13 +37,6 @@ export const REREAD_THE_ACCOUNT = "read again";
 export const WITHOUT_ANSWER = "Your GitHub account could not be read: the app gave no answer.";
 /** @param {string} login */
 export const connectedAs = (login) => `Connected to GitHub as ${login}.`;
-
-/** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
-  const pose = doc.createElement(balise);
-  if (text !== undefined) pose.textContent = text;
-  return pose;
-}
 
 /** @param {Fabrique} doc @param {StateOfAccount} state @param {ActionsOfAccount} action @returns {any[]} */
 export function setTheAccount(doc, state, action) {

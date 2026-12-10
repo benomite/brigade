@@ -5,19 +5,13 @@
 
 import { RETRY } from "../lexicon.js";
 import { renderTimeline } from "./timeline.js";
+import { block } from "../bricks.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../details-github.ts").Details | undefined} Details */
 /** @typedef {import("../../card-conversations.ts").Conversation} Conversation */
 /** @typedef {{ projet: string, ticket: number, colonne?: string, titre?: string, fait?: string, lignes: [string, string][], details: Details, bouton: (text: string, gesture: () => void) => any, fermer: any, relire: () => void, gestes: any, pied: any[], conversation?: Conversation, refus?: string, brouillon: string, surBrouillon: (text: string) => void, envoyer: (text: string) => void }} Model */
 
-/** @param {Fabrique} doc @param {string} tag @param {string} text @param {string} [className] */
-const block = (doc, tag, text, className) => {
-  const made = doc.createElement(tag);
-  made.textContent = text;
-  if (className !== undefined) made.className = className;
-  return made;
-};
 /** @param {Fabrique} doc @param {string} title @param {any[]} body */
 const section = (doc, title, body) => {
   const made = doc.createElement("section");

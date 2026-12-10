@@ -1,11 +1,7 @@
-// La vue du rail d'un projet, nourrie de GitHub seul : colonnes, cartes, file TODO et état de la cuisine se tirent des
-// issues, labels et PR du dépôt, lus par lecture.ts. Il suffit que l'app soit connectée à GitHub.
-//
-// Ce module rend cette lecture sous la forme que le rail lisait sur la box (box.ts, `Lecture`), pour que facts.ts,
-// awaiting.ts, words-of-state.ts et home.ts dessinent le même rail : `facts` (l'objet `faits`) et `status` (ses rubriques, le bloc
-// `awaiting`, la ligne `rail` et celle de chaque ticket). Ce que GitHub ne porte pas n'est pas lu : la lecture échoue en
-// `pasPublie`, jamais un rail vide. Aucun import de box.ts : rien ici ne peut lancer de commande.
-// Les veilles du rail (`ouvrirVeilleDuTableau`) passent par `tenirLecturesDuTableau` : une lecture à la fois par projet.
+// La vue du rail d'un projet, nourrie de GitHub seul : colonnes, cartes, file TODO et état de la cuisine viennent des issues, labels et
+// PR du dépôt lus par lecture.ts, sous la forme que le rail lisait sur la box (box.ts, `Lecture`), pour que facts.ts, awaiting.ts,
+// words-of-state.ts et home.ts dessinent le même rail : `facts` et `status`. Ce que GitHub ne porte pas échoue en `pasPublie`, jamais
+// un rail vide. Aucun import de box.ts. Les veilles passent par `tenirLecturesDuTableau`.
 import { setTimeout as wait } from "node:timers/promises";
 import { FRESHNESS_MAX_OF_A_READ_MS, INTERVAL_OF_THE_STANDBY_MS } from "../vue/served/freshness.ts";
 import type { ReadOfBoardOfRepository, LineOfTheFile, HeadingOfBoard, BoardRead, PauseOfReads } from "./read.ts";
@@ -47,10 +43,9 @@ export function durationIn(ms: number): string {
 const linesOfHeading = ({ titre: title, lignes: lines }: HeadingOfBoard): string[] =>
   lines.map((text, rank) => (rank === 0 ? (title === "" ? text : line(title, text)) : `${" ".repeat(TITLE)}${text}`));
 
-// Le bloc `awaiting` de `status` : sa tête, une ligne par attente — son nom,
-// depuis combien de temps, ce qui attend et le geste, son titre —, puis ce qui n'est pas une décision. Les durées se
-// comptent jusqu'à la lecture (`lu`). Ce qui attend le chef lu de GitHub (wait-of-chef.ts) passe par lui :
-// l'app et le second en lisent le même bloc.
+// Le bloc `awaiting` de `status` : sa tête, une ligne par attente — son nom, depuis combien de temps, ce qui attend et le geste, son
+// titre —, puis ce qui n'est pas une décision. Les durées se comptent jusqu'à la lecture (`lu`). Ce qui attend le chef lu de GitHub
+// (wait-of-chef.ts) passe par lui : l'app et le second en lisent le même bloc.
 export function blockAwaiting({ file, bilans, lu: readOne }: { file: readonly LineOfTheFile[]; bilans: readonly string[]; lu: string }): string[] {
   // Une attente dont le début n'est pas connu ne dit aucune durée.
   const since = (instant: string | null, before = "") => (instant === null ? "" : `${before}for ${durationIn(Date.parse(readOne) - Date.parse(instant))}`);
@@ -117,9 +112,9 @@ export function readOfBoard(readOne: ReadOfBoardOfRepository, project: string, r
 // budget GitHub, un rail lu avant s'affiche, avec son âge, au lieu de rien.
 export type KeptReads = { lire(name: string): BoardRead | undefined; ecrire(name: string, readOne: BoardRead): void };
 
-// Les lectures des projets sur GitHub : une seule à la fois par projet, reprise par qui la demande tant qu'elle a moins
-// de `fraicheurMs` — les veilles du rail, des faits et de l'amont, lancées ensemble, n'en font qu'une. La dernière
-// lecture réussie de chaque projet est gardée : c'est elle que visent les gestes du rail (actions-github.ts).
+// Les lectures des projets sur GitHub : une seule à la fois par projet, reprise par qui la demande tant qu'elle a moins de `fraicheurMs`
+// — les veilles du rail, des faits et de l'amont n'en font qu'une. La dernière lecture réussie de chaque projet est gardée : c'est elle
+// que visent les gestes du rail (actions-github.ts).
 export function holdReadsOfBoard<P extends { nom: string }>(options: { lire: (project: P) => Promise<ReadOfBoardOfRepository>; fraicheurMs: number; maintenant?: () => number; garde?: KeptReads }) {
   const now = options.maintenant ?? Date.now;
   const freshnessMs = Math.min(options.fraicheurMs, FRESHNESS_MAX_OF_A_READ_MS);
@@ -154,9 +149,9 @@ export function holdReadsOfBoard<P extends { nom: string }>(options: { lire: (pr
   };
 }
 
-// La veille du rail sur GitHub : l'usage de celle des box (box.ts, `ouvrirVeille`) — ce qui est affiché, les
-// commandes à y lire, la demande à laquelle chaque lecture répond. Chaque projet est lu tout de suite,
-// puis à chaque intervalle. `lisible` : un projet dont la vue lit le rail (absent : tous).
+// La veille du rail sur GitHub : l'usage de celle des box (box.ts, `ouvrirVeille`) — ce qui est affiché, les commandes à y lire, la
+// demande à laquelle chaque lecture répond. Chaque projet est lu tout de suite, puis à chaque intervalle. `lisible` : un projet dont
+// la vue lit le rail (absent : tous).
 export function openStandbyOfBoard<P extends { nom: string }>(options: {
   lire: (project: P) => Promise<ReadOfBoardOfRepository>;
   // Absent, la veille du rail de l'app : `INTERVALLE_DE_LA_VEILLE_MS`.

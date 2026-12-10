@@ -1,16 +1,9 @@
-// The "a newer version is out" notice of the installed app (Mac, Windows) and of the Android app.
-// Logic only: no screen, no install.
+// The "a newer version is out" notice of the installed app (Mac, Windows) and of the Android app. Logic only.
 //
-// It reads the published `app-v<version>` releases of benomite/brigade, takes the newest one above
-// the running version whose assets carry a package for this device — `.dmg` on a Mac, `.exe` on
-// Windows, `.apk` on Android, chosen by extension — and returns that asset's direct download URL,
-// never the releases page. The tags come from `git/matching-refs` rather than the list of releases
-// (flux.ts says why); each candidate release is then read by its tag. A release without a package
-// for this device is skipped for the next one down.
-//
-// Nothing dismisses it: the notice stands as long as the app does not run the newest version.
-//
-// Every failure — network, bad status, malformed data — gives "no update" and never throws.
+// It reads the published `app-v<version>` releases of benomite/brigade (tags from `git/matching-refs`, see flux.ts), takes
+// the newest above the running version whose assets carry a package for this device (`.dmg`, `.exe`, `.apk` by extension)
+// and returns that asset's direct download URL. A release without one is skipped. Nothing dismisses the notice.
+// Every failure gives "no update" and never throws.
 import { isOneMac } from "../platform.ts";
 import { compareVersions, REPOSITORY, isOneVersion, LABEL } from "./flux.ts";
 

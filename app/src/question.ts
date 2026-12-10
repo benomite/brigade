@@ -1,10 +1,9 @@
-// La question qui t'attend, posée telle quelle : sur la fiche d'un ticket de T'attend, l'app lit son issue et, si
-// le manager y a posé une question, la montre mot pour mot — ses choix (a / b / c) en boutons, un champ pour
-// répondre en une phrase. Ce que le chef choisit ou écrit part sur l'issue, en commentaire, à son nom. Ni LLM, ni
-// reformulation. La demande au second (request.ts) reste à côté, pour les questions qui méritent une explication.
-// L'app lance le `gh` du poste — celui du chef, que le second utilise déjà (docs/app.md, « Le poste est une station
-// ») : la réponse est signée par lui. Rien ne part sans le clic du chef — ni réponse d'office, ni choix par défaut
-// —, et rien ne part sur une question qui n'est plus celle qu'il a lue : l'issue est relue juste avant d'écrire.
+// La question qui t'attend, posée telle quelle : sur la fiche d'un ticket de T'attend, l'app lit son issue et, si le manager y a posé une
+// question, la montre mot pour mot — ses choix (a / b / c) en boutons, un champ pour répondre en une phrase. Ce que le chef choisit ou
+// écrit part sur l'issue, en commentaire, à son nom. Ni LLM, ni reformulation. La demande au second (request.ts) reste à côté, pour les
+// questions qui méritent une explication. L'app lance le `gh` du poste — celui du chef, que le second utilise déjà (docs/app.md, « Le
+// poste est une station ») : la réponse est signée par lui. Rien ne part sans le clic du chef — ni réponse d'office, ni choix par
+// défaut —, et rien ne part sur une question qui n'est plus celle qu'il a lue : l'issue est relue juste avant d'écrire.
 import { execFile, type ExecFileException } from "node:child_process";
 import { choiceOf, bodyOfChoice, type Choice } from "./choice-of-question.ts";
 import { count } from "./format.ts";
@@ -26,18 +25,16 @@ export type Settings = { gh: string; delaiMs: number };
 export type Comment = { auteur: string; association: string; a: string; url: string; corps: string };
 // Ce qui a été écrit sur l'issue sous la question : qui, quand, son adresse, son texte sans marqueurs.
 export type Written = { auteur: string; a: string; url: string; corps: string };
-// La question : le commentaire du manager, sans ses marqueurs — rien d'autre n'en est retiré —,
-// ses choix s'il en propose, et ce qui a été écrit sur l'issue depuis. `repondue` : le premier de
-// ces commentaires que le manager lira comme une réponse — de quelqu'un qui a la main sur le
-// dépôt, et qui n'est pas de lui ; absente, personne n'y a encore répondu.
+// La question : le commentaire du manager, sans ses marqueurs — rien d'autre n'en est retiré —, ses choix s'il en propose, et ce qui a
+// été écrit sur l'issue depuis. `repondue` : le premier de ces commentaires que le manager lira comme une réponse — de quelqu'un qui a
+// la main sur le dépôt, et qui n'est pas de lui ; absente, personne n'y a encore répondu.
 export type Question = { url: string; auteur: string; a: string; texte: string; resume: string; choix: Choice[]; depuis: Written[]; repondue?: Written };
 // Ce que la lecture de l'issue donne. `aucune` : l'issue est lue, le manager n'y pose pas de
 // question — l'entrée garde son geste à elle. `sans` : l'issue n'a pas été lue, et pourquoi.
 export type Read = { a: string } & ({ question: Question } | { aucune: true } | { sans: string });
-// Ce que la vue envoie : la question qu'elle montre, par son adresse, et la réponse — la lettre
-// d'un choix, ou la phrase du chef. Le texte d'un choix vient de l'issue, jamais de la vue.
-// `vu` : l'adresse du dernier commentaire écrit sous la question que la vue montrait — absente ou
-// vide, elle n'en montrait aucun.
+// Ce que la vue envoie : la question qu'elle montre, par son adresse, et la réponse — la lettre d'un choix, ou la phrase du chef. Le
+// texte d'un choix vient de l'issue, jamais de la vue. `vu` : l'adresse du dernier commentaire écrit sous la question que la vue
+// montrait — absente ou vide, elle n'en montrait aucun.
 export type Answer = { question: string; vu?: string } & ({ choix: string } | { texte: string });
 // Ce qu'il en est advenu. `poste` : le commentaire est sur l'issue — `corps` : ce qui a été écrit,
 // `adresse` : la sienne, quand `gh` l'a dite. `refus` : rien n'est parti, et pourquoi ; `lue` : la
@@ -145,9 +142,8 @@ function newOf(question: Question, seenOne: string | undefined): Written[] {
   return question.depuis.slice(rank + 1);
 }
 
-// Répond à la question de l'issue à cette adresse : relue d'abord — ce qui part répond à la
-// question que le chef a lue, et à elle seule, telle qu'il l'a lue : rien n'a été écrit dessous
-// depuis —, puis le commentaire, par `gh issue comment`.
+// Répond à la question de l'issue à cette adresse : relue d'abord — ce qui part répond à la question que le chef a lue, telle qu'il l'a
+// lue, rien n'ayant été écrit dessous depuis —, puis le commentaire, par `gh issue comment`.
 export async function reply(settings: Settings, address: string, sent: unknown): Promise<Rendered> {
   const answer = answerOf(sent);
   if ("refus" in answer) return { poste: false, refus: answer.refus };

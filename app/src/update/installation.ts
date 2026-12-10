@@ -1,14 +1,9 @@
-// L'app installée se remplace par la version téléchargée (state.ts). Une app ne s'écrase pas
-// pendant qu'elle tourne : un installeur part à côté d'elle, détaché, et attend qu'elle soit fermée.
-// Il ouvre alors le .dmg, vérifie que l'app qu'il porte est bien signée — et, quand celle qui
-// tourne l'est par un développeur identifié, par le même —, la copie à côté de l'installée, prend
-// sa place par deux renommages, puis la rouvre — en nouvelle instance (`open -n`) : l'icône de fond, un process du même
-// paquet, tourne, et un simple `open` ne ferait que la réveiller, sans fenêtre. Quoi qu'il échoue, l'app en place n'est pas touchée :
-// il écrit la raison dans `echec.txt`, que l'app rouverte dit, et rouvre l'ancienne.
-//
-// L'installeur est un script `sh` et les outils du système (`hdiutil`, `codesign`, `ditto`, `open`) :
-// rien qui dépende de l'app qu'il remplace. Celui de Windows est dans windows.ts ;
-// `installeurDuPoste`, en bas, choisit celui du poste.
+// L'app installée se remplace par la version téléchargée (state.ts). Un installeur `sh` part à côté d'elle, détaché, et
+// attend sa fermeture ; il ouvre le .dmg, vérifie la signature (celle de l'app en place si elle est d'un développeur
+// identifié), copie à côté, échange par deux renommages et rouvre en nouvelle instance (`open -n`, sans quoi l'icône de fond,
+// du même paquet, ne ferait que s'éveiller). Quoi qu'il échoue, l'app en place n'est pas touchée : la raison va dans
+// `echec.txt` (que l'app rouverte dit) et l'ancienne est rouverte. Celui de Windows est dans windows.ts ;
+// `installeurDuPoste`, en bas, choisit.
 import { spawn } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { basename, dirname, resolve, win32 } from "node:path";

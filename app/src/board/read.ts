@@ -1,10 +1,9 @@
-// La cuisine d'un projet, lue de GitHub seul : issues, labels et PR. La cuisine garde tout son état dans ses labels
-// (runtime/src/kitchen/) ; deux stations qui servent le même projet ne peuvent donc pas se contredire. L'app lit :
-//   - le kanban : chaque issue ouverte dans la colonne que ses labels disent, et ce qui a été servi dans la journée
-//     (kitchen-board.ts) ;
+// La cuisine d'un projet, lue de GitHub seul : issues, labels et PR. La cuisine garde tout son état dans ses labels (runtime/src/kitchen/) ;
+// deux stations qui servent le même projet ne peuvent donc pas se contredire. L'app lit :
+//   - le kanban : chaque issue ouverte dans la colonne que ses labels disent, et ce qui a été servi dans la journée (kitchen-board.ts) ;
 //   - TODO : ce qui attend le chef (wait-of-chef.ts), ajouté par l'appelant (main.ts).
-// Ce qui en sort a la forme que lit la vue du rail (board/rail.ts). Ni box ni station : GitHub seul (client.ts) ; ce qui
-// ne se lit pas le dit, jamais un rail vide.
+// Ce qui en sort a la forme que lit la vue du rail (board/rail.ts). Ni box ni station : GitHub seul (client.ts) ; ce qui ne se lit pas
+// le dit, jamais un rail vide.
 import type { CallGitHub, AnswerGitHub } from "./client.ts";
 import { writingOnTheRepository } from "./writing.ts";
 import { readKitchenBoard, type KitchenBoard } from "./kitchen-board.ts";
@@ -64,11 +63,9 @@ export type IssueParkedForTheChef = { ticket: number; titre: string; url: string
 // Ce que `facts` porte d'un dépôt où le compte GitHub de l'app ne peut pas écrire : la vue ouvre alors le projet en
 // lecture seule, sans aucun geste, et le dit en une ligne.
 export type ReadOnly = { depot: string };
-// `horsLigne` : GitHub n'a pas été joint du tout — pas de réseau, une seule cause. Ce n'est pas une panne : la vue
-// garde le dernier rail lu, et le dit hors ligne. Un GitHub joint qui refuse en est une.
-// `faits` n'y est jamais posé : il n'est déclaré (lâche) que pour que `lu.faits` se lise sans rétrécir d'abord.
-// `pause` : la lecture est retenue par la pause du budget GitHub (budget-github.ts), pas en panne : l'heure où elle reprend
-// (ISO), et ce que GitHub dit rester du budget quand il le dit.
+// `horsLigne` : GitHub n'a pas été joint du tout (pas de réseau) ; la vue garde le dernier rail lu et le dit hors ligne. Un GitHub joint
+// qui refuse est une panne. `faits` n'y est jamais posé, déclaré lâche pour que `lu.faits` se lise sans rétrécir. `pause` : la lecture
+// est retenue par la pause du budget GitHub (budget-github.ts) : l'heure de reprise (ISO) et le budget restant si GitHub le dit.
 export type PauseOfReads = { jusqua: string; restant?: number; total?: number };
 export type BoardNotRead = { lu: false; depot: string; luLe: string; raison: string; horsLigne?: true; pause?: PauseOfReads; faits?: any };
 export type ReadOfBoardOfRepository = BoardRead | BoardNotRead;

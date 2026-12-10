@@ -1,13 +1,10 @@
-// Les shells persistants : un shell de l'app ouvert dans une session qui lui survit — `tmux`, ou `screen` là où
-// `tmux` manque —, sur ce poste. Fermer le terminal, ou l'app, ne fait que s'en détacher : la session tient, sa
-// commande en cours tourne toujours, et le rattachement la retrouve. Seule sa destruction y met fin. Ce module ne
-// lance rien qui tienne un terminal : il rend la commande qu'un pty lance (terminals.ts) — la même crée la session
-// ou s'y rattache. Il lance lui-même la destruction, qui n'a pas besoin de terminal. Le second ne passe jamais par
-// ici.
+// Les shells persistants : un shell de l'app ouvert dans une session qui lui survit — `tmux`, ou `screen` là où `tmux` manque —, sur ce
+// poste. Fermer le terminal ou l'app ne fait que s'en détacher : la session tient, sa commande tourne toujours, et le rattachement la
+// retrouve. Seule sa destruction y met fin. Ce module rend la commande qu'un pty lance (terminals.ts) — la même crée la session ou s'y
+// rattache — et lance lui-même la destruction. Le second ne passe jamais par ici.
 //
-// La session est réglée pour se comporter comme un terminal ordinaire : rien n'y capture la souris (la sélection,
-// la copie et le collage restent ceux de la vue), la molette remonte l'historique, aucun mode de copie n'est à
-// apprendre, et aucune touche n'est prise par le multiplexeur.
+// La session est réglée comme un terminal ordinaire : rien n'y capture la souris (sélection, copie et collage restent ceux de la vue),
+// la molette remonte l'historique, aucun mode de copie à apprendre, aucune touche prise par le multiplexeur.
 import { execFile, type ExecFileException } from "node:child_process";
 import { createHash } from "node:crypto";
 
@@ -19,19 +16,15 @@ export type Command = { commande: string; args: string[] };
 
 export const NAME_OF_SESSION = /^[a-z0-9][a-z0-9-]*$/;
 
-// Ce qui est réglé sur la session, à chaque rattachement — le réglage du chef
-// (`~/.tmux.conf`, `~/.screenrc`) ne s'y impose pas. Ni souris, ni préfixe : aucune
-// touche n'est détournée, et le détachement se fait en fermant le terminal. Ni barre
-// d'état : le terminal dit lui-même où il est.
+// Ce qui est réglé sur la session, à chaque rattachement — le réglage du chef (`~/.tmux.conf`, `~/.screenrc`) ne s'y impose pas. Ni
+// souris, ni préfixe : le détachement se fait en fermant le terminal. Ni barre d'état : le terminal dit où il est.
 export const SETTINGS_TMUX = ["mouse off", "prefix None", "prefix2 None", "status off"] as const;
 // `escape ""` : `screen` n'a plus de touche de commande, Ctrl-A revient au shell.
 export const SETTINGS_SCREEN = ["defmousetrack off", "mousetrack off", 'escape ""'] as const;
 
 export const WITHOUT_MULTIPLEXER = "brigade: neither tmux nor screen on this computer — this shell is not persistent: it ends with its terminal";
 
-// Le nom de la session d'un shell : `brigade-<projet>-<rang>`. Un projet dont le nom
-// ne s'écrit pas tel quel y porte aussi une empreinte du sien : deux projets ne
-// partagent jamais une session.
+// Le nom de la session d'un shell : `brigade-<projet>-<rang>`. Un nom de projet qui ne s'écrit pas tel quel y porte une empreinte du sien.
 export function nameOfSession(project: string, rank: number): string {
   const readable = project.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "projet";
   const fingerprint = readable === project ? "" : `-${createHash("sha256").update(project).digest("hex").slice(0, 8)}`;
@@ -45,9 +38,8 @@ function check(name: string): void {
 // `screen` prend un nom qui n'est que le début d'un autre : l'existence se vérifie à la lettre.
 const screenExists = (name: string) => `screen -ls 2>/dev/null | grep -q "[.]${name}[[:space:]]"`;
 
-// Une app lancée depuis le Dock n'a pas de locale : sans UTF-8, tmux affiche chaque caractère non ASCII
-// en `_`. `-u` / `-U` forcent l'UTF-8 côté client, même sur un serveur déjà lancé ; la locale posée ici
-// sert au shell de la session.
+// Une app lancée depuis le Dock n'a pas de locale : sans UTF-8, tmux affiche chaque caractère non ASCII en `_`. `-u` / `-U` forcent
+// l'UTF-8 côté client ; la locale posée ici sert au shell de la session.
 const LOCALE_UTF8 = [
   'case "${LC_ALL:-${LC_CTYPE:-$LANG}}" in',
   "  *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;;",
@@ -55,13 +47,10 @@ const LOCALE_UTF8 = [
   "esac",
 ];
 
-// Le défilement d'un shell. `screen` écrit sur l'écran normal du terminal (`ti`/`te` retirés) : ce qui
-// défile passe par xterm.js, qui le garde, et la molette le remonte comme pour le second. Il ne le lit
-// qu'à la création de la session, par un fichier de réglage (`-c`) : ni `-X`, ni `-c` au rattachement
-// n'y changent rien. Une session créée avant ce réglage garde l'écran alterné jusqu'à sa destruction.
-// tmux, lui, garde l'écran alterné : sur l'écran normal, il ne passerait pas tout au terminal — ce qui
-// défile vite s'y regroupe, et seul le dernier écran s'en écrit. Sa molette remonte l'historique de
-// la session (`scriptOfScroll`).
+// Le défilement d'un shell. `screen` écrit sur l'écran normal du terminal (`ti`/`te` retirés) : ce qui défile passe par xterm.js, qui le
+// garde, et la molette le remonte comme pour le second. Il ne lit ce réglage (`-c`) qu'à la création de la session : une session créée
+// avant garde l'écran alterné jusqu'à sa destruction. tmux garde l'écran alterné — sur l'écran normal, ce qui défile vite se regrouperait
+// et seul le dernier écran s'en écrirait — et sa molette remonte l'historique de la session (`scriptOfScroll`).
 export const RC_SCREEN_NORMAL_SCREEN = "termcapinfo * ti@:te@";
 
 // `TMUX`, `STY` : une app lancée depuis un multiplexeur ne s'y emboîte pas.
@@ -76,9 +65,8 @@ export function scriptOfAttachment(name: string): string {
     `  exec tmux -u attach-session -t =${name}`,
     "elif command -v screen >/dev/null 2>&1; then",
     `  ${screenExists(name)} || {`,
-    // Le fichier de réglage vit dans un répertoire du chef (`~/.brigade/screen`, 0700), jamais sous un nom
-    // prévisible d'un répertoire partagé. Il n'est pas supprimé : `screen` ne le lit qu'au premier
-    // rattachement, pas à `-dmS`. `-c` remplace `~/.screenrc` : il le charge d'abord, le réglage du chef reste.
+    // Le fichier de réglage vit dans un répertoire du chef (`~/.brigade/screen`, 0700), jamais sous un nom prévisible d'un répertoire
+    // partagé. Il n'est pas supprimé : `screen` ne le lit qu'au premier rattachement. `-c` charge d'abord `~/.screenrc`, le réglage du chef reste.
     '    dir="$HOME/.brigade/screen"; mkdir -p "$dir" && chmod 700 "$dir" || exit',
     `    rc="$dir/${name}.screenrc"`,
     '    { [ ! -f "$HOME/.screenrc" ] || echo "source \\"$HOME/.screenrc\\""; echo "' + RC_SCREEN_NORMAL_SCREEN + '"; } > "$rc" || exit',
@@ -105,12 +93,10 @@ export function scriptOfDestruction(name: string): string {
   ].join("\n");
 }
 
-// Le script qui fait défiler un shell tmux : l'historique de sa session, par son mode de copie, que la
-// ligne de commande de tmux pilote — la souris reste à la vue, et sa sélection avec. `lignes` > 0
-// remonte, < 0 redescend : au bas, le mode se quitte de lui-même (`-e`). 0 le quitte, avant une frappe :
-// aucune touche n'est prise par le mode de copie. Un programme sur l'écran alterné de la session
-// (`vim`, `less`) reçoit des flèches, comme xterm.js les lui enverrait. Sans session tmux — `screen`,
-// qui défile dans xterm.js —, rien n'est fait.
+// Le script qui fait défiler un shell tmux : l'historique de sa session, par son mode de copie, que la ligne de commande de tmux pilote
+// — la souris reste à la vue. `lignes` > 0 remonte, < 0 redescend : au bas, le mode se quitte de lui-même (`-e`). 0 le quitte, avant une
+// frappe. Un programme sur l'écran alterné (`vim`, `less`) reçoit des flèches, comme xterm.js les lui enverrait. Sans session tmux
+// — `screen`, qui défile dans xterm.js —, rien n'est fait.
 export function scriptOfScroll(name: string, lines: number): string {
   check(name);
   const count = Math.abs(Math.trunc(lines));
