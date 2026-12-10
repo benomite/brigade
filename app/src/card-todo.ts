@@ -1,7 +1,6 @@
-// La carte de TODO : une carte du chef lue de GitHub — un ticket parqué pour lui (`parked:chef`,
-// runtime/src/kitchen/), une question du manager — porte une seule question,
-// ses choix. La carte du rail la montre telle quelle : la question, un bouton
-// par choix, un champ pour répondre en texte libre.
+// La carte de TODO : une carte du chef lue de GitHub — un ticket parqué pour lui (`parked:chef`, runtime/src/kitchen/), une question du
+// manager — porte une seule question, ses choix. La carte du rail la montre telle quelle : la question, un bouton par choix, un champ
+// pour répondre en texte libre.
 import { LENGTH_MAX } from "./discussion.ts";
 import { KIND_PARKED_CHEF } from "./board/parked-chef-github.ts";
 import { shapeOfChef, type CardOfChef } from "./board/todo-github.ts";
@@ -25,14 +24,12 @@ export type CardOfTodo = { sorte: string; resume?: string; question: string | nu
 // `fusion` : la carte attend le merge du chef : la PR et les fichiers protégés que la cuisine nomme. `tache` : le ticket est
 // une tâche `human` : son titre et un bouton vers GitHub, rien à répondre ici.
 
-// Ce que la vue envoie : la question qu'elle montre — nulle sur une carte à un seul geste ; rien ne part
-// sur une carte qui a changé sous les yeux du chef —, et le rang d'un choix, à partir de 1, ou le texte
-// du chef.
+// Ce que la vue envoie : la question qu'elle montre — nulle sur une carte à un seul geste ; rien ne part sur une carte qui a changé sous
+// les yeux du chef —, et le rang d'un choix, à partir de 1, ou le texte du chef.
 export type Answer = { question: string | null } & ({ choix: number } | { texte: string });
-// Ce qu'il en est advenu : la réponse est écrite — `dit`, ce que la box en dit —, ou rien ne l'est, et
-// pourquoi, en une ligne, ce que la box a rendu au survol.
-// `commentaire` : celui que la réponse a posté — la carte attend la cuisine jusqu'à ce qu'une lecture dise ce qu'il en
-// est de lui, ou d'une réponse plus récente.
+// Ce qu'il en est advenu : la réponse est écrite — `dit`, ce que la box en dit —, ou rien ne l'est, et pourquoi, en une ligne.
+// `commentaire` : celui que la réponse a posté — la carte attend la cuisine jusqu'à ce qu'une lecture dise ce qu'il en est de lui, ou
+// d'une réponse plus récente.
 export type Rendered = { repondue: true; dit: string; commentaire?: number } | { refus: string; detail: string; incertain?: true };
 
 const POSTED = "your answer is posted on the issue from your GitHub account";
@@ -102,9 +99,8 @@ export const UNKNOWN = "nothing was sent: this card is not in the latest facts r
 export const CHANGED = "nothing was sent: the card's question changed since you read it, read it again";
 export const EMPTY = "nothing was sent: your answer is empty, write something to send";
 
-// La réponse du chef à la carte de TODO de `ticket`, lue de ce que la vue envoie : le rang d'un choix, ou son texte —
-// ou pourquoi rien ne part. `connue` : la carte que les derniers faits lus portent pour ce ticket — sans elle, ou sur une
-// autre question, rien ne part.
+// La réponse du chef à la carte de TODO de `ticket`, lue de ce que la vue envoie : le rang d'un choix, ou son texte — ou pourquoi rien ne
+// part. `connue` : la carte que les derniers faits lus portent pour ce ticket — sans elle, ou sur une autre question, rien ne part.
 export function answerRead(known: CardRead | undefined, ticket: unknown, raw: unknown): { ticket: number; choix: number } | { ticket: number; texte: string } | { refus: string; detail: string } {
   if (typeof ticket !== "number" || !Number.isSafeInteger(ticket) || ticket < 1 || known === undefined) return { refus: UNKNOWN, detail: "" };
   const answer = object(raw);

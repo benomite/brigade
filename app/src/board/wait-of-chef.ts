@@ -1,16 +1,10 @@
-// Ce qui attend le chef, lu de GitHub seul : le TODO de l'app et la file que le second relaie à son ouverture
-// (second/file.ts) sont cette lecture, et elle seule — la même source, les mêmes entrées, le même bloc `awaiting`
-// (rail.ts, `blocAwaiting`). Ni tableau de la cuisine, ni box, ni station : il suffit de joindre GitHub.
+// Ce qui attend le chef, lu de GitHub seul : le TODO de l'app et la file du second (second/file.ts) sont cette lecture, le même bloc
+// `awaiting` (rail.ts `blocAwaiting`), sans tableau de cuisine ni station.
 //
-// La règle du chef : une entrée de TODO est un fait de GitHub — un label — et lui pose toujours une question. Seules
-// sont lues les issues ouvertes que la cuisine parque pour le chef (`parked:chef`, runtime/src/kitchen/) : sa carte
-// pose le dernier commentaire de la cuisine qui dit pourquoi, et se répond par Answer (board/parked-chef-github.ts) ; et
-// celles au label `human`, une tâche à faire sur GitHub. `parked:chef` est une entrée même quand `parked` (celui du
-// superviseur) est resté à côté.
-//
-// Chaque entrée dit sa question puis son geste, sur sa ligne du bloc, et porte ce que la carte de TODO en fait (`chef`) ; le
-// bloc les range de la plus ancienne à la plus récente, et dit « nothing awaits the chef » quand il n'y en a aucune. Une
-// lecture qui échoue n'est jamais « rien n'attend » : elle dit pourquoi.
+// Une entrée est un fait de GitHub : une issue ouverte `parked:chef` (carte posée par le dernier commentaire de la cuisine, réponse par
+// Answer, board/parked-chef-github.ts) ou au label `human`. Chaque entrée dit sa question puis son geste ; le bloc les range de la plus
+// ancienne à la plus récente et dit « nothing awaits the chef » s'il n'y en a aucune. Une lecture qui échoue n'est jamais « rien
+// n'attend » : elle dit pourquoi.
 import type { Share } from "../vue/cards-assigned/cards-assigned.ts";
 import type { CallGitHub } from "./client.ts";
 import type { IssueParkedForTheChef, ReadOfBoardOfRepository, LineOfTheFile, BoardRead } from "./read.ts";
@@ -25,11 +19,9 @@ const { human: LABEL_HUMAN } = LABELS;
 const KIND_HUMAN = "human-task";
 const BY_PAGE = 100;
 const PAGES_AT_MOST = 10;
-// Une entrée : son ticket, depuis quand elle attend, sa ligne — sa question, puis son geste —, et ce que sa carte de TODO
-// en fait. `quoi` : d'où elle vient — une carte.
-// `depuis` : quand la demande que la carte pose a été postée (`askedAt`) ; sans demande de la cuisine — le label posé
-// à la main —, quand `parked:chef` a été posé, si la lecture du kanban le sait déjà ; sinon nul : aucune durée ne se dit.
-// La création de l'issue n'est jamais une attente.
+// Une entrée : son ticket, depuis quand elle attend, sa ligne (question puis geste) et ce que sa carte de TODO en fait.
+// `depuis` : quand la demande de la carte a été postée (`askedAt`) ; sans demande de la cuisine, quand `parked:chef` a été posé
+// si le kanban le sait ; sinon nul. La création de l'issue n'est jamais une attente.
 export type WaitOfChef = {
   ticket: number;
   titre: string;
@@ -66,11 +58,9 @@ function lineOfTheCard({ sorte: kind, texte: said, design }: CardOfChef): string
   return `${question ?? `A ${kind} card without its question: what does it ask you?`} — ${reply}`;
 }
 
-// Ce qui attend le chef dans `depot`, lu de GitHub. `appeler` : le `GET` de l'API — celui de l'app (sous condition, un 304
-// ne coûte rien) ou le `gh` du poste, pour le second. `maintenant` : l'heure de la lecture, jusqu'à laquelle les durées
-// du bloc se comptent.
-// `parqueesPourLeChef` : les issues `parked:chef` et `human` que la lecture du rail a tirées de sa liste des issues
-// ouvertes — sans elles, la liste de chacun des deux labels est lue : le second a les mêmes cartes que le Todo.
+// Ce qui attend le chef dans `depot`, lu de GitHub par `appeler` (le `GET` de l'app, conditionnel, ou le `gh` du poste pour le
+// second) ; `maintenant` borne les durées du bloc. `parqueesPourLeChef` : les issues `parked:chef` et `human` que la lecture du
+// rail a déjà tirées de sa liste ; sans elles, la liste de chaque label est lue.
 export async function readWhatAwaitingTheChef(options: { depot: string; appeler: CallGitHub; maintenant?: () => Date; parqueesPourLeChef?: readonly IssueParkedForTheChef[] }): Promise<WaitRead> {
   const { depot: repository, appeler: call } = options;
   const read = async (path: string): Promise<unknown> => {
@@ -133,9 +123,9 @@ export const fileOfChef = (waits: readonly WaitOfChef[]): LineOfTheFile[] =>
 export const blockOfChef = ({ lu: readOne, attentes: waits, illisibles: unreadable }: { lu: string; attentes: readonly WaitOfChef[]; illisibles: readonly string[] }): string[] =>
   blockAwaiting({ file: fileOfChef(waits), bilans: [...unreadable], lu: readOne });
 
-// La lecture du rail, dont ce qui attend le chef est cette lecture, et rien d'autre : la file du bloc `awaiting` de
-// `status` et `faits.attend`, que TODO dessine, dans le même ordre. `autres` : les entrées qui attendent un autre humain
-// que le compte connecté, que TODO replie sous « Awaiting others » (`faits.attendAutres`) — hors de la file.
+// La lecture du rail, dont ce qui attend le chef est cette lecture, et rien d'autre : la file du bloc `awaiting` de `status` et
+// `faits.attend`, que TODO dessine, dans le même ordre. `autres` : les entrées qui attendent un autre humain que le compte connecté,
+// repliées sous « Awaiting others » (`faits.attendAutres`) — hors de la file.
 export function withTheWaitOfChef(readOne: BoardRead, { attentes: waits, illisibles: unreadable, autres: others = [] }: { attentes: readonly WaitOfChef[]; illisibles: readonly string[]; autres?: Share<WaitOfChef>["autres"] }): BoardRead {
   const said = ({ ticket, titre: title, url, chef }: WaitOfChef) => ({
     ticket,

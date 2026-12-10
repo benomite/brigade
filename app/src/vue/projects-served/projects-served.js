@@ -13,7 +13,7 @@
 // Ni `tenirLesProjetsServis` ni `poserLesProjetsServis` ne touche `document` : la vue leur donne une fabrique
 // (bricks.js).
 
-import { hover } from "../bricks.js";
+import { created, hover } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { rowOfSetting } from "../components/setting/setting.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
@@ -101,15 +101,6 @@ export function linesOfProjects(projects, repositories) {
   }
   for (const repository of repositories) if (!knownOnes.has(key(repository))) lines.push({ nom: repository, depot: repository, servi: true, horsDeLApp: true });
   return lines;
-}
-
-// Chaque classe est posée en clair, `className = "…"` : la peau ne vise que des classes que la vue pose, et son test
-// les lit ainsi (skin.test.ts).
-/** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
-  const element = doc.createElement(balise);
-  if (text !== undefined) element.textContent = text;
-  return element;
 }
 
 /** @param {Fabrique} doc @param {{ etat: StateOfProjectsServed, projets: readonly ProjectOfTheApp[], ici: string }} quoi */

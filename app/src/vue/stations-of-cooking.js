@@ -11,6 +11,7 @@
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js).
 
 import { button } from "./components/button/button.js";
+import { created } from "./bricks.js";
 
 /** @typedef {import("./bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../projects/request.ts").AccessBlocked} Access */
@@ -18,15 +19,6 @@ import { button } from "./components/button/button.js";
 /** @typedef {import("../projects/request.ts").FailureOfClone} Clone */
 
 export const OPEN_COOKS = "open Cooks";
-
-/** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
-  const pose = doc.createElement(balise);
-  if (text !== undefined) pose.textContent = text;
-  return pose;
-}
-
-
 
 // Le détail de git, que la raison d'un accès bloqué porte entre parenthèses à sa fin : au survol (repository-held.js).
 const DETAIL_OF_GIT = /\s*\(git: ([^)]*)\)\.?$/;

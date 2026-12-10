@@ -1,14 +1,10 @@
 // L'icône de fond et le système : ce qui la lance à l'ouverture de session, et ce que « Quit the station » arrête.
-// L'icône est un process du binaire de l'app, lancé avec `--tray-fond` (entry.ts) : seul Electron sait la dessiner, et
-// la station de fond est un `node` sans Electron. L'app l'inscrit à l'ouverture de session à côté de la station que
-// posent les installeurs (docs/installation-station.md) — sans toucher à eux :
+// L'icône est un process du binaire de l'app, lancé avec `--tray-fond` (entry.ts), car seul Electron sait la dessiner.
 //
-// - **Sur un Mac**, un agent launchd à elle, `~/Library/LaunchAgents/brigade.tray-fond.plist`, comme celui de la
-//   station (`brigade.station`) ; quitter fait `launchctl bootout` de l'agent de la station, puis du sien, pour que ni
-//   l'un ni l'autre ne revienne avant la prochaine ouverture de session.
-// - **Sous Windows**, la valeur `brigade-tray` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, comme
-//   `brigade-station` ; quitter arrête le lanceur de la station (`lanceur.pid`), puis la station et ses cooks
-//   (`station.pid`, avec ses enfants).
+// - Mac : un agent launchd `~/Library/LaunchAgents/brigade.tray-fond.plist` ; quitter fait `launchctl bootout` de l'agent de
+//   la station puis du sien.
+// - Windows : la valeur `brigade-tray` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` ; quitter arrête le lanceur
+//   (`lanceur.pid`), puis la station et ses cooks (`station.pid`).
 //
 // Rien de cela ne lève : ce qui échoue est rendu en une ligne, que l'icône dit.
 import { spawn } from "node:child_process";
@@ -16,7 +12,7 @@ import { sleep } from "../sleep.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isOneMac } from "../platform.ts";
-import { REGISTERED_BY_THE_APP } from "../station-background/registration.ts";
+import { readText, REGISTERED_BY_THE_APP } from "../station-background/registration.ts";
 import { STOPPED_BY_A_PERSON } from "../station-background/background.ts";
 
 const LABEL_OF_THE_STATION = "brigade.station";
@@ -121,12 +117,7 @@ export async function registerTheBackground(s: System): Promise<string | undefin
   if (isOneMac(s.plateforme)) {
     const path = plist(s);
     const wanted = plistOfBackground(s.binaire, join(s.maison, "Library", "Logs", "brigade-tray.log"));
-    let written: string | undefined;
-    try {
-      written = readFileSync(path, "utf8");
-    } catch {
-      written = undefined;
-    }
+    const written = readText(path);
     try {
       if (written !== wanted) {
         mkdirSync(dirname(path), { recursive: true });

@@ -1,15 +1,10 @@
-// L'app installée sous Windows se remplace par la version téléchargée (state.ts), comme celle du Mac
-// (installation.ts) : un `.exe` qui tourne ne s'écrase pas, donc un installeur part à côté d'elle,
-// lui survit, et attend qu'elle soit fermée. Il écarte alors le dossier de l'app installée (un
-// renommage : l'app en place n'est pas touchée), lance le setup téléchargé sans rien demander
-// (`/S`) dans ce même dossier (`/D=`), vérifie que la version posée est bien celle qui était
-// attendue, retire l'ancienne et rouvre l'app. Quoi qu'il échoue, il remet l'ancienne à sa place,
-// écrit la raison dans `echec.txt`, que l'app rouverte dit, et rouvre l'ancienne.
+// L'app installée sous Windows se remplace par la version téléchargée (state.ts) : un `.exe` qui tourne ne s'écrase pas, donc
+// un installeur part à côté, survit à l'app et attend sa fermeture. Il renomme le dossier installé, lance le setup (`/S`,
+// `/D=`), vérifie la version posée, retire l'ancienne et rouvre l'app. Quoi qu'il échoue, il remet l'ancienne, écrit la
+// raison dans `echec.txt` (que l'app rouverte dit) et la rouvre.
 //
-// Le setup est celui qu'écrit app/packaging/windows.ts (WINDOWS.md) : il s'installe pour le compte,
-// sans droits d'administrateur ni invite, et ne lance pas l'app en silence. L'installeur est un
-// script PowerShell, qui est sur tout Windows : rien qui dépende de l'app qu'il remplace — le
-// `node.exe` qu'elle porte est dans le dossier remplacé.
+// Le setup est celui d'app/packaging/windows.ts : par compte, sans droits ni invite. L'installeur est un script PowerShell,
+// sans rien qui dépende de l'app remplacée.
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, readFileSync, rmSync } from "node:fs";
 import { join, win32 } from "node:path";
@@ -147,11 +142,9 @@ export const SCRIPT_QUEUED = "BRIGADE_MAJ_SCRIPT";
 // Où le lanceur écrit le pid de l'installeur, dans le dossier de la mise à jour.
 export const PID_OF_THE_INSTALLER = "installeur.pid";
 
-// Le lanceur : un PowerShell court qui démarre l'installeur par `Start-Process`, dans une console
-// cachée, écrit son pid et sort. Sous Windows, un process lancé par l'app est dans le job de libuv,
-// qui le tue quand l'app se ferme ; ce qu'il lance à son tour en sort (le job le permet en silence) et
-// lui survit. Lancé détaché (`DETACHED_PROCESS`, sans console), l'installeur n'a jamais rouvert
-// l'app sur le Windows de la CI : il ne l'est plus.
+// Le lanceur : un PowerShell court qui démarre l'installeur par `Start-Process` dans une console cachée, écrit son pid et
+// sort. Un process lancé par l'app est dans le job de libuv, qui le tue à la fermeture de l'app ; ce que lui lance en sort et
+// lui survit. Lancé détaché (`DETACHED_PROCESS`), l'installeur n'a jamais rouvert l'app sur le Windows de la CI.
 const LAUNCHER = `$ErrorActionPreference = 'Stop'
 $arguments = @(${ARGUMENTS.map((argument) => `'${argument}'`).join(", ")}, $env:${SCRIPT_QUEUED})
 $powershell = (Get-Process -Id $PID).Path

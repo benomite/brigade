@@ -127,8 +127,15 @@ function titleAndResume(doc, title, resume) {
   return [name, said];
 }
 
+/** @param {Fabrique} doc @param {string} tag @param {string} text @param {string} [className] */
+export function block(doc, tag, text, className) {
+  const made = created(doc, tag, text);
+  if (className !== undefined) made.className = className;
+  return made;
+}
+
 /** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
+export function created(doc, balise, text) {
   const pose = doc.createElement(balise);
   if (text !== undefined) pose.textContent = text;
   return pose;

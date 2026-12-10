@@ -1,16 +1,13 @@
-// Le retard d'un clone sur son origine : l'app tourne sur le code d'un clone que rien d'autre ne
-// surveille, et un clone en retard montre moins que ce qui est livré sans le dire. Elle dit donc combien
-// de commits — pour son propre code, et pour le clone d'un projet quand c'est celui de brigade : en tête
-// de « Tous les projets », avec l'heure de sa lecture.
+// Le retard d'un clone sur son origine : l'app tourne sur le code d'un clone que rien d'autre ne surveille, et un clone en retard montre
+// moins que ce qui est livré sans le dire. Elle dit donc combien de commits — pour son propre code, et pour le clone d'un projet quand
+// c'est celui de brigade : en tête de « Tous les projets », avec l'heure de sa lecture.
 //
-// Lire n'écrit rien dans le clone. `git ls-remote` dit le commit de l'origine sans rien rapatrier ; si le
-// clone ne l'a pas, les commits qui manquent sont rapatriés dans un dossier d'objets jetable, hors du
-// clone (`GIT_OBJECT_DIRECTORY`), le temps de les compter : ni objet, ni référence, ni FETCH_HEAD n'y est
-// posé.
+// Lire n'écrit rien dans le clone. `git ls-remote` dit le commit de l'origine sans rien rapatrier ; si le clone ne l'a pas, les commits
+// qui manquent sont rapatriés dans un dossier d'objets jetable (`GIT_OBJECT_DIRECTORY`), le temps de les compter : ni objet, ni
+// référence, ni FETCH_HEAD n'est posé dans le clone.
 //
-// Son propre code, l'app le met à jour elle-même (catch-up.ts) : à sa prochaine ouverture, ou au clic sur
-// la ligne qui dit son retard. Ce module ne fait que dire. Le clone d'un projet reste au chef : à la
-// demande, l'app écrit sa commande dans un shell, sans l'envoyer — la règle de gestes.ts.
+// Son propre code, l'app le met à jour elle-même (catch-up.ts) : à sa prochaine ouverture, ou au clic sur la ligne qui dit son retard.
+// Ce module ne fait que dire. Le clone d'un projet reste au chef : à la demande, l'app écrit sa commande dans un shell, sans l'envoyer.
 import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,9 +17,8 @@ import { join, resolve } from "node:path";
 // réseau. `jetable` : où se pose le dossier d'objets jetable ; le dossier temporaire du poste, sinon.
 export type Settings = { git: string; delaiMs: number; jetable?: string };
 
-// Ce qu'une lecture a obtenu d'un clone. `suivie` : la branche de l'origine que la sienne
-// suit, celle que `git pull` irait chercher. `tete` : le commit sur lequel il est.
-// `retard` : les commits de l'origine qu'il n'a pas ; `avance` : les siens, que l'origine n'a pas.
+// Ce qu'une lecture a obtenu d'un clone. `suivie` : la branche de l'origine que la sienne suit, celle que `git pull` irait chercher.
+// `tete` : le commit sur lequel il est. `retard` : les commits de l'origine qu'il n'a pas ; `avance` : les siens, que l'origine n'a pas.
 // Sans nombres, la raison — et ce qui s'est lu quand même.
 export type Read = { racine: string; branche: string; suivie: string; tete: string; retard: number; avance: number } | { racine?: string; tete?: string; raison: string };
 
@@ -31,10 +27,9 @@ export const withoutToken = (text: string) => text.replace(/:\/\/[^/@\s'"]+@/g, 
 
 type Rendered = { sortie: string } | { dit: string };
 
-// Une commande de `git` dans un dossier. Jamais d'exception, et jamais de question — ni au
-// terminal, ni par une fenêtre (`GIT_ASKPASS` vide, `SSH_ASKPASS_REQUIRE`) : la lecture part
-// à chaque retour à la fenêtre, et une origine qui demande un mot de passe est une origine qui
-// n'a pas répondu. Ce que le trousseau du poste sait déjà sert tel quel.
+// Une commande de `git` dans un dossier. Jamais d'exception, et jamais de question — ni au terminal, ni par une fenêtre (`GIT_ASKPASS`
+// vide, `SSH_ASKPASS_REQUIRE`) : la lecture part à chaque retour à la fenêtre, et une origine qui demande un mot de passe n'a pas
+// répondu. Ce que le trousseau du poste sait déjà sert tel quel.
 export function git(settings: Settings, folder: string, args: readonly string[], signal?: AbortSignal, env: NodeJS.ProcessEnv = {}): Promise<Rendered> {
   return new Promise((settle) => {
     execFile(settings.git, ["-C", folder, ...args], { windowsHide: true, timeout: settings.delaiMs, maxBuffer: 1024 * 1024, signal, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", SSH_ASKPASS_REQUIRE: "never", GIT_OPTIONAL_LOCKS: "0", ...env } }, (error, output, errors) => {
@@ -114,11 +109,10 @@ export async function readDelay(settings: Settings, folder: string, signal?: Abo
 }
 
 export type State = "a-jour" | "en-retard" | "a-relancer" | "pas-lu";
-// Un clone lu. `id` : « app » pour le code de l'app, la racine du clone pour celui d'un projet — c'est
-// par lui que la vue demande la commande. `tete` : son état en une ligne, sans l'heure. `commande` : ce
-// qui met à jour le clone d'un projet, montré et écrit à la demande ; rien, tant qu'il n'est pas en
-// retard. `bouton` : pour le code de l'app, en retard ou à relancer, ce que fait le clic — elle passe à
-// la nouvelle version, sans terminal.
+// Un clone lu. `id` : « app » pour le code de l'app, la racine du clone pour celui d'un projet — la vue demande la commande par lui.
+// `tete` : son état en une ligne, sans l'heure. `commande` : ce qui met à jour le clone d'un projet, montré et écrit à la demande ; rien
+// tant qu'il n'est pas en retard. `bouton` : pour le code de l'app, en retard ou à relancer, ce que fait le clic — elle passe à la
+// nouvelle version, sans terminal.
 export type Clone = { id: string; etat: State; tete: string; lignes: string[]; commande?: string; bouton?: string };
 // Ce qui se pose en tête de « Tous les projets ». `a` : l'instant de la lecture.
 // `alerte` : ce que la barre en dit quel que soit l'écran — rien, tant que rien n'est périmé.

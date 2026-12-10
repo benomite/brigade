@@ -1,12 +1,11 @@
 // L'accueil : la vue d'ensemble de brigade — une ligne par projet, une par station, et en bas une ligne de santé, Max et GitHub. On n'y
 // agit pas : un clic sur une ligne ouvre sa page, où tout se décide. Chaque ligne dit ce qui s'y passe en quelques mots de l'app, avec sa
-// pastille — jamais une commande, jamais le texte d'une erreur : ce qu'elle tait se lit au survol, dans les mots de l'app aussi.
+// pastille — jamais une commande, jamais le texte d'une erreur : ce qu'elle tait se lit au survol.
 //
 // Un projet : rouge quand il est bloqué — base rouge, cuisine arrêtée ou retenue, runtime éteint, box injoignable ; jaune quand une
 // décision attend le chef ; vert sinon ; gris tant que rien n'en est lu. Sa phrase dit, dans cet ordre, ce qui bloque, ce qui attend le
-// chef — combien, depuis quand —, puis ce qui cuit ; et, quand la fiabilité de ses cooks a dérivé, d'un mot : « drifting ». Une station :
-// son état (« online », « offline for 12 min »), ses cooks, et les projets qu'elle porte ; sa machine et sa version ne se lisent qu'au
-// survol.
+// chef — combien, depuis quand —, puis ce qui cuit ; et, si la fiabilité de ses cooks a dérivé, « drifting ». Une station : son état
+// (« online », « offline for 12 min »), ses cooks, et les projets qu'elle porte ; sa machine et sa version se lisent au survol.
 //
 // Ce module ne lance rien : il dit, d'après ce que les veilles ont déjà lu — `faits` de chaque projet, son `status` quand il est lu, les
 // stations et leurs projets sur GitHub. Un état qui n'a pas été lu n'est jamais dit sain.

@@ -1,18 +1,16 @@
-// La réponse du chef à une carte du chef lue de GitHub : un clic sur un choix, ou son
-// texte, joué par l'app elle-même sur GitHub, avec le jeton du `gh` de ce poste — celui du chef. Ni box, ni tableau de la
-// cuisine, ni station : GitHub est le seul état.
+// La réponse du chef à une carte du chef lue de GitHub : un clic sur un choix, ou son texte, joué par l'app elle-même sur GitHub, avec
+// le jeton du `gh` de ce poste — celui du chef. Ni box, ni tableau de la cuisine, ni station : GitHub est le seul état.
 //
-// La carte est celle que la dernière lecture porte (board/todo-github.ts, `formeDuChef`) : sa question, ses choix
-// `- [<geste>] <libellé>`. La réponse se contrôle comme celle de toute carte de TODO (card-todo.ts, `reponseLue`), puis :
-//   1. un commentaire est posté sur l'issue : `<!-- brigade:reponse gesture=<geste> -->`, puis le libellé du choix, ou le
-//      texte du chef — il reste dans l'issue, c'est là que le cook le lit ;
-//   2. `parked:chef` est retiré : le ticket retourne sur le rail, et son cook lit la réponse. Un `merge` n'appelle jamais le
-//      merge de GitHub : la réponse marquée `gesture=merge` part à la cuisine, qui merge la PR si elle est encore
-//      le changement que le chef a vu (runtime/src/chef-approval.ts) ; l'app le dit envoyé à la cuisine, jamais mergé.
-// Un échec en route ne répond jamais deux fois : si le commentaire a pu être écrit (délai dépassé, erreur 5xx, geste
-// refusé), l'app relit l'issue avant de dire quoi que ce soit, et n'achève que l'étape manquante.
-// La carte quitte TODO à la lecture suivante : ses labels ont changé, et une question que suit une réponse n'en pose plus
-// (board/set-aside-github.ts).
+// La carte est celle que la dernière lecture porte (board/todo-github.ts, `formeDuChef`) : sa question, ses choix `- [<geste>] <libellé>`.
+// La réponse se contrôle comme celle de toute carte de TODO (card-todo.ts, `reponseLue`), puis :
+//   1. un commentaire est posté sur l'issue : `<!-- brigade:reponse gesture=<geste> -->`, puis le libellé du choix, ou le texte du chef
+//      — il reste dans l'issue, c'est là que le cook le lit ;
+//   2. `parked:chef` est retiré : le ticket retourne sur le rail, et son cook lit la réponse. Un `merge` n'appelle jamais le merge de
+//      GitHub : la réponse marquée `gesture=merge` part à la cuisine, qui merge la PR si elle est encore le changement que le chef a vu
+//      (runtime/src/chef-approval.ts) ; l'app le dit envoyé à la cuisine, jamais mergé.
+// Un échec en route ne répond jamais deux fois : si le commentaire a pu être écrit (délai dépassé, erreur 5xx, geste refusé), l'app
+// relit l'issue avant de dire quoi que ce soit, et n'achève que l'étape manquante. La carte quitte TODO à la lecture suivante : ses
+// labels ont changé, et une question que suit une réponse n'en pose plus (board/set-aside-github.ts).
 import { cardReadOfChef, answerRead, type Rendered } from "../card-todo.ts";
 import type { MethodOfWriting } from "../priority.ts";
 import type { CallGitHub, AnswerGitHub } from "../board/client.ts";

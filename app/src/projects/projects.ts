@@ -1,10 +1,9 @@
-// Confier la cuisine d'un projet à ses stations depuis l'app : le chef choisit le dépôt GitHub et les
-// stations qui le servent. L'app écrit la demande dans le gist de chaque station choisie (request.ts) ;
-// chaque station la lit là, prépare le projet et l'ajoute à sa configuration. Choisir seulement l'app
-// d'un ordinateur se dit au moment du choix : la cuisine s'arrête quand on la ferme.
-// Le calibrage et le plafond de cooks sont proposés (cœurs de la station, calibrage des autres projets,
-// sinon valeur de départ mesurée), jamais imposés. Ajouter un projet à l'app passe par addition.ts ;
-// déménager une cuisine, par move.ts : où il cuit se lit dans le suivi de chaque station (`cuitSur`).
+// Confier la cuisine d'un projet à ses stations depuis l'app : le chef choisit le dépôt GitHub et les stations qui le servent. L'app écrit
+// la demande dans le gist de chaque station choisie (request.ts) ; chaque station la lit là, prépare le projet et l'ajoute à sa
+// configuration. Choisir seulement l'app d'un ordinateur se dit au moment du choix : la cuisine s'arrête quand on la ferme. Le calibrage
+// et le plafond de cooks sont proposés (cœurs de la station, calibrage des autres projets, sinon valeur de départ mesurée), jamais
+// imposés. Ajouter un projet à l'app passe par addition.ts ; déménager une cuisine, par move.ts : où il cuit se lit dans le suivi de
+// chaque station (`cuitSur`).
 import type { GitHubOfStations } from "../stations/github.ts";
 import type { StationVue } from "../stations/stations.ts";
 import { capacitiesRead, documentOfRequest, FILE_PROJECTS, FILE_TRACKING, readRequest, readOnboarding, readTracking, doorTheTracking, type AccessBlocked, type Toggle, type Blockage, type Calibrated, type Choice, type Delay, type FailureOfClone, type FailureOfWorktree, type StateOfProject, type Onboarding, type ProjectRequest, type Refusal, type Selections, type TrackingOfProject, type TimePublished } from "./request.ts";
@@ -27,49 +26,37 @@ export type ProjectSeen = {
   depot: string;
   base: string;
   stations: StationOfProject[];
-  // La station dont le gist porte le suivi du projet — son onboarding, son refus, ses choix — ; absente tant qu'aucune ne le porte.
+  // La station dont le gist porte le suivi du projet (onboarding, refus, choix) ; absente tant qu'aucune ne le porte.
   suiviPar?: { id: string; nom: string };
-  // Du parcours ouvert au projet servi par cette station — la mesure que la spec borne à dix minutes.
+  // Du parcours ouvert au projet servi par cette station (la spec borne à dix minutes).
   servi: string | null;
-  // Où il cuit, tel que ses stations le disent ; nul tant qu'aucune ne le dit.
+  // Où il cuit, tel que ses stations le disent.
   cuitSur?: CookedOn | null;
   demenagement?: MoveInProgress | null;
-  // Où il en est de son ajout à son premier ticket, tel que le suivi le publie ; nul
-  // tant qu'elle n'en dit rien.
+  // Les champs qui suivent sont ceux que le suivi publie, absents ou nuls quand la station n'en dit rien :
+  // l'ajout jusqu'au premier ticket (onboarding), ce qui retient la cuisine (accès refusé avec son geste, worktree avec sa raison
+  // et l'heure du prochain essai), le refus de servir, le clone en échec, les blocages (une ligne chacun), les délais et temps.
   onboarding?: Onboarding | null;
-  // Ce qui retient sa cuisine, tel que le suivi le publie : l'accès au dépôt refusé,
-  // avec son geste ; un worktree impossible à préparer, avec sa raison et l'heure du prochain essai.
-  // Nuls (ou absents) quand rien ne retient.
   acces?: AccessBlocked | null;
-  // Pourquoi la station refuse de le servir, en une phrase, et ce que le chef fait.
   refus?: Refusal | null;
   worktree?: FailureOfWorktree | null;
-  // Le clone du dépôt en échec, en clair : la cause, le compte GitHub de la station, le geste.
-  // Absent quand le clone n'échoue pas.
   clone?: FailureOfClone;
-  // Ce qui bloque le projet, tel que le suivi le publie : une ligne chacun sur sa page.
-  // Absent quand rien ne bloque.
   blocages?: Blockage[];
-  // Le temps de son ajout à son premier ticket servi, tel que le suivi le publie. Absent sans délai publié.
   delai?: Delay;
-  // Les temps de ses derniers tickets et son plafond, tels que le suivi les publie. Absent sans temps publiés.
   temps?: TimePublished;
-  // Ce qui manque à la station pour ses tests, un choix par besoin, tel qu'elle le publie — et les
-  // issues que l'app a écrites dans sa demande, que la station n'a peut-être pas encore lues. Absents quand
-  // il n'y en a pas.
+  // Ce qui manque à la station pour ses tests, un choix par besoin, et les issues que l'app a écrites dans sa demande et que la
+  // station n'a peut-être pas encore lues.
   choix?: Choice[];
   choisis?: Selections;
 };
-// Ce que l'app propose pour une station choisie : ce que ce choix implique —
-// toujours allumée, ou arrêtée avec l'app de son ordinateur —, et le nombre de cooks à la fois que
-// ses cœurs permettent, avec d'où il vient.
+// Ce que l'app propose pour une station choisie : ce que ce choix implique (toujours allumée, ou arrêtée avec l'app de son
+// ordinateur) et le nombre de cooks à la fois que ses cœurs permettent, avec d'où il vient.
 export type MachineProposed = { toujoursAllumee: boolean; implique: string; cooks: number; cooksDit: string };
 // Le calibrage que l'app propose pour un projet qui prend sa première station, et d'où il vient.
 export type CalibrationRecommended = { manager: Calibrated; reviewer: Calibrated; dit: string };
-// `recommandee` : la station que l'app propose d'office — un serveur en ligne ; `avertissements` :
-// ce qui se dit quand le chef choisit telle station ; `machines` : ce que l'écran de
-// confiance dit de chaque station, et `calibrage`, ce qu'il propose.
-// `locale` : le gist de la station de cet ordinateur, nul quand l'app n'en a pas.
+// `recommandee` : la station proposée d'office (un serveur en ligne) ; `avertissements` : ce qui se dit au choix d'une station ;
+// `machines` : ce que l'écran de confiance dit de chaque station, `calibrage` ce qu'il propose ; `locale` : le gist de la station
+// de cet ordinateur, nul sans elle.
 export type SeenOfProjects = {
   a: string;
   projets: ProjectSeen[];
@@ -102,9 +89,8 @@ export function nameOfProject(repository: string): string {
 // un Linux est tenu pour un serveur, allumé en permanence.
 export const isOneComputer = (station: Pick<StationVue, "machine">) => /^(macOS|Windows)\b/.test(station.machine);
 
-// Les temps de deux stations d'un même projet : un ticket n'est compté qu'une fois (le plus récent des deux enregistrements),
-// le seuil du temps perdu est celui de la première station ; le résumé, les chiffres et le temps de la pass, ceux de la
-// première qui en publie.
+// Les temps de deux stations d'un même projet : un ticket n'est compté qu'une fois (le plus récent des deux enregistrements) ;
+// le seuil, le résumé, les chiffres et le temps de la pass sont ceux de la première station qui en publie.
 export function mergeTheTime(a: TimePublished | undefined, b: TimePublished): TimePublished {
   if (a === undefined) return b;
   const byTicket = new Map<unknown, unknown>();
@@ -132,9 +118,8 @@ export function stationRecommended(stations: readonly StationVue[]): string | un
   return stations.find((station) => station.etat === "en-ligne" && station.cuisine !== false && !isOneComputer(station))?.id;
 }
 
-// Le nombre de cooks que les cœurs d'une machine permettent : celui même que la station en dérive
-// (`plafondDesCoeurs`) — deux cœurs gardés pour le
-// runtime, la pass et ses gates, puis environ un par cook. 8 cœurs : 6.
+// Le nombre de cooks que les cœurs d'une machine permettent, comme la station le dérive (`plafondDesCoeurs`) : deux cœurs
+// gardés pour le runtime, la pass et ses gates, puis environ un par cook (8 cœurs : 6).
 export const cooksOfCores = (cores: number): number => Math.max(1, cores - 2);
 // Une station qui ne publie pas encore ses cœurs : un départ prudent.
 export const COOKS_WITHOUT_CORES = 2;
@@ -193,9 +178,8 @@ export function cookedOnOf(saidOnes: readonly Says[], locale: string | null): Co
   return { id: station?.id ?? null, nom: named, ici: station !== undefined && station.id === locale };
 }
 
-// Le déménagement en cours d'un projet, d'après ses stations : le plus récent, à son étape la plus
-// avancée. Reçu par celle qui le reprend, il est fini : rien. Refusé, `dit` dit pourquoi — ce que
-// la station visée en a écrit.
+// Le déménagement en cours d'un projet, d'après ses stations : le plus récent, à son étape la plus avancée. Reçu par celle qui le
+// reprend, il est fini : rien. Refusé, `dit` dit pourquoi — ce que la station visée en a écrit.
 export function moveOf(saidOnes: readonly Says[]): MoveInProgress | null {
   const toggles = saidOnes.flatMap(({ station, suivi: tracking }) => (tracking.bascule === null ? [] : [{ station, suivi: tracking, bascule: tracking.bascule }]));
   const last = toggles.reduce<string | undefined>((retainedOne, { bascule: toggle }) => (retainedOne === undefined || toggle.demandeLe > retainedOne ? toggle.demandeLe : retainedOne), undefined);

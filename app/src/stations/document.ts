@@ -1,16 +1,9 @@
-// Ce qu'une station écrit d'elle sur GitHub, tel que l'app le lit. Le format
-// est celui de la station : un gist secret
-// du compte du chef, qui porte `brigade-station.json`, écrit par la station
-// seule, et `brigade-appairage.json`, écrit par l'app seule quand le chef a
-// tapé le bon code. Aucune liaison directe entre l'app et la station : c'est
-// tout ce qu'elles se disent.
+// Ce qu'une station écrit d'elle sur GitHub, tel que l'app le lit : un gist secret du compte du chef, avec
+// `brigade-station.json` (écrit par la station seule) et `brigade-appairage.json` (écrit par l'app seule quand le chef a
+// tapé le bon code). C'est tout ce qu'elles se disent.
 //
-// L'appairage porte aussi ce que la station fournit (`fournit`), quand
-// c'est l'app de sa machine qui l'appaire — elle seule voit la machine : un Mac
-// fournit `macos`, plus ce que l'installation y détecte (provides.ts).
-// L'app le reprend dans la demande de chaque projet où la station est ajoutée
-// (projects/projects.ts) : c'est là que la station principale du projet le lit.
-// Une station appairée d'ailleurs n'en dit rien.
+// L'appairage porte aussi `fournit`, quand l'app de la machine appaire : `macos` plus ce que provides.ts détecte. L'app le
+// reprend dans la demande de chaque projet ajouté (projects/projects.ts).
 import { createHash } from "node:crypto";
 import { capacitiesRead } from "../projects/request.ts";
 

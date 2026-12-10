@@ -1,19 +1,14 @@
-// L'hôte de la station de fond : le process qui tient la station de cet ordinateur sans l'app. Joué par `node`
-// — lancé à l'ouverture de session (registration.ts), ou par l'app qui n'en trouve aucun (background.ts) — :
+// L'hôte de la station de fond : le process qui tient la station de cet ordinateur sans l'app, joué par `node` à l'ouverture
+// de session (registration.ts) ou par l'app qui n'en trouve aucun (background.ts) :
 //
 //   node host.ts <répertoire de la station> <point d'entrée de la station livrée avec l'app>
 //
-// Il tient la station comme l'app la tenait (station-process/supervisor.ts, workstation/station.ts) : relancée cinq secondes
-// après sa mort, remplacée seule par une release que sa mise à jour a téléchargée. L'app qui quitte, redémarre ou se met à jour ne le touche pas : seul un arrêt
-// demandé à lui (SIGTERM, SIGINT — « Quit the station » de l'icône de fond, tray-background/system.ts) arrête la station.
+// Il relance la station cinq secondes après sa mort et la remplace par une release téléchargée ; seul un arrêt demandé à lui
+// (SIGTERM, SIGINT, « Quit the station ») l'arrête, pas l'app qui quitte ou se met à jour.
 //
-// - **Un seul par ordinateur.** Il prend la marque `app.pid` de la station ; tenue par un autre process vivant, il le
-//   dit et s'en va (code 0 : launchd ne le relance pas). Il la tient toute sa vie — réécrite si elle manque, sa date
-//   rafraîchie deux fois par seconde (workstation/station.ts ne croit pas une marque d'avant le démarrage du système) — et la rend à
-//   sa sortie, quelle qu'elle soit : un pid mort que le système redonnerait n'empêche pas la station suivante.
-// - **Une station qui refuse de démarrer** (code 2) ne le fait pas partir : l'hôte l'écrit dans `fond.json` et la
-//   retente d'elle-même (workstation/station.ts), cinq secondes d'abord — une mise à jour à chaud qui trouve encore l'ancienne
-//   station sur le répertoire démarre dès qu'elle est partie, sans geste du chef.
+// - Un seul par ordinateur : il prend la marque `app.pid`, la rafraîchit deux fois par seconde et la rend à sa sortie ;
+//   tenue par un autre process vivant, il le dit et s'en va (code 0).
+// - Une station refusée au démarrage (code 2) est écrite dans `fond.json` et retentée d'elle-même (workstation/station.ts).
 import { utimesSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
