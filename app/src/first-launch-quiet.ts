@@ -8,15 +8,15 @@ export const QUIET_MS = 15 * 60_000;
 // The end of the quiet period (epoch ms), or null when this install is not a fresh one (or its quiet period was not recorded).
 export function quietUntil(settings: { record: string; projectsFile: string; now: number }): number | null {
   try {
-    const at = (JSON.parse(readFileSync(settings.record, "utf8")) as { firstLaunch?: unknown }).firstLaunch;
-    return typeof at === "number" ? at + QUIET_MS : null;
+    const saved = JSON.parse(readFileSync(settings.record, "utf8")) as { firstLaunch?: unknown; fresh?: unknown };
+    return typeof saved.firstLaunch === "number" && saved.fresh !== false ? saved.firstLaunch + QUIET_MS : null;
   } catch {
     // No record yet: the first launch if there is no projects file either.
   }
   const fresh = !existsSync(settings.projectsFile);
   try {
     mkdirSync(dirname(settings.record), { recursive: true });
-    writeFileSync(settings.record, JSON.stringify({ firstLaunch: settings.now }));
+    writeFileSync(settings.record, JSON.stringify({ firstLaunch: settings.now, fresh }));
   } catch {
     return null;
   }

@@ -52,6 +52,14 @@ describe("quiet first launch", () => {
     assert.equal(shown({ at: T0 + 60_000 }, end)(), true);
   });
 
+  test("an existing install, second launch → not quiet either", () => {
+    const dir = folder();
+    const record = join(dir, "first-launch.json");
+    writeFileSync(join(dir, "app.json"), "{}");
+    assert.equal(quietUntil({ record, projectsFile: join(dir, "app.json"), now: T0 }), null);
+    assert.equal(quietUntil({ record, projectsFile: join(dir, "app.json"), now: T0 + 60_000 }), null);
+  });
+
   test("no \"not up to date\" mark in the quiet minutes, then as today", () => {
     const followed = { partages: [], listePasAJour: { lueLe: null } };
     assert.equal("listePasAJour" in withoutLateWhenQuiet(followed, T0 + QUIET_MS, T0 + 60_000), false);
