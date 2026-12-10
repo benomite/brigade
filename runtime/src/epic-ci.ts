@@ -64,9 +64,13 @@ export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask
   // A whole job log ends with the post-job steps (`Post Run actions/checkout`, `Post job cleanup.`, orphan processes): they say nothing of the failure, so the tail is read before them. A stderr line that precedes the `##[error]` exit line is part of the tail.
   const tail = (all: string[]) => {
     const stamp = /^\d{4}-\d\d-\d\dT[\d:.]+Z /;
-    const post = all.findIndex((line) => /^(##\[group\]Post |Post job cleanup\.|Cleaning up orphan processes|##\[group\]Complete job)/.test(line.replace(stamp, "").trim()));
+    const bare = (line: string) => line.replace(/^\ufeff/, "").replace(stamp, "").trim();
+    // The runner's own lines close the failing step; when none is recognised, the last `##[error]` line does.
+    const marker = all.findIndex((line) => /^(##\[group\]Post |Post job cleanup\.?|Cleaning up orphan processes|Evaluate and set job outputs|##\[group\]Complete job|Complete job\b)/.test(bare(line)));
+    const lastError = all.reduce((at, line, i) => (/^##\[error\]/.test(bare(line)) ? i : at), -1);
+    const post = marker > 0 ? marker : lastError >= 0 ? lastError + 1 : -1;
     const log = post > 0 && all.slice(0, post).some((line) => line.trim() !== "") ? all.slice(0, post) : all;
-    const tests = failureBlocks(log, 3).filter((line) => !/^##\[error\]/.test(line.replace(stamp, "").trim()));
+    const tests = failureBlocks(log, 3).filter((line) => !/^##\[error\]/.test(bare(line)));
     return tests.length > 0 ? failureBlocks(log, 3).slice(0, 20) : failureLines(log.filter(Boolean), 15).split("\n");
   };
   const lines = await Promise.all(failures.slice(0, 5).map(async (one) => {
