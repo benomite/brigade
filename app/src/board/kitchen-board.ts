@@ -9,12 +9,15 @@ import { withFacts } from "./card-facts.ts";
 import { waitsFor } from "../../../runtime/src/shared/dependencies.ts";
 import { PLAN_HEAD, planIn, type PlanStep } from "../../../runtime/src/shared/cook-plan.ts";
 import { isTrusted } from "./parked-chef-github.ts";
+import { waitingOf, type Waiting } from "./card-waiting.ts";
 
 const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: LABEL_PARKED_CHEF } = LABELS;
 // The old process's waiting labels, which the kitchen still reads as parked (decide.ts, `LEGACY_PARKED`).
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
-export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[] };
+export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[]; priority?: number; waiting?: Waiting };
+// `waiting`: a card parked for someone other than the chef — who, for what, until when (card-waiting.ts); `priority`, its
+// `prio:N`, which then says only where it goes when it comes back.
 // What a Backlog card is, from its labels: an idea kept for later (`idea`), a bug (`bug`, `fix`), a product need (`product`,
 // `feature`), an information ticket (`information`, `info`). Any other Backlog card is plain work waiting to start: no kind.
 export type CardKind = "idea" | "bug" | "need" | "information";
@@ -116,6 +119,13 @@ async function planOf(read: (path: string) => Promise<unknown>, repository: stri
   return kept === undefined ? null : planIn(text(kept.body), PLAN_HEAD);
 }
 
+// A parked card's wait: the kitchen's word that parked it, among the comments since a little before `parked` was put (the
+// kitchen may comment just before it labels); null when the comments cannot be read.
+async function waitOf(read: (path: string) => Promise<unknown>, repository: string, ticket: number, since: number): Promise<Waiting | null> {
+  const comments = await read(`/repos/${repository}/issues/${ticket}/comments?since=${new Date(since - 10 * 60_000).toISOString()}&per_page=100`).catch(() => null);
+  return Array.isArray(comments) ? waitingOf(list(comments)) : null;
+}
+
 const labelsOfColumn = (column: BoardColumnKey, labels: readonly string[]): string[] =>
   column === "cooking" ? [TAKEN] : column === "pass" ? [IN_PASS] : column === "ready" ? [FIRE] : column === "parked" ? labels.filter((label) => parked([label])) : [];
 
@@ -166,7 +176,8 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
           const end = column.key === "served" ? (card.pr === null ? NaN : (mergedAt.get(card.pr.number) ?? NaN)) : now;
           const start = column.key === "served" ? Math.max(...(puts ?? []).filter((time) => time <= end)) : Math.max(...(puts ?? []));
           const plan = column.key === "cooking" && Number.isFinite(start) ? await planOf(read, repository, card.ticket, start) : null;
-          return { ...card, ...(Number.isFinite(start) && Number.isFinite(end) && end >= start ? { durationMs: end - start } : {}), ...(lines === null || lines === undefined ? {} : { lines }), ...(plan === null ? {} : { plan }) };
+          const waiting = card.waiting !== undefined && Number.isFinite(start) ? await waitOf(read, repository, card.ticket, start) : null;
+          return { ...card, ...(waiting === null ? {} : { waiting }), ...(Number.isFinite(start) && Number.isFinite(end) && end >= start ? { durationMs: end - start } : {}), ...(lines === null || lines === undefined ? {} : { lines }), ...(plan === null ? {} : { plan }) };
         }),
       ),
     })),
@@ -223,6 +234,8 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
       size: human ? "large" : (column === "ready" && waits.length === 0) || column === "cooking" || column === "pass" ? "medium" : "small",
       ...(action === undefined ? {} : { action }),
       ...(priority(labels) === 0 ? { urgent: true as const } : {}),
+      ...(labels.some((label) => /^prio:\d+$/.test(label)) ? { priority: priority(labels) } : {}),
+      ...(column === "parked" && action === undefined ? { waiting: {} } : {}),
       title: text(issue.title),
       ...(summaryOf(issue.body) === undefined ? {} : { summary: summaryOf(issue.body) as string }),
       url: text(issue.html_url),
@@ -380,6 +393,13 @@ export const CARD_READERS: { [K in keyof Required<BoardCard>]: (value: unknown) 
   facts: (v) => (Array.isArray(v) ? v.flatMap((one: unknown) => tag(one) ?? []) : undefined),
   summary: (v) => (typeof v === "string" ? v : undefined),
   kind: (v) => (v === "idea" || v === "bug" || v === "need" || v === "information" ? v : undefined),
+  priority: (v) => (typeof v === "number" ? v : undefined),
+  waiting: (v) => {
+    const one = object(v);
+    if (one === null) return undefined;
+    const said = (key: string) => (typeof one[key] === "string" ? { [key]: one[key] as string } : {});
+    return { ...said("who"), ...said("what"), ...said("followUp") };
+  },
   plan: (v) => {
     const steps = (Array.isArray(v) ? v : []).flatMap((one: unknown) => { const step = object(one); return typeof step?.text === "string" && ["done", "doing", "next"].includes(text(step.state)) ? [{ text: step.text, state: step.state as PlanStep["state"] }] : []; });
     return Array.isArray(v) && steps.length === v.length && steps.length > 0 ? steps : undefined;

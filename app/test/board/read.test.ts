@@ -197,6 +197,8 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
   assert.deepEqual(graph("app/src/board/read.ts"), [
     // La taille et le fait clé d'une carte, sans E/S (ticket 5277).
     "app/src/board/card-facts.ts",
+    // What a parked card waits for, read from the kitchen's comment, no I/O (#5580).
+    "app/src/board/card-waiting.ts",
     // Le kanban, de ses labels seuls, sans E/S (tickets 4482, 4507).
     "app/src/board/kitchen-board.ts",
     // Le label `parked:chef`, sans E/S : TODO lit ses issues de la liste des issues ouvertes (ticket 4474).

@@ -15,11 +15,12 @@ function medianOf(columns: readonly BoardColumn[], today: ReadonlySet<number>): 
   return served.length < 5 ? null : ((served[Math.floor((served.length - 1) / 2)] as number) + (served[Math.floor(served.length / 2)] as number)) / 2;
 }
 
-// The first fact that applies, if any: a human action; the last try; longer than usual (Cooking and Pass only); urgent; the
+// The first fact that applies, if any: a human action; what a parked card waits for (#5580: never its urgency); the last try; longer than usual (Cooking and Pass only); urgent; the
 // second try; the pull request and its lines; the time.
 function factOf(card: BoardCard, column: BoardColumn["key"], median: number | null): BoardCard["fact"] {
   const changed = card.lines === undefined ? "" : `, +${card.lines.added} −${card.lines.removed}`;
   if (card.action !== undefined) return { text: card.action === "Review and merge" && card.pr !== null ? `PR #${card.pr.number}${changed}` : "Waits for you" };
+  if (card.waiting !== undefined) return { text: card.waiting.who === undefined ? "Waiting, not for you" : `Waiting for ${card.waiting.who}` };
   if (card.tries >= 2) return { text: "Last try, 3 of 3", yellow: true };
   if (median !== null && (column === "cooking" || column === "pass") && card.durationMs !== undefined && card.durationMs > 2 * median && card.durationMs > median + 15 * MINUTE) return { text: `${time(card.durationMs)}, longer than usual`, yellow: true };
   if (card.urgent === true) return { text: "Urgent" };
@@ -29,7 +30,7 @@ function factOf(card: BoardCard, column: BoardColumn["key"], median: number | nu
 }
 
 // Every fact the card has, as small tags in one row: the time in its column (not in Served: a record), the pull request
-// and its lines, the try, urgent, longer than usual. What holds a card back (`waits for #N`) is drawn by the view, from `waitsFor`.
+// and its lines, the try, urgent (on a waiting card, its priority when it comes back), longer than usual. What holds a card back (`waits for #N`) is drawn by the view, from `waitsFor`.
 function tagsOf(card: BoardCard, column: BoardColumn["key"], median: number | null): CardTag[] {
   const days = card.durationMs !== undefined && card.durationMs >= 48 * 60 * MINUTE;
   const slow = median !== null && (column === "cooking" || column === "pass") && card.durationMs !== undefined && card.durationMs > 2 * median && card.durationMs > median + 15 * MINUTE;
@@ -39,7 +40,7 @@ function tagsOf(card: BoardCard, column: BoardColumn["key"], median: number | nu
     ...(card.pr === null || card.lines === undefined ? [] : [{ text: `+${card.lines.added} −${card.lines.removed}` }]),
     ...(card.tries >= 2 ? [{ text: "last try · 3 of 3", yellow: true as const }] : card.tries === 1 ? [{ text: "try 2 of 3" }] : []),
     ...(card.tokens === undefined ? [] : [{ text: `${tokensText(card.tokens)} tokens` }]),
-    ...(card.urgent === true ? [{ text: "urgent" }] : []),
+    ...(card.waiting !== undefined ? (card.priority === undefined ? [] : [{ text: `prio ${card.priority} when back` }]) : card.urgent === true ? [{ text: "urgent" }] : []),
     ...(slow ? [{ text: "longer than usual", yellow: true as const }] : []),
   ];
 }
