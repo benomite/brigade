@@ -1,0 +1,7 @@
+{
+  "source": "d7a2dc52e773771189e9832fa5c63ccf071c912a",
+  "screens": [
+    { "name": "All projects, fresh install, 1 minute after first launch, a higher version out", "note": "No update banner any more: the line 'Brigade 1.0.424 is running — 1.0.425 is out' waits for the 15 quiet minutes to end.", "before": "fresh-1min-before.png", "after": "fresh-1min-after.png" },
+    { "name": "All projects, fresh install, 16 minutes after first launch", "note": "The banner is back, identical to today's screen (the before is the same image: nothing changed).", "before": "fresh-1min-before.png", "after": "fresh-16min-after.png" }
+  ]
+}
