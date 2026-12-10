@@ -127,8 +127,9 @@ test("a fire card the kitchen skips for its author says so; the publication aler
     issue(3, ["fire"], { author_association: "OWNER" }),
     issue(4, ["fire", "accepted"], outsider),
     issue(5, [], outsider),
+    issue(6, ["fire"], { ...outsider, title: "publier-app: the app was not published, a build failed or got no runner", user: { login: "github-actions[bot]", type: "Bot" } }),
   );
   assert.deepEqual(by[1]?.fact, { text: "Not taken: its author is not trusted", yellow: true });
   assert.deepEqual(by[1]?.facts?.[0], { text: "not taken: author not trusted", yellow: true });
-  assert.deepEqual([2, 3, 4, 5].map((n) => by[n]?.untrusted), [undefined, undefined, undefined, undefined]);
+  assert.deepEqual([2, 3, 4, 5, 6].map((n) => by[n]?.untrusted), [undefined, undefined, undefined, undefined, undefined]);
 });

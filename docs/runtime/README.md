@@ -95,7 +95,8 @@ is its labels: `fire` (ready), `taken` (a cook works on it), `in-pass` (its pull
 chef's merge), `try:<n>` (the number of cooks that tried it, three at most), `prio:<n>`, and `idea`, `epic`, `human`
 (never taken). A ticket waits for the open tickets its body names with `Depends on #N`. Only tickets from the
 repository's writers, labelled `accepted` by one, or the repository's own publication alert (opened by GitHub Actions,
-titled `publier-app: <tag> was not published…`, #5577) are taken (`shared/trust.ts`). A `fire` ticket skipped for its
+titled `publier-app: <tag> was not published…`, or its watcher's exact
+`publier-app: the app was not published, a build failed or got no runner`, #5577) are taken (`shared/trust.ts`). A `fire` ticket skipped for its
 author says so on its board card (`not taken: author not trusted`).
 
 A cook's finished delivery is published by the kitchen: it pushes the branch, then opens the pull request (or puts the
