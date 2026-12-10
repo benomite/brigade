@@ -213,7 +213,8 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   "blocked by" links, only those still open. The card stays in its column and is counted there; a closed dependency is not
   shown and the line goes with the last one. No read is added per card: the links come from one read only for an issue whose
   `issue_dependencies_summary.blocked_by` is above zero, kept while the issue is not updated.
-- **What waits for the chef** is the tickets parked for the chef (`parked:chef`) and the manager's questions. They are red
+- **What waits for the chef** is the tickets parked for the chef (`parked:chef`, even when the supervisor's `parked` is still
+  beside it), the manager's questions and the tasks (`human`); the second's queue lists the same cards (#5579). They are red
   cards with their question, one button per choice (the first is recommended), a free-text field with `send`, and `ask the
   second`, which writes a prepared message into the second without pressing Enter (`app/src/card-todo.ts`,
   `app/src/handover-second.ts`). A card parked for the chef has one field, `Answer`, which posts a comment and removes
