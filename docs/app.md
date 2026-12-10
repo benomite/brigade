@@ -128,6 +128,10 @@ earlier projects. A project whose folder is gone stays in the bar, dashed.
   `Try again`. Claude Code must be logged in on this computer before a project opens (`claude auth status`).
 - **A project not set up for Brigade** says so on its page with one button, `Set up for Brigade`: a Claude Code session in
   the second, with the instructions of `app/src/setup/` and its script, writes the labels and a pull request you merge.
+- **The demo repository** (`app/src/demo/`, bridge call `creerLaDemo`, no screen yet): creates the private `<login>/brigade-demo` on the chef's
+  GitHub account, already set up (no setup pull request), with the rail labels and one demo ticket (`fire`, sonnet, low effort) whose
+  change touches a risk zone of its `.brigade/kitchen.json`, so its pull request waits for the chef's merge. A second call reuses
+  the repository and reopens or replaces the ticket. A failure says its cause and what to do; the project is then opened like any other.
 - **Remove from the app…** (Settings) asks `Yes, remove "<name>" from the app`, takes the project out of the projects file
   and touches nothing else (`app/src/removal.ts`).
 - **A repository you cannot write to** opens read-only: the rail is read, no gesture is offered, and one line gives

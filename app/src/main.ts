@@ -81,6 +81,7 @@ import { lineOfTheOlderKitchen, openTheStation } from "./station-background/repl
 import { versionOfRuntime } from "./station-process/supervisor.ts";
 import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
+import { createTheDemo } from "./demo/demo.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
 import { openTheLocalCopy, sessionOfClaude } from "./local-copy.ts";
 import { probesOfThisMachine, serveHere } from "./serve-here.ts";
@@ -662,6 +663,13 @@ const openOneProjectOfAStation = openOfAStation({
 ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown, base: unknown) => {
   const opening = await openOneProjectOfAStation(name, repository, base);
   return opening.state === "failed" && "link" in opening ? holdThePage(opening) : opening;
+});
+// Le dépôt de démonstration (demo/demo.ts) : créé sur le compte du chef, déjà préparé, puis ouvert comme tout projet.
+ipcMain.handle("creerLaDemo", async () => {
+  const demo = await createTheDemo();
+  if (demo.state === "failed") return demo;
+  const opening = await openOneProjectOfAStation(demo.project, demo.repository, demo.base);
+  return opening.state === "open" ? { ...demo, opening } : { state: "failed", project: demo.project, repository: demo.repository, cause: "unknown", reason: opening.reason, opening };
 });
 // Les projets que la cuisine de cet ordinateur sert : les dépôts de son fichier des projets (runtime/src/shared/projects.ts), écrits sur
 // la station avec leur clone ; l'app ne les écrit pas.
