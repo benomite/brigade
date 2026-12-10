@@ -144,6 +144,10 @@ export type Bridge = {
   // Le compte GitHub que le `gh` de cet ordinateur tient (connection-github.ts) : son login, aucun, ou
   // pourquoi il ne se lit pas. L'étape du compte du parcours d'ajout le dit, et le relit au bout d'une connexion.
   compteGitHub?(): Promise<AccountGitHub>;
+  // L'état de `git`, `gh` (et son compte) et `claude` (connecté ou non) d'un coup, chacun avec son geste s'il manque.
+  prerequis?(): Promise<Prerequisites>;
+  // Lance le login de Claude Code (`claude auth login`, dans le navigateur) : connecté, annulé, ou raté avec sa raison.
+  seConnecterAClaude?(): Promise<ResultOfClaudeLogin>;
   // Ouvre une page qu'un échec du runtime a nommée (installer `gh`, demander l'accès), ou celle qui dit comment obtenir
   // un outil qui manque au second ; rend faux pour toute autre.
   ouvrirLaPage?(url: string): Promise<boolean>;
@@ -224,3 +228,17 @@ export type ListOfPhone = { a: string; lue: true } | { a: string; lue: false; re
 // sous lequel il lit, nul quand GitHub ne l'a pas dit ; absente tant qu'il n'y est pas connecté, et la vue s'ouvre alors
 // sur la connexion.
 export type Phone = { github?: { compte: string | null }; liste?: ListOfPhone };
+
+// Le geste d'une pièce qui manque : une page à ouvrir, un geste que l'app lance (l'id que la vue appelle), ou les mots de ce qu'il faut faire.
+export type ActionOfPrerequisite = { kind: "install"; page: string; label: string } | { kind: "app"; id: "github-sign-in" | "claude-login"; label: string } | { kind: "words"; words: string };
+export type StateOfPrerequisite = {
+  id: "git" | "gh" | "claude";
+  name: string;
+  state: "ready" | "missing" | "signed-out" | "unknown";
+  // Le compte GitHub connecté, pour `gh`.
+  login?: string;
+  detail?: string;
+  action?: ActionOfPrerequisite;
+};
+export type Prerequisites = { ready: boolean; items: StateOfPrerequisite[] };
+export type ResultOfClaudeLogin = { state: "logged-in" } | { state: "cancelled" } | { state: "failed"; reason: string; detail?: string };

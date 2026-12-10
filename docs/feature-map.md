@@ -43,7 +43,7 @@ The first screens on a new computer: sign in to GitHub, pick the stations and pr
 Pick one of the account's repositories with a click; the app prepares it and says who cooks it.
 
 - Reach: `Add a project` in the left bar.
-- Screens: `ajout`, `installation-projet-sans-station`, `depart-du-projet`
+- Screens: `ajout`, `ajout-claude-non-connecte`, `installation-projet-sans-station`, `depart-du-projet`
 - Tests: `app/test/addition-of-project.test.ts`, `app/test/addition.test.ts`
 
 ## Onboarding of a project

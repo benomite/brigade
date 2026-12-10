@@ -82,6 +82,10 @@ const bridge = {
   seConnecterAGitHub: () => ipcRenderer.invoke("seConnecterAGitHub"),
   // Le compte GitHub de cet ordinateur, que dit l'étape du compte du parcours d'ajout.
   compteGitHub: () => ipcRenderer.invoke("compteGitHub"),
+  // L'état de `git`, `gh` et `claude` d'un coup, avec le geste de chaque pièce qui manque (prerequisites.ts), et le login de
+  // Claude Code que l'app lance elle-même.
+  prerequis: () => ipcRenderer.invoke("prerequis"),
+  seConnecterAClaude: () => ipcRenderer.invoke("seConnecterAClaude"),
   ouvrirLaPage: (url) => ipcRenderer.invoke("ouvrirLaPage", url),
   // Les stations enregistrées sous le compte GitHub du chef, et les projets que chacune sert, écrits dans
   // son gist.

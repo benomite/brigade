@@ -85,6 +85,7 @@ import { localGist } from "./stations/local-gist.ts";
 import { createTheDemo } from "./demo/demo.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
 import { openTheLocalCopy, sessionOfClaude } from "./local-copy.ts";
+import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES } from "./prerequisites.ts";
 import { probesOfThisMachine, serveHere } from "./serve-here.ts";
 import { titleOf } from "./question.ts";
 import { openTurns } from "./input.ts";
@@ -622,6 +623,11 @@ ipcMain.handle("compteGitHub", async () => {
   if ("lien" in readOne && readOne.lien !== undefined) pagesOfFirst.add(readOne.lien);
   return readOne;
 });
+// Les prérequis d'un nouveau venu, d'un appel, et le login de Claude Code que l'app mène elle-même (prerequisites.ts).
+for (const page of PAGES_OF_PREREQUISITES) pagesOfFirst.add(page);
+const loginOfClaude = holdLoginOfClaude({ claude: claudeHere, env: process.env });
+ipcMain.handle("prerequis", () => checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, env: process.env }));
+ipcMain.handle("seConnecterAClaude", () => loginOfClaude());
 const holdThePage = <T extends { link?: string }>(rendered: T): T => {
   if (rendered.link !== undefined) pagesOfFirst.add(rendered.link);
   return rendered;
