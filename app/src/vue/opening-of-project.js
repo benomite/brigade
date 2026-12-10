@@ -93,8 +93,9 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
 
   // Le login de Claude Code, mené par l'app : connecté, l'ouverture qu'il retenait repart ; sinon sa raison reste à l'écran.
   async function itselfConnectAClaude() {
-    const retainedOne = first.ouverture?.echec?.state === "login" ? first.ouverture : undefined;
-    if (retainedOne === undefined) return;
+    const retainedOne = first.ouverture;
+    const failure = retainedOne?.echec;
+    if (retainedOne === undefined || failure?.state !== "login") return;
     /** @type {import("../prerequisites.ts").ResultOfClaudeLogin} */
     let result;
     try {
@@ -103,7 +104,7 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
       result = { state: "failed", reason: "The Claude Code login could not be started: the app failed while starting it.", detail: error instanceof Error ? error.message : String(error) };
     }
     if (result.state === "logged-in") return void openOfAStation(retainedOne.station, retainedOne.projet, retainedOne.depot, retainedOne.base);
-    if (result.state === "failed") retainedOne.echec = { ...retainedOne.echec, reason: result.reason };
+    if (result.state === "failed") retainedOne.echec = { ...failure, reason: result.reason };
     setTheFirst();
   }
 

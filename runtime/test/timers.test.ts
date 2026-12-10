@@ -25,6 +25,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "runtime/src/kitchen/main.ts": [1, "the pace of the kitchen's turns"],
   "runtime/src/mise-a-jour/mettre-a-jour.ts": [1, POLL],
   "app/src/priority.ts": [1, GUARD],
+  "app/src/prerequisites.ts": [1, GUARD],
   "app/src/update/state.ts": [3, `${GUARD}; ${WATCH}`],
   "app/src/board/client.ts": [2, GUARD],
   "app/src/read-github-phone.ts": [1, "debounces the reads of the phone"],
