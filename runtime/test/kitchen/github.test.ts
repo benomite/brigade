@@ -3,7 +3,8 @@ import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { blobLog, whatFailed } from "../../src/epic-ci.ts";
-import { checksOf, dependsOn, ghCli, gestures, issueOfBranch, mainFacts, readState } from "../../src/kitchen/github.ts";
+import { checksOf, dependsOn, ghCli, gestures, issueOfBranch, mainFacts, readState, ticketText } from "../../src/kitchen/github.ts";
+import { decide } from "../../src/kitchen/decide.ts";
 import { repertoireTemporaire } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
 
@@ -147,6 +148,40 @@ test("readState tells an epic with a branch is split even when its split comment
   } } };
   const state = await readState(async () => JSON.stringify(answer), "o/r");
   assert.deepEqual(state.issues.map((one) => one.split), [true, true, undefined]);
+});
+
+const ALERT = "publier-app: v1.4.0 was not published, a build failed";
+const WATCHER_ALERT = "publier-app: the app was not published, a build failed or got no runner";
+test("the kitchen takes the repository's own publication alert with no human label, and no other outside author (#5577)", async () => {
+  const node = (number: number, title: string, author: { login: string; __typename: string }, labels: string[] = ["fire", "product", "prio:1"]) => ({ number, title, body: "b", author, authorAssociation: "NONE", labels: { nodes: labels.map((name) => ({ name })) }, comments: { totalCount: 0, nodes: [] } });
+  const actions = { login: "github-actions", __typename: "Bot" };
+  const answer = { data: { repository: {
+    issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [
+      node(1, ALERT, actions),
+      node(2, "publier-app: v1.4.0 was published", actions),
+      node(3, ALERT, { login: "dependabot", __typename: "Bot" }),
+      node(4, ALERT, { login: "github-actions", __typename: "User" }),
+      node(5, ALERT, { login: "someone", __typename: "User" }),
+      node(6, "please do this", { login: "someone", __typename: "User" }, ["fire", "accepted"]),
+      node(7, WATCHER_ALERT, actions),
+      node(8, WATCHER_ALERT, { login: "someone", __typename: "User" }),
+      node(9, `${WATCHER_ALERT}, really`, actions),
+    ] },
+    pullRequests: { nodes: [] },
+    refs: { nodes: [] },
+  } } };
+  const state = await readState(async () => JSON.stringify(answer), "o/r");
+  assert.deepEqual(state.issues.map((one) => [one.number, one.trusted]), [[1, true], [2, false], [3, false], [4, false], [5, false], [6, true], [7, true], [8, false], [9, false]]);
+  const takes = decide(state.issues, [], { places: 9, passPlaces: 1, running: { cooks: [], passes: [], manager: false, supervisor: true }, now: 0, lastSupervisor: 0, supervisorEveryMs: 1 });
+  assert.deepEqual(takes.filter((one) => one.kind === "take"), [{ kind: "take", issue: 1 }, { kind: "take", issue: 7 }, { kind: "take", issue: 6 }]);
+});
+
+test("a cook reads the publication alert's body; an outside author's stays withheld (#5577)", async () => {
+  const rest = (user: { login: string; type: string }, title = ALERT) => async (args: string[]) => (args.some((one) => one.includes("/comments")) ? "[[]]" : JSON.stringify({ title, body: "The run did not publish.", author_association: "NONE", user, labels: [] }));
+  assert.match(await ticketText(rest({ login: "github-actions[bot]", type: "Bot" }), "o/r", 1), /The run did not publish\./);
+  assert.match(await ticketText(rest({ login: "github-actions[bot]", type: "Bot" }, WATCHER_ALERT), "o/r", 1), /The run did not publish\./);
+  assert.match(await ticketText(rest({ login: "github-actions", type: "User" }), "o/r", 1), /body withheld/);
+  assert.match(await ticketText(rest({ login: "someone", type: "User" }, WATCHER_ALERT), "o/r", 1), /body withheld/);
 });
 
 test("readState reads who the kitchen is, each issue's author and comment count, and each PR's head, in its one query (#4981)", async () => {
