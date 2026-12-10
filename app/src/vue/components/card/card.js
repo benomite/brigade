@@ -55,6 +55,17 @@ export function card(doc, item, { epic, gestures }) {
     made.append(mark);
   }
   made.append(head, title);
+  // A card parked for someone other than the chef reads as waiting first: who, for what, until when. Its priority is only a
+  // tag below, where it goes when it comes back.
+  if (item.waiting !== undefined) {
+    made.dataset.waiting = "";
+    const wait = doc.createElement("div");
+    wait.className = "board-card-waiting";
+    wait.append(block(doc, "p", item.waiting.who === undefined ? "Waiting, not for you" : `Waiting for ${item.waiting.who}`, "board-card-waits"));
+    if (item.waiting.what !== undefined) wait.append(block(doc, "p", item.waiting.what, "board-card-why"));
+    wait.append(block(doc, "p", item.waiting.followUp === undefined ? "No follow-up date" : `Follow-up ${item.waiting.followUp}`, "board-card-follow-up"));
+    made.append(wait);
+  }
   if (item.summary !== undefined) made.append(block(doc, "p", item.summary, "board-card-summary"));
   if (item.plan !== undefined) {
     const plan = doc.createElement("ol");
