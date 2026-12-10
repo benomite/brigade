@@ -13,6 +13,7 @@ import type { Move, EFFORTS, MODELS, SeenOfProjects } from "../projects/projects
 import type { SeenOfStations } from "../stations/stations.ts";
 import type { Open, Terminal } from "../terminals.ts";
 import type { AccountGitHub, StartOfConnection, EndOfConnection } from "../connection-github.ts";
+import type { Prerequisites, ResultOfClaudeLogin } from "../prerequisites.ts";
 import type { Opening, Progress } from "../first-launch.ts";
 import type { Conversation, Sent } from "../card-conversations.ts";
 
@@ -141,6 +142,10 @@ export type Bridge = {
   // Le compte GitHub que le `gh` de cet ordinateur tient (connection-github.ts) : son login, aucun, ou
   // pourquoi il ne se lit pas. L'étape du compte du parcours d'ajout le dit, et le relit au bout d'une connexion.
   compteGitHub?(): Promise<AccountGitHub>;
+  // L'état de `git`, `gh` (et son compte) et `claude` (connecté ou non) d'un coup, chacun avec son geste s'il manque.
+  prerequis?(): Promise<Prerequisites>;
+  // Lance le login de Claude Code (`claude auth login`, dans le navigateur) : connecté, annulé, ou raté avec sa raison.
+  seConnecterAClaude?(): Promise<ResultOfClaudeLogin>;
   // Ouvre une page qu'un échec du runtime a nommée (installer `gh`, demander l'accès), ou celle qui dit comment obtenir
   // un outil qui manque au second ; rend faux pour toute autre.
   ouvrirLaPage?(url: string): Promise<boolean>;
