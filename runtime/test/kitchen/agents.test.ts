@@ -152,8 +152,15 @@ test("the supervisor's `chef` gesture parks a ticket for the chef with the quest
   const issues = new Map([[5, { number: 5, title: "t", labels: ["taken"], trusted: true, dependsOn: [] }], [6, { number: 6, title: "t", labels: ["approved", "parked:chef"], trusted: true, dependsOn: [] }]]);
   await applyAgentActions([{ chef: 5, question: "grant the cook access?" }, { chef: 5, question: " " }, { chef: 6, question: "x" }], { act, issues, log: () => {}, who: "supervisor" });
   await applyAgentActions([{ chef: 5, question: "from the manager" }], { act, issues, log: () => {}, who: "manager" });
-  assert.deepEqual(done, ["labels #5 +parked:chef -", "comment #5: The kitchen's supervisor: Parked for the chef: grant the cook access?"]);
+  assert.deepEqual(done, ["labels #5 +parked:chef -parked", "comment #5: The kitchen's supervisor: Parked for the chef: grant the cook access?"]);
   assert.match(readFileSync(new URL("../../../agents/kitchen/supervisor.md", import.meta.url), "utf8"), /geste `chef`/);
+});
+
+test("a ticket parked for the supervisor that it parks for the chef loses `parked`: the chef's Todo shows it, and the chef's answer puts it back on the rail (#5579)", async () => {
+  const { act, done } = recorder();
+  const issues = new Map([[4938, { number: 4938, title: "t", labels: ["parked"], trusted: true, dependsOn: [] }]]);
+  await applyAgentActions([{ chef: 4938, question: "can you close this ticket, or say what is still missing?" }], { act, issues, log: () => {}, who: "supervisor" });
+  assert.equal(done[0], "labels #4938 +parked:chef -parked", "askChef (runtime/src/ask-chef.ts) must remove `parked` when it adds `parked:chef`");
 });
 
 test("no agent gesture adds or removes `approved`, nor unparks or closes a PR approved for the chef's merge, nor lifts its `parked:chef` (#4878, 9)", async () => {
