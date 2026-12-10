@@ -6,7 +6,7 @@
 // sont lues les issues ouvertes que la cuisine parque pour le chef (`parked:chef`, runtime/src/kitchen/) : sa carte
 // pose le dernier commentaire de la cuisine qui dit pourquoi, et se répond par Answer (board/parked-chef-github.ts) ; et
 // celles au label `human`, une tâche à faire sur GitHub. `parked:chef` est une entrée même quand `parked` (celui du
-// superviseur) est resté à côté (#5579).
+// superviseur) est resté à côté.
 //
 // Chaque entrée dit sa question puis son geste, sur sa ligne du bloc, et porte ce que la carte de TODO en fait (`chef`) ; le
 // bloc les range de la plus ancienne à la plus récente, et dit « nothing awaits the chef » quand il n'y en a aucune. Une
@@ -70,7 +70,7 @@ function lineOfTheCard({ sorte: kind, texte: said, design }: CardOfChef): string
 // ne coûte rien) ou le `gh` du poste, pour le second. `maintenant` : l'heure de la lecture, jusqu'à laquelle les durées
 // du bloc se comptent.
 // `parqueesPourLeChef` : les issues `parked:chef` et `human` que la lecture du rail a tirées de sa liste des issues
-// ouvertes — sans elles, la liste de chacun des deux labels est lue : le second a les mêmes cartes que le Todo (#5579).
+// ouvertes — sans elles, la liste de chacun des deux labels est lue : le second a les mêmes cartes que le Todo.
 export async function readWhatAwaitingTheChef(options: { depot: string; appeler: CallGitHub; maintenant?: () => Date; parqueesPourLeChef?: readonly IssueParkedForTheChef[] }): Promise<WaitRead> {
   const { depot: repository, appeler: call } = options;
   const read = async (path: string): Promise<unknown> => {
