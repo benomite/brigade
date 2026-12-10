@@ -94,7 +94,10 @@ is its labels: `fire` (ready), `taken` (a cook works on it), `in-pass` (its pull
 `parked:chef` (it waits; `approved` beside `parked:chef` means the pass approved its pull request, which waits for the
 chef's merge), `try:<n>` (the number of cooks that tried it, three at most), `prio:<n>`, and `idea`, `epic`, `human`
 (never taken). A ticket waits for the open tickets its body names with `Depends on #N`. Only tickets from the
-repository's writers, or labelled `accepted` by one, are taken.
+repository's writers, labelled `accepted` by one, or the repository's own publication alert (opened by GitHub Actions,
+titled `publier-app: <tag> was not published…`, or its watcher's exact
+`publier-app: the app was not published, a build failed or got no runner`, #5577) are taken (`shared/trust.ts`). A `fire` ticket skipped for its
+author says so on its board card (`not taken: author not trusted`).
 
 A cook's finished delivery is published by the kitchen: it pushes the branch, then opens the pull request (or puts the
 report in the open one's description). The delivery is first kept in the project's state, `kept/<n>.json` (its commit,
@@ -128,7 +131,7 @@ fetches that branch under `refs/brigade/tickets/<n>` (`ticket-fetch.ts`, its `up
 `bac-a-sable/ticket-sandbox.ts`). `kept-deliveries.ts` keeps and pushes that fetched commit from the clone: same branch, same
 pull request, same checks. A repository git cannot read is never "nothing delivered": see below.
 (#5385) At every take the folder also gets `origin/<integration branch>` (`main`) beside its target, as the clone has it then, written by the kitchen: a "merge main into epic/<n>" ticket, or a child whose base lacks a fix of `main`, can merge it. The folder still has no remote, so the cook can neither fetch nor push.
-The supervisor's `chef` gesture (`{"chef": <n>, "question": "…"}`) is its only way to the chef: it writes `parked:chef` and the question, which the chef sees in TODO (#5385).
+The supervisor's `chef` gesture (`{"chef": <n>, "question": "…"}`) is its only way to the chef: it writes `parked:chef` and the question, and takes `parked` off, which the chef sees in TODO (#5385, #5579).
 The supervisor's `kitchen` gesture (`{"kitchen": {"title": "…", "body": "…"}}`, `kitchen-defect.ts`) files a defect of the kitchen itself as one `fire`, `prio:0`, `kitchen-defect` ticket on `benomite/brigade`; an open ticket with the same title gets a comment instead, so a defect is never filed twice. The supervisor sees the filed defects (open and closed) in its input, parks what they block and unparks it once they are closed. It writes nothing of a private served project there. A defect only the chef can lift goes through `chef`, as a card in TODO (#5387).
 
 No agent gets a GitHub token and a ticket repository has no remote: what an agent cannot read of GitHub, the kitchen reads with its own `gh` and writes in the prompt (`runtime/src/remote-state.ts`). The supervisor gets the open PRs, with when each last moved (`updated at`), and each `in-pass` ticket no pass runs for is marked so, with its PR's CI and conflict: it is not under review, and one green and unmoved for thirty minutes is a kitchen defect (#5423); a cook gets the PRs (open, merged or closed) whose head or base is its own branch, its base or its epic's branch, so it can tell whether its PR was merged without a `fetch` (#5390).

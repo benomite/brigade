@@ -4,8 +4,9 @@
 //
 // La règle du chef : une entrée de TODO est un fait de GitHub — un label — et lui pose toujours une question. Seules
 // sont lues les issues ouvertes que la cuisine parque pour le chef (`parked:chef`, runtime/src/kitchen/) : sa carte
-// pose le dernier commentaire de la cuisine qui dit pourquoi, et se répond par Answer (board/parked-chef-github.ts). Une issue
-// au label `parked` attend quelqu'un d'autre que le chef : elle n'est jamais une entrée.
+// pose le dernier commentaire de la cuisine qui dit pourquoi, et se répond par Answer (board/parked-chef-github.ts) ; et
+// celles au label `human`, une tâche à faire sur GitHub. `parked:chef` est une entrée même quand `parked` (celui du
+// superviseur) est resté à côté (#5579).
 //
 // Chaque entrée dit sa question puis son geste, sur sa ligne du bloc, et porte ce que la carte de TODO en fait (`chef`) ; le
 // bloc les range de la plus ancienne à la plus récente, et dit « nothing awaits the chef » quand il n'y en a aucune. Une
@@ -20,10 +21,8 @@ import { blockAwaiting } from "./rail.ts";
 import { parkedChefCard, LABEL_PARKED_CHEF, askedAt, KIND_PARKED_CHEF } from "./parked-chef-github.ts";
 import { shapeOfChef, type CardOfChef } from "./todo-github.ts";
 
-const { parked: LABEL_PARKED } = LABELS;
+const { human: LABEL_HUMAN } = LABELS;
 const KIND_HUMAN = "human-task";
-// Parqué (`parked`) : il attend quelqu'un d'autre que le chef — jamais une entrée.
-const awaitingOneOther = (labels: readonly string[]) => labels.includes(LABEL_PARKED);
 const BY_PAGE = 100;
 const PAGES_AT_MOST = 10;
 // Une entrée : son ticket, depuis quand elle attend, sa ligne — sa question, puis son geste —, et ce que sa carte de TODO
@@ -70,8 +69,8 @@ function lineOfTheCard({ sorte: kind, texte: said, design }: CardOfChef): string
 // Ce qui attend le chef dans `depot`, lu de GitHub. `appeler` : le `GET` de l'API — celui de l'app (sous condition, un 304
 // ne coûte rien) ou le `gh` du poste, pour le second. `maintenant` : l'heure de la lecture, jusqu'à laquelle les durées
 // du bloc se comptent.
-// `parqueesPourLeChef` : les issues `parked:chef` que la lecture du rail a tirées de sa liste des issues ouvertes —
-// sans elles, la liste du label est lue.
+// `parqueesPourLeChef` : les issues `parked:chef` et `human` que la lecture du rail a tirées de sa liste des issues
+// ouvertes — sans elles, la liste de chacun des deux labels est lue : le second a les mêmes cartes que le Todo (#5579).
 export async function readWhatAwaitingTheChef(options: { depot: string; appeler: CallGitHub; maintenant?: () => Date; parqueesPourLeChef?: readonly IssueParkedForTheChef[] }): Promise<WaitRead> {
   const { depot: repository, appeler: call } = options;
   const read = async (path: string): Promise<unknown> => {
@@ -97,8 +96,9 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
     // Les issues `parked:chef` que la lecture du rail a déjà listées ne se relisent pas (le budget GitHub de l'app, budget-github.ts).
     const labelled = new Map(options.parqueesPourLeChef?.map(({ ticket, etiquetee }) => [ticket, etiquetee ?? null]));
     const alreadyListed = options.parqueesPourLeChef?.map(({ ticket, titre: title, url, creee: created, labels, assignes }): Raw => ({ number: ticket, title: title, html_url: url, created_at: created, labels: labels.map((name) => ({ name })), assignees: (assignes ?? []).map((login) => ({ login })) }));
-    const listed = alreadyListed ?? (await pages(`/repos/${repository}/issues?state=open&labels=${LABEL_PARKED_CHEF}&sort=created&direction=asc`)).filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && labelsOf(issue).includes(LABEL_PARKED_CHEF));
-    const parked = await Promise.all(listed.filter((issue) => !awaitingOneOther(labelsOf(issue))).map((issue) => (labelsOf(issue).includes(LABEL_PARKED_CHEF) ? comments(issue.number as number) : Promise.resolve([])).then((readOnes) => ({ issue, lus: readOnes }))));
+    const ofLabel = async (label: string) => (await pages(`/repos/${repository}/issues?state=open&labels=${label}&sort=created&direction=asc`)).filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && labelsOf(issue).includes(label));
+    const listed = alreadyListed ?? [...new Map((await Promise.all([LABEL_PARKED_CHEF, LABEL_HUMAN].map(ofLabel))).flat().map((issue) => [issue.number, issue])).values()];
+    const parked = await Promise.all(listed.map((issue) => (labelsOf(issue).includes(LABEL_PARKED_CHEF) ? comments(issue.number as number) : Promise.resolve([])).then((readOnes) => ({ issue, lus: readOnes }))));
     const waits: WaitOfChef[] = parked.map(({ issue, lus: readOnes }) => {
       const assignes = list(issue.assignees).flatMap(({ login }) => (typeof login === "string" ? [login] : []));
       const chef: CardOfChef = labelsOf(issue).includes(LABEL_PARKED_CHEF) ? parkedChefCard(readOnes) : { sorte: KIND_HUMAN, texte: text(issue.title), tache: true };

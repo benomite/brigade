@@ -125,3 +125,37 @@ describe("la carte `chef-todo` d'une question du manager (#4129)", () => {
   const entryOf = async (world: Record<number, Issue>) => (await readEntry(github(world))).attentes.find(({ ticket }) => ticket === 70);
 
 });
+
+// #5579 : le superviseur parque pour le chef un ticket qui lui était parqué — `parked:chef` à côté de `parked`, sa question
+// dans son commentaire. Le 2026-12-09, le Todo disait « nothing awaits the chef » devant #4938 et #5541.
+describe("un ticket que le superviseur parque pour le chef arrive au Todo, et le second liste les mêmes cartes (#5579)", () => {
+  const QUESTION = "can you close this ticket, or say what is still missing?";
+  const SUPERVISED: Record<number, Issue> = {
+    1: { labels: ["fire", "model:sonnet", "effort:medium"] },
+    31: { labels: ["parked"], commentaires: [said("The kitchen's supervisor: Parked: the CI stays red.", "2026-11-05T08:00:00Z")] },
+    4938: { labels: ["parked", "parked:chef"], commentaires: [said(`The kitchen's supervisor: Parked for the chef: ${QUESTION}`, "2026-11-05T10:10:00Z")] },
+    5541: { labels: ["parked:chef"], commentaires: [said("The kitchen's supervisor: Parked for the chef: add two lines to the served project?", "2026-11-04T23:47:00Z")] },
+    60: { labels: ["human"] },
+  };
+
+  test("le Todo de l'app montre le ticket avec sa question, même si `parked` est resté à côté", async () => {
+    const readOne = await readByTheApp(github(SUPERVISED));
+    assert.ok(readOne.lu);
+    const awaiting = (readOne.faits.attend ?? []) as { ticket: number; chef?: { texte: string } }[];
+    assert.ok(awaiting.some(({ ticket, chef }) => ticket === 4938 && chef?.texte.includes(QUESTION) === true), `wait-of-chef.ts must not drop a \`parked:chef\` issue that still carries \`parked\`: ${JSON.stringify(awaiting)}`);
+    assert.match(statusOfBoard(readOne), new RegExp(`#4938 .*${QUESTION.replace(/[?]/g, "\\?")}`));
+    assert.ok(!awaiting.some(({ ticket }) => ticket === 31), "a ticket parked for the supervisor alone is never a Todo entry");
+  });
+
+  test("l'app et le second listent les mêmes cartes, dans le même ordre, et le second dit la question", async () => {
+    const readOne = await readByTheApp(github(SUPERVISED));
+    assert.ok(readOne.lu);
+    const app = ((readOne.faits.attend ?? []) as { ticket: number }[]).map(({ ticket }) => ticket);
+    const second = (await readEntry(github(SUPERVISED))).attentes.map(({ ticket }) => ticket);
+    assert.deepEqual(second, app, "the second's queue (second/file.ts, no `parqueesPourLeChef`) must list the labels the app's rail reading takes (board/read.ts): `parked:chef` and `human`");
+    assert.deepEqual([...app].sort((a, b) => a - b), [60, 4938, 5541]);
+    const file = await readTheFile(github(SUPERVISED), REPOSITORY, now);
+    assert.ok(file.lue);
+    assert.ok(file.texte.includes(QUESTION), file.texte);
+  });
+});

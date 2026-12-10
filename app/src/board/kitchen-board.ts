@@ -10,12 +10,13 @@ import { waitsFor } from "../../../runtime/src/shared/dependencies.ts";
 import { PLAN_HEAD, planIn, type PlanStep } from "../../../runtime/src/shared/cook-plan.ts";
 import { isTrusted } from "./parked-chef-github.ts";
 import { waitingOf, type Waiting } from "./card-waiting.ts";
+import { trustedIssue } from "../../../runtime/src/shared/trust.ts";
 
 const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: LABEL_PARKED_CHEF } = LABELS;
 // The old process's waiting labels, which the kitchen still reads as parked (decide.ts, `LEGACY_PARKED`).
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
-export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[]; priority?: number; waiting?: Waiting };
+export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[]; priority?: number; waiting?: Waiting; untrusted?: true };
 // `waiting`: a card parked for someone other than the chef — who, for what, until when (card-waiting.ts); `priority`, its
 // `prio:N`, which then says only where it goes when it comes back.
 // What a Backlog card is, from its labels: an idea kept for later (`idea`), a bug (`bug`, `fix`), a product need (`product`,
@@ -228,6 +229,9 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     // A ready or backlog card the kitchen holds back says which open tickets it waits for: the kitchen's own rule.
     const waits = column === "ready" || column === "backlog" ? waitsFor(text(issue.body), blockedBy.get(ticket) ?? [], openNumbers).filter((n) => n !== ticket) : [];
     const human = labels.includes(LABELS.human) || labels.includes(LABEL_PARKED_CHEF);
+    // A ready card the kitchen never takes for its author (runtime/src/shared/trust.ts, #5577); unknown when GitHub gave no association.
+    const user = object(issue.user);
+    const untrusted = column === "ready" && typeof issue.author_association === "string" && !trustedIssue({ association: issue.author_association, labels, title: text(issue.title), login: text(user?.login), bot: user?.type === "Bot" });
     const action: CardAction | undefined = labels.includes(LABEL_PARKED_CHEF) ? (labels.includes(LABELS.approved) ? "Review and merge" : "Answer") : labels.includes(LABELS.human) ? "See what to do" : undefined;
     const card: BoardCard & { order: number } = {
       ticket,
@@ -245,6 +249,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
       ...(epic === null || epic === ticket ? {} : { epic }),
       ...(labels.includes(LABEL_PARKED_CHEF) ? { forTheChef: true as const } : {}),
       ...(waits.length === 0 ? {} : { waitsFor: waits }),
+      ...(untrusted ? { untrusted: true as const } : {}),
       ...(column === "backlog" && kindOf(labels) !== undefined ? { kind: kindOf(labels) as CardKind } : {}),
       order: priority(labels) * 1e9 + ticket,
     };
@@ -380,6 +385,7 @@ export const CARD_READERS: { [K in keyof Required<BoardCard>]: (value: unknown) 
   pr: (v) => (v === null ? null : link(v)),
   tokens: (v) => (typeof v === "number" ? v : undefined),
   forTheChef: (v) => (v === true ? true : undefined),
+  untrusted: (v) => (v === true ? true : undefined),
   waitsFor: (v) => (Array.isArray(v) && v.length > 0 && v.every((n) => typeof n === "number") ? (v as number[]) : undefined),
   durationMs: (v) => (typeof v === "number" ? v : undefined),
   lines: (v) => { const one = object(v); return typeof one?.added === "number" && typeof one.removed === "number" ? { added: one.added, removed: one.removed } : undefined; },
