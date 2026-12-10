@@ -61,7 +61,14 @@ export async function blobLog(gh: Gh, repo: string, job: number, fetcher: Fetche
 }
 
 export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask: (raw: string) => string, fetcher?: Fetcher): Promise<string> {
-  const tail = (log: string[]) => { const tests = failureBlocks(log, 3).slice(0, 20); return (tests.length > 0 ? tests : failureLines(log.filter(Boolean), 15).split("\n")); };
+  // A whole job log ends with the post-job steps (`Post Run actions/checkout`, `Post job cleanup.`, orphan processes): they say nothing of the failure, so the tail is read before them. A stderr line that precedes the `##[error]` exit line is part of the tail.
+  const tail = (all: string[]) => {
+    const stamp = /^\d{4}-\d\d-\d\dT[\d:.]+Z /;
+    const post = all.findIndex((line) => /^(##\[group\]Post |Post job cleanup\.|Cleaning up orphan processes|##\[group\]Complete job)/.test(line.replace(stamp, "").trim()));
+    const log = post > 0 && all.slice(0, post).some((line) => line.trim() !== "") ? all.slice(0, post) : all;
+    const tests = failureBlocks(log, 3).filter((line) => !/^##\[error\]/.test(line.replace(stamp, "").trim()));
+    return tests.length > 0 ? failureBlocks(log, 3).slice(0, 20) : failureLines(log.filter(Boolean), 15).split("\n");
+  };
   const lines = await Promise.all(failures.slice(0, 5).map(async (one) => {
     const steps = one.steps ?? [];
     const ran = steps.filter((step) => step.conclusion !== null && step.conclusion !== "skipped");

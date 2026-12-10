@@ -525,3 +525,12 @@ test("a blob that answers after the timeout is told as a timeout naming the host
   };
   await assert.rejects(blobLog(blobGh, "o/r", 9, slow as never), /GET blob\.example: timed out after 120 s/);
 });
+
+test("the tail of a whole job log is the failing step's output, not the post-job cleanup (#5569)", async () => {
+  const log = ["##[group]Run actions/checkout@v4", "##[endgroup]", "##[group]Run ./deploy.sh", "deploying", "boom: cannot reach host", "##[error]Process completed with exit code 1.", "##[group]Post Run actions/checkout", "git config --unset-all http.extraheader", "Post job cleanup.", "Cleaning up orphan processes", "##[warning]Node.js 20 actions are deprecated"].map((line) => `2026-12-10T10:00:00.0000000Z ${line}`).join("\n");
+  const fetcher = async (url: string) => url.includes("api.github.com") ? reply(302, { location: "https://blob.example/log" }) : reply(200, {}, log);
+  const out = await whatFailed(blobGh, "o/r", job, (raw) => raw, fetcher);
+  assert.match(out, /boom: cannot reach host/);
+  assert.match(out, /Process completed with exit code 1/);
+  assert.doesNotMatch(out, /Post Run actions\/checkout|unset-all|orphan processes|Node\.js 20/);
+});
