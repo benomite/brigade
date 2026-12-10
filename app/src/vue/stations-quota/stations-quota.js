@@ -8,7 +8,7 @@
 // dit en une ligne, sans chiffre inventé. Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique
 // (bricks.js).
 
-import { folded } from "../bricks.js";
+import { created, folded } from "../bricks.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -50,13 +50,6 @@ export function linesOfTheUsage(calls) {
     .filter((a) => typeof a === "object" && a !== null && numberFinished(a.nombre) && a.nombre > 0 && typeof a.station === "string" && typeof a.projet === "string")
     .toSorted((a, b) => b.nombre - a.nombre)
     .map((a) => `${a.station}, ${a.projet}: ${a.nombre} ${a.typeAppel}`);
-}
-
-/** @param {Fabrique} doc @param {string} balise @param {string} [text] */
-function created(doc, balise, text) {
-  const pose = doc.createElement(balise);
-  if (text !== undefined) pose.textContent = text;
-  return pose;
 }
 
 let detailOpen = false;

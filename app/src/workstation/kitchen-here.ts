@@ -1,14 +1,7 @@
-// Où tourne la cuisine d'un projet : sur cet ordinateur, ou nulle part. Ce n'est pas `app.json`
-// qui le dit, c'est la cuisine de cet ordinateur : un projet qu'elle cuit a sa ligne dans
-// `<BRIGADE_STATION_DIR>/kitchen/projects` (une ligne par projet). Le vieux fichier `projets` n'est lu par personne.
-//
-// - **Un projet que la station de cet ordinateur sert se lit ici**, par son geste. Les autres
-//   se lisent du tableau de leur cuisine sur GitHub, et ne portent aucune cuisine ici.
-// - **Relu à chaque lecture.** La configuration de la station se relit chaque fois qu'on demande
-//   où est un projet : une cuisine qui arrive sur cet ordinateur, ou le quitte, est lue à
-//   sa nouvelle place dès la lecture suivante, sans que rien ne change dans `app.json`.
-// - **Une app qui n'est pas une station** (un téléphone, `BRIGADE_APP_STATION=0`, pas de runtime
-//   à côté d'elle) ne lit rien ici : rien n'y cuit.
+// Où tourne la cuisine d'un projet : sur cet ordinateur, ou nulle part. C'est la cuisine de cet ordinateur qui le dit, pas
+// `app.json` : un projet qu'elle cuit a sa ligne dans `<BRIGADE_STATION_DIR>/kitchen/projects`, relue à chaque lecture. Les
+// autres projets se lisent du tableau de leur cuisine sur GitHub. Une app qui n'est pas une station (téléphone,
+// `BRIGADE_APP_STATION=0`) ne lit rien ici.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Kitchen, Locale } from "../box.ts";

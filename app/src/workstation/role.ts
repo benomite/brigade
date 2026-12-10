@@ -1,15 +1,7 @@
-// Ce qu'est l'app sur la machine où elle tourne : une station, ou un poste.
+// Ce qu'est l'app sur la machine où elle tourne : une station sur un ordinateur (Mac, Windows, Linux de bureau), qui lance la
+// cuisine comme un serveur (`PRINCIPAL`) et où un projet peut cuire ; un poste sur un téléphone, qui pilote sans cuire.
 //
-// Sur un ordinateur — Mac, Windows, Linux de bureau —, l'app installée est une
-// station : elle lance la station de la machine, la cuisine, la même que celle d'un
-// serveur (`PRINCIPAL`, que le paquet Debian lance aussi), et un projet
-// peut y cuire. Sur un téléphone, elle est un poste : elle pilote, elle ne cuit
-// pas — la station n'y est pas démarrée, et rien n'y lance de cook.
-//
-// C'est le seul endroit de ce dossier où la plateforme compte : tout ce qui suit — lancer la
-// station, l'appairer, lui ajouter des projets, y cuire — est le même code,
-// quelle que soit la machine (workstation/station.ts). Ce qui change d'un ordinateur à l'autre — le nom
-// de ce poste à l'écran, son shell, l'arrêt d'un process — est dans ../platform.ts.
+// C'est le seul endroit de ce dossier où la plateforme compte ; le reste de la machine est dans ../platform.ts.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 

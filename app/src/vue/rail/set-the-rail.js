@@ -27,7 +27,6 @@ import { signOutsideLine } from "./sign-outside-line.js";
  */
 export function holdTheRail(env) {
   const { document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, closeCard, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, openCard, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, followCard, followBoardCard, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL } = env;
-  // The column a narrow screen shows, per project (project/narrow/narrow.js).
   /** @type {Map<string, string>} */
   const columnsChosen = new Map();
   // Les projets dont la rangée des colonnes a déjà été placée à l'ouverture : ensuite, la lecture suivante garde le défilement du chef.
@@ -35,7 +34,6 @@ export function holdTheRail(env) {
   // Le projet et l'onglet que le rail montrait à sa dernière pose : redessiné pour le même, il garde le défilement de la
   // page — un clic sur une carte (« Give it to a station ») ne la ramène pas en haut.
   let railPoseOf = "";
-  // La dernière rangée posée de chaque projet : c'est d'elle que la lecture suivante reprend le défilement.
   /** @type {Map<string, HTMLElement>} */
   const rows = new Map();
 
@@ -46,7 +44,6 @@ export function holdTheRail(env) {
     const tab = tabOf(project);
     rail.dataset.onglet = [STATIONS, AGENTS, KNOW_HOW].includes(tab) ? tab : RAIL;
     rail.ariaLabel = tab === STATIONS ? "The stations" : tab === AGENTS ? "The agents" : tab === KNOW_HOW ? "The know-how" : "The rail";
-    // Stations : la liste de ses stations, « Add a station », les réglages de chacune, la station de cet ordinateur.
     if (tab === STATIONS) {
       setCooking(project);
       const resumption = resumptionOfKeyboard();
@@ -71,7 +68,6 @@ export function holdTheRail(env) {
     const outdated = stale.get(project.nom);
     delete rail.dataset.horsLigne;
     markRead(project);
-    // Plus de rail, plus de fiche par-dessus.
     if (rail.hidden && env.openOne() !== undefined) closeCard();
     if (rail.hidden) return rail.replaceChildren();
     // Aucune station connue ne sert le projet : la page dit pourquoi. Sur Rail, son rail se lit quand même sur GitHub : lu, c'est le même
@@ -83,14 +79,12 @@ export function holdTheRail(env) {
       ? [block("p", project.cuisineArretee ?? STATION_STOPPED), ...(project.cuisineArretee === undefined || brigade.relancerLaStation === undefined ? [] : [button("Start it again", () => void brigade.relancerLaStation?.())])]
       : [];
     if (!ofBoard && !itselfLit(project)) return rail.replaceChildren(...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), block("h3", sayOfNoRail(project)));
-    // Sur Rail, en tête, la ligne qui dit ce qui y demande un geste.
     // Le bon posé pour chaque carte, celles des stations comprises : celui de la fiche ouverte y reprend le clavier.
     /** @type {Map<import("../../facts.ts").Card, HTMLElement>} */
     const setEntries = new Map();
     setCooking(project);
     /** @param {(HTMLElement | string)[]} poses */
     const set = (...poses) => rail.replaceChildren(...stopped, ...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [olderKitchen(project.cuisineAncienne)]), ...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), ...poses);
-    // Hors ligne sans rien de lu avant : le signe seul, sans erreur ni rail vide.
     if (outsideLine !== undefined && (held === undefined || !("tableau" in held))) return set(signOutsideLine(document, outsideLine));
     // Ce que dit le rail qui n'est pas lu : la carte du projet le dit déjà, sur Cooks.
     if (held === undefined) {
@@ -112,9 +106,7 @@ export function holdTheRail(env) {
     /** @type {import("../../facts.ts").Column[]} */
     const readEntries = held.tableau.rail.colonnes;
     forgetTheAnswersStale(env.answersHeld, project, readEntries);
-    // TODO n'est pas une colonne : ses cartes sont rouges, et l'entrée « TODO (N) » les range.
     const { colonnes: columns, autres: ofOthers } = tidyTheRail(readEntries);
-    // Toutes les cartes lues : la fiche ouverte les suit.
     const theCards = readEntries.flatMap(({ cartes: itsOwn, autres: ofOthers }) => [...itsOwn, ...(ofOthers ?? [])]);
     /** @param {import("../../facts.ts").Card[]} cards */
     const cardsList = (cards) => {
@@ -169,7 +161,6 @@ export function holdTheRail(env) {
     // The top of the project: the state line, the first question, the open epics in three groups, then the board.
     const { haut: top } = held.tableau;
     const headOfProject = top === undefined ? [] : [setTheStateLine(document, top.ligne, { now: Date.now(), dim: outsideLine !== undefined || outdated !== undefined }), ...(todo === undefined ? [] : [todo]), setTheEpicBand(document, top.epics, (ticket) => void openIssue(project, ticket))];
-    // La fiche ouverte suit la lecture : elle dit ce que la dernière dit de son ticket.
     if (env.openOne() !== undefined) followCard(theCards, setEntries);
     const resumption = resumptionOfKeyboard();
     const oldOne = rows.get(project.nom);
@@ -227,12 +218,10 @@ export function holdTheRail(env) {
   /** @param {ReturnType<typeof resumptionOfKeyboard>} resumption */
   function renderTheKeyboard(resumption) {
     if (resumption === undefined) return;
-    // Une entrée du TODO tient le clavier aussi : on y répond par ses touches.
     const resumed = /** @type {HTMLInputElement[]} */ ([...rail.querySelectorAll("input, textarea, li")]).find(({ dataset }) => dataset.cle === resumption.cle && dataset.champ === resumption.champ);
     resumed?.focus();
     if (resumed !== undefined && resumption.debut !== null && resumption.fin !== null) resumed.setSelectionRange?.(resumption.debut, resumption.fin);
   }
-
 
   return { setTheRail, poseOf: () => railPoseOf };
 }

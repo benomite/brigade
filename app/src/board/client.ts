@@ -1,8 +1,8 @@
-// L'accès des apps à l'API REST de GitHub, pour lire le rail d'un projet (read.ts) : un `GET`, avec le jeton GitHub
-// de l'app quand elle en a un ; et un `POST` (`posterParFetch`), pour ce que l'app écrit sur une issue. Ce module ne fait que composer la demande ; ce qui la porte est donné par
-// la plateforme — le `fetch` du desktop (`parFetch`), le HTTP natif du téléphone (app/android/web/lecture.ts) — et le
-// jeton aussi : celui du `gh` de l'ordinateur sur le desktop (token-gh.ts), celui du coffre du téléphone sur Android.
-// Il ne parle qu'à GitHub : aucune box, aucune station n'est jointe.
+// L'accès des apps à l'API REST de GitHub, pour lire le rail d'un projet (read.ts) : un `GET`, avec le jeton GitHub de l'app quand elle
+// en a un ; et un `POST` (`posterParFetch`), pour ce que l'app écrit sur une issue. Ce module ne fait que composer la demande ; ce qui
+// la porte est donné par la plateforme — le `fetch` du desktop (`parFetch`), le HTTP natif du téléphone (app/android/web/lecture.ts) —
+// et le jeton aussi : celui du `gh` de l'ordinateur sur le desktop (token-gh.ts), celui du coffre du téléphone sur Android. Il ne parle
+// qu'à GitHub : aucune box, aucune station n'est jointe.
 
 export const API_GITHUB = "https://api.github.com";
 // La version de l'API REST que ces lectures supposent.

@@ -40,11 +40,9 @@ function suite<T extends { lettre: string }>(readOnes: readonly T[]): T[] {
   return [];
 }
 
-// Les choix que la question propose, dans son ordre : en tête de ligne d'abord — une liste —,
-// sinon dans la phrase. Le texte d'un choix est celui de la question, nettoyé de ses bords ; en
-// fin de phrase, il s'arrête à son point d'interrogation, à son point ou à la fin de sa ligne.
-// Aucun : la question n'en propose pas, ou pas sous une forme que l'app sait lire — elle se
-// répond alors par une phrase.
+// Les choix que la question propose, dans son ordre : en tête de ligne d'abord — une liste —, sinon dans la phrase. Le texte d'un choix
+// est celui de la question, nettoyé de ses bords ; en fin de phrase, il s'arrête à son point d'interrogation, à son point ou à la fin
+// de sa ligne. Aucun : la question n'en propose pas, ou pas sous une forme que l'app sait lire — elle se répond alors par une phrase.
 export function choiceOf(text: string): Choice[] {
   const lines = text.split("\n").flatMap((line) => {
     const [, , between, only, suiteOfLine] = IN_HEAD.exec(line) ?? [];

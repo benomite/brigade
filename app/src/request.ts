@@ -11,10 +11,9 @@ import { CONTROL } from "./terminals.ts";
 export const REFUSAL_CONTROL = "nothing is written: what the queue says about this ticket carries a control character, and a line break would have sent the request";
 export const REFUSAL_CONTROL_TICKET = "nothing is written: what the station says about this ticket carries a control character, and a line break would have sent the request";
 
-// Ce que la note dit quand la demande est écrite : une ligne, sans la recopier — elle est dans le
-// terminal, juste en dessous. Elle disparaît à l'Entrée du chef (terminals.ts, `ecrire`).
-// L'avertissement ne vient que si le second était devant un dialogue (une permission, un choix) au
-// moment d'écrire : ces caractères y sont des touches. Sinon, la note ne le dit pas.
+// Ce que la note dit quand la demande est écrite : une ligne, sans la recopier — elle est dans le terminal, juste en dessous. Elle
+// disparaît à l'Entrée du chef (terminals.ts, `ecrire`). L'avertissement ne vient que si le second était devant un dialogue (une
+// permission, un choix) au moment d'écrire : ces caractères y sont des touches.
 export function noteOfTheRequest(inFrontOneDialog = false): string {
   return inFrontOneDialog
     ? "demande écrite dans le second, qui attend une réponse à un dialogue : ces caractères y sont des touches — regarde le second avant d'appuyer sur Entrée"

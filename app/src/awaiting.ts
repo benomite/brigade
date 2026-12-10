@@ -1,20 +1,13 @@
-// Ce qui attend le chef, mis à part : le bloc `attend` de `status`, pris par son
-// bord et par lui seul — de la seule ligne de la sortie qui commence par
-// `attend` à la seule qui vaut `fin attend`, bornes comprises (docs/runtime/etat-et-mesures.md,
-// « Ce qui attend le chef »). Le bord a deux écritures, `attend` … `fin attend`
-// et `awaiting` … `end awaiting` : la box, l'app et le second ne se
-// mettent pas à jour ensemble, les deux sont donc lues. Un début de l'une et la
-// fin de l'autre ne font pas un bloc. Rien de ce qu'il porte n'est compté ni redit :
-// quand rien n'attend, c'est lui qui le dit. Le reste de la sortie reste mot
-// pour mot, à sa place. Une seule chose y est lue ici, pour le rail : le numéro
-// en tête d'une ligne (`ticketsDe`) — ce que la ligne dit ensuite, et ce qui la
-// précise dessous, plus en retrait, reste mot pour mot.
+// Ce qui attend le chef, mis à part : le bloc `attend` de `status`, pris par son bord et par lui seul — de la seule ligne de la sortie
+// qui commence par `attend` à la seule qui vaut `fin attend`, bornes comprises (docs/runtime/etat-et-mesures.md, « Ce qui attend le
+// chef »). Le bord a deux écritures, `attend` … `fin attend` et `awaiting` … `end awaiting` : la box, l'app et le second ne se mettent
+// pas à jour ensemble, les deux sont donc lues. Un début de l'une et la fin de l'autre ne font pas un bloc. Rien de ce qu'il porte n'est
+// compté ni redit : quand rien n'attend, c'est lui qui le dit. Le reste de la sortie reste mot pour mot, à sa place. Une seule chose y
+// est lue ici, pour le rail : le numéro en tête d'une ligne (`ticketsDe`) — la suite, et ce qui la précise dessous, reste mot pour mot.
 import type { Failure, Reading, Output } from "./box.ts";
 
-// `attend` : le bloc, tel que `status` l'a écrit ; les `sorties` sont alors
-// celles de la lecture, celle de `status` sans lui. Absent : la sortie de
-// `status` n'a pas ce bord, et elle est restée entière — ce n'est pas « rien
-// n'attend ».
+// `attend` : le bloc, tel que `status` l'a écrit ; les `sorties` sont alors celles de la lecture, celle de `status` sans lui. Absent : la
+// sortie de `status` n'a pas ce bord, et elle est restée entière — ce n'est pas « rien n'attend ».
 export type Shown = { projet: string; demande: number; a: string } & ({ attend: string | undefined; sorties: Output[] } | Failure);
 
 function edge(text: string): { debut: number; fin: number } | undefined {
@@ -52,9 +45,8 @@ export function putAside(reading: Reading): Shown {
   return { ...reading, attend: awaiting, sorties: outputs };
 }
 
-// Un ticket que le bloc nomme en tête d'une de ses lignes, et ce que la ligne
-// en dit ensuite, mot pour mot. `suite` : les lignes posées sous elle, plus en
-// retrait — ce qui la précise —, telles quelles, leur retrait compris.
+// Un ticket que le bloc nomme en tête d'une de ses lignes, et ce que la ligne en dit ensuite, mot pour mot. `suite` : les lignes posées
+// sous elle, plus en retrait — ce qui la précise —, telles quelles, leur retrait compris.
 export type Expected = { ticket: number; ligne: string; suite: string[] };
 
 // Deux espaces, `#`, des chiffres, puis deux espaces ou la fin de la ligne :
@@ -62,11 +54,9 @@ export type Expected = { ticket: number; ligne: string; suite: string[] };
 const HEAD_OF_TICKET = /^ {2}#(\d+)(?: {2}(.*))?$/;
 const SUITE = /^ {3}/;
 
-// Les tickets du bloc, dans son ordre — le plus ancien d'abord. Une ligne sans
-// numéro en tête n'en donne aucun : la station sans connexion Max, le bilan des
-// arrêts, la tête du bloc. Elle reste dans le bloc, et nulle
-// part ailleurs — ce qui la précise aussi : une suite n'est qu'à l'entrée
-// qu'elle suit, jamais au ticket d'avant.
+// Les tickets du bloc, dans son ordre — le plus ancien d'abord. Une ligne sans numéro en tête n'en donne aucun (la station sans
+// connexion Max, le bilan des arrêts, la tête du bloc) : elle reste dans le bloc, nulle part ailleurs, et ce qui la précise aussi —
+// une suite n'est qu'à l'entrée qu'elle suit, jamais au ticket d'avant.
 export function ticketsOf(block: string): Expected[] {
   const readOnes: Expected[] = [];
   let current: Expected | undefined;

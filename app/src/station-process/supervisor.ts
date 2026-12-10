@@ -1,26 +1,11 @@
-// Le process de la station, remplaçable seul : la station de fond (station-background/host.ts) tient la
-// station de l'ordinateur (workstation/station.ts), mais le runtime qu'elle joue n'est plus forcément celui du paquet de
-// l'app. Quand la station demande « redémarre-moi sur la version X » — sa mise à jour a téléchargé X
-// et ses cooks ont fini —, seul ce process est arrêté, et X démarre à sa place : ni
-// réinstallation, ni Gatekeeper, ni relance de l'app. La fenêtre, les onglets du second, les shells
-// et leurs sessions `claude` sont des process de l'app, pas de la station : rien ne les touche.
+// Le process de la station, remplaçable seul : quand la station demande « redémarre-moi sur la version X », seul ce
+// process est arrêté et X démarre à sa place, sans réinstallation ni relance de l'app (fenêtre, shells et sessions `claude` intacts).
 //
-// - **Les versions sont dans les données de l'app.** Une version X de la station est un dossier de
-//   runtime, `<versions>/<X>/` (son `src/kitchen/main.ts`, son `package.json`), posé là par la mise
-//   à jour de la station. L'app n'écrit jamais dans son propre paquet, et ne lance que ce qui est
-//   sous ce dossier : la demande ne porte qu'un numéro de version, pas un chemin.
-// - **La demande est un fichier.** La station écrit `<BRIGADE_STATION_DIR>/redemarrage`
-//   (`{"version":"X"}`) ; l'app le lit, l'efface, et joue le redémarrage. Le contrat est dans le
-//   README de ce dossier.
-// - **Une version est gardée quand la station s'y est dite en service** — `en-service` porte X,
-//   sous un pid neuf et vivant, depuis le redémarrage, et sert au moins les projets que la version
-//   d'avant servait —, comme sur la box. Sinon la
-//   version d'avant est relancée, et l'issue le dit. Une version ratée n'est pas réessayée.
-// - **Ce qui est gardé survit à son tenant.** La version retenue est notée sous `<versions>/` : la station de
-//   fond relancée relance la station sur elle, sauf si le paquet de l'app en porte une plus récente.
-// - **Le paquet mis à jour relance la station.** La station survit à l'app qui quitte pour sa mise à jour et tient en
-//   mémoire le runtime d'avant : l'hôte, qui vit, regarde la version du runtime du paquet, et la station repart dessus quand
-//   elle change — le même remplacement de son seul process que pour une release, ses cooks restent sous leurs relais.
+// - Les versions sont des dossiers de runtime `<versions>/<X>/` posés par la mise à jour de la station ; la demande ne porte qu'un numéro.
+// - La demande est le fichier `<BRIGADE_STATION_DIR>/redemarrage` (`{"version":"X"}`) : l'app le lit, l'efface, joue le redémarrage.
+// - X est gardée quand la station s'y dit en service (`en-service`, pid neuf et vivant, au moins les projets d'avant) ; sinon la
+//   version d'avant est relancée et une version ratée n'est pas réessayée. La version retenue est notée sous `<versions>/`.
+// - Un paquet d'app plus récent relance la station sur son runtime, de la même façon (ses cooks restent sous leurs relais).
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { sleep } from "../sleep.ts";
 import { dirname, join } from "node:path";
@@ -31,12 +16,10 @@ export const REQUEST = "redemarrage";
 export const IN_SERVICE = "en-service";
 export const STATE = "etat.json";
 export const VARIABLE_OF_VERSIONS = "BRIGADE_STATION_VERSIONS";
-// La ligne que la station écrit quand sa mise à jour demande la relance (`LIGNE_DE_RELANCE` de la station — le test des deux
-// motifs les garde d'accord) : le numéro de la release, puis son point d'entrée.
+// La ligne de la station qui demande la relance (`LIGNE_DE_RELANCE`, gardée d'accord par un test) : release, puis point d'entrée.
 export const LINE_OF_RELAUNCH = /^brigade: station update — restart with release (\S+): (.+)$/;
 
-// Ce que l'app donne à la station pour qu'elle se tienne à jour : les releases publiées sur GitHub — sauf
-// si l'environnement dit déjà où les prendre —, et la relance par l'app, qui seule la tient.
+// Ce que l'app donne à la station pour se tenir à jour : les releases GitHub (sauf source déjà dite) et la relance par l'app.
 export const environmentOfTheStation = (env: Record<string, string | undefined>): Record<string, string | undefined> => ({
   BRIGADE_MISE_A_JOUR_SOURCE: "github:benomite/brigade",
   ...env,
@@ -46,8 +29,7 @@ export const environmentOfTheStation = (env: Record<string, string | undefined>)
 // Un numéro de version tel qu'une publication `station-<version>` le porte : jamais un chemin.
 const VERSION = /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,99}$/;
 
-// L'issue d'un redémarrage : passée sur X, ou revenue sur la version d'avant — `retour` dit
-// pourquoi celle-ci n'a pas redémarré non plus, nul sinon.
+// L'issue d'un redémarrage : passée sur X, ou revenue sur la version d'avant (`retour` : pourquoi celle-ci a échoué aussi).
 export type Issue =
   | { quoi: "passee"; version: string; depuis: string; le: string }
   | { quoi: "revenue"; visee: string; restauree: string; motif: string; le: string; retour: string | null }

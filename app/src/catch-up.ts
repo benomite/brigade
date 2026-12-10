@@ -1,13 +1,11 @@
-// L'app passe à la nouvelle version d'elle-même : son clone est avancé jusqu'à la branche de
-// l'origine qu'il suit, puis elle repart sur ce code. Deux moments, et aucune commande à
-// recopier : à son ouverture — `npm start` passe ici avant de lancer Electron (launch.ts) —,
-// et au clic sur la ligne qui dit son retard, en tête de « Tous les projets » : elle se met à
-// jour, puis se relance d'elle-même (main.ts).
+// L'app passe à la nouvelle version d'elle-même : son clone est avancé jusqu'à la branche de l'origine qu'il suit, puis elle repart sur
+// ce code. Deux moments, et aucune commande à recopier : à son ouverture — `npm start` passe ici avant de lancer Electron
+// (launch.ts) —, et au clic sur la ligne qui dit son retard, en tête de « Tous les projets » : elle se met à jour, puis se relance
+// d'elle-même (main.ts).
 //
-// Rien que de l'avance rapide (`git merge --ff-only`), sur la branche où est le clone : un
-// clone qui a des commits que l'origine n'a pas, ou des changements que la nouvelle version
-// écraserait, n'est pas touché — elle le dit, et tourne sur le code qu'elle a. Une origine qui
-// ne répond pas n'empêche jamais l'app de s'ouvrir.
+// Rien que de l'avance rapide (`git merge --ff-only`), sur la branche où est le clone : un clone qui a des commits que l'origine n'a
+// pas, ou des changements que la nouvelle version écraserait, n'est pas touché — elle le dit, et tourne sur le code qu'elle a. Une
+// origine qui ne répond pas n'empêche jamais l'app de s'ouvrir.
 //
 // Joué aussi par Node seul, avant toute dépendance (launch.ts) : rien ne s'importe hors de Node.
 import { announcementOf, git, readUpstream, type Settings } from "./delay.ts";
@@ -52,9 +50,8 @@ export function tellAtLaunch(catchesUp: CatchesUp): string | undefined {
   return `brigade: the app is updated — ${commits(catchesUp.commits)} from ${catchesUp.suivie} (${court(catchesUp.avant)} → ${court(catchesUp.apres)}), in ${catchesUp.racine}. It opens on the new version.`;
 }
 
-// Comment l'app repart après s'être mise à jour : par le chemin qui l'a lancée, `npm start`, pour
-// que son lancement pose ce que la nouvelle version demande (launch.ts). npm laisse à ce qu'il
-// lance le `node` et le `npm` qui l'ont joué ; sans eux — lancée autrement —, l'app repart telle
+// Comment l'app repart après s'être mise à jour : par le chemin qui l'a lancée, `npm start`, pour que son lancement pose ce que la
+// nouvelle version demande (launch.ts). npm laisse à ce qu'il lance le `node` et le `npm` qui l'ont joué ; sans eux, l'app repart telle
 // qu'elle a été lancée, sur le nouveau code.
 export function relaunchOf(env: NodeJS.ProcessEnv, app: string): { execPath: string; args: string[] } | undefined {
   const { npm_execpath: npm, npm_node_execpath: node } = env;

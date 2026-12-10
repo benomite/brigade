@@ -7,6 +7,7 @@
 
 import { card } from "../../components/card/card.js";
 import { shortTitle } from "../../kitchen-board/kitchen-board.js";
+import { block } from "../../bricks.js";
 
 /** @typedef {import("../../../board/kitchen-board.ts").KitchenBoard} KitchenBoard */
 /** @typedef {import("../../../board/kitchen-board.ts").BoardCard} BoardCard */
@@ -21,14 +22,6 @@ export const narrowScreen = (win) => win.matchMedia?.(SCREEN_NARROW);
 const SIZES = ["large", "medium", "small"];
 /** @type {Record<string, string>} */
 const EMPTY = { backlog: "no ticket in the backlog", ready: "no ticket is ready", cooking: "no cook at work", pass: "no delivery waits for the pass", parked: "no ticket is parked", served: "nothing served in the last 24 h" };
-
-/** @param {Fabrique} doc @param {string} tag @param {string} text @param {string} [className] */
-const block = (doc, tag, text, className) => {
-  const made = doc.createElement(tag);
-  made.textContent = text;
-  if (className !== undefined) made.className = className;
-  return made;
-};
 
 // The column shown when the chef has not chosen one: the first with a card a human must act on, else the first with a card.
 /** @param {KitchenBoard} board */

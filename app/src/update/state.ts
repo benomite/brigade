@@ -1,38 +1,23 @@
-// L'app installée se tient à jour d'elle-même, sur les versions que publie le workflow publier-app
-// (flux.ts) : le chef ne télécharge rien.
+// L'app installée se tient à jour d'elle-même sur les versions du workflow publier-app (flux.ts).
 //
-// Au lancement, puis tous les quarts d'heure — et quand la vue le demande —, elle regarde si une
-// version plus haute que la sienne est publiée. S'il y en a une, elle l'annonce (`disponible`, avec
-// son numéro) et la télécharge aussitôt, vérifiée contre la taille et le sha512 publiés
-// (`telechargement`, puis `prete`). Prête, elle relit le flux à chaque vérification : une version plus haute sortie
-// depuis se télécharge à sa place. Ensuite, deux chemins : le chef dit « installer maintenant » —
-// elle se ferme, l'installeur la remplace et la rouvre (installation.ts) —, ou il ne dit rien, et la
-// version téléchargée s'installe à son lancement suivant, avant que rien n'y démarre. Tout cela est
-// le même sur un Mac et sous Windows : seuls l'installeur téléchargé (le .dmg, ou le setup .exe) et
-// ce qui le joue (installation.ts, windows.ts) sont du poste.
+// Au lancement, tous les quarts d'heure et à la demande de la vue, elle cherche une version plus haute ; elle l'annonce
+// (`disponible`), la télécharge vérifiée contre sa taille et son sha512 (`telechargement`, `prete`) et relit le flux à chaque
+// vérification. Le chef dit « installer maintenant » (installation.ts) ou la version s'installe au lancement suivant ; mac et
+// Windows ne diffèrent que par l'installeur (installation.ts, windows.ts).
 //
-// Lancée depuis le dépôt (`npm --prefix app start`), elle ne regarde rien : elle se met à jour par
-// son clone (catch-up.ts). Un flux qui ne répond pas ne retient jamais l'app : rien ici n'est
-// attendu pour s'ouvrir, et l'échec se dit (`erreur`) jusqu'à la vérification suivante.
-//
-// Ce qui est téléchargé vit dans `dossier` : l'installeur, puis `prete.json` quand il est vérifié. Ce
-// que l'installeur n'a pas pu faire, il l'écrit dans `echec.txt`, que l'app rouverte dit.
+// Lancée depuis le dépôt, elle ne regarde rien (catch-up.ts). Un flux muet ne retient jamais l'app : l'échec se dit (`erreur`).
+// `dossier` contient l'installeur, `prete.json` une fois vérifié, et `echec.txt` écrit par l'installeur en cas d'échec.
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { compareVersions, isOneVersion, type Flux, type Published } from "./flux.ts";
 
-// Ce que la vue reçoit de la mise à jour de l'app. `version` : celle qui tourne ; `nouvelle` : celle
-// qui est publiée au-dessus.
-// - `inactive` : l'app ne se met pas à jour par là (lancée depuis le dépôt), `raison` dit pourquoi ;
-// - `verification` : elle lit le flux ;
-// - `a-jour` : rien de plus haut n'est publié, à l'heure de `verifieeLe` (ISO 8601) ;
-// - `disponible` : une version plus haute est publiée — son téléchargement va partir ;
-// - `telechargement` : elle se télécharge, `recus` octets sur `taille` ;
-// - `prete` : téléchargée et vérifiée, elle attend « installer maintenant », ou le lancement suivant ;
+// Ce que la vue reçoit de la mise à jour de l'app. `version` : celle qui tourne ; `nouvelle` : celle publiée au-dessus.
+// - `inactive` : lancée depuis le dépôt, `raison` dit pourquoi ; `verification` : elle lit le flux ;
+// - `a-jour` : rien de plus haut à l'heure de `verifieeLe` (ISO 8601) ; `disponible` : son téléchargement va partir ;
+// - `telechargement` : `recus` octets sur `taille` ; `prete` : vérifiée, elle attend « installer maintenant » ou le lancement suivant ;
 // - `installation` : l'installeur est lancé, l'app se ferme ;
-// - `erreur` : le flux, le téléchargement ou l'installation a échoué — `raison` en une ligne, et
-//   `nouvelle` quand une version plus haute était connue. La vérification suivante réessaie.
+// - `erreur` : flux, téléchargement ou installation échoué, `raison` en une ligne (et `nouvelle` si connue) ; la vérification suivante réessaie.
 export type StateOfUpdate =
   | { etat: "inactive"; version: string; raison: string }
   | { etat: "verification"; version: string }
@@ -48,8 +33,7 @@ export type Ready = { version: string; installeur: string };
 export const READY = "prete.json";
 export const FAILURE = "echec.txt";
 
-// Pose l'installeur d'une version dans `fichier` : appelle `progres` à chaque morceau reçu, et rejette si
-// rien ne se télécharge. La vérification de taille et d'empreinte se fait après, sur le fichier.
+// Pose l'installeur d'une version dans `fichier` (`progres` à chaque morceau) ; rejette si rien ne se télécharge. Taille et empreinte sont vérifiées après.
 export type Download = (published: Published, file: string, progress: (receivedOnes: number) => void, signal: AbortSignal) => Promise<void>;
 
 export type OptionsUpdate = {
@@ -146,8 +130,7 @@ export function holdUpdate(options: OptionsUpdate): Update {
   let download: Promise<void> | undefined;
   let installation: Promise<{ refus: string } | undefined> | undefined;
   let timer: NodeJS.Timeout | undefined;
-  // L'installeur précédent a échoué : la première vérification attend la cadence, pour que l'échec
-  // reste dit — la vue peut la demander plus tôt.
+  // L'installeur précédent a échoué : la première vérification attend la cadence pour que l'échec reste dit.
   let failsAtLaunch = false;
   const stop = new AbortController();
 
@@ -186,8 +169,7 @@ export function holdUpdate(options: OptionsUpdate): Update {
     }
   };
 
-  // Une seule chose de chaque sorte à la fois : un second appel pendant la première est la même.
-  // Elle se libère après coup (`finally`), même quand elle finit sans rien attendre.
+  // Une seule chose de chaque sorte à la fois : un second appel pendant la première est la même (libérée en `finally`).
   const downloadThe = (published: Published) =>
     (download ??= (async () => {
       const file = join(folder, published.nom);
