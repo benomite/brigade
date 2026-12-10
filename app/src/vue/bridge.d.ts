@@ -13,7 +13,7 @@ import type { Move, EFFORTS, MODELS, SeenOfProjects } from "../projects/projects
 import type { SeenOfStations } from "../stations/stations.ts";
 import type { Open, Terminal } from "../terminals.ts";
 import type { AccountGitHub, StartOfConnection, EndOfConnection } from "../connection-github.ts";
-import type { Prerequisites, ResultOfClaudeLogin } from "../prerequisites.ts";
+import type { Prerequisites, ResultOfClaudeLogin } from "../../../runtime/src/shared/prerequisites.ts";
 import type { Opening, Progress } from "../first-launch.ts";
 import type { Conversation, Sent } from "../card-conversations.ts";
 

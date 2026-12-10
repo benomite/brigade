@@ -3,6 +3,7 @@
 // l'app mène elle-même (`github-sign-in`, `claude-login`). Le login de Claude Code se lance d'ici, sans terminal : `claude
 // auth login` ouvre le navigateur, et rend connecté, annulé, ou raté avec sa raison.
 import { execFile, spawn } from "node:child_process";
+import type { ActionOfPrerequisite, Prerequisites, ResultOfClaudeLogin, StateOfPrerequisite } from "../../runtime/src/shared/prerequisites.ts";
 import { readTheAccountGitHub } from "./connection-github.ts";
 import { sessionOfClaude } from "./local-copy.ts";
 
@@ -11,18 +12,6 @@ export const PAGE_OF_GH = "https://cli.github.com";
 export const PAGE_OF_CLAUDE = "https://docs.claude.com/en/docs/claude-code/setup";
 export const PAGES_OF_PREREQUISITES: readonly string[] = [PAGE_OF_GIT, PAGE_OF_GH, PAGE_OF_CLAUDE];
 
-// Le geste d'une pièce qui manque : une page à ouvrir, un geste que l'app lance (l'id que la vue appelle), ou les mots de ce qu'il faut faire.
-export type ActionOfPrerequisite = { kind: "install"; page: string; label: string } | { kind: "app"; id: "github-sign-in" | "claude-login"; label: string } | { kind: "words"; words: string };
-export type StateOfPrerequisite = {
-  id: "git" | "gh" | "claude";
-  name: string;
-  state: "ready" | "missing" | "signed-out" | "unknown";
-  // Le compte GitHub connecté, pour `gh`.
-  login?: string;
-  detail?: string;
-  action?: ActionOfPrerequisite;
-};
-export type Prerequisites = { ready: boolean; items: StateOfPrerequisite[] };
 
 export type OptionsOfPrerequisites = { git: string; gh: string; claude: string; env: NodeJS.ProcessEnv };
 
@@ -59,7 +48,6 @@ export async function checkThePrerequisites(options: OptionsOfPrerequisites): Pr
   return { ready: items.every((item) => item.state === "ready"), items };
 }
 
-export type ResultOfClaudeLogin = { state: "logged-in" } | { state: "cancelled" } | { state: "failed"; reason: string; detail?: string };
 export type OptionsOfClaudeLogin = { claude: string; env: NodeJS.ProcessEnv; gardeMs?: number };
 
 // Le temps laissé au chef pour finir dans le navigateur : au-delà, le login est arrêté.
