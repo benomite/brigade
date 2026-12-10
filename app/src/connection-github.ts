@@ -12,8 +12,10 @@ import { execFile, spawn } from "node:child_process";
 // `connecte` : `gh` a fini sans code à taper — il l'était déjà. `compte` : le compte GitHub connecté, quand on le
 // sait — le pont du téléphone le dit (app/android/web/pont.js), `gh` ici non.
 export type Connected = { connecte: true; compte?: string | null };
-export type StartOfConnection = { code: string; page: string } | Connected | { refus: string; detail?: string };
-export type EndOfConnection = Connected | { refus: string; detail?: string };
+export type StartOfConnection = { code: string; page: string } | Connected | Refusal;
+export type EndOfConnection = Connected | Refusal;
+// `nouvelEssai` : l'échec peut passer, la vue offre « Try again ».
+export type Refusal = { refus: string; detail?: string; nouvelEssai?: true };
 
 export type ConnectionOptions = {
   commande: () => Promise<string[]>;
@@ -39,13 +41,18 @@ const PAGE = /(?:https?:\/\/)?[\w.-]+\/login\/device\b\S*/i;
 const ENTRY = /press enter/i;
 const COLORS = /\x1b\[[0-9;]*m/g;
 
-const lastLine = (text: string) =>
-  text
-    .trim()
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "")
-    .at(-1) ?? "";
+// Un échec de `gh auth login`, dit au chef : une phrase simple et le geste suivant — jamais un code de sortie ni un statut HTTP, qui
+// restent dans le détail. La vue d'accueil emploie la même table.
+const UNANSWERED = /HTTP 5\d\d|bad gateway|service unavailable|gateway time-?out|internal server error/i;
+const UNREACHABLE = /error connecting|could not resolve|no such host|dial tcp|network is unreachable|connection refused|connection reset|i\/o timeout|TLS handshake|EAI_AGAIN|ENOTFOUND|ECONNREFUSED/i;
+const DECLINED = /access_denied|access denied|denied|cancel|declined|refused|expired|HTTP 40[13]/i;
+export function explainSignInFailure(said: string, signal?: string | null): Pick<Refusal, "refus" | "nouvelEssai"> {
+  if (UNANSWERED.test(said)) return { refus: "GitHub is not answering right now. Try again in a minute.", nouvelEssai: true };
+  if (UNREACHABLE.test(said)) return { refus: "GitHub cannot be reached from this computer. Check its network connection, then try again.", nouvelEssai: true };
+  if (DECLINED.test(said)) return { refus: "GitHub sign-in was refused or cancelled. Try again, and accept it on the GitHub page.", nouvelEssai: true };
+  if (signal != null) return { refus: "The GitHub sign-in was stopped before it finished. Try again.", nouvelEssai: true };
+  return { refus: "GitHub sign-in did not work. Try again.", nouvelEssai: true };
+}
 
 export function holdConnectionGitHub(options: ConnectionOptions): () => Promise<StartOfConnection> {
   let inProgress: Promise<StartOfConnection> | undefined;
@@ -101,14 +108,13 @@ export function holdConnectionGitHub(options: ConnectionOptions): () => Promise<
           clearTimeout(reading);
           inProgress = undefined;
           const detail = output.trim().slice(-DETAIL_MAX);
-          const said = lastLine(output).replace(/[.\s]+$/, "");
-          const comment = signal === null ? `code ${code}` : signal;
+          const explained = explainSignInFailure(output, signal);
           if (start === undefined) {
-            begin(code === 0 ? { connecte: true } : { refus: `GitHub sign-in did not start (${comment})${said === "" ? "" : `: ${said}`}.`, detail });
+            begin(code === 0 ? { connecte: true } : { ...explained, detail });
             return;
           }
           if (!("code" in start)) return;
-          options.apres(code === 0 ? { connecte: true } : { refus: `GitHub sign-in did not finish (${comment})${said === "" ? "" : `: ${said}`}.`, detail });
+          options.apres(code === 0 ? { connecte: true } : { ...explained, detail });
         });
       });
     })();

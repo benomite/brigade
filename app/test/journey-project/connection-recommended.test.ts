@@ -18,3 +18,15 @@ test("la sorte demandée dessine le bouton ; sans `recommande: false`, le geste 
   assert.equal(button({ recommande: false, sorte: "discret" }).dataset.bouton, "discret");
   assert.equal(button({ sorte: "discret" }).dataset.bouton, "recommande");
 });
+
+test("un refus qui peut passer offre « Try again », qui relance la connexion ; sans `nouvelEssai`, aucun", () => {
+  let launches = 0;
+  const said = (connection: Parameters<typeof connectionSaid>[1]) => {
+    const block = new Fake("div");
+    block.append(...(connectionSaid(doc, connection, "sign in", { ...action, seConnecter: () => launches++ }) as Fake[]));
+    return block.dessous("button").filter((pose) => pose.textContent === "Try again");
+  };
+  const [again] = said({ refus: "GitHub is not answering right now. Try again in a minute.", nouvelEssai: true, detail: "HTTP 503" });
+  assert.ok(again, "pas de bouton Try again");
+  assert.deepEqual(said({ refus: "The GitHub CLI is not installed." }), []);
+});
