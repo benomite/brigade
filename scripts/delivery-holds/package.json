@@ -1,0 +1,10 @@
+{
+  "name": "brigade-delivery-holds",
+  "version": "0.0.0",
+  "private": true,
+  "description": "One-off count of the deliveries that did not hold: reverted, or corrected within 48 hours (#4939)",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  }
+}
