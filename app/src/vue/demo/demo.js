@@ -7,7 +7,7 @@ import { RETRY, THIS_COMPUTER } from "../lexicon.js";
 import { lineError } from "../components/line-error/line-error.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
-/** @typedef {import("../../demo/follow.ts").Step} Step */
+/** @typedef {import("../../../../runtime/src/shared/demo.ts").Step} Step */
 /** @typedef {{ state: "ready", repository: string, issue: { url: string } } | { state: "failed", reason: string }} Created */
 /** @typedef {{ stage: "offer" | "creating" | "served" } | { stage: "failed", reason: string } | { stage: "following", repository: string, issue: number, step: Step, pr?: number, merging?: boolean, reason?: string }} State */
 /** @typedef {{ create(): void, merge(): void, addOwn(): void }} Actions */

@@ -2,8 +2,8 @@
 // prête à fusionner) et fusionne lui-même. Lecture et fusion passent par le `gh` de cet ordinateur ; un échec est un état avec sa phrase.
 import type { Opening } from "../first-launch.ts";
 import { failedOf, run, type Demo, type Run } from "./demo.ts";
-export type Step = "queued" | "cooking" | "pr-open" | "ready" | "merged";
-export type Followed = { state: "followed"; step: Step; pr?: number } | { state: "failed"; reason: string };
+import type { Followed, Step } from "../../../runtime/src/shared/demo.ts";
+export type { Followed, Step };
 type Pr = { number: number; state: string };
 const labelsOf = (stdout: string): string[] => (JSON.parse(stdout || "{}") as { labels?: Array<{ name: string }> }).labels?.map(({ name }) => name) ?? [];
 export async function followTheDemo(repository: string, issue: number, runner: Run = run): Promise<Followed> {

@@ -136,7 +136,7 @@ export type Bridge = {
   // reprise ou clonée par le runtime, puis le projet ajouté au fichier des projets — il arrive par `surConfiguration` —,
   // ou pourquoi il ne l'est pas. `base` : la branche par défaut que GitHub a donnée du dépôt, sa branche d'intégration.
   creerLaDemo?(): Promise<import("./demo/demo.js").Created>;
-  suivreLaDemo?(repository: string, issue: number): Promise<import("../demo/follow.ts").Followed>;
+  suivreLaDemo?(repository: string, issue: number): Promise<import("../../../runtime/src/shared/demo.ts").Followed>;
   fusionnerLaDemo?(repository: string, pr: number): Promise<{ state: "merged" } | { state: "failed"; reason: string }>;
   ouvrirDUneStation?(name: string, repository: string, base?: string): Promise<Opening>;
   // Lance la connexion à GitHub par le `gh` de cet ordinateur : rend le code à taper et sa page, déjà ouverte — ou pourquoi
