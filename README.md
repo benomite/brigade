@@ -8,14 +8,6 @@
 
 <img src="docs/marketing/readme-demo/brigade-at-work.svg" alt="A ticket goes from queued on the rail to taken by a cook, to a pull request, to served with the pass's verdict" width="900">
 
-## Install
-
-- **macOS** (Apple silicon): download `Brigade-<version>-mac-arm64.dmg` from the [newest `app-v*` release](https://github.com/benomite/brigade/releases/latest).
-- **Linux** (x64): download `brigade-<version>-linux-x64.AppImage` from the [newest `app-v*` release](https://github.com/benomite/brigade/releases/latest), then `chmod +x` it and run it ([details](docs/installation-linux.md)).
-- **Windows** (x64): download `Brigade-<version>-windows-x64-setup.exe` from the [newest `app-v*` release](https://github.com/benomite/brigade/releases/latest).
-
-**From Claude Code**: `/plugin marketplace add benomite/brigade`, then `/plugin install brigade@brigade` (on Claude Code 2.1.275 or later, `/plugin install brigade --marketplace benomite/brigade` does both). `/brigade:start` tells what brigade is, checks `gh` and the repository you are in, and names the app download for your computer; `/brigade:ask <number>` answers on any ticket; `/brigade:ticket` writes one; `/brigade:todo` lists what waits for your decision and answers it with you. More in [`docs/plugin.md`](docs/plugin.md).
-
 **[Brigade builds itself — see its live autonomy figures](https://benomite.github.io/brigade/autonomie.html)**
 
 You write the ticket, a **cook** takes it, the **pass** merges it: you are called only for product choices. Open source, free. No Brigade account needed — just GitHub and your Claude subscription.
@@ -40,34 +32,27 @@ A desktop app shows it all: your projects, the **rail** of tickets (queued, take
 
 ## Try it
 
-You need two accounts:
+### On a Mac (Apple silicon)
 
-- a **GitHub account**, with a repository you can push to (a throwaway one is fine for a first run);
-- a **Claude account**: the cooks run on a Claude Max session, and an API key does not fit.
+1. **Download** `Brigade-<version>-mac-arm64.dmg` from the **[releases page](https://github.com/benomite/brigade/releases/latest)**, open it and drag **Brigade** into **Applications**.
+2. **Open it.** The app is not signed, so macOS asks once. Right-click **Brigade**, choose **Open**, then **Open** again. If macOS says the app is damaged, or asks for more, see **[docs/installation.md](docs/installation.md)**.
+3. **The welcome.** The app opens on `Welcome` and lists what it needs: Git, the GitHub CLI and Claude Code. Each row has its button: **Sign in with GitHub**, **Log in to Claude**, or, for a tool you have not installed, a link to its install page and **I installed it**. When everything is ready, click **Continue**.
+4. **The demo.** The home screen offers `Try Brigade on a demo repository we create for you`. Click **Create the demo**: the app creates a small repository under your GitHub account, already set up, with one quick ticket. It shows the ticket going from `Queued` to `Taken by a cook on this computer`, `Pull request open` and `Ready to merge`. Click **Merge**: the ticket is `Served`, and that was the whole loop.
+5. **Your own project.** Click **Add your own project** (or **or add your own project** from the offer), pick your repository in the list, or paste `owner/repo`, and click **add**. The page asks `Who cooks <owner/repo>?`: keep **this computer**, marked `recommended`.
+6. **The setup pull request, last.** Before your own first ticket moves, brigade cooks and merges a **setup pull request** in your repository (gates, worktree setup, allowed sites). Count a while, from a few minutes to under an hour; it runs on your Claude quota. The project's page says what is awaited and from whom, and when the project is ready. Then the second asks what you want to change first, writes the ticket and puts it on the rail.
 
-Before step 1, install these three tools on your computer. The app checks that they are there; it installs nothing itself:
+You need a **GitHub account** and a **Claude account** (a Max session: an API key does not fit). Git, `gh` and `claude` are checked by the welcome; the details of each are in **[docs/installation.md](docs/installation.md)**.
 
-- **Git**: [git-scm.com/downloads](https://git-scm.com/downloads)
-- **The GitHub CLI** (`gh`): [cli.github.com](https://cli.github.com)
-- **Claude Code** (`claude`): [code.claude.com/docs/en/setup](https://code.claude.com/docs/en/setup)
+**Alternative, on GitHub**: open an issue in your project and put the label `fire` on it. The setup created that label; brigade picks the model and the effort itself.
 
-If one is missing, the welcome screen names it, says why brigade needs it and links to its install page; once you have installed it, click **I installed it** and the app checks again and goes on. The details for each tool are in **[docs/installation.md](docs/installation.md)**.
+### Other platforms
 
-**The app is not signed.** macOS and Windows refuse an unsigned app the first time you open it; the way through is below, in step 1, and in **[docs/installation.md](docs/installation.md)**.
+- **Linux** (x64): download `brigade-<version>-linux-x64.AppImage` from the [releases page](https://github.com/benomite/brigade/releases/latest), then `chmod +x` it and run it ([details](docs/installation-linux.md)).
+- **Windows** (x64): download `Brigade-<version>-windows-x64-setup.exe` from the same page and run it. When SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
 
-1. **Download the app** (macOS on Apple silicon, Windows x64, or Linux x64) from the **[releases page](https://github.com/benomite/brigade/releases/latest)**, then open it past the warning. On Linux, see **[docs/installation-linux.md](docs/installation-linux.md)**.
-   - **Mac**: drag **Brigade** into **Applications**, right-click it, choose **Open**, then **Open** again. On macOS 15 and later, also open **System Settings > Privacy & Security** and click **Open Anyway**. If macOS says Brigade is "damaged and can't be opened", the app is not damaged and you must not move it to the Trash: open **Terminal**, run `xattr -dr com.apple.quarantine /Applications/Brigade.app`, then open Brigade again.
-   - **Windows**: run the installer. When SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.
-2. **Sign in with GitHub**: on its first screen, the app offers a button that opens the GitHub page and shows you a code to type there.
-3. **Sign in with Claude**: if the app says the Claude connection is missing, click its **log in** button and sign in with your Max account in the browser.
-4. **Pick your repository**: type it as `owner/repo` and click **open this project**. The app clones it.
-5. **Choose the station, and start the kitchen**: the project's page asks `Who cooks <owner/repo>?`. Keep **this computer** (marked `recommended` when it can cook now), then click **Start the kitchen**. If the page offers no station, **choose its machine** first; if it warns that the machine has no sandbox, **continue without sandbox** is your call.
-6. **Wait for the setup pull request**: before your own issue moves, brigade cooks and merges a **setup pull request** in your repository (gates, worktree setup, allowed sites). It comes first, and your issue waits for it. It is a cook's ticket like any other, so count a while, not seconds: about the time of one cook ticket, from a few minutes to under an hour, depending on the project and on your quota. It runs on **your Claude quota**, on Opus at high effort. The project's page says what is awaited and from whom; when it ends, it says the project is ready.
-7. **Cook a first ticket**: once the project is ready, the second asks you, in the app, what you want to change first. It writes the ticket from your answer and shows it to you; say yes, and it goes on the rail. A cook takes it, opens a pull request, and the pass judges it and merges it.
+The welcome and the steps after it are the same.
 
-**Alternative, on GitHub**: open an issue in that repository and put the label `fire` on it. The `fire` label is already there, created by the setup: set nothing else on the issue, and brigade picks the model and the effort itself. It goes on the rail the same way.
-
-You type almost no command: the app runs the tools it needs. What you still type is the GitHub code shown on the GitHub page (step 2), your repository as `owner/repo` (step 4), and your answers to the second (step 7). Every screen is described in **[docs/installation.md](docs/installation.md)**.
+**From Claude Code**: `/plugin marketplace add benomite/brigade`, then `/plugin install brigade@brigade` (on Claude Code 2.1.275 or later, `/plugin install brigade --marketplace benomite/brigade` does both). `/brigade:start` tells what brigade is, checks `gh` and the repository you are in, and names the app download for your computer; `/brigade:ask <number>` answers on any ticket; `/brigade:ticket` writes one; `/brigade:todo` lists what waits for your decision and answers it with you. More in [`docs/plugin.md`](docs/plugin.md).
 
 ## Who approves what people see
 

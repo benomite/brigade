@@ -8,22 +8,22 @@ Words (*rail*, *cook*, *pass*, *served*…) are those of [`docs/glossary.md`](..
 
 ## Before you start
 
-- The app is installed and you are signed in to GitHub and Claude ([`docs/installation.md`](../installation.md)). Cooks run on your Claude Max quota.
-- A GitHub repository you can push to. **Use a throwaway one**: an empty `<you>/brigade-tryout` with a `README.md`. Cooks push branches there and the pass merges there.
+- The app is installed and open past the `Welcome` screen: GitHub and Claude are signed in ([`docs/installation.md`](../installation.md)). Cooks run on your Claude Max quota.
+- For your own project afterwards: a GitHub repository you can push to. **Use a throwaway one**: an empty `<you>/brigade-tryout` with a `README.md`. Cooks push branches there and the pass merges there.
 
-## 1. Add the project
+## 1. Try the demo first
 
-On the first-run screen, type the repository as `owner/repo` and click **open this project**. You type no GitHub login: the app reads your account from `gh`, which you signed in to at installation.
+The home screen offers `Try Brigade on a demo repository we create for you`. Click **Create the demo**. The app creates a small repository under your GitHub account, already set up, with one quick ticket, and follows it: `Queued`, `Taken by a cook on this computer`, `Pull request open`, `Ready to merge`. Click **Merge**.
 
-**You see**: the repository cloned, and the project's page, which asks one question at a time under a line saying where you are (`1 of 2: who cooks it`, `2 of 2: its setup for Brigade`).
+**You see**: `Served: that was the whole loop.` No setup pull request here: the demo is set up already.
 
-## 2. Choose the station and start the kitchen
+## 2. Add your own project
 
-The first question is `Who cooks <owner/repo>?`. Pick **this computer** (listed first, and recommended when no server of yours is online), keep the presets, and confirm.
+Click **Add your own project**, pick the repository in the list (or paste `owner/repo`) and click **add**. You type no GitHub login: the app reads your account from `gh`.
 
-**You see**: the question answered, and the page moving on to `2 of 2: its setup for Brigade`.
+**You see**: the repository cloned, and the project's page, which asks `Who cooks <owner/repo>?`. Pick **this computer** (marked `recommended` when it can cook now) and confirm.
 
-## 3. The setup pull request comes first
+## 3. The setup pull request comes last
 
 Before your own ticket, a repository must be set up for brigade: its bindings and its labels, among them `fire`. Brigade does it itself, with a pull request of its own, `Merge the setup pull request`. The page says at each moment what is awaited and from whom: the second reads your repository (`Nothing is awaited from you yet`), and may ask you a question in its column on the right. Then it says `The setup pull request is waiting for your merge`: open its card (**open its card**, red on the rail, counted in **TODO**) and merge it. Only you merge it: it sets what will judge every future delivery.
 
