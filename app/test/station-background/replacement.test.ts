@@ -191,6 +191,19 @@ function oneComputer(t: TestContext) {
   return { machine, root, home, launchd, bundle, system, runAsInstalled, open };
 }
 
+const parentOf = (pid: number): number | undefined => {
+  try {
+    return Number(readFileSync(`/proc/${pid}/stat`, "utf8").replace(/^.*\) /, "").split(" ")[1]);
+  } catch {
+    return undefined;
+  }
+};
+
+const descendsFrom = (pid: number, ancestor: number) => {
+  for (let up = parentOf(pid), hops = 0; up !== undefined && up > 1 && hops < 8; up = parentOf(up), hops += 1) if (up === ancestor) return true;
+  return false;
+};
+
 const lookAtTheHost = (pid: number) => lookAtTheProcess(pid) ?? assert.fail(`process ${pid} is not there (${JSON.stringify(readFileSync(`/proc/${pid}/cmdline`, "utf8"))}, ${existsSync(`/proc/${pid}/cmdline`)}, ${existsSync(`/proc/${pid}`) && readFileSync(`/proc/${pid}/status`, "utf8").split("\n")[2]})`);
 
 // Après le remplacement : l'hôte et la cuisine tournent depuis l'app installée, à sa version, sur des chemins qui existent.
@@ -992,8 +1005,11 @@ test("the morning of 30 November: error 5 on both definitions, launchd's instanc
   let most = 0;
   let mostKitchens = 0;
   const sampler = setInterval(() => {
-    most = Math.max(most, hosts(v161).length);
-    mostKitchens = Math.max(mostKitchens, processesOf(`${process.execPath} ${v161.embedded}`).length);
+    const kitchens = processesOf(`${process.execPath} ${v161.embedded}`);
+    // A host that finds the station held leaves at once without cooking ("no second one is started"), and launchd's next one may
+    // start before it is gone: a host counts when a kitchen runs under it.
+    most = Math.max(most, hosts(v161).filter((host) => kitchens.some((k) => descendsFrom(k, host))).length);
+    mostKitchens = Math.max(mostKitchens, kitchens.length);
   }, 5);
   t.after(() => clearInterval(sampler));
   assert.deepEqual(await c.open(v161), { par: "launchd" });
