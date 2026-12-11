@@ -1,5 +1,5 @@
 // @ts-check
-// The welcome (#5594, `docs/captures/5587/direction.md`): at the first opening, with no project yet, a sheet laid over the app
+// The welcome: at the first opening, with no project yet, a sheet laid over the app
 // before anything else. One line says what Brigade is, then one row per prerequisite (prerequisites.ts) with its state and,
 // when it is missing, its gesture: a button the app runs itself (`Sign in with GitHub`, `Log in to Claude`), or the page to
 // install it from with `I installed it`, which checks again, or the exact words of what to do. All ready, it says so and
