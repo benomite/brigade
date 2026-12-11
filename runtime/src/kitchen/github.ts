@@ -5,7 +5,7 @@ import { execFile } from "../sans-invite.ts";
 import { inert } from "../chef-approval.ts";
 import { closeChecked } from "../checked-close.ts";
 import { failureLines } from "../failure-lines.ts";
-import { failingJobs, type JobRow, whatFailed } from "../epic-ci.ts";
+import { failingJobs, type Failure, type JobRow, whatFailed } from "../epic-ci.ts";
 import { baseWorkflows, latestCommitRuns, type BranchRun } from "../head-runs.ts";
 import type { Checks, Issue, PullRequest } from "./decide.ts";
 export type Gh = (args: string[], input?: string) => Promise<string>;
@@ -109,8 +109,13 @@ export async function mainFacts(gh: Gh, repo: string, base: string, issues: Issu
   const runs = typeof fetched === "string" ? fetched : newest.map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé";
   const parked = issues.filter((one) => one.labels.includes("parked")).map(async (one) => `#${one.number}: ${(await trustedComments(gh, repo, one.number).catch(() => [])).at(-1)?.body.slice(0, 1500) ?? "(no comment)"}`);
   // The kitchen holds the token, the cook and the supervisor do not: it reads the failing jobs and the tail of their logs for them (#5542).
-  const failing = await Promise.all(newest.filter((run) => run.id && ["failure", "timed_out", "startup_failure"].includes(run.conclusion)).map((run) => gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`]).then((raw) => failingJobs(run.name, (JSON.parse(raw) as { jobs: JobRow[] }).jobs), () => [])));
-  const failed = failing.flat().length > 0 ? `\nfailing jobs of those runs, with the tail of their logs (put it in a repair-main ticket's body):\n${await whatFailed(gh, repo, failing.flat(), mask)}` : "";
+  const reads = await Promise.all(newest.filter((run) => run.id && ["failure", "timed_out", "startup_failure"].includes(run.conclusion)).map((run) => gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`]).then((raw) => {
+    const jobs = failingJobs(run.name, (JSON.parse(raw) as { jobs: JobRow[] }).jobs);
+    return { jobs, note: jobs.length > 0 ? "" : `- ${run.name} (run ${run.id}): ${run.conclusion}, no job failed or timed out, so there is no job log to read (the run itself did not start or was cancelled)` };
+  }, (error: Error) => ({ jobs: [] as Failure[], note: `- ${run.name} (run ${run.id}): ${run.conclusion}, its jobs could not be read: ${error.message.slice(0, 200)}` }))));
+  const failing = reads.flatMap((one) => one.jobs);
+  const notes = reads.map((one) => one.note).filter(Boolean);
+  const failed = failing.length > 0 || notes.length > 0 ? `\nfailing jobs of those runs, with the tail of their logs (put it in a repair-main ticket's body):\n${[failing.length > 0 ? await whatFailed(gh, repo, failing, mask) : "", ...notes].filter(Boolean).join("\n")}` : "";
   return { main: `derniers runs de la branche, un par workflow :\n${runs}\n${await latestCommitRuns(gh, repo, base, workflows, newest)}${failed}`, parked: await Promise.all(parked) };
 }
 

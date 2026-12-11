@@ -646,3 +646,27 @@ test("a red run's failing job is read even when other red runs have many failing
   assert.match(main, /boom of job 9/);
   assert.match(main, /more failing job\(s\) not read: .*CI \/ shard-/);
 });
+
+test("a red run whose jobs cannot be read says so, naming the run and the reason (#5630)", async () => {
+  const red = { id: 70, ...RUN(1, "CI", "push", "failure", "2026-12-11T15:00:00Z"), created_at: "2026-12-11T15:00:00Z" };
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("/runs/70/jobs")) throw new Error("HTTP 502 bad gateway");
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [red] });
+    return path.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /- CI \(run 70\): failure, its jobs could not be read: HTTP 502 bad gateway/);
+});
+
+test("a red run with no failed job (startup_failure) says so, naming the run (#5630)", async () => {
+  const red = { id: 71, ...RUN(1, "CI", "push", "startup_failure", "2026-12-11T15:00:00Z"), created_at: "2026-12-11T15:00:00Z" };
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("/runs/71/jobs")) return JSON.stringify({ jobs: [] });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [red] });
+    return path.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /- CI \(run 71\): startup_failure, no job failed or timed out/);
+});
