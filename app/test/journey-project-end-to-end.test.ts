@@ -249,7 +249,7 @@ describe("ce qui ne se lit pas, ou n'est pas encore là", () => {
   });
 
   test("un compte sans aucun dépôt le dit, avec un lien pour en créer un et la démo ; « No repository matches. » reste à la recherche vide", async () => {
-    const vue = await theApp({ depotsDuChef: () => ({ depots: [] }), ouvrirLaPage: () => undefined });
+    const vue = await theApp({ depotsDuChef: () => ({ depots: [] }), ouvrirLaPage: () => true });
     await openTheAddition(vue);
     const texts = screen(vue).dessous("li").map((line) => line.textContent);
     assert.deepEqual(texts, [NO_REPOSITORY]);

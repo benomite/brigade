@@ -144,7 +144,7 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
     chooseTheRepository(resolved);
   }
   // La fenêtre reprend le focus : un dépôt créé entre-temps apparaît.
-  window.addEventListener?.("focus", () => {
+  globalThis.window?.addEventListener?.("focus", () => {
     if (adds() && phone() === undefined && stateOfTheAddition.depots !== undefined) void readTheRepositoriesOfTheAddition({ quiet: true });
   });
   return { openAddition, setTheAddition, readTheRepositories: readTheRepositoriesOfTheAddition, followTheSetup, chooseTheRepository, pasteOneRepository, stateOfTheAddition };
