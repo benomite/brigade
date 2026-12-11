@@ -91,7 +91,13 @@ export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask
     if (whole.length > 0) return [...failureBlocks(rest, 3).slice(0, 10), ...whole.slice(0, 160)];
     return tests.length > 0 ? failureBlocks(log, 3).slice(0, 20) : failureLines(log.filter(Boolean), 15).split("\n");
   };
-  const lines = await Promise.all(failures.slice(0, 5).map(async (one) => {
+  // Every red run is read: the cap is per run (3 jobs), then 12 jobs in all, taken run by run in turn so that no run's failure is dropped for the sake of another's; what is cut is said.
+  const perRun = new Map<string, Failure[]>();
+  for (const one of failures) perRun.set(one.run, [...(perRun.get(one.run) ?? []), one]);
+  const picked: Failure[] = [];
+  for (let round = 0; round < 3; round++) for (const jobs of perRun.values()) if (jobs[round] && picked.length < 12) picked.push(jobs[round] as Failure);
+  const cut = failures.length - picked.length;
+  const lines = await Promise.all(picked.map(async (one) => {
     const steps = one.steps ?? [];
     const ran = steps.filter((step) => step.conclusion !== null && step.conclusion !== "skipped");
     const stepLine = steps.length > 0 ? `steps: ${steps.map((step) => `${step.name} ${step.conclusion ?? step.status ?? "?"}`).join("; ")}` : "steps: none listed by GitHub";
@@ -112,6 +118,7 @@ export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask
     const body = [stepLine, `no log: ${never}${reasons.join("; ")}`, ...(notes.length > 0 ? ["annotations:", ...notes.slice(0, 15)] : ["annotations: none"]), ...(output.length > 0 && output[0] !== "" ? ["check-run output:", ...output] : ["check-run output: none"])];
     return `- ${one.run} / ${one.name}:\n${body.map((line) => `  ${line.trim()}`).join("\n")}`;
   }));
+  if (cut > 0) lines.push(`- ${cut} more failing job(s) not read: ${failures.filter((one) => !picked.includes(one)).map((one) => `${one.run} / ${one.name}`).join(", ")}`);
   return mask(lines.join("\n"));
 }
 
