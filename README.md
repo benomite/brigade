@@ -52,9 +52,7 @@ You need a **GitHub account** and a **Claude account** (a Max session: an API ke
 
 The welcome and the steps after it are the same.
 
-### From Claude Code
-
-`/plugin marketplace add benomite/brigade`, then `/plugin install brigade@brigade` (on Claude Code 2.1.275 or later, `/plugin install brigade --marketplace benomite/brigade` does both). `/brigade:start` tells what brigade is, checks `gh` and the repository you are in, and names the app download for your computer; `/brigade:ask <number>` answers on any ticket; `/brigade:ticket` writes one; `/brigade:todo` lists what waits for your decision and answers it with you. More in [`docs/plugin.md`](docs/plugin.md).
+**From Claude Code**: `/plugin marketplace add benomite/brigade`, then `/plugin install brigade@brigade` (on Claude Code 2.1.275 or later, `/plugin install brigade --marketplace benomite/brigade` does both). `/brigade:start` tells what brigade is, checks `gh` and the repository you are in, and names the app download for your computer; `/brigade:ask <number>` answers on any ticket; `/brigade:ticket` writes one; `/brigade:todo` lists what waits for your decision and answers it with you. More in [`docs/plugin.md`](docs/plugin.md).
 
 ## Who approves what people see
 
