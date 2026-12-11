@@ -1,0 +1,1 @@
+{ "source": "5ad751bbad648e6fd11bbd70e68a4fdd0a94bbc7", "screens": [], "reason": "Pure size cut with no behaviour change: shared helpers, comments, the unused #arret element and CSS rules that matched nothing are removed; the 'move the kitchen' button is kept as it was. No screen is drawn differently." }

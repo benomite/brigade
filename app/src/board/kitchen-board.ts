@@ -1,7 +1,7 @@
 // The kanban of a project (runtime/src/kitchen/): the kitchen keeps its whole state in GitHub labels
-// (docs/superpowers/specs/2026-11-26-agents-in-prompts.md), so the board is read from them alone — the open issues, the
-// open pull requests and those merged in the last 24 hours. Nothing of the old runtime is read: no claim comment, no
-// station gist, no `facts`, no merge order, no ticket sheet.
+// (docs/superpowers/specs/2026-11-26-agents-in-prompts.md), so the board is read from them alone — the open issues, the open pull
+// requests and those merged in the last 24 hours. Nothing of the old runtime is read: no claim comment, station gist, `facts`, merge
+// order or ticket sheet.
 import type { CallGitHub } from "./client.ts";
 import { ticketOfThePR } from "./rail-github.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
@@ -17,14 +17,13 @@ const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: 
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
 export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[]; priority?: number; waiting?: Waiting; untrusted?: true };
-// `waiting`: a card parked for someone other than the chef — who, for what, until when (card-waiting.ts); `priority`, its
-// `prio:N`, which then says only where it goes when it comes back.
-// What a Backlog card is, from its labels: an idea kept for later (`idea`), a bug (`bug`, `fix`), a product need (`product`,
-// `feature`), an information ticket (`information`, `info`). Any other Backlog card is plain work waiting to start: no kind.
+// `waiting`: a card parked for someone other than the chef — who, for what, until when (card-waiting.ts); `priority`, its `prio:N`,
+// which then says only where it goes when it comes back. What a Backlog card is, from its labels: an idea kept for later (`idea`), a
+// bug (`bug`, `fix`), a product need (`product`, `feature`), an information ticket (`information`, `info`). Any other Backlog card is
+// plain work waiting to start: no kind.
 export type CardKind = "idea" | "bug" | "need" | "information";
 export const kindOf = (labels: readonly string[]): CardKind | undefined =>
   labels.includes(LABELS.idea) ? "idea" : labels.some((l) => l === "bug" || l === "fix") ? "bug" : labels.some((l) => l === "product" || l === "feature") ? "need" : labels.some((l) => l === "information" || l === "info") ? "information" : undefined;
-// One small tag of a card: every fact the card has, in a row under its summary; a yellow one carries a triangle.
 export type CardTag = { text: string; yellow?: true };
 export type CardAction = "Answer" | "Choose a direction" | "Approve screens" | "Review and merge" | "See what to do";
 export type BoardColumn = { key: BoardColumnKey; title: string; cards: BoardCard[] };
@@ -34,7 +33,6 @@ export type BoardEpic = { number: number; title: string; url: string; children: 
 // Why an open child that is neither ready, cooking nor in the pass is not moving: it carries `human`, it waits for the
 // open ticket `on` (`Depends on #N`), it is parked, or nothing holds it back but the kitchen's turn.
 export type EpicLeft = { ticket: number; why: "human" | "depends" | "parked" | "idle"; on?: number };
-// `epics` is absent when no epic is open: the board is then what it was before epics.
 export type KitchenBoard = { columns: BoardColumn[]; epics?: BoardEpic[] };
 // An open issue of the board, as the TODO of the chef reads it (wait-of-chef.ts, `parqueesPourLeChef`): `assignes`, the
 // logins of its assignees, who it waits for instead of the chef (vue/cards-assigned/).
@@ -49,9 +47,8 @@ const COLUMNS: readonly { key: BoardColumnKey; title: string }[] = [
   { key: "served", title: "Served" },
 ];
 
-// The line a card shows under its title: what the ticket asks, its first line of prose, without markdown and cut at
-// 160 characters. Headings, lists of metadata (`Epic: #N`, `Depends on #N`, `Captures of epic #N`), code fences, quotes and
-// comments are not prose.
+// The line a card shows under its title: what the ticket asks, its first line of prose, without markdown and cut at 160 characters.
+// Headings, lists of metadata (`Epic: #N`, `Depends on #N`, `Captures of epic #N`), code fences, quotes and comments are not prose.
 export function summaryOf(body: unknown): string | undefined {
   let fenced = false;
   for (const raw of text(body).split(/\r?\n/)) {
@@ -69,16 +66,13 @@ type Raw = Record<string, unknown>;
 const object = (value: unknown): Raw | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : null);
 const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.flatMap((one: unknown) => { const o = object(one); return o === null ? [] : [o]; }) : []);
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
-// The epic an issue belongs to: `Epic: #N` in its body.
 export const epicOf = (body: unknown): number | null => {
   const n = /^\s*Epic:\s*#(\d+)\b/im.exec(text(body))?.[1];
   return n === undefined ? null : Number(n);
 };
 const labelsOf = (issue: Raw): string[] => list(issue.labels).flatMap(({ name }) => (typeof name === "string" ? [name] : []));
 
-// The refusals so far: the highest `try:N` label (decide.ts, `triesOf`).
 export const triesOf = (labels: readonly string[]): number => Math.max(0, ...labels.filter((label) => /^try:\d+$/.test(label)).map((label) => Number(label.slice(4))));
-// The tokens a ticket has spent so far: its `spent:<n>` label (`340k`, `1.2m`), written by the kitchen when a run ends.
 export const tokensOf = (labels: readonly string[]): number | undefined => {
   const found = labels.flatMap((label) => { const m = /^spent:(\d+(?:\.\d)?)([km])$/.exec(label); return m === null ? [] : [Math.round(Number(m[1]) * (m[2] === "m" ? 1_000_000 : 1000))]; });
   return found.length === 0 ? undefined : Math.max(...found);
@@ -130,16 +124,10 @@ async function waitOf(read: (path: string) => Promise<unknown>, repository: stri
 const labelsOfColumn = (column: BoardColumnKey, labels: readonly string[]): string[] =>
   column === "cooking" ? [TAKEN] : column === "pass" ? [IN_PASS] : column === "ready" ? [FIRE] : column === "parked" ? labels.filter((label) => parked([label])) : [];
 
-// What a card shows beyond its labels, from the issue's timeline and its pull request — the only reads a card costs, with a
-// Cooking card's comments since its cook took it, for its cook's plan: the kitchen edits one comment, so the read is a
-// free 304 until the plan moves. Nothing
-// else of a card is looked for: the kitchen writes no station on GitHub (its comments, its commits and its labels name none,
-// and it assigns nobody), so a card shows none.
-// What the two reads give is kept (`kept`, one map per repository) under what decides it, and read again only when that
-// changes: the times its column's labels were put, while the issue's labels are the same — a busy cook's comments
-// change the timeline's ETag at every read, and each read then paid a counted request per card —; the lines of its pull
-// request, while its head commit is the same.
-// One entry per slot (a ticket, or a pull request), replaced when its key changes: a card back to the same labels reads again (the priority is no step of a card: it changes no time).
+// What a card shows beyond its labels, from the issue's timeline and its pull request, plus a cooking card's comments since its cook
+// took it (a free 304 until the plan moves). The kitchen writes no station on GitHub, so a card shows none. Reads are kept (`kept`, one
+// map per repository) under what decides them and read again only when that changes: the times its column's labels were put (a busy
+// cook's comments change the timeline's ETag at every read), the lines of its pull request while its head commit is the same.
 type Kept = Map<string, { key: string; value: unknown }>;
 async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: readonly Raw[], closedPrs: readonly Raw[], read: (path: string) => Promise<unknown>, repository: string, now: number, kept: Kept): Promise<KitchenBoard> {
   const labelsOfTicket = new Map(issues.map((issue) => [issue.number as number, labelsOf(issue)]));
@@ -187,11 +175,10 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
   return { ...board, columns: withFacts(columns, today) };
 }
 
-// The board, from what GitHub gave: the open issues (pull requests left out), the open pull requests and the closed ones.
-// The kitchen's order in each column — priority, then age; Served, the latest merged first. A served ticket is one whose
-// issue is closed and whose pull request was merged in the 24 hours before `now`.
-// `closedChildren`: for each open epic, how many of its children are closed (read per epic, `readKitchenBoard`). An open epic is
-// no card unless parked for the chef; its entry is in `epics`. A child merged on `epic/<n>` is in Served, `notReleased`.
+// The board, from what GitHub gave: open issues (pull requests left out), open and closed pull requests, in the kitchen's order per
+// column (priority, then age; Served, latest merged first; served = closed issue whose pull request merged in the 24 hours before
+// `now`). `closedChildren`: per open epic, how many children are closed. An open epic is no card unless parked for the chef (its entry
+// is in `epics`); a child merged on `epic/<n>` is in Served, `notReleased`.
 export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new Map(), blockedBy = new Map() }: { issues: readonly Raw[]; openPrs: readonly Raw[]; closedPrs: readonly Raw[]; now: number; closedChildren?: ReadonlyMap<number, number>; blockedBy?: ReadonlyMap<number, readonly number[]> }): KitchenBoard {
   const open = issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number");
   const epicNumbers = new Set(open.filter((issue) => labelsOf(issue).includes(LABELS.epic)).map((issue) => issue.number as number));
@@ -329,9 +316,9 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
       const assignes = list(issue.assignees).flatMap(({ login }) => (typeof login === "string" ? [login] : []));
       return { ticket: issue.number as number, titre: text(issue.title), url: text(issue.html_url) || `https://github.com/${repository}/issues/${issue.number}`, creee: typeof issue.created_at === "string" ? issue.created_at : null, labels: labelsOf(issue), ...(assignes.length === 0 ? {} : { assignes }) };
     });
-  // The epics cost a bounded number of reads, two per open epic and none per card: its closed children (a search of the
-  // closed issues naming it, kept to those whose body says `Epic: #n`; no `Epic:` label to list them by) and the pull
-  // requests merged on its branch (kept past the day: the child stays served until the epic reaches main).
+  // The epics cost a bounded number of reads, two per open epic and none per card: its closed children (a search of the closed issues
+  // naming it, kept to those whose body says `Epic: #n`; no `Epic:` label) and the pull requests merged on its branch (kept past the
+  // day: the child stays served until the epic reaches main).
   const epicNumbers = issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && labelsOf(issue).includes(LABELS.epic)).map((issue) => issue.number as number);
   const closedChildren = new Map<number, number>();
   const onEpics: Raw[] = [];
@@ -365,10 +352,9 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
   return { board: await detailsOf(bare, issues, openPrs, allClosed, read, repository, now, kept), open };
 }
 
-// How each field of a card crosses the main process: one reader per field of `BoardCard`, and the type has no field left out
-// (`-?` and no extra key), so a new field that has no reader here does not compile — it can no longer vanish between the main
-// process and the view. A reader gives `undefined` for a value it does not take: an optional field is then
-// left out, a required one (`REQUIRED_CARD_FIELDS`) refuses the card.
+// How each field of a card crosses the main process: one reader per field of `BoardCard`, and the type has no field left out (`-?` and
+// no extra key), so a new field with no reader here does not compile. A reader gives `undefined` for a value it does not take: an
+// optional field is then left out, a required one (`REQUIRED_CARD_FIELDS`) refuses the card.
 const tag = (value: unknown): CardTag | undefined => {
   const one = object(value);
   return typeof one?.text === "string" ? { text: one.text, ...(one.yellow === true ? { yellow: true as const } : {}) } : undefined;

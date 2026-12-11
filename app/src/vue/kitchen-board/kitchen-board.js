@@ -6,6 +6,7 @@
 // view gives its own, the tests a fake.
 
 import { card } from "../components/card/card.js";
+import { block } from "../bricks.js";
 
 /** @typedef {import("../../board/kitchen-board.ts").KitchenBoard} KitchenBoard */
 /** @typedef {import("../../board/kitchen-board.ts").BoardCard} BoardCard */
@@ -30,13 +31,6 @@ export const shortDuration = (ms) => {
   if (minutes < 60) return `${minutes} min`;
   if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h`;
   return `${Math.floor(minutes / 1440)} d`;
-};
-
-/** @param {Fabrique} doc @param {string} balise @param {string} text */
-const block = (doc, balise, text) => {
-  const made = doc.createElement(balise);
-  made.textContent = text;
-  return made;
 };
 
 /** @param {string} title */

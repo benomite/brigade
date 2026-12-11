@@ -1,14 +1,8 @@
-// Les couleurs d'un projet : celle de son onglet, dans la barre, et celle de son accent, dans son espace — pour
-// qu'un projet se reconnaisse d'un coup d'œil. Tirées pour lui quand il entre dans le fichier des projets,
-// écrites dans ce fichier, et réglables depuis l'app. Elles ne touchent jamais aux couleurs d'état de la peau
-// (vert, jaune, rouge, bleu, gris) : une alerte se lit pareil dans tous les projets. La palette s'en tient loin,
-// et une couleur libre qui s'en approche se le voit dire.
+// Les couleurs d'un projet : celle de son onglet et celle de son accent, tirées pour lui quand il entre dans le fichier des projets,
+// écrites dans ce fichier (le chef peut les écrire à la main, `#rrggbb`, d'où la palette ici et non dans vue/tokens.css) et réglables
+// depuis l'app. Elles restent loin des couleurs d'état de la peau, et une couleur libre qui s'en approche se le voit dire.
 //
-// La palette vit ici, et non dans vue/tokens.css : une couleur de projet est une donnée du fichier des projets,
-// que le chef peut écrire à la main (`#rrggbb`).
-//
-// Ce qui se ressemble se mesure : l'écart ΔE CIEDE2000 entre deux couleurs telles qu'affichées sur le fond de
-// l'app (`--surface-page`). Elles sont opaques : l'écart se prend sur leur valeur.
+// L'écart est ΔE CIEDE2000 sur le fond de l'app (`--surface-page`), couleurs opaques.
 
 export const ROLES = ["onglet", "accent"] as const;
 export type Role = (typeof ROLES)[number];
@@ -45,10 +39,9 @@ export const DISTINCT = 15;
 // Une couleur libre plus près que ça d'une couleur d'état, ou de celle d'un autre projet, se le voit dire.
 export const CLOSE = 10;
 
-// Seize teintes, sur trois clartés — foncées, moyennes, pâles —, toutes lisibles sur le fond sombre
-// de la peau et sous le texte foncé d'une case choisie (contraste d'au moins 4,5). Chacune est à
-// DISTINCTES au moins de chaque autre et de chaque couleur d'état (test/colors.test.ts le mesure).
-// Rangées par teinte, en tour de roue ; la première est l'accent de la maquette.
+// Seize teintes, sur trois clartés — foncées, moyennes, pâles —, toutes lisibles sur le fond sombre de la peau et sous le texte foncé
+// d'une case choisie (contraste d'au moins 4,5), chacune à DISTINCTES au moins de chaque autre et de chaque couleur d'état
+// (test/colors.test.ts le mesure). Rangées par teinte, en tour de roue ; la première est l'accent de la maquette.
 export const PALETTE: readonly { nom: string; valeur: string }[] = [
   { nom: "orange", valeur: "#f2994a" },
   { nom: "rust", valeur: "#ad7142" },
@@ -117,9 +110,8 @@ export function gapLab([l1, a1, b1]: readonly number[], [l2, a2, b2]: readonly n
   return Math.sqrt((ofThe / sThe) ** 2 + (ofC / sC) ** 2 + (ofH / sH) ** 2 + rT * (ofC / sC) * (ofH / sH));
 }
 
-// Une couleur de la palette, pour un projet qui n'en a pas : de préférence une qu'aucun autre
-// projet ne porte, dans aucun rôle ; toutes prises, l'une des moins portées. `prises` : celles des
-// autres projets.
+// Une couleur de la palette, pour un projet qui n'en a pas : de préférence une qu'aucun autre projet ne porte, dans aucun rôle ; toutes
+// prises, l'une des moins portées. `prises` : celles des autres projets.
 export function draw(taken: readonly (string | undefined)[], chance: () => number = Math.random): string {
   const scopes = (value: string) => taken.filter((taking) => taking?.toLowerCase() === value).length;
   const less = Math.min(...PALETTE.map(({ valeur: value }) => scopes(value)));
@@ -152,10 +144,9 @@ export function choice(role: unknown, color: unknown): { role: Role; valeur: str
 
 const NAMES_OF_ROLES: Record<Role, string> = { onglet: "tab", accent: "accent" };
 
-// Ce qu'une couleur libre d'un projet a de trop proche, rôle par rôle, en une ligne : la couleur
-// d'état ou celle d'un autre projet la plus proche, à moins de CLOSE, ou qui rend le texte de ses boutons difficile à lire. Une teinte de la palette
-// n'en dit rien — elle est loin des couleurs d'état, et la partager est un choix. La couleur reste :
-// la ligne le dit, elle ne retire rien.
+// Ce qu'une couleur libre d'un projet a de trop proche, rôle par rôle, en une ligne : la couleur d'état ou celle d'un autre projet la
+// plus proche, à moins de CLOSE, ou qui rend le texte de ses boutons difficile à lire. Une teinte de la palette n'en dit rien : la
+// partager est un choix. La couleur reste : la ligne le dit, elle ne retire rien.
 export function close(project: { nom: string; couleurs?: Colors }, projects: readonly { nom: string; couleurs?: Colors }[]): Partial<Record<Role, string>> | undefined {
   const neighbors = [
     ...LIKENESSES.map(({ nom: name, valeur: value }) => ({ dit: `${name}, a ${name === "cream" ? "color that asks for a human" : "state color"}`, valeur: value })),

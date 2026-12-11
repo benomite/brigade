@@ -1,17 +1,13 @@
-// Où l'app trouve ce qu'elle lance hors d'elle : le runtime de la station de la machine, le `node` qui le joue, et
-// le clone de son propre code. Deux façons d'être lancée, et seulement deux :
+// Où l'app trouve ce qu'elle lance hors d'elle : le runtime de la station de la machine, le `node` qui le joue, et le clone de son propre
+// code. Deux façons d'être lancée, et seulement deux :
 //
-// - **Depuis le dépôt** (`npm --prefix app start`) : le runtime est à côté de l'app dans son clone, et le `node`
-// est celui qui a joué `npm start` —
-//   Electron n'en est pas un. L'app lit le retard de son clone, et se met à jour par lui (delay.ts, catch-up.ts).
-// - **Installée** (le .dmg, app/packaging/) : tout est dans le paquet — `Contents/Resources/` porte l'app
-// (`app/`), le runtime (`runtime/`), le `node`
-//   qui le joue (`node/bin/brigade-node`). Ni clone, ni `node`, ni `npm` à chercher : rien ne s'y lit du retard,
-// rien ne s'y met à jour par `git`.
+// - **Depuis le dépôt** (`npm --prefix app start`) : le runtime est à côté de l'app dans son clone, et le `node` est celui qui a joué
+//   `npm start` — Electron n'en est pas un. L'app lit le retard de son clone, et se met à jour par lui (delay.ts, catch-up.ts).
+// - **Installée** (le .dmg, app/packaging/) : tout est dans le paquet — `Contents/Resources/` porte l'app (`app/`), le runtime
+//   (`runtime/`), le `node` qui le joue (`node/bin/brigade-node`). Ni clone, ni `npm` à chercher : rien ne s'y met à jour par `git`.
 //
-// Ouverte depuis le Finder, une app ne reçoit que le PATH du système : `claude`, `gh` et le `git` d'Homebrew n'y
-// sont pas, et la station n'y cuirait rien. L'app installée prend donc le PATH du shell de connexion du chef,
-// comme un terminal, et y ajoute le dossier de son `node`.
+// Ouverte depuis le Finder, une app ne reçoit que le PATH du système : `claude`, `gh` et le `git` d'Homebrew n'y sont pas. L'app
+// installée prend donc le PATH du shell de connexion du chef, comme un terminal, et y ajoute le dossier de son `node`.
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
@@ -37,9 +33,8 @@ export const APP_OF_PACKAGE = "app";
 export const RUNTIME_OF_PACKAGE = "runtime";
 export const NODE_OF_PACKAGE = join("node", "bin", "brigade-node");
 
-// L'app est installée quand ses sources sont celles du paquet qui la joue : `Resources/app/src`.
-// Depuis le dépôt, Electron est celui de `app/node_modules`, et les sources sont à côté. Ce n'est
-// pas `app.isPackaged` : Electron le dit faux depuis le dépôt, où l'exécutable s'appelle `electron`.
+// L'app est installée quand ses sources sont celles du paquet qui la joue : `Resources/app/src`. Ce n'est pas `app.isPackaged` : Electron
+// le dit faux depuis le dépôt, où l'exécutable s'appelle `electron`.
 export function isInstalled(options: Pick<OptionsLocations, "ressources" | "src" | "reel">): boolean {
   const real = (path: string) => {
     try {
@@ -70,10 +65,9 @@ export function locationsOf(options: OptionsLocations): Locations {
   };
 }
 
-// Là où un Mac pose `claude`, `gh` et `git` quand le shell de connexion ne les a pas dits :
-// Homebrew sur Apple Silicon, puis sur Intel, puis l'installation de `claude` dans le dossier du chef.
-// Sous Windows, `gh` et `git` s'installent dans le PATH du compte, que l'app reçoit : seul reste le
-// dossier où l'installeur de `claude` le pose.
+// Là où un Mac pose `claude`, `gh` et `git` quand le shell de connexion ne les a pas dits : Homebrew (Apple Silicon, puis Intel), puis
+// l'installation de `claude` dans le dossier du chef. Sous Windows, `gh` et `git` sont dans le PATH du compte : seul reste le dossier de
+// l'installeur de `claude`.
 export const PATHS_KNOWN = (home: string, platform: string): string[] =>
   platform === "win32" ? [join(home, ".local", "bin")] : ["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", join(home, ".local", "bin"), join(home, ".claude", "local")];
 
@@ -85,10 +79,9 @@ export type OptionsPath = {
   duShell(): string | undefined;
 };
 
-// Le PATH que l'app donne à tout ce qu'elle lance — ou rien : depuis le dépôt, elle garde celui
-// du terminal qui l'a lancée. Installée : celui du shell de connexion du chef d'abord, puis le
-// sien, puis les dossiers connus, et le dossier de son `node` en dernier — un `node` du chef passe
-// devant. Chaque dossier n'y est qu'une fois, à sa première place.
+// Le PATH que l'app donne à tout ce qu'elle lance — ou rien : depuis le dépôt, elle garde celui du terminal qui l'a lancée. Installée :
+// celui du shell de connexion du chef, puis le sien, puis les dossiers connus, et le dossier de son `node` en dernier. Chaque dossier
+// n'y est qu'une fois, à sa première place.
 export function pathOf(options: OptionsPath): string | undefined {
   const { emplacements: locations } = options;
   if (locations.facon === "depot") return undefined;
@@ -103,10 +96,9 @@ export function pathOf(options: OptionsPath): string | undefined {
 const START = "__brigade_path_debut__";
 const END = "__brigade_path_fin__";
 
-// Le PATH du shell de connexion du chef, tel qu'un terminal le lui donne — sur un Mac ou un Linux :
-// sous Windows, une app reçoit le PATH du compte, il n'y a pas de shell de connexion à lire (`-l`, et `-i` pour ce
-// que son `.zshrc` ajoute) — ou rien : un shell absent, qui échoue, ou qui n'a rien rendu dans le
-// délai. Il est lu une fois, au lancement de l'app : rien de ce qu'il dit d'autre n'est gardé.
+// Le PATH du shell de connexion du chef, tel qu'un terminal le lui donne (`-l`, et `-i` pour ce que son `.zshrc` ajoute) — sur un Mac ou
+// un Linux ; sous Windows, une app reçoit le PATH du compte. Ou rien : shell absent, en échec, ou muet dans le délai. Lu une fois, au
+// lancement.
 export function readPathOfShell(shell: string, delayMs: number, env: Record<string, string | undefined> = process.env): string | undefined {
   const readOne = spawnSync(shell, ["-ilc", `printf '%s%s%s' '${START}' "$PATH" '${END}'`], {
     encoding: "utf8",

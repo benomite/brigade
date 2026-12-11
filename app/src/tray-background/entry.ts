@@ -1,13 +1,9 @@
-// Le point d'entrée du binaire de l'app (`main` de app/package.json) : avec `--tray-fond`, il est l'icône de la station
-// de fond (process.ts) ; avec `--station-fond`, il lance la station de fond (station-background/startup.ts) ;
-// sans, il est l'app (main.ts).
+// Le point d'entrée du binaire de l'app (`main` de app/package.json) : avec `--tray-fond`, l'icône de la station de fond
+// (process.ts) ; avec `--station-fond`, la station de fond (station-background/startup.ts) ; sans, l'app (main.ts).
 //
-// L'app installée ne garde qu'un process : relancée — depuis l'icône de fond, le Dock, le menu Démarrer —, elle ramène
-// sa fenêtre au lieu d'en ouvrir une deuxième. Et quand la station de fond est installée sur cet ordinateur, elle
-// inscrit l'icône de fond à l'ouverture de session et la lance (system.ts) : c'est elle qui montre l'état de la
-// cuisine, l'app fermée comme ouverte — l'app ne pose plus la sienne (main.ts, `iconeAuFond`).
-//
-// Les `await` de ce module sont ceux des imports : Electron n'annonce « prêt » qu'une fois l'entrée chargée, comme avant.
+// L'app ne garde qu'un process : relancée, elle ramène sa fenêtre. Quand la station de fond est installée, elle inscrit
+// l'icône de fond à l'ouverture de session et la lance (system.ts). Les `await` sont ceux des imports : Electron n'annonce
+// « prêt » qu'une fois l'entrée chargée.
 import { spawn } from "node:child_process";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";

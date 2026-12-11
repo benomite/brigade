@@ -1,20 +1,11 @@
-// La station de l'ordinateur, tenue par un process : installer l'app, c'est installer la station de la
-// machine. Elle est lancée comme le système lance celle d'un serveur — le même point d'entrée
-// (`PRINCIPAL`, role.ts), le même répertoire tenu (`BRIGADE_STATION_DIR`), la même
-// configuration des projets, la même présence sur GitHub —, et rien d'autre ne change. Ce qui la tient
-// est la station de fond (station-background/host.ts), qui ne dépend pas de l'app.
+// La station de l'ordinateur, tenue par un process : même point d'entrée (`PRINCIPAL`), répertoire (`BRIGADE_STATION_DIR`) et
+// configuration que celle d'un serveur, tenue par la station de fond (station-background/host.ts).
 //
-// - **Elle vit avec ce qui la tient.** Son entrée fermée — l'hôte arrêté, ou tué —, elle s'arrête
-//   comme sur un SIGTERM (workstation/envelope.ts) : ses projets s'arrêtent, et GitHub porte l'heure de
-//   son arrêt. Morte d'elle-même, elle est relancée cinq secondes plus tard. Refusée au démarrage (code 2 : une autre
-//   station tenait encore le répertoire, comme à la mise à jour à chaud), elle est retentée d'elle-même, avec un délai
-//   qui double jusqu'à cinq minutes : jamais « jusqu'au redémarrage de l'app ».
-// - **Elle s'appaire.** La station affiche son code dans son journal, comme sur un serveur ; ce qui la
-//   tient le lit et le fait taper par le geste du champ de la home (stations/stations.ts, par l'app :
-//   station-background/background.ts). Refusé — GitHub ne montre pas encore son gist —, il est retapé à chaque
-//   essai, tant qu'il est le code affiché.
-// - **Une seule par machine et par compte.** Le répertoire de la station porte le pid du process qui
-//   la tient (`app.pid`) : un second ne lance pas une deuxième station, et le dit.
+// - Elle vit avec ce qui la tient : entrée fermée, elle s'arrête comme sur un SIGTERM (envelope.ts) ; morte d'elle-même,
+//   elle repart cinq secondes plus tard ; refusée au démarrage (code 2), elle est retentée avec un délai doublé jusqu'à cinq minutes.
+// - Elle s'appaire : son code est dans son journal, ce qui la tient le fait taper (stations/stations.ts), retapé tant que
+//   GitHub ne montre pas son gist.
+// - Une seule par machine et par compte : `app.pid` porte le pid du process qui la tient.
 //
 // Ce que la station dit passe par `dire` : le journal de la station de fond.
 import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -83,9 +74,8 @@ function alive(pid: number): boolean {
   }
 }
 
-// La marque `tenue` nomme-t-elle encore le process `lu` ? Il vit, et elle a été écrite depuis le démarrage du système :
-// celle d'avant un redémarrage, ou une coupure, nomme un pid que le système a pu redonner à un tout autre process. La
-// marge couvre l'arrondi de `uptime()`, en secondes.
+// La marque `tenue` nomme-t-elle encore le process `lu` ? Il vit, et elle date d'après le démarrage du système (sinon le pid a
+// pu être redonné à un autre process) ; la marge couvre l'arrondi de `uptime()`, en secondes.
 function brandAlive(heldOne: string, readOne: number): boolean {
   if (!Number.isInteger(readOne) || readOne <= 0 || !alive(readOne)) return false;
   try {
@@ -95,8 +85,7 @@ function brandAlive(heldOne: string, readOne: number): boolean {
   }
 }
 
-// Prend la station de ce répertoire pour le process `pid`, ou rend le pid de celui qui la tient déjà. Une marque laissée
-// par un process mort, ou d'avant le démarrage du système, ne tient plus rien : elle est reprise.
+// Prend la station de ce répertoire pour `pid`, ou rend le pid de celui qui la tient. Une marque d'un process mort ou d'avant le démarrage est reprise.
 export function takeTheStation(root: string, pid: number): number | undefined {
   const heldOne = join(root, HELD_BY);
   mkdirSync(root, { recursive: true });

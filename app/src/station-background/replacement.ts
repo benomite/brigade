@@ -1,24 +1,16 @@
-// L'app mise à jour remplace l'hôte qui tourne sur du vieux code. L'hôte (host.ts) survit aux
-// mises à jour de l'app : un hôte lancé avant un correctif le garde, et sa station avec lui. À son ouverture, sur un Mac, sous
-// Windows et sous Linux, l'app regarde l'hôte qui tient la station :
+// L'app mise à jour remplace l'hôte qui tourne sur du vieux code (l'hôte, host.ts, survit aux mises à jour de l'app). À son
+// ouverture, sur Mac, Windows et Linux, l'app regarde l'hôte qui tient la station :
 //
-// - **Périmé**, il l'est quand sa version (`fond.json`) est plus ancienne que celle de l'app, ou inconnue (un hôte d'avant
-//   cette version n'en écrit pas), ou quand son binaire, son script ou son répertoire de travail n'existent plus (la copie
-//   de l'app qu'une mise à jour a retirée), ou quand la station qu'il tient dit une version plus ancienne (`en-service`).
-// - **Identifié avant d'être arrêté** : le process est celui de cette station si sa ligne de commande joue `host.ts` sur ce
-//   répertoire de station, ET si ce qui le tient le dit : sur un Mac launchd (l'agent `brigade.station`), ailleurs la marque
-//   `app.pid` de la station, et sous Linux le process est à l'utilisateur de l'app. Un process qu'on ne reconnaît pas n'est
-//   jamais arrêté.
-// - **Remplacé par ce qui le tient** : sur un Mac par launchd — le plist est réécrit, l'agent déchargé puis rechargé
-//   (registration.ts), `AbandonProcessGroup` ; sous Linux et sous Windows, où l'hôte n'a pas de gestionnaire de services
-//   (l'app le lance détaché, la valeur `Run` de Windows ne joue qu'à l'ouverture de session), par l'arrêt que « Quit the
-//   station » demande — SIGTERM sous Linux, `taskkill` de l'hôte puis de sa cuisine sous Windows —, puis par le lanceur de
-//   l'app (background.ts), du paquet installé. Seul l'hôte (et sa cuisine) s'arrête : les agents restent sous leurs relais,
-//   et la station qui repart collecte leurs résultats. La remise en service est attendue une minute.
-// - **Un seul à la fois** : le verrou `remplacement.verrou` du répertoire de la station sérialise le remplacement et
-//   l'inscription de deux apps ouvertes ensemble ; celui d'une app qui quitte au milieu est repris, son pid étant mort.
-// - **Rien n'est démarré par lui** : sans hôte qui tourne (la station a été arrêtée par le chef, « Quit the station »), rien
-//   n'est remplacé ni lancé.
+// - Périmé : sa version (`fond.json`) est plus ancienne que celle de l'app ou inconnue, son binaire, son script ou son
+//   répertoire de travail n'existent plus, ou la station qu'il tient (`en-service`) dit une version plus ancienne.
+// - Identifié avant d'être arrêté : sa ligne de commande joue `host.ts` sur ce répertoire de station ET ce qui le tient le
+//   dit (agent launchd `brigade.station` sur Mac, ailleurs la marque `app.pid`, et sous Linux le process est à l'utilisateur).
+//   Un process non reconnu n'est jamais arrêté.
+// - Remplacé par ce qui le tient : launchd sur Mac (plist réécrit, agent rechargé, registration.ts) ; ailleurs par l'arrêt de
+//   « Quit the station » (SIGTERM, ou `taskkill` de l'hôte puis de sa cuisine) puis par le lanceur de l'app (background.ts).
+//   Seuls l'hôte et sa cuisine s'arrêtent, les agents restent sous leurs relais. La remise en service est attendue une minute.
+// - Un seul à la fois : le verrou `remplacement.verrou` sérialise deux apps ouvertes ensemble ; celui d'un pid mort est repris.
+// - Sans hôte qui tourne (station quittée par le chef), rien n'est remplacé ni lancé.
 import { execFileSync, spawn } from "node:child_process";
 import { sleep } from "../sleep.ts";
 import { closeSync, existsSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
@@ -28,7 +20,7 @@ import { compareVersions } from "../station-process/supervisor.ts";
 import { holdingOfTheStation } from "../workstation/station.ts";
 import { readStateOfBackground } from "./background.ts";
 import { launchdOf } from "./launchd.ts";
-import { LABEL, bootstrapped, plist, plistIsTheApps, removed, registerTheStationOfBackground, type Registration, type System } from "./registration.ts";
+import { LABEL, bootstrapped, plist, plistIsTheApps, readText, removed, registerTheStationOfBackground, type Registration, type System } from "./registration.ts";
 
 export const LOCK = "remplacement.verrou";
 const IN_SERVICE = "en-service";
@@ -101,7 +93,6 @@ const attempt = <T>(read: () => T): T | undefined => {
   }
 };
 const readlink = (path: string) => attempt(() => readlinkSync(path));
-const readText = (path: string) => attempt(() => readFileSync(path, "utf8"));
 
 const splitTheLine = (line: string): string[] => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2] ?? "");
 
@@ -212,13 +203,10 @@ export async function openTheStation(o: Options): Promise<Registration> {
   });
 }
 
-// Sur un Mac, l'hôte que launchd ne tient pas (lancé par l'app, ou resté d'avant le chargement de l'agent) passe sous
-// launchd. Ce qui garantit que les cooks ne sont ni arrêtés ni interrompus : seul l'hôte reçoit SIGTERM — sa cuisine
-// s'arrête avec lui —, jamais les agents, qui restent sous leurs relais (comme au remplacement par launchd, ci-dessus) ; la
-// cuisine que launchd lance ensuite collecte leurs résultats. Ce qui garantit qu'il n'y a jamais deux hôtes ni deux cuisines :
-// l'ancien est mort, et la marque `app.pid` rendue, avant que launchd ne charge l'agent ; l'hôte de launchd ne démarre donc qu'à
-// la place de l'ancien. Un hôte que launchd tient déjà est laissé tel quel, comme un process qu'on ne reconnaît pas, ou un
-// agent que l'installeur a posé (inscrire n'y chargerait rien : la station resterait arrêtée). Rend ce qui l'a empêché, ou rien.
+// Sur un Mac, l'hôte que launchd ne tient pas passe sous launchd, sans interrompre les cooks : seul l'hôte reçoit SIGTERM
+// (sa cuisine s'arrête avec lui), jamais les agents ; l'ancien est mort et `app.pid` rendue avant que launchd charge l'agent,
+// donc jamais deux hôtes. Un hôte déjà tenu par launchd, un process inconnu ou un agent de l'installeur est laissé tel quel.
+// Rend ce qui l'a empêché, ou rien.
 export async function adoptTheUnmanagedHost(o: Options): Promise<string | undefined> {
   const { system: s, dire: tell } = o;
   if (!isOneMac(s.plateforme)) return undefined;
@@ -231,12 +219,7 @@ export async function adoptTheUnmanagedHost(o: Options): Promise<string | undefi
     tell(`brigade: the background host (pid ${pid}) is left alone — it does not run the host of ${root}`);
     return undefined;
   }
-  let written: string | undefined;
-  try {
-    written = readFileSync(plist(s), "utf8");
-  } catch {
-    written = undefined;
-  }
+  const written = readText(plist(s));
   if (!plistIsTheApps(written)) {
     tell(`brigade: the background host (pid ${pid}) is left alone — the agent ${plist(s)} is not the app's`);
     return undefined;

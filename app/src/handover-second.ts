@@ -1,10 +1,8 @@
-// La passation d'une carte de TODO au second : « ask the second », sur la carte, écrit dans le
-// second du projet un premier message tout prêt — le numéro de l'issue, la question de la carte (ou « no question found
-// on #N »), et ce que l'issue dit : son titre et son dernier message utile. Le chef ne colle rien ; c'est son Entrée qui
-// le fait partir, comme pour tout ce que l'app écrit dans le second (terminals.ts, `inscrire`).
-// Le message tient sur une ligne : un retour à la ligne y serait une Entrée. L'issue est lue de GitHub par le poste
-// (card-github.ts, `discussionDeGitHub`) ; une issue illisible ne retient pas la passation : le message dit qu'elle n'a
-// pas été lue, et pourquoi, sans rien inventer à sa place.
+// La passation d'une carte de TODO au second : « ask the second », sur la carte, écrit dans le second du projet un premier message tout
+// prêt — le numéro de l'issue, la question de la carte (ou « no question found on #N »), et ce que l'issue dit : son titre et son
+// dernier message utile. Le chef ne colle rien ; c'est son Entrée qui le fait partir (terminals.ts, `inscrire`). Le message tient sur
+// une ligne : un retour à la ligne y serait une Entrée. L'issue est lue de GitHub par le poste (card-github.ts, `discussionDeGitHub`) ;
+// une issue illisible ne retient pas la passation : le message dit qu'elle n'a pas été lue, et pourquoi, sans rien inventer.
 import type { Project } from "./config.ts";
 import type { Discussion } from "./discussion.ts";
 import type { Block, Word } from "./markdown.ts";

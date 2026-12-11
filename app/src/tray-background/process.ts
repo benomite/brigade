@@ -1,9 +1,7 @@
-// Le process de l'icône de fond, lancé par entry.ts quand le binaire de l'app reçoit `--tray-fond` — à
-// l'ouverture de session par son agent launchd ou sa valeur `Run` (system.ts), et par l'app à chaque ouverture. Il n'a
-// pas de fenêtre : une icône dans la barre des menus du Mac ou la zone de notification de Windows, qui reste là l'app
-// fermée. Toutes les quinze secondes, il relit les projets que la station de cet ordinateur sert, et redit la ligne et le
-// menu quand ils changent (tray-background.ts) : il ne lance aucune commande du runtime. Le chef la retire dans Settings, comme celle de l'app
-// (`barreDeMenus`, config.ts).
+// Le process de l'icône de fond, lancé par entry.ts avec `--tray-fond` (à l'ouverture de session par launchd ou la valeur `Run`,
+// system.ts, et par l'app à chaque ouverture). Sans fenêtre : une icône de barre des menus ou de zone de notification qui reste
+// là l'app fermée. Toutes les quinze secondes il relit les projets que la station sert et redit la ligne et le menu quand ils
+// changent (tray-background.ts), sans commande du runtime. Le chef la retire dans Settings (`barreDeMenus`, config.ts).
 import { spawn } from "node:child_process";
 import { homedir, userInfo } from "node:os";
 import { dirname, join } from "node:path";

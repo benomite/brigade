@@ -1,16 +1,10 @@
-// La station de cet ordinateur, en fond : un process à elle, qui ne dépend pas de l'app. L'app qui
-// s'ouvre la trouve et s'y rattache ; elle ne la lance que si aucune ne tourne, et ne l'arrête jamais en quittant. Ce
-// module est ce que l'app et ce process partagent, sans Electron :
+// La station de cet ordinateur, en fond : un process qui ne dépend pas de l'app, que l'app ouverte trouve et rejoint, ne
+// lance que si aucune ne tourne, et n'arrête jamais en quittant. Ce module est ce que l'app et ce process partagent, sans Electron :
 //
-// - **Qui la tient** : la marque `app.pid` de son répertoire (workstation/station.ts, `prendreLaStation`), que l'hôte de fond
-//   (host.ts) prend pour lui comme l'app la prenait. L'installeur de docs/installation-station.md prend la même : quel
-//   que soit celui qui l'a lancée, une station qui tourne est rejointe, jamais doublée.
-// - **Ce qu'elle fait** : `fond.json`, que l'hôte réécrit quand son état change — son pid, son état, la version vers
-//   laquelle elle redémarre, et pourquoi elle a refusé de démarrer.
-// - **Son appairage** : elle n'a plus de fenêtre à qui dire son code. Elle l'écrit dans `fond-appairage.json` ; l'app
-//   ouverte le tape par le geste de la home (stations/stations.ts) et y écrit ce que GitHub a répondu, que la station
-//   relit à son essai suivant.
-// - **Ce qu'elle dit** va à son journal, `fond.log`, sous son répertoire.
+// - Qui la tient : la marque `app.pid` (workstation/station.ts), prise aussi par l'hôte et par l'installeur ; une station qui tourne n'est jamais doublée.
+// - Ce qu'elle fait : `fond.json`, réécrit par l'hôte (pid, état, version visée, raison d'un refus de démarrer).
+// - Son appairage : son code est dans `fond-appairage.json` ; l'app le tape (stations/stations.ts) et y écrit la réponse de GitHub.
+// - Son journal : `fond.log`.
 import { spawn } from "node:child_process";
 import { sleep } from "../sleep.ts";
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";

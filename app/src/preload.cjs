@@ -48,6 +48,7 @@ const bridge = {
   // celle qui tourne, le lien direct du paquet de ce poste, le premier lancement — ou rien ; chaque vérification suivante
   // par `surAvisDeVersion`. `telechargerVersion` ouvre ce lien dans le navigateur. Rien ne l'écarte.
   avisDeVersion: () => ipcRenderer.invoke("avisDeVersion"),
+  finDuSilence: () => ipcRenderer.invoke("finDuSilence"),
   surAvisDeVersion: (receive) => void ipcRenderer.on("avisDeVersion", (_, opinion) => receive(opinion)),
   telechargerVersion: (url) => ipcRenderer.invoke("telechargerVersion", url),
   depotsDuChef: () => ipcRenderer.invoke("depotsDuChef"),
@@ -76,10 +77,15 @@ const bridge = {
   servirUnProjet: (repository, served) => ipcRenderer.invoke("servirUnProjet", repository, served),
   // Un projet ouvert d'un clic — chaque étape de sa copie arrive par `surOuverture` — ; la connexion à
   // GitHub, dont la fin arrive par `surConnexionGitHub` ; une page qu'un échec a nommée.
+  creerLaDemo: () => ipcRenderer.invoke("creerLaDemo"),
   ouvrirDUneStation: (name, repository, base) => ipcRenderer.invoke("ouvrirDUneStation", name, repository, base),
   seConnecterAGitHub: () => ipcRenderer.invoke("seConnecterAGitHub"),
   // Le compte GitHub de cet ordinateur, que dit l'étape du compte du parcours d'ajout.
   compteGitHub: () => ipcRenderer.invoke("compteGitHub"),
+  // L'état de `git`, `gh` et `claude` d'un coup, avec le geste de chaque pièce qui manque (prerequisites.ts), et le login de
+  // Claude Code que l'app lance elle-même.
+  prerequis: () => ipcRenderer.invoke("prerequis"),
+  seConnecterAClaude: () => ipcRenderer.invoke("seConnecterAClaude"),
   ouvrirLaPage: (url) => ipcRenderer.invoke("ouvrirLaPage", url),
   // Les stations enregistrées sous le compte GitHub du chef, et les projets que chacune sert, écrits dans
   // son gist.

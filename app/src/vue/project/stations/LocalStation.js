@@ -11,7 +11,7 @@
 //
 // Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js), l'état lu et les gestes.
 
-import { hover } from "../../bricks.js";
+import { block, hover } from "../../bricks.js";
 import { lineError } from "../../components/line-error/line-error.js";
 import { rowOfSetting } from "../../components/setting/setting.js";
 import { levelOf } from "../../levels.js";
@@ -45,14 +45,6 @@ export const CONNECTION = {
 export const CONNECTION_KILLS = "not said";
 export const CONNECTION_KILLS_HOVER = "this station has not published its Claude connection: it is offline, or its version does not say it";
 
-/** @param {Fabrique} doc @param {string} balise @param {string} text @param {string} [classe] */
-function withIt(doc, balise, text, classe) {
-  const pose = doc.createElement(balise);
-  pose.textContent = text;
-  if (classe !== undefined) pose.className = classe;
-  return pose;
-}
-
 // Une rangée de réglage (components/setting) : `cle`, la clé de sa table de niveaux, que l'étiquette dit déjà — la vue et
 // les tests retrouvent la rangée par elle. `dessous` : ce qu'elle a rendu.
 /** @param {Fabrique} doc @param {{ nom: string, cle: string, niveau: any, valeur: any[], controle?: any[], dessous?: any[] }} ligne */
@@ -63,11 +55,11 @@ function row(doc, { nom: name, cle: key, niveau: level, valeur: value, controle:
 // Les deux dossiers : un chemin chacun, ce qu'il est au survol. Ils ne se changent pas.
 /** @param {Fabrique} doc @param {StateOfTheStationLocale} etat */
 function folders(doc, { projet: project, dossiers: readOnes }) {
-  if (readOnes === undefined) return [row(doc, { nom: "folders", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [withIt(doc, "span", READING)] })];
+  if (readOnes === undefined) return [row(doc, { nom: "folders", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [block(doc, "span", READING)] })];
   if ("refus" in readOnes) return [row(doc, { nom: "folders", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [lineError(doc, NOT_REACHED("folders"), [readOnes.refus, readOnes.detail ?? ""].filter(Boolean).join(", "))] })];
   return [
-    row(doc, { nom: "clone folder", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [withIt(doc, "span", readOnes.clone, "mono"), hover(doc, CLONE(project))] }),
-    row(doc, { nom: "worktrees folder", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [withIt(doc, "span", readOnes.worktrees, "mono"), hover(doc, WORKTREES(project))] }),
+    row(doc, { nom: "clone folder", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [block(doc, "span", readOnes.clone, "mono"), hover(doc, CLONE(project))] }),
+    row(doc, { nom: "worktrees folder", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [block(doc, "span", readOnes.worktrees, "mono"), hover(doc, WORKTREES(project))] }),
   ];
 }
 
@@ -75,7 +67,7 @@ function folders(doc, { projet: project, dossiers: readOnes }) {
 function connection(doc, station) {
   const max = station?.max ?? null;
   const seenOne = max === null ? { dit: station === undefined ? READING : CONNECTION_KILLS, survol: CONNECTION_KILLS_HOVER } : CONNECTION[max];
-  const value = withIt(doc, "span", seenOne.dit);
+  const value = block(doc, "span", seenOne.dit);
   if (max !== null) value.dataset.etat = max;
   return row(doc, { nom: "Claude connection", cle: "claude", niveau: levelOf(doc, "claude"), valeur: [value, ...(station === undefined ? [] : [hover(doc, seenOne.survol)])], controle: [] });
 }

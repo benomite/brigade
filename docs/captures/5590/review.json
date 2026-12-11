@@ -1,0 +1,11 @@
+{
+  "source": "4cf104e9c7d3d09973fc79cd99239281ed0b1e2a",
+  "screens": [
+    {
+      "name": "Add a project, Claude Code not logged in",
+      "note": "New \"log in\" button next to \"Try again\": the app runs the Claude Code login itself, then the project opens.",
+      "before": "add-claude-logged-out-before.png",
+      "after": "add-claude-logged-out-after.png"
+    }
+  ]
+}

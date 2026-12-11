@@ -1,8 +1,6 @@
-// L'en-tête de la fiche d'un ticket — ce qui s'ouvre par-dessus le rail quand le chef clique
-// sa carte, quelle que soit sa colonne : son titre entier, sa priorité, son issue et sa PR.
-// Rien n'y est deviné : chaque ligne est ce que la box a donné, ou, dans les mots de l'app,
-// pourquoi elle ne l'a pas donné — jamais une valeur mise à la place, jamais une ligne vide.
-// Son numéro, la carte le porte : la box le donne toujours.
+// L'en-tête de la fiche d'un ticket — ce qui s'ouvre par-dessus le rail quand le chef clique sa carte, quelle que soit sa colonne : son
+// titre entier, sa priorité, son issue et sa PR. Rien n'y est deviné : chaque ligne est ce que la box a donné, ou, dans les mots de
+// l'app, pourquoi elle ne l'a pas donné — jamais une valeur mise à la place, jamais une ligne vide. Son numéro, la carte le porte.
 import { priority } from "./words-of-state.ts";
 
 // Ce que la box en dit — `exact` : ce qui se recopie tel quel —, ou pourquoi elle n'en dit rien.
@@ -12,14 +10,12 @@ export type Line = { valeur: string; exact?: true } | { sans: string };
 // ce qu'on attend de lui, en une phrase — posée en tête de la fiche.
 export type Header = { titre: Line; priorite: Line; issue: true | Line; pr?: true | Line; attendu?: string };
 
-// D'où se compose l'en-tête d'un ticket. `titre` : celui que la box donne — absent ou vide, elle
-// n'en donne pas. `url` : l'adresse de son issue — nulle ou absente, elle n'en a rendu aucune.
-// `pr` : sa PR mergée, d'après `livres` — nulle, il a été servi sans merge ; absente, la box ne
-// la donne pas pour ce ticket, et la fiche n'a pas de ligne PR. `rail` : son état et son titre sur le rail de `faits`, qui bornent
-// sa ligne de `status` — absents, il n'y est pas. `lignes` : les siennes sous la ligne `rail` de
-// `status` — absentes, cette ligne n'a pas été lue. `prio` : la priorité que la box donne elle-même,
-// d'une issue qui n'est pas sur le rail (upstream.ts) — nulle, son issue n'en porte pas ; absente, elle
-// se lit dans la ligne du ticket.
+// D'où se compose l'en-tête d'un ticket. `titre` : celui que la box donne — absent ou vide, elle n'en donne pas. `url` : l'adresse de
+// son issue — nulle ou absente, elle n'en a rendu aucune. `pr` : sa PR mergée, d'après `livres` — nulle, il a été servi sans merge ;
+// absente, la box ne la donne pas pour ce ticket, et la fiche n'a pas de ligne PR. `rail` : son état et son titre sur le rail de `faits`,
+// qui bornent sa ligne de `status` — absents, il n'y est pas. `lignes` : les siennes sous la ligne `rail` de `status` — absentes, cette
+// ligne n'a pas été lue. `prio` : la priorité que la box donne d'une issue qui n'est pas sur le rail (upstream.ts) — nulle, son issue
+// n'en porte pas ; absente, elle se lit dans la ligne du ticket.
 export type Source = { titre?: string; url?: string | null; pr?: string | null; rail?: { etat: string; titre: string }; lignes?: readonly string[]; prio?: number | null };
 
 const NOT_HTTPS = "the address the station returned is not https: the app does not open it";

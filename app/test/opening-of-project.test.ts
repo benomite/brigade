@@ -2,6 +2,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { holdTheOpening } from "../src/vue/opening-of-project.js";
+import { openingSaid } from "../src/vue/addition-project/addition.js";
+import { documentOfFakes } from "./helpers/document-of-fakes.ts";
+import type { Fake } from "./helpers/false-vue.ts";
 
 const rig = (answers: Record<string, unknown> = {}) => {
   const heard: Record<string, (...args: any[]) => void> = {};
@@ -10,6 +13,7 @@ const rig = (answers: Record<string, unknown> = {}) => {
   let adds = true;
   const brigade = {
     ouvrirDUneStation: async (project: string, repository: string, ...base: string[]) => (calls.push(`open ${project} ${repository} ${base.join(",")}`), answers.ouvrir ?? { state: "open", project }),
+    seConnecterAClaude: async () => (calls.push("claude login"), answers.loginClaude ?? { state: "logged-in" }),
     seConnecterAGitHub: async () => answers.connexion ?? { connecte: true },
     compteGitHub: async () => ({ refus: "none" }),
     surOuverture: (listener: never) => void (heard.ouverture = listener),
@@ -88,5 +92,32 @@ describe("connecting to GitHub", () => {
     const { opening, heard } = rig();
     heard.connexion?.({ refus: "no" });
     assert.deepEqual(opening.first.connexion, { refus: "no" });
+  });
+});
+
+describe("logging in to Claude from the add-project screen", () => {
+  const retained = { state: "login", project: "alpha", repository: "me/alpha", cause: "login", reason: "Claude Code is not logged in" };
+
+  it("shows a log in button when Claude is not logged in, and the button runs the app's login", async () => {
+    const { opening, calls } = rig({ ouvrir: retained });
+    await opening.openOfAStation("", "alpha", "me/alpha");
+    const shown = openingSaid(documentOfFakes, opening.first.ouverture as never, {}, opening.actionsOfFirst as never) as unknown as Fake[];
+    const buttons = shown.flatMap((element) => element.descendants()).filter((element) => element.balise === "button");
+    const login = buttons.find((element) => element.textContent === "log in");
+    assert.ok(login, `buttons: ${buttons.map((element) => element.textContent).join(", ")}`);
+    calls.length = 0;
+    login.click();
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual(calls, ["claude login", "draw", "open alpha me/alpha ", "draw"]);
+  });
+
+  it("opens the project again once logged in, and keeps the reason on the screen when the login fails", async () => {
+    const { opening, calls } = rig({ ouvrir: retained, loginClaude: { state: "failed", reason: "The Claude Code login did not finish." } });
+    await opening.openOfAStation("", "alpha", "me/alpha");
+    calls.length = 0;
+    opening.actionsOfFirst.seConnecterAClaude?.();
+    await new Promise((done) => setImmediate(done));
+    assert.ok(!calls.some((call) => call.startsWith("open ")), "a failed login does not restart the opening");
+    assert.equal(opening.first.ouverture?.echec?.reason, "The Claude Code login did not finish.");
   });
 });

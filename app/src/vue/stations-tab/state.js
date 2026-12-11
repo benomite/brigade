@@ -1,24 +1,14 @@
 // @ts-check
 // L'onglet Stations d'un projet : qui le cuit, est-ce que ça marche, comment le changer. Ce module tient ce que
 // l'onglet dit, sans rien poser : la vue lui donne ce qu'elle a lu, il rend un état.
-// - Les stations qui servent le projet : celles que sa cuisson nomme (cooking.ts) — une qui le refuse comprise : sa
-//   carte dit
-// pourquoi elle ne le cuit pas —, et celles qui le disent dans leur document sur GitHub (`StationVue.projets`,
-// stations/stations.ts).
-// Une station qui ne le sert pas n'est nommée que comme l'origine d'un déménagement en cours. Celle de cet ordinateur
-// le sert
-// quand sa liste de projets servis porte son dépôt (projets-servis/) : une cuisine qui tourne ici pour le projet sans
-// qu'il
-// soit sur la liste ne le cuit pas, quoi que dise sa ligne de cuisson.
-// - La ligne du haut, dans exactement un de cinq états : `cuit` (une station en ligne le cuit, ou attend son prochain
-//   ticket),
-// `deplacement` (un déménagement de sa cuisine en route), `eteint` (le projet est éteint : rien n'y cuit, quoi que
-// disent ses
-// stations), `hors-ligne` (celles qui le servent sont toutes hors ligne), `personne` (aucune ne le sert). Seul `cuit`
-// est vert.
-// - Le déménagement suivi : celui que les stations publient (projects.ts, `demenagementDe`), sinon celui que le chef
-//   vient
-// de demander d'ici, tant que la station visée ne le sert pas. Pas fini au bout d'une minute, il dit ce qui le bloque.
+// - Les stations qui servent le projet : celles que sa cuisson nomme (cooking.ts), sauf celle qui le refuse, dont la
+//   carte dit pourquoi, et celles qui le disent dans leur document sur GitHub (`StationVue.projets`). Une station qui ne
+//   le sert pas n'est nommée que comme l'origine d'un déménagement en cours. Celle de cet ordinateur le sert quand sa
+//   liste de projets servis porte son dépôt, quoi que dise sa ligne de cuisson.
+// - La ligne du haut, dans exactement un de cinq états : `cuit`, `deplacement`, `eteint`, `hors-ligne`, `personne`.
+//   Seul `cuit` est vert.
+// - Le déménagement suivi : celui que les stations publient (`demenagementDe`), sinon celui que le chef vient de
+//   demander d'ici, tant que la station visée ne le sert pas. Pas fini au bout d'une minute, il dit ce qui le bloque.
 
 import { durationInClear } from "../project/delay.js";
 import { THIS_COMPUTER } from "../lexicon.js";
@@ -61,8 +51,6 @@ export const ONE_MINUTE_MS = 60_000;
 /** @param {string} name */
 export const nameOfTaking = (name) => `${name.toLowerCase().replace(/[^\p{Ll}\p{N}-]+/gu, "-").replace(/^-+|-+$/g, "") || "station"}/claude`;
 
-
-
 // Une station qui tourne sur un ordinateur — un Mac, un PC —, tel que sa machine le dit (projects.ts, `estUnOrdinateur`, que
 // la vue redit sans l'importer) : elle s'arrête avec lui. Une autre est une box, toujours allumée.
 /** @param {Pick<StationVue, "machine">} station */
@@ -72,8 +60,6 @@ export const isOneComputer = ({ machine }) => /^(macOS|Windows)\b/.test(machine)
 export const kindOf = (station, locale) => (station.id === locale ? "ici" : isOneComputer(station) ? "ordinateur" : "box");
 
 export const NOT_ANNOUNCED = "not signed in yet";
-
-
 
 /**
  * Les stations qui servent le projet, une carte chacune, cet ordinateur d'abord :
@@ -95,7 +81,7 @@ export const NOT_ANNOUNCED = "not signed in yet";
  * string, redemarre?: string }} lu
  * @returns {Serving[]}
  */
-export function servingOf({ projet: project, stations = [], declarees: declaredEntries = [], locale, ici: here = false, vers: to, maintenant: now, lu: readOne = now, iciSert: hereServes, hote: host = THIS_COMPUTER, redemarre: restarts }) {
+export function servingOf({ projet: project, stations = [], declarees: declaredEntries = [], locale, ici: here = false, vers: to, maintenant: now, iciSert: hereServes, hote: host = THIS_COMPUTER, redemarre: restarts }) {
   /** @type {Serving[]} */
   const servingOnes = [];
   const taken = new Set();

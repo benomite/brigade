@@ -1,17 +1,10 @@
-// Les gestes du chef depuis le téléphone, écrits sur GitHub même : avec la session GitHub du chef
-// (le jeton du coffre du téléphone), l'app Android écrit sur l'issue du ticket ce que le desktop y écrit
-// pour le même geste — par le même code (main.ts, `repondreCarte`), et le même client
-// (priority.ts, `clientDeLaPriorite`) : seul ce qui porte la demande change, le HTTP natif de Capacitor
-// (`ecritureParCapacitor`) au lieu du `fetch` du desktop. Aucune station n'est jointe, aucune adresse de station n'est
-// demandée : chaque demande part à l'API de GitHub.
+// Les gestes du chef depuis le téléphone, écrits sur GitHub même : avec le jeton du coffre du téléphone, l'app Android écrit
+// sur l'issue du ticket ce que le desktop y écrit (main.ts `repondreCarte`, priority.ts `clientDeLaPriorite`), par le HTTP
+// natif de Capacitor (`ecritureParCapacitor`) ; aucune station n'est jointe.
 //
-// Les deux gestes :
-//   - répondre à une carte de TODO — la carte du chef lue de GitHub (board-actions/answer-github.ts) : la réponse
-//     postée en commentaire sur l'issue, puis son geste joué (`resume`, `merge`, `drop`, `close`) ;
-//
-// Une écriture que GitHub refuse, ou qui ne le joint pas, se dit en une ligne, ce que GitHub en a dit au survol, et rien
-// ne la tient pour faite : la lecture n'est relancée qu'après une écriture que GitHub a prise (`ecrit`), comme le desktop
-// oublie sa dernière lecture (`tableaux.oublier()`).
+// Répondre à une carte de TODO (board-actions/answer-github.ts) : la réponse est postée en commentaire, puis son geste joué
+// (`resume`, `merge`, `drop`, `close`). Une écriture refusée se dit en une ligne et n'est jamais tenue pour faite ; la lecture
+// n'est relancée qu'après une écriture que GitHub a prise (`ecrit`).
 import type { Rendered } from "./card-todo.ts";
 import { WITHOUT_DONE } from "./actions-github.ts";
 import { clientOfThePriority, type SendGitHub, type MethodOfWriting } from "./priority.ts";
