@@ -116,6 +116,14 @@ project to it, re-reads it as soon as it changes (`app/src/config.ts`, `app/src/
 to its window. A file it cannot read is never written over: the app shows its path and the reason, and the bar keeps the
 earlier projects. A project whose folder is gone stays in the bar, dashed.
 
+## Welcome
+
+With no project yet, the first screen is the welcome (`app/src/vue/welcome/`, #5594; direction `docs/captures/5587/direction.md`),
+laid over the app before anything else. It reads the prerequisites (`prerequis`, `app/src/prerequisites.ts`): one row each for
+Git, GitHub and Claude Code, with a dot, its state and, when missing, its gesture: `Sign in with GitHub`, `Log in to Claude`
+(`seConnecterAClaude`; the row turns green when the login holds), or the install page with `I installed it`, which checks again.
+All ready, it says so and `Continue` goes on. A phone, or an app with a project, never shows it.
+
 ## Connect GitHub, then add a project
 
 - **Connect to GitHub** runs `gh auth login --web` (`app/src/connection-github.ts`): the screen shows the one-time code to

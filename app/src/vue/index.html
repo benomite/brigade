@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="read-only/read-only.css" />
     <link rel="stylesheet" href="update/banner.css" />
     <link rel="stylesheet" href="migration/migration.css" />
+    <link rel="stylesheet" href="welcome/welcome.css" />
     <link rel="stylesheet" href="sheet/sheet.css" />
     <link rel="stylesheet" href="know-how/know-how.css" />
     <link rel="stylesheet" href="card-project/card-project.css" />
@@ -68,6 +69,8 @@
     <!-- L'invite de mise à jour de l'app Android : vide, et cachée, tant qu'aucune version plus haute n'est offerte. -->
     <!-- Le bandeau d'une version plus haute : vide, et caché, tant qu'aucune n'est publiée pour ce poste,
          ou quand le chef a écarté celle-ci. -->
+    <!-- The welcome of the first opening, with no project yet (welcome/): over everything, empty and hidden otherwise. -->
+    <section id="bienvenue" aria-label="Welcome" hidden></section>
     <section id="migration" aria-label="Your shared list" hidden></section>
     <section id="nouvelle-version" aria-label="New version" aria-live="polite" hidden></section>
     <!-- La pause de quota GitHub du compte : une ligne calme, dite une fois pour tout le compte ; vide, et
