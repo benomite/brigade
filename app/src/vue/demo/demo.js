@@ -8,9 +8,10 @@ import { lineError } from "../components/line-error/line-error.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../bridge.d.ts").Step} Step */
-/** @typedef {{ state: "ready", repository: string, issue: { url: string } } | { state: "failed", reason: string }} Created */
-/** @typedef {{ stage: "offer" | "creating" | "served" } | { stage: "failed", reason: string } | { stage: "following", repository: string, issue: number, step: Step, pr?: number, merging?: boolean, reason?: string }} State */
-/** @typedef {{ create(): void, merge(): void, addOwn(): void }} Actions */
+/** @typedef {{ state: "ready", repository: string, issue: { url: string } } | { state: "failed", reason: string, signIn?: true }} Created */
+/** @typedef {{ stage: "offer" | "creating" | "served" } | { stage: "failed", reason: string, signIn?: true } | { stage: "following", repository: string, issue: number, step: Step, pr?: number, merging?: boolean, reason?: string }} State */
+/** @typedef {{ create(): void, merge(): void, addOwn(): void, signIn(): void }} Actions */
+export const SIGN_IN = "Sign in to GitHub";
 export const OFFER = "Try Brigade on a demo repository we create for you";
 export const CREATE = "Create the demo";
 export const CREATING = "Creating the demo repository on your GitHub account…";
@@ -30,7 +31,9 @@ export function setTheDemo(doc, state, action) {
   if (state.stage === "offer" || state.stage === "failed") {
     root.append(created(doc, "p", OFFER));
     if (state.stage === "failed") root.append(lineError(doc, state.reason, "", { classe: "refus" }));
-    root.append(buttonAction(doc, CREATE, action.create, { recommande: true }), buttonAction(doc, OR_ADD_OWN, action.addOwn, { sorte: "discret" }));
+    const again = state.stage === "failed" && state.signIn === true;
+    if (again) root.append(buttonAction(doc, SIGN_IN, action.signIn, { recommande: true }));
+    root.append(buttonAction(doc, CREATE, action.create, { recommande: !again }), buttonAction(doc, OR_ADD_OWN, action.addOwn, { sorte: "discret" }));
   } else if (state.stage === "creating") {
     root.append(created(doc, "p", CREATING));
   } else if (state.stage === "served") {
@@ -83,10 +86,18 @@ export function holdTheDemo({ pont: brigade, render, openAddition, every = (poll
     /** @type {Created | undefined} */
     const made = await brigade.creerLaDemo?.().catch(() => undefined);
     if (made === undefined) return set({ stage: "failed", reason: UNANSWERED });
-    if (made.state === "failed") return set({ stage: "failed", reason: made.reason });
+    if (made.state === "failed") return set({ stage: "failed", reason: made.reason, ...(made.signIn === true ? { signIn: true } : {}) });
     set({ stage: "following", repository: made.repository, issue: Number(/(\d+)\/?$/.exec(made.issue.url)?.[1] ?? 1), step: "queued" });
     timer = every(() => void follow(), 5_000);
     void follow();
+  }
+  // Se reconnecter depuis la carte d'échec : connecté, la démo repart ; sinon la raison du refus reste à l'écran.
+  async function signIn() {
+    set({ stage: "creating" });
+    const start = await brigade.seConnecterAGitHub?.().catch(() => undefined);
+    if (start !== undefined && "connecte" in start) return create();
+    if (start !== undefined && "code" in start) return set({ stage: "failed", reason: `GitHub is waiting for you: enter the code ${start.code} on ${start.page}, then choose Create the demo.` });
+    set({ stage: "failed", reason: start !== undefined && "refus" in start ? start.refus : "GitHub sign-in could not be started: the app gave no answer.", signIn: true });
   }
   async function merge() {
     if (state.stage !== "following" || state.pr === undefined || state.merging === true) return;
@@ -107,7 +118,7 @@ export function holdTheDemo({ pont: brigade, render, openAddition, every = (poll
     hold: () => void (held = true),
     release: () => void (held = false),
     /** @param {Fabrique} doc @param {boolean} noProject @returns {HTMLElement | undefined} */
-    see: (doc, noProject) => (offered(noProject), noProject || state.stage !== "offer" ? setTheDemo(doc, state, { create: () => void create(), merge: () => void merge(), addOwn: () => { state = { stage: "offer" }; openAddition(); } }) : undefined),
+    see: (doc, noProject) => (offered(noProject), noProject || state.stage !== "offer" ? setTheDemo(doc, state, { create: () => void create(), signIn: () => void signIn(), merge: () => void merge(), addOwn: () => { state = { stage: "offer" }; openAddition(); } }) : undefined),
     state: () => state,
   };
 }
