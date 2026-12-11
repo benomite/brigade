@@ -5,6 +5,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } fro
 import { join } from "node:path";
 import { ticketRef, fetchTicket, type UploadPack } from "./ticket-fetch.ts";
 import { bringInTarget, commitLeftovers, createTicketRepo, headAndAhead, resetTo } from "./ticket-repo.ts";
+import { startEmptyBase } from "./empty-repository.ts";
 import { quietFolder, type Quiet } from "./ticket-quiet.ts";
 import { timedOut, unlessTimedOut, type Git } from "./worktree-git.ts";
 
@@ -34,8 +35,9 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     if (lstatSync(join(folder, ".git")).isFile()) return false;
     return sandbox.read(folder, ["rev-parse", "--verify", "HEAD^{commit}"]).then(() => sandbox.read(folder, ["ls-files", "--stage"])).then(() => false, unlessTimedOut(() => true));
   };
+  const signature = async () => ["-c", `user.name=${await configured("user.name", "Brigade")}`, "-c", `user.email=${await configured("user.email", "brigade@localhost")}`];
   const repo = async (n: number) => {
-    const who = ["-c", `user.name=${await configured("user.name", "Brigade")}`, "-c", `user.email=${await configured("user.email", "brigade@localhost")}`];
+    const who = await signature();
     return { folder: folderOf(n), run: ((cwd, args, input) => sandbox.write(cwd, [...who, ...args], input)) as Git };
   };
   // `origin/<branch>` of the ticket repository names what the clone has of it now.
@@ -53,7 +55,10 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     await quiet(folder);
     await git(clone, ["fetch", "--quiet", "--prune", "origin"]);
     const run = await repo(n);
-    const targetAt = await sha(`refs/remotes/origin/${target}`), baseAt = target === base ? "" : await sha(`refs/remotes/origin/${base}`), published = await sha(`refs/remotes/origin/${branch}`);
+    let targetAt = await sha(`refs/remotes/origin/${target}`);
+    // A repository with no commit yet gets its first one on the base branch (empty-repository.ts).
+    if (targetAt === "" && target === base && !forReview) targetAt = await startEmptyBase(git, clone, base, await signature());
+    const baseAt = target === base ? "" : await sha(`refs/remotes/origin/${base}`), published = await sha(`refs/remotes/origin/${branch}`);
     if (await unreadable(folder)) {
       rmSync(asideOf(n), { recursive: true, force: true });
       renameSync(folder, asideOf(n));

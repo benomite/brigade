@@ -15,13 +15,14 @@ function medianOf(columns: readonly BoardColumn[], today: ReadonlySet<number>): 
   return served.length < 5 ? null : ((served[Math.floor((served.length - 1) / 2)] as number) + (served[Math.floor(served.length / 2)] as number)) / 2;
 }
 
-// The first fact that applies, if any: a human action; what a parked card waits for (never its urgency); a ready ticket the kitchen skips for its author; the last try; longer than usual (Cooking and Pass only); urgent; the
+// The first fact that applies, if any: a human action; what a parked card waits for (never its urgency); a ready ticket the kitchen skips for its author; why its last take failed; the last try; longer than usual (Cooking and Pass only); urgent; the
 // second try; the pull request and its lines; the time.
 function factOf(card: BoardCard, column: BoardColumn["key"], median: number | null): BoardCard["fact"] {
   const changed = card.lines === undefined ? "" : `, +${card.lines.added} −${card.lines.removed}`;
   if (card.action !== undefined) return { text: card.action === "Review and merge" && card.pr !== null ? `PR #${card.pr.number}${changed}` : "Waits for you" };
   if (card.waiting !== undefined) return { text: card.waiting.who === undefined ? "Waiting, not for you" : `Waiting for ${card.waiting.who}` };
   if (card.untrusted === true) return { text: "Not taken: its author is not trusted", yellow: true };
+  if (card.takeFailed !== undefined) return { text: `Take failed: ${card.takeFailed}`, yellow: true };
   if (card.tries >= 2) return { text: "Last try, 3 of 3", yellow: true };
   if (median !== null && (column === "cooking" || column === "pass") && card.durationMs !== undefined && card.durationMs > 2 * median && card.durationMs > median + 15 * MINUTE) return { text: `${time(card.durationMs)}, longer than usual`, yellow: true };
   if (card.urgent === true) return { text: "Urgent" };

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
 import { kitchenDefects } from "../kitchen-defect.ts"; import { pullsText } from "../remote-state.ts";
-import { SplitStopped } from "../split.ts"; import { temporaryErrors } from "../github-temporary.ts";
+import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../github-temporary.ts"; import { takeFailures } from "../take-failure.ts";
 import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches } from "../epic-sync.ts";
@@ -63,7 +63,7 @@ export function openKitchen(options: KitchenOptions) {
   const maskSecrets = masqueDesSecrets(options.secrets ?? {});
   const mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
   const lastSupervisor = () => (existsSync(lastSupervisorFile) ? Number(readFileSync(lastSupervisorFile, "utf8")) || 0 : 0);
-  const ciLogs = ciLogsOf(act, mask);
+  const ciLogs = ciLogsOf(act, mask), takeFailed = takeFailures({ act, mask, log });
   async function sendBack(issue: Issue, reason: string, counts: boolean, details = "") {
     const tries = triesOf(issue.labels) + (counts ? 1 : 0);
     const old = issue.labels.filter((label) => /^try:\d+$/.test(label));
@@ -196,10 +196,16 @@ export function openKitchen(options: KitchenOptions) {
         if (pr !== undefined && issue?.labels.includes(LABELS.approved) && (await onChefAnswer(chef(issue), issue, pr, issues))) return;
         // An answer that is not the chef's, for these sketches, has no effect: the ticket waits for the chef again.
         if (settings()?.design === "chef" && sketchesState(await commentsOf(action.issue)).kind === "asked") return act.labels(action.issue, [LABELS.parkedChef]);
-        await act.labels(action.issue, [LABELS.taken]);
-        const wt = await tickets.prepare(action.issue, branchOf(action.issue), baseFor(issue));
-        const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, aside: tickets.aside(action.issue), ticket: await ticketText(gh, repo, action.issue), pr: pr?.number ?? 0, remote: await pullsText(gh, repo, [branchOf(action.issue), baseFor(issue), epicBranch(issue?.epic ?? action.issue)]), previous: pr === undefined ? "" : await previousReport({ gh, repo, mask, log }, action.issue, pr.number) });
-        startRun(runs, { kind: "cook", issue: action.issue, pr: null, worktree: wt }, options.launch("cook", wt, true, calibrationOf(issue?.labels ?? [], COOK), input));
+        // `taken` only once its cook starts; a take that fails says why on the ticket and counts a try (take-failure.ts).
+        let step = "prepare the ticket's repository";
+        try {
+          const wt = await tickets.prepare(action.issue, branchOf(action.issue), baseFor(issue));
+          step = "read the ticket and its pull requests on GitHub";
+          const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, aside: tickets.aside(action.issue), ticket: await ticketText(gh, repo, action.issue), pr: pr?.number ?? 0, remote: await pullsText(gh, repo, [branchOf(action.issue), baseFor(issue), epicBranch(issue?.epic ?? action.issue)]), previous: pr === undefined ? "" : await previousReport({ gh, repo, mask, log }, action.issue, pr.number) });
+          step = "start its cook";
+          await act.labels(action.issue, [LABELS.taken]);
+          startRun(runs, { kind: "cook", issue: action.issue, pr: null, worktree: wt }, options.launch("cook", wt, true, calibrationOf(issue?.labels ?? [], COOK), input));
+        } catch (error) { if (timedOut(error) || isTemporary(error) || issue === undefined) throw error; return takeFailed(issue, step, error as Error); } // a temporary error decides nothing
         return log(`#${action.issue} taken`);
       }
       case "review": {

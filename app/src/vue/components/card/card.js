@@ -60,6 +60,14 @@ export function card(doc, item, { epic, gestures }) {
     wait.append(block(doc, "p", item.waiting.followUp === undefined ? "No follow-up date" : `Follow-up ${item.waiting.followUp}`, "board-card-follow-up"));
     made.append(wait);
   }
+  // A Ready card whose last take failed says so first, and why, in the kitchen's words: never a silent wait.
+  if (item.takeFailed !== undefined) {
+    const failed = doc.createElement("div");
+    failed.className = "board-card-waiting";
+    failed.dataset.failed = "";
+    failed.append(block(doc, "p", "▲ Take failed", "board-card-waits"), block(doc, "p", item.takeFailed, "board-card-why"));
+    made.append(failed);
+  }
   if (item.summary !== undefined) made.append(block(doc, "p", item.summary, "board-card-summary"));
   if (item.plan !== undefined) {
     const plan = doc.createElement("ol");
