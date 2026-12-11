@@ -26,3 +26,7 @@ The gesture:
 1. **Bump `version`** in `.claude-plugin/plugin.json`, in the same PR as the change, and run `claude plugin validate .`.
 2. **PR to `main`**, from a branch of `origin/main`. Say in the PR which gates were run. Merging this PR **is** the publication.
 3. **`scripts/update-partout.sh`**, by the chef, on their workstation, then restart the sessions.
+
+## `delivery-holds/holds.ts`
+
+One-off count of the deliveries that did not hold (#4939): reverted, or corrected within 48 hours. `node scripts/delivery-holds/holds.ts --since 2026-11-01 --until 2026-12-01` reads the git history of a clone (no GitHub call, no service) and prints the figure, each delivery with what reverted or corrected it, and where the count is uncertain. The header of the file says how a correction is linked to its delivery.
