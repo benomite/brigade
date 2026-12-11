@@ -44,17 +44,9 @@ Open the `.dmg`, drag **Brigade** onto **Applications**, eject the image.
 
 ### 6. Open it the first time
 
-The build is **unsigned**, so Gatekeeper blocks it. Go through it like this:
+The build is **unsigned**, so macOS asks once. Right-click **Brigade** in Applications, choose **Open**, then **Open** again. If macOS refuses (on macOS 15 and later, or with a message saying the app is damaged), the fallbacks, including the `xattr` command, are in [`docs/installation.md`](../installation.md#on-a-mac).
 
-1. Right-click **Brigade** in Applications, choose **Open**, then **Open** again.
-2. On **macOS 15 and later**, that is not enough: go to **System Settings > Privacy & Security**, click **Open Anyway** next to the message about Brigade, and confirm.
-3. If macOS says **“Brigade” is damaged and can’t be opened. You should move it to the Trash**, the app is not damaged: the download carries a quarantine mark. Do **not** move it to the Trash. In **Terminal**, run `xattr -dr com.apple.quarantine /Applications/Brigade.app`, then open **Brigade** again (steps 1 and 2 if the dialogs come back).
-
-**You see**: the Brigade window, on a first-run screen asking for the project to work on. Your GitHub account is read from `gh`, not typed. Afterwards the app opens normally.
-
-### 7. If a tool is reported missing
-
-For `The GitHub CLI (gh) is not installed…` or `Git is not installed…`, install it (step 2), then **quit and reopen Brigade**: it reads the `PATH` at launch.
+**You see**: the Brigade window on `Welcome`, which lists Git, the GitHub CLI and Claude Code, each with its state. A missing tool has its install link and **I installed it**; **Sign in with GitHub** and **Log in to Claude** do the logins from the app. When everything is ready, click **Continue**. Afterwards the app opens normally.
 
 ## What you get
 
@@ -62,11 +54,11 @@ For `The GitHub CLI (gh) is not installed…` or `Git is not installed…`, inst
 - **No daemon.** Once a project is added and started, this Mac plays a **station** — only while the app is open, under your `gh` and `claude`.
 - Nothing else: no `node`, no service.
 
-To check: `ls -d /Applications/Brigade.app`, the window shows the first-run screen, and `gh auth status` and `claude auth status` both say logged in.
+To check: `ls -d /Applications/Brigade.app`, the window opens on `Welcome`, and `gh auth status` and `claude auth status` both say logged in.
 
 ## Next
 
-- [`premier-projet.md`](premier-projet.md): add a project and cook its first ticket.
+- [`premier-projet.md`](premier-projet.md): the demo ticket, then your own project.
 - [`docs/installation.md`](../installation.md): the Windows variant and troubleshooting.
 
 ## Updating

@@ -37,6 +37,7 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
     changerDeCompte: () => void itselfConnectAGitHub(),
     relireLeCompte: () => void accountOfJourney.lire(),
     ouvrirLaPage: (url) => void brigade.ouvrirLaPage?.(url),
+    seConnecterAClaude: () => void itselfConnectAClaude(),
   };
   // Reposé à chaque changement : la connexion lancée se dit sur l'accueil, et l'écran « Add a project » dit aussi le compte,
   // la connexion en route et le dépôt qui s'ouvre.
@@ -87,6 +88,23 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
     }
     if ("connecte" in start) return connectedAGitHub();
     first.connexion = start;
+    setTheFirst();
+  }
+
+  // Le login de Claude Code, mené par l'app : connecté, l'ouverture qu'il retenait repart ; sinon sa raison reste à l'écran.
+  async function itselfConnectAClaude() {
+    const retainedOne = first.ouverture;
+    const failure = retainedOne?.echec;
+    if (retainedOne === undefined || failure?.state !== "login") return;
+    /** @type {import("./bridge.d.ts").ResultOfClaudeLogin} */
+    let result;
+    try {
+      result = (await brigade.seConnecterAClaude?.()) ?? { state: "failed", reason: "The Claude Code login could not be started: the app gave no answer." };
+    } catch (error) {
+      result = { state: "failed", reason: "The Claude Code login could not be started: the app failed while starting it.", detail: error instanceof Error ? error.message : String(error) };
+    }
+    if (result.state === "logged-in") return void openOfAStation(retainedOne.station, retainedOne.projet, retainedOne.depot, retainedOne.base);
+    if (result.state === "failed") retainedOne.echec = { ...failure, reason: result.reason };
     setTheFirst();
   }
 

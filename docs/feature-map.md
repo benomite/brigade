@@ -38,12 +38,20 @@ The first screens on a new computer: sign in to GitHub, pick the stations and pr
 - Screens: `premier-lancement`, `premier-lancement-connexion`, `premier-lancement-indisponible`, `avis-de-fond`
 - Tests: `app/test/first-launch.test.ts`, `app/test/first-launch-login.test.ts`
 
+## Welcome
+
+The first screen of a fresh install, before anything else: what Brigade is, then git, GitHub and Claude Code with their state and, for a missing one, its button (`Sign in with GitHub`, `Log in to Claude`) or the page to install it from and `I installed it`. All ready, it says so and `Continue` goes on.
+
+- Reach: open the app with no project yet.
+- Screens: `bienvenue`
+- Tests: `app/test/vue/welcome/welcome.test.ts`
+
 ## Add a project
 
 Pick one of the account's repositories with a click; the app prepares it and says who cooks it.
 
 - Reach: `Add a project` in the left bar.
-- Screens: `ajout`, `installation-projet-sans-station`, `depart-du-projet`
+- Screens: `ajout`, `ajout-claude-non-connecte`, `installation-projet-sans-station`, `depart-du-projet`
 - Tests: `app/test/addition-of-project.test.ts`, `app/test/addition.test.ts`
 
 ## Onboarding of a project

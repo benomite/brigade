@@ -296,6 +296,8 @@ export type Played = {
   // Ce que le process principal envoie à la vue : la lecture d'une box, la sortie d'un terminal…
   dire<E extends keyof Listeners>(listens: E, ...args: Parameters<Parameters<NonNullable<Listeners[E]>>[0]>): void;
   // Ce que la vue a demandé au pont, dans l'ordre.
+  // Un événement de la fenêtre (`focus`, `online`…) : ses écoutes tournent.
+  fenetre(type: string): void;
   appels: { geste: string; args: unknown[] }[];
   // Le dernier appel d'un geste : ses arguments.
   dernier(action: keyof Actions): unknown[];
@@ -414,9 +416,11 @@ export async function playTheVue(answers: Answers & Required<Pick<Answers, "dema
     },
   );
 
+  const windowListeners = new Map<string, (() => void)[]>();
   Object.assign(globalThis, {
     window: {
       brigade: bridge,
+      addEventListener: (type: string, listens: () => void) => windowListeners.set(type, [...(windowListeners.get(type) ?? []), listens]),
       ...(storage === undefined ? {} : { localStorage: storage }),
       ...(session === undefined ? {} : { sessionStorage: session }),
       ...(screen === undefined ? {} : { matchMedia: (request: string) => (screen.requetes.push(request), screen) }),
@@ -472,6 +476,7 @@ export async function playTheVue(answers: Answers & Required<Pick<Answers, "dema
       receive(...args);
     },
     appels: calls,
+    fenetre: (type) => void windowListeners.get(type)?.forEach((listens) => listens()),
     dernier(action) {
       const call = calls.findLast((done) => done.geste === action);
       if (call === undefined) throw new Error(`la vue n'a pas appelé « ${action} »`);

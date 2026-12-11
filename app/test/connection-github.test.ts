@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import { failureOfGh, holdConnectionGitHub, readTheAccountGitHub, signInToGitHub, type EndOfConnection, type StartOfConnection } from "../src/connection-github.ts";
+import { explainSignInFailure, failureOfGh, holdConnectionGitHub, readTheAccountGitHub, signInToGitHub, type EndOfConnection, type StartOfConnection } from "../src/connection-github.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 const directory = (t: TestContext) => {
@@ -94,12 +94,12 @@ test("`gh` sans terminal donne l'adresse : c'est l'app qui ouvre la page", { ski
   const suite = oneConnection(relaunch.gh);
   assert.equal("code" in (await suite.connecter()), true);
   await until(() => suite.fins.length === 1);
-  assert.deepEqual(suite.fins, [{ refus: "GitHub sign-in did not finish (code 1): ✓ Logged in as chef.", detail: "! First copy your one-time code: A1B2-C3D4\nOpen this URL to continue in your web browser: https://github.com/login/device\n✓ Logged in as chef" }]);
+  assert.deepEqual(suite.fins, [{ refus: "GitHub sign-in did not work. Try again.", nouvelEssai: true, detail: "! First copy your one-time code: A1B2-C3D4\nOpen this URL to continue in your web browser: https://github.com/login/device\n✓ Logged in as chef" }]);
 });
 
 test("un `gh` qui échoue avant de donner un code, ou absent : le refus en une phrase, le détail à part", { skip: WITHOUT_POSIX }, async (t) => {
   const fake = oneFakeGh(t, { interactif: false, sansCode: true });
-  assert.deepEqual(await oneConnection(fake.gh).connecter(), { refus: "GitHub sign-in did not start (code 1): error connecting to api.github.com.", detail: "error connecting to api.github.com" });
+  assert.deepEqual(await oneConnection(fake.gh).connecter(), { refus: "GitHub cannot be reached from this computer. Check its network connection, then try again.", nouvelEssai: true, detail: "error connecting to api.github.com" });
   const absent = join(directory(t), "gh");
   const rendered = await oneConnection(absent).connecter();
   assert.equal("refus" in rendered && rendered.refus, `The GitHub CLI (\`${absent}\`) is not installed on this computer, so brigade cannot sign you in to GitHub.`);
@@ -160,3 +160,17 @@ describe("a `gh` that fails, judged by the app", () => {
   });
 });
 
+
+test("a `gh` exiting 1 with HTTP 503 says GitHub is not answering and offers Try again; a refused sign-in has its own sentence; no sentence shows `code 1` or `HTTP`", { skip: WITHOUT_POSIX }, async (t) => {
+  const down = await oneConnection(program(t, `echo "HTTP 503: Service Unavailable (https://github.com/login/device/code)" >&2\nexit 1`)).connecter();
+  assert.deepEqual(down, { refus: "GitHub is not answering right now. Try again in a minute.", nouvelEssai: true, detail: "HTTP 503: Service Unavailable (https://github.com/login/device/code)" });
+  const refused = await oneConnection(program(t, `echo "access_denied" >&2\nexit 1`)).connecter();
+  assert.ok("refus" in refused);
+  assert.equal(refused.refus, "GitHub sign-in was refused or cancelled. Try again, and accept it on the GitHub page.");
+  for (const said of ["HTTP 503", "access_denied", "error connecting to api.github.com", "boom", ""]) {
+    for (const signal of [null, "SIGTERM"]) {
+      const { refus } = explainSignInFailure(said, signal);
+      assert.doesNotMatch(refus, /code 1|HTTP/);
+    }
+  }
+});

@@ -55,11 +55,13 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
     choisir: (chosen) => chooseTheRepository(chosen),
     coller: (text) => void pasteOneRepository(text),
     relire: () => void readTheRepositoriesOfTheAddition(),
+    rafraichir: () => void readTheRepositoriesOfTheAddition({ quiet: true }),
   };
 
   function openAddition() {
     // Reposé sur lui-même — le fichier des projets a changé pendant qu'il est montré —, il ne relit pas les dépôts.
     const alreadyThe = adds();
+    void brigade.noterEtape?.("add-project-opened");
     enter();
     delete stateOfTheAddition.refus;
     // Une ouverture ratée, laissée là, ne reste pas sur un nouvel ajout ; celle qui court, si.
@@ -76,10 +78,14 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
   }
 
   // Les dépôts du compte, lus sur GitHub : la dernière lecture demandée l'emporte ; ratée, l'écran le dit et offre de relire.
-  async function readTheRepositoriesOfTheAddition() {
+  // `quiet` : la liste déjà montrée reste à l'écran pendant la relecture (le retour de la fenêtre, « Refresh »).
+  /** @param {{ quiet?: boolean }} [options] */
+  async function readTheRepositoriesOfTheAddition({ quiet = false } = {}) {
     const requested = ++readOfRepositoriesOfTheAddition;
-    delete stateOfTheAddition.depots;
-    if (adds()) setTheAddition();
+    if (!quiet || stateOfTheAddition.depots === undefined || "refus" in stateOfTheAddition.depots) {
+      delete stateOfTheAddition.depots;
+      if (adds()) setTheAddition();
+    }
     /** @type {NonNullable<import("./addition-project/addition.js").StateOfTheAddition["depots"]>} */
     let readOnes;
     try {
@@ -88,6 +94,8 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
       readOnes = { refus: error instanceof Error ? error.message : String(error) };
     }
     if (requested !== readOfRepositoriesOfTheAddition) return;
+    // Une relecture silencieuse ratée garde la liste déjà lue.
+    if (quiet && "refus" in readOnes && stateOfTheAddition.depots !== undefined && !("refus" in stateOfTheAddition.depots)) return;
     stateOfTheAddition.depots = readOnes;
     if (adds()) setTheAddition();
   }
@@ -136,5 +144,9 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
     stateOfTheAddition.saisie.colle = "";
     chooseTheRepository(resolved);
   }
+  // La fenêtre reprend le focus : un dépôt créé entre-temps apparaît.
+  globalThis.window?.addEventListener?.("focus", () => {
+    if (adds() && phone() === undefined && stateOfTheAddition.depots !== undefined) void readTheRepositoriesOfTheAddition({ quiet: true });
+  });
   return { openAddition, setTheAddition, readTheRepositories: readTheRepositoriesOfTheAddition, followTheSetup, chooseTheRepository, pasteOneRepository, stateOfTheAddition };
 }

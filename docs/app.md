@@ -116,6 +116,14 @@ project to it, re-reads it as soon as it changes (`app/src/config.ts`, `app/src/
 to its window. A file it cannot read is never written over: the app shows its path and the reason, and the bar keeps the
 earlier projects. A project whose folder is gone stays in the bar, dashed.
 
+## Welcome
+
+With no project yet, the first screen is the welcome (`app/src/vue/welcome/`, #5594; direction `docs/captures/5587/direction.md`),
+laid over the app before anything else. It reads the prerequisites (`prerequis`, `app/src/prerequisites.ts`): one row each for
+Git, GitHub and Claude Code, with a dot, its state and, when missing, its gesture: `Sign in with GitHub`, `Log in to Claude`
+(`seConnecterAClaude`; the row turns green when the login holds), or the install page with `I installed it`, which checks again.
+All ready, it says so and `Continue` goes on. A phone, or an app with a project, never shows it.
+
 ## Connect GitHub, then add a project
 
 - **Connect to GitHub** runs `gh auth login --web` (`app/src/connection-github.ts`): the screen shows the one-time code to
@@ -128,6 +136,14 @@ earlier projects. A project whose folder is gone stays in the bar, dashed.
   `Try again`. Claude Code must be logged in on this computer before a project opens (`claude auth status`).
 - **A project not set up for Brigade** says so on its page with one button, `Set up for Brigade`: a Claude Code session in
   the second, with the instructions of `app/src/setup/` and its script, writes the labels and a pull request you merge.
+- **The demo repository** (`app/src/demo/`, screen `app/src/vue/demo/`): creates the private `<login>/brigade-demo` on the chef's
+  GitHub account, already set up (no setup pull request), with the rail labels and one demo ticket (`fire`, sonnet, low effort) whose
+  change touches a risk zone of its `.brigade/kitchen.json`, so its pull request waits for the chef's merge. A second call reuses
+  the repository and reopens or replaces the ticket. A failure says its cause and what to do; the project is then opened like any other.
+  With no project, Home offers **Create the demo** (bridge call `creerLaDemo`): one click creates the repository, opens it and starts the
+  kitchen on this computer, with no station question. The demo ticket is then followed (`suivreLaDemo`, every 5 s): queued, taken by a cook on
+  this Mac, pull request open, ready to merge. **Merge** (`fusionnerLaDemo`) merges its pull request; once served, **Add your own project**
+  opens the add-project screen.
 - **Remove from the app…** (Settings) asks `Yes, remove "<name>" from the app`, takes the project out of the projects file
   and touches nothing else (`app/src/removal.ts`).
 - **A repository you cannot write to** opens read-only: the rail is read, no gesture is offered, and one line gives

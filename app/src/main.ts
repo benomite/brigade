@@ -25,6 +25,7 @@ import { askAtSecond, noteOfTheQuestion } from "./discussion.ts";
 import { noteOfTheHandover, passAtSecond } from "./handover-second.ts";
 import { discussionOfGitHub } from "./card-github.ts";
 import { pathConfiguration, EXAMPLE, type Project } from "./config.ts";
+import { quietUntil, withoutLateWhenQuiet } from "./first-launch-quiet.ts";
 import { readTheAgents } from "./team-of-the-box.ts";
 import { writeInTheProject, readInTheProject } from "./vue/card-project/card-project-folder.ts";
 import { choice, whole, PALETTE, ROLES } from "./colors.ts";
@@ -81,8 +82,12 @@ import { lineOfTheOlderKitchen, openTheStation } from "./station-background/repl
 import { versionOfRuntime } from "./station-process/supervisor.ts";
 import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
+import { createTheDemo } from "./demo/demo.ts";
+import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
+import { isStepOfPath, recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
 import { openTheLocalCopy, sessionOfClaude } from "./local-copy.ts";
+import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES } from "./prerequisites.ts";
 import { probesOfThisMachine, serveHere } from "./serve-here.ts";
 import { titleOf } from "./question.ts";
 import { openTurns } from "./input.ts";
@@ -131,7 +136,12 @@ const opens = (url: string | undefined) => (url === undefined ? Promise.resolve(
 // Lancée depuis le dépôt, l'app ne regarde rien : son clone la met à jour. Ses téléchargements vivent sous `mise-a-jour/`, sur Mac comme
 // sous Windows. `quitForUpdate` : l'app se ferme pour s'installer, sans arrêter la station ni ses cooks (update-background/survival.ts).
 let quitForUpdate = false;
+// The time of each step of the newcomer path, next to the projects file (newcomer-times.ts).
+const recordStep = recorderOfTimes(join(dirname(pathConfiguration()), "newcomer-times.jsonl"));
+recordStep("first-opening");
 const folderOfUpdate = join(dirname(pathConfiguration()), "mise-a-jour");
+// Read before the projects file is created below: the first minutes of a fresh install show no update banner nor "not up to date".
+const quietOfFirstLaunch = quietUntil({ record: join(dirname(pathConfiguration()), "first-launch.json"), projectsFile: pathConfiguration(), now: Date.now() });
 const installer = installerOfWorkstation({ plateforme: platform, ressources: process.resourcesPath, executable: process.execPath, pid: process.pid, dossier: folderOfUpdate });
 // Les deux vérifications ensemble lisent l'API de GitHub au plus trois fois par quart d'heure, loin de ses 60 lectures par heure.
 const CADENCE_OF_VERSIONS_MS = 15 * 60 * 1000;
@@ -401,7 +411,8 @@ const sharedProjects = followTheList({
   now: Date.now,
 });
 const followTheSharedList = () => void sharedProjects.refresh().then((changed) => changed && tell("configuration", shownEntry(), []));
-const shownEntry = () => ({ ...forTheBarOfFile(), ...sharedProjects.view(projects()) });
+const shownEntry = () => ({ ...forTheBarOfFile(), ...withoutLateWhenQuiet(sharedProjects.view(projects()), quietOfFirstLaunch, Date.now()) });
+if (quietOfFirstLaunch !== null && Date.now() < quietOfFirstLaunch) setTimeout(() => tell("configuration", shownEntry(), []), quietOfFirstLaunch - Date.now() + 1000).unref();
 const forTheBarOfFile = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null), () => stationLocale?.arretee() ?? null, (name) => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheRefusal(rootOfTheStation, name) ?? null : null));
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
 const knownOne = (name: unknown) => projects().find((candidate) => candidate.nom === name);
@@ -617,6 +628,19 @@ ipcMain.handle("compteGitHub", async () => {
   if ("lien" in readOne && readOne.lien !== undefined) pagesOfFirst.add(readOne.lien);
   return readOne;
 });
+// Les prérequis d'un nouveau venu, d'un appel, et le login de Claude Code que l'app mène elle-même (prerequisites.ts).
+for (const page of PAGES_OF_PREREQUISITES) pagesOfFirst.add(page);
+const loginOfClaude = holdLoginOfClaude({ claude: claudeHere, env: process.env });
+ipcMain.handle("prerequis", async () => {
+  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, env: process.env });
+  recordPrerequisites(recordStep, read);
+  return read;
+});
+// The two steps only the view knows: the demo offered, the add-project screen opened.
+ipcMain.handle("noterEtape", (_, step: unknown) => {
+  if (step === "demo-offered" || step === "add-project-opened") recordStep(step);
+});
+ipcMain.handle("seConnecterAClaude", () => loginOfClaude());
 const holdThePage = <T extends { link?: string }>(rendered: T): T => {
   if (rendered.link !== undefined) pagesOfFirst.add(rendered.link);
   return rendered;
@@ -639,6 +663,10 @@ ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown
   const opening = await openOneProjectOfAStation(name, repository, base);
   return opening.state === "failed" && "link" in opening ? holdThePage(opening) : opening;
 });
+// Le dépôt de démonstration (demo/demo.ts) : créé sur le compte du chef, déjà préparé, puis ouvert comme tout projet.
+ipcMain.handle("creerLaDemo", () => startTheDemo({ record: recordStep, create: createTheDemo, open: openOneProjectOfAStation, serve: serveThisHere }));
+ipcMain.handle("suivreLaDemo", (_, repository: unknown, issue: unknown) => followTheDemo(String(repository), Number(issue)).then((followed) => (recordFollowed(recordStep, followed), followed)));
+ipcMain.handle("fusionnerLaDemo", (_, repository: unknown, pr: unknown) => mergeTheDemo(String(repository), Number(pr)).then((merged) => (merged.state === "merged" && recordStep("pr-merged"), merged)));
 // Les projets que la cuisine de cet ordinateur sert : les dépôts de son fichier des projets (runtime/src/shared/projects.ts).
 ipcMain.handle("projetsServis", async () => {
   if (role.role !== "station") return undefined;
@@ -646,9 +674,8 @@ ipcMain.handle("projetsServis", async () => {
   return { depots: projectsOfTheKitchen(rootOfTheStation).map(({ repo }) => repo) };
 });
 // « This computer » sur un projet : sa ligne entre dans le fichier des projets de la cuisine (serve-here.ts), que la station relit seule.
-ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown) => {
+async function serveThisHere(repository: unknown) {
   if (role.role !== "station") return { refus: "this device has no kitchen to serve a project" };
-  if (served !== true) return { refus: "a project is given back to the box from its own Stations tab, not from this computer's list" };
   const repo = typeof repository === "string" ? repository.trim() : "";
   const known = projects().find((project) => project.depot?.toLowerCase() === repo.toLowerCase());
   const probes = probesOfThisMachine(claudeHere);
@@ -661,7 +688,9 @@ ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown)
     openCopy: ({ root, ...options }) => openTheLocalCopy({ ...options, gh: ghHere, git, env: { ...process.env, BRIGADE_PROJECTS_DIR: root } }),
     readBase: async (folder) => (await readClone(git, folder)).base ?? undefined,
   });
-});
+}
+ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown) =>
+  served !== true && role.role === "station" ? { refus: "a project is given back to the box from its own Stations tab, not from this computer's list" } : serveThisHere(repository));
 // The first start after the update: the list the shared gist starts from (shared-list/migration.ts), shown for confirmation.
 const migration = holdTheMigration({
   list: sharedList({ transport: transportOfGh({ gh: ghHere, delayMs: 30_000 }), now: Date.now, quotaPause: () => false }),
@@ -684,7 +713,7 @@ ipcMain.handle("seConnecterAGitHub", async () => {
   return start;
 });
 ipcMain.handle("ouvrirLaPage", (_, url: unknown) => {
-  return opens(typeof url === "string" && (pagesOfFirst.has(url) || terminals.pagesDesOutils().has(url)) ? url : undefined);
+  return opens(typeof url === "string" && (pagesOfFirst.has(url) || url === "https://github.com/new" || terminals.pagesDesOutils().has(url)) ? url : undefined);
 });
 // Les labels d'une issue et le commentaire du chef, lus et changés depuis une fiche (priority.ts, actions-github.ts), par le jeton du `gh`.
 const clientOfLabels = clientOfThePriority({ jeton: tokenOfGh({ gh: ghHere, delaiMs: 10_000 }), appeler: callGitHub, envoyer: sendByFetch() });
@@ -718,6 +747,7 @@ ipcMain.handle("miseAJour", () => update.vu());
 ipcMain.handle("installerMiseAJour", () => update.installerMaintenant());
 // La ligne d'une version plus haute : le dernier avis, et son lien ouvert dans le navigateur — celui de l'avis, et lui seul.
 ipcMain.handle("avisDeVersion", () => opinionOfVersion);
+ipcMain.handle("finDuSilence", () => quietOfFirstLaunch);
 ipcMain.handle("telechargerVersion", async (_, url: unknown) => {
   return opens(typeof url === "string" && (await opinionOfVersion)?.url === url ? url : undefined);
 });
