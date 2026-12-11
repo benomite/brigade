@@ -48,7 +48,7 @@ describe("a project's local copy, and Claude Code's session, read by the app", {
     assert.ok(missing.state === "failed" && missing.cause === "gh-missing" && missing.link === "https://cli.github.com");
     const signedOut = program(t, "echo 'To get started with GitHub CLI, please run:  gh auth login' >&2\nexit 4");
     const refused = await openTheLocalCopy({ repository: "acme/third", gh: signedOut, git, env });
-    assert.ok(refused.state === "failed" && refused.cause === "sign-in-required" && refused.action?.command.join(" ") === `${signedOut} auth login --hostname github.com --web --git-protocol https`);
+    assert.ok(refused.state === "failed" && refused.cause === "sign-in-required" && refused.action?.command.join(" ") === `${signedOut} auth login --hostname github.com --web --git-protocol https --scopes workflow`);
     assert.deepEqual((await openTheLocalCopy({ repository: "not a repository", gh: signedOut, git, env })).state, "failed");
   });
 

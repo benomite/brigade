@@ -43,8 +43,8 @@ The first screens on a new computer: sign in to GitHub, pick the stations and pr
 The first screen of a fresh install, before anything else: what Brigade is, then git, GitHub and Claude Code with their state and, for a missing one, its button (`Sign in with GitHub`, `Log in to Claude`) or the page to install it from and `I installed it`. All ready, it says so and `Continue` goes on.
 
 - Reach: open the app with no project yet.
-- Screens: `bienvenue`
-- Tests: `app/test/vue/welcome/welcome.test.ts`
+- Screens: `bienvenue`, `demo-echec`, `demo-echec-simple`
+- Tests: `app/test/vue/welcome/welcome.test.ts`, `app/test/vue/demo/demo.test.ts`
 
 ## Add a project
 

@@ -123,8 +123,9 @@ export function holdConnectionGitHub(options: ConnectionOptions): () => Promise<
 }
 
 // Le geste qui connecte ce `gh` : dans le navigateur, sans rien demander au terminal que la connexion ne demande pas, et en
-// HTTPS — le protocole des clones.
-export const signInToGitHub = (gh: string): string[] => [gh, "auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"];
+// HTTPS — le protocole des clones. `workflow` s'ajoute aux droits par défaut : sans lui GitHub refuse de pousser un
+// `.github/workflows/*.yml`, donc le contenu de la démo.
+export const signInToGitHub = (gh: string): string[] => [gh, "auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https", "--scopes", "workflow"];
 
 // Le compte GitHub que ce `gh` tient : le premier lancement et « Add a project » le disent, « Connected to GitHub as … ». La question
 // est `gh api user --jq .login` ; son échec se lit par le jugement d'un `gh` en échec (`failureOfGh`) — un `gh` sans compte n'est pas

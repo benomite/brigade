@@ -3,3 +3,6 @@
 .demo li[data-etat="fait"] { color: var(--text-muted); }
 .demo li[data-etat="en-cours"] { font-weight: 600; }
 .demo li[data-etat="a-venir"] { color: var(--text-muted); opacity: .6; }
+/* La raison d'un échec est une phrase entière : elle revient à la ligne dans la carte au lieu de la dépasser. */
+.demo [data-ligne="erreur"] { align-self: stretch; align-items: flex-start; }
+.demo [data-ligne="erreur"] > span:first-child { white-space: normal; overflow: visible; }

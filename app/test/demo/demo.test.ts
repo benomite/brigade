@@ -112,6 +112,40 @@ test("failures say the cause and what to do", async () => {
   assert.ok(noRights.state === "failed" && noRights.cause === "access-denied");
 });
 
+test("a push refused for the missing workflow scope says to sign in again, and leaves no empty repository", async () => {
+  const refusal = "! [remote rejected] HEAD -> main (refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope)";
+  const state = fake({ repo: "absent" });
+  const deleted: string[][] = [];
+  const run: Run = async (command, args) => {
+    if (command === "git" && args.includes("push")) return bad(refusal);
+    if (command === "gh" && args[0] === "repo" && args[1] === "delete") deleted.push(args);
+    return state.run(command, args);
+  };
+  const demo = await createTheDemo(run);
+  assert.ok(demo.state === "failed" && demo.cause === "scope-missing" && /Sign in to GitHub/.test(demo.reason) && !/gh auth|terminal/.test(demo.reason), JSON.stringify(demo));
+  assert.deepEqual(deleted, [["repo", "delete", "newbie/brigade-demo", "--yes"]]);
+  // Le dépôt a pu rester (pas le droit de le supprimer) : l'essai suivant le remplit au lieu de refuser.
+  const again = await createTheDemo(fake({ repo: "empty" }).run);
+  assert.equal(again.state, "ready");
+});
+
+test("a token without the workflow scope fails before any repository is created, and offers the in-app sign-in", async () => {
+  const state = fake({ repo: "absent" });
+  const run: Run = async (command, args) => (command === "gh" && args[0] === "auth" && args[1] === "status" ? { code: 0, stdout: "github.com\n  - Token scopes: 'gist', 'read:org', 'repo'\n", stderr: "" } : state.run(command, args));
+  const demo = await createTheDemo(run);
+  assert.ok(demo.state === "failed" && demo.cause === "scope-missing" && demo.signIn === true && !/gh auth|terminal/.test(demo.reason), JSON.stringify(demo));
+  assert.equal(used(state.calls, "repo", "create").length, 0);
+  const granted: Run = async (command, args) => (command === "gh" && args[0] === "auth" ? { code: 0, stdout: "Token scopes: 'gist', 'repo', 'workflow'", stderr: "" } : fake({ repo: "absent" }).run(command, args));
+  assert.equal((await createTheDemo(granted)).state, "ready");
+});
+
+test("no failure message tells to type a terminal command", async () => {
+  for (const said of ["gh auth login required", "HTTP 403: Resource not accessible"]) {
+    const demo = await createTheDemo(fake({ repo: "absent", fail: (args) => (args[0] === "api" && args[1] === "user" ? bad(said) : undefined) }).run);
+    assert.ok(demo.state === "failed" && demo.signIn === true && !/gh auth/.test(demo.reason), JSON.stringify(demo));
+  }
+});
+
 test("the demo's gates.sh runs green on the demo content", { skip: WITHOUT_POSIX }, () => {
   const folder = mkdtempSync(join(tmpdir(), "brigade-demo-gates-"));
   try {

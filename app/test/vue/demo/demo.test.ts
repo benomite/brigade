@@ -1,16 +1,17 @@
 // L'écran de la démo (#5595) : l'offre, le ticket suivi à chaque étape, `Merge` une fois la PR prête, puis `Add your own project`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ADD_OWN, CREATE, MERGE, OFFER, SERVED, STEPS, holdTheDemo } from "../../../src/vue/demo/demo.js";
+import { ADD_OWN, CREATE, MERGE, OFFER, SERVED, SIGN_IN, STEPS, holdTheDemo } from "../../../src/vue/demo/demo.js";
 import { Fake } from "../../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
-function rig(follow: Array<unknown>, create: unknown = { state: "ready", repository: "newbie/brigade-demo", issue: { url: "https://github.com/newbie/brigade-demo/issues/1" } }) {
+function rig(follow: Array<unknown>, create: unknown | unknown[] = { state: "ready", repository: "newbie/brigade-demo", issue: { url: "https://github.com/newbie/brigade-demo/issues/1" } }) {
   const calls: string[] = [];
   let shown: Fake | undefined;
   let poll = () => {};
   const bridge = {
-    creerLaDemo: async () => (calls.push("create"), create),
+    creerLaDemo: async () => (calls.push("create"), Array.isArray(create) ? create.shift() : create),
+    seConnecterAGitHub: async () => (calls.push("sign-in"), { connecte: true }),
     suivreLaDemo: async (repository: string, issue: number) => (calls.push(`follow ${repository}#${issue}`), follow.shift()),
     fusionnerLaDemo: async (repository: string, pr: number) => (calls.push(`merge ${repository} ${pr}`), { state: "merged" }),
   };
@@ -62,4 +63,22 @@ test("a failed creation shows its sentence and offers the demo again", async () 
   await r.settle();
   assert.match(r.view().textContent, /check your internet connection/);
   assert.equal(r.view().dessous("button").some(({ textContent }) => textContent === CREATE), true);
+});
+
+test("a demo refused for the sign-in offers Sign in to GitHub in the app, and signing in tries the demo again", async () => {
+  const ready = { state: "ready", repository: "newbie/brigade-demo", issue: { url: "https://github.com/newbie/brigade-demo/issues/1" } };
+  const r = rig([], [{ state: "failed", signIn: true, reason: "Your GitHub sign-in lacks the permission to put the demo's checks on your account: choose Sign in to GitHub in the app again and accept, then try the demo again." }, ready]);
+  r.click(CREATE);
+  await r.settle();
+  r.click(SIGN_IN);
+  await r.settle();
+  assert.deepEqual(r.calls.slice(0, 3), ["create", "sign-in", "create"]);
+  assert.equal(r.view().dessous("li").length > 0, true);
+});
+
+test("a failure that signing in cannot mend offers no Sign in button", async () => {
+  const r = rig([], { state: "failed", reason: "GitHub cannot be reached." });
+  r.click(CREATE);
+  await r.settle();
+  assert.equal(r.view().dessous("button").some(({ textContent }) => textContent === SIGN_IN), false);
 });

@@ -126,7 +126,7 @@ All ready, it says so and `Continue` goes on. A phone, or an app with a project,
 
 ## Connect GitHub, then add a project
 
-- **Connect to GitHub** runs `gh auth login --web` (`app/src/connection-github.ts`): the screen shows the one-time code to
+- **Connect to GitHub** runs `gh auth login --web --scopes workflow` (`workflow` lets the demo push its CI workflow) (`app/src/connection-github.ts`): the screen shows the one-time code to
   type on the GitHub page that opens. Signed in, the account is read again.
 - **Add a project** (the **+** at the foot of the bar, or the button of the Projects block) picks a repository: the list is
   the repositories of this computer's account, most recently pushed first, with a search field
