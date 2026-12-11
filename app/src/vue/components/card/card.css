@@ -33,6 +33,9 @@
 .board-card[data-size="large"] :is(p.parque, p.signal) { color: var(--human-ink); }
 .board-card p.signal { font-weight: 600; }
 .board-card .board-card-line[data-yellow] { color: var(--jaune); }
+/* A Ready card whose take failed: the block of a waiting card (below), in yellow. */
+.board-card-waiting[data-failed] { border-left-color: var(--jaune); }
+.board-card .board-card-waiting[data-failed] .board-card-waits { color: var(--jaune); }
 .board-card .board-card-action {
   align-self: flex-start;
   margin-top: var(--pas-1);
