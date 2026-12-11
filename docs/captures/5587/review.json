@@ -1,0 +1,13 @@
+{
+  "source": "f77a8403a018238bb5999cfef9477f8740fbbfe8",
+  "screens": [
+    { "name": "Welcome, Claude Code logged out", "note": "Git and GitHub ready; Claude Code is missing, with its Log in to Claude button.", "before": null, "after": "welcome-claude-logged-out.png" },
+    { "name": "Welcome, all green", "note": "Every prerequisite ready: the sentence and the Continue button.", "before": null, "after": "welcome-all-green.png" },
+    { "name": "Demo offer", "note": "After the welcome, with no project: the offer to create a demo repository.", "before": null, "after": "demo-offer.png" },
+    { "name": "Demo ticket in progress", "note": "The demo project is in the sidebar and the list, its cook at work; the ticket is taken by a cook on this computer.", "before": null, "after": "demo-ticket-in-progress.png" },
+    { "name": "Demo pull request ready to merge", "note": "The demo project stays in the sidebar and the list; Ready to merge, with the Merge button.", "before": null, "after": "demo-pr-ready.png" },
+    { "name": "Demo merged", "note": "The demo project is still there; Served, and the way on to Add your own project.", "before": null, "after": "demo-merged.png" },
+    { "name": "Add a project, empty account", "note": "The account has no repository: what to do, and Refresh.", "before": null, "after": "add-project-empty-account.png" },
+    { "name": "First screen, newer version out in the first 15 minutes", "note": "No update banner.", "before": null, "after": "first-minutes-no-banner.png" }
+  ]
+}
