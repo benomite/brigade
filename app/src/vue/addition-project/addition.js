@@ -41,6 +41,7 @@ import { filter } from "./step-project.js";
  *   choisir: (repository: Repository) => void,
  *   coller: (text: string) => void,
  *   relire: () => void,
+ *   rafraichir?: () => void,
  *   ouvrir: (station: string, project: string, repository: string, base?: string) => void,
  *   seConnecter: () => void,
  *   changerDeCompte: () => void,
@@ -64,6 +65,10 @@ export const UNREADABLE = NOT_REACHED("your repositories");
 export const REREAD = "read again";
 export const SEARCH = "search your repositories";
 export const NO = "No repository matches.";
+export const NO_REPOSITORY = "Your GitHub account has no repository yet. Create one on GitHub, then come back here: it shows up on its own. Meanwhile, the demo is there to try Brigade.";
+export const CREATE_ON_GITHUB = "create a repository on GitHub";
+export const NEW_REPOSITORY_PAGE = "https://github.com/new";
+export const REFRESH = "Refresh";
 export const PASTE = "or paste a public repository: its GitHub link, or owner/name";
 export const ADD = "add";
 export const SINCE_ONE_COMPUTER = "A project is added from a computer, and this phone reads it from GitHub.";
@@ -112,10 +117,13 @@ export function setTheScreenOfAddition(doc, state, action) {
     search.value = input.recherche;
     const list = created(doc, "ul");
     list.className = "depots";
+    const none = repositories.depots.length === 0;
     const setList = () => {
       const seenOnes = filter(repositories.depots, input.recherche);
       list.replaceChildren(
-        ...(seenOnes.length === 0
+        ...(none
+          ? [Object.assign(created(doc, "li", NO_REPOSITORY), { className: "aucun" })]
+          : seenOnes.length === 0
           ? [Object.assign(created(doc, "li", NO), { className: "aucun" })]
           : seenOnes.map((repository) => {
               const line = created(doc, "li");
@@ -134,7 +142,10 @@ export function setTheScreenOfAddition(doc, state, action) {
       setList();
     });
     setList();
-    root.append(search, list);
+    const refresh = buttonAction(doc, REFRESH, () => (action.rafraichir ?? action.relire)());
+    root.append(...(none ? [] : [search]), list);
+    if (none) root.append(actions(doc, [buttonAction(doc, CREATE_ON_GITHUB, () => action.ouvrirLaPage(NEW_REPOSITORY_PAGE), { recommande: true }), refresh]));
+    else root.append(actions(doc, [refresh]));
   }
 
   const pastes = created(doc, "input");

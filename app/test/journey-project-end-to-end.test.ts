@@ -12,7 +12,7 @@ import { PALETTE } from "../src/colors.ts";
 import { HEADINGS } from "../src/tabs.ts";
 import type { Opening } from "../src/first-launch.ts";
 import { EFFORTS, MODELS } from "../src/projects/projects.ts";
-import { ADD, EXPECTED, NO, CLONE_IN, PASTE, SINCE_ONE_COMPUTER, UNREADABLE, READING, SEARCH, REREAD, WITHOUT_ACCOUNT, TITLE } from "../src/vue/addition-project/addition.js";
+import { ADD, EXPECTED, NO, CLONE_IN, PASTE, SINCE_ONE_COMPUTER, UNREADABLE, READING, SEARCH, REREAD, WITHOUT_ACCOUNT, TITLE, NO_REPOSITORY, CREATE_ON_GITHUB, NEW_REPOSITORY_PAGE, REFRESH } from "../src/vue/addition-project/addition.js";
 import { ITSELF_CONNECT } from "../src/vue/addition-project/account.js";
 import { NOT_ONE_REPOSITORY } from "../src/vue/addition-project/step-project.js";
 import { RETRY } from "../src/vue/lexicon.js";
@@ -246,5 +246,40 @@ describe("ce qui ne se lit pas, ou n'est pas encore là", () => {
     assert.equal(screen(vue).dessous("p").find((pose) => pose.className === "ouverture")?.textContent, `Cloning chef/parade into ${COPIES}/parade — 42%.`);
     assert.equal(button(screen(vue), "atelier-org/cantine").disabled, true);
     assert.equal(button(screen(vue), ADD).disabled, true);
+  });
+
+  test("un compte sans aucun dépôt le dit, avec un lien pour en créer un et la démo ; « No repository matches. » reste à la recherche vide", async () => {
+    const vue = await theApp({ depotsDuChef: () => ({ depots: [] }), ouvrirLaPage: () => undefined });
+    await openTheAddition(vue);
+    const texts = screen(vue).dessous("li").map((line) => line.textContent);
+    assert.deepEqual(texts, [NO_REPOSITORY]);
+    assert.match(NO_REPOSITORY, /demo/);
+    assert.equal(texts.includes(NO), false);
+    button(screen(vue), CREATE_ON_GITHUB).click();
+    assert.deepEqual(vue.dernier("ouvrirLaPage"), [NEW_REPOSITORY_PAGE]);
+  });
+
+  test("un dépôt créé pendant que l'écran est ouvert apparaît au retour du focus et à « Refresh »", async () => {
+    let listed = [...REPOSITORIES];
+    const vue = await theApp({ depotsDuChef: () => ({ depots: listed }) });
+    await openTheAddition(vue);
+    assert.equal(repositoriesSeen(vue).includes("chef/neuf"), false);
+    listed = [{ depot: "chef/neuf", base: "main" }, ...listed];
+    vue.fenetre("focus");
+    await repos();
+    assert.equal(repositoriesSeen(vue)[0], "chef/neuf");
+    listed = [{ depot: "chef/plus-neuf", base: "main" }, ...listed];
+    button(screen(vue), REFRESH).click();
+    await repos();
+    assert.equal(repositoriesSeen(vue)[0], "chef/plus-neuf");
+  });
+
+  test("une recherche qui ne trouve rien dans une liste non vide dit « No repository matches. »", async () => {
+    const vue = await theApp();
+    await openTheAddition(vue);
+    const search = field(vue, SEARCH);
+    search.value = "zzz";
+    search.declencher("input");
+    assert.deepEqual(screen(vue).dessous("li").map((line) => line.textContent), [NO]);
   });
 });

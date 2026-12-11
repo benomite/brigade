@@ -702,7 +702,7 @@ ipcMain.handle("seConnecterAGitHub", async () => {
   return start;
 });
 ipcMain.handle("ouvrirLaPage", (_, url: unknown) => {
-  return opens(typeof url === "string" && (pagesOfFirst.has(url) || terminals.pagesDesOutils().has(url)) ? url : undefined);
+  return opens(typeof url === "string" && (pagesOfFirst.has(url) || url === "https://github.com/new" || terminals.pagesDesOutils().has(url)) ? url : undefined);
 });
 // Les labels d'une issue et le commentaire du chef, lus et changés depuis une fiche (priority.ts, actions-github.ts), par le jeton du `gh`.
 const clientOfLabels = clientOfThePriority({ jeton: tokenOfGh({ gh: ghHere, delaiMs: 10_000 }), appeler: callGitHub, envoyer: sendByFetch() });
