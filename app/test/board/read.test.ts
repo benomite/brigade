@@ -217,6 +217,8 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "runtime/src/shared/design/review-file.ts",
     // Les labels de la cuisine, sans E/S.
     "runtime/src/shared/labels.ts",
+    // The kitchen's word on a failed take, which a Ready card says (#5611), no import.
+    "runtime/src/shared/take-failed.ts",
     // Whose ticket the kitchen takes (#5577), no I/O.
     "runtime/src/shared/trust.ts",
   ]);

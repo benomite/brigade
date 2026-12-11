@@ -11,13 +11,14 @@ import { PLAN_HEAD, planIn, type PlanStep } from "../../../runtime/src/shared/co
 import { isTrusted } from "./parked-chef-github.ts";
 import { waitingOf, type Waiting } from "./card-waiting.ts";
 import { trustedIssue } from "../../../runtime/src/shared/trust.ts";
+import { takeFailedReason } from "../../../runtime/src/shared/take-failed.ts";
 
 const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: LABEL_PARKED_CHEF } = LABELS;
 // The old process's waiting labels, which the kitchen still reads as parked (decide.ts, `LEGACY_PARKED`).
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
-export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[]; priority?: number; waiting?: Waiting; untrusted?: true };
-// `waiting`: a card parked for someone other than the chef — who, for what, until when (card-waiting.ts); `priority`, its `prio:N`,
+export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[]; takeFailed?: string; priority?: number; waiting?: Waiting; untrusted?: true };
+// `takeFailed`: why the last take of a Ready card failed, in the kitchen's words. `waiting`: a card parked for someone other than the chef — who, for what, until when (card-waiting.ts); `priority`, its `prio:N`,
 // which then says only where it goes when it comes back. What a Backlog card is, from its labels: an idea kept for later (`idea`), a
 // bug (`bug`, `fix`), a product need (`product`, `feature`), an information ticket (`information`, `info`). Any other Backlog card is
 // plain work waiting to start: no kind.
@@ -155,7 +156,10 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
             once(`${repository}#${card.ticket}`, `${column.key}|${labels.filter((label) => !/^prio:/.test(label)).sort().join(",")}|${card.pr?.number ?? ""}`, async () => {
               const timeline = await read(`/repos/${repository}/issues/${card.ticket}/timeline?per_page=100`).catch(() => null);
               if (timeline === null) return undefined;
-              return list(timeline).flatMap((event) => (event.event === "labeled" && wanted.includes(text(object(event.label)?.name)) ? [Date.parse(text(event.created_at))] : [])).filter((time) => !Number.isNaN(time));
+              const times = list(timeline).flatMap((event) => (event.event === "labeled" && wanted.includes(text(object(event.label)?.name)) ? [Date.parse(text(event.created_at))] : [])).filter((time) => !Number.isNaN(time));
+              // A Ready card whose take failed: the kitchen's last word on it says so, and why (runtime/src/take-failure.ts).
+              const last = column.key === "ready" ? list(timeline).filter((event) => event.event === "commented" && isTrusted(event)).at(-1) : undefined;
+              return { times, failed: last === undefined ? null : takeFailedReason(text(last.body)) };
             }),
             card.pr === null ? null : once(`${repository}!${card.pr.number}`, sha ?? null, async () => {
               const done = object(await read(`/repos/${repository}/pulls/${card.pr!.number}`).catch(() => null));
@@ -163,10 +167,11 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
             }),
           ]);
           const end = column.key === "served" ? (card.pr === null ? NaN : (mergedAt.get(card.pr.number) ?? NaN)) : now;
-          const start = column.key === "served" ? Math.max(...(puts ?? []).filter((time) => time <= end)) : Math.max(...(puts ?? []));
+          const times = puts?.times ?? [], failed = puts?.failed ?? null;
+          const start = column.key === "served" ? Math.max(...times.filter((time) => time <= end)) : Math.max(...times);
           const plan = column.key === "cooking" && Number.isFinite(start) ? await planOf(read, repository, card.ticket, start) : null;
           const waiting = card.waiting !== undefined && Number.isFinite(start) ? await waitOf(read, repository, card.ticket, start) : null;
-          return { ...card, ...(waiting === null ? {} : { waiting }), ...(Number.isFinite(start) && Number.isFinite(end) && end >= start ? { durationMs: end - start } : {}), ...(lines === null || lines === undefined ? {} : { lines }), ...(plan === null ? {} : { plan }) };
+          return { ...card, ...(waiting === null ? {} : { waiting }), ...(Number.isFinite(start) && Number.isFinite(end) && end >= start ? { durationMs: end - start } : {}), ...(lines === null || lines === undefined ? {} : { lines }), ...(plan === null ? {} : { plan }), ...(failed === null ? {} : { takeFailed: failed }) };
         }),
       ),
     })),
@@ -386,6 +391,7 @@ export const CARD_READERS: { [K in keyof Required<BoardCard>]: (value: unknown) 
   summary: (v) => (typeof v === "string" ? v : undefined),
   kind: (v) => (v === "idea" || v === "bug" || v === "need" || v === "information" ? v : undefined),
   priority: (v) => (typeof v === "number" ? v : undefined),
+  takeFailed: (v) => (typeof v === "string" && v !== "" ? v : undefined),
   waiting: (v) => {
     const one = object(v);
     if (one === null) return undefined;
