@@ -1,0 +1,7 @@
+{
+  "source": "335e0e143f421c6e46d0160d80e0171a926cb512",
+  "screens": [
+    { "name": "Demo offer, creation refused for the workflow permission", "note": "New: the reason in plain words, wrapped inside the card, and a Sign in to GitHub button in the app next to Create the demo.", "before": null, "after": "demo-sign-in-after.png" },
+    { "name": "Demo offer, creation failed for another cause", "note": "The reason now wraps inside the card instead of running out of it; no Sign in button, since signing in again would not mend it.", "before": "demo-failed-before.png", "after": "demo-failed-after.png" }
+  ]
+}
