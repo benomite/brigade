@@ -154,8 +154,9 @@ export type Bridge = {
   // Ouvre une page qu'un échec du runtime a nommée (installer `gh`, demander l'accès), ou celle qui dit comment obtenir
   // un outil qui manque au second ; rend faux pour toute autre.
   ouvrirLaPage?(url: string): Promise<boolean>;
-  // Les agents au travail d'un projet (agents/source.js) : lus sur GitHub et sur sa station.
+  // The kitchen's agents of a project (agents/source.js), read from GitHub alone; and a ticket that reading gave, opened.
   agentsAtWork?(project: string): Promise<unknown>;
+  openAgentLink?(url: string): Promise<boolean>;
   // La réponse du chef à la carte de TODO d'un ticket (card-todo.ts) : un choix par son rang, ou son texte. Rien pour un projet sans box.
   repondreCarte(project: string, ticket: number, answer: import("../card-todo.ts").Answer): Promise<import("../card-todo.ts").Rendered | undefined>;
   // A design request's images and questions, and the chef's answer: one comment, never a merge (design-review/).

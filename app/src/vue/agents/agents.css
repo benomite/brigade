@@ -1,7 +1,12 @@
-/* The Agents tab (on the design tokens): one line per agent at work, in a raised block. Only tokens named in docs/design.md carry a value. */
+/* The Agents tab (on the design tokens): every agent of the kitchen in a raised block, its name, its role, what it does now and its last actions. Only tokens named in docs/design.md carry a value. */
 .agents { display: flex; flex-direction: column; gap: var(--pas-2); padding: var(--pas-3) var(--pas-4); }
-.agents > ul { display: flex; flex-direction: column; gap: var(--pas-2); margin: 0; padding: 0; list-style: none; }
-.agent-au-travail {
+.agents-liste,
+.agent-actions { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.agents-liste { gap: var(--pas-2); }
+.agent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-2);
   padding: var(--pas-3);
   font-size: var(--taille-corps);
   color: var(--text-soft);
@@ -10,7 +15,19 @@
   border-radius: var(--radius-card);
   overflow-wrap: anywhere;
 }
-/* The phone (same threshold as vue.css): body text at 15px, a line is a 44px target. */
+.agent-entete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--pas-2); }
+#rail .agent-nom, .agent-nom { margin: 0; padding: 0; font-size: var(--taille-intertitre); font-weight: 600; color: var(--text); }
+.agent-role,
+.agent-maintenant { margin: 0; }
+.agent-maintenant { color: var(--text); }
+.agent-actions { gap: var(--pas-1); }
+.agent-action { display: flex; justify-content: space-between; gap: var(--pas-3); padding-top: var(--pas-1); border-top: 1px solid var(--line-list); }
+.agent-lien { padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
+.agent-quand { flex: none; color: var(--text-muted); font-size: var(--taille-meta); }
+/* The phone (same threshold as vue.css): body text at 15px, a link is a 44px target. */
 @media (max-width: 720px) {
-  .agent-au-travail { display: flex; align-items: center; min-height: 44px; font-size: var(--taille-intertitre); }
+  .agent { font-size: var(--taille-intertitre); }
+  .agent-action { align-items: center; }
+  .agent-lien { min-height: 44px; }
+  .agent-quand { font-size: var(--taille-corps); }
 }

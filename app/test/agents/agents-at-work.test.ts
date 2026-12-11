@@ -1,11 +1,11 @@
-// The Agents tab on the new kitchen (#4569): the agents at work, read from a fake GitHub (the `taken` and `in-pass` labels)
-// alone — no command is launched on the station (#4683).
+// The Agents tab: every agent of the kitchen (manager, cook, pass, supervisor, closer), what it is for, what it does now and
+// its last actions, read from a fake GitHub alone (#5624) — no command is launched and nothing is read from the station.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import type { AnswerGitHub, CallGitHub } from "../../src/board/client.ts";
 import { readTheBoardOfRepository } from "../../src/board/read.ts";
-import { readTheAgents } from "../../src/team-of-the-box.ts";
+import { PURPOSES, readTheAgents, type Agent } from "../../src/team-of-the-box.ts";
 import { holdTheAgents } from "../../src/vue/agents/agents.js";
 import { source } from "../../src/vue/agents/source.js";
 import { Fake, repos } from "../helpers/false-vue.ts";
@@ -15,13 +15,24 @@ const NOW = new Date("2026-11-26T12:00:00.000Z");
 const HOUR = 3_600_000;
 const at = (hoursAgo: number) => new Date(NOW.getTime() - hoursAgo * HOUR).toISOString();
 const ok = (data: unknown): AnswerGitHub => ({ status: 200, data });
-const issue = (number: number, labels: string[]) => ({ number, title: `Ticket ${number}`, html_url: `https://github.com/${REPOSITORY}/issues/${number}`, created_at: at(30), labels: labels.map((name) => ({ name })) });
+const url = (n: number) => `https://github.com/${REPOSITORY}/issues/${n}`;
+const issue = (number: number, labels: string[]) => ({ number, title: `Ticket ${number}`, html_url: url(number), created_at: at(30), labels: labels.map((name) => ({ name })) });
 const labeled = (name: string, hoursAgo: number) => ({ event: "labeled", label: { name }, created_at: at(hoursAgo) });
+// What the agents left on GitHub: a comment on a ticket, a label put on one, an issue or a pull request.
+const comment = (n: number, body: string, hoursAgo: number, association = "OWNER") => ({ issue_url: `https://api.github.com/repos/${REPOSITORY}/issues/${n}`, body, created_at: at(hoursAgo), author_association: association });
+const labelEvent = (n: number, name: string, hoursAgo: number) => ({ event: "labeled", label: { name }, created_at: at(hoursAgo), issue: { number: n } });
+const opened = (number: number, title: string, body: string, hoursAgo: number, more: object = {}) => ({ number, title, body, created_at: at(hoursAgo), author_association: "OWNER", state: "closed", ...more });
 
-// A fake `gh`: the issues it lists, and each one's timeline.
-function github(issues: object[], timelines: Record<number, object[]> = {}): CallGitHub {
+type Kitchen = { issues?: object[]; timelines?: Record<number, object[]>; comments?: object[]; events?: object[]; recent?: object[]; closings?: object[] };
+// A fake GitHub: the board's reads, and the repository's latest comments, label events and issues. Every path asked is kept.
+function github({ issues = [], timelines = {}, comments = [], events = [], recent = [], closings = [] }: Kitchen, asked: string[] = []): CallGitHub {
   return async (path) => {
+    asked.push(path);
     if (path.startsWith(`/repos/${REPOSITORY}/issues?state=open`)) return ok(issues);
+    if (path.startsWith(`/repos/${REPOSITORY}/issues?state=all`)) return ok(recent);
+    if (path.startsWith(`/repos/${REPOSITORY}/issues/comments?`)) return ok(comments);
+    if (path.startsWith(`/repos/${REPOSITORY}/issues/events?`)) return ok(events);
+    if (path.startsWith("/search/issues?")) return ok({ items: closings });
     if (path.startsWith(`/repos/${REPOSITORY}/pulls`)) return ok([]);
     if (path === `/repos/${REPOSITORY}`) return ok({ default_branch: "main", permissions: { push: true } });
     if (/\/pulls\/\d+$/.test(path)) return ok({ additions: 1, deletions: 0 });
@@ -30,57 +41,133 @@ function github(issues: object[], timelines: Record<number, object[]> = {}): Cal
   };
 }
 
-// The agents at work of a project whose GitHub holds `call`.
+// The agents of a project whose GitHub holds `call`.
 async function read(call: CallGitHub, cooksHere = true) {
   return readTheAgents({
     station: "box",
     cooksHere,
     board: () => readTheBoardOfRepository({ depot: REPOSITORY, appeler: call, maintenant: () => NOW }),
+    repository: REPOSITORY,
+    call,
     now: () => NOW.getTime(),
   });
 }
+const of = (agents: Agent[], name: string): Agent => agents.find(({ agent }) => agent === name) ?? assert.fail(`no ${name}`);
 
-test("a cook on a `taken` ticket and the pass on an `in-pass` one are listed, with their ticket, since when and station", async () => {
-  const call = github([issue(3, ["fire", "taken"]), issue(4, ["fire", "in-pass"]), issue(5, ["fire"])], { 3: [labeled("taken", 4)], 4: [labeled("in-pass", 2)] });
-  assert.deepEqual((await read(call)).agents, [
-    { agent: "cook", ticket: 3, since: at(4), station: "box" },
-    { agent: "pass", ticket: 4, since: at(2), station: "box" },
-  ]);
+// Criterion 1.
+test("every agent of the kitchen is listed even when none is at work, each with what it is for in one line", async () => {
+  const { agents } = await read(github({ issues: [issue(1, []), issue(2, ["fire"])] }));
+  assert.deepEqual(agents.map(({ agent }) => agent), ["manager", "cook", "pass", "supervisor", "closer"]);
+  for (const one of agents) {
+    assert.equal(one.purpose, PURPOSES[one.agent]);
+    assert.match(one.purpose, /^[A-Z][^\n]{10,100}\.$/, `${one.agent}: one line`);
+    assert.deepEqual(one.now, []);
+  }
+  const tab = await shown({ agents });
+  for (const name of ["Manager", "Cook", "Pass", "Supervisor", "Closer"]) assert.match(tab.textContent, new RegExp(name));
+  for (const purpose of Object.values(PURPOSES)) assert.ok(tab.textContent.includes(purpose), purpose);
+  assert.doesNotMatch(tab.textContent, /No agent at work/);
 });
 
-test("with no agent at work, the list is empty — and the tab says `No agent at work`, never an error", async () => {
-  const { agents } = await read(github([issue(1, []), issue(2, ["fire"])]));
-  assert.deepEqual(agents, []);
-  assert.equal((await shown({ agents })).textContent, "No agent at work");
+// Criterion 2.
+test("an agent at work says its ticket, since when and on which station; one with nothing to do is idle since its last action", async () => {
+  const call = github({
+    issues: [issue(3, ["fire", "taken"]), issue(4, ["fire", "in-pass"]), issue(5, ["fire"])],
+    timelines: { 3: [labeled("taken", 4)], 4: [labeled("in-pass", 2)] },
+    comments: [comment(5, "The kitchen's supervisor: Parked for the chef: which wording?", 2)],
+  });
+  const { agents } = await read(call);
+  assert.deepEqual(of(agents, "cook").now, [{ ticket: 3, since: at(4), station: "box", url: url(3) }]);
+  assert.deepEqual(of(agents, "pass").now, [{ ticket: 4, since: at(2), station: "box", url: url(4) }]);
+  assert.equal(of(agents, "cook").idleSince, null);
+  assert.equal(of(agents, "supervisor").idleSince, at(2));
+  assert.equal(of(agents, "manager").idleSince, null);
+  assert.deepEqual((await read(call, false)).agents.flatMap(({ now }) => now.map(({ station }) => station)), [null, null]);
+  const tab = await shown({ agents });
+  assert.match(block(tab, "cook").textContent, /Now: #3 for 4 h, on box/);
+  assert.match(block(tab, "pass").textContent, /Now: #4 for 2 h, on box/);
+  assert.match(block(tab, "supervisor").textContent, /Idle for 2 h/);
+  assert.match(block(tab, "manager").textContent, /IdleNo action read yet\./);
 });
 
-test("a project that does not cook on this computer has no station; a GitHub that cannot be read throws its reason", async () => {
-  const { agents } = await read(github([issue(3, ["fire", "taken"])]), false);
-  assert.deepEqual(agents.map(({ station }) => station), [null]);
+// Criterion 3.
+test("each agent's last actions are read from what it signed or did on GitHub, dated, in plain words, about the last five", async () => {
+  const call = github({
+    comments: [
+      comment(10, "The kitchen's supervisor: Parked for the chef: which of the two texts?", 1),
+      comment(11, "The kitchen's supervisor: Closed: already served by #9.", 2),
+      comment(12, "The kitchen's supervisor: Parked: waits for kitchen defect #99.", 3),
+      comment(13, "The kitchen's supervisor: the cook is stuck on its tests.", 4),
+      comment(14, "The kitchen's supervisor: Parked for the chef: one more.", 5),
+      comment(15, "The kitchen's supervisor: Parked for the chef: the oldest.", 6),
+      comment(16, "The kitchen's supervisor: Parked for the chef: from someone who cannot write.", 0.5, "NONE"),
+      comment(20, "The kitchen's manager: split into #21, #22.", 7),
+      comment(23, "Sent back to a cook (try 1/3): refused by the pass: the test is missing.", 1.5),
+      comment(24, "The pass approves PR #30, but it touches a risk zone: it waits for the chef to merge it.", 2.5),
+      comment(25, "Parked for the chef by its cook: which colour?", 3.5),
+      comment(26, "Parked for the supervisor: refused 3 times. Last reason: red.", 0.2),
+    ],
+    events: [labelEvent(40, "taken", 0.7), labelEvent(41, "model:opus", 8), labelEvent(41, "effort:high", 8), labelEvent(41, "ready", 8), labelEvent(42, "in-pass", 0.3)],
+    recent: [
+      opened(30, "#24 — the risk zone", "Closes #24", 9, { pull_request: { merged_at: at(0.1) } }),
+      opened(31, "#27 — a delivery", "Closes #27", 9, { pull_request: { merged_at: at(1.2) } }),
+      opened(32, "#28 — still open", "Closes #28", 9, { pull_request: { merged_at: null } }),
+      opened(33, "fire: repair main", "The jobs.\n\nOpened by the kitchen's supervisor.", 0.8),
+      opened(34, "Closing pass on `main`: prune dead code and duplicates", "<!-- brigade:fermeture sha=abc -->", 30, { state: "open" }),
+      opened(35, "Closing pass on `main`: prune dead code and duplicates", "<!-- brigade:fermeture sha=abd -->", 50, { author_association: "NONE" }),
+    ],
+    closings: [opened(36, "Closing pass on `main`: prune dead code and duplicates", "<!-- brigade:fermeture sha=old -->", 200)],
+  });
+  const { agents } = await read(call);
+  const words = (name: string) => of(agents, name).actions.map(({ words }) => words);
+  assert.deepEqual(words("supervisor"), ["opened #33", "parked #10 for the chef", "closed #11", "parked #12", "commented on #13"], "the five newest, untrusted text left out");
+  assert.deepEqual(words("manager"), ["split #20 into #21, #22", "qualified #41 for opus"]);
+  assert.deepEqual(words("pass"), ["merged PR #31 of #27", "sent #23 back to a cook", "approved PR #30 of #24, for the chef to merge"], "a PR the chef merged is the pass's approval, not its merge");
+  assert.deepEqual(words("cook"), ["delivered #42 to the pass", "took #40", "asked the chef about #25"]);
+  assert.deepEqual(words("closer"), ["opened closing issue #34", "opened closing issue #36"]);
+  assert.deepEqual(of(agents, "closer").now, [{ ticket: 34, since: at(30), station: null, url: url(34) }]);
+  const first = of(agents, "supervisor").actions[1];
+  assert.deepEqual(first, { at: at(1), ticket: 10, words: "parked #10 for the chef", url: url(10) });
+
+  const opens: string[] = [];
+  const tab = await shown({ agents }, "parade", async (link) => (opens.push(link), true));
+  const line = block(tab, "supervisor").descendants().filter((one) => one.className === "agent-action")[1] ?? assert.fail("no second action");
+  assert.match(line.textContent, /^parked #10 for the chef1 h ago$/);
+  assert.equal(line.descendants().find((one) => one.className === "agent-quand")?.title, at(1), "its date on hover");
+  (line.descendants().find((one) => one.className === "agent-lien") ?? assert.fail("no link")).click();
+  await repos();
+  assert.deepEqual(opens, [url(10)]);
+});
+
+// Criterion 4.
+test("all of it is read from GitHub: the reading asks only GitHub's API, and team-of-the-box.ts reads no station and launches nothing", async () => {
+  const asked: string[] = [];
+  await read(github({}, asked));
+  assert.ok(asked.length > 0);
+  assert.deepEqual(asked.filter((path) => !path.startsWith(`/repos/${REPOSITORY}`) && !path.startsWith("/search/issues?q=repo%3Achef%2Fneuve")), []);
+  const code = readFileSync(new URL("../../src/team-of-the-box.ts", import.meta.url), "utf8").replace(/^\/\/.*$/gm, "");
+  assert.doesNotMatch(code, /launch|facts|COMMAND|from "node:|\/station\/|spawn|ofRuntime/i);
   const refusing: CallGitHub = async () => ({ status: 403, data: { message: "rate limited" } });
   await assert.rejects(read(refusing), /./);
 });
 
-test("the app launches no `agents` command: team-of-the-box.ts launches nothing", () => {
-  const code = readFileSync(new URL("../../src/team-of-the-box.ts", import.meta.url), "utf8");
-  assert.doesNotMatch(code.replace(/^\/\/.*$/gm, ""), /launch|facts|COMMAND/i);
-});
-
 const THE_REAL = { ...source };
 afterEach(() => void Object.assign(source, THE_REAL));
-async function shown(reading: unknown, project = "parade") {
-  Object.assign(source, { lire: async () => reading });
+async function shown(reading: unknown, project = "parade", open: (url: string) => Promise<boolean> = async () => true) {
+  Object.assign(source, { lire: async () => reading, ouvrir: open });
   const tab = holdTheAgents({ createElement: (tag: string) => new Fake(tag) }, { maintenant: () => NOW.getTime() });
   tab.lire(project);
   for (let i = 0; i < 3; i++) await repos();
   return tab.element as unknown as Fake;
 }
+const block = (tab: Fake, name: string): Fake => tab.descendants().find((one) => one.className === "agent" && one.dataset.agent === name) ?? assert.fail(`no block for ${name}`);
 
-test("the tab lists one line per agent: kind, ticket, since when, station", async () => {
-  const tab = await shown({ agents: [{ agent: "cook", ticket: 3, since: at(4), station: "box" }, { agent: "pass", ticket: 4, since: at(2), station: "box" }] });
-  assert.match(tab.textContent, /cook · #3 · since 4 h 00 · on box/);
-  assert.match(tab.textContent, /pass · #4 · since 2 h 00 · on box/);
-  assert.equal((await shown({ agents: [{ agent: "manager", ticket: null, since: null, station: null }] })).textContent, "manager");
+test("a ticket that was not opened says so above the agents", async () => {
+  const { agents } = await read(github({ comments: [comment(10, "The kitchen's supervisor: Closed: done.", 1)] }));
+  const tab = await shown({ agents }, "parade", async () => false);
+  (block(tab, "supervisor").descendants().find((one) => one.className === "agent-lien") ?? assert.fail("no link")).click();
+  for (let i = 0; i < 3; i++) await repos();
+  assert.match(tab.textContent, /^#10 was not opened/);
 });
 
 test("a reading that fails says the agents were not reached, its detail on hover; one that is not a reading says so", async () => {
@@ -92,4 +179,5 @@ test("a reading that fails says the agents were not reached, its detail on hover
   assert.match(element.textContent, /^The agents not reached\./);
   assert.match([element, ...element.descendants()].map(({ title, ariaLabel }) => `${title} ${ariaLabel}`).join(" "), /HTTP 403/);
   assert.match((await shown({ error: "boom" })).textContent, /^The agents' reading is not readable/);
+  assert.match((await shown({ agents: [{ agent: "cook", ticket: 3, since: null, station: null }] })).textContent, /^The agents' reading is not readable/, "the old shape is not a reading");
 });

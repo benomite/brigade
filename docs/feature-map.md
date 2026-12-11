@@ -137,7 +137,7 @@ Move where a project is cooked between a station and this computer.
 
 ## Agents tab
 
-Who is at work on a project: one cook per taken ticket, the pass, the manager.
+Every agent of the kitchen (manager, cook, pass, supervisor, closer): what it is for, what it does now or since when it is idle, and its last actions, read from GitHub.
 
 - Reach: a project, then `Agents`.
 - Screens: `onglet-agents`, `onglet-agents-telephone`, `onglet-agents-vide`

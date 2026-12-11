@@ -1,0 +1,8 @@
+{
+  "source": "2ca5c9439b6bc13d76efb9af527705a4bdd09267",
+  "screens": [
+    { "name": "Agents tab, with agents at work", "note": "Every agent of the kitchen now has a raised block: its name and role in one line, what it does now (its tickets, since when, on which station) or since when it is idle, and its last five actions, dated, each opening its ticket on GitHub. The closer's block is below the fold.", "before": "onglet-agents-before.png", "after": "onglet-agents-after.png" },
+    { "name": "Agents tab, nothing at work and nothing read", "note": "No more 'No agent at work': the five agents stay, each with its role, said idle, with 'No action read yet.'", "before": "onglet-agents-vide-before.png", "after": "onglet-agents-vide-after.png" },
+    { "name": "Agents tab on the phone", "note": "The same blocks in one column; each action is a 44px target in 15px text.", "before": "onglet-agents-telephone-before.png", "after": "onglet-agents-telephone-after.png" }
+  ]
+}
