@@ -36,6 +36,7 @@ export const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.o
  *   openIssue: (project: Project, ticket: number) => unknown,
  *   open: (project: Project) => unknown,
  *   openAddition: () => void,
+ *   demo: (doc: Document, noProject: boolean) => HTMLElement | undefined,
  *   pill: (word: string, your: string | undefined) => HTMLElement,
  *   ask: (one: any) => void,
  *   mark: () => void,
@@ -84,7 +85,9 @@ export function holdTheHome(document, env) {
       }),
       actionsOfBlock,
     );
+    const demo = env.phoneSeen() === undefined ? env.demo(document, ofProjects.length === 0) : undefined;
     env.headOfTheHome.replaceChildren(
+      ...(demo === undefined ? [] : [demo]),
       ...(env.configuration().projets.length === 0 ? [] : setTheHead(document, {
         etroit: env.narrow(),
         projets: env.configuration().projets.map((project) => ({ nom: project.nom, ...colorOfTheHome(project), lecture: readings.get(project.nom) ?? { kind: "waiting" }, attend: awaitingOf.get(project.nom) ?? 0 })),
@@ -111,7 +114,7 @@ export function holdTheHome(document, env) {
         ? [...setTheListGitHub(document, /** @type {NonNullable<ReturnType<typeof env.phoneSeen>>} */ (env.phoneSeen()), ofProjects.length, () => void env.forgetThePhone()), ...ofProjects]
         : ofProjects.length === 0
           ? (env.phoneSeen() === undefined
-            ? [block(document, "p", `${NOT_STILL("project")} “+” in the bar adds one.`)]
+            ? demo !== undefined ? [] : [block(document, "p", `${NOT_STILL("project")} “+” in the bar adds one.`)]
             : [block(document, "p", `${NOT_STILL("project on this phone")} A project is added from a computer.`)])
           : ofProjects),
     );

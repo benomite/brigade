@@ -135,7 +135,9 @@ export type Bridge = {
   // Ouvre un projet qu'une station porte, ou un dépôt choisi dans « Add a project », sans dossier à choisir : sa copie
   // reprise ou clonée par le runtime, puis le projet ajouté au fichier des projets — il arrive par `surConfiguration` —,
   // ou pourquoi il ne l'est pas. `base` : la branche par défaut que GitHub a donnée du dépôt, sa branche d'intégration.
-  creerLaDemo?(): Promise<unknown>;
+  creerLaDemo?(): Promise<import("./demo/demo.js").Created>;
+  suivreLaDemo?(repository: string, issue: number): Promise<Followed>;
+  fusionnerLaDemo?(repository: string, pr: number): Promise<{ state: "merged" } | { state: "failed"; reason: string }>;
   ouvrirDUneStation?(name: string, repository: string, base?: string): Promise<Opening>;
   // Lance la connexion à GitHub par le `gh` de cet ordinateur : rend le code à taper et sa page, déjà ouverte — ou pourquoi
   // rien n'est parti. Sa fin arrive par `surConnexionGitHub`. Sur le téléphone, le pont la mène
@@ -242,3 +244,6 @@ export type StateOfPrerequisite = {
 };
 export type Prerequisites = { ready: boolean; items: StateOfPrerequisite[] };
 export type ResultOfClaudeLogin = { state: "logged-in" } | { state: "cancelled" } | { state: "failed"; reason: string; detail?: string };
+// Les types du suivi du ticket de démonstration, lus par la vue et par le main.
+export type Step = "queued" | "cooking" | "pr-open" | "ready" | "merged";
+export type Followed = { state: "followed"; step: Step; pr?: number } | { state: "failed"; reason: string };
