@@ -2,7 +2,7 @@
 // prête à fusionner) et fusionne lui-même. Lecture et fusion passent par le `gh` de cet ordinateur ; un échec est un état avec sa phrase.
 import type { Opening } from "../first-launch.ts";
 import { failedOf, run, type Demo, type Run } from "./demo.ts";
-import type { Followed, Step } from "../../../runtime/src/shared/demo.ts";
+import type { Followed, Step } from "../vue/bridge.d.ts";
 export type { Followed, Step };
 type Pr = { number: number; state: string };
 const labelsOf = (stdout: string): string[] => (JSON.parse(stdout || "{}") as { labels?: Array<{ name: string }> }).labels?.map(({ name }) => name) ?? [];
