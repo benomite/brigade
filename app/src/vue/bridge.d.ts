@@ -135,6 +135,7 @@ export type Bridge = {
   // Ouvre un projet qu'une station porte, ou un dépôt choisi dans « Add a project », sans dossier à choisir : sa copie
   // reprise ou clonée par le runtime, puis le projet ajouté au fichier des projets — il arrive par `surConfiguration` —,
   // ou pourquoi il ne l'est pas. `base` : la branche par défaut que GitHub a donnée du dépôt, sa branche d'intégration.
+  noterEtape?(step: "demo-offered" | "add-project-opened"): Promise<void>;
   creerLaDemo?(): Promise<import("./demo/demo.js").Created>;
   suivreLaDemo?(repository: string, issue: number): Promise<Followed>;
   fusionnerLaDemo?(repository: string, pr: number): Promise<{ state: "merged" } | { state: "failed"; reason: string }>;

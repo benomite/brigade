@@ -120,6 +120,16 @@ describe("the first opening of the app", () => {
     assert.equal(vue.appels.some(({ geste }) => geste === "prerequis"), true);
   });
 
+  test("demo-offered is noted only once the newcomer goes on after the welcome, not at the start under it", async () => {
+    const noted: unknown[] = [];
+    const vue = await playTheVue({ demarrage: startup([]), prerequis: () => READY, noterEtape: (step: unknown) => void noted.push(step) });
+    await repos();
+    assert.deepEqual(noted, []);
+    named(vue.element("bienvenue"), "Continue")!.click();
+    await repos();
+    assert.deepEqual(noted, ["demo-offered"]);
+  });
+
   test("a project exists: no welcome", async () => {
     const vue = await playTheVue({ demarrage: startup([{ nom: "parade", dossier: "/tmp/parade" }]), prerequis: () => LOGGED_OUT });
     await repos();

@@ -61,6 +61,7 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
   function openAddition() {
     // Reposé sur lui-même — le fichier des projets a changé pendant qu'il est montré —, il ne relit pas les dépôts.
     const alreadyThe = adds();
+    void brigade.noterEtape?.("add-project-opened");
     enter();
     delete stateOfTheAddition.refus;
     // Une ouverture ratée, laissée là, ne reste pas sur un nouvel ajout ; celle qui court, si.

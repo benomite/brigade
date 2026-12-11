@@ -2044,7 +2044,10 @@ bannerOfVersion.suivre(updateVue);
 if (brigade.migration !== undefined) void holdMigration(element("migration"), document, brigade);
 let configuration = startup.configuration;
 // The first opening, no project yet: the welcome comes before anything else (welcome/welcome.js). The phone adds no project and has no prerequisite.
-if (configuration.projets.length === 0 && startup.telephone === undefined && brigade.prerequis !== undefined) void holdWelcome(element("bienvenue"), document, { pont: /** @type {any} */ (brigade), apres: () => undefined });
+if (configuration.projets.length === 0 && startup.telephone === undefined && brigade.prerequis !== undefined) {
+  theDemo.hold();
+  void holdWelcome(element("bienvenue"), document, { pont: /** @type {any} */ (brigade), apres: () => (theDemo.release(), setHome()) });
+}
 if (brigade.iconeDeFond !== undefined) {
   void settings.readTheIcon();
   setInterval(() => void settings.readTheIcon(), 60_000);

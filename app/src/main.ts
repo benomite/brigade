@@ -84,6 +84,7 @@ import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
 import { createTheDemo } from "./demo/demo.ts";
 import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
+import { isStepOfPath, recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
 import { openTheLocalCopy, sessionOfClaude } from "./local-copy.ts";
 import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES } from "./prerequisites.ts";
@@ -135,6 +136,9 @@ const opens = (url: string | undefined) => (url === undefined ? Promise.resolve(
 // Lancée depuis le dépôt, l'app ne regarde rien : son clone la met à jour. Ses téléchargements vivent sous `mise-a-jour/`, sur Mac comme
 // sous Windows. `quitForUpdate` : l'app se ferme pour s'installer, sans arrêter la station ni ses cooks (update-background/survival.ts).
 let quitForUpdate = false;
+// The time of each step of the newcomer path, next to the projects file (newcomer-times.ts).
+const recordStep = recorderOfTimes(join(dirname(pathConfiguration()), "newcomer-times.jsonl"));
+recordStep("first-opening");
 const folderOfUpdate = join(dirname(pathConfiguration()), "mise-a-jour");
 // Read before the projects file is created below: the first minutes of a fresh install show no update banner nor "not up to date".
 const quietOfFirstLaunch = quietUntil({ record: join(dirname(pathConfiguration()), "first-launch.json"), projectsFile: pathConfiguration(), now: Date.now() });
@@ -627,7 +631,15 @@ ipcMain.handle("compteGitHub", async () => {
 // Les prérequis d'un nouveau venu, d'un appel, et le login de Claude Code que l'app mène elle-même (prerequisites.ts).
 for (const page of PAGES_OF_PREREQUISITES) pagesOfFirst.add(page);
 const loginOfClaude = holdLoginOfClaude({ claude: claudeHere, env: process.env });
-ipcMain.handle("prerequis", () => checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, env: process.env }));
+ipcMain.handle("prerequis", async () => {
+  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, env: process.env });
+  recordPrerequisites(recordStep, read);
+  return read;
+});
+// The two steps only the view knows: the demo offered, the add-project screen opened.
+ipcMain.handle("noterEtape", (_, step: unknown) => {
+  if (step === "demo-offered" || step === "add-project-opened") recordStep(step);
+});
 ipcMain.handle("seConnecterAClaude", () => loginOfClaude());
 const holdThePage = <T extends { link?: string }>(rendered: T): T => {
   if (rendered.link !== undefined) pagesOfFirst.add(rendered.link);
@@ -652,9 +664,9 @@ ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown
   return opening.state === "failed" && "link" in opening ? holdThePage(opening) : opening;
 });
 // Le dépôt de démonstration (demo/demo.ts) : créé sur le compte du chef, déjà préparé, puis ouvert comme tout projet.
-ipcMain.handle("creerLaDemo", () => startTheDemo({ create: createTheDemo, open: openOneProjectOfAStation, serve: serveThisHere }));
-ipcMain.handle("suivreLaDemo", (_, repository: unknown, issue: unknown) => followTheDemo(String(repository), Number(issue)));
-ipcMain.handle("fusionnerLaDemo", (_, repository: unknown, pr: unknown) => mergeTheDemo(String(repository), Number(pr)));
+ipcMain.handle("creerLaDemo", () => startTheDemo({ record: recordStep, create: createTheDemo, open: openOneProjectOfAStation, serve: serveThisHere }));
+ipcMain.handle("suivreLaDemo", (_, repository: unknown, issue: unknown) => followTheDemo(String(repository), Number(issue)).then((followed) => (recordFollowed(recordStep, followed), followed)));
+ipcMain.handle("fusionnerLaDemo", (_, repository: unknown, pr: unknown) => mergeTheDemo(String(repository), Number(pr)).then((merged) => (merged.state === "merged" && recordStep("pr-merged"), merged)));
 // Les projets que la cuisine de cet ordinateur sert : les dépôts de son fichier des projets (runtime/src/shared/projects.ts).
 ipcMain.handle("projetsServis", async () => {
   if (role.role !== "station") return undefined;
