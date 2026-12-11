@@ -62,8 +62,8 @@ export function parseDelivery(sha: string, at: number, subject: string, body: st
 // What a title names: `#N` numbers, and 7–40 hex characters that contain a digit (a short sha), minus its own numbers.
 export function namedBy(d: Delivery): { numbers: number[]; shas: string[] } {
   const text = d.title.replace(/^#\d+\s+[—-]\s/, "").replace(/\(#\d+\)\s*$/, "");
-  const numbers = [...text.matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
-  const shas = [...text.matchAll(/\b([0-9a-f]{7,40})\b/g)].map((m) => m[1]).filter((s) => /\d/.test(s) && /[a-f]/.test(s));
+  const numbers = [...text.matchAll(/#(\d+)/g)].map((m) => Number(m[1]!));
+  const shas = [...text.matchAll(/\b([0-9a-f]{7,40})\b/g)].map((m) => m[1]!).filter((s) => /\d/.test(s) && /[a-f]/.test(s));
   return { numbers, shas };
 }
 
@@ -179,7 +179,7 @@ export function readHistory(repo: string): { deliveries: Delivery[]; reverts: Re
   const out = git(repo, ["log", "--first-parent", "--format=%H%x1f%ct%x1f%s%x1f%b%x1e", branch]);
   const deliveries = out.split("\x1e").map((r) => r.replace(/^\n/, "")).filter(Boolean).map((r) => {
     const [sha, ct, subject, body] = r.split("\x1f");
-    return parseDelivery(sha, Number(ct) * 1000, subject, body ?? "");
+    return parseDelivery(sha!, Number(ct) * 1000, subject ?? "", body ?? "");
   });
   const bySha = new Map(deliveries.map((d) => [d.sha, d]));
   const cache = new Map<string, Delivery | null>();
@@ -202,8 +202,8 @@ export function readHistory(repo: string): { deliveries: Delivery[]; reverts: Re
   const reverts: Revert[] = [];
   const trailers = git(repo, ["log", "--grep=^This reverts commit ", "--format=%H%x1f%B%x1e", branch]);
   for (const r of trailers.split("\x1e").filter((x) => x.trim())) {
-    const [sha, body] = r.trim().split("\x1f");
-    for (const m of body.matchAll(/^This reverts commit ([0-9a-f]{7,40})/gim)) reverts.push({ sha, revertedSha: m[1].toLowerCase() });
+    const [sha = "", body = ""] = r.trim().split("\x1f");
+    for (const m of body.matchAll(/^This reverts commit ([0-9a-f]{7,40})/gim)) reverts.push({ sha, revertedSha: m[1]!.toLowerCase() });
   }
   return { deliveries, reverts, deliveryOf };
 }
