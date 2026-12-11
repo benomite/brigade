@@ -609,3 +609,40 @@ test("a failing Playwright test's tail gives its whole error annotation once: Ex
   assert.match(out, /at e2e\/a\.spec\.ts:12:30/);
   assert.match(out, /at e2e\/a\.spec\.ts:40:30/);
 });
+
+test("main's facts carry the failing jobs, steps and log tail of a workflow's latest completed run even when its run on the head commit is in progress (#5630)", async () => {
+  const failed = { id: 50, ...RUN(7, "ticket-git-macos", "push", "failure", "2026-12-11T16:00:00Z"), head_sha: "aaaaaaaa11" };
+  const running = { id: 51, name: "ticket-git-macos", event: "push", status: "in_progress", conclusion: null, workflow_id: 7, updated_at: "2026-12-11T17:00:00Z", head_sha: "bbbbbbbb22" };
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (args[0] === "run") return "macos\tRun suite\t2026 ✖ guard fails\nboom: expected 1";
+    if (path.includes("/runs/50/jobs")) return JSON.stringify({ jobs: [{ id: 9, name: "macos", conclusion: "failure", steps: [{ name: "Run suite", conclusion: "failure" }] }] });
+    if (path.includes("/runs/51/jobs")) return JSON.stringify({ jobs: [] });
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [running] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [{ id: 7, name: "ticket-git-macos", path: ".github/workflows/m.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: ticket-git-macos\non:\n  push:\n    branches: [main]\n").toString("base64") });
+    if (path.includes("/actions/runs") || path.includes("/actions/workflows/7/runs")) return JSON.stringify({ workflow_runs: path.includes("status=completed") ? [failed] : [running] });
+    return JSON.stringify([{ sha: "bbbbbbbb2299", commit: { committer: { date: "2026-12-11T16:59:00Z" } } }]);
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /ticket-git-macos \[push\] : in_progress, not finished/);
+  assert.match(main, /failing jobs[^]*ticket-git-macos \/ macos:\n\s+steps: Run suite failure\n[^]*boom: expected 1/);
+});
+
+test("a red run's failing job is read even when other red runs have many failing jobs; the jobs left out are named (#5630)", async () => {
+  const many = { id: 60, ...RUN(1, "CI", "push", "failure", "2026-12-11T15:00:00Z"), created_at: "2026-12-11T15:00:00Z" };
+  const mac = { id: 61, ...RUN(2, "ticket-git-macos", "push", "failure", "2026-12-11T16:00:00Z"), created_at: "2026-12-11T16:00:00Z" };
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (args[0] === "run") return `${args[3]}\tstep\t2026 ✖ boom of job ${args[3]}`;
+    if (path.includes("/runs/60/jobs")) return JSON.stringify({ jobs: Array.from({ length: 20 }, (_, i) => ({ id: 100 + i, name: `shard-${i}`, conclusion: "failure" })) });
+    if (path.includes("/runs/61/jobs")) return JSON.stringify({ jobs: [{ id: 9, name: "macos", conclusion: "failure" }] });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [many, mac] });
+    return args[1]?.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
+  };
+  const { main } = await mainFacts(gh, "o/r", "main", []);
+  assert.match(main, /ticket-git-macos \/ macos:/);
+  assert.match(main, /boom of job 9/);
+  assert.match(main, /more failing job\(s\) not read: .*CI \/ shard-/);
+});
