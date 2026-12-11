@@ -3,6 +3,7 @@
 import type { Opening } from "../first-launch.ts";
 import { failedOf, run, type Demo, type Run } from "./demo.ts";
 import type { Followed, Step } from "../vue/bridge.d.ts";
+import type { RecordStep } from "../newcomer-times.ts";
 export type { Followed, Step };
 type Pr = { number: number; state: string };
 const labelsOf = (stdout: string): string[] => (JSON.parse(stdout || "{}") as { labels?: Array<{ name: string }> }).labels?.map(({ name }) => name) ?? [];
@@ -25,12 +26,14 @@ export async function mergeTheDemo(repository: string, pr: number, runner: Run =
   return done.code === 0 ? { state: "merged" } : { state: "failed", reason: failedOf(repository, done).reason };
 }
 // « Create the demo » : le dépôt créé, ouvert comme tout projet, puis servi par la cuisine de cet ordinateur — sans la question « qui le cuit ».
-export async function startTheDemo(on: { create(): Promise<Demo>; open(name: string, repository: string, base: string): Promise<Opening>; serve(repository: string): Promise<{ refus: string } | { depots: string[] }> }) {
+export async function startTheDemo(on: { record?: RecordStep; create(): Promise<Demo>; open(name: string, repository: string, base: string): Promise<Opening>; serve(repository: string): Promise<{ refus: string } | { depots: string[] }> }) {
   const demo = await on.create();
   if (demo.state === "failed") return demo;
   const { project, repository } = demo;
+  on.record?.("demo-created");
   const opening = await on.open(project, repository, demo.base);
   const served = opening.state === "open" ? await on.serve(repository) : undefined;
+  if (served !== undefined && !("refus" in served)) on.record?.("kitchen-started");
   const refus = served === undefined ? opening.state === "open" ? undefined : opening.reason : "refus" in served ? served.refus : undefined;
   const reason = opening.state === "open" ? `The demo is open, but this computer could not start cooking it: ${refus}.` : refus;
   return refus === undefined ? { ...demo, opening } : { state: "failed" as const, project, repository, cause: "unknown" as const, reason: reason ?? "", opening };

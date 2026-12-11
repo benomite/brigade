@@ -77,6 +77,8 @@ const bridge = {
   servirUnProjet: (repository, served) => ipcRenderer.invoke("servirUnProjet", repository, served),
   // Un projet ouvert d'un clic — chaque étape de sa copie arrive par `surOuverture` — ; la connexion à
   // GitHub, dont la fin arrive par `surConnexionGitHub` ; une page qu'un échec a nommée.
+  // The two steps of the newcomer path only the view knows (newcomer-times.ts).
+  noterEtape: (step) => ipcRenderer.invoke("noterEtape", step),
   creerLaDemo: () => ipcRenderer.invoke("creerLaDemo"),
   suivreLaDemo: (repository, issue) => ipcRenderer.invoke("suivreLaDemo", repository, issue),
   fusionnerLaDemo: (repository, pr) => ipcRenderer.invoke("fusionnerLaDemo", repository, pr),

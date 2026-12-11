@@ -97,9 +97,13 @@ export function holdTheDemo({ pont: brigade, render, openAddition, every = (poll
     if (merged?.state === "merged") return done();
     set({ ...before, merging: false, reason: merged?.reason ?? "The app gave no answer." });
   }
+  /** @param {boolean} noProject */
+  function offered(noProject) {
+    if (noProject && state.stage === "offer") void brigade.noterEtape?.("demo-offered");
+  }
   return {
     /** @param {Fabrique} doc @param {boolean} noProject @returns {HTMLElement | undefined} */
-    see: (doc, noProject) => (noProject || state.stage !== "offer" ? setTheDemo(doc, state, { create: () => void create(), merge: () => void merge(), addOwn: () => { state = { stage: "offer" }; openAddition(); } }) : undefined),
+    see: (doc, noProject) => (offered(noProject), noProject || state.stage !== "offer" ? setTheDemo(doc, state, { create: () => void create(), merge: () => void merge(), addOwn: () => { state = { stage: "offer" }; openAddition(); } }) : undefined),
     state: () => state,
   };
 }
