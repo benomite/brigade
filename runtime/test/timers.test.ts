@@ -33,6 +33,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/station-process/supervisor.ts": [3, `${WATCH}; ${POLL}`],
   "app/src/station-background/attached.ts": [1, WATCH],
   "app/src/vue/vue.js": [4, "the rail and the stations tab age without a read arriving; the icon is re-read each minute; the update banner returns when the first-launch quiet period ends"],
+  "app/src/vue/demo/demo.js": [1, `${WATCH}; the demo ticket on GitHub (its cook, its pull request) sends no event to the app`],
   "app/src/workstation/station.ts": [3, `${GUARD}; debounce`],
   "app/src/stations/stations.ts": [1, WATCH],
   "runtime/src/ticket-quiet.ts": [1, "the quiet delay of a ticket is a wait by definition"],
