@@ -5,6 +5,7 @@
 // install it from with `I installed it`, which checks again, or the exact words of what to do. All ready, it says so and
 // offers to go on. It touches no `document`: it takes what creates an element, and the bridge.
 import { button } from "../components/button/button.js";
+import { THIS_COMPUTER } from "../lexicon.js";
 import { connectionSaid } from "../addition-project/connection.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
@@ -16,11 +17,11 @@ import { connectionSaid } from "../addition-project/connection.js";
 
 export const TITLE = "Welcome";
 export const WHAT = "Brigade cooks your tickets on its own: you write them on GitHub, and it brings you back pull requests to merge.";
-export const ALL_READY = "Everything Brigade needs is ready on this computer.";
+export const ALL_READY = `Everything Brigade needs is ready on ${THIS_COMPUTER}.`;
 export const GO_ON = "Continue";
 export const INSTALLED = "I installed it";
-export const CHECKING = "Checking this computer…";
-export const NOT_CHECKED = "Brigade could not check this computer. Close the app and open it again.";
+export const CHECKING = `Checking ${THIS_COMPUTER}…`;
+export const NOT_CHECKED = `Brigade could not check ${THIS_COMPUTER}. Close the app and open it again.`;
 const SIGN_IN = "Sign in with GitHub";
 const LOG_IN = "Log in to Claude";
 
@@ -62,6 +63,7 @@ export async function holdWelcome(place, doc, { pont: bridge, apres: after }) {
   async function signIn() {
     if (githubInRoute()) return;
     github = { enRoute: true };
+    listenToGitHub();
     draw();
     /** @type {StartOfConnection} */
     let start;
@@ -85,9 +87,15 @@ export async function holdWelcome(place, doc, { pont: bridge, apres: after }) {
     github = end;
     draw();
   }
-  bridge.surConnexionGitHub?.((end) => {
-    if (githubInRoute()) finishGitHub(end);
-  });
+  // The end of the login is awaited only once it has started: listening from the first draw would shadow the other screens' listeners.
+  let listening = false;
+  const listenToGitHub = () => {
+    if (listening) return;
+    listening = true;
+    bridge.surConnexionGitHub?.((end) => {
+      if (githubInRoute()) finishGitHub(end);
+    });
+  };
 
   async function logInToClaude() {
     if (claudeRunning) return;

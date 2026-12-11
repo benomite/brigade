@@ -79,7 +79,7 @@ describe("the welcome", () => {
           checks += 1;
           return { ready: false, items: [{ id: "git", name: "Git", state: "missing", action: { kind: "install", page: "https://git-scm.com/downloads", label: "get Git" } }] };
         },
-        ouvrirLaPage: async (url) => void opened.push(url) ?? true,
+        ouvrirLaPage: async (url) => (opened.push(url), true),
       },
       apres: () => undefined,
     });
