@@ -29,7 +29,7 @@ test("with no project the offer is one primary button, and one click creates the
   r.click(CREATE);
   await r.settle();
   assert.deepEqual(r.calls, ["create", "follow newbie/brigade-demo#1"]);
-  assert.deepEqual(r.marks(), ["en-cours:Queued", "a-venir:Taken by a cook on this Mac", "a-venir:Pull request open", "a-venir:Ready to merge", "a-venir:Served"]);
+  assert.deepEqual(r.marks(), ["en-cours:Queued", "a-venir:Taken by a cook on this computer", "a-venir:Pull request open", "a-venir:Ready to merge", "a-venir:Served"]);
 });
 
 test("each step shows as the rail moves; Merge appears only once the pull request is ready, and merges it", async () => {

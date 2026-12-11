@@ -3,6 +3,7 @@
 // la cuisine sur cet ordinateur ; puis le ticket est suivi à chaque étape, `Merge` une fois sa PR prête, et `Add your own project`.
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 import { buttonAction, created } from "../bricks.js";
+import { RETRY, THIS_COMPUTER } from "../lexicon.js";
 import { lineError } from "../components/line-error/line-error.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
@@ -17,9 +18,9 @@ export const OR_ADD_OWN = "or add your own project";
 export const MERGE = "Merge";
 export const ADD_OWN = "Add your own project";
 export const SERVED = "Served: that was the whole loop.";
-export const UNANSWERED = "The demo could not be created: the app gave no answer. Try again.";
+export const UNANSWERED = `The demo could not be created: the app gave no answer. ${RETRY}.`;
 /** @type {ReadonlyArray<readonly [Step, string]>} */
-export const STEPS = [["queued", "Queued"], ["cooking", "Taken by a cook on this Mac"], ["pr-open", "Pull request open"], ["ready", "Ready to merge"], ["merged", "Served"]];
+export const STEPS = [["queued", "Queued"], ["cooking", `Taken by a cook on ${THIS_COMPUTER}`], ["pr-open", "Pull request open"], ["ready", "Ready to merge"], ["merged", "Served"]];
 
 /** @param {Fabrique} doc @param {State} state @param {Actions} action */
 export function setTheDemo(doc, state, action) {
