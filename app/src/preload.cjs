@@ -63,6 +63,7 @@ const bridge = {
   demenagerLaCuisine: (name, to) => ipcRenderer.invoke("demenagerLaCuisine", name, to),
   autoriserSurGitHub: (url) => ipcRenderer.invoke("autoriserSurGitHub", url),
   agentsAtWork: (project) => ipcRenderer.invoke("agentsAtWork", project),
+  openAgentLink: (url) => ipcRenderer.invoke("openAgentLink", url),
   // La fiche du projet, sous Settings : lue et écrite dans le dossier du projet (card-project/card-project-folder.ts).
   lireUnFichierDuProjet: (project, path) => ipcRenderer.invoke("lireUnFichierDuProjet", project, path),
   ecrireUnFichierDuProjet: (project, path, text) => ipcRenderer.invoke("ecrireUnFichierDuProjet", project, path, text),

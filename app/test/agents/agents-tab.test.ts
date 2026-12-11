@@ -1,5 +1,5 @@
-// The project view has an Agents tab (#4224), which shows the agents at work the bridge reads (#4569): the main process answers `agentsAtWork`
-// from GitHub and the station (team-of-the-box.ts). The tab is a title of the menu `onglets-du-projet`.
+// The project view has an Agents tab (#4224), which shows the kitchen's agents the bridge reads (#5624): the main process answers
+// `agentsAtWork` from GitHub alone (team-of-the-box.ts). The tab is a title of the menu `onglets-du-projet`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { forTheBar } from "../../src/bar.ts";
@@ -19,8 +19,8 @@ const startup = () => ({
   calibrage: { modeles: MODELS, efforts: EFFORTS },
   });
 
-// The bridge's `agentsAtWork`, which the main process answers from GitHub and the station (team-of-the-box.ts): what it says.
-const reading = (agents: unknown[] = [{ agent: "cook", ticket: 41, since: "2026-10-01T00:00:00.000Z", station: "box" }]) => ({ agents });
+// The bridge's `agentsAtWork`, which the main process answers from GitHub alone (team-of-the-box.ts): what it says.
+const reading = () => ({ agents: [{ agent: "cook", purpose: "Does the work of one ticket.", now: [{ ticket: 41, since: "2026-10-01T00:00:00.000Z", station: "box", url: "https://github.com/chef/parade/issues/41" }], idleSince: null, actions: [] }] });
 
 async function open(answers: Partial<Answers> = {}): Promise<Played> {
   const vue = await playTheVue({ demarrage: startup, espace: () => [], machines: () => [{ id: "poste", titre: "this computer" }], ...answers } as never);
@@ -42,7 +42,7 @@ const textShows = (vue: Played): string =>
     .join("\n");
 
 // #4224, critère 1 : la vue du projet a un onglet Agents, à côté de Rail, Stations et Settings.
-test("the project view has an Agents tab next to Rail, Stations and Settings, and it shows the agents at work the bridge reads", async () => {
+test("the project view has an Agents tab next to Rail, Stations and Settings, and it shows the agents the bridge reads", async () => {
   const asked: string[] = [];
   const vue = await open({ agentsAtWork: async (project: string) => (asked.push(project), reading()) } as never);
   const titles = vue.element("onglets-du-projet").children.map((pose) => pose.textContent.trim());
@@ -53,5 +53,5 @@ test("the project view has an Agents tab next to Rail, Stations and Settings, an
   tabAgents(vue).click();
   for (let i = 0; i < 4; i++) await repos();
   assert.deepEqual(asked, ["parade"]);
-  assert.match(textShows(vue), /cook · #41 · since .* · on box/);
+  assert.match(textShows(vue), /Now: #41 for .*, on box/);
 });
