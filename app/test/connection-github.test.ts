@@ -70,7 +70,7 @@ test("`gh` attend Entrée : l'app la lui donne — il ouvre la page —, le code
   const { connecter: connect, ouvertes: openEntries, fins: ends } = oneConnection(fake.gh);
   assert.deepEqual(await connect(), { code: "A1B2-C3D4", page: "https://github.com/login/device" });
   assert.deepEqual(fake.appels(), [signInToGitHub(fake.gh).slice(1).join(" ")]);
-  assert.deepEqual(fake.appels(), ["auth login --hostname github.com --web --git-protocol https"]);
+  assert.deepEqual(fake.appels(), ["auth login --hostname github.com --web --git-protocol https --scopes workflow"]);
   await until(() => fake.lu().length === 1);
   assert.deepEqual(openEntries, []);
   // Un second clic pendant qu'il attend : le même code, rien de lancé de plus.
