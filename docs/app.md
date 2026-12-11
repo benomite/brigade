@@ -310,8 +310,13 @@ A ticket's sheet details (`app/src/details-github.ts`, handler `lireDetailsDeFic
 
 ### Agents
 
-One line per agent at work, read from GitHub: a ticket `taken` has a cook, a ticket `in-pass` has the pass
-(`app/src/team-of-the-box.ts`, `app/src/vue/agents/`).
+Every agent of the kitchen, even when none is at work: manager, cook, pass, supervisor and closer, each in a raised block
+with what it is for in one line, what it does now with its ticket (a ticket `taken` has a cook, a ticket `in-pass` has the
+pass, an open closing issue has the closer) or `Idle for <duration>` since its last action, and its last five actions,
+dated, in plain words (`parked #N for the chef`, `opened closing issue #N`), each opening its ticket on GitHub. All of it
+is read from GitHub when the tab opens: the board, and the repository's latest comments, label events and issues, where
+the agents sign what they do (`The kitchen's supervisor: …`, `taken`, `model:…`, a closing issue's mark, a merged pull
+request). Nothing is read from the station and nothing is launched (`app/src/team-of-the-box.ts`, `app/src/vue/agents/`).
 
 ### Know-how
 

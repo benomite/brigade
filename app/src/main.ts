@@ -729,12 +729,18 @@ ipcMain.handle("changerLeSavoir", async (_, name: unknown, change: unknown) => {
 });
 // Les pull requests que l'app a ouvertes : seule l'une d'elles s'ouvre depuis l'écran.
 const proposalsOfSetting = new Set<string>();
-// Les agents au travail que lit l'onglet Agents : le kanban de GitHub (`taken`, `in-pass`), rien d'autre (team-of-the-box.ts).
-ipcMain.handle("agentsAtWork", (_, name: unknown) => {
+// The kitchen's agents the Agents tab reads (team-of-the-box.ts): from GitHub alone, its board and what the agents signed there.
+// Only a ticket address that reading gave opens.
+const readsOfAgents: MemoryOfReads = new Map();
+const linksOfAgents = new Set<string>();
+ipcMain.handle("agentsAtWork", async (_, name: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined) throw new Error(`${String(name)} is no longer in the projects file`);
-  return readTheAgents({ station: hostname(), cooksHere: kitchens.cuisineDe(aims) !== undefined, board: () => boards.lire(aims), now: Date.now });
+  const read = await readTheAgents({ station: hostname(), cooksHere: kitchens.cuisineDe(aims) !== undefined, board: () => boards.lire(aims), repository: await repositoryOfProject(aims), call: readConditional(callUnderBudget, readsOfAgents), now: Date.now });
+  for (const { now, actions } of read.agents) for (const { url } of [...now, ...actions]) if (URL.parse(url)?.protocol === "https:") linksOfAgents.add(url);
+  return read;
 });
+ipcMain.handle("openAgentLink", (_, url: unknown) => opens(typeof url === "string" && linksOfAgents.has(url) ? url : undefined));
 // La fiche du projet, sous Settings : `.brigade/fiche-projet.json` dans le dossier du projet (vue/card-project/card-project-folder.ts).
 ipcMain.handle("lireUnFichierDuProjet", (_, name: unknown, path: unknown) => readInTheProject(knownOne(name), path));
 ipcMain.handle("ecrireUnFichierDuProjet", (_, name: unknown, path: unknown, text: unknown) => writeInTheProject(knownOne(name), path, text));
