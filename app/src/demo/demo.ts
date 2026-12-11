@@ -22,13 +22,13 @@ const FAILURES: Array<[RegExp, CauseOfDemo, string]> = [
   [/http 403|permission|must have admin|resource not accessible|saml|single sign-on|scope|http 404/i, "access-denied", "GitHub refused to create the demo on your account: sign in with an account that can create repositories (gh auth login), then try the demo again."],
 ];
 const UNKNOWN = "The demo could not be set up: try again in a moment.";
-const run: Run = (command, args, options) =>
+export const run: Run = (command, args, options) =>
   new Promise((render) =>
     execFile(process.env[command === "gh" ? "BRIGADE_GH_BIN" : "BRIGADE_GIT_BIN"] || command, args, { cwd: options?.cwd, timeout: 120_000, encoding: "utf8", windowsHide: true }, (error, stdout, stderr) =>
       render({ code: error === null ? 0 : typeof error.code === "number" ? error.code : 1, stdout, stderr: error !== null && typeof error.code !== "number" ? `${error.message} ${stderr}` : stderr }),
     ),
   );
-const failedOf = (repository: string, result: Result): Demo => {
+export const failedOf = (repository: string, result: Result): Extract<Demo, { state: "failed" }> => {
   const said = `${result.stderr} ${result.stdout}`.trim();
   const [, cause, reason] = FAILURES.find(([pattern]) => pattern.test(said)) ?? [, "unknown" as const, UNKNOWN];
   return { state: "failed", project: NAME, repository, cause, reason, detail: said.slice(0, 2000) };

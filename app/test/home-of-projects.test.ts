@@ -27,6 +27,7 @@ const rig = ({ projets = [] as { nom: string; couleurs?: { accent?: string; ongl
     openIssue: () => undefined,
     open: (project) => void calls.push(`open ${project.nom}`),
     openAddition: () => void calls.push("addition"),
+    demo: () => undefined,
     pill: () => new Fake("span") as never,
     ask: () => undefined,
     mark: () => undefined,

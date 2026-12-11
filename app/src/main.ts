@@ -83,6 +83,7 @@ import { versionOfRuntime } from "./station-process/supervisor.ts";
 import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
 import { createTheDemo } from "./demo/demo.ts";
+import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
 import { openTheLocalCopy, sessionOfClaude } from "./local-copy.ts";
 import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES } from "./prerequisites.ts";
@@ -651,12 +652,9 @@ ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown
   return opening.state === "failed" && "link" in opening ? holdThePage(opening) : opening;
 });
 // Le dépôt de démonstration (demo/demo.ts) : créé sur le compte du chef, déjà préparé, puis ouvert comme tout projet.
-ipcMain.handle("creerLaDemo", async () => {
-  const demo = await createTheDemo();
-  if (demo.state === "failed") return demo;
-  const opening = await openOneProjectOfAStation(demo.project, demo.repository, demo.base);
-  return opening.state === "open" ? { ...demo, opening } : { state: "failed", project: demo.project, repository: demo.repository, cause: "unknown", reason: opening.reason, opening };
-});
+ipcMain.handle("creerLaDemo", () => startTheDemo({ create: createTheDemo, open: openOneProjectOfAStation, serve: serveThisHere }));
+ipcMain.handle("suivreLaDemo", (_, repository: unknown, issue: unknown) => followTheDemo(String(repository), Number(issue)));
+ipcMain.handle("fusionnerLaDemo", (_, repository: unknown, pr: unknown) => mergeTheDemo(String(repository), Number(pr)));
 // Les projets que la cuisine de cet ordinateur sert : les dépôts de son fichier des projets (runtime/src/shared/projects.ts).
 ipcMain.handle("projetsServis", async () => {
   if (role.role !== "station") return undefined;
@@ -664,9 +662,8 @@ ipcMain.handle("projetsServis", async () => {
   return { depots: projectsOfTheKitchen(rootOfTheStation).map(({ repo }) => repo) };
 });
 // « This computer » sur un projet : sa ligne entre dans le fichier des projets de la cuisine (serve-here.ts), que la station relit seule.
-ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown) => {
+async function serveThisHere(repository: unknown) {
   if (role.role !== "station") return { refus: "this device has no kitchen to serve a project" };
-  if (served !== true) return { refus: "a project is given back to the box from its own Stations tab, not from this computer's list" };
   const repo = typeof repository === "string" ? repository.trim() : "";
   const known = projects().find((project) => project.depot?.toLowerCase() === repo.toLowerCase());
   const probes = probesOfThisMachine(claudeHere);
@@ -679,7 +676,9 @@ ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown)
     openCopy: ({ root, ...options }) => openTheLocalCopy({ ...options, gh: ghHere, git, env: { ...process.env, BRIGADE_PROJECTS_DIR: root } }),
     readBase: async (folder) => (await readClone(git, folder)).base ?? undefined,
   });
-});
+}
+ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown) =>
+  served !== true && role.role === "station" ? { refus: "a project is given back to the box from its own Stations tab, not from this computer's list" } : serveThisHere(repository));
 // The first start after the update: the list the shared gist starts from (shared-list/migration.ts), shown for confirmation.
 const migration = holdTheMigration({
   list: sharedList({ transport: transportOfGh({ gh: ghHere, delayMs: 30_000 }), now: Date.now, quotaPause: () => false }),
