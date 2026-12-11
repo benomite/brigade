@@ -148,7 +148,7 @@ describe("a `gh` that fails, judged by the app", () => {
   });
 
   test("the sign-in is `gh auth login` in the browser, over HTTPS", () => {
-    assert.deepEqual(signInToGitHub("gh"), ["gh", "auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https"]);
+    assert.deepEqual(signInToGitHub("gh"), ["gh", "auth", "login", "--hostname", "github.com", "--web", "--git-protocol", "https", "--scopes", "workflow"]);
   });
 
   test("the account is read with the app's own judgment when the main process passes none", { skip: WITHOUT_POSIX }, async (t) => {

@@ -9,7 +9,7 @@ import { BASE, CONTENT, DEMO_BODY, DEMO_LABELS, DEMO_TITLE, MARKER } from "./con
 export const NAME = "brigade-demo";
 export type Result = { code: number; stdout: string; stderr: string };
 export type Run = (command: "gh" | "git", args: string[], options?: { cwd?: string }) => Promise<Result>;
-export type CauseOfDemo = "gh-missing" | "sign-in-required" | "network" | "name-taken" | "access-denied" | "unknown";
+export type CauseOfDemo = "gh-missing" | "sign-in-required" | "network" | "name-taken" | "scope-missing" | "access-denied" | "unknown";
 const CREATE = "create"; // seul : budget-github.test.ts interdit le littéral `issue create`
 export type Demo =
   | { state: "ready"; project: string; repository: string; base: string; reused: boolean; issue: { url: string; opened: boolean } }
@@ -19,6 +19,7 @@ const FAILURES: Array<[RegExp, CauseOfDemo, string]> = [
   [/executable file not found|ENOENT|command not found/i, "gh-missing", "The GitHub tool (gh) is not installed on this computer: install it from cli.github.com, then try the demo again."],
   [/gh auth login|not logged in|authentication required|bad credentials|http 401|could not read (username|password)|terminal prompts disabled/i, "sign-in-required", "You are not signed in to GitHub on this computer: sign in (gh auth login), then try the demo again."],
   [/could not resolve host|failed to connect|connection (timed out|refused|reset)|network is unreachable|i\/o timeout|no such host|EAI_AGAIN|ENOTFOUND|dial tcp/i, "network", "GitHub cannot be reached: check your internet connection, then try the demo again."],
+  [/workflow`? scope|scope.{0,20}workflow|refusing to allow an oauth app to create or update workflow/i, "scope-missing", "Your GitHub sign-in lacks the permission to put the demo's checks on your account: choose Sign in to GitHub in the app again and accept, then try the demo again."],
   [/http 403|permission|must have admin|resource not accessible|saml|single sign-on|scope|http 404/i, "access-denied", "GitHub refused to create the demo on your account: sign in with an account that can create repositories (gh auth login), then try the demo again."],
 ];
 const UNKNOWN = "The demo could not be set up: try again in a moment.";
@@ -80,7 +81,11 @@ export async function createTheDemo(runner: Run = run): Promise<Demo> {
   } else if (/could not resolve to a repository|http 404|not found/i.test(seen.stderr)) {
     const made = await gh("repo", "create", repository, VISIBILITY, "--description", "The Brigade demo: one ticket to see a cook at work");
     const pushed = made.code === 0 ? await pushContent(repository, runner) : made;
-    if (pushed.code !== 0) return fail(pushed);
+    if (pushed.code !== 0) {
+      // Un dépôt vide ne reste pas : il paraîtrait dans « Add a project ». Sans le droit de le supprimer, le prochain essai le remplit (cas « vide »).
+      if (made.code === 0) await gh("repo", "delete", repository, "--yes");
+      return fail(pushed);
+    }
   } else {
     return fail(seen);
   }
