@@ -1,0 +1,6 @@
+{
+  "source": "d82498721269e06214166b358df636dc57e22040",
+  "screens": [
+    { "name": "Rail of a project, a Ready card whose take failed", "note": "« Login by magic link » had its take fail: its card now says « Take failed » and why, in the kitchen's words, in yellow under its title. Before, it showed only « try 2 of 3 » (and, while the take was failing, it sat in Cooking).", "before": "board-take-failed-before.png", "after": "board-take-failed-after.png" }
+  ]
+}
