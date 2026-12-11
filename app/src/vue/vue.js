@@ -13,6 +13,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as Xterm } from "@xterm/xterm";
 import { holdBanner } from "./update/banner.js";
 import { holdMigration } from "./migration/migration.js";
+import { holdWelcome } from "./welcome/welcome.js";
 import { holdConnectionOfPhone } from "./connection-github.js";
 import { setTheProjectsServed, holdTheProjectsServed } from "./projects-served/projects-served.js";
 import { folded, hover } from "./bricks.js";
@@ -2134,6 +2135,8 @@ updateVue ??= startup.miseAJour;
 bannerOfVersion.suivre(updateVue);
 if (brigade.migration !== undefined) void holdMigration(element("migration"), document, brigade);
 let configuration = startup.configuration;
+// The first opening, no project yet: the welcome comes before anything else (welcome/welcome.js). The phone adds no project and has no prerequisite.
+if (configuration.projets.length === 0 && startup.telephone === undefined && brigade.prerequis !== undefined) void holdWelcome(element("bienvenue"), document, { pont: /** @type {any} */ (brigade), apres: () => undefined });
 if (brigade.iconeDeFond !== undefined) {
   void settings.readTheIcon();
   setInterval(() => void settings.readTheIcon(), 60_000);

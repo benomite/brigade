@@ -1,0 +1,24 @@
+/* The welcome (welcome.js): a sheet over the whole app, before anything else, until the newcomer goes on. */
+#bienvenue {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pas-3);
+  align-items: center;
+  justify-content: center;
+  padding: var(--pas-5);
+  overflow: auto;
+  color: var(--text);
+  background: var(--surface-page);
+}
+#bienvenue[hidden] { display: none; }
+#bienvenue > * { width: min(36rem, 100%); }
+#bienvenue .prerequis-liste { display: flex; flex-direction: column; gap: var(--pas-2); margin: 0; padding: 0; list-style: none; }
+#bienvenue .prerequis { display: grid; grid-template-columns: auto 1fr auto; gap: var(--pas-2); align-items: center; padding: var(--pas-3); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--rayon-bouton); }
+#bienvenue .point { width: 0.6rem; height: 0.6rem; border-radius: 50%; }
+#bienvenue .point.pret { background: var(--vert); }
+#bienvenue .point.manque { background: var(--jaune); }
+#bienvenue .etat-du-prerequis { color: var(--text-muted); }
+#bienvenue .geste-du-prerequis, #bienvenue .refus-du-prerequis { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--pas-2); align-items: center; margin: 0; }
