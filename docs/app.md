@@ -128,6 +128,11 @@ All ready, it says so and `Continue` goes on. A phone, or an app with a project,
 
 - **Connect to GitHub** runs `gh auth login --web --scopes workflow` (`workflow` lets the demo push its CI workflow) (`app/src/connection-github.ts`): the screen shows the one-time code to
   type on the GitHub page that opens. Signed in, the account is read again.
+- **Git gets the same sign-in**: this computer's kitchen fetches and pushes with plain git, which a `gh` signed in from the app
+  does not set up. Each time a project is served here (`Cook it on this computer`, **Create the demo**, even for a project already
+  served), the app asks git, without any prompt, for credentials of github.com; with none, it runs `gh auth setup-git` (`gh`
+  becomes git's helper for github.com in `~/.gitconfig`). A git that already has its own credentials is left unchanged
+  (`app/src/git-sign-in.ts`). When it fails, the gesture is refused: sign in to GitHub in the app, then try again.
 - **Add a project** (the **+** at the foot of the bar, or the button of the Projects block) picks a repository: the list is
   the repositories of this computer's account, most recently pushed first, with a search field
   (`app/src/projects/github.ts`); a public repository is pasted as a link or `owner/name`. One click opens it: the app reuses
