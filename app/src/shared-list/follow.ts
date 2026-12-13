@@ -8,6 +8,11 @@ export type Shared = { id: string; nom: string; illisible?: string; sigle: strin
 export type Followed = { partages: Shared[]; listePasAJour?: { lueLe: number | null } };
 type Local = { nom: string; depot?: string };
 
+// Before any project is added here, the bar shows nothing the newcomer has not added: the shared ones wait for a first project.
+export function withoutSharedBeforeFirst(followed: Followed, localCount: number): Followed {
+  return localCount === 0 ? { ...followed, partages: [] } : followed;
+}
+
 const UNREADABLE = "GitHub answers 404: this account cannot read this repository";
 
 export function followTheList(settings: { list: ReturnType<typeof sharedList>; repositories: Repositories; now: () => number }) {

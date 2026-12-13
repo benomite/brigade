@@ -18,7 +18,7 @@ import { dropTheVue } from "./second/vue-of-project.ts";
 import { putAside } from "./awaiting.ts";
 import { forTheBar } from "./bar.ts";
 import { repositoriesOfGh } from "./shared-list/repositories-gh.ts";
-import { followTheList } from "./shared-list/follow.ts";
+import { followTheList, withoutSharedBeforeFirst } from "./shared-list/follow.ts";
 import { lineOfTheRefusal } from "./station-refusal.ts";
 import { execFile } from "node:child_process";
 import { openCardConversations } from "./card-conversations.ts";
@@ -412,7 +412,7 @@ const sharedProjects = followTheList({
   now: Date.now,
 });
 const followTheSharedList = () => void sharedProjects.refresh().then((changed) => changed && tell("configuration", shownEntry(), []));
-const shownEntry = () => ({ ...forTheBarOfFile(), ...withoutLateWhenQuiet(sharedProjects.view(projects()), quietOfFirstLaunch, Date.now()) });
+const shownEntry = () => ({ ...forTheBarOfFile(), ...withoutSharedBeforeFirst(withoutLateWhenQuiet(sharedProjects.view(projects()), quietOfFirstLaunch, Date.now()), projects().length) });
 if (quietOfFirstLaunch !== null && Date.now() < quietOfFirstLaunch) setTimeout(() => tell("configuration", shownEntry(), []), quietOfFirstLaunch - Date.now() + 1000).unref();
 const forTheBarOfFile = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null), () => stationLocale?.arretee() ?? null, (name) => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheRefusal(rootOfTheStation, name) ?? null : null));
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
