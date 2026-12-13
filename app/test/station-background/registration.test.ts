@@ -220,3 +220,32 @@ test("un refus qui a tout de même laissé l'agent chargé le retire avant le no
   assert.deepEqual(await registerTheStationOfBackground(second.systeme), { par: "launchd" });
   assert.deepEqual(verbs(second.appels), ["print", "bootout", "print", "bootstrap", "print", "bootout", "print", "bootstrap"]);
 });
+
+test("sur un Mac, la première inscription dit en clair ce qui tourne en fond avant le bootstrap de launchd, une seule fois ; ailleurs rien ne change", async (t) => {
+  const { explainOnce, NOTICE_BODY } = await import("../../src/station-background/notice.ts");
+  const home = repertoireTemporaire(t);
+  const shown: string[] = [];
+  const mark = join(home, "background-explained");
+  const { systeme: mac, appels: calls } = oneSystem(home, "darwin", { "launchctl print": 113 });
+  mac.avertir = () => {
+    calls.push("notice");
+    explainOnce({ mark, show: (_title, body) => shown.push(body) });
+  };
+  await registerTheStationOfBackground(mac);
+  assert.deepEqual(calls.slice(-2).map((call) => call.split(" ")[0] + " " + call.split(" ")[1]), ["notice undefined", "launchctl bootstrap"]);
+  assert.deepEqual(shown, [NOTICE_BODY]);
+  assert.match(NOTICE_BODY, /keeps cooking tickets when the window is closed/);
+  // Une seconde ouverture ne la redit pas.
+  explainOnce({ mark, show: (_title, body) => shown.push(body) });
+  assert.equal(shown.length, 1);
+  // Windows et Linux : l'avis n'est jamais demandé.
+  for (const platform of ["win32", "linux"] as const) {
+    const other = oneSystem(repertoireTemporaire(t), platform);
+    let asked = false;
+    other.systeme.avertir = () => {
+      asked = true;
+    };
+    await registerTheStationOfBackground(other.systeme);
+    assert.equal(asked, false);
+  }
+});

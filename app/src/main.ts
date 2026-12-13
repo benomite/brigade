@@ -5,7 +5,7 @@ import { homedir, hostname, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { menuOfTheApp } from "./help-community.ts";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, shell, type MenuItemConstructorOptions } from "electron";
 import { setTheIconOfDock } from "./icon-of-dock.ts";
 import { holdMenuBar, type Entry } from "./menu-bar.ts";
 import { createTheIcon, ICON_OF_THE_BAR } from "./tray/icon.ts";
@@ -78,6 +78,7 @@ import { whatProvidesThisComputer } from "./stations/provides.ts";
 import { holdTheStationOfBackground } from "./station-background/attached.ts";
 import { HOST, launchTheBackground } from "./station-background/background.ts";
 import type { Registration } from "./station-background/registration.ts";
+import { explainOnce } from "./station-background/notice.ts";
 import { lineOfTheOlderKitchen, openTheStation } from "./station-background/replacement.ts";
 import { versionOfRuntime } from "./station-process/supervisor.ts";
 import { openPty } from "./pty.ts";
@@ -458,7 +459,7 @@ async function holdWhatProvidesThisComputer(seenOne: SeenOfStations): Promise<vo
 const launchTheHost = (): void => {
   if (role.role === "station") launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env });
 };
-const stationOpening = (principal: string) => ({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: principal, chemin: process.env.PATH, binaire: process.execPath }, version: versionOfRuntime(principal), dire: (line: string) => console.error(line), lancer: launchTheHost });
+const stationOpening = (principal: string) => ({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: principal, chemin: process.env.PATH, binaire: process.execPath, avertir: () => explainOnce({ mark: join(dirname(pathConfiguration()), "background-explained"), show: (title, body) => new Notification({ title, body }).show() }) }, version: versionOfRuntime(principal), dire: (line: string) => console.error(line), lancer: launchTheHost });
 const stationLocale =
   role.role === "station" && !installedAtLaunch
     ? holdTheStationOfBackground({
