@@ -96,6 +96,12 @@ test with a fake launchd, `app/test/station-background/replacement.test.ts`). Wh
   — through launchd on a Mac, never by launching the host outside it — and tries three times at most (#4974).
 - **It says when it cannot, and offers one action.** After three failures the app stops trying and shows one line,
   `this computer's kitchen is stopped — <why>`, with `Start it again`, which tries once more and clears the line when it works.
+- **The home says it too, never "idle".** While this computer's kitchen does not run, every project it cooks reads `kitchen stopped`
+  (red) on the home, and the home's head shows `This computer's kitchen is stopped: nothing cooks here` (its cause on hover once
+  the app gave up) with `Start it again`; when the demo card is shown, that line and its button are in the card, under its steps
+  (`app/src/vue/components/kitchen-stopped/`, #5638).
+- **The first launch on a blank Mac starts it.** The station directory is created before the replacement lock
+  (`remplacement.verrou`) is taken, so the first opening registers and starts the kitchen with no error (#5638).
 - **A kitchen a person stopped stays stopped.** `Quit the station` leaves a mark: the app never starts it again, says nothing, and
   the replacement launches nothing.
 
