@@ -87,7 +87,8 @@ describe("the band and the kanban never count two things under one name", () => 
       if (inBand !== undefined) assert.equal(inBand, column.cards.length, `the band's ${column.title} counts ${inBand}, the kanban's ${column.cards.length}: rename the band's group`);
     }
     assert.equal(counted.has("parked"), false);
-    assert.equal(board.columns.find((column) => column.key === "parked")?.cards.length, 2);
+    // The parked epic #80 is a card of Parked too (#5637): every parked ticket is counted there.
+    assert.equal(board.columns.find((column) => column.key === "parked")?.cards.length, 3);
   });
   test("the six unsplit epics without fire are off the rail; the one with fire waits for the manager", () => {
     assert.equal(counted.get("not on the rail"), 6);

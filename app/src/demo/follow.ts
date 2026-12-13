@@ -4,22 +4,44 @@ import type { Opening } from "../first-launch.ts";
 import { failedOf, run, type Demo, type Run } from "./demo.ts";
 import type { Followed, Step } from "../vue/bridge.d.ts";
 import type { RecordStep } from "../newcomer-times.ts";
+import { columnOf } from "../board/kitchen-board.ts";
+import { waitingOf } from "../board/card-waiting.ts";
+import { whyParked, isTrusted, type Comment } from "../board/parked-chef-github.ts";
+import { takeFailedReason } from "../../../runtime/src/shared/take-failed.ts";
+import { LABELS } from "../../../runtime/src/shared/labels.ts";
 export type { Followed, Step };
 type Pr = { number: number; state: string };
-const labelsOf = (stdout: string): string[] => (JSON.parse(stdout || "{}") as { labels?: Array<{ name: string }> }).labels?.map(({ name }) => name) ?? [];
+type Viewed = { labels?: Array<{ name: string }>; comments?: Array<{ body?: unknown; authorAssociation?: unknown }> };
+// Ce que la cuisine a dit du ticket, en commentaires de confiance, dans la forme que les lectures du kanban lisent.
+const commentsOf = (viewed: Viewed): Comment[] => (viewed.comments ?? []).map(({ body, authorAssociation }) => ({ body, author_association: authorAssociation }));
+// Un ticket que la cuisine ne sert pas : parqué (pour son superviseur ou un autre, ou une question au chef), ou sa dernière prise
+// ratée. Sa raison est le mot de la cuisine sur le ticket ; l'écran de la démo dit ensuite ce qui suit.
+function stoppedOf(labels: readonly string[], comments: readonly Comment[]): Extract<Followed, { state: "followed" }>["stopped"] {
+  if (labels.includes(LABELS.parkedChef)) return { kind: "question", why: (whyParked(comments)?.texte ?? "").replace(/^(?:The kitchen's \w+: )?Parked for the chef(?: by its cook)?:\s*/, "") };
+  if (columnOf(labels) === "parked") {
+    const { who, what } = waitingOf(comments);
+    return { kind: "parked", why: what ?? "", ...(who === undefined ? {} : { who }) };
+  }
+  const last = [...comments].reverse().find(isTrusted);
+  const failed = labels.includes(LABELS.taken) || last === undefined ? null : takeFailedReason(last.body as string);
+  return failed === null ? undefined : { kind: "take-failed", why: (last?.body as string).trim() };
+}
 export async function followTheDemo(repository: string, issue: number, runner: Run = run): Promise<Followed> {
   const gh = (...args: string[]) => runner("gh", [...args, "--repo", repository]);
   const prs = await gh("pr", "list", "--state", "all", "--limit", "5", "--json", "number,state");
   if (prs.code !== 0) return { state: "failed", reason: failedOf(repository, prs).reason };
   const found = (JSON.parse(prs.stdout || "[]") as Pr[]).sort((a, b) => b.number - a.number);
   if (found.some(({ state }) => state === "MERGED")) return { state: "followed", step: "merged" };
-  const labels = await gh("issue", "view", String(issue), "--json", "labels");
+  const labels = await gh("issue", "view", String(issue), "--json", "labels,comments");
   if (labels.code !== 0) return { state: "failed", reason: failedOf(repository, labels).reason };
-  const named = labelsOf(labels.stdout);
+  const viewed = JSON.parse(labels.stdout || "{}") as Viewed;
+  const named = viewed.labels?.map(({ name }) => name) ?? [];
   const open = found.find(({ state }) => state === "OPEN");
   // Prête : le contrôle a approuvé la PR et la garde pour le chef (`approved` à côté de `parked:chef`, runtime/src/kitchen/decide.ts).
-  if (open !== undefined) return { state: "followed", step: named.includes("approved") ? "ready" : "pr-open", pr: open.number };
-  return { state: "followed", step: named.includes("taken") ? "cooking" : "queued" };
+  if (open !== undefined && named.includes("approved")) return { state: "followed", step: "ready", pr: open.number };
+  const stopped = stoppedOf(named, commentsOf(viewed));
+  const at: Extract<Followed, { state: "followed" }> = open !== undefined ? { state: "followed", step: "pr-open", pr: open.number } : { state: "followed", step: named.includes("taken") ? "cooking" : "queued" };
+  return stopped === undefined ? at : { ...at, stopped };
 }
 export async function mergeTheDemo(repository: string, pr: number, runner: Run = run): Promise<{ state: "merged" } | { state: "failed"; reason: string }> {
   const done = await runner("gh", ["pr", "merge", String(pr), "--repo", repository, "--squash"]);

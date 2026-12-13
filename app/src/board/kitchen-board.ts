@@ -182,7 +182,7 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
 
 // The board, from what GitHub gave: open issues (pull requests left out), open and closed pull requests, in the kitchen's order per
 // column (priority, then age; Served, latest merged first; served = closed issue whose pull request merged in the 24 hours before
-// `now`). `closedChildren`: per open epic, how many children are closed. An open epic is no card unless parked for the chef (its entry
+// `now`). `closedChildren`: per open epic, how many children are closed. An open epic is no card unless parked (its entry
 // is in `epics`); a child merged on `epic/<n>` is in Served, `notReleased`.
 export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new Map(), blockedBy = new Map() }: { issues: readonly Raw[]; openPrs: readonly Raw[]; closedPrs: readonly Raw[]; now: number; closedChildren?: ReadonlyMap<number, number>; blockedBy?: ReadonlyMap<number, readonly number[]> }): KitchenBoard {
   const open = issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number");
@@ -205,7 +205,8 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     const labels = labelsOf(issue);
     const ticket = issue.number as number;
     const epic = epicOf(issue.body);
-    if (epicNumbers.has(ticket) && !labels.includes(LABEL_PARKED_CHEF)) continue;
+    // A parked epic is a card too: whatever parked it, Parked shows it and counts it.
+    if (epicNumbers.has(ticket) && !parked(labels)) continue;
     const count = epic === null ? undefined : counts.get(epic);
     if (count !== undefined && ticket !== epic) {
       count.children++;
