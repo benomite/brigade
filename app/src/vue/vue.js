@@ -1840,6 +1840,26 @@ brigade.surMiseAJour((seenOne) => {
 const bannerOfVersion = holdBanner(element("nouvelle-version"), document, { telecharger: (url) => brigade.telechargerVersion(url), installer: () => brigade.installerMiseAJour() });
 brigade.surAvisDeVersion((opinion) => bannerOfVersion.recevoir(opinion));
 void Promise.resolve(brigade.avisDeVersion()).then((opinion) => bannerOfVersion.recevoir(opinion), () => undefined);
+// What runs in the background, said once on the first launch (station-background/notice.ts): a line in the window the newcomer can dismiss.
+const noticeOfBackground = element("avis-de-fond");
+/** @param {{ title: string, body: string } | undefined} notice */
+const showBackgroundNotice = (notice) => {
+  if (notice === undefined || !noticeOfBackground.hidden) return;
+  const title = document.createElement("strong");
+  title.textContent = notice.title + ". ";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "OK";
+  close.addEventListener("click", () => {
+    noticeOfBackground.replaceChildren();
+    noticeOfBackground.hidden = true;
+  });
+  noticeOfBackground.replaceChildren(title, notice.body, " ", close);
+  noticeOfBackground.hidden = false;
+  void brigade.avisDeFondVu?.();
+};
+brigade.surAvisDeFond?.(showBackgroundNotice);
+void Promise.resolve(brigade.avisDeFond?.()).then(showBackgroundNotice, () => undefined);
 waitForQuiet(bannerOfVersion, brigade.finDuSilence?.());
 brigade.surStations((seenOne) => {
   stationsViews = seenOne;

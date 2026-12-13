@@ -15,3 +15,5 @@
 @media (max-width: 720px) {
   #nouvelle-version .bandeau-mise-a-jour { flex-wrap: wrap; min-height: 44px; font-size: var(--taille-intertitre); }
 }
+#avis-de-fond { flex: none; display: block; padding: var(--pas-1) var(--pas-3); color: var(--text); background: var(--surface-raised); border-bottom: 1px solid var(--line); border-left: 3px solid var(--line-control); }
+#avis-de-fond[hidden] { display: none; }

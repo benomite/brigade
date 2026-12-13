@@ -90,6 +90,10 @@ export type Bridge = {
   surAvisDeVersion(receive: (opinion: OpinionOfVersion | undefined) => void): void;
   telechargerVersion(url: string): Promise<boolean>;
   // The end (epoch ms) of the quiet first minutes of a fresh install, when no update banner shows; null otherwise.
+  // Ce que l'app fait en fond, dit une fois : `avisDeFond` rend la ligne en attente, `avisDeFondVu` dit qu'elle est affichée.
+  avisDeFond?(): Promise<{ title: string; body: string } | undefined>;
+  avisDeFondVu?(): Promise<void>;
+  surAvisDeFond?(receive: (notice: { title: string; body: string }) => void): void;
   finDuSilence?(): Promise<number | null>;
   // L'app Android seule : la liste des projets vient d'être lue sur GitHub, ou ne l'a pas été — `liste`
   // dit laquelle. Les projets eux-mêmes arrivent par `surConfiguration`.

@@ -221,23 +221,31 @@ test("un refus qui a tout de même laissé l'agent chargé le retire avant le no
   assert.deepEqual(verbs(second.appels), ["print", "bootout", "print", "bootstrap", "print", "bootout", "print", "bootstrap"]);
 });
 
-test("sur un Mac, la première inscription dit en clair ce qui tourne en fond avant le bootstrap de launchd, une seule fois ; ailleurs rien ne change", async (t) => {
+test("sur un Mac, la première inscription dit en clair ce qui tourne en fond avant le bootstrap de launchd, une seule fois ; la marque n'est écrite qu'une fois la ligne affichée ; ailleurs rien ne change", async (t) => {
   const { explainOnce, NOTICE_BODY } = await import("../../src/station-background/notice.ts");
   const home = repertoireTemporaire(t);
   const shown: string[] = [];
   const mark = join(home, "background-explained");
   const { systeme: mac, appels: calls } = oneSystem(home, "darwin", { "launchctl print": 113 });
+  let said: Promise<void> = Promise.resolve();
   mac.avertir = () => {
     calls.push("notice");
-    explainOnce({ mark, show: (_title, body) => shown.push(body) });
+    said = explainOnce({ mark, show: (_title, body) => (shown.push(body), true) });
   };
   await registerTheStationOfBackground(mac);
+  await said;
   assert.deepEqual(calls.slice(-2).map((call) => call.split(" ")[0] + " " + call.split(" ")[1]), ["notice undefined", "launchctl bootstrap"]);
   assert.deepEqual(shown, [NOTICE_BODY]);
   assert.match(NOTICE_BODY, /keeps cooking tickets when the window is closed/);
   // Une seconde ouverture ne la redit pas.
-  explainOnce({ mark, show: (_title, body) => shown.push(body) });
+  await explainOnce({ mark, show: (_title, body) => (shown.push(body), true) });
   assert.equal(shown.length, 1);
+  // Un affichage refusé, en échec ou jamais fait ne laisse pas de marque : la prochaine ouverture le redit.
+  for (const show of [() => false, () => Promise.resolve(false), () => { throw new Error("no window"); }, () => Promise.reject(new Error("gone"))]) {
+    const other = join(repertoireTemporaire(t), "background-explained");
+    await explainOnce({ mark: other, show });
+    assert.equal(existsSync(other), false);
+  }
   // Windows et Linux : l'avis n'est jamais demandé.
   for (const platform of ["win32", "linux"] as const) {
     const other = oneSystem(repertoireTemporaire(t), platform);
