@@ -18,7 +18,7 @@ import { forget, listRuns, startRun, type Finished, type Kind, type Launch } fro
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
 import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
-import { noCiWatch } from "../no-ci.ts"; import { STUCK_MS, stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts";
+import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
 import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
@@ -211,7 +211,7 @@ export function openKitchen(options: KitchenOptions) {
       case "review": {
         const wt = await reviews.open(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue));
         const captures = await gate(issue as Issue, await reviews.head(wt));
-        if (captures === null) return;
+        if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its captures were refused`);
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await ticketText(gh, repo, action.issue), description: await act.prBody(action.pr), captures });
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
         return log(`#${action.issue} in review (PR #${action.pr})`);
@@ -229,11 +229,16 @@ export function openKitchen(options: KitchenOptions) {
       }
     }
   }
-  const closeOrphanPrs = closedTicketPrs({ gh, repo, log }), sweepClosedWorktrees = worktreeSweeper({ gh, git, repo, clone: options.clone, worktrees: options.worktrees, runs, now, log });
+  const closeOrphanPrs = closedTicketPrs({ gh, repo, log });
+  const sweepClosedWorktrees = worktreeSweeper({ gh, git, repo, clone: options.clone, worktrees: options.worktrees, runs, now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), gh, repo, act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ gh, repo, mask, log });
-  let labelled = false, ticketsMoved = options.moveTickets === undefined, noPassSince = new Map<number, number>(); const logWaiting = waitingLog(log), onTemporary = temporaryErrors({ act, log });
-  const reviewFailedAt = new Map<number, number>(), waited = new Set<string>(); // reviews that failed to start, and when; tickets in pass with no pass running, and since when (noPassSince); cooks' sketches waiting for kitchen.json, said once
+  let labelled = false;
+  const logWaiting = waitingLog(log);
+  const onTemporary = temporaryErrors({ act, log });
+  const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when
+  let ticketsMoved = options.moveTickets === undefined;
+  const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once
   async function turn() {
     await publishAllowlist();
     if (!labelled) {
@@ -281,8 +286,8 @@ export function openKitchen(options: KitchenOptions) {
     await backToThePass(state, act, log);
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held);
-    const waiting = settings() === null; const placeFree = !waiting && (options.passPlaces ?? 2) > running.filter((run) => run.kind === "pass").length, retrying = new Set([...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])));
-    noPassSince = new Map(state.issues.filter((one) => placeFree && !retrying.has(one.number) && one.labels.includes(LABELS.inPass) && !running.some((run) => run.kind === "pass" && run.issue === one.number)).map((one) => [one.number, noPassSince.get(one.number) ?? now()]));
+    const waiting = settings() === null;
+    if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
     const actions = decide(state.issues, state.prs, {
       places: options.places(),
       passPlaces: options.passPlaces ?? 2,
@@ -295,11 +300,14 @@ export function openKitchen(options: KitchenOptions) {
         heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(held.map((run) => run.issue as number)),
       },
       now: now(),
-      idlePass: [...noPassSince].flatMap(([n, at]) => (now() - at >= STUCK_MS ? [n] : [])),
       lastSupervisor: lastSupervisor(),
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
     // With kitchen.json unreadable no pass starts and no approved ticket is taken (its answer would merge); a cook still starts.
-    }).filter((action) => !waiting || !(action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved))));
+    }).filter((action) => {
+      const skipped = waiting && (action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved)));
+      if (skipped && !waited.has(`${action.kind} ${(action as { issue: number }).issue}`)) { waited.add(`${action.kind} ${(action as { issue: number }).issue}`); log(`#${(action as { issue: number }).issue} ${action.kind} skipped: kitchen.json cannot be read`); }
+      return !skipped;
+    });
     const issues = new Map(state.issues.map((issue) => [issue.number, issue]));
     for (const action of actions) {
       try {

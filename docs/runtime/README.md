@@ -163,7 +163,7 @@ new cook, its branch and folder kept, and a comment giving git's error with its 
 (`runtime/src/ticket-cook.ts`, `finish`). A cook that really delivered nothing is still sent back. A clone that keeps its references in `reftable` is not served: its turn stops
 before anything else, and the log says why.
 
-An `in-pass` ticket whose PR has a green CI and no conflict, and that no pass has run for during 30 minutes (`STUCK_MS`, counted in memory from when the kitchen first saw it with no pass), loses `in-pass` and goes back to the queue (`requeue` in `decide.ts`, #5632); a restart of the kitchen restarts the count. A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try
+A review that cannot start does not keep its place at the pass. The kitchen tries it again 5 minutes later, with no try
 lost, and the other tickets are reviewed in the meantime.
 
 The cook's report replaces the description of the pull request at each delivery, and the pass judges only that

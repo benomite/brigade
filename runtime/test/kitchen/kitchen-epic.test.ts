@@ -91,7 +91,7 @@ test("with kitchen.json unreadable no pass starts and nothing merges, while a co
   const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => (readable ? { risk: [], release: "auto", design: "auto", screens: [] } : null), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   await turnsUntil(() => lines.includes("#1 delivered"), kitchen.turn);
   for (let i = 0; i < 3; i++) await kitchen.turn();
-  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered"]);
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 review skipped: kitchen.json cannot be read"]);
   assert.equal(fake.prs[0]?.merged, false);
   readable = true;
   await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
@@ -125,7 +125,7 @@ test("an approved ticket stays as it is while kitchen.json is unreadable, and is
   gate.unreadable = true;
   for (let i = 0; i < 4; i++) await kitchen.turn();
   assert.equal(fake.prs[0]?.merged, false, lines.join("\n"));
-  assert.deepEqual(lines, []);
+  assert.deepEqual(lines, ["#1 take skipped: kitchen.json cannot be read"]);
   assert.ok(ticket.labels.includes("approved"));
   gate.unreadable = false;
   await turnsUntil(() => ticket.closed, kitchen.turn);

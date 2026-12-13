@@ -46,7 +46,6 @@ type Context = {
   passPlaces: number;
   running: Running;
   now: number;
-  idlePass?: number[]; // in-pass tickets no pass has run for in 30 minutes with a pass place free for them: a green, conflict-free one goes back to the queue
   lastSupervisor: number;
   supervisorEveryMs: number;
 };
@@ -104,7 +103,6 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
     else if (pr.conflicting) actions.push({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
     else if (pr.checks === "failure") actions.push({ kind: "send-back", issue: issue.number, reason: redReason(pr), counts: true });
     else if (!unjudged(pr) && !held.has(issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
-    else if (!unjudged(pr) && context.idlePass?.includes(issue.number)) actions.push({ kind: "requeue", issue: issue.number, reason: "it is in pass with a green CI and no conflict, and no pass has run for it for 30 minutes although a pass place was free" });
   }
 
   // An approved pull request waiting for the chef's merge that stops being mergeable goes back to a cook.
