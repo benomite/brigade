@@ -282,7 +282,8 @@ export function openKitchen(options: KitchenOptions) {
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held);
     const waiting = settings() === null;
-    noPassSince = new Map(state.issues.filter((one) => one.labels.includes(LABELS.inPass) && !running.some((run) => run.kind === "pass" && run.issue === one.number)).map((one) => [one.number, noPassSince.get(one.number) ?? now()]));
+    const placeFree = !waiting && (options.passPlaces ?? 2) > running.filter((run) => run.kind === "pass").length, retrying = new Set([...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])));
+    noPassSince = new Map(state.issues.filter((one) => placeFree && !retrying.has(one.number) && one.labels.includes(LABELS.inPass) && !running.some((run) => run.kind === "pass" && run.issue === one.number)).map((one) => [one.number, noPassSince.get(one.number) ?? now()]));
     const actions = decide(state.issues, state.prs, {
       places: options.places(),
       passPlaces: options.passPlaces ?? 2,
