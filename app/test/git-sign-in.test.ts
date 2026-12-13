@@ -51,7 +51,7 @@ const credentialsOfGit = (env: Record<string, string | undefined>): string => {
 test("on a blank Mac, git gets the app's GitHub sign-in, with no prompt and no command typed", { skip: WITHOUT_POSIX }, async () => {
   const mac = blankMac();
   assert.match(credentialsOfGit(mac.env), /could not read Username for 'https:\/\/github.com': terminal prompts disabled/);
-  assert.deepEqual(await lendTheSignInToGit({ git: "git", gh: mac.gh, env: mac.env }), { lent: true });
+  assert.deepEqual(await lendTheSignInToGit({ git: "git", gh: mac.gh, env: mac.env }), { setUp: true });
   assert.match(credentialsOfGit(mac.env), /^password=gho_app$/m);
   assert.deepEqual(mac.calls(), ["auth setup-git --hostname github.com", "auth git-credential get"]);
   // Lent once: the next project finds git's credentials and changes nothing.

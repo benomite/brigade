@@ -4,7 +4,7 @@
 // It does: nothing is changed. It does not: `gh auth setup-git` makes `gh` git's helper for github.com, in the global config.
 import { execFile } from "node:child_process";
 
-export type LentToGit = { kept: true } | { lent: true } | { refus: string; detail?: string };
+export type SignInForGit = { kept: true } | { setUp: true } | { refus: string; detail?: string };
 export type OptionsOfLending = { git: string; gh: string; env: Record<string, string | undefined>; delayMs?: number };
 
 const DELAY_MS = 30_000;
@@ -22,13 +22,13 @@ const ran = (command: string, args: string[], env: Record<string, string | undef
     child.stdin?.on("error", () => undefined).end(input ?? "");
   });
 
-export async function lendTheSignInToGit(options: OptionsOfLending): Promise<LentToGit> {
+export async function lendTheSignInToGit(options: OptionsOfLending): Promise<SignInForGit> {
   const delayMs = options.delayMs ?? DELAY_MS;
   const asked = await ran(options.git, ["credential", "fill"], options.env, delayMs, QUESTION);
   // A helper that does not answer in time may still be the chef's own: it is left as it is.
   if ((asked.code === 0 && /^password=./m.test(asked.stdout)) || asked.killed) return { kept: true };
   const setUp = await ran(options.gh, ["auth", "setup-git", "--hostname", "github.com"], options.env, delayMs);
-  if (setUp.code === 0) return { lent: true };
+  if (setUp.code === 0) return { setUp: true };
   const detail = `${setUp.stderr} ${setUp.stdout}`.trim().slice(0, DETAIL_MAX);
   if (setUp.code === "ENOENT") return { refus: `the GitHub CLI (\`${options.gh}\`) is not installed on this computer, and git gets your GitHub sign-in through it`, detail };
   return { refus: "git on this computer cannot use your GitHub sign-in: choose Sign in to GitHub in the app, then try again", ...(detail === "" ? {} : { detail }) };

@@ -7,7 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SEATBELT, MINIMUM_VERSION, atLeast } from "../../runtime/src/shared/sandbox-probes.ts";
 import type { LocalCopy } from "./first-launch.ts";
-import type { LentToGit } from "./git-sign-in.ts";
+import type { SignInForGit } from "./git-sign-in.ts";
 import { isOneMac } from "./platform.ts";
 
 export type ProjectToServe = { nom: string; dossier: string; base?: string };
@@ -30,7 +30,7 @@ type Options = {
   openCopy(options: { repository: string; project: string; folder?: string; root: string }): Promise<LocalCopy>;
   readBase(folder: string): Promise<string | undefined>;
   // The kitchen fetches and pushes with this computer's git: it is given the app's GitHub sign-in when it holds none (git-sign-in.ts).
-  lendSignIn(): Promise<LentToGit>;
+  lendSignIn(): Promise<SignInForGit>;
 };
 
 const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9_.-]{1,100}$/;
@@ -61,8 +61,8 @@ export async function serveHere(options: Options): Promise<ReadOfServed> {
   const served = () => linesOf(stationDir).flatMap(([, repo]) => (repo === undefined ? [] : [repo]));
   if (!REPOSITORY.test(repository)) return refuse(`“${repository}” is not a GitHub repository written as <owner>/<name>`);
   const lend = async (): Promise<ReadOfServed | undefined> => {
-    const lent = await options.lendSignIn();
-    return "refus" in lent ? refuse(`this computer's kitchen could neither fetch nor push ${repository}: ${lent.refus}`, lent.detail) : undefined;
+    const given = await options.lendSignIn();
+    return "refus" in given ? refuse(`this computer's kitchen could neither fetch nor push ${repository}: ${given.refus}`, given.detail) : undefined;
   };
   if (served().some((repo) => repo.toLowerCase() === repository.toLowerCase())) return (await lend()) ?? { depots: served() };
 

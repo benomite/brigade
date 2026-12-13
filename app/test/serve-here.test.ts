@@ -72,7 +72,7 @@ describe("the kitchen's git is given the app's GitHub sign-in before it serves a
   test("lent when a project joins, and again when it is already served (a demo created by an earlier version)", async () => {
     const dir = station();
     let lent = 0;
-    const lendSignIn = async () => (lent++, { lent: true as const });
+    const lendSignIn = async () => (lent++, { setUp: true as const });
     assert.deepEqual(await serveHere(options(dir, { lendSignIn })), { depots: ["benomite/parade"] });
     assert.deepEqual(await serveHere(options(dir, { lendSignIn })), { depots: ["benomite/parade"] });
     assert.equal(lent, 2);
