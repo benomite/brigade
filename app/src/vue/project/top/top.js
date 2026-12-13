@@ -32,14 +32,17 @@ export function setTheStateLine(doc, line, { now, dim }) {
   return element;
 }
 
+const OFF_THE_RAIL = "Add the fire label on GitHub to put it on the rail; the manager then splits it into tickets.";
+
 /**
- * The open epics: Moving (a 4px neutral bar and its cooks), Waiting for a human (what to do), Parked (what holds the rest), each
- * counted, in this order. An epic with no child yet waits to be split: it is parked, and says so.
+ * The open epics: Moving (a 4px neutral bar and its cooks), Waiting for a human (what to do), Held (what holds the rest), each
+ * counted, in this order, then Not on the rail when one is: an epic not split and without `fire`, with the gesture that puts it
+ * there. "Parked" is the kanban's column of the label alone: no group here bears it.
  * @param {Fabrique} doc @param {EpicGroups} groups @param {(ticket: number) => void} open
  */
 export function setTheEpicBand(doc, groups, open) {
   const band = made(doc, "div", "bande-epopees", "");
-  const unsplit = groups.notSplit.map((epic) => ({ epic, cooks: 0, humanToo: false, reason: "waits to be split into tickets" }));
+  const offTheRail = groups.offTheRail.map((epic) => ({ epic, cooks: 0, humanToo: false, reason: OFF_THE_RAIL }));
   /** @type {[string, EpicEntry[], (entry: EpicEntry) => HTMLElement[]][]} */
   const all = [
     ["Moving", groups.moving, ({ epic, cooks }) => {
@@ -47,9 +50,10 @@ export function setTheEpicBand(doc, groups, open) {
       return [bar, made(doc, "span", "epopee-info", `${cooks} ${cooks === 1 ? "cook" : "cooks"} at work`)];
     }],
     ["Waiting for a human", groups.waiting, ({ todo }) => [made(doc, "span", "epopee-a-faire", todo ?? "")]],
-    ["Parked", [...groups.parked, ...unsplit], ({ reason }) => [made(doc, "span", "epopee-raison", reason ?? "")]],
+    ["Held", groups.held, ({ reason }) => [made(doc, "span", "epopee-raison", reason ?? "")]],
+    ["Not on the rail", offTheRail, ({ reason }) => [made(doc, "span", "epopee-raison", reason ?? "")]],
   ];
-  for (const [name, entries, detail] of all) {
+  for (const [name, entries, detail] of all.filter(([name, entries]) => name !== "Not on the rail" || entries.length > 0)) {
     const group = made(doc, "section", "groupe-epopees", "");
     group.dataset.groupe = name;
     const list = doc.createElement("ul");

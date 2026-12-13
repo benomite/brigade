@@ -1,0 +1,7 @@
+{
+  "source": "b56882e593dc9a65390a314dcc1b6c7c5446e9d1",
+  "screens": [
+    { "name": "Project view, epic band above the kanban", "note": "The band's third group is Held, not Parked: Parked is only the kanban's column of the parked label. An epic not split with fire says the manager will split it; one without fire is under Not on the rail, with the gesture that puts it there. Same data on both sides; #32 carries fire.", "before": "epic-band-before.png", "after": "epic-band-after.png" },
+    { "name": "Project view on the phone, epic band above the column tabs", "note": "Before, PARKED (2) sat above a Parked tab counting 0; now no band group shares a name with a column.", "before": "epic-band-phone-before.png", "after": "epic-band-phone-after.png" }
+  ]
+}

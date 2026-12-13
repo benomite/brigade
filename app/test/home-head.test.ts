@@ -59,7 +59,7 @@ describe("the head of Home", () => {
 });
 
 describe("Home, played", () => {
-  const tableau = (cooks: number, served: number) => ({ ton: "vert", mot: "ok", etat: "ok", haut: { epics: { moving: [], waiting: [], parked: [], notSplit: [] }, ligne: { cooks, readAt: AT, lastMerge: null, stale: false, unread: false } }, compteurs: [{ libelle: "served 24 h", nombre: served }], rail: { colonnes: [], hors: [] } });
+  const tableau = (cooks: number, served: number) => ({ ton: "vert", mot: "ok", etat: "ok", haut: { epics: { moving: [], waiting: [], held: [], offTheRail: [] }, ligne: { cooks, readAt: AT, lastMerge: null, stale: false, unread: false } }, compteurs: [{ libelle: "served 24 h", nombre: served }], rail: { colonnes: [], hors: [] } });
   const startup = () => ({
     configuration: forTheBar({ chemin: "/tmp/app.json", projets: [{ nom: "alpha", dossier: "/tmp/alpha" }, { nom: "beta", dossier: "/tmp/beta" }, { nom: "gamma", dossier: "/tmp/gamma" }] }, () => true),
     palette: PALETTE, exemple: EXAMPLE, rubriques: HEADINGS, gestes: {}, calibrage: { modeles: MODELS, efforts: EFFORTS },
