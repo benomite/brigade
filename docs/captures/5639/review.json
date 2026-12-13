@@ -1,9 +1,35 @@
 {
-  "source": "75f8cd4a9c5a3ce71fcd9f8fee810967a4c6a887",
+  "source": "52b49a314ba41f75df28caf74c1ebed12327b62d",
   "screens": [
-    { "name": "Main window on a Mac's first launch, the background line", "note": "New line at the top, shown once: Brigade keeps cooking in the background and macOS will announce brigade-node (#5644).", "before": "avis-de-fond-before.png", "after": "avis-de-fond-after.png" },
-    { "name": "Welcome of the first opening, the background line over it", "note": "The background line sits as a strip over the welcome without covering its buttons (#5644).", "before": "bienvenue-before.png", "after": "bienvenue-after.png" },
-    { "name": "Phone: GitHub sign-in waiting for its code", "note": "Phone view of the sign-in code screen; unchanged on the phone, the code stays readable (#5641).", "before": "telephone-code-before.png", "after": "telephone-code-after.png" },
-    { "name": "All projects on a fresh install, desktop", "note": "No update banner, no 'not up to date' and no stray tile in the sidebar in the first minutes (#5640, #5643).", "before": "tous-les-projets-before.png", "after": "tous-les-projets-after.png" }
+    {
+      "name": "Main window on a Mac's first launch, the background line",
+      "note": "New line at the top, shown once: Brigade keeps cooking in the background and macOS will announce brigade-node (#5644).",
+      "before": "avis-de-fond-before.png",
+      "after": "avis-de-fond-after.png"
+    },
+    {
+      "name": "Welcome of the first opening, the background line over it",
+      "note": "The background line sits as a strip over the welcome without covering its buttons (#5644).",
+      "before": "bienvenue-before.png",
+      "after": "bienvenue-after.png"
+    },
+    {
+      "name": "Phone: GitHub sign-in waiting for its code",
+      "note": "Phone view of the sign-in code screen; unchanged on the phone, the code stays readable (#5641).",
+      "before": "telephone-code-before.png",
+      "after": "telephone-code-after.png"
+    },
+    {
+      "name": "All projects on a fresh install, desktop",
+      "note": "No update banner, no 'not up to date' and no stray tile in the sidebar in the first minutes (#5640, #5643).",
+      "before": "tous-les-projets-before.png",
+      "after": "tous-les-projets-after.png"
+    },
+    {
+      "name": "Desktop: GitHub sign-in waiting for its code",
+      "note": "New sentence under the code: It is also copied to your clipboard: paste it. (#5641)",
+      "before": "connexion-code-before.png",
+      "after": "connexion-code-after.png"
+    }
   ]
 }
