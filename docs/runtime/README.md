@@ -453,6 +453,14 @@ the file named in the request; a delivery that does not touch it is merged as be
   `The kitchen could not close this ticket: <reason>` (a retry that fails the same way posts nothing new) and is never
   logged as closed (`runtime/src/checked-close.ts`, #4941).
 
+## The closer
+
+Once a project has `MERGES_PER_PASS` = 20 merges on its base since its last closing issue, none is open and none was opened in the last 24 hours, the kitchen opens one closing issue (`runtime/src/closer.ts`, at the end of each turn and at most every ten minutes, on every project the station serves). The issue is an ordinary ticket (label `fire`, `model:` and `effort:` from `closer.calibration`): the manager, a cook and the pass take it like any other. Its body (mark `<!-- brigade:fermeture sha=… -->`, title `Closing pass on \`<base>\`: …`) gives the drift (lines added against removed over the last 20, 50 and 100 merges), the ticket times and first-try rate, the candidates (dead exports, duplicated passages, from `runtime/src/closing/`) with their files, and the criteria: its diff removes more lines than it adds, and no more than `closer.maxRemovedLines` (500 by default) lines.
+
+The previous closing issue is read back from GitHub by the mark in its body or by its title (the rule of `isClosing` in `app/src/team-of-the-box.ts`; only trusted authors count), so a restart or a second station opens no duplicate; two stations that open one together keep the oldest. The settings are those of `.claude/brigade/projet.json` on the base ([`reglages.md`](../reglages.md)).
+
+When it opens none, the kitchen logs the reason in one line when it changes and the station publishes it in `closers` of its `en-service` file, project by project: no calibration, a closing issue still open, the last one under 24 hours ago, fewer than 20 merges since the last (counted), or no duplicate nor dead code to propose.
+
 ## One station per project
 
 Only one station at a time should work on a project. Its **lock** is a git reference in the project's repository on

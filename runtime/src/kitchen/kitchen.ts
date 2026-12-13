@@ -24,7 +24,7 @@ import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
 import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
-import { gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
+import { gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts";
 
 export { gitCli, type Git };
 export type KitchenOptions = {
@@ -233,6 +233,7 @@ export function openKitchen(options: KitchenOptions) {
   const sweepClosedWorktrees = worktreeSweeper({ gh, git, repo, clone: options.clone, worktrees: options.worktrees, runs, now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), gh, repo, act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ gh, repo, mask, log });
+  const closer = closerOf({ gh, act, git, repo, clone: options.clone, base, now, log });
   let labelled = false;
   const logWaiting = waitingLog(log);
   const onTemporary = temporaryErrors({ act, log });
@@ -318,7 +319,9 @@ export function openKitchen(options: KitchenOptions) {
       }
     }
     await sweepClosedWorktrees(new Set(state.issues.map((one) => one.number))).catch((error: Error) => log(`the worktrees of closed tickets could not be swept — ${error.message}`));
+    await closer.run();
   }
 
-  return { turn };
+  // `closer`: why no closing issue is open now, or null (published by the station, `en-service`).
+  return { turn, closer: closer.reason };
 }
