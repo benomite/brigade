@@ -17,3 +17,5 @@
 }
 #avis-de-fond { flex: none; display: block; padding: var(--pas-1) var(--pas-3); color: var(--text); background: var(--surface-raised); border-bottom: 1px solid var(--line); border-left: 3px solid var(--line-control); }
 #avis-de-fond[hidden] { display: none; }
+/* On the first launch with no project, the welcome sheet (z-index 15) covers the page: the line then sits over it, as a strip at the top. */
+body:has(#bienvenue:not([hidden])) #avis-de-fond { position: fixed; inset: 0 0 auto 0; z-index: 16; }

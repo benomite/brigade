@@ -1842,6 +1842,13 @@ brigade.surAvisDeVersion((opinion) => bannerOfVersion.recevoir(opinion));
 void Promise.resolve(brigade.avisDeVersion()).then((opinion) => bannerOfVersion.recevoir(opinion), () => undefined);
 // What runs in the background, said once on the first launch (station-background/notice.ts): a line in the window the newcomer can dismiss.
 const noticeOfBackground = element("avis-de-fond");
+// The marker is written only once the line is really in front of the newcomer: laid out, and not under another sheet (the welcome).
+const noticeIsVisible = () => {
+  const box = noticeOfBackground.getBoundingClientRect();
+  if (noticeOfBackground.hidden || box.width === 0 || box.height === 0) return false;
+  const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  return top !== null && noticeOfBackground.contains(top);
+};
 /** @param {{ title: string, body: string } | undefined} notice */
 const showBackgroundNotice = (notice) => {
   if (notice === undefined || !noticeOfBackground.hidden) return;
@@ -1850,13 +1857,25 @@ const showBackgroundNotice = (notice) => {
   const close = document.createElement("button");
   close.type = "button";
   close.textContent = "OK";
+  let seen = false;
+  const see = () => {
+    if (seen) return;
+    seen = true;
+    void brigade.avisDeFondVu?.();
+  };
+  const wait = () => {
+    if (seen || noticeOfBackground.hidden) return;
+    if (noticeIsVisible()) see();
+    else setTimeout(wait, 250);
+  };
   close.addEventListener("click", () => {
+    see();
     noticeOfBackground.replaceChildren();
     noticeOfBackground.hidden = true;
   });
   noticeOfBackground.replaceChildren(title, notice.body, " ", close);
   noticeOfBackground.hidden = false;
-  void brigade.avisDeFondVu?.();
+  requestAnimationFrame(wait);
 };
 brigade.surAvisDeFond?.(showBackgroundNotice);
 void Promise.resolve(brigade.avisDeFond?.()).then(showBackgroundNotice, () => undefined);
