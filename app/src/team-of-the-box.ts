@@ -8,6 +8,7 @@ import type { KitchenBoard } from "./board/kitchen-board.ts";
 import type { CallGitHub } from "./board/client.ts";
 import { TRUSTED } from "../../runtime/src/shared/trust.ts";
 import { LABELS } from "../../runtime/src/shared/labels.ts";
+import { isClosing } from "../../runtime/src/shared/closing.ts";
 import { REFUSED } from "../../runtime/src/shared/design/decisions.ts";
 
 export type AgentName = "manager" | "cook" | "pass" | "supervisor" | "closer";
@@ -90,11 +91,9 @@ export function ofLabel(label: string, n: number): Did | null {
   return model === null ? null : { agent: "manager", words: `qualified #${n} for ${model[1]}` };
 }
 
-// A closing issue: the closer's mark in its body, or its title (`Closing pass on …`).
-const isClosing = (issue: Raw) => /<!--\s*brigade:fermeture\b/.test(text(issue.body)) || /^Closing pass\b/.test(text(issue.title));
 // An issue an agent opened says so on its last line (runtime/src/kitchen/agents.ts, kitchen-defect.ts).
 function ofIssue(issue: Raw, n: number): Did | null {
-  if (isClosing(issue)) return { agent: "closer", words: `opened closing issue #${n}` };
+  if (isClosing({ title: text(issue.title), body: text(issue.body) })) return { agent: "closer", words: `opened closing issue #${n}` };
   const opened = /(Opened|Filed) by the kitchen's (manager|supervisor)\.\s*$/.exec(text(issue.body));
   return opened === null ? null : { agent: opened[2] as AgentName, words: opened[1] === "Filed" ? `filed kitchen defect #${n}` : `opened #${n}` };
 }
@@ -139,7 +138,7 @@ export async function readTheAgents({ station, cooksHere, board, repository, cal
   const columns = readOne.faits.kitchenBoard?.columns ?? [];
   const workOf = (key: string): Work[] =>
     (columns.find((column) => column.key === key)?.cards ?? []).map((card) => ({ ticket: card.ticket, since: card.durationMs === undefined ? null : new Date(now() - card.durationMs).toISOString(), station: cooksHere ? station : null, url: card.url }));
-  const closing = opened.filter((one) => one.pull_request === undefined && one.state === "open" && isClosing(one)).map((one) => ({ ticket: Number(one.number), since: dated(one.created_at), station: null, url: url(Number(one.number)) }));
+  const closing = opened.filter((one) => one.pull_request === undefined && one.state === "open" && isClosing({ title: text(one.title), body: text(one.body) })).map((one) => ({ ticket: Number(one.number), since: dated(one.created_at), station: null, url: url(Number(one.number)) }));
   const nowOf: Record<AgentName, Work[]> = { manager: [], cook: workOf("cooking"), pass: workOf("pass"), supervisor: [], closer: closing };
   return {
     agents: NAMES.map((agent) => {

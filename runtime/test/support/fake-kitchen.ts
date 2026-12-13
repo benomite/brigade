@@ -9,7 +9,7 @@ import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 export type FakeIssue = { number: number; title: string; body: string; labels: string[]; comments: string[]; closed: boolean; author?: string; blockedBy?: number[]; reason?: string };
-export type FakePr = { number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; mergedHead?: string; sha?: string; cancelled?: string[]; job?: number; notes?: Array<{ path: string; start_line: number; annotation_level: string; message: string }> };
+export type FakePr = { additions?: number; deletions?: number; number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; mergedHead?: string; sha?: string; cancelled?: string[]; job?: number; notes?: Array<{ path: string; start_line: number; annotation_level: string; message: string }> };
 
 export function fakeGh() {
   const issues = new Map<number, FakeIssue>();
@@ -66,7 +66,7 @@ export function fakeGh() {
     if (args[0] === "api" && args[1]?.includes("/commits/epic/") && args[1].includes("/check-runs")) return JSON.stringify({ check_runs: options.epicRuns.map((run, i) => ({ ...run, html_url: `https://github.com/o/r/actions/runs/7/job/${950 + i}` })) });
     if (args[0] === "api" && /^repos\/o\/r\/pulls\/\d+$/.test(args[1] ?? "")) {
       const pr = prs.find((p) => String(p.number) === args[1]?.split("/").pop());
-      return JSON.stringify({ head: { sha: `sha${args[1]?.split("/").pop()}`, ref: pr?.head, repo: { full_name: "o/r" } }, body: pr?.body ?? "", author_association: "OWNER", user: { login: "chef" } });
+      return JSON.stringify({ head: { sha: `sha${args[1]?.split("/").pop()}`, ref: pr?.head, repo: { full_name: "o/r" } }, body: pr?.body ?? "", additions: pr?.additions ?? 1, deletions: pr?.deletions ?? 0, author_association: "OWNER", user: { login: "chef" } });
     }
     // A job whose log can't be read is told by its annotations (`notes`); `job` is the id of its latest attempt (#5088).
     const noted = /^repos\/o\/r\/check-runs\/(\d+)\/annotations/.exec(args[1] ?? "");

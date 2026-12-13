@@ -23,6 +23,8 @@ export type Issue = {
   children?: number[];
   // Who opened it and how many comments it has: the kitchen closes only its own alert nobody answered (no-ci.ts).
   author?: string; comments?: number;
+  // A closing ticket (shared/closing.ts): its pull request must remove more than it adds.
+  closing?: boolean;
 };
 
 export type PullRequest = {
