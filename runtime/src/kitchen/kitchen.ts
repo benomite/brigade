@@ -211,7 +211,7 @@ export function openKitchen(options: KitchenOptions) {
       case "review": {
         const wt = await reviews.open(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue));
         const captures = await gate(issue as Issue, await reviews.head(wt));
-        if (captures === null) return;
+        if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its captures were refused`);
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await ticketText(gh, repo, action.issue), description: await act.prBody(action.pr), captures });
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
         return log(`#${action.issue} in review (PR #${action.pr})`);
@@ -287,6 +287,7 @@ export function openKitchen(options: KitchenOptions) {
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held);
     const waiting = settings() === null;
+    if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
     const actions = decide(state.issues, state.prs, {
       places: options.places(),
       passPlaces: options.passPlaces ?? 2,
@@ -302,7 +303,11 @@ export function openKitchen(options: KitchenOptions) {
       lastSupervisor: lastSupervisor(),
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
     // With kitchen.json unreadable no pass starts and no approved ticket is taken (its answer would merge); a cook still starts.
-    }).filter((action) => !waiting || !(action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved))));
+    }).filter((action) => {
+      const skipped = waiting && (action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved)));
+      if (skipped && !waited.has(`${action.kind} ${(action as { issue: number }).issue}`)) { waited.add(`${action.kind} ${(action as { issue: number }).issue}`); log(`#${(action as { issue: number }).issue} ${action.kind} skipped: kitchen.json cannot be read`); }
+      return !skipped;
+    });
     const issues = new Map(state.issues.map((issue) => [issue.number, issue]));
     for (const action of actions) {
       try {

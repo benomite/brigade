@@ -315,7 +315,7 @@ test("an epic's captures ticket with valid captures on the epic's folder is judg
 });
 
 test("an epic's final PR with no captures opens exactly one captures child, across two turns and a restart (#4906)", async () => {
-  const { fake, epic, ticket, restart } = epicKitchen("auto", [], SOUND, "chef");
+  const { fake, epic, ticket, restart, lines } = epicKitchen("auto", [], SOUND, "chef");
   let kitchen = restart();
   await kitchen.turn();
   await kitchen.turn();
@@ -326,6 +326,7 @@ test("an epic's final PR with no captures opens exactly one captures child, acro
   assert.deepEqual(children.map((one) => [one.title, one.body.split("\n").slice(0, 3)]), [[`Epic #${epic}: take its captures`, [`Epic: #${epic}`, "", `Captures of epic #${epic}`]]]);
   assert.equal(fake.prs[0]?.merged, false);
   assert.ok(ticket.labels.includes("in-pass"));
+  assert.ok(lines.some((line) => line.startsWith(`#${epic} review held back (PR #`) && line.endsWith("its captures were refused")), lines.join("\n"));
 });
 
 test("an epic's captures made old by a change merged after them, as a chef's, a pass's or a conflict's child does, cost no try: one captures child takes them again before the next review (#5107, 1)", async () => {
