@@ -27,7 +27,7 @@ One tile per project, with its acronym and color, in the order the user chose.
 The list of projects follows the user across their computers and phone (a GitHub gist).
 
 - Reach: the left bar, after signing in on a second device; a one-time migration screen on the first run.
-- Screens: `liste-partagee-barre`, `liste-partagee-couleur-ordre`, `liste-partagee-migration`, `liste-partagee-pas-a-jour`, `telephone-liste-partagee`
+- Screens: `liste-partagee-barre`, `liste-partagee-couleur-ordre`, `liste-partagee-migration`, `liste-partagee-pas-a-jour`, `projet-5643-partage-sans-local-avant`, `projet-5643-partage-sans-local-apres`, `telephone-liste-partagee`
 - Tests: `app/test/shared-list.test.ts`, `app/test/shared-list-migration.test.ts`, `app/test/shared-list-phone.test.ts`
 
 ## First launch
