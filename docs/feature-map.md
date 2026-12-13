@@ -11,8 +11,8 @@ A section has four lines: a sentence, `Reach`, `Screens` (gallery names, comma-s
 All the projects on one page: who is at work, what needs a human, the stations of the account.
 
 - Reach: open the app, or click `Home` in the left bar.
-- Screens: `tous-les-projets`, `tous-les-projets-installee`, `projet-5637-accueil`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`
-- Tests: `app/test/home-vue.test.ts`, `app/test/home.test.ts`
+- Screens: `tous-les-projets`, `tous-les-projets-installee`, `projet-5637-accueil`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`, `accueil-cuisine-arretee`
+- Tests: `app/test/home-vue.test.ts`, `app/test/home.test.ts`, `app/test/home-of-projects.test.ts`
 
 ## Left bar
 
@@ -43,7 +43,7 @@ The first screens on a new computer: sign in to GitHub, pick the stations and pr
 The first screen of a fresh install, before anything else: what Brigade is, then git, GitHub and Claude Code with their state and, for a missing one, its button (`Sign in with GitHub`, `Log in to Claude`) or the page to install it from and `I installed it`. All ready, it says so and `Continue` goes on.
 
 - Reach: open the app with no project yet.
-- Screens: `bienvenue`, `bienvenue-connexion-code`, `demo-echec`, `demo-echec-simple`, `demo-garee`
+- Screens: `bienvenue`, `bienvenue-connexion-code`, `demo-echec`, `demo-echec-simple`, `demo-garee`, `demo-cuisine-arretee`
 - Tests: `app/test/vue/welcome/welcome.test.ts`, `app/test/vue/demo/demo.test.ts`, `app/test/demo/stopped-demo.test.ts`
 
 ## Add a project

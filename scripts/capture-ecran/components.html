@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/src/vue/components/confirmation/confirmation.css" />
     <link rel="stylesheet" href="/src/vue/components/line-empty/line-empty.css" />
     <link rel="stylesheet" href="/src/vue/components/line-error/line-error.css" />
+    <link rel="stylesheet" href="/src/vue/components/kitchen-stopped/kitchen-stopped.css" />
     <link rel="stylesheet" href="/src/vue/components/switch/switch.css" />
     <link rel="stylesheet" href="/src/vue/components/setting/setting.css" />
     <link rel="stylesheet" href="/src/vue/vue.css" />
@@ -31,6 +32,7 @@
       <section data-component="button"><h2>button</h2></section>
       <section data-component="card"><h2>card</h2></section>
       <section data-component="confirmation"><h2>confirmation</h2></section>
+      <section data-component="kitchen-stopped"><h2>kitchen-stopped</h2></section>
       <section data-component="line-empty"><h2>line-empty</h2></section>
       <section data-component="line-error"><h2>line-error</h2></section>
       <section data-component="pill"><h2>pill</h2></section>
@@ -41,6 +43,7 @@
       import { button, KINDS } from "/src/vue/components/button/button.js";
       import { card } from "/src/vue/components/card/card.js";
       import { confirmationOfAction } from "/src/vue/components/confirmation/confirmation.js";
+      import { setKitchenStopped } from "/src/vue/components/kitchen-stopped/kitchen-stopped.js";
       import { lineEmpty } from "/src/vue/components/line-empty/line-empty.js";
       import { lineError } from "/src/vue/components/line-error/line-error.js";
       import { brand, pill, SHAPES, STATES } from "/src/vue/components/pill/pill.js";
@@ -76,6 +79,9 @@
       show("confirmation", "with a price", confirmationOfAction(document, { titre: "Send it to the kitchen?", phrase: "About 3 dollars of cooking.", aide: "An estimate from past tickets", oui: "Send", non: "Cancel" }, { oui: none, non: none }));
       show("confirmation", "choices", confirmationOfAction(document, { titre: "Who cooks it?", phrase: "Pick a station.", choix: choices, non: "Cancel" }, { non: none }));
       show("confirmation", "choices, beside", confirmationOfAction(document, { titre: "Who cooks it?", phrase: "Pick a station.", choix: choices, non: "Cancel", aCote: true }, { non: none }));
+
+      show("kitchen-stopped", "still trying", setKitchenStopped(document, { why: "" }, none));
+      show("kitchen-stopped", "gave up, its cause on hover", setKitchenStopped(document, { why: "this computer's kitchen is stopped — the background station could not be launched" }, none));
 
       show("line-empty", "plain", lineEmpty(document, "Nothing here yet."));
       show("line-empty", "with a detail", lineEmpty(document, "No ticket is waiting.", { detail: "A ticket shows up when the kitchen needs you." }));

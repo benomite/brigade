@@ -1401,6 +1401,7 @@ async function openPr(project, ticket) {
 const theDemo = holdTheDemo({ pont: brigade, render: () => setHome(), openAddition: () => openAddition() });
 const { setHome } = holdTheHome(document, {
   demo: theDemo.see,
+  restartTheKitchen: () => void brigade.relancerLaStation?.(),
   homeSeen: () => homeSeen,
   configuration: () => configuration,
   heldOnes,
