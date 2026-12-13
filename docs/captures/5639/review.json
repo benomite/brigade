@@ -1,5 +1,5 @@
 {
-  "source": "52b49a314ba41f75df28caf74c1ebed12327b62d",
+  "source": "31b68494843e80eb930afc946b93aa2a68288eef",
   "screens": [
     {
       "name": "Main window on a Mac's first launch, the background line",
@@ -20,10 +20,10 @@
       "after": "telephone-code-after.png"
     },
     {
-      "name": "All projects on a fresh install, desktop",
-      "note": "No update banner, no 'not up to date' and no stray tile in the sidebar in the first minutes (#5640, #5643).",
-      "before": "tous-les-projets-before.png",
-      "after": "tous-les-projets-after.png"
+      "name": "Desktop home, no local project, one shared project",
+      "note": "The dashed tile of the shared project (BRI) is gone from the sidebar: it waits for a first project the newcomer adds (#5643).",
+      "before": "partage-sans-local-before.png",
+      "after": "partage-sans-local-after.png"
     },
     {
       "name": "Desktop: GitHub sign-in waiting for its code",
