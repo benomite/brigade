@@ -75,7 +75,6 @@ export const clipboard = souple("clipboard");
 export const dialog = { showErrorBox: (titre, contenu) => dit({ evenement: "dialogue", titre, contenu }), showMessageBox: (...a) => { const o = a.at(-1) ?? {}; dit({ evenement: "dialogue", titre: o.message, contenu: o.detail }); return Promise.resolve({ response: 0 }); } };
 export const ipcMain = souple("ipcMain");
 export const Menu = souple("Menu");
-export const clipboard = souple("clipboard");
 export const nativeImage = souple("nativeImage");
 export const Notification = souple("Notification");
 export const powerMonitor = souple("powerMonitor");
