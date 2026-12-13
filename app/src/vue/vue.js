@@ -11,7 +11,7 @@
 // La peau : ni couleur ni police ici — elles sont dans tokens.css. Tout ce qui est dans un `pre` est ce que la box a rendu, mot pour mot.
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as Xterm } from "@xterm/xterm";
-import { holdBanner } from "./update/banner.js";
+import { holdBanner, waitForQuiet } from "./update/banner.js";
 import { holdMigration } from "./migration/migration.js";
 import { holdWelcome } from "./welcome/welcome.js";
 import { holdConnectionOfPhone } from "./connection-github.js";
@@ -1840,14 +1840,7 @@ brigade.surMiseAJour((seenOne) => {
 const bannerOfVersion = holdBanner(element("nouvelle-version"), document, { telecharger: (url) => brigade.telechargerVersion(url), installer: () => brigade.installerMiseAJour() });
 brigade.surAvisDeVersion((opinion) => bannerOfVersion.recevoir(opinion));
 void Promise.resolve(brigade.avisDeVersion()).then((opinion) => bannerOfVersion.recevoir(opinion), () => undefined);
-void Promise.resolve(brigade.finDuSilence?.()).then(
-  (end) => {
-    bannerOfVersion.taire(end ?? null);
-    // The banner shows itself when the quiet minutes end.
-    if (end != null) setTimeout(() => bannerOfVersion.taire(end), Math.max(0, end - Date.now()) + 500);
-  },
-  () => undefined,
-);
+waitForQuiet(bannerOfVersion, brigade.finDuSilence?.());
 brigade.surStations((seenOne) => {
   stationsViews = seenOne;
   setTheRequestOfStationHere();

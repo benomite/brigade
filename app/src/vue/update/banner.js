@@ -161,3 +161,17 @@ export function holdBanner(place, doc, bridge, now = Date.now) {
     },
   };
 }
+
+// The main process answers the end of the quiet minutes; a failed answer means no quiet, so the banner is never lost.
+/** @param {{ taire: (end: number | null) => void }} banner @param {unknown} answer */
+export function waitForQuiet(banner, answer) {
+  return Promise.resolve(answer).then(
+    (end) => {
+      const until = typeof end === "number" ? end : null;
+      banner.taire(until);
+      // The banner shows itself when the quiet minutes end.
+      if (until !== null) setTimeout(() => banner.taire(until), Math.max(0, until - Date.now()) + 500);
+    },
+    () => banner.taire(null),
+  );
+}
