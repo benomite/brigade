@@ -5,7 +5,7 @@ import { homedir, hostname, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { menuOfTheApp } from "./help-community.ts";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, shell, type MenuItemConstructorOptions } from "electron";
 import { setTheIconOfDock } from "./icon-of-dock.ts";
 import { holdMenuBar, type Entry } from "./menu-bar.ts";
 import { createTheIcon, ICON_OF_THE_BAR } from "./tray/icon.ts";
@@ -709,8 +709,11 @@ ipcMain.handle("checkRepoSetup", () => READY);
 ipcMain.handle("runRepoSetup", () => READY);
 ipcMain.handle("seConnecterAGitHub", async () => {
   const start = await connectionGitHub();
-  if ("page" in start) pagesOfFirst.add(start.page);
-  return start;
+  if (!("page" in start)) return start;
+  pagesOfFirst.add(start.page);
+  // Safari passe devant l'app : le code, caché derrière, se colle depuis le presse-papiers.
+  clipboard.writeText(start.code);
+  return { ...start, copie: true };
 });
 ipcMain.handle("ouvrirLaPage", (_, url: unknown) => {
   return opens(typeof url === "string" && (pagesOfFirst.has(url) || url === "https://github.com/new" || terminals.pagesDesOutils().has(url)) ? url : undefined);

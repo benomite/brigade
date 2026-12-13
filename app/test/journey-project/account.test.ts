@@ -17,7 +17,7 @@ import {
   ITSELF_CONNECT,
   holdTheAccount,
 } from "../../src/vue/addition-project/account.js";
-import { CONNECTION_IN_ROUTE, REOPEN_THE_PAGE, tapeTheCode } from "../../src/vue/addition-project/connection.js";
+import { CONNECTION_IN_ROUTE, COPIED_CODE, REOPEN_THE_PAGE, tapeTheCode } from "../../src/vue/addition-project/connection.js";
 import { Fake, repos } from "../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
@@ -71,6 +71,12 @@ describe("sans compte connecté : un bouton « connect to GitHub », et rien d'a
     assert.equal(step.dessous("p").find((pose) => pose.className === "code-de-connexion")?.textContent, tapeTheCode("A1B2-C3D4"));
     button(REOPEN_THE_PAGE).click();
     assert.deepEqual(facts, ["page https://github.com/login/device"]);
+  });
+
+  test("le code copié sur le presse-papiers par le bureau est dit ; sans copie, rien n'en est dit", () => {
+    const said = (copie: true | undefined) => oneStep({ compte: { nonConnecte: true }, connexion: { code: "A1B2-C3D4", page: "https://github.com/login/device", ...(copie === undefined ? {} : { copie }) } }).etape.dessous("p").find((pose) => pose.className === "code-de-connexion")?.textContent;
+    assert.equal(said(true), `${tapeTheCode("A1B2-C3D4")}${COPIED_CODE}`);
+    assert.equal(said(undefined), tapeTheCode("A1B2-C3D4"));
   });
 
   test("en lecture, l'étape le dit ; illisible, la raison en une phrase, le détail au survol, la page qui la lève et « read again »", () => {
