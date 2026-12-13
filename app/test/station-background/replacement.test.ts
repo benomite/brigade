@@ -416,7 +416,9 @@ test("an app that quit in the middle of the replacement leaves a lock that the n
   writeFileSync(join(c.root, LOCK), `${dead.pid}\n`);
   await c.open(installed);
   await jusqua(() => holdingOfTheStation(c.root) !== undefined, 10_000);
-  assert.equal(processesOf(`${installed.app}/app/src/station-background/host.ts`).length, 1);
+  // Un hôte qui démarre, trouve la station tenue et repart ne compte pas : on attend que le compte se pose.
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  assert.equal(processesOf(`${installed.app}/app/src/station-background/host.ts`).filter((pid) => alive(pid)).length, 1);
 });
 
 test("a live lock holds the second app until it is released", async (t) => {
