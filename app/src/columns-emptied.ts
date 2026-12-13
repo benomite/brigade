@@ -8,7 +8,6 @@
 import type { Drawable } from "./facts.ts";
 
 type Read = { a: string; publieLe?: string; colonnes: Map<string, number[]> };
-
 const cards = (count: number) => `${count} card${count > 1 ? "s" : ""}`;
 const published = ({ publieLe: publishedThe }: Pick<Read, "publieLe">) => (publishedThe === undefined ? "its publication time not given" : `published by the box at ${publishedThe}`);
 

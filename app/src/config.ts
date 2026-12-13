@@ -119,7 +119,6 @@ export function createConfiguration(path: string): string | undefined {
 }
 
 const written = (content: unknown): string => `${JSON.stringify(content, null, 2)}\n`;
-
 type Open = { contenu: { projets: unknown[] }; lue: Configuration } | { refus: string };
 
 // Le fichier tel qu'il est, pour y ajouter : créé s'il manque, et compris — ou

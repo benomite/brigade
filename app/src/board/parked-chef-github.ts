@@ -15,7 +15,6 @@ const OF_TRUST = ["OWNER", "MEMBER", "COLLABORATOR"];
 const OF_THE_KITCHEN = /^\s*(?:The kitchen's \w+: )?Parked for the chef\b/;
 // Sans commentaire de la cuisine — le label posé à la main : la carte le dit, et demande quand même.
 const WITHOUT_WHY = "Parked for the chef, with no kitchen comment that says why: read the issue, then answer.";
-
 export type Comment = { id?: unknown; body?: unknown; created_at?: unknown; author_association?: unknown };
 
 // Le dernier commentaire de la cuisine qui dit pourquoi le ticket est parqué, et quand ; nul s'il n'y en a aucun.

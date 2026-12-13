@@ -17,7 +17,6 @@ export type Header = { titre: Line; priorite: Line; issue: true | Line; pr?: tru
 // ligne n'a pas été lue. `prio` : la priorité que la box donne d'une issue qui n'est pas sur le rail (upstream.ts) — nulle, son issue
 // n'en porte pas ; absente, elle se lit dans la ligne du ticket.
 export type Source = { titre?: string; url?: string | null; pr?: string | null; rail?: { etat: string; titre: string }; lignes?: readonly string[]; prio?: number | null };
-
 const NOT_HTTPS = "the address the station returned is not https: the app does not open it";
 const WITHOUT_TITLE: Line = { sans: "not given — the station returns no title for this ticket" };
 const WITHOUT_ISSUE: Line = { sans: "not given — the station returns no address for this issue" };

@@ -17,5 +17,4 @@ export type Reading = { projet: string; demande: number; a: string } & ({ sortie
 // station (`BRIGADE_STATION_DIR`) — ceux avec lesquels l'app la lance (workstation/station.ts).
 export type Locale = { node: string; runtime: string; racine: string; env: Record<string, string | undefined> };
 export type Kitchen = { locale: Locale };
-
 export const PROPOSES = "proposed as a pull request — it applies once merged";
