@@ -198,3 +198,10 @@ test("the project list and the colors read one list across several minutes: the 
   await tick();
   assert.equal(b.follow.view([]).listePasAJour, undefined);
 });
+
+test("before any project is added here, no shared tile shows; once one is, they show as today", async () => {
+  const { withoutSharedBeforeFirst } = await import("../src/shared-list/follow.ts");
+  const followed = { partages: [{ id: "101", nom: "acme/widgets", sigle: "WID" }], listePasAJour: { lueLe: null } };
+  assert.deepEqual(withoutSharedBeforeFirst(followed, 0), { partages: [], listePasAJour: { lueLe: null } });
+  assert.equal(withoutSharedBeforeFirst(followed, 1), followed);
+});
