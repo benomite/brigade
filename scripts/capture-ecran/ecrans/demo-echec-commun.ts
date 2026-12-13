@@ -3,7 +3,7 @@
 import type { Prerequisites } from "../../../app/src/vue/bridge.d.ts";
 import { configuration, demarrage, type Ecran, MAINTENANT } from "./commun.ts";
 
-const PRET: Prerequisites = {
+export const PRET: Prerequisites = {
   ready: true,
   items: [
     { id: "git", name: "Git", state: "ready" },

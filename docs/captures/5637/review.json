@@ -1,0 +1,8 @@
+{
+  "source": "1e7e017f52c5c1ea12e2b129398160581562a914",
+  "screens": [
+    { "name": "Home, the demo card whose ticket the kitchen parked", "note": "Before, the card said Queued and nothing else. Now it says what failed, in the kitchen's words, then what happens next (the supervisor, every 15 minutes; the ticket stays in Parked), and offers « or add your own project ». A failed take before the last, and a question for the chef, have their own sentences.", "before": "demo-garee-before.png", "after": "demo-garee-after.png" },
+    { "name": "Home, the demo project alone, its only ticket parked", "note": "Before: « No ticket needs a human », « idle », « nothing cooking, nothing waits for you ». Now the head says « 1 ticket parked: the kitchen stopped on it », and the row has the yellow pill « parked » with « the kitchen stopped on 1 ticket ».", "before": "projet-5637-accueil-before.png", "after": "projet-5637-accueil-after.png" },
+    { "name": "Project board, an epic parked for the supervisor", "note": "A parked epic is now a card of Parked too, and Parked counts it: 3 instead of 2. It stays in the band's Held group as before.", "before": "projet-5637-epopee-garee-before.png", "after": "projet-5637-epopee-garee-after.png" }
+  ]
+}
