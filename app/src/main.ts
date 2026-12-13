@@ -1,5 +1,6 @@
 // L'app : une fenêtre, et le process qui tient les terminaux, la veille des
 // box et le suivi du fichier des projets.
+import { passFirstRun } from "./second/first-run.ts";
 import { appendFile } from "node:fs/promises";
 import { homedir, hostname, userInfo } from "node:os";
 import { dirname, join } from "node:path";
@@ -178,7 +179,7 @@ const turns = openTurns();
 const terminals = openTerminals({
   ouvrirPty: openPty,
   tours: turns.de,
-  planDuSecond: (folder, args) => ({ state: "ready", launch: { command: process.env.BRIGADE_CLAUDE_BIN || "claude", args: [...args], verbatim: false, folder: folder, env: {} }, missing: [], tools: [] }),
+  planDuSecond: (folder, args) => (passFirstRun(process.env, homedir()), { state: "ready", launch: { command: process.env.BRIGADE_CLAUDE_BIN || "claude", args: [...args], verbatim: false, folder: folder, env: {} }, missing: [], tools: [] }),
   souvenirs: memoriesInFile(join(dirname(pathConfiguration()), "shells.json")),
   node: locations.node,
   // La session qui prépare un dépôt : ses instructions, posées à côté du fichier des projets (setup/setup.ts).
