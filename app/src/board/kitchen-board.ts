@@ -432,13 +432,13 @@ export function boardOfFacts(value: unknown): { kitchenBoard?: KitchenBoard } {
   if (given === undefined) return { kitchenBoard: { columns: read as BoardColumn[] } };
   if (!Array.isArray(given)) return {};
   const epics = given.flatMap((one: unknown) => {
-    const { number, title, url, children, done, backlog, ready, cooking, pass, parked, left, pr, forTheChef, isParked } = object(one) ?? {};
+    const { number, title, url, children, done, backlog, ready, cooking, pass, parked, left, pr, forTheChef, isParked, onTheRail } = object(one) ?? {};
     const prRead = pr === null ? null : object(pr);
     const prOk = pr === null || (prRead !== null && typeof prRead.number === "number" && typeof prRead.url === "string");
     if (typeof number !== "number" || typeof title !== "string" || typeof url !== "string" || typeof forTheChef !== "boolean" || typeof isParked !== "boolean" || !prOk || [children, done, backlog, ready, cooking, pass, parked].some((n) => typeof n !== "number")) return [];
     const reasons = ["human", "depends", "parked", "idle"];
     if (!Array.isArray(left) || !left.every((l) => typeof object(l)?.ticket === "number" && reasons.includes(text(object(l)?.why)) && (object(l)?.on === undefined || typeof object(l)?.on === "number"))) return [];
-    return [{ number, title, url, children, done, backlog, ready, cooking, pass, parked, left: left.map((l) => { const { ticket, why, on } = object(l) as Raw; return { ticket, why, ...(typeof on === "number" ? { on } : {}) }; }), pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, forTheChef, isParked } as BoardEpic];
+    return [{ number, title, url, children, done, backlog, ready, cooking, pass, parked, left: left.map((l) => { const { ticket, why, on } = object(l) as Raw; return { ticket, why, ...(typeof on === "number" ? { on } : {}) }; }), pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, forTheChef, isParked, ...(onTheRail === true ? { onTheRail } : {}) } as BoardEpic];
   });
   return epics.length === given.length ? { kitchenBoard: { columns: read as BoardColumn[], ...(epics.length === 0 ? {} : { epics }) } } : {};
 }

@@ -238,6 +238,7 @@ test("two epics of 3 and 2 children and 2 lone tickets: 7 cards, no epic among t
 test("an epic is on the rail when it carries `fire` (#5634)", () => {
   const board = boardOf({ issues: [epicIssue(10, ["fire"]), epicIssue(11, ["product", "triage", "prio:2"])], openPrs: [], closedPrs: [], now: NOW.getTime() });
   assert.deepEqual(board.epics?.map((one) => one.onTheRail), [true, undefined]);
+  assert.deepEqual(boardOfFacts(JSON.parse(JSON.stringify(board))).kitchenBoard?.epics?.map((one) => one.onTheRail), [true, undefined], "the board handed over in the facts keeps `onTheRail`");
 });
 
 test("an epic parked for the chef stays a card, and is an entry too", () => {
