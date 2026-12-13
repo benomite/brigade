@@ -1,5 +1,4 @@
 // Le client GitHub de l'app : la lecture et l'écriture des issues, par l'API REST et le jeton du `gh` de ce poste.
-//
 // Ce module compose les demandes ; ce qui les porte est donné par la plateforme — le `fetch` du desktop (`envoyerParFetch`).
 import { clientGitHub, bodyRead, DELAY_MS, type CallGitHub, type AnswerGitHub } from "./board/client.ts";
 

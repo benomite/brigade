@@ -1,6 +1,5 @@
 // Le registre des terminaux : un second par projet, et les shells ouverts à côté. Il vit dans le process principal — aucune vue ne
 // tient un pty : changer d'espace ou d'onglet ne peut rien interrompre.
-//
 // Un shell de « + shell » est persistant (persistence.ts) : il vit dans une session, sur la machine choisie (machines.ts), et l'app
 // s'en souvient (memories.ts). Fermer l'app s'en détache ; seule sa fermeture par le chef détruit la session. Le shell qu'un geste
 // ouvre pour sa commande finit avec l'app — comme, sous Windows, celui de « + shell » : pas de session où le tenir.

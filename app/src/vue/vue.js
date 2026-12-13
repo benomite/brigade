@@ -11,7 +11,7 @@
 // La peau : ni couleur ni police ici — elles sont dans tokens.css. Tout ce qui est dans un `pre` est ce que la box a rendu, mot pour mot.
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as Xterm } from "@xterm/xterm";
-import { holdBanner } from "./update/banner.js";
+import { holdBanner, waitForQuiet } from "./update/banner.js";
 import { holdMigration } from "./migration/migration.js";
 import { holdWelcome } from "./welcome/welcome.js";
 import { holdConnectionOfPhone } from "./connection-github.js";
@@ -1841,14 +1841,27 @@ brigade.surMiseAJour((seenOne) => {
 const bannerOfVersion = holdBanner(element("nouvelle-version"), document, { telecharger: (url) => brigade.telechargerVersion(url), installer: () => brigade.installerMiseAJour() });
 brigade.surAvisDeVersion((opinion) => bannerOfVersion.recevoir(opinion));
 void Promise.resolve(brigade.avisDeVersion()).then((opinion) => bannerOfVersion.recevoir(opinion), () => undefined);
-void Promise.resolve(brigade.finDuSilence?.()).then(
-  (end) => {
-    bannerOfVersion.taire(end ?? null);
-    // The banner shows itself when the quiet minutes end.
-    if (end != null) setTimeout(() => bannerOfVersion.taire(end), Math.max(0, end - Date.now()) + 500);
-  },
-  () => undefined,
-);
+// What runs in the background, said once (station-background/notice.ts): a line to dismiss, marked seen right away, or once the welcome closes.
+const noticeOfBackground = element("avis-de-fond");
+let seenAfterWelcome = false;
+let noticeMarked = false;
+const markBackgroundNoticeSeen = () => { if (!noticeMarked) { noticeMarked = true; void brigade.avisDeFondVu?.(); } };
+/** @param {{ title: string, body: string } | undefined} notice */
+const showBackgroundNotice = (notice) => {
+  if (notice === undefined || !noticeOfBackground.hidden) return;
+  const title = document.createElement("strong");
+  title.textContent = notice.title + ". ";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "OK";
+  close.addEventListener("click", () => { markBackgroundNoticeSeen(); noticeOfBackground.replaceChildren(); noticeOfBackground.hidden = true; });
+  noticeOfBackground.replaceChildren(title, notice.body, " ", close);
+  noticeOfBackground.hidden = false;
+  if (element("bienvenue").hidden) markBackgroundNoticeSeen(); else seenAfterWelcome = true;
+};
+brigade.surAvisDeFond?.(showBackgroundNotice);
+void Promise.resolve(brigade.avisDeFond?.()).then(showBackgroundNotice, () => undefined);
+waitForQuiet(bannerOfVersion, brigade.finDuSilence?.());
 brigade.surStations((seenOne) => {
   stationsViews = seenOne;
   setTheRequestOfStationHere();
@@ -2047,7 +2060,7 @@ let configuration = startup.configuration;
 // The first opening, no project yet: the welcome comes before anything else (welcome/welcome.js). The phone adds no project and has no prerequisite.
 if (configuration.projets.length === 0 && startup.telephone === undefined && brigade.prerequis !== undefined) {
   theDemo.hold();
-  void holdWelcome(element("bienvenue"), document, { pont: /** @type {any} */ (brigade), apres: () => (theDemo.release(), setHome()) });
+  void holdWelcome(element("bienvenue"), document, { pont: /** @type {any} */ (brigade), apres: () => (theDemo.release(), setHome(), seenAfterWelcome && markBackgroundNoticeSeen()) });
 }
 if (brigade.iconeDeFond !== undefined) {
   void settings.readTheIcon();

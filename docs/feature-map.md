@@ -27,7 +27,7 @@ One tile per project, with its acronym and color, in the order the user chose.
 The list of projects follows the user across their computers and phone (a GitHub gist).
 
 - Reach: the left bar, after signing in on a second device; a one-time migration screen on the first run.
-- Screens: `liste-partagee-barre`, `liste-partagee-couleur-ordre`, `liste-partagee-migration`, `liste-partagee-pas-a-jour`, `telephone-liste-partagee`
+- Screens: `liste-partagee-barre`, `liste-partagee-couleur-ordre`, `liste-partagee-migration`, `liste-partagee-pas-a-jour`, `projet-5643-partage-sans-local-avant`, `projet-5643-partage-sans-local-apres`, `telephone-liste-partagee`
 - Tests: `app/test/shared-list.test.ts`, `app/test/shared-list-migration.test.ts`, `app/test/shared-list-phone.test.ts`
 
 ## First launch
@@ -35,15 +35,15 @@ The list of projects follows the user across their computers and phone (a GitHub
 The first screens on a new computer: sign in to GitHub, pick the stations and projects.
 
 - Reach: open a freshly installed app.
-- Screens: `premier-lancement`, `premier-lancement-connexion`, `premier-lancement-indisponible`, `avis-de-fond`
-- Tests: `app/test/first-launch.test.ts`, `app/test/first-launch-login.test.ts`
+- Screens: `premier-lancement`, `premier-lancement-connexion`, `premier-lancement-indisponible`, `avis-de-fond`, `projet-5644-avis-de-fond`, `projet-5644-avis-de-fond-bienvenue`
+- Tests: `app/test/first-launch.test.ts`, `app/test/first-launch-login.test.ts`, `scripts/capture-ecran/test/background-notice.test.ts`
 
 ## Welcome
 
 The first screen of a fresh install, before anything else: what Brigade is, then git, GitHub and Claude Code with their state and, for a missing one, its button (`Sign in with GitHub`, `Log in to Claude`) or the page to install it from and `I installed it`. All ready, it says so and `Continue` goes on.
 
 - Reach: open the app with no project yet.
-- Screens: `bienvenue`, `demo-echec`, `demo-echec-simple`, `demo-garee`, `demo-cuisine-arretee`
+- Screens: `bienvenue`, `bienvenue-connexion-code`, `demo-echec`, `demo-echec-simple`, `demo-garee`, `demo-cuisine-arretee`
 - Tests: `app/test/vue/welcome/welcome.test.ts`, `app/test/vue/demo/demo.test.ts`, `app/test/demo/stopped-demo.test.ts`
 
 ## Add a project

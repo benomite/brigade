@@ -117,10 +117,11 @@ export function holdBanner(place, doc, bridge, now = Date.now) {
   let refusal;
   let asked = false;
   // The end of the quiet first minutes of a fresh install: no banner until then.
-  /** @type {number | null} */
-  let quietUntil = null;
+  // `undefined` until the main process has answered: the banner waits for the answer instead of flashing before it.
+  /** @type {number | null | undefined} */
+  let quietUntil;
   const set = () => {
-    const line = quietUntil !== null && now() < quietUntil ? undefined : lineOfVersion(opinion, state);
+    const line = quietUntil === undefined || (quietUntil !== null && now() < quietUntil) ? undefined : lineOfVersion(opinion, state);
     place.hidden = line === undefined;
     place.replaceChildren(
       ...(line === undefined
@@ -159,4 +160,18 @@ export function holdBanner(place, doc, bridge, now = Date.now) {
       set();
     },
   };
+}
+
+// The main process answers the end of the quiet minutes; a failed answer means no quiet, so the banner is never lost.
+/** @param {{ taire: (end: number | null) => void }} banner @param {unknown} answer */
+export function waitForQuiet(banner, answer) {
+  return Promise.resolve(answer).then(
+    (end) => {
+      const until = typeof end === "number" ? end : null;
+      banner.taire(until);
+      // The banner shows itself when the quiet minutes end.
+      if (until !== null) setTimeout(() => banner.taire(until), Math.max(0, until - Date.now()) + 500);
+    },
+    () => banner.taire(null),
+  );
 }

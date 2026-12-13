@@ -1,0 +1,1 @@
+{ "source": "b739d6502a338e6393119de544cbfc9720310418", "screens": [], "reason": "Only the timing changes: the update banner stays hidden until the main process has said whether the install is in its quiet first minutes. Once that is known, the banner looks exactly as before." }

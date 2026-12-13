@@ -34,6 +34,7 @@ class App extends EventEmitter {
   dock = souple("dock");
 }
 export const app = new App();
+export const clipboard = souple("clipboard");
 export const dialog = souple("dialog");
 export const Menu = souple("Menu");
 export const nativeImage = souple("nativeImage");
