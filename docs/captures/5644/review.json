@@ -1,0 +1,6 @@
+{
+  "source": "02c90e54a89433a128c868788f469bdbdfb59890",
+  "screens": [
+    { "name": "Main window on a Mac's first launch, the background line", "note": "New line at the top of the window, shown once: it says Brigade keeps cooking in the background, that the kitchen keeps cooking tickets when the window is closed, and that macOS will announce brigade-node. It blocks nothing and closes with OK. Nothing else on the screen moves except that the content sits one line lower.", "before": "avis-de-fond-before.png", "after": "avis-de-fond-after.png" }
+  ]
+}
