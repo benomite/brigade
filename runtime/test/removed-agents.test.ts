@@ -21,7 +21,7 @@ function repo(before: string[], after: string[]) {
   };
   sh("init", "-b", "main"); write(before); sh("add", "-A"); sh("commit", "-m", "base");
   sh("checkout", "-b", "pr"); write(after); sh("add", "-A"); sh("commit", "-m", "pr", "--allow-empty");
-  return { dir, check: (description: string) => unnamedRemovedAgents(gitCli, dir, "main", "pr", description) };
+  return { dir, check: (description: string) => unnamedRemovedAgents(gitCli, dir, "main", "pr", async () => description) };
 }
 
 test("a PR that removes an agent and does not name it is refused, naming the agent: the #4499 case, the closer gone (#5673)", async () => {
@@ -57,4 +57,12 @@ test("the list names every role prompt of agents/kitchen, and each listed prompt
   for (const file of readdirSync(join(root, "agents", "kitchen"))) assert.ok(known.has(`agents/kitchen/${file}`), `agents/kitchen/${file} is neither an agent nor a fragment: add it to ${AGENTS_LIST}`);
   for (const path of known) assert.ok(readdirSync(dirname(join(root, path))).includes(path.split("/").pop() as string), `${path} is listed in ${AGENTS_LIST} but missing`);
   for (const kind of ["cook", "pass", "manager", "supervisor"]) assert.ok(list.agents.some((agent) => agent.name === kind), `the kitchen launches ${kind}: list it`);
+});
+
+test("the description is read only when an agent is gone: a PR that removes none makes no GitHub call (#5673)", async () => {
+  const { dir } = repo(["cook", "pass"], ["cook", "pass", "closer"]);
+  let reads = 0;
+  assert.deepEqual(await unnamedRemovedAgents(gitCli, dir, "main", "pr", async () => (reads++, "")), []);
+  assert.equal(reads, 0);
+  rmSync(dir, { recursive: true });
 });

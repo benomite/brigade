@@ -13,7 +13,10 @@ export async function agentsAt(git: Git, cwd: string, ref: string): Promise<stri
 }
 const names = (description: string, name: string) => new RegExp(`(^|[^\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\w-])`, "i").test(description);
 // The agents on `base` that are gone at `head` and that the description does not name.
-export async function unnamedRemovedAgents(git: Git, cwd: string, base: string, head: string, description: string): Promise<string[]> {
+export async function unnamedRemovedAgents(git: Git, cwd: string, base: string, head: string, description: () => Promise<string>): Promise<string[]> {
   const after = new Set(await agentsAt(git, cwd, head));
-  return (await agentsAt(git, cwd, base)).filter((name) => !after.has(name) && !names(description, name));
+  const gone = (await agentsAt(git, cwd, base)).filter((name) => !after.has(name));
+  if (gone.length === 0) return gone; // the description is read (one GitHub call) only when an agent is gone
+  const text = await description();
+  return gone.filter((name) => !names(text, name));
 }
