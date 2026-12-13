@@ -14,7 +14,7 @@ import { nameOf } from "../home.js";
 export const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
 
 /** @typedef {import("../../bricks.js").Fabrique} Fabrique */
-/** @typedef {"cooking" | "waiting" | "held" | "stuck" | "paused" | "idle" | "breaker" | "stopped"} StateOfProject */
+/** @typedef {"cooking" | "waiting" | "parked" | "held" | "stuck" | "paused" | "idle" | "breaker" | "stopped"} StateOfProject */
 // `maintenant` : ce qui s'y passe, en une phrase (home.ts) ; `attend` : combien de décisions attendent le chef, absent quand aucune.
 // `nonLu` : the yellow sentence of a project that could not be read, which never looks quiet; `servis` : its tickets served in
 // 24 hours, only when it was read; `couleur` : its color, a square beside its name.
@@ -27,6 +27,8 @@ export const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
 export const STATES = {
   cooking: { dit: "cooking", ton: "vert" },
   waiting: { dit: "waiting for the chef", ton: "jaune" },
+  // Un ticket parqué pour un autre que le chef (home.ts, `parkedOthers`) : la cuisine s'est arrêtée dessus, le projet n'est pas au repos.
+  parked: { dit: "parked", ton: "jaune" },
   held: { dit: "held", ton: "rouge" },
   // Le rail bloqué (rail-bloque/) : des tickets qu'aucun manager ne prend.
   stuck: { dit: "stuck", ton: "rouge" },
@@ -40,6 +42,7 @@ export const STATES = {
   stopped: { dit: "kitchen stopped", ton: "rouge" },
 };
 const BREAKER_OPEN = /^breaker open$/;
+const PARKED = /\bthe kitchen stopped on \d+ tickets?\b/;
 // Les parties de la ligne, telles que l'accueil les joint (home.ts, `ligneDeProjet`).
 const SEPARATOR = " · ";
 const parties = (/** @type {string} */ said) => said.split(SEPARATOR);
@@ -48,7 +51,7 @@ const parties = (/** @type {string} */ said) => said.split(SEPARATOR);
 /** @param {{ ton: string, dit: string }} ligne @returns {StateOfProject} */
 export function stateOfTheLine({ ton: your, dit: said }) {
   if (your === "rouge") return parties(said).some((part) => BREAKER_OPEN.test(part)) ? "breaker" : RAIL_BLOCKED.test(said) ? "stuck" : "held";
-  if (your === "jaune") return "waiting";
+  if (your === "jaune") return !/\bawaits? you\b/.test(said) && PARKED.test(said) ? "parked" : "waiting";
   if (your === "bleu") return "paused";
   return your === "vert" && !/^nothing cooking/.test(said) && /cooking|at work|at the pass/.test(said) ? "cooking" : "idle";
 }

@@ -8,7 +8,7 @@ import { card } from "../components/card/card.js";
 import { recommendationOf } from "../bricks.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
-/** @typedef {{ kind: "waiting" } | { kind: "failed" } | { kind: "fresh" | "stale", at: number | null, cooks: number, served?: number }} Reading */
+/** @typedef {{ kind: "waiting" } | { kind: "failed" } | { kind: "fresh" | "stale", at: number | null, cooks: number, served?: number, parked?: number }} Reading */
 /** @typedef {{ nom: string, couleur?: string, lecture: Reading, attend: number }} ProjectOfHome */
 /** @typedef {import("./question.js").Card} CardOfChef */
 
@@ -21,8 +21,10 @@ const hourOf = (/** @type {number} */ at) => new Date(at).toLocaleTimeString("en
 export function readingOf(held, failing) {
   if (held === undefined) return { kind: "waiting" };
   if (!("tableau" in held)) return { kind: "failed" };
-  const { haut: top, compteurs: counters } = held.tableau;
-  return { kind: failing || held.pause !== undefined ? "stale" : "fresh", at: top?.ligne.readAt ?? null, cooks: top?.ligne.cooks ?? 0, served: counters.find(({ libelle }) => libelle === "served 24 h")?.nombre };
+  const { haut: top, compteurs: counters, kitchenBoard: board } = held.tableau;
+  // Parked for someone other than the chef: the chef's own are the questions counted beside (home.ts, `parkedOthers`).
+  const parked = board?.columns.find(({ key }) => key === "parked")?.cards.filter((one) => one.forTheChef !== true).length ?? 0;
+  return { kind: failing || held.pause !== undefined ? "stale" : "fresh", at: top?.ligne.readAt ?? null, cooks: top?.ligne.cooks ?? 0, served: counters.find(({ libelle }) => libelle === "served 24 h")?.nombre, ...(parked === 0 ? {} : { parked }) };
 }
 
 // The yellow sentence of a project that could not be read, with the time of its last reading; none for a project that reads.
@@ -58,9 +60,11 @@ export function setTheHead(doc, { etroit: narrow = false, projets: projects, car
   const cooking = counted.filter(({ lecture: reading }) => reading.kind === "fresh" && reading.cooks > 0).length;
   const mine = cards.filter(({ projet: name }) => counted.some((one) => one.nom === name));
   const needs = Math.max(mine.length, counted.reduce((sum, { attend }) => sum + attend, 0));
+  // A parked ticket is never a quiet home: the head says it when nothing asks the chef.
+  const parked = counted.reduce((sum, { lecture: reading }) => sum + (reading.kind === "fresh" ? (reading.parked ?? 0) : 0), 0);
   const head = [
     made(doc, "h1", "phrase-de-l-accueil", cooks === 0 ? "No cook at work" : `${plural(cooks, "cook")} at work on ${plural(cooking, "project")}`),
-    made(doc, "p", "humain-de-l-accueil", needs === 0 ? "No ticket needs a human" : `${plural(needs, "ticket")} need${needs === 1 ? "s" : ""} a human`),
+    made(doc, "p", "humain-de-l-accueil", needs > 0 ? `${plural(needs, "ticket")} need${needs === 1 ? "s" : ""} a human` : parked > 0 ? `${plural(parked, "ticket")} parked: the kitchen stopped on ${parked === 1 ? "it" : "them"}` : "No ticket needs a human"),
   ];
   const unread = projects.filter(({ lecture: reading }) => reading.kind === "stale" || reading.kind === "failed").length;
   if (unread > 0) head.push(made(doc, "p", "non-lus-de-l-accueil", `▲ ${plural(unread, "project")} could not be read and ${unread === 1 ? "is" : "are"} not counted.`));

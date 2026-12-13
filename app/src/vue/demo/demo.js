@@ -9,8 +9,9 @@ import { setKitchenStopped } from "../components/kitchen-stopped/kitchen-stopped
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../bridge.d.ts").Step} Step */
+/** @typedef {import("../bridge.d.ts").Stopped} Stopped */
 /** @typedef {{ state: "ready", repository: string, issue: { url: string } } | { state: "failed", reason: string, signIn?: true }} Created */
-/** @typedef {{ stage: "offer" | "creating" | "served" } | { stage: "failed", reason: string, signIn?: true } | { stage: "following", repository: string, issue: number, step: Step, pr?: number, merging?: boolean, reason?: string }} State */
+/** @typedef {{ stage: "offer" | "creating" | "served" } | { stage: "failed", reason: string, signIn?: true } | { stage: "following", repository: string, issue: number, step: Step, pr?: number, merging?: boolean, reason?: string, stopped?: Stopped }} State */
 /** @typedef {{ create(): void, merge(): void, addOwn(): void, signIn(): void, restart(): void }} Actions */
 export const SIGN_IN = "Sign in to GitHub";
 export const OFFER = "Try Brigade on a demo repository we create for you";
@@ -21,13 +22,23 @@ export const MERGE = "Merge";
 export const ADD_OWN = "Add your own project";
 export const SERVED = "Served: that was the whole loop.";
 export const UNANSWERED = `The demo could not be created: the app gave no answer. ${RETRY}.`;
+// A ticket the kitchen does not serve says what failed, in the kitchen's words, then what happens next: never a silent wait.
+const NO_REASON = "the kitchen left no reason on the ticket";
+/** @param {Stopped} stopped @returns {[string, string]} */
+export function saysStopped(stopped) {
+  const why = stopped.why === "" ? NO_REASON : stopped.why;
+  if (stopped.kind === "question") return [`The kitchen asks you a question before it goes on with the demo ticket: ${why}`, "What to do: open the brigade-demo project and answer it on its card; the ticket goes back on the rail once you answer."];
+  if (stopped.kind === "take-failed") return [`The kitchen could not take the demo ticket. ${why}`, "What happens next: the kitchen tries again by itself; after its last try it parks the ticket and says so here."];
+  const who = stopped.who ?? "the supervisor";
+  return [`The kitchen stopped on the demo ticket and parked it: ${why}`, `What happens next: it waits for ${who === "the supervisor" ? "the kitchen's supervisor, which reads parked tickets every 15 minutes and puts it back on the rail once what stopped it is fixed" : who}. Until then it stays in the Parked column of the brigade-demo project, and this card follows it.`];
+}
 /** @type {ReadonlyArray<readonly [Step, string]>} */
 export const STEPS = [["queued", "Queued"], ["cooking", `Taken by a cook on ${THIS_COMPUTER}`], ["pr-open", "Pull request open"], ["ready", "Ready to merge"], ["merged", "Served"]];
 
-// `stopped` : la cuisine de cet ordinateur est arrêtée (components/kitchen-stopped/) — rien n'y prendra le ticket ; la carte le dit, avec
+// `kitchen` : la cuisine de cet ordinateur est arrêtée (components/kitchen-stopped/) — rien n'y prendra le ticket ; la carte le dit, avec
 // le bouton qui la relance.
-/** @param {Fabrique} doc @param {State} state @param {Actions} action @param {{ why: string }} [stopped] */
-export function setTheDemo(doc, state, action, stopped) {
+/** @param {Fabrique} doc @param {State} state @param {Actions} action @param {{ why: string }} [kitchen] */
+export function setTheDemo(doc, state, action, kitchen) {
   const root = created(doc, "section");
   root.className = "demo carte";
   root.ariaLabel = "Demo";
@@ -50,10 +61,15 @@ export function setTheDemo(doc, state, action, stopped) {
       list.append(item);
     });
     root.append(list);
+    if (state.stopped !== undefined) {
+      const [failed, next] = saysStopped(state.stopped);
+      root.append(lineError(doc, failed, "", { classe: "refus" }), created(doc, "p", next));
+      if (state.stopped.kind === "parked") root.append(buttonAction(doc, OR_ADD_OWN, action.addOwn, { sorte: "discret" }));
+    }
     if (state.reason !== undefined) root.append(lineError(doc, state.reason, "", { classe: "refus" }));
     if (state.step === "ready" && state.merging !== true) root.append(buttonAction(doc, MERGE, action.merge, { recommande: true }));
   }
-  if (stopped !== undefined && state.stage !== "offer" && state.stage !== "failed") root.append(setKitchenStopped(doc, stopped, action.restart));
+  if (kitchen !== undefined && state.stage !== "offer" && state.stage !== "failed") root.append(setKitchenStopped(doc, kitchen, action.restart));
   return root;
 }
 
@@ -79,7 +95,7 @@ export function holdTheDemo({ pont: brigade, render, openAddition, every = (poll
     if (now.stage !== "following" || now.merging === true) return;
     if (read === undefined || read.state === "failed") return set({ ...now, reason: read?.reason ?? "The app gave no answer." });
     if (read.step === "merged") return done();
-    set({ stage: "following", repository, issue, step: read.step, ...(read.pr === undefined ? {} : { pr: read.pr }) });
+    set({ stage: "following", repository, issue, step: read.step, ...(read.pr === undefined ? {} : { pr: read.pr }), ...(read.stopped === undefined ? {} : { stopped: read.stopped }) });
   }
   function done() {
     stop(timer);
@@ -121,8 +137,8 @@ export function holdTheDemo({ pont: brigade, render, openAddition, every = (poll
   return {
     hold: () => void (held = true),
     release: () => void (held = false),
-    /** @param {Fabrique} doc @param {boolean} noProject @param {{ why: string }} [stopped] @returns {HTMLElement | undefined} */
-    see: (doc, noProject, stopped) => (offered(noProject), noProject || state.stage !== "offer" ? setTheDemo(doc, state, { create: () => void create(), signIn: () => void signIn(), merge: () => void merge(), addOwn: () => { state = { stage: "offer" }; openAddition(); }, restart: () => void brigade.relancerLaStation?.() }, stopped) : undefined),
+    /** @param {Fabrique} doc @param {boolean} noProject @param {{ why: string }} [kitchen] @returns {HTMLElement | undefined} */
+    see: (doc, noProject, kitchen) => (offered(noProject), noProject || state.stage !== "offer" ? setTheDemo(doc, state, { create: () => void create(), signIn: () => void signIn(), merge: () => void merge(), addOwn: () => { stop(timer); state = { stage: "offer" }; openAddition(); }, restart: () => void brigade.relancerLaStation?.() }, kitchen) : undefined),
     state: () => state,
   };
 }

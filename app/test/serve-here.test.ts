@@ -35,6 +35,7 @@ const options = (dir: string, over: Partial<Options> = {}): Options => ({
   probes: () => MAC,
   openCopy: copy(null),
   readBase: async () => "main",
+  lendSignIn: async () => ({ kept: true }),
   ...over,
 });
 
@@ -67,6 +68,24 @@ describe("« this computer » serves a project in its new kitchen", () => {
   });
 });
 
+describe("the kitchen's git is given the app's GitHub sign-in before it serves a project", () => {
+  test("lent when a project joins, and again when it is already served (a demo created by an earlier version)", async () => {
+    const dir = station();
+    let lent = 0;
+    const lendSignIn = async () => (lent++, { setUp: true as const });
+    assert.deepEqual(await serveHere(options(dir, { lendSignIn })), { depots: ["benomite/parade"] });
+    assert.deepEqual(await serveHere(options(dir, { lendSignIn })), { depots: ["benomite/parade"] });
+    assert.equal(lent, 2);
+  });
+
+  test("a project already served whose git cannot be given the sign-in says why", async () => {
+    const dir = station();
+    await serveHere(options(dir));
+    const rendered = await serveHere(options(dir, { lendSignIn: async () => ({ refus: "git on this computer cannot use your GitHub sign-in: choose Sign in to GitHub in the app, then try again", detail: "You are not logged into any GitHub hosts." }) }));
+    assert.ok("refus" in rendered && /choose Sign in to GitHub in the app/.test(rendered.refus) && rendered.detail === "You are not logged into any GitHub hosts.", JSON.stringify(rendered));
+  });
+});
+
 describe("a refusal names its cause and never asks for a file to be edited", () => {
   const refusals: Array<[string, Partial<Options>, RegExp]> = [
     ["not a Mac", { probes: () => ({ ...MAC, platform: "linux" }) }, /not a Mac/],
@@ -76,6 +95,7 @@ describe("a refusal names its cause and never asks for a file to be edited", () 
     ["no clone possible", { openCopy: copy(null, "GitHub cannot be reached from this computer.") }, /none could be made: GitHub cannot be reached/],
     ["a name taken by another repository", { repository: "other/parade" }, /already serves another project called parade/],
     ["a clone in a folder with a space", { openCopy: copy("/Users/chef/My Projects/parade") }, /name has a space/],
+    ["git that cannot be given the GitHub sign-in", { lendSignIn: async () => ({ refus: "git on this computer cannot use your GitHub sign-in: choose Sign in to GitHub in the app, then try again" }) }, /could neither fetch nor push benomite\/parade: git on this computer cannot use your GitHub sign-in/],
   ];
   for (const [title, over, said] of refusals) {
     test(title, async () => {
