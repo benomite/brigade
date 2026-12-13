@@ -1,4 +1,5 @@
 // « parade » with two open epics (#4827): « Pay by card », whose PR is open and which waits for the chef, and « Dark mode »;
+// two not split yet (#5634): « Refunds » on the rail, « Invoices » off it;
 // a ready card and a backlog card say which open tickets they wait for (#4837); three children name them, one served child is not released yet, two tickets are lone. Same box output as `cuisine-figee.ts`.
 import type { Facts } from "../../../app/src/facts.ts";
 export { PROJETS } from "./cuisine-figee.ts";
@@ -25,6 +26,7 @@ const FAITS: Facts = {
     epics: [
       { number: 10, title: "Epic: Pay by card", url: issue(10), children: 4, done: 1, backlog: 1, ready: 2, cooking: 0, pass: 0, parked: 0, left: [{ ticket: 45, why: "idle" }], pr: pull(90), forTheChef: true, isParked: false },
       { number: 30, title: "Epic: Bank transfers", url: issue(30), children: 16, done: 14, backlog: 2, ready: 0, cooking: 0, pass: 0, parked: 0, left: [{ ticket: 47, why: "human" }, { ticket: 48, why: "depends", on: 47 }], pr: null, forTheChef: false, isParked: false },
+      { number: 32, title: "Epic: Refunds", url: issue(32), children: 0, done: 0, backlog: 0, ready: 0, cooking: 0, pass: 0, parked: 0, left: [], pr: null, forTheChef: false, isParked: false, onTheRail: true },
       { number: 31, title: "Epic: Invoices", url: issue(31), children: 0, done: 0, backlog: 0, ready: 0, cooking: 0, pass: 0, parked: 0, left: [], pr: null, forTheChef: false, isParked: false },
       { number: 20, title: "Epic: Dark mode", url: issue(20), children: 2, done: 0, backlog: 0, ready: 0, cooking: 1, pass: 0, parked: 0, left: [], pr: null, forTheChef: false, isParked: false },
     ],

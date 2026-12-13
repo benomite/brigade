@@ -235,6 +235,11 @@ test("two epics of 3 and 2 children and 2 lone tickets: 7 cards, no epic among t
   assert.deepEqual(board.epics?.map(({ number, children, ready, cooking, pass, parked }) => [number, children, ready, cooking, pass, parked]), [[10, 3, 1, 1, 0, 0], [20, 2, 0, 0, 1, 1]]);
 });
 
+test("an epic is on the rail when it carries `fire` (#5634)", () => {
+  const board = boardOf({ issues: [epicIssue(10, ["fire"]), epicIssue(11, ["product", "triage", "prio:2"])], openPrs: [], closedPrs: [], now: NOW.getTime() });
+  assert.deepEqual(board.epics?.map((one) => one.onTheRail), [true, undefined]);
+});
+
 test("an epic parked for the chef stays a card, and is an entry too", () => {
   const board = boardOf({ issues: [epicIssue(10, ["parked:chef"])], openPrs: [], closedPrs: [], now: NOW.getTime() });
   assert.deepEqual(ticketsByColumn(board).parked, [10]);

@@ -29,8 +29,8 @@ export type CardTag = { text: string; yellow?: true };
 export type CardAction = "Answer" | "Choose a direction" | "Approve screens" | "Review and merge" | "See what to do";
 export type BoardColumn = { key: BoardColumnKey; title: string; cards: BoardCard[] };
 // An open epic (label `epic`) and how far its children are: `children` is every child, open or closed; `done` those closed
-// and those whose pull request was merged on `epic/<n>`; `pr`, its open pull request `epic/<n>` → `main`.
-export type BoardEpic = { number: number; title: string; url: string; children: number; done: number; backlog: number; ready: number; cooking: number; pass: number; parked: number; left: EpicLeft[]; pr: { number: number; url: string } | null; forTheChef: boolean; isParked: boolean };
+// and those whose pull request was merged on `epic/<n>`; `pr`, its open pull request `epic/<n>` → `main`; `onTheRail`, it carries `fire`.
+export type BoardEpic = { number: number; title: string; url: string; children: number; done: number; backlog: number; ready: number; cooking: number; pass: number; parked: number; left: EpicLeft[]; pr: { number: number; url: string } | null; forTheChef: boolean; isParked: boolean; onTheRail?: true };
 // Why an open child that is neither ready, cooking nor in the pass is not moving: it carries `human`, it waits for the
 // open ticket `on` (`Depends on #N`), it is parked, or nothing holds it back but the kitchen's turn.
 export type EpicLeft = { ticket: number; why: "human" | "depends" | "parked" | "idle"; on?: number };
@@ -264,7 +264,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
   const epics: BoardEpic[] = open.filter((issue) => epicNumbers.has(issue.number as number)).map((issue) => {
     const number = issue.number as number;
     const pr = openPrs.find((one) => text(object(one.head)?.ref) === `epic/${number}` && text(object(one.base)?.ref) === "main" && typeof one.number === "number");
-    return { number, title: text(issue.title), url: text(issue.html_url), ...(counts.get(number) as NonNullable<ReturnType<typeof counts.get>>), pr: pr === undefined ? null : { number: pr.number as number, url: text(pr.html_url) }, forTheChef: labelsOf(issue).includes(LABEL_PARKED_CHEF), isParked: parked(labelsOf(issue)) };
+    return { number, title: text(issue.title), url: text(issue.html_url), ...(counts.get(number) as NonNullable<ReturnType<typeof counts.get>>), pr: pr === undefined ? null : { number: pr.number as number, url: text(pr.html_url) }, forTheChef: labelsOf(issue).includes(LABEL_PARKED_CHEF), isParked: parked(labelsOf(issue)), ...(labelsOf(issue).includes(FIRE) ? { onTheRail: true as const } : {}) };
   });
   return {
     ...(epics.length === 0 ? {} : { epics }),

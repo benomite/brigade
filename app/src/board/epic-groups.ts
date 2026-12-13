@@ -2,7 +2,9 @@
 import type { BoardCard, BoardEpic, KitchenBoard } from "./kitchen-board.ts";
 
 export type EpicEntry = { epic: BoardEpic; cooks: number; humanToo: boolean; todo?: string; reason?: string };
-export type EpicGroups = { moving: EpicEntry[]; waiting: EpicEntry[]; parked: EpicEntry[]; notSplit: BoardEpic[] };
+// `held`: nothing for the chef, the kitchen holds it, with why. `offTheRail`: not split and without `fire`, so no agent splits it.
+// No group is named after a kanban column: "Parked" is only the label's column there.
+export type EpicGroups = { moving: EpicEntry[]; waiting: EpicEntry[]; held: EpicEntry[]; offTheRail: BoardEpic[] };
 
 // What the chef does for an epic: its own question or merge, else the first child that needs a human.
 const todoOf = (epic: BoardEpic, cards: readonly BoardCard[]): string | undefined => {
@@ -18,7 +20,7 @@ const reasonOf = (epic: BoardEpic): string =>
 export function groupEpics(board: KitchenBoard): EpicGroups {
   const cards = board.columns.flatMap((column) => column.cards);
   const free = (epic: BoardEpic) => board.columns.find((column) => column.key === "ready")?.cards.filter((card) => card.epic === epic.number && card.waitsFor === undefined).length ?? 0;
-  const groups: EpicGroups = { moving: [], waiting: [], parked: [], notSplit: [] };
+  const groups: EpicGroups = { moving: [], waiting: [], held: [], offTheRail: [] };
   for (const epic of board.epics ?? []) {
     const todo = todoOf(epic, cards);
     const entry: EpicEntry = { epic, cooks: epic.cooking, humanToo: todo !== undefined, ...(todo === undefined ? {} : { todo }) };
@@ -26,8 +28,8 @@ export function groupEpics(board: KitchenBoard): EpicGroups {
     const moving = epic.cooking + epic.pass + free(epic) > 0 || (epic.pr !== null && !epic.forTheChef);
     if (moving) groups.moving.push(entry);
     else if (todo !== undefined) groups.waiting.push(entry);
-    else if (epic.children === 0 && !epic.isParked) groups.notSplit.push(epic);
-    else groups.parked.push({ ...entry, reason: reasonOf(epic) });
+    else if (epic.children === 0 && !epic.isParked && epic.onTheRail !== true) groups.offTheRail.push(epic);
+    else groups.held.push({ ...entry, reason: epic.children === 0 && !epic.isParked ? "the manager will split it into tickets" : reasonOf(epic) });
   }
   return groups;
 }
