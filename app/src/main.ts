@@ -134,8 +134,7 @@ let window: BrowserWindow | undefined;
 const tell = (channel: string, ...facts: unknown[]) => {
   if (window !== undefined && !window.isDestroyed()) window.webContents.send(channel, ...facts);
 };
-// The line that says what runs in the background (notice.ts): kept until the window has displayed it and said so, so a window
-// that is not loaded yet, or closed, still gets it; the mark is written only then.
+// The background line (notice.ts), kept until a window has displayed it and said so; the mark is written only then.
 let backgroundNotice: { title: string; body: string; seen: (shown: boolean) => void } | undefined;
 const showTheBackgroundNotice = (title: string, body: string) =>
   new Promise<boolean>((seen) => {

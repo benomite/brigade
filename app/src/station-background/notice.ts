@@ -1,6 +1,5 @@
-// What the newcomer reads before macOS announces "App Background Activity": once, during the first launch, the app says what
-// runs in the background and why. It is a line in the app window, so nothing waits for it; the mark is written only once the
-// line has actually been shown, so a newcomer who never saw it is told again on the next opening.
+// What the newcomer reads before macOS announces "App Background Activity": once, on the first launch, a line in the app window
+// says what runs in the background and why. The mark is written only once it was shown, so an unseen line comes again.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 

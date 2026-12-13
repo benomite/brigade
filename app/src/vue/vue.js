@@ -1840,15 +1840,8 @@ brigade.surMiseAJour((seenOne) => {
 const bannerOfVersion = holdBanner(element("nouvelle-version"), document, { telecharger: (url) => brigade.telechargerVersion(url), installer: () => brigade.installerMiseAJour() });
 brigade.surAvisDeVersion((opinion) => bannerOfVersion.recevoir(opinion));
 void Promise.resolve(brigade.avisDeVersion()).then((opinion) => bannerOfVersion.recevoir(opinion), () => undefined);
-// What runs in the background, said once on the first launch (station-background/notice.ts): a line in the window the newcomer can dismiss.
+// What runs in the background, said once (station-background/notice.ts): a line to dismiss, marked seen only once laid out and not under the welcome.
 const noticeOfBackground = element("avis-de-fond");
-// The marker is written only once the line is really in front of the newcomer: laid out, and not under another sheet (the welcome).
-const noticeIsVisible = () => {
-  const box = noticeOfBackground.getBoundingClientRect();
-  if (noticeOfBackground.hidden || box.width === 0 || box.height === 0) return false;
-  const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-  return top !== null && noticeOfBackground.contains(top);
-};
 /** @param {{ title: string, body: string } | undefined} notice */
 const showBackgroundNotice = (notice) => {
   if (notice === undefined || !noticeOfBackground.hidden) return;
@@ -1858,21 +1851,15 @@ const showBackgroundNotice = (notice) => {
   close.type = "button";
   close.textContent = "OK";
   let seen = false;
-  const see = () => {
-    if (seen) return;
-    seen = true;
-    void brigade.avisDeFondVu?.();
-  };
+  const see = () => { if (!seen) { seen = true; void brigade.avisDeFondVu?.(); } };
   const wait = () => {
     if (seen || noticeOfBackground.hidden) return;
-    if (noticeIsVisible()) see();
+    const box = noticeOfBackground.getBoundingClientRect();
+    const top = box.width && box.height ? document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) : null;
+    if (top !== null && noticeOfBackground.contains(top)) see();
     else setTimeout(wait, 250);
   };
-  close.addEventListener("click", () => {
-    see();
-    noticeOfBackground.replaceChildren();
-    noticeOfBackground.hidden = true;
-  });
+  close.addEventListener("click", () => { see(); noticeOfBackground.replaceChildren(); noticeOfBackground.hidden = true; });
   noticeOfBackground.replaceChildren(title, notice.body, " ", close);
   noticeOfBackground.hidden = false;
   requestAnimationFrame(wait);
