@@ -6,6 +6,9 @@
 import { execFile } from "./sans-invite.ts";
 import { Undecided } from "./worktree-git.ts";
 
+// The folder could not be looked at (no permission, no tool): not an answer about what runs in it.
+export class ListingFailed extends Error {}
+
 export type Quiet = (folder: string) => Promise<void>;
 
 export type Probes = {
@@ -31,7 +34,7 @@ export async function macHolders(folder: string, self = process.pid): Promise<nu
   // One after the other: `lsof` itself names the folder on its command line, and `ps` must not see it.
   const named = await run("/bin/ps", ["-axo", "pid=,command="]);
   const open = await run("/usr/sbin/lsof", ["-t", "+D", folder]);
-  if (open === FAILED || named === FAILED) throw new Error(`the processes under ${folder} cannot be listed`);
+  if (open === FAILED || named === FAILED) throw new ListingFailed(`the processes under ${folder} cannot be listed`);
   return [...new Set([...pidsOf(open), ...named.split("\n").filter((line) => line.includes(folder)).flatMap((line) => pidsOf(line))])].filter((pid) => pid !== self && pid !== process.ppid);
 }
 
