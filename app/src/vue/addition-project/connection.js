@@ -19,6 +19,8 @@ export const REOPEN_THE_PAGE = "open the GitHub page again";
 export const buttonOfThePage = (url) => (url.startsWith("https://cli.github.com") ? "get the GitHub CLI" : url.startsWith("https://git-scm.com") ? "get Git" : "open the page on GitHub");
 /** @param {string} code */
 export const tapeTheCode = (code) => `Type the code ${code} on the GitHub page that opened in your browser.`;
+// Le code est aussi sur le presse-papiers (le bureau le copie) : la page du navigateur le cache à l'app, le coller suffit.
+export const COPIED_CODE = " It is also copied to your clipboard: paste it.";
 
 /** @param {Fabrique} doc @param {any[]} buttons */
 export function actions(doc, buttons) {
@@ -45,7 +47,7 @@ export function connectionSaid(doc, connection, wording, action, { recommande: r
     const [before = "", after = ""] = tapeTheCode(connection.code).split(connection.code);
     const code = created(doc, "strong", connection.code);
     code.className = "mono";
-    said.append(before, code, after);
+    said.append(before, code, after + ("copie" in connection && connection.copie === true ? COPIED_CODE : ""));
     const page = connection.page;
     return [...pose, said, actions(doc, [buttonAction(doc, REOPEN_THE_PAGE, () => action.ouvrirLaPage(page))])];
   }

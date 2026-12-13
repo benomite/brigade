@@ -11,7 +11,8 @@ import { execFile, spawn } from "node:child_process";
 // `connecte` : `gh` a fini sans code à taper — il l'était déjà. `compte` : le compte GitHub connecté, quand on le
 // sait — le pont du téléphone le dit (app/android/web/pont.js), `gh` ici non.
 export type Connected = { connecte: true; compte?: string | null };
-export type StartOfConnection = { code: string; page: string } | Connected | Refusal;
+// `copie` : l'app a mis le code sur le presse-papiers (le bureau) ; la vue le dit.
+export type StartOfConnection = { code: string; page: string; copie?: true } | Connected | Refusal;
 export type EndOfConnection = Connected | Refusal;
 // `nouvelEssai` : l'échec peut passer, la vue offre « Try again ».
 export type Refusal = { refus: string; detail?: string; nouvelEssai?: true };

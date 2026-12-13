@@ -1,11 +1,12 @@
 // L'app : une fenêtre, et le process qui tient les terminaux, la veille des
 // box et le suivi du fichier des projets.
+import { passFirstRun } from "./second/first-run.ts";
 import { appendFile } from "node:fs/promises";
 import { homedir, hostname, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { menuOfTheApp } from "./help-community.ts";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, shell, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, shell, type MenuItemConstructorOptions } from "electron";
 import { setTheIconOfDock } from "./icon-of-dock.ts";
 import { holdMenuBar, type Entry } from "./menu-bar.ts";
 import { createTheIcon, ICON_OF_THE_BAR } from "./tray/icon.ts";
@@ -17,7 +18,7 @@ import { dropTheVue } from "./second/vue-of-project.ts";
 import { putAside } from "./awaiting.ts";
 import { forTheBar } from "./bar.ts";
 import { repositoriesOfGh } from "./shared-list/repositories-gh.ts";
-import { followTheList } from "./shared-list/follow.ts";
+import { followTheList, withoutSharedBeforeFirst } from "./shared-list/follow.ts";
 import { lineOfTheRefusal } from "./station-refusal.ts";
 import { execFile } from "node:child_process";
 import { openCardConversations } from "./card-conversations.ts";
@@ -179,7 +180,7 @@ const turns = openTurns();
 const terminals = openTerminals({
   ouvrirPty: openPty,
   tours: turns.de,
-  planDuSecond: (folder, args) => ({ state: "ready", launch: { command: process.env.BRIGADE_CLAUDE_BIN || "claude", args: [...args], verbatim: false, folder: folder, env: {} }, missing: [], tools: [] }),
+  planDuSecond: (folder, args) => (passFirstRun(process.env, homedir()), { state: "ready", launch: { command: process.env.BRIGADE_CLAUDE_BIN || "claude", args: [...args], verbatim: false, folder: folder, env: {} }, missing: [], tools: [] }),
   souvenirs: memoriesInFile(join(dirname(pathConfiguration()), "shells.json")),
   node: locations.node,
   // La session qui prépare un dépôt : ses instructions, posées à côté du fichier des projets (setup/setup.ts).
@@ -412,7 +413,7 @@ const sharedProjects = followTheList({
   now: Date.now,
 });
 const followTheSharedList = () => void sharedProjects.refresh().then((changed) => changed && tell("configuration", shownEntry(), []));
-const shownEntry = () => ({ ...forTheBarOfFile(), ...withoutLateWhenQuiet(sharedProjects.view(projects()), quietOfFirstLaunch, Date.now()) });
+const shownEntry = () => ({ ...forTheBarOfFile(), ...withoutSharedBeforeFirst(withoutLateWhenQuiet(sharedProjects.view(projects()), quietOfFirstLaunch, Date.now()), projects().length) });
 if (quietOfFirstLaunch !== null && Date.now() < quietOfFirstLaunch) setTimeout(() => tell("configuration", shownEntry(), []), quietOfFirstLaunch - Date.now() + 1000).unref();
 const forTheBarOfFile = () => forTheBar(tracking.configuration(), readable, kitchens.ici, () => stationLocale?.tourne() === true, () => stationLocale?.redemarrage() ?? null, () => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheOlderKitchen(rootOfTheStation, versionOfRuntime(role.principal)) ?? null : null), () => stationLocale?.arretee() ?? null, (name) => (role.role === "station" && stationLocale?.tourne() === true ? lineOfTheRefusal(rootOfTheStation, name) ?? null : null));
 // Un projet du fichier, qu'il s'ouvre ou non : sa cuisine se lit, et se vérifie, sans son dossier.
@@ -710,8 +711,11 @@ ipcMain.handle("checkRepoSetup", () => READY);
 ipcMain.handle("runRepoSetup", () => READY);
 ipcMain.handle("seConnecterAGitHub", async () => {
   const start = await connectionGitHub();
-  if ("page" in start) pagesOfFirst.add(start.page);
-  return start;
+  if (!("page" in start)) return start;
+  pagesOfFirst.add(start.page);
+  // Safari passe devant l'app : le code, caché derrière, se colle depuis le presse-papiers.
+  clipboard.writeText(start.code);
+  return { ...start, copie: true };
 });
 ipcMain.handle("ouvrirLaPage", (_, url: unknown) => {
   return opens(typeof url === "string" && (pagesOfFirst.has(url) || url === "https://github.com/new" || terminals.pagesDesOutils().has(url)) ? url : undefined);
