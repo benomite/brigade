@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { ticketRef, fetchTicket, type UploadPack } from "./ticket-fetch.ts";
 import { bringInTarget, commitLeftovers, createTicketRepo, headAndAhead, resetTo } from "./ticket-repo.ts";
 import { startEmptyBase } from "./empty-repository.ts";
-import { quietFolder, type Quiet } from "./ticket-quiet.ts";
+import { ListingFailed, quietFolder, type Quiet } from "./ticket-quiet.ts";
 import { timedOut, unlessTimedOut, type Git } from "./worktree-git.ts";
 
 // `write`: git in a ticket's folder, writing only there; `read`: the same, writing nowhere; `uploadPack`: the program that
@@ -87,7 +87,8 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     // A cook's end: what it left is committed, its commits are counted from `base`, and its head is fetched into the clone.
     async finish(n: number, branch: string, base: string): Promise<Delivery> {
       try {
-        await quiet(folderOf(n));
+        // The cook's run is over when it is read: a listing of the folder's processes that fails does not stop the reading.
+        await quiet(folderOf(n)).catch((error) => { if (!(error instanceof ListingFailed)) throw error; log(`#${n} ${error.message}: its delivery is read all the same, its cook has ended`); });
         const run = await repo(n);
         if ((await commitLeftovers(run, n, log)) === "staged") return { kind: "staged" };
         await point(n, base);

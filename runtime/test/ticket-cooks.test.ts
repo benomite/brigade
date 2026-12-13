@@ -12,6 +12,7 @@ import { ticketSandbox } from "../src/bac-a-sable/ticket-sandbox.ts";
 import { configCloison, envelopper, sous } from "../src/cloison.ts";
 import { prompts } from "../src/kitchen/agents.ts";
 import { ticketCooks } from "../src/ticket-cook.ts";
+import { ListingFailed } from "../src/ticket-quiet.ts";
 import { ticketRef } from "../src/ticket-fetch.ts";
 import { gitCli } from "../src/worktree-git.ts";
 import { plainSandbox } from "./support/plain-kitchen.ts";
@@ -234,3 +235,17 @@ for (const [what, damage] of Object.entries(breaks)) {
     assert.equal(existsSync(folder), false);
   });
 }
+
+test("a cook's delivery is read although the processes under its folder cannot be listed (#5666)", async () => {
+  const s = station(), lines: string[] = [];
+  const tickets = ticketCooks({ clone: s.clone, worktrees: s.worktrees, git: s.git, sandbox: plainSandbox, log: (line) => lines.push(line), quiet: async (folder) => { throw new ListingFailed(`the processes under ${folder} cannot be listed`); } });
+  const folder = await tickets.prepare(8, "cook/8-github", "main").catch(() => "");
+  assert.equal(folder, "", "prepare still waits for a quiet folder");
+  const ready = ticketCooks({ clone: s.clone, worktrees: s.worktrees, git: s.git, sandbox: plainSandbox, log: () => {} });
+  const made = await ready.prepare(8, "cook/8-github", "main");
+  writeFileSync(join(made, "work.txt"), "w\n");
+  sh(made, "add", "-A"); sh(made, "-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", "work");
+  const read = await tickets.finish(8, "cook/8-github", "main");
+  assert.ok(read.kind === "read" && read.ahead === 1, JSON.stringify(read));
+  assert.ok(lines.some((line) => line.includes("cannot be listed")));
+});
