@@ -21,13 +21,13 @@ export type Envoi = { sur: string; args: unknown[]; demande?: "faits" | "vue" | 
 
 // Tout ce que la page reçoit, figé : l'heure, une réponse par geste invoqué (par son nom dans le
 // pont), et les envois qui répondent à chaque lecture — `regarder` par projet, `onglet` par
-// `<projet>/<onglet>`.
+// `<projet>/<onglet>` ; `apres`, par geste, ce qui suit sa réponse.
 export type Donnees = {
   maintenant: string;
   // Ce que le stockage de la vue (`localStorage`) garde déjà à l'ouverture : la trace de la dernière ouverture, par exemple.
   stockage?: Record<string, string>;
   reponses: Record<string, unknown>;
-  envois: { faits?: Envoi[]; tous?: Envoi[]; regarder?: Record<string, Envoi[]>; onglet?: Record<string, Envoi[]> };
+  envois: { faits?: Envoi[]; tous?: Envoi[]; regarder?: Record<string, Envoi[]>; onglet?: Record<string, Envoi[]>; apres?: Record<string, Envoi[]> };
 };
 
 // Un clic, par un sélecteur CSS — l'élément doit exister, un seul est cliqué —, un texte tapé dans un champ — `valider` :

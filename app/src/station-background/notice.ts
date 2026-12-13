@@ -14,7 +14,5 @@ export async function explainOnce(o: { mark: string; show: (title: string, body:
     if ((await o.show(NOTICE_TITLE, NOTICE_BODY)) !== true) return;
     mkdirSync(dirname(o.mark), { recursive: true });
     writeFileSync(o.mark, "explained\n");
-  } catch {
-    // The notice is a courtesy.
-  }
+  } catch {} // The notice is a courtesy.
 }

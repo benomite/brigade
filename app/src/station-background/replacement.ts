@@ -1,6 +1,5 @@
 // L'app mise à jour remplace l'hôte qui tourne sur du vieux code (l'hôte, host.ts, survit aux mises à jour de l'app). À son
 // ouverture, sur Mac, Windows et Linux, l'app regarde l'hôte qui tient la station :
-//
 // - Périmé : sa version (`fond.json`) est plus ancienne que celle de l'app ou inconnue, son binaire, son script ou son
 //   répertoire de travail n'existent plus, ou la station qu'il tient (`en-service`) dit une version plus ancienne.
 // - Identifié avant d'être arrêté : sa ligne de commande joue `host.ts` sur ce répertoire de station ET ce qui le tient le
@@ -13,7 +12,7 @@
 // - Sans hôte qui tourne (station quittée par le chef), rien n'est remplacé ni lancé.
 import { execFileSync, spawn } from "node:child_process";
 import { sleep } from "../sleep.ts";
-import { closeSync, existsSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { isOneMac } from "../platform.ts";
 import { compareVersions } from "../station-process/supervisor.ts";
@@ -38,8 +37,10 @@ const alive = (pid: number): boolean => {
 };
 
 // Prend le verrou du répertoire de la station : `wx`, ou celui d'un process mort (ou trop ancien), repris. `undefined` : tenu.
+// Au premier lancement, le répertoire n'existe pas encore : il est créé.
 function takeTheLock(root: string): (() => void) | undefined {
   const file = join(root, LOCK);
+  mkdirSync(root, { recursive: true });
   for (let trial = 0; trial < 3; trial++) {
     try {
       const fd = openSync(file, "wx");

@@ -13,17 +13,11 @@ export const fileOfClaude = (env: Record<string, string | undefined>, home: stri
 export function passFirstRun(env: Record<string, string | undefined>, home: string): void {
   const file = fileOfClaude(env, home);
   try {
-    let current: Record<string, unknown> = {};
-    if (existsSync(file)) {
-      const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
-      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return;
-      current = parsed as Record<string, unknown>;
-    }
-    const missing = Object.entries(DEFAULTS_OF_FIRST_RUN).filter(([key]) => !(key in current));
+    const parsed: unknown = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return;
+    const missing = Object.entries(DEFAULTS_OF_FIRST_RUN).filter(([key]) => !(key in parsed));
     if (missing.length === 0) return;
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, `${JSON.stringify({ ...current, ...Object.fromEntries(missing) }, null, 2)}\n`);
-  } catch {
-    // Sans ce fichier, `claude` montre ses écrans d'accueil : le second part quand même.
-  }
+    writeFileSync(file, `${JSON.stringify({ ...parsed, ...Object.fromEntries(missing) }, null, 2)}\n`);
+  } catch {} // Sans ce fichier, `claude` montre ses écrans d'accueil : le second part quand même.
 }

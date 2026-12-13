@@ -5,6 +5,7 @@ import { buttonOfAddition, stateOfTheLine, linesOfProjects, nowOfTheLine } from 
 import { setAddition } from "./home/projects/ProjectsBlock.js";
 import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { NOT_STILL } from "./lexicon.js";
+import { STOPPED_ROW, kitchenStopped, setKitchenStopped, stoppedHere } from "./components/kitchen-stopped/kitchen-stopped.js";
 
 /** @typedef {import("../bar.ts").Shown["projets"][number]} Project */
 
@@ -36,7 +37,8 @@ export const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.o
  *   openIssue: (project: Project, ticket: number) => unknown,
  *   open: (project: Project) => unknown,
  *   openAddition: () => void,
- *   demo: (doc: Document, noProject: boolean) => HTMLElement | undefined,
+ *   demo: (doc: Document, noProject: boolean, stopped: { why: string } | undefined) => HTMLElement | undefined,
+ *   restartTheKitchen: () => void,
  *   pill: (word: string, your: string | undefined) => HTMLElement,
  *   ask: (one: any) => void,
  *   mark: () => void,
@@ -81,13 +83,16 @@ export function holdTheHome(document, env) {
         const reading = readings.get(project.nom) ?? { kind: "waiting" };
         const awaiting = reading.kind === "fresh" || reading.kind === "waiting" ? awaitingOf.get(project.nom) : 0;
         const unread = notRead(reading);
-        return { nom: project.nom, etat: stateOfTheLine(line), stations, ...(env.stationsViews() === undefined ? { pasLues: true } : {}), maintenant: nowOfTheLine(line), ...(awaiting ? { attend: awaiting } : {}), ...(unread === undefined ? {} : { nonLu: unread }), ...(reading.kind === "fresh" && reading.served !== undefined ? { servis: reading.served } : {}), ...colorOfTheHome(project), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
+        const stopped = stoppedHere(project);
+        return { nom: project.nom, etat: stopped ? "stopped" : stateOfTheLine(line), stations, ...(env.stationsViews() === undefined ? { pasLues: true } : {}), maintenant: stopped ? STOPPED_ROW : nowOfTheLine(line), ...(awaiting ? { attend: awaiting } : {}), ...(unread === undefined ? {} : { nonLu: unread }), ...(reading.kind === "fresh" && reading.served !== undefined ? { servis: reading.served } : {}), ...colorOfTheHome(project), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
       }),
       actionsOfBlock,
     );
-    const demo = env.phoneSeen() === undefined ? env.demo(document, ofProjects.length === 0) : undefined;
+    // La cuisine de cet ordinateur arrêtée se dit une fois, en tête : dans la carte de la démo quand elle est là, sinon seule.
+    const stopped = env.phoneSeen() === undefined ? kitchenStopped(env.configuration().projets) : undefined;
+    const demo = env.phoneSeen() === undefined ? env.demo(document, ofProjects.length === 0, stopped) : undefined;
     env.headOfTheHome.replaceChildren(
-      ...(demo === undefined ? [] : [demo]),
+      ...(demo === undefined ? (stopped === undefined ? [] : [setKitchenStopped(document, stopped, env.restartTheKitchen)]) : [demo]),
       ...(env.configuration().projets.length === 0 ? [] : setTheHead(document, {
         etroit: env.narrow(),
         projets: env.configuration().projets.map((project) => ({ nom: project.nom, ...colorOfTheHome(project), lecture: readings.get(project.nom) ?? { kind: "waiting" }, attend: awaitingOf.get(project.nom) ?? 0 })),

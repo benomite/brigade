@@ -1,11 +1,9 @@
 // La session qui prépare un dépôt pour Brigade : l'onglet Second l'ouvre (terminals.ts) avec ses
 // instructions dans le prompt système, comme il donne `role.md` au second (second/launch.ts) — aucune commande du
 // plugin n'est tapée ni montrée. Ce qu'elle écrit, elle le fait écrire par `init.sh`, à côté de ce module.
-//
 // Les instructions (`instructions.md`) nomment ce que la session lance par des marques — `@SCRIPT@` — que l'app remplace par leurs chemins sur ce poste : elle les pose, rendues, dans un dossier à elle
 // (à côté du fichier des projets), avec le script et son catalogue de labels. Le script y est exécutable, quel que
 // soit le mode que le paquet lui a laissé. Un fichier déjà tel quel n'est pas réécrit.
-//
 // Le texte des instructions ne passe pas par la ligne de commande : sous Windows, un `claude.cmd` ne reçoit aucun
 // argument sur plusieurs lignes. Seul le premier message, d'une ligne, y passe.
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";

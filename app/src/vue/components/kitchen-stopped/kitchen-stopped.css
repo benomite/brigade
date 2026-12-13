@@ -1,0 +1,2 @@
+/* This computer's kitchen, stopped: its line, then the button that starts it again, on one row. */
+.cuisine-arretee { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-3); }
