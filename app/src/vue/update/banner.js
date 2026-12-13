@@ -117,10 +117,11 @@ export function holdBanner(place, doc, bridge, now = Date.now) {
   let refusal;
   let asked = false;
   // The end of the quiet first minutes of a fresh install: no banner until then.
-  /** @type {number | null} */
-  let quietUntil = null;
+  // `undefined` until the main process has answered: the banner waits for the answer instead of flashing before it.
+  /** @type {number | null | undefined} */
+  let quietUntil;
   const set = () => {
-    const line = quietUntil !== null && now() < quietUntil ? undefined : lineOfVersion(opinion, state);
+    const line = quietUntil === undefined || (quietUntil !== null && now() < quietUntil) ? undefined : lineOfVersion(opinion, state);
     place.hidden = line === undefined;
     place.replaceChildren(
       ...(line === undefined

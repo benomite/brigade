@@ -36,6 +36,17 @@ describe("quiet first launch", () => {
     assert.equal(shown(clock, end)(), true);
   });
 
+  test("a version notice that arrives before the quiet answer does not flash the banner", () => {
+    const place: any = { hidden: true, replaceChildren() {} };
+    const banner = holdBanner(place, fakeDoc(), { telecharger() {}, installer: () => undefined }, () => T0 + 60_000);
+    banner.recevoir({ version: "1.18.4", courante: "1.18.3", url: "https://x/Brigade.dmg" } as never);
+    assert.equal(place.hidden, true);
+    banner.taire(T0 + QUIET_MS);
+    assert.equal(place.hidden, true);
+    banner.taire(null);
+    assert.equal(place.hidden, false);
+  });
+
   test("the second launch keeps the first moment, even once the projects file exists", () => {
     const dir = folder();
     const record = join(dir, "first-launch.json");
