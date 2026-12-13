@@ -105,12 +105,12 @@ const facts = (kitchenBoard: KitchenBoard): Facts => ({ etat: "ouverte", lu: "20
 test("criterion 3 — Home never says nothing waits while the only ticket is parked: its row says so, its pill is not idle, and the head tells it", () => {
   const stuck = board([issue(1, ["fire", "try:2", "parked"])]);
   const line = lineOfProject({ nom: "brigade-demo" }, { a: "2026-12-13T12:00:00.000Z", faits: facts(stuck) }, undefined);
-  assert.equal(line.dit, "1 ticket parked");
+  assert.equal(line.dit, "the kitchen stopped on 1 ticket");
   assert.doesNotMatch(line.dit, /nothing waits for you/);
   assert.equal(stateOfTheLine(line), "parked");
-  assert.equal(STATES[stateOfTheLine(line)].dit, "ticket parked");
+  assert.equal(STATES[stateOfTheLine(line)].dit, "parked");
   // A question for the chef still reads as waiting for the chef, and an empty board as idle.
-  assert.equal(stateOfTheLine({ ton: "jaune", dit: "1 decision awaits you · 1 ticket parked" }), "waiting");
+  assert.equal(stateOfTheLine({ ton: "jaune", dit: "1 decision awaits you · the kitchen stopped on 1 ticket" }), "waiting");
   assert.equal(lineOfProject({ nom: "a" }, { a: "2026-12-13T12:00:00.000Z", faits: facts(board([])) }, undefined).dit, "nothing cooking, nothing waits for you");
   const held = { projet: "brigade-demo", demande: 1, a: "x", tableau: { haut: { ligne: { cooks: 0, readAt: 1 } }, compteurs: [], kitchenBoard: stuck } } as never;
   const reading = readingOf(held, false);

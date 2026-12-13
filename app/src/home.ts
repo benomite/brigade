@@ -50,7 +50,7 @@ function awaiting(facts: Facts, status: StatusRead | undefined): string[] {
 export const parkedOthers = (facts: Pick<Facts, "kitchenBoard">): number => facts.kitchenBoard?.columns.find(({ key }) => key === "parked")?.cards.filter((card) => card.forTheChef !== true).length ?? 0;
 function parkedOnes(facts: Facts): string[] {
   const howMany = parkedOthers(facts);
-  return howMany === 0 ? [] : [`${howMany} ticket${s(howMany)} parked`];
+  return howMany === 0 ? [] : [`the kitchen stopped on ${howMany} ticket${s(howMany)}`];
 }
 
 function cooked(facts: Facts): string[] {

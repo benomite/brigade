@@ -11,7 +11,7 @@ A section has four lines: a sentence, `Reach`, `Screens` (gallery names, comma-s
 All the projects on one page: who is at work, what needs a human, the stations of the account.
 
 - Reach: open the app, or click `Home` in the left bar.
-- Screens: `tous-les-projets`, `tous-les-projets-installee`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`
+- Screens: `tous-les-projets`, `tous-les-projets-installee`, `projet-5637-accueil`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`
 - Tests: `app/test/home-vue.test.ts`, `app/test/home.test.ts`
 
 ## Left bar
@@ -43,8 +43,8 @@ The first screens on a new computer: sign in to GitHub, pick the stations and pr
 The first screen of a fresh install, before anything else: what Brigade is, then git, GitHub and Claude Code with their state and, for a missing one, its button (`Sign in with GitHub`, `Log in to Claude`) or the page to install it from and `I installed it`. All ready, it says so and `Continue` goes on.
 
 - Reach: open the app with no project yet.
-- Screens: `bienvenue`, `demo-echec`, `demo-echec-simple`
-- Tests: `app/test/vue/welcome/welcome.test.ts`, `app/test/vue/demo/demo.test.ts`
+- Screens: `bienvenue`, `demo-echec`, `demo-echec-simple`, `demo-garee`
+- Tests: `app/test/vue/welcome/welcome.test.ts`, `app/test/vue/demo/demo.test.ts`, `app/test/demo/stopped-demo.test.ts`
 
 ## Add a project
 
@@ -67,7 +67,7 @@ The four steps from a new project to its first ticket: who cooks it, repository 
 A project's tickets as six columns, each ticket a card of three sizes; the main branch's state on top.
 
 - Reach: click a project in the left bar.
-- Screens: `espace-projet`, `espace-projet-ici`, `espace-projet-cuisine-neuve`, `espace-projet-cuisine-neuve-chef`, `espace-projet-cuisine-neuve-telephone`, `espace-projet-cuisine-refusee`, `espace-projet-epopees`, `espace-projet-epopees-telephone`, `espace-projet-station-arretee`, `espace-projet-second-replie`, `projet-5275-tableau`, `projet-5275-lecture-ratee`, `projet-5275-main-en-cours`, `projet-5275-main-rouge`, `projet-5319-tableau`, `projet-5319-tableau-cobalt`, `projet-5321-tableau`, `projet-5275-couleur-cobalt`, `projet-5275-couleur-mint`, `projet-5275-couleur-olive`, `projet-5275-couleur-peach`, `projet-5275-couleur-raspberry`, `projet-5580-attente`, `projet-5611-prise-ratee`, `projet-blocages`, `projet-choix`, `projet-refuse`, `rail-lecture-perimee`, `rail-pause-rail-garde`, `rail-pause-sans-rail`
+- Screens: `espace-projet`, `espace-projet-ici`, `espace-projet-cuisine-neuve`, `espace-projet-cuisine-neuve-chef`, `espace-projet-cuisine-neuve-telephone`, `espace-projet-cuisine-refusee`, `espace-projet-epopees`, `espace-projet-epopees-telephone`, `espace-projet-station-arretee`, `espace-projet-second-replie`, `projet-5275-tableau`, `projet-5275-lecture-ratee`, `projet-5275-main-en-cours`, `projet-5275-main-rouge`, `projet-5319-tableau`, `projet-5319-tableau-cobalt`, `projet-5321-tableau`, `projet-5275-couleur-cobalt`, `projet-5275-couleur-mint`, `projet-5275-couleur-olive`, `projet-5275-couleur-peach`, `projet-5275-couleur-raspberry`, `projet-5580-attente`, `projet-5611-prise-ratee`, `projet-5637-epopee-garee`, `projet-blocages`, `projet-choix`, `projet-refuse`, `rail-lecture-perimee`, `rail-pause-rail-garde`, `rail-pause-sans-rail`
 - Tests: `app/test/board/kitchen-board-view.test.ts`, `app/test/board/rail-github.test.ts`, `app/test/rail-paused.test.ts`, `app/test/board/card-take-failed.test.ts`
 
 ## Ticket times

@@ -166,7 +166,7 @@ The app opens on **All projects** (the round **T** tile), in the approved look (
 - **Rows** (`home/projects/`): every project, in the left bar's order. An active row is 52px, a quiet one 38px. A row has the
   name (normal text with a square of the project color), one sentence, a cream count when a human must act, and the tickets
   served in 24 hours, only when the project was read. A project with a ticket parked for someone other than the chef says
-  `N tickets parked` with the yellow pill `ticket parked` (`parkedOthers` in `app/src/home.ts`), never `nothing waits for you` nor
+  `the kitchen stopped on N tickets` with the yellow pill `parked` (`parkedOthers` in `app/src/home.ts`), never `nothing waits for you` nor
   `idle`. A project that is held, stuck, paused, parked or not read is never quiet: a
   project not read says `Not read since 14:02: its state may have changed` in yellow (the time of its last reading), or
   `This project could not be read.` when there is none. One click opens the project.

@@ -28,7 +28,7 @@ export const STATES = {
   cooking: { dit: "cooking", ton: "vert" },
   waiting: { dit: "waiting for the chef", ton: "jaune" },
   // Un ticket parqué pour un autre que le chef (home.ts, `parkedOthers`) : la cuisine s'est arrêtée dessus, le projet n'est pas au repos.
-  parked: { dit: "ticket parked", ton: "jaune" },
+  parked: { dit: "parked", ton: "jaune" },
   held: { dit: "held", ton: "rouge" },
   // Le rail bloqué (rail-bloque/) : des tickets qu'aucun manager ne prend.
   stuck: { dit: "stuck", ton: "rouge" },
@@ -40,7 +40,7 @@ export const STATES = {
   breaker: { dit: "held: breaker open", ton: "rouge" },
 };
 const BREAKER_OPEN = /^breaker open$/;
-const PARKED = /\b\d+ tickets? parked\b/;
+const PARKED = /\bthe kitchen stopped on \d+ tickets?\b/;
 // Les parties de la ligne, telles que l'accueil les joint (home.ts, `ligneDeProjet`).
 const SEPARATOR = " · ";
 const parties = (/** @type {string} */ said) => said.split(SEPARATOR);
