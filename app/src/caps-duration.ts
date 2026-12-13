@@ -1,15 +1,10 @@
 // Les plafonds de durée d'un projet, réglés depuis Kitchen > Health : les seuils de dérive que le chef déclare (`drift.*` de
 // `.claude/brigade/projet.json`) — au-delà, la cuisine le signale. Ils vivent dans le dépôt du projet, sur sa branche d'intégration, et
 // le runtime les y relit à chaque rapatriement : changer un plafond, c'est écrire ce fichier sur GitHub, par l'API REST et le jeton du
-// `gh` de ce poste — comme la priorité d'un ticket (priority.ts). Ni box : un plafond changé s'y propose par une pull request, et vaut
-// une fois mergée, au rapatriement suivant de la station.
-//
-// Le seuil du temps perdu par ticket (`lostTimeMaxMin` : la médiane du temps perdu des tickets récents — attente avant la prise,
-// cuissons ratées, renvois) est aussi un plafond de durée, mais il ne s'écrit pas d'ici : ce n'est pas un seuil `drift.*`, et la station
-// ne le relit que dans l'arbre de son clone. La page le montre, tel que la station le publie, sans champ.
-//
-// L'app ne juge que ce que le runtime refuserait de lire (`SEUILS_DU_PROJET`) : un nombre au-dessus de zéro, entier quand le seuil
-// l'est. Ce module compose les demandes ; ce qui les porte est donné (`ClientDeLaPriorite`).
+// `gh` de ce poste — comme la priorité d'un ticket (priority.ts). Ni box : un plafond changé s'y propose par une pull request.
+// Le seuil du temps perdu par ticket (`lostTimeMaxMin`) n'est pas un seuil `drift.*` : la station le relit dans son clone, et la page
+// le montre tel qu'elle le publie, sans champ. L'app ne juge que ce que le runtime refuserait de lire (`SEUILS_DU_PROJET`) : un
+// nombre au-dessus de zéro, entier quand le seuil l'est. Ce module compose les demandes ; ce qui les porte est donné (`ClientDeLaPriorite`).
 import type { ClientOfThePriority } from "./priority.ts";
 import { refusalOf } from "./board/client.ts";
 

@@ -1,15 +1,10 @@
 // La file du projet, lue pour le second par un crochet `SessionStart` (startup, resume, compact) : à l'ouverture de la session et après
 // chaque compaction, `claude` joue ce module, qui lit sur GitHub ce qui attend le chef et le rend comme contexte additionnel (role.md,
-// « On opening »). Rien que GitHub, par le `gh` du poste : ni box jointe, ni station, ni tableau de la cuisine.
-//
-// La lecture est celle du TODO de l'app (board/wait-of-chef.ts) : mêmes entrées, chacune avec sa question et son geste, même bloc
-// `awaiting`, bords compris ; « nothing awaits the chef » quand rien n'attend. Le second et l'app lisent la même chose.
-//
-// Le crochet n'est que dans les réglages du lancement de l'onglet Second (launch.ts, `--settings`), déclaré par hook-of-the-file.ts :
-// aucun fichier du projet ne le porte, une session `claude` ordinaire du même dossier ne le joue pas.
-//
-// Une file qu'on n'a pas pu lire est dite telle, dans les mots de role.md, au lieu d'échouer en silence — et le crochet sort toujours
-// en 0 : il ne bloque jamais la session.
+// « On opening »). Rien que GitHub, par le `gh` du poste : ni box jointe, ni station, ni tableau de la cuisine. La lecture est celle du
+// TODO de l'app (board/wait-of-chef.ts) : mêmes entrées, même bloc `awaiting`, bords compris ; « nothing awaits the chef » quand rien
+// n'attend. Le crochet n'est que dans les réglages du lancement de l'onglet Second (launch.ts, `--settings`), déclaré par
+// hook-of-the-file.ts : une session `claude` ordinaire du même dossier ne le joue pas. Une file illisible est dite telle, dans les mots
+// de role.md, au lieu d'échouer en silence — et le crochet sort toujours en 0 : il ne bloque jamais la session.
 import { execFile } from "node:child_process";
 import { repositoryOfTheOrigin } from "../addition.ts";
 import { blockOfChef, readWhatAwaitingTheChef } from "../board/wait-of-chef.ts";

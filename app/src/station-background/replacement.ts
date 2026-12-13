@@ -1,6 +1,5 @@
 // L'app mise à jour remplace l'hôte qui tourne sur du vieux code (l'hôte, host.ts, survit aux mises à jour de l'app). À son
 // ouverture, sur Mac, Windows et Linux, l'app regarde l'hôte qui tient la station :
-//
 // - Périmé : sa version (`fond.json`) est plus ancienne que celle de l'app ou inconnue, son binaire, son script ou son
 //   répertoire de travail n'existent plus, ou la station qu'il tient (`en-service`) dit une version plus ancienne.
 // - Identifié avant d'être arrêté : sa ligne de commande joue `host.ts` sur ce répertoire de station ET ce qui le tient le
