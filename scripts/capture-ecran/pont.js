@@ -4,7 +4,7 @@
 // demande — `faits`, `tous`, `regarder`, `onglet` —, ce que le process principal lui enverrait.
 // L'heure est arrêtée à celle de l'écran. Et la page dit quand elle s'est posée (`__capture.calme`).
 (() => {
-  /** @type {{ maintenant: string, stockage?: Record<string, string>, reponses: Record<string, unknown>, envois: { faits?: Envoi[], tous?: Envoi[], regarder?: Record<string, Envoi[]>, onglet?: Record<string, Envoi[]> } }} */
+  /** @type {{ maintenant: string, stockage?: Record<string, string>, reponses: Record<string, unknown>, envois: { faits?: Envoi[], tous?: Envoi[], regarder?: Record<string, Envoi[]>, onglet?: Record<string, Envoi[]>, apres?: Record<string, Envoi[]> } }} */
   const donnees = window.__donnees;
   /** @typedef {{ sur: string, args: unknown[], demande?: "faits" | "vue" | "onglet" }} Envoi */
 
@@ -106,6 +106,8 @@
             plusTard(() => {
               appel.issue = "rendu";
               rendre(structuredClone(reponse));
+              // Ce que le process principal envoie une fois le geste rendu (la barre qui change après « Create the demo »).
+              envoyer(donnees.envois.apres?.[nom]);
             }),
           );
         };

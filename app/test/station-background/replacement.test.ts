@@ -154,12 +154,13 @@ function processesOf(text: string): number[] {
 
 // Un ordinateur : un paquet d'app « installé » à la version `version` (le vrai hôte y est lié, la cuisine d'essai écrite), un
 // répertoire de station, et le faux launchd.
-function oneComputer(t: TestContext) {
+// `blank` : un Mac où l'app n'a jamais tourné, sans répertoire de station.
+function oneComputer(t: TestContext, { blank = false } = {}) {
   const machine = repertoireTemporaire(t);
   const root = join(machine, "station");
   const home = join(machine, "home");
   const where = join(machine, "cwd");
-  mkdirSync(root, { recursive: true });
+  if (!blank) mkdirSync(root, { recursive: true });
   mkdirSync(where, { recursive: true });
   mkdirSync(join(home, "Library", "LaunchAgents"), { recursive: true });
   const launchd = fakeLaunchd(t, machine, where);
@@ -417,6 +418,15 @@ test("an app that quit in the middle of the replacement leaves a lock that the n
   await c.open(installed);
   await jusqua(() => holdingOfTheStation(c.root) !== undefined, 10_000);
   assert.equal(processesOf(`${installed.app}/app/src/station-background/host.ts`).length, 1);
+});
+
+test("on a blank Mac, the first opening starts the background kitchen through launchd with no error: the station directory is created before its lock", { skip: LINUX }, async (t) => {
+  const c = oneComputer(t, { blank: true });
+  const app = c.bundle("Brigade.app", "1.4.0");
+  assert.equal(existsSync(c.root), false);
+  assert.deepEqual(await c.open(app), { par: "launchd" });
+  await jusqua(() => holdingOfTheStation(c.root) !== undefined, 10_000);
+  assert.equal(existsSync(join(c.root, LOCK)), false, "the lock is released");
 });
 
 test("a live lock holds the second app until it is released", async (t) => {

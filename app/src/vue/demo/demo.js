@@ -5,12 +5,13 @@
 import { buttonAction, created } from "../bricks.js";
 import { RETRY, THIS_COMPUTER } from "../lexicon.js";
 import { lineError } from "../components/line-error/line-error.js";
+import { setKitchenStopped } from "../components/kitchen-stopped/kitchen-stopped.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../bridge.d.ts").Step} Step */
 /** @typedef {{ state: "ready", repository: string, issue: { url: string } } | { state: "failed", reason: string, signIn?: true }} Created */
 /** @typedef {{ stage: "offer" | "creating" | "served" } | { stage: "failed", reason: string, signIn?: true } | { stage: "following", repository: string, issue: number, step: Step, pr?: number, merging?: boolean, reason?: string }} State */
-/** @typedef {{ create(): void, merge(): void, addOwn(): void, signIn(): void }} Actions */
+/** @typedef {{ create(): void, merge(): void, addOwn(): void, signIn(): void, restart(): void }} Actions */
 export const SIGN_IN = "Sign in to GitHub";
 export const OFFER = "Try Brigade on a demo repository we create for you";
 export const CREATE = "Create the demo";
@@ -23,8 +24,10 @@ export const UNANSWERED = `The demo could not be created: the app gave no answer
 /** @type {ReadonlyArray<readonly [Step, string]>} */
 export const STEPS = [["queued", "Queued"], ["cooking", `Taken by a cook on ${THIS_COMPUTER}`], ["pr-open", "Pull request open"], ["ready", "Ready to merge"], ["merged", "Served"]];
 
-/** @param {Fabrique} doc @param {State} state @param {Actions} action */
-export function setTheDemo(doc, state, action) {
+// `stopped` : la cuisine de cet ordinateur est arrêtée (components/kitchen-stopped/) — rien n'y prendra le ticket ; la carte le dit, avec
+// le bouton qui la relance.
+/** @param {Fabrique} doc @param {State} state @param {Actions} action @param {{ why: string }} [stopped] */
+export function setTheDemo(doc, state, action, stopped) {
   const root = created(doc, "section");
   root.className = "demo carte";
   root.ariaLabel = "Demo";
@@ -50,6 +53,7 @@ export function setTheDemo(doc, state, action) {
     if (state.reason !== undefined) root.append(lineError(doc, state.reason, "", { classe: "refus" }));
     if (state.step === "ready" && state.merging !== true) root.append(buttonAction(doc, MERGE, action.merge, { recommande: true }));
   }
+  if (stopped !== undefined && state.stage !== "offer" && state.stage !== "failed") root.append(setKitchenStopped(doc, stopped, action.restart));
   return root;
 }
 
@@ -117,8 +121,8 @@ export function holdTheDemo({ pont: brigade, render, openAddition, every = (poll
   return {
     hold: () => void (held = true),
     release: () => void (held = false),
-    /** @param {Fabrique} doc @param {boolean} noProject @returns {HTMLElement | undefined} */
-    see: (doc, noProject) => (offered(noProject), noProject || state.stage !== "offer" ? setTheDemo(doc, state, { create: () => void create(), signIn: () => void signIn(), merge: () => void merge(), addOwn: () => { state = { stage: "offer" }; openAddition(); } }) : undefined),
+    /** @param {Fabrique} doc @param {boolean} noProject @param {{ why: string }} [stopped] @returns {HTMLElement | undefined} */
+    see: (doc, noProject, stopped) => (offered(noProject), noProject || state.stage !== "offer" ? setTheDemo(doc, state, { create: () => void create(), signIn: () => void signIn(), merge: () => void merge(), addOwn: () => { state = { stage: "offer" }; openAddition(); }, restart: () => void brigade.relancerLaStation?.() }, stopped) : undefined),
     state: () => state,
   };
 }

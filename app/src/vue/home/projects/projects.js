@@ -14,7 +14,7 @@ import { nameOf } from "../home.js";
 export const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
 
 /** @typedef {import("../../bricks.js").Fabrique} Fabrique */
-/** @typedef {"cooking" | "waiting" | "held" | "stuck" | "paused" | "idle" | "breaker"} StateOfProject */
+/** @typedef {"cooking" | "waiting" | "held" | "stuck" | "paused" | "idle" | "breaker" | "stopped"} StateOfProject */
 // `maintenant` : ce qui s'y passe, en une phrase (home.ts) ; `attend` : combien de décisions attendent le chef, absent quand aucune.
 // `nonLu` : the yellow sentence of a project that could not be read, which never looks quiet; `servis` : its tickets served in
 // 24 hours, only when it was read; `couleur` : its color, a square beside its name.
@@ -36,6 +36,8 @@ export const STATES = {
   // La cuisine retenue par son disjoncteur : sa cause (home.ts, `causes`) devient l'état, en place de « stuck » si le
   // rail est bloqué.
   breaker: { dit: "held: breaker open", ton: "rouge" },
+  // La cuisine de cet ordinateur, qui le cuit, est arrêtée (components/kitchen-stopped/) : jamais « idle ».
+  stopped: { dit: "kitchen stopped", ton: "rouge" },
 };
 const BREAKER_OPEN = /^breaker open$/;
 // Les parties de la ligne, telles que l'accueil les joint (home.ts, `ligneDeProjet`).
