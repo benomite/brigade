@@ -1,7 +1,6 @@
 // A closing ticket only removes code: its pull request that adds as many lines as it removes, or more, is not merged.
 import type { Gh } from "./kitchen/github.ts";
 
-// The refusal to give the cook, or null: not a closing ticket, or a pull request that removes more than it adds.
 export async function closingGrowth(gh: Gh, repo: string, issue: { closing?: boolean }, pr: number): Promise<string | null> {
   if (issue.closing !== true) return null;
   const { additions, deletions } = JSON.parse(await gh(["api", `repos/${repo}/pulls/${pr}`])) as { additions: number; deletions: number };
