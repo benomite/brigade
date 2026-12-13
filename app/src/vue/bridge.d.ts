@@ -252,4 +252,7 @@ export type Prerequisites = { ready: boolean; items: StateOfPrerequisite[] };
 export type ResultOfClaudeLogin = { state: "logged-in" } | { state: "cancelled" } | { state: "failed"; reason: string; detail?: string };
 // Les types du suivi du ticket de démonstration, lus par la vue et par le main.
 export type Step = "queued" | "cooking" | "pr-open" | "ready" | "merged";
-export type Followed = { state: "followed"; step: Step; pr?: number } | { state: "failed"; reason: string };
+// `stopped` : la cuisine ne sert pas le ticket — parqué (`who` : qui il attend), une question pour le chef, ou sa dernière prise ratée ;
+// `why` : le mot de la cuisine sur le ticket.
+export type Stopped = { kind: "parked"; why: string; who?: string } | { kind: "question"; why: string } | { kind: "take-failed"; why: string };
+export type Followed = { state: "followed"; step: Step; pr?: number; stopped?: Stopped } | { state: "failed"; reason: string };
