@@ -1,5 +1,5 @@
 {
-  "source": "3ffae6a9e2c7a11a3e38bd04effe41b5e14337e3",
+  "source": "9e01557c0443a3cae8050d48ac652fa33daa3eda",
   "screens": [
     { "name": "Home, this computer's kitchen stopped", "note": "A project this computer cooks now reads \"kitchen stopped\" (red), never \"idle\"; the head says the kitchen is stopped, its cause on hover, with Start it again. A project cooked elsewhere is unchanged.", "before": "accueil-cuisine-arretee-before.png", "after": "accueil-cuisine-arretee-after.png" },
     { "name": "Demo under Queued, this computer's kitchen stopped", "note": "The demo card says the kitchen is stopped under its steps, with Start it again; the demo repository's row no longer says idle.", "before": "demo-cuisine-arretee-before.png", "after": "demo-cuisine-arretee-after.png" }
