@@ -1840,8 +1840,11 @@ brigade.surMiseAJour((seenOne) => {
 const bannerOfVersion = holdBanner(element("nouvelle-version"), document, { telecharger: (url) => brigade.telechargerVersion(url), installer: () => brigade.installerMiseAJour() });
 brigade.surAvisDeVersion((opinion) => bannerOfVersion.recevoir(opinion));
 void Promise.resolve(brigade.avisDeVersion()).then((opinion) => bannerOfVersion.recevoir(opinion), () => undefined);
-// What runs in the background, said once (station-background/notice.ts): a line to dismiss, marked seen only once laid out and not under the welcome.
+// What runs in the background, said once (station-background/notice.ts): a line to dismiss, marked seen right away, or once the welcome closes.
 const noticeOfBackground = element("avis-de-fond");
+let seenAfterWelcome = false;
+let noticeMarked = false;
+const markBackgroundNoticeSeen = () => { if (!noticeMarked) { noticeMarked = true; void brigade.avisDeFondVu?.(); } };
 /** @param {{ title: string, body: string } | undefined} notice */
 const showBackgroundNotice = (notice) => {
   if (notice === undefined || !noticeOfBackground.hidden) return;
@@ -1850,19 +1853,10 @@ const showBackgroundNotice = (notice) => {
   const close = document.createElement("button");
   close.type = "button";
   close.textContent = "OK";
-  let seen = false;
-  const see = () => { if (!seen) { seen = true; void brigade.avisDeFondVu?.(); } };
-  const wait = () => {
-    if (seen || noticeOfBackground.hidden) return;
-    const box = noticeOfBackground.getBoundingClientRect();
-    const top = box.width && box.height ? document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) : null;
-    if (top !== null && noticeOfBackground.contains(top)) see();
-    else setTimeout(wait, 250);
-  };
-  close.addEventListener("click", () => { see(); noticeOfBackground.replaceChildren(); noticeOfBackground.hidden = true; });
+  close.addEventListener("click", () => { markBackgroundNoticeSeen(); noticeOfBackground.replaceChildren(); noticeOfBackground.hidden = true; });
   noticeOfBackground.replaceChildren(title, notice.body, " ", close);
   noticeOfBackground.hidden = false;
-  requestAnimationFrame(wait);
+  if (element("bienvenue").hidden) markBackgroundNoticeSeen(); else seenAfterWelcome = true;
 };
 brigade.surAvisDeFond?.(showBackgroundNotice);
 void Promise.resolve(brigade.avisDeFond?.()).then(showBackgroundNotice, () => undefined);
@@ -2065,7 +2059,7 @@ let configuration = startup.configuration;
 // The first opening, no project yet: the welcome comes before anything else (welcome/welcome.js). The phone adds no project and has no prerequisite.
 if (configuration.projets.length === 0 && startup.telephone === undefined && brigade.prerequis !== undefined) {
   theDemo.hold();
-  void holdWelcome(element("bienvenue"), document, { pont: /** @type {any} */ (brigade), apres: () => (theDemo.release(), setHome()) });
+  void holdWelcome(element("bienvenue"), document, { pont: /** @type {any} */ (brigade), apres: () => (theDemo.release(), setHome(), seenAfterWelcome && markBackgroundNoticeSeen()) });
 }
 if (brigade.iconeDeFond !== undefined) {
   void settings.readTheIcon();
