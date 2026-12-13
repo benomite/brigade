@@ -10,7 +10,6 @@ import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryError
 import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches } from "../epic-sync.ts";
-import { idlePassWatch } from "../idle-pass.ts";
 import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody } from "../epics.ts";
 import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; import { masquerIdentifiants } from "../identifiants.ts";
@@ -19,7 +18,7 @@ import { forget, listRuns, startRun, type Finished, type Kind, type Launch } fro
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
 import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
-import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts";
+import { noCiWatch } from "../no-ci.ts"; import { STUCK_MS, stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
 import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
@@ -230,17 +229,11 @@ export function openKitchen(options: KitchenOptions) {
       }
     }
   }
-  const closeOrphanPrs = closedTicketPrs({ gh, repo, log });
-  const sweepClosedWorktrees = worktreeSweeper({ gh, git, repo, clone: options.clone, worktrees: options.worktrees, runs, now, log });
+  const closeOrphanPrs = closedTicketPrs({ gh, repo, log }), sweepClosedWorktrees = worktreeSweeper({ gh, git, repo, clone: options.clone, worktrees: options.worktrees, runs, now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), gh, repo, act, now, log });
-  const requeueIdle = idlePassWatch({ file: join(options.state, "idle-pass.json"), act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ gh, repo, mask, log });
-  let labelled = false;
-  const logWaiting = waitingLog(log);
-  const onTemporary = temporaryErrors({ act, log });
-  const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when
-  let ticketsMoved = options.moveTickets === undefined;
-  const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once
+  let labelled = false, ticketsMoved = options.moveTickets === undefined, noPassSince = new Map<number, number>(); const logWaiting = waitingLog(log), onTemporary = temporaryErrors({ act, log });
+  const reviewFailedAt = new Map<number, number>(), waited = new Set<string>(); // reviews that failed to start, and when; tickets in pass with no pass running, and since when (noPassSince); cooks' sketches waiting for kitchen.json, said once
   async function turn() {
     await publishAllowlist();
     if (!labelled) {
@@ -286,10 +279,10 @@ export function openKitchen(options: KitchenOptions) {
     await syncEpicBranches(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, state: options.state, now, log });
     await openFinishedEpics(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, log });
     await backToThePass(state, act, log);
-    await requeueIdle(state, listRuns(runs).running.filter((run) => run.kind === "pass").map((run) => run.issue as number)).catch((error: Error) => log(`an idle pass could not be requeued — ${error.message}`));
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held);
     const waiting = settings() === null;
+    noPassSince = new Map(state.issues.filter((one) => one.labels.includes(LABELS.inPass) && !running.some((run) => run.kind === "pass" && run.issue === one.number)).map((one) => [one.number, noPassSince.get(one.number) ?? now()]));
     const actions = decide(state.issues, state.prs, {
       places: options.places(),
       passPlaces: options.passPlaces ?? 2,
@@ -302,6 +295,7 @@ export function openKitchen(options: KitchenOptions) {
         heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(held.map((run) => run.issue as number)),
       },
       now: now(),
+      idlePass: [...noPassSince].flatMap(([n, at]) => (now() - at >= STUCK_MS ? [n] : [])),
       lastSupervisor: lastSupervisor(),
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
     // With kitchen.json unreadable no pass starts and no approved ticket is taken (its answer would merge); a cook still starts.

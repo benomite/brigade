@@ -333,3 +333,13 @@ test("the state of 30 November 2026: seven epics cooked at once, 17 open pull re
   assert.deepEqual(takes(actions), [4936, 4973, 4974, 5000]);
   assert.deepEqual(actions.filter((a) => a.kind !== "take"), [], "no cook is requeued, no pass is lost, no new epic is split");
 });
+
+test("an in-pass ticket with a green, conflict-free PR that no pass has run for in 30 minutes goes back to the queue; a red, conflicting or pending one does not (#5632)", () => {
+  const idle = context({ idlePass: [1, 2, 3, 4] });
+  const requeued = (prs: PullRequest[]) => decide([issue(1, ["in-pass"])], prs, idle).filter((a) => a.kind === "requeue");
+  assert.deepEqual(requeued([pr(1)]).map((a) => a.issue), [1]);
+  assert.deepEqual(requeued([pr(1, { checks: "pending" })]), []);
+  assert.deepEqual(requeued([pr(1, { checks: "failure", failing: ["tests"] })]), []);
+  assert.deepEqual(requeued([pr(1, { conflicting: true })]), []);
+  assert.deepEqual(decide([issue(1, ["in-pass"])], [pr(1)], context()).filter((a) => a.kind === "requeue"), []);
+});
