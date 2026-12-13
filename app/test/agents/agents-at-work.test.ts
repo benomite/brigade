@@ -42,7 +42,7 @@ function github({ issues = [], timelines = {}, comments = [], events = [], recen
 }
 
 // The agents of a project whose GitHub holds `call`.
-async function read(call: CallGitHub, cooksHere = true) {
+async function read(call: CallGitHub, cooksHere = true, closerSaid?: () => { serves: boolean; reason: string | null }) {
   return readTheAgents({
     station: "box",
     cooksHere,
@@ -50,6 +50,7 @@ async function read(call: CallGitHub, cooksHere = true) {
     repository: REPOSITORY,
     call,
     now: () => NOW.getTime(),
+    closerSaid,
   });
 }
 const of = (agents: Agent[], name: string): Agent => agents.find(({ agent }) => agent === name) ?? assert.fail(`no ${name}`);
@@ -180,4 +181,46 @@ test("a reading that fails says the agents were not reached, its detail on hover
   assert.match([element, ...element.descendants()].map(({ title, ariaLabel }) => `${title} ${ariaLabel}`).join(" "), /HTTP 403/);
   assert.match((await shown({ error: "boom" })).textContent, /^The agents' reading is not readable/);
   assert.match((await shown({ agents: [{ agent: "cook", ticket: 3, since: null, station: null }] })).textContent, /^The agents' reading is not readable/, "the old shape is not a reading");
+});
+
+// #5672: the closer's block says its last closing issue, why it cannot run, never "Idle".
+const closingIssue = (number: number, hoursAgo: number, more: object = {}) => opened(number, "Closing pass on `main`: prune dead code and duplicates", "<!-- brigade:fermeture sha=abc -->", hoursAgo, more);
+async function closerBlock(said: (() => { serves: boolean; reason: string | null }) | undefined, closings: object[] = [closingIssue(7, 400)]) {
+  const { agents } = await read(github({ closings }), true, said);
+  const tab = await shown({ agents });
+  return { agent: of(agents, "closer"), text: block(tab, "closer").textContent };
+}
+
+test("the closer's block shows its last closing issue, linked, and the date it opened", async () => {
+  const { agent, text } = await closerBlock(() => ({ serves: true, reason: null }), [closingIssue(7, 400), closingIssue(9, 100)]);
+  assert.deepEqual(agent.closer?.last, { ticket: 9, at: at(100), url: url(9) });
+  assert.match(text, /Last closing issue: #9 opened 4 d 4 h ago/);
+  const opens: string[] = [];
+  const { agents } = await read(github({ closings: [closingIssue(9, 100)] }), true, () => ({ serves: true, reason: null }));
+  const tab = await shown({ agents }, "parade", async (link) => (opens.push(link), true));
+  (block(tab, "closer").descendants().find((one) => one.className === "agent-lien" && one.textContent === "#9") ?? assert.fail("no link")).click();
+  await repos();
+  assert.deepEqual(opens, [url(9)]);
+});
+
+test("a closer that cannot run shows the reason its station gives, never Idle", async () => {
+  for (const reason of ["no calibration: set closer.calibration in .claude/brigade/projet.json", "closing issue #7 is still open", "12 of 20 merges since the last closing issue #7"]) {
+    const { agent, text } = await closerBlock(() => ({ serves: true, reason }));
+    assert.equal(agent.closer?.reason, reason);
+    assert.match(text, new RegExp(`Cannot run: ${reason.replace(/[.#]/g, "\\$&")}`));
+    assert.doesNotMatch(text, /Idle/);
+  }
+  const { text } = await closerBlock(() => ({ serves: true, reason: null }), []);
+  assert.doesNotMatch(text, /Idle/);
+  assert.match(text, /Waiting for its next pass/);
+  assert.match(text, /No closing issue read yet/);
+});
+
+test("with no station serving the project, the closer's block says so instead of Idle", async () => {
+  for (const said of [undefined, () => ({ serves: false, reason: "closing issue #7 is still open" })]) {
+    const { agent, text } = await closerBlock(said);
+    assert.equal(agent.closer?.reason, null);
+    assert.match(text, /No station serves this project/);
+    assert.doesNotMatch(text, /Idle/);
+  }
 });

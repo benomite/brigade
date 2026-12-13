@@ -20,6 +20,8 @@ const UNREADABLE = "The agents' reading is not readable";
 export const NO_ACTION = NOT_STILL("action read");
 const NOW = "Now";
 const IDLE = "Idle";
+export const NO_STATION = "No station serves this project, so the closer cannot run.";
+const WAITING = "Waiting for its next pass";
 
 const isText = (/** @type {unknown} */ value) => typeof value === "string";
 const isTicket = (/** @type {any} */ one) => typeof one?.ticket === "number" && isText(one.url);
@@ -32,6 +34,7 @@ const isReading = (readOne) => {
       (one) =>
         isText(one?.agent) && isText(one.purpose) && (one.idleSince === null || isText(one.idleSince)) &&
         Array.isArray(one.now) && one.now.every((/** @type {any} */ work) => isTicket(work) && (work.since === null || isText(work.since)) && (work.station === null || isText(work.station))) &&
+        (one.closer === undefined || (typeof one.closer.station === "boolean" && (one.closer.reason === null || isText(one.closer.reason)) && (one.closer.last === null || (isTicket(one.closer.last) && isText(one.closer.last.at))))) &&
         Array.isArray(one.actions) && one.actions.every((/** @type {any} */ action) => isTicket(action) && isText(action.at) && isText(action.words)),
     )
   );
@@ -89,8 +92,15 @@ export function holdTheAgents(doc, { maintenant: now = Date.now } = {}) {
         const said = [...(work.since === null ? [] : [`for ${since(work.since, now())}`]), ...(work.station === null ? [] : [`on ${work.station}`])].join(", ");
         doing.append(...(rank === 0 ? [] : [" · "]), link(`#${work.ticket}`, work.ticket, work.url), ...(said === "" ? [] : [` ${said}`]));
       }
-    } else doing.textContent = agent.idleSince === null ? IDLE : `${IDLE} for ${since(agent.idleSince, now())}`;
-    if (agent.now.length === 0 && agent.idleSince !== null) doing.title = `since ${agent.idleSince}`;
+    } else if (agent.closer !== undefined) doing.textContent = agent.closer.station ? (agent.closer.reason === null ? WAITING : `Cannot run: ${agent.closer.reason}`) : NO_STATION;
+    else doing.textContent = agent.idleSince === null ? IDLE : `${IDLE} for ${since(agent.idleSince, now())}`;
+    if (agent.now.length === 0 && agent.closer === undefined && agent.idleSince !== null) doing.title = `since ${agent.idleSince}`;
+    const last = agent.closer?.last;
+    const lastClosing = made("p", "agent-derniere");
+    if (last !== undefined && last !== null) {
+      lastClosing.append("Last closing issue: ", link(`#${last.ticket}`, last.ticket, last.url), ` opened ${since(last.at, now())} ago`);
+      lastClosing.title = last.at;
+    } else if (agent.closer !== undefined) lastClosing.textContent = "No closing issue read yet";
     const actions = agent.actions.map((action) => {
       const line = made("li", "agent-action");
       const when = made("span", "agent-quand", `${since(action.at, now())} ago`);
@@ -101,7 +111,7 @@ export function holdTheAgents(doc, { maintenant: now = Date.now } = {}) {
     const list = made("ul", "agent-actions");
     list.ariaLabel = `last actions of the ${agent.agent}`;
     list.append(...actions);
-    created.append(head, doing, actions.length === 0 ? lineEmpty(doc, NO_ACTION) : list);
+    created.append(head, doing, ...(agent.closer === undefined ? [] : [lastClosing]), actions.length === 0 ? lineEmpty(doc, NO_ACTION) : list);
     return created;
   };
 
