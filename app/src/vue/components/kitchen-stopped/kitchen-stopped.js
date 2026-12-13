@@ -4,6 +4,7 @@
 // starts it again — never "idle". This module does not touch `document`: it gets a factory (bricks.js), the tests a fake.
 import { buttonAction } from "../../bricks.js";
 import { lineError } from "../line-error/line-error.js";
+import { THIS_COMPUTER } from "../../lexicon.js";
 
 /** @typedef {import("../../bricks.js").Fabrique} Fabrique */
 /** @typedef {{ ici?: true, sansStation?: true, cuisineArretee?: string }} ProjectHere */
@@ -11,7 +12,7 @@ import { lineError } from "../line-error/line-error.js";
 export const KITCHEN_STOPPED = "This computer's kitchen is stopped: nothing cooks here";
 export const START_IT_AGAIN = "Start it again";
 // The state of a project's row on the home while the kitchen that cooks it is stopped (home/projects/projects.js).
-export const STOPPED_ROW = "nothing cooks until this computer's kitchen starts again";
+export const STOPPED_ROW = `nothing cooks until ${THIS_COMPUTER}'s kitchen starts again`;
 
 /** @param {ProjectHere} project */
 export const stoppedHere = (project) => project.ici === true && (project.sansStation === true || project.cuisineArretee !== undefined);
