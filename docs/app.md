@@ -148,7 +148,11 @@ All ready, it says so and `Continue` goes on. A phone, or an app with a project,
   With no project, Home offers **Create the demo** (bridge call `creerLaDemo`): one click creates the repository, opens it and starts the
   kitchen on this computer, with no station question. The demo ticket is then followed (`suivreLaDemo`, every 5 s): queued, taken by a cook on
   this Mac, pull request open, ready to merge. **Merge** (`fusionnerLaDemo`) merges its pull request; once served, **Add your own project**
-  opens the add-project screen.
+  opens the add-project screen. A demo ticket the kitchen does not serve says so on the card, in the kitchen's words read from its last
+  trusted comment, then what follows (`stopped` of `suivreLaDemo`, one `gh issue view --json labels,comments`): a failed take
+  (`The take failed (try 1/3): …`, then `the kitchen tries again by itself`), a ticket parked (`The kitchen stopped on the demo ticket and
+  parked it: <why>`, then who it waits for — the supervisor reads parked tickets every 15 minutes —, that it stays in Parked, and
+  `or add your own project`), or a question for the chef (what to do: answer it on its card). The card goes on following it.
 - **Remove from the app…** (Settings) asks `Yes, remove "<name>" from the app`, takes the project out of the projects file
   and touches nothing else (`app/src/removal.ts`).
 - **A repository you cannot write to** opens read-only: the rail is read, no gesture is offered, and one line gives
@@ -160,12 +164,15 @@ Code: `app/src/vue/addition-project/`, `app/src/vue/page-project/`, `app/src/vue
 
 The app opens on **All projects** (the round **T** tile), in the approved look (`app/src/home.ts`, `app/src/vue/home/`):
 
-- **Head** (`home/home.js`): `N cooks at work on M projects`, then `N tickets need a human`. The first ticket that needs a human
+- **Head** (`home/home.js`): `N cooks at work on M projects`, then `N tickets need a human` — or, when none does but a ticket is
+  parked for someone other than the chef, `N tickets parked: the kitchen stopped on them`, never `No ticket needs a human`. The first ticket that needs a human
   shows its question and answer buttons; the others are cream cards that name their project and its color. A project that
   could not be read (its last reading failed, or GitHub reads are paused) is not counted, and a yellow line says so.
 - **Rows** (`home/projects/`): every project, in the left bar's order. An active row is 52px, a quiet one 38px. A row has the
   name (normal text with a square of the project color), one sentence, a cream count when a human must act, and the tickets
-  served in 24 hours, only when the project was read. A project that is held, stuck, paused or not read is never quiet: a
+  served in 24 hours, only when the project was read. A project with a ticket parked for someone other than the chef says
+  `the kitchen stopped on N tickets` with the yellow pill `parked` (`parkedOthers` in `app/src/home.ts`), never `nothing waits for you` nor
+  `idle`. A project that is held, stuck, paused, parked or not read is never quiet: a
   project not read says `Not read since 14:02: its state may have changed` in yellow (the time of its last reading), or
   `This project could not be read.` when there is none. One click opens the project.
 - **Reads**: Home reads nothing itself. It draws what the app already reads for each project (the board, at most once a
@@ -203,7 +210,8 @@ reading: the counts and cards are what the board already read.
 
 The rail is read from the project's GitHub repository alone, with this computer's `gh` token, at most once a minute, with
 conditional reads (`app/src/board/read.ts`, `app/src/board/kitchen-board.ts`). It draws the kitchen's labels in columns:
-**Backlog**, **Ready**, **Cooking**, **Pass**, **Parked**, **Served** (merged in the last 24 hours). Each column is in the
+**Backlog**, **Ready**, **Cooking**, **Pass**, **Parked**, **Served** (merged in the last 24 hours). Every parked ticket is a card of
+Parked and counted there, wherever it is parked: a lone ticket, an epic's child, an epic itself, for the chef or not. Each column is in the
 kitchen's order, priority then age, large cards first (see below). **The columns have no color**: six columns of equal width
 (206px at least, #5319: a three-line title reads in it; at 1440px they fit with the second folded, and the row scrolls sideways when it is open).
 **A card is one component in three sizes** (`app/src/vue/components/card/`; the view only places what the main process gave):

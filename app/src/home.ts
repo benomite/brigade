@@ -3,7 +3,7 @@
 // pastille — jamais une commande, jamais le texte d'une erreur : ce qu'elle tait se lit au survol.
 //
 // Un projet : rouge quand il est bloqué — base rouge, cuisine arrêtée ou retenue, runtime éteint, box injoignable ; jaune quand une
-// décision attend le chef ; vert sinon ; gris tant que rien n'en est lu. Sa phrase dit, dans cet ordre, ce qui bloque, ce qui attend le
+// décision attend le chef ou qu'un ticket est parqué ; vert sinon ; gris tant que rien n'en est lu. Sa phrase dit, dans cet ordre, ce qui bloque, ce qui attend le
 // chef — combien, depuis quand —, puis ce qui cuit ; et, si la fiabilité de ses cooks a dérivé, « drifting ». Une station : son état
 // (« online », « offline for 12 min »), ses cooks, et les projets qu'elle porte ; sa machine et sa version se lisent au survol.
 //
@@ -45,6 +45,14 @@ function awaiting(facts: Facts, status: StatusRead | undefined): string[] {
   return [`${howMany} decision${s(howMany)} await${howMany === 1 ? "s" : ""} you${duration === undefined ? "" : `, for ${duration}`}`];
 }
 
+// The tickets parked for someone other than the chef (the chef's are counted in `attend`): the kitchen stopped on them, so the
+// project is never said quiet while one is there.
+export const parkedOthers = (facts: Pick<Facts, "kitchenBoard">): number => facts.kitchenBoard?.columns.find(({ key }) => key === "parked")?.cards.filter((card) => card.forTheChef !== true).length ?? 0;
+function parkedOnes(facts: Facts): string[] {
+  const howMany = parkedOthers(facts);
+  return howMany === 0 ? [] : [`the kitchen stopped on ${howMany} ticket${s(howMany)}`];
+}
+
 function cooked(facts: Facts): string[] {
   if (facts.compteurs.auTravail > 0) return [`${facts.compteurs.auTravail} cooking`];
   return facts.compteurs.aLaPass > 0 ? [`${facts.compteurs.aLaPass} at the pass`] : [];
@@ -57,10 +65,11 @@ export function lineOfProject(project: ProjectOfTheHome, readOne: ReadFacts | un
   if ("illisible" in readOne) return { nom: name, ton: "gris", dit: "not read: its station does not answer as the app expects", survol: `tried at ${hour(readOne.a)} — open it to see what its station returned` };
   const { faits: facts } = readOne;
   const expected = awaiting(facts, status);
-  const parties = [...expected, ...cooked(facts)];
+  const stopped = parkedOnes(facts);
+  const parties = [...expected, ...stopped, ...cooked(facts)];
   return {
     nom: name,
-    ton: expected.length > 0 ? "jaune" : "vert",
+    ton: expected.length > 0 || stopped.length > 0 ? "jaune" : "vert",
     dit: parties.length === 0 ? "nothing cooking, nothing waits for you" : parties.join(" · "),
     survol: `read at ${hour(readOne.a)} — open it to act`,
     ...(facts.compteurs.attend > 0 ? { attend: facts.compteurs.attend } : {}),
