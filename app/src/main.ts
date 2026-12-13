@@ -79,6 +79,7 @@ import { whatProvidesThisComputer } from "./stations/provides.ts";
 import { holdTheStationOfBackground } from "./station-background/attached.ts";
 import { HOST, launchTheBackground } from "./station-background/background.ts";
 import type { Registration } from "./station-background/registration.ts";
+import { explainOnce } from "./station-background/notice.ts";
 import { lineOfTheOlderKitchen, openTheStation } from "./station-background/replacement.ts";
 import { versionOfRuntime } from "./station-process/supervisor.ts";
 import { openPty } from "./pty.ts";
@@ -133,6 +134,13 @@ let window: BrowserWindow | undefined;
 const tell = (channel: string, ...facts: unknown[]) => {
   if (window !== undefined && !window.isDestroyed()) window.webContents.send(channel, ...facts);
 };
+// The background line (notice.ts), kept until a window has displayed it and said so; the mark is written only then.
+let backgroundNotice: { title: string; body: string; seen: (shown: boolean) => void } | undefined;
+const showTheBackgroundNotice = (title: string, body: string) =>
+  new Promise<boolean>((seen) => {
+    backgroundNotice = { title, body, seen };
+    tell("avisDeFond", { title, body });
+  });
 const opens = (url: string | undefined) => (url === undefined ? Promise.resolve(false) : shell.openExternal(url).then(() => true, () => false));
 
 // Lancée depuis le dépôt, l'app ne regarde rien : son clone la met à jour. Ses téléchargements vivent sous `mise-a-jour/`, sur Mac comme
@@ -460,7 +468,7 @@ async function holdWhatProvidesThisComputer(seenOne: SeenOfStations): Promise<vo
 const launchTheHost = (): void => {
   if (role.role === "station") launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env });
 };
-const stationOpening = (principal: string) => ({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: principal, chemin: process.env.PATH, binaire: process.execPath }, version: versionOfRuntime(principal), dire: (line: string) => console.error(line), lancer: launchTheHost });
+const stationOpening = (principal: string) => ({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: principal, chemin: process.env.PATH, binaire: process.execPath, avertir: () => void explainOnce({ mark: join(dirname(pathConfiguration()), "background-explained"), show: showTheBackgroundNotice }) }, version: versionOfRuntime(principal), dire: (line: string) => console.error(line), lancer: launchTheHost });
 const stationLocale =
   role.role === "station" && !installedAtLaunch
     ? holdTheStationOfBackground({
@@ -759,6 +767,11 @@ ipcMain.handle("miseAJour", () => update.vu());
 ipcMain.handle("installerMiseAJour", () => update.installerMaintenant());
 // La ligne d'une version plus haute : le dernier avis, et son lien ouvert dans le navigateur — celui de l'avis, et lui seul.
 ipcMain.handle("avisDeVersion", () => opinionOfVersion);
+ipcMain.handle("avisDeFond", () => (backgroundNotice === undefined ? undefined : { title: backgroundNotice.title, body: backgroundNotice.body }));
+ipcMain.handle("avisDeFondVu", () => {
+  backgroundNotice?.seen(true);
+  backgroundNotice = undefined;
+});
 ipcMain.handle("finDuSilence", () => quietOfFirstLaunch);
 ipcMain.handle("telechargerVersion", async (_, url: unknown) => {
   return opens(typeof url === "string" && (await opinionOfVersion)?.url === url ? url : undefined);

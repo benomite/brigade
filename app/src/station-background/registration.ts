@@ -43,6 +43,8 @@ export type System = {
   // Pour les tests : l'horloge de l'attente de launchd (`maintenant` en ms, `dormir` la fait avancer).
   maintenant?: () => number;
   dormir?: (ms: number) => Promise<void>;
+  // Sur un Mac : dit au chef, avant que launchd charge l'agent (ce qui fait annoncer « App Background Activity » par macOS), ce qui tourne en fond.
+  avertir?: () => void;
 };
 
 export type Registration = { par: "launchd" | "run" | "installeur" | "aucune" } | { refus: string };
@@ -171,6 +173,7 @@ export async function registerTheStationOfBackground(s: System, reload = false):
       const launches = await s.executer("launchctl", ["kickstart", `${domain}/${LABEL}`]);
       return launches.code === 0 ? { par: "launchd" } : { refus: failure(`launchd did not start the station's agent ${domain}/${LABEL}`, launches) };
     }
+    s.avertir?.();
     const load = await s.executer("launchctl", ["bootstrap", domain, path]);
     return load.code === 0 ? { par: "launchd" } : { refus: failure(`launchd refused the station's agent ${path}`, load) };
   }

@@ -1,0 +1,7 @@
+{
+  "source": "bbec0029069f9ef5f23619caee70aa564f1941e2",
+  "screens": [
+    { "name": "Main window on a Mac's first launch, the background line", "note": "New line at the top of the window, shown once: it says Brigade keeps cooking in the background, that the kitchen keeps cooking tickets when the window is closed, and that macOS will announce brigade-node. It blocks nothing and closes with OK. Nothing else on the screen moves except that the content sits one line lower.", "before": "avis-de-fond-before.png", "after": "avis-de-fond-after.png" },
+    { "name": "Real first launch, no project, the welcome open, the background line over it", "note": "With the welcome sheet open the line sits over it as a strip at the top, not covered and not covering the welcome's buttons; the app is told it was seen only once it is in front of the newcomer.", "before": "bienvenue-before.png", "after": "bienvenue-after.png" }
+  ]
+}

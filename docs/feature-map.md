@@ -35,8 +35,8 @@ The list of projects follows the user across their computers and phone (a GitHub
 The first screens on a new computer: sign in to GitHub, pick the stations and projects.
 
 - Reach: open a freshly installed app.
-- Screens: `premier-lancement`, `premier-lancement-connexion`, `premier-lancement-indisponible`, `avis-de-fond`
-- Tests: `app/test/first-launch.test.ts`, `app/test/first-launch-login.test.ts`
+- Screens: `premier-lancement`, `premier-lancement-connexion`, `premier-lancement-indisponible`, `avis-de-fond`, `projet-5644-avis-de-fond`, `projet-5644-avis-de-fond-bienvenue`
+- Tests: `app/test/first-launch.test.ts`, `app/test/first-launch-login.test.ts`, `scripts/capture-ecran/test/background-notice.test.ts`
 
 ## Welcome
 
