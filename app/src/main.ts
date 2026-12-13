@@ -83,6 +83,7 @@ import { versionOfRuntime } from "./station-process/supervisor.ts";
 import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
 import { createTheDemo } from "./demo/demo.ts";
+import { lendTheSignInToGit } from "./git-sign-in.ts";
 import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
 import { isStepOfPath, recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
@@ -687,6 +688,7 @@ async function serveThisHere(repository: unknown) {
     probes,
     openCopy: ({ root, ...options }) => openTheLocalCopy({ ...options, gh: ghHere, git, env: { ...process.env, BRIGADE_PROJECTS_DIR: root } }),
     readBase: async (folder) => (await readClone(git, folder)).base ?? undefined,
+    lendSignIn: () => lendTheSignInToGit({ git, gh: ghHere, env: process.env }),
   });
 }
 ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown) =>
