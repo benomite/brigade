@@ -85,7 +85,7 @@ listing pages through. The second's own writes (unpark, answer) use the same ges
 | `branchHead(branch)`, `createBranch`, `writeFile`, `openPull`, `deleteBranch` | The settings change by delivery (`caps-duration.ts`): a branch from a commit, a file written on it, the delivery opened, the branch deleted | Ref, file and merge request writes |
 | `ghPull` | The `gh` arguments of the demo: list, merge | The same through the provider |
 
-Out of the seams in the app: the second's command guard (`second/card/guard.ts`: it judges which `gh` commands a card's second may run,
+Out of the seams in the app: `app/src/setup/init.sh`, the shell script that sets a repository up before any Brigade process runs (`gh label` to create the labels, `gh pr` to open the setup pull request; a second provider needs its own script, listed in `LEGACY` of `runtime/test/seams.test.ts`); and the second's command guard (`second/card/guard.ts`: it judges which `gh` commands a card's second may run,
 a GitHub-syntax allow list a provider would replace), sign-in, repository listing, gists, file `contents` reads and the update feed.
 
 ## Adding a provider
