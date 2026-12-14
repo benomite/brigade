@@ -60,6 +60,10 @@ describe("the open epics", () => {
     assert.equal(mark?.dataset.role, "manager");
     assert.equal(mark?.ariaLabel, "Manager");
   });
+  test("the manager's mark is on the same line as the reason, before it", () => {
+    const line = groups[2]!.dessous("span").find((one) => one.className === "epopee-ligne" && one.textContent.includes("split"));
+    assert.deepEqual(line?.children.map((one) => one.className), ["role-mark", "epopee-raison"]);
+  });
   test("an epic not split and without fire says it is not on the rail and the gesture that puts it there, never that it waits to be split", () => {
     const off = groups[3]!;
     assert.match(off.textContent, /#4 Invoices.*Add the fire label on GitHub to put it on the rail; the manager then splits it into tickets\./);

@@ -53,7 +53,11 @@ export function setTheEpicBand(doc, groups, open) {
     }],
     ["Waiting for a human", groups.waiting, ({ todo }) => [made(doc, "span", "epopee-a-faire", todo ?? "")]],
     // An epic the manager is to split shows the manager's mark in place of the word.
-    ["Held", groups.held, ({ reason, holder }) => [...(holder === undefined ? [] : [roleMark(doc, holder)]), made(doc, "span", "epopee-raison", reason ?? "")]],
+    ["Held", groups.held, ({ reason, holder }) => {
+      const line = made(doc, "span", "epopee-ligne", "");
+      line.append(...(holder === undefined ? [] : [roleMark(doc, holder)]), made(doc, "span", "epopee-raison", reason ?? ""));
+      return [line];
+    }],
     ["Not on the rail", offTheRail, ({ reason }) => [made(doc, "span", "epopee-raison", reason ?? "")]],
   ];
   for (const [name, entries, detail] of all.filter(([name, entries]) => name !== "Not on the rail" || entries.length > 0)) {
