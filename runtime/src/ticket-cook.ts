@@ -15,7 +15,7 @@ export type TicketSandbox = { write: Git; read: Git; uploadPack: (folder: string
 
 // What a cook delivered: its commits fetched into the clone (`head` is there), work left staged that could not be committed, or
 // work that could not be read, which is never "nothing delivered".
-export type Delivery = { kind: "read"; ahead: number; head: string } | { kind: "staged" } | { kind: "unreadable"; reason: string };
+export type Delivery = { kind: "read"; ahead: number; head: string; left: boolean } | { kind: "staged" } | { kind: "unreadable"; reason: string };
 
 // `base`: the integration branch, which every ticket repository holds as `origin/<base>` beside its target.
 type Context = { clone: string; worktrees: string; git: Git; sandbox: TicketSandbox; log: (line: string) => void; quiet?: Quiet; base?: string };
@@ -90,13 +90,13 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
         // The cook's run is over when it is read: a listing of the folder's processes that fails does not stop the reading.
         await quiet(folderOf(n)).catch((error) => { if (!(error instanceof ListingFailed)) throw error; log(`#${n} ${error.message}: its delivery is read all the same, its cook has ended`); });
         const run = await repo(n);
-        if ((await commitLeftovers(run, n, log)) === "staged") return { kind: "staged" };
+        const left = await commitLeftovers(run, n, log); if (left === "staged") return { kind: "staged" };
         await point(n, base);
         const { head, ahead } = await headAndAhead(run, base);
-        if (ahead === 0) return { kind: "read", ahead, head };
+        if (ahead === 0) return { kind: "read", ahead, head, left: left === "committed" };
         // What the cook leaves at its head is what it delivers, whichever branch it is on.
         await run.run(run.folder, ["update-ref", `refs/heads/${branch}`, head]);
-        return { kind: "read", ahead, head: await fetchTicket(git, sandbox.uploadPack(run.folder), clone, run.folder, branch, n) };
+        return { kind: "read", ahead, head: await fetchTicket(git, sandbox.uploadPack(run.folder), clone, run.folder, branch, n), left: left === "committed" };
       } catch (error) {
         if (timedOut(error)) throw error;
         return { kind: "unreadable", reason: (error as Error).message };
