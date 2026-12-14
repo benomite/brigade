@@ -1,0 +1,8 @@
+{
+  "question": "Which set of the five agent role marks (manager, cook, pass, supervisor, closer) should every screen use?",
+  "sketches": [
+    { "letter": "A", "name": "Letter discs", "image": "set-a.png", "reason": "A coloured disc with the role's initial (M, C, P, S, Cl): readable at once, nothing to learn. Weakest when small, and Cook and Closer both start with C.", "recommended": false },
+    { "letter": "B", "name": "Shapes only", "image": "set-b.png", "reason": "Five distinct silhouettes (hexagon, drop, bar, ring, half disc) in a role colour: legible even at 12px and without colour, but a shape must be learned once; the hover word helps.", "recommended": false },
+    { "letter": "C", "name": "Glyph tiles", "image": "set-c.png", "reason": "A rounded tile in the role colour with a drawn glyph (crown, chef's hat, bell, eye, flag): the picture suggests the job, and a tile is never mistaken for a state pill or dot. Reads best from 16px.", "recommended": true }
+  ]
+}
