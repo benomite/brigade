@@ -1,7 +1,7 @@
 // The settings the kitchen applies, shown read-only under Settings: read on GitHub from the base branch, shown with their defaults.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { readTheKitchenSettingsOfProject, type ReadOfKitchenSettings } from "../src/vue/kitchen-settings/kitchen-settings-github.ts";
+import { readTheKitchenSettingsOfProject, type ReadOfKitchenSettings } from "../../runtime/src/shared/kitchen-settings-of-project.ts";
 import { rowsOfKitchenSettings } from "../src/vue/kitchen-settings/kitchen-settings.js";
 import { documentOfFakes } from "./helpers/document-of-fakes.ts";
 import type { Fake } from "./helpers/false-vue.ts";

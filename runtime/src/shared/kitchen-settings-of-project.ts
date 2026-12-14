@@ -1,0 +1,62 @@
+// The settings the kitchen applies to a project, shown read-only in its Settings: `.brigade/kitchen.json` (read by the
+// kitchen's own `readSettings`) and the network allowlist `.claude/brigade/reseau` (`lireDeclaration`), both read on GitHub
+// from the project's base branch — what the kitchen reads, not the working copy. A missing file is the defaults.
+import { readSettings, type KitchenSettings } from "./design/review-file.ts";
+import { DECLARATION_RESEAU, lireDeclaration } from "./network-declaration.ts";
+
+export const SETTINGS_FILE = ".brigade/kitchen.json";
+// The network: the hosts the repository opens, and the lines of its file that open nothing.
+export type NetworkOfProject = { hosts: string[]; problems: string[] };
+export type ReadOfKitchenSettings = { settings: KitchenSettings | { unreadable: string }; network: NetworkOfProject; branche: string | null } | { sans: string; detail?: string };
+// What the app's GitHub client answers to a read.
+export type ReaderOfGitHub = { lire: (path: string) => Promise<{ status: number; data: unknown }> };
+
+async function readTheText(client: ReaderOfGitHub, repository: string, branch: string | null, path: string): Promise<string | null> {
+  const answer = await client.lire(`/repos/${repository}/contents/${path}${branch === null ? "" : `?ref=${encodeURIComponent(branch)}`}`);
+  if (answer.status === 404) return null;
+  const content = typeof answer.data === "object" && answer.data !== null ? (answer.data as Record<string, unknown>).content : undefined;
+  if (answer.status !== 200 || typeof content !== "string") throw new Error(`GitHub refused the reading of ${path} (HTTP ${answer.status})`);
+  return Buffer.from(content, "base64").toString("utf8");
+}
+
+// The project the screen names, as the main process knows it (the same as the know-how's).
+export type ProjectOfSettings<P> = { nom: unknown; projet: P | undefined; depotDe: (project: P) => Promise<string>; brancheDe: (project: P) => string | null; client: ReaderOfGitHub };
+
+// The screen's reading: never throws, a failure says so in one line.
+export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: project, depotDe: repositoryOf, brancheDe: branchOf, client }: ProjectOfSettings<P>): Promise<ReadOfKitchenSettings> {
+  if (project === undefined) return { sans: `${String(name)} is no longer in the projects file` };
+  try {
+    const [repository, branch] = [await repositoryOf(project), branchOf(project)];
+    const file = await readTheText(client, repository, branch, SETTINGS_FILE);
+    const { hotes: hosts, problemes: problems } = lireDeclaration((await readTheText(client, repository, branch, DECLARATION_RESEAU)) ?? "");
+    return { settings: readSettings(file), network: { hosts, problems }, branche: branch };
+  } catch (error) {
+    return { sans: "The kitchen's settings of the project not reached.", detail: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+// What the screen shows of a reading: a line on where it comes from, the lines that are errors, then one row per setting
+// (`value` says `default: …` when the project leaves it so; `problems` are the lines of the row that open nothing).
+export type ShownSettings = { header: string | null; errors: string[]; rows: { name: string; key: string; value: string; does: string; problems: string[] }[] };
+
+export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings {
+  if ("sans" in read) return { header: null, errors: [read.detail === undefined ? read.sans : `${read.sans} ${read.detail}`], rows: [] };
+  const { settings, network } = read;
+  const header = `Read from ${read.branche === null ? "the base branch" : `\`${read.branche}\``} of the repository, as the kitchen applies them.`;
+  const row = (name: string, value: string, isDefault: boolean, does: string, problems: string[] = []) => ({ name, key: name, value: isDefault ? `default: ${value}` : value, does, problems });
+  const listed = (list: string[]) => (list.length === 0 ? "none" : list.join(", "));
+  const none = network.hosts.length === 0;
+  const allowlist = { ...row("network allowlist", none ? "Anthropic and GitHub only" : network.hosts.join(", "), none, "The hosts a cook may reach besides Anthropic and GitHub, one per line of .claude/brigade/reseau.", network.problems), key: "reseau" };
+  if ("unreadable" in settings) return { header, errors: [`${settings.unreadable}: nothing merges until it is fixed`], rows: [allowlist] };
+  return {
+    header,
+    errors: settings.warning === undefined ? [] : [settings.warning],
+    rows: [
+      row("risk", listed(settings.risk), settings.risk.length === 0, "Paths that make a change risky: the pass leaves such a change to you instead of merging it alone."),
+      row("release", settings.release, settings.release === "auto", "Who releases what has merged: the kitchen (auto), or you (chef)."),
+      row("design", settings.design === "chef" ? "chef: you approve every visible change before it merges" : "auto: the pass alone judges the screens", settings.design === "auto", "Who validates a visible change: you (chef), or the pass alone (auto)."),
+      row("screens", listed(settings.screens), settings.screens.length === 0, "The paths that count as screens: a change touching one carries its captures."),
+      allowlist,
+    ],
+  };
+}

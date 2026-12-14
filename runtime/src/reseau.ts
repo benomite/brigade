@@ -4,14 +4,10 @@
 // qui refuse une connexion qui la contourne est l'unité systemd, pas ce code.
 import { createSocket } from "node:dgram";
 import { readNumber } from "./invalid-config.ts";
+import { DECLARATION_RESEAU, lireDeclaration, regleDe, type Origine, type Regle } from "./shared/network-declaration.ts";
 
-// Ce que le dépôt du projet déclare : un hôte par ligne.
-export const DECLARATION_RESEAU = ".claude/brigade/reseau";
+export { DECLARATION_RESEAU, lireDeclaration, type Origine, type Regle };
 
-export type Origine = "anthropic" | "github" | "project";
-
-// `port` nul : 443 et 80. `sousDomaines` : l'hôte et tout ce qui est sous lui.
-export type Regle = { hote: string; sousDomaines: boolean; port: number | null; origine: Origine };
 
 const PORTS_PAR_DEFAUT = [443, 80];
 
@@ -37,29 +33,6 @@ export const POURQUOI: Record<Origine, string> = {
 // autre chose que 443 et 80. Deux labels au moins : `*.com` ouvrirait un bout
 // d'Internet, pas un hôte du projet. Jamais une adresse : le dernier label
 // commence par une lettre.
-const HOTE = /^(\*\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?)(?::([1-9][0-9]{0,4}))?$/;
-
-function regleDe(ligne: string): Regle | string {
-  const [, etoile, hote, port] = HOTE.exec(ligne) ?? [];
-  if (hote === undefined) return "not a host — expected a name (registry.npmjs.org), `*.` in front for its subdomains, `:port` behind for a port other than 443 and 80; never an address";
-  if (port !== undefined && Number(port) > 65535) return "that port does not exist";
-  return { hote, sousDomaines: etoile !== undefined, port: port === undefined ? null : Number(port), origine: "project" };
-}
-
-// Lit la déclaration du dépôt. `hotes` : les lignes qui ouvrent quelque chose,
-// telles qu'elles s'écrivent ; `problemes` : celles qui n'ouvrent rien.
-export function lireDeclaration(texte: string): { hotes: string[]; problemes: string[] } {
-  const hotes: string[] = [];
-  const problemes: string[] = [];
-  texte.split("\n").forEach((brute, rang) => {
-    const ligne = brute.trim().toLowerCase();
-    if (ligne === "" || ligne.startsWith("#") || hotes.includes(ligne)) return;
-    const regle = regleDe(ligne);
-    if (typeof regle === "string") problemes.push(`line ${rang + 1} of \`${DECLARATION_RESEAU}\` (“${brute.trim().slice(0, 80)}”): ${regle}`);
-    else hotes.push(ligne);
-  });
-  return { hotes, problemes };
-}
 
 // La liste blanche d'un projet : le socle, puis ce que son dépôt déclare.
 export function reglesDuProjet(hotes: string[]): Regle[] {
