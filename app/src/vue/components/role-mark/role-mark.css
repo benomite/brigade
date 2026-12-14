@@ -1,0 +1,24 @@
+/* La marque d'un rôle d'agent : posée par role-mark.js, qui seul choisit le rôle. La forme est un masque, la couleur celle du
+   rôle (tokens.css) : aucune ne ressemble à une couleur d'état (test/colors.test.ts le mesure). */
+
+.role-mark {
+  display: inline-block;
+  flex: none;
+  align-self: center;
+  width: 1.2em;
+  height: 1.2em;
+  background: currentColor;
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+[data-role="manager"] { color: var(--role-manager); }
+[data-role="cook"] { color: var(--role-cook); }
+[data-role="pass"] { color: var(--role-pass); }
+[data-role="supervisor"] { color: var(--role-supervisor); }
+[data-role="closer"] { color: var(--role-closer); }
+.role-mark[data-role="manager"] { mask-image: url("data:image/svg+xml,<svg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill-rule='evenodd' d='M5 4.5h14a1 1 0 0 1 1 1V21a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1zM8 10h8v1.7H8zM8 13.5h8v1.7H8zM8 17h5v1.7H8z'/><path d='M8.5 2h7v2.5h-7z'/></svg>"); }
+.role-mark[data-role="cook"] { mask-image: url("data:image/svg+xml,<svg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 12h15v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM18 13h3.5v2H18z'/><path stroke='black' fill='none' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7' d='M8 2.5c-1.2 1.6 1.2 2.6 0 4.5M12 2.5c-1.2 1.6 1.2 2.6 0 4.5M16 2.5c-1.2 1.6 1.2 2.6 0 4.5'/></svg>"); }
+.role-mark[data-role="pass"] { mask-image: url("data:image/svg+xml,<svg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='10' cy='10' r='7' stroke='black' fill='none' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.2'/><path stroke='black' fill='none' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M15.5 15.5L21 21'/><path stroke='black' fill='none' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.9' d='M6.8 10l2.2 2.2 4-4.4'/></svg>"); }
+.role-mark[data-role="supervisor"] { mask-image: url("data:image/svg+xml,<svg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 6h5v6H4zM15 6h5v6h-5zM10 9h4v8h-4z'/><circle cx='7' cy='15.5' r='4.5'/><circle cx='17' cy='15.5' r='4.5'/></svg>"); }
+.role-mark[data-role="closer"] { mask-image: url("data:image/svg+xml,<svg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 24 24'><path stroke='black' fill='none' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.2' d='M8 11V8a4 4 0 0 1 8 0v3'/><path fill-rule='evenodd' d='M7 11h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM12 14.3a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z'/></svg>"); }

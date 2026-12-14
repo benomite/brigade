@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/src/vue/tokens.css" />
     <link rel="stylesheet" href="/src/vue/components/button/button.css" />
     <link rel="stylesheet" href="/src/vue/components/pill/pill.css" />
+    <link rel="stylesheet" href="/src/vue/components/role-mark/role-mark.css" />
     <link rel="stylesheet" href="/src/vue/components/card/card.css" />
     <link rel="stylesheet" href="/src/vue/components/confirmation/confirmation.css" />
     <link rel="stylesheet" href="/src/vue/components/line-empty/line-empty.css" />
@@ -36,6 +37,7 @@
       <section data-component="line-empty"><h2>line-empty</h2></section>
       <section data-component="line-error"><h2>line-error</h2></section>
       <section data-component="pill"><h2>pill</h2></section>
+      <section data-component="role-mark"><h2>role-mark</h2></section>
       <section data-component="setting"><h2>setting</h2></section>
       <section data-component="switch"><h2>switch</h2></section>
     </div>
@@ -47,6 +49,7 @@
       import { lineEmpty } from "/src/vue/components/line-empty/line-empty.js";
       import { lineError } from "/src/vue/components/line-error/line-error.js";
       import { brand, pill, SHAPES, STATES } from "/src/vue/components/pill/pill.js";
+      import { AGENT_ROLES, roleMark } from "/src/vue/components/role-mark/role-mark.js";
       import { rowOfSetting, saysOfSetting } from "/src/vue/components/setting/setting.js";
       import { toggleSwitch } from "/src/vue/components/switch/switch.js";
 
@@ -94,6 +97,7 @@
       show("pill", "no state", pill(document, undefined, "unknown"));
       for (const tone of Object.keys(SHAPES)) show("pill", `marker ${tone}`, brand(document, tone));
       show("pill", "marker, empty", brand(document, undefined));
+      for (const role of AGENT_ROLES) show("role-mark", role, roleMark(document, role));
 
       const field = document.createElement("input");
       field.value = "opus";
