@@ -22,9 +22,15 @@ test("a ready card that waits for an open ticket names it; once that ticket is c
   assert.equal(cardOf(before, 1).waitsFor, undefined);
   const after = boardOf({ issues: [waiting], openPrs: [], closedPrs: [], now: NOW });
   assert.equal(cardOf(after, 2).waitsFor, undefined);
-  assert.deepEqual(sizes(before).map((n, i) => (i === 0 ? n - 1 : n)), sizes(after), "same Ready column, only #1 left the backlog");
-  assert.equal(before.columns[1]?.cards.length, 1);
-  assert.equal(after.columns[1]?.cards.length, 1);
+  assert.equal(before.columns[1]?.cards.length, 0, "a card that waits is never in Ready");
+  assert.equal(cardOf(before, 2) === before.columns[0]?.cards.find((one) => one.ticket === 2), true, "it sits in the backlog, with its waits");
+  assert.equal(after.columns[1]?.cards.length, 1, "once #1 is closed it is Ready");
+});
+
+test("a card never waits for the epic it belongs to", () => {
+  const board = boardOf({ issues: [issue(9, ["epic"]), issue(2, ["fire"], "Do it.\n\nDepends on #9 (noted by its cook).\n\nEpic: #9")], openPrs: [], closedPrs: [], now: NOW });
+  assert.equal(cardOf(board, 2).waitsFor, undefined);
+  assert.equal(board.columns[1]?.cards.some((one) => one.ticket === 2), true);
 });
 
 test("GitHub's `blocked by` links count, a closed one is not shown, a cooking card says nothing", () => {

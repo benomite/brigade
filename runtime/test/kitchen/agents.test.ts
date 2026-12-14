@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyAgentActions, parseAgentActions, prompts, type AgentAction } from "../../src/kitchen/agents.ts";
 import { closeFinishedEpics } from "../../src/epics.ts";
-import { dependsOn } from "../../src/shared/dependencies.ts";
+import { dependenciesOf, dependsOn } from "../../src/shared/dependencies.ts";
 import { gestures, type Gestures } from "../../src/kitchen/github.ts";
 import { decide, type Issue } from "../../src/kitchen/decide.ts";
 
@@ -113,6 +113,23 @@ test("a split's `Depends on ticket K` becomes `Depends on #<K-th child>`; a K th
   await applyAgentActions([{ split: 5, tickets }], { act, issues, log: () => {}, who: "manager" });
   assert.match(bodies[2]!, /Depends on #100\b/);
   assert.doesNotMatch(bodies[1]!, /Depends on/);
+});
+
+test("a split's dependencies by position, in a list or with a trailing dot, never stay in plain text", async () => {
+  const bodies: string[] = [];
+  let next = 100;
+  const act = { open: async (_title: string, body: string) => (bodies.push(body), next++), labels: async () => {}, createBranch: async () => {}, latest: async () => [], comments: async () => [], comment: async () => {} } as unknown as Gestures;
+  const issues = new Map([[5, { number: 5, title: "t", labels: [], trusted: true, dependsOn: [] }]]);
+  const tickets = [{ title: "a", body: "A" }, { title: "b", body: "B" }, { title: "c", body: "C\n\nDepends on tickets 1 and 2." }];
+  await applyAgentActions([{ split: 5, tickets }], { act, issues, log: () => {}, who: "manager" });
+  assert.match(bodies[2]!, /Depends on #100, #101\b/);
+  assert.doesNotMatch(bodies[2]!, /ticket/);
+});
+
+test("a dependency on the epic a ticket belongs to is no dependency, whoever wrote it", () => {
+  assert.deepEqual(dependsOn("Do it.\n\nDepends on #9 (noted by its cook).\n\nEpic: #9\nSplit from #9."), []);
+  assert.deepEqual(dependsOn("Depends on #9, #4\n\nEpic: #9"), [4]);
+  assert.deepEqual(dependenciesOf("Epic: #9", [9, 3]), [3]);
 });
 
 test("the supervisor's prompt forbids filing a defect of the kitchen in the served project, and any private content in the public repository (#4822)", () => {

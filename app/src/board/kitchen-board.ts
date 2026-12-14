@@ -247,7 +247,8 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
       ...(column === "backlog" && kindOf(labels) !== undefined ? { kind: kindOf(labels) as CardKind } : {}),
       order: priority(labels) * 1e9 + ticket,
     };
-    columns.get(column)?.push(card);
+    // A card the kitchen holds back is never Ready: it sits in the backlog and says what it waits for.
+    columns.get(column === "ready" && waits.length > 0 ? "backlog" : column)?.push(card);
   }
   const served = new Map<number, BoardCard & { order: number }>();
   for (const pr of closedPrs) {
