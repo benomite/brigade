@@ -156,7 +156,7 @@ The project's lessons: list, edit in place, remove.
 A project's settings: what the app keeps (label, colors, menu bar) and what the repository shares.
 
 - Reach: a project, then `Settings`.
-- Screens: `reglages`
+- Screens: `reglages`, `reglages-cuisine-defauts`, `reglages-cuisine-chef`, `reglages-cuisine-propose`
 - Tests: `app/test/tabs-of-project.test.ts`, `app/test/accent.test.ts`
 
 ## Shell beside the project
