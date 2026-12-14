@@ -154,7 +154,7 @@ test("each activity line starts with its agent's role mark, whose word is its la
   const tab = await shown({ agents }, "parade", async () => true);
   for (const name of names) {
     const line = block(tab, name).descendants().find((one) => one.className === "agent-action") ?? assert.fail(`no action of ${name}`);
-    const mark = line.children[0];
+    const mark = line.children[0] ?? assert.fail(`no mark on the line of ${name}`);
     assert.equal(mark.className, "role-mark");
     assert.equal(mark.dataset.role, name);
     assert.equal(mark.ariaLabel, name.charAt(0).toUpperCase() + name.slice(1));

@@ -12,7 +12,6 @@ import { READING, NOT_REACHED, NOT_STILL } from "../lexicon.js";
 import { durationInClear } from "../project/delay.js";
 import { AGENT_ROLES, roleMark } from "../components/role-mark/role-mark.js";
 import { source } from "./source.js";
-import { roleMark, AGENT_ROLES } from "../components/role-mark/role-mark.js";
 import { sentenceOfTop } from "../stations-tab/state.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
