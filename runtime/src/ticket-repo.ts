@@ -3,7 +3,7 @@
 // Only the creation uses the kitchen's own git, and it runs in the clone (`git init <folder>`), never in the folder; every
 // other step goes through `run`, the sandboxed runner (a plain one in tests), so the kitchen's git never runs in a folder an
 // agent can write to.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { timedOut, unlessTimedOut, type Git } from "./worktree-git.ts";
 
@@ -40,6 +40,8 @@ export const bringInTarget = ({ folder, run }: TicketRepo, target: string): Prom
 // Commits what a cook left, with the message of `readDelivery`. A commit that fails is logged and the work stays staged.
 export async function commitLeftovers({ folder, run }: TicketRepo, issue: number, log: (line: string) => void): Promise<Leftovers> {
   if ((await run(folder, ["status", "--porcelain"])).trim() === "") return "nothing";
+  // The cook's run is over: a lock its killed `git commit` left would refuse the add and the commit for good.
+  for (const lock of ["index.lock", "HEAD.lock"]) rmSync(join(folder, ".git", lock), { force: true });
   await run(folder, ["add", "-A"]);
   await run(folder, ["commit", "--quiet", "--no-verify", "-m", `#${issue} — work left uncommitted by the cook`]).catch((error: Error) => {
     if (timedOut(error)) throw error;
