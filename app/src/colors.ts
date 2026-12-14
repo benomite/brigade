@@ -16,6 +16,16 @@ export const STATES: readonly { nom: string; valeur: string }[] = [
   { nom: "gray", valeur: "#7a808a" },
 ];
 
+// Les cinq rôles d'agent, chacun sa marque (components/role-mark) : une couleur qui ne ressemble à aucune couleur d'état ni à celle d'un autre
+// rôle (test/colors.test.ts le mesure, à DISTINCT). Écrites aussi dans vue/tokens.css (--role-*), que le même test compare.
+export const AGENT_ROLES: readonly { nom: string; valeur: string }[] = [
+  { nom: "manager", valeur: "#b08cf5" },
+  { nom: "cook", valeur: "#f07fb8" },
+  { nom: "pass", valeur: "#38c8d0" },
+  { nom: "supervisor", valeur: "#a8794d" },
+  { nom: "closer", valeur: "#c4dc3c" },
+];
+
 // Le crème qui dit « un humain doit agir », et l'encre posée sur une couleur de projet : comme tokens.css.
 export const HUMAN = "#f3efe6";
 export const INK = "#0f0e0c";
