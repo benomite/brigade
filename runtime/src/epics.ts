@@ -165,6 +165,10 @@ export async function userChangesInBody(act: Pick<Gestures, "prBody" | "setPrBod
   await act.setPrBody(pr, `${(await act.prBody(pr)).replace(USER_SECTION, "").trimEnd()}\n\n${section}\n`);
 }
 
-// A split's ticket says `Depends on ticket K` (K = a sibling's rank, from 1): once the K-th child is open, it reads `Depends on #<its number>`. A K that is not an earlier sibling is dropped.
+// A split's ticket says `Depends on ticket K` (K = a sibling's rank, from 1; also `tickets 1 and 2`, `ticket 1.`): once the K-th child is open, it reads `Depends on #<its number>`.
+// A K that is not an earlier sibling is dropped, so no position is ever left in plain text, which the kitchen cannot read.
 export const siblingDependencies = (body: string, opened: readonly number[]): string =>
-  body.replace(/^[ \t]*Depends on ticket (\d+)[ \t]*$/gim, (_line, k: string) => (Number(k) >= 1 && Number(k) <= opened.length ? `Depends on #${opened[Number(k) - 1]}` : "")).replace(/\n{3,}/g, "\n\n");
+  body.replace(/^([ \t]*(?:[-*+][ \t]+)?)Depends on tickets?[ \t]+(\d+(?:[ \t]*(?:,|and|&)[ \t]*\d+)*)[ \t]*[.;]?[ \t]*$/gim, (_line, lead: string, ks: string) => {
+    const numbers = [...ks.matchAll(/\d+/g)].map((k) => Number(k[0])).filter((k) => k >= 1 && k <= opened.length).map((k) => `#${opened[k - 1]}`);
+    return numbers.length === 0 ? "" : `${lead}Depends on ${numbers.join(", ")}`;
+  }).replace(/\n{3,}/g, "\n\n");
