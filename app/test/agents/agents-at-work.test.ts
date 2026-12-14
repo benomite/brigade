@@ -140,6 +140,22 @@ test("each agent's last actions are read from what it signed or did on GitHub, d
   assert.deepEqual(opens, [url(10)]);
 });
 
+test("each activity line starts with its agent's role mark, whose word is its label and hover, and no longer says the role as text", async () => {
+  const action = (n: number) => ({ at: at(1), ticket: n, words: `took #${n}`, url: url(n) });
+  const names = ["manager", "cook", "pass", "supervisor", "closer"];
+  const agents = names.map((agent) => ({ agent, purpose: PURPOSES[agent as keyof typeof PURPOSES], now: [], idleSince: null, actions: [action(7)], ...(agent === "closer" ? { closer: { station: true, reason: null, last: null } } : {}) }));
+  const tab = await shown({ agents }, "parade", async () => true);
+  for (const name of names) {
+    const line = block(tab, name).descendants().find((one) => one.className === "agent-action") ?? assert.fail(`no action of ${name}`);
+    const mark = line.children[0];
+    assert.equal(mark.className, "role-mark");
+    assert.equal(mark.dataset.role, name);
+    assert.equal(mark.ariaLabel, name.charAt(0).toUpperCase() + name.slice(1));
+    assert.equal(mark.title, mark.ariaLabel);
+    assert.equal(line.textContent, "took #71 h ago", "the word is not in the line's text");
+  }
+});
+
 // Criterion 4.
 test("all of it is read from GitHub: the reading asks only GitHub's API, and team-of-the-box.ts reads no station and launches nothing", async () => {
   const asked: string[] = [];

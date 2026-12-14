@@ -10,6 +10,7 @@ import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 import { READING, NOT_REACHED, NOT_STILL } from "../lexicon.js";
 import { durationInClear } from "../project/delay.js";
+import { AGENT_ROLES, roleMark } from "../components/role-mark/role-mark.js";
 import { source } from "./source.js";
 import { sentenceOfTop } from "../stations-tab/state.js";
 
@@ -119,7 +120,8 @@ export function holdTheAgents(doc, { maintenant: now = Date.now, stations } = {}
       const line = made("li", "agent-action");
       const when = made("span", "agent-quand", `${since(action.at, now())} ago`);
       when.title = action.at;
-      line.append(link(action.words, action.ticket, action.url), when);
+      const role = AGENT_ROLES.find((one) => one === agent.agent);
+      line.append(...(role === undefined ? [] : [roleMark(doc, role)]), link(action.words, action.ticket, action.url), when);
       return line;
     });
     const list = made("ul", "agent-actions");

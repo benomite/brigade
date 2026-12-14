@@ -1,6 +1,6 @@
 // La marque d'un rôle d'agent (vue/components/role-mark, ticket 5723) : un seul module pour les cinq rôles, chacun sa forme
 // et sa couleur, le mot du rôle en nom accessible et en survol ; aucune couleur de rôle ne ressemble à une couleur d'état.
-// Aucun écran ne les pose encore : les appliquer est le travail d'autres tickets.
+// Les écrans qui les posent : les lignes d'activité de l'onglet Agents.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -35,7 +35,7 @@ describe("la marque d'un rôle", () => {
     for (const role of AGENT_ROLES) assert.ok(css.includes(`[data-role="${role}"] { color: var(--role-${role}); }`), role);
   });
 
-  test("aucun écran n'en pose encore : seul le module, sa feuille et la page de composants le nomment", () => {
+  test("seuls les écrans de la direction le posent : l'onglet Agents, ses lignes d'activité", () => {
     const users: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(join(VUE, dir), { withFileTypes: true })) {
@@ -45,7 +45,7 @@ describe("la marque d'un rôle", () => {
       }
     };
     walk("");
-    assert.deepEqual(users, ["index.html", "tokens.css"], "index.html ne fait que charger la feuille, tokens.css que nommer la marque dans un commentaire");
+    assert.deepEqual(users, ["agents/agents.js", "index.html", "tokens.css"], "index.html ne fait que charger la feuille, tokens.css que nommer la marque dans un commentaire");
   });
 });
 
