@@ -13,7 +13,7 @@ import type { Kind } from "../../src/kitchen/runs.ts";
 import { fakeGh, origin, sh, turnsUntil } from "../support/fake-kitchen.ts";
 
 // `back`: the answer sends the ticket back to a cook.
-type Setup = { labels: string[]; kind: Kind; result: string; pr?: boolean; work?: boolean; epic?: boolean; back?: boolean };
+type Setup = { labels: string[]; kind: Kind; result: string; pr?: boolean; work?: boolean; left?: boolean; epic?: boolean; back?: boolean };
 // Each answer, and the GitHub calls its application makes when GitHub answers them all.
 const ANSWERS: Array<[string, Setup, string[]]> = [
   ["a cook that delivered nothing is sent back", { labels: ["fire", "taken"], kind: "cook", back: true, result: "I found nothing to change in this ticket, sorry." }, ["issue comment 1", "issue edit 1"]],
@@ -53,6 +53,7 @@ function answer(setup: Setup) {
     sh(worktree, "-c", "user.email=c@k", "-c", "user.name=cook", "commit", "-qm", "#1 — work");
     if (setup.kind === "pass") sh(worktree, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
   }
+  if (setup.left) writeFileSync(join(worktree, "left.txt"), "left uncommitted");
   if (setup.pr) fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base });
   const dir = join(root, "state", "runs", `${setup.kind}-1`);
   mkdirSync(dir, { recursive: true });
@@ -183,3 +184,13 @@ for (const [name, result, labels, comment] of [
     assert.ok(!ticket.labels.includes("taken"));
   });
 }
+
+// #5713: a cook whose station refuses `git commit` parks its ticket with finished work in its folder; the kitchen commits and delivers it.
+test("a cook that parks its ticket but left its work uncommitted is delivered, not parked (#5713)", async () => {
+  const a = answer({ labels: ["fire", "taken"], kind: "cook", left: true, result: "Done but git commit is refused.\nSTUCK: please commit my work by hand" });
+  await turnsUntil(() => finished(a), a.open().turn, 10);
+  const ticket = a.ticket();
+  assert.ok(!ticket.labels.some((one) => one.startsWith("parked")), a.lines.join("\n"));
+  assert.ok(!ticket.comments.some((body) => body.startsWith("Parked for")), ticket.comments.join("\n---\n"));
+  assert.ok(a.calls.some((call) => call.startsWith("pr create")) || ticket.labels.includes("in-pass"), a.lines.join("\n"));
+});

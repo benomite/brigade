@@ -143,7 +143,7 @@ test("a cook's work is committed in its folder and fetched into the clone under 
   assert.equal(sh(s.clone, "symbolic-ref", "--short", "HEAD"), "main", "the clone's own branch did not move");
   // Nothing delivered is read as such, and nothing is fetched.
   const idle = await tickets.prepare(5, "cook/5-github", "main");
-  assert.deepEqual(await tickets.finish(5, "cook/5-github", "main"), { kind: "read", ahead: 0, head: sh(idle, "rev-parse", "HEAD") });
+  assert.deepEqual(await tickets.finish(5, "cook/5-github", "main"), { kind: "read", ahead: 0, head: sh(idle, "rev-parse", "HEAD"), left: false });
   assert.equal(sh(s.clone, "for-each-ref", ticketRef(5)), "");
 });
 
