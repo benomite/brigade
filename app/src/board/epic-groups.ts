@@ -1,6 +1,5 @@
 // The open epics in the three groups of a project's page and the state line's facts, from the board alone.
 import type { BoardCard, BoardEpic, KitchenBoard } from "./kitchen-board.ts";
-
 export type EpicEntry = { epic: BoardEpic; cooks: number; humanToo: boolean; todo?: string; reason?: string };
 // `held`: nothing for the chef, the kitchen holds it, with why. `offTheRail`: not split and without `fire`, so no agent splits it.
 // No group is named after a kanban column: "Parked" is only the label's column there.

@@ -6,7 +6,6 @@ import type { CardOfChef } from "./todo-github.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { readRequest, requestMarker, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
 import { standingRequest } from "../../../runtime/src/shared/design/decisions.ts";
-
 export const LABEL_PARKED_CHEF = LABELS.parkedChef;
 export const KIND_PARKED_CHEF = "parked-chef";
 // Les auteurs dont un commentaire de la cuisine se croit : la cuisine écrit avec le `gh` de sa station.

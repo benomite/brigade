@@ -3,7 +3,6 @@
 import { failure, launch, type Settings } from "./question.ts";
 import type { Discussion, MessageSays } from "./discussion.ts";
 import { render } from "./markdown.ts";
-
 const object = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === "string";
 const hour = (value: unknown): value is string => text(value) && !Number.isNaN(Date.parse(value));

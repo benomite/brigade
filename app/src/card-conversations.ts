@@ -5,7 +5,6 @@
 // (guard.ts) refuse toujours tout ce qui sort de sa carte. Le crochet de parking lui donne la commande pour parquer. Le numéro de session qu'il rend est gardé ; chaque message suivant relance `claude -p --resume <session>`. Un tour à la fois par carte.
 import { argumentsOfCard } from "./second/card/launch.ts";
 import { hooksOfParking } from "./second/hook-of-parking.ts";
-
 export type Line = { de: "chef" | "second" | "note"; texte: string };
 export type Conversation = { messages: Line[]; enCours: boolean; erreur?: string };
 export type Run = { code: number | null; sortie: string; erreur?: string };

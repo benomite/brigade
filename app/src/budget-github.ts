@@ -10,7 +10,6 @@
 import { spendersOfToken, type CountOfHour } from "./spenders-of-token.ts";
 import type { CallGitHub, AnswerGitHub } from "./board/client.ts";
 import type { ReadOfBoardOfRepository, BoardRead, BoardNotRead, PauseOfReads } from "./board/read.ts";
-
 export const THRESHOLD_OF_BUDGET = 0.2;
 // La pause quand GitHub ne dit pas quand reprendre — ni `retry-after`, ni `x-ratelimit-reset` à venir : une minute,
 // ce que GitHub demande d'attendre au moins après un refus ; la réponse suivante redit où en est le budget.
