@@ -7,159 +7,79 @@ where a value is kept before you change it. The three levels are named with the 
 
 | Level | Where it is kept | Who changes it, and how | Shared with the collaborators? |
 |---|---|---|---|
-| **project** | `.claude/brigade/projet.json`, in the project's repository | by a pull request, held for the chef | yes: everyone who clones the repository gets it |
+| **project** | `.brigade/kitchen.json` and `.claude/brigade/reseau`, in the project's repository | by a pull request | yes: everyone who clones the repository gets it |
 | **this computer** | the station's configuration, on that machine | the chef, on that station (`brigade <projet> station`, or the app) | no: private to the station |
 | **you** | `~/.config/brigade/app.json` | the chef, in the app | no: it follows the chef, not the project |
 
 **Nothing private goes in git.** Secrets, the paths of a machine, and what a machine decides for
-itself (its cook count, its workspace folders, its capabilities, its sandbox) stay at their level. The
-writer of `projet.json` refuses them: a key whose name says a
-secret or a machine setting, or a value shaped like a key or a path, is refused and the file is left
-as it was.
+itself (its cook count, its workspace folders, its capabilities, its sandbox) stay at their level.
 
-## 1. Project settings — `.claude/brigade/projet.json`
+## 1. Project settings
 
-The file is versioned with the code. Its fields:
+The kitchen reads three files of the project's repository: the two below, and the `closer` key of `.claude/brigade/projet.json`.
 
-| Field | Meaning | Values |
-|---|---|---|
-| `version` | the shape of the file; a file of a newer brigade is refused, not read half-way | `1` (required) |
-| `integrationBranch` | the branch every worktree starts from and every PR aims at | the name of a git branch (required) |
-| `defaultCalibrations` | the default model and effort of the manager and of the reviewer; keyed by role | `manager` and/or `reviewer`, each `{ "model", "effort" }` (optional) |
-| `calibrationCeiling` | the ceiling of calibration for the whole project; it replaces the ceiling set on the box | `{ "model", "effort" }` (optional) |
-| `closer` | the settings of the project's closer, which opens the closing issue ([`runtime/README.md`](runtime/README.md), "The closer") | an object of the keys below, each optional (optional) |
-| `drift`, `correction`, `profile`, `gates` | the project's thresholds and the gates' limits (#1672): what is too expensive or too drifted, when a correction repeats, when a cook profile is worth proposing, how long and how costly its gates and CI may be; each one it sets replaces the box's | objects of the keys below, each optional (optional) |
-| `commonPaths` | the paths the rail treats as common to all tickets (#1673); it replaces the box's `BRIGADE_COMMON_PATHS` | a list of paths relative to the repository's root, no pattern, no comma (optional) |
-| `rail`, `lessons` | the project's rail rule and notebook policy (#1673): the lease on a taken ticket, the roadmap issue the manager reads, and how many lessons a cook receives, when one is promoted or expires; each one it sets replaces the box's | objects of the keys below, each optional (optional) |
-| `chef` | the chef's GitHub login (#1954): what tells the chef's issues from the ones other people open, which the product role answers within a day; and the account each TODO card @-mentions on its issue, so GitHub Mobile notifies the chef (#2746) | a GitHub login (optional; without it, the product role answers no outside issue, and TODO cards mention the chef resolved by default — the repository owner, or for an organization the author of the setup PR (#2928) —, which `status` shows with its source) |
-| `humans` | the humans working on the project and their roles (#2759): a list of `{login, roles}`, `login` a GitHub login, `roles` a list among `product`, `design`, `review`, `client-contact`. Roles belong to this project: the same login may carry other roles elsewhere. Validated when the settings are written | a list (optional; without it, the project has no humans declared). An unknown role, an empty login or a login declared twice is refused, naming the entry |
-| `humanValidatesDesigns` | a human validates the project's designs and visuals (#3184): once the pass judges a design delivery green (one that changes what the user sees — the app's view, the site, a mockup, or captures), it does not merge it but holds it on a `chef-todo` card, `Validate its screen`, asked on the ticket itself and its PR (#3615) ([`runtime/README.md`](runtime/README.md), "A design validated by a human") | `true` or `false` (optional; without it, off: the pass merges a green design delivery itself). `true` on benomite/brigade |
-| `weeklySummaryDay` | the day each week the kitchen writes its summary of what it served over the seven days before and @-mentions the chef with it (#3261, [`runtime/README.md`](runtime/README.md), "The weekly kitchen summary") | `monday` to `sunday` (optional; without it, `monday`). Any other value is refused |
-| `recurring` | the calendar (#4138): the project's recurring work, each entry opening one issue in the backlog per period. An entry is `{ "name", "frequency", "priority" }`: `name` is the title of the issue to open, `frequency` is exactly `daily` (a period is a day), `weekly` (an ISO week) or `monthly` (a calendar month), `priority` is a `prio:N` label (N from 0 to 9). Periods are UTC | a list of entries (optional; without it, no recurring work). An entry with a missing field, an unknown frequency or a malformed priority is refused alone, with an error naming the entry and the field — the kitchen says it on its service log and goes on with the other entries |
-| `tools` | **No longer read** (#4777): the cook is no longer handed tools, and a ticket's `Tools:` line is no longer looked at. The key is still accepted, so a settings file that carries it stays readable; it can be removed. | a list of tool names (optional; ignored) |
-| `risk` | the risk ranking of the kinds of actions (#4230, rule 10 of [`superpowers/specs/2026-11-24-simplified-process.md`](superpowers/specs/2026-11-24-simplified-process.md)): at the pass, the merge of a ticket whose kind of action is ranked `chef` is parked for the chef, and one ranked `safe` never reaches the chef ([`runtime/README.md`](runtime/README.md)) | an object, kind -> `chef` or `safe` (optional; without it, `publish`, `pay` and `write-to-client` are `chef`, `fix-typo` is `safe`, any other kind is `chef`). Any other rank is refused |
-| `githubOnlyState` | **No longer read** (#2061): every project runs on the GitHub-only state, the only path ([`runtime/README.md`](runtime/README.md)). The key is still accepted, so a settings file that carries it stays readable; it can be removed. | `true` or `false` (optional; ignored) |
+**They apply from the project's base branch.** The kitchen reads each file on `origin/<base branch>`, not in a
+clone's working tree, and rereads it at each use. A change on any other branch (a ticket's, an epic's) does
+nothing until it is merged into the base branch. **They are shown in the project's Settings** in the app, under
+the level `project`, and **they change through a pull request**: edit the file, merge the pull request; nothing
+is set on the box and no restart is needed.
 
-The `closer` keys, read by the kitchen from the base branch's file (no restart):
+### `.brigade/kitchen.json`
 
-| Key | Meaning | Values |
-|---|---|---|
-| `calibration` | the model and effort of the closing issue's cook; without one, the closer opens no issue and says so | `{ "model", "effort" }` |
-| `maxRemovedLines` | the cap on the lines the closing issue's diff may remove | an integer greater than zero (default 500) |
+One JSON object, read by `readSettings` in `runtime/src/shared/design/review-file.ts`. Every key is optional.
 
-The closer opens one closing issue after 20 merges on the base since the previous one, never twice within 24 h and never while one is open; see [README.md](runtime/README.md), "The closer". `cooksBelow` and `maxTokens` are no longer read: the kitchen's ordinary cook takes the issue.
-
-The thresholds, each one in place of a variable of the box (the four cost ones also of a gesture of `brigade <projet> station`):
-
-| Key | Meaning | Values | In place of |
+| Key | Values | Default | What it does |
 |---|---|---|---|
-| `drift.ticketTokens` | tokens of the most expensive ticket | integer > 0 | `seuil-ticket` |
-| `drift.lostTokens` | lost tokens | integer > 0 | `seuil-perdus` |
-| `drift.gatesSeconds` | duration of the gates, in seconds | number > 0 | `BRIGADE_DRIFT_GATES_SECONDS` |
-| `correction.threshold` | repeated corrections that raise a proposal | integer ≥ 2 | `BRIGADE_CORRECTION_THRESHOLD` |
-| `correction.window` | window, in tickets, in which corrections are counted | integer > 0 | `BRIGADE_CORRECTION_WINDOW` |
-| `profile.window` | window, in tickets, a cook profile is computed from | integer > 0 | `BRIGADE_PROFILE_WINDOW` |
-| `profile.minTickets` | tickets needed in that window before a profile is proposed | integer > 0 | `BRIGADE_PROFILE_MIN_TICKETS` |
-| `profile.gapPoints` | gap, in points, that makes a profile worth proposing | number > 0, 100 at most | `BRIGADE_PROFILE_GAP_POINTS` |
-| `gates.durationBudgetSeconds` | wall-clock budget of one gates run | integer > 0 | `budget-gates` (`BRIGADE_GATES_BUDGET_SECONDS`) |
-| `gates.processorBudgetSeconds` | processor budget of one gates run | integer > 0 | `budget-gates-cpu` |
-| `gates.baseDurationBudgetSeconds` | wall-clock budget of the full run on the base | integer > 0 | `budget-base` |
-| `gates.baseProcessorBudgetSeconds` | processor budget of the full run on the base | integer > 0 | `budget-base-cpu` |
-| `gates.timeoutSeconds` | how long the pass waits for the gates before stopping them | integer > 0 | `BRIGADE_GATES_TIMEOUT_SECONDS` |
-| `gates.ciWaitSeconds` | how long the pass waits for a CI that does not conclude | integer > 0 | `BRIGADE_CI_WAIT_SECONDS` |
-| `rail.leaseSeconds` | the lease on a taken ticket, in seconds (default 1800) | integer > 0 | `BRIGADE_LEASE_SECONDS` |
-| `rail.roadmapIssue` | the number of the roadmap issue the manager reads | integer > 0 | `BRIGADE_ROADMAP_ISSUE` |
-| `lessons.injected` | how many provisional lessons a cook receives (default 20; 0: none) | integer ≥ 0 | `BRIGADE_INJECTED_LESSONS` |
-| `lessons.promotionRetros` | independent retros needed before a lesson is promoted (default 3) | integer > 0 | `BRIGADE_PROMOTION_RETROS` |
-| `lessons.provisionalExpiryTickets` | tickets after which a provisional lesson expires (default 20) | integer > 0 | `BRIGADE_PROVISIONAL_EXPIRY_TICKETS` |
-| `lessons.promotedExpiryTickets` | tickets after which a promoted lesson expires (default 20) | integer > 0 | `BRIGADE_PROMOTED_EXPIRY_TICKETS` |
-| `lessons.sendbackPromotionGap` | the gap a send-back or a chef's correction takes off the retros needed (default 1; 0: none) | integer ≥ 0 | `BRIGADE_SENDBACK_PROMOTION_GAP` |
+| `risk` | a list of paths, relative to the repository's root; a file is in a zone when its path starts with one of them (`runtime/src/lock/` for a folder, `runtime/src/chef-approval.ts` for a file) | `[]`: no zone | A pull request that changes a file in one of these zones is not merged by the pass: it is held for the chef's approval, who sees the change to those files. It applies to the pull requests aimed at the base branch. |
+| `release` | `"chef"` or `"auto"` | `"auto"` (any other value counts as `"auto"`) | `"chef"`: an epic's pull request is held for the chef's approval over the whole pull request, not only the files in `risk`. `"auto"`: only the `risk` zones are held. |
+| `design` | `"chef"` or `"auto"` | `"auto"` (any other value counts as `"chef"`, and the kitchen warns of it) | `"chef"`: the chef approves each visible change before the merge. A delivery that touches `screens` carries captures (`docs/captures/<n>/review.json` and its images), a cook may ask the chef to choose between sketches first, and the pass holds a green design delivery for the chef. `"auto"`: none of this; the pass merges a green delivery itself. |
+| `screens` | a list of paths, relative to the repository's root, matched by prefix as in `risk` | `[]` | Which files make a change visible. With `design` at `"chef"`, a delivery that changes one of them must carry captures. Empty: every delivery must carry captures (or say in `review.json` why nothing changes on screen). |
 
-These names are the project's settings, not what the writer's sieve looks for: `closer.maxRemovedLines`
-is not a count of lines of the file. Elsewhere in the file, the same names are still refused.
+`risk` and `screens` must be lists of strings; any other type makes the file unreadable. A key the kitchen does
+not know is ignored.
 
-A calibration is `{ "model": "opus" | "sonnet" | "haiku", "effort": "low" | "medium" | "high" | "xhigh" | "max" }`.
-Both keys are needed: a model alone is refused. Any other key is refused, with its name.
+**A missing file** is the defaults above: no zone, nothing held for the chef, no captures. **A file that cannot be
+read** (not valid JSON, not an object, `risk` or `screens` not a list) merges nothing: the pass starts none, no
+approved ticket is taken and no sketches are asked, until the file is fixed. A cook still starts.
 
 Example:
 
 ```json
 {
-  "version": 1,
-  "integrationBranch": "main",
-  "defaultCalibrations": {
-    "manager": { "model": "sonnet", "effort": "medium" }
-  },
-  "calibrationCeiling": { "model": "opus", "effort": "high" },
-  "closer": {
-    "calibration": { "model": "sonnet", "effort": "medium" },
-    "maxRemovedLines": 300
-  }
+  "risk": ["runtime/src/lock/", ".github/"],
+  "release": "chef",
+  "design": "chef",
+  "screens": ["app/src/vue/"]
 }
 ```
 
-### The calendar: recurring entries
+### `.claude/brigade/projet.json`
 
-On each run of the kitchen's loop, an entry whose period has started and which has no issue yet for that
-period opens one: its title is the entry's `name`, its label the entry's `priority`. Each issue holds a hidden
-marker, `<!-- brigade:recurrence id="<name>" period=<period> -->`, which the loop looks for among the open and
-the closed issues before opening: running it again within the period opens nothing, and a new period opens a
-new issue whether the previous one is open or closed. An entry removed from the file opens nothing more; the
-issues already opened are left as they are. The `name` is the entry's id: renaming an entry makes a new one.
+Only its `closer` object is read at this level (`runtime/src/closer.ts`), to open the closing pass. Both keys are shown in Settings, under "Applied by the kitchen", read-only; change them by a pull request.
 
-One example for each frequency:
+| Key | Values | Default | What it does |
+|---|---|---|---|
+| `closer.calibration` | `{ "model": "…", "effort": "…" }` | none | The model and effort of the closing issue. Without it the kitchen opens no closing pass. |
+| `closer.maxRemovedLines` | a positive integer | `500` | The most lines a closing pass may remove. |
 
-```json
-{
-  "recurring": [
-    { "name": "Daily closer pass", "frequency": "daily", "priority": "prio:3" },
-    { "name": "Publish the weekly episode", "frequency": "weekly", "priority": "prio:2" },
-    { "name": "Close the month's books", "frequency": "monthly", "priority": "prio:1" }
-  ]
-}
-```
+### `.claude/brigade/reseau`
 
-The file is written in one fixed form (two spaces, keys in this order), so the same settings give
-the same bytes. Edit it by hand only if you know this form, and change it by a pull request on GitHub: nothing is set on the box.
-A value the file would refuse is refused by the same check, in one sentence.
+The network allowlist of the project (`runtime/src/reseau.ts`). A text file, one host per line; a blank line or a
+line starting with `#` is skipped.
 
-### How a collaborator gets them
+| Line | Meaning |
+|---|---|
+| `registry.npmjs.org` | that host, on ports 443 and 80 |
+| `*.example.com` | `example.com` and every subdomain of it |
+| `example.com:8443` | that host, on that port only (1 to 65535) |
 
-Cloning the repository is enough: the file comes with it. The station does not read the working
-tree of its clone for these settings. It reads the file on `origin/<integrationBranch>`, as the
-last fetch saw it, and it rereads it at each use. So a pull request merged into the integration
-branch takes effect at the next fetch, with no restart and no `sudo`.
+A host has two labels at least (`*.com` is refused) and is never an address. A line that is none of these opens nothing
+and is reported with its line number; the other lines still apply.
 
-### Fallbacks
-
-- **The integration branch** is taken in this order: `projet.json` on the branch the station's line
-  names; then `projet.json` in the clone's working tree; then the station's line (a station's
-  configuration may name no branch); then the `Branche d'intégration` line of the clone's `CLAUDE.md`.
-  The first one that answers wins, and the station says where it came from.
-- **The calibrations of the manager and the reviewer**: without the file, or without the role in it,
-  the values the box sets for that project apply (`BRIGADE_MANAGER_MODEL`, `BRIGADE_MANAGER_EFFORT`,
-  `BRIGADE_REVIEWER_MODEL`, `BRIGADE_REVIEWER_EFFORT`, see [`runtime/README.md`](runtime/README.md)).
-- **The ceiling of calibration**: without `calibrationCeiling`, the box's `BRIGADE_CEILING_MODEL` and
-  `BRIGADE_CEILING_EFFORT` apply; without them, the runtime's default (`opus` / `high`).
-- **The closer's settings**: `closer.calibration` has no default (without it, no closing issue opens); `closer.maxRemovedLines` defaults to 500. When the closer opens no issue, the station says why in one line (`closers` of its `en-service` file).
-- **The thresholds**, one by one: a key of `drift`, `correction`, `profile` or `gates` the file leaves out is the
-  box's (the gesture's decision, else the variable of the station's line), and without one, the runtime's
-  default. A box whose project has no file keeps its gestures (`seuil-ticket`, `seuil-perdus`) and its variables exactly as before; while the file sets a key,
-  the gesture's decision is ignored, and `station` says so. The four budgets of `gates` are reread at
-  each use, and the `budget-*` gestures keep working on a box with no file; `gates.timeoutSeconds` and
-  `gates.ciWaitSeconds` are read when the kitchen opens, so a change reaches them at the station's next
-  start.
-- **The rail and the notebook** (`rail`, `lessons`, `commonPaths`, #1673): the same rule, one by one — a key
-  the file sets wins over the box's variable, which wins over the runtime's default. They are read when
-  the kitchen opens, so a change reaches them at the station's next start. A box whose project has no
-  file keeps its variables exactly as before.
-- **An agent's setting changed from the app** (the Agents tab, `brigade <projet> agent-settings`, #4222): it wins over
-  all of the above — the repository's file, the box's decision or variable, the default — for that setting, and holds
-  at the runtime's next read, with no restart. Today: the model and effort of the manager and of the reviewer, the
-  drift thresholds, and the autonomy levels. Every other agent setting says where it lives (`livesIn`).
-- **A file that is not project settings** (unknown key, wrong value, a secret in it) is **refused**:
-  the kitchen does not open, and it says why. It does not fall back to the box's values, which the
-  file would replace.
+**Default:** without the file, the cooks reach only the base: Anthropic (`anthropic.com`, `claude.ai`, `claude.com`)
+and GitHub (`github.com`, `githubusercontent.com`), with their subdomains. No package registry is in the base: a
+project's are the ones it names here. The file is read on the base branch. A connection to any other host is
+refused, and the refusal says which line to add.
 
 ## 2. This machine — the station's settings
 
@@ -172,7 +92,7 @@ machine reads them. What a station decides for itself:
 - **its folders** — where it puts its clones and its worktrees (`BRIGADE_STATION_DIR` on a server);
 - **its projects** — one line per project it serves, and whether this station is the project's main one.
 
-These are the settings the writer of `projet.json` refuses: a project's file never carries them.
+These are the settings a project's files never carry.
 
 ## 3. You — the app's preferences
 
@@ -201,5 +121,5 @@ written by an older version that still carries them is read without error, and t
 
 **A collaborator never sees your preferences.** Someone who shares a project and clones its
 repository runs the app with their own `app.json` and has their own colors and order: yours never reach them, and nothing of yours reaches the project's repository.
-**`projet.json` is not affected**: nothing in this section reads or writes it. The project's shared
+**The project's files are not affected**: nothing in this section reads or writes them. The project's shared
 settings stay in §1, and change by a pull request.

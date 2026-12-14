@@ -212,6 +212,31 @@ test("sans commande de test, la préparation n'écrit rien : une gate qui ne lan
   assert.equal(git("--git-dir", origin, "branch", "--list", "brigade/init"), "");
 });
 
+test("approuver les écrans : design chef et ses dossiers s'écrivent dans .brigade/kitchen.json de la PR, les autres clés gardées (#5700)", { skip: WITHOUT_POSIX }, async (t) => {
+  const { git, origin, dossier: folder, ouvrir: open, initialiser: initialize } = trial(t);
+  await open();
+  mkdirSync(join(folder, ".brigade"));
+  writeFileSync(join(folder, ".brigade", "kitchen.json"), JSON.stringify({ risk: ["src/auth/"] }));
+  git("-C", folder, "add", ".");
+  git("-C", folder, "commit", "-q", "-m", "kitchen");
+  git("-C", folder, "push", "-q", "origin", "main");
+
+  initialize("--test", "true", "--design", "chef", "--screens", "src/pages/, src/components/");
+
+  assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { risk: ["src/auth/"], design: "chef", screens: ["src/pages/", "src/components/"] });
+});
+
+test("laisser la passe juger : design auto s'écrit sans écrans, et chef sans dossiers est refusé (#5700)", { skip: WITHOUT_POSIX }, async (t) => {
+  const { git, origin, ouvrir: open, initialiser: initialize } = trial(t);
+  await open();
+  assert.throws(() => initialize("--test", "true", "--design", "chef"), /needs --screens/);
+  assert.equal(git("--git-dir", origin, "branch", "--list", "brigade/init"), "");
+
+  initialize("--test", "true", "--design", "auto");
+
+  assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { design: "auto" });
+});
+
 test("les instructions posées nomment le script par son chemin, en barres obliques — et aucune commande du plugin", { skip: WITHOUT_POSIX }, (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "brigade-setup-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));

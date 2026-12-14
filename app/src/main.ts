@@ -56,6 +56,8 @@ import { WITHOUT_DONE } from "./actions-github.ts";
 import { requestOf, requestOnTheTicket, noteOfTheRequest } from "./request.ts";
 import { actionsOfCard } from "./card-actions.ts";
 import { clientOfThePriority, sendByFetch } from "./priority.ts";
+import { readTheKitchenSettingsOfProject, shownKitchenSettings } from "../../runtime/src/shared/kitchen-settings-of-project.ts";
+import { changeTheSetting } from "./kitchen-settings-change.ts";
 import { changeTheKnowledge, readTheKnowledgeOfProject } from "./vue/know-how/know-how-github.ts";
 import { answerOnGithub } from "./board-actions/answer-github.ts";
 import { readDesign } from "./design-review/read-review.ts";
@@ -735,6 +737,13 @@ const branchOfProject = (project: Project) => project.base ?? projectsOfStations
 // Le savoir-faire du projet, sous Settings (vue/know-how/) : `.brigade/know-how.md` lu sur sa branche d'intégration, une entrée changée
 // proposée par une pull request vers elle.
 const knowledgeOf = (name: unknown) => ({ nom: name, projet: knownOne(name), depotDe: repositoryOfProject, brancheDe: branchOfProject, client: clientOfLabels });
+// Les réglages que la cuisine applique au projet, sous Settings (vue/kitchen-settings/) : lus sur sa branche de base, sans rien écrire.
+ipcMain.handle("reglagesDeLaCuisine", async (_, name: unknown) => shownKitchenSettings(await readTheKitchenSettingsOfProject(knowledgeOf(name))));
+ipcMain.handle("changerUnReglageDeLaCuisine", async (_, name: unknown, change: unknown) => {
+  const rendered = await changeTheSetting({ ...knowledgeOf(name), changement: change });
+  if ("pr" in rendered) proposalsOfSetting.add(rendered.pr);
+  return rendered;
+});
 ipcMain.handle("savoirDuProjet", (_, name: unknown) => readTheKnowledgeOfProject(knowledgeOf(name)));
 ipcMain.handle("changerLeSavoir", async (_, name: unknown, change: unknown) => {
   const rendered = await changeTheKnowledge({ ...knowledgeOf(name), changement: change });

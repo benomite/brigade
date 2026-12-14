@@ -4,18 +4,15 @@
 // qui refuse une connexion qui la contourne est l'unité systemd, pas ce code.
 import { createSocket } from "node:dgram";
 import { readNumber } from "./invalid-config.ts";
+import { NETWORK_DECLARATION, readDeclaration, ruleOf, type Origin, type Rule } from "./shared/network-declaration.ts";
 
-// Ce que le dépôt du projet déclare : un hôte par ligne.
-export const DECLARATION_RESEAU = ".claude/brigade/reseau";
-
-export type Origine = "anthropic" | "github" | "project";
-
-// `port` nul : 443 et 80. `sousDomaines` : l'hôte et tout ce qui est sous lui.
-export type Regle = { hote: string; sousDomaines: boolean; port: number | null; origine: Origine };
+export const DECLARATION_RESEAU = NETWORK_DECLARATION;
+export const lireDeclaration = readDeclaration;
+export type Regle = Rule;
 
 const PORTS_PAR_DEFAUT = [443, 80];
 
-const domaines = (origine: Origine, ...hotes: string[]): Regle[] => hotes.map((hote) => ({ hote, sousDomaines: true, port: null, origine }));
+const domaines = (origine: Origin, ...hotes: string[]): Regle[] => hotes.map((hote) => ({ hote, sousDomaines: true, port: null, origine }));
 
 // Ce sans quoi aucun cook ne travaille. Aucun registre de paquets : ceux du
 // projet sont ceux qu'il nomme.
@@ -27,43 +24,15 @@ export const REGLES_DE_BASE: Regle[] = [...domaines("anthropic", "anthropic.com"
 // ce stockage : c'est une sortie d'exfiltration, donc jamais dans le socle des cooks.
 export const STATION_RULES: Regle[] = [...REGLES_DE_BASE, ...domaines("github", "blob.core.windows.net")];
 
-export const POURQUOI: Record<Origine, string> = {
+export const POURQUOI: Record<Origin, string> = {
   anthropic: "Anthropic — the model, through the Max connection",
   github: "GitHub — the repository, the issues, the archives",
   project: `declared by the repository (\`${DECLARATION_RESEAU}\`)`,
 };
 
-// Un nom d'hôte, un `*.` devant pour ses sous-domaines, un port derrière pour
-// autre chose que 443 et 80. Deux labels au moins : `*.com` ouvrirait un bout
-// d'Internet, pas un hôte du projet. Jamais une adresse : le dernier label
-// commence par une lettre.
-const HOTE = /^(\*\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?)(?::([1-9][0-9]{0,4}))?$/;
-
-function regleDe(ligne: string): Regle | string {
-  const [, etoile, hote, port] = HOTE.exec(ligne) ?? [];
-  if (hote === undefined) return "not a host — expected a name (registry.npmjs.org), `*.` in front for its subdomains, `:port` behind for a port other than 443 and 80; never an address";
-  if (port !== undefined && Number(port) > 65535) return "that port does not exist";
-  return { hote, sousDomaines: etoile !== undefined, port: port === undefined ? null : Number(port), origine: "project" };
-}
-
-// Lit la déclaration du dépôt. `hotes` : les lignes qui ouvrent quelque chose,
-// telles qu'elles s'écrivent ; `problemes` : celles qui n'ouvrent rien.
-export function lireDeclaration(texte: string): { hotes: string[]; problemes: string[] } {
-  const hotes: string[] = [];
-  const problemes: string[] = [];
-  texte.split("\n").forEach((brute, rang) => {
-    const ligne = brute.trim().toLowerCase();
-    if (ligne === "" || ligne.startsWith("#") || hotes.includes(ligne)) return;
-    const regle = regleDe(ligne);
-    if (typeof regle === "string") problemes.push(`line ${rang + 1} of \`${DECLARATION_RESEAU}\` (“${brute.trim().slice(0, 80)}”): ${regle}`);
-    else hotes.push(ligne);
-  });
-  return { hotes, problemes };
-}
-
 // La liste blanche d'un projet : le socle, puis ce que son dépôt déclare.
 export function reglesDuProjet(hotes: string[]): Regle[] {
-  return [...REGLES_DE_BASE, ...hotes.map(regleDe).filter((regle) => typeof regle !== "string")];
+  return [...REGLES_DE_BASE, ...hotes.map(ruleOf).filter((regle) => typeof regle !== "string")];
 }
 
 export function autorise(regles: Regle[], hote: string, port: number): boolean {

@@ -1,0 +1,23 @@
+{
+  "source": "4b16238f5d4d8a576510cacc5dc6292779a2988b",
+  "screens": [
+    {
+      "name": "Settings, the kitchen settings at their defaults",
+      "note": "New group \"Applied by the kitchen\": a project with no .brigade/kitchen.json shows each setting as default: …, one line on what it does, and its control. It now ends with closer.calibration (no closing pass) and closer.maxRemovedLines (500 by default), read from .claude/brigade/projet.json.",
+      "before": null,
+      "after": "kitchen-settings-defaults-after.png"
+    },
+    {
+      "name": "Settings, the kitchen settings with design: chef",
+      "note": "design reads \"chef: you approve every visible change before it merges\", with the screens folders and risk paths the file lists. closer.calibration and closer.maxRemovedLines show a tuned value (claude-opus-5-5, high; 400).",
+      "before": null,
+      "after": "kitchen-settings-chef-after.png"
+    },
+    {
+      "name": "Settings, design changed to chef and proposed",
+      "note": "The row keeps the base branch's value (auto) and says under it that the new value is proposed in pull request #42.",
+      "before": null,
+      "after": "kitchen-settings-proposed-after.png"
+    }
+  ]
+}

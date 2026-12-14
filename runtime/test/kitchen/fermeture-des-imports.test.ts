@@ -24,6 +24,12 @@ function racinesDeLInstallateur(): string[] {
   return [...readFileSync(INSTALLATEUR, "utf8").matchAll(/\$LIB\/runtime\/(src\/\S+\.ts)/g)].map((m) => resolve(SRC, "..", m[1] as string));
 }
 
+// What the app imports from runtime/src/shared (the code both share) lives for the app, not for the kitchen.
+function racinesDeLApp(): string[] {
+  const APP = resolve(SRC, "../../app/src");
+  return filesUnder(APP).filter((file) => file.endsWith(".ts") || file.endsWith(".js")).flatMap((file) => [...readFileSync(file, "utf8").matchAll(/from\s+["'](?:\.\.\/)+runtime\/src\/(shared\/[^"']+\.ts)["']/g)].map((m) => join(SRC, m[1] as string)));
+}
+
 function filesUnder(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? filesUnder(join(dir, entry.name)) : [join(dir, entry.name)]));
 }
@@ -45,7 +51,7 @@ function closureOf(entry: string): Set<string> {
 }
 
 test("every file under runtime/src is in the import closure of kitchen/main.ts or of what the package launches (#4712)", () => {
-  const roots = [join(SRC, "kitchen/main.ts"), ...racinesDesUnites(), ...racinesDeLInstallateur()];
+  const roots = [join(SRC, "kitchen/main.ts"), ...racinesDesUnites(), ...racinesDeLInstallateur(), ...racinesDeLApp()];
   assert.ok(roots.length >= 5, "the kitchen, the three programs the units launch and the installer's Max connection");
   assert.ok(roots.every((root) => existsSync(root)), "every ExecStart names a file of runtime/src");
   const reached = new Set(roots.flatMap((root) => [...closureOf(root)]));
