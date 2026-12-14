@@ -1,6 +1,7 @@
 // The settings the kitchen applies, shown read-only under Settings: read on GitHub from the base branch, shown with their defaults.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { readTheKitchenSettingsOfProject, shownKitchenSettings, type ReadOfKitchenSettings } from "../../runtime/src/shared/kitchen-settings-of-project.ts";
 import { changeTheSetting } from "../src/kitchen-settings-change.ts";
 import { rowsOfKitchenSettings } from "../src/vue/kitchen-settings/kitchen-settings.js";
@@ -58,7 +59,7 @@ describe("the window loads", () => {
     const { readdirSync, readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((one) => (one.isDirectory() ? walk(join(dir, one.name)) : one.name.endsWith(".js") ? [join(dir, one.name)] : []));
-    const bad = walk(new URL("../src/vue", import.meta.url).pathname).filter((file) => /^\s*(import|export)\b[^\n]*from\s+["'][^"']*\.ts["']/m.test(readFileSync(file, "utf8")));
+    const bad = walk(fileURLToPath(new URL("../src/vue", import.meta.url))).filter((file) => /^\s*(import|export)\b[^\n]*from\s+["'][^"']*\.ts["']/m.test(readFileSync(file, "utf8")));
     assert.deepEqual(bad, [], "bring plain strings from the main process instead; a JSDoc import() type is fine");
   });
 });
