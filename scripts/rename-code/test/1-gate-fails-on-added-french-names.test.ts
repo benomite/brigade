@@ -1,4 +1,5 @@
-// Acceptance #4411 (epic #4345): the naming gate is red on added French names, and its message names the rule.
+// Acceptance #4411 (epic #4345): the naming gate is red on added French names, and its message names the rule; it is green
+// on English names and on French names the base already has.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -53,6 +54,23 @@ test("the gate fails on a French file name, an accented exported symbol and a Fr
     assert.match(out, /plafond/);
     assert.match(out, /naming rule/i);
     assert.match(out, /docs\/naming-rule\.md/);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("the gate passes on English names and on French names that already exist on the base", () => {
+  const repo = fixture();
+  try {
+    // Nothing added: the French names of the base stay.
+    assert.equal(gate(repo).code, 0, gate(repo).out);
+    // English names added next to them.
+    write(repo, "runtime/src/breaker.ts", "export const drift = 1;\n");
+    write(repo, "runtime/src/output.json", '{"cap": 3}\n');
+    write(repo, "app/src/guardrails.ts", "export const capOfCooks = 3;\n");
+    commit(repo);
+    const r = gate(repo);
+    assert.equal(r.code, 0, r.out);
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
