@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { AGENTS_LIST, agentsAt, unnamedRemovedAgents } from "../src/removed-agents.ts";
@@ -52,11 +52,12 @@ test("an agent whose prompt is deleted but still listed counts as gone, and a na
 });
 
 test("the list names every role prompt of agents/kitchen, and each listed prompt exists (#5673)", () => {
-  const list = JSON.parse(readFileSync(join(root, AGENTS_LIST), "utf8")) as { agents: Array<{ name: string; prompt: string }>; fragments: string[] };
-  const known = new Set([...list.agents.map((agent) => agent.prompt), ...list.fragments]);
+  const list = JSON.parse(readFileSync(join(root, AGENTS_LIST), "utf8")) as { agents: Array<{ name: string; prompt?: string; module?: string }>; fragments: string[] };
+  const known = new Set([...list.agents.flatMap((agent) => (agent.prompt ? [agent.prompt] : [])), ...list.fragments]);
   for (const file of readdirSync(join(root, "agents", "kitchen"))) assert.ok(known.has(`agents/kitchen/${file}`), `agents/kitchen/${file} is neither an agent nor a fragment: add it to ${AGENTS_LIST}`);
   for (const path of known) assert.ok(readdirSync(dirname(join(root, path))).includes(path.split("/").pop() as string), `${path} is listed in ${AGENTS_LIST} but missing`);
-  for (const kind of ["cook", "pass", "manager", "supervisor"]) assert.ok(list.agents.some((agent) => agent.name === kind), `the kitchen launches ${kind}: list it`);
+  for (const agent of list.agents) if (agent.module) assert.ok(existsSync(join(root, agent.module)), `${agent.module} is listed in ${AGENTS_LIST} but missing`);
+  for (const kind of ["cook", "pass", "manager", "supervisor", "closer"]) assert.ok(list.agents.some((agent) => agent.name === kind), `the kitchen launches ${kind}: list it`);
 });
 
 test("the description is read only when an agent is gone: a PR that removes none makes no GitHub call (#5673)", async () => {
@@ -64,5 +65,22 @@ test("the description is read only when an agent is gone: a PR that removes none
   let reads = 0;
   assert.deepEqual(await unnamedRemovedAgents(gitCli, dir, "main", "pr", async () => (reads++, "")), []);
   assert.equal(reads, 0);
+  rmSync(dir, { recursive: true });
+});
+
+test("deleting the real runtime/src/closer.ts without naming the closer is refused; naming it passes (#5696)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "removed-agents-"));
+  const sh = (...args: string[]) => execFileSync("git", ["-c", "user.email=s@s", "-c", "user.name=s", "-c", "commit.gpgsign=false", ...args], { cwd: dir, stdio: "pipe" });
+  mkdirSync(join(dir, "agents"), { recursive: true });
+  mkdirSync(join(dir, "runtime", "src"), { recursive: true });
+  writeFileSync(join(dir, AGENTS_LIST), readFileSync(join(root, AGENTS_LIST)));
+  writeFileSync(join(dir, "runtime", "src", "closer.ts"), readFileSync(join(root, "runtime", "src", "closer.ts")));
+  const list = JSON.parse(readFileSync(join(root, AGENTS_LIST), "utf8")) as { agents: Array<{ prompt?: string }> };
+  for (const { prompt } of list.agents) if (prompt) { mkdirSync(join(dir, dirname(prompt)), { recursive: true }); writeFileSync(join(dir, prompt), "x"); }
+  sh("init", "-b", "main"); sh("add", "-A"); sh("commit", "-m", "base");
+  sh("checkout", "-b", "pr"); sh("rm", "-q", "runtime/src/closer.ts"); sh("commit", "-m", "rm closer");
+  const check = (description: string) => unnamedRemovedAgents(gitCli, dir, "main", "pr", async () => description);
+  assert.deepEqual(await check("Delete the old runtime."), ["closer"]);
+  assert.deepEqual(await check("Removes the closer."), []);
   rmSync(dir, { recursive: true });
 });

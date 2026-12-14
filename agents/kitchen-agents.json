@@ -4,7 +4,8 @@
     { "name": "pass", "prompt": "agents/kitchen/pass.md" },
     { "name": "second-judge", "prompt": "agents/kitchen/second-judge.md" },
     { "name": "manager", "prompt": "agents/kitchen/manager.md" },
-    { "name": "supervisor", "prompt": "agents/kitchen/supervisor.md" }
+    { "name": "supervisor", "prompt": "agents/kitchen/supervisor.md" },
+    { "name": "closer", "module": "runtime/src/closer.ts" }
   ],
   "fragments": ["agents/kitchen/cook-again.md", "agents/kitchen/design-cook.md", "agents/kitchen/design-manager.md", "agents/kitchen/design-pass.md"]
 }
