@@ -27,9 +27,9 @@ const KINDS = { idea: "Idea · later", bug: "Bug", need: "Product need", informa
 /** @type {Record<import("../../../../../runtime/src/shared/cook-plan.ts").PlanStep["state"], string>} */
 const STEPS = { done: "done", doing: "in progress", next: "next" };
 
-// The agent that holds a card in a board column: a cook has a cooking card, the pass a card in pass. The other columns are held by no agent.
+// The agent that holds a card in a board column: a cook has a cooking card, the pass a card in pass, the manager a card in the Backlog (it is the one splitting and readying it). The other columns are held by no agent.
 /** @type {Partial<Record<import("../../../board/kitchen-board.ts").BoardColumnKey, AgentRole>>} */
-const HOLDERS = { cooking: "cook", pass: "pass" };
+const HOLDERS = { backlog: "manager", cooking: "cook", pass: "pass" };
 /** @param {string} column @returns {AgentRole | undefined} */
 const holderOfColumn = (column) => HOLDERS[/** @type {keyof typeof HOLDERS} */ (column)];
 /** @param {string} column */

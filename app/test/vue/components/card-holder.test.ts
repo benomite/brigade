@@ -29,10 +29,11 @@ describe("the mark of the agent holding a card", () => {
       assert.ok(!textOf(made).includes(WORDS[role]), "the word is not written as text");
     });
   }
-  test("a cooking card is held by the cook, a card in pass by the pass; the other columns by no one and their cards are unchanged", () => {
+  test("a cooking card is held by the cook, a Backlog card by the manager, a card in pass by the pass; the other columns by no one and their cards are unchanged", () => {
     assert.deepEqual(holderOption("cooking"), { holder: "cook" });
     assert.deepEqual(holderOption("pass"), { holder: "pass" });
-    for (const column of ["backlog", "ready", "parked", "served"]) assert.deepEqual(holderOption(column), {});
+    assert.deepEqual(holderOption("backlog"), { holder: "manager" });
+    for (const column of ["ready", "parked", "served"]) assert.deepEqual(holderOption(column), {});
     const plain = card(doc, one, { gestures }) as Fake;
     assert.equal(marksOf(plain).length, 0);
     assert.equal(plain.dataset.holder, undefined);

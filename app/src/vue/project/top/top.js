@@ -8,6 +8,7 @@
 /** @typedef {import("../../../board/epic-groups.ts").EpicEntry} EpicEntry */
 /** @typedef {import("../../bricks.js").Fabrique} Fabrique */
 
+import { roleMark } from "../../components/role-mark/role-mark.js";
 const MAIN = { green: "Main is green.", checking: "Main is being checked.", red: "Main is red." };
 /** @param {number} ms */
 const ago = (ms) => (ms < 60_000 ? "just now" : ms < 3_600_000 ? `${Math.floor(ms / 60_000)} min ago` : ms < 172_800_000 ? `${Math.floor(ms / 3_600_000)} h ago` : `${Math.floor(ms / 86_400_000)} d ago`);
@@ -50,7 +51,7 @@ export function setTheEpicBand(doc, groups, open) {
       return [bar, made(doc, "span", "epopee-info", `${cooks} ${cooks === 1 ? "cook" : "cooks"} at work`)];
     }],
     ["Waiting for a human", groups.waiting, ({ todo }) => [made(doc, "span", "epopee-a-faire", todo ?? "")]],
-    ["Held", groups.held, ({ reason }) => [made(doc, "span", "epopee-raison", reason ?? "")]],
+    ["Held", groups.held, ({ reason, holder }) => { const line = made(doc, "span", "epopee-ligne", ""); line.append(...(holder === undefined ? [] : [roleMark(doc, holder)]), made(doc, "span", "epopee-raison", reason ?? "")); return [line]; }],
     ["Not on the rail", offTheRail, ({ reason }) => [made(doc, "span", "epopee-raison", reason ?? "")]],
   ];
   for (const [name, entries, detail] of all.filter(([name, entries]) => name !== "Not on the rail" || entries.length > 0)) {
