@@ -4,9 +4,13 @@
 // qui refuse une connexion qui la contourne est l'unité systemd, pas ce code.
 import { createSocket } from "node:dgram";
 import { readNumber } from "./invalid-config.ts";
-import { DECLARATION_RESEAU, lireDeclaration, regleDe, type Origine, type Regle } from "./shared/network-declaration.ts";
+import { NETWORK_DECLARATION, readDeclaration, ruleOf, type Origin, type Rule } from "./shared/network-declaration.ts";
 
-export { DECLARATION_RESEAU, lireDeclaration, type Origine, type Regle };
+export const DECLARATION_RESEAU = NETWORK_DECLARATION;
+export const lireDeclaration = readDeclaration;
+export type Origine = Origin;
+export type Regle = Rule;
+const regleDe = ruleOf;
 
 
 const PORTS_PAR_DEFAUT = [443, 80];

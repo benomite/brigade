@@ -1,8 +1,8 @@
 // The settings the kitchen applies to a project, shown read-only in its Settings: `.brigade/kitchen.json` (read by the
-// kitchen's own `readSettings`) and the network allowlist `.claude/brigade/reseau` (`lireDeclaration`), both read on GitHub
+// kitchen's own `readSettings`) and the network allowlist `.claude/brigade/reseau` (`readDeclaration`), both read on GitHub
 // from the project's base branch — what the kitchen reads, not the working copy. A missing file is the defaults.
 import { readSettings, type KitchenSettings } from "./design/review-file.ts";
-import { DECLARATION_RESEAU, lireDeclaration } from "./network-declaration.ts";
+import { NETWORK_DECLARATION, readDeclaration } from "./network-declaration.ts";
 
 export const SETTINGS_FILE = ".brigade/kitchen.json";
 // The network: the hosts the repository opens, and the lines of its file that open nothing.
@@ -28,7 +28,7 @@ export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: pr
   try {
     const [repository, branch] = [await repositoryOf(project), branchOf(project)];
     const file = await readTheText(client, repository, branch, SETTINGS_FILE);
-    const { hotes: hosts, problemes: problems } = lireDeclaration((await readTheText(client, repository, branch, DECLARATION_RESEAU)) ?? "");
+    const { hotes: hosts, problemes: problems } = readDeclaration((await readTheText(client, repository, branch, NETWORK_DECLARATION)) ?? "");
     return { settings: readSettings(file), network: { hosts, problems }, branche: branch };
   } catch (error) {
     return { sans: "The kitchen's settings of the project not reached.", detail: error instanceof Error ? error.message : String(error) };
