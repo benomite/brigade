@@ -177,7 +177,41 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
     await readRemoval(project);
   }
 
-  // What the kitchen applies to the project, read on its base branch: only for the project still open when the answer comes.
+  // What the kitchen applies to the project, read on its base branch: only for the project still open when the answer comes. A change
+  // is proposed by a pull request: the rows keep the base branch's value, and say under the row what was proposed.
+  /** @type {import("../kitchen-settings/kitchen-settings.js").ShownSettings | undefined} */
+  let kitchenRead;
+  /** @type {Map<string, any>} */
+  let kitchenStates = new Map();
+  /** @type {Map<string, Map<string, any>>} */
+  const statesOfProjects = new Map();
+  /** @param {Project} project */
+  function drawKitchenSettings(project) {
+    if (kitchenRead === undefined) return;
+    kitchenRows.replaceChildren(
+      ...rowsOfKitchenSettings(doc, kitchenRead, {
+        etats: kitchenStates,
+        ouvrir: (url) => void brigade.ouvrirLaProposition(url),
+        changer: (change) => void proposeKitchenSetting(project, change),
+      }),
+    );
+  }
+  /** @param {Project} project @param {{ key: string, value: string | string[] }} change */
+  async function proposeKitchenSetting(project, change) {
+    if (kitchenStates.get(change.key)?.enCours !== undefined) return;
+    kitchenStates.set(change.key, { enCours: "opening the pull request…" });
+    drawKitchenSettings(project);
+    const states = kitchenStates;
+    /** @type {any} */
+    let rendered;
+    try {
+      rendered = (await brigade.changerUnReglageDeLaCuisine?.(project.nom, change)) ?? { refus: "nothing was proposed: nothing was sent" };
+    } catch (error) {
+      rendered = { refus: "nothing was proposed: nothing was sent", detail: error instanceof Error ? error.message : String(error) };
+    }
+    states.set(change.key, "pr" in rendered ? { pr: rendered.pr, numero: rendered.numero, valeur: "the new value" } : rendered);
+    if (current()?.nom === project.nom && states === kitchenStates) drawKitchenSettings(project);
+  }
   /** @param {Project} project */
   async function readKitchenSettings(project) {
     kitchenGroup.hidden = true;
@@ -185,7 +219,8 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
     if (brigade.reglagesDeLaCuisine === undefined) return;
     const read = await brigade.reglagesDeLaCuisine(project.nom);
     if (read === undefined || current()?.nom !== project.nom) return;
-    kitchenRows.replaceChildren(...rowsOfKitchenSettings(doc, read));
+    kitchenRead = read;
+    drawKitchenSettings(project);
     kitchenGroup.hidden = false;
   }
 
@@ -197,6 +232,8 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
       setAcronym(project);
       setColors(project);
       setMenuBar();
+      kitchenStates = statesOfProjects.get(project.nom) ?? new Map();
+      statesOfProjects.set(project.nom, kitchenStates);
       void readKitchenSettings(project);
       repositoryGroup.hidden = true;
       void mountTheCardProject(doc, sheet, { projet: project.nom, pont: brigade }).then(() => (repositoryGroup.hidden = sheet.hidden));

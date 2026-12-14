@@ -37,25 +37,28 @@ export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: pr
 
 // What the screen shows of a reading: a line on where it comes from, the lines that are errors, then one row per setting
 // (`value` says `default: …` when the project leaves it so; `problems` are the lines of the row that open nothing).
-export type ShownSettings = { header: string | null; errors: string[]; rows: { name: string; key: string; value: string; does: string; problems: string[] }[] };
+// `control`: what changes the row — a choice among `options`, or a list of lines — with the value now in force.
+export type ControlOfSetting = { kind: "choice"; options: string[]; current: string } | { kind: "list"; items: string[] };
+export type ShownSettings = { header: string | null; errors: string[]; rows: { name: string; key: string; value: string; does: string; problems: string[]; control?: ControlOfSetting }[] };
 
 export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings {
   if ("sans" in read) return { header: null, errors: [read.detail === undefined ? read.sans : `${read.sans} ${read.detail}`], rows: [] };
   const { settings, network } = read;
   const header = `Read from ${read.branche === null ? "the base branch" : `\`${read.branche}\``} of the repository, as the kitchen applies them.`;
-  const row = (name: string, value: string, isDefault: boolean, does: string, problems: string[] = []) => ({ name, key: name, value: isDefault ? `default: ${value}` : value, does, problems });
+  const row = (name: string, value: string, isDefault: boolean, does: string, control: ControlOfSetting, problems: string[] = []) => ({ name, key: name, value: isDefault ? `default: ${value}` : value, does, problems, control });
+  const choice = (current: string): ControlOfSetting => ({ kind: "choice", options: ["auto", "chef"], current });
   const listed = (list: string[]) => (list.length === 0 ? "none" : list.join(", "));
   const none = network.hosts.length === 0;
-  const allowlist = { ...row("network allowlist", none ? "Anthropic and GitHub only" : network.hosts.join(", "), none, "The hosts a cook may reach besides Anthropic and GitHub, one per line of .claude/brigade/reseau.", network.problems), key: "reseau" };
+  const allowlist = { ...row("network allowlist", none ? "Anthropic and GitHub only" : network.hosts.join(", "), none, "The hosts a cook may reach besides Anthropic and GitHub, one per line of .claude/brigade/reseau.", { kind: "list", items: network.hosts }, network.problems), key: "reseau" };
   if ("unreadable" in settings) return { header, errors: [`${settings.unreadable}: nothing merges until it is fixed`], rows: [allowlist] };
   return {
     header,
     errors: settings.warning === undefined ? [] : [settings.warning],
     rows: [
-      row("risk", listed(settings.risk), settings.risk.length === 0, "Paths that make a change risky: the pass leaves such a change to you instead of merging it alone."),
-      row("release", settings.release, settings.release === "auto", "Who releases what has merged: the kitchen (auto), or you (chef)."),
-      row("design", settings.design === "chef" ? "chef: you approve every visible change before it merges" : "auto: the pass alone judges the screens", settings.design === "auto", "Who validates a visible change: you (chef), or the pass alone (auto)."),
-      row("screens", listed(settings.screens), settings.screens.length === 0, "The paths that count as screens: a change touching one carries its captures."),
+      row("risk", listed(settings.risk), settings.risk.length === 0, "Paths that make a change risky: the pass leaves such a change to you instead of merging it alone.", { kind: "list", items: settings.risk }),
+      row("release", settings.release, settings.release === "auto", "Who releases what has merged: the kitchen (auto), or you (chef).", choice(settings.release)),
+      row("design", settings.design === "chef" ? "chef: you approve every visible change before it merges" : "auto: the pass alone judges the screens", settings.design === "auto", "Who validates a visible change: you (chef), or the pass alone (auto).", choice(settings.design)),
+      row("screens", listed(settings.screens), settings.screens.length === 0, "The paths that count as screens: a change touching one carries its captures.", { kind: "list", items: settings.screens }),
       allowlist,
     ],
   };
