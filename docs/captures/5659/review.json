@@ -1,5 +1,5 @@
 {
-  "source": "b4bf871309b243b1ba8cd760c11ed0adbf65d8de",
+  "source": "aec73adc0ee5b8c875ce74b66ba77ed2df4f9515",
   "screens": [
     { "name": "Rail: the cook's mark on the Cooking card, the pass's mark on the At the pass cards", "note": "Cards held by an agent show its role mark in place of the state word; the other columns carry no mark.", "before": null, "after": "rail-after.png" },
     { "name": "Agents tab: role marks on each agent block and on its activity lines", "note": "Manager, cook, pass and supervisor marks head their blocks and start every activity line (the closer block is further down).", "before": null, "after": "agents-tab-after.png" },
