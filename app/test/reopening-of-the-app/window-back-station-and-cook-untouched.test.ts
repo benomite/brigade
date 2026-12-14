@@ -210,3 +210,30 @@ test("getting the window back leaves the station host and its cook running, unto
   assert.equal(still.montree, true, "no window on the second reopen either");
   stationIntact(ordi);
 });
+
+// #4071 — l'app quittée puis rouverte montre sa fenêtre, à chaque fois, l'icône de fond du même paquet tournant.
+test("the app quit and opened again shows its window every time, while the icon process of the same bundle keeps running", { skip: UNDER_POSIX }, async (t) => {
+  const ordi = await oneMac(t);
+  for (let times = 1; times <= 3; times++) {
+    // Le Mac refuse le verrou d'instance (l'icône, du même paquet, tourne) et `app.pid` porte un pid vivant : ce n'est plus l'app.
+    const app = await ordi.ouvrirLApp({ FAKE_VERROU_REFUSE: "1" }, ordi.icone);
+    assert.equal(app.montree, true, `reopen n°${times}: no window — events: ${JSON.stringify(app.evenements.map((e) => e.evenement))} ${app.erreurs()}`);
+    assert.equal(app.evenements.some((e) => e.evenement === "exit"), false, `reopen n°${times}: the app left without a window`);
+    assert.ok(alive(ordi.icone), "the icon process still runs");
+    await app.quitter();
+  }
+});
+
+// #4071 — une fenêtre qui ne peut pas se montrer est dite en une phrase, avec quoi faire.
+test("a window that cannot be shown is said in one sentence with what to do, not as a stack or nothing", { skip: UNDER_POSIX }, async (t) => {
+  const ordi = await oneMac(t);
+  const app = await ordi.ouvrirLApp({ FAKE_CHARGEMENT_ECHOUE: "1" });
+  await jusqua(() => app.evenements.some((e) => e.evenement === "dialogue"), 5_000);
+  const dialog = app.evenements.find((e) => e.evenement === "dialogue") ?? assert.fail(`nothing said to the chef — ${app.erreurs()}`);
+  const text = `${String(dialog.titre ?? "")} ${String(dialog.contenu ?? "")}`.trim();
+  const content = String(dialog.contenu ?? "").trim();
+  assert.ok(content.length > 0 && !content.includes("\n"), `one line, got: ${JSON.stringify(content)}`);
+  assert.doesNotMatch(text, /\bat .*\(|\.ts:\d|\.js:\d|node:|Error:/, "no stack trace or raw error shown to the chef");
+  assert.equal(content.split(/[.!?](?:\s|$)/).filter(Boolean).length, 1, `one sentence, got: ${JSON.stringify(content)}`);
+  assert.match(content, /\b(try|restart|reopen|open it again|reinstall|download|contact)\b/i, "it says what to do");
+});
