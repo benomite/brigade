@@ -3,7 +3,6 @@
 // `Parked for the supervisor: <reason>`, `Parked for the supervisor by its cook: <question>`, or an agent's
 // `The kitchen's supervisor: Parked: for <who>: <reason>`. Its priority is no longer its fact: it only says where it goes when it comes back.
 import { isTrusted, type Comment } from "./parked-chef-github.ts";
-
 export type Waiting = { who?: string; what?: string; followUp?: string };
 const PARKED = /^(?:The kitchen's [\w-]+: )?Parked(?: for (?!the chef\b)(.+?))?(?: by its cook)?: ([\s\S]*)$/;
 // A date said as the follow-up: `until 2026-12-12`, `follow up on 2026-12-12`, `follow-up: 2026-12-12`, `check again on …`.

@@ -14,7 +14,6 @@ import type { KitchenBoard } from "./kitchen-board.ts";
 import { blockAwaiting } from "./rail.ts";
 import { parkedChefCard, LABEL_PARKED_CHEF, askedAt, KIND_PARKED_CHEF } from "./parked-chef-github.ts";
 import { shapeOfChef, type CardOfChef } from "./todo-github.ts";
-
 const { human: LABEL_HUMAN } = LABELS;
 const KIND_HUMAN = "human-task";
 const BY_PAGE = 100;

@@ -23,8 +23,7 @@ const NOW = "Now";
 const IDLE = "Idle";
 export const NO_STATION = "No station serves this project, so the closer cannot run.";
 export const NOT_READ = "The stations are not read yet, so whether the closer can run is not known.";
-/** @param {string} where */
-export const RUNS_THERE = (where) => `${where} cooks this project: its closer runs there, and its state is not read here.`;
+export const RUNS_THERE = (/** @type {string} */ where) => `${where} cooks this project: its closer runs there, and its state is not read here.`;
 const WAITING = "Waiting for its next pass";
 
 const isText = (/** @type {unknown} */ value) => typeof value === "string";

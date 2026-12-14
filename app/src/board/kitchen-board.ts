@@ -12,7 +12,6 @@ import { isTrusted } from "./parked-chef-github.ts";
 import { waitingOf, type Waiting } from "./card-waiting.ts";
 import { trustedIssue } from "../../../runtime/src/shared/trust.ts";
 import { takeFailedReason } from "../../../runtime/src/shared/take-failed.ts";
-
 const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: LABEL_PARKED_CHEF } = LABELS;
 // The old process's waiting labels, which the kitchen still reads as parked (decide.ts, `LEGACY_PARKED`).
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];

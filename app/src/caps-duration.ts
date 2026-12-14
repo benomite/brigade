@@ -7,7 +7,6 @@
 // nombre au-dessus de zéro, entier quand le seuil l'est. Ce module compose les demandes ; ce qui les porte est donné (`ClientDeLaPriorite`).
 import type { ClientOfThePriority } from "./priority.ts";
 import { refusalOf } from "./board/client.ts";
-
 export const FILE = ".claude/brigade/projet.json";
 
 

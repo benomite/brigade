@@ -1,7 +1,6 @@
 // Ce que l'app dit d'une lecture : ses sorties ou son échec, rendues mot pour mot. L'app ne lance rien du runtime
 // que la cuisine (`runtime/src/kitchen/main.ts`) : ces lectures viennent de GitHub (board/rail.ts).
 import type { PauseOfReads } from "./board/read.ts";
-
 export type Output = { commande: string; texte: string };
 // `atteinte` : la station a été jointe, et c'est la commande qui a échoué, ou qui
 // n'a rien rendu. Fausse : rien ne le prouve — la commande n'a pas pu être lancée, ou
