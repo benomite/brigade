@@ -1,0 +1,9 @@
+{
+  "source": "bfd5c17611607f05c188bbfd6bbd0861500585a1",
+  "screens": [
+    { "name": "Closer's block, cannot run", "note": "The closer no longer reads 'Idle for 2 d': it says 'Cannot run: <reason the station gives>' and shows its last closing issue, linked, with how long ago it opened.", "before": "closer-before.png", "after": "closer-raison-after.png" },
+    { "name": "Closer's block, no station serves the project", "note": "Says 'No station serves this project, so the closer cannot run.' instead of 'Idle'.", "before": "closer-before.png", "after": "closer-sans-station-after.png" },
+    { "name": "Closer's block, waiting, no closing issue read", "note": "A station serves the project and gives no reason: 'Waiting for its next pass', with 'No closing issue read yet'.", "before": "closer-before.png", "after": "closer-attente-after.png" },
+    { "name": "Closer's block on the phone", "note": "The same block in one column: reason, then last closing issue.", "before": "closer-telephone-before.png", "after": "closer-telephone-after.png" }
+  ]
+}
