@@ -1,0 +1,8 @@
+// A closing ticket only removes code: its pull request that adds as many lines as it removes, or more, is not merged.
+import type { Gh } from "./kitchen/github.ts";
+
+export async function closingGrowth(gh: Gh, repo: string, issue: { closing?: boolean }, pr: number): Promise<string | null> {
+  if (issue.closing !== true) return null;
+  const { additions, deletions } = JSON.parse(await gh(["api", `repos/${repo}/pulls/${pr}`])) as { additions: number; deletions: number };
+  return additions < deletions ? null : `a closing ticket only removes code, and this pull request adds ${additions} lines and removes ${deletions}: remove more than it adds (dead code, duplicated passages factored into one place)`;
+}

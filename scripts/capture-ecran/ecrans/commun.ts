@@ -68,7 +68,8 @@ const PROJETS_DES_STATIONS: SeenOfProjects = { a: MAINTENANT, projets: [], recom
 // `tourne` : la station de cet ordinateur tourne-t-elle ? Sinon, ceux de `ici` n'ont rien à lire.
 // `servi` : les projets qu'une station sert, dont le rail se lit — tous, par défaut.
 // `refusee` : ce que la station de cet ordinateur dit d'un projet qu'elle refuse (#5267).
-export function demarrage(projets: Configuration, ici: (nom: string) => boolean = () => false, tourne = true, servi: (projet: Project) => boolean = () => true, refusee: (nom: string) => { line: string; detail: string } | null = () => null) {
+// `stations` : les stations lues, la station de la box en ligne qui sert les deux projets par défaut.
+export function demarrage(projets: Configuration, ici: (nom: string) => boolean = () => false, tourne = true, servi: (projet: Project) => boolean = () => true, refusee: (nom: string) => { line: string; detail: string } | null = () => null, stations: SeenOfStations = STATIONS) {
   return {
     configuration: forTheBar(projets, servi, ici, () => tourne, () => null, () => null, () => null, refusee),
     palette: PALETTE,
@@ -76,7 +77,7 @@ export function demarrage(projets: Configuration, ici: (nom: string) => boolean 
     rubriques: HEADINGS,
     calibrage: { modeles: MODELS, efforts: EFFORTS },
     code: CODE,
-    stations: STATIONS,
+    stations,
     projetsDesStations: PROJETS_DES_STATIONS,
   };
 }

@@ -3,21 +3,17 @@
 import { failure, launch, type Settings } from "./question.ts";
 import type { Discussion, MessageSays } from "./discussion.ts";
 import { render } from "./markdown.ts";
-
 const object = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === "string";
 const hour = (value: unknown): value is string => text(value) && !Number.isNaN(Date.parse(value));
 const number = (ticket: unknown): ticket is number => typeof ticket === "number" && Number.isSafeInteger(ticket) && ticket >= 1;
-
 const instant = (iso: string) => `${new Date(iso).toISOString().slice(0, 16).replace("T", " ")} UTC`;
-
 const UNREADABLE = "not read: GitHub did not return the issue in the expected shape";
 const WITHOUT_AUTHOR = "a deleted GitHub account";
 
 // L'issue n'existe pas (ou plus) dans ce dépôt : `gh` le dit ainsi.
 const ABSENT = /could not resolve to an issue|issue.*not found|HTTP 404/i;
 const absent = (ticket: number, repository: string) => `${repository}#${ticket} is not on GitHub: there is nothing to read`;
-
 type Reading = { lu: Record<string, unknown> } | { sans: string };
 
 // `gh <args>` lu en JSON : l'objet, ou la phrase qui dit pourquoi on n'en lit rien.

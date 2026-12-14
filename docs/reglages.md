@@ -27,7 +27,7 @@ The file is versioned with the code. Its fields:
 | `integrationBranch` | the branch every worktree starts from and every PR aims at | the name of a git branch (required) |
 | `defaultCalibrations` | the default model and effort of the manager and of the reviewer; keyed by role | `manager` and/or `reviewer`, each `{ "model", "effort" }` (optional) |
 | `calibrationCeiling` | the ceiling of calibration for the whole project; it replaces the ceiling set on the box | `{ "model", "effort" }` (optional) |
-| `closer` | the settings of the project's closer — the closing pass that writes ([`runtime/README.md`](runtime/README.md)); each one it sets replaces the box's | an object of the keys below, each optional (optional) |
+| `closer` | the settings of the project's closer, which opens the closing issue ([`runtime/README.md`](runtime/README.md), "The closer") | an object of the keys below, each optional (optional) |
 | `drift`, `correction`, `profile`, `gates` | the project's thresholds and the gates' limits (#1672): what is too expensive or too drifted, when a correction repeats, when a cook profile is worth proposing, how long and how costly its gates and CI may be; each one it sets replaces the box's | objects of the keys below, each optional (optional) |
 | `commonPaths` | the paths the rail treats as common to all tickets (#1673); it replaces the box's `BRIGADE_COMMON_PATHS` | a list of paths relative to the repository's root, no pattern, no comma (optional) |
 | `rail`, `lessons` | the project's rail rule and notebook policy (#1673): the lease on a taken ticket, the roadmap issue the manager reads, and how many lessons a cook receives, when one is promoted or expires; each one it sets replaces the box's | objects of the keys below, each optional (optional) |
@@ -40,16 +40,14 @@ The file is versioned with the code. Its fields:
 | `risk` | the risk ranking of the kinds of actions (#4230, rule 10 of [`superpowers/specs/2026-11-24-simplified-process.md`](superpowers/specs/2026-11-24-simplified-process.md)): at the pass, the merge of a ticket whose kind of action is ranked `chef` is parked for the chef, and one ranked `safe` never reaches the chef ([`runtime/README.md`](runtime/README.md)) | an object, kind -> `chef` or `safe` (optional; without it, `publish`, `pay` and `write-to-client` are `chef`, `fix-typo` is `safe`, any other kind is `chef`). Any other rank is refused |
 | `githubOnlyState` | **No longer read** (#2061): every project runs on the GitHub-only state, the only path ([`runtime/README.md`](runtime/README.md)). The key is still accepted, so a settings file that carries it stays readable; it can be removed. | `true` or `false` (optional; ignored) |
 
-The `closer` keys, each one in place of a setting the box held (`brigade <projet> station <gesture>`):
+The `closer` keys, read by the kitchen from the base branch's file (no restart):
 
-| Key | Meaning | Values | In place of |
-|---|---|---|---|
-| `calibration` | the closer's model and effort; without one, from the file or the box, no closing pass writes | `{ "model", "effort" }` | `closer-modele`, `closer-effort` |
-| `cooksBelow` | the start condition: the pass leaves when fewer cooks than this are in flight | an integer greater than zero (default 1: none in flight) | `closer-cooks` |
-| `maxTokens` | the tokens cap of one pass | an integer greater than zero (default 500,000) | `closer-tokens` |
-| `maxRemovedLines` | the cap on the lines one pass may remove | an integer greater than zero (default 500) | `closer-retraits` |
+| Key | Meaning | Values |
+|---|---|---|
+| `calibration` | the model and effort of the closing issue's cook; without one, the closer opens no issue and says so | `{ "model", "effort" }` |
+| `maxRemovedLines` | the cap on the lines the closing issue's diff may remove | an integer greater than zero (default 500) |
 
-On a GitHub-only project, the old closer stops at its entry and the closer runs on GitHub instead (#2361): only `calibration` and `maxRemovedLines` are read there, see [README.md](runtime/README.md), "On a GitHub-only project".
+The closer opens one closing issue after 20 merges on the base since the previous one, never twice within 24 h and never while one is open; see [README.md](runtime/README.md), "The closer". `cooksBelow` and `maxTokens` are no longer read: the kitchen's ordinary cook takes the issue.
 
 The thresholds, each one in place of a variable of the box (the four cost ones also of a gesture of `brigade <projet> station`):
 
@@ -77,9 +75,8 @@ The thresholds, each one in place of a variable of the box (the four cost ones a
 | `lessons.promotedExpiryTickets` | tickets after which a promoted lesson expires (default 20) | integer > 0 | `BRIGADE_PROMOTED_EXPIRY_TICKETS` |
 | `lessons.sendbackPromotionGap` | the gap a send-back or a chef's correction takes off the retros needed (default 1; 0: none) | integer ≥ 0 | `BRIGADE_SENDBACK_PROMOTION_GAP` |
 
-These names are the project's settings, not what the writer's sieve looks for: `closer.cooksBelow`
-is not a machine's cook count, `closer.maxTokens` is not a token. Elsewhere in the file, the same
-names are still refused.
+These names are the project's settings, not what the writer's sieve looks for: `closer.maxRemovedLines`
+is not a count of lines of the file. Elsewhere in the file, the same names are still refused.
 
 A calibration is `{ "model": "opus" | "sonnet" | "haiku", "effort": "low" | "medium" | "high" | "xhigh" | "max" }`.
 Both keys are needed: a model alone is refused. Any other key is refused, with its name.
@@ -96,7 +93,7 @@ Example:
   "calibrationCeiling": { "model": "opus", "effort": "high" },
   "closer": {
     "calibration": { "model": "sonnet", "effort": "medium" },
-    "maxTokens": 300000
+    "maxRemovedLines": 300
   }
 }
 ```
@@ -144,11 +141,7 @@ branch takes effect at the next fetch, with no restart and no `sudo`.
   `BRIGADE_REVIEWER_MODEL`, `BRIGADE_REVIEWER_EFFORT`, see [`runtime/README.md`](runtime/README.md)).
 - **The ceiling of calibration**: without `calibrationCeiling`, the box's `BRIGADE_CEILING_MODEL` and
   `BRIGADE_CEILING_EFFORT` apply; without them, the runtime's default (`opus` / `high`).
-- **The closer's settings**, one by one: a key of `closer` the file leaves out is the box's decision
-  (`closer-modele`, `closer-effort`, `closer-cooks`, `closer-tokens`, `closer-retraits`), and without
-  one, the runtime's default — the calibration has none. `brigade <projet> station` says, on each of
-  these rows and under **closer in force**, whether the value comes from the repository, from the box
-  or from the default; `brigade <projet> closing --json` says the same in `closer.from`.
+- **The closer's settings**: `closer.calibration` has no default (without it, no closing issue opens); `closer.maxRemovedLines` defaults to 500. When the closer opens no issue, the station says why in one line (`closers` of its `en-service` file).
 - **The thresholds**, one by one: a key of `drift`, `correction`, `profile` or `gates` the file leaves out is the
   box's (the gesture's decision, else the variable of the station's line), and without one, the runtime's
   default. A box whose project has no file keeps its gestures (`seuil-ticket`, `seuil-perdus`) and its variables exactly as before; while the file sets a key,

@@ -24,7 +24,6 @@ export type Read = { racine: string; branche: string; suivie: string; tete: stri
 
 // Ce que `git` écrit d'une origine peut redire son adresse, et l'adresse porter un jeton.
 export const withoutToken = (text: string) => text.replace(/:\/\/[^/@\s'"]+@/g, "://…@");
-
 type Rendered = { sortie: string } | { dit: string };
 
 // Une commande de `git` dans un dossier. Jamais d'exception, et jamais de question — ni au terminal, ni par une fenêtre (`GIT_ASKPASS`

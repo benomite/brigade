@@ -8,7 +8,6 @@ import { LABELS } from "../../runtime/src/shared/labels.ts";
 export type Event = { event: "filed" | "qualified" | "taken" | "delivered" | "sent back" | "approved" | "parked" | "answered" | "merged" | "released"; at: string; try?: number; tokens?: number };
 export type Details = { sans: string } | { history: Event[]; asks: string; done?: string; refusal?: string; waitsFor?: number[]; epic?: number };
 export type CardKey = { key: string; waitsFor?: number[]; epic?: number };
-
 type Raw = Record<string, unknown>;
 const object = (value: unknown): Raw => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : {});
 const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.map(object) : []);
