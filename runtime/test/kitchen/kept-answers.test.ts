@@ -194,3 +194,11 @@ test("a cook that parks its ticket but left its work uncommitted is delivered, n
   assert.ok(!ticket.comments.some((body) => body.startsWith("Parked for")), ticket.comments.join("\n---\n"));
   assert.ok(a.calls.some((call) => call.startsWith("pr create")) || ticket.labels.includes("in-pass"), a.lines.join("\n"));
 });
+
+test("a PARK: question still reaches the chef when the cook left uncommitted work (#5713)", async () => {
+  const a = answer({ labels: ["fire", "taken"], kind: "cook", left: true, result: "Which of the two texts?\nPARK: which text do you prefer?" });
+  await turnsUntil(() => finished(a), a.open().turn, 10);
+  const ticket = a.ticket();
+  assert.ok(ticket.labels.includes("parked:chef"), a.lines.join("\n"));
+  assert.ok(ticket.comments.some((body) => body.startsWith("Parked for the chef")), ticket.comments.join("\n---\n"));
+});

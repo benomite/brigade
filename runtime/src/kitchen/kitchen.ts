@@ -106,10 +106,10 @@ export function openKitchen(options: KitchenOptions) {
       await act.labels(issue.number, [], [LABELS.taken]);
       return log(`#${issue.number} waits for ${on.join(", ")}`);
     }
-    // Only a product or design question (`PARK:`) reaches the chef; any other (`STUCK:`) goes to the supervisor. Uncommitted work is delivered anyway.
+    // Only a product or design question (`PARK:`) reaches the chef; any other (`STUCK:`) goes to the supervisor, unless its cook left uncommitted work: that is delivered.
     const park = parsePark(run.result), stuck = park === null ? parseStuck(run.result) : null;
     const read = await tickets.finish(issue.number, branchOf(issue.number), baseFor(issue));
-    if ((park !== null || stuck !== null) && !(read.kind === "read" && read.left && read.ahead > 0)) {
+    if ((park !== null || stuck !== null) && (park !== null || !(read.kind === "read" && read.left && read.ahead > 0))) {
       await act.labels(issue.number, park !== null ? [LABELS.parkedChef] : [LABELS.parked], [LABELS.taken]);
       return act.comment(issue.number, `Parked for the ${park !== null ? "chef" : "supervisor"} by its cook: ${park ?? stuck}`);
     }
