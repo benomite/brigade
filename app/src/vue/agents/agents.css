@@ -21,9 +21,9 @@
 .agent-maintenant { margin: 0; }
 .agent-maintenant { color: var(--text); }
 .agent-actions { gap: var(--pas-1); }
-.agent-action { display: flex; justify-content: space-between; gap: var(--pas-3); padding-top: var(--pas-1); border-top: 1px solid var(--line-list); }
+.agent-action { display: flex; align-items: baseline; gap: var(--pas-3); padding-top: var(--pas-1); border-top: 1px solid var(--line-list); }
 .agent-lien { padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
-.agent-quand { flex: none; color: var(--text-muted); font-size: var(--taille-meta); }
+.agent-quand { flex: none; margin-left: auto; color: var(--text-muted); font-size: var(--taille-meta); }
 /* The phone (same threshold as vue.css): body text at 15px, a link is a 44px target. */
 @media (max-width: 720px) {
   .agent { font-size: var(--taille-intertitre); }
