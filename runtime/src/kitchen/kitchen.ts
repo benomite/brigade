@@ -102,7 +102,7 @@ export function openKitchen(options: KitchenOptions) {
     }
     lostShell.cookRan(issue.number);
     // A ticket that must wait for others goes back to the backlog and waits on its own: no try, no question.
-    const on = parseDepends(run.result);
+    const on = parseDepends(run.result).filter((n) => n !== `#${issue.epic}`);
     if (on.length > 0) {
       await act.appendToBody(issue.number, `Depends on ${on.join(", ")} (noted by its cook).`);
       await act.labels(issue.number, [], [LABELS.taken]);
