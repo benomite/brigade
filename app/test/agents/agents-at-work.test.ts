@@ -216,11 +216,27 @@ test("a closer that cannot run shows the reason its station gives, never Idle", 
   assert.match(text, /No closing issue read yet/);
 });
 
-test("with no station serving the project, the closer's block says so instead of Idle", async () => {
-  for (const said of [undefined, () => ({ serves: false, reason: "closing issue #7 is still open" })]) {
-    const { agent, text } = await closerBlock(said);
-    assert.equal(agent.closer?.reason, null);
-    assert.match(text, /No station serves this project/);
-    assert.doesNotMatch(text, /Idle/);
-  }
+// What the Stations tab says of the project, as the view gives it to the Agents tab when this computer's station does not serve it.
+async function closerWithout(of: unknown) {
+  const { agents } = await read(github({ closings: [closingIssue(7, 400)] }), true, () => ({ serves: false, reason: "closing issue #7 is still open" }));
+  Object.assign(source, { lire: async () => ({ agents }), ouvrir: async () => true });
+  const tab = holdTheAgents({ createElement: (tag: string) => new Fake(tag) }, { maintenant: () => NOW.getTime(), stations: () => of as never });
+  tab.lire("parade");
+  for (let i = 0; i < 3; i++) await repos();
+  return block(tab.element as unknown as Fake, "closer").textContent;
+}
+
+test("without this computer's station, the closer's block says what the Stations tab says: no station only when none serves, else where it runs or that nothing was read", async () => {
+  const none = await closerWithout({ lues: true, haut: { etat: "personne", vert: false }, servantes: [] });
+  assert.match(none, /No station serves this project/);
+  const there = await closerWithout({ lues: true, haut: { etat: "cuit", vert: true, stations: ["the box"] }, servantes: [{ nom: "the box", ici: false }] });
+  assert.match(there, /the box cooks this project: its closer runs there, and its state is not read here/);
+  assert.doesNotMatch(there, /No station serves|Idle|Cannot run/);
+  const set = await closerWithout({ lues: true, haut: { etat: "hors-ligne", vert: false, station: "the box", ici: false, sorte: "box", dit: "offline since 09:00 UTC", illisible: false }, servantes: [{ nom: "the box", ici: false }] });
+  assert.match(set, /the box cooks this project, but it is offline since 09:00 UTC/);
+  assert.doesNotMatch(set, /No station serves/);
+  const unread = await closerWithout({ lues: false, haut: { etat: "personne", vert: false }, servantes: [] });
+  assert.match(unread, /stations are not read yet/);
+  assert.doesNotMatch(unread, /No station serves/);
+  assert.match(await closerWithout(undefined), /stations are not read yet/);
 });
