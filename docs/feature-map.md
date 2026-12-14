@@ -140,7 +140,7 @@ Move where a project is cooked between a station and this computer.
 Every agent of the kitchen (manager, cook, pass, supervisor, closer): what it is for, what it does now or since when it is idle, and its last actions, read from GitHub. The closer's block never says idle: it shows its last closing issue (linked, with the date it opened) and, when it cannot run, the reason its station gives (no calibration, a closing issue still open, N of 20 merges left), or that no station serves the project.
 
 - Reach: a project, then `Agents`.
-- Screens: `onglet-agents`, `onglet-agents-telephone`, `onglet-agents-vide`
+- Screens: `onglet-agents`, `onglet-agents-telephone`, `onglet-agents-vide`, `onglet-agents-attente`, `onglet-agents-closer-telephone`, `onglet-agents-raison`, `onglet-agents-sans-station`
 - Tests: `app/test/agents/agents-tab.test.ts`, `app/test/agents/agents-at-work.test.ts`
 
 ## Know-how tab
