@@ -288,7 +288,14 @@ jobs:
         run: |
           set -euo pipefail
           echo "::warning::The builds are unsigned: no signing secret is set."
-          npm --prefix app run dist -- --version "${TAG#app-v}" --sortie "$RUNNER_TEMP/dist"
+          # Le même commit se construit au second essai (#5728) : un téléchargement d'Electron ou de
+          # node, ou `hdiutil create`, échoue parfois sur le runner, sans rien de changé dans le code.
+          for essai in 1 2 3; do
+            npm --prefix app run dist -- --version "${TAG#app-v}" --sortie "$RUNNER_TEMP/dist" && break
+            [ "$essai" -lt 3 ] || exit 1
+            echo "::warning::The .dmg build failed (attempt $essai of 3), trying again."
+            sleep $((30 * essai))
+          done
       # L'app installée d'un Mac se remplace par ce .dmg (#2431) : son installeur refuse une app dont la
       # signature, même ad hoc, ne se vérifie pas (app/src/update/installation.ts). Ce qu'il
       # vérifie se vérifie ici, avant de publier un `latest-mac.yml` qui mènerait à un échec chez le chef.

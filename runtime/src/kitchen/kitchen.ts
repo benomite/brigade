@@ -106,9 +106,10 @@ export function openKitchen(options: KitchenOptions) {
       await act.labels(issue.number, [], [LABELS.taken]);
       return log(`#${issue.number} waits for ${on.join(", ")}`);
     }
-    // Only a product or design question (`PARK:`) reaches the chef; any other (`STUCK:`) goes to the supervisor, unless its cook left uncommitted work: that is delivered.
+    // Only a product or design question (`PARK:`) reaches the chef; any other (`STUCK:`) goes to the supervisor, unless its cook left uncommitted work: that is delivered, or sent back to a cook when the kitchen could not commit it.
     const park = parsePark(run.result), stuck = park === null ? parseStuck(run.result) : null;
     const read = await tickets.finish(issue.number, branchOf(issue.number), baseFor(issue));
+    if (stuck !== null && read.kind === "staged") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
     if ((park !== null || stuck !== null) && (park !== null || !(read.kind === "read" && read.left && read.ahead > 0))) {
       await act.labels(issue.number, park !== null ? [LABELS.parkedChef] : [LABELS.parked], [LABELS.taken]);
       return act.comment(issue.number, `Parked for the ${park !== null ? "chef" : "supervisor"} by its cook: ${park ?? stuck}`);
