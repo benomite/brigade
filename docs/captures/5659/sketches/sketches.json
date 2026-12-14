@@ -1,7 +1,7 @@
 {
-  "question": "Which set of the five agent role marks should every screen use: the reworked explicit shapes (A) or the glyph tiles kept from before (B)? The role colours shown are the ones that will be built, so picking a set also approves its colours.",
+  "question": "Which colours should the five role marks (explicit shapes, as approved) use: the indigo closer (A) or the lime closer (B)? The colours shown are the ones that will be built, so picking one also approves its colours.",
   "sketches": [
-    { "letter": "A", "name": "Explicit shapes", "image": "set-explicit.png", "reason": "Set B reworked as you asked: still plain silhouettes in a role colour, but each one now draws the job: clipboard (manager), saucepan with steam (cook), magnifier with a tick (pass), binoculars (supervisor), closed padlock (closer). Colours are at least 15 ΔE from every state colour.", "recommended": true },
-    { "letter": "B", "name": "Glyph tiles", "image": "set-tiles.png", "reason": "Set C, unchanged and kept as the alternative: a rounded tile in the role colour with a crown, chef's hat, bell, eye or flag. A tile is never mistaken for a state dot or pill; costs the most to draw.", "recommended": false }
+    { "letter": "A", "name": "Explicit shapes, indigo closer", "image": "set-indigo-closer.png", "reason": "Same shapes you approved, new colours: violet manager, pink cook, cyan pass, brown supervisor, indigo closer. Pass and closer are no longer alike (cyan against indigo). Every role colour is at least 15 ΔE from the state colours and from each other.", "recommended": true },
+    { "letter": "B", "name": "Explicit shapes, lime closer", "image": "set-lime-closer.png", "reason": "Same shapes and the same four first colours; the closer is a lime, the lightest mark. Also at least 15 ΔE from every state colour and every other role, though it is the nearest of the two to the main-green dot.", "recommended": false }
   ]
 }
