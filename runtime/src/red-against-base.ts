@@ -7,7 +7,7 @@ import { repairTitle } from "./epic-ci.ts";
 import { epicBranch } from "./epics.ts";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import { branchOf, type Gestures } from "./kitchen/github.ts";
-const BASE_WAIT_MS = 15 * 60_000; export const RED_BASE_MAX_MS = 2 * 60 * 60_000; // past this, a ticket waiting for a red base is parked for the supervisor
+const BASE_WAIT_MS = 15 * 60_000; export const RED_BASE_MAX_MS = 30 * 60_000; // past this, a ticket waiting for a red base is parked for the supervisor
 type Wait = { since: number; said: string; red?: number };
 type Context = { act: Gestures; state: string; base: string; now: () => number; baseFor: (issue: Issue) => string; mergeIn: (issue: number, target: string, branch: string) => Promise<void> };
 // Whether `issue` repairs the branch `target`: the repair ticket of its epic's red branch, or a `repair-main` one on the base.
