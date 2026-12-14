@@ -100,7 +100,7 @@ export function holdTheAgents(doc, { maintenant: now = Date.now } = {}) {
     if (last !== undefined && last !== null) {
       lastClosing.append("Last closing issue: ", link(`#${last.ticket}`, last.ticket, last.url), ` opened ${since(last.at, now())} ago`);
       lastClosing.title = last.at;
-    } else if (agent.closer !== undefined) lastClosing.textContent = "No closing issue read yet";
+    } else if (agent.closer !== undefined) lastClosing.textContent = NOT_STILL("closing issue read");
     const actions = agent.actions.map((action) => {
       const line = made("li", "agent-action");
       const when = made("span", "agent-quand", `${since(action.at, now())} ago`);
