@@ -1,0 +1,29 @@
+{
+  "source": "d951e475e977eca82f426875a76aeaae3b0882e3",
+  "screens": [
+    {
+      "name": "Rail: the cook's mark on the Cooking card, the pass's mark on the At the pass cards",
+      "note": "Cards held by an agent show its role mark in place of the state word; the other columns carry no mark.",
+      "before": null,
+      "after": "rail-after.png"
+    },
+    {
+      "name": "Rail: the manager's mark on the Backlog cards and on the epic held as \"will be split into tickets\"",
+      "note": "The manager holds the Backlog and the epics it has yet to split, so its mark heads those cards and that held line.",
+      "before": null,
+      "after": "rail-manager-after.png"
+    },
+    {
+      "name": "Agents tab: role marks on each agent block and on its activity lines",
+      "note": "Manager, cook, pass and supervisor marks head their blocks and start every activity line (the closer block is further down).",
+      "before": null,
+      "after": "agents-tab-after.png"
+    },
+    {
+      "name": "Agents tab on a phone",
+      "note": "Same marks on the narrow layout: manager and cook blocks and their activity lines.",
+      "before": null,
+      "after": "agents-tab-phone-after.png"
+    }
+  ]
+}

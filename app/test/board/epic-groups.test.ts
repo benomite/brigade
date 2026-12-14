@@ -48,7 +48,7 @@ test("held with nothing for the chef: with the reason, `parked` only for an epic
 test("an epic not split yet: on the rail (`fire`), the manager will split it; without `fire`, it is off the rail (#5634)", () => {
   const g = groupEpics(board([epic(5, { children: 0, done: 0 }), epic(6, { children: 0, done: 0, onTheRail: true }), epic(7, { children: 0, done: 0, isParked: true }), epic(4, { isParked: true }), epic(3, { forTheChef: true }), epic(2, { cooking: 1 })]));
   assert.deepEqual(g.offTheRail.map((one) => one.number), [5]);
-  assert.deepEqual(g.held.map((one) => [one.epic.number, one.reason]), [[6, "the manager will split it into tickets"], [7, "parked"], [4, "parked"]]);
+  assert.deepEqual(g.held.map((one) => [one.epic.number, one.reason]), [[6, "will be split into tickets"], [7, "parked"], [4, "parked"]]);
   assert.deepEqual([numbers(g.moving), numbers(g.waiting)], [[2], [3]]);
   assert.deepEqual(Object.keys(g), ["moving", "waiting", "held", "offTheRail"]);
 });

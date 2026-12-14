@@ -1,0 +1,6 @@
+{
+  "source": "974ec5411960634ce38dc205d979268fe0ee0408",
+  "screens": [
+    { "name": "Rail: the manager's mark on the epic waiting to be split and on the Backlog cards", "note": "Held epic #32 shows the manager mark before \"will be split into tickets\"; every Backlog card carries the manager mark in place of the word.", "before": "rail-manager-before.png", "after": "rail-manager-after.png" }
+  ]
+}

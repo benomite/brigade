@@ -1,6 +1,6 @@
 // @ts-check
 // The Agents tab of a project's view beside Rail, Stations and Settings: every agent of the kitchen (manager, cook, pass,
-// supervisor, closer), even when none is at work, each in a raised block: its name and what it is for in one line, what it
+// supervisor, closer), even when none is at work, each in a raised block: its role's mark and what it is for in one line, what it
 // does now with its ticket or that it is idle and since when, and its last actions, dated, in plain words, each opening its
 // ticket. All of it is read from GitHub (agents/source.js); a reading that fails says the agents were not reached, its detail
 // on hover. Nothing is made up in place of a reading.
@@ -10,6 +10,7 @@ import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 import { READING, NOT_REACHED, NOT_STILL } from "../lexicon.js";
 import { durationInClear } from "../project/delay.js";
+import { AGENT_ROLES, roleMark } from "../components/role-mark/role-mark.js";
 import { source } from "./source.js";
 import { sentenceOfTop } from "../stations-tab/state.js";
 
@@ -98,7 +99,12 @@ export function holdTheAgents(doc, { maintenant: now = Date.now, stations } = {}
     const created = made("li", "agent");
     created.dataset.agent = agent.agent;
     const head = made("div", "agent-entete");
-    head.append(made("h3", "agent-nom", `${agent.agent.charAt(0).toUpperCase()}${agent.agent.slice(1)}`), made("p", "agent-role", agent.purpose));
+    // The role's mark stands in place of its word (said on hover and to screen readers by the mark); every cook shares the cook mark.
+    const name = made("h3", "agent-nom");
+    const role = /** @type {import("../components/role-mark/role-mark.js").AgentRole} */ (agent.agent);
+    if (AGENT_ROLES.includes(role)) name.append(roleMark(doc, role));
+    else name.textContent = `${agent.agent.charAt(0).toUpperCase()}${agent.agent.slice(1)}`;
+    head.append(name, made("p", "agent-role", agent.purpose));
     const doing = made("p", "agent-maintenant");
     if (agent.now.length > 0) {
       doing.append(`${NOW}: `);
@@ -119,7 +125,8 @@ export function holdTheAgents(doc, { maintenant: now = Date.now, stations } = {}
       const line = made("li", "agent-action");
       const when = made("span", "agent-quand", `${since(action.at, now())} ago`);
       when.title = action.at;
-      line.append(link(action.words, action.ticket, action.url), when);
+      const role = AGENT_ROLES.find((one) => one === agent.agent);
+      line.append(...(role === undefined ? [] : [roleMark(doc, role)]), link(action.words, action.ticket, action.url), when);
       return line;
     });
     const list = made("ul", "agent-actions");

@@ -263,7 +263,8 @@ describe("les polices : Archivo pour l'interface, JetBrains Mono pour ce qui se 
     for (const file of files.filter((named) => /\.(css|html)$/.test(named))) {
       const text = file.endsWith(".css") ? withoutComments(read(file)) : read(file);
       assert.doesNotMatch(text, /https?:|@import|(?:href|src)="\/\//, `${file} nomme une adresse`);
-      for (const [, target = ""] of text.matchAll(/url\(\s*["']?([^"')]*)/g)) assert.match(target, /^fonts\//, `${file} : url(${target})`);
+      // Seule exception : les formes des marques de rôle (components/role-mark), des SVG en `data:` que la CSP laisse passer, sans adresse.
+      for (const [, target = ""] of text.matchAll(/url\(\s*["']?([^"')]*)/g)) assert.match(target, file === "components/role-mark/role-mark.css" ? /^data:image\/svg\+xml,<svg xmlns=/ : /^fonts\//, `${file} : url(${target})`);
     }
     const html = read("index.html");
     // Ce que la page charge est à côté d'elle, ou dans les dépendances de l'app.

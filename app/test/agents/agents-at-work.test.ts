@@ -7,6 +7,7 @@ import type { AnswerGitHub, CallGitHub } from "../../src/board/client.ts";
 import { readTheBoardOfRepository } from "../../src/board/read.ts";
 import { PURPOSES, readTheAgents, type Agent } from "../../src/team-of-the-box.ts";
 import { holdTheAgents } from "../../src/vue/agents/agents.js";
+import { WORDS, type AgentRole } from "../../src/vue/components/role-mark/role-mark.js";
 import { source } from "../../src/vue/agents/source.js";
 import { Fake, repos } from "../helpers/false-vue.ts";
 
@@ -65,7 +66,13 @@ test("every agent of the kitchen is listed even when none is at work, each with 
     assert.deepEqual(one.now, []);
   }
   const tab = await shown({ agents });
-  for (const name of ["Manager", "Cook", "Pass", "Supervisor", "Closer"]) assert.match(tab.textContent, new RegExp(name));
+  for (const name of ["manager", "cook", "pass", "supervisor", "closer"]) {
+    const mark = block(tab, name).descendants().find((one) => one.className === "role-mark") ?? assert.fail(`no mark for ${name}`);
+    assert.equal(mark.dataset.role, name);
+    assert.equal(mark.ariaLabel, WORDS[name as AgentRole], "the role word is the mark's accessible label");
+    assert.equal(mark.title, WORDS[name as AgentRole], "and its hover");
+    assert.doesNotMatch(block(tab, name).textContent, new RegExp(`^${WORDS[name as AgentRole]}`), "the role word is no longer text");
+  }
   for (const purpose of Object.values(PURPOSES)) assert.ok(tab.textContent.includes(purpose), purpose);
   assert.doesNotMatch(tab.textContent, /No agent at work/);
 });
@@ -138,6 +145,22 @@ test("each agent's last actions are read from what it signed or did on GitHub, d
   (line.descendants().find((one) => one.className === "agent-lien") ?? assert.fail("no link")).click();
   await repos();
   assert.deepEqual(opens, [url(10)]);
+});
+
+test("each activity line starts with its agent's role mark, whose word is its label and hover, and no longer says the role as text", async () => {
+  const action = (n: number) => ({ at: at(1), ticket: n, words: `took #${n}`, url: url(n) });
+  const names = ["manager", "cook", "pass", "supervisor", "closer"];
+  const agents = names.map((agent) => ({ agent, purpose: PURPOSES[agent as keyof typeof PURPOSES], now: [], idleSince: null, actions: [action(7)], ...(agent === "closer" ? { closer: { station: true, reason: null, last: null } } : {}) }));
+  const tab = await shown({ agents }, "parade", async () => true);
+  for (const name of names) {
+    const line = block(tab, name).descendants().find((one) => one.className === "agent-action") ?? assert.fail(`no action of ${name}`);
+    const mark = line.children[0] ?? assert.fail(`no mark on the line of ${name}`);
+    assert.equal(mark.className, "role-mark");
+    assert.equal(mark.dataset.role, name);
+    assert.equal(mark.ariaLabel, name.charAt(0).toUpperCase() + name.slice(1));
+    assert.equal(mark.title, mark.ariaLabel);
+    assert.equal(line.textContent, "took #71 h ago", "the word is not in the line's text");
+  }
 });
 
 // Criterion 4.

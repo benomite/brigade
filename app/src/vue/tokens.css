@@ -57,6 +57,13 @@
   --bleu: #7fb2f0;
   --gris: #7a808a;
 
+  /* Les rôles d'agent : la couleur de la marque de chacun (components/role-mark), jamais une couleur d'état. */
+  --role-manager: #b08cf5;
+  --role-cook: #f07fb8;
+  --role-pass: #38c8d0;
+  --role-supervisor: #a8794d;
+  --role-closer: #c4dc3c;
+
   --ombre: #0006;
 
   /* Les échelles : la maquette dessine ses tailles et ses espacements en valeurs écrites, sans les nommer —
