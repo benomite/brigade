@@ -12,9 +12,6 @@
 // était déjà sur la base, ou a été ajouté par un commit de la branche — où il
 // se lit comme un ajout.
 
-// Le fichier où `claude` garde la connexion du compte, sous `~/.claude/`.
-export const FICHIER_DES_IDENTIFIANTS = ".credentials.json";
-
 // Ce que le patch d'un commit dit du fichier qu'il crée — entre guillemets
 // quand git cite un chemin non ASCII, suivi d'une tabulation quand le chemin
 // porte un blanc. Un fichier modifié ou supprimé existait déjà : il n'est pas
@@ -155,8 +152,3 @@ export function masquerIdentifiants(texte: string): { texte: string; masques: nu
   const masquee = sansValeur.replace(JETONS, masque).replace(STRUCTURES, (objet) => objet.replace(VALEURS, (_, cle: string) => `${cle}${masque()}`));
   return { texte: masquee, masques };
 }
-
-// Ce que l'issue dit d'un masquage : qu'il a eu lieu, où, combien de fois —
-// jamais ce qui a été masqué.
-export const direMasquage = (masques: number, ou: string) =>
-  `**Masqué ${masques} fois : ce qui a la forme d'identifiants de Claude** dans ${ou} — \`${JETON_MASQUE}\` en tient la place, partout où le runtime garde ou publie ce texte. Le runtime reconnaît une forme, sans lire les identifiants du compte ni rien leur comparer : il ne dit pas que ce sont les vôtres. Si c'en sont, ils ont été lus et recopiés — voir « Révoquer la connexion Max » dans \`docs/runtime/station-cook.md\`.`;

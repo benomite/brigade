@@ -27,7 +27,7 @@
 // Un pid se reprend. Un process né avant `depuis` (le lancement de la racine)
 // n'est pas de l'arbre, ni celui né avant son parent : son parent n'est pas
 // celui qu'il croit.
-import { execFile, execFileSync } from "./sans-invite.ts";
+import { execFile } from "./sans-invite.ts";
 
 export type OptionsArbre = {
   // L'instant (ms depuis l'époque) où la racine a été lancée.
@@ -133,14 +133,6 @@ function lireLaTable(): Promise<Lecture> {
   });
 }
 
-function lireLaTableSync(): Lecture {
-  try {
-    return execFileSync(POWERSHELL, ARGS_DE_LA_TABLE, { ...OPTIONS_DE_LA_TABLE, stdio: ["ignore", "pipe", "ignore"] });
-  } catch (erreur) {
-    return lecture(erreur as ErreurDeLecture, (erreur as ErreurDeLecture).stdout);
-  }
-}
-
 const valide = (pid: number) => Number.isSafeInteger(pid) && pid > 0;
 
 // Sous macOS et Linux : le signal au groupe, sur-le-champ.
@@ -161,15 +153,5 @@ export async function signalerLArbre(pid: number, signal: NodeJS.Signals, option
   if ((options.plateforme ?? process.platform) !== "win32") return signalerLeGroupe(pid, signal);
   for (let tour = 0; tour < TOURS; tour++) {
     if (!unTour(await lireLaTable(), pid, options.depuis, tour === 0)) return;
-  }
-}
-
-// La même chose, d'un seul geste : pour celui qui s'en va et ne pourra pas
-// attendre — le runtime qui abandonne ses cooks.
-export function signalerLArbreSync(pid: number, signal: NodeJS.Signals, options: OptionsArbre = {}): void {
-  if (!valide(pid)) return;
-  if ((options.plateforme ?? process.platform) !== "win32") return signalerLeGroupe(pid, signal);
-  for (let tour = 0; tour < TOURS; tour++) {
-    if (!unTour(lireLaTableSync(), pid, options.depuis, tour === 0)) return;
   }
 }

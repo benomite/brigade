@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { answerDesign } from "../../../app/src/design-review/answer-design.ts";
 import { designWaiting } from "../../../app/src/board/parked-chef-github.ts";
 import type { AnswerGitHub } from "../../../app/src/board/client.ts";
-import { trustedComments } from "../../src/kitchen/github.ts";
+import { trustedComments } from "../../src/ticket-store/github.ts";
 import { CHEF_CHANGE, requestBody, reviewState, SKETCHES_OPENING, sketchesState } from "../../src/shared/design/decisions.ts";
 import { answerBody, readAnswer, requestMarker, type DesignAnswer, type DesignRequest, type ReviewRequest, type SketchesRequest } from "../../src/shared/design/review-file.ts";
 

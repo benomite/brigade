@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyAgentActions, parseAgentActions, prompts, type AgentAction } from "../../src/kitchen/agents.ts";
 import { closeFinishedEpics } from "../../src/epics.ts";
-import { dependsOn, type Gestures } from "../../src/kitchen/github.ts";
+import { dependsOn } from "../../src/shared/dependencies.ts";
+import { gestures, type Gestures } from "../../src/kitchen/github.ts";
 import { decide, type Issue } from "../../src/kitchen/decide.ts";
 
 test("the supervisor's open gesture carries its labels, minus the locked ones (#4600)", async () => {
@@ -17,7 +18,7 @@ test("the supervisor's open gesture carries its labels, minus the locked ones (#
 
 test("a manager split opens its children fired, at the parent's priority (#4672)", async () => {
   const opened: Array<{ title: string; labels: string[] }> = [];
-  const act = { open: async (title: string, _body: string, labels: string[] = []) => (opened.push({ title, labels }), 9), labels: async () => {}, createBranch: async () => {}, comment: async () => {} } as unknown as Gestures;
+  const act = { open: async (title: string, _body: string, labels: string[] = []) => (opened.push({ title, labels }), 9), labels: async () => {}, createBranch: async () => {}, latest: async () => [], comments: async () => [], comment: async () => {} } as unknown as Gestures;
   const issues = new Map([[5, { number: 5, title: "t", labels: ["fire", "prio:2"], trusted: true, dependsOn: [] }]]);
   await applyAgentActions([{ split: 5, tickets: [{ title: "a", body: "b" }, { title: "c", body: "d" }] }], { act, issues, log: () => {}, who: "manager" });
   assert.deepEqual(opened.map((one) => one.labels), [["fire", "prio:2"], ["fire", "prio:2"]]);
@@ -25,7 +26,7 @@ test("a manager split opens its children fired, at the parent's priority (#4672)
 
 test("a split whose tickets have no `Depends on` puts them all on the rail at once (#4811)", async () => {
   const bodies: string[] = [];
-  const act = { open: async (_title: string, body: string) => (bodies.push(body), 100 + bodies.length), labels: async () => {}, createBranch: async () => {}, comment: async () => {} } as unknown as Gestures;
+  const act = { open: async (_title: string, body: string) => (bodies.push(body), 100 + bodies.length), labels: async () => {}, createBranch: async () => {}, latest: async () => [], comments: async () => [], comment: async () => {} } as unknown as Gestures;
   const issues = new Map([[5, { number: 5, title: "t", labels: ["fire", "prio:2"], trusted: true, dependsOn: [] }]]);
   const tickets = ["screen A", "screen B", "screen C", "screen D"].map((title) => ({ title, body: `Do ${title}.` }));
   await applyAgentActions([{ split: 5, tickets }], { act, issues, log: () => {}, who: "manager" });
@@ -83,7 +84,7 @@ test("an epic whose children are all closed is closed; one with an open child st
 test("a manager split of an epic opens up to 30 children and creates epic/<n> from main once; the supervisor cannot split (#4700)", async () => {
   const opened: string[] = [];
   const branches: string[][] = [];
-  const act = { open: async (title: string) => (opened.push(title), 20 + opened.length), labels: async () => {}, comment: async () => {}, createBranch: async (name: string, from: string) => void branches.push([name, from]) } as unknown as Gestures;
+  const act = { open: async (title: string) => (opened.push(title), 20 + opened.length), labels: async () => {}, latest: async () => [], comments: async () => [], comment: async () => {}, createBranch: async (name: string, from: string) => void branches.push([name, from]) } as unknown as Gestures;
   const issues = new Map([[9, { number: 9, title: "big", labels: ["epic"], trusted: true, dependsOn: [] }]]);
   const tickets = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `t${i}`, body: "x" }));
   await applyAgentActions([{ split: 9, tickets: tickets(12) }], { act, issues, log: () => {}, who: "manager" });
@@ -106,7 +107,7 @@ test("a split whose ticket body holds a fenced code block is still read: the clo
 test("a split's `Depends on ticket K` becomes `Depends on #<K-th child>`; a K that is itself or later is dropped (#4754)", async () => {
   const bodies: string[] = [];
   let next = 100;
-  const act = { open: async (_title: string, body: string) => (bodies.push(body), next++), labels: async () => {}, createBranch: async () => {}, comment: async () => {} } as unknown as Gestures;
+  const act = { open: async (_title: string, body: string) => (bodies.push(body), next++), labels: async () => {}, createBranch: async () => {}, latest: async () => [], comments: async () => [], comment: async () => {} } as unknown as Gestures;
   const issues = new Map([[5, { number: 5, title: "t", labels: [], trusted: true, dependsOn: [] }]]);
   const tickets = [{ title: "a", body: "A" }, { title: "b", body: "B\n\nDepends on ticket 3" }, { title: "c", body: "C\n\nDepends on ticket 1" }];
   await applyAgentActions([{ split: 5, tickets }], { act, issues, log: () => {}, who: "manager" });
@@ -128,7 +129,7 @@ function recorder() {
     close: async (n: number, body: string) => void done.push(`close #${n}: ${body}`),
     labels: async (n: number, add: string[], remove: string[] = []) => void done.push(`labels #${n} +${add.join(",")} -${remove.join(",")}`),
     open: async (title: string) => (done.push(`open ${title}`), 30),
-    createBranch: async () => {},
+    createBranch: async () => {}, latest: async () => [], comments: async () => [],
   } as unknown as Gestures;
   return { act, done };
 }
@@ -227,19 +228,19 @@ test("the supervisor's prompt says to find the cause of a delivery that could no
 function splitKitchen(recent: Array<{ number: number; body: string }> = []) {
   const done: string[] = [];
   let next = 100;
-  const act = {
+  const fake = {
     comment: async (n: number, body: string) => void done.push(`comment #${n}: ${body}`),
     close: async (n: number, body: string, reason: string) => void done.push(`close #${n} ${reason}: ${body}`),
     labels: async (n: number, add: string[], remove: string[] = []) => void done.push(`labels #${n} +${add.join(",")} -${remove.join(",")}`),
     open: async (title: string, body: string, labels: string[]) => (recent.push({ number: ++next, body }), done.push(`open #${next} ${title} [${labels.join(",")}] ${/^Epic: #\d+$/m.exec(body)?.[0]}`), next),
     createBranch: async (name: string) => void done.push(`branch ${name}`),
-  } as unknown as Gestures;
+  };
   const gh = async (args: string[]) => {
     const path = args.find((one) => one.startsWith("repos/")) ?? "";
     if (path.includes("issues?state=all")) return JSON.stringify(recent.map((one) => ({ ...one, author_association: "OWNER" })));
     return path.endsWith("/comments?per_page=100") ? "[[]]" : "[]";
   };
-  return { act, done, gh };
+  return { act: { ...gestures(gh, "o/r"), ...fake } as unknown as Gestures, done, gh };
 }
 const lone = (number: number, labels: string[], extra: Partial<Issue> = {}): Issue => ({ number, title: `t${number}`, labels, trusted: true, dependsOn: [], ...extra });
 const waitsFor = (n: number, epic: number) => [`labels #${n} +epic -fire`, `comment #${n}: The kitchen's manager: this ticket must be split, but epic #${epic} of its group is not finished: it waits as an epic, and is split once that epic is closed or parked.`];

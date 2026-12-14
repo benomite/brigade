@@ -4,8 +4,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
-import { branchOf, gestures, mainFacts, readState, ticketText, trustedComments, type Gh } from "./github.ts";
-import { kitchenDefects } from "../kitchen-defect.ts"; import { pullsText } from "../remote-state.ts";
+import { branchOf } from "../code-host/github.ts";
+import { gestures, mainFacts, type Gh } from "./github.ts";
+import { readState, ticketText, trustedComments } from "../ticket-store/github.ts";
+import { kitchenDefects } from "../ticket-store/kitchen-defect.ts"; import { pullsText } from "../code-host/remote-state.ts";
 import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../github-temporary.ts"; import { takeFailures } from "../take-failure.ts";
 import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
@@ -13,10 +15,10 @@ import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches
 import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody } from "../epics.ts";
 import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; import { masquerIdentifiants } from "../identifiants.ts";
-import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts"; import { closingGrowth } from "../closing-growth.ts";
+import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
-import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts"; import { previousReport } from "../previous-report.ts";
+import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts"; import { previousReport } from "../code-host/previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
@@ -24,7 +26,7 @@ import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
 import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
-import { gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts";
+import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts";
 
 export { gitCli, type Git };
 export type KitchenOptions = {
@@ -52,7 +54,7 @@ const REVIEW_RETRY_MS = 5 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
-  const answers = keptAnswers({ act: gestures(gh, repo), gh, repo, log }), act = answers.act;
+  const answers = keptAnswers({ act: gestures(gh, repo), log }), act = answers.act;
   const runs = join(options.state, "runs");
   const lastSupervisorFile = join(options.state, "supervisor.last");
   const now = options.now ?? Date.now;
@@ -78,7 +80,7 @@ export function openKitchen(options: KitchenOptions) {
     await act.labels(issue.number, counts ? [`try:${tries}`] : [], [LABELS.inPass, LABELS.taken, ...waiting, ...(counts ? old : [])]);
     log(`#${issue.number} sent back — ${reason}`);
   }
-  const redTry = ciTries({ file: join(options.state, "ci-tries.json"), gh, repo, act, log });
+  const redTry = ciTries({ file: join(options.state, "ci-tries.json"), act, log });
   const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log }), lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log });
   const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
@@ -155,7 +157,7 @@ export function openKitchen(options: KitchenOptions) {
     }
     const epic = issue.labels.includes(LABELS.epic);
     const toCook = (reason: string, counts: boolean) => (epic ? epicChildOfAction(act, issue, reason, log, counts ? tries : undefined) : sendBack(issue, reason, counts));
-    if (epic && pr !== undefined) await userChangesInBody(gh, repo, pr.number, inert(run.result)).catch((error: Error) => log(`#${issue.number} user changes not added to PR #${pr.number} — ${error.message}`));
+    if (epic && pr !== undefined) await userChangesInBody(act, pr.number, inert(run.result)).catch((error: Error) => log(`#${issue.number} user changes not added to PR #${pr.number} — ${error.message}`));
     if (verdict === null || !verdict.merge) return toCook(`${REFUSED}${verdict === null ? "it gave no verdict" : verdict.reason}`, true);
     if (pr === undefined) return;
     // The CI read now: red goes back to a cook, unfinished waits. A pass that ended while kitchen.json cannot be read merges nothing: its ticket stays in-pass.
@@ -165,7 +167,8 @@ export function openKitchen(options: KitchenOptions) {
     const judged = await reviews.head(run.worktree as string);
     if ((await gate(issue, judged)) === null) return;
     if (pr.head !== undefined && pr.head !== judged) return log(`#${issue.number} not merged: the CI read is for ${pr.head.slice(0, 7)}, the pass judged ${judged.slice(0, 7)}`);
-    const grown = await closingGrowth(gh, repo, issue, pr.number); if (grown !== null) return toCook(grown, true);
+    // A closing ticket only removes code: its pull request that adds as many lines as it removes, or more, is not merged.
+    const size = issue.closing === true ? await act.prSize(pr.number) : null; if (size !== null && size.additions >= size.deletions) return toCook(`a closing ticket only removes code, and this pull request adds ${size.additions} lines and removes ${size.deletions}: remove more than it adds (dead code, duplicated passages factored into one place)`, true);
     const unnamed = await unnamedRemovedAgents(git, options.clone, `origin/${baseFor(issue)}`, judged, () => act.prBody(pr.number)); if (unnamed.length > 0) return toCook(`${REFUSED}this change removes the kitchen agent${unnamed.length > 1 ? "s" : ""} ${unnamed.join(", ")} and the PR description does not name ${unnamed.length > 1 ? "them" : "it"}: name ${unnamed.length > 1 ? "each" : "it"} in the description, or keep ${unnamed.length > 1 ? "them" : "it"}`, true);
     await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch(unlessTemporary((error) => toCook(`the merge failed: ${error.message}`, false))) }, issue, pr.number, judged);
   }
@@ -235,11 +238,11 @@ export function openKitchen(options: KitchenOptions) {
       }
     }
   }
-  const closeOrphanPrs = closedTicketPrs({ gh, repo, log });
-  const sweepClosedWorktrees = worktreeSweeper({ gh, git, repo, clone: options.clone, worktrees: options.worktrees, runs, now, log });
-  const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), gh, repo, act, now, log });
-  const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ gh, repo, mask, log });
-  const closer = closerOf({ gh, act, git, repo, clone: options.clone, base, now, log });
+  const closeOrphanPrs = closedTicketPrs({ act, log });
+  const sweepClosedWorktrees = worktreeSweeper({ act, git, clone: options.clone, worktrees: options.worktrees, runs, now, log });
+  const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), act, now, log });
+  const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ act, mask, log });
+  const closer = closerOf({ act, git, clone: options.clone, base, now, log });
   let labelled = false;
   const logWaiting = waitingLog(log);
   const onTemporary = temporaryErrors({ act, log });
@@ -289,7 +292,7 @@ export function openKitchen(options: KitchenOptions) {
     await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
     await keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log });
     await syncEpicBranches(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, state: options.state, now, log });
-    await openFinishedEpics(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, log });
+    await openFinishedEpics(state, { act, git, clone: options.clone, worktrees: options.worktrees, base, log });
     await backToThePass(state, act, log);
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held);

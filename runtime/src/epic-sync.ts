@@ -7,7 +7,9 @@
 // A ticket's branch is never touched: it takes the epic's branch in at its own next step (`prepare`), no try counted.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { hasRun, repairTitle, resultOf } from "./epic-ci.ts";
+import { bringBaseIn } from "./code-host/branch.ts";
+import { hasRun, resultOf } from "./code-host/ci.ts";
+import { repairTitle } from "./epic-ci.ts";
 import { epicBranch, openEpicChild } from "./epics.ts";
 import type { Issue } from "./kitchen/decide.ts";
 import type { Gestures, Gh } from "./kitchen/github.ts";
@@ -37,16 +39,13 @@ export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ is
     const wt = join(deps.worktrees, `epic-${epic.number}`);
     try {
       if (await git(clone, ["merge-base", "--is-ancestor", `origin/${base}`, `origin/${branch}`]).then(() => true, unlessTimedOut(() => false))) return "";
-      await git(clone, ["worktree", "remove", "--force", wt]).catch(() => "");
-      await git(clone, ["worktree", "add", "--force", "--detach", wt, `origin/${branch}`]);
-      if (await git(wt, ["merge", "--no-ff", "--no-edit", `origin/${base}`]).then(() => true, unlessTimedOut(() => false))) {
+      const done = await bringBaseIn(git, clone, wt, branch, base, !quiet);
+      if ("sha" in done) {
         if (quiet) return "";
-        await git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
         log(`#${epic.number} epic: ${base} merged into ${branch}`);
-        return (await git(wt, ["rev-parse", "HEAD"])).trim();
+        return done.sha;
       }
-      const files = (await git(wt, ["diff", "--name-only", "--diff-filter=U"])).split("\n").filter(Boolean);
-      await git(wt, ["merge", "--abort"]).catch(() => "");
+      const { files } = done;
       if (state.issues.some((child) => child.epic === epic.number && (quiet || child.title === syncTitle(epic.number, base)))) return "";
       const title = syncTitle(epic.number, base);
       const child = await openEpicChild(act, epic, title.replace(/^Epic #\d+: /, ""), `The branch ${branch} conflicts with ${base}. Merge \`origin/${base}\` into it and resolve the conflicts in:\n\n${files.map((name) => `- \`${name}\``).join("\n")}`, `its branch conflicts with ${base}`, ["prio:0"]);
@@ -54,8 +53,6 @@ export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ is
       log(`#${epic.number} epic: ${base} conflicts with ${branch} (${files.join(", ")}), child #${child} opened`);
     } catch (error) {
       log(`#${epic.number} epic branch not brought up to date — ${(error as Error).message}`);
-    } finally {
-      await git(clone, ["worktree", "remove", "--force", wt]).catch(() => "");
     }
     return "";
   };

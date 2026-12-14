@@ -4,6 +4,8 @@ import type { Opening } from "../first-launch.ts";
 import { failedOf, run, type Demo, type Run } from "./demo.ts";
 import type { Followed, Step } from "../vue/bridge.d.ts";
 import type { RecordStep } from "../newcomer-times.ts";
+import { ghTicket } from "../ticket-store/github.ts";
+import { ghPull } from "../code-host/github.ts";
 import { columnOf } from "../board/kitchen-board.ts";
 import { waitingOf } from "../board/card-waiting.ts";
 import { whyParked, isTrusted, type Comment } from "../board/parked-chef-github.ts";
@@ -27,12 +29,12 @@ function stoppedOf(labels: readonly string[], comments: readonly Comment[]): Ext
   return failed === null ? undefined : { kind: "take-failed", why: (last?.body as string).trim() };
 }
 export async function followTheDemo(repository: string, issue: number, runner: Run = run): Promise<Followed> {
-  const gh = (...args: string[]) => runner("gh", [...args, "--repo", repository]);
-  const prs = await gh("pr", "list", "--state", "all", "--limit", "5", "--json", "number,state");
+  const gh = (args: string[]) => runner("gh", [...args, "--repo", repository]);
+  const prs = await gh(ghPull.latest());
   if (prs.code !== 0) return { state: "failed", reason: failedOf(repository, prs).reason };
   const found = (JSON.parse(prs.stdout || "[]") as Pr[]).sort((a, b) => b.number - a.number);
   if (found.some(({ state }) => state === "MERGED")) return { state: "followed", step: "merged" };
-  const labels = await gh("issue", "view", String(issue), "--json", "labels,comments");
+  const labels = await gh(ghTicket.labelsAndComments(issue));
   if (labels.code !== 0) return { state: "failed", reason: failedOf(repository, labels).reason };
   const viewed = JSON.parse(labels.stdout || "{}") as Viewed;
   const named = viewed.labels?.map(({ name }) => name) ?? [];
@@ -44,7 +46,7 @@ export async function followTheDemo(repository: string, issue: number, runner: R
   return stopped === undefined ? at : { ...at, stopped };
 }
 export async function mergeTheDemo(repository: string, pr: number, runner: Run = run): Promise<{ state: "merged" } | { state: "failed"; reason: string }> {
-  const done = await runner("gh", ["pr", "merge", String(pr), "--repo", repository, "--squash"]);
+  const done = await runner("gh", ghPull.merge(pr, repository));
   return done.code === 0 ? { state: "merged" } : { state: "failed", reason: failedOf(repository, done).reason };
 }
 // « Create the demo » : le dépôt créé, ouvert comme tout projet, puis servi par la cuisine de cet ordinateur — sans la question « qui le cuit ».

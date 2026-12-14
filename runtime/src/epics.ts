@@ -1,10 +1,9 @@
 // An epic the manager split stays open after its children close, and a child that depends on it would wait for ever:
 // the kitchen closes it once every child is closed.
-import { isParked, LABELS, triesOf, TRIES_MAX, type Issue, type PullRequest } from "./kitchen/decide.ts";
+import { isParked, LABELS, triesOf, TRIES_MAX, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
-import type { Gh } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
-import { unlessTimedOut } from "./worktree-git.ts";
+import { bringBaseIn } from "./code-host/branch.ts";
 import { join } from "node:path";
 
 export const SPLIT = /^(?:The kitchen's manager: split|Split by the manager) into /;
@@ -125,12 +124,12 @@ export const doneWhen = (body: string): string => {
   return lines.slice(at, next < 0 ? undefined : next).join("\n").trim();
 };
 
-type Deps = { act: Pick<Gestures, "labels" | "open" | "comment" | "openEpicPr">; git: Git; gh: Gh; repo: string; clone: string; worktrees: string; base: string; log: (line: string) => void };
+type Deps = { act: Pick<Gestures, "labels" | "open" | "comment" | "openEpicPr" | "childrenOf" | "body">; git: Git; clone: string; worktrees: string; base: string; log: (line: string) => void };
 
 // An epic with a branch, no open child, no open PR and a branch ahead of the base gets the base merged in, then its PR;
 // a conflict opens one child instead. It is not looked at again while that child or PR is open.
 export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ issue: number }>; epicBranches: number[] }, deps: Deps): Promise<void> {
-  const { act, git, gh, repo, clone, base, log } = deps;
+  const { act, git, clone, base, log } = deps;
   const busy = new Set([...state.issues.flatMap((one) => (one.epic === undefined ? [] : [one.epic])), ...state.prs.map((pr) => pr.issue)]);
   const waiting = (one: Issue) => one.labels.some((label) => label.startsWith("parked") || label === "human");
   const epics = state.issues.filter((one) => one.trusted && one.labels.includes("epic") && state.epicBranches.includes(one.number) && !busy.has(one.number) && !waiting(one));
@@ -140,27 +139,19 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
     const wt = join(deps.worktrees, `epic-${epic.number}`);
     try {
       if ((await git(clone, ["rev-list", "--count", `origin/${base}..origin/${branch}`])).trim() === "0") continue;
-      await git(clone, ["worktree", "remove", "--force", wt]).catch(() => "");
-      await git(clone, ["worktree", "add", "--force", "--detach", wt, `origin/${branch}`]);
-      const merged = await git(wt, ["merge", "--no-edit", `origin/${base}`]).then(() => true, unlessTimedOut(() => false));
-      if (!merged) {
-        await git(wt, ["merge", "--abort"]).catch(() => "");
+      if (!("sha" in await bringBaseIn(git, clone, wt, branch, base))) {
         const child = await openEpicChild(act, epic, `merge ${base} into ${branch}`, `The branch ${branch} conflicts with ${base}: merge \`origin/${base}\` into it and resolve the conflicts.`, `its branch conflicts with ${base}`);
         log(`#${epic.number} epic: ${base} conflicts, child #${child} opened`);
         continue;
       }
-      await git(wt, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
-      const raw = JSON.parse(await gh(["issue", "list", "-R", repo, "--state", "all", "--limit", "100", "--search", `"Epic: #${epic.number}" in:body`, "--json", "number,title,body,stateReason"])) as Array<{ number: number; title: string; body: string; stateReason?: string }>;
       // A ticket closed as not planned (one replaced by its split) is no work of the epic.
-      const children = raw.filter((one) => new RegExp(`^Epic: #${epic.number}\\b`, "m").test(one.body) && one.stateReason !== "NOT_PLANNED").map((one) => `- #${one.number} — ${one.title}`);
-      const body = (await gh(["api", `repos/${repo}/issues/${epic.number}`]).then((out) => (JSON.parse(out) as { body: string | null }).body ?? ""));
+      const children = (await act.childrenOf(epic.number)).filter((one) => new RegExp(`^Epic: #${epic.number}\\b`, "m").test(one.body) && !one.dropped).map((one) => `- #${one.number} — ${one.title}`);
+      const body = await act.body(epic.number);
       await act.openEpicPr(epic.number, base, epic.title, [`Closes #${epic.number}`, doneWhen(body), children.length > 0 ? `## Children\n\n${children.join("\n")}` : ""].filter((part) => part !== "").join("\n\n"));
       await act.labels(epic.number, ["in-pass"]);
       log(`#${epic.number} epic: pull request opened on ${base}`);
     } catch (error) {
       log(`#${epic.number} epic PR not opened — ${(error as Error).message}`);
-    } finally {
-      await git(clone, ["worktree", "remove", "--force", wt]).catch(() => "");
     }
   }
 }
@@ -168,11 +159,10 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
 // The pass's `## What changes for the user` on an epic PR: the release notes read it from the PR's body; a later pass replaces it.
 const USER_SECTION = /^## What changes for the user\n[\s\S]*?(?=^#{1,2} |^VERDICT:|(?![\s\S]))/m;
 export const userChanges = (answer: string): string => USER_SECTION.exec(answer)?.[0].trim() ?? "";
-export async function userChangesInBody(gh: Gh, repo: string, pr: number, answer: string): Promise<void> {
+export async function userChangesInBody(act: Pick<Gestures, "prBody" | "setPrBody">, pr: number, answer: string): Promise<void> {
   const section = userChanges(answer);
   if (section === "") return;
-  const body = (JSON.parse(await gh(["pr", "view", String(pr), "-R", repo, "--json", "body"])) as { body: string }).body;
-  await gh(["pr", "edit", String(pr), "-R", repo, "--body-file", "-"], `${body.replace(USER_SECTION, "").trimEnd()}\n\n${section}\n`);
+  await act.setPrBody(pr, `${(await act.prBody(pr)).replace(USER_SECTION, "").trimEnd()}\n\n${section}\n`);
 }
 
 // A split's ticket says `Depends on ticket K` (K = a sibling's rank, from 1): once the K-th child is open, it reads `Depends on #<its number>`. A K that is not an earlier sibling is dropped.

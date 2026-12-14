@@ -1,6 +1,7 @@
 import { LABELS_OF_ACTIONS, type Written } from "../../actions-github.ts";
 import type { ClientOfThePriority } from "../../priority.ts";
 import { refusalOf } from "../../board/client.ts";
+import { githubTickets } from "../../ticket-store/github.ts";
 import type { Input } from "./input.ts";
 
 export const LABEL_PARKED = LABELS_OF_ACTIONS.cuisine;
@@ -37,10 +38,10 @@ const object = (value: unknown): Record<string, unknown> => (typeof value === "o
 export async function park(repository: string, ticket: number, readEntry: Input, today: Date, client: ClientOfThePriority): Promise<Written> {
   const [an, month, day] = readEntry.relance.split("-").map(Number);
   const body = brandOfWait(readEntry, new Date(an ?? 0, (month ?? 1) - 1, day ?? 1));
-  const issue = `/repos/${repository}/issues/${ticket}`;
+  const tickets = githubTickets(repository, client.lire, client.ecrire);
   let address = `https://github.com/${repository}/issues/${ticket}`;
   try {
-    const workstation = await client.ecrire("POST", `${issue}/comments`, { body: body });
+    const workstation = await tickets.comment(ticket, body);
     if (workstation.status !== 201) throw refusalOf("the comment", workstation);
     const url = object(workstation.data).html_url;
     if (typeof url === "string") address = url;
@@ -48,7 +49,7 @@ export async function park(repository: string, ticket: number, readEntry: Input,
     return { refus: `nothing was changed: GitHub did not take the WAITING comment on #${ticket}`, detail: reason(error) };
   }
   try {
-    const pose = await client.ecrire("POST", `${issue}/labels`, { labels: [LABEL_PARKED] });
+    const pose = await tickets.label(ticket, LABEL_PARKED);
     if (pose.status !== 200) throw refusalOf(`\`${LABEL_PARKED}\``, pose);
   } catch (error) {
     return { refus: `#${ticket} is not parked: its comment is posted, but GitHub did not set \`${LABEL_PARKED}\` — try again`, detail: reason(error) };

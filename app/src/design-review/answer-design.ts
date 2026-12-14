@@ -1,6 +1,7 @@
 // The chef's answer to a design request (spec 8.4, 8.6): one comment, then `parked:chef` removed. The app never merges: the kitchen
 // reads the comment and merges if the delivery is still what the chef saw. Every step replays after a timeout without posting twice.
 import type { ClientOfTheAnswer } from "../board-actions/answer-github.ts";
+import { githubTickets } from "../ticket-store/github.ts";
 import { postOnce } from "../board-actions/post-once.ts";
 import { LABEL_PARKED_CHEF, designWaiting } from "../board/parked-chef-github.ts";
 import { LENGTH_MAX } from "../discussion.ts";
@@ -39,7 +40,7 @@ export async function answerDesign({ repository, ticket, answer, client }: { rep
   const now = designWaiting(thread)?.answer ?? null;
   if (now === null || !same(now.body, body)) return thread.some(({ id }) => id === posted.posted) ? { changed: true } : { unknown: "your answer is posted, but GitHub does not show it yet: send it again, it is not posted twice" };
   try {
-    const removed = await client.ecrire("DELETE", `/repos/${repository}/issues/${ticket}/labels/${encodeURIComponent(LABEL_PARKED_CHEF)}`);
+    const removed = await githubTickets(repository, client.lire, client.ecrire).unlabel(ticket, LABEL_PARKED_CHEF);
     if (removed.status === 200 || removed.status === 404) return { sent: true };
     return { unknown: `your answer is posted, but \`${LABEL_PARKED_CHEF}\` was not removed (HTTP ${removed.status}): send it again, only the label is retried` };
   } catch (error) {

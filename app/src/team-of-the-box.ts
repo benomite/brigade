@@ -6,6 +6,7 @@
 // and nothing is launched; an agent with nothing at work is idle since its last action read, except the closer, which shows its last closing issue and why it cannot run.
 import type { KitchenBoard } from "./board/kitchen-board.ts";
 import type { CallGitHub } from "./board/client.ts";
+import { githubTickets } from "./ticket-store/github.ts";
 import { TRUSTED } from "../../runtime/src/shared/trust.ts";
 import { LABELS } from "../../runtime/src/shared/labels.ts";
 import { isClosing } from "../../runtime/src/shared/closing.ts";
@@ -107,15 +108,7 @@ const numberOfUrl = (url: unknown) => Number(/\/issues\/(\d+)$/.exec(text(url))?
 const ticketOfTitle = (title: unknown) => Number(/^#(\d+) — /.exec(text(title))?.[1] ?? Number.NaN);
 
 export async function readTheAgents({ station, cooksHere, board, repository, call, now, closerSaid }: Options): Promise<Agents> {
-  const base = `/repos/${repository}`;
-  const closingQuery = encodeURIComponent(`repo:${repository} is:issue "Closing pass" in:title`);
-  const [readOne, comments, events, issues, closings] = await Promise.all([
-    board(),
-    read(call, `${base}/issues/comments?sort=created&direction=desc&per_page=100`),
-    read(call, `${base}/issues/events?per_page=100`),
-    read(call, `${base}/issues?state=all&sort=updated&direction=desc&per_page=100`),
-    read(call, `/search/issues?q=${closingQuery}&sort=created&order=desc&per_page=${LAST}`),
-  ]);
+  const [readOne, [comments, events, issues, closings]] = await Promise.all([board(), githubTickets(repository, (path) => read(call, path)).activity(LAST)]);
   if (!readOne.lu) throw new Error(readOne.raison);
   const url = (n: number) => `https://github.com/${repository}/issues/${n}`;
   const done: Array<Did & { at: string; ticket: number }> = [];

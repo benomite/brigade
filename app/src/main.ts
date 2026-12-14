@@ -89,7 +89,7 @@ import { localGist } from "./stations/local-gist.ts";
 import { createTheDemo } from "./demo/demo.ts";
 import { lendTheSignInToGit } from "./git-sign-in.ts";
 import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
-import { isStepOfPath, recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
+import { recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
 import { openTheLocalCopy, sessionOfClaude } from "./local-copy.ts";
 import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES } from "./prerequisites.ts";

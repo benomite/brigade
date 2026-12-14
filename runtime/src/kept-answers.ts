@@ -9,7 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inert } from "./chef-approval.ts";
 import { isParked, LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
-import { trustedComments, type Gestures, type Gh } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/github.ts";
 import type { Run } from "./kitchen/runs.ts";
 import { isTemporary, TEMPORARY_LIMIT } from "./github-temporary.ts";
 
@@ -21,16 +21,16 @@ const read = (run: Run): Journal | null => { try { return JSON.parse(readFileSyn
 // A gesture that may fail for a while: a temporary error is thrown again, to keep the answer; any other goes to `otherwise`.
 export const unlessTemporary = <T>(otherwise: (error: Error) => T) => (error: Error): T => { if (isTemporary(error)) throw error; return otherwise(error); };
 
-export function keptAnswers(context: { act: Gestures; gh: Gh; repo: string; log: (line: string) => void }) {
+export function keptAnswers(context: { act: Gestures; log: (line: string) => void }) {
   const real = context.act;
   let now: { run: Run; journal: Journal; used: Map<string, number> } | null = null;
   const save = (run: Run, journal: Journal) => existsSync(run.dir) && writeFileSync(fileOf(run), JSON.stringify(journal));
   // A gesture GitHub did before answering with an error: a comment it posted, a closing it commented, a pull request it merged.
   const landed = async (name: string, args: unknown[]): Promise<boolean> => {
-    if (name === "merge") return (JSON.parse(await context.gh(["pr", "view", String(args[0]), "-R", context.repo, "--json", "state"])) as { state: string }).state === "MERGED";
+    if (name === "merge") return real.isMerged(args[0] as number);
     if (name !== "comment" && name !== "close") return false;
     const text = `${inert(args[1] as string)}${name === "comment" ? ((args[2] as string | undefined) ?? "") : ""}`.trim();
-    return (await trustedComments(context.gh, context.repo, args[0] as number)).slice(-10).some((one) => one.body.trim() === text);
+    return (await real.comments(args[0] as number)).slice(-10).some((one) => one.body.trim() === text);
   };
   const journaled = (name: (typeof WRITES)[number]) => async (...args: unknown[]) => {
     const call = () => (real[name] as (...all: unknown[]) => Promise<unknown>)(...args);
