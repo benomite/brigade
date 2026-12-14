@@ -2,7 +2,7 @@
 // par élément — jamais en HTML (markdown.ts).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { render } from "../src/markdown.ts";
+import { render } from "../../runtime/src/shared/markdown.ts";
 
 describe("le markdown d'une issue est rendu, pas affiché brut", () => {
   test("titres, emphase, code dans la ligne et liens", () => {

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Discussion } from "../src/discussion.ts";
 import { blocksInText, LENGTH_OF_MESSAGE, noteOfTheHandover, handover, passAtSecond } from "../src/handover-second.ts";
-import { render } from "../src/markdown.ts";
+import { render } from "../../runtime/src/shared/markdown.ts";
 import { discussionOf } from "./helpers/cards-said.ts";
 
 const PROJECT = { nom: "parade", dossier: "/tmp/parade" };

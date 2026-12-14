@@ -3,7 +3,7 @@
 // (handover-second.ts).
 // La demande au second, elle, ne quitte pas le poste : `/brigade:ask <ticket> ` est écrit dans son second, sans Entrée.
 import type { Project } from "./config.ts";
-import type { Block } from "./markdown.ts";
+import type { Block } from "../../runtime/src/shared/markdown.ts";
 
 // `corps` : c'est le corps de l'issue, le premier message — pas un commentaire.
 export type MessageSays = { auteur: string; at: string; blocs: Block[]; corps?: true };

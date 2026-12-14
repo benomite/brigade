@@ -1,0 +1,20 @@
+// @ts-check
+// The settings the kitchen applies to a project, read-only, in its Settings: one row (components/setting) per setting, with its
+// value, `default: …` when the project leaves it so, and one line on what it does. `shown` is the bridge's `reglagesDeLaCuisine`: plain strings, built in the main process.
+
+import { rowOfSetting } from "../components/setting/setting.js";
+import { lineError } from "../components/line-error/line-error.js";
+
+/** @param {any} doc @param {string} tag @param {string} text @param {string} [className] */
+const block = (doc, tag, text, className = "") => Object.assign(doc.createElement(tag), { textContent: text, className });
+
+/** @param {any} doc @param {import("../../../../runtime/src/shared/kitchen-settings-of-project.ts").ShownSettings} shown @returns {any[]} */
+export function rowsOfKitchenSettings(doc, shown) {
+  const { header, errors, rows } = shown;
+  const error = (/** @type {string} */ line) => lineError(doc, line, "", { classe: "dit refus" });
+  return [
+    ...(header === null ? [] : [block(doc, "p", header)]),
+    ...errors.map(error),
+    ...rows.map((one) => rowOfSetting(doc, { nom: one.name, cle: one.key, valeur: [block(doc, "span", one.value, "mono")], dessous: [block(doc, "p", one.does), ...one.problems.map(error)] })),
+  ];
+}

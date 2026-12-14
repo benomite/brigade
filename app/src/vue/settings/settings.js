@@ -10,6 +10,7 @@ import { lineError } from "../components/line-error/line-error.js";
 import { rowOfSetting as rowOfTheFamily } from "../components/setting/setting.js";
 import { toggleSwitch } from "../components/switch/switch.js";
 import { mountTheCardProject } from "../card-project/mount-card-project.js";
+import { rowsOfKitchenSettings } from "../kitchen-settings/kitchen-settings.js";
 import { levelOf } from "../levels.js";
 import { CANCEL, NOT_STILL, YES } from "../lexicon.js";
 
@@ -29,6 +30,8 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
   const removal = at("retrait");
   const sheet = at("fiche-du-projet");
   const repositoryGroup = at("reglages-projet");
+  const kitchenGroup = at("reglages-cuisine");
+  const kitchenRows = at("reglages-lus");
   // Each refusal is for its project: it is read under its row, and forgotten when another project opens.
   let removalAsked = "";
   let notRemoved = { projet: "", refus: "" };
@@ -174,6 +177,18 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
     await readRemoval(project);
   }
 
+  // What the kitchen applies to the project, read on its base branch: only for the project still open when the answer comes.
+  /** @param {Project} project */
+  async function readKitchenSettings(project) {
+    kitchenGroup.hidden = true;
+    kitchenRows.replaceChildren();
+    if (brigade.reglagesDeLaCuisine === undefined) return;
+    const read = await brigade.reglagesDeLaCuisine(project.nom);
+    if (read === undefined || current()?.nom !== project.nom) return;
+    kitchenRows.replaceChildren(...rowsOfKitchenSettings(doc, read));
+    kitchenGroup.hidden = false;
+  }
+
   return {
     // The project opens: each part reads its own project; the repository part has nothing to show where no file of the project can be read.
     open(/** @type {Project} */ project) {
@@ -182,6 +197,7 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
       setAcronym(project);
       setColors(project);
       setMenuBar();
+      void readKitchenSettings(project);
       repositoryGroup.hidden = true;
       void mountTheCardProject(doc, sheet, { projet: project.nom, pont: brigade }).then(() => (repositoryGroup.hidden = sheet.hidden));
     },

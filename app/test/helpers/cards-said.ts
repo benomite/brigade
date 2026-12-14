@@ -2,7 +2,7 @@
 // GitHub : la fiche reçoit des `Histoire` et des `Discussion` déjà dites (story.ts, discussion.ts) ; les essais
 // et les captures d'écran les composent ici, de faits écrits à la main.
 import type { Discussion, MessageSays } from "../../src/discussion.ts";
-import { render } from "../../src/markdown.ts";
+import { render } from "../../../runtime/src/shared/markdown.ts";
 
 const instant = (iso: string) => `${new Date(iso).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 

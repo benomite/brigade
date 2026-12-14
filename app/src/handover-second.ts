@@ -5,7 +5,7 @@
 // une issue illisible ne retient pas la passation : le message dit qu'elle n'a pas été lue, et pourquoi, sans rien inventer.
 import type { Project } from "./config.ts";
 import type { Discussion } from "./discussion.ts";
-import type { Block, Word } from "./markdown.ts";
+import type { Block, Word } from "../../runtime/src/shared/markdown.ts";
 
 // Au-delà, le dernier message est coupé : le second relit l'issue entière par `/brigade:ask`.
 export const LENGTH_OF_MESSAGE = 1500;
