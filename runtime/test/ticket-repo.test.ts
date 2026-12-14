@@ -90,6 +90,19 @@ test("work that cannot be committed stays staged and is logged", async () => {
   assert.match(lines[0]!, /#7 the work its cook left was not committed — git commit: refused/);
 });
 
+test("a lock left by the cook's killed git commit does not stop the kitchen from committing its work, on a branch that already has a commit", async () => {
+  const s = setup();
+  const repo = await createTicketRepo(s.kitchen, runner, s.clone, s.folder, "b", s.first, { branch: "main", commit: s.first });
+  writeFileSync(join(s.folder, "one.txt"), "1\n");
+  sh(s.folder, "add", "-A");
+  sh(s.folder, "commit", "-qm", "delivery");
+  writeFileSync(join(s.folder, "fix.txt"), "fix\n");
+  writeFileSync(join(s.folder, ".git", "index.lock"), "");
+  assert.equal(await commitLeftovers(repo, 7, () => {}), "committed");
+  assert.equal(sh(s.folder, "show", "--name-only", "--format=", "HEAD"), "fix.txt");
+  assert.equal((await headAndAhead(repo, "main")).ahead, 2);
+});
+
 test("reset puts the folder back at a commit", async () => {
   const s = setup();
   const repo = await createTicketRepo(s.kitchen, runner, s.clone, s.folder, "b", s.second, { branch: "main", commit: s.first });
