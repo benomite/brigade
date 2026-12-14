@@ -130,6 +130,7 @@ export type Bridge = {
   lireUnFichierDuProjet?(project: string, path: string): Promise<string | null>;
   ecrireUnFichierDuProjet?(project: string, path: string, text: string): Promise<void>;
   reglagesDeLaCuisine?(project: string): Promise<import("../../../runtime/src/shared/kitchen-settings-of-project.ts").ShownSettings>;
+  changerUnReglageDeLaCuisine?(project: string, change: { key: string; value: string | string[] }): Promise<{ propose: string; key: string; pr: string; numero: number } | { refus: string; detail?: string }>;
   savoirDuProjet(project: string): Promise<import("./know-how/know-how-github.ts").ReadOfKnowledge>;
   changerLeSavoir(project: string, change: import("./know-how/know-how-github.ts").ChangeOfKnowledge): Promise<import("./know-how/know-how-github.ts").RenderedOfKnowledge>;
   // Les projets que la station de cet ordinateur sert sur GitHub seul (projets-servis/) : la liste qu'elle
