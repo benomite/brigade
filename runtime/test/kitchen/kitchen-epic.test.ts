@@ -63,6 +63,18 @@ test("a refused epic PR opens one child carrying the reason, the epic stays in-p
   assert.ok(ticket.comments.includes(`The kitchen: refused by the pass: the export is missing. Child #${children[0]?.number} is opened for it.`), ticket.comments.join("\n"));
 });
 
+test("a red epic PR opens one fix child whose body holds the head, the failing check's name and the tail of its log: a cook has no token to read them (#5693)", async () => {
+  const { fake, epic, kitchen } = epicKitchen("auto", [], "VERDICT: approve");
+  Object.assign(fake.prs[0] as FakePr, { checks: "FAILURE", sha: "deca11c7", log: "tests runtime (2/2)\tRun tests\t✖ the closer comes back (3ms)\n" });
+  await turnsUntil(() => fake.issues.size > 1, kitchen.turn);
+  const children = [...fake.issues.values()].filter((one) => one.number !== epic);
+  assert.equal(children.length, 1);
+  const body = children[0]?.body ?? "";
+  assert.match(body, /^Epic: #\d+\n\n.*the CI is red/);
+  assert.match(body, /head [^\n]*:/);
+  assert.match(body, /#### [^\n]*\n\n`{4}\n[\s\S]*the closer comes back[\s\S]*\n`{4}/);
+});
+
 test("on an epic, a chef's answer that asks for a change opens exactly one child with the chef's exact words, even after a restart (#4878, 3)", async () => {
   const { fake, epic, ticket, kitchen, restart, lines } = epicKitchen("chef", [], SOUND);
   await turnsUntil(() => ticket.labels.includes("parked:chef"), kitchen.turn);
