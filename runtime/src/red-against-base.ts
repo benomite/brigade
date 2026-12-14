@@ -7,16 +7,11 @@ import { repairTitle } from "./epic-ci.ts";
 import { epicBranch } from "./epics.ts";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import { branchOf, type Gestures } from "./kitchen/github.ts";
-
-const BASE_WAIT_MS = 15 * 60_000;
-// A ticket never waits for a red base for ever: past this, it is parked for the supervisor with the failing tests (#5708).
-export const RED_BASE_MAX_MS = 2 * 60 * 60_000;
+const BASE_WAIT_MS = 15 * 60_000; export const RED_BASE_MAX_MS = 2 * 60 * 60_000; // past this, a ticket waiting for a red base is parked for the supervisor
 type Wait = { since: number; said: string; red?: number };
 type Context = { act: Gestures; state: string; base: string; now: () => number; baseFor: (issue: Issue) => string; mergeIn: (issue: number, target: string, branch: string) => Promise<void> };
-
 // Whether `issue` repairs the branch `target`: the repair ticket of its epic's red branch, or a `repair-main` one on the base.
 const repairs = (issue: Issue, target: string, base: string) => (issue.epic !== undefined && issue.title === repairTitle(issue.epic) && target === epicBranch(issue.epic)) || (issue.labels.includes("repair-main") && target === base);
-
 export function redAgainstBase({ act, state, base, now, baseFor, mergeIn }: Context) {
   // The tests a ref's CI fails (`null`: its result is missing, unfinished or unreadable). A failing job that names no test counts as one test, unless it is the base's; a part with an empty log (cancelled by `fail-fast`) counts for none.
   const failingOn = (ref: number | string) => act.failedLogs(ref, Infinity, Infinity).then((logs) => logs.filter((one) => one.log.trim() !== "").flatMap((one) => {
@@ -42,11 +37,7 @@ export function redAgainstBase({ act, state, base, now, baseFor, mergeIn }: Cont
     if (ours.length === 0 || only.length > 0) return keep(), only;
     if (wait?.said !== ours.join()) await act.comment(issue.number, `The CI is red, but every failing test also fails on ${target}: ${ours.slice(0, 5).join(", ")}. No try is counted and no cook is sent: it waits for ${target} to be repaired.`);
     const red = wait?.red ?? now();
-    if (now() - red >= RED_BASE_MAX_MS) {
-      await act.comment(issue.number, `Parked for the supervisor: the CI has been red for ${Math.round((now() - red) / 60_000)} minutes only on tests that also fail on ${target} (${ours.slice(0, 5).join(", ")}), and ${target} has not been repaired in that time: no cook can fix it from this ticket.`);
-      await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
-      return keep(), null;
-    }
+    if (now() - red >= RED_BASE_MAX_MS) return await act.comment(issue.number, `Parked for the supervisor: the CI has been red for ${Math.round((now() - red) / 60_000)} minutes only on tests that also fail on ${target} (${ours.slice(0, 5).join(", ")}), and ${target} has not been repaired in that time: no cook can fix it from this ticket.`), await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]), keep(), null;
     return keep({ since: 0, said: ours.join(), red }), null;
   };
 }
