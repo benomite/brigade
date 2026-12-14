@@ -1,6 +1,7 @@
 // La discussion d'une carte, lue de GitHub — jamais de la box. Le `gh` du poste lit l'issue du ticket dans le dépôt du
 // projet. Une issue absente de GitHub se dit en une phrase.
 import { failure, launch, type Settings } from "./question.ts";
+import { ghTicket } from "./ticket-store/github.ts";
 import type { Discussion, MessageSays } from "./discussion.ts";
 import { render } from "../../runtime/src/shared/markdown.ts";
 const object = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -44,7 +45,7 @@ function message(raw: unknown, body: boolean, createdA: unknown): MessageSays | 
 // L'issue et ses commentaires, du plus ancien au plus récent.
 export async function discussionOfGitHub(settings: Settings, repository: string, ticket: unknown): Promise<Discussion> {
   if (!number(ticket)) return { sans: "not read: the sheet names no ticket" };
-  const readEntry = await readJson(settings, ["issue", "view", String(ticket), "--repo", repository, "--json", "title,state,body,author,createdAt,comments"], ticket, repository);
+  const readEntry = await readJson(settings, ghTicket.sheet(ticket, repository), ticket, repository);
   if ("sans" in readEntry) return readEntry;
   const { title, state, comments } = readEntry.lu;
   if (!text(title) || !Array.isArray(comments)) return { sans: UNREADABLE };

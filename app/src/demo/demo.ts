@@ -5,12 +5,13 @@ import { execFile } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { ghPull } from "../code-host/github.ts";
+import { ghTicket } from "../ticket-store/github.ts";
 import { BASE, CONTENT, DEMO_BODY, DEMO_LABELS, DEMO_TITLE, MARKER } from "./content.ts";
 export const NAME = "brigade-demo";
 export type Result = { code: number; stdout: string; stderr: string };
 export type Run = (command: "gh" | "git", args: string[], options?: { cwd?: string }) => Promise<Result>;
 export type CauseOfDemo = "gh-missing" | "sign-in-required" | "network" | "name-taken" | "scope-missing" | "access-denied" | "unknown";
-const CREATE = "create"; // seul : budget-github.test.ts interdit le littéral `issue create`
 export type Demo =
   | { state: "ready"; project: string; repository: string; base: string; reused: boolean; issue: { url: string; opened: boolean } }
   | { state: "failed"; project: string; repository: string; cause: CauseOfDemo; reason: string; detail?: string; signIn?: true };
@@ -102,23 +103,22 @@ export async function createTheDemo(runner: Run = run): Promise<Demo> {
   for (const line of readFileSync(LABELS, "utf8").split("\n")) {
     const [name, color, description] = line.split("\t");
     if (!name) continue;
-    const done = await gh("label", "create", name, "--repo", repository, "--color", color ?? "", "--description", description ?? "", "--force");
+    const done = await gh(...ghTicket.createLabel(repository, name, color ?? "", description ?? ""));
     if (done.code !== 0) return fail(done);
   }
   // 3. Le ticket : l'ouvert est repris, un fermé non servi rouvert, sinon un neuf.
-  const listed = await gh("issue", "list", "--repo", repository, "--state", "all", "--limit", "100", "--json", "number,state,url,title");
+  const listed = await gh(...ghTicket.list(repository));
   if (listed.code !== 0) return fail(listed);
   const known = (JSON.parse(listed.stdout || "[]") as Issue[]).filter((issue) => issue.title === DEMO_TITLE);
   const open = known.find((issue) => issue.state.toUpperCase() === "OPEN");
   if (open !== undefined) return ready(reused, open.url, false);
-  const merged = await gh("pr", "list", "--repo", repository, "--state", "merged", "--limit", "1", "--json", "number");
+  const merged = await gh(...ghPull.merged(repository));
   if (merged.code !== 0) return fail(merged);
   const old = known[0];
   if (old !== undefined && (JSON.parse(merged.stdout || "[]") as unknown[]).length === 0) {
-    const labels = DEMO_LABELS.flatMap((label) => ["--add-label", label]);
-    for (const done of [await gh("issue", "reopen", String(old.number), "--repo", repository), await gh("issue", "edit", String(old.number), "--repo", repository, ...labels)]) if (done.code !== 0) return fail(done);
+    for (const done of [await gh(...ghTicket.reopen(old.number, repository)), await gh(...ghTicket.relabel(old.number, repository, DEMO_LABELS))]) if (done.code !== 0) return fail(done);
     return ready(reused, old.url, false);
   }
-  const opened = await gh("issue", CREATE, "--repo", repository, "--title", DEMO_TITLE, "--body", DEMO_BODY, ...DEMO_LABELS.flatMap((label) => ["--label", label]));
+  const opened = await gh(...ghTicket.open(repository, DEMO_TITLE, DEMO_BODY, DEMO_LABELS));
   return opened.code !== 0 ? fail(opened) : ready(reused, opened.stdout.trim().split("\n").pop() ?? "", true);
 }

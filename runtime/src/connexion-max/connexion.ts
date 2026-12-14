@@ -15,7 +15,6 @@
 // Perdue, elle ne se rétablit que sur des identifiants réécrits après la
 // perte : c'est la trace d'un login. Un passage frais n'y suffit pas — il
 // réussit aussi quand rien n'a été réécrit.
-import { readFileSync } from "node:fs";
 
 export type Etat = "connectee" | "perdue" | "inconnue";
 
@@ -46,10 +45,6 @@ export type ConnexionMax = {
 // `statut-illisible`) disent que le renouvellement est en panne, pas que la
 // connexion est perdue.
 export const PERTES_DU_RENOUVELLEMENT = ["identifiants-absents", "session-refusee", "non-renouvele"];
-
-// Ce qu'un projet voit d'une connexion perdue : le flux d'un cook, ou
-// `claude auth status` au démarrage de sa cuisine.
-export const PERTES_D_UN_PROJET = ["authentication_failed", "not-logged-in"];
 
 // Le compte sous lequel la station tourne, et fait sa connexion Max.
 export const COMPTE = "brigade";
@@ -103,16 +98,6 @@ export function lireRenouvellement(texte: string): Renouvellement {
     detail: cles.get("echec_detail") || null,
     reecrits: plusRecente(date(cles.get("renouvele")), date(cles.get("ecrits"))),
   };
-}
-
-// Le fichier d'état, ou null s'il ne se lit pas : absent — aucun passage
-// encore —, ou illisible.
-export function lireFichierDuRenouvellement(fichier: string): Renouvellement | null {
-  try {
-    return lireRenouvellement(readFileSync(fichier, "utf8"));
-  } catch {
-    return null;
-  }
 }
 
 const apres = (instant: string | null, repere: string | null) => instant !== null && (repere === null || Date.parse(instant) > Date.parse(repere));

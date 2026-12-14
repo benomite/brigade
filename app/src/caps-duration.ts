@@ -7,6 +7,7 @@
 // nombre au-dessus de zéro, entier quand le seuil l'est. Ce module compose les demandes ; ce qui les porte est donné (`ClientDeLaPriorite`).
 import type { ClientOfThePriority } from "./priority.ts";
 import { refusalOf } from "./board/client.ts";
+import { githubHost } from "./code-host/github.ts";
 export const FILE = ".claude/brigade/projet.json";
 
 
@@ -52,26 +53,27 @@ export async function proposeTheFile(
     if (typeof byDefault !== "string" || byDefault === "") throw new Error(`GitHub gave ${repository} without its default branch`);
     base = byDefault;
   }
-  const head = await client.lire(`/repos/${repository}/git/ref/heads/${base}`);
+  const host = githubHost(repository, client.lire, client.ecrire);
+  const head = await host.branchHead(base);
   if (head.status !== 200) throw refusalOf(`the reading of ${base}`, head);
   const object = isObject(head.data) && isObject(head.data.object) ? head.data.object.sha : undefined;
   if (typeof object !== "string") throw new Error(`GitHub gave ${base} without its last commit`);
   const freshOne = `brigade/setting-${said.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40)}-${Date.now().toString(36)}`;
-  const created = await client.ecrire("POST", `/repos/${repository}/git/refs`, { ref: `refs/heads/${freshOne}`, sha: object });
+  const created = await host.createBranch(freshOne, object);
   if (created.status !== 201) throw refusalOf(`the branch ${freshOne}`, created);
   // Un échec du fichier ou de la PR retire la branche créée : chaque essai raté n'en laisse pas une de plus sur le dépôt. Un retrait
   // refusé ne cache pas l'échec : le nom de la branche restée s'ajoute à son détail. Une PR ouverte garde sa branche.
   let openRead: unknown;
   try {
     // `texte` null deletes the file (its `sha` is then required by GitHub).
-    const written = await client.ecrire(text === null ? "DELETE" : "PUT", `/repos/${repository}/contents/${path}`, {
+    const written = await host.writeFile(text === null ? "DELETE" : "PUT", path, {
       message: `brigade: ${said} (from the app, ${or})`,
       ...(text === null ? {} : { content: Buffer.from(text, "utf8").toString("base64") }),
       ...(sha === null ? {} : { sha }),
       branch: freshOne,
     });
     if (written.status !== 200 && written.status !== 201) throw refusalOf(`the change of ${path}`, written);
-    const openOne = await client.ecrire("POST", `/repos/${repository}/pulls`, {
+    const openOne = await host.openPull({
       title: `brigade: ${said}`,
       head: freshOne,
       base,
@@ -80,7 +82,7 @@ export async function proposeTheFile(
     if (openOne.status !== 201) throw refusalOf(`the pull request of ${freshOne}`, openOne);
     openRead = openOne.data;
   } catch (error) {
-    const removedOne = await client.ecrire("DELETE", `/repos/${repository}/git/refs/heads/${freshOne}`).catch((reason: unknown) => ({ status: 0, data: { message: message(reason) } }));
+    const removedOne = await host.deleteBranch(freshOne).catch((reason: unknown) => ({ status: 0, data: { message: message(reason) } }));
     if (removedOne.status === 204) throw error;
     throw new Error(`${message(error)}; ${refusalOf(`the removal of ${freshOne}`, removedOne).message}, it stays on ${repository}`);
   }

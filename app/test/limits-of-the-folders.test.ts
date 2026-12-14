@@ -76,6 +76,7 @@ const VIEW_READS_THE_MAIN = new Set([
   "stations/stations.ts",
   "tabs.ts",
   "terminals.ts",
+  "ticket-store/github.ts",
   "update/opinion.ts",
   "update/state.ts",
 ]);

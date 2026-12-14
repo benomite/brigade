@@ -24,12 +24,6 @@ export const REGLES_DE_BASE: Regle[] = [...domaines("anthropic", "anthropic.com"
 // ce stockage : c'est une sortie d'exfiltration, donc jamais dans le socle des cooks.
 export const STATION_RULES: Regle[] = [...REGLES_DE_BASE, ...domaines("github", "blob.core.windows.net")];
 
-export const POURQUOI: Record<Origin, string> = {
-  anthropic: "Anthropic — the model, through the Max connection",
-  github: "GitHub — the repository, the issues, the archives",
-  project: `declared by the repository (\`${DECLARATION_RESEAU}\`)`,
-};
-
 // La liste blanche d'un projet : le socle, puis ce que son dépôt déclare.
 export function reglesDuProjet(hotes: string[]): Regle[] {
   return [...REGLES_DE_BASE, ...hotes.map(ruleOf).filter((regle) => typeof regle !== "string")];
@@ -41,8 +35,6 @@ export function autorise(regles: Regle[], hote: string, port: number): boolean {
     (regle) => (vise === regle.hote || (regle.sousDomaines && vise.endsWith(`.${regle.hote}`))) && (regle.port === null ? PORTS_PAR_DEFAUT.includes(port) : regle.port === port),
   );
 }
-
-export const direRegle = (regle: Regle) => `${regle.hote}${regle.sousDomaines ? " and its subdomains" : ""}${regle.port === null ? "" : `, port ${regle.port}`}`;
 
 // Lit `BRIGADE_PROXY_PORT` : le port de la porte du projet, sur la boucle
 // locale. Sans la variable, null : le réseau est ouvert, et le runtime le dit.

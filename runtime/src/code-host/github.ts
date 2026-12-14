@@ -1,0 +1,114 @@
+// The code host, GitHub's: branches, pull requests, Actions runs and the checks of a commit, through `gh` (the words are in `host.ts`).
+import { inert } from "../chef-approval.ts";
+import { failureLines } from "../failure-lines.ts";
+import { failingJobs, type Failure, type JobRow, whatFailed } from "./ci.ts";
+import { baseWorkflows, latestCommitRuns, type BranchRun } from "./head-runs.ts";
+import type { Checks, PullRequest } from "../kitchen/decide.ts";
+import type { Gh } from "../kitchen/github.ts";
+import type { CodeHost, Run } from "./host.ts";
+
+export const branchOf = (issue: number) => `cook/${issue}-github`;
+export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];
+
+// The open pull requests with their checks: the part of the turn's GraphQL query that is the code host's.
+export const OPEN_PRS_QUERY = `pullRequests(states: OPEN, first: 100) { nodes { number headRefName headRefOid mergeable commits(last: 1) { nodes { commit { checkSuites(first: 20) { nodes { status app { slug } } } statusCheckRollup { state contexts(first: 60) { nodes { __typename ... on CheckRun { name conclusion status } ... on StatusContext { context state } } } } } } } } }`;
+type Context = { __typename: string; name?: string; conclusion?: string | null; status?: string; context?: string; state?: string };
+type Suite = { status: string; app: { slug: string } | null };
+export type RawPr = { number: number; headRefName: string; headRefOid?: string; mergeable: string; commits: { nodes: Array<{ commit: { checkSuites?: { nodes: Suite[] }; statusCheckRollup: { state: string; contexts: { nodes: Context[] } } | null } }> } };
+const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR"]);
+// A workflow still running is pending even when every check it has created so far is green: jobs that wait on
+// another job's output (a planned matrix) appear only later. Other apps' suites
+// can stay queued forever, so only GitHub Actions' count.
+export function checksOf(rollup: { state: string; contexts: { nodes: Context[] } } | null, suites: Suite[] = []): { checks: Checks; failing: string[]; suite?: boolean } {
+  if (suites.some((one) => one.app?.slug === "github-actions" && one.status !== "COMPLETED")) return { checks: "pending", failing: [], suite: true };
+  if (rollup === null) return { checks: "none", failing: [] };
+  const contexts = rollup.contexts.nodes;
+  const failing = contexts.filter((one) => FAILED.has(one.conclusion ?? one.state ?? "")).map((one) => one.name ?? one.context ?? "?");
+  const pending = contexts.some((one) => (one.__typename === "CheckRun" ? one.status !== "COMPLETED" : one.state === "PENDING" || one.state === "EXPECTED"));
+  // A red check is final only when the run is over: a rerun may still be on its way.
+  if (pending) return { checks: "pending", failing: [] };
+  return failing.length > 0 ? { checks: "failure", failing } : { checks: "success", failing: [] };
+}
+// The pull requests of the kitchen's branches, with the verdict of their checks.
+export const deliveriesOf = (raws: RawPr[]): PullRequest[] => raws.flatMap((raw) => {
+  const issue = issueOfBranch(raw.headRefName);
+  if (issue === undefined) return [];
+  return [{ number: raw.number, issue: Number(issue), conflicting: raw.mergeable === "CONFLICTING", head: raw.headRefOid, ...checksOf(raw.commits.nodes[0]?.commit.statusCheckRollup ?? null, raw.commits.nodes[0]?.commit.checkSuites?.nodes) }];
+});
+
+// What the supervisor sees of the base branch: the last completed run of each workflow, whatever its name and trigger, and its last merge. A read that fails says why.
+export async function baseFacts(gh: Gh, repo: string, base: string, mask: (raw: string) => string): Promise<string> {
+  const workflows = await baseWorkflows(gh, repo, base);
+  const fetched = await gh(["api", `repos/${repo}/actions/runs?branch=${base}&status=completed&per_page=100`]).then((raw) => (JSON.parse(raw) as { workflow_runs: BranchRun[] }).workflow_runs, (error: Error) => `could not be read: ${error.message.slice(0, 200)}`);
+  const own = typeof fetched === "string" || !workflows ? [] : (await Promise.all([...workflows.keys()].map((id) => gh(["api", `repos/${repo}/actions/workflows/${id}/runs?branch=${base}&status=completed&per_page=1`]).then((raw) => (JSON.parse(raw) as { workflow_runs?: BranchRun[] }).workflow_runs ?? [], () => [] as BranchRun[])))).flat();
+  const newest = typeof fetched === "string" ? [] : [...new Map([...fetched, ...own].filter((run) => !workflows || workflows.has(run.workflow_id)).sort((a, b) => (a.created_at ?? a.updated_at).localeCompare(b.created_at ?? b.updated_at)).map((run) => [run.workflow_id, run])).values()];
+  const runs = typeof fetched === "string" ? fetched : newest.map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé";
+  // The kitchen holds the token, the cook and the supervisor do not: it reads the failing jobs and the tail of their logs for them (#5542).
+  const reads = await Promise.all(newest.filter((run) => run.id && ["failure", "timed_out", "startup_failure"].includes(run.conclusion)).map((run) => gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`]).then((raw) => {
+    const jobs = failingJobs(run.name, (JSON.parse(raw) as { jobs: JobRow[] }).jobs);
+    return { jobs, note: jobs.length > 0 ? "" : `- ${run.name} (run ${run.id}): ${run.conclusion}, no job failed or timed out, so there is no job log to read (the run itself did not start or was cancelled)` };
+  }, (error: Error) => ({ jobs: [] as Failure[], note: `- ${run.name} (run ${run.id}): ${run.conclusion}, its jobs could not be read: ${error.message.slice(0, 200)}` }))));
+  const failing = reads.flatMap((one) => one.jobs);
+  const notes = reads.map((one) => one.note).filter(Boolean);
+  const failed = failing.length > 0 || notes.length > 0 ? `\nfailing jobs of those runs, with the tail of their logs (put it in a repair-main ticket's body):\n${[failing.length > 0 ? await whatFailed(gh, repo, failing, mask) : "", ...notes].filter(Boolean).join("\n")}` : "";
+  return `derniers runs de la branche, un par workflow :\n${runs}\n${await latestCommitRuns(gh, repo, base, workflows, newest)}${failed}`;
+}
+
+export function githubCodeHost(gh: Gh, repo: string): CodeHost {
+  const r = ["-R", repo];
+  const api = async <T>(path: string): Promise<T> => JSON.parse(await gh(["api", `repos/${repo}/${path}`])) as T;
+  const FAILED_RUN = new Set(["failure", "timed_out", "cancelled", "startup_failure", "action_required"]);
+  return {
+    createBranch: async (name, from) => {
+      const sha = (await api<{ object: { sha: string } }>(`git/ref/heads/${from}`)).object.sha;
+      await gh(["api", "-X", "POST", `repos/${repo}/git/refs`, "-f", `ref=refs/heads/${name}`, "-f", `sha=${sha}`]).catch((error: Error) => { if (!/already exists/i.test(error.message)) throw error; });
+    },
+    openPr: async (issue, base, title, report = "") => {
+      const text = inert(report.trim());
+      // A cook that says its delivery is partial (a line `Part of #N`) does not close its ticket.
+      const link = new RegExp(`^Part of #${issue}\\s*$`, "m").test(text) ? "Part of" : "Closes";
+      const body = `${link} #${issue}${text === "" ? "" : `\n\n${text}`}\n`;
+      let edited = false;
+      await gh(["pr", "create", ...r, "--head", branchOf(issue), "--base", base, "--title", `#${issue} — ${title}`, "--body-file", "-"], body).catch(async (error: Error) => {
+        if (!/already exists/.test(error.message)) throw error;
+        if (text === "") return;
+        await gh(["pr", "edit", branchOf(issue), ...r, "--body-file", "-"], body);
+        edited = true;
+      });
+      if (!edited) return "";
+      const now = await gh(["pr", "view", branchOf(issue), ...r, "--json", "body"]).then((out) => (JSON.parse(out) as { body: string }).body, () => null);
+      return now?.includes(text) === true ? "" : "the description of the pull request does not contain the report after `gh pr edit`";
+    },
+    openEpicPr: (epic, base, title, body) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(body)),
+    prBody: async (pr) => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "body"])) as { body: string }).body,
+    setPrBody: async (pr, body) => { await gh(["pr", "edit", String(pr), ...r, "--body-file", "-"], body); },
+    merge: (pr, head) => gh(["pr", "merge", String(pr), ...r, "--merge", "--delete-branch", "--match-head-commit", head]), isMerged: async (pr) => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "state"])) as { state: string }).state === "MERGED",
+    closePr: (pr, reason) => gh(["pr", "close", String(pr), ...r, "--delete-branch", "--comment", reason]),
+    restartPr: async (pr) => { await gh(["pr", "close", String(pr), ...r]).then(() => gh(["pr", "reopen", String(pr), ...r])); },
+    prSize: (pr) => api<{ additions: number; deletions: number }>(`pulls/${pr}`),
+    mergedPrs: async (base) => (await api<Array<{ number: number; created_at: string; merged_at: string | null; head: { ref: string } }>>(`pulls?state=closed&base=${base}&sort=updated&direction=desc&per_page=100`)).map((pr) => ({ number: pr.number, opened: pr.created_at, merged: pr.merged_at, branch: pr.head.ref })),
+    runs: (commit) => gh(["api", `repos/${repo}/actions/runs?head_sha=${commit}&per_page=50`]).then((out) => (JSON.parse(out) as { workflow_runs: Run[] }).workflow_runs, () => [] as Run[]),
+    cancelRun: async (run) => { await gh(["run", "cancel", String(run), ...r]).catch(() => ""); },
+    rerunFailed: async (run) => { await gh(["run", "rerun", String(run), "--failed", ...r]); },
+    failedJobs: async (commit) => (await api<{ check_runs: Array<{ conclusion: string | null; html_url: string }> }>(`commits/${commit}/check-runs?per_page=100`)).check_runs.filter((one) => FAILED_RUN.has(one.conclusion ?? "")).flatMap((one) => {
+      const found = /\/runs\/(\d+)\/job\/(\d+)/.exec(one.html_url);
+      return found === null ? [] : [{ run: Number(found[1]), job: Number(found[2]) }];
+    }),
+    failedLogs: async (pr, max = 5, lines = 40) => {
+      const sha = typeof pr === "string" ? pr : (await api<{ head: { sha: string } }>(`pulls/${pr}`)).head.sha;
+      const runs = (await api<{ check_runs: Array<{ name: string; status?: string; conclusion: string | null; html_url: string }> }>(`commits/${sha}/check-runs?per_page=100`)).check_runs;
+      if (typeof pr === "string" && (runs.length === 0 || runs.some((check) => check.status !== "completed"))) throw new Error(`the result of ${pr} is missing or unfinished`);
+      // `gates` only aggregates the other jobs. A job whose log can't be read is explained by its check-run annotations (the failing test and its assertion), unless it was only cancelled by another failure. A cancelled part (`fail-fast`) is no failure: it is not read.
+      const entries = await Promise.all(runs.filter((check) => FAILED.has((check.conclusion ?? "").toUpperCase()) && (check.conclusion ?? "").toUpperCase() !== "CANCELLED" && check.name !== "gates").map(async (check): Promise<{ name: string; log: string } | null> => {
+        const job = /\/job\/(\d+)/.exec(check.html_url)?.[1]; if (job === undefined) return { name: check.name, log: `(no Actions log: ${check.html_url})` };
+        const raw = await gh(["run", "view", "--job", job, ...r, "--log-failed"]).catch((error: Error) => error);
+        if (typeof raw === "string") return { name: check.name, log: failureLines(raw.trimEnd().split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, "")), lines) }; // each line is `<job>\t<step>\t<text>`: only the text is kept
+        // A warning explains no failure; a failure's message is read whole, as a log: its end holds what ran last.
+        const notes = await gh(["api", `repos/${repo}/check-runs/${job}/annotations?per_page=100`]).then((out) => (JSON.parse(out) as Array<{ path?: string; start_line?: number; message?: string; annotation_level?: string }>).filter((note) => note.message && !["warning", "notice"].includes(note.annotation_level ?? "")), () => []);
+        const cause = notes.filter((note) => !/was cancell?ed/i.test(note.message ?? "")).flatMap((note) => `${note.path ? `${note.path}${note.start_line ? `:${note.start_line}` : ""}: ` : ""}${note.message ?? ""}`.trimEnd().split("\n"));
+        return notes.length > 0 && cause.length === 0 ? null : { name: check.name, log: failureLines(cause, lines) || `(log unreadable: ${raw.message})` };
+      }));
+      return entries.filter((entry): entry is { name: string; log: string } => entry !== null).slice(0, max);
+    },
+  };
+}

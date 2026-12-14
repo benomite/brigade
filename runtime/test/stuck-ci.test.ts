@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stuckCiWatch, STUCK_MS } from "../src/stuck-ci.ts";
+import { gestures } from "../src/kitchen/github.ts";
 import type { Issue, PullRequest } from "../src/kitchen/decide.ts";
 
 const issue = (labels: string[]): Issue => ({ number: 7, title: "epic", labels, trusted: true, dependsOn: [] });
@@ -16,7 +17,7 @@ function setup(runs: unknown[] = [{ id: 5, status: "queued" }, { id: 6, status: 
     return args[0] === "api" ? JSON.stringify({ workflow_runs: runs }) : "";
   };
   const act = { labels: async (n: number, add: string[], remove: string[] = []) => void labelled.push([n, add, remove]), comment: async (_n: number, body: string) => { said.push(body); return ""; } };
-  const run = stuckCiWatch({ file: join(mkdtempSync(join(tmpdir(), "stuck-")), "s.json"), gh, repo: "o/r", act, now: () => clock.t, log: () => {} });
+  const run = stuckCiWatch({ file: join(mkdtempSync(join(tmpdir(), "stuck-")), "s.json"), act: { ...gestures(gh, "o/r"), ...act }, now: () => clock.t, log: () => {} });
   return { calls, said, labelled, clock, run };
 }
 

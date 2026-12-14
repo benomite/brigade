@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { baseOf, closeFinishedEpics, countEpicTry, epicBranch, epicChildOfAction, openCapturesChild, openFinishedEpics } from "../src/epics.ts";
 import { capturesOfBody } from "../src/design/captures.ts";
-import type { Gh } from "../src/kitchen/github.ts";
+import { gestures, type Gh } from "../src/kitchen/github.ts";
 import type { Git } from "../src/kitchen/kitchen.ts";
 
 const ticket = { number: 1, title: "t", labels: [], trusted: true, dependsOn: [] };
@@ -63,7 +63,7 @@ function setup(ahead: boolean, conflict = false, listed: Array<{ number: number;
     comment: async (n: number, body: string) => (recorded.push([n, body]), ""),
     openEpicPr: async (n: number, base: string, title: string, body: string) => (prs.push(`${n} ${base} ${title}\n${body}`), ""),
   };
-  const deps = { act, git: gitCli, gh, repo: "o/r", clone, worktrees: join(root, "wt"), base: "main", log: () => {} };
+  const deps = { act: { ...gestures(gh, "o/r"), ...act }, git: gitCli, clone, worktrees: join(root, "wt"), base: "main", log: () => {} };
   return { deps, opened, labelled, prs, recorded, sh, clone };
 }
 

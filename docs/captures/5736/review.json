@@ -1,0 +1,1 @@
+{ "source": "060b731828ca8deed68e48b4033946df1e750820", "screens": [], "reason": "Refactor only: the two touched files under app/src/vue (kitchen-settings.js, wait-github.ts) only change which module they call for GitHub reads and writes; no markup, style, text or layout changes, so no screen looks different." }

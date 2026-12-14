@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { previousReport } from "../src/previous-report.ts";
+import { previousReport } from "../src/code-host/previous-report.ts";
 import { prompts } from "../src/kitchen/agents.ts";
 import { masqueDesSecrets } from "../src/masque.ts";
 import type { Gh } from "../src/kitchen/github.ts";

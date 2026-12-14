@@ -1,6 +1,7 @@
 // What an agent cannot read of the remote, the kitchen reads and puts in its prompt: no agent gets a GitHub token,
 // and a ticket repository has no remote. The pull requests come from `gh pr list`, run by the kitchen with its own account.
-import { TRUSTED, type Gh } from "./kitchen/github.ts";
+import { TRUSTED } from "../shared/trust.ts";
+import { type Gh } from "../kitchen/github.ts";
 
 type Pull = { number: number; title: string; state: string; draft: boolean; head: { ref: string }; base: { ref: string }; merged_at: string | null; updated_at?: string; author_association: string };
 

@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inert } from "./chef-approval.ts";
 import { planComment, planIn } from "./shared/cook-plan.ts";
-import type { Gh } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/github.ts";
 import type { Run } from "./kitchen/runs.ts";
 
 type Posted = { id: number; body: string };
@@ -26,7 +26,7 @@ export function cookText(stream: string): string {
   return said.join("\n");
 }
 
-export function cookPlans({ gh, repo, mask, log }: { gh: Gh; repo: string; mask: (text: string) => string; log: (line: string) => void }) {
+export function cookPlans({ act, mask, log }: { act: Pick<Gestures, "writeNote">; mask: (text: string) => string; log: (line: string) => void }) {
   return async (runs: readonly Run[]): Promise<void> => {
     for (const run of runs) {
       if (run.kind !== "cook" || run.issue === null) continue;
@@ -37,13 +37,10 @@ export function cookPlans({ gh, repo, mask, log }: { gh: Gh; repo: string; mask:
       const body = inert(mask(planComment(steps)));
       if (posted?.body === body) continue;
       try {
-        const answer = posted === null
-          ? await gh(["api", "-X", "POST", `repos/${repo}/issues/${run.issue}/comments`, "-F", "body=@-"], body)
-          : await gh(["api", "-X", "PATCH", `repos/${repo}/issues/comments/${posted.id}`, "-F", "body=@-"], body);
-        writeFileSync(file, JSON.stringify({ id: (JSON.parse(answer) as { id: number }).id, body }));
+        writeFileSync(file, JSON.stringify({ id: await act.writeNote(run.issue, body, posted?.id), body }));
       } catch (error) {
         // A comment someone deleted is posted again at the next turn.
-        if (posted !== null && /\b404\b|Not Found/.test((error as Error).message)) writeFileSync(file, "null");
+        if (posted !== null && (error as { gone?: boolean }).gone === true) writeFileSync(file, "null");
         log(`#${run.issue} its cook's plan was not written — ${(error as Error).message}`);
       }
     }

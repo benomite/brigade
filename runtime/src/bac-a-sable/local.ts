@@ -124,11 +124,6 @@ export function dansLeBacASableLocal(bac: BacASableLocal | null | undefined, arg
   return poserLeBacASable(args, configurer(cook));
 }
 
-// Ce que la cuisine dit de son bac à sable au démarrage.
-export function direBacASable(bac: BacASableLocal): string {
-  return `bac à sable — chaque \`claude\` de la cuisine (cook, closer, reviewer, manager) part dans celui de Claude Code (claude ${bac.version}) : il n'écrit que là où il travaille${bac.caches.length === 0 ? "" : ` et dans ${bac.caches.join(", ")}`}, ne lit ni ~/.ssh ni les identifiants du chef, ne joint que les hôtes de la liste réseau du projet`;
-}
-
 // Les arguments d'un cook lancé sans bac à sable : son `--permission-mode` —
 // `bypassPermissions` — devient `dontAsk`, et les réglages restreints
 // (`reglagesSansBacASable`) se posent par `--settings` à sa place.

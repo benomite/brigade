@@ -7,16 +7,15 @@
 // handed on with it. The parking comment names the runs of the head and their states.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
-import type { Gestures, Gh } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/github.ts";
 
 export const STUCK_MS = 30 * 60_000;
 
 type Memory = Record<string, { head: string; since: number; retriggered?: number; runs?: string }>;
-type Run = { id: number; name: string; event: string; status: string; conclusion: string | null };
 const OK = new Set(["success", "skipped", "neutral"]);
-type Deps = { file: string; gh: Gh; repo: string; act: Pick<Gestures, "labels" | "comment">; now: () => number; log: (line: string) => void };
+type Deps = { file: string; act: Pick<Gestures, "labels" | "comment" | "runs" | "cancelRun" | "restartPr">; now: () => number; log: (line: string) => void };
 
-export function stuckCiWatch({ file, gh, repo, act, now, log }: Deps) {
+export function stuckCiWatch({ file, act, now, log }: Deps) {
   return async function unstick({ issues, prs }: { issues: Issue[]; prs: PullRequest[] }) {
     const before: Memory = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}, memory: Memory = {}, at = now();
     for (const pr of prs.filter((one) => (one.checks === "pending" || (one.checks === "none" && prs.some((other) => other.checks !== "none"))) && !one.conflicting)) {
@@ -24,7 +23,7 @@ export function stuckCiWatch({ file, gh, repo, act, now, log }: Deps) {
       const entry = memory[pr.number] = seen ?? { head, since: at };
       if (at - entry.since < STUCK_MS) continue;
       const minutes = Math.round((at - entry.since) / 60_000), issue = issues.find((one) => one.number === pr.issue);
-      const all = await gh(["api", `repos/${repo}/actions/runs?head_sha=${head}&per_page=50`]).then((out) => (JSON.parse(out) as { workflow_runs: Run[] }).workflow_runs, () => [] as Run[]);
+      const all = await act.runs(head);
       const runs = all.filter((run) => run.status !== "completed"), latest = [...new Map(all.sort((a, b) => a.id - b.id).map((run) => [run.name, run])).values()];
       entry.runs = all.length === 0 ? "GitHub created no workflow run for this commit" : all.map((run) => `run ${run.id} (${run.name}, ${run.event}): ${run.status}${run.conclusion ? `/${run.conclusion}` : ""}`).join("; ");
       if (all.length > 0 && runs.length === 0 && !latest.some((run) => run.conclusion === "cancelled")) {
@@ -35,8 +34,8 @@ export function stuckCiWatch({ file, gh, repo, act, now, log }: Deps) {
       if (entry.retriggered === undefined) {
         entry.retriggered = at;
         writeFileSync(file, JSON.stringify({ ...before, ...memory }));
-        for (const run of runs) await gh(["run", "cancel", String(run.id), "-R", repo]).catch(() => "");
-        await gh(["pr", "close", String(pr.number), "-R", repo]).then(() => gh(["pr", "reopen", String(pr.number), "-R", repo]), (error: Error) => log(`PR #${pr.number} could not be closed to start its CI again — ${error.message}`));
+        for (const run of runs) await act.cancelRun(run.id);
+        await act.restartPr(pr.number).catch((error: Error) => log(`PR #${pr.number} could not be closed to start its CI again — ${error.message}`));
         log(`PR #${pr.number} has had ${pr.checks === "none" ? "no CI run" : "its CI pending"} for ${minutes} minutes (${runs.length} unfinished run${runs.length === 1 ? "" : "s"}): cancelled, the pull request closed and reopened to start it again`);
       } else if (at - entry.retriggered >= STUCK_MS && issue !== undefined && issue.labels.includes(LABELS.inPass)) {
         await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);

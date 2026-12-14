@@ -2,8 +2,10 @@
 // request, so that the next cook writes one complete report for the whole delivery instead of its correction alone.
 // Only the pull request headed by the ticket's own branch in this repository, opened by a trusted author or by the
 // kitchen itself, is read; its secrets are masked and its Brigade markers made inert, as in every text the kitchen hands on.
-import { inert } from "./chef-approval.ts";
-import { branchOf, TRUSTED, type Gh } from "./kitchen/github.ts";
+import { inert } from "../chef-approval.ts";
+import { branchOf } from "./github.ts";
+import { TRUSTED } from "../shared/trust.ts";
+import { type Gh } from "../kitchen/github.ts";
 
 type Context = { gh: Gh; repo: string; mask: (raw: string) => string; log: (line: string) => void };
 type RawPr = { body: string | null; author_association: string; user: { login: string } | null; head: { ref: string; repo: { full_name: string } | null } };
