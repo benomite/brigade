@@ -1,5 +1,5 @@
 {
-  "source": "bfd5c17611607f05c188bbfd6bbd0861500585a1",
+  "source": "94f287143dfd470ed9f0dd88c18c29105e6ce61e",
   "screens": [
     { "name": "Closer's block, cannot run", "note": "The closer no longer reads 'Idle for 2 d': it says 'Cannot run: <reason the station gives>' and shows its last closing issue, linked, with how long ago it opened.", "before": "closer-before.png", "after": "closer-raison-after.png" },
     { "name": "Closer's block, no station serves the project", "note": "Says 'No station serves this project, so the closer cannot run.' instead of 'Idle'.", "before": "closer-before.png", "after": "closer-sans-station-after.png" },
