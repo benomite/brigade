@@ -1,6 +1,6 @@
 // The open epics in the three groups of a project's page and the state line's facts, from the board alone.
 import type { BoardCard, BoardEpic, KitchenBoard } from "./kitchen-board.ts";
-export type EpicEntry = { epic: BoardEpic; cooks: number; humanToo: boolean; todo?: string; reason?: string };
+export type EpicEntry = { epic: BoardEpic; cooks: number; humanToo: boolean; todo?: string; reason?: string; holder?: "manager" };
 // `held`: nothing for the chef, the kitchen holds it, with why. `offTheRail`: not split and without `fire`, so no agent splits it.
 // No group is named after a kanban column: "Parked" is only the label's column there.
 export type EpicGroups = { moving: EpicEntry[]; waiting: EpicEntry[]; held: EpicEntry[]; offTheRail: BoardEpic[] };
@@ -28,7 +28,8 @@ export function groupEpics(board: KitchenBoard): EpicGroups {
     if (moving) groups.moving.push(entry);
     else if (todo !== undefined) groups.waiting.push(entry);
     else if (epic.children === 0 && !epic.isParked && epic.onTheRail !== true) groups.offTheRail.push(epic);
-    else groups.held.push({ ...entry, reason: epic.children === 0 && !epic.isParked ? "the manager will split it into tickets" : reasonOf(epic) });
+    else if (epic.children === 0 && !epic.isParked) groups.held.push({ ...entry, reason: "will be split into tickets", holder: "manager" });
+    else groups.held.push({ ...entry, reason: reasonOf(epic) });
   }
   return groups;
 }

@@ -38,7 +38,7 @@ describe("the open epics", () => {
   const band = setTheEpicBand(doc, {
     moving: [entry(epic(1, "Epic: Dark mode"))],
     waiting: [entry(epic(2, "Epic: Pay by card", { cooking: 0 }), { todo: "Answer the question · #2" })],
-    held: [entry(epic(3, "Epic: Export", { cooking: 0 }), { reason: "#30 waits for #29" }), entry(epic(5, "Epic: Refunds", { children: 0, cooking: 0, onTheRail: true }), { reason: "the manager will split it into tickets" })],
+    held: [entry(epic(3, "Epic: Export", { cooking: 0 }), { reason: "#30 waits for #29" }), entry(epic(5, "Epic: Refunds", { children: 0, cooking: 0, onTheRail: true }), { reason: "will be split into tickets", holder: "manager" })],
     offTheRail: [epic(4, "Epic: Invoices", { children: 0 })],
   }, (ticket) => void opened.push(ticket)) as unknown as Fake;
   const groups = band.children;
@@ -53,7 +53,12 @@ describe("the open epics", () => {
     assert.match(moving.textContent, /#1 Dark mode.*2 cooks at work/);
     assert.match(waiting.textContent, /#2 Pay by card.*Answer the question · #2/);
     assert.match(held.textContent, /#3 Export.*#30 waits for #29/);
-    assert.match(held.textContent, /#5 Refunds.*the manager will split it into tickets/);
+    assert.match(held.textContent, /#5 Refunds.*will be split into tickets/);
+    assert.doesNotMatch(held.textContent, /manager/i, "the manager is a mark, not a word");
+    const [mark, ...others] = held.dessous("span").filter((one) => one.className === "role-mark");
+    assert.equal(others.length, 0);
+    assert.equal(mark?.dataset.role, "manager");
+    assert.equal(mark?.ariaLabel, "Manager");
   });
   test("an epic not split and without fire says it is not on the rail and the gesture that puts it there, never that it waits to be split", () => {
     const off = groups[3]!;
@@ -92,6 +97,6 @@ describe("the band and the kanban never count two things under one name", () => 
   });
   test("the six unsplit epics without fire are off the rail; the one with fire waits for the manager", () => {
     assert.equal(counted.get("not on the rail"), 6);
-    assert.match(band.textContent, /#70 Ticket 70the manager will split it into tickets/);
+    assert.match(band.textContent, /#70 Ticket 70will be split into tickets/);
   });
 });
