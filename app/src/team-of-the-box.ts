@@ -3,11 +3,12 @@
 // `taken` has a cook, a ticket `in-pass` has the pass, since the label was put on; an open closing issue has the closer. What
 // it did comes from what the agents leave on GitHub: their signed comments (`The kitchen's supervisor: …`), the labels they
 // put on (`taken`, `in-pass`, `model:…`), the issues they open and the pull requests merged. Nothing is read from the station
-// and nothing is launched; an agent with nothing at work is idle since its last action read.
+// and nothing is launched; an agent with nothing at work is idle since its last action read, except the closer, which shows its last closing issue and why it cannot run.
 import type { KitchenBoard } from "./board/kitchen-board.ts";
 import type { CallGitHub } from "./board/client.ts";
 import { TRUSTED } from "../../runtime/src/shared/trust.ts";
 import { LABELS } from "../../runtime/src/shared/labels.ts";
+import { isClosing } from "../../runtime/src/shared/closing.ts";
 import { REFUSED } from "../../runtime/src/shared/design/decisions.ts";
 
 export type AgentName = "manager" | "cook" | "pass" | "supervisor" | "closer";
@@ -15,7 +16,9 @@ export type AgentName = "manager" | "cook" | "pass" | "supervisor" | "closer";
 export type Work = { ticket: number; since: string | null; station: string | null; url: string };
 // One thing an agent did, in plain words, dated, with the ticket it links to.
 export type Action = { at: string; ticket: number; words: string; url: string };
-export type Agent = { agent: AgentName; purpose: string; now: Work[]; idleSince: string | null; actions: Action[] };
+// The closer's own line: its last closing issue, and why it cannot run (`reason`, as its station says it) or that no station serves the project.
+export type CloserState = { last: { ticket: number; at: string; url: string } | null; station: boolean; reason: string | null };
+export type Agent = { agent: AgentName; purpose: string; now: Work[]; idleSince: string | null; actions: Action[]; closer?: CloserState };
 export type Agents = { agents: Agent[] };
 
 export const PURPOSES: Readonly<Record<AgentName, string>> = {
@@ -38,6 +41,8 @@ type Options = {
   repository: string;
   call: CallGitHub;
   now: () => number;
+  // What this computer's station says of the project's closer (`en-service`): whether it serves the project, and why the closer opens no issue.
+  closerSaid?: () => { serves: boolean; reason: string | null };
 };
 
 type Raw = Record<string, unknown>;
@@ -90,11 +95,9 @@ export function ofLabel(label: string, n: number): Did | null {
   return model === null ? null : { agent: "manager", words: `qualified #${n} for ${model[1]}` };
 }
 
-// A closing issue: the closer's mark in its body, or its title (`Closing pass on …`).
-const isClosing = (issue: Raw) => /<!--\s*brigade:fermeture\b/.test(text(issue.body)) || /^Closing pass\b/.test(text(issue.title));
 // An issue an agent opened says so on its last line (runtime/src/kitchen/agents.ts, kitchen-defect.ts).
 function ofIssue(issue: Raw, n: number): Did | null {
-  if (isClosing(issue)) return { agent: "closer", words: `opened closing issue #${n}` };
+  if (isClosing({ title: text(issue.title), body: text(issue.body) })) return { agent: "closer", words: `opened closing issue #${n}` };
   const opened = /(Opened|Filed) by the kitchen's (manager|supervisor)\.\s*$/.exec(text(issue.body));
   return opened === null ? null : { agent: opened[2] as AgentName, words: opened[1] === "Filed" ? `filed kitchen defect #${n}` : `opened #${n}` };
 }
@@ -103,7 +106,7 @@ const numberOfUrl = (url: unknown) => Number(/\/issues\/(\d+)$/.exec(text(url))?
 // The ticket a kitchen pull request delivers: its title starts `#<n> — ` (runtime/src/kitchen/github.ts, `openPr`).
 const ticketOfTitle = (title: unknown) => Number(/^#(\d+) — /.exec(text(title))?.[1] ?? Number.NaN);
 
-export async function readTheAgents({ station, cooksHere, board, repository, call, now }: Options): Promise<Agents> {
+export async function readTheAgents({ station, cooksHere, board, repository, call, now, closerSaid }: Options): Promise<Agents> {
   const base = `/repos/${repository}`;
   const closingQuery = encodeURIComponent(`repo:${repository} is:issue "Closing pass" in:title`);
   const [readOne, comments, events, issues, closings] = await Promise.all([
@@ -139,12 +142,15 @@ export async function readTheAgents({ station, cooksHere, board, repository, cal
   const columns = readOne.faits.kitchenBoard?.columns ?? [];
   const workOf = (key: string): Work[] =>
     (columns.find((column) => column.key === key)?.cards ?? []).map((card) => ({ ticket: card.ticket, since: card.durationMs === undefined ? null : new Date(now() - card.durationMs).toISOString(), station: cooksHere ? station : null, url: card.url }));
-  const closing = opened.filter((one) => one.pull_request === undefined && one.state === "open" && isClosing(one)).map((one) => ({ ticket: Number(one.number), since: dated(one.created_at), station: null, url: url(Number(one.number)) }));
+  const closing = opened.filter((one) => one.pull_request === undefined && one.state === "open" && isClosing({ title: text(one.title), body: text(one.body) })).map((one) => ({ ticket: Number(one.number), since: dated(one.created_at), station: null, url: url(Number(one.number)) }));
   const nowOf: Record<AgentName, Work[]> = { manager: [], cook: workOf("cooking"), pass: workOf("pass"), supervisor: [], closer: closing };
+  const lastClosing = opened.filter((one) => one.pull_request === undefined && isClosing(one)).toSorted((a, b) => Number(b.number) - Number(a.number)).map((one) => ({ ticket: Number(one.number), at: dated(one.created_at), url: url(Number(one.number)) })).find((one): one is { ticket: number; at: string; url: string } => one.at !== null) ?? null;
+  const said = closerSaid?.() ?? { serves: false, reason: null };
+  const closer: CloserState = { last: lastClosing, station: said.serves, reason: said.serves ? said.reason : null };
   return {
     agents: NAMES.map((agent) => {
       const actions = done.filter((one) => one.agent === agent).toSorted((a, b) => b.at.localeCompare(a.at)).slice(0, LAST).map(({ at, ticket, words }) => ({ at, ticket, words, url: url(ticket) }));
-      return { agent, purpose: PURPOSES[agent], now: nowOf[agent], idleSince: nowOf[agent].length === 0 ? (actions[0]?.at ?? null) : null, actions };
+      return { agent, purpose: PURPOSES[agent], now: nowOf[agent], idleSince: nowOf[agent].length === 0 ? (actions[0]?.at ?? null) : null, actions, ...(agent === "closer" ? { closer } : {}) };
     }),
   };
 }

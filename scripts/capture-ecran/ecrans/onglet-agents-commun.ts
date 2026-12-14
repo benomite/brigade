@@ -2,6 +2,7 @@
 // cooks, the pass) or since when it is idle, and its last actions read from GitHub. The `onglet-agents*` screens start from it.
 import { configuration, cuisine, demarrage, type Donnees, MAINTENANT } from "./commun.ts";
 import { PROJETS, RENDUS } from "./cuisine-figee.ts";
+import type { SeenOfStations } from "../../../app/src/stations/stations.ts";
 import { PURPOSES, type AgentName } from "../../../app/src/team-of-the-box.ts";
 
 const IL_Y_A = (minutes: number) => new Date(Date.parse(MAINTENANT) - minutes * 60_000).toISOString();
@@ -23,12 +24,23 @@ export const AU_TRAVAIL = {
 export const RIEN = { agents: AU_TRAVAIL.agents.map((one) => ({ ...one, now: [], idleSince: null, actions: [] })) };
 
 // Les données de l'écran ; `reponse` remplace ce que le pont rend pour `agentsAtWork`.
-export function donnees(reponse: unknown = AU_TRAVAIL): Donnees {
+export function donnees(reponse: unknown = AU_TRAVAIL, stations?: SeenOfStations): Donnees {
   return {
     maintenant: MAINTENANT,
-    reponses: { demarrage: demarrage(configuration(PROJETS)), agentsAtWork: reponse },
+    reponses: { demarrage: demarrage(configuration(PROJETS), undefined, undefined, undefined, undefined, stations), agentsAtWork: reponse },
     envois: cuisine(RENDUS),
   };
 }
 
 export const OUVRIR = [{ cliquer: '#projets > button[title^="parade — "]' }, { cliquer: "#onglets-du-projet > button:nth-child(3)" }];
+
+// The closer's own block (ticket 5672): its last closing issue and why it cannot run, or what the Stations tab says when this computer's station does not serve the project (#5705).
+const FERMETURE = { ticket: 4480, at: IL_Y_A(2900), url: lien(4480) };
+export const avecCloser = (closer: unknown) => ({ agents: AU_TRAVAIL.agents.map((one) => (one.agent === "closer" ? { ...one, closer } : one)) });
+export const RAISON = avecCloser({ last: FERMETURE, station: true, reason: "a closing issue is still open" });
+export const SANS_STATION = avecCloser({ last: FERMETURE, station: false, reason: null });
+export const ATTENTE = avecCloser({ last: null, station: true, reason: null });
+export const VERS_CLOSER = [...OUVRIR, { defiler: ".agent:last-child" }];
+// Stations read, none of them serves the project; and a phone, which has no station of its own: the box that cooks the project serves it.
+export const AUCUNE_STATION: SeenOfStations = { a: MAINTENANT, stations: [] };
+export const SUR_LA_BOX = avecCloser({ last: FERMETURE, station: false, reason: null });

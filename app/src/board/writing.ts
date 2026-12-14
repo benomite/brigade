@@ -3,7 +3,6 @@
 // lecture, `GET /repos/<depot>`, la même que celle de la branche de la base (scripts/autonomy-page/served-github.ts) : sa relecture est
 // un 304, qui ne coûte rien.
 import type { CallGitHub } from "./client.ts";
-
 const object = (value: unknown): Record<string, unknown> | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
 
 // `permissions.push` du dépôt : vrai, le compte y écrit ; faux, il ne fait que le lire. Nul quand GitHub ne le dit pas —

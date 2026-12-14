@@ -7,12 +7,10 @@
 // nombre au-dessus de zéro, entier quand le seuil l'est. Ce module compose les demandes ; ce qui les porte est donné (`ClientDeLaPriorite`).
 import type { ClientOfThePriority } from "./priority.ts";
 import { refusalOf } from "./board/client.ts";
-
 export const FILE = ".claude/brigade/projet.json";
 
 
 export type PrOpen = { pr: string; numero: number };
-
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

@@ -7,7 +7,6 @@
 // projets (`sigle`, config.ts) : il passe avant tout sigle tiré, qui l'évite.
 
 export const ACRONYM_MAX = 3;
-
 const signs = (text: string): string[] => [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].map(({ segment }) => segment);
 
 export function refusalOfAcronym(readOne: unknown): string | undefined {

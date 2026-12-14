@@ -4,7 +4,6 @@
 import type { ClientOfTheAnswer } from "./answer-github.ts";
 import { commentsOf } from "../design-review/read-review.ts";
 import { isTrusted } from "../board/parked-chef-github.ts";
-
 const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

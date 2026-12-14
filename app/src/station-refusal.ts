@@ -15,3 +15,16 @@ export function lineOfTheRefusal(root: string, project: string): { line: string;
     return undefined;
   }
 }
+
+// What the station says of a project's closer in `en-service`: whether it serves the project (`servis`), and why the closer opens no closing
+// issue (`closers`, one line). No readable file: no station serves it.
+export function closerSaid(root: string, project: string): { serves: boolean; reason: string | null } {
+  try {
+    const said = JSON.parse(readFileSync(join(root, IN_SERVICE), "utf8")) as { servis?: unknown; closers?: unknown };
+    const closers = typeof said.closers === "object" && said.closers !== null ? (said.closers as Record<string, unknown>) : {};
+    const reason = Object.hasOwn(closers, project) ? closers[project] : undefined;
+    return { serves: Array.isArray(said.servis) && said.servis.includes(project), reason: typeof reason === "string" && reason.trim() !== "" ? reason : null };
+  } catch {
+    return { serves: false, reason: null };
+  }
+}

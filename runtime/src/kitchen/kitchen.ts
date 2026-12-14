@@ -13,10 +13,10 @@ import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches
 import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody } from "../epics.ts";
 import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; import { masquerIdentifiants } from "../identifiants.ts";
-import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts";
+import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts"; import { closingGrowth } from "../closing-growth.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
-import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { previousReport } from "../previous-report.ts";
+import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts"; import { previousReport } from "../previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
@@ -24,7 +24,7 @@ import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
 import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
-import { gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts";
+import { gitCli, timedOut, unlessTimedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts";
 
 export { gitCli, type Git };
 export type KitchenOptions = {
@@ -164,6 +164,8 @@ export function openKitchen(options: KitchenOptions) {
     const judged = await reviews.head(run.worktree as string);
     if ((await gate(issue, judged)) === null) return;
     if (pr.head !== undefined && pr.head !== judged) return log(`#${issue.number} not merged: the CI read is for ${pr.head.slice(0, 7)}, the pass judged ${judged.slice(0, 7)}`);
+    const grown = await closingGrowth(gh, repo, issue, pr.number); if (grown !== null) return toCook(grown, true);
+    const unnamed = await unnamedRemovedAgents(git, options.clone, `origin/${baseFor(issue)}`, judged, () => act.prBody(pr.number)); if (unnamed.length > 0) return toCook(`${REFUSED}this change removes the kitchen agent${unnamed.length > 1 ? "s" : ""} ${unnamed.join(", ")} and the PR description does not name ${unnamed.length > 1 ? "them" : "it"}: name ${unnamed.length > 1 ? "each" : "it"} in the description, or keep ${unnamed.length > 1 ? "them" : "it"}`, true);
     await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch(unlessTemporary((error) => toCook(`the merge failed: ${error.message}`, false))) }, issue, pr.number, judged);
   }
   // The chef's approval (chef-approval.ts): risk zones are judged at the epic's PR, never at its children's.
@@ -236,6 +238,7 @@ export function openKitchen(options: KitchenOptions) {
   const sweepClosedWorktrees = worktreeSweeper({ gh, git, repo, clone: options.clone, worktrees: options.worktrees, runs, now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), gh, repo, act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ gh, repo, mask, log });
+  const closer = closerOf({ gh, act, git, repo, clone: options.clone, base, now, log });
   let labelled = false;
   const logWaiting = waitingLog(log);
   const onTemporary = temporaryErrors({ act, log });
@@ -321,7 +324,9 @@ export function openKitchen(options: KitchenOptions) {
       }
     }
     await sweepClosedWorktrees(new Set(state.issues.map((one) => one.number))).catch((error: Error) => log(`the worktrees of closed tickets could not be swept — ${error.message}`));
+    await closer.run();
   }
 
-  return { turn };
+  // `closer`: why no closing issue is open now, or null (published by the station, `en-service`).
+  return { turn, closer: closer.reason };
 }

@@ -10,7 +10,6 @@ import { readKitchenBoard, type KitchenBoard } from "./kitchen-board.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { LABEL_PARKED_CHEF } from "./parked-chef-github.ts";
 import { readConditional, type MemoryOfReads } from "./rail-github.ts";
-
 export type HeadingOfBoard = { titre: string; lignes: string[] };
 // La ligne `status` d'un ticket du rail, et sa priorité (`prio:<n>`, nulle sans).
 export type LineOfRail = { ticket: number; priorite: number | null; ligne: string };
@@ -81,7 +80,6 @@ export type OptionsOfRead = {
 // What a card's details read gave (kitchen-board.ts), kept as long as the repository's conditional reads are.
 const cardsKept = new WeakMap<MemoryOfReads, Map<string, { key: string; value: unknown }>>();
 const keptOfTheCards = (memory: MemoryOfReads): Map<string, { key: string; value: unknown }> => cardsKept.get(memory) ?? cardsKept.set(memory, new Map()).get(memory)!;
-
 const REPOSITORY = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 
 // La première phrase de ce que GitHub dit d'un refus, sans son point.

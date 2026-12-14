@@ -6,7 +6,6 @@ import type { Target } from "./persistence.ts";
 
 // Ce que le bandeau dit quand le compte de la session n'est pas connu : il le dit plutôt que de le taire.
 export const ACCOUNT_UNKNOWN = "account unknown";
-
 export const textBanner = (target: Target, account: string): string => `${placeOf(target)} · ${account}`;
 
 export function accountOf(_target: Target): string {

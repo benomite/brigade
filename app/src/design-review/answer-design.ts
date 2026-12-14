@@ -9,7 +9,6 @@ import { commentsOf } from "./read-review.ts";
 
 const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 export type DesignSent = { sent: true } | { changed: true } | { notSent: string } | { unknown: string };
 
 export async function answerDesign({ repository, ticket, answer, client }: { repository: string; ticket: number; answer: DesignAnswer; client: ClientOfTheAnswer }): Promise<DesignSent> {
