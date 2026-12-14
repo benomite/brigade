@@ -10,7 +10,6 @@
 import { spendersOfToken, type CountOfHour } from "./spenders-of-token.ts";
 import type { CallGitHub, AnswerGitHub } from "./board/client.ts";
 import type { ReadOfBoardOfRepository, BoardRead, BoardNotRead, PauseOfReads } from "./board/read.ts";
-
 export const THRESHOLD_OF_BUDGET = 0.2;
 // La pause quand GitHub ne dit pas quand reprendre — ni `retry-after`, ni `x-ratelimit-reset` à venir : une minute,
 // ce que GitHub demande d'attendre au moins après un refus ; la réponse suivante redit où en est le budget.
@@ -29,7 +28,6 @@ export class ReadsInPause extends Error {
 
 // L'heure s'écrit à la minute, arrondie vers le haut : une heure déjà passée à l'écran l'est vraiment, un clic dessus lit.
 const hourOf = (instant: number) => `${new Date(Math.ceil(instant / 60_000) * 60_000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
-
 const messageOf = (data: unknown): string => (typeof data === "object" && data !== null && "message" in data && typeof data.message === "string" ? data.message : typeof data === "string" ? data : "");
 
 // Un refus pour dépassement : un 429, ou un 403 qui le dit — plus rien du budget, un `retry-after`, ou son message.

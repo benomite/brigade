@@ -14,7 +14,6 @@ export type CardRead = { type: string; question: string | null; choix: ChoiceRea
 // réponse dite en mots, son heure, et ce que la box en a fait. Aucune lecture ne la porte plus : le tableau de la cuisine
 // qui la donnait n'est plus écrit.
 export type SendSeen = { commentaire: number; reponse: string; le: string } & ({ etat: "attente" } | { etat: "joue"; dit: string } | { etat: "refuse"; dit: string; raison: string });
-
 export type ChoiceOfCard = { texte: string; prix: string };
 // `contexte` : ce que le commentaire d'une carte du chef lue de GitHub dit après sa question — absent ailleurs.
 // `repondre` : le libellé du bouton de la réponse libre, quand ce n'est pas « send » ; `surGithub` : la carte a son bouton
@@ -31,7 +30,6 @@ export type Answer = { question: string | null } & ({ choix: number } | { texte:
 // `commentaire` : celui que la réponse a posté — la carte attend la cuisine jusqu'à ce qu'une lecture dise ce qu'il en est de lui, ou
 // d'une réponse plus récente.
 export type Rendered = { repondue: true; dit: string; commentaire?: number } | { refus: string; detail: string; incertain?: true };
-
 const POSTED = "your answer is posted on the issue from your GitHub account";
 const PRICE_ON_GITHUB: Readonly<Record<string, string>> = {
   resume: `${POSTED}, and the app removes what holds the ticket: it resumes exactly where it was and its cook reads your answer`,

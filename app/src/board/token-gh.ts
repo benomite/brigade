@@ -3,7 +3,6 @@
 // `gh auth token` le dit, de son login ou de `GH_TOKEN` : rien n'est gardé par l'app. Sans `gh`, ou sans compte, il n'y a pas de jeton —
 // la lecture part sans (client.ts).
 import { execFile } from "node:child_process";
-
 export type SettingsOfToken = { gh: string; delaiMs: number; env?: NodeJS.ProcessEnv };
 
 export function tokenOfGh(settings: SettingsOfToken): () => Promise<string | null> {

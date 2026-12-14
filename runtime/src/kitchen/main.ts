@@ -81,7 +81,9 @@ if (import.meta.main) {
   const failures = new Map<string, { message: string; turns: number }>(); // a turn failing the same way twice in a row shows with the refusals
   // What the station's update and the app wait for: this kitchen started, and the projects it serves.
   const locks = () => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const lock = served.lock.last(); return lock === null ? [] : [[name, lock.state]]; }).sort());
-  annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: locks() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
+  // Why each project's closer opens no closing issue (closer.ts), for the app.
+  const closers = () => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const why = served.kitchen.closer(); return why === null ? [] : [[name, why]]; }).sort());
+  annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: locks(), closers: closers() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   const file = projectsFile(root);
   for (;;) {
     let projects: KitchenProject[] = [];

@@ -1,7 +1,6 @@
 // What a card gets beyond its labels (docs/app.md, "A card's size and its one key fact"): the size and the one key fact
 // are decided here, so the view only places the card.
 import type { BoardCard, BoardColumn, CardTag } from "./kitchen-board.ts";
-
 const RANK = { large: 0, medium: 1, small: 2 } as const;
 const MINUTE = 60_000;
 const time = (ms: number): string => (ms < 60 * MINUTE ? `${Math.max(1, Math.round(ms / MINUTE))}m` : `${Math.floor(ms / (60 * MINUTE))}h ${Math.round((ms % (60 * MINUTE)) / MINUTE)}m`);

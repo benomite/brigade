@@ -224,7 +224,8 @@ const blockOfProjects = setBlockOfProjects(document, projectsOfTheHome);
 const headOfTheHome = Object.assign(document.createElement("section"), { id: "accueil-tete" });
 // La cuisine d'un projet, en tête de son espace : une ligne par station, et « + station ». Sans station, une phrase le dit, et « choose its machine » ouvre le choix parmi les stations appairées.
 const stationsOfProject = element("stations-du-projet");
-const agentsOfProject = holdTheAgents(document);
+// Sans la station de cet ordinateur pour le servir, le bloc du closer dit ce que l'onglet Stations en dit.
+const agentsOfProject = holdTheAgents(document, { stations: (name) => { const project = projectOf(name); return project && topOfProject(project, Date.now()); } });
 // Les projets dont le chef a déplié « Awaiting others » au pied de TODO : la lecture suivante la garde dépliée.
 /** @type {Set<string>} */
 const othersUnfolded = new Set();

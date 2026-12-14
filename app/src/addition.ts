@@ -6,7 +6,6 @@ import { execFile } from "node:child_process";
 // Un dépôt GitHub : `<owner>/<name>`, sans adresse ni `.git`.
 const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9_.-]{1,100}$/;
 const BRANCH = /^[A-Za-z0-9._/-]{1,200}$/;
-
 const repositoryRefuses = (repository: string) => !REPOSITORY.test(repository) || [".", ".."].includes(repository.split("/")[1] ?? "") || repository.endsWith(".git");
 
 // Le dépôt qu'une origine désigne chez GitHub — rien, si ce n'est pas une adresse que l'app sait lire.

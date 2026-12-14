@@ -6,7 +6,8 @@
 /** @typedef {{ ticket: number, url: string }} Ticket */
 /** @typedef {Ticket & { since: string | null, station: string | null }} Work */
 /** @typedef {Ticket & { at: string, words: string }} Action */
-/** @typedef {{ agent: string, purpose: string, now: Work[], idleSince: string | null, actions: Action[] }} Agent */
+/** @typedef {{ last: { ticket: number, at: string, url: string } | null, station: boolean, reason: string | null }} CloserState */
+/** @typedef {{ agent: string, purpose: string, now: Work[], idleSince: string | null, actions: Action[], closer?: CloserState }} Agent */
 /** @typedef {{ agents: Agent[] }} Agents */
 
 export const source = {

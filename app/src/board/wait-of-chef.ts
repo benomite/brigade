@@ -14,7 +14,6 @@ import type { KitchenBoard } from "./kitchen-board.ts";
 import { blockAwaiting } from "./rail.ts";
 import { parkedChefCard, LABEL_PARKED_CHEF, askedAt, KIND_PARKED_CHEF } from "./parked-chef-github.ts";
 import { shapeOfChef, type CardOfChef } from "./todo-github.ts";
-
 const { human: LABEL_HUMAN } = LABELS;
 const KIND_HUMAN = "human-task";
 const BY_PAGE = 100;
@@ -36,7 +35,6 @@ export type WaitOfChef = {
 // Ce que la lecture rend : les entrées et l'heure de la lecture — ou pourquoi rien ne se lit. `horsLigne` : GitHub n'a
 // pas été joint du tout. `illisibles` : les lignes du bloc qui ne sont pas des entrées — ce qui ne se lit pas.
 export type WaitRead = { lue: true; lu: string; attentes: WaitOfChef[]; illisibles: string[] } | { lue: false; raison: string; horsLigne?: true };
-
 type Raw = Record<string, unknown>;
 const object = (value: unknown): Raw | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : null);
 const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.flatMap((oneOf: unknown) => { const o = object(oneOf); return o === null ? [] : [o]; }) : []);
