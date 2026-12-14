@@ -41,14 +41,10 @@ export const bringInTarget = ({ folder, run }: TicketRepo, target: string): Prom
 export async function commitLeftovers({ folder, run }: TicketRepo, issue: number, log: (line: string) => void): Promise<Leftovers> {
   if ((await run(folder, ["status", "--porcelain"])).trim() === "") return "nothing";
   await run(folder, ["add", "-A"]);
-  const message = `#${issue} — work left uncommitted by the cook`;
-  // A signing or hook setting of the user's git must not keep finished work out of the delivery: one more try without them.
-  await run(folder, ["commit", "--quiet", "--no-verify", "-m", message])
-    .catch((error: Error) => { if (timedOut(error)) throw error; return run(folder, ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "--quiet", "--no-verify", "-m", message]); })
-    .catch((error: Error) => {
-      if (timedOut(error)) throw error;
-      log(`#${issue} the work its cook left was not committed — ${error.message}`);
-    });
+  await run(folder, ["commit", "--quiet", "--no-verify", "-m", `#${issue} — work left uncommitted by the cook`]).catch((error: Error) => {
+    if (timedOut(error)) throw error;
+    log(`#${issue} the work its cook left was not committed — ${error.message}`);
+  });
   return (await run(folder, ["diff", "--cached", "--name-only"])).trim() === "" ? "committed" : "staged";
 }
 

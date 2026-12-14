@@ -82,20 +82,12 @@ test("leftovers are committed with the delivery's message, or nothing is", async
 
 test("work that cannot be committed stays staged and is logged", async () => {
   const s = setup();
-  const failing: Git = (cwd, args) => (args.includes("commit") ? Promise.reject(new Error("git commit: refused")) : runner(cwd, args));
+  const failing: Git = (cwd, args) => (args[0] === "commit" ? Promise.reject(new Error("git commit: refused")) : runner(cwd, args));
   const repo = await createTicketRepo(s.kitchen, runner, s.clone, s.folder, "b", s.first, { branch: "main", commit: s.first });
   writeFileSync(join(s.folder, "new.txt"), "x\n");
   const lines: string[] = [];
   assert.equal(await commitLeftovers({ ...repo, run: failing }, 7, (l) => lines.push(l)), "staged");
   assert.match(lines[0]!, /#7 the work its cook left was not committed — git commit: refused/);
-});
-
-test("a commit refused by signing or hooks settings is retried without them (#5732)", async () => {
-  const s = setup();
-  const picky: Git = (cwd, args) => (args[0] === "commit" ? Promise.reject(new Error("gpg failed to sign")) : runner(cwd, args));
-  const repo = await createTicketRepo(s.kitchen, runner, s.clone, s.folder, "b", s.first, { branch: "main", commit: s.first });
-  writeFileSync(join(s.folder, "new.txt"), "x\n");
-  assert.equal(await commitLeftovers({ ...repo, run: picky }, 7, () => {}), "committed");
 });
 
 test("reset puts the folder back at a commit", async () => {
