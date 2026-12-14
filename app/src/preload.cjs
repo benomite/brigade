@@ -72,6 +72,7 @@ const bridge = {
   ecrireUnFichierDuProjet: (project, path, text) => ipcRenderer.invoke("ecrireUnFichierDuProjet", project, path, text),
   // Les plafonds de durée du projet, sur Kitchen > Health : lus et écrits dans son dépôt, sur GitHub.
   // Le closer du projet, sur Kitchen > Health : ses passes, ses vérifications en plus et ses réglages, sur GitHub.
+  reglagesDeLaCuisine: (project) => ipcRenderer.invoke("reglagesDeLaCuisine", project),
   savoirDuProjet: (project) => ipcRenderer.invoke("savoirDuProjet", project),
   changerLeSavoir: (project, change) => ipcRenderer.invoke("changerLeSavoir", project, change),
   ouvrirLaProposition: (url) => ipcRenderer.invoke("ouvrirLaProposition", url),

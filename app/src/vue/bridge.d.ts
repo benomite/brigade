@@ -129,6 +129,7 @@ export type Bridge = {
   // ne les porte pas (le téléphone) ne montre pas la section.
   lireUnFichierDuProjet?(project: string, path: string): Promise<string | null>;
   ecrireUnFichierDuProjet?(project: string, path: string, text: string): Promise<void>;
+  reglagesDeLaCuisine?(project: string): Promise<import("./kitchen-settings/kitchen-settings-github.ts").ReadOfKitchenSettings>;
   savoirDuProjet(project: string): Promise<import("./know-how/know-how-github.ts").ReadOfKnowledge>;
   changerLeSavoir(project: string, change: import("./know-how/know-how-github.ts").ChangeOfKnowledge): Promise<import("./know-how/know-how-github.ts").RenderedOfKnowledge>;
   // Les projets que la station de cet ordinateur sert sur GitHub seul (projets-servis/) : la liste qu'elle
