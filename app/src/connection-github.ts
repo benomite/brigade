@@ -132,7 +132,6 @@ export const signInToGitHub = (gh: string): string[] => [gh, "auth", "login", "-
 // est `gh api user --jq .login` ; son échec se lit par le jugement d'un `gh` en échec (`failureOfGh`) — un `gh` sans compte n'est pas
 // une panne, c'est l'étape à faire.
 export type AccountGitHub = { login: string } | { nonConnecte: true } | { refus: string; detail?: string; lien?: string };
-
 type FailureOfGh = (gh: string, delayMs: number, error: { code?: string | number | null; killed?: boolean; message: string }, errors: string) => { state: "sign-in-required" } | { state: "unavailable"; cause: string; detail?: string; link?: string };
 export type OptionsOfAccount = { gh: string; env: Record<string, string | undefined>; echecDeGh?: FailureOfGh; delaiMs?: number };
 

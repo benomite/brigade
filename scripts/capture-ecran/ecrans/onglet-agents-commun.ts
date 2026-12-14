@@ -32,3 +32,11 @@ export function donnees(reponse: unknown = AU_TRAVAIL): Donnees {
 }
 
 export const OUVRIR = [{ cliquer: '#projets > button[title^="parade — "]' }, { cliquer: "#onglets-du-projet > button:nth-child(3)" }];
+
+// The closer's own block (ticket 5672): its last closing issue and why it cannot run, or that no station serves the project.
+const FERMETURE = { ticket: 4480, at: IL_Y_A(2900), url: lien(4480) };
+export const avecCloser = (closer: unknown) => ({ agents: AU_TRAVAIL.agents.map((one) => (one.agent === "closer" ? { ...one, closer } : one)) });
+export const RAISON = avecCloser({ last: FERMETURE, station: true, reason: "a closing issue is still open" });
+export const SANS_STATION = avecCloser({ last: FERMETURE, station: false, reason: null });
+export const ATTENTE = avecCloser({ last: null, station: true, reason: null });
+export const VERS_CLOSER = [...OUVRIR, { defiler: ".agent:last-child" }];

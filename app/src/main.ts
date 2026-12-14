@@ -19,7 +19,7 @@ import { putAside } from "./awaiting.ts";
 import { forTheBar } from "./bar.ts";
 import { repositoriesOfGh } from "./shared-list/repositories-gh.ts";
 import { followTheList, withoutSharedBeforeFirst } from "./shared-list/follow.ts";
-import { lineOfTheRefusal } from "./station-refusal.ts";
+import { lineOfTheRefusal, closerSaid } from "./station-refusal.ts";
 import { execFile } from "node:child_process";
 import { openCardConversations } from "./card-conversations.ts";
 import { askAtSecond, noteOfTheQuestion } from "./discussion.ts";
@@ -750,7 +750,7 @@ const linksOfAgents = new Set<string>();
 ipcMain.handle("agentsAtWork", async (_, name: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined) throw new Error(`${String(name)} is no longer in the projects file`);
-  const read = await readTheAgents({ station: hostname(), cooksHere: kitchens.cuisineDe(aims) !== undefined, board: () => boards.lire(aims), repository: await repositoryOfProject(aims), call: readConditional(callUnderBudget, readsOfAgents), now: Date.now });
+  const read = await readTheAgents({ station: hostname(), cooksHere: kitchens.cuisineDe(aims) !== undefined, board: () => boards.lire(aims), repository: await repositoryOfProject(aims), call: readConditional(callUnderBudget, readsOfAgents), now: Date.now, closerSaid: () => closerSaid(rootOfTheStation, aims.nom) });
   for (const { now, actions } of read.agents) for (const { url } of [...now, ...actions]) if (URL.parse(url)?.protocol === "https:") linksOfAgents.add(url);
   return read;
 });

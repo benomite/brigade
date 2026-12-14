@@ -13,7 +13,6 @@ import { announcementOf, git, readUpstream, type Settings } from "./delay.ts";
 // Ce que le rattrapage a fait du clone. `commits` : ceux qu'il a gagnés — zéro, il était déjà
 // à jour. Sans nombres, la raison : le clone n'a pas bougé.
 export type CatchesUp = { racine: string; suivie: string; avant: string; apres: string; commits: number } | { racine?: string; raison: string };
-
 const court = (commit: string) => commit.slice(0, 7);
 const commits = (count: number) => `${count} commit${count > 1 ? "s" : ""}`;
 

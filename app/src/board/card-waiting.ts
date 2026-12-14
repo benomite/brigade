@@ -5,7 +5,6 @@
 import { isTrusted, type Comment } from "./parked-chef-github.ts";
 
 export type Waiting = { who?: string; what?: string; followUp?: string };
-
 const PARKED = /^(?:The kitchen's [\w-]+: )?Parked(?: for (?!the chef\b)(.+?))?(?: by its cook)?: ([\s\S]*)$/;
 // A date said as the follow-up: `until 2026-12-12`, `follow up on 2026-12-12`, `follow-up: 2026-12-12`, `check again on …`.
 const FOLLOW_UP = /\b(?:until|follow[- ]?up(?: on| date)?|check again(?: on)?|revisit(?: on)?|relance(?: le)?)\s*:?\s*(\d{4}-\d{2}-\d{2})\b/i;

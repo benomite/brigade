@@ -11,9 +11,7 @@ export type Conversation = { messages: Line[]; enCours: boolean; erreur?: string
 export type Run = { code: number | null; sortie: string; erreur?: string };
 export type Runner = (command: string, args: string[], folder: string) => Promise<Run>;
 export type Sent = { envoye: true } | { refus: string };
-
 type Held = { messages: Line[]; enCours: boolean; erreur?: string; session?: string };
-
 const UNKNOWN_SESSION = /no conversation found|session.*not found|unknown session/i;
 
 // Ce que dit un tour : le numéro de session et la réponse, lus des lignes JSON du flux.
