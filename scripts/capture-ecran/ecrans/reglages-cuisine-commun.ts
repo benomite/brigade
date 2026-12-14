@@ -18,7 +18,7 @@ export function reglagesDeCuisine(dit: string, fichier: string | null, etapes: E
       reponses: {
         demarrage: demarrage(configuration([PROJETS[0]!, PROJETS[1]!])),
         espace: [],
-        reglagesDeLaCuisine: shownKitchenSettings({ settings: readSettings(fichier), network: { hosts: [], problems: [] }, branche: "main" }),
+        reglagesDeLaCuisine: shownKitchenSettings({ settings: readSettings(fichier), network: { hosts: [], problems: [] }, closer: { calibration: null, maxRemovedLines: null }, branche: "main" }),
         ...reponses,
       },
       envois: cuisine(RENDUS),

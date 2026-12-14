@@ -50,7 +50,8 @@ test("docs/reglages.md lists the settings the kitchen reads and none it no longe
   const doc = readFileSync(join(ROOT, "docs/reglages.md"), "utf8");
   for (const key of ["risk", "release", "design", "screens"]) assert.match(doc, new RegExp(`^\\| \`${key}\` \\|`, "m"), `no row for \`${key}\` of .brigade/kitchen.json`);
   assert.ok(doc.includes(".brigade/kitchen.json") && doc.includes(".claude/brigade/reseau"), "the two files the kitchen reads are not named");
-  assert.doesNotMatch(doc, /projet\.json/, "docs/reglages.md still describes projet.json, which the kitchen no longer reads");
+  for (const key of ["closer.calibration", "closer.maxRemovedLines"]) assert.match(doc, new RegExp(`^\\| \`${key}\` \\|`, "m"), `no row for \`${key}\` of .claude/brigade/projet.json`);
+  assert.doesNotMatch(doc, /nothing else at this level/);
   assert.match(doc, /base branch/i);
   assert.match(doc, /Settings/);
   assert.match(doc, /pull request/i);
