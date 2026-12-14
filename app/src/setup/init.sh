@@ -5,6 +5,7 @@
 #
 #   bash init.sh --test <command> [--install <command>] [--base <branch>]
 #                [--zones <text>] [--dev-local <text>] [--doc <text>] [--badge yes|no]
+#                [--design chef|auto] [--screens <folder,folder,…>]
 #
 # What it does, each step convergent — replayed, it only fills what is missing:
 #   1. the labels of the catalogue (labels.tsv), on GitHub
@@ -17,6 +18,9 @@
 #      leaves the README as it is, and either way `.claude/brigade/badge` records that it was offered.
 #      That file present, the badge is never offered nor inserted again — a badge the chef deleted
 #      by hand is never put back.
+#      With `--design chef|auto` (the chef's answer to "approve the screens, or let the pass judge them?"),
+#      `.brigade/kitchen.json` gets `design`, and with `chef`, `screens` (the screens' folders, comma-separated);
+#      the other keys of that file (`risk`…) are kept.
 #   3. a commit, a push and a pull request against the integration branch: the user merges it.
 # The user's checkout is never touched: no branch switched, no file written in it.
 #
@@ -24,7 +28,7 @@
 # of it. Anything else goes to stderr. Exit code 0 only when one of the two was reached.
 set -euo pipefail
 
-TEST=""; INSTALL=""; BASE=""; ZONES=""; DEV_LOCAL=""; DOC=""; BADGE=""
+TEST=""; INSTALL=""; BASE=""; ZONES=""; DEV_LOCAL=""; DOC=""; BADGE=""; DESIGN=""; SCREENS=""
 # The canonical site URL (the `canonical` link of site/index.html) and the two badge images, served by
 # that site from site/ (site/badge-cooked-by-brigade-{clair,sombre}.svg).
 SITE_URL="https://benomite.github.io/brigade/"
@@ -37,10 +41,14 @@ while [ $# -gt 0 ]; do
     --dev-local) DEV_LOCAL="${2:-}"; shift 2 ;;
     --doc) DOC="${2:-}"; shift 2 ;;
     --badge) BADGE="${2:-}"; shift 2 ;;
+    --design) DESIGN="${2:-}"; shift 2 ;;
+    --screens) SCREENS="${2:-}"; shift 2 ;;
     *) echo "brigade init: unknown argument: $1" >&2; exit 64 ;;
   esac
 done
 case "$BADGE" in ""|yes|no) ;; *) echo "brigade init: --badge is yes or no" >&2; exit 64 ;; esac
+case "$DESIGN" in ""|chef|auto) ;; *) echo "brigade init: --design is chef or auto" >&2; exit 64 ;; esac
+[ "$DESIGN" != chef ] || [ -n "$SCREENS" ] || { echo "brigade init: --design chef needs --screens (the folders of the screens)" >&2; exit 64; }
 # A gate that runs nothing is a false green: the session asks the user rather than guessing.
 [ -n "$TEST" ] || { echo "brigade init: --test is required (the command that runs the project tests)" >&2; exit 64; }
 
@@ -179,6 +187,21 @@ if [ -n "$BADGE" ] && [ ! -e "$BADGE_RECORD" ]; then
   git add "$BADGE_RECORD"
 else
   [ -z "$BADGE" ] || echo "unchanged: the badge was already offered" >&2
+fi
+# The design setting: the chef's answers, merged into the kitchen's file — its other keys stay.
+if [ -n "$DESIGN" ]; then
+  mkdir -p .brigade
+  DESIGN="$DESIGN" SCREENS="$SCREENS" node -e '
+    const fs = require("node:fs");
+    const file = ".brigade/kitchen.json";
+    const kitchen = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+    kitchen.design = process.env.DESIGN;
+    if (kitchen.design === "chef") kitchen.screens = process.env.SCREENS.split(",").map((s) => s.trim()).filter(Boolean);
+    else delete kitchen.screens;
+    fs.writeFileSync(file, JSON.stringify(kitchen, null, 2) + "\n");
+  '
+  git add .brigade/kitchen.json
+  echo "written: .brigade/kitchen.json, design $DESIGN" >&2
 fi
 chmod +x .claude/brigade/gates.sh .claude/brigade/worktree-setup.sh
 git add CLAUDE.md .claude/brigade/gates.sh .claude/brigade/worktree-setup.sh
