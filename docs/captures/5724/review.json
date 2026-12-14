@@ -1,0 +1,8 @@
+{
+  "source": "c2d74f963c03c958039c3bb1845029f080021bf9",
+  "screens": [
+    { "name": "Rail grid: Cooking and Pass marks, other columns unchanged", "note": "The Cooking card shows the cook's mark and the Pass card the pass's mark; Backlog, Ready, Parked and Served cards are unchanged.", "before": "rail-grid-before.png", "after": "rail-grid-after.png" },
+    { "name": "Narrow rail, Cooking column", "note": "The cook's mark on the Cooking card.", "before": "rail-narrow-before.png", "after": "rail-narrow-after.png" },
+    { "name": "Narrow rail, Pass column", "note": "The pass's mark on the Pass card.", "before": "rail-narrow-pass-before.png", "after": "rail-narrow-pass-after.png" }
+  ]
+}

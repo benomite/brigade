@@ -5,9 +5,11 @@
 // not touch `document`: it receives what creates an element (a fake in the tests).
 
 import { block } from "../../bricks.js";
+import { roleMark } from "../role-mark/role-mark.js";
 
 /** @typedef {import("../../../board/kitchen-board.ts").BoardCard} BoardCard */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
+/** @typedef {import("../role-mark/role-mark.js").AgentRole} AgentRole */
 /** @typedef {{ openCard(card: BoardCard, element: any): void, openIssue(ticket: number): void, showCard(ticket: number): void }} CardGestures */
 
 /** @param {Fabrique} doc @param {string} text @param {string} title @param {string} className @param {() => void} gesture */
@@ -25,9 +27,18 @@ const KINDS = { idea: "Idea · later", bug: "Bug", need: "Product need", informa
 /** @type {Record<import("../../../../../runtime/src/shared/cook-plan.ts").PlanStep["state"], string>} */
 const STEPS = { done: "done", doing: "in progress", next: "next" };
 
-// `epic`: the short name of the card's epic, shown small on a large or medium card.
-/** @param {Fabrique} doc @param {BoardCard} item @param {{ epic?: string, gestures: CardGestures }} options */
-export function card(doc, item, { epic, gestures }) {
+// The agent that holds a card in a board column: a cook has a cooking card, the pass a card in pass. The other columns are held by no agent.
+/** @type {Partial<Record<import("../../../board/kitchen-board.ts").BoardColumnKey, AgentRole>>} */
+const HOLDERS = { cooking: "cook", pass: "pass" };
+/** @param {string} column @returns {AgentRole | undefined} */
+const holderOfColumn = (column) => HOLDERS[/** @type {keyof typeof HOLDERS} */ (column)];
+/** @param {string} column */
+export const holderOption = (column) => { const holder = holderOfColumn(column); return holder === undefined ? {} : { holder }; };
+
+// `epic`: the short name of the card's epic, shown small on a large or medium card. `holder`: the agent holding the card; its mark
+// stands in place of the word for the card's state (the word is the mark's label and hover title).
+/** @param {Fabrique} doc @param {BoardCard} item @param {{ epic?: string, holder?: AgentRole, gestures: CardGestures }} options */
+export function card(doc, item, { epic, holder, gestures }) {
   const size = item.size ?? "small";
   const made = doc.createElement("li");
   made.className = "board-card";
@@ -37,6 +48,10 @@ export function card(doc, item, { epic, gestures }) {
   const head = doc.createElement("div");
   head.className = "board-card-head";
   head.append(button(doc, `#${item.ticket}`, `open issue #${item.ticket} on GitHub`, "board-card-number mono", () => gestures.openIssue(item.ticket)));
+  if (holder !== undefined) {
+    made.dataset.holder = holder;
+    head.append(roleMark(doc, holder));
+  }
   if (size !== "small" && epic !== undefined) head.append(block(doc, "span", `epic · ${epic}`, "board-card-epic"));
   // The full title shows on hover, whatever the lines it is cut to.
   const title = button(doc, item.title, `${item.title} (open the sheet of #${item.ticket})`, "board-card-title", () => gestures.openCard(item, title));

@@ -74,3 +74,4 @@
 .board-card .board-card-waits { font-weight: 600; color: var(--text); }
 .board-card .board-card-why { color: var(--text-soft); }
 .board-card .board-card-follow-up { color: var(--text-muted); }
+.board-card-head .role-mark { margin-left: auto; }
