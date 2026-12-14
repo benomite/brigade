@@ -16,7 +16,7 @@ describe("the kitchen's settings under Settings", () => {
   test("a project with no .brigade/kitchen.json shows every setting at its default, read from its base branch", async () => {
     const asked: string[] = [];
     const seen = await read({}, asked);
-    assert.deepEqual(asked, ["/repos/o/p/contents/.brigade/kitchen.json?ref=trunk", "/repos/o/p/contents/.claude/brigade/reseau?ref=trunk"]);
+    assert.deepEqual(asked, ["/repos/o/p/contents/.brigade/kitchen.json?ref=trunk", "/repos/o/p/contents/.claude/brigade/reseau?ref=trunk", "/repos/o/p/contents/.claude/brigade/projet.json?ref=trunk"]);
     const shown = text(seen);
     for (const line of ["default: none", "default: auto", "default: auto: the pass alone judges the screens", "default: Anthropic and GitHub only"]) assert.match(shown, new RegExp(line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.equal((shown.match(/default: none/g) ?? []).length, 2);
