@@ -97,6 +97,27 @@ test("work a cook left and that cannot be committed is sent back, never left out
   assert.ok(fake.issues.get(issue)?.labels.includes("try:1"));
 });
 
+// #5732: a cook whose commit is refused ends its answer with `STUCK:`; its ticket is never parked for the supervisor, its work stays in the worktree.
+test("a STUCK: whose work the kitchen cannot commit is sent back to a cook, not parked, and the work stays in the worktree (#5732)", async () => {
+  const { root, clone } = origin();
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...ENV_GIT };
+  const agent = join(root, "stuck-agent.sh");
+  writeFileSync(agent, AGENT.replace(` git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work";`, ` echo more > more.txt; git add more.txt; git config commit.gpgsign true; git config gpg.program false;`).replace("Done: the work is committed, and this report is long enough to be one", "git commit is refused.\\nSTUCK: please commit my work by hand"), { mode: 0o755 });
+  const lines: string[] = [];
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
+    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
+  });
+  await turnsUntil(() => lines.some((line) => line.startsWith("#1 sent back") || line.includes("parked")), kitchen.turn);
+  const ticket = fake.issues.get(issue);
+  assert.ok(lines.some((line) => /^#1 sent back — .*could not be committed/.test(line)), lines.join("\n"));
+  assert.ok(!ticket?.labels.some((one) => one.startsWith("parked")), lines.join("\n"));
+  assert.equal(readFileSync(join(root, "wt", "1-github", "more.txt"), "utf8").trim(), "more");
+});
+
 test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and merged", async () => {
   const { root, clone, agent } = origin();
   const fake = fakeGh();
