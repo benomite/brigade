@@ -18,9 +18,7 @@
 #      leaves the README as it is, and either way `.claude/brigade/badge` records that it was offered.
 #      That file present, the badge is never offered nor inserted again — a badge the chef deleted
 #      by hand is never put back.
-#      With `--design chef|auto` (the chef's answer to "approve the screens, or let the pass judge them?"),
-#      `.brigade/kitchen.json` gets `design`, and with `chef`, `screens` (the screens' folders, comma-separated);
-#      the other keys of that file (`risk`…) are kept.
+#      With `--design chef|auto` (+ `--screens a,b` for chef), `.brigade/kitchen.json` gets `design` and `screens`; its other keys stay.
 #   3. a commit, a push and a pull request against the integration branch: the user merges it.
 # The user's checkout is never touched: no branch switched, no file written in it.
 #
@@ -61,7 +59,6 @@ if [ -z "$BASE" ]; then
   BASE="${BASE:-main}"
 fi
 BRANCH="brigade/init"
-
 # 1. The labels: the catalogue (labels.tsv next to this script),
 # each created if absent, its description corrected if present — a present label keeps its colour. The
 # legacy French name is renamed first, only when the new one is absent: GitHub carries the new name onto its issues.
@@ -77,7 +74,6 @@ while IFS=$'\t' read -r NAME COLOR DESCRIPTION; do
   gh label create "$NAME" --color "$COLOR" --description "$DESCRIPTION" >/dev/null 2>&1 || gh label edit "$NAME" --description "$DESCRIPTION" >/dev/null
   echo "label $NAME" >&2
 done <"$CATALOGUE"
-
 # 2. The files, in a throwaway worktree.
 git fetch --quiet origin "$BASE" >&2
 WT="$(mktemp -d "${TMPDIR:-/tmp}/brigade-init-XXXXXX")"
@@ -87,7 +83,6 @@ trap cleanup EXIT
 git worktree add --quiet -B "$BRANCH" "$WT" "origin/$BASE" >&2
 cd "$WT"
 mkdir -p .claude/brigade
-
 if ! grep -q '^## Équipe multi-agents' CLAUDE.md 2>/dev/null; then
   NAME="$(basename "$ROOT")"
   {
@@ -111,7 +106,6 @@ if ! grep -q '^## Équipe multi-agents' CLAUDE.md 2>/dev/null; then
 else
   echo "unchanged: CLAUDE.md already carries the bindings block" >&2
 fi
-
 if [ ! -e .claude/brigade/gates.sh ]; then
   cat >.claude/brigade/gates.sh <<GATES
 #!/usr/bin/env bash
@@ -126,14 +120,10 @@ GATES
 else
   echo "unchanged: .claude/brigade/gates.sh already there" >&2
 fi
-
 if [ ! -e .claude/brigade/worktree-setup.sh ]; then
   {
-    echo '#!/usr/bin/env bash'
-    echo '# Makes a worktree runnable. On stdout, only `export` lines: the caller evaluates them.'
-    echo '# Usage: worktree-setup.sh <n> <worktree>'
-    echo 'set -euo pipefail'
-    echo 'N="$1"; WT="$2"'
+    printf '%s\n' '#!/usr/bin/env bash' '# Makes a worktree runnable. On stdout, only `export` lines: the caller evaluates them.' \
+      '# Usage: worktree-setup.sh <n> <worktree>' 'set -euo pipefail' 'N="$1"; WT="$2"'
     if [ -n "$INSTALL" ]; then echo "(cd \"\$WT\" && $INSTALL) >&2"; else echo ': # nothing to install'; fi
   } >.claude/brigade/worktree-setup.sh
   echo "written: .claude/brigade/worktree-setup.sh" >&2
@@ -148,11 +138,8 @@ REGISTRIES=""
 case "$INSTALL" in *npm*|*pnpm*|*yarn*|*npx*) REGISTRIES="registry.npmjs.org" ;; esac
 case "$INSTALL" in *yarn*) REGISTRIES="$REGISTRIES registry.yarnpkg.com" ;; esac
 if [ -n "$REGISTRIES" ] && [ ! -e "$RESEAU" ]; then
-  {
-    echo "# .claude/brigade/reseau — one host per line"
-    echo "# The worktree setup installs the dependencies: under the station's filter, their registry must be named here."
-    for HOST in $REGISTRIES; do echo "$HOST"; done
-  } >"$RESEAU"
+  printf '%s\n' "# .claude/brigade/reseau — one host per line" \
+    "# The worktree setup installs the dependencies: under the station's filter, their registry must be named here." $REGISTRIES >"$RESEAU"
   git add "$RESEAU"
   echo "written: $RESEAU, the package registry the install reaches" >&2
 fi
@@ -174,12 +161,8 @@ if [ -n "$BADGE" ] && [ ! -e "$BADGE_RECORD" ]; then
     SNIPPET="<a href=\"${SITE_URL}\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"${SITE_URL}badge-cooked-by-brigade-sombre.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"${SITE_URL}badge-cooked-by-brigade-clair.svg\"><img alt=\"Cooked by Brigade\" src=\"${SITE_URL}badge-cooked-by-brigade-clair.svg\" height=\"28\"></picture></a>"
     README="$(git ls-files | grep -iE '^readme(\.md)?$' | head -1 || true)"
     README="${README:-README.md}"
-    if [ -f "$README" ]; then
-      { printf '%s\n\n' "$SNIPPET"; cat "$README"; } >"$README.new"
-      mv "$README.new" "$README"
-    else
-      printf '%s\n' "$SNIPPET" >"$README"
-    fi
+    { printf '%s\n' "$SNIPPET"; if [ -f "$README" ]; then echo; cat "$README"; fi; } >"$README.new"
+    mv "$README.new" "$README"
     git add "$README"
     echo "written: $README, the Cooked by Brigade badge" >&2
   fi
@@ -188,20 +171,11 @@ if [ -n "$BADGE" ] && [ ! -e "$BADGE_RECORD" ]; then
 else
   [ -z "$BADGE" ] || echo "unchanged: the badge was already offered" >&2
 fi
-# The design setting: the chef's answers, merged into the kitchen's file — its other keys stay.
+# The design setting, merged into the kitchen's file: its other keys stay.
 if [ -n "$DESIGN" ]; then
   mkdir -p .brigade
-  DESIGN="$DESIGN" SCREENS="$SCREENS" node -e '
-    const fs = require("node:fs");
-    const file = ".brigade/kitchen.json";
-    const kitchen = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
-    kitchen.design = process.env.DESIGN;
-    if (kitchen.design === "chef") kitchen.screens = process.env.SCREENS.split(",").map((s) => s.trim()).filter(Boolean);
-    else delete kitchen.screens;
-    fs.writeFileSync(file, JSON.stringify(kitchen, null, 2) + "\n");
-  '
+  DESIGN="$DESIGN" SCREENS="$SCREENS" node -e 'const f=".brigade/kitchen.json",fs=require("fs"),k=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{};k.design=process.env.DESIGN;if(k.design==="chef")k.screens=process.env.SCREENS.split(",").map(s=>s.trim()).filter(Boolean);else delete k.screens;fs.writeFileSync(f,JSON.stringify(k,null,2)+"\n")'
   git add .brigade/kitchen.json
-  echo "written: .brigade/kitchen.json, design $DESIGN" >&2
 fi
 chmod +x .claude/brigade/gates.sh .claude/brigade/worktree-setup.sh
 git add CLAUDE.md .claude/brigade/gates.sh .claude/brigade/worktree-setup.sh
