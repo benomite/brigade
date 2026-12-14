@@ -47,10 +47,11 @@ export async function openEpicChild(act: Opener, epic: Issue, title: string, bod
   await act.comment(epic.number, `The kitchen: ${why}. Child #${child} is opened for it.`);
   return child;
 }
+// `details`: the failing checks' logs, read by the kitchen (a cook has no token), put in the child's body.
 // `tries`: this reason counts as one try of the epic's final PR (spec 8.3), once per head; at the third no child opens.
-export async function epicChildOfAction(act: Opener & Pick<Gestures, "labels">, epic: Issue, reason: string, log: (line: string) => void, tries?: EpicTries): Promise<void> {
+export async function epicChildOfAction(act: Opener & Pick<Gestures, "labels">, epic: Issue, reason: string, log: (line: string) => void, tries?: EpicTries, details = ""): Promise<void> {
   if (tries !== undefined && (await countEpicTry(act, epic, reason, await tries.head(epic.number), await tries.comments(epic.number))) === "parked") return log(`#${epic.number} epic parked for the supervisor after ${TRIES_MAX} tries — ${reason}`);
-  log(`#${epic.number} epic: child #${await openEpicChild(act, epic, `fix its pull request (${reason.slice(0, 50)})`, `The pull request of epic/${epic.number} cannot be merged: ${reason}. Fix it on the branch epic/${epic.number}.`, reason)} opened — ${reason}`);
+  log(`#${epic.number} epic: child #${await openEpicChild(act, epic, `fix its pull request (${reason.slice(0, 50)})`, `The pull request of epic/${epic.number} cannot be merged: ${reason}. Fix it on the branch epic/${epic.number}.${details}`, reason)} opened — ${reason}`);
 }
 
 // What an epic's tries need: the head of its branch now, and its trusted comments (oldest first), where each counted head is written.
