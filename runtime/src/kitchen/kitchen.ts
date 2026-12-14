@@ -186,7 +186,10 @@ export function openKitchen(options: KitchenOptions) {
     }
     switch (action.kind) {
       case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" && !red.conflicting ? await ciLogs(red.number) : "");
-      case "epic-child": return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log, red?.checks === "failure" && !red.conflicting ? tries : undefined);
+      case "epic-child": {
+        const isRed = red?.checks === "failure" && !red.conflicting;
+        return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log, isRed ? tries : undefined, isRed ? `\n\nThe failing checks on the head ${red.head}, with the tail of their logs:${await ciLogs(red.number)}` : "");
+      }
       case "requeue":
         await act.labels(action.issue, [], [LABELS.taken, LABELS.inPass]);
         return log(`#${action.issue} back on the rail — ${action.reason}`);
