@@ -7,6 +7,7 @@ import type { AnswerGitHub, CallGitHub } from "../../src/board/client.ts";
 import { readTheBoardOfRepository } from "../../src/board/read.ts";
 import { PURPOSES, readTheAgents, type Agent } from "../../src/team-of-the-box.ts";
 import { holdTheAgents } from "../../src/vue/agents/agents.js";
+import { WORDS, type AgentRole } from "../../src/vue/components/role-mark/role-mark.js";
 import { source } from "../../src/vue/agents/source.js";
 import { Fake, repos } from "../helpers/false-vue.ts";
 
@@ -65,7 +66,13 @@ test("every agent of the kitchen is listed even when none is at work, each with 
     assert.deepEqual(one.now, []);
   }
   const tab = await shown({ agents });
-  for (const name of ["Manager", "Cook", "Pass", "Supervisor", "Closer"]) assert.match(tab.textContent, new RegExp(name));
+  for (const name of ["manager", "cook", "pass", "supervisor", "closer"]) {
+    const mark = block(tab, name).descendants().find((one) => one.className === "role-mark") ?? assert.fail(`no mark for ${name}`);
+    assert.equal(mark.dataset.role, name);
+    assert.equal(mark.ariaLabel, WORDS[name as AgentRole], "the role word is the mark's accessible label");
+    assert.equal(mark.title, WORDS[name as AgentRole], "and its hover");
+    assert.doesNotMatch(block(tab, name).textContent, new RegExp(`^${WORDS[name as AgentRole]}`), "the role word is no longer text");
+  }
   for (const purpose of Object.values(PURPOSES)) assert.ok(tab.textContent.includes(purpose), purpose);
   assert.doesNotMatch(tab.textContent, /No agent at work/);
 });
