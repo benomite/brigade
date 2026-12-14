@@ -90,8 +90,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
         // The cook's run is over when it is read: a listing of the folder's processes that fails does not stop the reading.
         await quiet(folderOf(n)).catch((error) => { if (!(error instanceof ListingFailed)) throw error; log(`#${n} ${error.message}: its delivery is read all the same, its cook has ended`); });
         const run = await repo(n);
-        const left = await commitLeftovers(run, n, log);
-        if (left === "staged") return { kind: "staged" };
+        const left = await commitLeftovers(run, n, log); if (left === "staged") return { kind: "staged" };
         await point(n, base);
         const { head, ahead } = await headAndAhead(run, base);
         if (ahead === 0) return { kind: "read", ahead, head, left: left === "committed" };

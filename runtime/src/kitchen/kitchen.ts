@@ -106,9 +106,8 @@ export function openKitchen(options: KitchenOptions) {
       await act.labels(issue.number, [], [LABELS.taken]);
       return log(`#${issue.number} waits for ${on.join(", ")}`);
     }
-    // Only a product or design question (`PARK:`) reaches the chef; any other (`STUCK:`) goes to the supervisor.
+    // Only a product or design question (`PARK:`) reaches the chef; any other (`STUCK:`) goes to the supervisor. Uncommitted work is delivered anyway.
     const park = parsePark(run.result), stuck = park === null ? parseStuck(run.result) : null;
-    // A cook that parks its ticket but left work uncommitted (its station cannot commit) is still delivered: the kitchen commits it.
     const read = await tickets.finish(issue.number, branchOf(issue.number), baseFor(issue));
     if ((park !== null || stuck !== null) && !(read.kind === "read" && read.left && read.ahead > 0)) {
       await act.labels(issue.number, park !== null ? [LABELS.parkedChef] : [LABELS.parked], [LABELS.taken]);
