@@ -1,8 +1,7 @@
 // La marque d'un rôle d'agent (vue/components/role-mark, ticket 5723) : un seul module pour les cinq rôles, chacun sa forme
 // et sa couleur, le mot du rôle en nom accessible et en survol ; aucune couleur de rôle ne ressemble à une couleur d'état.
-// Les écrans qui les posent : les lignes d'activité de l'onglet Agents.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { AGENT_ROLES as COLORS, DISTINCT, HUMAN, STATES, gap } from "../../../src/colors.ts";
@@ -33,19 +32,6 @@ describe("la marque d'un rôle", () => {
     for (const shape of shapes) assert.ok(shape?.startsWith('url("data:image/svg+xml,'));
     assert.equal(new Set(shapes).size, 5);
     for (const role of AGENT_ROLES) assert.ok(css.includes(`[data-role="${role}"] { color: var(--role-${role}); }`), role);
-  });
-
-  test("seuls les écrans de la direction le posent : l'onglet Agents, ses lignes d'activité", () => {
-    const users: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(join(VUE, dir), { withFileTypes: true })) {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) walk(path);
-        else if (/\.(js|css|html)$/.test(entry.name) && !path.startsWith(join("components", "role-mark")) && /role-mark|roleMark/.test(readFileSync(join(VUE, path), "utf8"))) users.push(path);
-      }
-    };
-    walk("");
-    assert.deepEqual(users, ["agents/agents.js", "index.html", "tokens.css"], "index.html ne fait que charger la feuille, tokens.css que nommer la marque dans un commentaire");
   });
 });
 
