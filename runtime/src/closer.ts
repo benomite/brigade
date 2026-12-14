@@ -1,10 +1,8 @@
 // The closer of a project served by the kitchen: once `MERGES_PER_PASS` merges reached the base since the last closing issue, never
-// twice within a day and never while one is open, it observes the base (the duplicated passages and dead code to prune, the drift of
-// the latest merges) and opens one closing issue. The issue is an ordinary ticket: the manager, cook and pass take it like any other.
-// The last one is read back from GitHub, by its mark or its title, so a restart or a second station opens no duplicate. When it
-// cannot open one, `reason()` says why in one line: the kitchen logs it and the station publishes it (`en-service`).
-// The closer's settings are those of `.claude/brigade/projet.json` on the base: `closer.calibration` (without one, no pass) and
-// `closer.maxRemovedLines` (500 by default).
+// twice within a day and never while one is open, it observes the base (duplicated passages, dead code, the drift of the latest merges)
+// and opens one closing issue, an ordinary ticket. The last one is read back from GitHub, by its mark or its title, so a restart or a
+// second station opens no duplicate. When it cannot open one, `reason()` says why in one line (logged by the kitchen, published by
+// `en-service`). Its settings are `closer.calibration` (without one, no pass) and `closer.maxRemovedLines` (500) of `projet.json` on the base.
 import { inert } from "./chef-approval.ts";
 import { candidates, propose, type Candidate } from "./closing/candidates.ts";
 import { readMerges, readTexts } from "./closing/reading.ts";
@@ -20,11 +18,9 @@ const EVERY_MS = 10 * 60_000;
 const DEFAULT_REMOVED_LINES = 500;
 const PAGES = 3, LAST_PAGE = 5;
 const SETTINGS_FILE = ".claude/brigade/projet.json";
-
 type Settings = { calibration: { model: string; effort: string } | null; maxRemovedLines: number };
 type Raw = { number: number; title: string; body: string | null; state: "open" | "closed"; created_at: string; author_association: string; labels: Array<{ name: string }>; pull_request?: unknown };
 type Closing = { number: number; createdAt: string; open: boolean };
-
 // The same rule as `isClosing` in app/src/team-of-the-box.ts: the closer's mark in the body, or the title `Closing pass on …`.
 const isClosing = (issue: Pick<Raw, "title" | "body">) => /<!--\s*brigade:fermeture\b/.test(issue.body ?? "") || /^Closing pass\b/.test(issue.title);
 const mark = (sha: string) => `<!-- brigade:fermeture sha=${sha} -->`;
