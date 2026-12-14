@@ -115,6 +115,20 @@ test("a ticket on an epic's branch that does not repair it still waits for it, w
   assert.match(k.ticket.comments.join("\n"), /every failing test also fails on epic\/2: a test\. No try is counted and no cook is sent: it waits for epic\/2 to be repaired\./);
 });
 
+test("a ticket waiting for a base that stays red for two hours is parked for the supervisor with the tests, not left in pass for ever (#5708)", async () => {
+  const k = redKitchen(["a test"], ["a test"], "epic");
+  k.ticket.title = "Add a feature";
+  await k.kitchen.turn();
+  k.clock.t += 119 * MINUTE;
+  await k.restart().turn();
+  assert.deepEqual(k.ticket.labels, ["in-pass"]);
+  k.clock.t += 2 * MINUTE;
+  await k.restart().turn();
+  assert.deepEqual(k.ticket.labels, ["parked"]);
+  assert.match(k.ticket.comments.at(-1) as string, /^Parked for the supervisor: the CI has been red for 121 minutes only on tests that also fail on epic\/2 \(a test\)/);
+  assert.deepEqual(k.launched, []);
+});
+
 test("a base result missing or unfinished is waited for, then compared when it arrives (#4924)", async () => {
   const k = redKitchen(["a test"], null);
   await k.kitchen.turn();
