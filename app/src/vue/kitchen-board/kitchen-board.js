@@ -5,7 +5,7 @@
 // No station: the kitchen writes none. This module does not touch `document`: it receives what creates an element — the
 // view gives its own, the tests a fake.
 
-import { card } from "../components/card/card.js";
+import { card, holderOption } from "../components/card/card.js";
 import { block } from "../bricks.js";
 
 /** @typedef {import("../../board/kitchen-board.ts").KitchenBoard} KitchenBoard */
@@ -42,7 +42,7 @@ export const shortTitle = (title) => {
 /** @param {Fabrique} doc @param {KitchenBoard} board @param {BoardGestures} gestures */
 export function kitchenBoardGrid(doc, board, gestures) {
   const epics = new Map((board.epics ?? []).map((epic) => [epic.number, epic]));
-  const place = (/** @type {BoardCard} */ one) => card(doc, one, { gestures, ...(one.epic === undefined || !epics.has(one.epic) ? {} : { epic: shortTitle(/** @type {BoardEpic} */ (epics.get(one.epic)).title) }) });
+  const place = (/** @type {BoardCard} */ one, /** @type {string} */ column) => card(doc, one, { gestures, ...holderOption(column), ...(one.epic === undefined || !epics.has(one.epic) ? {} : { epic: shortTitle(/** @type {BoardEpic} */ (epics.get(one.epic)).title) }) });
   const grid = doc.createElement("div");
   grid.className = "colonnes kanban-de-la-cuisine";
   grid.append(
@@ -59,11 +59,11 @@ export function kitchenBoardGrid(doc, board, gestures) {
         // Served has one subheading: what merged on an epic's branch and is not released yet.
         const held = cards.filter(({ notReleased }) => notReleased === true);
         const list = doc.createElement("ol");
-        list.append(...cards.filter((one) => !held.includes(one)).map(place));
+        list.append(...cards.filter((one) => !held.includes(one)).map((one) => place(one, key)));
         if (held.length > 0) {
           const subheading = block(doc, "li", `Not released yet · ${held.length}`);
           subheading.className = "board-subheading";
-          list.append(subheading, ...held.map(place));
+          list.append(subheading, ...held.map((one) => place(one, key)));
         }
         column.append(list);
       }

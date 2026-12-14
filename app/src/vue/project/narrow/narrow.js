@@ -5,7 +5,7 @@
 // by color alone. The cards are components/card. This module does not touch `document`: it receives what creates an element.
 // Skin: `narrow.css`, which also holds the narrow frame (bar on top, project page).
 
-import { card } from "../../components/card/card.js";
+import { card, holderOption } from "../../components/card/card.js";
 import { shortTitle } from "../../kitchen-board/kitchen-board.js";
 import { block } from "../../bricks.js";
 
@@ -70,7 +70,7 @@ export function narrowBoard(doc, board, gestures, { selected, select }) {
     });
     const column = board.columns.find(({ key }) => key === shown);
     const list = doc.createElement("ol");
-    if (column !== undefined) list.append(...bySize(column.cards).map((one) => card(doc, one, { gestures, ...(one.epic === undefined || !epics.has(one.epic) ? {} : { epic: shortTitle(epics.get(one.epic)?.title ?? "") }) })));
+    if (column !== undefined) list.append(...bySize(column.cards).map((one) => card(doc, one, { gestures, ...holderOption(shown), ...(one.epic === undefined || !epics.has(one.epic) ? {} : { epic: shortTitle(epics.get(one.epic)?.title ?? "") }) })));
     panel.replaceChildren(...(column === undefined ? [] : column.cards.length === 0 ? [block(doc, "p", EMPTY[column.key] ?? "no ticket", "vide")] : [list]));
   };
   draw();
