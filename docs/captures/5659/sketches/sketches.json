@@ -1,8 +1,7 @@
 {
-  "question": "Which set of the five agent role marks (manager, cook, pass, supervisor, closer) should every screen use?",
+  "question": "Which set of the five agent role marks should every screen use: the reworked explicit shapes (A) or the glyph tiles kept from before (B)? The role colours shown are the ones that will be built, so picking a set also approves its colours.",
   "sketches": [
-    { "letter": "A", "name": "Letter discs", "image": "set-a.png", "reason": "A coloured disc with the role's initial (M, C, P, S, Cl): readable at once, nothing to learn. Weakest when small, and Cook and Closer both start with C.", "recommended": false },
-    { "letter": "B", "name": "Shapes only", "image": "set-b.png", "reason": "Five distinct silhouettes (hexagon, drop, bar, ring, half disc) in a role colour: legible even at 12px and without colour, but a shape must be learned once; the hover word helps.", "recommended": false },
-    { "letter": "C", "name": "Glyph tiles", "image": "set-c.png", "reason": "A rounded tile in the role colour with a drawn glyph (crown, chef's hat, bell, eye, flag): the picture suggests the job, and a tile is never mistaken for a state pill or dot. Reads best from 16px.", "recommended": true }
+    { "letter": "A", "name": "Explicit shapes", "image": "set-explicit.png", "reason": "Set B reworked as you asked: still plain silhouettes in a role colour, but each one now draws the job: clipboard (manager), saucepan with steam (cook), magnifier with a tick (pass), binoculars (supervisor), closed padlock (closer). Colours are at least 15 ΔE from every state colour.", "recommended": true },
+    { "letter": "B", "name": "Glyph tiles", "image": "set-tiles.png", "reason": "Set C, unchanged and kept as the alternative: a rounded tile in the role colour with a crown, chef's hat, bell, eye or flag. A tile is never mistaken for a state dot or pill; costs the most to draw.", "recommended": false }
   ]
 }
