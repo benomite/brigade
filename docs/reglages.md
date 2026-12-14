@@ -16,7 +16,7 @@ itself (its cook count, its workspace folders, its capabilities, its sandbox) st
 
 ## 1. Project settings
 
-The kitchen reads two files of the project's repository, and nothing else at this level.
+The kitchen reads three files of the project's repository: the two below, and the `closer` key of `.claude/brigade/projet.json`.
 
 **They apply from the project's base branch.** The kitchen reads each file on `origin/<base branch>`, not in a
 clone's working tree, and rereads it at each use. A change on any other branch (a ticket's, an epic's) does
@@ -52,6 +52,15 @@ Example:
   "screens": ["app/src/vue/"]
 }
 ```
+
+### `.claude/brigade/projet.json`
+
+Only its `closer` object is read at this level (`runtime/src/closer.ts`), to open the closing pass. Both keys are shown in Settings, under "Applied by the kitchen", read-only; change them by a pull request.
+
+| Key | Values | Default | What it does |
+|---|---|---|---|
+| `closer.calibration` | `{ "model": "…", "effort": "…" }` | none | The model and effort of the closing issue. Without it the kitchen opens no closing pass. |
+| `closer.maxRemovedLines` | a positive integer | `500` | The most lines a closing pass may remove. |
 
 ### `.claude/brigade/reseau`
 

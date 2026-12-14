@@ -7,6 +7,7 @@ import { inert } from "./chef-approval.ts";
 import { candidates, propose, type Candidate } from "./closing/candidates.ts";
 import { readMerges, readTexts } from "./closing/reading.ts";
 import type { Gestures, Gh } from "./kitchen/github.ts";
+import { DEFAULT_REMOVED_LINES, readCloserSettings as readTheCloserSettings } from "./shared/kitchen-settings-of-project.ts";
 import { TRUSTED } from "./shared/trust.ts";
 import { LABELS } from "./shared/labels.ts";
 import type { Git } from "./worktree-git.ts";
@@ -15,7 +16,6 @@ const MERGES_PER_PASS = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // The closer looks at GitHub and the clone at most this often: a pass is due once a day at most.
 const EVERY_MS = 10 * 60_000;
-const DEFAULT_REMOVED_LINES = 500;
 const PAGES = 3, LAST_PAGE = 5;
 const SETTINGS_FILE = ".claude/brigade/projet.json";
 type Settings = { calibration: { model: string; effort: string } | null; maxRemovedLines: number };
@@ -35,10 +35,8 @@ const drift = (merges: Array<{ added: number; removed: number }>) => [20, 50, 10
 export async function readCloserSettings(git: Git, clone: string, base: string): Promise<Settings> {
   const none: Settings = { calibration: null, maxRemovedLines: DEFAULT_REMOVED_LINES };
   try {
-    const closer = (JSON.parse(await git(clone, ["show", `origin/${base}:${SETTINGS_FILE}`])) as { closer?: { calibration?: { model?: unknown; effort?: unknown }; maxRemovedLines?: unknown } }).closer ?? {};
-    const { model, effort } = closer.calibration ?? {};
-    const lines = closer.maxRemovedLines;
-    return { calibration: typeof model === "string" && typeof effort === "string" ? { model, effort } : null, maxRemovedLines: typeof lines === "number" && Number.isSafeInteger(lines) && lines > 0 ? lines : DEFAULT_REMOVED_LINES };
+    const { calibration, maxRemovedLines } = readTheCloserSettings(await git(clone, ["show", `origin/${base}:${SETTINGS_FILE}`]));
+    return { calibration, maxRemovedLines: maxRemovedLines ?? DEFAULT_REMOVED_LINES };
   } catch {
     return none;
   }

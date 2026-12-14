@@ -23,13 +23,21 @@ describe("the kitchen's settings under Settings", () => {
   });
 
   test("a project that sets them shows its values, the design mode and its screens, and the hosts it opens", async () => {
-    const seen = await read({ ".brigade/kitchen.json": '{"risk":["ci/"],"release":"chef","design":"chef","screens":["app/src/vue/"]}', ".claude/brigade/reseau": "# hosts\nregistry.npmjs.org\n" });
+    const seen = await read({ ".brigade/kitchen.json": '{"risk":["ci/"],"release":"chef","design":"chef","screens":["app/src/vue/"]}', ".claude/brigade/reseau": "# hosts\nregistry.npmjs.org\n", ".claude/brigade/projet.json": '{"closer":{"calibration":{"model":"opus","effort":"high"},"maxRemovedLines":300}}' });
     const shown = text(seen);
     assert.match(shown, /ci\//);
     assert.match(shown, /chef: you approve every visible change/);
     assert.match(shown, /app\/src\/vue\//);
     assert.match(shown, /registry\.npmjs\.org/);
     assert.doesNotMatch(shown, /default:/);
+  });
+
+  test("the closer's settings of projet.json are shown, with their defaults when unset (#5719)", async () => {
+    assert.match(text(await read({})), /closer\.calibration[\s\S]*default: no closing pass[\s\S]*closer\.maxRemovedLines[\s\S]*default: 500/);
+    const set = text(await read({ ".claude/brigade/projet.json": '{"closer":{"calibration":{"model":"opus","effort":"high"},"maxRemovedLines":300}}' }));
+    assert.match(set, /opus, high/);
+    assert.match(set, /300/);
+    assert.doesNotMatch(set, /no closing pass/);
   });
 
   test("a file the kitchen cannot read is one line, as the kitchen reports it", async () => {
@@ -135,7 +143,7 @@ describe("a setting the kitchen applies is changed by a pull request", () => {
   });
 
   test("the row says it was proposed and links the pull request, and its control offers the value in force", () => {
-    const shown = shownKitchenSettings({ settings: { risk: [], release: "auto", design: "auto", screens: [] }, network: { hosts: [], problems: [] }, branche: "trunk" });
+    const shown = shownKitchenSettings({ settings: { risk: [], release: "auto", design: "auto", screens: [] }, network: { hosts: [], problems: [] }, closer: { calibration: null, maxRemovedLines: null }, branche: "trunk" });
     const opened: string[] = [];
     const rows = rowsOfKitchenSettings(documentOfFakes, shown, { etats: new Map([["design", { pr: "https://github.com/o/p/pull/7", numero: 7 }]]), ouvrir: (url) => opened.push(url) });
     const design = rows.find((one) => (one as Fake).dataset.cle === "design") as Fake;
