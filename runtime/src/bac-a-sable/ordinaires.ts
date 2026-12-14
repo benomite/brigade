@@ -14,7 +14,7 @@
 // Pur : rien n'est lu ni écrit ici.
 import { posix } from "node:path";
 import type { Regle } from "../reseau.ts";
-import { argumentsDuBacASable, BacASableInvalide, configurer, type ConfigDeBacASable } from "./configuration.ts";
+import { BacASableInvalide, configurer, type ConfigDeBacASable } from "./configuration.ts";
 import type { Detection } from "./detection.ts";
 
 // Ce qu'une station distante disait de son bac à sable.
@@ -74,23 +74,6 @@ export function configurerLeCook(poste: Poste, run: string, hotes: Regle[]): Con
   return configurer({ worktree: posix.join(poste.worktrees, run), caches: poste.caches, hotes, home: poste.home, lit: [ticketRemisAuCook(poste, run)] });
 }
 
-// Les arguments d'un cook (`argumentsClaude`), lancé dans le bac à sable : son
-// `--permission-mode` cède la place à celui de la configuration et à ses
-// réglages. Rien d'autre ne change.
-export function dansLeBacASable(args: readonly string[], config: ConfigDeBacASable): string[] {
-  const place = args.indexOf("--permission-mode");
-  if (place === -1 || place + 1 >= args.length) throw new Error("arguments du cook sans `--permission-mode` : le bac à sable ne s'y pose pas");
-  return [...args.slice(0, place), ...argumentsDuBacASable(config), ...args.slice(place + 2)];
-}
-
-// La station prend-elle les tickets ordinaires, d'après sa déclaration et ce
-// que la box sait de son bac à sable ? Une station d'ici, toujours. Une
-// distante qui les prend n'en reçoit que quand la box sature (`station.ts`,
-// `boxSaturee`) — sauf déclarée `ensemble`, qui les prend à côté d'elle.
-export function prendLesOrdinaires(station: { distante?: boolean; ordinaires?: boolean }, bacASable: { available: boolean } | null): boolean {
-  return station.distante !== true || (station.ordinaires === true && bacASable?.available === true);
-}
-
 // Ce que le poste dit à la box de son bac à sable, d'après sa détection. Les
 // lieux sont ceux du poste : son compte, où il pose les worktrees des cooks
 // du projet, les caches du projet.
@@ -98,11 +81,3 @@ export function pourLaBox(detection: Detection, lieux: { home: string; worktrees
   return detection.disponible ? { available: true, version: detection.version, ...lieux } : { available: false, reason: detection.raison };
 }
 
-type EtatDesOrdinaires = { ordinary: boolean; alongside?: boolean; sandbox: { available: boolean; reason: string | null; version: string | null; at: string } | null };
-// Ce que la station fait des tickets ordinaires, tel que le chef le lit.
-export function direOrdinaires(etat: EtatDesOrdinaires): string {
-  if (!etat.ordinary) return "non pris — elle ne prend que les tickets qui demandent une de ses capacités";
-  if (etat.sandbox === null) return "pris dès que la station dit que son poste a le bac à sable de Claude Code — elle n'en a encore rien dit";
-  if (!etat.sandbox.available) return `AUCUN PRIS — bac à sable indisponible depuis le ${etat.sandbox.at} : ${etat.sandbox.reason ?? "sans raison dite"}`;
-  return `${etat.alongside === true ? "pris à côté des stations de la box, en station de plus du projet — pas seulement quand elle sature —," : "pris quand la box sature,"} chaque cook dans le bac à sable de Claude Code (claude ${etat.sandbox.version ?? "?"}) — il n'écrit que dans son worktree et les caches du projet, ne joint que les hôtes du projet`;
-}

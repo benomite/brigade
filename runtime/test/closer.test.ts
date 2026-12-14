@@ -55,7 +55,7 @@ function github(existing: Array<Partial<Stored>> = []) {
 function closer(clone: string, gh: Gh, settings: { calibration: { model: string; effort: string } | null; maxRemovedLines: number } = CALIBRATION, now = () => Date.now()) {
   const lines: string[] = [];
   const git = gitCli(ENV_GIT, clone);
-  return { lines, closer: closerOf({ gh, act: gestures(gh, "o/r"), git, repo: "o/r", clone, base: "main", now, log: (line) => lines.push(line), settings: async () => settings }) };
+  return { lines, closer: closerOf({ act: gestures(gh, "o/r"), git, clone, base: "main", now, log: (line) => lines.push(line), settings: async () => settings }) };
 }
 
 test("20 merges since the last closing issue, none open, none in the last 24 h: the kitchen opens one, as #4340 reads", async () => {

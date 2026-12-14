@@ -7,6 +7,7 @@
 import { execFile, type ExecFileException } from "node:child_process";
 import { choiceOf, bodyOfChoice, type Choice } from "./choice-of-question.ts";
 import { count } from "./format.ts";
+import { ghTicket } from "./ticket-store/github.ts";
 
 export { choiceOf, bodyOfChoice, type Choice };
 
@@ -115,7 +116,7 @@ function commentsOf(output: string): Comment[] | string {
 }
 
 export async function readQuestion(settings: Settings, address: string, now = () => new Date()): Promise<Read> {
-  const args = ["issue", "view", address, "--json", "comments"];
+  const args = ghTicket.comments(address);
   const rendered = await launch(settings, args);
   const a = now().toISOString();
   const { erreur: error } = rendered;
@@ -160,7 +161,7 @@ export async function reply(settings: Settings, address: string, sent: unknown):
     if (chosen === undefined) return { poste: false, refus: `nothing was posted: the question offers no choice “${answer.choix}”`, lue: readEntry };
     body = bodyOfChoice(chosen);
   } else body = answer.texte;
-  const args = ["issue", "comment", address, "--body-file", "-"];
+  const args = ghTicket.reply(address);
   const rendered = await launch(settings, args, body);
   const { erreur: error } = rendered;
   if (error !== null) return { poste: false, refus: `nothing was posted — ${failure(settings, args, { ...rendered, erreur: error })}` };
@@ -172,7 +173,7 @@ export async function reply(settings: Settings, address: string, sent: unknown):
 // n'est pas sur son rail, et que le chef ne devrait pas avoir à aller chercher sur GitHub.
 export type Title = { titre: string } | { sans: string };
 export async function titleOf(settings: Settings, address: string): Promise<Title> {
-  const args = ["issue", "view", address, "--json", "title"];
+  const args = ghTicket.title(address);
   const rendered = await launch(settings, args);
   const { erreur: error } = rendered;
   if (error !== null) return { sans: failure(settings, args, { ...rendered, erreur: error }) };

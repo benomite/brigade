@@ -199,6 +199,7 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "app/src/board/card-facts.ts",
     // What a parked card waits for, read from the kitchen's comment, no I/O (#5580).
     "app/src/board/card-waiting.ts",
+    "app/src/board/client.ts", // the REST client the board reads through, and the app's two seams (#5736): paths only, no process
     // Le kanban, de ses labels seuls, sans E/S (tickets 4482, 4507).
     "app/src/board/kitchen-board.ts",
     // Le label `parked:chef`, sans E/S : TODO lit ses issues de la liste des issues ouvertes (ticket 4474).
@@ -206,6 +207,8 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "app/src/board/rail-github.ts",
     "app/src/board/read.ts",
     "app/src/board/writing.ts",
+    "app/src/code-host/github.ts",
+    "app/src/ticket-store/github.ts",
     // A cook's plan, as the kitchen keeps it in its comment, no import (#4052).
     "runtime/src/shared/cook-plan.ts",
     // La règle des dépendances, la même que la cuisine, sans import (ticket 4837).

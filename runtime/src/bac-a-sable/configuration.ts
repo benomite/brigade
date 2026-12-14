@@ -117,12 +117,6 @@ function chemin(brut: string, home: string, quoi: string): string {
 // Vrai si `enfant` est `parent` ou se trouve sous lui.
 const sous = (parent: string, enfant: string) => parent === "/" || enfant === parent || enfant.startsWith(`${parent}/`);
 
-// Vrai si `lieu` est sous un chemin que le cook ne lit pas : un fichier qu'on
-// lui remet n'y serait pas lisible.
-export function lectureInterdite(home: string, lieu: string): boolean {
-  return LECTURES_INTERDITES.some((relatif) => sous(posix.join(home, relatif), posix.normalize(lieu)));
-}
-
 const unique = (valeurs: string[]) => [...new Set(valeurs)];
 
 // Ce que Brigade tient sous le compte du chef, en plus de ce qu'aucun cook ne

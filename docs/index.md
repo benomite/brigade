@@ -57,6 +57,8 @@ For people who run a station on a server.
 - [The glossary](glossary.md) — the one English word for each object of the product.
 - [The kitchen](runtime/README.md) — the runtime: one loop that reads GitHub, decides, and launches
   the agents; where it runs, and how a ticket's labels say its state.
+- [The two services](seams.md) — the ticket store and the code host: the gestures of each, and what a
+  second provider (GitLab, Notion, Postgres) must supply.
 - [The agents' sandbox](runtime/bac-a-sable.md) — what an agent may do on the network, on Linux and
   on a Mac.
 

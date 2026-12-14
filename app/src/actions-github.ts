@@ -2,6 +2,7 @@
 // sans box. Aucune station ne lit autre chose que les issues, leurs labels et leurs commentaires.
 import { LABELS } from "../../runtime/src/shared/labels.ts";
 import { refusalOf } from "./board/client.ts";
+import { githubTickets } from "./ticket-store/github.ts";
 import type { ClientOfThePriority } from "./priority.ts";
 
 // Ce que la fonction rend : le geste fait, son adresse au survol — ou pourquoi rien n'est parti, son détail au survol.
@@ -30,7 +31,7 @@ export async function unpark(repository: string, ticket: number, client: ClientO
   const gone: string[] = [];
   for (const removed of [label, LABEL_PARKED_CHEF, ...LABELS_BEFORE_PARKED]) {
     try {
-      const answer = await client.ecrire("DELETE", `/repos/${repository}/issues/${ticket}/labels/${encodeURIComponent(removed)}`);
+      const answer = await githubTickets(repository, client.lire, client.ecrire).unlabel(ticket, removed);
       if (answer.status !== 200 && answer.status !== 404) throw refusalOf(`the removal of \`${removed}\``, answer);
       if (answer.status === 200) gone.push(removed);
     } catch (error) {

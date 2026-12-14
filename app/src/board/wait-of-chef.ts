@@ -7,6 +7,7 @@
 // n'attend » : elle dit pourquoi.
 import type { Share } from "../vue/cards-assigned/cards-assigned.ts";
 import type { CallGitHub } from "./client.ts";
+import { githubTickets } from "../ticket-store/github.ts";
 import type { IssueParkedForTheChef, ReadOfBoardOfRepository, LineOfTheFile, BoardRead } from "./read.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { withDesigns } from "./card-facts.ts";
@@ -16,8 +17,6 @@ import { parkedChefCard, LABEL_PARKED_CHEF, askedAt, KIND_PARKED_CHEF } from "./
 import { shapeOfChef, type CardOfChef } from "./todo-github.ts";
 const { human: LABEL_HUMAN } = LABELS;
 const KIND_HUMAN = "human-task";
-const BY_PAGE = 100;
-const PAGES_AT_MOST = 10;
 // Une entrée : son ticket, depuis quand elle attend, sa ligne (question puis geste) et ce que sa carte de TODO en fait.
 // `depuis` : quand la demande de la carte a été postée (`askedAt`) ; sans demande de la cuisine, quand `parked:chef` a été posé
 // si le kanban le sait ; sinon nul. La création de l'issue n'est jamais une attente.
@@ -68,25 +67,16 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
     if (answer.status !== 200) throw new Refusal(`GitHub answered HTTP ${answer.status} on ${path.split("?")[0]}`);
     return answer.data;
   };
-  const pages = async (path: string): Promise<Raw[]> => {
-    const allEntries: Raw[] = [];
-    for (let page = 1; page <= PAGES_AT_MOST; page++) {
-      const readEntry = list(await read(`${path}${path.includes("?") ? "&" : "?"}per_page=${BY_PAGE}&page=${page}`));
-      allEntries.push(...readEntry);
-      if (readEntry.length < BY_PAGE) break;
-    }
-    return allEntries;
-  };
-  const comments = (number: number) => pages(`/repos/${repository}/issues/${number}/comments`);
+  const tickets = githubTickets(repository, read);
 
   try {
     const readOne = (options.maintenant ?? (() => new Date()))().toISOString();
     // Les issues `parked:chef` que la lecture du rail a déjà listées ne se relisent pas (le budget GitHub de l'app, budget-github.ts).
     const labelled = new Map(options.parqueesPourLeChef?.map(({ ticket, etiquetee }) => [ticket, etiquetee ?? null]));
     const alreadyListed = options.parqueesPourLeChef?.map(({ ticket, titre: title, url, creee: created, labels, assignes }): Raw => ({ number: ticket, title: title, html_url: url, created_at: created, labels: labels.map((name) => ({ name })), assignees: (assignes ?? []).map((login) => ({ login })) }));
-    const ofLabel = async (label: string) => (await pages(`/repos/${repository}/issues?state=open&labels=${label}&sort=created&direction=asc`)).filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && labelsOf(issue).includes(label));
+    const ofLabel = async (label: string) => (await tickets.open(label)).filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && labelsOf(issue).includes(label));
     const listed = alreadyListed ?? [...new Map((await Promise.all([LABEL_PARKED_CHEF, LABEL_HUMAN].map(ofLabel))).flat().map((issue) => [issue.number, issue])).values()];
-    const parked = await Promise.all(listed.map((issue) => (labelsOf(issue).includes(LABEL_PARKED_CHEF) ? comments(issue.number as number) : Promise.resolve([])).then((readOnes) => ({ issue, lus: readOnes }))));
+    const parked = await Promise.all(listed.map((issue) => (labelsOf(issue).includes(LABEL_PARKED_CHEF) ? tickets.allComments(issue.number as number) : Promise.resolve([])).then((readOnes) => ({ issue, lus: readOnes }))));
     const waits: WaitOfChef[] = parked.map(({ issue, lus: readOnes }) => {
       const assignes = list(issue.assignees).flatMap(({ login }) => (typeof login === "string" ? [login] : []));
       const chef: CardOfChef = labelsOf(issue).includes(LABEL_PARKED_CHEF) ? parkedChefCard(readOnes) : { sorte: KIND_HUMAN, texte: text(issue.title), tache: true };

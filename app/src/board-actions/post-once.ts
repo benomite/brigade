@@ -2,6 +2,7 @@
 // a 5xx, the comments after `after` are read: the same trusted body is the comment posted. A body that is not found is never
 // "not sent", because GitHub may show a comment late.
 import type { ClientOfTheAnswer } from "./answer-github.ts";
+import { githubTickets } from "../ticket-store/github.ts";
 import { commentsOf } from "../design-review/read-review.ts";
 import { isTrusted } from "../board/parked-chef-github.ts";
 const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();
@@ -21,7 +22,7 @@ export async function postOnce({ repository, ticket, body, after, client }: { re
   }
   let reason: string;
   try {
-    const answer = await client.ecrire("POST", `/repos/${repository}/issues/${ticket}/comments`, { body });
+    const answer = await githubTickets(repository, client.lire, client.ecrire).comment(ticket, body);
     const id = (answer.data as { id?: unknown } | null)?.id;
     if (answer.status === 201) return { posted: typeof id === "number" ? id : 0 };
     if (answer.status < 500) return { notSent: `nothing was sent: GitHub refused the comment (HTTP ${answer.status})` };

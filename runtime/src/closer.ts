@@ -6,9 +6,9 @@
 import { inert } from "./chef-approval.ts";
 import { candidates, propose, type Candidate } from "./closing/candidates.ts";
 import { readMerges, readTexts } from "./closing/reading.ts";
-import type { Gestures, Gh } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/github.ts";
+import type { Ticket } from "./ticket-store/store.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings as readTheCloserSettings } from "./shared/closer-settings.ts";
-import { TRUSTED } from "./shared/trust.ts";
 import { LABELS } from "./shared/labels.ts";
 import type { Git } from "./worktree-git.ts";
 
@@ -18,10 +18,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const EVERY_MS = 10 * 60_000;
 const PAGES = 3, LAST_PAGE = 5;
 type Settings = { calibration: { model: string; effort: string } | null; maxRemovedLines: number };
-type Raw = { number: number; title: string; body: string | null; state: "open" | "closed"; created_at: string; author_association: string; labels: Array<{ name: string }>; pull_request?: unknown };
 type Closing = { number: number; createdAt: string; open: boolean };
 // The same rule as `isClosing` in app/src/team-of-the-box.ts: the closer's mark in the body, or the title `Closing pass on …`.
-const isClosing = (issue: Pick<Raw, "title" | "body">) => /<!--\s*brigade:fermeture\b/.test(issue.body ?? "") || /^Closing pass\b/.test(issue.title);
+const isClosing = (issue: Pick<Ticket, "title" | "body">) => /<!--\s*brigade:fermeture\b/.test(issue.body) || /^Closing pass\b/.test(issue.title);
 const mark = (sha: string) => `<!-- brigade:fermeture sha=${sha} -->`;
 const title = (base: string) => `Closing pass on \`${base}\`: prune dead code and duplicates`;
 const num = (n: number) => n.toLocaleString("en-US");
@@ -37,27 +36,27 @@ export async function readCloserSettings(git: Git, clone: string, base: string):
 }
 
 // The latest issues of the project, newest first, closed ones included.
-async function readIssues(gh: Gh, repo: string): Promise<{ issues: Raw[]; closings: Closing[] }> {
-  const issues: Raw[] = [];
+async function readIssues(act: Pick<Gestures, "latest">): Promise<{ issues: Ticket[]; closings: Closing[] }> {
+  const issues: Ticket[] = [];
   for (let page = 1; page <= LAST_PAGE; page++) {
-    const got = (JSON.parse(await gh(["api", `repos/${repo}/issues?state=all&sort=created&direction=desc&per_page=100&page=${page}`])) as Raw[]).filter((one) => one.pull_request === undefined);
+    const got = await act.latest(page);
     issues.push(...got);
-    const found = issues.some((one) => TRUSTED.has(one.author_association) && isClosing(one));
+    const found = issues.some((one) => one.trusted && isClosing(one));
     if (got.length < 100 || (page >= PAGES && found)) break;
   }
-  const closings = issues.filter((one) => TRUSTED.has(one.author_association) && isClosing(one)).map((one) => ({ number: one.number, createdAt: one.created_at, open: one.state === "open" })).sort((a, b) => b.number - a.number);
+  const closings = issues.filter((one) => one.trusted && isClosing(one)).map((one) => ({ number: one.number, createdAt: one.created, open: one.open })).sort((a, b) => b.number - a.number);
   return { issues, closings };
 }
 
 // What the latest merged tickets cost and how often they went through at the first try: from the pull requests' opening to their merge,
 // and the tickets that carry no `try:N` label.
-async function readTimes(gh: Gh, repo: string, base: string, issues: Raw[]): Promise<string[]> {
-  const prs = (JSON.parse(await gh(["api", `repos/${repo}/pulls?state=closed&base=${base}&sort=updated&direction=desc&per_page=100`])) as Array<{ number: number; created_at: string; merged_at: string | null; head: { ref: string } }>)
-    .flatMap((pr) => { const ticket = /^cook\/(\d+)-github$/.exec(pr.head.ref)?.[1]; return pr.merged_at === null || ticket === undefined ? [] : [{ ticket: Number(ticket), hours: (Date.parse(pr.merged_at) - Date.parse(pr.created_at)) / 3_600_000 }]; });
+async function readTimes(act: Pick<Gestures, "mergedPrs">, base: string, issues: Ticket[]): Promise<string[]> {
+  const prs = (await act.mergedPrs(base))
+    .flatMap((pr) => { const ticket = /^cook\/(\d+)-github$/.exec(pr.branch)?.[1]; return pr.merged === null || ticket === undefined ? [] : [{ ticket: Number(ticket), hours: (Date.parse(pr.merged) - Date.parse(pr.opened)) / 3_600_000 }]; });
   if (prs.length === 0) return ["No merged ticket to measure."];
   const hours = prs.map(({ hours }) => hours).sort((a, b) => a - b);
   const at = (share: number) => (hours[Math.min(hours.length - 1, Math.floor(share * hours.length))] as number).toFixed(1);
-  const labels = new Map(issues.map((one) => [one.number, one.labels.map((label) => label.name)]));
+  const labels = new Map(issues.map((one) => [one.number, one.labels]));
   const known = prs.filter(({ ticket }) => labels.has(ticket));
   const first = known.filter(({ ticket }) => !(labels.get(ticket) ?? []).some((label) => /^try:\d+$/.test(label))).length;
   return [
@@ -93,8 +92,8 @@ function body({ base, sha, merges, since, times, proposed, left, files, removedL
 
 export type Closer = { run: () => Promise<void>; reason: () => string | null };
 
-export function closerOf(options: { gh: Gh; act: Pick<Gestures, "ensureLabels" | "close">; git: Git; repo: string; clone: string; base: string; now: () => number; log: (line: string) => void; settings?: () => Promise<Settings> }): Closer {
-  const { gh, act, git, repo, clone, base, now, log } = options;
+export function closerOf(options: { act: Pick<Gestures, "ensureLabels" | "close" | "latest" | "mergedPrs" | "openMarked">; git: Git; clone: string; base: string; now: () => number; log: (line: string) => void; settings?: () => Promise<Settings> }): Closer {
+  const { act, git, clone, base, now, log } = options;
   const settings = options.settings ?? (() => readCloserSettings(git, clone, base));
   let calibrated = false, reason: string | null = null, lastRun = Number.NEGATIVE_INFINITY, empty: string | null = null;
   // A project with no closer set is no anomaly: its reason is published, not logged.
@@ -106,7 +105,7 @@ export function closerOf(options: { gh: Gh; act: Pick<Gestures, "ensureLabels" |
     const { calibration, maxRemovedLines } = await settings();
     calibrated = calibration !== null;
     if (calibration === null) return say(`no calibration: set closer.calibration in ${CLOSER_FILE}`);
-    const { issues, closings } = await readIssues(gh, repo);
+    const { issues, closings } = await readIssues(act);
     const last = closings[0];
     if (last?.open) return say(`closing issue #${last.number} is still open`);
     if (last !== undefined && now() - Date.parse(last.createdAt) < DAY_MS) return say(`the last closing issue #${last.number} was opened less than 24 h ago`);
@@ -119,16 +118,15 @@ export function closerOf(options: { gh: Gh; act: Pick<Gestures, "ensureLabels" |
     if (sha === empty) return;
     const { proposed, left, files } = propose(candidates(await readTexts(git, clone, sha)));
     if (proposed.length === 0) return (empty = sha), say(`the observation spots neither duplicates nor dead code on \`${base}\` (${sha.slice(0, 7)})`);
-    const times = await readTimes(gh, repo, base, issues).catch((error: Error) => [`Times not read: ${error.message}.`]);
+    const times = await readTimes(act, base, issues).catch((error: Error) => [`Times not read: ${error.message}.`]);
     // Read again before writing: another station may have opened one meanwhile.
-    if (((await readIssues(gh, repo)).closings[0]?.number ?? null) !== (last?.number ?? null)) return say("another station just opened a closing issue");
+    if (((await readIssues(act)).closings[0]?.number ?? null) !== (last?.number ?? null)) return say("another station just opened a closing issue");
     const labels = [LABELS.ready, `model:${calibration.model}`, `effort:${calibration.effort}`];
     await act.ensureLabels(labels);
     // Not through `act.open`: it would make the closer's own mark inert.
-    const url = await gh(["issue", "create", "-R", repo, "--title", title(base), "--label", labels.join(","), "--body-file", "-"], body({ base, sha, merges, since: count, times, proposed, left, files, removedLines: maxRemovedLines }));
-    const number = Number(url.trim().split("/").pop());
+    const number = await act.openMarked(title(base), body({ base, sha, merges, since: count, times, proposed, left, files, removedLines: maxRemovedLines }), labels);
     // Two stations that opened one together: the oldest stays.
-    const oldest = (await readIssues(gh, repo)).closings.filter((one) => one.number > (last?.number ?? 0)).at(-1)?.number ?? number;
+    const oldest = (await readIssues(act)).closings.filter((one) => one.number > (last?.number ?? 0)).at(-1)?.number ?? number;
     if (oldest < number) {
       await act.close(number, "Duplicate: another station opened the closing issue first.", "not planned");
       return say(`another station opened closing issue #${oldest} first`);

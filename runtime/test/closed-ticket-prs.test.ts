@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { closedTicketPrs } from "../src/closed-ticket-prs.ts";
 import type { PullRequest } from "../src/kitchen/decide.ts";
+import { gestures } from "../src/kitchen/github.ts";
 
 const pr = (number: number, issue: number): PullRequest => ({ number, issue, checks: "none", failing: [], conflicting: false, head: "abc" });
 
@@ -13,7 +14,7 @@ function setup(states: Record<number, string>, fail = false) {
     if (fail) throw new Error("boom");
     return "";
   };
-  return { calls, logs, run: closedTicketPrs({ gh, repo: "o/r", log: (line) => logs.push(line) }) };
+  return { calls, logs, run: closedTicketPrs({ act: gestures(gh, "o/r"), log: (line) => logs.push(line) }) };
 }
 
 test("the pull request of a closed ticket is closed and its branch deleted", async () => {

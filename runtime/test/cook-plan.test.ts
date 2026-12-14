@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { cookPlans, cookText } from "../src/cook-plan.ts";
 import { PLAN_HEAD, planComment, planIn } from "../src/shared/cook-plan.ts";
-import type { Gh } from "../src/kitchen/github.ts";
+import { gestures, type Gh } from "../src/kitchen/github.ts";
 import type { Kind, Run } from "../src/kitchen/runs.ts";
 import { AGENT, fakeGh, origin, turnsUntil } from "./support/fake-kitchen.ts";
 import { openKitchen } from "./support/plain-kitchen.ts";
@@ -64,7 +64,7 @@ test("a plan is posted once, edited only when it changes, masked, and posted aga
     return JSON.stringify({ id: 77 });
   };
   const lines: string[] = [];
-  const publish = cookPlans({ gh, repo: "o/r", mask: (text) => text.replaceAll("s3cret", "***"), log: (line) => lines.push(line) });
+  const publish = cookPlans({ act: gestures(gh, "o/r"), mask: (text) => text.replaceAll("s3cret", "***"), log: (line) => lines.push(line) });
   const run = cookRun(root, 12);
   const pass = cookRun(root, 13, "pass");
   writeFileSync(join(pass.dir, "stream.jsonl"), said("PLAN:\n- [>] judge"));

@@ -4,6 +4,7 @@
 // `green` : tout est fini et bon ; `checking` : quelque chose n'est pas fini ; `red` : quelque chose a échoué ; nul : aucun
 // check, ou une lecture ratée. Jamais un vert sans une lecture finie et bonne.
 import type { CallGitHub } from "./board/client.ts";
+import { githubHost } from "./code-host/github.ts";
 import { ReadsInPause } from "./budget-github.ts";
 
 export type GreenOfMain = { etat: "green" | "checking" | "red" | null; luLe: string };
@@ -34,10 +35,9 @@ export function holdTheGreenOfMain({ appeler: call, maintenant: now = Date.now }
       const kept = last.get(repository);
       if (kept !== undefined && now() - kept.at < FRESHNESS_MS) return kept.read;
       const at = now();
-      const ref = encodeURIComponent(base ?? "HEAD");
       let etat: GreenOfMain["etat"] = null;
       try {
-        const [runs, statuses] = await Promise.all([call(`/repos/${repository}/commits/${ref}/check-runs?per_page=100`), call(`/repos/${repository}/commits/${ref}/status?per_page=100`)]);
+        const [runs, statuses] = await githubHost(repository, call).checks(base ?? "HEAD");
         const seen = runs.status === 200 && statuses.status === 200 ? seenOf(runs.data, statuses.data) : null;
         const one = seen === null ? null : worst(seen);
         etat = one === "failed" ? "red" : one === "pending" ? "checking" : one === "good" ? "green" : null;

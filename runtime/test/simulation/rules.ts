@@ -2,7 +2,7 @@
 // to GitHub, what it launches) and from what the world itself did; none reads the kitchen's own state, so none can agree with its mistakes.
 import { existsSync } from "node:fs";
 import { TRIES_MAX } from "../../src/kitchen/decide.ts";
-import { issueOfBranch } from "../../src/kitchen/github.ts";
+import { issueOfBranch } from "../../src/code-host/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import type { fakeGh, FakePr } from "../support/fake-kitchen.ts";
 

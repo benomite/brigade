@@ -8,8 +8,6 @@ export const STEPS = ["first-opening", "git-ready", "gh-ready", "claude-ready", 
 export type StepOfPath = (typeof STEPS)[number];
 export type RecordStep = (step: StepOfPath) => void;
 
-export const isStepOfPath = (value: unknown): value is StepOfPath => STEPS.includes(value as StepOfPath);
-
 export function readTheTimes(file: string): Array<{ step: StepOfPath; at: string; seconds: number }> {
   try {
     return readFileSync(file, "utf8").split("\n").filter((line) => line !== "").map((line) => JSON.parse(line) as { step: StepOfPath; at: string; seconds: number });

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { boardOf, readKitchenBoard, type BoardCard, type KitchenBoard } from "../../src/board/kitchen-board.ts";
 import type { AnswerGitHub, CallGitHub } from "../../src/board/client.ts";
-import { readState } from "../../../runtime/src/kitchen/github.ts";
+import { readState } from "../../../runtime/src/ticket-store/github.ts";
 import { kitchenBoardGrid } from "../../src/vue/kitchen-board/kitchen-board.js";
 import { Fake } from "../helpers/false-vue.ts";
 

@@ -3,6 +3,10 @@
 // requests and those merged in the last 24 hours. Nothing of the old runtime is read: no claim comment, station gist, `facts`, merge
 // order or ticket sheet.
 import type { CallGitHub } from "./client.ts";
+import { githubTickets, } from "../ticket-store/github.ts";
+import { githubHost } from "../code-host/github.ts";
+import type { TicketStore } from "../ticket-store/store.ts";
+import type { CodeHost } from "../code-host/host.ts";
 import { ticketOfThePR } from "./rail-github.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { withFacts } from "./card-facts.ts";
@@ -106,16 +110,16 @@ const DAY_MS = 24 * 3_600_000;
 
 // A Cooking card's plan: the last trusted comment that holds the kitchen's copy of it, among those since `since` (the cook's
 // take); null without one, or when the comments cannot be read.
-async function planOf(read: (path: string) => Promise<unknown>, repository: string, ticket: number, since: number): Promise<PlanStep[] | null> {
-  const comments = list(await read(`/repos/${repository}/issues/${ticket}/comments?since=${new Date(since).toISOString()}&per_page=100`).catch(() => null));
+async function planOf(tickets: TicketStore, ticket: number, since: number): Promise<PlanStep[] | null> {
+  const comments = list(await tickets.comments(ticket, since).catch(() => null));
   const kept = comments.reverse().find((one) => isTrusted(one) && text(one.body).startsWith(PLAN_HEAD));
   return kept === undefined ? null : planIn(text(kept.body), PLAN_HEAD);
 }
 
 // A parked card's wait: the kitchen's word that parked it, among the comments since a little before `parked` was put (the
 // kitchen may comment just before it labels); null when the comments cannot be read.
-async function waitOf(read: (path: string) => Promise<unknown>, repository: string, ticket: number, since: number): Promise<Waiting | null> {
-  const comments = await read(`/repos/${repository}/issues/${ticket}/comments?since=${new Date(since - 10 * 60_000).toISOString()}&per_page=100`).catch(() => null);
+async function waitOf(tickets: TicketStore, ticket: number, since: number): Promise<Waiting | null> {
+  const comments = await tickets.comments(ticket, since - 10 * 60_000).catch(() => null);
   return Array.isArray(comments) ? waitingOf(list(comments)) : null;
 }
 
@@ -127,7 +131,7 @@ const labelsOfColumn = (column: BoardColumnKey, labels: readonly string[]): stri
 // map per repository) under what decides them and read again only when that changes: the times its column's labels were put (a busy
 // cook's comments change the timeline's ETag at every read), the lines of its pull request while its head commit is the same.
 type Kept = Map<string, { key: string; value: unknown }>;
-async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: readonly Raw[], closedPrs: readonly Raw[], read: (path: string) => Promise<unknown>, repository: string, now: number, kept: Kept): Promise<KitchenBoard> {
+async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: readonly Raw[], closedPrs: readonly Raw[], tickets: TicketStore, host: CodeHost, repository: string, now: number, kept: Kept): Promise<KitchenBoard> {
   const labelsOfTicket = new Map(issues.map((issue) => [issue.number as number, labelsOf(issue)]));
   const mergedAt = new Map(closedPrs.flatMap((pr) => (typeof pr.number === "number" ? [[pr.number, Date.parse(text(pr.merged_at))] as const] : [])));
   const headOfPr = new Map([...openPrs, ...closedPrs].flatMap((pr) => (typeof pr.number === "number" && text(object(pr.head)?.sha) !== "" ? [[pr.number, text(object(pr.head)?.sha)] as const] : [])));
@@ -151,7 +155,7 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
           const sha = card.pr === null ? undefined : headOfPr.get(card.pr.number);
           const [puts, lines] = await Promise.all([
             once(`${repository}#${card.ticket}`, `${column.key}|${labels.filter((label) => !/^prio:/.test(label)).sort().join(",")}|${card.pr?.number ?? ""}`, async () => {
-              const timeline = await read(`/repos/${repository}/issues/${card.ticket}/timeline?per_page=100`).catch(() => null);
+              const timeline = await tickets.timeline(card.ticket).catch(() => null);
               if (timeline === null) return undefined;
               const times = list(timeline).flatMap((event) => (event.event === "labeled" && wanted.includes(text(object(event.label)?.name)) ? [Date.parse(text(event.created_at))] : [])).filter((time) => !Number.isNaN(time));
               // A Ready card whose take failed: the kitchen's last word on it says so, and why (runtime/src/take-failure.ts).
@@ -159,15 +163,15 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
               return { times, failed: last === undefined ? null : takeFailedReason(text(last.body)) };
             }),
             card.pr === null ? null : once(`${repository}!${card.pr.number}`, sha ?? null, async () => {
-              const done = object(await read(`/repos/${repository}/pulls/${card.pr!.number}`).catch(() => null));
+              const done = object(await host.pull(card.pr!.number).catch(() => null));
               return typeof done?.additions === "number" && typeof done.deletions === "number" ? { added: done.additions, removed: done.deletions } : undefined;
             }),
           ]);
           const end = column.key === "served" ? (card.pr === null ? NaN : (mergedAt.get(card.pr.number) ?? NaN)) : now;
           const times = puts?.times ?? [], failed = puts?.failed ?? null;
           const start = column.key === "served" ? Math.max(...times.filter((time) => time <= end)) : Math.max(...times);
-          const plan = column.key === "cooking" && Number.isFinite(start) ? await planOf(read, repository, card.ticket, start) : null;
-          const waiting = card.waiting !== undefined && Number.isFinite(start) ? await waitOf(read, repository, card.ticket, start) : null;
+          const plan = column.key === "cooking" && Number.isFinite(start) ? await planOf(tickets, card.ticket, start) : null;
+          const waiting = card.waiting !== undefined && Number.isFinite(start) ? await waitOf(tickets, card.ticket, start) : null;
           return { ...card, ...(waiting === null ? {} : { waiting }), ...(Number.isFinite(start) && Number.isFinite(end) && end >= start ? { durationMs: end - start } : {}), ...(lines === null || lines === undefined ? {} : { lines }), ...(plan === null ? {} : { plan }), ...(failed === null ? {} : { takeFailed: failed }) };
         }),
       ),
@@ -274,33 +278,6 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
   };
 }
 
-const PER_PAGE = 100;
-const PAGES_AT_MOST = 10;
-
-// Every page of a list, up to `PAGES_AT_MOST`; `until`: stop after a page whose last item says there is nothing further.
-async function pages(read: (path: string) => Promise<unknown>, path: string, until?: (last: Raw) => boolean): Promise<Raw[]> {
-  const all: Raw[] = [];
-  for (let page = 1; page <= PAGES_AT_MOST; page++) {
-    const data = await read(`${path}&per_page=${PER_PAGE}&page=${page}`);
-    if (!Array.isArray(data)) throw new Error("GitHub's answer is not a list");
-    const got = list(data);
-    all.push(...got);
-    const last = got[got.length - 1];
-    if (got.length < PER_PAGE || last === undefined || until?.(last) === true) break;
-  }
-  return all;
-}
-
-async function searchPages(read: (path: string) => Promise<unknown>, path: string): Promise<Raw[]> {
-  const all: Raw[] = [];
-  for (let page = 1; page <= PAGES_AT_MOST; page++) {
-    const got = list(object(await read(`${path}&per_page=${PER_PAGE}&page=${page}`))?.items);
-    all.push(...got);
-    if (got.length < PER_PAGE) break;
-  }
-  return all;
-}
-
 // The board of a project on the new kitchen, and its open issues (the TODO of the chef reads them). A reading GitHub refuses
 // throws: the rail reading says why (read.ts).
 export async function readKitchenBoard({ depot: repository, appeler: call, now, kept = new Map() }: { depot: string; appeler: CallGitHub; now: number; kept?: Kept }): Promise<{ board: KitchenBoard; open: OpenIssue[] }> {
@@ -309,10 +286,11 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
     if (answer.status !== 200) throw new Error(`GitHub answered HTTP ${answer.status}`);
     return answer.data;
   };
-  const issues = await pages(read, `/repos/${repository}/issues?state=open&sort=created&direction=asc`);
-  const openPrs = await pages(read, `/repos/${repository}/pulls?state=open`);
+  const tickets = githubTickets(repository, read), host = githubHost(repository, read);
+  const issues = await tickets.open();
+  const openPrs = await host.openPulls();
   // Sorted by update, a page whose last pull request is older than the day has nothing merged in the day after it.
-  const closedPrs = await pages(read, `/repos/${repository}/pulls?state=closed&sort=updated&direction=desc`, (last) => Date.parse(text(last.updated_at)) < now - DAY_MS);
+  const closedPrs = await host.closedPulls(now - DAY_MS);
   const open = issues
     .filter((issue) => issue.pull_request === undefined && typeof issue.number === "number")
     .map((issue) => {
@@ -327,8 +305,8 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
   const onEpics: Raw[] = [];
   await Promise.all(epicNumbers.map(async (n) => {
     const [found, merged] = await Promise.all([
-      searchPages(read, `/search/issues?q=${encodeURIComponent(`repo:${repository} is:issue is:closed "Epic: #${n}" in:body`)}`),
-      pages(read, `/repos/${repository}/pulls?state=closed&base=${encodeURIComponent(`epic/${n}`)}`),
+      tickets.closedChildren(n),
+      host.closedOnEpic(n),
     ]);
     closedChildren.set(n, found.filter((one) => epicOf(one.body) === n && one.state_reason !== "not_planned" && one.number !== n).length);
     onEpics.push(...merged);
@@ -344,7 +322,7 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
     const had = kept.get(slot);
     let numbers = had !== undefined && had.key === key ? (had.value as number[]) : undefined;
     if (numbers === undefined) {
-      const answer = await read(`/repos/${repository}/issues/${ticket}/dependencies/blocked_by?per_page=${PER_PAGE}`).catch(() => null);
+      const answer = await tickets.blockers(ticket).catch(() => null);
       if (!Array.isArray(answer)) return;
       numbers = list(answer).flatMap((one) => (one.state === "open" && typeof one.number === "number" ? [one.number] : []));
       if (text(issue.updated_at) !== "") kept.set(slot, { key, value: numbers });
@@ -352,7 +330,7 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
     blockedBy.set(ticket, numbers);
   }));
   const bare = boardOf({ issues, openPrs, closedPrs: allClosed, now, closedChildren, blockedBy });
-  return { board: await detailsOf(bare, issues, openPrs, allClosed, read, repository, now, kept), open };
+  return { board: await detailsOf(bare, issues, openPrs, allClosed, tickets, host, repository, now, kept), open };
 }
 
 // How each field of a card crosses the main process: one reader per field of `BoardCard`, and the type has no field left out (`-?` and

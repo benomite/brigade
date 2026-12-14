@@ -14,6 +14,7 @@ import type { CallGitHub, AnswerGitHub } from "../board/client.ts";
 import { LABEL_PARKED_CHEF } from "../board/parked-chef-github.ts";
 import type { CardOfChef, ActionOfChef } from "../board/todo-github.ts";
 import { refusalOf } from "../board/client.ts";
+import { githubTickets } from "../ticket-store/github.ts";
 
 // Le client : les lectures par le `GET` du tableau (client.ts), les écritures avec le même jeton — celui des labels de
 // priorité (priority.ts, `clientDeLaPriorite`).
@@ -25,8 +26,7 @@ const object = (value: unknown): Record<string, unknown> => (typeof value === "o
 // Le geste joué sur l'issue de `ticket` — ce qu'il dit fait, ou l'erreur de GitHub : toute réponse retire `parked:chef`, et
 // le ticket retourne à la cuisine ; un `merge` n'est pas joué ici, la cuisine merge.
 async function play(repository: string, ticket: number, client: ClientOfTheAnswer): Promise<string> {
-  const issue = `/repos/${repository}/issues/${ticket}`;
-  const withdrawn = await client.ecrire("DELETE", `${issue}/labels/${encodeURIComponent(LABEL_PARKED_CHEF)}`);
+  const withdrawn = await githubTickets(repository, client.lire, client.ecrire).unlabel(ticket, LABEL_PARKED_CHEF);
   const removed = withdrawn.status === 200 ? [`\`${LABEL_PARKED_CHEF}\``] : [];
   if (withdrawn.status !== 200 && withdrawn.status !== 404) throw refusalOf(`the removal of \`${LABEL_PARKED_CHEF}\``, withdrawn);
   return removed.length === 0 ? "nothing else to change on the issue" : `${removed.join(" and ")} removed`;
@@ -38,7 +38,7 @@ const SKEW_MS = 5 * 60_000;
 
 // The comment of this answer since `since`: its id, 0 when none, null when GitHub could not be read.
 async function findComment(repository: string, ticket: number, body: string, since: number, client: ClientOfTheAnswer): Promise<number | null> {
-  const listed = await client.lire(`/repos/${repository}/issues/${ticket}/comments?per_page=100&since=${new Date(since - SKEW_MS).toISOString()}`).catch(() => undefined);
+  const listed = await githubTickets(repository, client.lire).comments(ticket, since - SKEW_MS).catch(() => undefined);
   if (listed === undefined || listed.status !== 200 || !Array.isArray(listed.data)) return null;
   const found = listed.data.map(object).find((one) => one.body === body);
   return typeof found?.id === "number" ? found.id : 0;
@@ -64,7 +64,7 @@ export async function answerOnGithub({ depot: repository, ticket, chef, reponse:
     let sent: AnswerGitHub | undefined;
     let failure = "";
     try {
-      sent = await client.ecrire("POST", `/repos/${repository}/issues/${readEntry.ticket}/comments`, { body });
+      sent = await githubTickets(repository, client.lire, client.ecrire).comment(readEntry.ticket, body);
       if (sent.status !== 201) failure = message(refusalOf("the comment", sent));
     } catch (error) {
       failure = message(error);

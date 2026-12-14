@@ -2,6 +2,7 @@
 // repository, at the request's `head`, in the ticket's folder. Every limit of spec 8.3 is checked here, and the `images` hash is
 // computed again from the blob IDs read: if it differs from the request's, nothing is shown.
 import type { CallGitHub } from "../board/client.ts";
+import { githubTickets } from "../ticket-store/github.ts";
 import { designWaiting, type Comment } from "../board/parked-chef-github.ts";
 import { LIMITS, parseReview, parseSketches, pngProblem, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
 
@@ -17,14 +18,12 @@ class Refused extends Error {}
 
 // The comments of a ticket, oldest first (ten pages of a hundred at most).
 export async function commentsOf(read: CallGitHub, repository: string, ticket: number): Promise<Comment[]> {
-  const all: Comment[] = [];
-  for (let page = 1; page <= 10; page++) {
-    const answer = await read(`/repos/${repository}/issues/${ticket}/comments?per_page=100&page=${page}`);
+  const get = async (path: string) => {
+    const answer = await read(path);
     if (answer.status !== 200 || !Array.isArray(answer.data)) throw new Error(`GitHub answered HTTP ${answer.status} on the comments of #${ticket}`);
-    all.push(...(answer.data as Comment[]));
-    if (answer.data.length < 100) break;
-  }
-  return all;
+    return answer.data;
+  };
+  return (await githubTickets(repository, get).allComments(ticket)) as Comment[];
 }
 
 const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
@@ -50,7 +49,7 @@ export async function readDesign({ repository, ticket, read }: { repository: str
     if (waiting === null) throw new Refused("no design request waits on this ticket: it was answered or replaced");
     const { request, reasons } = waiting;
     // A child of an epic draws its sketches in the epic's folder; a ticket with no such folder, in its own.
-    const epic = request.kind === "sketches" ? /^Epic: #(\d+)/m.exec(String(object((await read(`/repos/${repository}/issues/${ticket}`)).data).body ?? ""))?.[1] : undefined;
+    const epic = request.kind === "sketches" ? /^Epic: #(\d+)/m.exec(String(object((await githubTickets(repository, read).ticket(ticket)).data).body ?? ""))?.[1] : undefined;
     const folders = request.kind === "review" ? [`docs/captures/${ticket}`] : [...(epic === undefined ? [] : [`docs/captures/${epic}/sketches`]), `docs/captures/${ticket}/sketches`];
     let folder = folders[0] as string;
     let listing = await read(`/repos/${repository}/contents/${folder}?ref=${request.head}`);
@@ -105,7 +104,7 @@ export async function readDesign({ repository, ticket, read }: { repository: str
       return { data: `data:image/png;base64,${loaded.base64}` };
     };
     if ("screens" in parsed) {
-      const issue = await get(`/repos/${repository}/issues/${ticket}`);
+      const issue = await githubTickets(repository, get).ticket(ticket);
       const screens = await Promise.all(parsed.screens.map(async (one) => ({ name: one.name, note: one.note, before: await picture(one.before), after: await picture(one.after) })));
       return { kind: "review", request: request as ReviewRequest, title: visible(String(issue.title ?? "")), asked: visible(askedOf(String(issue.body ?? ""))), prUrl: `https://github.com/${repository}/pull/${(request as ReviewRequest).pr}`, reasons: visible(reasons), screens };
     }

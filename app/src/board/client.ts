@@ -106,3 +106,17 @@ export function postByFetch(options: { fetch?: typeof fetch; delaiMs?: number } 
     }
   };
 }
+
+// Every page of a list (or of its `key`, for a search), ten at most; `until`: stop after a page whose last item says nothing further comes.
+export async function pages(read: (path: string) => Promise<unknown>, path: string, key?: string, until?: (last: Record<string, unknown>) => boolean): Promise<Record<string, unknown>[]> {
+  const all: Record<string, unknown>[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const data = await read(`${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`);
+    const items = key === undefined ? data : (data as Record<string, unknown> | null)?.[key];
+    if (key === undefined && !Array.isArray(items)) throw new Error("GitHub's answer is not a list");
+    const got = Array.isArray(items) ? items.filter((one) => typeof one === "object" && one !== null && !Array.isArray(one)) : [];
+    all.push(...got);
+    if (got.length < 100 || until?.(got[99]) === true) break;
+  }
+  return all;
+}
