@@ -9,6 +9,7 @@ export type CodeHost = {
   closePr(delivery: number, reason: string): Promise<string>; restartPr(delivery: number): Promise<void>; updatePr(delivery: number): Promise<void>; // closed with its branch deleted; closed and reopened, its checks start again; its branch brought up to date with the base, a new head
   prSize(delivery: number): Promise<{ additions: number; deletions: number }>;
   mergedPrs(base: string): Promise<Array<{ number: number; opened: string; merged: string | null; branch: string }>>;
+  headOf(base: string): Promise<string | undefined>; // the last commit of the base branch
   runs(commit: string): Promise<Run[]>; cancelRun(run: number): Promise<void>; rerunFailed(run: number): Promise<void>; failedJobs(commit: string): Promise<Array<{ run: number; job: number }>>;
   failedLogs(delivery: number | string, max?: number, lines?: number): Promise<Array<{ name: string; log: string }>>; // a branch name stands for its head, whose result must be complete
 };

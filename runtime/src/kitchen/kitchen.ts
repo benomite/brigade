@@ -236,7 +236,7 @@ export function openKitchen(options: KitchenOptions) {
   }
   const closeOrphanPrs = closedTicketPrs({ act, log }), sweepClosedWorktrees = worktreeSweeper({ act, git, clone: options.clone, worktrees: options.worktrees, runs, now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), act, now, log });
-  const rerunMain = mainRerun({ file: join(options.state, "main-reruns.json"), head: () => gh(["api", `repos/${repo}/commits?sha=${base}&per_page=1`]).then((raw) => (JSON.parse(raw) as Array<{ sha?: string }>)[0]?.sha), act, log });
+  const rerunMain = mainRerun({ file: join(options.state, "main-reruns.json"), head: () => act.headOf(base), act, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ act, mask, log });
   const closer = closerOf({ act, git, clone: options.clone, base, now, log });
   const logWaiting = waitingLog(log), onTemporary = temporaryErrors({ act, log });
