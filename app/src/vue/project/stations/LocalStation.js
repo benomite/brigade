@@ -12,9 +12,8 @@
 
 import { block, hover } from "../../bricks.js";
 import { lineError } from "../../components/line-error/line-error.js";
-import { rowOfSetting } from "../../components/setting/setting.js";
+import { rowOfSetting, saysOfSetting } from "../../components/setting/setting.js";
 import { nameOf, WORDS } from "../../engine/engines.js";
-import { saysOfSetting } from "../../components/setting/setting.js";
 import { levelOf } from "../../levels.js";
 import { READING, NOT_REACHED, THIS_COMPUTER } from "../../lexicon.js";
 
@@ -81,29 +80,21 @@ function connection(doc, station) {
 /** @param {Fabrique} doc @param {StateOfTheStationLocale} state @param {{ moteur?: (change: { engine?: string, fallbackEngine?: string | null }) => void }} gestures */
 function engines(doc, { moteurs: offered, moteurDit: said }, { moteur: change = () => {} }) {
   if (offered === undefined) return [];
-  const select = (/** @type {string} */ label, /** @type {{ value: string, text: string }[]} */ options, /** @type {string} */ current, /** @type {(value: string) => void} */ apply) => {
-    const field = doc.createElement("select");
-    field.ariaLabel = label;
-    field.disabled = said !== undefined && "enCours" in said;
+  const all = offered.offerts.map((one) => ({ value: one.id, text: one.name }));
+  /** @param {string} label @param {{ value: string, text: string }[]} options @param {string} current @param {(value: string) => void} apply */
+  const select = (label, options, current, apply) => {
+    const field = Object.assign(doc.createElement("select"), { ariaLabel: label, disabled: said !== undefined && "enCours" in said });
     for (const { value, text } of options) field.append(Object.assign(doc.createElement("option"), { value, textContent: text }));
     field.value = current;
-    field.addEventListener("change", () => {
-      if (field.value !== current) apply(field.value);
-    });
+    field.addEventListener("change", () => field.value !== current && apply(field.value));
     return field;
   };
-  const all = offered.offerts.map((one) => ({ value: one.id, text: one.name }));
-  const under = said === undefined ? [] : saysOfSetting(doc, said);
+  const row2 = (/** @type {string} */ nom, /** @type {string} */ shown, /** @type {any} */ control, /** @type {any[]} */ dessous = []) =>
+    row(doc, { nom, cle: "moteur", niveau: levelOf(doc, "moteur"), valeur: [block(doc, "span", shown)], controle: [control], dessous });
+  const others = [{ value: "", text: WORDS.aucun }, ...all.filter((one) => one.value !== offered.choix)];
   return [
-    row(doc, { nom: "engine", cle: "moteur", niveau: levelOf(doc, "moteur"), valeur: [block(doc, "span", nameOf(offered.offerts, offered.choix))], controle: [select("engine", all, offered.choix, (value) => change({ engine: value }))] }),
-    row(doc, {
-      nom: "fallback engine",
-      cle: "moteur",
-      niveau: levelOf(doc, "moteur"),
-      valeur: [block(doc, "span", offered.secours === null ? WORDS.aucun : nameOf(offered.offerts, offered.secours))],
-      controle: [select("fallback engine", [{ value: "", text: WORDS.aucun }, ...all.filter((one) => one.value !== offered.choix)], offered.secours ?? "", (value) => change({ fallbackEngine: value === "" ? null : value }))],
-      dessous: under,
-    }),
+    row2("engine", nameOf(offered.offerts, offered.choix), select("engine", all, offered.choix, (value) => change({ engine: value }))),
+    row2("fallback engine", offered.secours === null ? WORDS.aucun : nameOf(offered.offerts, offered.secours), select("fallback engine", others, offered.secours ?? "", (value) => change({ fallbackEngine: value === "" ? null : value })), said === undefined ? [] : saysOfSetting(doc, said)),
   ];
 }
 

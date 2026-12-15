@@ -72,9 +72,8 @@ export function localStationReader(deps) {
     const name = read.projet;
     read.moteurDit = { enCours: "saving…" };
     rest(read);
-    void Promise.resolve(deps.pont.ecrireReglagesDeLaStation?.(change) ?? { refus: "this app cannot change it" }).catch(
-      (error) => ({ refus: "nothing was changed", detail: says(error) }),
-    ).then((done) => {
+    const refused = (/** @type {unknown} */ error) => ({ refus: "nothing was changed", detail: says(error) });
+    void Promise.resolve(deps.pont.ecrireReglagesDeLaStation?.(change) ?? { refus: "this app cannot change it" }).catch(refused).then((done) => {
       readIt(name);
       if (read.projet === name) read.moteurDit = "refus" in done ? done : { fait: done.fait };
       linesSet = undefined;

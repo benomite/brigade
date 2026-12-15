@@ -54,24 +54,35 @@ function limitOf(headers: { get(name: string): string | null } | undefined): Lim
   return remaining === null || total === null || total === 0 || resumption === null ? null : { restant: remaining, total, repriseLe: resumption * 1000 };
 }
 
+// Un appel gardé : abandonné, avec ce message, quand rien n'a répondu dans le délai.
+async function guarded<T>(delay: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const abandon = new AbortController();
+  const guard = setTimeout(() => abandon.abort(new Error(`GitHub gave no answer within ${Math.round(delay / 1000)} s`)), delay);
+  try {
+    return await run(abandon.signal);
+  } catch (error) {
+    throw abandon.signal.aborted && abandon.signal.reason instanceof Error ? abandon.signal.reason : error;
+  } finally {
+    clearTimeout(guard);
+  }
+}
+
 export function byFetch(options: { fetch?: typeof fetch; delaiMs?: number } = {}): Send {
   const call = options.fetch ?? fetch;
-  return async (address, headers) => {
-    const abandon = new AbortController();
-    const guard = setTimeout(() => abandon.abort(new Error(`GitHub gave no answer within ${Math.round((options.delaiMs ?? DELAY_MS) / 1000)} s`)), options.delaiMs ?? DELAY_MS);
-    try {
-      const answer = await call(address, { headers: headers, signal: abandon.signal });
+  return (address, headers) =>
+    guarded(options.delaiMs ?? DELAY_MS, async (signal) => {
+      const answer = await call(address, { headers: headers, signal });
       const etag = answer.headers?.get("etag");
       const limit = limitOf(answer.headers);
       const after = whole(answer.headers?.get("retry-after"));
       return { status: answer.status, data: bodyRead(await answer.text()), ...(etag == null ? {} : { etag }), ...(limit === null ? {} : { limite: limit }), ...(after === null ? {} : { reessayerApresMs: after * 1000 }) };
-    } catch (error) {
-      throw abandon.signal.aborted && abandon.signal.reason instanceof Error ? abandon.signal.reason : error;
-    } finally {
-      clearTimeout(guard);
-    }
-  };
+    });
 }
+
+// Un `POST` à cette adresse, avec ces en-têtes et ce corps — un objet, que la plateforme écrit en JSON. Lève quand rien
+// n'a répondu.
+export type Workstation = (address: string, headers: Record<string, string>, body: unknown) => Promise<AnswerGitHub>;
+
 function messageOf(data: unknown): string | null {
   const message = typeof data === "object" && data !== null && "message" in data ? data.message : null;
   if (typeof message !== "string") return null;
@@ -83,6 +94,15 @@ export function refusalOf(what: string, { status, data }: AnswerGitHub): Error {
   const message = messageOf(data);
   if (status === 401) return new Error(`GitHub refused the app's GitHub sign-in (HTTP 401)${message === null ? "" : `: ${message}`} — sign in to GitHub again`);
   return new Error(`GitHub refused ${what} (HTTP ${status})${message === null ? "" : `: ${message}`}`);
+}
+
+export function postByFetch(options: { fetch?: typeof fetch; delaiMs?: number } = {}): Workstation {
+  const call = options.fetch ?? fetch;
+  return (address, headers, body) =>
+    guarded(options.delaiMs ?? DELAY_MS, async (signal) => {
+      const answer = await call(address, { method: "POST", headers: headers, body: JSON.stringify(body), signal });
+      return { status: answer.status, data: bodyRead(await answer.text()) };
+    });
 }
 
 // Every page of a list (or of its `key`, for a search), ten at most; `until`: stop after a page whose last item says nothing further comes.

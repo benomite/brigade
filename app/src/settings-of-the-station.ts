@@ -2,10 +2,8 @@
 // un fichier de cette machine, à côté du fichier de l'app, jamais dans un dépôt. Il ne garde que ce que le
 // chef a changé — un dossier, les hôtes qu'il ouvre en plus du socle et de ce que le dépôt déclare ; le reste se lit
 // là où la station le calcule. Le fichier est relu à chaque lecture : ce qui est écrit se montre au rechargement.
-// Le moteur de ses agents : seuls ceux qui tournent vraiment se choisissent — aujourd'hui l'abonnement Claude, `engine` et
-// `fallbackEngine` aux valeurs de `ENGINES` (le second, autre que le premier, prend le relais quand le quota du premier est épuisé).
-// Ce que les agents ignorent n'est plus un choix : une clé d'API, Codex (une phase suivante l'ajoutera quand il tourne). Un ancien
-// fichier qui les garde n'est pas lu comme tel, et sa prochaine écriture les retire.
+// Le moteur de ses agents : `engine` et `fallbackEngine` aux valeurs de `ENGINES` du runtime (le second, autre que le premier,
+// prend le relais quand le quota du premier est épuisé). Un moteur qui ne tourne pas n'est plus un choix : la prochaine écriture le retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, win32 } from "node:path";
 import { ENGINES as RUNNING } from "../../runtime/src/engine/index.ts";
@@ -13,16 +11,15 @@ import { ENGINES as RUNNING } from "../../runtime/src/engine/index.ts";
 // The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.
 export const ENGINES: readonly string[] = RUNNING.map((one) => one.id);
 export { ENGINES_SHOWN, shownSettings } from "../../runtime/src/engine/shown.ts";
-type Engine = string;
 export type SettingsShown = Settings & { engines: { id: string; name: string }[]; cooking?: { id: string; fallback: boolean; until: number | null } };
-export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; hotes: { hote: string; origine: string; ajoute: boolean }[]; engine: Engine; fallbackEngine: Engine | null };
+export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; hotes: { hote: string; origine: string; ajoute: boolean }[]; engine: string; fallbackEngine: string | null };
 // `fallbackEngine: null` removes the fallback.
 export type Change = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: string | null };
 export type Refusal = { refus: string; detail?: string };
 type Guards = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: unknown };
 
 // `engines` is the registry; the tests pass a longer one.
-const isOneEngine = (value: unknown, engines: readonly string[]): value is Engine => typeof value === "string" && engines.includes(value);
+const isOneEngine = (value: unknown, engines: readonly string[]): value is string => typeof value === "string" && engines.includes(value);
 const mainOf = (guards: Guards, engines: readonly string[]): string => (isOneEngine(guards.engine, engines) ? guards.engine : (engines[0] as string));
 const fallbackOf = (guards: Guards, engines: readonly string[]): string | null => (isOneEngine(guards.fallbackEngine, engines) && guards.fallbackEngine !== mainOf(guards, engines) ? guards.fallbackEngine : null);
 
@@ -65,8 +62,8 @@ export function readSettingsOfTheStation(file: string, computed: { clone: string
     bac: withoutSandbox ? "off" : "on",
     hotes: [...BASE.map((h) => ({ ...h, ajoute: false })), ...added.filter((h) => !BASE.some((s) => s.hote === h)).map((host) => ({ hote: host, origine: OPEN_BY_THE_CHEF, ajoute: true }))],
     // Ce sur quoi les agents tournent : un moteur qui tourne, quoi que garde un ancien fichier.
-    engine: mainOf(guards, engines) as Engine,
-    fallbackEngine: fallbackOf(guards, engines) as Engine | null,
+    engine: mainOf(guards, engines) as string,
+    fallbackEngine: fallbackOf(guards, engines) as string | null,
   };
 }
 

@@ -74,7 +74,6 @@ const line = (vue: Played, classe: string) => card(vue).dessous("p").find(({ cla
 describe("le moteur sur la carte de cet ordinateur, l'app jouée (#3746, #5760)", () => {
   for (const [name, engine] of [
     ["sans choix gardé, la carte dit l'abonnement Claude", undefined],
-    ["un ancien choix de Codex n'est plus dit : la carte dit l'abonnement Claude, sans secours", "codex"],
     ["un ancien choix de la clé d'API n'est plus dit non plus", "claude-api-key"],
   ] as const) {
     test(name, async () => {
