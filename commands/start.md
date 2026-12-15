@@ -1,9 +1,9 @@
 ---
 description: What brigade is, whether this computer and this repository are ready for it, and where to download the app
-allowed-tools: Bash(gh --version), Bash(gh auth status:*), Bash(gh repo view:*), Bash(gh release list:*), Bash(gh release view:*), Bash(git rev-parse:*), Bash(git remote:*), Bash(uname:*)
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/app/src/gestures/gestures.ts:*), Bash(gh release list:*), Bash(gh release view:*), Bash(git rev-parse:*), Bash(git remote:*), Bash(uname:*)
 ---
 
-You start a user on **brigade**. This command only **reads** and **answers**: it installs nothing, writes no file, creates no label, opens nothing on GitHub.
+You start a user on **brigade**. This command only **reads** and **answers**: it installs nothing, writes no file, creates no label, opens nothing on the project's services.
 
 **Answer in the user's language**: the language they write in this session. If they have not written anything yet, use the language of their system or of the project's README; English when nothing tells.
 
@@ -17,20 +17,19 @@ Say it in your own words, in at most five short lines, with these four words in 
 - the **pass** judges that pull request (gates, CI, an independent review) and merges it;
 - the **second** is your product assistant: you tell it what to change, it writes the ticket and puts it on the rail.
 
-## 2. Check `gh`
+## 2. Check the account
 
-Brigade reads and writes everything through GitHub, with the GitHub CLI.
+Brigade reads and writes everything through the project's services (its ticket store and its code host), with the account of this computer. In this command, `GESTURES` is `node "${CLAUDE_PLUGIN_ROOT}/app/src/gestures/gestures.ts" .`, the kitchen's gestures command.
 
-- `gh --version`: missing? Say that brigade needs it and give its install page, <https://cli.github.com>.
-- `gh auth status`: not logged in? Give the one command to type, `gh auth login`.
+- `GESTURES account status`: not signed in? Say so, with the line the command gives for the one step that signs in.
 
-Report one line: `gh` installed (its version) and logged in (as whom), or what is missing.
+Report one line: signed in (as whom), or what is missing.
 
 ## 3. Check this repository
 
 - `git rev-parse --show-toplevel`: not inside a git repository? Say that brigade works on a GitHub repository, and that the app clones one for you (step 4). Go on to step 4.
-- `gh repo view --json nameWithOwner,defaultBranchRef,viewerPermission,isPrivate`: not a GitHub repository (or `gh` cannot read it)? Say so, and why, in one line.
-- Otherwise report the repository as `owner/repo`, its default branch, and whether you can push to it (`viewerPermission` is `ADMIN`, `MAINTAIN` or `WRITE`). Without push access, a kitchen cannot open its pull requests there: say so.
+- `GESTURES account repository`: not a repository of the project's services (or it cannot be read)? Say so, and why, in one line.
+- Otherwise report the repository as `owner/repo`, its default branch, and whether you can push to it (the line says `you can write`). Without push access, a kitchen cannot open its pull requests there: say so.
 - Whether brigade already knows this repository: it does if the checkout has `.brigade/kitchen.json`, or a `CLAUDE.md` with a `## Équipe multi-agents` section (read them with your file tools). If not, say that the app prepares it when you open the project: a **setup pull request** comes first, before your first ticket.
 
 ## 4. Give the app download for this computer

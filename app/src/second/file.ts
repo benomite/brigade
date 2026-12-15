@@ -5,10 +5,10 @@
 // n'attend. Le crochet n'est que dans les réglages du lancement de l'onglet Second (launch.ts, `--settings`), déclaré par
 // hook-of-the-file.ts : une session `claude` ordinaire du même dossier ne le joue pas. Une file illisible est dite telle, dans les mots
 // de role.md, au lieu d'échouer en silence — et le crochet sort toujours en 0 : il ne bloque jamais la session.
-import { execFile } from "node:child_process";
 import { repositoryOfTheOrigin } from "../addition.ts";
 import { blockOfChef, readWhatAwaitingTheChef } from "../board/wait-of-chef.ts";
-import { bodyRead, type CallGitHub } from "../board/client.ts";
+import { callByGh } from "../account/call-by-gh.ts";
+import type { CallGitHub } from "../account/board/client.ts";
 import { writingOnTheRepository } from "../board/writing.ts";
 import { EVENT, type Target } from "./hook-of-the-file.ts";
 
@@ -39,27 +39,6 @@ export function contextOfTheWriting(repository: string, writing: boolean | null)
 // Le format que `claude` attend d'un crochet `SessionStart` : du JSON sur la sortie standard.
 export const outputOfHook = (context: string): string =>
   JSON.stringify({ hookSpecificOutput: { hookEventName: EVENT, additionalContext: context } });
-
-// Le `GET` de l'API de GitHub par le `gh` du poste — son compte, son jeton, son réseau. Un refus de GitHub est une réponse (son code, son
-// corps) ; un `gh` absent, arrêté ou sans code HTTP lève. La lecture de ce qui attend le chef fait plusieurs vagues d'appels : tous
-// partagent une échéance, `delaiMs` après la création de l'appel, et un appel qui la passe lève comme un GitHub muet.
-export function callByGh(gh: string, delayMs: number = DELAY_MS): CallGitHub {
-  const deadline = Date.now() + delayMs;
-  const silent = () => new Error(`no answer in ${Math.round(delayMs / 1000)} s`);
-  return (path) =>
-    new Promise((resolve, rejeter) => {
-      const remains = deadline - Date.now();
-      if (remains <= 0) return rejeter(silent());
-      execFile(gh, ["api", path.replace(/^\//, "")], { windowsHide: true, timeout: remains, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } }, (error, output, errors) => {
-        if (error === null) return resolve({ status: 200, data: bodyRead(output) });
-        const http = /\(HTTP (\d{3})\)/.exec(errors)?.[1];
-        if (http !== undefined) return resolve({ status: Number(http), data: bodyRead(output) });
-        if (error.killed === true) return rejeter(silent());
-        if ((error as { code?: unknown }).code === "ENOENT") return rejeter(new Error(`\`${gh}\` is not on this computer`));
-        rejeter(new Error(errors.trim().split("\n").at(-1) || error.message));
-      });
-    });
-}
 
 export async function readTheFile(call: CallGitHub, repository: string, now: () => Date = () => new Date()): Promise<Reading> {
   const instant = now();

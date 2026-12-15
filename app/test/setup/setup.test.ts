@@ -1,15 +1,16 @@
 // La préparation d'un dépôt par l'app (#2595, #4632) : un dépôt neuf, ouvert par l'app, se prépare pour Brigade sur
 // le seul chemin GitHub. La session est une conversation, ouverte avec ses instructions (setup/setup.ts) ; ce qu'elle
 // écrit, elle le fait écrire par le script que l'app pose à côté d'elles — c'est lui qu'on joue ici, par le chemin
-// que les instructions posées nomment. Contre le vrai `git` (un `origin` nu, local) et un `gh` doublure qui note ce
-// qu'on lui demande.
+// que les instructions posées nomment. Contre le vrai `git` (un `origin` nu, local) et une commande des gestes de la cuisine
+// doublure (gestures/gestures.ts) qui note ce qu'on lui demande : le script ne parle à aucun service autrement.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { argumentsOfSetup, CATALOG_OF_LABELS, INSTRUCTIONS, OWN, SCRIPT, setTheSetup, setupInWords, START_OF_SETUP } from "../../src/setup/setup.ts";
+import { argumentsOfSetup } from "../../src/engine/claude.ts";
+import { CATALOG_OF_LABELS, INSTRUCTIONS, OWN, SCRIPT, setTheSetup, setupInWords, START_OF_SETUP } from "../../src/setup/setup.ts";
 import { WITHOUT_POSIX } from "../helpers/posix.ts";
 
 const URL_OF_THE_PR = "https://github.com/benomite/calculus/pull/1";
@@ -20,8 +21,7 @@ function trial(t: TestContext) {
   const env = {
     ...process.env,
     PATH: `${join(root, "bin")}:${process.env.PATH}`,
-    GH_LOG: join(root, "gh.log"),
-    GH_LABELS: join(root, "gh-labels.txt"),
+    GESTURES_LOG: join(root, "gestures.log"),
     TMPDIR: root,
     GIT_AUTHOR_NAME: "t",
     GIT_AUTHOR_EMAIL: "t@t",
@@ -33,13 +33,10 @@ function trial(t: TestContext) {
   };
   const git = (...args: string[]) => execFileSync("git", args, { env, encoding: "utf8" });
 
-  // Le `gh` doublure : connecté, il note chaque appel ; aucune PR ouverte, il en crée une.
+  // La commande des gestes doublure : connecté, elle note chaque appel ; aucune livraison ouverte, elle en ouvre une.
   mkdirSync(join(root, "bin"));
-  writeFileSync(
-    join(root, "bin", "gh"),
-    `#!/usr/bin/env bash\necho "$*" >>"$GH_LOG"\ncase "$1 $2" in\n  "label create") grep -qxF "$3" "$GH_LABELS" 2>/dev/null && exit 1 ;;\n  "label list") cat "$GH_LABELS" 2>/dev/null ;;\n  "pr create") echo "${URL_OF_THE_PR}" ;;\nesac\nexit 0\n`,
-    { mode: 0o755 },
-  );
+  const gestures = join(root, "bin", "gestures.mjs");
+  writeFileSync(gestures, `import { appendFileSync } from "node:fs";\nconst args = process.argv.slice(2);\nappendFileSync(process.env.GESTURES_LOG, args.join(" ") + "\\n");\nif (args[1] === "delivery" && args[2] === "open") console.log("opened #1 ${URL_OF_THE_PR}");\n`);
 
   // Un dépôt neuf : un commit sur `main`, poussé sur son `origin` — rien de Brigade.
   const origin = join(root, "origin.git");
@@ -55,43 +52,36 @@ function trial(t: TestContext) {
 
   // L'app ouvre la session : ses instructions sont posées à côté du fichier des projets.
   const setup = join(root, "config", "setup");
-  const open = async () => void setTheSetup(setup);
+  const open = async () => void setTheSetup(setup, OWN, process.execPath, gestures);
 
   // Ce que la session joue : le script que les instructions posées nomment, depuis le dossier du projet.
   const initialize = (...args: string[]) => {
     const instructions = readFileSync(join(setup, INSTRUCTIONS), "utf8");
-    const script = /bash "([^"]+)" --test/.exec(instructions)?.[1];
+    const script = /bash "([^"]+)" --node/.exec(instructions)?.[1];
     assert.ok(script !== undefined && script.startsWith(setup), `the instructions name its script: ${script}`);
-    return execFileSync("bash", [script, ...args], { cwd: folder, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    return execFileSync("bash", [script, "--node", process.execPath, "--gestures", gestures, ...args], { cwd: folder, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   };
-  const callsOfGh = () => readFileSync(env.GH_LOG, "utf8").trim().split("\n");
-  const labelsOfRepository = (...names: string[]) => writeFileSync(env.GH_LABELS, names.map((n) => `${n}\n`).join(""));
-  return { git, origin, dossier: folder, ouvrir: open, initialiser: initialize, appelsDeGh: callsOfGh, labelsDuDepot: labelsOfRepository };
+  const callsOfGestures = () => readFileSync(env.GESTURES_LOG, "utf8").trim().split("\n");
+  return { git, origin, dossier: folder, ouvrir: open, initialiser: initialize, appelsDesGestes: callsOfGestures, setup };
 }
 
-// The catalogue the setup reads (labels.tsv): name, colour, description.
-const ETIQUETTES = readFileSync(join(OWN, CATALOG_OF_LABELS), "utf8").trim().split("\n").map((line) => {
-  const [name = "", color = "", description = ""] = line.split("\t");
-  return { name, color, description };
-});
-
 test("un dépôt neuf ouvert par l'app se prépare par sa session : les labels posés, les bindings et les gates dans une PR, rien dans le dossier de l'utilisateur", { skip: WITHOUT_POSIX }, async (t) => {
-  const { git, origin, dossier: folder, ouvrir: open, initialiser: initialize, appelsDeGh: callsOfGh } = trial(t);
+  const { git, origin, dossier: folder, ouvrir: open, initialiser: initialize, appelsDesGestes: callsOfGestures, setup } = trial(t);
   await open();
 
   const output = initialize("--test", "true", "--install", "true", "--zones", "`src/`");
 
   assert.equal(output.trim().split("\n").at(-1), `pr ${URL_OF_THE_PR}`);
-  // Tous les labels du catalogue, avec leur description anglaise.
-  const creations = callsOfGh().filter((call) => call.startsWith("label create "));
-  assert.deepEqual(creations.map((call) => /^label create (\S+) /.exec(call)?.[1]), ETIQUETTES.map(({ name }) => name));
-  for (const { name, color, description } of ETIQUETTES) assert.ok(creations.includes(`label create ${name} --color ${color} --description ${description}`), name);
-  assert.deepEqual(callsOfGh().filter((call) => call.startsWith("label edit ")), []);
-  assert.match(callsOfGh().find((a) => a.startsWith("pr create")) ?? "", /^pr create --base main --head brigade\/init /);
+  // Les labels du catalogue passent par le ticket store, la PR par le code host : le script n'appelle aucun service lui-même.
+  const calls = callsOfGestures();
+  assert.ok(calls.includes(`. account status`));
+  assert.ok(calls.includes(`. ticket ensure-labels ${join(setup, CATALOG_OF_LABELS)}`), calls.join("\n"));
+  const opening = calls.find((a) => a.startsWith(". delivery open")) ?? "";
+  assert.match(opening, /^\. delivery open --head brigade\/init --base main --title Set the repository up for Brigade --body Written by the Brigade app's repository setup: /);
   // Ni le commit ni la PR ne nomment une commande du plugin : la préparation est un geste de l'app (#4632).
-  const prCreate = callsOfGh().find((a) => a.startsWith("pr create")) ?? "";
-  assert.match(prCreate, /Written by the Brigade app's repository setup: /);
-  assert.doesNotMatch(prCreate, /\/brigade:/);
+  assert.doesNotMatch(opening, /\/brigade:/);
+  // Le projet déclare ses deux services : GitHub pour les deux.
+  assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { ticketStore: "github", codeHost: "github" });
   const message = git("--git-dir", origin, "log", "-1", "--format=%B", "brigade/init");
   assert.match(message, /written by the Brigade app's repository setup\./);
   assert.doesNotMatch(message, /\/brigade:/);
@@ -157,42 +147,8 @@ test("sans installation, la préparation ne déclare aucun hôte (#5483)", { ski
   assert.doesNotMatch(git("--git-dir", origin, "ls-tree", "-r", "--name-only", "brigade/init"), /reseau/);
 });
 
-test("la préparation renomme l'ancien label hors-cuisine en served-elsewhere, sans rien supprimer", { skip: WITHOUT_POSIX }, async (t) => {
-  const { ouvrir: open, initialiser: initialize, appelsDeGh: callsOfGh, labelsDuDepot: labelsOfRepository } = trial(t);
-  await open();
-  labelsOfRepository("hors-cuisine", "fire");
-
-  initialize("--test", "true");
-
-  const calls = callsOfGh();
-  assert.ok(calls.includes("label edit hors-cuisine --name served-elsewhere"));
-  assert.equal(calls.filter((a) => a.startsWith("label delete")).length, 0);
-});
-
-test("la préparation rejouée sur un dépôt qui porte déjà served-elsewhere ne le supprime ni ne le renomme", { skip: WITHOUT_POSIX }, async (t) => {
-  const { ouvrir: open, initialiser: initialize, appelsDeGh: callsOfGh, labelsDuDepot: labelsOfRepository } = trial(t);
-  await open();
-  labelsOfRepository("served-elsewhere", "fire");
-
-  initialize("--test", "true");
-
-  const calls = callsOfGh();
-  assert.equal(calls.filter((a) => a.startsWith("label delete") || a.includes("--name")).length, 0);
-});
-
-test("la préparation corrige la description d'un label déjà là (repli label edit)", { skip: WITHOUT_POSIX }, async (t) => {
-  const { ouvrir: open, initialiser: initialize, appelsDeGh: callsOfGh, labelsDuDepot: labelsOfRepository } = trial(t);
-  await open();
-  labelsOfRepository("fix");
-
-  initialize("--test", "true");
-
-  const fix = ETIQUETTES.find(({ name }) => name === "fix");
-  assert.ok(callsOfGh().includes(`label edit fix --description ${fix?.description}`));
-});
-
 test("rejouée une fois la PR mergée, la préparation ne propose rien : la branche d'intégration porte déjà tout", { skip: WITHOUT_POSIX }, async (t) => {
-  const { git, origin, dossier: folder, ouvrir: open, initialiser: initialize, appelsDeGh: callsOfGh } = trial(t);
+  const { git, origin, dossier: folder, ouvrir: open, initialiser: initialize, appelsDesGestes: callsOfGestures } = trial(t);
   await open();
   initialize("--test", "true");
   git("--git-dir", origin, "update-ref", "refs/heads/main", "brigade/init");
@@ -200,7 +156,7 @@ test("rejouée une fois la PR mergée, la préparation ne propose rien : la bran
   const output = initialize("--test", "true");
 
   assert.equal(output.trim(), "unchanged");
-  assert.equal(callsOfGh().filter((call) => call.startsWith("pr create")).length, 1);
+  assert.equal(callsOfGestures().filter((call) => call.startsWith(". delivery open")).length, 1);
   assert.equal(git("-C", folder, "worktree", "list").trim().split("\n").length, 1);
 });
 
@@ -223,7 +179,7 @@ test("approuver les écrans : design chef et ses dossiers s'écrivent dans .brig
 
   initialize("--test", "true", "--design", "chef", "--screens", "src/pages/, src/components/");
 
-  assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { risk: ["src/auth/"], design: "chef", screens: ["src/pages/", "src/components/"] });
+  assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { risk: ["src/auth/"], ticketStore: "github", codeHost: "github", design: "chef", screens: ["src/pages/", "src/components/"] });
 });
 
 test("laisser la passe juger : design auto s'écrit sans écrans, et chef sans dossiers est refusé (#5700)", { skip: WITHOUT_POSIX }, async (t) => {
@@ -234,7 +190,7 @@ test("laisser la passe juger : design auto s'écrit sans écrans, et chef sans d
 
   initialize("--test", "true", "--design", "auto");
 
-  assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { design: "auto" });
+  assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { ticketStore: "github", codeHost: "github", design: "auto" });
 });
 
 test("les instructions posées nomment le script par son chemin, en barres obliques — et aucune commande du plugin", { skip: WITHOUT_POSIX }, (t) => {
@@ -246,7 +202,8 @@ test("les instructions posées nomment le script par son chemin, en barres obliq
 
   assert.equal(path, join(folder, INSTRUCTIONS));
   const instructions = readFileSync(path, "utf8");
-  assert.ok(instructions.includes(`bash "${join(folder, SCRIPT)}" --test`));
+  assert.ok(instructions.includes(`bash "${join(folder, SCRIPT)}" --node `));
+  assert.doesNotMatch(instructions, /\bgh\b/, "the instructions name no provider command");
   assert.doesNotMatch(instructions, /@[A-Z_]+@/);
   assert.doesNotMatch(instructions, /\/brigade:/);
   // Un prompt système, pas une commande : aucun en-tête de commande de Claude Code.
@@ -261,7 +218,7 @@ test("les instructions posées nomment le script par son chemin, en barres obliq
 });
 
 test("la session s'ouvre avec les instructions dans son prompt système et un premier message d'une ligne, sans commande", () => {
-  assert.deepEqual(argumentsOfSetup("/config/setup/instructions.md"), ["--append-system-prompt-file", "/config/setup/instructions.md", START_OF_SETUP]);
+  assert.deepEqual(argumentsOfSetup("/config/setup/instructions.md", START_OF_SETUP), ["--append-system-prompt-file", "/config/setup/instructions.md", START_OF_SETUP]);
   // Sous Windows, un `claude.cmd` ne reçoit aucun argument sur plusieurs lignes ; et rien n'y est une commande à taper.
   assert.doesNotMatch(START_OF_SETUP, /[\r\n]/);
   assert.doesNotMatch(START_OF_SETUP, /^\/|brigade:/);

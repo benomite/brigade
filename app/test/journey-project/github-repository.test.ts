@@ -5,7 +5,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { AFFILIATION, repositoriesOfChef, readOneRepository } from "../../src/projects/github.ts";
+import { AFFILIATION, repositoriesOfChef, readOneRepository } from "../../src/account/projects/github.ts";
 import { WITHOUT_POSIX } from "../helpers/posix.ts";
 
 // Un `gh` qui note ses appels et répond ce que le test dit : `/repos/…` selon le dépôt, `/user/repos` la liste.

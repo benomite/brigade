@@ -1,13 +1,12 @@
 // Les stations du chef sur la home : celles qu'il a appairées, lues sur GitHub toutes les trente secondes, chacune en une
 // ligne (« online · version X · no project », « offline for 4 min · … »). Une station éteinte passe hors ligne sans quitter la
 // liste ; une lecture ratée garde la liste d'avant et dit pourquoi elle n'est pas fraîche.
-//
 // L'appairage : le chef tape le code de la station ; l'app cherche parmi les gists de station du compte celui qui publie
 // l'empreinte de ce code et y écrit l'appairage. Un code mal formé, inconnu ou échu est refusé en une ligne, sans rien écrire.
 import { capacitiesRead } from "../projects/request.ts";
 import { documentOfPairing, fingerprint, FILE_PAIRING, FILE_STATION, readPairing, readDocument, normalize, type DocumentPairing, type DocumentStation, type PublishedConnection } from "./document.ts";
 import { followTheVersions, type VersionsViews } from "./versions.ts";
-import type { GistOfStation, GitHubOfStations } from "./github.ts";
+import type { GistOfStation, GitHubOfStations } from "../account/stations/github.ts";
 
 export type StateOfStation = "en-ligne" | "hors-ligne" | "illisible";
 // Une station telle que la home la montre. `id` : son gist. `cuisine` : faux d'un téléphone ; `coeurs` : ceux de sa machine, si

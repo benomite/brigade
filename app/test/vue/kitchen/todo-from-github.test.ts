@@ -10,7 +10,7 @@ import { holdFacts } from "../../../src/facts.ts";
 import { HEADINGS } from "../../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
 import { putAside } from "../../../src/awaiting.ts";
-import type { CallGitHub, AnswerGitHub } from "../../../src/board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "../../../src/account/board/client.ts";
 import { readTheBoardOfRepository } from "../../../src/board/read.ts";
 import { withWhatAwaitingTheChef } from "../../../src/board/wait-of-chef.ts";
 import { readOfBoard, FACTS, STATUS } from "../../../src/board/rail.ts";

@@ -204,7 +204,8 @@ test("Brigade.app porte l'app, le runtime et le `node` du paquet — et l'app in
   for (const name of [INSTRUCTIONS, SCRIPT, CATALOG_OF_LABELS]) assert.equal(readFileSync(join(packaged, name), "utf8"), readFileSync(join(OWN, name), "utf8"), name);
   const instructions = readFileSync(setTheSetup(join(root, "setup"), packaged), "utf8");
   const slashes = (path: string) => path.replaceAll("\\", "/");
-  assert.ok(instructions.includes(`bash "${slashes(join(root, "setup", SCRIPT))}" --test`));
+  assert.ok(instructions.includes(`bash "${slashes(join(root, "setup", SCRIPT))}" --node `));
+  assert.ok(existsSync(join(resources, "app", "src", "gestures", "gestures.ts")), "the gestures command ships with the app");
 });
 
 test("la station du paquet se charge tout entière depuis lui : l'enveloppe de l'app la lance, et elle refuse faute de répertoire", async (t) => {

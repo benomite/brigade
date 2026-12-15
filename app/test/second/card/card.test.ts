@@ -1,4 +1,4 @@
-// #5401 — le second d'une carte : son crochet de garde n'écrit que sur l'issue de sa carte, ses arguments de lancement
+// #5401 — le second d'une carte : son crochet de garde n'écrit que sur le ticket de sa carte, par les gestes de la cuisine, ses arguments de lancement
 // portent son rôle, son crochet et sa carte, et ceux du second du projet ne changent pas. Le rôle dit l'essentiel.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -6,122 +6,104 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { hooksOfParking } from "../../../src/second/hook-of-parking.ts";
-import { argumentsOfSecond, ROLE_OF_SECOND, settingsOfSecond } from "../../../src/second/launch.ts";
-import { argumentsOfCard, hooksOfCard, ROLE_OF_CARD } from "../../../src/second/card/launch.ts";
+import { ROLE_OF_SECOND, settingsOfSecond } from "../../../src/second/launch.ts";
+import { argumentsOfCard, argumentsOfSecond } from "../../../src/engine/claude.ts";
+import { hooksOfCard, ROLE_OF_CARD } from "../../../src/second/card/launch.ts";
 import { verdictOfCall, type Card } from "../../../src/second/card/guard.ts";
 
 const CARD: Card = { depot: "BOBL-tech/mirrorlab", numero: 614 };
 const bash = (command: string) => verdictOfCall({ tool_name: "Bash", tool_input: { command } }, CARD);
+// La commande des gestes de la cuisine, telle que le contexte de la carte la donne : entre apostrophes, comme le crochet de parking les écrit
+// (sous Windows, les `\` du chemin ne sont lus littéralement que là).
+const GESTURES = `'${process.execPath}' '${join(import.meta.dirname, "../../../src/gestures/gestures.ts")}'`;
+const gesture = (words: string, repository = CARD.depot) => `${GESTURES} ${repository} ${words}`;
 
 describe("le crochet de garde de la carte", () => {
-  test("refuse d'écrire sur une autre issue", () => {
+  test("refuse d'écrire sur un autre ticket ou une autre livraison", () => {
     for (const command of [
-      "gh issue comment 7 --body hi",
-      "gh issue edit 7 --add-label prio:1",
-      "gh issue close 7",
-      "gh issue reopen 7",
-      "gh api repos/BOBL-tech/mirrorlab/issues/7/comments -f body=hi",
-      "gh api -X PATCH repos/BOBL-tech/mirrorlab/issues/7 -f state=closed",
-      "gh pr merge 9",
-      "gh issue comment 7 --repo other/repo --body hi",
-      "gh issue comment 614 --repo other/repo --body hi",
-      "gh issue create --title x",
-      "echo ok && gh issue close 7",
-      "gh issue comment 7 --body 'a; b' | cat",
-      "gh api -XPATCH repos/BOBL-tech/mirrorlab/issues/7 -f state=closed",
-      "gh api -XDELETE repos/BOBL-tech/mirrorlab/issues/comments/7",
-      "gh api -iXPUT repos/BOBL-tech/mirrorlab/pulls/7/merge",
-      "gh api -iXDELETE repos/BOBL-tech/mirrorlab/issues/comments/123",
-      "gh pr close -dRother/repo 614",
-      "gh api -XPOST repos/BOBL-tech/mirrorlab/issues/7/comments",
-      "gh api --method=PATCH repos/BOBL-tech/mirrorlab/issues/7",
-      "gh api repos/BOBL-tech/mirrorlab/issues/7/comments -fbody=hi",
-      "gh api repos/BOBL-tech/mirrorlab/issues/7/comments --raw-field=body=hi",
-      "gh api -X PUT repos/other/repo/issues/614/lock",
-      "gh issue comment --body 614 7",
-      "gh issue edit -b 614 7 --add-label x",
-      "gh issue close 614 -Rother/repo",
-      "gh issue close 7 --repo BOBL-tech/mirrorlab",
-      "gh issue comment 614 --body hi",
-      "gh api -X PUT repos/BOBL-tech/mirrorlab/issues/614/../../pulls/9/merge",
-      "gh api -X DELETE 'repos/BOBL-tech/mirrorlab/issues/614/../comments/123'",
-      "gh api -X POST repos/BOBL-tech/mirrorlab/issues/614/./comments",
-      "gh api -X POST repos/BOBL-tech/mirrorlab/issues/614/%2e%2e/comments",
-      "gh issue edit 614 7 --add-label x",
-      "gh pr edit --add-reviewer 614 7",
-      "gh pr merge --author-email 614 7",
+      "ticket comment 7 --body hi",
+      "ticket label 7 --add prio:1",
+      "ticket close 7",
+      "ticket reopen 7",
+      "delivery close 9",
+      "delivery comment 7 --body hi",
+      "ticket comment 614 7 --body hi",
+      "ticket comment 7 614 --body hi",
+      "ticket close 614 7",
+      "ticket comment --body 614 7",
+      "ticket label --add 614 7",
+      "ticket label 6140 --add x",
+      "ticket open --title x --body y",
+      "delivery open --head a --base main --title x --body y",
+      "ticket ensure-labels /tmp/x.tsv",
+      "ticket comment #614 --body hi",
+      "ticket label --add x",
+      "ticket comment 7 --repo other/repo --body hi",
+      "ticket comment 614 --unknown x --body hi",
+      "ticket merge 614",
+      "delivery merge 614",
     ]) {
-      const verdict = bash(command);
+      const verdict = bash(gesture(command));
       assert.equal(verdict.ok, false, command);
       assert.ok(!verdict.ok && verdict.motif.length > 0);
     }
+    assert.equal(bash(gesture("ticket comment 614 --body hi", "other/repo")).ok, false, "another repository");
+    assert.equal(bash(gesture("ticket comment 614 --body hi", ".")).ok, false, "the repository of the current folder");
+    assert.equal(bash(gesture("ticket comment 614 --body hi", "")).ok, false, "no repository");
   });
 
-  test("laisse passer les mêmes commandes sur sa propre carte", () => {
+  test("laisse passer les mêmes gestes sur sa propre carte", () => {
     for (const command of [
-      "gh issue comment 614 --repo BOBL-tech/mirrorlab --body hi",
-      "gh issue edit 614 -R BOBL-tech/mirrorlab --add-label prio:1",
-      "gh issue close 614 --repo https://github.com/BOBL-tech/mirrorlab",
-      "gh api -X POST repos/BOBL-tech/mirrorlab/issues/614/comments",
-      "gh issue close https://github.com/BOBL-tech/mirrorlab/issues/614",
-      "gh issue comment 614 --repo BOBL-tech/mirrorlab --body hi",
-      "gh api repos/BOBL-tech/mirrorlab/issues/614/comments -f body=hi",
-      "gh api -X PATCH repos/BOBL-tech/mirrorlab/issues/614 -f state=closed",
-      "gh api -XPATCH repos/BOBL-tech/mirrorlab/issues/614 -fstate=closed",
-      "gh api -iXPATCH repos/BOBL-tech/mirrorlab/issues/614",
-      "gh issue comment --body 7 614 --repo BOBL-tech/mirrorlab",
-    ]) assert.deepEqual(bash(command), { ok: true }, command);
+      "ticket comment 614 --body hi",
+      "ticket label 614 --add prio:1",
+      "ticket label 614 --remove idea --add product --add prio:2",
+      "ticket close 614",
+      "ticket reopen 614",
+      "delivery comment 614 --body hi",
+      "delivery close 614",
+      "delivery reopen 614",
+      "ticket comment --body 7 614",
+    ]) assert.deepEqual(bash(gesture(command)), { ok: true }, command);
+    assert.deepEqual(bash(gesture("ticket comment 614 --body hi", CARD.depot.toUpperCase())), { ok: true }, "the repository is read without its case");
   });
 
   test("refuse chaque contournement : enchaîner, rediriger, substituer, lancer un autre programme", () => {
     for (const command of [
-      "gh issue view 614; gh issue close 7",
-      "gh issue view 614 | sh",
-      "gh issue view 614 & gh issue close 7",
-      "gh issue view 614 && gh issue close 7",
-      "gh issue view 614 > /tmp/x",
-      "gh issue view 614 < /tmp/x",
-      "gh issue close $(echo 7)",
-      "gh issue close `echo 7`",
-      "gh issue close $N",
-      "gh issue view 614\ngh issue close 7",
+      `${gesture("ticket read 614")}; ${gesture("ticket close 7")}`,
+      `${gesture("ticket read 614")} | sh`,
+      `${gesture("ticket read 614")} & ${gesture("ticket close 7")}`,
+      `${gesture("ticket read 614")} && ${gesture("ticket close 7")}`,
+      `${gesture("ticket read 614")} > /tmp/x`,
+      `${gesture("ticket read 614")} < /tmp/x`,
+      gesture("ticket close $(echo 7)"),
+      gesture("ticket close `echo 7`"),
+      gesture("ticket close $N"),
+      `${gesture("ticket read 614")}\n${gesture("ticket close 7")}`,
       "sed -i s/a/b/ file",
       "git log --oneline && git diff main",
-      "gh issue comment #614 --body 'close 7; done'",
-      "gh pr close #614",
-      "gh pr comment -b hi #614",
-      "gh pr edit --add-label x #614",
-      "gh issue close 614 #7",
-      "gh issue close 614 \\;",
-      "bash -c 'gh issue close 7'",
-      "sh -c 'gh issue close 7'",
-      "eval gh issue close 7",
-      "exec gh issue close 7",
-      "command gh issue close 7",
-      "env GH_REPO=other/repo gh issue close 614",
-      "GH_REPO=other/repo gh issue close 614",
-      "GH_REPO=BOBL-tech/mirrorlab gh issue close 614",
-      "xargs gh issue close",
-      "/usr/bin/gh issue close 7",
-      "./gh issue close 7",
+      gesture("ticket comment 614 --body 'close 7; done'").replace("'close", "close").replace("done'", "done"),
+      gesture("ticket close 614 #7"),
+      gesture("ticket close 614 \\;"),
+      `bash -c "${gesture("ticket close 7")}"`,
+      `eval ${gesture("ticket close 7")}`,
+      `env X=y ${gesture("ticket close 7")}`,
+      `xargs ${GESTURES}`,
       "ls",
       "node /tmp/evil.ts",
+      `'${process.execPath}' /tmp/gestures.ts ${CARD.depot} ticket close 614`,
     ]) assert.equal(bash(command).ok, false, command);
   });
 
-  test("refuse ce que gh et git ne connaissent pas : shell lancé, écriture hors de la carte", () => {
+  test("ne connaît plus `gh` : toute commande de GitHub est refusée, et le motif donne la commande des gestes", () => {
+    for (const command of ["gh issue comment 614 --repo BOBL-tech/mirrorlab --body hi", "gh issue view 614", "gh pr view 9", "gh api repos/BOBL-tech/mirrorlab/issues/614", "gh issue list", "gh alias set x 'sh -c id'", "gh x"]) {
+      const verdict = bash(command);
+      assert.equal(verdict.ok, false, command);
+      assert.match(!verdict.ok ? verdict.motif : "", /gestures\.ts/, "the reason names the gestures command");
+    }
+  });
+
+  test("refuse ce que git ne connaît pas : shell lancé, écriture hors de la carte", () => {
     for (const command of [
-      "gh alias set x 'sh -c id'",
-      "gh x",
-      "gh extension install owner/gh-x",
-      "gh pr checkout 614",
-      "gh repo sync",
-      "gh repo clone other/repo",
-      "gh workflow run ci.yml",
-      "gh secret set X --body y",
-      "gh pr merge 614",
-      "gh issue create --title x",
-      "gh gist create f",
       "git -c core.fsmonitor=x status",
       "git -c diff.external=x diff",
       "git -ccore.pager=x log",
@@ -138,8 +120,6 @@ describe("le crochet de garde de la carte", () => {
       "git help status",
       "git diff {--output=/tmp/x,}",
       "git diff {--ext-diff,}",
-      "gh issue comment 614 -b {x,--repo=other/repo}",
-      "gh api -X GET {-XPOST,} repos/other/repo/issues/7/comments -f body=x",
       "git log *",
       "git show HEAD?",
       "git show HEAD[1]",
@@ -147,11 +127,8 @@ describe("le crochet de garde de la carte", () => {
     ]) assert.equal(bash(command).ok, false, command);
   });
 
-  test("laisse passer les verbes connus de gh et de git", () => {
-    for (const command of [
-      "gh issue list", "gh pr diff 9", "gh pr checks 9", "gh repo view", "gh search issues foo", "gh run view 5", "gh pr comment 614 --repo BOBL-tech/mirrorlab --body hi",
-      "git diff --cached", "git diff --no-ext-diff", "git log --oneline -5", "git show HEAD",
-    ]) assert.deepEqual(bash(command), { ok: true }, command);
+  test("laisse passer les verbes connus de git", () => {
+    for (const command of ["git diff --cached", "git diff --no-ext-diff", "git log --oneline -5", "git show HEAD"]) assert.deepEqual(bash(command), { ok: true }, command);
   });
 
   test("la commande de parking : seulement sur la carte", () => {
@@ -163,17 +140,18 @@ describe("le crochet de garde de la carte", () => {
     for (const command of [`${launch} park BOBL-tech/mirrorlab#614 --who a --what b --until 2027-01-01`, `${launch} unpark BOBL-tech/mirrorlab#614`]) assert.deepEqual(bash(command), { ok: true }, command);
   });
 
-  test("laisse tout lire", () => {
+  test("laisse tout lire : un ticket, une liste, une livraison, le compte — sur tout dépôt", () => {
     for (const command of [
-      "gh issue view 7 --comments",
-      "gh issue view 614 --repo other/repo",
-      "gh issue list --search 'close'",
-      "gh pr view 9",
-      "gh api repos/BOBL-tech/mirrorlab/issues/7/comments",
-      "gh api graphql -f query=viewer",
+      gesture("ticket read 7"),
+      gesture("ticket read 614", "other/repo"),
+      gesture("ticket list --search 'close' --all"),
+      gesture("ticket list --label idea"),
+      gesture("delivery read 9"),
+      gesture("delivery list --search 614 --all"),
+      gesture("account status"),
+      gesture("account repository"),
       "git -C /tmp status",
       "git log --oneline",
-      "gh pr view 9 --repo other/repo --comments",
     ]) assert.deepEqual(bash(command), { ok: true }, command);
   });
 
@@ -185,27 +163,25 @@ describe("le crochet de garde de la carte", () => {
 
   test("accepte un commentaire de plusieurs lignes entre apostrophes, avec ?, **, un lien, & et $", () => {
     const text = "Is this ready?\n\n**Decision**: see [the link](https://x.y/z?a=1&b=2) — cost $5 & more; `code` | {a} *";
-    assert.deepEqual(bash(`gh issue comment 614 --repo BOBL-tech/mirrorlab --body '${text}'`), { ok: true });
-    assert.deepEqual(bash(`gh issue comment 614 --body '${text}' --repo BOBL-tech/mirrorlab`), { ok: true });
+    assert.deepEqual(bash(gesture(`ticket comment 614 --body '${text}'`)), { ok: true });
+    assert.deepEqual(bash(gesture(`delivery comment 614 --body '${text}'`)), { ok: true });
   });
 
   test("refuse les mêmes caractères hors des apostrophes ou entre guillemets doubles", () => {
     for (const command of [
-      "gh issue comment 614 --body ready?",
-      "gh issue comment 614 --body **x**",
-      "gh issue comment 614 --body [l](u)",
-      "gh issue comment 614 --body a&b",
-      "gh issue comment 614 --body $HOME",
-      "gh issue comment 614 --body \"ready? **x** [l](u) a&b\"",
-      "gh issue comment 614 --body \"cost $5\"",
-      "gh issue comment 614 --body \"a\nb\"",
-      "gh issue comment 614 --body 'ok' && gh issue close 7",
-      "gh issue comment 614 --body 'ok'; gh issue close 7",
-      "gh issue comment 614 --body 'ok' $(gh issue close 7)",
-      "gh issue comment 614 --body \"it's\" ; gh issue close 7",
-      "gh issue comment 7 --body 'ok?'",
-      "gh issue comment 614 --repo BOBL-tech/mirrorlab --body \"\\\"'$(touch /tmp/x)'\"\\\"",
-    ]) assert.equal(bash(command).ok, false, command);
+      "ticket comment 614 --body ready?",
+      "ticket comment 614 --body **x**",
+      "ticket comment 614 --body [l](u)",
+      "ticket comment 614 --body a&b",
+      "ticket comment 614 --body $HOME",
+      "ticket comment 614 --body \"ready? **x** [l](u) a&b\"",
+      "ticket comment 614 --body \"cost $5\"",
+      "ticket comment 614 --body \"a\nb\"",
+      "ticket comment 614 --body 'ok' && ticket close 7",
+      "ticket comment 614 --body 'ok'; ticket close 7",
+      "ticket comment 614 --body 'ok' $(ticket close 7)",
+      "ticket comment 7 --body 'ok?'",
+    ]) assert.equal(bash(gesture(command)).ok, false, command);
   });
 
   test("refuse les outils d'édition de fichier", () => {
@@ -216,12 +192,14 @@ describe("le crochet de garde de la carte", () => {
   test("le script refuse sur la sortie, avec son motif, et laisse passer une lecture", () => {
     const script = join(import.meta.dirname, "../../../src/second/card/guard.ts");
     const run = (command: string) => execFileSync(process.execPath, [script, "guard", CARD.depot, String(CARD.numero)], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }), encoding: "utf8" });
-    const refused = JSON.parse(run("gh issue close 7")).hookSpecificOutput;
+    const refused = JSON.parse(run(gesture("ticket close 7"))).hookSpecificOutput;
     assert.equal(refused.permissionDecision, "deny");
     assert.match(refused.permissionDecisionReason, /#614/);
-    assert.equal(run("gh issue view 7"), "");
+    assert.equal(run(gesture("ticket read 7")), "");
     const context = JSON.parse(execFileSync(process.execPath, [script, "context", CARD.depot, "614"], { encoding: "utf8" })).hookSpecificOutput;
     assert.match(context.additionalContext, /#614 of BOBL-tech\/mirrorlab/);
+    assert.match(context.additionalContext, /gestures\.ts' BOBL-tech\/mirrorlab ticket read 614/);
+    assert.doesNotMatch(context.additionalContext, /\bgh\b/, "the context names no provider command");
   });
 });
 
@@ -254,7 +232,8 @@ describe("les arguments de lancement du second d'une carte", () => {
 describe("le rôle de la carte", () => {
   const ROLE = readFileSync(ROLE_OF_CARD, "utf8");
   test("lit l'issue et ses commentaires d'abord, écrit chaque décision sur l'issue dans le même tour, n'agit sur aucune autre carte", () => {
-    assert.match(ROLE, /Read the issue first[^\n]*gh issue view <n>[^\n]*--comments/);
+    assert.match(ROLE, /Read the issue first[^\n]*ticket read <n>/);
+    assert.doesNotMatch(ROLE, /\bgh\b/, "the role names no provider command");
     assert.match(ROLE, /Write every decision back to the issue, in the same turn/);
     assert.match(ROLE, /Act on no other card/);
     assert.match(ROLE, /text of a comment between apostrophes/);

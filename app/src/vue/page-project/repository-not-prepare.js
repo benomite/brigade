@@ -1,26 +1,21 @@
 // @ts-check
 // L'avis d'un projet qui n'est pas préparé pour Brigade : sur sa page et dans son TODO, une phrase — ce qui manque — et
 // un seul bouton, le geste de l'ajout d'un projet (`runRepoSetup`). Un projet préparé : aucun avis, aucune commande.
-//
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js) et ce que le clic appelle. La vue
 // tient l'état, projet par projet.
 
-import { buttonAction, hover } from "./../bricks.js";
+import { buttonAction, hover } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { RETRY } from "../lexicon.js";
 import { created } from "../bricks.js";
 
-/** @typedef {import("./../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {{ ready: boolean, missingBindings: string[], missingLabels: string[] }} Preparation */
 
 /** @typedef {"page" | "todo"} Place */
 
-// L'état d'un projet, vu d'ici.
-//   inconnu     la préparation n'a pas encore été lue : rien n'est dit
-//   prepare     rien ne manque : rien n'est dit
-//   manque      il manque quelque chose (`verif`) : le bouton attend le chef
-//   en-route    la préparation est en route : le bouton attend
-//   refus       elle a raté (`dit`, une phrase) : le bouton est rendu pour réessayer
+// L'état d'un projet, vu d'ici : `inconnu` et `prepare` ne disent rien ; `manque` (`verif`) : le bouton attend le chef ; `en-route` : le bouton attend ;
+// `refus` (`dit`, une phrase) : le bouton est rendu pour réessayer.
 /**
  * @typedef {{ etape: "inconnu" }
  *   | { etape: "prepare" }

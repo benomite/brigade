@@ -3,7 +3,7 @@
 // est dans test/board/kitchen-board.test.ts.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { CallGitHub, AnswerGitHub } from "../../src/board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "../../src/account/board/client.ts";
 import { readConditional, ticketOfThePR, type MemoryOfReads } from "../../src/board/rail-github.ts";
 
 const ok = (data: unknown, etag?: string): AnswerGitHub => ({ status: 200, data, ...(etag === undefined ? {} : { etag }) });

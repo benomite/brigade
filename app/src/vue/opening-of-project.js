@@ -45,7 +45,6 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
     if (adds()) setTheAddition();
   }
 
-
   // de sa copie désigne.
   // `base` : la branche par défaut que GitHub a donnée du dépôt (l'écran « Add a project ») — à défaut, celle que l'origine
   // de sa copie désigne.
@@ -79,7 +78,7 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
   async function itselfConnectAGitHub() {
     first.connexion = { enRoute: true };
     setTheFirst();
-    /** @type {import("../connection-github.ts").StartOfConnection} */
+    /** @type {import("../account/connection-github.ts").StartOfConnection} */
     let start;
     try {
       start = (await brigade.seConnecterAGitHub?.()) ?? { refus: "GitHub sign-in could not be started: the app gave no answer." };

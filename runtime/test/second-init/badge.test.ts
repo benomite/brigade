@@ -1,5 +1,5 @@
 // Le badge « Cooked by Brigade » de la mise en place (#3255) : le vrai script de la mise en place du dépôt, celui de l'app,
-// contre une origine nue et un `gh` doublure. Proposé une fois ; sa trace (`.claude/brigade/badge`) empêche
+// contre une origine nue et une commande des gestes de la cuisine doublure. Proposé une fois ; sa trace (`.claude/brigade/badge`) empêche
 // toute seconde offre, et un badge retiré à la main n'est jamais remis.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -10,7 +10,7 @@ import { BASE, depotGit, ENV_GIT, git, repertoireTemporaire } from "../outils.ts
 
 const RACINE = join(import.meta.dirname, "..", "..", "..");
 const PLUGIN_DE_L_APP = join(RACINE, "app", "src", "setup");
-const SANS_BASH = process.platform === "win32" && "le script de la mise en place du dépôt et son `gh` doublure sont joués par bash";
+const SANS_BASH = process.platform === "win32" && "le script de la mise en place du dépôt et sa commande des gestes doublure sont jouées par bash";
 const README = "# Shop\n\nA small shop.\nno final newline";
 const SVG_VALIDE_FILL = /fill="(#[0-9a-f]{3,6}|url\(#\w+\)|none)"/;
 const URL_DU_SITE = /<link rel="canonical" href="([^"]+)">/.exec(readFileSync(join(RACINE, "site", "index.html"), "utf8"))?.[1] ?? "";
@@ -19,7 +19,8 @@ function unProjet(t: TestContext) {
   const { origine, clone } = depotGit(t);
   const racine = repertoireTemporaire(t);
   mkdirSync(join(racine, "bin"));
-  writeFileSync(join(racine, "bin", "gh"), `#!/usr/bin/env bash\ncase "$1 $2" in\n  "pr create") echo "https://github.com/acme/shop/pull/7" ;;\nesac\nexit 0\n`, { mode: 0o755 });
+  const gestes = join(racine, "bin", "gestures.mjs");
+  writeFileSync(gestes, `const args = process.argv.slice(2);\nif (args[1] === "delivery" && args[2] === "open") console.log("opened #7 https://github.com/acme/shop/pull/7");\n`);
   mkdirSync(join(racine, "scripts"));
   const script = join(racine, "scripts", "init.sh");
   copyFileSync(join(PLUGIN_DE_L_APP, "init.sh"), script);
@@ -30,7 +31,7 @@ function unProjet(t: TestContext) {
   git(clone, "add", "README.md");
   git(clone, "commit", "-q", "-m", "readme");
   git(clone, "push", "-q", "origin", BASE);
-  const setup = (...args: string[]) => execFileSync("bash", [script, "--test", "npm test", "--base", BASE, ...args], { cwd: clone, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").at(-1);
+  const setup = (...args: string[]) => execFileSync("bash", [script, "--node", process.execPath, "--gestures", gestes, "--test", "npm test", "--base", BASE, ...args], { cwd: clone, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split("\n").at(-1);
   const surLaBranche = (fichier: string) => git(clone, "--git-dir", origine, "show", `brigade/init:${fichier}`);
   // La PR mergée : la branche de setup devient la branche d'intégration.
   const merger = () => git(clone, "--git-dir", origine, "update-ref", `refs/heads/${BASE}`, "brigade/init");

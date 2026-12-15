@@ -2,7 +2,6 @@
 // un installeur part à côté, survit à l'app et attend sa fermeture. Il renomme le dossier installé, lance le setup (`/S`,
 // `/D=`), vérifie la version posée, retire l'ancienne et rouvre l'app. Quoi qu'il échoue, il remet l'ancienne, écrit la
 // raison dans `echec.txt` (que l'app rouverte dit) et la rouvre.
-//
 // Le setup est celui d'app/packaging/windows.ts : par compte, sans droits ni invite. L'installeur est un script PowerShell,
 // sans rien qui dépende de l'app remplacée.
 import { spawnSync } from "node:child_process";
@@ -134,7 +133,6 @@ export function powershellOf(env: Record<string, string | undefined>): string {
 
 const ARGUMENTS = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand"];
 const encoder = (script: string) => Buffer.from(script, "utf16le").toString("base64");
-
 
 // Le script de l'installeur, encodé, attend dans cette variable que le lanceur le reprenne : il ne
 // tiendrait pas deux fois encodé sur une ligne de commande de Windows (32 767 caractères).
