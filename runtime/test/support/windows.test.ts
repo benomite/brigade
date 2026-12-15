@@ -107,3 +107,9 @@ test("a part's preload skips a frozen acceptance test that reads GitHub where gh
   assert.equal(environnement({}, undefined).BRIGADE_TEST_TIMEOUT_MS, PAR_TEST_MS);
   assert.equal(environnement({ BRIGADE_TEST_TIMEOUT_MS: "1000" }, undefined).BRIGADE_TEST_TIMEOUT_MS, "1000");
 });
+
+test("the job installs the runtime's dependencies before the tests, as the tests workflow does: the size test formats with prettier (#5833)", () => {
+  const install = WORKFLOW.indexOf("npm ci --prefix runtime");
+  assert.ok(install > 0, "runtime-windows.yml never runs `npm ci --prefix runtime`: the parts that play taille-du-code-atteint.test.ts fail to import prettier");
+  assert.ok(install < WORKFLOW.indexOf("node test/support/windows.ts"), "the install comes after the tests");
+});
