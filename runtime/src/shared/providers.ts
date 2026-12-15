@@ -2,7 +2,7 @@
 // (`ticketStore`, `codeHost`). A project that declares nothing is GitHub's on both. Only the names an adapter serves are accepted:
 // another one makes the settings unreadable, so nothing is judged or merged on a service Brigade cannot speak to.
 export const TICKET_STORES = ["github"] as const;
-export const CODE_HOSTS = ["github"] as const;
+export const CODE_HOSTS = ["github", "gitlab"] as const;
 export type Providers = { ticketStore: (typeof TICKET_STORES)[number]; codeHost: (typeof CODE_HOSTS)[number] };
 export const GITHUB: Providers = { ticketStore: "github", codeHost: "github" };
 

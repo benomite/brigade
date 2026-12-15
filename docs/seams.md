@@ -109,11 +109,11 @@ listing pages through. The second's own writes (unpark, answer) use the same ges
 | `branchHead(branch)`, `createBranch`, `writeFile`, `openPull`, `deleteBranch` | The settings change by delivery (`caps-duration.ts`): a branch from a commit, a file written on it, the delivery opened, the branch deleted | Ref, file and merge request writes |
 | `ghPull` | The `gh` arguments of the demo: list, merge | The same through the provider |
 
-**GitLab** (`app/src/code-host/gitlab.ts`) serves the same `CodeHost` on gitlab.com (REST v4, the app's GitLab client with its token): a merge request is a
+**GitLab** (`app/src/code-host/gitlab.ts`) serves the same `CodeHost` on gitlab.com (REST v4; the client `gitlabClient` sets the token of the computer's `glab`, or `GITLAB_TOKEN`, in `PRIVATE-TOKEN`): a merge request is a
 delivery (read with Brigade's words: `number`, `html_url` = `…/-/merge_requests/<n>`, `head.ref`, `merged_at`), a commit's latest pipeline is its checks
 (one check run: success, failure, or not finished; no pipeline, no check), and the settings change opens a merge request (branch, file, merge request;
-the file's `sha` is the commit that last changed it). `gitlabLinks` gives the links to a delivery, a commit and a pipeline. A caller takes the host of its project (the `host` of the board read, `hoteDe` of the green of main, `hote` of
-`proposeTheFile`); with none given, it is GitHub's.
+the file's `sha` is the commit that last changed it). `gitlabLinks` gives the links to a delivery, a commit and a pipeline. A project says it runs on GitLab with `"codeHost": "gitlab"` in its
+`.brigade/kitchen.json` (`codeHostOfFolder`); `main.ts` then hands that host to the board read (`host`), to the green of main (`hoteDe`), to the Settings' reading of the project's files and to the settings change (`hote` of `proposeTheFile`). The app's gestures command (`gestures/providers.ts`) stays on GitHub.
 
 The file of a repository is a gesture of the code host too: `file(path, ref?)` (`contents`: the settings, the know-how, a design review), a
 folder listing included; the settings screen reads the kitchen's own files through the same gesture (`githubHost(...).file`).

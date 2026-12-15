@@ -6,8 +6,6 @@
 import type { Configuration, Declare } from "./config.ts";
 
 export type Connection = { id: "github-sign-in"; label: string; command: string[] };
-export type ProjectCarried = { name: string; repository: string | null };
-export type StationPaired = { id: string; name: string; machine: string; kind: string | null; cooks: boolean; version: string; online: boolean; lastSeen: string; stoppedAt: string | null; projects: ProjectCarried[] };
 export type CauseOfFailure = "git-missing" | "gh-missing" | "sign-in-required" | "access-denied" | "repository-missing" | "network" | "timeout" | "folder-taken" | "invalid" | "unknown";
 export type LocalCopy =
   | { state: "open"; project: string; repository: string; folder: string; cloned: boolean }

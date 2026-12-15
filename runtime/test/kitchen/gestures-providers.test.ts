@@ -24,10 +24,11 @@ test("the declaration is read at each gesture, not once", async () => {
 
 test("every service name the project may declare has an adapter; any other is refused with the names that are served", () => {
   assert.deepEqual([...TICKET_STORES], ["github"]);
-  assert.deepEqual([...CODE_HOSTS], ["github"]);
+  assert.deepEqual([...CODE_HOSTS], ["github", "gitlab"]);
+  assert.deepEqual(readProviders({ codeHost: "gitlab" }), { ticketStore: "github", codeHost: "gitlab" });
   assert.deepEqual(readProviders({}), GITHUB);
   assert.deepEqual(readProviders({ ticketStore: "github" }), GITHUB);
-  assert.deepEqual(readProviders({ codeHost: "notion" }), { unreadable: '.brigade/kitchen.json: "codeHost" is "notion": Brigade serves "github"' });
+  assert.deepEqual(readProviders({ codeHost: "notion" }), { unreadable: '.brigade/kitchen.json: "codeHost" is "notion": Brigade serves "github", "gitlab"' });
 });
 
 // Fakes for the adapters of GitLab, which other tickets of the epic write: each answers `comment` or `openPr` with the provider that served it.

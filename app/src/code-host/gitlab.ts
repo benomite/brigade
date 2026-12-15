@@ -7,10 +7,10 @@ const SITE_GITLAB = "https://gitlab.com";
 const object = (value: unknown): Raw => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : {});
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 // A merge request, as a delivery (`merged` is a closed one with a `merged_at`).
-export function deliveryOf(mr: unknown): Raw {
+export function deliveryOf(mr: unknown, project?: string): Raw {
   const one = object(mr);
   return {
-    number: one.iid, title: one.title, body: text(one.description), state: one.state === "opened" ? "open" : "closed", draft: one.draft === true, html_url: one.web_url,
+    number: one.iid, title: one.title, body: text(one.description), state: one.state === "opened" ? "open" : "closed", draft: one.draft === true, html_url: one.web_url ?? (project === undefined ? undefined : gitlabLinks.delivery(project, Number(one.iid))),
     created_at: one.created_at, updated_at: one.updated_at, closed_at: one.closed_at ?? null, merged_at: one.merged_at ?? null,
     head: { ref: one.source_branch, sha: one.sha }, base: { ref: one.target_branch }, user: { login: object(one.author).username },
   };
@@ -22,17 +22,18 @@ export function runsOf(commit: unknown): { total_count: number; check_runs: Raw[
   return status === "" ? { total_count: 0, check_runs: [] } : { total_count: 1, check_runs: [{ name: "pipeline", status: conclusion === undefined ? "in_progress" : "completed", conclusion: conclusion ?? null, html_url: pipeline.web_url }] };
 }
 // A reader gives the data (a refusal throws in it) or the whole answer (`AnswerGitHub`; a refusal passes untouched).
-export type Reshape<T> = { shape(answer: T, shape: (data: unknown) => unknown): T; ok(answer: T): boolean };
-export const onData: Reshape<unknown> = { shape: (answer, shape) => shape(answer), ok: () => true };
-export const onAnswer: Reshape<AnswerGitHub> = { shape: (answer, shape) => (answer.status === 200 || answer.status === 201 ? { ...answer, data: shape(answer.data) } : answer), ok: (answer) => answer.status === 200 };
+export type Reshape<T> = { shape(answer: T, shape: (data: unknown) => unknown): T; ok(answer: T): boolean; data(answer: T): unknown };
+export const onData: Reshape<unknown> = { shape: (answer, shape) => shape(answer), ok: () => true, data: (answer) => answer };
+export const onAnswer: Reshape<AnswerGitHub> = { shape: (answer, shape) => (answer.status === 200 || answer.status === 201 ? { ...answer, data: shape(answer.data) } : answer), ok: (answer) => answer.status === 200, data: (answer) => { if (answer.status !== 200) throw new Error(`GitLab answered HTTP ${answer.status}`); return answer.data; } };
 
 export function gitlabHost<T>(project: string, read: (path: string) => Promise<T>, write?: Writer, how: Reshape<T> = onData as Reshape<T>): CodeHost<T> {
   const reshape = how.shape, base = `/projects/${encodeURIComponent(project)}`, mrs = `${base}/merge_requests`, tree = `${base}/repository`;
   const files = (path: string) => `${tree}/files/${encodeURIComponent(path)}`, branch = (name: string) => `${tree}/branches/${encodeURIComponent(name)}`;
-  const finished = (list: Raw[]) => list.filter((mr) => mr.state !== "opened").map(deliveryOf);
-  const found = (state: string, more = "") => pages(read, `${mrs}?state=${state}${more}`);
+  const delivery = (mr: unknown) => deliveryOf(mr, project);
+  const finished = (list: Raw[]) => list.filter((mr) => mr.state !== "opened").map(delivery);
+  const found = (state: string, more = "") => pages(async (path) => how.data(await read(path)), `${mrs}?state=${state}${more}`);
   return {
-    pull: async (delivery) => reshape(await read(`${mrs}/${delivery}`), deliveryOf), openPulls: async () => (await found("opened")).map(deliveryOf),
+    pull: async (number) => reshape(await read(`${mrs}/${number}`), delivery), openPulls: async () => (await found("opened")).map(delivery),
     closedOnEpic: async (epic) => finished(await found("all", `&target_branch=${encodeURIComponent(`epic/${epic}`)}`)),
     closedPulls: async (since) => finished(await found("all", `&order_by=updated_at&sort=desc&updated_after=${encodeURIComponent(new Date(since).toISOString())}`)),
     checks: async (ref) => { const one = await read(`${tree}/commits/${encodeURIComponent(ref)}`); return [reshape(one, runsOf), reshape(one, () => ({ total_count: 0, statuses: [] }))]; },
@@ -49,8 +50,8 @@ export function gitlabHost<T>(project: string, read: (path: string) => Promise<T
       const answer = method === "DELETE" ? await write!("DELETE", files(path), { branch: on, commit_message: message }) : await write!(sha === undefined ? "POST" : "PUT", files(path), { branch: on, content, encoding: "base64", commit_message: message, ...(sha === undefined ? {} : { last_commit_id: sha }) });
       return answer.status === 204 ? { ...answer, status: 200 } : answer;
     },
-    openPull: async (body) => { const { title, head, base: into, body: description } = object(body); return onAnswer.shape(await write!("POST", mrs, { title, source_branch: head, target_branch: into, description }), deliveryOf); },
-    findPulls: async (query, all) => (await found(all === true ? "all" : "opened", `&search=${encodeURIComponent(query)}`)).map(deliveryOf),
+    openPull: async (body) => { const { title, head, base: into, body: description } = object(body); return onAnswer.shape(await write!("POST", mrs, { title, source_branch: head, target_branch: into, description }), delivery); },
+    findPulls: async (query, all) => (await found(all === true ? "all" : "opened", `&search=${encodeURIComponent(query)}`)).map(delivery),
     setPullState: (delivery, state) => write!("PUT", `${mrs}/${delivery}`, { state_event: state === "closed" ? "close" : "reopen" }),
     repository: async () => reshape(await read(base), (data) => {
       const one = object(data), access = Math.max(...["project_access", "group_access"].map((who) => Number(object(object(one.permissions)[who]).access_level) || 0));
@@ -64,3 +65,4 @@ export const gitlabLinks = {
   commit: (project: string, commit: string) => `${SITE_GITLAB}/${project}/-/commit/${commit}`,
   pipeline: (project: string, pipeline: number) => `${SITE_GITLAB}/${project}/-/pipelines/${pipeline}`,
 };
+
