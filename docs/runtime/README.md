@@ -23,7 +23,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `kitchen/kitchen.ts` | One turn of a project: reads what finished agents left, reads GitHub, decides, acts (merge, try count, places, risk zones) |
 | `kitchen/decide.ts` | The whole policy as one pure function: from GitHub's state and the running agents, the gestures of the turn |
 | `kitchen/github.ts` | The `gh` transport, and the kitchen's gestures: the ticket store and the code host side by side |
-| `ticket-store/`, `code-host/` | The two services the kitchen runs on, and the only places that call GitHub: an interface in Brigade's words each (`store.ts`, `host.ts`) and its GitHub adapter (`github.ts`); a gate fails any other file that calls GitHub for an issue, a label, a pull request, a run or a check. The gestures: [`../seams.md`](../seams.md) |
+| `ticket-store/`, `code-host/` | The two services the kitchen runs on, and the only places that call GitHub: an interface in Brigade's words each (`store.ts`, `host.ts`) and its GitHub adapter (the folder `github/`); a gate fails any other file that calls GitHub for an issue, a label, a pull request, a run or a check. The gestures: [`../seams.md`](../seams.md) |
 | `kitchen/agents.ts` | The agents' prompts and what their answers ask for |
 | `final-answer.ts` | What the kitchen reads in an agent's answer (`VERDICT:`, `DEPENDS:`, `PARK:`, `DONE:`, `SKETCHES:`, the manager's and the supervisor's JSON), and which answer it reads: a background command that ends after an agent's final answer starts one more turn, so the newest answer holding something the kitchen reads counts alone, and with none, all the answers are kept, oldest first. A short reply never replaces a report. The same rule for every role, with the same parsers (#5101) |
 | `kitchen/runs.ts` | Each agent run is a folder under the project's state, launched through the relay (`relais.ts`): it outlives the kitchen, and a restarted kitchen finds it again. A run that ends while a turn is under way keeps its place until the next turn reads its outcome: nothing is launched over it (#4967) |
@@ -46,12 +46,12 @@ The design review's spec is [`2026-11-29-app-design-and-review-design.md`](../su
 the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac-a-sable/kitchen-sandbox.ts`,
 `porte-journal.ts`), and the kitchen only calls it.
 
-The code the kitchen reaches stays under 10,000 lines: `runtime/test/kitchen/taille-du-code-atteint.test.ts` follows the imports from each entry point of the table below (and `kitchen/main.ts`), sums the lines of the files it reaches, and fails above the limit, printing the total and the biggest files.
+The core stays under 10,000 lines: `runtime/test/kitchen/taille-du-code-atteint.test.ts` follows the imports from each entry point of the table below (and `kitchen/main.ts`), sums the lines of the files it reaches, and fails above the limit, printing the total and the biggest files. The core is everything but the provider adapters: an adapter is a folder `<service>/<provider>/` of `ticket-store/`, `code-host/` or `engine/` (`ticket-store/github/`, `code-host/github/`, `engine/claude/`). It is outside that count and has a ceiling of its own, 1,500 lines per provider and per service, which the same test checks and, when it fails, reports with the adapter's name, its total and its biggest files. A file outside those folders is counted in the core. So the core stays the same size whatever the number of providers; the seams are in [`../seams.md`](../seams.md).
 
 A pull request that changes a file a size test counts (`// gates: compte <path>` in its header) plays it on the result of merging it into its base: the `taille` job of `tests.yml` runs `.claude/brigade/taille-de-la-fusion.sh` (#4952).
 
 The rest of `runtime/src` is only what the kitchen imports, directly or not, and the programs the kitchen, the package's systemd units and `installer-station.sh` launch beside it. `runtime/test/kitchen/fermeture-des-imports.test.ts` fails when a
-file of `runtime/src` is not reached from `kitchen/main.ts`, an `ExecStart` of `runtime/paquet/systemd/` or the installer's Max connection (by an import, a `new URL("./x.ts", import.meta.url)` or a quoted sibling name):
+file of `runtime/src` is not reached from `kitchen/main.ts`, the providers' registries (`kitchen/github.ts`, `engine/index.ts`: an adapter they name is reached), an `ExecStart` of `runtime/paquet/systemd/` or the installer's Max connection (by an import, a `new URL("./x.ts", import.meta.url)` or a quoted sibling name):
 
 | Entry point | Launched by |
 |---|---|
@@ -135,7 +135,7 @@ pull request, same checks. A repository git cannot read is never "nothing delive
 (#5385) At every take the folder also gets `origin/<integration branch>` (`main`) beside its target, as the clone has it then, written by the kitchen: a "merge main into epic/<n>" ticket, or a child whose base lacks a fix of `main`, can merge it. The folder still has no remote, so the cook can neither fetch nor push.
 (#5611) A repository with no commit at all gets one at its first take: an empty commit on the base branch, made in the clone and pushed by the kitchen's git (`empty-repository.ts`), so the ticket grows from it and its pull request has a base; a repository with branches but none named as the base is never written to: the take fails, saying the base branch is wrong. `taken` is put only once the cook can start. A take that fails (its repository, its GitHub reads or its launch) says so on the ticket, `The take failed (try <n>/3): the kitchen could not <step>: <git's last line>`, counts a `try:<n>`, and leaves the ticket in Ready, whose card says `Take failed` and why; the third failure parks it for the supervisor (`Parked for the supervisor: its take failed 3 times. Last reason: …`, `take-failure.ts`). A git stopped at its time limit or a temporary GitHub error counts nothing: the take is tried again at the next turn.
 The supervisor's `chef` gesture (`{"chef": <n>, "question": "…"}`) is its only way to the chef: it writes `parked:chef` and the question, and takes `parked` off, which the chef sees in TODO (#5385, #5579).
-The supervisor's `kitchen` gesture (`{"kitchen": {"title": "…", "body": "…"}}`, `ticket-store/kitchen-defect.ts`) files a defect of the kitchen itself as one `fire`, `prio:0`, `kitchen-defect` ticket on `benomite/brigade`; an open ticket with the same title gets a comment instead, so a defect is never filed twice. The supervisor sees the filed defects (open and closed) in its input, parks what they block and unparks it once they are closed. It writes nothing of a private served project there. A defect only the chef can lift goes through `chef`, as a card in TODO (#5387).
+The supervisor's `kitchen` gesture (`{"kitchen": {"title": "…", "body": "…"}}`, `ticket-store/github/kitchen-defect.ts`) files a defect of the kitchen itself as one `fire`, `prio:0`, `kitchen-defect` ticket on `benomite/brigade`; an open ticket with the same title gets a comment instead, so a defect is never filed twice. The supervisor sees the filed defects (open and closed) in its input, parks what they block and unparks it once they are closed. It writes nothing of a private served project there. A defect only the chef can lift goes through `chef`, as a card in TODO (#5387).
 
 No agent gets a GitHub token and a ticket repository has no remote: what an agent cannot read of GitHub, the kitchen reads with its own `gh` and writes in the prompt (`runtime/src/code-host/remote-state.ts`). The supervisor gets the open PRs, with when each last moved (`updated at`), and each `in-pass` ticket no pass runs for is marked so, with its PR's CI and conflict: it is not under review, and one green and unmoved for thirty minutes is a kitchen defect (#5423); a cook gets the PRs (open, merged or closed) whose head or base is its own branch, its base or its epic's branch, so it can tell whether its PR was merged without a `fetch` (#5390).
 
@@ -179,7 +179,7 @@ repository) and only when a writer of the repository or the kitchen's own accoun
 and its Brigade markers made inert, as in the report the kitchen writes. A description that is not given, or cannot be
 read, is said in the kitchen's log, and the cook works as on a first delivery. A report that is empty or too short
 (under 40 characters) still leaves the description as it is, and the ticket says so. The rules live in
-`runtime/src/code-host/previous-report.ts`.
+`runtime/src/code-host/github/previous-report.ts`.
 
 Every criterion has its test, but the cook breaks the code on purpose, and says so in its short report, only for code that
 decides a merge, an approval or security, or that could lose work or data; elsewhere, only when its ticket asks (#5040). A
@@ -352,7 +352,7 @@ with its lines: a `✖` line (a failing test, or a rule judged once the tests ha
 job whose log cannot be read is told by its failure annotations, read whole as a log, never by its warnings. A line over
 300 characters keeps its start and its end. The repair ticket of a red epic branch names each failure the same way.
 
-A red `epic/<n>` branch (#4923; `runtime/src/epic-ci.ts`, its reads `runtime/src/code-host/ci.ts`): the kitchen reads the latest run of each workflow on the
+A red `epic/<n>` branch (#4923; `runtime/src/epic-ci.ts`, its reads `runtime/src/code-host/github/ci.ts`): the kitchen reads the latest run of each workflow on the
 branch's head commit (`tests.yml` also plays on a `push` to `epic/**`, so the branch has a full result). Once every run
 is over and one is red, while `main` is green, the epic gets one child, `Epic #<n>: repair the red branch epic/<n>`, at
 `prio:0`, naming the failing jobs and their failing tests; it is cooked on `epic/<n>`. The open child is the only memory:
