@@ -6,7 +6,7 @@
 // valeurs de `ENGINES`. Ce que les cooks ignorent n'est plus un choix : un moteur de secours, une clé d'API, Codex (une phase suivante
 // ajoutera celui-ci quand il tourne). Un ancien fichier qui les garde n'est pas lu comme tel, et sa prochaine écriture les retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join, posix, win32 } from "node:path";
+import { dirname, posix, win32 } from "node:path";
 
 export const ENGINES = ["claude-subscription"] as const;
 type Engine = (typeof ENGINES)[number];

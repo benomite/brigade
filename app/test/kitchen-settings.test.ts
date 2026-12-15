@@ -41,8 +41,8 @@ describe("the kitchen's settings under Settings", () => {
       assert.deepEqual(shown.rows.filter((one) => one.key === "ticketStore" || one.key === "codeHost").map((one) => [one.key, one.value, one.control]), [["ticketStore", "github", undefined], ["codeHost", "github", undefined]]);
       assert.match(text(await read(files)), /ticketStoregithub[\s\S]*codeHostgithub/);
     }
-    const unserved = shownKitchenSettings(await read({ ".brigade/kitchen.json": '{"codeHost":"gitlab"}' }));
-    assert.match(unserved.errors.join(" "), /"codeHost" is "gitlab": Brigade serves "github": nothing merges until it is fixed/);
+    const unserved = shownKitchenSettings(await read({ ".brigade/kitchen.json": '{"codeHost":"notion"}' }));
+    assert.match(unserved.errors.join(" "), /"codeHost" is "notion": Brigade serves "github", "gitlab": nothing merges until it is fixed/);
   });
 
   test("the closer's settings of projet.json are shown, with their defaults when unset (#5719)", async () => {

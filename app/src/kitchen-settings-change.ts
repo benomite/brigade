@@ -7,7 +7,8 @@ import { readSettings } from "../../runtime/src/shared/design/review-file.ts";
 import { NETWORK_DECLARATION, ruleOf } from "../../runtime/src/shared/network-declaration.ts";
 import { SETTINGS_FILE } from "../../runtime/src/shared/kitchen-settings-of-project.ts";
 import { githubHost } from "./code-host/github.ts";
-import { refusalOf } from "./account/board/client.ts";
+import { refusalOf, type AnswerGitHub } from "./account/board/client.ts";
+import type { CodeHost } from "./code-host/host.ts";
 import { PROPOSES } from "./box.ts";
 import type { ClientOfThePriority } from "./priority.ts";
 
@@ -33,8 +34,8 @@ function changeOf(received: unknown): SettingChange {
   throw new Error("the change names no setting of the kitchen");
 }
 
-async function readTheFile(client: ClientOfThePriority, repository: string, branch: string | null, path: string): Promise<{ text: string; sha: string } | null> {
-  const readOne = await githubHost(repository, client.lire).file(path, branch);
+async function readTheFile(client: ClientOfThePriority, repository: string, branch: string | null, path: string, host: CodeHost<AnswerGitHub> = githubHost(repository, client.lire)): Promise<{ text: string; sha: string } | null> {
+  const readOne = await host.file(path, branch);
   if (readOne.status === 404) return null;
   if (readOne.status !== 200) throw refusalOf(`the reading of ${path}`, readOne);
   const { content, sha } = isObject(readOne.data) ? readOne.data : {};
@@ -47,10 +48,10 @@ const networkText = (text: string, hosts: string[]) => `${[...text.split("\n").f
 
 // Proposes one setting changed, as the screen sends it: the file read again, that one key replaced (the other keys stay as they are),
 // the result judged as the kitchen reads it, then a pull request opened towards the base branch. Throws, with what went wrong.
-export async function proposeTheSetting(client: ClientOfThePriority, repository: string, branch: string | null, received: unknown): Promise<PrOpen & { key: string }> {
+export async function proposeTheSetting(client: ClientOfThePriority, repository: string, branch: string | null, received: unknown, host?: CodeHost<AnswerGitHub>): Promise<PrOpen & { key: string }> {
   const change = changeOf(received);
   const path = change.key === "reseau" ? NETWORK_DECLARATION : SETTINGS_FILE;
-  const file = await readTheFile(client, repository, branch, path);
+  const file = await readTheFile(client, repository, branch, path, host);
   let text: string;
   if (change.key === "reseau") {
     text = networkText(file?.text ?? "", change.value);
@@ -71,14 +72,15 @@ export async function proposeTheSetting(client: ClientOfThePriority, repository:
     if ("unreadable" in judged) throw new Error(judged.unreadable);
   }
   if (file !== null && text === file.text) throw new Error(`${change.key} already says so`);
-  const openOne = await proposeTheFile(client, repository, branch, { chemin: path, texte: text, sha: file?.sha ?? null, dit: `set ${change.key === "reseau" ? "the network allowlist" : change.key}`, ou: "Settings > kitchen settings" });
+  const openOne = await proposeTheFile(client, repository, branch, { chemin: path, texte: text, sha: file?.sha ?? null, dit: `set ${change.key === "reseau" ? "the network allowlist" : change.key}`, ou: "Settings > kitchen settings", ...(host === undefined ? {} : { hote: host }) });
   return { key: change.key, ...openOne };
 }
 
-export async function changeTheSetting<P>({ nom: name, projet: project, depotDe: repositoryOf, brancheDe: branchOf, client, changement: change }: { nom: unknown; projet: P | undefined; depotDe: (project: P) => Promise<string>; brancheDe: (project: P) => string | null; client: ClientOfThePriority; changement: unknown }): Promise<RenderedOfSetting> {
+export async function changeTheSetting<P>({ nom: name, projet: project, depotDe: repositoryOf, brancheDe: branchOf, client, changement: change, hoteDe: hostOf }: { nom: unknown; projet: P | undefined; depotDe: (project: P) => Promise<string>; brancheDe: (project: P) => string | null; client: ClientOfThePriority; changement: unknown; hoteDe?: (project: P, repository: string) => CodeHost<AnswerGitHub> | undefined }): Promise<RenderedOfSetting> {
   if (project === undefined) return { refus: `nothing was done: “${String(name)}” is no longer in the projects file` };
   try {
-    return { propose: PROPOSES, ...(await proposeTheSetting(client, await repositoryOf(project), branchOf(project), change)) };
+    const repository = await repositoryOf(project);
+    return { propose: PROPOSES, ...(await proposeTheSetting(client, repository, branchOf(project), change, hostOf?.(project, repository))) };
   } catch (error) {
     return { refus: `nothing was proposed: ${message(error)}` };
   }
