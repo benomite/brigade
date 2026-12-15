@@ -10,7 +10,6 @@ import type { TicketStore, Writer } from "../ticket-store/store.ts";
 
 type Read<T> = (path: string) => Promise<T>;
 const TICKET_STORE = { github: githubTickets } satisfies Record<Providers["ticketStore"], unknown>;
-// The app serves GitLab as a code host before the runtime's list (`CODE_HOSTS`) names it: the app reads and writes it with its own client.
 export type CodeHostOfTheApp = Providers["codeHost"] | "gitlab";
 const CODE_HOST = { github: githubHost, gitlab: gitlabHost } satisfies Record<CodeHostOfTheApp, unknown>;
 export const ticketStoreOf = <T>(provider: Providers["ticketStore"], repository: string, read: Read<T>, write?: Writer): TicketStore<T> => TICKET_STORE[provider](repository, read, write);

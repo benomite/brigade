@@ -76,7 +76,6 @@ export type OptionsOfRead = {
   maintenant?: () => Date;
   // Les réponses gardées avec leur ETag : une relecture que GitHub dit inchangée (304) ne coûte rien.
   memoire?: MemoryOfReads;
-  // The code host that holds the project's deliveries, when it is not GitHub (a GitLab project: code-host/gitlab.ts).
   hote?: CodeHost;
 };
 

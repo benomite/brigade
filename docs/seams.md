@@ -100,8 +100,7 @@ listing pages through. The second's own writes (unpark, answer) use the same ges
 **GitLab** (`app/src/code-host/gitlab.ts`) serves the same `CodeHost` on gitlab.com (REST v4, the app's GitLab client with its token): a merge request is a
 delivery (read with Brigade's words: `number`, `html_url` = `…/-/merge_requests/<n>`, `head.ref`, `merged_at`), a commit's latest pipeline is its checks
 (one check run: success, failure, or not finished; no pipeline, no check), and the settings change opens a merge request (branch, file, merge request;
-the file's `sha` is the commit that last changed it). `gitlabLinks` gives the links to a delivery, a commit and a pipeline, `glabPull` the `glab` arguments of
-the demo. A caller takes the host of its project (`codeHostOf("gitlab", …)`, the `host` of the board read, `hoteDe` of the green of main, `hote` of
+the file's `sha` is the commit that last changed it). `gitlabLinks` gives the links to a delivery, a commit and a pipeline. A caller takes the host of its project (`codeHostOf("gitlab", …)`, the `host` of the board read, `hoteDe` of the green of main, `hote` of
 `proposeTheFile`); with none given, it is GitHub's.
 
 The file of a repository is a gesture of the code host too: `file(path, ref?)` (`contents`: the settings, the know-how, a design review), a

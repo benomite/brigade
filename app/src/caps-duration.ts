@@ -6,10 +6,9 @@
 // le montre tel qu'elle le publie, sans champ. L'app ne juge que ce que le runtime refuserait de lire (`SEUILS_DU_PROJET`) : un
 // nombre au-dessus de zéro, entier quand le seuil l'est. Ce module compose les demandes ; ce qui les porte est donné (`ClientDeLaPriorite`).
 import type { ClientOfThePriority } from "./priority.ts";
-import { refusalOf } from "./account/board/client.ts";
+import { refusalOf, type AnswerGitHub } from "./account/board/client.ts";
 import { githubHost } from "./code-host/github.ts";
 import type { CodeHost } from "./code-host/host.ts";
-import type { AnswerGitHub } from "./account/board/client.ts";
 export const FILE = ".claude/brigade/projet.json";
 
 export type PrOpen = { pr: string; numero: number };
@@ -19,7 +18,6 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 // Le fichier tel que GitHub le rend : son contenu lu, et son `sha` — null quand la branche ne l'a pas.
 export type FileRead = { contenu: Record<string, unknown>; sha: string } | { contenu: null; sha: null };
 
-// `host`: the code host that holds the project (GitHub's when none is given).
 export async function readTheFile(client: ClientOfThePriority, repository: string, branch: string | null, host: CodeHost<AnswerGitHub> = githubHost(repository, client.lire, client.ecrire)): Promise<FileRead> {
   const readOne = await host.file(FILE, branch);
   if (readOne.status === 404) return { contenu: null, sha: null };

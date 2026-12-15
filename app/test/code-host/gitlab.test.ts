@@ -5,7 +5,7 @@ import { describe, test } from "node:test";
 import type { AnswerGitHub, CallGitHub } from "../../src/account/board/client.ts";
 import { readKitchenBoard } from "../../src/board/kitchen-board.ts";
 import { proposeTheFile, readTheFile } from "../../src/caps-duration.ts";
-import { API_GITLAB, gitlabClient, gitlabHost, gitlabLinks, glabPull, onAnswer } from "../../src/code-host/gitlab.ts";
+import { API_GITLAB, gitlabClient, gitlabHost, gitlabLinks, onAnswer } from "../../src/code-host/gitlab.ts";
 import { codeHostOf } from "../../src/gestures/providers.ts";
 import { holdTheGreenOfMain } from "../../src/main-green-github.ts";
 
@@ -124,7 +124,7 @@ describe("a settings change opens a merge request", () => {
     const put = writes[1]?.body as Record<string, string>;
     assert.equal(put.branch, branch.branch);
     assert.equal(put.last_commit_id, "lc1");
-    assert.equal(Buffer.from(put.content, "base64").toString(), '{"drift":{"a":2}}');
+    assert.equal(Buffer.from(put.content ?? "", "base64").toString(), '{"drift":{"a":2}}');
     const request = writes[2]?.body as Record<string, string>;
     assert.equal(request.source_branch, branch.branch);
     assert.equal(request.target_branch, "main");
@@ -161,8 +161,5 @@ describe("the links open on gitlab.com", () => {
     assert.equal(gitlabLinks.delivery(PROJECT, 5), "https://gitlab.com/chef/parade/-/merge_requests/5");
     assert.equal(gitlabLinks.commit(PROJECT, "abc"), "https://gitlab.com/chef/parade/-/commit/abc");
     assert.equal(gitlabLinks.pipeline(PROJECT, 9), "https://gitlab.com/chef/parade/-/pipelines/9");
-  });
-  test("the demo plays glab's arguments", () => {
-    assert.deepEqual(glabPull.merge(3, PROJECT), ["mr", "merge", "3", "--repo", PROJECT, "--squash", "--yes"]);
   });
 });

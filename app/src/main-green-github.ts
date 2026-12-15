@@ -27,7 +27,6 @@ function seenOf(runs: unknown, statuses: unknown): Seen[] | null {
   ];
 }
 
-// `hoteDe`: the code host of a project (GitHub's when none is given): a GitLab project reads its pipeline, shaped as a check.
 export function holdTheGreenOfMain({ appeler: call, maintenant: now = Date.now, hoteDe: hostOf = (repository) => githubHost(repository, call) }: { appeler: CallGitHub; maintenant?: () => number; hoteDe?: (repository: string) => CodeHost<AnswerGitHub> }) {
   const last = new Map<string, { at: number; read: GreenOfMain }>();
   return {
