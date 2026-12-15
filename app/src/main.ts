@@ -22,7 +22,8 @@ import { followTheList, withoutSharedBeforeFirst } from "./shared-list/follow.ts
 import { lineOfTheRefusal, closerSaid } from "./station-refusal.ts";
 import { execFile } from "node:child_process";
 import { openCardConversations } from "./card-conversations.ts";
-import { engineOfSettings } from "./engine/index.ts";
+import { CODEX, engineOfSettings } from "./engine/index.ts";
+import { sessionOfCodex } from "../../runtime/src/shared/engine/codex-session.ts";
 import { askAtSecond, noteOfTheQuestion } from "./discussion.ts";
 import { noteOfTheHandover, passAtSecond } from "./handover-second.ts";
 import { discussionOfGitHub } from "./card-github.ts";
@@ -191,7 +192,7 @@ let verificationsOfVersion: ReturnType<typeof setInterval> | undefined;
 
 // Les tours de chaque second (input.ts), d'après lesquels un geste direct part ; les shells persistants (memories.ts), rattachés à
 // leur session quand l'app rouvre.
-const engineOfTheStation = () => engineOfSettings(fileOfSettingsOfTheStation);
+const engineOfTheStation = () => engineOfSettings(fileOfSettingsOfTheStation), onCodex = () => engineOfTheStation() === CODEX;
 const turns = openTurns();
 const terminals = openTerminals({
   ouvrirPty: openPty,
@@ -647,7 +648,7 @@ ipcMain.handle("compteGitHub", async () => {
 for (const page of PAGES_OF_PREREQUISITES) pagesOfFirst.add(page);
 const loginOfClaude = holdLoginOfClaude({ claude: claudeHere, env: process.env });
 ipcMain.handle("prerequis", async () => {
-  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, env: process.env });
+  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, codex: onCodex(), env: process.env });
   recordPrerequisites(recordStep, read);
   return read;
 });
@@ -672,7 +673,8 @@ const openOneProjectOfAStation = openOfAStation({
     return refusal;
   },
   progres: (repository, step) => tell("ouverture", repository, step),
-  connexionClaude: async () => connectionOfTheSession(await sessionOfClaude(claudeHere, process.env)),
+  engineName: () => (onCodex() ? "Codex" : "Claude Code"),
+  connexionClaude: async () => connectionOfTheSession(await (onCodex() ? sessionOfCodex(process.env) : sessionOfClaude(claudeHere, process.env))),
 });
 ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown, base: unknown) => {
   const opening = await openOneProjectOfAStation(name, repository, base);
