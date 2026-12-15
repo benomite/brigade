@@ -5,7 +5,6 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { format } from "node:util";
-import { ecrireSecret } from "../src/droits.ts";
 import { JETON_MASQUE, masquerIdentifiants } from "../src/identifiants.ts";
 import { configJeton, direJeton, environnementClaude, FICHIER_DU_JETON, masquerLaConsole, VARIABLE_DU_JETON } from "../src/engine/claude/token.ts";
 import { InvalidConfig } from "../src/invalid-config.ts";
@@ -21,7 +20,7 @@ function machine(t: TestContext, contenu: string | null = `${JETON}\n`) {
   mkdirSync(lieux.repertoireEtat);
   mkdirSync(lieux.clone);
   const fichier = join(racine, "jeton-claude");
-  if (contenu !== null) ecrireSecret(fichier, contenu);
+  if (contenu !== null) writeFileSync(fichier, contenu, { mode: 0o600 });
   return { racine, lieux, fichier };
 }
 
@@ -41,14 +40,14 @@ test("le fichier du jeton, lisible du seul compte et hors de l'état et du clone
 test("un fichier de jeton qu'on ne pourrait pas lire, ou que d'autres liraient, fait refuser de démarrer", (t) => {
   const { lieux, fichier, racine } = machine(t);
   const dansLEtat = join(lieux.repertoireEtat, "jeton");
-  ecrireSecret(dansLEtat, JETON);
+  writeFileSync(dansLEtat, JETON, { mode: 0o600 });
   const dansLeClone = join(lieux.clone, "jeton");
-  ecrireSecret(dansLeClone, JETON);
+  writeFileSync(dansLeClone, JETON, { mode: 0o600 });
   const ouvert = join(racine, "ouvert");
-  ecrireSecret(ouvert, JETON);
+  writeFileSync(ouvert, JETON, { mode: 0o600 });
   exposer(ouvert);
   const vide = join(racine, "vide");
-  ecrireSecret(vide, "\n");
+  writeFileSync(vide, "\n", { mode: 0o600 });
 
   for (const [valeur, motif] of [
     ["jeton-claude", /n'est pas un chemin absolu/],

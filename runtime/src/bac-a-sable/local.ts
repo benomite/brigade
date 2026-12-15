@@ -17,8 +17,7 @@
 // sont celles du dépôt, pas du modèle.
 import { isAbsolute } from "node:path";
 import { REGLES_DE_BASE, type Regle } from "../reseau.ts";
-import { InvalidConfig } from "../invalid-config.ts";
-import { argumentsDuBacASable, configurer, reglagesSansBacASable, type CookSansBac, type ConfigDeBacASable, type Cook } from "./configuration.ts";
+import { argumentsDuBacASable, configurer, type ConfigDeBacASable, type Cook } from "./configuration.ts";
 import { lireDeclarationBacASable } from "./declaration.ts";
 import { detecter, type Sondes } from "./detection.ts";
 import { constater, pourLaBox } from "./ordinaires.ts";
@@ -79,16 +78,6 @@ export function verifier(sondes: Sondes, lieux: Lieux, hotes: Regle[] = REGLES_D
   return { ok: true, version: detection.version };
 }
 
-// Le bac à sable de la cuisine d'un projet. Nul hors de macOS : la cuisine
-// n'est pas locale, et la cloison de sa machine la garde. Sous macOS, une
-// vérification qui échoue est un refus : la cuisine ne s'ouvre pas.
-export function configBacASableLocal(sondes: Sondes, lieux: Lieux, hotes: () => Regle[], services?: () => ServiceLocal[], declaree?: Declaree): BacASableLocal | null {
-  if (sondes.plateforme !== PLATEFORME_LOCALE) return null;
-  const verification = verifier(sondes, lieux);
-  if (!verification.ok) throw new InvalidConfig(`sur ce Mac, chaque cook part dans le bac à sable, et il n'est pas utilisable — ${verification.raison}`, "sandbox-unusable");
-  return { version: verification.version, home: lieux.home as string, caches: lieux.caches, hotes, services, ...declaree };
-}
-
 // Les arguments d'un `claude` lancé dans le bac à sable : ceux qu'il aurait
 // reçus, son `--permission-mode` remplacé par celui de la configuration et ses
 // réglages — ou, s'il n'en avait pas (reviewer, jugement), ceux-ci posés devant
@@ -122,13 +111,4 @@ export function dansLeBacASableLocal(bac: BacASableLocal | null | undefined, arg
     }
   }
   return poserLeBacASable(args, configurer(cook));
-}
-
-// Les arguments d'un cook lancé sans bac à sable : son `--permission-mode` —
-// `bypassPermissions` — devient `dontAsk`, et les réglages restreints
-// (`reglagesSansBacASable`) se posent par `--settings` à sa place.
-export function dansLeModeRestreint(args: readonly string[], cook: CookSansBac): string[] {
-  const mode = args.indexOf("--permission-mode");
-  if (mode === -1 || mode + 1 >= args.length) throw new Error("arguments de `claude` sans `--permission-mode` : le mode restreint ne s'y pose pas");
-  return [...args.slice(0, mode), "--permission-mode", "dontAsk", "--settings", JSON.stringify(reglagesSansBacASable(cook)), ...args.slice(mode + 2)];
 }

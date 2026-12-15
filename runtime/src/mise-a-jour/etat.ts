@@ -68,29 +68,3 @@ export function noterIssue(dossier: string, issue: Issue): void {
   mkdirSync(dossier, { recursive: true, mode: 0o755 });
   appendFileSync(join(dossier, ISSUES), `${JSON.stringify(issue)}\n`, { mode: 0o644 });
 }
-
-const estIssue = (lu: unknown): lu is Issue => {
-  const issue = lu as Partial<Record<string, unknown>> | null;
-  if (typeof issue !== "object" || issue === null || typeof issue.le !== "string") return false;
-  if (issue.quoi === "passee") return typeof issue.version === "string";
-  return issue.quoi === "revenue" && typeof issue.visee === "string" && typeof issue.restauree === "string" && typeof issue.motif === "string";
-};
-
-// Les issues notées, dans l'ordre. Une ligne illisible — une écriture coupée —
-// est passée.
-export function lireIssues(dossier: string): Issue[] {
-  let texte: string;
-  try {
-    texte = readFileSync(join(dossier, ISSUES), "utf8");
-  } catch {
-    return [];
-  }
-  return texte.split("\n").flatMap((ligne) => {
-    try {
-      const lu: unknown = JSON.parse(ligne);
-      return estIssue(lu) ? [lu] : [];
-    } catch {
-      return [];
-    }
-  });
-}

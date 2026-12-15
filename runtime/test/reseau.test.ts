@@ -2,13 +2,7 @@
 // qui fait passer un process par la porte. Aucune connexion ne sort d'ici.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { autorise, configReseau, lireDeclaration, REGLES_DE_BASE, STATION_RULES, reglesDuProjet, sonderLeFiltre, variablesDeRelais, type Envoyer } from "../src/reseau.ts";
-import { InvalidConfig } from "../src/invalid-config.ts";
-
-// Un envoi qui finit comme le test le dit — ou ne finit pas.
-const envoi = (fin: { erreur?: string } | "muet"): Envoyer => (_adresse, _port, rendu) => {
-  if (fin !== "muet") queueMicrotask(() => rendu(fin.erreur === undefined ? null : Object.assign(new Error(fin.erreur), { code: fin.erreur })));
-};
+import { autorise, lireDeclaration, REGLES_DE_BASE, STATION_RULES, reglesDuProjet, variablesDeRelais } from "../src/reseau.ts";
 
 describe("le réseau du projet", { concurrency: 8 }, () => {
   test("le socle laisse passer Anthropic et GitHub, sous-domaines compris, sur 443 et 80 — et rien d'autre", () => {
@@ -59,31 +53,10 @@ describe("le réseau du projet", { concurrency: 8 }, () => {
     assert.match(problemes[4] ?? "", /that port does not exist/);
   });
 
-  test("le port de la porte n'a pas de défaut, et ne s'écrit pas à moitié", () => {
-    assert.equal(configReseau({}), null);
-    assert.equal(configReseau({ BRIGADE_PROXY_PORT: "18443" }), 18443);
-    for (const brut of ["0", "70000", "porte", "1.5"]) assert.throws(() => configReseau({ BRIGADE_PROXY_PORT: brut }), InvalidConfig, brut);
-  });
-
   test("tout ce qui est lancé passe par la porte, sauf la boucle locale", () => {
     const variables = variablesDeRelais(18443);
     for (const nom of ["HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"]) assert.equal(variables[nom], "http://127.0.0.1:18443");
     assert.equal(variables.NO_PROXY, "localhost,127.0.0.1,::1");
     assert.equal(variables.NODE_USE_ENV_PROXY, "1");
   });
-});
-
-// Hors du `describe` qui joue ses tests de front : l'horloge simulée est celle
-// de tout le process, et le tick des runtimes des autres tests s'y arrêterait.
-test("le filtre de l'unité tient si le noyau refuse l'envoi — pas s'il part ; et ce qui ne prouve rien ne conclut rien", async (t) => {
-  assert.equal(await sonderLeFiltre(envoi({ erreur: "EPERM" })), true);
-  assert.equal(await sonderLeFiltre(envoi({})), false);
-  // Aucune route, ou un envoi qui ne rend jamais : ni oui, ni non. Le délai de
-  // la sonde (deux secondes) passe sur l'horloge du test, rendue avant la fin.
-  assert.equal(await sonderLeFiltre(envoi({ erreur: "ENETUNREACH" })), null);
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const muette = sonderLeFiltre(envoi("muet"));
-  t.mock.timers.tick(2000);
-  t.mock.timers.reset();
-  assert.equal(await muette, null);
 });

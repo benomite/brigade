@@ -64,14 +64,6 @@ export function lieuxDuProjet(racine: string, nom: string, home: string | undefi
   return atelier === resolve(racine) ? lieuxSousLaStation(racine, nom) : { clone: join(atelier, CLONES, nom), worktrees: join(atelier, WORKTREES, nom) };
 }
 
-// Le répertoire sous lequel vivent les worktrees de tous les projets de la
-// station, chacun sous un nom : c'est là que le bac à sable s'éprouve, pour un
-// cook d'essai.
-export function worktreesDeLaStation(racine: string, home: string | undefined): string {
-  const atelier = atelierDeLaStation(racine, home);
-  return atelier === resolve(racine) ? join(atelier, ETATS) : join(atelier, WORKTREES);
-}
-
 export type ProjetConfigure = {
   nom: string;
   depot: string;
@@ -147,21 +139,4 @@ export function lireFichierDeConfiguration(fichier: string): Configuration {
     return { projets: [], problemes: [`configuration illisible (${fichier}) — ${erreur instanceof Error ? erreur.message : String(erreur)}`] };
   }
   return lireConfiguration(texte);
-}
-
-// L'environnement d'un projet : celui de la station, ses lieux, puis les
-// réglages de sa ligne. C'est celui qu'un runtime de projet lisait seul.
-export function environnementDuProjet(racine: string, projet: ProjetConfigure, env: Record<string, string | undefined>): Record<string, string | undefined> {
-  const { clone, worktrees } = lieuxDuProjet(racine, projet.nom, env.HOME);
-  return {
-    ...env,
-    BRIGADE_REPO_DIR: clone,
-    ...projet.reglages,
-    BRIGADE_PROJECT: projet.nom,
-    BRIGADE_GITHUB_REPO: projet.depot,
-    // Sans branche sur la ligne, aucune : la cuisine lit celle du dépôt.
-    BRIGADE_BASE_BRANCH: projet.base ?? undefined,
-    BRIGADE_STATE_DIR: join(racine, ETATS, projet.nom),
-    BRIGADE_WORKTREES_DIR: worktrees,
-  };
 }

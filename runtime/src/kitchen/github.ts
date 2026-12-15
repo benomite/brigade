@@ -2,6 +2,8 @@
 import { execFile } from "../sans-invite.ts";
 import { baseFacts, githubCodeHost } from "../code-host/github.ts";
 import type { CodeHost } from "../code-host/host.ts";
+import { hostReader } from "../code-host/reader.ts";
+import { gitlabTicketStore } from "../ticket-store/gitlab.ts";
 import { githubTicketStore } from "../ticket-store/github.ts";
 import type { TicketStore } from "../ticket-store/store.ts";
 import type { Issue } from "./decide.ts";
@@ -28,9 +30,9 @@ export type Gestures = TicketStore & CodeHost;
 export type Provider = "github" | "gitlab";
 export type Declared = { ticketStore: Provider; codeHost: Provider };
 export type Transports = { gh: Gh; gl: Gl };
-export type Adapters = { ticketStore: Partial<Record<Provider, (transports: Transports, repo: string) => TicketStore>>; codeHost: Partial<Record<Provider, (transports: Transports, repo: string) => CodeHost>> };
+export type Adapters = { ticketStore: Partial<Record<Provider, (transports: Transports, repo: string, declared: Declared) => TicketStore>>; codeHost: Partial<Record<Provider, (transports: Transports, repo: string) => CodeHost>> };
 // The adapter each declared service is served by (the project's `.brigade/kitchen.json`, shared/providers.ts): the one place that names the provider.
-export const ADAPTERS: Adapters = { ticketStore: { github: ({ gh }, repo) => githubTicketStore(gh, repo) }, codeHost: { github: ({ gh }, repo) => githubCodeHost(gh, repo) } };
+export const ADAPTERS: Adapters = { ticketStore: { github: ({ gh }, repo) => githubTicketStore(gh, repo), gitlab: (transports, repo, declared) => gitlabTicketStore(transports.gl, repo, hostReader(declared.codeHost, transports, repo)) }, codeHost: { github: ({ gh }, repo) => githubCodeHost(gh, repo) } };
 const SERVICE = { ticketStore: "the ticket store (tickets)", codeHost: "the code host (code, deliveries and CI)" };
 function adapterOf<K extends keyof Adapters>(service: K, provider: Provider, adapters: Adapters): NonNullable<Adapters[K][Provider]> {
   const adapter = adapters[service][provider];
@@ -41,7 +43,7 @@ function adapterOf<K extends keyof Adapters>(service: K, provider: Provider, ada
 export const gestures = (gh: Gh, repo: string, providers: () => Declared = () => GITHUB, gl: Gl = gitlabApi(process.env), adapters: Adapters = ADAPTERS): Gestures => {
   const current = (): Gestures => {
     const declared = providers();
-    return { ...adapterOf("ticketStore", declared.ticketStore, adapters)({ gh, gl }, repo), ...adapterOf("codeHost", declared.codeHost, adapters)({ gh, gl }, repo) };
+    return { ...adapterOf("ticketStore", declared.ticketStore, adapters)({ gh, gl }, repo, declared), ...adapterOf("codeHost", declared.codeHost, adapters)({ gh, gl }, repo) };
   };
   type Gesture = (...args: unknown[]) => unknown;
   return Object.fromEntries(Object.keys(current()).map((name) => [name, (...args: unknown[]) => (current() as unknown as Record<string, Gesture>)[name]!(...args)])) as unknown as Gestures;

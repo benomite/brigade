@@ -101,3 +101,10 @@ export function githubTicketStore(gh: Gh, repo: string): TicketStore {
       .map((one) => ({ number: one.number, title: one.title, body: one.body, dropped: one.stateReason === "NOT_PLANNED" })),
   };
 }
+
+// The open deliveries and the epic branches alone: what a ticket store elsewhere needs of a GitHub code host to build its queue.
+export async function readHost(gh: Gh, repo: string): Promise<{ prs: PullRequest[]; epicBranches: number[] }> {
+  const [owner, name] = repo.split("/");
+  const { repository } = JSON.parse(await gh(["api", "graphql", "-f", `query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { refs(refPrefix: "refs/heads/epic/", first: 100) { nodes { name } } ${OPEN_PRS_QUERY} } }`, "-F", `owner=${owner}`, "-F", `name=${name}`])).data;
+  return { prs: deliveriesOf(repository.pullRequests.nodes as RawPr[]), epicBranches: ((repository.refs?.nodes ?? []) as Array<{ name: string }>).map((ref) => Number(ref.name)).filter(Number.isInteger) };
+}

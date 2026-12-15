@@ -8,8 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { configurer, type Cook, type Reglages } from "../../src/bac-a-sable/configuration.ts";
 import { DECLARATION_BAC_A_SABLE, DeclarationRefusee, lireDeclarationBacASable } from "../../src/bac-a-sable/declaration.ts";
-import { SEATBELT, type Sondes } from "../../src/bac-a-sable/detection.ts";
-import { configBacASableLocal, dansLeBacASableLocal, type BacASableLocal } from "../../src/bac-a-sable/local.ts";
+import { dansLeBacASableLocal, type BacASableLocal } from "../../src/bac-a-sable/local.ts";
 import { argumentsClaude } from "../../src/engine/claude/launch.ts";
 import { reglesDuProjet } from "../../src/reseau.ts";
 import { ENV_GIT, git, lireALaBase, repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
@@ -22,7 +21,6 @@ const WORKTREE = "/Users/chef/brigade-wt/850-bac-a-sable";
 const HOTES = reglesDuProjet(["registry.npmjs.org"]);
 const cook = (): Cook => ({ worktree: WORKTREE, caches: [], hotes: HOTES, home: HOME, etat: ETAT });
 const avec = (texte: string) => configurer({ ...cook(), declaration: lireDeclarationBacASable(texte) ?? undefined }).reglages;
-const MAC: Sondes = { plateforme: "darwin", existe: (chemin) => chemin === SEATBELT, versionDeClaude: () => "2.1.300 (Claude Code)\n", temporaire: () => "/private/var/folders/xy/T" };
 const ARGS = argumentsClaude({ model: "sonnet", effort: "low" });
 const reglagesDe = (args: string[]) => JSON.parse(args[args.indexOf("--settings") + 1] ?? "") as Reglages;
 
@@ -146,11 +144,15 @@ test("la déclaration est relue sur la branche d'intégration à chaque lancemen
   declarer('{"ecriture":["~/.gradle"]}');
   git(racine, "clone", "-q", amont, clone);
   const avertis: string[] = [];
-  const bac = configBacASableLocal(MAC, { home: HOME, worktrees: "/Users/chef/brigade-wt", caches: [] }, () => HOTES, undefined, {
+  const bac: BacASableLocal = {
+    version: "2.1.300",
+    home: HOME,
+    caches: [],
+    hotes: () => HOTES,
     declaration: () => lireALaBase({ clone, base: "main" }, DECLARATION_BAC_A_SABLE, ENV_GIT),
     etat: ETAT,
     avertir: (m) => void avertis.push(m),
-  });
+  };
   const ecrits = () => reglagesDe(dansLeBacASableLocal(bac, ARGS, WORKTREE)).sandbox.filesystem.allowWrite;
   assert.ok(ecrits().includes("/Users/chef/.gradle"));
   declarer('{"ecriture":["~/.m2"]}');

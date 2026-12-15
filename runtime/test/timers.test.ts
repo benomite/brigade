@@ -38,12 +38,11 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/workstation/station.ts": [3, `${GUARD}; debounce`],
   "app/src/stations/stations.ts": [1, WATCH],
   "runtime/src/ticket-quiet.ts": [1, "the quiet delay of a ticket is a wait by definition"],
-  "runtime/src/reseau.ts": [1, GUARD],
   "runtime/src/mise-a-jour/en-service.ts": [1, "announces progress while an update runs"],
   "runtime/src/connexion-max/connecter-cli.ts": [1, GUARD],
   "runtime/src/bac-a-sable/ticket-git.ts": [1, GUARD],
   "runtime/src/relais.ts": [2, "SIGKILL after the grace period of a stop"],
-  "runtime/src/station/portes.ts": [2, `${WATCH}; ${POLL}`],
+  "runtime/src/station/portes.ts": [1, WATCH],
   "runtime/src/worktree-git.ts": [2, GUARD],
 };
 

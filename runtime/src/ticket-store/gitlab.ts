@@ -4,7 +4,8 @@
 import { inert } from "../chef-approval.ts";
 import { capturesOfBody } from "../design/captures.ts";
 import type { Gl } from "../kitchen/gitlab.ts";
-import type { Issue, PullRequest } from "../kitchen/decide.ts";
+import type { HostReader } from "../code-host/reader.ts";
+import type { Issue } from "../kitchen/decide.ts";
 import { isClosing } from "../shared/closing.ts";
 import { dependsOn } from "../shared/dependencies.ts";
 import { trustedIssue } from "../shared/trust.ts";
@@ -13,8 +14,7 @@ import type { TicketStore } from "./store.ts";
 export const DEVELOPER = 30, NOT_PLANNED = "not-planned";
 type Raw = { iid: number; title: string; description: string | null; state: string; created_at: string; labels: string[]; author?: { id: number; username: string; bot?: boolean } | null; user_notes_count?: number };
 type Note = { id: number; body: string; system: boolean; author?: { id: number; username: string } | null };
-// The epic branches and the open deliveries are the code host's to say (it may be GitHub or GitLab).
-export type HostReader = () => Promise<{ prs: PullRequest[]; epicBranches: number[] }>;
+// The epic branches and the open deliveries are the code host's to say (it may be GitHub or GitLab): `../code-host/reader.ts`.
 const SPLIT = /^(?:The kitchen's manager: split|Split by the manager) into /;
 
 export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async () => ({ prs: [], epicBranches: [] })): TicketStore {

@@ -5,7 +5,9 @@ import { test } from "node:test";
 import { configurer, type Cook } from "../../src/bac-a-sable/configuration.ts";
 import { dansLeBacASableLocal } from "../../src/bac-a-sable/local.ts";
 import { reglesDuProjet } from "../../src/reseau.ts";
-import { lireServicesLocaux, servicesDuDepot } from "../../src/sandbox/services-locaux.ts";
+import { lireServicesLocaux } from "../../src/sandbox/services-locaux.ts";
+
+const servicesDuDepot = (lire: () => string) => lireServicesLocaux(lire()).services;
 
 const projet = (declaration?: string): Cook => ({
   worktree: "/Users/chef/brigade-wt/3055-x",
@@ -39,17 +41,6 @@ test("la déclaration : commentaires, doublons, lignes invalides écartées et d
   ]);
   assert.equal(problemes.length, 4);
   assert.match(problemes[0]!, /ligne 5/);
-});
-
-test("déclaration absente ou illisible : aucun service, rien ne s'ouvre", () => {
-  assert.deepEqual(servicesDuDepot(() => null), []);
-  assert.deepEqual(servicesDuDepot(() => undefined), []);
-  assert.deepEqual(
-    servicesDuDepot(() => {
-      throw new Error("illisible");
-    }),
-    [],
-  );
 });
 
 test("au lancement d'un cook, le bac à sable local relit les services du dépôt", () => {
