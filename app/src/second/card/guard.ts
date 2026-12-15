@@ -132,8 +132,9 @@ const GESTURES = join(import.meta.dirname, "..", "..", "gestures", "gestures.ts"
 
 // Le crochet n'accepte que ce qu'il connaît : `git`, la commande des gestes de la cuisine et la commande de parking (le `node` de ce poste et son script).
 function parkingVerdict(words: string[], card: Card): Verdict {
-  const [verb, target] = [words[2], words[3]];
-  if (verb !== "park" && verb !== "unpark") return denied(`${words.slice(2).join(" ")}: only park and unpark are allowed`);
+  const offset = card.ticketStore === "gitlab" && words[2] === "--gitlab" ? 3 : 2;
+  const [verb, target] = [words[offset], words[offset + 1]];
+  if (verb !== "park" && verb !== "unpark") return denied(`${words.slice(offset).join(" ")}: only park and unpark are allowed`);
   if ((target ?? "").toLowerCase() !== `${card.depot}#${card.numero}`.toLowerCase()) return denied(`${verb} ${target ?? ""}: ${OTHER(card)}`);
   return { ok: true };
 }

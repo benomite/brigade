@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { argumentsOfCard } from "../../../src/engine/claude.ts";
+import { argumentsOfCard, argumentsOfTurn } from "../../../src/engine/claude.ts";
 import { contextOfCard, verdictOfCall, type Card } from "../../../src/second/card/guard.ts";
 import { ticketStoreOfFolder } from "../../../src/second/card/store.ts";
 
@@ -101,5 +101,26 @@ describe("the words and the launch of a GitLab card's second", () => {
     assert.equal(ticketStoreOfFolder(folder), "gitlab");
     writeFileSync(join(folder, ".brigade", "kitchen.json"), "{ not json");
     assert.equal(ticketStoreOfFolder(folder), "github");
+  });
+});
+
+describe("the parking command of the second of a GitLab card", () => {
+  const launch = `'${process.execPath}' '${join(import.meta.dirname, "../../../src/second/parking.ts")}'`;
+
+  test("a GitLab card's turn receives the hook command with gitlab", () => {
+    const args = argumentsOfTurn({ node: "node", depot: CARD.depot, numero: CARD.numero, ticketStore: "gitlab" }, "hi", undefined);
+    const hooks = JSON.parse(args[args.indexOf("--settings") + 1] ?? "").hooks;
+    const commands: string[] = hooks.SessionStart.map((entry: { hooks: { command: string }[] }) => entry.hooks[0]?.command ?? "");
+    assert.ok(commands.some((command) => /parking\.ts' 'context' 'bobl\/tools\/mirrorlab' 'gitlab'$/.test(command)), commands.join("\n"));
+    const github = argumentsOfTurn({ node: "node", depot: "o/r", numero: 1 }, "hi", undefined);
+    assert.doesNotMatch(github[github.indexOf("--settings") + 1] ?? "", /'gitlab'/);
+  });
+
+  test("the guard accepts --gitlab before the verb for its card only, and refuses it on a GitHub card", () => {
+    assert.deepEqual(bash(`${launch} --gitlab park ${CARD.depot}#614 --who a --what b --until 2027-01-01`), { ok: true });
+    assert.deepEqual(bash(`${launch} --gitlab unpark ${CARD.depot}#614`), { ok: true });
+    assert.equal(bash(`${launch} --gitlab park ${CARD.depot}#7`).ok, false);
+    const github: Card = { depot: "o/r", numero: 614 };
+    assert.equal(verdictOfCall({ tool_name: "Bash", tool_input: { command: `${launch} --gitlab park o/r#614` } }, github).ok, false);
   });
 });
