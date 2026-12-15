@@ -8,6 +8,13 @@ Brigade runs on **three replaceable services**, each picked per project:
 | **Code host** | git, pull/merge requests, CI results | GitHub | GitLab… |
 | **Engine** | the LLM that runs the agents | Claude (subscription) | Codex (phase 2, #5761), Mistral Vibe… |
 
+**The core and the adapters (#5812).** The core is the code the kitchen reaches from its entry points: the interfaces (`store.ts`, `host.ts`,
+`engine.ts`) and everything that is not a provider's. An adapter is the folder `<service>/<provider>/` of a service (`ticket-store/github/`,
+`code-host/github/`, `engine/claude/`): it is outside the core's 10,000 lines and has a ceiling of its own, 1,500 lines per provider and per
+service, checked by `runtime/test/kitchen/taille-du-code-atteint.test.ts`, which fails naming the adapter, its total and its biggest files. The
+registry (`kitchen/github.ts`, `engine/index.ts`) names each adapter, and that naming is what makes the import-closure gate count it as reached.
+A file outside these folders counts in the core, whoever wrote it.
+
 The engine's seam is `runtime/src/engine/` (see "The engine" below). The other two are the folders `ticket-store/` and `code-host/`, in the runtime
 (`runtime/src/`) and in the app (`app/src/`, the second included). A third folder, `app/src/account/`, holds **the account** (who the
 app signs in as, the user's repositories, what the stations keep in gists, a repository as a whole). These three folders are **the only
@@ -38,7 +45,7 @@ turn (`gestures` in `runtime/src/kitchen/github.ts`); the app's gestures command
 
 ## The ticket store (`runtime/src/ticket-store/`)
 
-`TicketStore` in `store.ts`; GitHub's adapter `githubTicketStore(gh, repo)` in `github.ts`. A ticket is identified by its number.
+`TicketStore` in `store.ts`; GitHub's adapter `githubTicketStore(gh, repo)` in `github/github.ts`. A ticket is identified by its number.
 
 | Gesture | In Brigade's words | A second provider must supply |
 |---|---|---|
@@ -55,12 +62,12 @@ turn (`gestures` in `runtime/src/kitchen/github.ts`); the app's gestures command
 | `writeNote(ticket, body, note?)` | The cook's plan: one comment of the kitchen's, posted, then edited by its id; a comment someone deleted throws with `gone` | Post a comment and return its id; edit it by id |
 | `childrenOf(epic)` | The tickets whose body says `Epic: #N`, closed ones included, and whether each was dropped | A text search over ticket bodies, and the closing reason |
 
-Also in the folder: `checked-close.ts` (the closing that reads its state back) and `kitchen-defect.ts` (a defect of the kitchen filed
+Also in the folder: `checked-close.ts` (the closing that reads its state back) and `github/kitchen-defect.ts` (a defect of the kitchen filed
 on Brigade's own repository, once).
 
 ## The code host (`runtime/src/code-host/`)
 
-`CodeHost` in `host.ts`; GitHub's adapter `githubCodeHost(gh, repo)` in `github.ts`, GitLab's `gitlabCodeHost(gl, repo, ticketsAt?)` in `gitlab.ts` (its delivery half; its CI gestures say they are not served yet until the CI ticket of the epic lands). A delivery is a pull or merge request.
+`CodeHost` in `host.ts`; GitHub's adapter `githubCodeHost(gh, repo)` in `github/github.ts`, GitLab's `gitlabCodeHost(gl, repo, ticketsAt?)` in `gitlab.ts` (its delivery half; its CI gestures say they are not served yet until the CI ticket of the epic lands). A delivery is a pull or merge request.
 
 | Gesture | In Brigade's words | A second provider must supply | GitLab supplies |
 |---|---|---|---|
@@ -75,9 +82,9 @@ on Brigade's own repository, once).
 
 What is not a gesture of the interface but belongs to the folder (functions of the adapter that the kitchen calls with `gh` and the repository):
 the open deliveries with their checks (`deliveriesOf`, `checksOf`: one verdict `success`, `failure`, `pending`, `none` and whether a
-workflow suite is still running, plus whether the branch conflicts), the CI result of an epic branch (`ci.ts`: `resultOf`, `hasRun`,
+workflow suite is still running, plus whether the branch conflicts), the CI result of an epic branch (`github/ci.ts`: `resultOf`, `hasRun`,
 `whatFailed`), what the base branch's last commit ran (`head-runs.ts`), the deliveries text a cook or the supervisor reads
-(`remote-state.ts`), the report of a previous delivery (`previous-report.ts`) and the supervisor's reading of the base (`baseFacts`).
+(`github/remote-state.ts`), the report of a previous delivery (`github/previous-report.ts`) and the supervisor's reading of the base (`baseFacts`).
 GitLab's `gitlab.ts` supplies `deliveriesOf`/`openDeliveries` (the open merge requests of the kitchen's branches in the project, with `has_conflicts`; their checks stay `none` until the CI ticket), `pullsText` (writers' merge requests only, by the project's members) and `previousReport`. A second provider supplies the same facts from its own API.
 
 **What GitLab supplies for the CI half** (`code-host/gitlab.ts`, `gitlab-ci.ts`; gitlab.com REST v4, the project addressed by its path; a run is a pipeline, a job is a pipeline job; the newest pipeline of each source — push, merge request, schedule — is the verdict, as the latest run of each workflow is GitHub's):
@@ -194,6 +201,6 @@ must replace (the sandbox settings are a Claude Code format: the second provider
 
 ## Adding a provider
 
-1. Write `github.ts`'s counterpart in each seam you serve (`gitlab.ts`), implementing `TicketStore` and `CodeHost`; for an engine, follow its checklist above.
+1. Write the counterpart of the `github/` folder in each seam you serve (`gitlab/`, with `gitlab/gitlab.ts`), implementing `TicketStore` and `CodeHost`; for an engine, follow its checklist above.
 2. Name it in `runtime/src/shared/providers.ts` (`TICKET_STORES`, `CODE_HOSTS`), add it to the two factories (`gestures` in `runtime/src/kitchen/github.ts`, `app/src/gestures/providers.ts`): a project then declares it in its `.brigade/kitchen.json`. The account's gestures (sign-in, repositories, the store of small documents) are its counterpart in `app/src/account/`.
 3. `runtime/test/seams.test.ts` already holds every other file, and every agent's instructions, to the interfaces: nothing outside the seams changes.

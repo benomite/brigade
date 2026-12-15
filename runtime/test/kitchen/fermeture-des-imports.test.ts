@@ -34,6 +34,14 @@ function filesUnder(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? filesUnder(join(dir, entry.name)) : [join(dir, entry.name)]));
 }
 
+// What the providers' registries name (`kitchen/github.ts` for the two services, `engine/index.ts` for the engines): an adapter `<service>/<provider>/x.ts` is reached once a project can declare its provider, even if no project uses it yet (#5812).
+function racinesDesAdaptateurs(): string[] {
+  return ["kitchen/github.ts", "engine/index.ts"].flatMap((registre) => {
+    const file = join(SRC, registre);
+    return [...readFileSync(file, "utf8").matchAll(/(?:from\s+|import\s*\(\s*)["'](\.\.?\/(?:\.\.\/)?[\w-]*\/?[\w-]+\/[\w.-]+\.ts)["']/g)].map((m) => resolve(dirname(file), m[1] as string)).filter((target) => /\/(ticket-store|code-host|engine)\/[\w-]+\/[\w.-]+\.ts$/.test(target));
+  });
+}
+
 function closureOf(entry: string): Set<string> {
   const seen = new Set<string>();
   const todo = [entry];
@@ -51,9 +59,10 @@ function closureOf(entry: string): Set<string> {
 }
 
 test("every file under runtime/src is in the import closure of kitchen/main.ts or of what the package launches (#4712)", () => {
-  const roots = [join(SRC, "kitchen/main.ts"), ...racinesDesUnites(), ...racinesDeLInstallateur(), ...racinesDeLApp()];
+  const roots = [join(SRC, "kitchen/main.ts"), ...racinesDesUnites(), ...racinesDeLInstallateur(), ...racinesDeLApp(), ...racinesDesAdaptateurs()];
   assert.ok(roots.length >= 5, "the kitchen, the three programs the units launch and the installer's Max connection");
   assert.ok(roots.every((root) => existsSync(root)), "every ExecStart names a file of runtime/src");
+  assert.ok(racinesDesAdaptateurs().length >= 3, "the registries name the GitHub adapters and Claude's");
   const reached = new Set(roots.flatMap((root) => [...closureOf(root)]));
   const orphans = filesUnder(SRC).filter((file) => !reached.has(file)).map((file) => file.slice(SRC.length + 1)).filter((file) => !EN_ATTENTE_DU_CABLAGE.includes(file));
   assert.deepEqual(orphans, [], "files nothing in the kitchen loads: delete them, with their tests and docs");

@@ -1,5 +1,5 @@
 // A defect of the kitchen itself is filed as a `prio:0` ticket on Brigade's own repository, once: the supervisor asks by gesture, the kitchen files, the agent gets no new way out.
-import type { Gh } from "../kitchen/github.ts";
+import type { Gh } from "../../kitchen/github.ts";
 import { githubTicketStore } from "./github.ts";
 
 export const BRIGADE_REPO = "benomite/brigade";
