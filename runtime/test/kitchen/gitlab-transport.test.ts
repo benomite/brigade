@@ -69,3 +69,11 @@ test("a missing token says so, naming the call, and nothing is sent", async () =
     assert.deepEqual(server.seen, []);
   } finally { server.close(); }
 });
+
+test("a plain-text answer (a job's trace) is returned as it is, even when it would parse as JSON", async () => {
+  const server = await serve(() => ({ body: "123" }));
+  try {
+    const gl = gitlabApi({ GITLAB_TOKEN: "t" }, { base: server.base });
+    assert.equal(await gl.text({ path: "/projects/g%2Fp/jobs/1/trace" }), "123");
+  } finally { server.close(); }
+});
