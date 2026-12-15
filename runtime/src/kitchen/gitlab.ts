@@ -2,18 +2,9 @@
 // The kitchen's token is the station's `GITLAB_TOKEN` (kitchen/secrets.ts), read the way `gh` reads its own from the environment.
 export type GlMethod = "GET" | "POST" | "PUT" | "DELETE";
 export type GlCall = { method?: GlMethod; path: string; query?: Record<string, string | number>; body?: unknown };
-export type Gl = {
-  // One call: the parsed JSON answer (null when the answer has no body).
-  call: (call: GlCall) => Promise<unknown>;
-  // Every page of a list, following `x-next-page`.
-  pages: (call: Omit<GlCall, "method" | "body">) => Promise<unknown[]>;
-  // The account the kitchen acts as.
-  user: () => Promise<{ id: number; username: string }>;
-  // The API path of a project addressed by its path (`group/sub/project`), then what is under it (`/issues`).
-  project: (repo: string, rest?: string) => string;
-};
-export const GITLAB_API = "https://gitlab.com/api/v4";
-export const GITLAB_TOKEN_MISSING = "GITLAB_TOKEN is not set: sign in to GitLab (glab auth login) so the app gives the station its token";
+// `call`: the parsed JSON answer (null without a body); `pages`: every page of a list by `x-next-page`; `user`: the account the kitchen acts as; `project`: the API path of a project addressed by its path (`group/sub/project`), then what is under it.
+export type Gl = { call: (call: GlCall) => Promise<unknown>; pages: (call: Omit<GlCall, "method" | "body">) => Promise<unknown[]>; user: () => Promise<{ id: number; username: string }>; project: (repo: string, rest?: string) => string };
+export const GITLAB_API = "https://gitlab.com/api/v4", GITLAB_TOKEN_MISSING = "GITLAB_TOKEN is not set: sign in to GitLab (glab auth login) so the app gives the station its token";
 
 export const gitlabApi = (env: NodeJS.ProcessEnv, options: { base?: string; fetch?: typeof fetch } = {}): Gl => {
   const base = (options.base ?? GITLAB_API).replace(/\/+$/, ""), send = options.fetch ?? fetch;
