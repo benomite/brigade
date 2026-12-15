@@ -1,4 +1,5 @@
-{"source":"88ebbf2c8e6feba5cdff97f34d511932b0c95f50","screens":[
+{"source":"3617374225112febb9b795bd1cedeed3000b5efb","screens":[
 {"name":"Station card, main engine cooking","note":"The card says which engine cooks.","before":"card-before.png","after":"card-main-after.png"},
 {"name":"Station card, fallback cooking","note":"On the fallback the card says so and when the main engine is back.","before":"card-before.png","after":"card-fallback-after.png"},
-{"name":"Station card, no fallback chosen","note":"No fallback: the card names the main engine only.","before":"card-before.png","after":"card-no-fallback-after.png"}]}
+{"name":"Station card, quota used up, no fallback","note":"No fallback: the card names the main engine and says it waits until the quota is back.","before":"card-before.png","after":"card-no-fallback-after.png"},
+{"name":"Details open: engine and fallback lists","note":"The chef picks the engine and the fallback from the engines that run.","before":"card-before.png","after":"lists-after.png"}]}
