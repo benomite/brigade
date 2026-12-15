@@ -46,7 +46,7 @@ function kitchenOf(project: KitchenProject) {
     // What the base branch declares, read before each turn. A read stopped at its limit fails the turn: risk and release stay.
     readBase: async () => {
       await watched.read();
-      hosts = await projectHosts(git, project.clone, project.base);
+      hosts = await projectHosts(git, project.clone, project.base, watched.settings()?.providers);
     },
     kitchen: openKitchen({
       repo: project.repo,
