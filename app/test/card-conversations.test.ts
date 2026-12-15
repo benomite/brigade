@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { openCardConversations, type Run } from "../src/card-conversations.ts";
-import { argumentsOfCard } from "../src/second/card/launch.ts";
+import { argumentsOfCard } from "../src/engine/claude.ts";
 import { hooksOfParking } from "../src/second/hook-of-parking.ts";
 
 const ok = (session: string, result: string): Run => ({ code: 0, sortie: [{ type: "system", session_id: session }, { type: "result", result, is_error: false, session_id: session }].map((e) => JSON.stringify(e)).join("\n") });
@@ -97,5 +97,21 @@ describe("les conversations des cartes", () => {
     assert.ok(conversation.messages.some((m) => m.de === "note" && /new one started from the issue/.test(m.texte)));
     await registry.envoyer("p", card(1), "c");
     assert.equal(calls[3]?.[calls[3].indexOf("--resume") + 1], "S2");
+  });
+
+  test("un projet GitLab sans glab prêt : rien ne part, le refus dit la page ou la connexion ; GitHub n'est pas touché", async () => {
+    const calls: string[][] = [];
+    const registry = openCardConversations({
+      claude: "claude",
+      node: "node",
+      run: async (_c, args) => (calls.push(args), ok("s", "x")),
+      avant: async (c) => (c.ticketStore === "gitlab" ? "nothing was sent: `glab` is not signed in to gitlab.com: run `glab auth login --hostname gitlab.com`" : undefined),
+    });
+    const refused = await registry.envoyer("p", { ...card(3), ticketStore: "gitlab" }, "hi");
+    assert.ok("refus" in refused && refused.refus.includes("glab auth login"));
+    assert.equal(calls.length, 0);
+    assert.deepEqual(registry.lire("p", 3).messages, []);
+    assert.deepEqual(await registry.envoyer("p", card(4), "hi"), { envoye: true });
+    assert.equal(calls.length, 1);
   });
 });

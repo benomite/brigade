@@ -4,7 +4,7 @@
 //   - TODO : ce qui attend le chef (wait-of-chef.ts), ajouté par l'appelant (main.ts).
 // Ce qui en sort a la forme que lit la vue du rail (board/rail.ts). Ni box ni station : GitHub seul (client.ts) ; ce qui ne se lit pas
 // le dit, jamais un rail vide.
-import type { CallGitHub, AnswerGitHub } from "./client.ts";
+import type { CallGitHub, AnswerGitHub } from "../account/board/client.ts";
 import { writingOnTheRepository, writingOnTheGitLabProject } from "./writing.ts";
 import { readKitchenBoard, type KitchenBoard } from "./kitchen-board.ts";
 import type { TicketProvider } from "../ticket-store/provider.ts";

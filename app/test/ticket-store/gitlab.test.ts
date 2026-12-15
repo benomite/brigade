@@ -2,7 +2,7 @@
 // a ticket, played against a fake gitlab.com that keeps its issues, notes and members — nothing goes to the network.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AnswerGitHub, CallGitHub } from "../../src/board/client.ts";
+import type { AnswerGitHub, CallGitHub } from "../../src/account/board/client.ts";
 import { readTheBoardOfRepository, type BoardRead } from "../../src/board/read.ts";
 import { withWhatAwaitingTheChef } from "../../src/board/wait-of-chef.ts";
 import { answerOnGithub } from "../../src/board-actions/answer-github.ts";
@@ -206,4 +206,28 @@ test("the glab arguments play the same gestures as gh's", () => {
   assert.deepEqual(glabTicket.reply("7", "hello"), ["issue", "note", "7", "--message", "hello"]);
   assert.equal(glabTicket.createLabel(PROJECT, "x", "ff0000", "d")[7], "#ff0000");
   assert.deepEqual(Object.keys(glabTicket).sort(), ["comments", "createLabel", "labelsAndComments", "list", "open", "relabel", "reopen", "reply", "sheet", "title"]);
+});
+
+test("the agents' and the setup's gestures are GitLab calls: a ticket made, closed, found; a label made, corrected, renamed", async () => {
+  const sent: string[] = [];
+  const write = async (method: MethodOfWriting, path: string, body?: unknown): Promise<AnswerGitHub> => {
+    sent.push(`${method} ${path.replace(`/projects/${ENCODED}`, "")} ${JSON.stringify(body)}`);
+    return { status: 201, data: { iid: 9, title: "T", description: "B", state: "opened", labels: ["a"], web_url: `${WEB}/9`, author: { username: "dev" } } };
+  };
+  const fake = fakeGitLab();
+  const store = gitlabTickets(PROJECT, fake.call, write);
+  const made = await store.create("T", "B", ["a", "b"]);
+  assert.equal((made.data as { number: number }).number, 9);
+  await store.setState(2, "closed");
+  await store.setState(2, "open");
+  await store.ensureLabel("fire", "ff0000", "Ready");
+  await store.renameLabel("old", "new");
+  assert.deepEqual(sent, [
+    'POST /issues {"title":"T","description":"B","labels":"a,b"}',
+    'PUT /issues/2 {"state_event":"close"}',
+    'PUT /issues/2 {"state_event":"reopen"}',
+    'POST /labels {"name":"fire","color":"#ff0000","description":"Ready"}',
+    'PUT /labels/old {"new_name":"new"}',
+  ]);
+  assert.deepEqual((await store.find("Ready")).map((one) => one.number), [2, 4]);
 });

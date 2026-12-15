@@ -1,12 +1,10 @@
 // La station de fond à l'ouverture de session : l'app l'y inscrit à chaque ouverture, ne réécrit que ce qui a changé et
 // n'arrête jamais une station qui tourne.
-//
 // - Mac : l'agent launchd `brigade.station` (celui de docs/installation-station.md) joue l'hôte (host.ts) par le `node` de
 //   l'app ; chargé s'il ne l'est pas, lancé s'il ne tourne pas. Un agent de l'installeur est laissé tel quel.
 // - Windows : la valeur `brigade-station` de `HKCU\...\Run`, le binaire de l'app avec `--station-fond` (tray-background/entry.ts) ;
 //   rien n'est écrit si le lanceur de l'installeur (`lancer-station.ps1`) est présent.
 // - Ailleurs : rien ; l'app lance l'hôte à son ouverture.
-//
 // Rien de cela ne lève : ce qui échoue est rendu en une ligne.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { sleep } from "../sleep.ts";

@@ -1,30 +1,23 @@
 // Le crochet `PreToolUse` du second d'une carte : il refuse, avec le motif, tout ce qui écrit ailleurs que sur
-// l'issue de la carte — un `gh` qui écrit sur une autre issue ou PR, un `git` qui pousse ou change le code, un outil
+// le ticket de la carte — un geste de la cuisine (gestures/gestures.ts) qui écrit sur un autre ticket ou une autre livraison, un `git`
+// qui pousse ou change le code, un outil
 // d'édition de fichier — et laisse tout lire. `node guard.ts guard <depot> <n>` lit l'appel d'outil de `claude` sur
 // l'entrée standard ; `node guard.ts context <depot> <n>` rend, à l'ouverture de la session, ce qui dit au second sa carte.
 // Le crochet est un garde-fou, pas une cellule : il lit la commande, il ne l'exécute pas.
 import { join } from "node:path";
 import { EVENT } from "../hook-of-the-file.ts";
+import { commandOf } from "../../gestures/context.ts";
+import { wordsOf } from "../../gestures/words.ts";
 
-export type Card = { depot: string; numero: number };
+// `ticketStore`: where the card lives; absent means GitHub (a GitHub project's second is unchanged).
+export type Card = { depot: string; numero: number; ticketStore?: "github" | "gitlab" };
 export type Verdict = { ok: true } | { ok: false; motif: string };
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
-// Les verbes de `gh` connus, par groupe : les lectures, et les écritures qui ne visent que l'issue ou la PR de la carte.
-// Tout autre groupe ou verbe (`alias`, `extension`, `secret`, `workflow`, `repo sync`, `pr checkout`…) est refusé.
-const GH_READS: Record<string, string[]> = {
-  issue: ["view", "list", "status"],
-  pr: ["view", "list", "status", "diff", "checks"],
-  repo: ["view", "list"],
-  label: ["list"],
-  release: ["view", "list"],
-  run: ["view", "list"],
-  search: ["issues", "prs", "repos", "code", "commits"],
-};
-const GH_CARD_WRITES: Record<string, string[]> = {
-  issue: ["comment", "edit", "close", "reopen"],
-  pr: ["comment", "edit", "close", "reopen"],
-};
+// Les gestes de la cuisine que le second d'une carte connaît (gestures/gestures.ts) : les lectures, et les écritures qui ne visent que le
+// ticket ou la livraison de la carte. Tout autre geste (`ticket open`, `delivery open`, `ticket ensure-labels`…) est refusé.
+const GESTURE_READS: Record<string, string[]> = { ticket: ["read", "list"], delivery: ["read", "list"], account: ["status", "repository"] };
+const GESTURE_CARD_WRITES: Record<string, string[]> = { ticket: ["comment", "label", "close", "reopen"], delivery: ["comment", "close", "reopen"] };
 // Les sous-commandes de `git` qui ne changent ni le code ni le dépôt distant.
 const GIT_READS = new Set(["status", "log", "diff", "show", "blame", "grep", "ls-files", "ls-tree", "rev-parse", "rev-list", "describe", "cat-file", "shortlog", "version"]);
 // Les options de `git` qui lancent un programme ou écrivent un fichier ; les abréviations sans ambiguïté comptent aussi.
@@ -56,81 +49,23 @@ export function simpleCommands(line: string): string[][] {
   return commands;
 }
 
-const ownNumber = (value: string, card: Card): boolean => {
-  const url = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)\/?$/.exec(value);
-  if (url) return (url[1] ?? "").toLowerCase() === card.depot.toLowerCase() && Number(url[2]) === card.numero;
-  return value === String(card.numero);
-};
-const ownRepo = (value: string, card: Card): boolean => {
-  const name = /^https:\/\/github\.com\/([^/]+\/[^/]+?)\/?$/.exec(value)?.[1] ?? value;
-  return name.toLowerCase() === card.depot.toLowerCase();
-};
+// The page of the card on its provider; a GitLab project's path may hold subgroups (`group/sub/project`).
+export const urlOfCard = (card: Card): string => (card.ticketStore === "gitlab" ? `https://gitlab.com/${card.depot}/-/issues/${card.numero}` : `https://github.com/${card.depot}/issues/${card.numero}`);
+const PROVIDER_TOOLS = ["gh", "glab"];
 const denied = (motif: string): Verdict => ({ ok: false, motif });
 const OTHER = (card: Card) => `this conversation is the second of card #${card.numero} of ${card.depot}: it writes on that issue only`;
 
-// Les options de `gh` qui prennent une valeur : leur valeur n'est jamais une cible (`--body 614 7` vise 7).
-const SHORT_VALUED = new Set(["-X", "-H", "-f", "-F", "-q", "-t", "-R", "-b", "-a", "-l", "-m", "-p", "-r", "-c", "-B"]);
-const LONG_VALUED = new Set(["--method", "--header", "--field", "--raw-field", "--input", "--jq", "--template", "--preview", "--hostname", "--cache", "--repo", "--body", "--body-file", "--title", "--label", "--add-label", "--remove-label", "--assignee", "--add-assignee", "--remove-assignee", "--milestone", "--project", "--add-project", "--remove-project", "--reason", "--comment", "--duplicate-of", "--base", "--head", "--subject", "--match-head-commit", "--author", "--search", "--state", "--limit", "--json", "--app"]);
-
-// Les mots de `gh` après son nom : les options (collées ou non : `-XPATCH`, `-fbody=x`, `--repo=a/b`) et les mots seuls.
-function ghWords(args: string[]): { positional: string[]; options: Array<[string, string | undefined]> } {
-  const positional: string[] = [];
-  const options: Array<[string, string | undefined]> = [];
-  for (let i = 0; i < args.length; i++) {
-    const word = args[i] ?? "";
-    if (word.startsWith("--") && word.length > 2) {
-      const eq = word.indexOf("=");
-      if (eq > 0) options.push([word.slice(0, eq), word.slice(eq + 1)]);
-      else options.push([word, LONG_VALUED.has(word) ? args[++i] : undefined]);
-    } else if (/^-[A-Za-z]/.test(word)) {
-      // Un groupe d'options courtes se lit lettre à lettre, comme gh : la première lettre qui prend une valeur prend le reste du mot.
-      for (let j = 1; j < word.length; j++) {
-        const name = `-${word[j]}`;
-        if (!SHORT_VALUED.has(name)) {
-          options.push([name, undefined]);
-          continue;
-        }
-        const rest = word.slice(j + 1);
-        options.push([name, rest.length > 0 ? (rest[0] === "=" ? rest.slice(1) : rest) : args[++i]]);
-        break;
-      }
-    } else positional.push(word);
-  }
-  return { positional, options };
-}
-
-const optionValue = (options: Array<[string, string | undefined]>, ...names: string[]): string | undefined => options.filter(([name]) => names.includes(name)).map(([, value]) => value).at(-1);
-
-function ghVerdict(words: string[], card: Card): Verdict {
-  const { positional, options } = ghWords(words.slice(1));
-  if (positional[0] === "api") return apiVerdict(positional.slice(1), options, card);
-  const [group, verb] = [positional[0] ?? "", positional[1] ?? ""];
-  const reads = GH_READS[group]?.includes(verb) ?? false;
-  const writes = GH_CARD_WRITES[group]?.includes(verb) ?? false;
-  if (!reads && !writes) return denied(`gh ${group} ${verb}: not a gh command the card's second knows`);
-  const repo = optionValue(options, "-R", "--repo");
-  if (reads) return { ok: true };
-  if (repo !== undefined && !ownRepo(repo, card)) return denied(`gh ${group} ${verb} on ${repo}: ${OTHER(card)}`);
-  // Toute valeur d'une option inconnue passe pour un mot seul : chaque mot seul doit être la carte, et il en faut un.
-  const targets = positional.slice(2);
-  // Sans `--repo`, `gh` peut viser un autre dépôt (`upstream`) : seule une URL de la carte porte son dépôt.
-  const named = repo !== undefined || targets.every((target) => target.includes("://"));
-  if (named && targets.length > 0 && targets.every((target) => ownNumber(target, card))) return { ok: true };
-  return denied(`gh ${group} ${verb}${targets.length === 0 ? "" : ` ${targets.join(" ")}`}: ${OTHER(card)}`);
-}
-
-// Tout `gh api` qui n'est pas un GET est refusé, sauf sur le chemin de la carte.
-function apiVerdict(positional: string[], options: Array<[string, string | undefined]>, card: Card): Verdict {
-  const path = positional[0] ?? "";
-  if (path === "graphql") return [...options.map(([, value]) => value ?? ""), ...positional].some((word) => /\bmutation\b/.test(word)) ? denied(`gh api graphql mutation: ${OTHER(card)}`) : { ok: true };
-  const sends = options.some(([name]) => ["-f", "-F", "--field", "--raw-field", "--input"].includes(name));
-  const method = (optionValue(options, "-X", "--method") ?? (sends ? "POST" : "GET")).toUpperCase();
-  if (method === "GET") return { ok: true };
-  // Après `issues|pulls/<n>`, seuls des segments simples : ni `.`, ni `..`, ni `%` ne font sortir le chemin de la carte.
-  const segments = path.replace(/^\//, "").split("/");
-  const [root, owner, name, kind, number, ...rest] = segments;
-  const own = !path.includes("%") && root === "repos" && `${owner}/${name}`.toLowerCase() === card.depot.toLowerCase() && (kind === "issues" || kind === "pulls") && number === String(card.numero) && rest.every((segment) => /^[A-Za-z0-9_-]+$/.test(segment));
-  return own ? { ok: true } : denied(`gh api ${method} ${path}: ${OTHER(card)}`);
+// Un geste de la cuisine : une lecture est libre, sur tout dépôt ; une écriture est sur le dépôt de la carte et vise son ticket, le seul mot seul qu'elle a.
+function gestureVerdict(words: string[], card: Card): Verdict {
+  const [repository = "", family = "", verb = "", ...rest] = words.slice(2);
+  const read = wordsOf(rest);
+  if (read === null) return denied(`${family} ${verb}: an option the kitchen's gestures do not know`);
+  if (GESTURE_READS[family]?.includes(verb)) return { ok: true };
+  if (!GESTURE_CARD_WRITES[family]?.includes(verb)) return denied(`${family} ${verb}: not a gesture the card's second knows`);
+  if (repository.toLowerCase() !== card.depot.toLowerCase()) return denied(`${repository} ${family} ${verb}: ${OTHER(card)}`);
+  const [target, ...more] = read.positional;
+  if (target === String(card.numero) && more.length === 0) return { ok: true };
+  return denied(`${family} ${verb}${read.positional.length === 0 ? "" : ` ${read.positional.join(" ")}`}: ${OTHER(card)}`);
 }
 
 const forbiddenGitOption = (word: string): boolean => {
@@ -193,8 +128,9 @@ function outsideApostrophes(line: string): string {
   return kept;
 }
 const PARKING = join(import.meta.dirname, "..", "parking.ts");
+const GESTURES = join(import.meta.dirname, "..", "..", "gestures", "gestures.ts");
 
-// Le crochet n'accepte que ce qu'il connaît : `gh`, `git`, et la commande de parking (le `node` de ce poste et son script).
+// Le crochet n'accepte que ce qu'il connaît : `git`, la commande des gestes de la cuisine et la commande de parking (le `node` de ce poste et son script).
 function parkingVerdict(words: string[], card: Card): Verdict {
   const [verb, target] = [words[2], words[3]];
   if (verb !== "park" && verb !== "unpark") return denied(`${words.slice(2).join(" ")}: only park and unpark are allowed`);
@@ -206,27 +142,29 @@ export function verdictOfCall(call: { tool_name?: string; tool_input?: { command
   if (call.tool_name !== undefined && EDIT_TOOLS.has(call.tool_name)) return denied(`${call.tool_name}: the card's second writes no code and edits no file`);
   if (call.tool_name !== "Bash" || typeof call.tool_input?.command !== "string") return { ok: true };
   const line = call.tool_input.command;
-  if (FORBIDDEN.test(outsideApostrophes(line))) return denied(`${line}: no chaining, redirection, substitution or in-place edit — one gh, git or parking command at a time`);
+  if (FORBIDDEN.test(outsideApostrophes(line))) return denied(`${line}: no chaining, redirection, substitution or in-place edit — one gesture, git or parking command at a time`);
   const unknown = unknownCharacter(line);
   if (unknown !== undefined) return denied(`${line}: ${JSON.stringify(unknown)} is not a character the guard knows outside quotes`);
   const commands = simpleCommands(line);
   const words = commands[0] ?? [];
   if (commands.length !== 1) return denied(`${line}: one command at a time`);
   const first = words[0] ?? "";
-  if (first === "gh") return ghVerdict(words, card);
   if (first === "git") return gitVerdict(words);
-  if ((first === process.execPath || first === "node") && words[1] === PARKING) return parkingVerdict(words, card);
-  return denied(`${first}: only gh, git and the parking command run here`);
+  const isNode = first === process.execPath || first === "node";
+  if (isNode && words[1] === GESTURES) return gestureVerdict(words, card);
+  if (isNode && words[1] === PARKING) return parkingVerdict(words, card);
+  return denied(`${first}: only the kitchen's gestures, git and the parking command run here${PROVIDER_TOOLS.includes(first) ? ` — read and write the card with ${commandOf(card.depot, process.execPath, GESTURES)}` : ""}`);
 }
 
 // Ce que le second lit à l'ouverture de sa session : sa carte, et ce qu'il peut en faire.
 export function contextOfCard(card: Card): string {
-  return `You are the second of card #${card.numero} of ${card.depot} (https://github.com/${card.depot}/issues/${card.numero}). The card is \`${card.depot}#${card.numero}\`; \`gh issue view ${card.numero} --repo ${card.depot} --comments\` reads it. A hook of the app refuses any write that does not carry \`--repo ${card.depot}\` (or \`-R\`), any write on another issue or pull request, any push, any change of code. Put the text of a comment between apostrophes (\`--body '…'\`): it may then hold several lines, \`?\`, Markdown, \`&\` and \`$\`; outside apostrophes, or between double quotes, those characters are refused.`;
+  const run = commandOf(card.depot, process.execPath, GESTURES);
+  return `You are the second of card #${card.numero} of ${card.depot} (${urlOfCard(card)}). The card is \`${card.depot}#${card.numero}\`; \`${run} ticket read ${card.numero}\` reads it, comments and labels included. A hook of the app refuses any write that does not carry that command with \`${card.depot}\`, any write on another ticket or delivery, any push, any change of code. Put the text of a comment between apostrophes (\`--body '…'\`): it may then hold several lines, \`?\`, Markdown, \`&\` and \`$\`; outside apostrophes, or between double quotes, those characters are refused. The gestures: \`ticket comment ${card.numero} --body '…'\`, \`ticket label ${card.numero} --add <label> --remove <label>\`, \`ticket close ${card.numero}\`, \`ticket reopen ${card.numero}\`, \`delivery comment ${card.numero} --body '…'\`, \`ticket list [--search '…']\`, \`delivery read|list\`.`;
 }
 
 if (import.meta.main) {
-  const [mode, depot = "", numero = ""] = process.argv.slice(2);
-  const card: Card = { depot, numero: Number(numero) };
+  const [mode, depot = "", numero = "", store = ""] = process.argv.slice(2);
+  const card: Card = { depot, numero: Number(numero), ...(store === "gitlab" ? { ticketStore: "gitlab" as const } : {}) };
   if (mode === "context") {
     process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: EVENT, additionalContext: contextOfCard(card) } })}\n`);
   } else if (mode === "guard") {

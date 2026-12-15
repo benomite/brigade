@@ -3,7 +3,6 @@
 // servi (`delai` du suivi). Tant qu'aucun ticket n'est servi, le temps court — compté ici depuis l'ajout ; une fois
 // servi, la durée est figée. Pas de délai publié, pas de ligne. Ne touche pas `document` (bricks.js).
 
-
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../../projects/request.ts").Delay} Delay */
 
@@ -17,5 +16,4 @@ export function durationInClear(ms) {
   if (hours > 0) return remaining === 0 ? `${hours} h` : `${hours} h ${remaining} min`;
   return `${minutes} min`;
 }
-
 

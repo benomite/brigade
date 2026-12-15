@@ -6,7 +6,6 @@
 // aussi quand d'autres le cuisent déjà. `tenirLAjoutDeStation` garde l'état du choix et ses gestes ; l'onglet le
 // dessine (stations-tab/choice.js). Ce module ne touche pas `document`.
 
-
 /** @typedef {import("../../projects-served/projects-served.js").ReadOfProjectsServed} ReadOfProjectsServed */
 // L'état du parcours, pour un projet. `ouvert` : l'étape est posée. `enCours` : le choix qui s'écrit — `ICI`, ou l'id
 // de la station appairée —, les boutons attendent. `refus` : pourquoi le dernier choix n'a rien écrit. `fait` : le nom

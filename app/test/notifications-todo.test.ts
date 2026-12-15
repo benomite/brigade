@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
 import { cardAnswered, identifierOf, probe, type Memory, type NotifiedEntries, type Notification, type Notifier } from "../src/notifications-todo.ts";
-import type { CallGitHub, AnswerGitHub } from "../src/board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "../src/account/board/client.ts";
 
 type Issue = { labels: string[]; commentaires: string[] };
 const PROJECTS = [

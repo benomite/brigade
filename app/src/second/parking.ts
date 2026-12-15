@@ -6,8 +6,8 @@
 // Le crochet de son début de session la joue aussi (`context <depot>`, hook-of-parking.ts) : il en rend la forme
 // exacte, et sort toujours en 0 — il ne bloque jamais la session.
 import { clientOfThePriority, sendByFetch } from "../priority.ts";
-import { clientGitHub, byFetch } from "../board/client.ts";
-import { tokenOfGh } from "../board/token-gh.ts";
+import { clientGitHub, byFetch } from "../account/board/client.ts";
+import { tokenOfGh } from "../account/board/token-gh.ts";
 import { EVENT } from "./hook-of-the-file.ts";
 import { context, principal } from "./action-of-parking.ts";
 

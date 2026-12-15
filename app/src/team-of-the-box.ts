@@ -5,7 +5,7 @@
 // put on (`taken`, `in-pass`, `model:…`), the issues they open and the pull requests merged. Nothing is read from the station
 // and nothing is launched; an agent with nothing at work is idle since its last action read, except the closer, which shows its last closing issue and why it cannot run.
 import type { KitchenBoard } from "./board/kitchen-board.ts";
-import type { CallGitHub } from "./board/client.ts";
+import type { CallGitHub } from "./account/board/client.ts";
 import { ticketStore, ticketUrl, type TicketProvider } from "./ticket-store/provider.ts";
 import { TRUSTED } from "../../runtime/src/shared/trust.ts";
 import { LABELS } from "../../runtime/src/shared/labels.ts";

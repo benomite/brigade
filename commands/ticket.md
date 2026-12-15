@@ -5,15 +5,15 @@ argument-hint: [the idea, in a few words]
 
 Argument: `$ARGUMENTS` — the idea, in free words. It may be empty: then ask for it.
 
-This command turns an idea into **one GitHub issue the kitchen can take**. It runs in any Claude Code session, on the repository of the current directory. It needs only `gh`.
+This command turns an idea into **one ticket the kitchen can take**. It runs in any Claude Code session, on the repository of the current directory. It needs only the kitchen's gestures command, `node "${CLAUDE_PLUGIN_ROOT}/app/src/gestures/gestures.ts" .` (called `GESTURES` below): it speaks Brigade's words, whatever service holds the project's tickets.
 
 **Language**: this file is in English; talk to the user **in their language** (the one of their messages). The issue itself is always written **in English**, with the words of the project's `docs/glossary.md` when it has one.
 
 ## 1. Dialogue (short)
 
-- Find the repository: `gh repo view --json nameWithOwner -q .nameWithOwner`. If it fails, say so in one sentence and stop.
+- Find the repository: `GESTURES account repository`. If it fails, say so in one sentence and stop.
 - If the idea is clear, ask nothing. Otherwise ask the fewest questions that settle: why it is wanted, what must change, and how we will see that it is done. One question at a time, never more than three in all.
-- Rule out a duplicate with one `gh issue list --search "<keywords>" --state all`. If an issue already covers it, show it and ask whether to go on.
+- Rule out a duplicate with one `GESTURES ticket list --search '<keywords>' --all`. If a ticket already covers it, show it and ask whether to go on.
 - You write the product need. You leave out file pointers and technical scope: the kitchen's manager completes them.
 
 ## 2. Draft, then ask for the go
@@ -42,6 +42,6 @@ Then ask: « go ? » (in the user's language). **Create nothing before a clear y
 
 On the go, run once:
 
-`gh issue create --title "<title>" --body-file <a temporary file holding the body>`
+`GESTURES ticket open --title '<title>' --body '<the body>'` (the body between apostrophes, so its lines stay as written)
 
-Never create a second issue, never retry after a success, and never edit or close another issue. Then show the **issue URL** that `gh` prints, on a line of its own, and stop.
+Never create a second ticket, never retry after a success, and never edit or close another ticket. Then show the **ticket address** that the command prints (`opened #<n> <address>`), on a line of its own, and stop.

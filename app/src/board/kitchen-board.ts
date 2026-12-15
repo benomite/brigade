@@ -2,7 +2,7 @@
 // (docs/superpowers/specs/2026-11-26-agents-in-prompts.md), so the board is read from them alone — the open issues, the open pull
 // requests and those merged in the last 24 hours. Nothing of the old runtime is read: no claim comment, station gist, `facts`, merge
 // order or ticket sheet.
-import type { CallGitHub } from "./client.ts";
+import type { CallGitHub } from "../account/board/client.ts";
 import { ticketStore, ticketUrl, type TicketProvider } from "../ticket-store/provider.ts";
 import { githubHost } from "../code-host/github.ts";
 import { noCodeHost } from "../code-host/none.ts";

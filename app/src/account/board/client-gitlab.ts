@@ -2,7 +2,7 @@
 // shape (a path, an answer), so the board reads both the same way. Its token is the one of the computer's `glab` (`tokenOfGlab`).
 import { execFile } from "node:child_process";
 import type { CallGitHub, OptionsClient } from "./client.ts";
-import { API_GITLAB } from "../ticket-store/gitlab.ts";
+import { API_GITLAB } from "../../ticket-store/gitlab.ts";
 
 export function clientGitLab({ jeton: token, envoyer: send }: OptionsClient): CallGitHub {
   return async (path, added) => {

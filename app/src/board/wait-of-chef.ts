@@ -1,12 +1,11 @@
 // Ce qui attend le chef, lu de GitHub seul : le TODO de l'app et la file du second (second/file.ts) sont cette lecture, le même bloc
 // `awaiting` (rail.ts `blocAwaiting`), sans tableau de cuisine ni station.
-//
 // Une entrée est un fait de GitHub : une issue ouverte `parked:chef` (carte posée par le dernier commentaire de la cuisine, réponse par
 // Answer, board/parked-chef-github.ts) ou au label `human`. Chaque entrée dit sa question puis son geste ; le bloc les range de la plus
 // ancienne à la plus récente et dit « nothing awaits the chef » s'il n'y en a aucune. Une lecture qui échoue n'est jamais « rien
 // n'attend » : elle dit pourquoi.
 import type { Share } from "../vue/cards-assigned/cards-assigned.ts";
-import type { CallGitHub } from "./client.ts";
+import type { CallGitHub } from "../account/board/client.ts";
 import { ticketStore, ticketUrl, type TicketProvider } from "../ticket-store/provider.ts";
 import type { IssueParkedForTheChef, ReadOfBoardOfRepository, LineOfTheFile, BoardRead } from "./read.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";

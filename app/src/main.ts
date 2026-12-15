@@ -17,11 +17,12 @@ import { holdHome, type Home } from "./home.ts";
 import { dropTheVue } from "./second/vue-of-project.ts";
 import { putAside } from "./awaiting.ts";
 import { forTheBar } from "./bar.ts";
-import { repositoriesOfGh } from "./shared-list/repositories-gh.ts";
+import { repositoriesOfGh } from "./account/shared-list/repositories-gh.ts";
 import { followTheList, withoutSharedBeforeFirst } from "./shared-list/follow.ts";
 import { lineOfTheRefusal, closerSaid } from "./station-refusal.ts";
 import { execFile } from "node:child_process";
 import { openCardConversations } from "./card-conversations.ts";
+import { engineBinary, launchOfSecond } from "./engine/claude.ts";
 import { askAtSecond, noteOfTheQuestion } from "./discussion.ts";
 import { noteOfTheHandover, passAtSecond } from "./handover-second.ts";
 import { discussionOfGitHub } from "./card-github.ts";
@@ -31,19 +32,19 @@ import { readTheAgents } from "./team-of-the-box.ts";
 import { writeInTheProject, readInTheProject } from "./vue/card-project/card-project-folder.ts";
 import { choice, whole, PALETTE, ROLES } from "./colors.ts";
 import { sharedList, READ_EVERY_MS } from "./shared-list/gist.ts";
-import { transportOfGh } from "./shared-list/transport-gh.ts";
+import { transportOfGh } from "./account/shared-list/transport-gh.ts";
 import { lookSync, type OfTheBar } from "./shared-list/look-sync.ts";
 import { COMMAND, holdFacts, type Drawable } from "./facts.ts";
 import { holdTheColumns } from "./columns-emptied.ts";
-import { clientGitHub, byFetch } from "./board/client.ts";
-import { clientGitLab, tokenOfGlab } from "./board/client-gitlab.ts";
+import { clientGitHub, byFetch } from "./account/board/client.ts";
+import { clientGitLab, tokenOfGlab } from "./account/board/client-gitlab.ts";
 import { providerOf } from "./ticket-store/provider.ts";
 import { withWhatAwaitingTheChef } from "./board/wait-of-chef.ts";
 import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
 import { shareOfCardsAssigned, holdTheLogin } from "./vue/cards-assigned/cards-assigned.ts";
-import { tokenOfGh } from "./board/token-gh.ts";
+import { tokenOfGh } from "./account/board/token-gh.ts";
 import { holdTheMigration } from "./shared-list/migration.ts";
-import { readTheProjectsOfAccount } from "./read-github-phone.ts";
+import { readTheProjectsOfAccount } from "./account/read-github-phone.ts";
 import { keptReadsInFile } from "./board/kept-reads.ts";
 import { readingUnderBudget, holdTheBudgetGitHub } from "./budget-github.ts";
 import { holdTheQuotaGitHub, withTheQuota } from "./quota-github.ts";
@@ -59,13 +60,14 @@ import { requestOf, requestOnTheTicket, noteOfTheRequest } from "./request.ts";
 import { actionsOfCard } from "./card-actions.ts";
 import { clientOfThePriority, sendByFetch } from "./priority.ts";
 import { readTheKitchenSettingsOfProject, shownKitchenSettings } from "../../runtime/src/shared/kitchen-settings-of-project.ts";
+import { githubHost } from "./code-host/github.ts";
 import { changeTheSetting } from "./kitchen-settings-change.ts";
 import { changeTheKnowledge, readTheKnowledgeOfProject } from "./vue/know-how/know-how-github.ts";
 import { answerOnGithub } from "./board-actions/answer-github.ts";
 import { readDesign } from "./design-review/read-review.ts";
 import { answerDesign } from "./design-review/answer-design.ts";
 import { repositoryOfTheOrigin, readClone } from "./addition.ts";
-import { readTheAccountGitHub, holdConnectionGitHub, signInToGitHub } from "./connection-github.ts";
+import { readTheAccountGitHub, holdConnectionGitHub, signInToGitHub } from "./account/connection-github.ts";
 import { pathOf, locationsOf, readPathOfShell } from "./locations.ts";
 import { searchOneUpdate, workstationOf, type Opinion as OpinionOfVersion } from "./update/opinion.ts";
 import { holdUpdate } from "./update/state.ts";
@@ -73,7 +75,7 @@ import { fluxOf, formatOf } from "./update/flux.ts";
 import { installerOfWorkstation } from "./update/installation.ts";
 import { machineChosen, machinesOf } from "./machines.ts";
 import { HEADINGS } from "./tabs.ts";
-import { repositoriesOfChef, readOneRepository } from "./projects/github.ts";
+import { repositoriesOfChef, readOneRepository } from "./account/projects/github.ts";
 import { writeSettingsOfTheStation, readSettingsOfTheStation as readTheSettingsOfStation, type Change } from "./settings-of-the-station.ts";
 import { EFFORTS, MODELS, holdProjects, type FoldersOfTheStation } from "./projects/projects.ts";
 import { holdKitchensHere } from "./workstation/kitchen-here.ts";
@@ -88,20 +90,21 @@ import { lineOfTheOlderKitchen, openTheStation } from "./station-background/repl
 import { versionOfRuntime } from "./station-process/supervisor.ts";
 import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
-import { createTheDemo } from "./demo/demo.ts";
-import { lendTheSignInToGit } from "./git-sign-in.ts";
+import { createTheDemo } from "./account/demo/demo.ts";
+import { lendTheSignInToGit } from "./account/git-sign-in.ts";
 import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
 import { recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
-import { openTheLocalCopy, sessionOfClaude } from "./local-copy.ts";
-import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES } from "./prerequisites.ts";
+import { openTheLocalCopy, sessionOfClaude } from "./account/local-copy.ts";
+import { ticketStoreOfFolder } from "./second/card/store.ts";
+import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES, refusalWithoutGlab } from "./prerequisites.ts";
 import { probesOfThisMachine, serveHere } from "./serve-here.ts";
 import { titleOf } from "./question.ts";
 import { openTurns } from "./input.ts";
 import { holdRemovals } from "./removal.ts";
 import { FOLDER as FOLDER_OF_SETUP, setTheSetup } from "./setup/setup.ts";
 import { memoriesInFile } from "./memories.ts";
-import { githubOfStations } from "./stations/github.ts";
+import { githubOfStations } from "./account/stations/github.ts";
 import { holdStations, type SeenOfStations } from "./stations/stations.ts";
 import { versionsInFile } from "./stations/versions.ts";
 import { followConfiguration } from "./tracking.ts";
@@ -192,14 +195,14 @@ const turns = openTurns();
 const terminals = openTerminals({
   ouvrirPty: openPty,
   tours: turns.de,
-  planDuSecond: (folder, args) => (passFirstRun(process.env, homedir()), { state: "ready", launch: { command: process.env.BRIGADE_CLAUDE_BIN || "claude", args: [...args], verbatim: false, folder: folder, env: {} }, missing: [], tools: [] }),
+  planDuSecond: (folder, args) => (passFirstRun(process.env, homedir()), { state: "ready", launch: launchOfSecond(folder, args), missing: [], tools: [] }),
   souvenirs: memoriesInFile(join(dirname(pathConfiguration()), "shells.json")),
   node: locations.node,
   // La session qui prépare un dépôt : ses instructions, posées à côté du fichier des projets (setup/setup.ts).
-  preparation: () => setTheSetup(join(dirname(pathConfiguration()), FOLDER_OF_SETUP)),
+  preparation: () => setTheSetup(join(dirname(pathConfiguration()), FOLDER_OF_SETUP), undefined, locations.node),
   // La file que le second lit à son ouverture vient de GitHub seul, par le `gh` du poste (second/file.ts).
   gh: process.env.BRIGADE_GH_BIN || "gh",
-  claude: process.env.BRIGADE_CLAUDE_BIN || "claude",
+  claude: engineBinary(),
   shell: shellHere.commande,
   argsDuShell: shellHere.args,
   persistantIci: persistentOn(platform),
@@ -209,8 +212,10 @@ const terminals = openTerminals({
 
 // Les conversations des cartes avec leur second (card-conversations.ts) : en mémoire, un `claude -p` par message, dans le dossier du projet.
 const cardConversations = openCardConversations({
-  claude: process.env.BRIGADE_CLAUDE_BIN || "claude",
+  claude: engineBinary(),
   node: locations.node,
+  // A GitLab card's second reads and writes through `glab`: checked at the card's turn, with the install page or the sign-in line.
+  avant: (card) => (card.ticketStore === "gitlab" ? refusalWithoutGlab(process.env.BRIGADE_GLAB_BIN || "glab", process.env) : Promise.resolve(undefined)),
   run: (command, args, folder) =>
     new Promise((resolve) =>
       execFile(command, args, { cwd: folder, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
@@ -315,10 +320,8 @@ function bringBack(): boolean {
   app.focus({ steal: true });
   return true;
 }
-// L'état de la cuisine hors de la fenêtre (menu-bar.ts) : une icône dans la barre des menus du Mac — la ligne « 3 cooking · 1 for you » à
-// côté —, ou dans la zone de notification de Windows — le nombre de questions peint dessus. Son menu liste les questions qui attendent ;
-// une question cliquée ramène la fenêtre sur sa carte. Le chef la retire dans Settings. Avec la station de fond installée, l'icône est
-// tenue à côté d'elle, l'app fermée comme ouverte (tray-background/) : l'app ne pose pas la sienne.
+// L'état de la cuisine hors de la fenêtre (menu-bar.ts) : une icône dans la barre des menus du Mac (« 3 cooking · 1 for you ») ou la zone de notification de Windows (nombre de questions). Son menu liste les questions,
+// une question cliquée ramène la fenêtre sur sa carte ; le chef la retire dans Settings. Avec la station de fond installée, l'icône est tenue à côté d'elle (tray-background/) : l'app ne pose pas la sienne.
 const iconAtBackground = locations.facon === "installee" && stationOfBackgroundInstalled({ plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA });
 function entryOfMenu(entry: Entry): MenuItemConstructorOptions {
   switch (entry.genre) {
@@ -571,7 +574,7 @@ ipcMain.handle("lireConversationDeCarte", (_, name: unknown, ticket: unknown) =>
 ipcMain.handle("envoyerALaCarte", async (_, name: unknown, ticket: unknown, message: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined || typeof ticket !== "number") return { refus: "nothing was sent: the card names no ticket of a known project" };
-  return cardConversations.envoyer(aims.nom, { depot: await repositoryOfProject(aims), numero: ticket, dossier: aims.dossier }, message);
+  return cardConversations.envoyer(aims.nom, { depot: await repositoryOfProject(aims), numero: ticket, dossier: aims.dossier, ticketStore: ticketStoreOfFolder(aims.dossier) }, message);
 });
 ipcMain.handle("gestesDeFiche", (_, card: unknown) => actionsOfCard(card));
 // Réglages du `gh` du poste pour lire une issue : la question d'une carte de T'attend (question.ts) à l'ouverture de sa fiche.
@@ -654,7 +657,8 @@ ipcMain.handle("compteGitHub", async () => {
 for (const page of PAGES_OF_PREREQUISITES) pagesOfFirst.add(page);
 const loginOfClaude = holdLoginOfClaude({ claude: claudeHere, env: process.env });
 ipcMain.handle("prerequis", async () => {
-  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, env: process.env });
+  const needsGlab = projects().some((project) => ticketStoreOfFolder(project.dossier) === "gitlab");
+  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, env: process.env, ...(needsGlab ? { glab: process.env.BRIGADE_GLAB_BIN || "glab" } : {}) });
   recordPrerequisites(recordStep, read);
   return read;
 });
@@ -751,7 +755,7 @@ const branchOfProject = (project: Project) => project.base ?? projectsOfStations
 // proposée par une pull request vers elle.
 const knowledgeOf = (name: unknown) => ({ nom: name, projet: knownOne(name), depotDe: repositoryOfProject, brancheDe: branchOfProject, client: clientOfLabels });
 // Les réglages que la cuisine applique au projet, sous Settings (vue/kitchen-settings/) : lus sur sa branche de base, sans rien écrire.
-ipcMain.handle("reglagesDeLaCuisine", async (_, name: unknown) => shownKitchenSettings(await readTheKitchenSettingsOfProject(knowledgeOf(name))));
+ipcMain.handle("reglagesDeLaCuisine", async (_, name: unknown) => shownKitchenSettings(await readTheKitchenSettingsOfProject({ ...knowledgeOf(name), fichier: (repository, path, branch) => githubHost(repository, clientOfLabels.lire).file(path, branch) })));
 ipcMain.handle("changerUnReglageDeLaCuisine", async (_, name: unknown, change: unknown) => {
   const rendered = await changeTheSetting({ ...knowledgeOf(name), changement: change });
   if ("pr" in rendered) proposalsOfSetting.add(rendered.pr);
@@ -842,11 +846,6 @@ ipcMain.on("relireBox", (_, request: number) => {
 ipcMain.handle("ouvrirIssue", (_, name: unknown, ticket: unknown) => opens(facts.adresse(name, ticket)));
 // Un ticket de Livré s'ouvre aussi sur sa PR mergée, à l'adresse que la box a donnée (facts.ts).
 ipcMain.handle("ouvrirPr", (_, name: unknown, ticket: unknown) => opens(facts.pr(name, ticket)));
-// La PR du cook d'un ticket s'ouvre depuis sa fiche, à l'adresse que la dernière lecture de GitHub donne pour son cook.
-ipcMain.handle("ouvrirPrDuCook", (_, name: unknown, ticket: unknown) => {
-  const address = boards.dernier(name)?.activites.find((activity) => activity.ticket === ticket)?.pr?.url;
-  return opens(URL.parse(address ?? "")?.protocol === "https:" ? address : undefined);
-});
 ipcMain.on("ecrire", (_, id: number, data: string) => terminals.ecrire(id, data));
 ipcMain.on("redimensionner", (_, id: number, columns: number, lines: number) => terminals.redimensionner(id, columns, lines));
 ipcMain.on("scroll", (_, id: number, lines: number) => terminals.scroll(id, lines));

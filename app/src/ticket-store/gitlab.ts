@@ -2,7 +2,7 @@
 // It answers in the shape the board already reads (`number`, `labels: [{ name }]`, `author_association`, `html_url`…), so nothing past
 // the store knows the provider. Trust is the runtime's rule: the project's owner and its members, Developer and above, are trusted
 // (`OWNER`, `MEMBER`); anyone else is `NONE`. A system note (a label or state change GitLab writes itself) is never a comment.
-import { pages, type AnswerGitHub } from "../board/client.ts";
+import { pages, type AnswerGitHub } from "../account/board/client.ts";
 import { dependsOn } from "../../../runtime/src/shared/dependencies.ts";
 import type { TicketStore, Writer } from "./store.ts";
 type Raw = Record<string, unknown>;
@@ -57,7 +57,7 @@ function commentsOf(notes: unknown, associate: Association, project: string, tic
 }
 
 export function gitlabTickets<T>(project: string, read: (path: string) => Promise<T>, write?: Writer): TicketStore<T> {
-  const base = `/projects/${encodeURIComponent(project)}`, issue = (ticket: number) => `${base}/issues/${ticket}`;
+  const base = `/projects/${encodeURIComponent(project)}`, issues_ = `${base}/issues`, issue = (ticket: number) => `${issues_}/${ticket}`;
   // Who the project trusts: its owner and its members at Developer or above. Read once it has been read; what cannot be read trusts no one.
   let members: Promise<Map<string, string>> | undefined;
   const trust = (): Promise<Map<string, string>> => {
@@ -126,6 +126,20 @@ export function gitlabTickets<T>(project: string, read: (path: string) => Promis
       const answer = await write!("POST", `${issue(ticket)}/notes`, { body });
       const note = object(answer.data);
       return answer.status === 201 && note !== null ? { ...answer, data: { ...note, html_url: `${gitlabIssueUrl(project, ticket)}#note_${note.id}` } } : answer;
+    },
+    // The gestures an agent or the setup makes. A ticket made comes back in the board's shape (`number`, `html_url`).
+    find: (query, all) => listing(`state=${all === true ? "all" : "opened"}&in=title,description&search=${encodeURIComponent(query)}`)(),
+    create: async (title, body, labels) => {
+      const answer = await write!("POST", issues_, { title, description: body, labels: labels.join(",") });
+      const made = object(answer.data);
+      return answer.status === 201 && made !== null ? { ...answer, data: issueOf(made, await associating()) } : answer;
+    },
+    setState: (ticket, state) => write!("PUT", issue(ticket), { state_event: state === "closed" ? "close" : "reopen" }),
+    labels: async () => (await pages(async (path) => dataOf(await read(path)), `${base}/labels`)).map((one) => ({ ...one, color: text(one.color).replace(/^#/, "") })),
+    renameLabel: (from, to) => write!("PUT", `${base}/labels/${encodeURIComponent(from)}`, { new_name: to }),
+    ensureLabel: async (name, color, description) => {
+      const made = await write!("POST", `${base}/labels`, { name, color: `#${color.replace(/^#/, "")}`, description });
+      return made.status === 409 ? write!("PUT", `${base}/labels/${encodeURIComponent(name)}`, { description }) : made;
     },
     label: (ticket, label) => write!("PUT", issue(ticket), { add_labels: label }),
     // A label the ticket does not carry is a 404, as on GitHub: GitLab would answer 200 either way.

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CONTENT, DEMO_LABELS, DEMO_TITLE } from "../../src/demo/content.ts";
-import { createTheDemo, type Result, type Run } from "../../src/demo/demo.ts";
+import { createTheDemo, type Result, type Run } from "../../src/account/demo/demo.ts";
 import { WITHOUT_POSIX } from "../helpers/posix.ts";
 
 const ok = (stdout = ""): Result => ({ code: 0, stdout, stderr: "" });
@@ -162,5 +162,5 @@ test("the demo content is what init.sh writes, and the demo needs nothing of the
   const kitchen = JSON.parse(CONTENT[".brigade/kitchen.json"]?.[0] ?? "{}");
   assert.equal(kitchen.design, "auto");
   assert.deepEqual(kitchen.risk, ["src/"]);
-  for (const file of ["demo.ts", "content.ts"]) assert.doesNotMatch(readFileSync(join(import.meta.dirname, "..", "..", "src", "demo", file), "utf8"), /^import .*setup\/setup/m);
+  for (const file of ["account/demo/demo.ts", "demo/content.ts"]) assert.doesNotMatch(readFileSync(join(import.meta.dirname, "..", "..", "src", file), "utf8"), /^import .*setup\/setup/m);
 });

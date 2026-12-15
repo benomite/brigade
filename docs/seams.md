@@ -9,10 +9,17 @@ Brigade runs on **three replaceable services**, each picked per project:
 | **Engine** | the LLM that runs the agents | Claude (subscription) | Codex (phase 2, #5761), Mistral Vibe… |
 
 The engine's seam is `runtime/src/engine/` (see "The engine" below). The other two are the folders `ticket-store/` and `code-host/`, in the runtime
-(`runtime/src/`) and in the app (`app/src/`, the second included). They are **the only places that call GitHub** for tickets, pull
-requests and CI: `runtime/test/seams.test.ts` fails, naming the rule, when any other file calls `gh issue`, the issues GraphQL, the
-labels API, `gh pr`, `gh run`, the Actions API or the checks API. The two are separate on purpose: a ticket store such as Notion or
-Postgres hosts no code and no pull request.
+(`runtime/src/`) and in the app (`app/src/`, the second included). A third folder, `app/src/account/`, holds **the account** (who the
+app signs in as, the user's repositories, what the stations keep in gists, a repository as a whole). These three folders are **the only
+places that call GitHub**, and nothing else in Brigade speaks it — not the setup script, not an agent's instructions, not the second's
+guard — but the app's own update feed (the releases it reads to update itself, `app/src/update/`, `runtime/src/mise-a-jour/`) and
+`scripts/` (release tooling). `runtime/test/seams.test.ts` fails, naming the rule, when any other file calls `gh issue`, the issues
+GraphQL, the labels API, `gh pr`, `gh run`, the Actions API, the checks API, a file of the repository (`contents`), the sign-in, the user's
+repositories, a gist, or GitHub's API host. It reads the `.md` files of `agents/`, `commands/` and the sessions' instructions too: an agent
+is told the kitchen's gestures (below), never a `gh` command. The ticket store and the code host are separate on purpose: a ticket store
+such as Notion or Postgres hosts no code and no pull request.
+
+GitLab's calls are held to the same two folders: its transport is `runtime/src/kitchen/gitlab.ts` (REST v4 on `https://gitlab.com/api/v4`, the project addressed by its path, paging by `x-next-page`, the token `GITLAB_TOKEN`), and `seams.test.ts` fails when a file outside `ticket-store/` and `code-host/` names the API or imports the transport. The kitchen builds its gestures from the project's declaration, each service from its own provider (`gestures` in `runtime/src/kitchen/github.ts`); a service declared on GitLab fails at start until its adapter exists.
 
 Each seam is an interface in Brigade's words (`store.ts`, `host.ts`: ticket, rail, park, answer, delivery, check) and one adapter
 (`github.ts`). The interface holds only the gestures the kitchen makes today, found by gathering the calls that were scattered; it
@@ -20,9 +27,14 @@ is not a generic API. **This page is the checklist of a second provider's adapte
 text that goes out of the kitchen has its Brigade markers made inert (`inert`) and every text an agent reads comes from a trusted
 author only: the adapter keeps both rules, whatever the provider.
 
-Out of both seams, on purpose: the account (sign-in, who the kitchen acts as), the list of a user's repositories, gists, the
-files of a repository (`contents`: settings, know-how), the releases and tags the app reads to update itself, and `scripts/`
-(release tooling). A provider other than GitHub changes them in its own ticket.
+## What a project declares
+
+A project names the two services it runs on in its `.brigade/kitchen.json`: `"ticketStore": "github"` and `"codeHost": "github"`
+(`runtime/src/shared/providers.ts`). A project that declares nothing is GitHub's on both, and the setup writes both keys. A name no
+adapter serves makes the settings unreadable, so nothing is judged or merged on a service Brigade cannot speak to. The project's
+Settings show both, read-only, among the settings the kitchen applies. The kitchen picks its adapters from the declaration at each
+turn (`gestures` in `runtime/src/kitchen/github.ts`); the app's gestures command takes them from `BRIGADE_TICKET_STORE` and
+`BRIGADE_CODE_HOST` (`app/src/gestures/providers.ts`).
 
 ## The ticket store (`runtime/src/ticket-store/`)
 
@@ -48,25 +60,25 @@ on Brigade's own repository, once).
 
 ## The code host (`runtime/src/code-host/`)
 
-`CodeHost` in `host.ts`; GitHub's adapter `githubCodeHost(gh, repo)` in `github.ts`. A delivery is a pull or merge request.
+`CodeHost` in `host.ts`; GitHub's adapter `githubCodeHost(gh, repo)` in `github.ts`, GitLab's `gitlabCodeHost(gl, repo, ticketsAt?)` in `gitlab.ts` (its delivery half; its CI gestures say they are not served yet until the CI ticket of the epic lands). A delivery is a pull or merge request.
 
-| Gesture | In Brigade's words | A second provider must supply |
-|---|---|---|
-| `createBranch(name, from)` | A branch from the head of another, left as it is if it exists (an epic's branch) | Create a ref from another ref's head |
-| `openPr(ticket, base, title, report?)`, `openEpicPr(...)` | The delivery of `cook/<n>-github` (or `epic/<n>`) to the base, its description the cook's report under `Closes #N` / `Part of #N`; one already open gets the new report | Open a merge request from a branch and edit its description; a description that links to its ticket |
-| `prBody(pr)`, `setPrBody(pr, body)` | The report a delivery carries, and its replacement | Read and write a merge request's description |
-| `merge(pr, head)`, `isMerged(pr)` | The merge, naming the head the pass judged (refused if the branch moved), its branch deleted; whether it happened | Merge with an expected head commit; read the merge state |
-| `closePr(pr, reason)`, `restartPr(pr)` | A delivery closed with its reason and its branch deleted; closed and reopened to start its checks again | Close, reopen, delete the branch |
-| `prSize(pr)`, `mergedPrs(base)` | The lines a delivery adds and removes; the deliveries merged on a branch with their opening and merge times | Line counts and merge history |
-| `runs(commit)`, `cancelRun(run)`, `rerunFailed(run)`, `failedJobs(commit)` | The runs of a commit's checks, cancelling one, running the failed jobs again, which jobs failed | A CI run list per commit, cancel and rerun |
-| `failedLogs(pr \| branch, max?, lines?)` | The last lines of each failing job: the cook has no token to read them | A failing job's log tail, or its annotations |
+| Gesture | In Brigade's words | A second provider must supply | GitLab supplies |
+|---|---|---|---|
+| `createBranch(name, from)` | A branch from the head of another, left as it is if it exists (an epic's branch) | Create a ref from another ref's head | `POST /repository/branches` (`branch`, `ref`); "already exists" is no failure |
+| `openPr(ticket, base, title, report?)`, `openEpicPr(...)` | The delivery of `cook/<n>-github` (or `epic/<n>`) to the base, its description the cook's report under `Closes #N` / `Part of #N`; one already open gets the new report | Open a merge request from a branch and edit its description; a description that links to its ticket | `POST /merge_requests` (`remove_source_branch`); one already open (409) is found by `source_branch` and its `description` edited with `PUT`, then read back. `Closes #N` / `Part of #N` on the same project; the ticket's full URL (`ticketsAt`) when the tickets are elsewhere |
+| `prBody(pr)`, `setPrBody(pr, body)` | The report a delivery carries, and its replacement | Read and write a merge request's description | `GET` / `PUT /merge_requests/:iid` (`description`) |
+| `merge(pr, head)`, `isMerged(pr)` | The merge, naming the head the pass judged (refused if the branch moved), its branch deleted; whether it happened | Merge with an expected head commit; read the merge state | `PUT /merge_requests/:iid/merge` with `sha` (409 when the branch moved: it throws, as `gh` does) and `should_remove_source_branch`; `state` of `GET /merge_requests/:iid` |
+| `closePr(pr, reason)`, `restartPr(pr)` | A delivery closed with its reason and its branch deleted; closed and reopened to start its checks again | Close, reopen, delete the branch | a note, `state_event=close`, `DELETE /repository/branches/:branch`; `restartPr` is `POST /merge_requests/:iid/pipelines` (closing and reopening does not start the checks again) |
+| `prSize(pr)`, `mergedPrs(base)` | The lines a delivery adds and removes; the deliveries merged on a branch with their opening and merge times | Line counts and merge history | the `+` / `-` lines of `GET /merge_requests/:iid/diffs`; `GET /merge_requests?state=merged` and `closed` on `target_branch` |
+| `runs(commit)`, `cancelRun(run)`, `rerunFailed(run)`, `failedJobs(commit)` | The runs of a commit's checks, cancelling one, running the failed jobs again, which jobs failed | A CI run list per commit, cancel and rerun | not served yet (the CI ticket of the epic) |
+| `failedLogs(pr \| branch, max?, lines?)` | The last lines of each failing job: the cook has no token to read them | A failing job's log tail, or its annotations | not served yet (the CI ticket of the epic) |
 
 What is not a gesture of the interface but belongs to the folder (functions of the adapter that the kitchen calls with `gh` and the repository):
 the open deliveries with their checks (`deliveriesOf`, `checksOf`: one verdict `success`, `failure`, `pending`, `none` and whether a
 workflow suite is still running, plus whether the branch conflicts), the CI result of an epic branch (`ci.ts`: `resultOf`, `hasRun`,
 `whatFailed`), what the base branch's last commit ran (`head-runs.ts`), the deliveries text a cook or the supervisor reads
 (`remote-state.ts`), the report of a previous delivery (`previous-report.ts`) and the supervisor's reading of the base (`baseFacts`).
-A second provider supplies the same facts from its own API.
+GitLab's `gitlab.ts` supplies `deliveriesOf`/`openDeliveries` (the open merge requests of the kitchen's branches in the project, with `has_conflicts`; their checks stay `none` until the CI ticket), `pullsText` (writers' merge requests only, by the project's members) and `previousReport`. A second provider supplies the same facts from its own API.
 
 ## The app (`app/src/ticket-store/`, `app/src/code-host/`)
 
@@ -85,8 +97,42 @@ listing pages through. The second's own writes (unpark, answer) use the same ges
 | `branchHead(branch)`, `createBranch`, `writeFile`, `openPull`, `deleteBranch` | The settings change by delivery (`caps-duration.ts`): a branch from a commit, a file written on it, the delivery opened, the branch deleted | Ref, file and merge request writes |
 | `ghPull` | The `gh` arguments of the demo: list, merge | The same through the provider |
 
-Out of the seams in the app: `app/src/setup/init.sh`, the shell script that sets a repository up before any Brigade process runs (`gh label` to create the labels, `gh pr` to open the setup pull request; a second provider needs its own script, listed in `LEGACY` of `runtime/test/seams.test.ts`); and the second's command guard (`second/card/guard.ts`: it judges which `gh` commands a card's second may run,
-a GitHub-syntax allow list a provider would replace), sign-in, repository listing, gists, file `contents` reads and the update feed.
+The file of a repository is a gesture of the code host too: `file(path, ref?)` (`contents`: the settings, the know-how, a design review), a
+folder listing included; the settings screen reads the kitchen's own files through the same gesture (`githubHost(...).file`).
+
+| Gesture | In Brigade's words | A second provider must supply |
+|---|---|---|
+| `find(query, all?)`, `create(title, body, labels)`, `setState(ticket, state)` | The tickets that match a text, a new ticket, a ticket closed or reopened | A text search on tickets, a create, a state change |
+| `ensureLabel(name, color, description)`, `labels()`, `renameLabel(from, to)` | The catalogue of labels the rail needs, put in place by the setup | List, create (a label that exists keeps its colour and gets its description corrected), rename |
+| `findPulls(query, all?)`, `setPullState(delivery, state)`, `repository()` | The deliveries that match a text, one closed or reopened, the repository's name, base branch and what the account may do | Merge request search and state change; a repository read |
+
+## The account (`app/src/account/`)
+
+Who the app acts as, and what is not a ticket or a delivery: `connection-github.ts` (the sign-in button: a code to type on the provider's
+page), `git-sign-in.ts` (the sign-in lent to this computer's git), `board/token-gh.ts`, `board/client.ts` and `call-by-gh.ts` (the token and the REST client every
+gesture above is written through), `local-copy.ts` (cloning a project), `projects/github.ts` (the repositories of the user), `stations/github.ts`,
+`shared-list/transport-gh.ts`, `shared-list/transport-phone.ts`, `phone-connected.ts` and `read-github-phone.ts` (what the stations and the phone keep in
+gists), `demo/demo.ts` (the demo repository). A second provider supplies: a sign-in that gives a token, the list of the user's repositories, a
+private store of small documents per user (gists today), a clone address, and a repository created and deleted.
+
+## The gestures command (`app/src/gestures/`)
+
+An agent, a person's session and the setup script do not run a provider's command line: they run **one command that speaks Brigade's
+words** and plays them through the two seams above (`gestures.ts`; `node gestures.ts <owner>/<repo> <family> <verb> …`, `.` for the repository
+of the current folder).
+
+| Family | Gestures |
+|---|---|
+| `ticket` | `read <n>`, `list [--label L] [--search Q] [--all]`, `comment <n> --body T`, `label <n> [--add L]… [--remove L]…`, `open --title T --body B [--label L]…`, `close <n>`, `reopen <n>`, `ensure-labels <catalogue.tsv>` |
+| `delivery` | `read <n>` (with its checks), `list [--search Q] [--all]`, `open --head H --base B --title T --body B` (one already open from the branch is the answer), `comment <n> --body T`, `close <n>`, `reopen <n>` |
+| `account` | `status` (who is signed in), `repository` (its name, base branch, whether the account can write) |
+
+Its one line says what was read or done, or why nothing was; the exit code says which (0 done, 1 refused by the provider, 2 not formed). The
+second's start-of-session hook gives the exact command (`context.ts`, `hook-of-gestures.ts`), the card's second reads it in its own context,
+the setup script is given it (`--node`, `--gestures`) and the plugin's commands (`commands/*.md`) run it from `${CLAUDE_PLUGIN_ROOT}`. **The
+second's guard judges these gestures, not a provider's syntax** (`second/card/guard.ts`): a card's second may read anything, and write only
+`ticket comment|label|close|reopen` and `delivery comment|close|reopen` on its own card, on its own repository; any `gh` is refused with the
+gestures command in the reason.
 
 ## The engine (`runtime/src/engine/`)
 
@@ -95,7 +141,15 @@ a GitHub-syntax allow list a provider would replace), sign-in, repository listin
 settings or token. `runtime/test/engine-seam.test.ts` fails, naming the rule, when a file outside `engine/` names Claude's token
 (`CLAUDE_CODE_OAUTH_TOKEN`, `BRIGADE_CLAUDE_TOKEN_FILE`, an API key) or Claude Code's command line (`--permission-mode`, `--setting-sources`,
 `BRIGADE_CLAUDE_BIN`, `claude auth`…). The files that still do are listed in `LEGACY` of that test, and the list only shrinks: the
-sandbox's Claude settings (`bac-a-sable/`), the station's Max login (`connexion-max/`) and the app's own `claude` calls.
+sandbox's Claude settings (`bac-a-sable/`), the station's Max login (`connexion-max/`) and the app's own `claude` calls (sign-in, first launch).
+
+**The app's side (`app/src/engine/claude.ts`).** The second (the Second tab), the setup session and the card conversations start Claude through
+it: it alone writes `--continue`, `--append-system-prompt-file`, `--settings`, `-p`, `--resume` and `--allowedTools`. The second asks in
+Brigade's words: a **role** (the second's or a card's), whether it **resumes** the folder's thread, its **hooks** (the settings it keeps), and
+for a card turn, its **allowed tools** and a **message** with an optional **session** to resume. `argumentsOfSecond`, `argumentsOfCard`,
+`argumentsOfSetup`, `argumentsOfTurn` return the command line, `launchOfSecond` the program (`BRIGADE_CLAUDE_BIN` or `claude`) and `readTurn` the
+session and the answer of a turn. Each checks the safeguards with the runtime's `missingSafeguard` first, and refuses naming the missing one.
+A second provider writes its counterpart of this file; the gate's `RULES` hold the flags above.
 
 | Gesture | In Brigade's words | A second provider must supply |
 |---|---|---|
@@ -123,5 +177,5 @@ must replace (the sandbox settings are a Claude Code format: the second provider
 ## Adding a provider
 
 1. Write `github.ts`'s counterpart in each seam you serve (`gitlab.ts`), implementing `TicketStore` and `CodeHost`; for an engine, follow its checklist above.
-2. Make a project choose it (the project's declaration, next step: today every project is GitHub's).
-3. `runtime/test/seams.test.ts` already holds every other file to the interfaces: nothing outside the seams changes.
+2. Name it in `runtime/src/shared/providers.ts` (`TICKET_STORES`, `CODE_HOSTS`), add it to the two factories (`gestures` in `runtime/src/kitchen/github.ts`, `app/src/gestures/providers.ts`): a project then declares it in its `.brigade/kitchen.json`. The account's gestures (sign-in, repositories, the store of small documents) are its counterpart in `app/src/account/`.
+3. `runtime/test/seams.test.ts` already holds every other file, and every agent's instructions, to the interfaces: nothing outside the seams changes.

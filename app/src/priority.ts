@@ -1,7 +1,7 @@
 // Le client GitHub de l'app : la lecture et l'écriture des issues, par l'API REST et le jeton du `gh` de ce poste.
 // Ce module compose les demandes ; ce qui les porte est donné par la plateforme — le `fetch` du desktop (`envoyerParFetch`).
-import { clientGitHub, bodyRead, DELAY_MS, type CallGitHub, type AnswerGitHub } from "./board/client.ts";
-import { clientGitLab } from "./board/client-gitlab.ts";
+import { clientGitHub, bodyRead, DELAY_MS, type CallGitHub, type AnswerGitHub } from "./account/board/client.ts";
+import { clientGitLab } from "./account/board/client-gitlab.ts";
 import type { TicketProvider } from "./ticket-store/provider.ts";
 
 // Un `POST` ou un `DELETE` à cette adresse — ou un `PUT`, un `PATCH`, pour la réponse à une carte du chef (board-actions/answer-github.ts), avec ces en-têtes et ce corps — un objet, que la plateforme écrit en JSON.

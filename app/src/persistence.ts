@@ -2,7 +2,6 @@
 // poste. Fermer le terminal ou l'app ne fait que s'en détacher : la session tient, sa commande tourne toujours, et le rattachement la
 // retrouve. Seule sa destruction y met fin. Ce module rend la commande qu'un pty lance (terminals.ts) — la même crée la session ou s'y
 // rattache — et lance lui-même la destruction. Le second ne passe jamais par ici.
-//
 // La session est réglée comme un terminal ordinaire : rien n'y capture la souris (sélection, copie et collage restent ceux de la vue),
 // la molette remonte l'historique, aucun mode de copie à apprendre, aucune touche prise par le multiplexeur.
 import { execFile, type ExecFileException } from "node:child_process";
@@ -47,10 +46,8 @@ const LOCALE_UTF8 = [
   "esac",
 ];
 
-// Le défilement d'un shell. `screen` écrit sur l'écran normal du terminal (`ti`/`te` retirés) : ce qui défile passe par xterm.js, qui le
-// garde, et la molette le remonte comme pour le second. Il ne lit ce réglage (`-c`) qu'à la création de la session : une session créée
-// avant garde l'écran alterné jusqu'à sa destruction. tmux garde l'écran alterné — sur l'écran normal, ce qui défile vite se regrouperait
-// et seul le dernier écran s'en écrirait — et sa molette remonte l'historique de la session (`scriptOfScroll`).
+// Le défilement d'un shell. `screen` écrit sur l'écran normal (`ti`/`te` retirés) : xterm.js garde ce qui défile, la molette le remonte ; ce réglage (`-c`) n'est lu qu'à la création de la session.
+// tmux garde l'écran alterné (sur l'écran normal, seul le dernier écran d'un défilement rapide s'écrirait) et sa molette remonte l'historique (`scriptOfScroll`).
 export const RC_SCREEN_NORMAL_SCREEN = "termcapinfo * ti@:te@";
 
 // `TMUX`, `STY` : une app lancée depuis un multiplexeur ne s'y emboîte pas.
@@ -93,10 +90,8 @@ export function scriptOfDestruction(name: string): string {
   ].join("\n");
 }
 
-// Le script qui fait défiler un shell tmux : l'historique de sa session, par son mode de copie, que la ligne de commande de tmux pilote
-// — la souris reste à la vue. `lignes` > 0 remonte, < 0 redescend : au bas, le mode se quitte de lui-même (`-e`). 0 le quitte, avant une
-// frappe. Un programme sur l'écran alterné (`vim`, `less`) reçoit des flèches, comme xterm.js les lui enverrait. Sans session tmux
-// — `screen`, qui défile dans xterm.js —, rien n'est fait.
+// Le script qui fait défiler un shell tmux : l'historique de sa session, par son mode de copie piloté par la ligne de commande de tmux. `lignes` > 0 remonte, < 0 redescend (au bas, le mode se quitte, `-e`), 0 le quitte.
+// Un programme sur l'écran alterné (`vim`, `less`) reçoit des flèches ; sans session tmux (`screen`), rien n'est fait.
 export function scriptOfScroll(name: string, lines: number): string {
   check(name);
   const count = Math.abs(Math.trunc(lines));

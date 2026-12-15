@@ -1,18 +1,17 @@
 // Ce que le process principal offre à la vue (preload.cjs).
 import type { Home } from "../home.ts";
 import type { Shown } from "../bar.ts";
-import type { Reading } from "../box.ts";
 import type { PALETTE, Role } from "../colors.ts";
 import type { Drawable } from "../facts.ts";
 import type { Heading } from "../tabs.ts";
 import type { StateOfUpdate } from "../update/state.ts";
 import type { Opinion as OpinionOfVersion } from "../update/opinion.ts";
 import type { Opinion, Removal } from "../removal.ts";
-import type { RepositoryOfChef } from "../projects/github.ts";
+import type { RepositoryOfChef } from "../account/projects/github.ts";
 import type { Move, EFFORTS, MODELS, SeenOfProjects } from "../projects/projects.ts";
 import type { SeenOfStations } from "../stations/stations.ts";
 import type { Open, Terminal } from "../terminals.ts";
-import type { AccountGitHub, StartOfConnection, EndOfConnection } from "../connection-github.ts";
+import type { AccountGitHub, StartOfConnection, EndOfConnection } from "../account/connection-github.ts";
 import type { Opening, Progress } from "../first-launch.ts";
 import type { Conversation, Sent } from "../card-conversations.ts";
 
@@ -68,12 +67,8 @@ export type Bridge = {
   lireTitre(project: string, ticket: number): Promise<import("../question.ts").Title | undefined>;
   // « réessayer maintenant » : les lectures de la box repartent tout de suite, au lieu d'attendre leur tour.
   relireBox(request: number): void;
-  // La mise à jour de l'app installée (mise-a-jour/etat.ts) — l'état et ses deux gestes. L'état :
-  // `inactive` (lancée depuis le dépôt, elle ne regarde rien), `verification`, `a-jour`,
-  // `disponible` (avec la `nouvelle` version), `telechargement` (`recus` sur `taille` octets),
-  // `prete` (téléchargée et vérifiée : elle s'installe au lancement suivant si rien n'est dit),
-  // `installation`, `erreur` (sa `raison` en une ligne — un flux injoignable ne retient jamais l'app).
-  // Le dernier d'avant le démarrage de la vue est dans `demarrage`, chaque changement par `surMiseAJour`.
+    // La mise à jour de l'app installée (mise-a-jour/etat.ts) : l'état (`inactive`, `verification`, `a-jour`, `disponible`, `telechargement`, `prete`, `installation`, `erreur`) et ses deux gestes.
+    // Le dernier état d'avant le démarrage de la vue est dans `demarrage`, chaque changement par `surMiseAJour`.
   miseAJour(): Promise<StateOfUpdate>;
   migration(): Promise<import("../shared-list/migration.ts").Plan | null>;
   migrationConfirmee(): Promise<{ refus: string } | undefined>;
@@ -81,11 +76,8 @@ export type Bridge = {
   // « Installer maintenant » : télécharge la nouvelle version si ce n'est pas fait, l'installe et
   // relance l'app sur elle — rien n'est rendu, elle se ferme —, ou dit pourquoi elle reste sur sa version.
   installerMiseAJour(): Promise<{ refus: string } | undefined>;
-  // La ligne d'une version plus haute (update/opinion.ts) : la plus haute version publiée
-  // au-dessus de celle qui tourne, la version qui tourne, le lien direct du paquet de ce poste et le premier lancement — ou
-  // rien, si l'app est à jour ou si ce poste ne se met pas à jour par là (lancée depuis le dépôt). Rien ne l'écarte.
-  // `avisDeVersion` rend la dernière vérification, `surAvisDeVersion` reçoit chacune de celles qui suivent.
-  // `telechargerVersion` ouvre dans le navigateur le lien de l'avis rendu, et lui seul.
+    // La ligne d'une version plus haute (update/opinion.ts) : la plus haute version publiée, celle qui tourne, le lien du paquet de ce poste et le premier lancement — ou rien (à jour, ou lancée depuis le dépôt).
+    // `avisDeVersion` rend la dernière vérification, `surAvisDeVersion` les suivantes ; `telechargerVersion` ouvre le lien de l'avis rendu, et lui seul.
   avisDeVersion(): Promise<OpinionOfVersion | undefined>;
   surAvisDeVersion(receive: (opinion: OpinionOfVersion | undefined) => void): void;
   telechargerVersion(url: string): Promise<boolean>;
@@ -185,10 +177,6 @@ export type Bridge = {
   // a rendue pour elle n'est pas en https, il n'est plus dans les derniers faits lus, ou le poste
   // n'a pas pu l'ouvrir.
   ouvrirPr(project: string, ticket: number): Promise<boolean>;
-  // La PR du cook d'un ticket, ouverte dans le navigateur (activity-of-cook.js) : l'adresse est celle que la
-  // dernière lecture du tableau de la cuisine publie pour son cook. Faux : elle ne la publie plus, elle n'est pas en https,
-  // ou le poste n'a pas pu l'ouvrir.
-  ouvrirPrDuCook(project: string, ticket: number): Promise<boolean>;
   lireConversationDeCarte(project: string, ticket: number): Promise<Conversation>;
   envoyerALaCarte(project: string, ticket: number, message: string): Promise<Sent>;
   surConversationDeCarte(receive: (project: string, ticket: number, conversation: Conversation) => void): void;
@@ -198,8 +186,6 @@ export type Bridge = {
   scroll(id: number, lines: number): void;
   surSortie(receive: (id: number, data: string) => void): void;
   surEtat(receive: (terminal: Terminal) => void): void;
-  // Ce que la commande de l'onglet affiché a rendu, mot pour mot.
-  surContenu(receive: (reading: Reading) => void): void;
   // Ce que `faits` a rendu pour un projet : de quoi dessiner, ou ce qui a été obtenu à la place.
   surFaits(receive: (receivedOne: Drawable) => void): void;
   // Le chef a choisi un projet dans le menu de la barre des menus : la fenêtre est déjà au premier plan, le projet s'ouvre.
@@ -241,7 +227,7 @@ export type Phone = { github?: { compte: string | null }; liste?: ListOfPhone };
 // Le geste d'une pièce qui manque : une page à ouvrir, un geste que l'app lance (l'id que la vue appelle), ou les mots de ce qu'il faut faire.
 export type ActionOfPrerequisite = { kind: "install"; page: string; label: string } | { kind: "app"; id: "github-sign-in" | "claude-login"; label: string } | { kind: "words"; words: string };
 export type StateOfPrerequisite = {
-  id: "git" | "gh" | "claude";
+  id: "git" | "gh" | "glab" | "claude";
   name: string;
   state: "ready" | "missing" | "signed-out" | "unknown";
   // Le compte GitHub connecté, pour `gh`.

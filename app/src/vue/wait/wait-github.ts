@@ -1,6 +1,6 @@
 import { LABELS_OF_ACTIONS, type Written } from "../../actions-github.ts";
 import type { ClientOfThePriority } from "../../priority.ts";
-import { refusalOf } from "../../board/client.ts";
+import { refusalOf } from "../../account/board/client.ts";
 import { ticketStore, ticketUrl } from "../../ticket-store/provider.ts";
 import type { Input } from "./input.ts";
 
