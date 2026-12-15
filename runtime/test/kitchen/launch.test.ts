@@ -335,3 +335,16 @@ test("an agent's Claude Code root is a real path even when the temporary folder 
   assert.equal(endAgentTemp(join(disk, "link"), "cook", "/work/7-github"), null);
   assert.equal(existsSync(place), false, "the root of the ended agent goes, through the same real path");
 });
+
+test("GITLAB_TOKEN in the station's environment is one of the kitchen's secrets and never reaches an agent", async () => {
+  const { secretsOf } = await import("../../src/kitchen/secrets.ts");
+  const env = { HOME: home, PATH: process.env.PATH, GH_TOKEN: "gh-secret", GITHUB_TOKEN: "github-secret", GITLAB_TOKEN: "gitlab-secret" };
+  assert.equal(secretsOf(env).GITLAB_TOKEN, "gitlab-secret");
+  const launcher = launcherOf({ ...place(mac()), env });
+  assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
+  for (const kind of ["cook", "pass", "manager"] as const) {
+    const launch = launcher.launch(kind, posix.join(worktrees, "7-github"), kind === "cook", CALIBRATION, "ticket");
+    for (const name of ["GH_TOKEN", "GITHUB_TOKEN", "GITLAB_TOKEN"]) assert.equal(launch.env[name], undefined, `${kind} got ${name}`);
+    assert.ok(!JSON.stringify(launch).includes("gitlab-secret"));
+  }
+});
