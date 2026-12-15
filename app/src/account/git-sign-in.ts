@@ -3,7 +3,6 @@
 // computer's kitchen serves a project, git is asked, without any prompt, whether it already holds credentials for github.com.
 // It does: nothing is changed. It does not: `gh auth setup-git` makes `gh` git's helper for github.com, in the global config.
 import { execFile } from "node:child_process";
-
 export type SignInForGit = { kept: true } | { setUp: true } | { refus: string; detail?: string };
 export type OptionsOfLending = { git: string; gh: string; env: Record<string, string | undefined>; delayMs?: number };
 const DELAY_MS = 30_000;

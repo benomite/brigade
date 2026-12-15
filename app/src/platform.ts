@@ -1,7 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { THIS_COMPUTER } from "./vue/lexicon.js";
-
 export const isOneMac = (platform: string): boolean => platform === "darwin";
 
 // Le nom de ce poste, tel que l'écran le dit : « this computer » sur toutes les plateformes (lexique de l'app, src/vue/lexicon.js).
@@ -17,10 +16,8 @@ export const BASH_OF_GIT = (env: Record<string, string | undefined>): string[] =
     env.LOCALAPPDATA === undefined ? undefined : join(env.LOCALAPPDATA, "Programs", "Git", "bin", "bash.exe"),
   ].filter((path): path is string => path !== undefined && path !== "");
 
-// Le shell que l'app ouvre sur ce poste. Sur un Mac ou un Linux : celui du chef (`SHELL`), en shell
-// de connexion. Sous Windows : le `bash` de Git for Windows, que `claude` exige déjà — les
-// commandes que l'app écrit dans un shell sont citées pour un shell POSIX, comme sur le Mac ; sans
-// lui, PowerShell, qui est sur tout Windows.
+// Le shell que l'app ouvre sur ce poste : celui du chef (`SHELL`, de connexion) sur Mac ou Linux ; sous Windows le `bash` de Git for Windows, que `claude` exige déjà
+// (les commandes écrites sont citées pour un shell POSIX), sinon PowerShell.
 export function shellOfWorkstation(platform: string, env: Record<string, string | undefined>, exists: (path: string) => boolean = existsSync): Shell {
   if (platform !== "win32") return { commande: env.SHELL || (isOneMac(platform) ? "/bin/zsh" : "/bin/sh"), args: ["-l"] };
   const bash = BASH_OF_GIT(env).find((path) => exists(path));

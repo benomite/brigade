@@ -8,7 +8,6 @@ import { pathConfiguration } from "../config.ts";
 import { isOneMac } from "../platform.ts";
 import { readTheCommand, sameProcess, takeThePlace } from "../tray-background/instance.ts";
 import { ARGUMENT } from "../tray-background/system.ts";
-
 export const ICON_OF_THE_BAR = join(import.meta.dirname, "..", "icons", "menu-bar.png");
 
 // L'icône avec la pastille de `questions`, à chaque échelle qu'elle porte (16 px, et 32 px pour un écran à 200 %).

@@ -7,7 +7,6 @@
 // ajoutera celui-ci quand il tourne). Un ancien fichier qui les garde n'est pas lu comme tel, et sa prochaine écriture les retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, win32 } from "node:path";
-
 export const ENGINES = ["claude-subscription"] as const;
 type Engine = (typeof ENGINES)[number];
 export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; hotes: { hote: string; origine: string; ajoute: boolean }[]; engine: Engine };
@@ -15,7 +14,6 @@ export type Change = { clones?: string; worktrees?: string; hotes?: string[]; en
 export type Refusal = { refus: string; detail?: string };
 type Guards = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: unknown };
 const isOneEngine = (value: unknown): value is Engine => ENGINES.includes(value as Engine);
-
 export const BASE = [
   { hote: "anthropic.com", origine: "Anthropic — the model, through the Max connection" },
   { hote: "claude.ai", origine: "Anthropic — the model, through the Max connection" },

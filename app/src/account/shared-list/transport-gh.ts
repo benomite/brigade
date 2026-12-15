@@ -1,7 +1,6 @@
 // The desktop transport of the shared list gist: the device's own `gh`, as `app/src/stations/github.ts` does.
 import { execFile } from "node:child_process";
-import type { Reading, Transport } from "./gist.ts";
-
+import type { Reading, Transport } from "../../shared-list/gist.ts";
 const BY_PAGE = 100;
 const PAGES_MAX = 30;
 type Answer = { status: number; head: string; body: string };

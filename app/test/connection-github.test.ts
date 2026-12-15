@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import { explainSignInFailure, failureOfGh, holdConnectionGitHub, readTheAccountGitHub, signInToGitHub, type EndOfConnection, type StartOfConnection } from "../src/connection-github.ts";
+import { explainSignInFailure, failureOfGh, holdConnectionGitHub, readTheAccountGitHub, signInToGitHub, type EndOfConnection, type StartOfConnection } from "../src/account/connection-github.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 const directory = (t: TestContext) => {

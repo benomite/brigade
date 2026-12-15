@@ -4,7 +4,7 @@
 // faux document : ni Electron, ni navigateur.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { AccountGitHub } from "../../src/connection-github.ts";
+import type { AccountGitHub } from "../../src/account/connection-github.ts";
 import {
   CHANGE_OF_ACCOUNT,
   connectedAs,

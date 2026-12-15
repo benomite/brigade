@@ -7,7 +7,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { NAME_OF_SESSION, type Target } from "./persistence.ts";
-
 export type Memory = { rang: number; session: string; cible: Target };
 // `dernier` : le dernier rang donné dans ce projet — un shell fermé ne rend pas le sien.
 export type OfProject = { dernier: number; shells: Memory[] };

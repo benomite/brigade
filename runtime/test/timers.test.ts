@@ -12,10 +12,10 @@ const POLL = "waits for an outside state (a process, a file, a launchd agent) th
 const WATCH = "re-reads a state the outside changes without telling us";
 
 const REVIEWED: Record<string, [number, string]> = {
-  "app/src/local-copy.ts": [1, GUARD],
+  "app/src/account/local-copy.ts": [1, GUARD],
   "app/src/terminals.ts": [1, GUARD],
-  "app/src/connection-github.ts": [2, GUARD],
-  "app/src/connection-gitlab.ts": [2, GUARD],
+  "app/src/account/connection-github.ts": [2, GUARD],
+  "app/src/account/connection-gitlab.ts": [2, GUARD],
   "app/src/main.ts": [4, `${WATCH}; the end of the first-launch quiet period sends no event`],
   "app/src/station-background/background.ts": [1, POLL],
   "app/src/station-background/launchd.ts": [1, POLL],
@@ -28,8 +28,8 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/priority.ts": [1, GUARD],
   "app/src/prerequisites.ts": [1, GUARD],
   "app/src/update/state.ts": [3, `${GUARD}; ${WATCH}`],
-  "app/src/board/client.ts": [2, GUARD],
-  "app/src/read-github-phone.ts": [1, "debounces the reads of the phone"],
+  "app/src/account/board/client.ts": [2, GUARD],
+  "app/src/account/read-github-phone.ts": [1, "debounces the reads of the phone"],
   "app/src/station-background/host.ts": [2, "the heartbeat that keeps the station held, and the line the icon reads"],
   "app/src/station-process/supervisor.ts": [3, `${WATCH}; ${POLL}`],
   "app/src/station-background/attached.ts": [1, WATCH],

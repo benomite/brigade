@@ -13,10 +13,8 @@ export type Discussion = { titre: string; ouverte: boolean; messages: MessageSay
 export const LENGTH_MAX = 65_536;
 const number = (ticket: unknown): ticket is number => typeof ticket === "number" && Number.isSafeInteger(ticket) && ticket >= 1;
 
-// « ask the second » : `/brigade:ask <ticket> ` — une espace au bout — écrit dans le second du projet, sans Entrée :
-// le chef tape sa question à la suite, et c'est son Entrée qui la fait partir. Rien ne part sur GitHub ni sur la
-// box : la commande ne tient qu'au numéro, quelle que soit la station du projet. `inscrire` écrit dans le second de ce
-// projet (main.ts, `terminaux.inscrire`). Rien n'est écrit sans ticket, ni dans un projet qui ne s'ouvre pas.
+// « ask the second » : `/brigade:ask <ticket> ` (espace finale) écrit dans le second du projet, sans Entrée : le chef tape sa question et c'est son Entrée qui l'envoie. Rien ne part sur GitHub ni la box ;
+// `inscrire` écrit dans le second du projet (main.ts, `terminaux.inscrire`), jamais sans ticket ni dans un projet qui ne s'ouvre pas.
 export function askAtSecond<Written>(register: (command: string) => Written, project: Project, ticket: unknown): Written | { refus: string } {
   if (!number(ticket)) return { refus: "nothing was written: the sheet names no ticket" };
   if (project.refus !== undefined) return { refus: `nothing was written: “${project.nom}” does not open — ${project.refus}` };

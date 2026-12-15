@@ -7,10 +7,9 @@
 // fois : retenue par son dépôt, son ticket et sa question. Elle est retirée quand le chef y répond dans l'app (`carteRepondue`), ou
 // quand la lecture suivante ne la porte plus. Un projet dont la lecture échoue ne retire rien : « rien n'est lu » n'est pas « répondu ».
 import { questionOfChef } from "./card-todo.ts";
-import type { CallGitHub } from "./board/client.ts";
+import type { CallGitHub } from "./account/board/client.ts";
 import { readWhatAwaitingTheChef, type WaitOfChef } from "./board/wait-of-chef.ts";
-import { readTheProjectsOfAccount, type ProjectOfAccount } from "./read-github-phone.ts";
-
+import { readTheProjectsOfAccount, type ProjectOfAccount } from "./account/read-github-phone.ts";
 export type Notified = { id: number; projet: string; depot: string; ticket: number; question: string };
 export type NotifiedEntries = Record<string, Notified>;
 // Les ports peuvent être asynchrones : le pont de l'app les passe au natif, la page du sondage les a de plain-pied.
@@ -18,7 +17,6 @@ type Can<T> = T | Promise<T>;
 export type Memory = { lire(): Can<NotifiedEntries>; ecrire(notified: NotifiedEntries): Can<void> };
 export type Notification = { id: number; titre: string; texte: string; projet: string; ticket: number };
 export type Notifier = { montrer(notification: Notification): Can<void>; retirer(id: number): Can<void> };
-
 export type Options = {
   appeler: CallGitHub;
   memoire: Memory;

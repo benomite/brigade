@@ -6,10 +6,10 @@ import { proposeTheFile, type PrOpen } from "./caps-duration.ts";
 import { readSettings } from "../../runtime/src/shared/design/review-file.ts";
 import { NETWORK_DECLARATION, ruleOf } from "../../runtime/src/shared/network-declaration.ts";
 import { SETTINGS_FILE } from "../../runtime/src/shared/kitchen-settings-of-project.ts";
-import { refusalOf } from "./board/client.ts";
+import { githubHost } from "./code-host/github.ts";
+import { refusalOf } from "./account/board/client.ts";
 import { PROPOSES } from "./box.ts";
 import type { ClientOfThePriority } from "./priority.ts";
-
 export type SettingChange = { key: "design" | "release"; value: string } | { key: "risk" | "screens" | "reseau"; value: string[] };
 export type RenderedOfSetting = ({ propose: string; key: string } & PrOpen) | { refus: string; detail?: string };
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -32,7 +32,7 @@ function changeOf(received: unknown): SettingChange {
 }
 
 async function readTheFile(client: ClientOfThePriority, repository: string, branch: string | null, path: string): Promise<{ text: string; sha: string } | null> {
-  const readOne = await client.lire(`/repos/${repository}/contents/${path}${branch === null ? "" : `?ref=${encodeURIComponent(branch)}`}`);
+  const readOne = await githubHost(repository, client.lire).file(path, branch);
   if (readOne.status === 404) return null;
   if (readOne.status !== 200) throw refusalOf(`the reading of ${path}`, readOne);
   const { content, sha } = isObject(readOne.data) ? readOne.data : {};

@@ -6,10 +6,9 @@
 // le montre tel qu'elle le publie, sans champ. L'app ne juge que ce que le runtime refuserait de lire (`SEUILS_DU_PROJET`) : un
 // nombre au-dessus de zéro, entier quand le seuil l'est. Ce module compose les demandes ; ce qui les porte est donné (`ClientDeLaPriorite`).
 import type { ClientOfThePriority } from "./priority.ts";
-import { refusalOf } from "./board/client.ts";
+import { refusalOf } from "./account/board/client.ts";
 import { githubHost } from "./code-host/github.ts";
 export const FILE = ".claude/brigade/projet.json";
-
 export type PrOpen = { pr: string; numero: number };
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -18,8 +17,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 export type FileRead = { contenu: Record<string, unknown>; sha: string } | { contenu: null; sha: null };
 
 export async function readTheFile(client: ClientOfThePriority, repository: string, branch: string | null): Promise<FileRead> {
-  const path = `/repos/${repository}/contents/${FILE}${branch === null ? "" : `?ref=${encodeURIComponent(branch)}`}`;
-  const readOne = await client.lire(path);
+  const readOne = await githubHost(repository, client.lire).file(FILE, branch);
   if (readOne.status === 404) return { contenu: null, sha: null };
   if (readOne.status !== 200) throw refusalOf(`the reading of ${FILE}`, readOne);
   const { content, sha } = isObject(readOne.data) ? readOne.data : {};

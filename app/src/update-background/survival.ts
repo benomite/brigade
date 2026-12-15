@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { sleep } from "../sleep.ts";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-
+import { alive } from "../tray-background/instance.ts";
 const SURVIVES = "survit-a-l-app";
 const IN_SERVICE = "en-service";
 export const mustSurvive = (root: string | undefined): boolean => root !== undefined && root !== "" && existsSync(join(root, SURVIVES));
@@ -14,15 +14,6 @@ export const mustSurvive = (root: string | undefined): boolean => root !== undef
 export function leaveSurvive(root: string): void {
   writeFileSync(join(root, SURVIVES), `${new Date().toISOString()}\n`);
 }
-
-const alive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
 
 const startsA = (pid: number): number | undefined => {
   try {

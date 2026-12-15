@@ -33,11 +33,8 @@ const bridge = {
   lireDetailsDeFiche: (project, ticket, pr, card) => ipcRenderer.invoke("lireDetailsDeFiche", project, ticket, pr, card),
   lireTitre: (project, ticket) => ipcRenderer.invoke("lireTitre", project, ticket),
   relireBox: (request) => ipcRenderer.send("relireBox", request),
-  // La mise à jour de l'app installée (update/state.ts) : `miseAJour` rend son état
-  // (`EtatDeMiseAJour` : inactive, verification, a-jour, disponible, telechargement, prete,
-  // installation, erreur), `verifierMiseAJour` relit le flux des versions publiées et rend l'état
-  // qui en sort, `installerMiseAJour` installe la nouvelle version et relance l'app — rien n'est
-  // rendu, elle se ferme — ou rend `{ refus }`. Chaque changement d'état arrive par `surMiseAJour`.
+    // La mise à jour de l'app installée (update/state.ts) : `miseAJour` rend son état, `verifierMiseAJour` relit le flux et rend l'état qui en sort,
+    // `installerMiseAJour` installe et relance l'app (rien n'est rendu) ou rend `{ refus }`. Chaque changement arrive par `surMiseAJour`.
   miseAJour: () => ipcRenderer.invoke("miseAJour"),
   // The shared list's first preparation (shared-list/migration.ts): the plan to confirm, or nothing.
   migration: () => ipcRenderer.invoke("migration"),
@@ -112,7 +109,6 @@ const bridge = {
   faits: (request) => ipcRenderer.send("faits", request),
   ouvrirIssue: (project, ticket) => ipcRenderer.invoke("ouvrirIssue", project, ticket),
   ouvrirPr: (project, ticket) => ipcRenderer.invoke("ouvrirPr", project, ticket),
-  ouvrirPrDuCook: (project, ticket) => ipcRenderer.invoke("ouvrirPrDuCook", project, ticket),
   lireConversationDeCarte: (project, ticket) => ipcRenderer.invoke("lireConversationDeCarte", project, ticket),
   envoyerALaCarte: (project, ticket, message) => ipcRenderer.invoke("envoyerALaCarte", project, ticket, message),
   surConversationDeCarte: (receive) => void ipcRenderer.on("conversationDeCarte", (_, project, ticket, conversation) => receive(project, ticket, conversation)),
@@ -121,7 +117,6 @@ const bridge = {
   scroll: (id, lines) => ipcRenderer.send("scroll", id, lines),
   surSortie: (receive) => void ipcRenderer.on("sortie", (_, id, data) => receive(id, data)),
   surEtat: (receive) => void ipcRenderer.on("etat", (_, terminal) => receive(terminal)),
-  surContenu: (receive) => void ipcRenderer.on("contenu", (_, reading) => receive(reading)),
   surFaits: (receive) => void ipcRenderer.on("faits", (_, receivedOne) => receive(receivedOne)),
   // Une question cliquée dans le menu de la barre des menus (menu-bar.ts) : sa carte s'ouvre.
   surOuvrirProjet: (receive) => void ipcRenderer.on("ouvrirProjet", (_, project) => receive(project)),

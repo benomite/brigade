@@ -6,13 +6,11 @@
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-
 export type ConnectedToGitLab = { connecte: true; compte?: string | null };
 export type RefusalOfGitLab = { refus: string; detail?: string; nouvelEssai?: true };
 // `page`: the gitlab.com page `glab` opened (or asks to open); the chef accepts brigade there.
 export type StartOfGitLab = { page: string } | ConnectedToGitLab | RefusalOfGitLab;
 export type EndOfGitLab = ConnectedToGitLab | RefusalOfGitLab;
-
 export type OptionsOfGitLab = {
   glab: string;
   env: Record<string, string | undefined>;

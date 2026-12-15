@@ -1,15 +1,12 @@
 // Ce qu'une station écrit d'elle sur GitHub, tel que l'app le lit : un gist secret du compte du chef, avec
 // `brigade-station.json` (écrit par la station seule) et `brigade-appairage.json` (écrit par l'app seule quand le chef a
 // tapé le bon code). C'est tout ce qu'elles se disent.
-//
 // L'appairage porte aussi `fournit`, quand l'app de la machine appaire : `macos` plus ce que provides.ts détecte. L'app le
 // reprend dans la demande de chaque projet ajouté (projects/projects.ts).
 import { createHash } from "node:crypto";
 import { capacitiesRead } from "../projects/request.ts";
-
 export const FILE_STATION = "brigade-station.json";
 export const FILE_PAIRING = "brigade-appairage.json";
-
 export type DocumentStation = {
   nom: string;
   machine: string;

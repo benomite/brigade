@@ -7,9 +7,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SEATBELT, MINIMUM_VERSION, atLeast } from "../../runtime/src/shared/sandbox-probes.ts";
 import type { LocalCopy } from "./first-launch.ts";
-import type { SignInForGit } from "./git-sign-in.ts";
+import type { SignInForGit } from "./account/git-sign-in.ts";
 import { isOneMac } from "./platform.ts";
-
 export type ProjectToServe = { nom: string; dossier: string; base?: string };
 export type ReadOfServed = { depots: string[] } | { refus: string; detail?: string };
 type Probes = { platform: string; seatbelt: boolean; claude: string | null; minimum: string; atLeast(version: string, minimum: string): boolean };

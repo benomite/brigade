@@ -23,11 +23,8 @@ export const OPEN_COOKS = "open Cooks";
 // Le détail de git, que la raison d'un accès bloqué porte entre parenthèses à sa fin : au survol (repository-held.js).
 const DETAIL_OF_GIT = /\s*\(git: ([^)]*)\)\.?$/;
 
-// La ligne d'alerte de l'onglet Rail, ou null : rien, du côté des cooks, ne demande un geste au chef.
-// `refusee` : l'une d'elles y dit déjà un refus ;
-// `acces`, `refus` : ce que la station du projet publie de l'accès au dépôt et de son refus (projets/demande.ts).
-// Plusieurs causes tiennent sur la même ligne, la plus urgente d'abord : l'accès, que seul le chef lève.
-// `clone` : le clone du dépôt en échec — sa cause dit plus que le refus qui l'accompagne, et le remplace.
+// La ligne d'alerte de l'onglet Rail, ou null : rien, du côté des cooks, ne demande un geste au chef. `refusee`, `acces`, `refus` (projets/demande.ts) : ce que la station dit d'un refus et de l'accès au dépôt.
+// Plusieurs causes tiennent sur une ligne, la plus urgente d'abord : l'accès, que seul le chef lève. `clone` : le clone en échec, sa cause remplace le refus qui l'accompagne.
 /**
  * @param {Fabrique} doc
  * @param {{ refusee: boolean, acces: Access | null, clone?: Clone | null, refus: Refusal | null, ouvrir: () => void }} options

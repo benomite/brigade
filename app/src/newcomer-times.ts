@@ -3,7 +3,6 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Followed, Prerequisites } from "./vue/bridge.d.ts";
-
 export const STEPS = ["first-opening", "git-ready", "gh-ready", "claude-ready", "demo-offered", "demo-created", "kitchen-started", "ticket-taken", "pr-ready", "pr-merged", "add-project-opened"] as const;
 export type StepOfPath = (typeof STEPS)[number];
 export type RecordStep = (step: StepOfPath) => void;

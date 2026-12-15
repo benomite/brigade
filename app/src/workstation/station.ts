@@ -1,12 +1,10 @@
 // La station de l'ordinateur, tenue par un process : même point d'entrée (`PRINCIPAL`), répertoire (`BRIGADE_STATION_DIR`) et
 // configuration que celle d'un serveur, tenue par la station de fond (station-background/host.ts).
-//
 // - Elle vit avec ce qui la tient : entrée fermée, elle s'arrête comme sur un SIGTERM (envelope.ts) ; morte d'elle-même,
 //   elle repart cinq secondes plus tard ; refusée au démarrage (code 2), elle est retentée avec un délai doublé jusqu'à cinq minutes.
 // - Elle s'appaire : son code est dans son journal, ce qui la tient le fait taper (stations/stations.ts), retapé tant que
 //   GitHub ne montre pas son gist.
 // - Une seule par machine et par compte : `app.pid` porte le pid du process qui la tient.
-//
 // Ce que la station dit passe par `dire` : le journal de la station de fond.
 import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -15,6 +13,7 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { stopTheSurviving, leaveSurvive, resumeTheSurviving } from "../update-background/survival.ts";
 import type { Pairing } from "../stations/stations.ts";
+import { alive } from "../tray-background/instance.ts";
 
 // Ce que la station écrit quand elle attend d'être appairée — sa ligne, sur un serveur comme ici.
 const CODE_SHOWS = /tape ce code dans l'app : ([0-9A-Z]{4}-[0-9A-Z]{4})/;
@@ -28,7 +27,6 @@ const durationSaid = (ms: number) => (ms < 1000 ? `${ms} ms` : `${Math.round(ms 
 export const HELD_BY = "app.pid";
 const ENVELOPE = join(import.meta.dirname, "envelope.ts");
 export type StateStationLocale = "demarree" | "relancee" | "tenue-ailleurs" | "refusee" | "arretee";
-
 export type OptionsStationLocale = {
   node: string;
   principal: string;
@@ -64,15 +62,6 @@ export type StationLocale = {
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // Un pid vivant, ou que le système refuse de sonder : un autre compte l'a, il n'est pas mort.
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
-
 // La marque `tenue` nomme-t-elle encore le process `lu` ? Il vit, et elle date d'après le démarrage du système (sinon le pid a
 // pu être redonné à un autre process) ; la marge couvre l'arrondi de `uptime()`, en secondes.
 function brandAlive(heldOne: string, readOne: number): boolean {

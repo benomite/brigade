@@ -5,9 +5,8 @@
 // Le gist : { "brigade": "telephone", "format": 1, "connecteLe": "<ISO>" }, sous la description « brigade — phone ».
 // Le téléphone ne la pose qu'une fois : si un gist du compte porte déjà ce fichier, il n'écrit rien. Un téléphone
 // déconnecté ne la retire pas : elle dit qu'un téléphone a été connecté à ce compte, et cela suffit à l'offre.
-import type { ClientOfThePriority } from "./priority.ts";
+import type { ClientOfThePriority } from "../priority.ts";
 import { refusalOf, type CallGitHub } from "./board/client.ts";
-
 export const FILE_PHONE = "brigade-telephone.json";
 export const DESCRIPTION_OF_PHONE = "brigade — phone";
 const BY_PAGE = 100;

@@ -4,7 +4,6 @@
 // lancement de l'app charge avant toute dépendance (catch-up.ts) — seul Node s'y importe.
 import { join, sep } from "node:path";
 import type { Hooks } from "./launch.ts";
-
 export const EVENT = "SessionStart";
 // Les trois façons dont une session commence : neuve, reprise, ou après une compaction.
 export const MATCHER = "startup|resume|compact";

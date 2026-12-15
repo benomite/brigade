@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { contextOfTheFile, readTheFile } from "../../src/second/file.ts";
 import { withWhatAwaitingTheChef, blockOfChef, readWhatAwaitingTheChef, type WaitRead } from "../../src/board/wait-of-chef.ts";
-import type { CallGitHub, AnswerGitHub } from "../../src/board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "../../src/account/board/client.ts";
 import { readTheBoardOfRepository } from "../../src/board/read.ts";
 import { statusOfBoard } from "../../src/board/rail.ts";
 

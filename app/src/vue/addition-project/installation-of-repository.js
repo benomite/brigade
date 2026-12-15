@@ -23,7 +23,3 @@ export const FAILURE = (/** @type {string} */ repository) => `${repository} coul
 export const UNREADABLE = (/** @type {string} */ repository) => `${repository} could not be checked.`;
 export { RETRY };
 
-
-
-
-

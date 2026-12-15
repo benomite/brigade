@@ -7,7 +7,6 @@ export type CardId = "issue" | "pr" | "second";
 // Comment une action se joue, une fois branchée : l'app la joue elle-même (ouvrir une adresse, écrire dans le second).
 export type Plugging = { app: true; si?: (card: CardTile) => boolean };
 export type Actions = Readonly<Partial<Record<CardId, Plugging>>>;
-
 export const ACTIONS: Actions = {
   issue: { app: true },
   pr: { app: true },

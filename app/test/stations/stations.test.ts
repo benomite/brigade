@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { fingerprint, FILE_PAIRING, FILE_STATION, readDocument, type DocumentStation } from "../../src/stations/document.ts";
-import { githubOfStations } from "../../src/stations/github.ts";
+import { githubOfStations } from "../../src/account/stations/github.ts";
 import { versionsInFile } from "../../src/stations/versions.ts";
 import { ghOfDirectory } from "../helpers/gh-of-directory.ts";
 import { reply } from "./fake-gh-gists.ts";

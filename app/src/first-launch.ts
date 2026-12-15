@@ -4,7 +4,6 @@
 // d'intégration (celle que la vue passe, sinon l'origine de la copie). Avant la copie, Claude Code doit être connecté : sinon rien ne
 // démarre et la vue propose « log in ».
 import type { Configuration, Declare } from "./config.ts";
-
 export type Connection = { id: "github-sign-in"; label: string; command: string[] };
 export type ProjectCarried = { name: string; repository: string | null };
 export type StationPaired = { id: string; name: string; machine: string; kind: string | null; cooks: boolean; version: string; online: boolean; lastSeen: string; stoppedAt: string | null; projects: ProjectCarried[] };
@@ -39,7 +38,6 @@ export function connectionOfTheSession(session: Session): ConnectionClaude {
 // Le `claude` de cet ordinateur : celui que nomme `BRIGADE_CLAUDE_BIN` (un essai), sinon celui du PATH.
 export const claudeOf = (env: NodeJS.ProcessEnv): string => env.BRIGADE_CLAUDE_BIN || "claude";
 export const NOT_CONNECTED = (projectName: string) => `Claude Code is not logged in on this computer: log in, and ${projectName} starts cooking.`;
-
 export type OptionsOfOpen = {
   ouvrirLaCopie: (options: { repository: string; project?: string; folder?: string; progres?: (step: Progress) => void }) => Promise<LocalCopy>;
   // La branche d'intégration que l'origine de la copie désigne (addition.ts, `lireClone`), quand GitHub n'en a pas donné.

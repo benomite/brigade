@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import { openTheLocalCopy, sessionOfClaude } from "../src/local-copy.ts";
+import { openTheLocalCopy, sessionOfClaude } from "../src/account/local-copy.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 const folder = (t: TestContext) => {

@@ -2,8 +2,7 @@
 // as `app/src/read-github-phone.ts` sends it), so the quota pause and the ETags apply. The phone only reads in this epic:
 // creating and updating throw, so it can never create a gist or mark one `replaced`.
 import { refusalOf, type CallGitHub } from "../board/client.ts";
-import type { Reading, Transport } from "./gist.ts";
-
+import type { Reading, Transport } from "../../shared-list/gist.ts";
 const BY_PAGE = 100;
 const PAGES_AT_MOST = 30;
 

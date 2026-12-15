@@ -1,6 +1,5 @@
 // Le process de la station, remplaçable seul : quand la station demande « redémarre-moi sur la version X », seul ce
 // process est arrêté et X démarre à sa place, sans réinstallation ni relance de l'app (fenêtre, shells et sessions `claude` intacts).
-//
 // - Les versions sont des dossiers de runtime `<versions>/<X>/` posés par la mise à jour de la station ; la demande ne porte qu'un numéro.
 // - La demande est le fichier `<BRIGADE_STATION_DIR>/redemarrage` (`{"version":"X"}`) : l'app le lit, l'efface, joue le redémarrage.
 // - X est gardée quand la station s'y dit en service (`en-service`, pid neuf et vivant, au moins les projets d'avant) ; sinon la
@@ -11,7 +10,7 @@ import { sleep } from "../sleep.ts";
 import { dirname, join } from "node:path";
 import { PRINCIPAL } from "../workstation/role.ts";
 import { holdStationLocale, type StateStationLocale, type OptionsStationLocale, type StationLocale } from "../workstation/station.ts";
-
+import { alive } from "../tray-background/instance.ts";
 export const REQUEST = "redemarrage";
 export const IN_SERVICE = "en-service";
 export const STATE = "etat.json";
@@ -37,7 +36,6 @@ export type Issue =
 
 // `retenue` : la version des données de l'app sur laquelle la station tourne — nulle, celle du paquet.
 export type StateOfVersions = { retenue: string | null; ratees: string[]; derniere: Issue | null };
-
 export type OptionsProcessOfStation = Omit<OptionsStationLocale, "principal"> & {
   embarque: string;
   versions: string;
@@ -126,15 +124,6 @@ function readInService(root: string): InService | null {
     return { version: readOne.version, pid: readOne.pid, depuis: readOne.depuis, servis: readOne.servis.filter((n): n is string => typeof n === "string"), refuses: typeof readOne.refuses === "object" && readOne.refuses !== null ? readOne.refuses : {} };
   } catch {
     return null;
-  }
-}
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 }
 

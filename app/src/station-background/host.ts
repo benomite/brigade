@@ -1,11 +1,8 @@
 // L'hôte de la station de fond : le process qui tient la station de cet ordinateur sans l'app, joué par `node` à l'ouverture
 // de session (registration.ts) ou par l'app qui n'en trouve aucun (background.ts) :
-//
 //   node host.ts <répertoire de la station> <point d'entrée de la station livrée avec l'app>
-//
 // Il relance la station cinq secondes après sa mort et la remplace par une release téléchargée ; seul un arrêt demandé à lui
 // (SIGTERM, SIGINT, « Quit the station ») l'arrête, pas l'app qui quitte ou se met à jour.
-//
 // - Un seul par ordinateur : il prend la marque `app.pid`, la rafraîchit deux fois par seconde et la rend à sa sortie ;
 //   tenue par un autre process vivant, il le dit et s'en va (code 0).
 // - Une station refusée au démarrage (code 2) est écrite dans `fond.json` et retentée d'elle-même (workstation/station.ts).
@@ -18,7 +15,6 @@ import { askPairing, writeStateOfBackground, type StateOfBackground } from "./ba
 import { plist, writeThePidForTheIcon } from "./registration.ts";
 import { handOverToLaunchd, launchdOf, runLaunchctl } from "./launchd.ts";
 import { identityOf, runningBinary } from "../../../runtime/src/shared/restart-check.ts";
-
 const [, , root, embedded] = process.argv;
 if (root === undefined || root === "" || embedded === undefined || embedded === "") {
   console.error("brigade: the background station is not started — it expects its directory and the station's entry point");
@@ -75,12 +71,8 @@ const note = () => {
   }
 };
 
-// Le `node` de l'app qu'une mise à jour a retiré ou renommé, ou son runtime : chaque lancement échouerait en ENOENT,
-// sans dossier où travailler. Tenu par launchd, l'hôte s'en va avec un code d'échec : launchd le relance depuis le plist que
-// l'app a réécrit. Que launchd ne tient pas, personne ne le relancerait : il passe la station à un hôte que launchd
-// tient, et ne part qu'une fois celui-ci en train de tourner ; sinon il reste, et dit pourquoi.
-// Les deux sont jugés sur le fichier et le dossier eux-mêmes, pas sur leur chemin : la mise à jour renomme l'app puis remet une
-// autre à la même place, et le chemin existe de nouveau.
+// Le `node` ou le runtime de l'app retiré ou renommé par une mise à jour : chaque lancement échouerait en ENOENT. Tenu par launchd, l'hôte part en échec et launchd le relance depuis le plist réécrit ;
+// sinon il passe la station à un hôte que launchd tient, et ne part qu'une fois celui-ci lancé, ou reste et dit pourquoi. Jugés sur le fichier et le dossier, pas leur chemin : la mise à jour remet une autre app à la même place.
 const binaryNow = runningBinary();
 const runtimeAtStart = (() => { try { return identityOf(runtime); } catch { return null; } })();
 const isThere = (check: () => boolean) => {

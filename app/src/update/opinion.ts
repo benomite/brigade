@@ -1,18 +1,15 @@
 // The "a newer version is out" notice of the installed app (Mac, Windows) and of the Android app. Logic only.
-//
 // It reads the published `app-v<version>` releases of benomite/brigade (tags from `git/matching-refs`, see flux.ts), takes
 // the newest above the running version whose assets carry a package for this device (`.dmg`, `.exe`, `.apk` by extension)
 // and returns that asset's direct download URL. A release without one is skipped. Nothing dismisses the notice.
 // Every failure gives "no update" and never throws.
 import { isOneMac } from "../platform.ts";
 import { compareVersions, REPOSITORY, isOneVersion, LABEL } from "./flux.ts";
-
 export type Workstation = "mac" | "windows" | "android";
 export const EXTENSIONS: Record<Workstation, string> = { mac: ".dmg", windows: ".exe", android: ".apk" };
 
 // The first-open hint: what to do the first time the unsigned app is opened. Android has none.
 export type Hint = "mac-right-click-open" | "windows-more-info-run-anyway";
-
 export const hintOf = (workstation: Workstation): Hint | undefined =>
   workstation === "mac" ? "mac-right-click-open" : workstation === "windows" ? "windows-more-info-run-anyway" : undefined;
 
@@ -21,7 +18,6 @@ export const workstationOf = (platform: string): Workstation | undefined => (isO
 
 // `version`: the newest published; `courante`: the running one, which the notice says beside it.
 export type Opinion = { version: string; courante: string; url: string; indice?: Hint };
-
 export type OptionsOpinion = {
   version: string;
   poste: Workstation;

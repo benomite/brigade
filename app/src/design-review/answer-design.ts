@@ -7,7 +7,6 @@ import { LABEL_PARKED_CHEF, designWaiting } from "../board/parked-chef-github.ts
 import { LENGTH_MAX } from "../discussion.ts";
 import { answerBody, readAnswer, type DesignAnswer } from "../../../runtime/src/shared/design/review-file.ts";
 import { commentsOf } from "./read-review.ts";
-
 const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 export type DesignSent = { sent: true } | { changed: true } | { notSent: string } | { unknown: string };

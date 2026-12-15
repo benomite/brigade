@@ -4,14 +4,12 @@
 // auth login` ouvre le navigateur, et rend connecté, annulé, ou raté avec sa raison.
 import { execFile, spawn } from "node:child_process";
 import type { ActionOfPrerequisite, Prerequisites, ResultOfClaudeLogin, StateOfPrerequisite } from "./vue/bridge.d.ts";
-import { readTheAccountGitHub } from "./connection-github.ts";
-import { sessionOfClaude } from "./local-copy.ts";
-
+import { readTheAccountGitHub } from "./account/connection-github.ts";
+import { sessionOfClaude } from "./account/local-copy.ts";
 export const PAGE_OF_GIT = "https://git-scm.com/downloads";
 export const PAGE_OF_GH = "https://cli.github.com";
 export const PAGE_OF_CLAUDE = "https://docs.claude.com/en/docs/claude-code/setup";
 export const PAGES_OF_PREREQUISITES: readonly string[] = [PAGE_OF_GIT, PAGE_OF_GH, PAGE_OF_CLAUDE];
-
 export type OptionsOfPrerequisites = { git: string; gh: string; claude: string; env: NodeJS.ProcessEnv };
 const installOf = (page: string, label: string): ActionOfPrerequisite => ({ kind: "install", page, label });
 

@@ -5,8 +5,8 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { lendTheGitLabSignInToGit } from "../src/git-sign-in.ts";
-import { explainGitLabSignInFailure, hasGitLabSignIn, markGitLabSignIn, readTheAccountGitLab, tokenOfGlab, withTheGitLabToken } from "../src/connection-gitlab.ts";
+import { lendTheGitLabSignInToGit } from "../src/account/git-sign-in.ts";
+import { explainGitLabSignInFailure, hasGitLabSignIn, markGitLabSignIn, readTheAccountGitLab, tokenOfGlab, withTheGitLabToken } from "../src/account/connection-gitlab.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 const made: string[] = [];

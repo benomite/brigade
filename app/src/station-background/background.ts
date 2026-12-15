@@ -1,6 +1,5 @@
 // La station de cet ordinateur, en fond : un process qui ne dépend pas de l'app, que l'app ouverte trouve et rejoint, ne
 // lance que si aucune ne tourne, et n'arrête jamais en quittant. Ce module est ce que l'app et ce process partagent, sans Electron :
-//
 // - Qui la tient : la marque `app.pid` (workstation/station.ts), prise aussi par l'hôte et par l'installeur ; une station qui tourne n'est jamais doublée.
 // - Ce qu'elle fait : `fond.json`, réécrit par l'hôte (pid, état, version visée, raison d'un refus de démarrer).
 // - Son appairage : son code est dans `fond-appairage.json` ; l'app le tape (stations/stations.ts) et y écrit la réponse de GitHub.
@@ -11,7 +10,6 @@ import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, write
 import { join } from "node:path";
 import { holdingOfTheStation, type StateStationLocale } from "../workstation/station.ts";
 import type { Pairing } from "../stations/stations.ts";
-
 const STATE_OF_BACKGROUND = "fond.json";
 const PAIRING = "fond-appairage.json";
 export const LOG = "fond.log";

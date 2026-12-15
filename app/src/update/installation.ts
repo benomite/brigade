@@ -115,7 +115,6 @@ export function launchInstallation(options: OptionsInstallation): void {
 }
 
 export type InstallationOfWorkstation = { installable(): string | undefined; installer(ready: Ready): void };
-
 export type OptionsOfWorkstation = {
   plateforme: string;
   ressources: string;

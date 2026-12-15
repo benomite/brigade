@@ -2,9 +2,8 @@
 // projects, its own station's file and the old station gists the phone reads, all read only. Each repository becomes GitHub's
 // numeric ID with this device's own access; one that cannot be read is listed, never dropped. Nothing is written until the
 // user confirms, and then only the new gist: the old gists and the station's file are not touched.
-import type { AnswerGitHub, CallGitHub } from "../board/client.ts";
+import type { AnswerGitHub, CallGitHub } from "../account/board/client.ts";
 import type { sharedList } from "./gist.ts";
-
 export type Source = "computer" | "station" | "phone";
 export type Ready = { id: string; repository: string; sources: Source[] };
 export type Unreadable = { repository: string; reason: string; sources: Source[] };

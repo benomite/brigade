@@ -2,7 +2,6 @@
 // — son heure, celle où la box a publié le rail lu, ce que chaque colonne porte désormais, et où sont passées les cartes qui l'ont
 // quittée. Ce n'est pas une panne : un cook qui finit vide Taken. C'est ce qui explique la prochaine fois que des cartes disparaissent
 // de la vue alors que GitHub les tient encore.
-//
 // Seule une lecture qui a dessiné le rail compte : une lecture ratée ne vide aucune colonne — la vue garde le dernier rail lu (vue.js,
 // `surFaits`), comme le process principal garde ses derniers faits (facts.ts, `estRateeDuTableau`).
 import type { Drawable } from "./facts.ts";

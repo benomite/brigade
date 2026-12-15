@@ -2,12 +2,10 @@
 // notification de Windows (menu-bar.ts), tenue à côté de la station de fond plutôt que par l'app, pour
 // rester là l'app fermée. Ce module en est le cœur, sans Electron : la ligne — combien de projets la station sert —, le
 // menu — ouvrir l'app, la quitter — et la confirmation que quitter demande, seul geste qui arrête la cuisine.
-//
 // Le fond ne lance aucune commande du runtime : il ne lit plus `facts`, donc ni cooks, ni questions, ni état
 // de la station, ni pause, arrêt ou démarrage.
 import type { ProjectRead } from "../menu-bar.ts";
 import type { StateOfTheStation } from "../tray/line.ts";
-
 export type Action = "ouvrir" | "quitter";
 export type EntryOfBackground =
   | { genre: "texte"; libelle: string }

@@ -6,20 +6,13 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, sep } from "node:path";
 import { colorsRead, whole, isColor, ROLES, draw, type Colors, type Role } from "./colors.ts";
 import { refusalOfAcronym } from "./acronym.ts";
-
 export type ProjectCalibration = { manager: { modele: string; effort: string }; reviewer: { modele: string; effort: string } };
 
-// `refus` : ce projet reste dans la barre, mais ne s'ouvre pas — et dit pourquoi.
-// `calibrage` : celui que le chef a posé en l'ajoutant depuis l'app, que l'écran d'ajout propose ensuite. Absent d'un projet écrit à la main.
-// `couleurs` : celles de son onglet et de son accent — une qui manque y est tirée, puis écrite (`colorerProjets`).
-// `sigle` : celui que le chef a écrit pour sa case de la barre (acronym.ts) — absent, l'app en tire un de son nom.
-// `depot`, `base` : son dépôt GitHub et sa branche d'intégration, posés à son ajout depuis l'app (addition.ts) — d'eux se confie sa
-// cuisine à une station. Absents d'un projet écrit à la main.
+// `refus` : le projet reste dans la barre mais ne s'ouvre pas, et dit pourquoi. `calibrage`, `couleurs`, `sigle`, `depot`, `base` : posés par le chef ou à l'ajout depuis l'app (`depot`, `base` : de quoi
+// confier la cuisine à une station) ; absents d'un projet écrit à la main, une couleur manquante est tirée puis écrite (`colorerProjets`).
 export type Project = { nom: string; dossier: string; depot?: string; base?: string; refus?: string; calibrage?: ProjectCalibration; couleurs?: Colors; sigle?: string };
-// `refus` : le fichier entier n'a pas pu être lu — aucun projet, et la raison.
-// `nonRelu` : il a changé depuis, et sa relecture a été refusée — les projets sont ceux d'avant, et la raison celle du fichier actuel.
-// `barreDeMenus` : `false`, le chef a retiré l'état de la cuisine de la barre des menus du Mac et de la zone de notification de
-// Windows (menu-bar.ts) ; absent, il y est.
+// `refus` : fichier illisible — aucun projet, et la raison. `nonRelu` : changé depuis et relecture refusée — les projets sont ceux d'avant, la raison celle du fichier actuel.
+// `barreDeMenus` : `false`, le chef a retiré l'état de la cuisine de la barre des menus / zone de notification (menu-bar.ts) ; absent, il y est.
 export type Configuration = { chemin: string; projets: Project[]; refus?: string; nonRelu?: string; barreDeMenus?: boolean };
 export type Declare = { nom: string; dossier: string; depot?: string; base?: string; calibrage?: ProjectCalibration };
 

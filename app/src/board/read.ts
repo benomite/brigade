@@ -4,7 +4,7 @@
 //   - TODO : ce qui attend le chef (wait-of-chef.ts), ajouté par l'appelant (main.ts).
 // Ce qui en sort a la forme que lit la vue du rail (board/rail.ts). Ni box ni station : GitHub seul (client.ts) ; ce qui ne se lit pas
 // le dit, jamais un rail vide.
-import type { CallGitHub, AnswerGitHub } from "./client.ts";
+import type { CallGitHub, AnswerGitHub } from "../account/board/client.ts";
 import { writingOnTheRepository } from "./writing.ts";
 import { readKitchenBoard, type KitchenBoard } from "./kitchen-board.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
@@ -68,7 +68,6 @@ export type ReadOnly = { depot: string };
 export type PauseOfReads = { jusqua: string; restant?: number; total?: number };
 export type BoardNotRead = { lu: false; depot: string; luLe: string; raison: string; horsLigne?: true; pause?: PauseOfReads; faits?: any };
 export type ReadOfBoardOfRepository = BoardRead | BoardNotRead;
-
 export type OptionsOfRead = {
   depot: string;
   appeler: CallGitHub;

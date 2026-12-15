@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { followTheDemo } from "../../src/demo/follow.ts";
-import type { Result, Run } from "../../src/demo/demo.ts";
+import type { Result, Run } from "../../src/account/demo/demo.ts";
 import { holdTheDemo, OR_ADD_OWN } from "../../src/vue/demo/demo.js";
 import { boardOf, type KitchenBoard } from "../../src/board/kitchen-board.ts";
 import { kitchenBoardGrid } from "../../src/vue/kitchen-board/kitchen-board.js";

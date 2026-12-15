@@ -16,7 +16,6 @@ import { takeThePlace } from "./instance.ts";
 import { createIfFree, ICON_OF_THE_BAR, type IconUnique } from "../tray/icon.ts";
 import { FOLDER_OF_BACKGROUND, writeTheVersionOfBackground, run, quitTheStation } from "./system.ts";
 import { clickOnTheApp, confirmationOfQuit, lineOfTheStationHere, menuOfBackground, type EntryOfBackground, type Action } from "./tray-background.ts";
-
 const INTERVAL_MS = 15_000;
 
 // Ses propres données, à part de celles de l'app : les deux tournent en même temps. Un seul process d'icône par compte.

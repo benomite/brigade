@@ -5,6 +5,8 @@ import type { CodeHost } from "../code-host/host.ts";
 import { githubTicketStore } from "../ticket-store/github.ts";
 import type { TicketStore } from "../ticket-store/store.ts";
 import type { Issue } from "./decide.ts";
+import { GITHUB } from "../shared/providers.ts";
+import { gitlabApi, type Gl } from "./gitlab.ts";
 export type Gh = (args: string[], input?: string) => Promise<string>;
 export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) =>
   new Promise((resolve, reject) => {
@@ -22,4 +24,25 @@ export async function mainFacts(gh: Gh, repo: string, base: string, issues: Issu
 }
 
 export type Gestures = TicketStore & CodeHost;
-export const gestures = (gh: Gh, repo: string): Gestures => ({ ...githubTicketStore(gh, repo), ...githubCodeHost(gh, repo) });
+// The services a project may declare, GitLab included: the adapters of GitLab are other tickets of the epic (#5759), so naming it fails with the service it leaves unserved.
+export type Provider = "github" | "gitlab";
+export type Declared = { ticketStore: Provider; codeHost: Provider };
+export type Transports = { gh: Gh; gl: Gl };
+export type Adapters = { ticketStore: Partial<Record<Provider, (transports: Transports, repo: string) => TicketStore>>; codeHost: Partial<Record<Provider, (transports: Transports, repo: string) => CodeHost>> };
+// The adapter each declared service is served by (the project's `.brigade/kitchen.json`, shared/providers.ts): the one place that names the provider.
+export const ADAPTERS: Adapters = { ticketStore: { github: ({ gh }, repo) => githubTicketStore(gh, repo) }, codeHost: { github: ({ gh }, repo) => githubCodeHost(gh, repo) } };
+const SERVICE = { ticketStore: "the ticket store (tickets)", codeHost: "the code host (code, deliveries and CI)" };
+function adapterOf<K extends keyof Adapters>(service: K, provider: Provider, adapters: Adapters): NonNullable<Adapters[K][Provider]> {
+  const adapter = adapters[service][provider];
+  if (adapter === undefined) throw new Error(`${SERVICE[service]} is declared on ${provider === "gitlab" ? "GitLab" : provider}, which Brigade does not serve yet for it (.brigade/kitchen.json "${service}")`);
+  return adapter as NonNullable<Adapters[K][Provider]>;
+}
+// The kitchen's gestures on the services the project declares now: read at each gesture, because the declaration is read each turn. A declaration of a service not served yet fails here, at start.
+export const gestures = (gh: Gh, repo: string, providers: () => Declared = () => GITHUB, gl: Gl = gitlabApi(process.env), adapters: Adapters = ADAPTERS): Gestures => {
+  const current = (): Gestures => {
+    const declared = providers();
+    return { ...adapterOf("ticketStore", declared.ticketStore, adapters)({ gh, gl }, repo), ...adapterOf("codeHost", declared.codeHost, adapters)({ gh, gl }, repo) };
+  };
+  type Gesture = (...args: unknown[]) => unknown;
+  return Object.fromEntries(Object.keys(current()).map((name) => [name, (...args: unknown[]) => (current() as unknown as Record<string, Gesture>)[name]!(...args)])) as unknown as Gestures;
+};

@@ -2,7 +2,6 @@
 // choisit, dans le parcours « Add a project », celui à ajouter — chacun avec sa
 // branche par défaut, proposée comme branche d'intégration.
 import { execFile, type ExecFileException } from "node:child_process";
-
 export type Settings = { gh: string; delaiMs: number };
 export type RepositoryOfChef = { depot: string; base: string };
 const BY_PAGE = 100;

@@ -1,9 +1,8 @@
 import { LABELS_OF_ACTIONS, type Written } from "../../actions-github.ts";
 import type { ClientOfThePriority } from "../../priority.ts";
-import { refusalOf } from "../../board/client.ts";
+import { refusalOf } from "../../account/board/client.ts";
 import { githubTickets } from "../../ticket-store/github.ts";
 import type { Input } from "./input.ts";
-
 export const LABEL_PARKED = LABELS_OF_ACTIONS.cuisine;
 export const AT_THE_ARRIVAL = "it resumes exactly where it was";
 

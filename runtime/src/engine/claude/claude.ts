@@ -1,5 +1,6 @@
 // The Claude adapter of the engine seam: the one place that knows Claude Code's command line, settings and token.
 import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
+import { CLAUDE_SAFEGUARDS } from "../../shared/engine-safeguards.ts";
 import { argumentsClaude, cookEnvironment } from "./launch.ts";
 import { retenirJeton } from "../../identifiants.ts";
 import { environnementClaude, FICHIER_DU_JETON, VARIABLE_DU_JETON } from "./token.ts";
@@ -15,11 +16,7 @@ const events = (stream: string): Event[] =>
 export const claude: Engine = {
   id: "claude-subscription",
   name: "Claude (subscription)",
-  safeguards: {
-    isolation: "launched inside the sandbox's enclosure; no account setting, plugin or memory is loaded",
-    "network-filter": "its traffic goes through the project's relay variables",
-    "trusted-text": "no setting source, no skill, no MCP server: only the input",
-  },
+  safeguards: CLAUDE_SAFEGUARDS,
   start(binary: string, request: StartRequest) {
     // No BRIGADE_ variable and no key reach the agent; its credential is read from its file at each launch.
     const base = { ...cookEnvironment(request.environment), ...(request.privateTemp === undefined ? {} : { CLAUDE_CODE_TMPDIR: request.privateTemp }), ...request.relay };

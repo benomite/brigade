@@ -20,21 +20,12 @@ import { holdingOfTheStation } from "../workstation/station.ts";
 import { readStateOfBackground } from "./background.ts";
 import { launchdOf } from "./launchd.ts";
 import { LABEL, bootstrapped, plist, plistIsTheApps, readText, removed, registerTheStationOfBackground, type Registration, type System } from "./registration.ts";
-
+import { alive } from "../tray-background/instance.ts";
 export const LOCK = "remplacement.verrou";
 const IN_SERVICE = "en-service";
 const HOST_SCRIPT = "station-background/host.ts";
 // Un verrou plus vieux que cela n'est plus celui d'une app qui travaille, même si son pid vit.
 const LOCK_MAX_MS = 5 * 60_000;
-
-const alive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
 
 // Prend le verrou du répertoire de la station : `wx`, ou celui d'un process mort (ou trop ancien), repris. `undefined` : tenu.
 // Au premier lancement, le répertoire n'existe pas encore : il est créé.
@@ -85,7 +76,6 @@ export async function underTheLock<T>(root: string, work: () => Promise<T>, wait
 // `cwd` : `null` quand le système ne le dit pas (Windows) — il n'est alors pas jugé.
 // `argv` : les arguments de la ligne de commande quand le système les sépare (Linux, Windows) — ce qui permet de relancer le process.
 export type Seen = { line: string; binary: string | undefined; script: string | undefined; cwd: string | undefined | null; argv?: string[] };
-
 const attempt = <T>(read: () => T): T | undefined => {
   try {
     return read();
@@ -168,7 +158,6 @@ type Options = {
 // Sous Linux et Windows, l'hôte n'a pas de gestionnaire de services : l'app le lance. Ailleurs (un téléphone), il n'y a pas
 // d'hôte, et rien n'y est remplacé.
 const hasAHost = (platform: NodeJS.Platform) => isOneMac(platform) || platform === "linux" || platform === "win32";
-
 const launchdPidOf = async (s: System): Promise<number | undefined> => {
   const printed = await s.executer("launchctl", ["print", `gui/${s.uid}/${LABEL}`]);
   return printed.code === 0 ? Number(/^\s*pid = (\d+)/m.exec(printed.sortie)?.[1]) || undefined : undefined;
@@ -282,7 +271,6 @@ export const FAILURE = "remplacement.echec";
 // Un essai, puis un seul de plus à l'ouverture suivante : ensuite l'app n'essaie plus avant sa prochaine mise à jour.
 const TRIALS = 2;
 export type Failure = { version: string; essais: number; ancienne: string; pourquoi: string };
-
 export const readTheFailure = (root: string): Failure | undefined => {
   const f = attempt(() => JSON.parse(readFileSync(join(root, FAILURE), "utf8")) as Partial<Failure>);
   return typeof f?.version === "string" && typeof f.essais === "number" && typeof f.ancienne === "string" && typeof f.pourquoi === "string" ? { version: f.version, essais: f.essais, ancienne: f.ancienne, pourquoi: f.pourquoi } : undefined;

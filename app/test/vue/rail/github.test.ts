@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { type Board } from "../../../src/facts.ts";
-import type { CallGitHub, AnswerGitHub } from "../../../src/board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "../../../src/account/board/client.ts";
 import { readTheBoardOfRepository } from "../../../src/board/read.ts";
 import { withWhatAwaitingTheChef } from "../../../src/board/wait-of-chef.ts";
 import type { MemoryOfReads } from "../../../src/board/rail-github.ts";

@@ -1,7 +1,7 @@
 // A fake GitHub for a design request: one folder at `HEAD`, its blobs, the ticket's comments, and the writes the app makes.
 import { requestMarker, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
 import { SKETCHES_OPENING } from "../../../runtime/src/shared/design/decisions.ts";
-import type { AnswerGitHub } from "../../src/board/client.ts";
+import type { AnswerGitHub } from "../../src/account/board/client.ts";
 import type { ClientOfTheAnswer } from "../../src/board-actions/answer-github.ts";
 
 export const HEAD = "a".repeat(40);
