@@ -7,7 +7,7 @@
 // OpenAI key, read on the standard input, never on the command line. As root it runs `codex` under the station's account.
 //
 // Exit codes: 0 signed in (or already), 1 sign-in not done (said in a line), 2 refused (not root nor the station's account, or an argument).
-import { spawn } from "../../sans-invite.ts";
+import { spawn } from "../../shared/sans-invite.ts";
 import { mkdirSync } from "node:fs";
 import { userInfo } from "node:os";
 import { enProcess, Sortie, type Appel } from "../../appel.ts";

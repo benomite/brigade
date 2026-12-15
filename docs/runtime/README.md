@@ -556,7 +556,7 @@ check some of them, and their `FAIL` line names the rule; they judge only the fi
 - **A test's `git` runs under `ENV_GIT`** (`runtime/test/outils.ts`), and so does every child it launches that runs
   `git`: `env: { ...ENV_GIT, … }`, never `process.env`. The CI runner gives `git` no identity.
 - **No process launched by a station asks a question.** Every process the runtime launches goes through
-  `runtime/src/sans-invite.ts` (`GIT_TERMINAL_PROMPT=0`, a failing askpass, `GH_PROMPT_DISABLED=1`, `ssh -o
+  `runtime/src/shared/sans-invite.ts` (`GIT_TERMINAL_PROMPT=0`, a failing askpass, `GH_PROMPT_DISABLED=1`, `ssh -o
   BatchMode=yes`). A module that imports `node:child_process` directly fails `test/sans-invite.test.ts`.
 - **A rule the kitchen must keep in every state is judged by the simulation** (`runtime/test/simulation/rules.ts`, [`simulation.md`](simulation.md)),
   not only by the test of the ticket that taught it. A change that fixes a failure the simulation found removes its

@@ -24,7 +24,7 @@
 //
 // Un pid se reprend. Un process né avant `depuis` (le lancement de la racine)
 // n'est pas de l'arbre, ni celui né avant son parent.
-import { execFile } from "./sans-invite.ts";
+import { execFile } from "./shared/sans-invite.ts";
 
 export type OptionsArbre = {
   // L'instant (ms depuis l'époque) où la racine a été lancée.
