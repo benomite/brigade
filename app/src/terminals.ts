@@ -16,7 +16,6 @@ import { settingsOfSecond, type Hooks } from "./second/launch.ts";
 import { argumentsOfSecond, argumentsOfSetup, RESUMES, withSettings } from "./engine/claude.ts";
 import { START_OF_SETUP, setupInWords, setTheSetupInTemporary } from "./setup/setup.ts";
 import type { Reminder, Memory, Memories } from "./memories.ts";
-
 export type Pty = {
   ecrire(data: string): void;
   redimensionner(columns: number, lines: number): void;
@@ -75,7 +74,6 @@ export type Open = { terminal: Terminal; ecrit: string };
 
 // Ce que l'app garde de ce qu'un terminal a écrit, pour une vue qui se recharge : le dernier million de caractères (au double, la tête s'en va).
 export const HELD = 1_000_000;
-
 const missing = (tools: readonly ToolSeen[]): ToolMissing[] =>
   tools.flatMap((seenOne) => (seenOne.present ? [] : [{ tool: seenOne.tool, reason: seenOne.reason, install: seenOne.install, link: seenOne.link }]));
 

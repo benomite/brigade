@@ -8,11 +8,9 @@ import { join } from "node:path";
 import { EVENT } from "../hook-of-the-file.ts";
 import { commandOf } from "../../gestures/context.ts";
 import { wordsOf } from "../../gestures/words.ts";
-
 // `ticketStore`: where the card lives; absent means GitHub (a GitHub project's second is unchanged).
 export type Card = { depot: string; numero: number; ticketStore?: "github" | "gitlab" };
 export type Verdict = { ok: true } | { ok: false; motif: string };
-
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 // Les gestes de la cuisine que le second d'une carte connaît (gestures/gestures.ts) : les lectures, et les écritures qui ne visent que le
 // ticket ou la livraison de la carte. Tout autre geste (`ticket open`, `delivery open`, `ticket ensure-labels`…) est refusé.

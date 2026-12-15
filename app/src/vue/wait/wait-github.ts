@@ -3,7 +3,6 @@ import type { ClientOfThePriority } from "../../priority.ts";
 import { refusalOf } from "../../account/board/client.ts";
 import { ticketStore, ticketUrl } from "../../ticket-store/provider.ts";
 import type { Input } from "./input.ts";
-
 export const LABEL_PARKED = LABELS_OF_ACTIONS.cuisine;
 export const AT_THE_ARRIVAL = "it resumes exactly where it was";
 

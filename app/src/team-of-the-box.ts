@@ -11,7 +11,6 @@ import { TRUSTED } from "../../runtime/src/shared/trust.ts";
 import { LABELS } from "../../runtime/src/shared/labels.ts";
 import { isClosing } from "../../runtime/src/shared/closing.ts";
 import { REFUSED } from "../../runtime/src/shared/design/decisions.ts";
-
 export type AgentName = "manager" | "cook" | "pass" | "supervisor" | "closer";
 // A ticket an agent is on now; `station`, the computer's name for a project that cooks here only.
 export type Work = { ticket: number; since: string | null; station: string | null; url: string };
@@ -21,7 +20,6 @@ export type Action = { at: string; ticket: number; words: string; url: string };
 export type CloserState = { last: { ticket: number; at: string; url: string } | null; station: boolean; reason: string | null };
 export type Agent = { agent: AgentName; purpose: string; now: Work[]; idleSince: string | null; actions: Action[]; closer?: CloserState };
 export type Agents = { agents: Agent[] };
-
 export const PURPOSES: Readonly<Record<AgentName, string>> = {
   manager: "Qualifies each new ticket for a cook, or splits a big one into an epic.",
   cook: "Does the work of one ticket and delivers it as a pull request.",
@@ -32,7 +30,6 @@ export const PURPOSES: Readonly<Record<AgentName, string>> = {
 const NAMES = Object.keys(PURPOSES) as AgentName[];
 // About the last five actions of each agent.
 export const LAST = 5;
-
 type Options = {
   // The computer's station: its name, shown for a project that cooks here only.
   station: string;

@@ -11,13 +11,10 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { signInToGitHub } from "./connection-github.ts";
 import type { LocalCopy, Progress } from "../first-launch.ts";
-
 type Failed = Extract<LocalCopy, { state: "failed" }>;
 type CauseOfFailure = Failed["cause"];
 export type Session = "connectee" | "absente" | "introuvable" | "inconnue";
-
 export type OptionsOfCopy = { repository: string; project?: string; folder?: string; progres?: (step: Progress) => void; gh: string; git: string; env: NodeJS.ProcessEnv; delaiMs?: number };
-
 const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9_.-]{1,100}$/;
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/;
 const DELAY_MS = 30 * 60_000;
@@ -33,7 +30,6 @@ const FAILURES: Array<[RegExp, CauseOfFailure]> = [
 // Ce que git écrit de sa progression n'est pas une raison.
 const PROGRESS = /^(remote: )?(Counting|Compressing|Receiving|Resolving|Enumerating|Total|Updating files|Cloning into)/i;
 const RECEIVED = /Receiving objects:\s+(\d{1,3})%/;
-
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // Vrai si cette adresse d'origine désigne ce dépôt : HTTPS, ssh, ou un chemin qui finit par `<owner>/<repo>(.git)`.

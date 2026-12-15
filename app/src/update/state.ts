@@ -23,13 +23,11 @@ export type StateOfUpdate =
   | { etat: "erreur"; version: string; raison: string; nouvelle?: string };
 
 export type Ready = { version: string; installeur: string };
-
 export const READY = "prete.json";
 export const FAILURE = "echec.txt";
 
 // Pose l'installeur d'une version dans `fichier` (`progres` à chaque morceau) ; rejette si rien ne se télécharge. Taille et empreinte sont vérifiées après.
 export type Download = (published: Published, file: string, progress: (receivedOnes: number) => void, signal: AbortSignal) => Promise<void>;
-
 export type OptionsUpdate = {
   version: string;
   inactive?: string;

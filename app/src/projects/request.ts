@@ -9,13 +9,11 @@
 export const FILE_PROJECTS = "brigade-projets.json";
 export const FILE_TRACKING = "brigade-projets-suivi.json";
 export const FORMAT = 1;
-
 export type Calibrated = { modele: string; effort: string };
 
 // Le fil entre l'app et les stations garde sa clé historique `principale` : la station dont le gist porte le suivi du
 // projet (son onboarding, son refus, ses choix). L'app ne le lit et ne l'écrit que par ces deux gestes.
 export const doorTheTracking = (project: Pick<ProjectRequest, "principale">): boolean => project.principale;
-
 export type ProjectRequest = {
   nom: string;
   depot: string;
@@ -79,7 +77,6 @@ export type SecondaryHeld = { nom: string; station: string; gist: string; cooks:
 // en une phrase (`phrase`), sans en ouvrir une seconde. Absent quand aucune autre station ne le sert.
 export type Join = { issue: "rejointe"; principale: string } | { issue: "refusee"; phrase: string };
 export type TrackingOfProject = { nom: string; etat: StateOfProject; dit: string; autoriser: string[]; serviLe: string | null; cuitSur: string | null; ici: boolean; bascule: Toggle | null; acces: AccessBlocked | null; refus: Refusal | null; worktree: FailureOfWorktree | null; clone?: FailureOfClone; blocages?: Blockage[]; delai?: Delay; temps?: TimePublished; choix?: Choice[]; secondaires?: SecondaryHeld[]; rejoindre?: Join; depot: string | null; base: string | null; cooks: number | null };
-
 const STATES: readonly string[] = ["servi", "a-autoriser", "en-preparation", "refuse", "secondaire"];
 const STEPS: readonly string[] = ["demandee", "acceptee", "refusee", "remise", "recue"];
 const text = (value: unknown): value is string => typeof value === "string";
@@ -292,7 +289,6 @@ export type StepOfOnboarding = { etape: string; titre: string; etat: StateOfStep
 export type StateOfPreparation = "en-cours" | "en-echec" | "a-relire" | "suspendu" | "faite" | "abandonne";
 export type PreparationOfRepository = { ticket: number; url: string; etat: StateOfPreparation; raison: string | null; prochainEssai: string | null; pr: string | null };
 export type Onboarding = { etat: "en-cours" | "pret"; termine: boolean; courante: string | null; etapes: StepOfOnboarding[]; preparation: PreparationOfRepository | null; sansBacASable: boolean | null; decisionAttendue: boolean };
-
 const STATES_OF_STEP: readonly string[] = ["faite", "courante", "a-venir"];
 const STATES_OF_PREPARATION: readonly string[] = ["en-cours", "en-echec", "a-relire", "suspendu", "faite", "abandonne"];
 const pageGitHub = (value: unknown): value is string => text(value) && /^https:\/\/github\.com\//.test(value);

@@ -70,7 +70,6 @@ export type ReadOnly = { depot: string };
 export type PauseOfReads = { jusqua: string; restant?: number; total?: number };
 export type BoardNotRead = { lu: false; depot: string; luLe: string; raison: string; horsLigne?: true; pause?: PauseOfReads; faits?: any };
 export type ReadOfBoardOfRepository = BoardRead | BoardNotRead;
-
 export type OptionsOfRead = {
   depot: string;
   appeler: CallGitHub;

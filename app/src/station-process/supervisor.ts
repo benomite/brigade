@@ -11,7 +11,6 @@ import { dirname, join } from "node:path";
 import { PRINCIPAL } from "../workstation/role.ts";
 import { holdStationLocale, type StateStationLocale, type OptionsStationLocale, type StationLocale } from "../workstation/station.ts";
 import { alive } from "../tray-background/instance.ts";
-
 export const REQUEST = "redemarrage";
 export const IN_SERVICE = "en-service";
 export const STATE = "etat.json";
@@ -37,7 +36,6 @@ export type Issue =
 
 // `retenue` : la version des données de l'app sur laquelle la station tourne — nulle, celle du paquet.
 export type StateOfVersions = { retenue: string | null; ratees: string[]; derniere: Issue | null };
-
 export type OptionsProcessOfStation = Omit<OptionsStationLocale, "principal"> & {
   embarque: string;
   versions: string;
@@ -65,7 +63,6 @@ export type ProcessOfStation = StationLocale & {
 };
 
 type InService = { version: string; pid: number; depuis: string; servis: string[]; refuses: Record<string, string> };
-
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const pause = sleep;
 

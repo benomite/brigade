@@ -42,7 +42,6 @@ export type KitchenBoard = { columns: BoardColumn[]; epics?: BoardEpic[] };
 // An open issue of the board, as the TODO of the chef reads it (wait-of-chef.ts, `parqueesPourLeChef`): `assignes`, the
 // logins of its assignees, who it waits for instead of the chef (vue/cards-assigned/).
 export type OpenIssue = { ticket: number; titre: string; url: string; creee: string | null; labels: string[]; assignes?: string[] };
-
 const COLUMNS: readonly { key: BoardColumnKey; title: string }[] = [
   { key: "backlog", title: "Backlog" },
   { key: "ready", title: "Ready" },
@@ -93,7 +92,6 @@ export function columnOf(labels: readonly string[]): Exclude<BoardColumnKey, "se
 }
 
 const ticketOfPr = (pr: Raw): number | null => ticketOfThePR(text(object(pr.head)?.ref), text(pr.body));
-
 const priority = (labels: readonly string[]): number => {
   const found = labels.flatMap((label) => { const n = /^prio:(\d+)$/.exec(label)?.[1]; return n === undefined ? [] : [Number(n)]; });
   return found.length === 0 ? 9 : Math.min(...found);

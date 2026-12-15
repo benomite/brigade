@@ -17,7 +17,6 @@ import { EVENT } from "../second/hook-of-the-file.ts";
 import { providersFromEnvironment, ticketStoreOf, codeHostOf } from "./providers.ts";
 import type { TicketStore } from "../ticket-store/store.ts";
 import type { CodeHost } from "../code-host/host.ts";
-
 type Raw = Record<string, unknown>;
 export type World = {
   store: TicketStore<unknown>;

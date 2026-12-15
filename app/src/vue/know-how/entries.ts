@@ -11,11 +11,9 @@ export const KNOW_HOW_DIR = ".brigade/know-how";
 // An entry: its section (the `## ` heading above it, "" before any heading), its text without the ticket, its source
 // ticket (null when the line names none), and `line`, its 0-based index in the file split on "\n".
 export type KnowHowEntry = { section: string; text: string; ticket: number | null; line: number };
-
 const HEADING = /^##\s+(.+?)\s*$/;
 const ENTRY = /^-\s+(.*?)\s*$/;
 const TICKET = /^(.*?)\s*\(#(\d+)\)$/;
-
 const lineOf = (raw: string) => raw.replace(/\r$/, "");
 
 function entryAt(raw: string): { text: string; ticket: number | null } | null {

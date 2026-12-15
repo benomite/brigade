@@ -57,6 +57,7 @@ const VIEW_READS_THE_MAIN = new Set([
   "code-host/github.ts",
   "colors.ts",
   "account/connection-github.ts",
+  "account/connection-gitlab.ts",
   "delay.ts",
   "design-review/answer-design.ts",
   "design-review/read-review.ts",

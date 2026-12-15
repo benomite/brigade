@@ -13,7 +13,6 @@ import type { ClientOfThePriority } from "../priority.ts";
 import { park } from "../vue/wait/wait-github.ts";
 import { inputRead } from "../vue/wait/input.ts";
 import { cite1 } from "./hook-of-the-file.ts";
-
 const USAGE = [
   "usage: parking.ts park <owner>/<repo>#<issue> --who <who it waits for> --what <what it waits for> --until <YYYY-MM-DD>",
   "       parking.ts unpark <owner>/<repo>#<issue>",

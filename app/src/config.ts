@@ -6,7 +6,6 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, sep } from "node:path";
 import { colorsRead, whole, isColor, ROLES, draw, type Colors, type Role } from "./colors.ts";
 import { refusalOfAcronym } from "./acronym.ts";
-
 export type ProjectCalibration = { manager: { modele: string; effort: string }; reviewer: { modele: string; effort: string } };
 
 // `tickets`: the service that holds the project's tickets, `"gitlab"` for gitlab.com issues (GitHub when absent); then `depot` is its GitLab path, `group/project`.

@@ -6,7 +6,7 @@
 // valeurs de `ENGINES`. Ce que les cooks ignorent n'est plus un choix : un moteur de secours, une clé d'API, Codex (une phase suivante
 // ajoutera celui-ci quand il tourne). Un ancien fichier qui les garde n'est pas lu comme tel, et sa prochaine écriture les retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, posix, win32 } from "node:path";
+import { dirname, join, posix, win32 } from "node:path";
 
 export const ENGINES = ["claude-subscription"] as const;
 type Engine = (typeof ENGINES)[number];
@@ -14,9 +14,7 @@ export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; h
 export type Change = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string };
 export type Refusal = { refus: string; detail?: string };
 type Guards = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: unknown };
-
 const isOneEngine = (value: unknown): value is Engine => ENGINES.includes(value as Engine);
-
 export const BASE = [
   { hote: "anthropic.com", origine: "Anthropic — the model, through the Max connection" },
   { hote: "claude.ai", origine: "Anthropic — the model, through the Max connection" },
@@ -25,7 +23,6 @@ export const BASE = [
 ];
 export const OPEN_BY_THE_CHEF = "opened by you on this computer";
 const HOST = /^(\*\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?)(:[1-9][0-9]{0,4})?$/;
-
 const absolute = (path: string) => posix.isAbsolute(path) || win32.isAbsolute(path);
 
 // Un fichier absent n'a rien gardé ; un fichier illisible (JSON corrompu) se dit, pour que l'écriture ne l'écrase pas.

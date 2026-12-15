@@ -9,7 +9,6 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-
 export const OWN = import.meta.dirname;
 export const INSTRUCTIONS = "instructions.md";
 export const SCRIPT = "init.sh";

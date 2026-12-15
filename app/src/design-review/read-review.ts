@@ -6,7 +6,6 @@ import { githubHost } from "../code-host/github.ts";
 import { ticketStore, ticketUrl, type TicketProvider } from "../ticket-store/provider.ts";
 import { designWaiting, type Comment } from "../board/parked-chef-github.ts";
 import { LIMITS, parseReview, parseSketches, pngProblem, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
-
 export type Picture = { data: string } | { error: string }; // data: "data:image/png;base64,…"
 export type DesignSeen =
   | { kind: "review"; request: ReviewRequest; title: string; asked: string; prUrl: string; reasons: string; screens: { name: string; note: string; before: Picture | null; after: Picture | null }[] }

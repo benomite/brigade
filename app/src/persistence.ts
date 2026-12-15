@@ -12,7 +12,6 @@ import { createHash } from "node:crypto";
 export type Target = { lieu: "poste" };
 export type Session = { nom: string; cible: Target };
 export type Command = { commande: string; args: string[] };
-
 export const NAME_OF_SESSION = /^[a-z0-9][a-z0-9-]*$/;
 
 // Ce qui est réglé sur la session, à chaque rattachement — le réglage du chef (`~/.tmux.conf`, `~/.screenrc`) ne s'y impose pas. Ni
@@ -20,7 +19,6 @@ export const NAME_OF_SESSION = /^[a-z0-9][a-z0-9-]*$/;
 export const SETTINGS_TMUX = ["mouse off", "prefix None", "prefix2 None", "status off"] as const;
 // `escape ""` : `screen` n'a plus de touche de commande, Ctrl-A revient au shell.
 export const SETTINGS_SCREEN = ["defmousetrack off", "mousetrack off", 'escape ""'] as const;
-
 export const WITHOUT_MULTIPLEXER = "brigade: neither tmux nor screen on this computer — this shell is not persistent: it ends with its terminal";
 
 // Le nom de la session d'un shell : `brigade-<projet>-<rang>`. Un nom de projet qui ne s'écrit pas tel quel y porte une empreinte du sien.
@@ -106,7 +104,6 @@ export function scriptOfScroll(name: string, lines: number): string {
 }
 
 export const attachment = ({ nom: name }: Session): Command => ({ commande: "/bin/sh", args: ["-c", scriptOfAttachment(name)] });
-
 export const destruction = ({ nom: name }: Session): Command => ({ commande: "/bin/sh", args: ["-c", scriptOfDestruction(name)] });
 
 // Fait défiler le shell de la session (`scriptOfScroll`). Jamais d'exception : un défilement qui

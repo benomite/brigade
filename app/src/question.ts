@@ -19,7 +19,6 @@ export const MARKER_QUESTION = "<!-- brigade:question -->";
 // Ceux qui ont la main sur le dépôt, d'après GitHub (`author_association`) : une
 // question n'est prise que d'eux — le marqueur se recopie, pas le droit d'écrire sur le dépôt.
 const OF_TRUST = ["OWNER", "MEMBER", "COLLABORATOR"];
-
 export type Settings = { gh: string; delaiMs: number };
 
 // Un commentaire de l'issue, tel que `gh` le rend : qui, quand, son adresse, son texte.

@@ -6,7 +6,6 @@ import { githubHost } from "../code-host/github.ts";
 import type { CodeHost } from "../code-host/host.ts";
 import { githubTickets } from "../ticket-store/github.ts";
 import type { TicketStore, Writer } from "../ticket-store/store.ts";
-
 type Read<T> = (path: string) => Promise<T>;
 const TICKET_STORE = { github: githubTickets } satisfies Record<Providers["ticketStore"], unknown>;
 const CODE_HOST: Partial<Record<Providers["codeHost"], typeof githubHost>> = { github: githubHost };

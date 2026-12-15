@@ -207,11 +207,16 @@ const descendsFrom = (pid: number, ancestor: number) => {
 
 const lookAtTheHost = (pid: number) => lookAtTheProcess(pid) ?? assert.fail(`process ${pid} is not there (${JSON.stringify(readFileSync(`/proc/${pid}/cmdline`, "utf8"))}, ${existsSync(`/proc/${pid}/cmdline`)}, ${existsSync(`/proc/${pid}`) && readFileSync(`/proc/${pid}/status`, "utf8").split("\n")[2]})`);
 
+// `en-service` peut être lu pendant qu'il s'écrit : vide ou coupé, il ne se lit pas encore.
+const readInService = (root: string): { pid?: number; version?: string } | undefined => {
+  try { return JSON.parse(readFileSync(join(root, "en-service"), "utf8")); } catch { return undefined; }
+};
+
 // Après le remplacement : l'hôte et la cuisine tournent depuis l'app installée, à sa version, sur des chemins qui existent.
 async function assertRunsFrom(c: ReturnType<typeof oneComputer>, b: { app: string; version: string }, old: number) {
   await jusqua(() => holdingOfTheStation(c.root) !== undefined && holdingOfTheStation(c.root) !== old, 60_000);
   // Le nouvel hôte tient la station avant d'avoir écrit sa version et sa cuisine : on attend les deux.
-  await jusqua(() => readStateOfBackground(c.root)?.version === b.version && existsSync(join(c.root, "en-service")) && (JSON.parse(readFileSync(join(c.root, "en-service"), "utf8")) as { version?: string }).version === b.version, 60_000);
+  await jusqua(() => readStateOfBackground(c.root)?.version === b.version && readInService(c.root)?.version === b.version, 60_000);
   const host = holdingOfTheStation(c.root) ?? assert.fail("no host");
   assert.notEqual(host, old);
   assert.ok(!alive(old), "the old host is gone");
@@ -784,7 +789,10 @@ test("on Linux, the station mark holds a process only when it names it and the p
 // #4972 — l'hôte dont le `node` ou le runtime a disparu : tenu par launchd il s'en va (launchd le relance) ; que launchd ne tient
 // pas, il passe la station à l'hôte que launchd lance depuis le plist réécrit, puis s'en va.
 const fondLog = (c: ReturnType<typeof oneComputer>) => (existsSync(join(c.root, "fond.log")) ? readFileSync(join(c.root, "fond.log"), "utf8") : "");
-const killTheKitchen = (c: ReturnType<typeof oneComputer>) => process.kill((JSON.parse(readFileSync(join(c.root, "en-service"), "utf8")) as { pid: number }).pid, "SIGKILL");
+const killTheKitchen = async (c: ReturnType<typeof oneComputer>) => {
+  await jusqua(() => typeof readInService(c.root)?.pid === "number", 10_000);
+  process.kill(readInService(c.root)?.pid ?? 0, "SIGKILL");
+};
 // Un hôte que personne ne gère : lancé comme l'app le lance, sa sortie dans fond.log.
 const runUnmanaged = async (c: ReturnType<typeof oneComputer>, b: { host: string; embedded: string }, extra: Record<string, string> = {}) => {
   const log = openSync(join(c.root, "fond.log"), "a");
@@ -806,7 +814,7 @@ test("a host that launchd manages, whose runtime is gone, exits expecting launch
   const installed = c.bundle("Brigade.app", "1.4.0");
   rmSync(old.app, { recursive: true });
   c.launchd.calls.length = 0;
-  killTheKitchen(c);
+  await killTheKitchen(c);
   await jusqua(() => !alive(oldPid), 30_000);
   assert.match(readFileSync(join(c.machine, "launchd.log"), "utf8"), /launchd restarts it from its current definition/);
   assert.deepEqual(c.launchd.calls.filter((call) => !call.startsWith("launchctl print")), [], "a managed host asks nothing of launchd");
@@ -822,7 +830,7 @@ test("an unmanaged host whose runtime is gone hands the station to the host laun
   rmSync(old.app, { recursive: true });
   const installed = c.bundle("Brigade.app", "1.4.0");
   writePlist(c, installed);
-  killTheKitchen(c);
+  await killTheKitchen(c);
   await jusqua(() => !alive(oldPid), 30_000);
   const host = await jusqua(() => holdingOfTheStation(c.root) !== undefined && holdingOfTheStation(c.root) !== oldPid, 30_000).then(() => holdingOfTheStation(c.root) ?? assert.fail("no host"));
   assert.equal(c.launchd.agents.get(LABEL)?.pid, host, "the host that holds the station is launchd's");
@@ -839,7 +847,7 @@ test("an unmanaged host whose runtime is gone, with launchd unable to start a ho
   const oldPid = await runUnmanaged(c, old, { BRIGADE_HOTE_PASSAGE_MS: "1500" });
   rmSync(old.app, { recursive: true });
   writePlist(c, c.bundle("Brigade.app", "1.4.0"), join(c.machine, "no-node"));
-  killTheKitchen(c);
+  await killTheKitchen(c);
   await jusqua(() => /could not be handed to launchd/.test(fondLog(c)), 30_000);
   assert.match(fondLog(c), /did not take the station within/);
   assert.ok(alive(oldPid), "the host keeps running");
@@ -1047,7 +1055,7 @@ test("on Linux, a host whose runtime is gone exits without waiting for a manager
   const oldPid = holdingOfTheStation(c.root) ?? assert.fail("no host");
   rmSync(old.app, { recursive: true });
   const installed = c.bundle("Brigade.app", "1.4.0");
-  killTheKitchen(c);
+  await killTheKitchen(c);
   await jusqua(() => !alive(oldPid), 30_000);
   assert.match(fondLog(c), /no service manager restarts it, the app starts it again from its current files/);
   assert.doesNotMatch(fondLog(c), /launchd/);

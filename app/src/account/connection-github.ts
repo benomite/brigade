@@ -16,7 +16,6 @@ export type StartOfConnection = { code: string; page: string; copie?: true } | C
 export type EndOfConnection = Connected | Refusal;
 // `nouvelEssai` : l'échec peut passer, la vue offre « Try again ».
 export type Refusal = { refus: string; detail?: string; nouvelEssai?: true };
-
 export type ConnectionOptions = {
   commande: () => Promise<string[]>;
   env: Record<string, string | undefined>;

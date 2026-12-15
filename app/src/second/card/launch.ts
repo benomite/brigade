@@ -4,7 +4,6 @@
 import { join, sep } from "node:path";
 import { cite1 } from "../hook-of-the-file.ts";
 import type { Hooks } from "../launch.ts";
-
 export const ROLE_OF_CARD = join(import.meta.dirname, "role.md");
 const DELAY_OF_HOOK_S = 10;
 
