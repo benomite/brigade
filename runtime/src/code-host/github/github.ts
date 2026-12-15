@@ -85,6 +85,7 @@ export function githubCodeHost(gh: Gh, repo: string): CodeHost {
     merge: (pr, head) => gh(["pr", "merge", String(pr), ...r, "--merge", "--delete-branch", "--match-head-commit", head]), isMerged: async (pr) => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "state"])) as { state: string }).state === "MERGED",
     closePr: (pr, reason) => gh(["pr", "close", String(pr), ...r, "--delete-branch", "--comment", reason]),
     restartPr: async (pr) => { await gh(["pr", "close", String(pr), ...r]).then(() => gh(["pr", "reopen", String(pr), ...r])); },
+    updatePr: async (pr) => { await gh(["api", "-X", "PUT", `repos/${repo}/pulls/${pr}/update-branch`]); },
     prSize: (pr) => api<{ additions: number; deletions: number }>(`pulls/${pr}`),
     mergedPrs: async (base) => (await api<Array<{ number: number; created_at: string; merged_at: string | null; head: { ref: string } }>>(`pulls?state=closed&base=${base}&sort=updated&direction=desc&per_page=100`)).map((pr) => ({ number: pr.number, opened: pr.created_at, merged: pr.merged_at, branch: pr.head.ref })),
     runs: (commit) => gh(["api", `repos/${repo}/actions/runs?head_sha=${commit}&per_page=50`]).then((out) => (JSON.parse(out) as { workflow_runs: Run[] }).workflow_runs, () => [] as Run[]),

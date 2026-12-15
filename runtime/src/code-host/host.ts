@@ -6,7 +6,7 @@ export type CodeHost = {
   openEpicPr(epic: number, base: string, title: string, body: string): Promise<string>;
   prBody(delivery: number): Promise<string>; setPrBody(delivery: number, body: string): Promise<void>;
   merge(delivery: number, head: string): Promise<string>; isMerged(delivery: number): Promise<boolean>; // merge is refused if the branch is no longer at `head`
-  closePr(delivery: number, reason: string): Promise<string>; restartPr(delivery: number): Promise<void>; // closed with its branch deleted; closed and reopened, its checks start again
+  closePr(delivery: number, reason: string): Promise<string>; restartPr(delivery: number): Promise<void>; updatePr(delivery: number): Promise<void>; // closed with its branch deleted; closed and reopened, its checks start again; its branch brought up to date with the base, a new head
   prSize(delivery: number): Promise<{ additions: number; deletions: number }>;
   mergedPrs(base: string): Promise<Array<{ number: number; opened: string; merged: string | null; branch: string }>>;
   runs(commit: string): Promise<Run[]>; cancelRun(run: number): Promise<void>; rerunFailed(run: number): Promise<void>; failedJobs(commit: string): Promise<Array<{ run: number; job: number }>>;
