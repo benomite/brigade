@@ -1,11 +1,9 @@
 // Où l'app trouve ce qu'elle lance hors d'elle : le runtime de la station de la machine, le `node` qui le joue, et le clone de son propre
 // code. Deux façons d'être lancée, et seulement deux :
-//
 // - **Depuis le dépôt** (`npm --prefix app start`) : le runtime est à côté de l'app dans son clone, et le `node` est celui qui a joué
 //   `npm start` — Electron n'en est pas un. L'app lit le retard de son clone, et se met à jour par lui (delay.ts, catch-up.ts).
 // - **Installée** (le .dmg, app/packaging/) : tout est dans le paquet — `Contents/Resources/` porte l'app (`app/`), le runtime
 //   (`runtime/`), le `node` qui le joue (`node/bin/brigade-node`). Ni clone, ni `npm` à chercher : rien ne s'y met à jour par `git`.
-//
 // Ouverte depuis le Finder, une app ne reçoit que le PATH du système : `claude`, `gh` et le `git` d'Homebrew n'y sont pas. L'app
 // installée prend donc le PATH du shell de connexion du chef, comme un terminal, et y ajoute le dossier de son `node`.
 import { spawnSync } from "node:child_process";

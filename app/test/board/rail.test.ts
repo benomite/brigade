@@ -12,7 +12,7 @@ import { test, type TestContext } from "node:test";
 import { putAside, ticketsOf } from "../../src/awaiting.ts";
 import { holdFacts, titleOfFailure, type Drawable } from "../../src/facts.ts";
 import { withWhatAwaitingTheChef } from "../../src/board/wait-of-chef.ts";
-import type { CallGitHub, AnswerGitHub } from "../../src/board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "../../src/account/board/client.ts";
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository, type LineOfTheFile, type BoardRead } from "../../src/board/read.ts";
 import {
   readOfBoard,

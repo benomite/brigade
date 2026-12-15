@@ -15,8 +15,8 @@ import { connectionSaid } from "./addition-project/connection.js";
 import { NOT_STILL } from "./lexicon.js";
 
 /** @typedef {import("./bricks.js").Fabrique} Fabrique */
-/** @typedef {import("../connection-github.ts").StartOfConnection} StartOfConnection */
-/** @typedef {import("../connection-github.ts").EndOfConnection} EndOfConnection */
+/** @typedef {import("../account/connection-github.ts").StartOfConnection} StartOfConnection */
+/** @typedef {import("../account/connection-github.ts").EndOfConnection} EndOfConnection */
 /** @typedef {{ seConnecterAGitHub?(): Promise<StartOfConnection>, surConnexionGitHub?(receive: (end: EndOfConnection) => void): void, ouvrirLaPage?(url: string): Promise<boolean> }} BridgeOfConnection */
 
 export const TITLE = "Sign in to GitHub";

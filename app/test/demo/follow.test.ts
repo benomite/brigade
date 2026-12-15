@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { followTheDemo, mergeTheDemo, startTheDemo } from "../../src/demo/follow.ts";
-import type { Result, Run } from "../../src/demo/demo.ts";
+import type { Result, Run } from "../../src/account/demo/demo.ts";
 
 const ok = (stdout = ""): Result => ({ code: 0, stdout, stderr: "" });
 function gh(state: { prs: Array<{ number: number; state: string }>; labels: string[]; fail?: string }) {

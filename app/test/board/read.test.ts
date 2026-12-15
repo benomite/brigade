@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
-import type { CallGitHub, AnswerGitHub } from "../../src/board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "../../src/account/board/client.ts";
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository, type BoardRead, type BoardNotRead } from "../../src/board/read.ts";
 
 const REPOSITORY = "chef/parade";
@@ -195,11 +195,11 @@ function graph(entry: string): string[] {
 // #4507 : la lecture du rail ne charge rien du runtime d'avant — de `runtime/src`, seuls les labels de la cuisine.
 test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge que les labels de la cuisine (runtime/src/shared/)", () => {
   assert.deepEqual(graph("app/src/board/read.ts"), [
+    "app/src/account/board/client.ts", // the REST client the board reads through, and the app's two seams (#5736): paths only, no process
     // La taille et le fait clé d'une carte, sans E/S (ticket 5277).
     "app/src/board/card-facts.ts",
     // What a parked card waits for, read from the kitchen's comment, no I/O (#5580).
     "app/src/board/card-waiting.ts",
-    "app/src/board/client.ts", // the REST client the board reads through, and the app's two seams (#5736): paths only, no process
     // Le kanban, de ses labels seuls, sans E/S (tickets 4482, 4507).
     "app/src/board/kitchen-board.ts",
     // Le label `parked:chef`, sans E/S : TODO lit ses issues de la liste des issues ouvertes (ticket 4474).
@@ -220,14 +220,16 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "runtime/src/shared/design/review-file.ts",
     // Les labels de la cuisine, sans E/S.
     "runtime/src/shared/labels.ts",
+    // The two services a project declares, names only, no import (#5758).
+    "runtime/src/shared/providers.ts",
     // The kitchen's word on a failed take, which a Ready card says (#5611), no import.
     "runtime/src/shared/take-failed.ts",
     // Whose ticket the kitchen takes (#5577), no I/O.
     "runtime/src/shared/trust.ts",
   ]);
   // Le jeton du desktop : `gh auth token`, et rien d'autre.
-  assert.deepEqual(graph("app/src/board/token-gh.ts"), ["app/src/board/token-gh.ts", "node:child_process"]);
-  for (const module of ["app/src/board/read.ts", "app/src/board/rail-github.ts", "app/src/board/client.ts", "app/src/board/token-gh.ts"]) {
+  assert.deepEqual(graph("app/src/account/board/token-gh.ts"), ["app/src/account/board/token-gh.ts", "node:child_process"]);
+  for (const module of ["app/src/board/read.ts", "app/src/board/rail-github.ts", "app/src/account/board/client.ts", "app/src/account/board/token-gh.ts"]) {
     const code = readFileSync(join(ROOT, module), "utf8").replace(/^\s*\/\/.*$/gm, "");
     assert.doesNotMatch(code, /box\.ts|stations\//i, `${module} ne joint ni box ni station`);
   }

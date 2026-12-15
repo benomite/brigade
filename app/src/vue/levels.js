@@ -15,11 +15,8 @@ export { LEVELS_SAID };
 
 /** @type {Readonly<Record<string, Level>>} */
 export const LEVELS = {
-  // Cette machine : le dossier de ses espaces de travail et, pour la station de cet ordinateur, sa connexion
-  // à Claude.
-  // Toi : les couleurs de chaque projet, le sigle de sa case dans la barre, et l'état de la cuisine dans la barre des
-  // menus. L'app n'a aucune autre préférence d'affichage (ni thème, ni densité, ni taille de police) : quand
-  // elle en aura une, sa ligne se posera ici, « you », avec son étiquette.
+    // Cette machine : le dossier de ses espaces de travail et la connexion à Claude de la station. Toi : les couleurs de chaque projet, son sigle dans la barre, l'état de la cuisine dans la barre des menus.
+    // Aucune autre préférence d'affichage : quand il y en aura une, sa ligne se posera ici, « you ».
   dossier: "machine",
   claude: "machine",
   couleurs: "you",
