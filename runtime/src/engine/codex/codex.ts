@@ -1,4 +1,5 @@
 // The Codex adapter of the engine seam: the one place that knows the Codex CLI's command line, stream and credential.
+import { execFileSync } from "node:child_process";
 import { DENIED_COMMANDS, type Engine, type Safeguard, type StartRequest } from "../engine.ts";
 import { argumentsCodex, codexEnvironment } from "./launch.ts";
 import { CREDENTIAL_FILE, retain, withCredential } from "./credential.ts";
@@ -38,6 +39,11 @@ const atLeast = (version: string, minimum: string): boolean => {
 
 // What a station's Codex setup is: the output of `codex --version` (null: it did not answer), the platform, and whether a sandbox can be entered.
 export type CodexStation = { version: string | null; platform: NodeJS.Platform; enclosure: boolean };
+
+// The output of `<binary> --version`, or null when the binary does not answer.
+export const versionOf = (binary: string): string | null => {
+  try { return execFileSync(binary, ["--version"], { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; }
+};
 
 // Codex as this station can run it: a safeguard its setup cannot supply is absent, and `missingSafeguard` then names it.
 // An unreadable or old CLI cannot be told what not to read (trusted-text) nor be trusted to honour its rules and proxy (network-filter);

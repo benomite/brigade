@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { codex, codexFor } from "../src/engine/codex/codex.ts";
+import { codex, codexFor, versionOf } from "../src/engine/codex/codex.ts";
 import { claude } from "../src/engine/claude/claude.ts";
 import { ENGINES, missingSafeguard, SAFEGUARDS, startAgent } from "../src/engine/index.ts";
 import { launcherOf } from "../src/bac-a-sable/kitchen-launch.ts";
@@ -95,20 +95,23 @@ test("trusted-text: Codex reads nothing but its input (no AGENTS.md, MCP server,
   assert.ok(!launch.args.join(" ").includes("SECRET"));
 });
 
-test("a station whose Codex setup cannot supply a safeguard cooks nothing, and the kitchen says which and why", () => {
-  const refused = (one: Parameters<typeof codexFor>[0]) => (launcherOf({ project: "demo", env: {}, binary: "codex", engine: codexFor(one) } as never) as { refused?: string }).refused;
-  for (const [setup, safeguard] of [
-    [{ ...station, version: "codex-cli 0.20.0" }, "network-filter"],
-    [{ ...station, version: null }, "network-filter"],
-    [{ ...station, enclosure: false }, "isolation"],
-    [{ ...station, platform: "darwin" }, "isolation"],
-  ] as const) {
-    const engine = codexFor(setup);
-    assert.equal(missingSafeguard(engine), `engine Codex cannot supply the safeguard "${safeguard}": ${SAFEGUARDS[safeguard]}`);
-    assert.throws(() => startAgent(engine, "codex", REQUEST), new RegExp(`safeguard "${safeguard}"`));
-    assert.equal(refused(setup), `no agent launched: ${missingSafeguard(engine)}`);
+test("a station whose Codex setup cannot supply a safeguard cooks nothing: the real launch probes it and refuses in missingSafeguard's words", () => {
+  const mac = { plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => "/private/var/folders/xy/T" };
+  const place = (probes: object, version: string | null) => ({ project: "demo", env: { HOME: "/Users/chef" }, binary: "codex", engine: codex, probes, codexVersion: () => version, state: "/s", clone: "/c", worktrees: "/w", hosts: () => [], portOf: () => null });
+  const refused = (probes: object, version: string | null) => (launcherOf(place(probes, version) as never) as { refused?: string }).refused;
+  const why = (setup: Parameters<typeof codexFor>[0], safeguard: "isolation" | "network-filter") => `no agent launched: engine Codex cannot supply the safeguard "${safeguard}": ${SAFEGUARDS[safeguard]}`;
+  // Linux without a sandbox to enter (BRIGADE_SANDBOX_BIN unset): isolation is missing.
+  assert.equal(refused({ plateforme: "linux" }, "codex-cli 0.50.1"), why(station, "isolation"));
+  // macOS: Codex's own Seatbelt profile is not written, so isolation is missing even with a usable sandbox.
+  assert.equal(refused(mac, "codex-cli 0.50.1"), why(station, "isolation"));
+  // A CLI too old or mute on `--version` loses the network filter (isolation is checked first, so give it a sandbox: on macOS it is still lost,
+  // so the refusal names isolation; the codexFor unit below names the rest).
+  for (const version of ["codex-cli 0.20.0", null]) {
+    const engine = codexFor({ ...station, version });
+    assert.equal(missingSafeguard(engine), why(station, "network-filter").slice("no agent launched: ".length));
+    assert.throws(() => startAgent(engine, "codex", REQUEST), /safeguard "network-filter"/);
   }
-  assert.equal(missingSafeguard(codexFor({ ...station, version: "0.20.0", enclosure: false })), `engine Codex cannot supply the safeguard "isolation": ${SAFEGUARDS.isolation}`);
+  assert.equal(versionOf("/nonexistent/codex"), null);
 });
 
 test("Codex's credential is read from its file at each launch, handed to that agent only, and masked", () => {

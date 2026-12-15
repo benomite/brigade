@@ -2,7 +2,7 @@
 // (nor with an engine that cannot supply a safeguard).
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { engine as theEngine, missingSafeguard, startAgent, type Engine } from "../engine/index.ts";
+import { engine as theEngine, engineOf, missingSafeguard, startAgent, type Engine } from "../engine/index.ts";
 import { kitchenEnclosure, type EnclosurePlace } from "./kitchen-sandbox.ts";
 import { variablesDeRelais } from "../reseau.ts";
 import type { KitchenOptions } from "../kitchen/kitchen.ts";
@@ -10,14 +10,17 @@ import { agentTemp, endAgentTemp, rootId } from "./agent-temp.ts";
 import { PLATEFORME_LOCALE } from "./local.ts";
 
 // The station's gates file, and the project's port in it, read at each launch.
-export type LaunchPlace = EnclosurePlace & { project: string; binary: string; engine?: Engine; portsFile?: string; portOf: () => number | null; log?: (line: string) => void };
+export type LaunchPlace = EnclosurePlace & { project: string; binary: string; engine?: Engine; portsFile?: string; portOf: () => number | null; codexVersion?: () => string | null; log?: (line: string) => void };
 
 export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch"]; ended: (kind: "cook" | "pass", cwd: string) => void } | { refused: string } {
-  const engine = place.engine ?? theEngine;
+  const chosen = place.engine ?? theEngine;
+  // Codex is what this station's setup can supply, the sandbox it can enter included.
+  let enclosure = chosen.id === "codex" ? kitchenEnclosure(place) : null;
+  const engine = enclosure === null ? chosen : engineOf(chosen, { binary: place.binary, platform: place.probes.plateforme, enclosure: !("refused" in enclosure), ...(place.codexVersion === undefined ? {} : { version: place.codexVersion }) });
   // Without its safeguards nothing is cooked: the engine that cannot supply one is refused, naming it.
   const missing = missingSafeguard(engine);
   if (missing !== null) return { refused: `no agent launched: ${missing}` };
-  const enclosure = kitchenEnclosure(place);
+  enclosure ??= kitchenEnclosure(place);
   if ("refused" in enclosure) return enclosure;
   // Off macOS, a station that sets no gates file launches nothing: a missing setting never lets an agent run without its gate.
   if (place.probes.plateforme !== PLATEFORME_LOCALE && !place.portsFile) return { refused: `no agent launched: on ${place.probes.plateforme} no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set (a test that spawns the kitchen sets it to a missing file)` };
