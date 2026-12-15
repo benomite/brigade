@@ -213,7 +213,7 @@ open issue whose `epic/<n>` branch exists is split, whatever its comments, and a
 at the turn that reads it (`keepEpicLabels`, `runtime/src/epics.ts`), and no agent removes it from a split epic, so its pull request is
 always judged on its branch (#5423). With no uncalibrated ticket and a short rail, the manager is called on the top `epic` not yet split (never on a
 split one, and only when its group of epics holds no place, below) and splits it whole: up to 30 children, opened `fire` at the epic's priority, and the branch `epic/<n>` created from
-`main` before they open (#4700). The supervisor no longer splits epics. The design is in
+`main` before they open (#4700). The supervisor no longer splits epics; it may replace an epic's child by several tickets (a split of any other ticket is refused, on the ticket and in the log). The design is in
 `docs/superpowers/specs/2026-11-27-epic-branches-design.md`, its plan in `docs/superpowers/plans/2026-11-27-epic-branches.md`.
 
 A split never makes a second level of epic (#4967; `runtime/src/split.ts`). A lone ticket, or an epic with no parent,

@@ -6,8 +6,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { hooksOfParking } from "../../../src/second/hook-of-parking.ts";
-import { argumentsOfSecond, ROLE_OF_SECOND, settingsOfSecond } from "../../../src/second/launch.ts";
-import { argumentsOfCard, hooksOfCard, ROLE_OF_CARD } from "../../../src/second/card/launch.ts";
+import { ROLE_OF_SECOND, settingsOfSecond } from "../../../src/second/launch.ts";
+import { argumentsOfCard, argumentsOfSecond } from "../../../src/engine/claude.ts";
+import { hooksOfCard, ROLE_OF_CARD } from "../../../src/second/card/launch.ts";
 import { verdictOfCall, type Card } from "../../../src/second/card/guard.ts";
 
 const CARD: Card = { depot: "BOBL-tech/mirrorlab", numero: 614 };

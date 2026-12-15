@@ -9,7 +9,8 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { argumentsOfSetup, CATALOG_OF_LABELS, INSTRUCTIONS, OWN, SCRIPT, setTheSetup, setupInWords, START_OF_SETUP } from "../../src/setup/setup.ts";
+import { argumentsOfSetup } from "../../src/engine/claude.ts";
+import { CATALOG_OF_LABELS, INSTRUCTIONS, OWN, SCRIPT, setTheSetup, setupInWords, START_OF_SETUP } from "../../src/setup/setup.ts";
 import { WITHOUT_POSIX } from "../helpers/posix.ts";
 
 const URL_OF_THE_PR = "https://github.com/benomite/calculus/pull/1";
@@ -217,7 +218,7 @@ test("les instructions posées nomment le script par son chemin, en barres obliq
 });
 
 test("la session s'ouvre avec les instructions dans son prompt système et un premier message d'une ligne, sans commande", () => {
-  assert.deepEqual(argumentsOfSetup("/config/setup/instructions.md"), ["--append-system-prompt-file", "/config/setup/instructions.md", START_OF_SETUP]);
+  assert.deepEqual(argumentsOfSetup("/config/setup/instructions.md", START_OF_SETUP), ["--append-system-prompt-file", "/config/setup/instructions.md", START_OF_SETUP]);
   // Sous Windows, un `claude.cmd` ne reçoit aucun argument sur plusieurs lignes ; et rien n'y est une commande à taper.
   assert.doesNotMatch(START_OF_SETUP, /[\r\n]/);
   assert.doesNotMatch(START_OF_SETUP, /^\/|brigade:/);

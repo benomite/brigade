@@ -21,9 +21,3 @@ export function settingsOfSecond(...parts: readonly Hooks[]): SettingsOfSecond {
   for (const part of parts) for (const [event, hookFiles] of Object.entries(part)) hooks[event] = [...(hooks[event] ?? []), ...hookFiles];
   return Object.keys(hooks).length === 0 ? {} : { hooks };
 }
-
-// Les arguments de `claude` pour le second : `--continue` quand il reprend le fil du dossier, puis le rôle et
-// les réglages — les mêmes à la reprise et dans une session neuve.
-export function argumentsOfSecond(options: { reprise: boolean; reglages: SettingsOfSecond; role?: string }): string[] {
-  return [...(options.reprise ? ["--continue"] : []), "--append-system-prompt-file", options.role ?? ROLE_OF_SECOND, "--settings", JSON.stringify(options.reglages)];
-}

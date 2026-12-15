@@ -12,8 +12,9 @@ import { hooksOfTheFile } from "./second/hook-of-the-file.ts";
 import { hooksOfBlockage } from "./second/hook-of-blockage.ts";
 import { hooksOfParking } from "./second/hook-of-parking.ts";
 import { hooksOfGestures } from "./gestures/hook-of-gestures.ts";
-import { argumentsOfSecond, settingsOfSecond, type Hooks } from "./second/launch.ts";
-import { argumentsOfSetup, setupInWords, setTheSetupInTemporary } from "./setup/setup.ts";
+import { settingsOfSecond, type Hooks } from "./second/launch.ts";
+import { argumentsOfSecond, argumentsOfSetup, RESUMES, withSettings } from "./engine/claude.ts";
+import { START_OF_SETUP, setupInWords, setTheSetupInTemporary } from "./setup/setup.ts";
 import type { Reminder, Memory, Memories } from "./memories.ts";
 
 export type Pty = {
@@ -198,7 +199,7 @@ export function openTerminals(options: {
     delete held.aReprendre;
     const turns = held.genre === "second" ? options.tours?.(held.id) : undefined;
     const all =
-      typeof args === "function" ? args(turns === undefined ? {} : hooksOfTurns(turns.chemin)) : turns === undefined ? args : [...args, "--settings", settingsFile(turns.chemin)];
+      typeof args === "function" ? args(turns === undefined ? {} : hooksOfTurns(turns.chemin)) : turns === undefined ? args : withSettings(args, settingsFile(turns.chemin));
     // Le second part comme le runtime le dit : le `claude` du PATH, ou sous Windows ce qui le lance — ou il ne part pas, et dit pourquoi.
     let launching: Pick<Launch, "commande" | "args" | "verbatim" | "env"> = { commande: command, args: all };
     if (held.genre === "second" && options.planDuSecond !== undefined) {
@@ -270,12 +271,12 @@ export function openTerminals(options: {
   // d'un second : la note le dit. Si `claude --continue` sort en erreur, une session neuve part, une seule fois.
   function launchSecond(held: Held, resumption: boolean): void {
     held.titre = TITLE_SECOND;
-    if (resumption) held.note = `thread resumed: \`claude --continue\`, the latest conversation in this folder — whichever it is, not necessarily a second's; it runs ${ROLE}`;
+    if (resumption) held.note = `thread resumed: \`${RESUMES}\`, the latest conversation in this folder — whichever it is, not necessarily a second's; it runs ${ROLE}`;
     else held.note = `new session: \`claude\`, ${ROLE}`;
     launch(held, options.claude, (hooks) => argumentsOfSecond({ reprise: resumption, reglages: settingsOfSecond(hooks, theFile(held), theBlockage(held), theParking(held), theGestures(held)) }), (code) => {
       if (resumption && code !== 0) {
         launchSecond(held, false);
-        if (held.empeche === undefined) held.note = `new session: \`claude --continue\` exited with code ${code}, the thread was not resumed — \`claude\`, ${ROLE}`;
+        if (held.empeche === undefined) held.note = `new session: \`${RESUMES}\` exited with code ${code}, the thread was not resumed — \`claude\`, ${ROLE}`;
       } else {
         held.arrete = true;
         held.note = stops(code);
@@ -297,7 +298,7 @@ export function openTerminals(options: {
       launchSecond(second, true);
       delete second.demandeEcrite;
       second.nonParti = true;
-      if (second.empeche === undefined) second.note = `the second was not running: launched (\`claude --continue\`, ${ROLE}) — the command is not written into a second that is starting, click again when it is ready`;
+      if (second.empeche === undefined) second.note = `the second was not running: launched (\`${RESUMES}\`, ${ROLE}) — the command is not written into a second that is starting, click again when it is ready`;
     } else {
       // Devant un dialogue : le second attend une réponse, et ces caractères y seraient des touches.
       const state = second.saisie?.etat();
@@ -322,7 +323,7 @@ export function openTerminals(options: {
     if (pty === undefined || input === undefined) {
       launchSecond(second, true);
       second.nonParti = true;
-      if (second.empeche === undefined) second.note = `the second was not running: launched (\`claude --continue\`, ${ROLE}) — the command did not go: a second that is starting takes nothing, click again when it has finished its first turn`;
+      if (second.empeche === undefined) second.note = `the second was not running: launched (\`${RESUMES}\`, ${ROLE}) — the command did not go: a second that is starting takes nothing, click again when it has finished its first turn`;
       return Promise.resolve(shows(second));
     }
     const state = input.etat();
@@ -509,7 +510,7 @@ export function openTerminals(options: {
       if (second.pty !== undefined) return register(project, setupInWords(instructions));
       second.titre = TITLE_OTHER;
       second.note = "setup session launched: `claude`, a new conversation in this folder with the repository setup instructions in its system prompt — it is not the second: it runs without the second's role";
-      launch(second, options.claude, argumentsOfSetup(instructions), (code) => {
+      launch(second, options.claude, argumentsOfSetup(instructions, START_OF_SETUP), (code) => {
         second.arrete = true;
         second.note = stops(code);
       });

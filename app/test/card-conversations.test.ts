@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { openCardConversations, type Run } from "../src/card-conversations.ts";
-import { argumentsOfCard } from "../src/second/card/launch.ts";
+import { argumentsOfCard } from "../src/engine/claude.ts";
 import { hooksOfParking } from "../src/second/hook-of-parking.ts";
 
 const ok = (session: string, result: string): Run => ({ code: 0, sortie: [{ type: "system", session_id: session }, { type: "result", result, is_error: false, session_id: session }].map((e) => JSON.stringify(e)).join("\n") });
