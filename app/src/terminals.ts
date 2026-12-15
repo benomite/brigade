@@ -83,7 +83,7 @@ const missing = (tools: readonly ToolSeen[]): ToolMissing[] =>
 // `ici` : le bandeau d'un shell persistant tel qu'il est quand sa machine répond.
 type Held = Terminal & {
   dossier: string;
-  cible: { nom: string; depot?: string; base?: string };
+  cible: { nom: string; depot?: string; base?: string; tickets?: string };
   colonnes: number;
   lignes: number;
   lances: number;
@@ -175,7 +175,7 @@ export function openTerminals(options: {
   const of = (project: string) => [...heldOnes.values()].filter((held) => held.projet === project);
 
   function hold(project: Project, kind: Terminal["genre"], title: string): Held {
-    const held: Held = { id: ++last, projet: project.nom, genre: kind, titre: title, note: "", arrete: false, dossier: project.dossier, cible: { nom: project.nom, ...(project.depot === undefined ? {} : { depot: project.depot }), ...(project.base === undefined ? {} : { base: project.base }) }, colonnes: 80, lignes: 24, lances: 0, ecrit: "" };
+    const held: Held = { id: ++last, projet: project.nom, genre: kind, titre: title, note: "", arrete: false, dossier: project.dossier, cible: { nom: project.nom, ...(project.depot === undefined ? {} : { depot: project.depot }), ...(project.base === undefined ? {} : { base: project.base }), ...(project.tickets === "gitlab" ? { tickets: "gitlab" } : {}) }, colonnes: 80, lignes: 24, lances: 0, ecrit: "" };
     heldOnes.set(held.id, held);
     return held;
   }

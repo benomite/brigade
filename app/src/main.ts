@@ -37,6 +37,8 @@ import { lookSync, type OfTheBar } from "./shared-list/look-sync.ts";
 import { COMMAND, holdFacts, type Drawable } from "./facts.ts";
 import { holdTheColumns } from "./columns-emptied.ts";
 import { clientGitHub, byFetch } from "./account/board/client.ts";
+import { clientGitLab, tokenOfGlab } from "./account/board/client-gitlab.ts";
+import { providerOf } from "./ticket-store/provider.ts";
 import { withWhatAwaitingTheChef } from "./board/wait-of-chef.ts";
 import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
 import { shareOfCardsAssigned, holdTheLogin } from "./vue/cards-assigned/cards-assigned.ts";
@@ -228,6 +230,9 @@ const cardConversations = openCardConversations({
 // (board/read.ts), avec le jeton du `gh` du poste. Les veilles partagent une lecture par projet, reprise tant qu'elle a moins d'une
 // minute. Le dépôt est son `depot`, ou celui de l'`origin` de son dossier.
 const callGitHub = clientGitHub({ jeton: tokenOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 10_000 }), envoyer: byFetch() });
+// The computer's gitlab.com access, for a project whose tickets are on GitLab (board/client-gitlab.ts): its token is the one of `glab`. GitLab has no hourly budget the app holds back for.
+const tokenOfGitLab = tokenOfGlab({ glab: process.env.BRIGADE_GLAB_BIN || "glab", delaiMs: 10_000 });
+const callGitLab = clientGitLab({ jeton: tokenOfGitLab, envoyer: byFetch() });
 const repositoryOfProject = async (project: Project) => project.depot ?? (await repositoryOfTheOrigin(process.env.BRIGADE_GIT_BIN || "git", project.dossier)) ?? project.nom;
 // Le kanban et TODO (board/kitchen-board.ts, board/wait-of-chef.ts) : lectures conditionnelles, dont un 304 ne coûte rien.
 const memoriesOfRail = new Map<string, MemoryOfReads>();
@@ -257,7 +262,12 @@ const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> 
 // Main est vert ? (main-green-github.ts) : lu seulement pour le projet ouvert, celui que la vue regarde seul.
 const greenOfMain = holdTheGreenOfMain({ appeler: readConditional(callUnderBudget, new Map()) });
 let nameOfOpen: unknown = null;
+const readTheBoardOfGitLab = async (repository: string): Promise<ReadOfBoardOfRepository> => {
+  const readOne = await readTheBoardOfRepository({ depot: repository, appeler: callGitLab, memoire: memoryOfRail(repository), provider: "gitlab" });
+  return withWhatAwaitingTheChef(readOne, readConditional(callGitLab, memoryOfRail(repository)), undefined, "gitlab");
+};
 const readTheBoardUnderBudget = (project: Project, repository: string): Promise<ReadOfBoardOfRepository> => {
+  if (project.tickets === "gitlab") return readTheBoardOfGitLab(repository);
   return readingUnderBudget({
     budget: budgetGitHub,
     depot: repository,
@@ -763,7 +773,10 @@ ipcMain.handle("ouvrirLaPage", (_, url: unknown) => {
   return opens(typeof url === "string" && (pagesOfFirst.has(url) || url === "https://github.com/new" || terminals.pagesDesOutils().has(url)) ? url : undefined);
 });
 // Les labels d'une issue et le commentaire du chef, lus et changés depuis une fiche (priority.ts, actions-github.ts), par le jeton du `gh`.
-const clientOfLabels = clientOfThePriority({ jeton: tokenOfGh({ gh: ghHere, delaiMs: 10_000 }), appeler: callGitHub, envoyer: sendByFetch() });
+const clientOfGitHubLabels = clientOfThePriority({ jeton: tokenOfGh({ gh: ghHere, delaiMs: 10_000 }), appeler: callGitHub, envoyer: sendByFetch() });
+const clientOfGitLabLabels = clientOfThePriority({ jeton: tokenOfGitLab, appeler: callGitLab, envoyer: sendByFetch(), provider: "gitlab" });
+const clientOfLabels = clientOfGitHubLabels;
+const clientOfTickets = (project: Project) => (project.tickets === "gitlab" ? clientOfGitLabLabels : clientOfGitHubLabels);
 const branchOfProject = (project: Project) => project.base ?? projectsOfStations.vu()?.projets.find(({ nom: name }) => name === project.nom)?.base ?? null;
 // Le savoir-faire du projet, sous Settings (vue/know-how/) : `.brigade/know-how.md` lu sur sa branche d'intégration, une entrée changée
 // proposée par une pull request vers elle.
@@ -790,7 +803,7 @@ const linksOfAgents = new Set<string>();
 ipcMain.handle("agentsAtWork", async (_, name: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined) throw new Error(`${String(name)} is no longer in the projects file`);
-  const read = await readTheAgents({ station: hostname(), cooksHere: kitchens.cuisineDe(aims) !== undefined, board: () => boards.lire(aims), repository: await repositoryOfProject(aims), call: readConditional(callUnderBudget, readsOfAgents), now: Date.now, closerSaid: () => closerSaid(rootOfTheStation, aims.nom) });
+  const read = await readTheAgents({ station: hostname(), cooksHere: kitchens.cuisineDe(aims) !== undefined, board: () => boards.lire(aims), repository: await repositoryOfProject(aims), call: readConditional(aims.tickets === "gitlab" ? callGitLab : callUnderBudget, readsOfAgents), provider: providerOf(aims.tickets), now: Date.now, closerSaid: () => closerSaid(rootOfTheStation, aims.nom) });
   for (const { now, actions } of read.agents) for (const { url } of [...now, ...actions]) if (URL.parse(url)?.protocol === "https:") linksOfAgents.add(url);
   return read;
 });
@@ -822,19 +835,19 @@ ipcMain.handle("repondreCarte", async (_, name: unknown, ticket: unknown, answer
   if (aims === undefined) return undefined;
   const chef = facts.chef(aims.nom, ticket);
   if (chef === undefined) return { refus: WITHOUT_DONE.carte, detail: "" };
-  const rendered = await answerOnGithub({ depot: await repositoryOfProject(aims), ticket, chef, reponse: answer, client: clientOfLabels });
+  const rendered = await answerOnGithub({ depot: await repositoryOfProject(aims), ticket, chef, reponse: answer, client: clientOfTickets(aims) });
   if ("repondue" in rendered) boards.oublier();
   return rendered;
 });
 // A design request: its images are read from the project's own repository, and the answer is one comment, never a merge.
 ipcMain.handle("readDesign", async (_, name: unknown, ticket: unknown) => {
   const aims = knownOne(name);
-  return aims === undefined || typeof ticket !== "number" ? { refused: "this project or ticket is not known" } : readDesign({ repository: await repositoryOfProject(aims), ticket, read: clientOfLabels.lire });
+  return aims === undefined || typeof ticket !== "number" ? { refused: "this project or ticket is not known" } : readDesign({ repository: await repositoryOfProject(aims), ticket, read: clientOfTickets(aims).lire, provider: providerOf(aims.tickets) });
 });
 ipcMain.handle("answerDesign", async (_, name: unknown, ticket: unknown, answer: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined || typeof ticket !== "number") return { notSent: "nothing was sent: this project or ticket is not known" };
-  const sent = await answerDesign({ repository: await repositoryOfProject(aims), ticket, answer: answer as Parameters<typeof answerDesign>[0]["answer"], client: clientOfLabels });
+  const sent = await answerDesign({ repository: await repositoryOfProject(aims), ticket, answer: answer as Parameters<typeof answerDesign>[0]["answer"], client: clientOfTickets(aims) });
   if ("sent" in sent || "unknown" in sent) boards.oublier();
   return sent;
 });
