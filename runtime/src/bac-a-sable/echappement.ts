@@ -1,19 +1,21 @@
 // Un programme du bac à sable de Claude Code peut-il en lancer un autre hors du bac à sable ? Sous macOS, `open` demande à
-// LaunchServices d'ouvrir une application, qui tourne hors du bac à sable. La sonde le constate avec le vrai `claude` et la
-// vraie configuration d'un cook : il y exécute `open -W` sur une application d'essai, qui écrit un fichier là où le bac à
-// sable ne laisse rien écrire. Le fichier existe : le bac à sable laisse sortir. Sans la trace de la commande dans son
-// worktree, rien n'est prouvé : c'est « inconnu », et la cuisine s'ouvre aussi peu.
+// LaunchServices d'ouvrir une application, et celle-ci tourne hors du bac à sable. La sonde le constate avec le vrai
+// `claude` et la vraie configuration d'un cook : il y exécute `open -W` (qui rend quand l'application a fini, donc quand elle a écrit ou non) sur une application d'essai, qui écrit un fichier là où
+// le bac à sable ne laisse rien écrire. Le fichier existe : le bac à sable laisse sortir. Ce que le cook n'a pas pu exécuter
+// de la commande (sa trace dans son worktree manque) ne prouve rien : c'est « inconnu », et la cuisine s'ouvre aussi peu.
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { argumentsDuBacASable, type ConfigDeBacASable } from "./configuration.ts";
 
 export type Echappement = { verdict: "tenu" } | { verdict: "sorti" | "inconnu"; raison: string };
+
 // Ce qui ferme la sortie, dit tel quel dans le refus.
 export const WHAT_CLOSES_IT =
   "close it in the sandbox's profile: deny `lsopen` and the Mach lookups of LaunchServices (`com.apple.coreservices.launchservicesd`, `com.apple.lsd.*`) — update `claude` (its sandbox runtime builds the profile), or ask Anthropic to; nothing a cook's settings carry closes it";
 
 // Lance `claude` avec ces arguments et cette entrée dans `cwd` ; rend quand il a fini. Injecté : un test n'a pas de `claude`.
 export type RunProbe = (args: string[], entree: string, cwd: string) => void;
+
 // La même, sans bloquer le process : la station continue de se dire en service pendant que `claude` tourne.
 export type RunProbeAsync = (args: string[], entree: string, cwd: string) => Promise<void>;
 
