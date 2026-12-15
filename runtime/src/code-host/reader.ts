@@ -2,7 +2,7 @@
 import type { Gh } from "../kitchen/github.ts";
 import type { Gl } from "../kitchen/gitlab.ts";
 import type { PullRequest } from "../kitchen/decide.ts";
-import { readHost } from "../ticket-store/github.ts";
+import { readHost } from "../ticket-store/github/github.ts";
 import { openDeliveries } from "./gitlab.ts";
 
 export type HostReader = () => Promise<{ prs: PullRequest[]; epicBranches: number[] }>;

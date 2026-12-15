@@ -190,3 +190,49 @@ test("l'hôte lancé par une version plus ancienne de l'app : l'app mise à jour
   assert.match(app.erreurs(), new RegExp(`station already runs in the background \\(pid ${ordi.hote}\\) — the app attaches to it`));
   stationIntact(ordi);
 });
+
+// #3864 — Le verrou d'instance unique d'Electron : l'icône de fond `--tray-fond` le tient déjà. L'app qui s'ouvre montre
+// sa fenêtre, au lieu de passer la main en silence à l'icône, qui n'en a pas.
+// brigade:guard — moved unchanged from its own file by the closing pass #5806: it keeps guarding what main already does.
+test("quand l'icône de fond tient le verrou d'instance unique, l'app ouverte montre quand même sa fenêtre principale", { skip: UNDER_POSIX }, async (t) => {
+  const ordi = await oneMac(t);
+  assert.equal(Number(readFileSync(join(ordi.verrou, "SingletonLock"), "utf8")), ordi.icone, "the icon process holds the lock");
+  const app = await ordi.ouvrirLApp();
+  assert.equal(app.montree, true, `handed off to the icon process with no window — events: ${JSON.stringify(app.evenements.map((e) => e.evenement))}`);
+  assert.ok(app.delaiMs < 5_000);
+  // Pas une app qui s'efface : elle reste, avec sa fenêtre.
+  assert.equal(app.evenements.some((e) => e.evenement === "exit"), false, "the app left without a window");
+  assert.ok(alive(ordi.icone), "the icon process still runs");
+});
+
+// #3864 — L'app qui s'ouvre sur une station de fond qui tourne ne l'arrête, ne la redémarre ni ne la remplace, et ses cooks
+// gardent leur état : aucun n'est arrêté, relancé ni recréé. (La fenêtre doit s'être montrée : une app partie sans
+// fenêtre n'a rien rejoint.)
+// brigade:guard — moved unchanged from its own file by the closing pass #5806: it keeps guarding what main already does.
+test("l'app qui s'ouvre montre sa fenêtre sans toucher à l'hôte de la station ni à ses cooks", { skip: UNDER_POSIX }, async (t) => {
+  const ordi = await oneMac(t);
+  const app = await ordi.ouvrirLApp();
+  assert.equal(app.montree, true, `no visible main window — ${app.erreurs()}`);
+  assert.ok(app.delaiMs < 5_000);
+  stationIntact(ordi);
+  assert.equal(readStateOfBackground(ordi.racine)?.pid, ordi.hote, "the host did not restart");
+  assert.ok(alive(ordi.icone), "the icon process was not replaced either");
+});
+
+// #3864 — Rien n'exige du chef qu'il arrête la station pour retrouver la fenêtre : quitter l'app puis la rouvrir — à
+// répétition, la station et l'icône tournant tout du long — donne la fenêtre à chaque fois, et la station n'est jamais
+// arrêtée, par l'app ni par un geste.
+// brigade:guard — moved unchanged from its own file by the closing pass #5806: it keeps guarding what main already does.
+test("quitter l'app puis la rouvrir, deux fois de suite : la fenêtre revient à chaque ouverture, la station n'est jamais arrêtée", { skip: UNDER_POSIX }, async (t) => {
+  const ordi = await oneMac(t);
+  for (const opening of [1, 2, 3]) {
+    const app = await ordi.ouvrirLApp();
+    assert.equal(app.montree, true, `opening ${opening}: no visible main window — ${app.erreurs()}`);
+    assert.ok(app.delaiMs < 5_000);
+    stationIntact(ordi);
+    await app.quitter();
+    // Quitter l'app laisse la station : rien n'a été fait pour elle, et elle tourne.
+    stationIntact(ordi);
+    assert.ok(alive(ordi.icone));
+  }
+});

@@ -1,15 +1,15 @@
 // The ticket store, GitLab's: issues of a project on gitlab.com, through the transport (`../kitchen/gitlab.ts`), a ticket being its project-scoped number (`iid`).
 // Trusted: the project's owner or a member at Developer (30) and above, inherited group members included. Only their text leaves this module; every text posted has its markers made inert.
 // What the free tier lacks is replaced: no "blocked by" links (the `Depends on #N` lines are read and written), no closing reason (the `not-planned` label says it).
-import { inert } from "../chef-approval.ts";
-import { capturesOfBody } from "../design/captures.ts";
-import type { Gl } from "../kitchen/gitlab.ts";
-import type { HostReader } from "../code-host/reader.ts";
-import type { Issue } from "../kitchen/decide.ts";
-import { isClosing } from "../shared/closing.ts";
-import { dependsOn } from "../shared/dependencies.ts";
-import { ACCEPTED, trustedIssue } from "../shared/trust.ts";
-import type { TicketStore } from "./store.ts";
+import { inert } from "../../chef-approval.ts";
+import { capturesOfBody } from "../../design/captures.ts";
+import type { Gl } from "../../kitchen/gitlab.ts";
+import type { HostReader } from "../../code-host/reader.ts";
+import type { Issue } from "../../kitchen/decide.ts";
+import { isClosing } from "../../shared/closing.ts";
+import { dependsOn } from "../../shared/dependencies.ts";
+import { ACCEPTED, trustedIssue } from "../../shared/trust.ts";
+import type { TicketStore } from "../store.ts";
 
 export const DEVELOPER = 30, NOT_PLANNED = "not-planned";
 type Raw = { iid: number; title: string; description: string | null; state: string; created_at: string; labels: string[]; author?: { id: number; username: string; bot?: boolean } | null; user_notes_count?: number };

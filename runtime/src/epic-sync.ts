@@ -7,8 +7,8 @@
 // A ticket's branch is never touched: it takes the epic's branch in at its own next step (`prepare`), no try counted.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { bringBaseIn } from "./code-host/branch.ts";
-import { hasRun, resultOf } from "./code-host/ci.ts";
+import { bringBaseIn } from "./code-host/github/branch.ts";
+import { hasRun, resultOf } from "./code-host/github/ci.ts";
 import { repairTitle } from "./epic-ci.ts";
 import { epicBranch, openEpicChild } from "./epics.ts";
 import type { Issue } from "./kitchen/decide.ts";

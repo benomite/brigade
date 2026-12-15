@@ -4,7 +4,7 @@ import { inert } from "../chef-approval.ts";
 import type { PullRequest } from "../kitchen/decide.ts";
 import type { Gl } from "../kitchen/gitlab.ts";
 import type { CodeHost } from "./host.ts";
-import { branchOf, issueOfBranch } from "./github.ts";
+import { branchOf, issueOfBranch } from "./github/github.ts";
 import { gitlabCi } from "./gitlab-checks.ts";
 
 type Mr = { iid: number; title: string; state: string; draft?: boolean; description: string | null; source_branch: string; target_branch: string; sha?: string; merged_at: string | null; created_at: string; updated_at?: string; has_conflicts?: boolean; source_project_id?: number; target_project_id?: number; author?: { username: string } | null; web_url?: string };

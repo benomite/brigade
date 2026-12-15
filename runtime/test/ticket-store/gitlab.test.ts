@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Gl, GlCall } from "../../src/kitchen/gitlab.ts";
-import { gitlabTicketStore } from "../../src/ticket-store/gitlab.ts";
+import { gitlabTicketStore } from "../../src/ticket-store/gitlab/gitlab.ts";
 
 type Issue = { iid: number; title: string; description: string; state: string; created_at: string; labels: string[]; author: { id: number; username: string }; user_notes_count: number };
 const MEMBERS = [{ id: 1, access_level: 50 }, { id: 2, access_level: 30 }, { id: 3, access_level: 20 }];
@@ -44,7 +44,7 @@ function world(issues: Array<Partial<Issue> & { iid: number; by?: number }>, not
     }
     throw new Error(`unexpected ${method} ${path}`);
   };
-  const gl: Gl = { call: async (c) => answer(c), pages: async (c) => answer(c) as unknown[], user: async () => ({ id: 1, username: "kitchen" }), project: (repo, rest = "") => `/p/${repo}${rest}` };
+  const gl: Gl = { call: async (c) => answer(c), text: async (c) => String(await answer(c)), pages: async (c) => answer(c) as unknown[], user: async () => ({ id: 1, username: "kitchen" }), project: (repo, rest = "") => `/p/${repo}${rest}` };
   return { gl, db, calls, notes };
 }
 const store = (w: ReturnType<typeof world>, host?: Parameters<typeof gitlabTicketStore>[2]) => gitlabTicketStore(w.gl, "g/p", host);

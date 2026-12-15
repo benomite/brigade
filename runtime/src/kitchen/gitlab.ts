@@ -1,4 +1,4 @@
-// The GitLab transport (REST v4), as `ghCli` is the GitHub one: what the ticket store and the code host speak GitLab through (`ticket-store/gitlab.ts`, `code-host/gitlab.ts`).
+// The GitLab transport (REST v4), as `ghCli` is the GitHub one: what the ticket store and the code host speak GitLab through (`ticket-store/gitlab/gitlab.ts`, `code-host/gitlab.ts`).
 // The kitchen's token is the station's `GITLAB_TOKEN` (kitchen/secrets.ts), read the way `gh` reads its own from the environment.
 export type GlMethod = "GET" | "POST" | "PUT" | "DELETE";
 export type GlCall = { method?: GlMethod; path: string; query?: Record<string, string | number>; body?: unknown };
