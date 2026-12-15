@@ -4,16 +4,10 @@
 import { hooksOfCard, ROLE_OF_CARD } from "../second/card/launch.ts";
 import { hooksOfParking } from "../second/hook-of-parking.ts";
 import { ROLE_OF_SECOND, settingsOfSecond, type Hooks, type SettingsOfSecond } from "../second/launch.ts";
-import { CLAUDE_SAFEGUARDS, missingSafeguard } from "../../../runtime/src/shared/engine-safeguards.ts";
+import { readTurn } from "../../../runtime/src/shared/engine/claude-stream.ts";
+import { assertSafeguards as assertSafeguardsOf, CLAUDE_SAFEGUARDS } from "../../../runtime/src/shared/engine-safeguards.ts";
 
-// Without its safeguards nothing is started: the engine that cannot supply one is refused, naming it (the runtime's check, the same one).
-export function refusal(): string | null {
-  return missingSafeguard({ name: "Claude (subscription)", safeguards: CLAUDE_SAFEGUARDS });
-}
-function assertSafeguards(): void {
-  const missing = refusal();
-  if (missing !== null) throw new Error(missing);
-}
+const assertSafeguards = (): void => assertSafeguardsOf("Claude (subscription)", CLAUDE_SAFEGUARDS);
 
 // The program that starts the engine on this station.
 export const engineBinary = (env: NodeJS.ProcessEnv = process.env): string => env.BRIGADE_CLAUDE_BIN || "claude";
@@ -53,24 +47,4 @@ export function argumentsOfTurn(card: { node: string; depot: string; numero: num
   ];
 }
 
-// What a turn said: the session number and the answer, read from the JSON lines of the stream.
-export function readTurn(output: string): { session?: string; reponse?: string; erreur?: string } {
-  let session: string | undefined;
-  let answer: string | undefined;
-  let error: string | undefined;
-  for (const line of output.split("\n")) {
-    let event: { type?: unknown; session_id?: unknown; result?: unknown; is_error?: unknown };
-    try {
-      event = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (typeof event !== "object" || event === null) continue;
-    if (typeof event.session_id === "string") session = event.session_id;
-    if (event.type === "result" && typeof event.result === "string") {
-      if (event.is_error === true) error = event.result;
-      else answer = event.result;
-    }
-  }
-  return { ...(session === undefined ? {} : { session }), ...(answer === undefined ? {} : { reponse: answer }), ...(error === undefined ? {} : { erreur: error }) };
-}
+export { readTurn };

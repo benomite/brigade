@@ -1,4 +1,6 @@
 import { DENIED_COMMANDS } from "../engine.ts";
+import { TRUSTED_TEXT_ONLY } from "../../shared/engine/codex-trusted.ts";
+export { TRUSTED_TEXT_ONLY };
 
 // What a cook's `codex` process is launched with: its arguments and its environment.
 
@@ -13,20 +15,6 @@ const refused = (command: string) => {
 
 // The `.rules` file of the agent's private `CODEX_HOME` (`<home>/rules/brigade.rules`, where Codex loads its rules from).
 export const rulesFile = (denied: readonly string[] = DENIED_COMMANDS): string => denied.map(refused).join("\n") + "\n";
-
-// What Codex reads besides its input, switched off (the account's own are out already: its `CODEX_HOME` is private and holds no
-// config, memory or `AGENTS.md`): the repository's `AGENTS.md` (no byte of it is read), MCP servers, hooks, plugins, memories and
-// history, and the skills (the repository's, the machine's, and the ones shipped with Codex).
-export const TRUSTED_TEXT_ONLY: string[] = [
-  "-c", "project_doc_max_bytes=0",
-  "-c", "mcp_servers={}",
-  "-c", "features.codex_hooks=false",
-  "-c", "features.plugins=false",
-  "-c", "features.memories=false",
-  "-c", 'history.persistence="none"',
-  "-c", "skills.bundled.enabled=false",
-  "-c", "skills.include_instructions=false",
-];
 
 // There is no default calibration: whoever launches supplies the model and the effort. The `-` last: the instruction is read on the
 // standard input, never on the command line (Linux caps one argument at 128 KiB: `E2BIG`). Brigade's own sandbox is the enclosure, so
