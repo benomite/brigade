@@ -11,7 +11,8 @@ import { spawnSync } from "node:child_process";
 import { describe, test, type TestContext } from "node:test";
 import { hooksOfTheFile, MATCHER } from "../../src/second/hook-of-the-file.ts";
 import { callByGh, contextOfTheFile, contextOfTheWriting, readTheFile } from "../../src/second/file.ts";
-import { argumentsOfSecond, settingsOfSecond, type SettingsOfSecond } from "../../src/second/launch.ts";
+import { settingsOfSecond, type SettingsOfSecond } from "../../src/second/launch.ts";
+import { argumentsOfSecond } from "../../src/engine/claude.ts";
 import { openTerminals, type Launch } from "../../src/terminals.ts";
 import type { CallGitHub } from "../../src/board/client.ts";
 

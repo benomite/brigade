@@ -44,10 +44,6 @@ export function setTheSetup(folder: string, own = OWN): string {
 let temporary: string | undefined;
 export const setTheSetupInTemporary = (): string => setTheSetup((temporary ??= mkdtempSync(join(tmpdir(), "brigade-setup-"))));
 
-// Les arguments de `claude` pour la session : une conversation neuve, les instructions ajoutées à son prompt système,
-// et son premier message.
-export const argumentsOfSetup = (instructions: string): string[] => ["--append-system-prompt-file", instructions, START_OF_SETUP];
-
 function write(path: string, content: string): void {
   try {
     if (readFileSync(path, "utf8") === content) return;

@@ -22,6 +22,7 @@ import { followTheList, withoutSharedBeforeFirst } from "./shared-list/follow.ts
 import { lineOfTheRefusal, closerSaid } from "./station-refusal.ts";
 import { execFile } from "node:child_process";
 import { openCardConversations } from "./card-conversations.ts";
+import { engineBinary, launchOfSecond } from "./engine/claude.ts";
 import { askAtSecond, noteOfTheQuestion } from "./discussion.ts";
 import { noteOfTheHandover, passAtSecond } from "./handover-second.ts";
 import { discussionOfGitHub } from "./card-github.ts";
@@ -190,14 +191,14 @@ const turns = openTurns();
 const terminals = openTerminals({
   ouvrirPty: openPty,
   tours: turns.de,
-  planDuSecond: (folder, args) => (passFirstRun(process.env, homedir()), { state: "ready", launch: { command: process.env.BRIGADE_CLAUDE_BIN || "claude", args: [...args], verbatim: false, folder: folder, env: {} }, missing: [], tools: [] }),
+  planDuSecond: (folder, args) => (passFirstRun(process.env, homedir()), { state: "ready", launch: launchOfSecond(folder, args), missing: [], tools: [] }),
   souvenirs: memoriesInFile(join(dirname(pathConfiguration()), "shells.json")),
   node: locations.node,
   // La session qui prépare un dépôt : ses instructions, posées à côté du fichier des projets (setup/setup.ts).
   preparation: () => setTheSetup(join(dirname(pathConfiguration()), FOLDER_OF_SETUP)),
   // La file que le second lit à son ouverture vient de GitHub seul, par le `gh` du poste (second/file.ts).
   gh: process.env.BRIGADE_GH_BIN || "gh",
-  claude: process.env.BRIGADE_CLAUDE_BIN || "claude",
+  claude: engineBinary(),
   shell: shellHere.commande,
   argsDuShell: shellHere.args,
   persistantIci: persistentOn(platform),
@@ -207,7 +208,7 @@ const terminals = openTerminals({
 
 // Les conversations des cartes avec leur second (card-conversations.ts) : en mémoire, un `claude -p` par message, dans le dossier du projet.
 const cardConversations = openCardConversations({
-  claude: process.env.BRIGADE_CLAUDE_BIN || "claude",
+  claude: engineBinary(),
   node: locations.node,
   run: (command, args, folder) =>
     new Promise((resolve) =>
