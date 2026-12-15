@@ -5,6 +5,7 @@
 // Ce module ne touche ni `document` ni le pont : la vue lui donne ce qu'elle a lu, le pont et de quoi redessiner.
 
 import { nameOf } from "../../engine/engines.js";
+import { RECORDING } from "../../lexicon.js";
 import { connectionAtTheStation, linesOfTheStationLocale } from "./LocalStation.js";
 
 const REVIEW_MS = 30_000;
@@ -70,7 +71,7 @@ export function localStationReader(deps) {
   /** @param {{ engine?: string, fallbackEngine?: string | null }} change */
   function changeEngine(change) {
     const name = read.projet;
-    read.moteurDit = { enCours: "saving…" };
+    read.moteurDit = { enCours: RECORDING };
     rest(read);
     const refused = (/** @type {unknown} */ error) => ({ refus: "nothing was changed", detail: says(error) });
     void Promise.resolve(deps.pont.ecrireReglagesDeLaStation?.(change) ?? { refus: "this app cannot change it" }).catch(refused).then((done) => {
