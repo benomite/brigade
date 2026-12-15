@@ -6,6 +6,7 @@
 import { RETRY } from "../lexicon.js";
 import { renderTimeline } from "./timeline.js";
 import { block } from "../bricks.js";
+import { WORDS, nameOf } from "../engine/engines.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../details-github.ts").Details | undefined} Details */
@@ -91,6 +92,7 @@ export function renderSheet(doc, m) {
   const rows = [...m.lignes];
   if (d !== undefined && !("sans" in d)) {
     if (d.epic !== undefined && !rows.some(([name]) => name === "epic")) rows.push(["epic", `#${d.epic}`]);
+    if (d.engine !== undefined && !rows.some(([name]) => name === WORDS.moteur)) rows.push([WORDS.moteur, nameOf(d.engine)]);
     if (d.waitsFor !== undefined && d.waitsFor.length > 0 && !rows.some(([name]) => name === "waits for")) rows.push(["waits for", d.waitsFor.map((n) => `#${n}`).join(", ")]);
   }
   const list = doc.createElement("dl");

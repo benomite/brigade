@@ -3,7 +3,7 @@
 import { spawn } from "../sans-invite.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { engine } from "../engine/index.ts";
+import { ENGINES, engine, type Engine } from "../engine/index.ts";
 import { finalAnswer } from "../final-answer.ts";
 import { ecrireAtomique, type ConsigneDuRelais, type FinDuRelais } from "../relais.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
@@ -25,7 +25,9 @@ function alive(dir: string, name: string): boolean {
 }
 // The text the agent ended on, from the `result` of each of its turns (final-answer.ts).
 // No stream: the agent never started.
-export const resultOf = (stream: string): string => finalAnswer(engine.readAnswers(existsSync(stream) ? readFileSync(stream, "utf8") : ""));
+// Read with the engine that cooked the run (its `meta.json`); a run with no record, or one of an engine no longer offered, with the default one.
+export const engineOfRun = (id: string | undefined, engines: readonly Engine[] = ENGINES): Engine => engines.find((one) => one.id === id) ?? engine;
+export const resultOf = (stream: string, id?: string, engines: readonly Engine[] = ENGINES): string => finalAnswer(engineOfRun(id, engines).readAnswers(existsSync(stream) ? readFileSync(stream, "utf8") : ""));
 export function listRuns(root: string): { running: Run[]; finished: Finished[] } {
   const running: Run[] = [], finished: Finished[] = [];
   if (!existsSync(root)) return { running, finished };
@@ -38,7 +40,7 @@ export function listRuns(root: string): { running: Run[]; finished: Finished[] }
     // with the machine, and ended with nothing to say.
     const end = readJson<FinDuRelais>(files(dir).end) ?? (alive(dir, name) ? "running" : readJson<FinDuRelais>(files(dir).end));
     if (end === "running") running.push(run);
-    else finished.push({ ...run, end: end ?? { code: null, signal: null, erreur: "its relay is gone", masques: 0 }, result: end === null ? "" : resultOf(files(dir).stream) });
+    else finished.push({ ...run, end: end ?? { code: null, signal: null, erreur: "its relay is gone", masques: 0 }, result: end === null ? "" : resultOf(files(dir).stream, meta.engine) });
   }
   return { running, finished };
 }

@@ -11,9 +11,12 @@ export const ENGINES = /** @type {const} */ ([
 /** @type {Engine} */
 export const BY_DEFAULT = "claude-subscription";
 
+// How a run's record names the engines that can have cooked a delivery (the sheet): the three the stations offer, even where the settings offer fewer.
+const NAMES = { "claude-subscription": "Claude subscription", "claude-api-key": "Claude API key", codex: "Codex" };
+
 export const WORDS = {
   moteur: "engine",
 };
 
 /** @param {string} key */
-export const nameOf = (key) => ENGINES.find((engine) => engine.cle === key)?.nom ?? key;
+export const nameOf = (key) => ENGINES.find((engine) => engine.cle === key)?.nom ?? NAMES[/** @type {keyof typeof NAMES} */ (key)] ?? key;
