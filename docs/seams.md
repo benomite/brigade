@@ -60,25 +60,25 @@ on Brigade's own repository, once).
 
 ## The code host (`runtime/src/code-host/`)
 
-`CodeHost` in `host.ts`; GitHub's adapter `githubCodeHost(gh, repo)` in `github.ts`. A delivery is a pull or merge request.
+`CodeHost` in `host.ts`; GitHub's adapter `githubCodeHost(gh, repo)` in `github.ts`, GitLab's `gitlabCodeHost(gl, repo, ticketsAt?)` in `gitlab.ts` (its delivery half; its CI gestures say they are not served yet until the CI ticket of the epic lands). A delivery is a pull or merge request.
 
-| Gesture | In Brigade's words | A second provider must supply |
-|---|---|---|
-| `createBranch(name, from)` | A branch from the head of another, left as it is if it exists (an epic's branch) | Create a ref from another ref's head |
-| `openPr(ticket, base, title, report?)`, `openEpicPr(...)` | The delivery of `cook/<n>-github` (or `epic/<n>`) to the base, its description the cook's report under `Closes #N` / `Part of #N`; one already open gets the new report | Open a merge request from a branch and edit its description; a description that links to its ticket |
-| `prBody(pr)`, `setPrBody(pr, body)` | The report a delivery carries, and its replacement | Read and write a merge request's description |
-| `merge(pr, head)`, `isMerged(pr)` | The merge, naming the head the pass judged (refused if the branch moved), its branch deleted; whether it happened | Merge with an expected head commit; read the merge state |
-| `closePr(pr, reason)`, `restartPr(pr)` | A delivery closed with its reason and its branch deleted; closed and reopened to start its checks again | Close, reopen, delete the branch |
-| `prSize(pr)`, `mergedPrs(base)` | The lines a delivery adds and removes; the deliveries merged on a branch with their opening and merge times | Line counts and merge history |
-| `runs(commit)`, `cancelRun(run)`, `rerunFailed(run)`, `failedJobs(commit)` | The runs of a commit's checks, cancelling one, running the failed jobs again, which jobs failed | A CI run list per commit, cancel and rerun |
-| `failedLogs(pr \| branch, max?, lines?)` | The last lines of each failing job: the cook has no token to read them | A failing job's log tail, or its annotations |
+| Gesture | In Brigade's words | A second provider must supply | GitLab supplies |
+|---|---|---|---|
+| `createBranch(name, from)` | A branch from the head of another, left as it is if it exists (an epic's branch) | Create a ref from another ref's head | `POST /repository/branches` (`branch`, `ref`); "already exists" is no failure |
+| `openPr(ticket, base, title, report?)`, `openEpicPr(...)` | The delivery of `cook/<n>-github` (or `epic/<n>`) to the base, its description the cook's report under `Closes #N` / `Part of #N`; one already open gets the new report | Open a merge request from a branch and edit its description; a description that links to its ticket | `POST /merge_requests` (`remove_source_branch`); one already open (409) is found by `source_branch` and its `description` edited with `PUT`, then read back. `Closes #N` / `Part of #N` on the same project; the ticket's full URL (`ticketsAt`) when the tickets are elsewhere |
+| `prBody(pr)`, `setPrBody(pr, body)` | The report a delivery carries, and its replacement | Read and write a merge request's description | `GET` / `PUT /merge_requests/:iid` (`description`) |
+| `merge(pr, head)`, `isMerged(pr)` | The merge, naming the head the pass judged (refused if the branch moved), its branch deleted; whether it happened | Merge with an expected head commit; read the merge state | `PUT /merge_requests/:iid/merge` with `sha` (409 when the branch moved: it throws, as `gh` does) and `should_remove_source_branch`; `state` of `GET /merge_requests/:iid` |
+| `closePr(pr, reason)`, `restartPr(pr)` | A delivery closed with its reason and its branch deleted; closed and reopened to start its checks again | Close, reopen, delete the branch | a note, `state_event=close`, `DELETE /repository/branches/:branch`; `restartPr` is `POST /merge_requests/:iid/pipelines` (closing and reopening does not start the checks again) |
+| `prSize(pr)`, `mergedPrs(base)` | The lines a delivery adds and removes; the deliveries merged on a branch with their opening and merge times | Line counts and merge history | the `+` / `-` lines of `GET /merge_requests/:iid/diffs`; `GET /merge_requests?state=merged` and `closed` on `target_branch` |
+| `runs(commit)`, `cancelRun(run)`, `rerunFailed(run)`, `failedJobs(commit)` | The runs of a commit's checks, cancelling one, running the failed jobs again, which jobs failed | A CI run list per commit, cancel and rerun | not served yet (the CI ticket of the epic) |
+| `failedLogs(pr \| branch, max?, lines?)` | The last lines of each failing job: the cook has no token to read them | A failing job's log tail, or its annotations | not served yet (the CI ticket of the epic) |
 
 What is not a gesture of the interface but belongs to the folder (functions of the adapter that the kitchen calls with `gh` and the repository):
 the open deliveries with their checks (`deliveriesOf`, `checksOf`: one verdict `success`, `failure`, `pending`, `none` and whether a
 workflow suite is still running, plus whether the branch conflicts), the CI result of an epic branch (`ci.ts`: `resultOf`, `hasRun`,
 `whatFailed`), what the base branch's last commit ran (`head-runs.ts`), the deliveries text a cook or the supervisor reads
 (`remote-state.ts`), the report of a previous delivery (`previous-report.ts`) and the supervisor's reading of the base (`baseFacts`).
-A second provider supplies the same facts from its own API.
+GitLab's `gitlab.ts` supplies `deliveriesOf`/`openDeliveries` (the open merge requests of the kitchen's branches in the project, with `has_conflicts`; their checks stay `none` until the CI ticket), `pullsText` (writers' merge requests only, by the project's members) and `previousReport`. A second provider supplies the same facts from its own API.
 
 ## The app (`app/src/ticket-store/`, `app/src/code-host/`)
 
