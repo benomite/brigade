@@ -2,7 +2,7 @@
 // sans box. Aucune station ne lit autre chose que les issues, leurs labels et leurs commentaires.
 import { LABELS } from "../../runtime/src/shared/labels.ts";
 import { refusalOf } from "./account/board/client.ts";
-import { githubTickets } from "./ticket-store/github.ts";
+import { ticketStore, ticketUrl } from "./ticket-store/provider.ts";
 import type { ClientOfThePriority } from "./priority.ts";
 
 // Ce que la fonction rend : le geste fait, son adresse au survol — ou pourquoi rien n'est parti, son détail au survol.
@@ -25,20 +25,20 @@ const reason = (error: unknown) => (error instanceof Error ? error.message : Str
 // il reprend où il était ; une issue qui ne porte déjà plus le label : c'est fait.
 export async function unpark(repository: string, ticket: number, client: ClientOfThePriority): Promise<Written> {
   const label = LABELS_OF_ACTIONS.cuisine;
-  const issue = `https://github.com/${repository}/issues/${ticket}`;
+  const issue = ticketUrl(client.provider, repository, ticket), service = client.provider === "gitlab" ? "GitLab" : "GitHub";
   const gone: string[] = [];
   for (const removed of [label, LABEL_PARKED_CHEF, ...LABELS_BEFORE_PARKED]) {
     try {
-      const answer = await githubTickets(repository, client.lire, client.ecrire).unlabel(ticket, removed);
+      const answer = await ticketStore(client.provider, repository, client.lire, client.ecrire).unlabel(ticket, removed);
       if (answer.status !== 200 && answer.status !== 404) throw refusalOf(`the removal of \`${removed}\``, answer);
       if (answer.status === 200) gone.push(removed);
     } catch (error) {
       // Un label d'avant que GitHub ne retire pas : `parked` l'est déjà, le ticket reste parqué par celui-là.
       const already = removed === label ? "nothing was changed:" : `\`${label}\` is removed, but`;
-      return { refus: `${already} GitHub did not remove \`${removed}\` from #${ticket}`, detail: reason(error) };
+      return { refus: `${already} ${service} did not remove \`${removed}\` from #${ticket}`, detail: reason(error) };
     }
   }
   const names = (gone.some((name) => name === label || name === LABEL_PARKED_CHEF) ? gone.filter((name) => name === label || name === LABEL_PARKED_CHEF) : [label]).map((name) => `\`${name}\``).join(" and ");
-  const done = `back to the kitchen on GitHub: #${ticket} no longer carries ${names} — it resumes exactly where it was`;
+  const done = `back to the kitchen on ${service}: #${ticket} no longer carries ${names} — it resumes exactly where it was`;
   return { fait: done, detail: issue };
 }
