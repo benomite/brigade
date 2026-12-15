@@ -11,7 +11,7 @@ const INSTALLATEUR = resolve(import.meta.dirname, "../../deploy/installer-statio
 
 // The programs the units launch, beside the kitchen: `ExecStart=<node> src/<file>.ts`.
 // Modules of epics #5213 and #5761 (the Codex adapter) landed before the kitchen loads them: each leaves this list in the ticket that wires it in, and the list stays empty outside the epic.
-const EN_ATTENTE_DU_CABLAGE = ["bac-a-sable/ticket-git.ts", "ticket-fetch.ts", "ticket-repo.ts", "engine/codex/codex.ts", "engine/codex/credential.ts", "engine/codex/launch.ts"];
+const EN_ATTENTE_DU_CABLAGE = ["bac-a-sable/ticket-git.ts", "ticket-fetch.ts", "ticket-repo.ts", "engine/codex/codex.ts", "engine/codex/credential.ts", "engine/codex/launch.ts", "engine/codex/sign-in.ts"];
 
 function racinesDesUnites(): string[] {
   return readdirSync(UNITES)
