@@ -58,7 +58,7 @@ function kitchenOf(project: KitchenProject) {
       sandbox: ticketSandbox(project.clone, process.env),
       places: () => project.places,
       settings: watched.settings,
-      secrets: Object.fromEntries(["GH_TOKEN", "GITHUB_TOKEN"].flatMap((name) => (process.env[name] ? [[name, process.env[name] as string]] : []))),
+      secrets: Object.fromEntries(["GH_TOKEN", "GITHUB_TOKEN", "GITLAB_TOKEN"].flatMap((name) => (process.env[name] ? [[name, process.env[name] as string]] : []))),
       log: log(project.name),
       launch: footing.guarded(launcher.launch),
       ended: launcher.ended,
