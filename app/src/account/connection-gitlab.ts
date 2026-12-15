@@ -121,7 +121,7 @@ export function readTheAccountGitLab(options: { glab: string; env: Record<string
 
 // The token the station is given, the way GITHUB's reaches it (the station's GITLAB_TOKEN): the token of this `glab`, read only when
 // the chef signed in to GitLab from the app (`signedIn`) — a computer with no GitLab project never asks `glab` anything.
-export function tokenOfGlab(options: { glab: string; env?: NodeJS.ProcessEnv; delayMs: number; signedIn: () => boolean }): () => Promise<string | null> {
+export function tokenForTheStation(options: { glab: string; env?: NodeJS.ProcessEnv; delayMs: number; signedIn: () => boolean }): () => Promise<string | null> {
   return () =>
     new Promise((resolve) => {
       if (!options.signedIn()) return resolve(null);

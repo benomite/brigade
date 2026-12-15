@@ -92,7 +92,7 @@ import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
 import { createTheDemo } from "./account/demo/demo.ts";
 import { lendTheSignInToGit, lendTheGitLabSignInToGit } from "./account/git-sign-in.ts";
-import { holdConnectionGitLab, readTheAccountGitLab, tokenOfGlab, markGitLabSignIn, hasGitLabSignIn, withTheGitLabToken } from "./account/connection-gitlab.ts";
+import { holdConnectionGitLab, readTheAccountGitLab, tokenForTheStation, markGitLabSignIn, hasGitLabSignIn, withTheGitLabToken } from "./account/connection-gitlab.ts";
 import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
 import { recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
@@ -483,9 +483,9 @@ async function holdWhatProvidesThisComputer(seenOne: SeenOfStations): Promise<vo
 // The station is given the chef's GitLab token (GITLAB_TOKEN) only once the chef signed in to GitLab from the app (connection-gitlab.ts).
 const glabHere = process.env.BRIGADE_GLAB_BIN || "glab";
 const markOfGitLab = join(dirname(pathConfiguration()), "gitlab-sign-in");
-const tokenOfGitLab = tokenOfGlab({ glab: glabHere, delayMs: 10_000, signedIn: () => hasGitLabSignIn(markOfGitLab) });
+const tokenOfGitLabForTheStation = tokenForTheStation({ glab: glabHere, delayMs: 10_000, signedIn: () => hasGitLabSignIn(markOfGitLab) });
 const launchTheHost = (): void => {
-  if (role.role === "station") void tokenOfGitLab().then((token) => launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: withTheGitLabToken(process.env, token) }));
+  if (role.role === "station") void tokenOfGitLabForTheStation().then((token) => launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: withTheGitLabToken(process.env, token) }));
 };
 const stationOpening = (principal: string) => ({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: principal, chemin: process.env.PATH, binaire: process.execPath, avertir: () => void explainOnce({ mark: join(dirname(pathConfiguration()), "background-explained"), show: showTheBackgroundNotice }) }, version: versionOfRuntime(principal), dire: (line: string) => console.error(line), lancer: launchTheHost });
 const stationLocale =

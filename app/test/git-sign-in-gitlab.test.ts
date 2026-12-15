@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { lendTheGitLabSignInToGit } from "../src/account/git-sign-in.ts";
-import { explainGitLabSignInFailure, hasGitLabSignIn, markGitLabSignIn, readTheAccountGitLab, tokenOfGlab, withTheGitLabToken } from "../src/account/connection-gitlab.ts";
+import { explainGitLabSignInFailure, hasGitLabSignIn, markGitLabSignIn, readTheAccountGitLab, tokenForTheStation, withTheGitLabToken } from "../src/account/connection-gitlab.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 const made: string[] = [];
@@ -59,7 +59,7 @@ test("a git that already answers for gitlab.com is left as it is", { skip: WITHO
 test("the token goes to the station only after a sign-in from the app", { skip: WITHOUT_POSIX }, async () => {
   const mac = blankMac();
   const mark = join(mac.home, "state", "gitlab-sign-in");
-  const read = tokenOfGlab({ glab: mac.glab, env: mac.env, delayMs: 5_000, signedIn: () => hasGitLabSignIn(mark) });
+  const read = tokenForTheStation({ glab: mac.glab, env: mac.env, delayMs: 5_000, signedIn: () => hasGitLabSignIn(mark) });
   assert.equal(await read(), null, "no GitLab project: glab is never asked");
   assert.equal(withTheGitLabToken({ A: "1" }, await read()).GITLAB_TOKEN, undefined);
   markGitLabSignIn(mark);
