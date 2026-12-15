@@ -22,7 +22,7 @@ Related terms built on « cuisine »:
 
 | French | English | Object |
 |---|---|---|
-| `cuisiner` / `cuisiné par` | `cook` (verb) / `cooked by` | A station takes a ticket and runs a cook on it. Verb form of the kept noun `cook` |
+| `cuisiner` / `cuisiné par` | `cook` (verb) / `cooked by` | A station takes a ticket and runs a cook on it. Verb form of the kept noun `cook`: a cook creates content of any kind (code, images, sound, scenes, design), and the pass judges it |
 | `hors-cuisine` (porte, label) | `served-elsewhere` | Ticket label: this box does not serve it, another does |
 | `CUISINE À L'ARRÊT` | `KITCHEN STOPPED` | The banner on a project's space |
 
@@ -46,7 +46,7 @@ Related terms built on « cuisine »:
 | `attend` (ligne de la fiche) | `awaiting` | The same word, same translation: a ticket that waits for another ticket, in its card (`attend : #12` → `awaiting: #12`) |
 | `en attente` | `queued` | A ticket on the rail not yet taken |
 | `pris` / `en cuisine` / `Au travail` | `taken` / `Taken` | A cook holds the ticket (see §1) |
-| `en pass` / `Pass` | `in pass` / `Pass` | The ticket is being judged |
+| `en pass` / `Pass` | `in pass` / `Pass` | The ticket is being judged: the pass checks that the work matches the ticket, with its own proofs, and asks the chef when only the chef can judge (taste) |
 | `servi` / `Livré` | `served` / `Served` | The ticket is merged and served |
 | `livrés 24 h` | `served 24 h` | Counter of the project card |
 | `BLOQUÉ` | `BLOCKED` | What the ticket waited for was dropped |
@@ -60,7 +60,7 @@ Related terms built on « cuisine »:
 | — | sketches | 2 or 3 PNG drawings of a choice and their `sketches.json` (question, letters A to C, names, reasons, one recommended), committed by a cook in `docs/captures/<ticket>/sketches/` before any code; the chef chooses one or asks for others. An epic's choice ticket keeps its answer in `direction.md` and `direction.png` (#4908) |
 | — | send-back | The chef's answer to a design request that asks for a change, with their words: a lone ticket goes back to a cook with them, an epic gets exactly one child. It counts as no try (#4907) |
 | — | `design request` | A comment of the kitchen with the marker `brigade:design-review` (a delivery's screens) or `brigade:design-sketches` (a choice before the code): the app reads its images from the repository at the request's `head`, checks them against the request's `images` hash, and answers with one comment, then removes `parked:chef` (its card says `Approve screens` and opens the review screen, #4911; for sketches it says `Choose a direction` and opens the sketch screen, #4912); the kitchen merges, the app never does (#4910). The request starts with `Parked for the chef: the pass approved PR #N, but `; its answer approves or sends back, and a send-back reaches a cook with the chef's words (#4907). A choice before the code (`brigade:design-sketches`) starts with `Parked for the chef: choose a direction. `; its answer (`choose` or `others`) counts no try, and an epic's choice ticket delivers `direction.md` and `direction.png` for its siblings (#4908) |
-| — | `human cook` | A human — the chef, the client, a colleague — who takes a ticket only a human can do, on the same rail: the label `human-cook` and the issue's assignee. No station takes it; their pull request goes through the same pass as a cook's (#4276) |
+| — | `human cook` | A human — the chef, the client, a colleague — who takes a ticket only a human can do, on the same rail: the label `human-cook` and the issue's assignee. No station takes it; like a cook, they create content of any kind, and their pull request goes through the same pass, which judges it (#4276) |
 | `savoir-faire` | `know-how` | What the project's cooks learned: the lessons they receive when they start, each with the ticket it came from; the chef reads, edits and removes them in the app's Know-how tab (#4241) |
 | `abandonné` | `dropped` | A ticket left the rail without being served |
 | `pas sur le rail` | `off the rail` | Ticket the manager does not serve |
@@ -80,7 +80,7 @@ Related terms built on « cuisine »:
 | — | `idea` | A label for an idea in reserve, not a request: it is never on the rail, and the manager never reads it — no `decision`, `fire`, `model:` or `effort:`, no comment, no TODO card (#3536) |
 | `calibrage` | `calibration` | Model and effort given to a role |
 | `tours` / `jetons` | `turns` / `tokens` | A cook's measured use |
-| `livraison` / `livrable` | `delivery` / `deliverable` | What a cook hands back |
+| `livraison` / `livrable` | `delivery` / `deliverable` | What a cook hands back: the content it created, of any kind, for the pass to judge |
 | `poste` | `workstation` | The chef's Mac, which can play a station |
 | `espace` | `space` | A project's page in the app |
 | `rangement` des worktrees | `cleanup` | Removing worktrees after a cook |

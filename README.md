@@ -10,9 +10,9 @@
 
 **[Brigade builds itself — see its live autonomy figures](https://benomite.github.io/brigade/autonomie.html)**
 
-You write the ticket, a **cook** takes it, the **pass** merges it: you are called only for product choices. Open source, free. No Brigade account needed — just GitHub and your Claude subscription.
+You write the ticket, a **cook** creates what it asks, the **pass** judges it and merges it: you are called only when only you can judge. Open source, free. No Brigade account needed — just GitHub and your Claude subscription.
 
-The kitchen's words, once: the **rail** is the line of your tickets, from queued to served; a **cook** is a Claude session that takes one ticket and opens its pull request; the **pass** is the check that judges a pull request (gates, CI, review) and merges it; the **second** is your product assistant, who helps you write the tickets.
+The kitchen's words, once: the **rail** is the line of your tickets, from queued to served; a **cook** is a Claude session that takes one ticket and creates its content, whatever the kind (code, images, sound, scenes, design), then opens its pull request; the **pass** is the check that judges that the pull request matches the ticket (gates, CI, review, its own proofs) and merges it, and asks you when only you can judge, as a matter of taste; the **second** is your product assistant, who helps you write the tickets.
 
 Brigade is a team of AI agents that works your GitHub tickets.
 
