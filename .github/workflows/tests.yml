@@ -117,6 +117,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
         run: git fetch --no-tags origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+      - name: Dépendances du runtime (le test de taille formate le code avec prettier, #5821)
+        run: npm ci --prefix runtime
       - name: Tests de taille sur la fusion
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
