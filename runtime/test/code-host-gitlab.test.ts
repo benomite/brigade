@@ -130,7 +130,7 @@ test("the merged history of a branch: its merged and closed merge requests, with
 });
 
 test("the open deliveries are those of the kitchen's branches in this project, with whether they conflict", async () => {
-  const { gl } = fake({ "GET /merge_requests": () => [mr({ iid: 1, has_conflicts: true }), mr({ iid: 2, source_branch: "epic/7", has_conflicts: false, sha: "def" }), mr({ iid: 3, source_branch: "feature" }), mr({ iid: 4, source_project_id: 8 })] });
+  const { gl } = fake({ "GET /pipelines": () => [], "GET /merge_requests": () => [mr({ iid: 1, has_conflicts: true }), mr({ iid: 2, source_branch: "epic/7", has_conflicts: false, sha: "def" }), mr({ iid: 3, source_branch: "feature" }), mr({ iid: 4, source_project_id: 8 })] });
   assert.deepEqual(await openDeliveries(gl, "o/r"), [
     { number: 1, issue: 5, conflicting: true, head: "abc", checks: "none", failing: [] },
     { number: 2, issue: 7, conflicting: false, head: "def", checks: "none", failing: [] },

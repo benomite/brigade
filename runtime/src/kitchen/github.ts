@@ -1,6 +1,6 @@
 // The `gh` transport, and the kitchen's two services (`../ticket-store/`, `../code-host/`) put side by side as the one set of gestures an agent's answer is applied with.
 import { execFile } from "../sans-invite.ts";
-import { baseFacts, githubCodeHost } from "../code-host/github/github.ts";
+import { githubCodeHost } from "../code-host/github/github.ts";
 import type { CodeHost } from "../code-host/host.ts";
 import { hostReader } from "../code-host/reader.ts";
 import { gitlabCodeHost } from "../code-host/gitlab.ts";
@@ -19,10 +19,9 @@ export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) 
   });
 
 // What the supervisor sees of the base branch (the last completed run of each workflow, whatever its name and trigger; its last merge) and of each parked ticket (its last comment). A read that fails says why.
-export async function mainFacts(gh: Gh, repo: string, base: string, issues: Issue[], mask: (raw: string) => string = (raw) => raw): Promise<{ main: string; parked: string[] }> {
-  const store = githubTicketStore(gh, repo);
-  const parked = issues.filter((one) => one.labels.includes("parked")).map(async (one) => `#${one.number}: ${(await store.comments(one.number).catch(() => [])).at(-1)?.body.slice(0, 1500) ?? "(no comment)"}`);
-  return { main: await baseFacts(gh, repo, base, mask), parked: await Promise.all(parked) };
+export async function mainFacts(act: Pick<Gestures, "comments" | "baseFacts">, base: string, issues: Issue[], mask: (raw: string) => string = (raw) => raw): Promise<{ main: string; parked: string[] }> {
+  const parked = issues.filter((one) => one.labels.includes("parked")).map(async (one) => `#${one.number}: ${(await act.comments(one.number).catch(() => [])).at(-1)?.body.slice(0, 1500) ?? "(no comment)"}`);
+  return { main: await act.baseFacts(base, mask), parked: await Promise.all(parked) };
 }
 
 export type Gestures = TicketStore & CodeHost;
@@ -32,7 +31,7 @@ export type Declared = { ticketStore: Provider; codeHost: Provider };
 export type Transports = { gh: Gh; gl: Gl };
 export type Adapters = { ticketStore: Partial<Record<Provider, (transports: Transports, repo: string, declared: Declared) => TicketStore>>; codeHost: Partial<Record<Provider, (transports: Transports, repo: string) => CodeHost>> };
 // The adapter each declared service is served by (the project's `.brigade/kitchen.json`, shared/providers.ts): the one place that names the provider.
-export const ADAPTERS: Adapters = { ticketStore: { github: ({ gh }, repo) => githubTicketStore(gh, repo), gitlab: (transports, repo, declared) => gitlabTicketStore(transports.gl, repo, hostReader(declared.codeHost, transports, repo)) }, codeHost: { github: ({ gh }, repo) => githubCodeHost(gh, repo), gitlab: ({ gl }, repo) => gitlabCodeHost(gl, repo) } };
+export const ADAPTERS: Adapters = { ticketStore: { github: (transports, repo, declared) => githubTicketStore(transports.gh, repo, declared.codeHost === "gitlab" ? hostReader("gitlab", transports, repo) : undefined), gitlab: (transports, repo, declared) => gitlabTicketStore(transports.gl, repo, hostReader(declared.codeHost, transports, repo)) }, codeHost: { github: ({ gh }, repo) => githubCodeHost(gh, repo), gitlab: ({ gl }, repo) => gitlabCodeHost(gl, repo) } };
 const SERVICE = { ticketStore: "the ticket store (tickets)", codeHost: "the code host (code, deliveries and CI)" };
 function adapterOf<K extends keyof Adapters>(service: K, provider: Provider, adapters: Adapters): NonNullable<Adapters[K][Provider]> {
   const adapter = adapters[service][provider];
