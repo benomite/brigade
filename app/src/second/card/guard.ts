@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { EVENT } from "../hook-of-the-file.ts";
 import { commandOf } from "../../gestures/context.ts";
 import { wordsOf } from "../../gestures/words.ts";
-export type Card = { depot: string; numero: number };
+// `ticketStore`: where the card lives; absent means GitHub (a GitHub project's second is unchanged).
+export type Card = { depot: string; numero: number; ticketStore?: "github" | "gitlab" };
 export type Verdict = { ok: true } | { ok: false; motif: string };
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 // Les gestes de la cuisine que le second d'une carte connaît (gestures/gestures.ts) : les lectures, et les écritures qui ne visent que le
@@ -46,6 +47,9 @@ export function simpleCommands(line: string): string[][] {
   return commands;
 }
 
+// The page of the card on its provider; a GitLab project's path may hold subgroups (`group/sub/project`).
+export const urlOfCard = (card: Card): string => (card.ticketStore === "gitlab" ? `https://gitlab.com/${card.depot}/-/issues/${card.numero}` : `https://github.com/${card.depot}/issues/${card.numero}`);
+const PROVIDER_TOOLS = ["gh", "glab"];
 const denied = (motif: string): Verdict => ({ ok: false, motif });
 const OTHER = (card: Card) => `this conversation is the second of card #${card.numero} of ${card.depot}: it writes on that issue only`;
 
@@ -147,18 +151,18 @@ export function verdictOfCall(call: { tool_name?: string; tool_input?: { command
   const isNode = first === process.execPath || first === "node";
   if (isNode && words[1] === GESTURES) return gestureVerdict(words, card);
   if (isNode && words[1] === PARKING) return parkingVerdict(words, card);
-  return denied(`${first}: only the kitchen's gestures, git and the parking command run here${first === "gh" ? ` — read and write the card with ${commandOf(card.depot, process.execPath, GESTURES)}` : ""}`);
+  return denied(`${first}: only the kitchen's gestures, git and the parking command run here${PROVIDER_TOOLS.includes(first) ? ` — read and write the card with ${commandOf(card.depot, process.execPath, GESTURES)}` : ""}`);
 }
 
 // Ce que le second lit à l'ouverture de sa session : sa carte, et ce qu'il peut en faire.
 export function contextOfCard(card: Card): string {
   const run = commandOf(card.depot, process.execPath, GESTURES);
-  return `You are the second of card #${card.numero} of ${card.depot}. The card is \`${card.depot}#${card.numero}\`; \`${run} ticket read ${card.numero}\` reads it, comments and labels included. A hook of the app refuses any write that does not carry that command with \`${card.depot}\`, any write on another ticket or delivery, any push, any change of code. Put the text of a comment between apostrophes (\`--body '…'\`): it may then hold several lines, \`?\`, Markdown, \`&\` and \`$\`; outside apostrophes, or between double quotes, those characters are refused. The gestures: \`ticket comment ${card.numero} --body '…'\`, \`ticket label ${card.numero} --add <label> --remove <label>\`, \`ticket close ${card.numero}\`, \`ticket reopen ${card.numero}\`, \`delivery comment ${card.numero} --body '…'\`, \`ticket list [--search '…']\`, \`delivery read|list\`.`;
+  return `You are the second of card #${card.numero} of ${card.depot} (${urlOfCard(card)}). The card is \`${card.depot}#${card.numero}\`; \`${run} ticket read ${card.numero}\` reads it, comments and labels included. A hook of the app refuses any write that does not carry that command with \`${card.depot}\`, any write on another ticket or delivery, any push, any change of code. Put the text of a comment between apostrophes (\`--body '…'\`): it may then hold several lines, \`?\`, Markdown, \`&\` and \`$\`; outside apostrophes, or between double quotes, those characters are refused. The gestures: \`ticket comment ${card.numero} --body '…'\`, \`ticket label ${card.numero} --add <label> --remove <label>\`, \`ticket close ${card.numero}\`, \`ticket reopen ${card.numero}\`, \`delivery comment ${card.numero} --body '…'\`, \`ticket list [--search '…']\`, \`delivery read|list\`.`;
 }
 
 if (import.meta.main) {
-  const [mode, depot = "", numero = ""] = process.argv.slice(2);
-  const card: Card = { depot, numero: Number(numero) };
+  const [mode, depot = "", numero = "", store = ""] = process.argv.slice(2);
+  const card: Card = { depot, numero: Number(numero), ...(store === "gitlab" ? { ticketStore: "gitlab" as const } : {}) };
   if (mode === "context") {
     process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: EVENT, additionalContext: contextOfCard(card) } })}\n`);
   } else if (mode === "guard") {

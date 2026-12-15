@@ -95,7 +95,8 @@ import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
 import { recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
 import { openTheLocalCopy, sessionOfClaude } from "./account/local-copy.ts";
-import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES } from "./prerequisites.ts";
+import { ticketStoreOfFolder } from "./second/card/store.ts";
+import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES, refusalWithoutGlab } from "./prerequisites.ts";
 import { probesOfThisMachine, serveHere } from "./serve-here.ts";
 import { titleOf } from "./question.ts";
 import { openTurns } from "./input.ts";
@@ -211,6 +212,8 @@ const terminals = openTerminals({
 const cardConversations = openCardConversations({
   claude: engineBinary(),
   node: locations.node,
+  // A GitLab card's second reads and writes through `glab`: checked at the card's turn, with the install page or the sign-in line.
+  avant: (card) => (card.ticketStore === "gitlab" ? refusalWithoutGlab(process.env.BRIGADE_GLAB_BIN || "glab", process.env) : Promise.resolve(undefined)),
   run: (command, args, folder) =>
     new Promise((resolve) =>
       execFile(command, args, { cwd: folder, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
@@ -565,7 +568,7 @@ ipcMain.handle("lireConversationDeCarte", (_, name: unknown, ticket: unknown) =>
 ipcMain.handle("envoyerALaCarte", async (_, name: unknown, ticket: unknown, message: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined || typeof ticket !== "number") return { refus: "nothing was sent: the card names no ticket of a known project" };
-  return cardConversations.envoyer(aims.nom, { depot: await repositoryOfProject(aims), numero: ticket, dossier: aims.dossier }, message);
+  return cardConversations.envoyer(aims.nom, { depot: await repositoryOfProject(aims), numero: ticket, dossier: aims.dossier, ticketStore: ticketStoreOfFolder(aims.dossier) }, message);
 });
 ipcMain.handle("gestesDeFiche", (_, card: unknown) => actionsOfCard(card));
 // Réglages du `gh` du poste pour lire une issue : la question d'une carte de T'attend (question.ts) à l'ouverture de sa fiche.
@@ -671,7 +674,8 @@ ipcMain.handle("compteGitHub", async () => {
 for (const page of PAGES_OF_PREREQUISITES) pagesOfFirst.add(page);
 const loginOfClaude = holdLoginOfClaude({ claude: claudeHere, env: process.env });
 ipcMain.handle("prerequis", async () => {
-  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, env: process.env });
+  const needsGlab = projects().some((project) => ticketStoreOfFolder(project.dossier) === "gitlab");
+  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, env: process.env, ...(needsGlab ? { glab: process.env.BRIGADE_GLAB_BIN || "glab" } : {}) });
   recordPrerequisites(recordStep, read);
   return read;
 });
