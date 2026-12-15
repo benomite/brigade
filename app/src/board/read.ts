@@ -5,8 +5,9 @@
 // Ce qui en sort a la forme que lit la vue du rail (board/rail.ts). Ni box ni station : GitHub seul (client.ts) ; ce qui ne se lit pas
 // le dit, jamais un rail vide.
 import type { CallGitHub, AnswerGitHub } from "../account/board/client.ts";
-import { writingOnTheRepository } from "./writing.ts";
+import { writingOnTheRepository, writingOnTheGitLabProject } from "./writing.ts";
 import { readKitchenBoard, type KitchenBoard } from "./kitchen-board.ts";
+import type { TicketProvider } from "../ticket-store/provider.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { LABEL_PARKED_CHEF } from "./parked-chef-github.ts";
 import { readConditional, type MemoryOfReads } from "./rail-github.ts";
@@ -75,12 +76,16 @@ export type OptionsOfRead = {
   maintenant?: () => Date;
   // Les réponses gardées avec leur ETag : une relecture que GitHub dit inchangée (304) ne coûte rien.
   memoire?: MemoryOfReads;
+  // The service that holds the project's tickets (GitHub when absent): its `depot` is then a GitLab project path, and its code is not read.
+  provider?: TicketProvider;
 };
 
 // What a card's details read gave (kitchen-board.ts), kept as long as the repository's conditional reads are.
 const cardsKept = new WeakMap<MemoryOfReads, Map<string, { key: string; value: unknown }>>();
 const keptOfTheCards = (memory: MemoryOfReads): Map<string, { key: string; value: unknown }> => cardsKept.get(memory) ?? cardsKept.set(memory, new Map()).get(memory)!;
 const REPOSITORY = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+// A GitLab project path: a namespace of groups, then the project.
+const PROJECT_GITLAB = /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+$/;
 
 // La première phrase de ce que GitHub dit d'un refus, sans son point.
 function messageOf(data: unknown): string | null {
@@ -92,11 +97,11 @@ function messageOf(data: unknown): string | null {
 
 // La raison d'une réponse de GitHub qui n'est pas ce que la lecture du rail demande — ses issues, ses PR, leurs
 // commentaires ou la base.
-function refusalOf(repository: string, { status, data }: AnswerGitHub): string {
+function refusalOf(repository: string, { status, data }: AnswerGitHub, service = "GitHub"): string {
   const message = messageOf(data);
-  if (status === 401) return `GitHub refused the app's GitHub sign-in (HTTP 401)${message === null ? "" : `: ${message}`} — sign in to GitHub again.`;
-  if (status === 404) return `GitHub does not show ${repository} (HTTP 404): the repository is private and this app is not signed in to an account that sees it, or it no longer exists.`;
-  return `GitHub refused to read the rail of ${repository} (HTTP ${status})${message === null ? "" : `: ${message}`}.`;
+  if (status === 401) return `${service} refused the app's ${service} sign-in (HTTP 401)${message === null ? "" : `: ${message}`} — sign in to ${service} again.`;
+  if (status === 404) return `${service} does not show ${repository} (HTTP 404): the repository is private and this app is not signed in to an account that sees it, or it no longer exists.`;
+  return `${service} refused to read the rail of ${repository} (HTTP ${status})${message === null ? "" : `: ${message}`}.`;
 }
 
 // La lecture d'un projet : son kanban, tiré des labels seuls (kitchen-board.ts), et rien du runtime d'avant — ni
@@ -141,9 +146,10 @@ const empty = (repository: string, readThe: string): BoardRead => ({
   activites: [],
 });
 
-export async function readTheBoardOfRepository({ depot: repository, appeler: call, maintenant: now = () => new Date(), memoire: memory }: OptionsOfRead): Promise<ReadOfBoardOfRepository> {
+export async function readTheBoardOfRepository({ depot: repository, appeler: call, maintenant: now = () => new Date(), memoire: memory, provider }: OptionsOfRead): Promise<ReadOfBoardOfRepository> {
   const failure = (reason: string, outsideLine?: true): BoardNotRead => ({ lu: false, depot: repository, luLe: now().toISOString(), raison: reason, ...(outsideLine === undefined ? {} : { horsLigne: outsideLine }) });
-  if (!REPOSITORY.test(repository)) return failure(`The project's repository "${repository}" is not an owner/name GitHub repository, so its rail cannot be read. Its folder has no GitHub \`origin\` remote to take it from: in ~/.config/brigade/app.json, give this project the field "depot" with its GitHub repository as value, for example "depot": "acme/kitchen".`);
+  const service = provider === "gitlab" ? "GitLab" : "GitHub";
+  if (provider === "gitlab" ? !PROJECT_GITLAB.test(repository) : !REPOSITORY.test(repository)) return failure(provider === "gitlab" ? `The project's path "${repository}" is not a GitLab project path (group/project), so its rail cannot be read: in ~/.config/brigade/app.json, give this project the field "depot" with its GitLab path, for example "depot": "acme/kitchen".` : `The project's repository "${repository}" is not an owner/name GitHub repository, so its rail cannot be read. Its folder has no GitHub \`origin\` remote to take it from: in ~/.config/brigade/app.json, give this project the field "depot" with its GitHub repository as value, for example "depot": "acme/kitchen".`);
   const reader = memory === undefined ? call : readConditional(call, memory);
   // Ce qui a fait rater la lecture : GitHub pas joint du tout, ou sa première réponse qui n'est pas la liste.
   let injoint = false;
@@ -160,18 +166,18 @@ export async function readTheBoardOfRepository({ depot: repository, appeler: cal
   let readOne: BoardRead;
   let parkedForTheChef: IssueParkedForTheChef[];
   try {
-    const { board, open } = await readKitchenBoard({ depot: repository, appeler: tracking, now: readThe.getTime(), ...(memory === undefined ? {} : { kept: keptOfTheCards(memory) }) });
+    const { board, open } = await readKitchenBoard({ depot: repository, appeler: tracking, now: readThe.getTime(), ...(provider === undefined ? {} : { provider }), ...(memory === undefined ? {} : { kept: keptOfTheCards(memory) }) });
     readOne = withTheKanban(empty(repository, readThe.toISOString()), board);
     const putIn = new Map((board.columns.find(({ key }) => key === "parked")?.cards ?? []).flatMap(({ ticket, durationMs }) => (durationMs === undefined ? [] : [[ticket, new Date(readThe.getTime() - durationMs).toISOString()] as const])));
     parkedForTheChef = open.filter(({ labels }) => labels.includes(LABEL_PARKED_CHEF) || labels.includes(LABELS.human)).map((issue) => { const etiquetee = putIn.get(issue.ticket); return etiquetee === undefined ? issue : { ...issue, etiquetee }; });
   } catch (error) {
     const said = (error instanceof Error ? error.message : String(error)).trim().split("\n")[0]?.replace(/[.\s]+$/, "") ?? "";
-    if (injoint) return failure(`GitHub could not be reached to read the rail of ${repository}${said === "" ? "" : `: ${said}`}.`, true);
-    return failure(refusal === undefined ? `The rail of ${repository} was not read from GitHub: ${said}.` : refusalOf(repository, refusal));
+    if (injoint) return failure(`${service} could not be reached to read the rail of ${repository}${said === "" ? "" : `: ${said}`}.`, true);
+    return failure(refusal === undefined ? `The rail of ${repository} was not read from ${service}: ${said}.` : refusalOf(repository, refusal, service));
   }
   // Un dépôt où le compte ne peut pas écrire s'ouvre en lecture seule ; relu à chaque lecture — un 304 ne coûte
   // rien —, l'accès gagné rend la vue ordinaire à la suivante. Ce qui ne se lit pas ne décide rien : le rail reste lu.
-  const readOnly: ReadOnly | undefined = (await writingOnTheRepository(repository, reader)) === false ? { depot: repository } : undefined;
+  const readOnly: ReadOnly | undefined = (await (provider === "gitlab" ? writingOnTheGitLabProject : writingOnTheRepository)(repository, reader)) === false ? { depot: repository } : undefined;
   const complete = readOnly === undefined ? readOne : { ...readOne, faits: { ...readOne.faits, lectureSeule: readOnly } };
   return { ...complete, parqueesPourLeChef: parkedForTheChef };
 }

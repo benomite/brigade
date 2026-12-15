@@ -184,3 +184,39 @@ describe("la commande donnée au second à chaque début de session", () => {
     assert.ok(commands.includes(`'/usr/bin/node' '${SCRIPT_CITE}' 'context' '${REPOSITORY}'`), commands.join("\n"));
   });
 });
+
+describe("un projet GitLab : le second parque et déparque par le client de gitlab.com", () => {
+  const PROJECT = "acme/team/mirrorlab";
+  function gitlab() {
+    const writes: string[] = [];
+    const client: ClientOfThePriority = {
+      provider: "gitlab",
+      lire: async () => ({ status: 200, data: { iid: TICKET, labels: ["parked"], state: "opened", title: "t", description: "", author: { username: "x" } } }),
+      ecrire: async (method, path, body) => {
+        writes.push(`${method} ${path} ${JSON.stringify(body)}`);
+        return path.endsWith("/notes") ? { status: 201, data: { id: 9, body: "x" } } : { status: 200, data: {} };
+      },
+    };
+    return { client, writes };
+  }
+
+  test("`--gitlab` : park et unpark écrivent sur l'issue GitLab, le client GitHub n'est pas touché", async () => {
+    const { client, writes } = gitlab();
+    const github = { ...gitlab().client, provider: undefined };
+    const world = { client: github, clientGitLab: client, aujourdhui: TODAY, dire: () => {}, redire: () => {} };
+    const target = `${PROJECT}#${TICKET}`;
+    assert.equal(await principal(["--gitlab", "park", target, "--who", "the client", "--what", "the signed quote", "--until", DAY], world), 0);
+    assert.equal(await principal(["--gitlab", "unpark", target], world), 0);
+    const issue = `/projects/${encodeURIComponent(PROJECT)}/issues/${TICKET}`;
+    assert.ok(writes[0]?.startsWith(`POST ${issue}/notes`), writes.join("\n"));
+    assert.ok(writes.some((one) => one.startsWith(`PUT ${issue}`) && one.includes("add_labels")), writes.join("\n"));
+    assert.ok(writes.some((one) => one.startsWith(`PUT ${issue}`) && one.includes("remove_labels")), writes.join("\n"));
+  });
+
+  test("le crochet donne `--gitlab` au second d'un projet GitLab, et rien à un projet GitHub", () => {
+    const [hook] = hooksOfParking({ node: "/usr/bin/node", cible: { nom: "m", depot: PROJECT, tickets: "gitlab" } }).SessionStart ?? [];
+    assert.match(hook?.hooks[0]?.command ?? "", / 'gitlab'$/);
+    assert.match(context(PROJECT, "node", SCRIPT, "/", "gitlab"), /parking\.ts' --gitlab park /);
+    assert.doesNotMatch(context(PROJECT, "node", SCRIPT, "/", ""), /--gitlab/);
+  });
+});
