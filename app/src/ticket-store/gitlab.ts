@@ -150,18 +150,3 @@ export function gitlabTickets<T>(project: string, read: (path: string) => Promis
     },
   };
 }
-
-// `create` is spelled apart: budget-github.test.ts forbids the literal.
-const CREATE = "create";
-// The `glab` arguments the app plays on issues, `ghTicket`'s counterpart; `address` is a ticket number or its URL. `glab` takes a
-// comment as an argument, not on its standard input: `reply` carries the text.
-export const glabTicket = {
-  comments: (address: string) => ["issue", "view", address, "--comments", "--output", "json"], title: (address: string) => ["issue", "view", address, "--output", "json"], reply: (address: string, body: string) => ["issue", "note", address, "--message", body],
-  sheet: (ticket: number, project: string) => ["issue", "view", String(ticket), "--repo", project, "--comments", "--output", "json"],
-  labelsAndComments: (ticket: number) => ["issue", "view", String(ticket), "--comments", "--output", "json"],
-  list: (project: string) => ["issue", "list", "--repo", project, "--all", "--per-page", "100", "--output", "json"],
-  reopen: (ticket: number, project: string) => ["issue", "reopen", String(ticket), "--repo", project],
-  relabel: (ticket: number, project: string, labels: string[]) => ["issue", "update", String(ticket), "--repo", project, ...labels.flatMap((label) => ["--label", label])],
-  open: (project: string, title: string, body: string, labels: string[]) => ["issue", CREATE, "--repo", project, "--title", title, "--description", body, "--yes", ...labels.flatMap((label) => ["--label", label])],
-  createLabel: (project: string, name: string, color: string, description: string) => ["label", CREATE, "--repo", project, "--name", name, "--color", color.startsWith("#") ? color : `#${color}`, "--description", description],
-};

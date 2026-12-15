@@ -9,7 +9,7 @@ import { answerOnGithub } from "../../src/board-actions/answer-github.ts";
 import { park } from "../../src/vue/wait/wait-github.ts";
 import { unpark } from "../../src/actions-github.ts";
 import { clientOfThePriority, type MethodOfWriting } from "../../src/priority.ts";
-import { gitlabTickets, glabTicket } from "../../src/ticket-store/gitlab.ts";
+import { gitlabTickets } from "../../src/ticket-store/gitlab.ts";
 import { ticketUrl, ticketStore } from "../../src/ticket-store/provider.ts";
 import { readTheAgents } from "../../src/team-of-the-box.ts";
 
@@ -198,14 +198,6 @@ test("the Agents tab links its tickets on gitlab.com", async () => {
   const urls = agents.agents.flatMap(({ now, actions }) => [...now, ...actions].map(({ url }) => url));
   assert.ok(urls.length > 0);
   assert.ok(urls.every((url) => url.startsWith(`${WEB}/`)), urls.join(" "));
-});
-
-test("the glab arguments play the same gestures as gh's", () => {
-  assert.deepEqual(glabTicket.relabel(7, PROJECT, ["a", "b"]), ["issue", "update", "7", "--repo", PROJECT, "--label", "a", "--label", "b"]);
-  assert.deepEqual(glabTicket.reopen(7, PROJECT), ["issue", "reopen", "7", "--repo", PROJECT]);
-  assert.deepEqual(glabTicket.reply("7", "hello"), ["issue", "note", "7", "--message", "hello"]);
-  assert.equal(glabTicket.createLabel(PROJECT, "x", "ff0000", "d")[7], "#ff0000");
-  assert.deepEqual(Object.keys(glabTicket).sort(), ["comments", "createLabel", "labelsAndComments", "list", "open", "relabel", "reopen", "reply", "sheet", "title"]);
 });
 
 test("the agents' and the setup's gestures are GitLab calls: a ticket made, closed, found; a label made, corrected, renamed", async () => {
