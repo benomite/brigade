@@ -47,7 +47,7 @@ export type Applied = { done: number; acted: number[]; tries: number; failed?: A
 export type AgentAction =
   | { calibrate: number; model: string; effort: string }
   | { split: number; tickets: Array<{ title: string; body: string }> }
-  | { park: number; reason: string }
+  | { park: number; reason: string; after?: number[] }
   | { unpark: number }
   | { chef: number; question: string } | { kitchen: { title: string; body: string } }
   | { labels: number; add?: string[]; remove?: string[] }
@@ -73,6 +73,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   const refusedOf = (action: AgentAction) => ("labels" in action && known(action.labels) ? [...(action.add ?? []), ...(action.remove ?? [])].filter((label) => refuse(action.labels, label)) : []);
   const refused = new Set(actions.slice(0, 20).flatMap((action) => (refusedOf(action).length > 0 ? [(action as { labels: number }).labels] : [])));
   const says = `The kitchen's ${who}: `;
+  const waitingFor = (action: { park: number; after?: number[] }) => (Array.isArray(action.after) ? action.after : []).filter((n) => typeof n === "number" && n !== action.park && issues.has(n));
   const did = (n: number, what: string) => { acted.add(n); log(`${who}: #${n} ${what}`); };
   let opened = 0; // bounds on what one answer may create: a confused agent cannot flood the backlog
   // A replay starts after the gestures already done: none of them is done twice.
@@ -91,6 +92,12 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         // Only the manager splits a ticket into an epic; the supervisor replaces an epic's child. Refused, it says so.
         await act.comment(action.split, `${says}split refused: only the manager splits a ticket that is not an epic's child; no ticket was created.`);
         log(`${who}: #${action.split} split refused, only the manager splits a ticket that is not an epic's child`);
+      } else if ("park" in action && who === "supervisor" && known(action.park) && typeof action.reason === "string" && waitingFor(action).length > 0) {
+        // Held back for other tickets of this project: a dependency, which the kitchen lifts itself once they are merged (closed).
+        const on = waitingFor(action).map((n) => `#${n}`).join(", ");
+        await act.appendToBody(action.park, `Depends on ${on} (noted by the supervisor).`);
+        await act.labels(action.park, [], [LABELS.parked]);
+        await act.comment(action.park, `${says}Held back until ${on} ${waitingFor(action).length > 1 ? "are" : "is"} merged, then it resumes by itself: ${action.reason}`); did(action.park, `held back for ${on}`);
       } else if ("park" in action && known(action.park) && typeof action.reason === "string") {
         const forChef = who !== "supervisor" ? " for the chef" : "";
         await act.labels(action.park, [forChef ? LABELS.parkedChef : LABELS.parked]);
