@@ -8,7 +8,7 @@ import { LABELS } from "../../runtime/src/shared/labels.ts";
 
 // One step of a ticket's life; `tokens`: what its runs spent from this step to the next, when the kitchen wrote it.
 export type Event = { event: "filed" | "qualified" | "taken" | "delivered" | "sent back" | "approved" | "parked" | "answered" | "merged" | "released"; at: string; try?: number; tokens?: number };
-export type Details = { sans: string } | { history: Event[]; asks: string; done?: string; refusal?: string; waitsFor?: number[]; epic?: number };
+export type Details = { sans: string } | { history: Event[]; asks: string; done?: string; refusal?: string; waitsFor?: number[]; epic?: number; engine?: string };
 export type CardKey = { key: string; waitsFor?: number[]; epic?: number };
 type Raw = Record<string, unknown>;
 const object = (value: unknown): Raw => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : {});
@@ -60,10 +60,12 @@ async function readDetails(call: CallGitHub, repository: string, ticket: number,
   const opened = object(issue);
   add("filed", opened.created_at);
   const spent: { at: string; total: number }[] = [];
+  let engine: string | undefined; // the last `engine:<id>` label the kitchen wrote: the engine that cooked it, absent from a ticket of before
   for (const item of list(timeline)) {
     const name = text(object(item.label).name);
     const [at, tokens] = [dated(item.created_at), tokensOf([name])];
-    if (item.event === "labeled" && name === LABELS.ready && !found.some(({ event }) => event === "qualified")) add("qualified", item.created_at);
+    if (item.event === "labeled" && /^engine:.+/.test(name)) engine = name.slice(7);
+    else if (item.event === "labeled" && name === LABELS.ready && !found.some(({ event }) => event === "qualified")) add("qualified", item.created_at);
     else if (item.event === "labeled" && name === LABELS.taken) add("taken", item.created_at);
     else if (item.event === "labeled" && name === LABELS.inPass) add("delivered", item.created_at);
     else if (item.event === "labeled" && /^try:\d+$/.test(name)) add("sent back", item.created_at, { try: Number(name.slice(4)) });
@@ -93,6 +95,7 @@ async function readDetails(call: CallGitHub, repository: string, ticket: number,
     ...(refusal === undefined ? {} : { refusal: plain(text(refusal.body)) }),
     ...(card.waitsFor === undefined ? {} : { waitsFor: card.waitsFor }),
     ...(card.epic === undefined ? {} : { epic: card.epic }),
+    ...(engine === undefined ? {} : { engine }),
   };
 }
 
