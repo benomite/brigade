@@ -459,3 +459,14 @@ test("a supervisor split of a split epic opens children of that epic; a refused 
   assert.ok(comments.some((c) => c.startsWith("#9 ") && c.includes("split refused")));
   assert.ok(!comments.some((c) => c.includes("I split it")));
 });
+
+test("a supervisor split of a split epic names only the new children, not the ones the epic already had (#5872)", async () => {
+  const opened: string[] = [];
+  const comments: string[] = [];
+  const old = [{ number: 4, title: "old", body: "x\n\nEpic: #3\nSplit from #3.", trusted: true }, { number: 5, title: "older", body: "x\n\nEpic: #3\nSplit from #3.", trusted: true }];
+  const act = { open: async (title: string) => (opened.push(title), 60 + opened.length), labels: async () => {}, latest: async () => old, comments: async () => [], comment: async (n: number, body: string) => void comments.push(`#${n} ${body}`) } as unknown as Gestures;
+  const issues = new Map([[3, { number: 3, title: "epic", labels: ["epic", "parked"], trusted: true, dependsOn: [], split: true, children: [4, 5] }]]);
+  await applyAgentActions([{ split: 3, tickets: [{ title: "missing", body: "m" }] }], { act, issues: issues as never, log: () => {}, who: "supervisor" });
+  assert.deepEqual(opened, ["missing"]);
+  assert.ok(comments.some((c) => c.includes("added #61 as") && !c.includes("#4") && !c.includes("#5,")));
+});
