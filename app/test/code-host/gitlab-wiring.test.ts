@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import type { CallGitHub } from "../../src/account/board/client.ts";
 import { readTheBoardOfRepository } from "../../src/board/read.ts";
-import { codeHostOfFolder, gitlabClient, hostOfAnswers, hostOfBoard, tokenOfGlab } from "../../src/code-host/of-project.ts";
+import { codeHostOfFolder, gitlabClient, hostOfAnswers, hostOfBoard } from "../../src/code-host/of-project.ts";
 import { proposeTheSetting } from "../../src/kitchen-settings-change.ts";
 import { holdTheGreenOfMain } from "../../src/main-green-github.ts";
 import { readProviders } from "../../../runtime/src/shared/providers.ts";
@@ -42,10 +42,6 @@ describe("the client and the project's host", () => {
     const bare: string[] = [];
     await gitlabClient({ token: async () => null, fetch: (async (_: string, init: RequestInit) => (bare.push(String(new Headers(init.headers).get("PRIVATE-TOKEN"))), json([]))) as unknown as typeof fetch }).lire("/x");
     assert.deepEqual(bare, ["null"]);
-  });
-  test("the token is GITLAB_TOKEN, else the computer's glab", async () => {
-    assert.equal(await tokenOfGlab("/does/not/exist", { GITLAB_TOKEN: "glpat-env" })(), "glpat-env");
-    assert.equal(await tokenOfGlab("/does/not/exist", {})(), null);
   });
   test("a project says its code host in .brigade/kitchen.json: GitLab only when it declares it, and the runtime serves the name", () => {
     assert.equal(codeHostOfFolder(folderWith('{"codeHost":"gitlab"}')), "gitlab");
@@ -96,7 +92,7 @@ describe("what main.ts reads and writes for a GitLab project", () => {
   });
   test("main.ts hands the GitLab host to the board, the green of main, the settings' reading and their change", () => {
     const main = readFileSync(join(import.meta.dirname, "../../src/main.ts"), "utf8");
-    assert.match(main, /gitlabClient\(\{ token: tokenOfGlab\(/);
+    assert.match(main, /gitlabClient\(\{ token: tokenOfGitLab \}\)/);
     assert.match(main, /hostOfBoard\(codeHostOfFolder\(project\.dossier\), repository, gitlab\)[\s\S]*?readTheBoardOfRepository\(\{[^\n]*\.\.\.\(host === undefined \? \{\} : \{ hote: host \}\)/);
     assert.match(main, /holdTheGreenOfMain\(\{[^\n]*hoteDe: \(repository\) => hostOfAnswers\(nameOfHostByRepository\.get\(repository\)/);
     assert.match(main, /nameOfHostByRepository\.set\(repository, codeHostOfFolder\(project\.dossier\)\)/);

@@ -1,5 +1,4 @@
 // What `main.ts` wires for a project on GitLab: the client, the token, the project's host from its `.brigade/kitchen.json`.
-import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readProviders } from "../../../runtime/src/shared/providers.ts";
@@ -8,9 +7,7 @@ import type { Writer } from "../ticket-store/store.ts";
 import { githubHost } from "./github.ts";
 import { gitlabHost, onAnswer } from "./gitlab.ts";
 import type { CodeHost } from "./host.ts";
-// A read and a write, with the token of the computer's `glab` (or `GITLAB_TOKEN`) in `PRIVATE-TOKEN`.
-export const tokenOfGlab = (glab: string, env = process.env) => (): Promise<string | null> =>
-  env.GITLAB_TOKEN ? Promise.resolve(env.GITLAB_TOKEN) : new Promise((resolve) => execFile(glab, ["config", "get", "token", "--host", "gitlab.com"], { windowsHide: true, timeout: 10_000, env }, (error, out) => resolve(error === null && /^\S+$/.test(out.trim()) ? out.trim() : null)));
+// A read and a write, with the computer's gitlab.com token (account/board/client-gitlab.ts) in `PRIVATE-TOKEN`.
 export function gitlabClient({ token, fetch: call = fetch }: { token: () => Promise<string | null>; fetch?: typeof fetch }) {
   const send = async (method: string, path: string, body?: unknown): Promise<AnswerGitHub> => {
     const one = await token().catch(() => null);
