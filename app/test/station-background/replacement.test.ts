@@ -369,6 +369,7 @@ test("a process that holds the station but is not its host is never stopped, nor
   // Un process étranger tient la marque, et launchd dit tenir le même pid : sa ligne de commande n'est pas celle de l'hôte.
   const stranger = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", c.root], { stdio: "ignore" });
   t.after(() => stranger.kill("SIGKILL"));
+  await jusqua(() => lookAtTheProcess(stranger.pid ?? 0) !== undefined, 10_000);
   writeFileSync(join(c.root, "app.pid"), `${stranger.pid}\n`);
   const plist = join(c.home, "Library", "LaunchAgents", `${LABEL}.plist`);
   writeFileSync(plist, `<!-- ${BRAND} -->\n<array><string>${process.execPath}</string><string>-e</string><string>setInterval(() => {}, 1000)</string><string>${c.root}</string></array>\n`);
@@ -684,6 +685,7 @@ test("on Linux, a process that holds the station but is not its host is never st
   const app = c.bundle("Brigade.app", "1.4.0");
   const stranger = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", c.root], { stdio: "ignore" });
   t.after(() => stranger.kill("SIGKILL"));
+  await jusqua(() => lookAtTheProcess(stranger.pid ?? 0) !== undefined, 10_000);
   writeFileSync(join(c.root, "app.pid"), `${stranger.pid}\n`);
   const lines: string[] = [];
   let launched = 0;
