@@ -61,8 +61,9 @@ function trial(t: TestContext) {
     assert.ok(script !== undefined && script.startsWith(setup), `the instructions name its script: ${script}`);
     return execFileSync("bash", [script, "--node", process.execPath, "--gestures", gestures, ...args], { cwd: folder, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   };
+  const withProviders = (providers: Record<string, string>) => Object.assign(env, providers);
   const callsOfGestures = () => readFileSync(env.GESTURES_LOG, "utf8").trim().split("\n");
-  return { git, origin, dossier: folder, ouvrir: open, initialiser: initialize, appelsDesGestes: callsOfGestures, setup };
+  return { git, origin, dossier: folder, ouvrir: open, initialiser: initialize, appelsDesGestes: callsOfGestures, setup, avecFournisseurs: withProviders };
 }
 
 test("un dépôt neuf ouvert par l'app se prépare par sa session : les labels posés, les bindings et les gates dans une PR, rien dans le dossier de l'utilisateur", { skip: WITHOUT_POSIX }, async (t) => {
@@ -224,4 +225,15 @@ test("la session s'ouvre avec les instructions dans son prompt système et un pr
   assert.doesNotMatch(START_OF_SETUP, /^\/|brigade:/);
   // Un second qui tourne déjà reçoit une demande d'une ligne qui nomme ses instructions.
   assert.equal(setupInWords("/config/setup/instructions.md"), "Set this repository up for Brigade: read /config/setup/instructions.md and follow it.");
+});
+
+test("un projet mixte déclare ses deux fournisseurs dans la PR : les tickets sur GitLab, le code sur GitHub, chacun gardé au rejeu (#5773)", { skip: WITHOUT_POSIX }, async (t) => {
+  const { git, origin, ouvrir: open, initialiser: initialize, avecFournisseurs } = trial(t);
+  await open();
+  avecFournisseurs({ BRIGADE_TICKET_STORE: "gitlab", BRIGADE_CODE_HOST: "github" });
+
+  const output = initialize("--test", "true");
+
+  assert.equal(output.trim().split("\n").at(-1), `pr ${URL_OF_THE_PR}`);
+  assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { ticketStore: "gitlab", codeHost: "github" });
 });
