@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "./plain-kitchen.ts";
 import { gestures } from "../../src/kitchen/github.ts";
-import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
+import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "./fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
 import { answerBody, readRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";

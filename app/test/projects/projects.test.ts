@@ -8,10 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { FILE_PROJECTS, FILE_TRACKING } from "../../src/projects/request.ts";
-import { repositoriesOfChef } from "../../src/projects/github.ts";
+import { repositoriesOfChef } from "../../src/account/projects/github.ts";
 import type { ProjectRequest } from "../../src/projects/request.ts";
 import { warning, CALIBRATION_MEASURE, calibrationRecommended, cooksOfCores, isOneComputer, mergeTheTime, machineProposed, stationRecommended, holdProjects, type OptionsProjects, type SeenOfProjects } from "../../src/projects/projects.ts";
-import { githubOfStations } from "../../src/stations/github.ts";
+import { githubOfStations } from "../../src/account/stations/github.ts";
 import type { StationVue } from "../../src/stations/stations.ts";
 import { ghOfDirectory } from "../helpers/gh-of-directory.ts";
 import { reply } from "./fake-gh.ts";
@@ -150,7 +150,7 @@ describe("l'ajout, la lecture et le retrait d'un projet, contre un GitHub de tes
 });
 
 test("l'app ne joint aucune station : ce module ne parle qu'au `gh` du poste", () => {
-  for (const file of ["projects.ts", "github.ts", "request.ts"]) {
+  for (const file of ["projects.ts", "../account/projects/github.ts", "request.ts"]) {
     const source = readFileSync(join(SOURCES, file), "utf8");
     assert.doesNotMatch(source, /node:(net|http|https|dgram|tls)|fetch\(|WebSocket/, file);
   }

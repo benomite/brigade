@@ -1,5 +1,5 @@
 // The GitHub adapter of the app's ticket store (REST, through the app's client), and the `gh` arguments the app plays on issues.
-import { pages } from "../board/client.ts";
+import { pages } from "../account/board/client.ts";
 import type { TicketStore, Writer } from "./store.ts";
 
 export function githubTickets<T>(repository: string, read: (path: string) => Promise<T>, write?: Writer): TicketStore<T> {
@@ -15,6 +15,14 @@ export function githubTickets<T>(repository: string, read: (path: string) => Pro
     comment: (ticket, body) => write!("POST", `${issue(ticket)}/comments`, { body }),
     label: (ticket, label) => write!("POST", `${issue(ticket)}/labels`, { labels: [label] }),
     unlabel: (ticket, label) => write!("DELETE", `${issue(ticket)}/labels/${encodeURIComponent(label)}`),
+    find: (query, all) => pages(read, search(`${all === true ? "" : "is:open "}${query}`), "items"),
+    create: (title, body, labels) => write!("POST", base, { title, body, labels }),
+    setState: (ticket, state) => write!("PATCH", issue(ticket), { state }),
+    labels: () => pages(read, `/repos/${repository}/labels`), renameLabel: (from, to) => write!("PATCH", `/repos/${repository}/labels/${encodeURIComponent(from)}`, { new_name: to }),
+    ensureLabel: async (name, color, description) => {
+      const made = await write!("POST", `/repos/${repository}/labels`, { name, color, description });
+      return made.status === 422 ? write!("PATCH", `/repos/${repository}/labels/${encodeURIComponent(name)}`, { description }) : made;
+    },
   };
 }
 

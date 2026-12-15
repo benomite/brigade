@@ -4,13 +4,15 @@ import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { readTheKitchenSettingsOfProject, shownKitchenSettings, type ReadOfKitchenSettings } from "../../runtime/src/shared/kitchen-settings-of-project.ts";
 import { changeTheSetting } from "../src/kitchen-settings-change.ts";
+import { githubHost } from "../src/code-host/github.ts";
 import { rowsOfKitchenSettings } from "../src/vue/kitchen-settings/kitchen-settings.js";
 import { documentOfFakes } from "./helpers/document-of-fakes.ts";
 import type { Fake } from "./helpers/false-vue.ts";
 
 const b64 = (text: string) => ({ status: 200, data: { content: Buffer.from(text).toString("base64"), sha: "a" } });
 const clientOf = (files: Record<string, string>, asked: string[] = []) => ({ lire: async (path: string) => (asked.push(path), path.replace(/^.*\/contents\//, "").replace(/\?.*$/, "") in files ? b64(files[path.replace(/^.*\/contents\//, "").replace(/\?.*$/, "")] as string) : { status: 404, data: {} }) }) as never;
-const read = (files: Record<string, string>, asked: string[] = []) => readTheKitchenSettingsOfProject({ nom: "p", projet: {}, depotDe: async () => "o/p", brancheDe: () => "trunk", client: clientOf(files, asked) });
+const fileOf = (client: { lire: (path: string) => Promise<{ status: number; data: unknown }> }) => (repository: string, path: string, branch: string | null) => githubHost(repository, client.lire).file(path, branch);
+const read = (files: Record<string, string>, asked: string[] = []) => readTheKitchenSettingsOfProject({ nom: "p", projet: {}, depotDe: async () => "o/p", brancheDe: () => "trunk", fichier: fileOf(clientOf(files, asked)) });
 const text = (read: ReadOfKitchenSettings) => rowsOfKitchenSettings(documentOfFakes, shownKitchenSettings(read)).map((one) => (one as Fake).textContent).join("\n");
 
 describe("the kitchen's settings under Settings", () => {
@@ -33,6 +35,16 @@ describe("the kitchen's settings under Settings", () => {
     assert.doesNotMatch(shown, /default:/);
   });
 
+  test("a project's ticket store and code host are shown, read-only: GitHub's when it declares nothing, a name no adapter serves an error (#5758)", async () => {
+    for (const files of [{} as Record<string, string>, { ".brigade/kitchen.json": '{"ticketStore":"github","codeHost":"github"}' }]) {
+      const shown = shownKitchenSettings(await read(files));
+      assert.deepEqual(shown.rows.filter((one) => one.key === "ticketStore" || one.key === "codeHost").map((one) => [one.key, one.value, one.control]), [["ticketStore", "github", undefined], ["codeHost", "github", undefined]]);
+      assert.match(text(await read(files)), /ticketStoregithub[\s\S]*codeHostgithub/);
+    }
+    const unserved = shownKitchenSettings(await read({ ".brigade/kitchen.json": '{"codeHost":"gitlab"}' }));
+    assert.match(unserved.errors.join(" "), /"codeHost" is "gitlab": Brigade serves "github": nothing merges until it is fixed/);
+  });
+
   test("the closer's settings of projet.json are shown, with their defaults when unset (#5719)", async () => {
     assert.match(text(await read({})), /closer\.calibration[\s\S]*default: no closing pass[\s\S]*closer\.maxRemovedLines[\s\S]*default: 500/);
     const set = text(await read({ ".claude/brigade/projet.json": '{"closer":{"calibration":{"model":"opus","effort":"high"},"maxRemovedLines":300}}' }));
@@ -48,7 +60,7 @@ describe("the kitchen's settings under Settings", () => {
   });
 
   test("a GitHub failure says so in one line", async () => {
-    const seen = await readTheKitchenSettingsOfProject({ nom: "p", projet: {}, depotDe: async () => "o/p", brancheDe: () => null, client: { lire: async () => ({ status: 500, data: {} }) } as never });
+    const seen = await readTheKitchenSettingsOfProject({ nom: "p", projet: {}, depotDe: async () => "o/p", brancheDe: () => null, fichier: async () => ({ status: 500, data: {} }) });
     assert.ok("sans" in seen);
     assert.match(text(seen), /not reached/);
   });

@@ -7,7 +7,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { lendTheSignInToGit } from "../src/git-sign-in.ts";
+import { lendTheSignInToGit } from "../src/account/git-sign-in.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 const made: string[] = [];

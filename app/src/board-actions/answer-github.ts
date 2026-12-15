@@ -10,10 +10,10 @@
 // soit, et n'achève que l'étape manquante. La carte quitte TODO à la lecture suivante (board/set-aside-github.ts).
 import { cardReadOfChef, answerRead, type Rendered } from "../card-todo.ts";
 import type { MethodOfWriting } from "../priority.ts";
-import type { CallGitHub, AnswerGitHub } from "../board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "../account/board/client.ts";
 import { LABEL_PARKED_CHEF } from "../board/parked-chef-github.ts";
 import type { CardOfChef, ActionOfChef } from "../board/todo-github.ts";
-import { refusalOf } from "../board/client.ts";
+import { refusalOf } from "../account/board/client.ts";
 import { githubTickets } from "../ticket-store/github.ts";
 
 // Le client : les lectures par le `GET` du tableau (client.ts), les écritures avec le même jeton — celui des labels de

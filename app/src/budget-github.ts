@@ -8,7 +8,7 @@
 //     (`x-ratelimit-reset`, ou `retry-after`). Chaque projet garde alors son dernier rail lu.
 // Le compteur dit ce que l'app a demandé dans la dernière heure : toutes les demandes parties, et celles que GitHub compte (tout sauf un 304).
 import { spendersOfToken, type CountOfHour } from "./spenders-of-token.ts";
-import type { CallGitHub, AnswerGitHub } from "./board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "./account/board/client.ts";
 import type { ReadOfBoardOfRepository, BoardRead, BoardNotRead, PauseOfReads } from "./board/read.ts";
 export const THRESHOLD_OF_BUDGET = 0.2;
 // La pause quand GitHub ne dit pas quand reprendre — ni `retry-after`, ni `x-ratelimit-reset` à venir : une minute,

@@ -1,8 +1,8 @@
 // The phone reads a station's selection from its gist (#4510).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readTheProjectsOfAccount } from "../src/read-github-phone.ts";
-import type { AnswerGitHub } from "../src/board/client.ts";
+import { readTheProjectsOfAccount } from "../src/account/read-github-phone.ts";
+import type { AnswerGitHub } from "../src/account/board/client.ts";
 
 test("the phone reads a station's selection from its gist: a well-formed one names its repositories, a malformed one none", async () => {
   const gists: Record<string, Record<string, string>> = {

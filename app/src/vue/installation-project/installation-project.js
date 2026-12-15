@@ -16,12 +16,8 @@ import { refusalSays } from "../projects-served/projects-served.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../stations-tab/choice.js").Choice} Choice */
-// Où en est la question d'un projet.
-//   a-juger    sa mise en place vient de passer : reste à lire si une station le sert
-//   question   aucune ne le sert : la page demande laquelle
-//   enCours    le choix s'écrit (`cle` : la machine choisie)
-//   refus      il n'a pas été écrit : une ligne, son détail au survol — les boutons sont rendus
-//   servi      la machine choisie le sert (`nom`, `ici`, `absente` : choisie hors ligne)
+// Où en est la question d'un projet : `a-juger` (mise en place passée), `question` (aucune station ne le sert : la page demande laquelle), `enCours` (`cle` : la machine choisie),
+// `refus` (non écrit : une ligne, détail au survol) et `servi` (`nom`, `ici`, `absente` : choisie hors ligne).
 /**
  * @typedef {{ etape: "a-juger" }
  *   | { etape: "question" }

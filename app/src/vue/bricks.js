@@ -89,7 +89,6 @@ export function buttonAction(doc, wording, action, { recommande: recommended = f
   return group;
 }
 
-
 // Un bloc replié derrière une ligne : ce qui sert rarement — une lecture brute, un historique, un
 // réglage — se montre fermé, sa ligne disant son titre et, en quelques mots, ce qu'il contient ; l'ouvrir montre le
 // reste. `ouvert` : ce que le chef en a laissé — la vue le retient d'une lecture à l'autre, que le bloc reposé ne se

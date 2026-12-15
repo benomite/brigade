@@ -1,7 +1,7 @@
 // Le ticket de démonstration suivi, puis sa PR fusionnée d'un clic : le nouveau venu voit le ticket avancer (en file, pris, PR ouverte,
 // prête à fusionner) et fusionne lui-même. Lecture et fusion passent par le `gh` de cet ordinateur ; un échec est un état avec sa phrase.
 import type { Opening } from "../first-launch.ts";
-import { failedOf, run, type Demo, type Run } from "./demo.ts";
+import { failedOf, run, type Demo, type Run } from "../account/demo/demo.ts";
 import type { Followed, Step } from "../vue/bridge.d.ts";
 import type { RecordStep } from "../newcomer-times.ts";
 import { ghTicket } from "../ticket-store/github.ts";

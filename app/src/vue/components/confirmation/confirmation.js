@@ -9,12 +9,8 @@ import { button } from "../button/button.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
-// Une confirmation de geste : ce que le geste fait, sa ligne de prix s'il coûte — une seule —, et les réponses. Sans coût,
-// aucune ligne de prix : pas de « gratuit », pas de ligne vide. Deux formes, une seule pièce :
-// - `oui` / `non` : un « oui » recommandé et un « non » discret (`gestes.oui`, `gestes.non`) ;
-// - `choix` : un « oui » par choix, chacun avec ce qu'il engage (`dit`), puis `non` (`gestes.non`) ; `aCote` pose ce que
-//   chaque réponse engage à côté de son bouton, sinon c'est dans le survol du bouton. `phrase` est un prix déjà dit
-//   (`aide` au survol), à la place de `prix`.
+// Une confirmation de geste : ce qu'il fait, sa ligne de prix s'il coûte (une seule, jamais « gratuit »), et les réponses. Deux formes : `oui` / `non` (un « oui » recommandé, un « non » discret),
+// ou `choix` : un « oui » par choix avec ce qu'il engage (`dit`, à côté du bouton si `aCote`, sinon au survol), puis `non`. `phrase` (`aide` au survol) remplace `prix`.
 /** @param {Fabrique} doc @param {{ titre: string, prix?: number | string | null, phrase?: string, aide?: string, oui?: string, non: string, choix?: { libelle: string, dit: string, partir: () => void }[], aCote?: boolean }} confirmation @param {{ oui?: () => void, non: () => void }} actions */
 export function confirmationOfAction(doc, { titre: title, prix: price, phrase: sentence, aide: help = "", oui: yes, non: not, choix: choice, aCote: aSide = false }, actions) {
   const root = doc.createElement("section");

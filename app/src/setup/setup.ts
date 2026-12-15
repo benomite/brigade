@@ -13,9 +13,6 @@ import { dirname, join } from "node:path";
 export const OWN = import.meta.dirname;
 export const INSTRUCTIONS = "instructions.md";
 export const SCRIPT = "init.sh";
-export const SCRIPT_GITLAB = "init-gitlab.sh";
-// Les fichiers que les deux scripts partagent : le script l'un de l'autre n'est jamais appelé, mais les deux lisent ceux-ci.
-export const SHARED = ["bindings.sh"];
 export const CATALOG_OF_LABELS = "labels.tsv";
 export const FOLDER = "setup";
 
@@ -26,23 +23,21 @@ export const START_OF_SETUP = "Set this repository up for Brigade as your setup 
 export const setupInWords = (instructions: string): string => `Set this repository up for Brigade: read ${instructions} and follow it.`;
 
 // Pose la préparation dans `folder`, sa marque remplacée par le chemin du script ; rend le chemin des instructions.
-export function setTheSetup(folder: string, own = OWN): string {
+// `node` : le `node` de ce poste, qui joue la commande des gestes de la cuisine (gestures/gestures.ts) que la session et le script lancent.
+export function setTheSetup(folder: string, own = OWN, node = "node", gestures = join(own, "..", "gestures", "gestures.ts")): string {
   // Les chemins en barres obliques : la session les passe à `bash` et `node`, Git Bash compris.
   const slashes = (path: string) => path.replaceAll("\\", "/");
   const script = join(folder, SCRIPT);
   write(script, readFileSync(join(own, SCRIPT), "utf8"));
   chmodSync(script, 0o755);
-  const scriptGitlab = join(folder, SCRIPT_GITLAB);
-  write(scriptGitlab, readFileSync(join(own, SCRIPT_GITLAB), "utf8"));
-  chmodSync(scriptGitlab, 0o755);
-  for (const name of SHARED) write(join(folder, name), readFileSync(join(own, name), "utf8"));
   write(join(folder, CATALOG_OF_LABELS), readFileSync(join(own, CATALOG_OF_LABELS), "utf8"));
   const instructions = join(folder, INSTRUCTIONS);
   write(
     instructions,
     readFileSync(join(own, INSTRUCTIONS), "utf8")
-      .replaceAll("@SCRIPT_GITLAB@", slashes(scriptGitlab))
-      .replaceAll("@SCRIPT@", slashes(script)),
+      .replaceAll("@SCRIPT@", slashes(script))
+      .replaceAll("@NODE@", slashes(node))
+      .replaceAll("@GESTURES@", slashes(gestures)),
   );
   return instructions;
 }
@@ -50,10 +45,6 @@ export function setTheSetup(folder: string, own = OWN): string {
 // Sans dossier donné (les essais) : un dossier temporaire, le même pour tout ce lancement de l'app.
 let temporary: string | undefined;
 export const setTheSetupInTemporary = (): string => setTheSetup((temporary ??= mkdtempSync(join(tmpdir(), "brigade-setup-"))));
-
-// Les arguments de `claude` pour la session : une conversation neuve, les instructions ajoutées à son prompt système,
-// et son premier message.
-export const argumentsOfSetup = (instructions: string): string[] => ["--append-system-prompt-file", instructions, START_OF_SETUP];
 
 function write(path: string, content: string): void {
   try {
