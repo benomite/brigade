@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { retenirJeton } from "../../identifiants.ts";
-import { KEY_VARIABLES } from "./launch.ts";
+import { KEY_VARIABLES, rulesFile } from "./launch.ts";
 
 export const CREDENTIAL_FILE = "BRIGADE_CODEX_CREDENTIAL_FILE";
 export const KEY_VARIABLE = "CODEX_API_KEY";
@@ -29,15 +29,16 @@ export function retain(env: Record<string, string | undefined>): void {
   } catch { /* a key, not a login */ }
 }
 
-// `base` with the credential read now from the file `env` names; without one, `base` alone.
-export function withCredential(base: NodeJS.ProcessEnv, env: Record<string, string | undefined>, privateTemp?: string): NodeJS.ProcessEnv {
+// `base` with a private `CODEX_HOME` (rules refusing `denied`, and the login if the file holds one) and the credential read now from
+// the file `env` names.
+export function withCredential(base: NodeJS.ProcessEnv, env: Record<string, string | undefined>, privateTemp: string, denied: readonly string[]): NodeJS.ProcessEnv {
   retain(env);
-  const value = read(env[CREDENTIAL_FILE]);
-  if (value === null) return base;
-  if (!value.startsWith("{")) return { ...base, [KEY_VARIABLE]: value };
-  if (privateTemp === undefined) return base;
   const home = join(privateTemp, "codex-home");
-  mkdirSync(home, { recursive: true, mode: 0o700 });
+  mkdirSync(join(home, "rules"), { recursive: true, mode: 0o700 });
+  writeFileSync(join(home, "rules", "brigade.rules"), rulesFile(denied), { mode: 0o600 });
+  const value = read(env[CREDENTIAL_FILE]);
+  if (value === null) return { ...base, CODEX_HOME: home };
+  if (!value.startsWith("{")) return { ...base, CODEX_HOME: home, [KEY_VARIABLE]: value };
   writeFileSync(join(home, "auth.json"), value, { mode: 0o600 });
   return { ...base, CODEX_HOME: home };
 }

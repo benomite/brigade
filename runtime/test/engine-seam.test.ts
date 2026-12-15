@@ -14,7 +14,7 @@ const RULES = [
   { what: "reads the engine's token", pattern: /CLAUDE_CODE_OAUTH_TOKEN|BRIGADE_CLAUDE_TOKEN_FILE|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|engine\/claude\// },
   { what: "starts Claude", pattern: /--permission-mode|--setting-sources|--disallowedTools|--output-format|--append-system-prompt-file|--settings\b|--continue|--resume|BRIGADE_CLAUDE_BIN|\bclaude\b\s*,\s*\[\s*"(?:auth|setup-token|--version)"|\["--version"\]|\["setup-token"\]/ },
   { what: "reads Codex's credential", pattern: /CODEX_API_KEY|OPENAI_API_KEY|BRIGADE_CODEX_CREDENTIAL_FILE|engine\/codex\// },
-  { what: "starts Codex", pattern: /--skip-git-repo-check|BRIGADE_CODEX_BIN|prefix_rules|model_reasoning_effort/ },
+  { what: "starts Codex", pattern: /--skip-git-repo-check|BRIGADE_CODEX_BIN|model_reasoning_effort/ },
 ];
 // Files that still start Claude or read its token themselves, to move behind the engine: the list only shrinks (a file that no
 // longer matches must leave it). They are the sandbox's Claude settings (`bac-a-sable/`), the Max login of the station

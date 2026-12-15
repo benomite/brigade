@@ -1,6 +1,7 @@
 // The Codex adapter (engine/codex/): its stream, its command line, its credential; and the quota's end for Claude too.
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,7 +13,7 @@ import { masquerIdentifiants } from "../src/identifiants.ts";
 const lines = (...events: object[]) => events.map((one) => JSON.stringify(one)).join("\n") + "\n";
 const message = (text: string) => ({ type: "item.completed", item: { id: "i", type: "agent_message", text } });
 const turn = (input: number, output: number) => ({ type: "turn.completed", usage: { input_tokens: input, cached_input_tokens: 1, output_tokens: output } });
-const REQUEST = { role: "cook", calibration: { model: "gpt-5-codex", effort: "high" }, input: "SECRET INSTRUCTION", cwd: "/w", write: true, environment: {}, relay: {}, sandbox: (command: string, args: string[]) => ({ commande: command, args }) } as const;
+const REQUEST = { role: "cook", calibration: { model: "gpt-5-codex", effort: "high" }, input: "SECRET INSTRUCTION", cwd: "/w", write: true, environment: {}, privateTemp: mkdtempSync(join(tmpdir(), "codex-req-")), relay: {}, sandbox: (command: string, args: string[]) => ({ commande: command, args }) } as const;
 
 test("Codex's turns are read oldest first, a line cut in half is skipped, and the tokens are counted", () => {
   const stream = lines({ type: "thread.started", thread_id: "t" }, message("draft"), message("one"), turn(10, 5), message("two"), turn(3, 2)) + '{"type":"item.comp';
@@ -42,8 +43,20 @@ test("Codex's input never reaches its command line, and both denied commands are
   assert.equal(launch.input, "SECRET INSTRUCTION");
   assert.ok(!launch.args.join(" ").includes("SECRET"));
   assert.equal(launch.args.at(-1), "-");
-  const rules = launch.args[launch.args.findIndex((one) => one.startsWith("rules.prefix_rules="))]!;
-  for (const words of [['"gh"', '"pr"', '"merge"'], ['"git"', '"push"']]) assert.ok(rules.includes(`{pattern=[${words.join(",")}],decision="forbidden"}`), rules);
+  assert.ok(!launch.args.some((one) => one.includes("prefix_rule")));
+  // The refusal is a `.rules` file of the agent's private CODEX_HOME, the place Codex loads its rules from.
+  const file = join(launch.env.CODEX_HOME!, "rules", "brigade.rules");
+  const rules = readFileSync(file, "utf8");
+  assert.ok(rules.includes('prefix_rule(pattern=["gh", "pr", "merge"], decision="forbidden"'), rules);
+  assert.ok(rules.includes('prefix_rule(pattern=["git", "push"], decision="forbidden"'), rules);
+  // Where the Codex CLI is installed, it judges the file itself.
+  if (spawnSync("codex", ["--version"]).status === 0) {
+    for (const command of [["gh", "pr", "merge", "1"], ["git", "push"]]) {
+      const out = spawnSync("codex", ["execpolicy", "check", "--rules", file, ...command], { encoding: "utf8" }).stdout;
+      assert.equal(JSON.parse(out).decision, "forbidden", out);
+    }
+    assert.notEqual(JSON.parse(spawnSync("codex", ["execpolicy", "check", "--rules", file, "git", "status"], { encoding: "utf8" }).stdout).decision, "forbidden");
+  }
   assert.ok(launch.args.includes("model_reasoning_effort=\"high\""));
   assert.equal(launch.args[launch.args.indexOf("--model") + 1], "gpt-5-codex");
 });
