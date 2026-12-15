@@ -1,0 +1,8 @@
+{
+  "question": "How should the chef pick where a project's tickets and code live (GitHub or GitLab), sign in to GitLab, and see which provider holds what?",
+  "sketches": [
+    { "letter": "A", "name": "One form, two questions first", "image": "a.png", "reason": "Tickets on / Code on are asked up front on one form; sign-ins and project lists follow only for what was chosen. The card always states both lines. Explicit, but every newcomer answers two questions even when both are the same service.", "recommended": false },
+    { "letter": "B", "name": "Guided steps, one question per screen", "image": "b.png", "reason": "A stepper: tickets, code, sign in (skipped when not needed), project. Very clear and hard to get wrong, but the longest path, and a heavy step for the common single-service case.", "recommended": false },
+    { "letter": "C", "name": "Start from the project", "image": "c.png", "reason": "Today's screen plus a GitHub | GitLab switch: signing in to GitLab happens there, only when picked; tickets follow the code by default, and mixing is one deliberate extra choice. The card shows one chip when one service holds both, two chips (tickets, code) when mixed. Shortest path for the common case.", "recommended": true }
+  ]
+}
