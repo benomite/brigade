@@ -48,8 +48,38 @@ test("a declaration picks the adapter of each service on its own: GitLab/GitHub,
   assert.deepEqual(await served("github", "github"), ["github-tickets", "github-code"]);
 });
 
-test("a declaration naming GitLab, whose adapters are not written yet, fails at start saying which service is not served", () => {
-  assert.throws(() => gestures(async () => "", "o/r", () => ({ ticketStore: "gitlab", codeHost: "github" })), /the ticket store \(tickets\) is declared on GitLab, which Brigade does not serve yet/);
+test("a project whose tickets are on GitLab starts with the real adapters: its queue reads GitLab's issues and, from GitHub, the deliveries and the epic branches", async () => {
+  const gh = async (args: string[]) => (args.includes("graphql") ? JSON.stringify({ data: { repository: { refs: { nodes: [{ name: "7" }, { name: "x" }] }, pullRequests: { nodes: [{ number: 9, headRefName: "cook/3-github", headRefOid: "abc", mergeable: "MERGEABLE", commits: { nodes: [] } }] } } } }) : "");
+  const paths: string[] = [];
+  const fetchGl = gitlabApi({ GITLAB_TOKEN: "t" }, { fetch: (async (url: string) => {
+    const path = new URL(url).pathname.replace("/api/v4", "");
+    paths.push(path);
+    const body = path === "/user" ? { id: 1, username: "kitchen" } : path.endsWith("/members/all") ? [{ id: 1, username: "kitchen", access_level: 40 }] : path.endsWith("/issues") ? [{ iid: 7, title: "t", description: "Epic: #4", state: "opened", created_at: "", labels: [], author: { id: 1, username: "kitchen" } }] : [];
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as never });
+  const act = gestures(gh, "o/r", () => ({ ticketStore: "gitlab", codeHost: "github" }), fetchGl);
+  const state = await act.queue();
+  assert.deepEqual(state.issues.map((one) => [one.number, one.epic, one.trusted, one.split]), [[7, 4, true, true]]);
+  assert.deepEqual(state.prs.map((one) => [one.number, one.issue]), [[9, 3]]);
+  assert.deepEqual(state.epicBranches, [7]);
+  assert.equal(state.viewer, "kitchen");
+  assert.ok(paths.some((path) => path.endsWith("/issues")), paths.join(" "));
+});
+
+test("a code host declared on GitLab fails at start, naming the service; the ticket store's GitLab adapter is served", () => {
   assert.throws(() => gestures(async () => "", "o/r", () => ({ ticketStore: "github", codeHost: "gitlab" })), /the code host \(code, deliveries and CI\) is declared on GitLab, which Brigade does not serve yet/);
-  assert.equal(ADAPTERS.ticketStore.gitlab, undefined);
+  assert.throws(() => gestures(async () => "", "o/r", () => ({ ticketStore: "gitlab", codeHost: "gitlab" })), /GitLab/);
+  assert.equal(typeof ADAPTERS.ticketStore.gitlab, "function");
+});
+
+test("the reader of a GitLab code host gives its epic branches and its open deliveries", async () => {
+  const fetchGl = gitlabApi({ GITLAB_TOKEN: "t" }, { fetch: (async (url: string) => {
+    const path = new URL(url).pathname;
+    const body = path.endsWith("/repository/branches") ? [{ name: "epic/12" }, { name: "epic/x" }] : [{ iid: 3, title: "t", state: "opened", description: "", source_branch: "cook/8-github", target_branch: "main", sha: "abc", source_project_id: 1, target_project_id: 1, merged_at: null, created_at: "" }];
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as never });
+  const { hostReader } = await import("../../src/code-host/reader.ts");
+  const read = await hostReader("gitlab", { gh: async () => "", gl: fetchGl }, "o/r")();
+  assert.deepEqual(read.epicBranches, [12]);
+  assert.deepEqual(read.prs.map((one) => [one.number, one.issue]), [[3, 8]]);
 });
