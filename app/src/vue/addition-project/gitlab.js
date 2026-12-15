@@ -7,7 +7,7 @@
 import { buttonAction, created, sentence } from "../bricks.js";
 import { buttonOfThePage, actions } from "./connection.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { READ_OF, RETRY } from "../lexicon.js";
+import { READ_OF, RETRY, THIS_COMPUTER } from "../lexicon.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../../account/connection-gitlab.ts").AccountGitLab} AccountGitLab */
@@ -17,7 +17,7 @@ import { READ_OF, RETRY } from "../lexicon.js";
  * @typedef {{ seConnecter: () => void, relireLeCompte: () => void, ouvrirLaPage: (url: string) => void }} ActionsOfGitLab
  */
 
-export const READ_OF_GITLAB = READ_OF("the GitLab account of this computer");
+export const READ_OF_GITLAB = READ_OF(`the GitLab account of ${THIS_COMPUTER}`);
 export const WITHOUT_GITLAB_ACCOUNT = "Sign in to GitLab to list your gitlab.com projects.";
 export const SIGN_IN_GITLAB = "Sign in with GitLab";
 export const SIGNING_IN_GITLAB = "signing in…";
