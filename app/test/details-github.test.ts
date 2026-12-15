@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { holdTheDetailsGitHub, plain, type CardKey } from "../src/details-github.ts";
-import type { AnswerGitHub } from "../src/board/client.ts";
+import type { AnswerGitHub } from "../src/account/board/client.ts";
 
 const label = (event: string, name: string, at: string | undefined) => ({ event, label: { name }, ...(at === undefined ? {} : { created_at: at }) });
 const issue = { created_at: "2026-01-01T08:00:00Z", closed_at: "2026-01-09T08:00:00Z", body: "Intro\n\n## Acceptance criteria\n- a thing works\n- <b>another</b>\n\n## Notes\nlater" };

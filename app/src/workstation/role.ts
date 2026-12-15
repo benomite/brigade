@@ -1,6 +1,5 @@
 // Ce qu'est l'app sur la machine où elle tourne : une station sur un ordinateur (Mac, Windows, Linux de bureau), qui lance la
 // cuisine comme un serveur (`PRINCIPAL`) et où un projet peut cuire ; un poste sur un téléphone, qui pilote sans cuire.
-//
 // C'est le seul endroit de ce dossier où la plateforme compte ; le reste de la machine est dans ../platform.ts.
 import { existsSync } from "node:fs";
 import { join } from "node:path";

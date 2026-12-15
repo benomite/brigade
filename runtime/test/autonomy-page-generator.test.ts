@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import type { CallGitHub } from "../../app/src/board/client.ts";
+import type { CallGitHub } from "../../app/src/account/board/client.ts";
 import { durationInClear, writeTheAutonomyPage, type QueryGitHub } from "../../scripts/autonomy-page/generate.ts";
 
 const ROOT = join(import.meta.dirname, "../..");

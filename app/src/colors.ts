@@ -1,7 +1,6 @@
 // Les couleurs d'un projet : celle de son onglet et celle de son accent, tirées pour lui quand il entre dans le fichier des projets,
 // écrites dans ce fichier (le chef peut les écrire à la main, `#rrggbb`, d'où la palette ici et non dans vue/tokens.css) et réglables
 // depuis l'app. Elles restent loin des couleurs d'état de la peau, et une couleur libre qui s'en approche se le voit dire.
-//
 // L'écart est ΔE CIEDE2000 sur le fond de l'app (`--surface-page`), couleurs opaques.
 
 export const ROLES = ["onglet", "accent"] as const;

@@ -15,9 +15,9 @@ import { demarrageDuPont, poserLaVue, poserLesModules } from "../packaging/andro
 import type { Home } from "../src/home.ts";
 import { putAside } from "../src/awaiting.ts";
 import { holdFacts, type Drawable, type Board } from "../src/facts.ts";
-import { INTERVAL_MS, underThePause, readTheProjectsOfAccount, openTheReadGitHub, byCapacitor, type ProjectOfAccount, type PhoneGitHub } from "../src/read-github-phone.ts";
+import { INTERVAL_MS, underThePause, readTheProjectsOfAccount, openTheReadGitHub, byCapacitor, type ProjectOfAccount, type PhoneGitHub } from "../src/account/read-github-phone.ts";
 import { withWhatAwaitingTheChef } from "../src/board/wait-of-chef.ts";
-import { API_GITHUB, clientGitHub, type Send, type AnswerGitHub } from "../src/board/client.ts";
+import { API_GITHUB, clientGitHub, type Send, type AnswerGitHub } from "../src/account/board/client.ts";
 import { readTheBoardOfRepository } from "../src/board/read.ts";
 import { FACTS, readOfBoard, STATUS } from "../src/board/rail.ts";
 import type { Bridge } from "../src/vue/bridge.d.ts";
@@ -302,8 +302,8 @@ describe("ce que le téléphone envoie et lit de GitHub", () => {
   test("la lecture posée se charge sans rien de Node, comme dans la WebView", (t) => {
     const www = mkdtempSync(join(tmpdir(), "lecture-github-telephone-"));
     t.after(() => rmSync(www, { recursive: true, force: true }));
-    poserLesModules(www, APP, join(APP, "src", "read-github-phone.ts"));
-    const load = spawnSync(process.execPath, ["--input-type=module", "-e", 'const lu = process.argv[1]; delete globalThis.process; import(lu).then((module) => console.log(Object.keys(module).sort().join(" ")), (erreur) => console.log(`KO ${erreur.message}`))', pathToFileURL(join(www, "src", "read-github-phone.js")).href], { encoding: "utf8" });
+    poserLesModules(www, APP, join(APP, "src", "account", "read-github-phone.ts"));
+    const load = spawnSync(process.execPath, ["--input-type=module", "-e", 'const lu = process.argv[1]; delete globalThis.process; import(lu).then((module) => console.log(Object.keys(module).sort().join(" ")), (erreur) => console.log(`KO ${erreur.message}`))', pathToFileURL(join(www, "src", "account", "read-github-phone.js")).href], { encoding: "utf8" });
     assert.equal(load.stdout.trim(), "INTERVAL_MS byCapacitor openTheReadGitHub readTheProjectsOfAccount underThePause", load.stderr);
   });
 });

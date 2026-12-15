@@ -11,12 +11,20 @@ import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 const SHA = "a".repeat(40), HASH = "b".repeat(64), OTHER = "c".repeat(64);
 
 test("readSettings: a missing file and an empty object are `auto`; an unknown design is `chef` with a warning", () => {
-  assert.deepEqual(readSettings(null), { risk: [], release: "auto", design: "auto", screens: [] });
-  assert.deepEqual(readSettings("{}"), { risk: [], release: "auto", design: "auto", screens: [] });
-  assert.deepEqual(readSettings('{"design":"chef"}'), { risk: [], release: "auto", design: "chef", screens: [] });
+  const GITHUB = { ticketStore: "github", codeHost: "github" };
+  assert.deepEqual(readSettings(null), { risk: [], release: "auto", design: "auto", screens: [], providers: GITHUB });
+  assert.deepEqual(readSettings("{}"), { risk: [], release: "auto", design: "auto", screens: [], providers: GITHUB });
+  assert.deepEqual(readSettings('{"design":"chef"}'), { risk: [], release: "auto", design: "chef", screens: [], providers: GITHUB });
   const unknown = readSettings('{"design":"CHEF"}');
   assert.ok("design" in unknown && unknown.design === "chef" && /design/.test(unknown.warning ?? ""));
-  assert.deepEqual(readSettings('{"risk":["a/"],"release":"chef","design":"chef","screens":["app/"]}'), { risk: ["a/"], release: "chef", design: "chef", screens: ["app/"] });
+  assert.deepEqual(readSettings('{"risk":["a/"],"release":"chef","design":"chef","screens":["app/"]}'), { risk: ["a/"], release: "chef", design: "chef", screens: ["app/"], providers: GITHUB });
+});
+
+test("readSettings: a project declares its ticket store and its code host; a name no adapter serves makes the settings unreadable", () => {
+  assert.deepEqual(readSettings('{"ticketStore":"github","codeHost":"github"}'), { risk: [], release: "auto", design: "auto", screens: [], providers: { ticketStore: "github", codeHost: "github" } });
+  assert.deepEqual(readSettings('{"ticketStore":"gitlab"}'), { unreadable: '.brigade/kitchen.json: "ticketStore" is "gitlab": Brigade serves "github"' });
+  assert.deepEqual(readSettings('{"codeHost":"gitlab"}'), { unreadable: '.brigade/kitchen.json: "codeHost" is "gitlab": Brigade serves "github"' });
+  assert.ok("unreadable" in readSettings('{"codeHost":7}'));
 });
 
 test("readSettings: invalid JSON, a non-object and a wrong type are unreadable", () => {
@@ -149,7 +157,7 @@ test("readRequest needs its marker alone on its line, outside any quote or code 
 test("review-file.ts has no `node:` import: the app imports it", () => {
   const text = readFileSync(join(import.meta.dirname, "../../src/shared/design/review-file.ts"), "utf8");
   assert.doesNotMatch(text, /\bfrom\s+["']node:|\bimport\s*\(?\s*["']node:|\brequire\s*\(/);
-  assert.doesNotMatch(text, /^import .* from "(?![.]\/)/m);
+  assert.doesNotMatch(text, /^import .* from "(?![.]{1,2}\/)/m);
 });
 
 function repoWith(file: string | null) {
@@ -174,9 +182,9 @@ function repoWith(file: string | null) {
 test("settingsOfBase tells a file missing from the base (default) from a Git command that fails (unreadable)", async () => {
   const git: Git = (cwd, args, input) => gitCli(process.env, cwd)(cwd, args, input);
   const missing = repoWith(null);
-  assert.deepEqual(await settingsOfBase(git, missing.clone, "main"), { risk: [], release: "auto", design: "auto", screens: [] });
+  assert.deepEqual(await settingsOfBase(git, missing.clone, "main"), { risk: [], release: "auto", design: "auto", screens: [], providers: { ticketStore: "github", codeHost: "github" } });
   const present = repoWith('{"design":"chef","screens":["app/"]}');
-  assert.deepEqual(await settingsOfBase(git, present.clone, "main"), { risk: [], release: "auto", design: "chef", screens: ["app/"] });
+  assert.deepEqual(await settingsOfBase(git, present.clone, "main"), { risk: [], release: "auto", design: "chef", screens: ["app/"], providers: { ticketStore: "github", codeHost: "github" } });
   assert.ok("unreadable" in (await settingsOfBase(git, present.clone, "no-such-branch")));
   assert.ok("unreadable" in (await settingsOfBase(git, join(present.clone, "nowhere"), "main")));
   assert.ok("unreadable" in (await settingsOfBase(git, repoWith("{").clone, "main")));

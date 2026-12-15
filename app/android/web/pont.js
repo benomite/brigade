@@ -225,7 +225,7 @@ async function laLectureGitHub() {
   const connexion = await connexionGardee();
   if (connexion === undefined) return undefined;
   lectureGitHub ??= Promise.resolve()
-    .then(() => Promise.all([import(new URL("../read-github-phone.js", window.location.href).href), import(new URL("../actions-github-phone.js", window.location.href).href)]))
+    .then(() => Promise.all([import(new URL("../account/read-github-phone.js", window.location.href).href), import(new URL("../actions-github-phone.js", window.location.href).href)]))
     .then(([{ openTheReadGitHub, byCapacitor }, { writingByCapacitor }]) => {
       const ouverte = openTheReadGitHub({
         jeton: jetonDuCoffre,

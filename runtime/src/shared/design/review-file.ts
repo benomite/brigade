@@ -2,19 +2,20 @@
 // chef sees, and the markers the kitchen and the app write in comments. The app imports this file too: it uses no `node:` module, only web APIs.
 
 import { LIMITS, misleading } from "./limits.ts";
+import { GITHUB, readProviders, type Providers } from "../providers.ts";
 // The app reads the same limits through this file (the kitchen imports it; the app names no other file of the old runtime).
 export { pngProblem, visible } from "./limits.ts";
 export { LIMITS } from "./limits.ts";
 
 export type Design = "auto" | "chef";
-export type KitchenSettings = { risk: string[]; release: "auto" | "chef"; design: Design; screens: string[]; warning?: string };
+export type KitchenSettings = { risk: string[]; release: "auto" | "chef"; design: Design; screens: string[]; providers?: Providers; warning?: string };
 
 const isList = (value: unknown): value is string[] => Array.isArray(value) && value.every((one) => typeof one === "string");
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 // `null`: `.brigade/kitchen.json` is confirmed missing from the base branch. Any other trouble is `unreadable`: nothing merges until it is fixed.
 export function readSettings(text: string | null): KitchenSettings | { unreadable: string } {
-  if (text === null) return { risk: [], release: "auto", design: "auto", screens: [] };
+  if (text === null) return { risk: [], release: "auto", design: "auto", screens: [], providers: GITHUB };
   let file: unknown;
   try {
     file = JSON.parse(text);
@@ -23,9 +24,11 @@ export function readSettings(text: string | null): KitchenSettings | { unreadabl
   }
   if (!isRecord(file)) return { unreadable: ".brigade/kitchen.json is not a JSON object" };
   for (const key of ["risk", "screens"]) if (file[key] !== undefined && !isList(file[key])) return { unreadable: `.brigade/kitchen.json: "${key}" must be a list of paths` };
+  const providers = readProviders(file);
+  if ("unreadable" in providers) return providers;
   const design = file.design === undefined || file.design === "auto" ? "auto" : "chef";
   const warning = file.design !== undefined && file.design !== "auto" && file.design !== "chef" ? `.brigade/kitchen.json: unknown "design" value ${JSON.stringify(file.design)}, counted as "chef"` : undefined;
-  return { risk: (file.risk as string[] | undefined) ?? [], release: file.release === "chef" ? "chef" : "auto", design, screens: (file.screens as string[] | undefined) ?? [], ...(warning === undefined ? {} : { warning }) };
+  return { risk: (file.risk as string[] | undefined) ?? [], release: file.release === "chef" ? "chef" : "auto", design, screens: (file.screens as string[] | undefined) ?? [], providers, ...(warning === undefined ? {} : { warning }) };
 }
 
 export type ReviewScreen = { name: string; note: string; before: string | null; after: string | null };

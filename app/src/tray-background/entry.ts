@@ -1,6 +1,5 @@
 // Le point d'entrée du binaire de l'app (`main` de app/package.json) : avec `--tray-fond`, l'icône de la station de fond
 // (process.ts) ; avec `--station-fond`, la station de fond (station-background/startup.ts) ; sans, l'app (main.ts).
-//
 // L'app ne garde qu'un process : relancée, elle ramène sa fenêtre. Quand la station de fond est installée, elle inscrit
 // l'icône de fond à l'ouverture de session et la lance (system.ts). Les `await` sont ceux des imports : Electron n'annonce
 // « prêt » qu'une fois l'entrée chargée.
@@ -19,11 +18,8 @@ if (process.argv.includes(ARGUMENT_BACKGROUND)) {
   await import("./process.ts");
 } else {
   const installedOne = isInstalled({ ressources: process.resourcesPath, src: join(import.meta.dirname, "..") });
-  // Une autre app tourne déjà : le verrou d'Electron lui passe la main, et elle ramène sa fenêtre. Sans autre app, celle-ci
-  // montre la sienne, que le verrou d'Electron lui soit rendu ou non — l'icône de fond ne le tient plus. Le pid
-  // laissé par l'app quittée, repris par un autre process — l'icône, l'hôte de la station —, n'est pas une app.
-  // Quand `ps` ne lit pas la commande, `memeProcess` dit non et la place est prise : au pire deux fenêtres, jamais aucune.
-  // Dans l'app installée seulement : les essais depuis le dépôt ne gardent pas de place.
+    // Une autre app tourne déjà : le verrou d'Electron lui passe la main. Sans autre app, celle-ci montre sa fenêtre. Le pid d'une app quittée, repris par un autre process, n'est pas une app ;
+    // si `ps` ne lit pas la commande, `memeProcess` dit non et la place est prise : au pire deux fenêtres, jamais aucune. Dans l'app installée seulement.
   const oneOtherAppRuns = (): boolean => {
     const otherApp = takeThePlace(join(app.getPath("userData"), "app.pid"), process.pid, (pid) => sameProcess(pid, process.pid, readTheCommand));
     return !app.requestSingleInstanceLock() && otherApp !== undefined;

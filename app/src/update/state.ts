@@ -1,10 +1,8 @@
 // L'app installée se tient à jour d'elle-même sur les versions du workflow publier-app (flux.ts).
-//
 // Au lancement, tous les quarts d'heure et à la demande de la vue, elle cherche une version plus haute ; elle l'annonce
 // (`disponible`), la télécharge vérifiée contre sa taille et son sha512 (`telechargement`, `prete`) et relit le flux à chaque
 // vérification. Le chef dit « installer maintenant » (installation.ts) ou la version s'installe au lancement suivant ; mac et
 // Windows ne diffèrent que par l'installeur (installation.ts, windows.ts).
-//
 // Lancée depuis le dépôt, elle ne regarde rien (catch-up.ts). Un flux muet ne retient jamais l'app : l'échec se dit (`erreur`).
 // `dossier` contient l'installeur, `prete.json` une fois vérifié, et `echec.txt` écrit par l'installeur en cas d'échec.
 import { createHash } from "node:crypto";
@@ -12,12 +10,8 @@ import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync
 import { basename, join } from "node:path";
 import { compareVersions, isOneVersion, type Flux, type Published } from "./flux.ts";
 
-// Ce que la vue reçoit de la mise à jour de l'app. `version` : celle qui tourne ; `nouvelle` : celle publiée au-dessus.
-// - `inactive` : lancée depuis le dépôt, `raison` dit pourquoi ; `verification` : elle lit le flux ;
-// - `a-jour` : rien de plus haut à l'heure de `verifieeLe` (ISO 8601) ; `disponible` : son téléchargement va partir ;
-// - `telechargement` : `recus` octets sur `taille` ; `prete` : vérifiée, elle attend « installer maintenant » ou le lancement suivant ;
-// - `installation` : l'installeur est lancé, l'app se ferme ;
-// - `erreur` : flux, téléchargement ou installation échoué, `raison` en une ligne (et `nouvelle` si connue) ; la vérification suivante réessaie.
+// Ce que la vue reçoit de la mise à jour de l'app. `version` : celle qui tourne ; `nouvelle` : celle publiée au-dessus. États : `inactive` (`raison`), `verification`, `a-jour` (`verifieeLe`, ISO 8601),
+// `disponible`, `telechargement` (`recus` sur `taille` octets), `prete` (attend « installer maintenant » ou le lancement suivant), `installation`, `erreur` (`raison` en une ligne ; la vérification suivante réessaie).
 export type StateOfUpdate =
   | { etat: "inactive"; version: string; raison: string }
   | { etat: "verification"; version: string }

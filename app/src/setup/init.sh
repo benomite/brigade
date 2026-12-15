@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # The app's repository setup, the part that writes: sets a repository up for Brigade on
-# the GitHub-only path — no box, no ssh, no plugin. Run from the project's folder by the setup session,
+# the app's own path — no box, no ssh, no plugin. Run from the project's folder by the setup session,
 # following `instructions.md` next to it, once it has settled what it cannot compute (the test command).
+# It speaks to the project's services only through the kitchen's gestures (`--node` and `--gestures`: the command of
+# app/src/gestures/gestures.ts): the labels go to the ticket store, the setup pull request to the code host. What it does itself is git.
 #
-#   bash init.sh --test <command> [--install <command>] [--base <branch>]
+#   bash init.sh --node <node> --gestures <gestures.ts> --test <command> [--install <command>] [--base <branch>]
 #                [--zones <text>] [--dev-local <text>] [--doc <text>] [--badge yes|no]
 #                [--design chef|auto] [--screens <folder,folder,…>]
 #
 # What it does, each step convergent — replayed, it only fills what is missing:
-#   1. the labels of the catalogue (labels.tsv), on GitHub
+#   1. the labels of the catalogue (labels.tsv), in the ticket store
 #      at once;
 #   2. in a throwaway worktree on `brigade/init`, from the integration branch: the bindings block
 #      `## Équipe multi-agents` at the end of `CLAUDE.md`, `.claude/brigade/gates.sh` and
@@ -19,19 +21,21 @@
 #      That file present, the badge is never offered nor inserted again — a badge the chef deleted
 #      by hand is never put back.
 #      With `--design chef|auto` (+ `--screens a,b` for chef), `.brigade/kitchen.json` gets `design` and `screens`; its other keys stay.
-#   3. a commit, a push and a pull request against the integration branch: the user merges it.
+#   3. a commit, a push and a delivery (pull request) against the integration branch: the user merges it.
 # The user's checkout is never touched: no branch switched, no file written in it.
 #
 # Last line on stdout: `pr <url>`, or `unchanged` when the integration branch already carries all
 # of it. Anything else goes to stderr. Exit code 0 only when one of the two was reached.
 set -euo pipefail
 
-TEST=""; INSTALL=""; BASE=""; ZONES=""; DEV_LOCAL=""; DOC=""; BADGE=""; DESIGN=""; SCREENS=""
+NODE=""; GESTURES=""; TEST=""; INSTALL=""; BASE=""; ZONES=""; DEV_LOCAL=""; DOC=""; BADGE=""; DESIGN=""; SCREENS=""
 # The canonical site URL (the `canonical` link of site/index.html) and the two badge images, served by
 # that site from site/ (site/badge-cooked-by-brigade-{clair,sombre}.svg).
 SITE_URL="https://benomite.github.io/brigade/"
 while [ $# -gt 0 ]; do
   case "$1" in
+    --node) NODE="${2:-}"; shift 2 ;;
+    --gestures) GESTURES="${2:-}"; shift 2 ;;
     --test) TEST="${2:-}"; shift 2 ;;
     --install) INSTALL="${2:-}"; shift 2 ;;
     --base) BASE="${2:-}"; shift 2 ;;
@@ -48,32 +52,25 @@ case "$BADGE" in ""|yes|no) ;; *) echo "brigade init: --badge is yes or no" >&2;
 case "$DESIGN" in ""|chef|auto) ;; *) echo "brigade init: --design is chef or auto" >&2; exit 64 ;; esac
 [ "$DESIGN" != chef ] || [ -n "$SCREENS" ] || { echo "brigade init: --design chef needs --screens (the folders of the screens)" >&2; exit 64; }
 # A gate that runs nothing is a false green: the session asks the user rather than guessing.
+[ -n "$NODE" ] && [ -n "$GESTURES" ] || { echo "brigade init: --node and --gestures are required (the command of the kitchen's gestures)" >&2; exit 64; }
 [ -n "$TEST" ] || { echo "brigade init: --test is required (the command that runs the project tests)" >&2; exit 64; }
 
 ROOT="$(git rev-parse --show-toplevel)" || { echo "brigade init: not in a git repository" >&2; exit 1; }
 cd "$ROOT"
-git remote get-url origin >/dev/null 2>&1 || { echo "brigade init: the repository has no \`origin\` remote on GitHub" >&2; exit 1; }
-gh auth status >/dev/null 2>&1 || { echo "brigade init: gh is not logged in (gh auth login)" >&2; exit 1; }
+git remote get-url origin >/dev/null 2>&1 || { echo "brigade init: the repository has no \`origin\` remote" >&2; exit 1; }
+# The kitchen's gestures, on the repository of this folder (`.`): the services of the project, whatever provider serves them.
+gesture() { "$NODE" "$GESTURES" . "$@"; }
+gesture account status >/dev/null || { echo "brigade init: not signed in to the project's services" >&2; exit 1; }
 if [ -z "$BASE" ]; then
   BASE="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##' || true)"
   BASE="${BASE:-main}"
 fi
 BRANCH="brigade/init"
-# 1. The labels: the catalogue (labels.tsv next to this script),
-# each created if absent, its description corrected if present — a present label keeps its colour. The
-# legacy French name is renamed first, only when the new one is absent: GitHub carries the new name onto its issues.
-LEGACY_SERVED_ELSEWHERE="hors-cuisine"
+# 1. The labels: the catalogue (labels.tsv next to this script), each created if absent, its description corrected if present — a present
+# label keeps its colour. The ticket store renames the legacy French name first, only when the new one is absent: its tickets keep it.
 CATALOGUE="$(dirname "${BASH_SOURCE[0]}")/labels.tsv"
 [ -s "$CATALOGUE" ] || { echo "brigade init: the label catalogue is missing ($CATALOGUE)" >&2; exit 1; }
-EXISTING="$(gh label list --limit 200 --json name --jq '.[].name')"
-if printf '%s\n' "$EXISTING" | grep -qxF "$LEGACY_SERVED_ELSEWHERE" && ! printf '%s\n' "$EXISTING" | grep -qxF 'served-elsewhere'; then
-  gh label edit "$LEGACY_SERVED_ELSEWHERE" --name served-elsewhere >/dev/null
-fi
-while IFS=$'\t' read -r NAME COLOR DESCRIPTION; do
-  [ -n "$NAME" ] || continue
-  gh label create "$NAME" --color "$COLOR" --description "$DESCRIPTION" >/dev/null 2>&1 || gh label edit "$NAME" --description "$DESCRIPTION" >/dev/null
-  echo "label $NAME" >&2
-done <"$CATALOGUE"
+gesture ticket ensure-labels "$CATALOGUE" >&2 || { echo "brigade init: the labels could not be put in place" >&2; exit 1; }
 # 2. The files, in a throwaway worktree.
 git fetch --quiet origin "$BASE" >&2
 WT="$(mktemp -d "${TMPDIR:-/tmp}/brigade-init-XXXXXX")"
@@ -171,12 +168,11 @@ if [ -n "$BADGE" ] && [ ! -e "$BADGE_RECORD" ]; then
 else
   [ -z "$BADGE" ] || echo "unchanged: the badge was already offered" >&2
 fi
-# The design setting, merged into the kitchen's file: its other keys stay.
-if [ -n "$DESIGN" ]; then
-  mkdir -p .brigade
-  DESIGN="$DESIGN" SCREENS="$SCREENS" node -e 'const f=".brigade/kitchen.json",fs=require("fs"),k=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{};k.design=process.env.DESIGN;if(k.design==="chef")k.screens=process.env.SCREENS.split(",").map(s=>s.trim()).filter(Boolean);else delete k.screens;fs.writeFileSync(f,JSON.stringify(k,null,2)+"\n")'
-  git add .brigade/kitchen.json
-fi
+# The kitchen's file, merged: the project declares the two services it runs on (GitHub's for both: the one Brigade serves today, each kept when
+# already declared), and the design setting when given. Its other keys stay.
+mkdir -p .brigade
+DESIGN="$DESIGN" SCREENS="$SCREENS" node -e 'const f=".brigade/kitchen.json",fs=require("fs"),k=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{},was=JSON.stringify(k);k.ticketStore??="github";k.codeHost??="github";if(process.env.DESIGN){k.design=process.env.DESIGN;if(k.design==="chef")k.screens=process.env.SCREENS.split(",").map(s=>s.trim()).filter(Boolean);else delete k.screens}if(!fs.existsSync(f)||JSON.stringify(k)!==was)fs.writeFileSync(f,JSON.stringify(k,null,2)+"\n")'
+git add .brigade/kitchen.json
 chmod +x .claude/brigade/gates.sh .claude/brigade/worktree-setup.sh
 git add CLAUDE.md .claude/brigade/gates.sh .claude/brigade/worktree-setup.sh
 # The executable bit is recorded even where the file system does not keep it (Windows).
@@ -187,12 +183,9 @@ if git diff --cached --quiet; then
   exit 0
 fi
 
-# 3. The pull request.
+# 3. The delivery (pull request): one already open from the branch is the answer; its address is the last word of the line.
 git commit --quiet -m "chore: set the repository up for Brigade" -m "The bindings in CLAUDE.md, the gates and the worktree setup, written by the Brigade app's repository setup." >&2
 git push --quiet --force origin "$BRANCH" >&2
-URL="$(gh pr list --head "$BRANCH" --state open --json url --jq '.[0].url // ""')"
-if [ -z "$URL" ]; then
-  URL="$(gh pr create --base "$BASE" --head "$BRANCH" --title "Set the repository up for Brigade" \
-    --body "Written by the Brigade app's repository setup: the bindings block \`## Équipe multi-agents\` in \`CLAUDE.md\`, \`.claude/brigade/gates.sh\` and \`.claude/brigade/worktree-setup.sh\`. The labels are already on the repository. Merge it: the project is set up once it is on \`$BASE\`." | tail -1)"
-fi
-echo "pr $URL"
+BODY="Written by the Brigade app's repository setup: the bindings block \`## Équipe multi-agents\` in \`CLAUDE.md\`, \`.claude/brigade/gates.sh\` and \`.claude/brigade/worktree-setup.sh\`. The labels are already on the repository. Merge it: the project is set up once it is on \`$BASE\`."
+OPENED="$(gesture delivery open --head "$BRANCH" --base "$BASE" --title "Set the repository up for Brigade" --body "$BODY")" || { echo "brigade init: the delivery could not be opened" >&2; exit 1; }
+echo "pr ${OPENED##* }"

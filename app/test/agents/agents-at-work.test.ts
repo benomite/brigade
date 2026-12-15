@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
-import type { AnswerGitHub, CallGitHub } from "../../src/board/client.ts";
+import type { AnswerGitHub, CallGitHub } from "../../src/account/board/client.ts";
 import { readTheBoardOfRepository } from "../../src/board/read.ts";
 import { PURPOSES, readTheAgents, type Agent } from "../../src/team-of-the-box.ts";
 import { holdTheAgents } from "../../src/vue/agents/agents.js";

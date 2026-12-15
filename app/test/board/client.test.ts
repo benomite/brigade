@@ -6,8 +6,8 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { API_GITHUB, clientGitHub, byFetch, type Send } from "../../src/board/client.ts";
-import { tokenOfGh } from "../../src/board/token-gh.ts";
+import { API_GITHUB, clientGitHub, byFetch, type Send } from "../../src/account/board/client.ts";
+import { tokenOfGh } from "../../src/account/board/token-gh.ts";
 
 // Un envoi qui retient chaque demande et rend une liste vide.
 function sending(): { envoyer: Send; demandes: Array<{ adresse: string; entetes: Record<string, string> }> } {

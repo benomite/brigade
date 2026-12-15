@@ -1,11 +1,9 @@
 // L'icône de fond et le système : ce qui la lance à l'ouverture de session, et ce que « Quit the station » arrête.
 // L'icône est un process du binaire de l'app, lancé avec `--tray-fond` (entry.ts), car seul Electron sait la dessiner.
-//
 // - Mac : un agent launchd `~/Library/LaunchAgents/brigade.tray-fond.plist` ; quitter fait `launchctl bootout` de l'agent de
 //   la station puis du sien.
 // - Windows : la valeur `brigade-tray` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` ; quitter arrête le lanceur
 //   (`lanceur.pid`), puis la station et ses cooks (`station.pid`).
-//
 // Rien de cela ne lève : ce qui échoue est rendu en une ligne, que l'icône dit.
 import { spawn } from "node:child_process";
 import { sleep } from "../sleep.ts";

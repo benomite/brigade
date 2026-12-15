@@ -2,10 +2,10 @@
 // le desktop la lit pour ne pas offrir d'installer un téléphone déjà connecté.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { openTheReadGitHub } from "../src/read-github-phone.ts";
+import { openTheReadGitHub } from "../src/account/read-github-phone.ts";
 import type { SendGitHub, MethodOfWriting } from "../src/priority.ts";
-import { API_GITHUB, type CallGitHub, type Send, type AnswerGitHub } from "../src/board/client.ts";
-import { DESCRIPTION_OF_PHONE, documentOfPhone, FILE_PHONE, setTheTrace, doorTheTrace, traceRead } from "../src/phone-connected.ts";
+import { API_GITHUB, type CallGitHub, type Send, type AnswerGitHub } from "../src/account/board/client.ts";
+import { DESCRIPTION_OF_PHONE, documentOfPhone, FILE_PHONE, setTheTrace, doorTheTrace, traceRead } from "../src/account/phone-connected.ts";
 
 const INSTANT = new Date("2026-11-11T10:00:00.000Z");
 const gistOf = (id: string, ...files: string[]) => ({ id, files: Object.fromEntries(files.map((filename) => [filename, { filename }])) });

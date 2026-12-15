@@ -1,7 +1,8 @@
 // What the chef sees on a design request (spec 8.5, 8.6): the images, read through the GitHub API from the project's own
 // repository, at the request's `head`, in the ticket's folder. Every limit of spec 8.3 is checked here, and the `images` hash is
 // computed again from the blob IDs read: if it differs from the request's, nothing is shown.
-import type { CallGitHub } from "../board/client.ts";
+import type { CallGitHub } from "../account/board/client.ts";
+import { githubHost } from "../code-host/github.ts";
 import { githubTickets } from "../ticket-store/github.ts";
 import { designWaiting, type Comment } from "../board/parked-chef-github.ts";
 import { LIMITS, parseReview, parseSketches, pngProblem, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
@@ -52,8 +53,9 @@ export async function readDesign({ repository, ticket, read }: { repository: str
     const epic = request.kind === "sketches" ? /^Epic: #(\d+)/m.exec(String(object((await githubTickets(repository, read).ticket(ticket)).data).body ?? ""))?.[1] : undefined;
     const folders = request.kind === "review" ? [`docs/captures/${ticket}`] : [...(epic === undefined ? [] : [`docs/captures/${epic}/sketches`]), `docs/captures/${ticket}/sketches`];
     let folder = folders[0] as string;
-    let listing = await read(`/repos/${repository}/contents/${folder}?ref=${request.head}`);
-    for (const other of folders.slice(1)) if (listing.status !== 200) (folder = other), (listing = await read(`/repos/${repository}/contents/${folder}?ref=${request.head}`));
+    const host = githubHost(repository, read);
+    let listing = await host.file(folder, request.head);
+    for (const other of folders.slice(1)) if (listing.status !== 200) (folder = other), (listing = await host.file(folder, request.head));
     if (listing.status !== 200 || !Array.isArray(listing.data)) throw new Refused(`the folder ${folder} cannot be read at ${request.head.slice(0, 7)}`);
     const entries = new Map(listing.data.map(object).map((one) => [String(one.name), one]));
     // A file the request names: a plain PNG or JSON file of the folder, within the size limit, never a link.

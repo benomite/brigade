@@ -2,18 +2,13 @@
 // and its quota, and asks nothing else of it; only an adapter (`claude/`) knows its command line, settings and token
 // (`runtime/test/engine-seam.test.ts` fails, naming the rule, when another file does).
 import type { Launch } from "../kitchen/runs.ts";
+import { missingSafeguard, type Safeguard } from "../shared/engine-safeguards.ts";
+
+export { SAFEGUARDS, missingSafeguard, type Safeguard } from "../shared/engine-safeguards.ts";
 
 export type Role = "cook" | "pass" | "manager" | "supervisor" | "closer" | "second" | "conversation";
 // What an agent may never run, whatever the engine, in Brigade's words (the adapter renders its own syntax).
 export const DENIED_COMMANDS: readonly string[] = ["gh pr merge", "git push"];
-
-// The safeguards of Brigade's security goal: an engine that cannot supply one of them cooks nothing.
-export const SAFEGUARDS = {
-  isolation: "the agent is isolated to its project: it runs in the sandbox it is handed and loads no account, setting or memory beyond it",
-  "network-filter": "the agent is behind its project's network filter: it leaves through the relay it is handed, and only through it",
-  "trusted-text": "the agent reads only trusted text: nothing but its input (no plugin, skill, hook, memory or outside server)",
-} as const;
-export type Safeguard = keyof typeof SAFEGUARDS;
 
 // What the kitchen hands the engine to start one agent.
 export type StartRequest = {
@@ -52,12 +47,6 @@ export interface Engine {
   credentialVariable: string;
   credentialFile(env: Record<string, string | undefined>): string | null;
   retainCredential(env: Record<string, string | undefined>): void;
-}
-
-// The first safeguard an engine cannot supply, named; null when it supplies all of them.
-export function missingSafeguard(engine: Engine): string | null {
-  const missing = (Object.keys(SAFEGUARDS) as Safeguard[]).find((one) => !engine.safeguards[one]);
-  return missing === undefined ? null : `engine ${engine.name} cannot supply the safeguard "${missing}": ${SAFEGUARDS[missing]}`;
 }
 
 // Starts an agent, or refuses naming the missing safeguard.
