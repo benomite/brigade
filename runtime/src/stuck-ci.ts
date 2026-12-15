@@ -2,7 +2,8 @@
 // been pending runs from when the kitchen first saw it so, kept on disk across restarts. Past `STUCK_MS` the head's
 // unfinished Actions runs are cancelled and the PR is closed and reopened, which starts its `pull_request` workflows
 // again; a head with no check at all (a push made with GITHUB_TOKEN starts no `pull_request` run) counts the same while
-// another pull request has a check; if it is still pending `STUCK_MS` later, its ticket is parked for the supervisor
+// another pull request has a check, or its ticket is in pass (a PR last updated before the workflow reached main gets
+// no run by itself, #5824); if it is still pending `STUCK_MS` later, its ticket is parked for the supervisor
 // with the cause, never left in pass. When every run of the head is over yet the PR still reads pending or has no check
 // (a stale suite no restart can end), the verdict is the runs'. The parking comment names the runs and their states.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,7 +19,7 @@ type Deps = { file: string; act: Pick<Gestures, "labels" | "comment" | "runs" | 
 export function stuckCiWatch({ file, act, now, log }: Deps) {
   return async function unstick({ issues, prs }: { issues: Issue[]; prs: PullRequest[] }) {
     const before: Memory = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}, memory: Memory = {}, at = now();
-    for (const pr of prs.filter((one) => (one.checks === "pending" || (one.checks === "none" && prs.some((other) => other.checks !== "none"))) && !one.conflicting)) {
+    for (const pr of prs.filter((one) => (one.checks === "pending" || (one.checks === "none" && (prs.some((other) => other.checks !== "none") || issues.some((it) => it.number === one.issue && it.labels.includes(LABELS.inPass))))) && !one.conflicting)) {
       const head = pr.head ?? "", seen = before[pr.number]?.head === head ? before[pr.number] : undefined;
       const entry = memory[pr.number] = seen ?? { head, since: at };
       if (at - entry.since < STUCK_MS) continue;
