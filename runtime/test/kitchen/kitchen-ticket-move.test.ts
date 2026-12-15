@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
-import { branchOf } from "../../src/code-host/github.ts";
+import { branchOf } from "../../src/code-host/github/github.ts";
 import { ticketRef } from "../../src/ticket-fetch.ts";
 import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
