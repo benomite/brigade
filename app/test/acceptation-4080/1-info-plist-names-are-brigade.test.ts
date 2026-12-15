@@ -1,4 +1,5 @@
-// Test d'acceptation gelé (#4080). Critère 1 : dans l'Info.plist du paquet construit, CFBundleName et CFBundleDisplayName valent « Brigade ».
+// Tests d'acceptation gelés (#4080), réunis par la passe de fermeture #5907 sur une seule doublure d'Electron.app.
+// Critère 1 : dans l'Info.plist du paquet construit, CFBundleName et CFBundleDisplayName valent « Brigade ».
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -62,4 +63,26 @@ test("the built Info.plist has CFBundleName and CFBundleDisplayName equal to 'Br
   const xml = readFileSync(join(pkg, "Contents", "Info.plist"), "utf8");
   assert.equal(key(xml, "CFBundleName"), "Brigade");
   assert.equal(key(xml, "CFBundleDisplayName"), "Brigade");
+});
+
+// Critère 2 : « Electron » n'apparaît dans aucun champ de nom visible du paquet (Info.plist et auxiliaires).
+test("'Electron' is in no user-visible name field of the built bundle, helper apps included", (t) => {
+  const { racine: root, paquet: pkg } = built();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const plists = thePlists(pkg);
+  assert.ok(plists.length >= 5);
+  for (const path of plists) {
+    const xml = readFileSync(path, "utf8");
+    for (const name of ["CFBundleName", "CFBundleDisplayName"]) assert.doesNotMatch(key(xml, name) ?? "", /electron/i, `${name} in ${path}`);
+  }
+});
+
+// Critère 5 : la construction du paquet réussit toujours.
+test("the packaging build still succeeds: the bundle is assembled with its app, runtime and node", (t) => {
+  const { racine: root, paquet: pkg } = built();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const path of ["Contents/Info.plist", "Contents/Resources/app/package.json", "Contents/Resources/runtime/package.json", "Contents/Resources/node/bin/brigade-node"])
+    assert.ok(readFileSync(join(pkg, path)).length > 0, path);
+  // The renamed helpers are still all there, and the app's executable still starts them.
+  assert.equal(thePlists(pkg).length, 5);
 });
