@@ -16,7 +16,7 @@ const RULES = [
 ];
 // Files that still start Claude or read its token themselves, to move behind the engine: the list only shrinks (a file that no
 // longer matches must leave it). They are the sandbox's Claude settings (`bac-a-sable/`), the Max login of the station
-// (`connexion-max/`, whose path the installer runs), and the app's own `claude` calls (sign-in, second, card conversations).
+// (`connexion-max/`, whose path the installer runs), and the app's own `claude` calls (sign-in, setup, first launch).
 const LEGACY: string[] = [
   "reads the engine's token:runtime/src/connexion-max/connecter-cli.ts",
   "starts Claude:runtime/src/connexion-max/connecter.ts",
@@ -26,8 +26,6 @@ const LEGACY: string[] = [
   "starts Claude:runtime/src/bac-a-sable/detection.ts",
   "starts Claude:app/src/serve-here.ts",
   "starts Claude:app/src/local-copy.ts",
-  "starts Claude:app/src/card-conversations.ts",
-  "starts Claude:app/src/main.ts",
   "starts Claude:app/src/prerequisites.ts",
   "starts Claude:app/src/first-launch.ts",
 ];
