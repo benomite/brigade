@@ -13,3 +13,12 @@ export async function writingOnTheRepository(repository: string, call: CallGitHu
   const push = object(object(answer.data)?.permissions)?.push;
   return typeof push === "boolean" ? push : null;
 }
+
+// The same for a GitLab project: the account's access level on it (`permissions.project_access`, else its group's), Developer (30) or above writes.
+export async function writingOnTheGitLabProject(project: string, call: CallGitHub): Promise<boolean | null> {
+  const answer = await call(`/projects/${encodeURIComponent(project)}`).catch(() => null);
+  if (answer === null || answer.status !== 200) return null;
+  const permissions = object(object(answer.data)?.permissions);
+  const levels = [object(permissions?.project_access)?.access_level, object(permissions?.group_access)?.access_level].filter((level): level is number => typeof level === "number");
+  return levels.length === 0 ? null : Math.max(...levels) >= 30;
+}

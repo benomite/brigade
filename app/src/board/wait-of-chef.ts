@@ -7,7 +7,7 @@
 // n'attend » : elle dit pourquoi.
 import type { Share } from "../vue/cards-assigned/cards-assigned.ts";
 import type { CallGitHub } from "./client.ts";
-import { githubTickets } from "../ticket-store/github.ts";
+import { ticketStore, ticketUrl, type TicketProvider } from "../ticket-store/provider.ts";
 import type { IssueParkedForTheChef, ReadOfBoardOfRepository, LineOfTheFile, BoardRead } from "./read.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { withDesigns } from "./card-facts.ts";
@@ -58,7 +58,7 @@ function lineOfTheCard({ sorte: kind, texte: said, design }: CardOfChef): string
 // Ce qui attend le chef dans `depot`, lu de GitHub par `appeler` (le `GET` de l'app, conditionnel, ou le `gh` du poste pour le
 // second) ; `maintenant` borne les durées du bloc. `parqueesPourLeChef` : les issues `parked:chef` et `human` que la lecture du
 // rail a déjà tirées de sa liste ; sans elles, la liste de chaque label est lue.
-export async function readWhatAwaitingTheChef(options: { depot: string; appeler: CallGitHub; maintenant?: () => Date; parqueesPourLeChef?: readonly IssueParkedForTheChef[] }): Promise<WaitRead> {
+export async function readWhatAwaitingTheChef(options: { depot: string; appeler: CallGitHub; maintenant?: () => Date; parqueesPourLeChef?: readonly IssueParkedForTheChef[]; provider?: TicketProvider }): Promise<WaitRead> {
   const { depot: repository, appeler: call } = options;
   const read = async (path: string): Promise<unknown> => {
     const answer = await call(path).catch((error: unknown) => {
@@ -67,7 +67,7 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
     if (answer.status !== 200) throw new Refusal(`GitHub answered HTTP ${answer.status} on ${path.split("?")[0]}`);
     return answer.data;
   };
-  const tickets = githubTickets(repository, read);
+  const tickets = ticketStore(options.provider, repository, read);
 
   try {
     const readOne = (options.maintenant ?? (() => new Date()))().toISOString();
@@ -83,7 +83,7 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
       return {
         ticket: issue.number as number,
         titre: text(issue.title),
-        url: text(issue.html_url) || `https://github.com/${repository}/issues/${issue.number}`,
+        url: text(issue.html_url) || ticketUrl(options.provider, repository, issue.number as number),
         ...(assignes.length === 0 ? {} : { assignes }),
         depuis: askedAt(readOnes) ?? date(labelled.get(issue.number as number)),
         quoi: "carte",
@@ -136,9 +136,9 @@ export function withTheWaitOfChef(readOne: BoardRead, { attentes: waits, illisib
 // La lecture du rail, avec ce qui attend le chef lu de GitHub comme le second le lit (main.ts) : l'app ne dit jamais autre
 // chose que lui. Pas lu : une lecture ratée, jamais un TODO vide. `partager` : les cartes qui attendent le compte connecté,
 // et celles qui attendent un autre humain (vue/cards-assigned/).
-export async function withWhatAwaitingTheChef(readOne: ReadOfBoardOfRepository, call: CallGitHub, share?: (waits: WaitOfChef[]) => Promise<Share<WaitOfChef>>): Promise<ReadOfBoardOfRepository> {
+export async function withWhatAwaitingTheChef(readOne: ReadOfBoardOfRepository, call: CallGitHub, share?: (waits: WaitOfChef[]) => Promise<Share<WaitOfChef>>, provider?: TicketProvider): Promise<ReadOfBoardOfRepository> {
   if (!readOne.lu) return readOne;
-  const wait = await readWhatAwaitingTheChef({ depot: readOne.depot, appeler: call, maintenant: () => new Date(readOne.luLe), ...(readOne.parqueesPourLeChef === undefined ? {} : { parqueesPourLeChef: readOne.parqueesPourLeChef }) });
+  const wait = await readWhatAwaitingTheChef({ depot: readOne.depot, appeler: call, maintenant: () => new Date(readOne.luLe), ...(provider === undefined ? {} : { provider }), ...(readOne.parqueesPourLeChef === undefined ? {} : { parqueesPourLeChef: readOne.parqueesPourLeChef }) });
   if (!wait.lue) return { lu: false, depot: readOne.depot, luLe: readOne.luLe, raison: wait.raison, ...(wait.horsLigne === undefined ? {} : { horsLigne: true as const }) };
   if (share === undefined) return withTheWaitOfChef(readOne, wait);
   const { siennes: itsOwn, autres: others } = await share(wait.attentes);

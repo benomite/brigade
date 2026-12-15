@@ -6,7 +6,7 @@
 // and nothing is launched; an agent with nothing at work is idle since its last action read, except the closer, which shows its last closing issue and why it cannot run.
 import type { KitchenBoard } from "./board/kitchen-board.ts";
 import type { CallGitHub } from "./board/client.ts";
-import { githubTickets } from "./ticket-store/github.ts";
+import { ticketStore, ticketUrl, type TicketProvider } from "./ticket-store/provider.ts";
 import { TRUSTED } from "../../runtime/src/shared/trust.ts";
 import { LABELS } from "../../runtime/src/shared/labels.ts";
 import { isClosing } from "../../runtime/src/shared/closing.ts";
@@ -41,6 +41,8 @@ type Options = {
   // The project's repository, `owner/name`, and its reads (conditional: a re-read of what did not change is free).
   repository: string;
   call: CallGitHub;
+  // The service that holds its tickets (GitHub when absent).
+  provider?: TicketProvider;
   now: () => number;
   // What this computer's station says of the project's closer (`en-service`): whether it serves the project, and why the closer opens no issue.
   closerSaid?: () => { serves: boolean; reason: string | null };
@@ -107,10 +109,10 @@ const numberOfUrl = (url: unknown) => Number(/\/issues\/(\d+)$/.exec(text(url))?
 // The ticket a kitchen pull request delivers: its title starts `#<n> — ` (runtime/src/kitchen/github.ts, `openPr`).
 const ticketOfTitle = (title: unknown) => Number(/^#(\d+) — /.exec(text(title))?.[1] ?? Number.NaN);
 
-export async function readTheAgents({ station, cooksHere, board, repository, call, now, closerSaid }: Options): Promise<Agents> {
-  const [readOne, [comments, events, issues, closings]] = await Promise.all([board(), githubTickets(repository, (path) => read(call, path)).activity(LAST)]);
+export async function readTheAgents({ station, cooksHere, board, repository, call, provider, now, closerSaid }: Options): Promise<Agents> {
+  const [readOne, [comments, events, issues, closings]] = await Promise.all([board(), ticketStore(provider, repository, (path) => read(call, path)).activity(LAST)]);
   if (!readOne.lu) throw new Error(readOne.raison);
-  const url = (n: number) => `https://github.com/${repository}/issues/${n}`;
+  const url = (n: number) => ticketUrl(provider, repository, n);
   const done: Array<Did & { at: string; ticket: number }> = [];
   const add = (did: Did | null, at: string | null, ticket: number) => {
     if (did !== null && at !== null && Number.isSafeInteger(ticket) && ticket > 0) done.push({ ...did, at, ticket });
