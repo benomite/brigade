@@ -34,7 +34,7 @@ export async function lendTheSignInToGit(options: OptionsOfLending): Promise<Sig
   return { refus: "git on this computer cannot use your GitHub sign-in: choose Sign in to GitHub in the app, then try again", ...(detail === "" ? {} : { detail }) };
 }
 
-// The same for gitlab.com (#5769), only when a project is on GitLab: git is asked whether it already holds credentials for gitlab.com;
+// The same for gitlab.com, only when a project is on GitLab: git is asked whether it already holds credentials for gitlab.com;
 // it does not: `glab`'s credential helper becomes git's for gitlab.com, in the global config. GitHub's setup is never touched.
 export type OptionsOfGitLabLending = { git: string; glab: string; env: Record<string, string | undefined>; delayMs?: number };
 const QUESTION_GITLAB = "protocol=https\nhost=gitlab.com\n\n";
