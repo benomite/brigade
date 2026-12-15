@@ -3,7 +3,7 @@
 // computed again from the blob IDs read: if it differs from the request's, nothing is shown.
 import type { CallGitHub } from "../account/board/client.ts";
 import { githubHost } from "../code-host/github.ts";
-import { githubTickets } from "../ticket-store/github.ts";
+import { ticketStore, ticketUrl, type TicketProvider } from "../ticket-store/provider.ts";
 import { designWaiting, type Comment } from "../board/parked-chef-github.ts";
 import { LIMITS, parseReview, parseSketches, pngProblem, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
 
@@ -18,13 +18,13 @@ const kept = new Map<string, string>();
 class Refused extends Error {}
 
 // The comments of a ticket, oldest first (ten pages of a hundred at most).
-export async function commentsOf(read: CallGitHub, repository: string, ticket: number): Promise<Comment[]> {
+export async function commentsOf(read: CallGitHub, repository: string, ticket: number, provider?: TicketProvider): Promise<Comment[]> {
   const get = async (path: string) => {
     const answer = await read(path);
     if (answer.status !== 200 || !Array.isArray(answer.data)) throw new Error(`GitHub answered HTTP ${answer.status} on the comments of #${ticket}`);
     return answer.data;
   };
-  return (await githubTickets(repository, get).allComments(ticket)) as Comment[];
+  return (await ticketStore(provider, repository, get).allComments(ticket)) as Comment[];
 }
 
 const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
@@ -38,7 +38,7 @@ function askedOf(body: string): string {
   return (end === -1 ? rest : rest.slice(0, end)).join("\n").trim().slice(0, LIMITS.text);
 }
 
-export async function readDesign({ repository, ticket, read }: { repository: string; ticket: number; read: CallGitHub }): Promise<DesignSeen | { refused: string }> {
+export async function readDesign({ repository, ticket, read, provider }: { repository: string; ticket: number; read: CallGitHub; provider?: TicketProvider }): Promise<DesignSeen | { refused: string }> {
   const get = async (path: string): Promise<Record<string, unknown>> => {
     const answer = await read(path);
     if (answer.status !== 200) throw new Error(`GitHub answered HTTP ${answer.status} on ${path.split("?")[0]}`);
@@ -46,11 +46,11 @@ export async function readDesign({ repository, ticket, read }: { repository: str
   };
   try {
     if (!Number.isSafeInteger(ticket) || ticket < 1) throw new Refused("no such ticket");
-    const waiting = designWaiting(await commentsOf(read, repository, ticket));
+    const waiting = designWaiting(await commentsOf(read, repository, ticket, provider));
     if (waiting === null) throw new Refused("no design request waits on this ticket: it was answered or replaced");
     const { request, reasons } = waiting;
     // A child of an epic draws its sketches in the epic's folder; a ticket with no such folder, in its own.
-    const epic = request.kind === "sketches" ? /^Epic: #(\d+)/m.exec(String(object((await githubTickets(repository, read).ticket(ticket)).data).body ?? ""))?.[1] : undefined;
+    const epic = request.kind === "sketches" ? /^Epic: #(\d+)/m.exec(String(object((await ticketStore(provider, repository, read).ticket(ticket)).data).body ?? ""))?.[1] : undefined;
     const folders = request.kind === "review" ? [`docs/captures/${ticket}`] : [...(epic === undefined ? [] : [`docs/captures/${epic}/sketches`]), `docs/captures/${ticket}/sketches`];
     let folder = folders[0] as string;
     const host = githubHost(repository, read);
@@ -106,12 +106,12 @@ export async function readDesign({ repository, ticket, read }: { repository: str
       return { data: `data:image/png;base64,${loaded.base64}` };
     };
     if ("screens" in parsed) {
-      const issue = await githubTickets(repository, get).ticket(ticket);
+      const issue = await ticketStore(provider, repository, get).ticket(ticket);
       const screens = await Promise.all(parsed.screens.map(async (one) => ({ name: one.name, note: one.note, before: await picture(one.before), after: await picture(one.after) })));
       return { kind: "review", request: request as ReviewRequest, title: visible(String(issue.title ?? "")), asked: visible(askedOf(String(issue.body ?? ""))), prUrl: `https://github.com/${repository}/pull/${(request as ReviewRequest).pr}`, reasons: visible(reasons), screens };
     }
     const sketches = await Promise.all(parsed.sketches.map(async (one) => ({ letter: one.letter, name: one.name, reason: one.reason, recommended: one.recommended, image: (await picture(one.image)) as Picture })));
-    return { kind: "sketches", request: request as SketchesRequest, question: parsed.question, issueUrl: `https://github.com/${repository}/issues/${ticket}`, sketches };
+    return { kind: "sketches", request: request as SketchesRequest, question: parsed.question, issueUrl: ticketUrl(provider, repository, ticket), sketches };
   } catch (error) {
     return { refused: error instanceof Refused ? error.message : `the design request cannot be read: ${(error as Error).message}` };
   }

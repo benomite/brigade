@@ -1,7 +1,7 @@
 import { LABELS_OF_ACTIONS, type Written } from "../../actions-github.ts";
 import type { ClientOfThePriority } from "../../priority.ts";
 import { refusalOf } from "../../account/board/client.ts";
-import { githubTickets } from "../../ticket-store/github.ts";
+import { ticketStore, ticketUrl } from "../../ticket-store/provider.ts";
 import type { Input } from "./input.ts";
 
 export const LABEL_PARKED = LABELS_OF_ACTIONS.cuisine;
@@ -38,8 +38,8 @@ const object = (value: unknown): Record<string, unknown> => (typeof value === "o
 export async function park(repository: string, ticket: number, readEntry: Input, today: Date, client: ClientOfThePriority): Promise<Written> {
   const [an, month, day] = readEntry.relance.split("-").map(Number);
   const body = brandOfWait(readEntry, new Date(an ?? 0, (month ?? 1) - 1, day ?? 1));
-  const tickets = githubTickets(repository, client.lire, client.ecrire);
-  let address = `https://github.com/${repository}/issues/${ticket}`;
+  const tickets = ticketStore(client.provider, repository, client.lire, client.ecrire);
+  let address = ticketUrl(client.provider, repository, ticket);
   try {
     const workstation = await tickets.comment(ticket, body);
     if (workstation.status !== 201) throw refusalOf("the comment", workstation);
