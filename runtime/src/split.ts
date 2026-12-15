@@ -36,6 +36,22 @@ async function finish(context: SplitContext, issue: Issue, tickets: ReadonlyArra
   const { act, says } = context;
   // A child is work the manager put on the rail: it is fired, at its parent's priority.
   const labels = [LABELS.ready, ...issue.labels.filter((label) => /^prio:\d+$/.test(label))];
+  if (issue.split === true && issue.epic === undefined) {
+    // A split epic gets more children, on its own branch; it stays open and keeps its label.
+    // Only the new children: the ones it already had (also `Split from #<n>.`) are never named as added, and a replayed
+    // split finds again, by title, the ones it already opened.
+    const from = new RegExp(`^Split from #${issue.number}\\.$`, "m");
+    const existing = (await act.latest()).filter((one) => one.trusted && from.test(one.body));
+    const all: number[] = [];
+    for (const ticket of tickets) {
+      const found = existing.find((one) => one.title === ticket.title && !all.includes(one.number));
+      all.push(found?.number ?? await act.open(ticket.title, `${siblingDependencies(ticket.body, all)}\n\nEpic: #${issue.number}\nSplit from #${issue.number}.`, labels));
+    }
+    const said = `${says}added ${all.map((n) => `#${n}`).join(", ")} as children of this epic.`;
+    if (!(await act.comments(issue.number)).some((one) => one.body.trim() === said)) await act.comment(issue.number, said);
+    context.issues.set(issue.number, { ...issue, children: [...(issue.children ?? []), ...all] });
+    return all;
+  }
   if (issue.epic === undefined) {
     const children = await opened(act, issue.number);
     // One epic at a time per group: while another epic of its group is unfinished, a lone ticket whose split has not

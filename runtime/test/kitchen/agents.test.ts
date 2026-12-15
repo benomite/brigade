@@ -81,7 +81,7 @@ test("an epic whose children are all closed is closed; one with an open child st
   assert.deepEqual(closed, [10]);
 });
 
-test("a manager split of an epic opens up to 30 children and creates epic/<n> from main once; the supervisor cannot split (#4700)", async () => {
+test("a manager split of an epic opens up to 30 children and creates epic/<n> from main once; the supervisor adds children to it but never creates its branch again (#4700, #5872)", async () => {
   const opened: string[] = [];
   const branches: string[][] = [];
   const act = { open: async (title: string) => (opened.push(title), 20 + opened.length), labels: async () => {}, latest: async () => [], comments: async () => [], comment: async () => {}, createBranch: async (name: string, from: string) => void branches.push([name, from]) } as unknown as Gestures;
@@ -92,7 +92,7 @@ test("a manager split of an epic opens up to 30 children and creates epic/<n> fr
   assert.deepEqual(branches, [["epic/9", "main"]]);
   await applyAgentActions([{ split: 9, tickets: tickets(31) }], { act, issues, log: () => {}, who: "manager" });
   await applyAgentActions([{ split: 9, tickets: tickets(2) }], { act, issues, log: () => {}, who: "supervisor" });
-  assert.equal(opened.length, 12);
+  assert.equal(opened.length, 14);
   assert.equal(branches.length, 1);
 });
 
@@ -441,4 +441,32 @@ test("a supervisor's park with `after` holds the ticket back by a dependency, no
   const t = { number: 5, title: "t", labels: ["fire"], trusted: true, dependsOn: [9] };
   assert.equal(free(t, new Set([9])), false);
   assert.equal(free(t, new Set()), true);
+});
+
+test("a supervisor split of a split epic opens children of that epic; a refused split drops the supervisor's comment claiming it (#5872)", async () => {
+  const opened: string[] = [];
+  const comments: string[] = [];
+  const act = { open: async (title: string, body: string) => (opened.push(`${title}|${body}`), 50 + opened.length), labels: async () => {}, latest: async () => [], comments: async () => [], comment: async (n: number, body: string) => void comments.push(`#${n} ${body}`), close: async () => { throw new Error("an epic never closes"); }, body: async () => "", blockers: async () => [] } as unknown as Gestures;
+  const issues = new Map([
+    [3, { number: 3, title: "epic", labels: ["epic", "parked"], trusted: true, dependsOn: [], split: true, children: [4] }],
+    [9, { number: 9, title: "lone", labels: ["parked"], trusted: true, dependsOn: [] }],
+  ]);
+  const tickets = [{ title: "missing", body: "m" }];
+  await applyAgentActions([{ split: 3, tickets }, { split: 9, tickets }, { comment: 9, body: "I split it into a child ticket" }], { act, issues: issues as never, log: () => {}, who: "supervisor" });
+  assert.equal(opened.length, 1);
+  assert.match(opened[0]!, /^missing\|[\s\S]*Epic: #3\n/);
+  assert.ok(comments.some((c) => c.startsWith("#3 ") && c.includes("#51")));
+  assert.ok(comments.some((c) => c.startsWith("#9 ") && c.includes("split refused")));
+  assert.ok(!comments.some((c) => c.includes("I split it")));
+});
+
+test("a supervisor split of a split epic names only the new children, not the ones the epic already had (#5872)", async () => {
+  const opened: string[] = [];
+  const comments: string[] = [];
+  const old = [{ number: 4, title: "old", body: "x\n\nEpic: #3\nSplit from #3.", trusted: true }, { number: 5, title: "older", body: "x\n\nEpic: #3\nSplit from #3.", trusted: true }];
+  const act = { open: async (title: string) => (opened.push(title), 60 + opened.length), labels: async () => {}, latest: async () => old, comments: async () => [], comment: async (n: number, body: string) => void comments.push(`#${n} ${body}`) } as unknown as Gestures;
+  const issues = new Map([[3, { number: 3, title: "epic", labels: ["epic", "parked"], trusted: true, dependsOn: [], split: true, children: [4, 5] }]]);
+  await applyAgentActions([{ split: 3, tickets: [{ title: "missing", body: "m" }] }], { act, issues: issues as never, log: () => {}, who: "supervisor" });
+  assert.deepEqual(opened, ["missing"]);
+  assert.ok(comments.some((c) => c.includes("added #61 as") && !c.includes("#4") && !c.includes("#5,")));
 });
