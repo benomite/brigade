@@ -8,7 +8,7 @@
 // dit en une ligne, sans chiffre inventé. Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique
 // (bricks.js).
 
-import { created, folded } from "../bricks.js";
+import { created, folded, classed } from "../bricks.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -56,8 +56,7 @@ let detailOpen = false;
 
 /** @param {Fabrique} doc @param {QuotaGithub} quota */
 export function setTheQuota(doc, quota) {
-  const root = created(doc, "section");
-  root.className = "quota-github";
+  const root = classed(doc, "section", "quota-github");
   root.ariaLabel = TITLE;
   const shows = readOfQuota(quota);
   if (!shows.lisible) {
@@ -66,22 +65,18 @@ export function setTheQuota(doc, quota) {
     return root;
   }
   root.dataset.ton = shows.ton;
-  const head = created(doc, "p");
-  head.className = "quota-ligne";
+  const head = classed(doc, "p", "quota-ligne");
   head.append(created(doc, "strong", TITLE), created(doc, "span", `${shows.ligne} · ${shows.renouvellement}`));
-  const bar = created(doc, "div");
-  bar.className = "quota-barre";
+  const bar = classed(doc, "div", "quota-barre");
   bar.role = "meter";
   bar.ariaLabel = `${quota.utilise} of ${quota.maximum} GitHub calls used`;
-  const filled = created(doc, "div");
-  filled.className = "quota-rempli";
+  const filled = classed(doc, "div", "quota-rempli");
   filled.style.setProperty("--part", `${Math.round((shows.part ?? 0) * 100)}%`);
   bar.append(filled);
   root.append(head, bar);
   if (quota.parStationEtProjet === undefined) return root;
   const lines = linesOfTheUsage(Array.isArray(quota.parStationEtProjet) ? quota.parStationEtProjet : []);
-  const content = created(doc, "div");
-  content.className = "quota-usage";
+  const content = classed(doc, "div", "quota-usage");
   if (lines.length === 0) content.append(lineEmpty(doc, WITHOUT_DATA, { classe: "quota-sans-donnees" }));
   else {
     const list = created(doc, "ul");

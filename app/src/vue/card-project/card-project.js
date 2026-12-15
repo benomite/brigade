@@ -5,12 +5,11 @@
 // forme d'une écriture à l'autre. « Save » écrit le fichier entier, les clés que l'écran ne montre pas comprises ; un
 // article requis laissé vide — the cook's work, stages, served — est refusé en le nommant, et rien n'est écrit. Un
 // projet sans fiche le dit en une ligne, sans rien créer (le runtime écrit ses valeurs par défaut). Une fiche
-// illisible, ou dont un article n'a pas la forme, le dit en une ligne, le détail au survol, et n'offre aucun champ :
-// rien ne l'écrase. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et de quoi
-// lire et écrire un fichier du projet, le chemin relatif à son dossier — `lire` rend `null`, ou rejette avec le code
-// `ENOENT`, quand le fichier n'y est pas.
+// illisible, ou dont un article n'a pas la forme, le dit en une ligne (détail au survol), sans champ : rien ne
+// l'écrase. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js) et lire et écrire un
+// fichier du projet — `lire` rend `null`, ou rejette avec `ENOENT`, quand il n'y est pas.
 
-import { created, hover } from "../bricks.js";
+import { created, hover, block, classed } from "../bricks.js";
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
@@ -97,10 +96,8 @@ function articlesEmpty(card) {
 // per line » dessous.
 /** @param {Fabrique} doc @param {(typeof ARTICLES)[number]} article @param {unknown} value */
 function setOneArticle(doc, article, value) {
-  const row = created(doc, "div");
-  row.className = "article";
-  const name = created(doc, "span", article.nom);
-  name.className = "nom";
+  const row = classed(doc, "div", "article");
+  const name = block(doc, "span", article.nom, "nom");
   name.append(hover(doc, article.aide));
   const list = Array.isArray(value);
   const field = created(doc, list ? "textarea" : "input");
@@ -109,13 +106,11 @@ function setOneArticle(doc, article, value) {
   field.dataset.item = article.cle;
   field.ariaLabel = article.nom;
   field.value = list ? value.join("\n") : String(value);
-  const input = created(doc, "span");
-  input.className = "saisie";
+  const input = classed(doc, "span", "saisie");
   input.append(field);
   if (list) {
     field.rows = 3;
-    const byLine = created(doc, "small", WORDS.parLigne);
-    byLine.className = "par-ligne";
+    const byLine = block(doc, "small", WORDS.parLigne, "par-ligne");
     input.append(byLine);
   }
   row.append(name, input);
@@ -124,13 +119,10 @@ function setOneArticle(doc, article, value) {
 
 /** @param {Fabrique} doc @param {Files} fichiers */
 export async function openCardProject(doc, { lire: read, ecrire: write }) {
-  const root = created(doc, "section");
-  root.className = "fiche-du-projet";
+  const root = classed(doc, "section", "fiche-du-projet");
   root.ariaLabel = "The project sheet";
-  const head = created(doc, "div");
-  head.className = "tete";
-  const title = created(doc, "span", TITLE);
-  title.className = "nom";
+  const head = classed(doc, "div", "tete");
+  const title = block(doc, "span", TITLE, "nom");
   title.append(hover(doc, WORDS.aide));
   head.append(title);
   root.append(head);
@@ -147,10 +139,8 @@ export async function openCardProject(doc, { lire: read, ecrire: write }) {
 
   let card = readEntry.fiche;
   const fields = ARTICLES.map((article) => ({ article, ...setOneArticle(doc, article, card[article.cle]) }));
-  const foot = created(doc, "div");
-  foot.className = "pied";
-  const said = created(doc, "div");
-  said.className = "dit";
+  const foot = classed(doc, "div", "pied");
+  const said = classed(doc, "div", "dit");
   said.ariaLive = "polite";
   const record = button(doc, WORDS.enregistrer, () => void save(), { sorte: "recommande" });
   record.dataset.geste = "enregistrer";
@@ -179,8 +169,7 @@ export async function openCardProject(doc, { lire: read, ecrire: write }) {
     }
     card = newEntry;
     for (const { article, champ: field } of fields) field.value = Array.isArray(card[article.cle]) ? /** @type {string[]} */ (card[article.cle]).join("\n") : String(card[article.cle]);
-    const done = created(doc, "span", WORDS.enregistre);
-    done.className = "enregistre";
+    const done = block(doc, "span", WORDS.enregistre, "enregistre");
     said.replaceChildren(done);
   }
 

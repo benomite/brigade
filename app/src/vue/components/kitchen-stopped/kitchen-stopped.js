@@ -2,7 +2,7 @@
 // This computer's kitchen, stopped: a project it cooks (`ici`) carries `sansStation` while no station runs, and `cuisineArretee` once
 // the app gave up starting it again (bar.ts). The home and the demo say it in one line, its cause on hover, with the button that
 // starts it again — never "idle". This module does not touch `document`: it gets a factory (bricks.js), the tests a fake.
-import { buttonAction } from "../../bricks.js";
+import { buttonAction, classed } from "../../bricks.js";
 import { lineError } from "../line-error/line-error.js";
 import { THIS_COMPUTER } from "../../lexicon.js";
 
@@ -27,8 +27,7 @@ export function kitchenStopped(projects) {
 
 /** @param {Fabrique} doc @param {{ why: string }} stopped @param {() => void} restart */
 export function setKitchenStopped(doc, stopped, restart) {
-  const root = doc.createElement("div");
-  root.className = "cuisine-arretee";
+  const root = classed(doc, "div", "cuisine-arretee");
   root.append(lineError(doc, KITCHEN_STOPPED, stopped.why, { classe: "refus", alerte: true }), buttonAction(doc, START_IT_AGAIN, restart, { recommande: true }));
   return root;
 }

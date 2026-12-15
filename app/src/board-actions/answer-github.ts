@@ -1,13 +1,12 @@
-// La réponse du chef à une carte du chef lue de GitHub : un clic sur un choix, ou son texte, joué par l'app elle-même sur GitHub, avec
-// le jeton du `gh` de ce poste — celui du chef. Ni box, ni tableau de la cuisine, ni station : GitHub est le seul état.
-// La carte est celle que la dernière lecture porte (board/todo-github.ts, `formeDuChef`) : sa question, ses choix `- [<geste>] <libellé>`.
-// La réponse se contrôle comme celle de toute carte de TODO (card-todo.ts, `reponseLue`), puis :
+// La réponse du chef à une carte du chef lue de GitHub : un clic sur un choix, ou son texte, joué par l'app sur GitHub avec le jeton du
+// `gh` de ce poste — celui du chef. GitHub est le seul état. La carte est celle que la dernière lecture porte (board/todo-github.ts) ;
+// la réponse se contrôle comme celle de toute carte de TODO (card-todo.ts, `reponseLue`), puis :
 //   1. un commentaire est posté sur l'issue : `<!-- brigade:reponse gesture=<geste> -->`, puis le libellé du choix, ou le texte du chef ;
 //   2. `parked:chef` est retiré : le ticket retourne sur le rail, et son cook lit la réponse. Un `merge` n'appelle jamais le merge de
-//      GitHub : la réponse `gesture=merge` part à la cuisine, qui merge la PR si elle est encore ce que le chef a vu
-//      (runtime/src/chef-approval.ts) ; l'app le dit envoyé à la cuisine, jamais mergé.
-// Un échec en route ne répond jamais deux fois : si le commentaire a pu être écrit, l'app relit l'issue avant de dire quoi que ce
-// soit, et n'achève que l'étape manquante. La carte quitte TODO à la lecture suivante (board/set-aside-github.ts).
+//      GitHub : la réponse `gesture=merge` part à la cuisine, qui merge la PR si elle est encore ce que le chef a vu ; l'app le dit
+//      envoyé à la cuisine, jamais mergé.
+// Un échec en route ne répond jamais deux fois : si le commentaire a pu être écrit, l'app relit l'issue avant de dire quoi que ce soit,
+// et n'achève que l'étape manquante. La carte quitte TODO à la lecture suivante (board/set-aside-github.ts).
 import { cardReadOfChef, answerRead, type Rendered } from "../card-todo.ts";
 import type { MethodOfWriting } from "../priority.ts";
 import type { CallGitHub, AnswerGitHub } from "../account/board/client.ts";
@@ -20,16 +19,17 @@ import { githubTickets } from "../ticket-store/github.ts";
 // priorité (priority.ts, `clientDeLaPriorite`).
 export type ClientOfTheAnswer = { lire: CallGitHub; ecrire: (method: MethodOfWriting, path: string, body?: unknown) => Promise<AnswerGitHub> };
 export const commentOfAnswer = (action: ActionOfChef, saidOne: string): string => `<!-- brigade:reponse gesture=${action} -->\n${saidOne}`;
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();
 const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
 // Le geste joué sur l'issue de `ticket` — ce qu'il dit fait, ou l'erreur de GitHub : toute réponse retire `parked:chef`, et
 // le ticket retourne à la cuisine ; un `merge` n'est pas joué ici, la cuisine merge.
 async function play(repository: string, ticket: number, client: ClientOfTheAnswer): Promise<string> {
   const withdrawn = await githubTickets(repository, client.lire, client.ecrire).unlabel(ticket, LABEL_PARKED_CHEF);
-  const removed = withdrawn.status === 200 ? [`\`${LABEL_PARKED_CHEF}\``] : [];
-  if (withdrawn.status !== 200 && withdrawn.status !== 404) throw refusalOf(`the removal of \`${LABEL_PARKED_CHEF}\``, withdrawn);
-  return removed.length === 0 ? "nothing else to change on the issue" : `${removed.join(" and ")} removed`;
+  if (withdrawn.status === 200) return `\`${LABEL_PARKED_CHEF}\` removed`;
+  if (withdrawn.status !== 404) throw refusalOf(`the removal of \`${LABEL_PARKED_CHEF}\``, withdrawn);
+  return "nothing else to change on the issue";
 }
 
 // When the app first tried to post an answer (repository, issue, comment): a retry reads GitHub for it first.

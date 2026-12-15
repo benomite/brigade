@@ -118,20 +118,19 @@ export function oneLine(doc, title, said) {
 
 /** @param {Fabrique} doc @param {string} title @param {string} resume */
 function titleAndResume(doc, title, resume) {
-  const name = doc.createElement("strong");
-  name.textContent = title;
-  const said = doc.createElement("span");
-  said.className = "resume";
-  said.textContent = resume;
-  return [name, said];
+  const said = block(doc, "span", resume, "resume");
+  return [created(doc, "strong", title), said];
 }
 
-/** @param {Fabrique} doc @param {string} tag @param {string} text @param {string} [className] */
+/** @param {Fabrique} doc @param {string} tag @param {string | undefined} text @param {string} [className] */
 export function block(doc, tag, text, className) {
   const made = created(doc, tag, text);
   if (className !== undefined) made.className = className;
   return made;
 }
+
+/** @param {Fabrique} doc @param {string} tag @param {string} className */
+export const classed = (doc, tag, className) => block(doc, tag, undefined, className);
 
 /** @param {Fabrique} doc @param {string} balise @param {string} [text] */
 export function created(doc, balise, text) {

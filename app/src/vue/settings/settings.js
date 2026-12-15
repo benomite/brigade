@@ -4,7 +4,7 @@
 // `Save`), then `Remove from the app…`, last, with its confirmation. Every row is components/setting; skin: `settings.css`.
 // The page holds what it shows and nothing else: the view gives it the open project, the bridge and what it reads (`options`).
 
-import { hover } from "../bricks.js";
+import { hover, classed } from "../bricks.js";
 import { button as buttonOfTheFamily } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { rowOfSetting as rowOfTheFamily } from "../components/setting/setting.js";
@@ -83,11 +83,9 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
       free.value = scope ?? palette()[0]?.valeur ?? "";
       free.title = free.ariaLabel = `${wording}: another color…`;
       free.addEventListener("change", () => void colorIn(project, role, free.value));
-      const other = doc.createElement("label");
-      other.className = "libre";
+      const other = classed(doc, "label", "libre");
       other.append(free, "other…");
-      const palettes = doc.createElement("span");
-      palettes.className = "rangee";
+      const palettes = classed(doc, "span", "rangee");
       palettes.append(...dots, other);
       const near = project.proches?.[role];
       return row(wording, [block("span", scope === undefined ? NOT_STILL("color") : (named ?? scope))], [palettes], near === undefined ? [] : refusal(`${wording}: ${near}`), { cle: "couleurs", niveau: levelOf(doc, "couleurs") });
@@ -107,8 +105,7 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
   function setAcronym(project) {
     if (acronymRefused.projet !== project.nom) acronymRefused = { projet: "", refus: "" };
     acronym.hidden = false;
-    const field = doc.createElement("input");
-    field.className = "mono";
+    const field = classed(doc, "input", "mono");
     field.value = project.sigle ?? "";
     field.placeholder = project.etiquette;
     field.autocomplete = "off";

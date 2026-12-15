@@ -104,10 +104,8 @@ export function mergeTheTime(a: TimePublished | undefined, b: TimePublished): Ti
     const already = byTicket.get(ticket) as { mergedAt?: unknown } | undefined;
     if (already === undefined || Date.parse(String((e as { mergedAt?: unknown }).mergedAt)) > Date.parse(String(already.mergedAt))) byTicket.set(ticket, e);
   }
-  // Le résumé est celui de la première station qui en publie un ; le seuil, celui de la première.
   const resume = a.resume ?? b.resume;
   const figures = a.chiffres ?? b.chiffres;
-  // Le temps de la pass aussi : celui de la première station qui en publie un.
   const pass = a.passe ?? b.passe;
   return { enregistrements: [...byTicket.values(), ...merge], lostTimeMaxMin: a.lostTimeMaxMin, ...(resume === undefined ? {} : { resume }), ...(figures === undefined ? {} : { chiffres: figures }), ...(pass === undefined || pass === null ? {} : { passe: pass }) };
 }

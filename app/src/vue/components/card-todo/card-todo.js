@@ -8,7 +8,7 @@
 // A click on a choice is the answer; its price is on hover. The text leaves by its button, never by Enter. This module does not
 // touch `document`: it receives what creates an element and what each gesture calls.
 
-import { buttonAction, priceSays, recommendationOf, hover } from "../../bricks.js";
+import { buttonAction, priceSays, recommendationOf, hover, classed } from "../../bricks.js";
 import { button as buttonOfTheFamily } from "../button/button.js";
 import { card as cardOfTheBoard } from "../card/card.js";
 import { OPEN_DESIGN, RETRY } from "../../lexicon.js";
@@ -92,8 +92,7 @@ export function seenOfTheCard(card, state) {
 
 /** @param {Fabrique} doc @param {string} text */
 export function detailsOfCard(doc, text) {
-  const fold = doc.createElement("details");
-  fold.className = "details-carte";
+  const fold = classed(doc, "details", "details-carte");
   fold.append(created(doc, "summary", DETAILS));
   for (const paragraph of text.split(/\n{2,}/)) fold.append(created(doc, "p", paragraph));
   return fold;

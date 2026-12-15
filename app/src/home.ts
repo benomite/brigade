@@ -2,11 +2,11 @@
 // agit pas : un clic sur une ligne ouvre sa page, où tout se décide. Chaque ligne dit ce qui s'y passe en quelques mots de l'app, avec sa
 // pastille — jamais une commande, jamais le texte d'une erreur : ce qu'elle tait se lit au survol.
 // Un projet : rouge quand il est bloqué — base rouge, cuisine arrêtée ou retenue, runtime éteint, box injoignable ; jaune quand une
-// décision attend le chef ou qu'un ticket est parqué ; vert sinon ; gris tant que rien n'en est lu. Sa phrase dit, dans cet ordre, ce qui bloque, ce qui attend le
-// chef — combien, depuis quand —, puis ce qui cuit ; et, si la fiabilité de ses cooks a dérivé, « drifting ». Une station : son état
-// (« online », « offline for 12 min »), ses cooks, et les projets qu'elle porte ; sa machine et sa version se lisent au survol.
-// Ce module ne lance rien : il dit, d'après ce que les veilles ont déjà lu — `faits` de chaque projet, son `status` quand il est lu, les
-// stations et leurs projets sur GitHub. Un état qui n'a pas été lu n'est jamais dit sain.
+// décision attend le chef ou qu'un ticket est parqué ; vert sinon ; gris tant que rien n'en est lu. Sa phrase dit ce qui bloque, ce qui
+// attend le chef — combien, depuis quand —, puis ce qui cuit. Une station : son état (« online », « offline for 12 min »), ses cooks, et
+// ses projets ; sa machine et sa version se lisent au survol.
+// Ce module ne lance rien : il dit ce que les veilles ont déjà lu — `faits` de chaque projet, son `status`, les stations sur GitHub.
+// Un état qui n'a pas été lu n'est jamais dit sain.
 import type { Shown } from "./awaiting.ts";
 import type { Reading } from "./box.ts";
 import { hour } from "./format.ts";
@@ -28,8 +28,6 @@ export type StatusRead = { texte: string; attend?: string };
 const s = (howMany: number) => (howMany > 1 ? "s" : "");
 // Une durée que la box écrit (`duree`) — « 40 s », « 12 min », « 3 h 05 », « 2 j » —, dans les mots de l'app.
 const inEnglish = (duration: string) => duration.replace(/ j$/, " d");
-
-// --- Un projet -------------------------------------------------------------------
 
 const since = (awaiting: string | undefined): string | undefined => {
   const [, duration] = /^(?:attend +\d+ décisions? attend(?:ent)? le chef(?: — la plus ancienne)? depuis|awaiting +\d+ decisions? awaits? the chef — (?:the oldest )?for) (.+)$/m.exec(awaiting ?? "") ?? [];
@@ -73,8 +71,6 @@ export function lineOfProject(project: ProjectOfTheHome, readOne: ReadFacts | un
     ...(facts.compteurs.attend > 0 ? { attend: facts.compteurs.attend } : {}),
   };
 }
-
-// --- Ce qui est tenu ---------------------------------------------------------------
 
 export type OptionsHome = { projets: () => readonly ProjectOfTheHome[] };
 

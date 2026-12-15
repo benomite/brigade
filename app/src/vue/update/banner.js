@@ -9,7 +9,7 @@
 // (mise-a-jour/etat.ts) : la vue ne lit pas GitHub. Ce module ne touche pas `document` et n'ouvre rien : il reçoit de
 // quoi créer un élément (bricks.js) et ce que chaque geste appelle, et rend un élément — ou rien.
 
-import { buttonAction } from "../bricks.js";
+import { buttonAction, classed } from "../bricks.js";
 import { PUT_A_DAY } from "../lexicon.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
@@ -33,10 +33,7 @@ export function compare(a, b) {
   /** @param {string} version */
   const numbers = (version) => (version.split("+")[0] ?? "").split(".").map(Number);
   const [na, nb] = [numbers(a), numbers(b)];
-  for (let i = 0; i < Math.max(na.length, nb.length); i++) {
-    const gap = (na[i] ?? 0) - (nb[i] ?? 0);
-    if (gap !== 0) return gap;
-  }
+  for (let i = 0; i < Math.max(na.length, nb.length); i++) if ((na[i] ?? 0) !== (nb[i] ?? 0)) return (na[i] ?? 0) - (nb[i] ?? 0);
   return 0;
 }
 
@@ -58,11 +55,9 @@ export function lineOfVersion(opinion, state) {
 // Jamais deux versions à venir : une mise à jour moins haute que la dernière publiée n'en dit rien, et « Update now » va chercher la dernière.
 /** @param {Fabrique} doc @param {{ courante: string, derniere: string, nouvelle?: string }} line @param {Opinion | undefined} opinion @param {StateOfUpdate | undefined} state @param {{ telecharger: (url: string) => void, installer: () => void }} gestes @param {string} [refusal] @param {boolean} [asked] */
 export function setBanner(doc, line, opinion, state, { telecharger: fetchDownload, installer }, refusal, asked = false) {
-  const root = doc.createElement("div");
-  root.className = "bandeau-mise-a-jour";
+  const root = classed(doc, "div", "bandeau-mise-a-jour");
   root.role = "status";
-  const sentence = doc.createElement("p");
-  sentence.className = "phrase";
+  const sentence = classed(doc, "p", "phrase");
   sentence.append(`Brigade ${line.courante} is running — ${line.derniere} is out`);
   const latest = line.derniere;
   const ofTheLatest = line.nouvelle === line.derniere;
@@ -85,8 +80,7 @@ export function setBanner(doc, line, opinion, state, { telecharger: fetchDownloa
   if (suite !== undefined) sentence.append(` · ${suite}`);
   if (link && opinion !== undefined) {
     // Un lien ne navigue pas dans l'app : le clic demande au pont de l'ouvrir dans le navigateur.
-    const download = doc.createElement("a");
-    download.className = "telecharger";
+    const download = classed(doc, "a", "telecharger");
     download.href = opinion.url;
     download.textContent = "Download";
     download.title = [`download ${packageOf(opinion.url)} in your browser`, ...(opinion.indice === undefined ? [] : [HINTS[opinion.indice]])].join(" — ");

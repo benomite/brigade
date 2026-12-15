@@ -37,14 +37,16 @@ function failure(settings: Settings, error: ExecFileException, errors: string): 
 }
 
 export function githubOfStations(settings: Settings): GitHubOfStations {
+  // Un 404 qui dit la permission qui manque (« needs the "gist" scope ») n'est pas un gist disparu : sa phrase reste.
+  const refused = (error: ExecFileException, errors: string): Error => {
+    const scope = errors.match(SCOPE)?.[0].trim();
+    return ABSENT.test(errors) && scope === undefined ? new Absent() : new Error(scope ?? failure(settings, error, errors));
+  };
   const call = (args: string[], entry?: unknown): Promise<string> =>
     new Promise((resolve, rejeter) => {
       const child = execFile(settings.gh, ["api", ...args], { windowsHide: true, timeout: settings.delaiMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } }, (error, output, errors) => {
         if (error === null) return resolve(output);
-        // Un 404 qui dit la permission qui manque (« needs the "gist" scope ») n'est pas un gist disparu : sa phrase reste.
-        const scope = errors.match(SCOPE)?.[0].trim();
-        if (ABSENT.test(errors) && scope === undefined) return rejeter(new Absent());
-        rejeter(new Error(scope ?? failure(settings, error, errors)));
+        rejeter(refused(error, errors));
       });
       // Un `gh` absent ferme son entrée avant qu'on y écrive : l'erreur est celle de son lancement.
       child.stdin?.on("error", () => {});
@@ -72,9 +74,7 @@ export function githubOfStations(settings: Settings): GitHubOfStations {
           else kept.set(path, { etag, corps: body });
           return resolve(body);
         }
-        const scope = errors.match(SCOPE)?.[0].trim();
-        if (ABSENT.test(errors) && scope === undefined) return rejeter(new Absent());
-        rejeter(new Error(scope ?? failure(settings, error, errors)));
+        rejeter(refused(error, errors));
       });
     });
 

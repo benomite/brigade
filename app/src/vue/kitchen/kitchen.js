@@ -1,7 +1,7 @@
 // @ts-check
 // Il ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
 
-import { recommendationOf } from "../bricks.js";
+import { recommendationOf, classed } from "../bricks.js";
 import { answerSaid, seenOfTheCard } from "../components/card-todo/card-todo.js";
 import { button } from "../components/button/button.js";
 import { parkedTodo } from "../parked/parked-todo.js";
@@ -33,8 +33,7 @@ const saysParked = ({ qui: who, jusqua: until }) => `parked — waits for ${who}
 
 /** @param {Fabrique} doc @param {NonNullable<Card["parque"]>} parked */
 export function lineParked(doc, parked) {
-  const line = doc.createElement("p");
-  line.className = "parque";
+  const line = classed(doc, "p", "parque");
   line.textContent = saysParked(parked);
   return line;
 }
@@ -107,8 +106,7 @@ export function setTheTodo(doc, { cartes: cards, ouvrir: open, gestes: actions, 
         return parked === undefined ? `open #${ticket}'s card` : `open #${ticket}'s card — ${saysParked(parked)}`;
       },
     });
-  const opinion = doc.createElement("div");
-  opinion.className = "avis-du-todo";
+  const opinion = classed(doc, "div", "avis-du-todo");
   // The first question shows with its buttons; the others (CSS: the entries after the first one still open) unfold from one line.
   const list = entries();
   opinion.append(list);

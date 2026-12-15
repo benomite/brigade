@@ -2,7 +2,7 @@
 // the network allowlist `.claude/brigade/reseau`, on the project's base branch. Never written in place: the new file is proposed by a
 // pull request towards that branch (`proposeTheFile`, caps-duration.ts), one setting at a time. What the kitchen would refuse is
 // refused here, naming why, before any request is written. This module composes the requests; what carries them is given.
-import { proposeTheFile, type PrOpen } from "./caps-duration.ts";
+import { proposeTheFile, isObject, message, type PrOpen } from "./caps-duration.ts";
 import { readSettings } from "../../runtime/src/shared/design/review-file.ts";
 import { NETWORK_DECLARATION, ruleOf } from "../../runtime/src/shared/network-declaration.ts";
 import { SETTINGS_FILE } from "../../runtime/src/shared/kitchen-settings-of-project.ts";
@@ -13,9 +13,6 @@ import type { ClientOfThePriority } from "./priority.ts";
 
 export type SettingChange = { key: "design" | "release"; value: string } | { key: "risk" | "screens" | "reseau"; value: string[] };
 export type RenderedOfSetting = ({ propose: string; key: string } & PrOpen) | { refus: string; detail?: string };
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function changeOf(received: unknown): SettingChange {
   const { key, value } = isObject(received) ? received : {};

@@ -5,7 +5,7 @@
 // bloc ne le refait pas, il appelle son point d'entrée (`ajouter`).
 // Ce module ne touche pas `document` : la vue lui donne une fabrique (bricks.js), les tests un faux.
 
-import { buttonAction } from "../../bricks.js";
+import { buttonAction, classed } from "../../bricks.js";
 import { ADD_ONE_PROJECT } from "../../lexicon.js";
 import { nameOf } from "../home.js";
 
@@ -88,21 +88,17 @@ function line(doc, project, actions) {
   root.dataset.actif = String(project.etat !== "idle" || project.nonLu !== undefined);
   const name = doc.createElement("strong");
   name.append(nameOf(doc, project.nom, project.couleur));
-  const state = doc.createElement("span");
-  state.className = "etat";
+  const state = classed(doc, "span", "etat");
   state.textContent = said;
-  const now = doc.createElement("span");
-  now.className = "maintenant";
+  const now = classed(doc, "span", "maintenant");
   now.textContent = project.nonLu === undefined ? project.maintenant : `▲ ${project.nonLu}`;
   if (project.nonLu !== undefined) now.dataset.jaune = "";
-  const suite = doc.createElement("span");
-  suite.className = "ouvrir";
+  const suite = classed(doc, "span", "ouvrir");
   suite.ariaHidden = "true";
   suite.textContent = "›";
   root.append(pill, name, state, now);
   if (project.attend !== undefined && project.attend > 0) {
-    const awaiting = doc.createElement("span");
-    awaiting.className = "attend";
+    const awaiting = classed(doc, "span", "attend");
     awaiting.textContent = String(project.attend);
     awaiting.ariaLabel = `${project.attend} ${AWAITING}`;
     root.append(awaiting);

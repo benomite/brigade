@@ -2,7 +2,7 @@
 // quand ce n'est pas elle : jamais un tableau vide ni des zéros à la place — et la durée dite comme `status` la dit.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { COMMAND, understand, duration, type Facts } from "../src/facts.ts";
+import { COMMAND, understand, type Facts } from "../src/facts.ts";
 
 const FACTS: Facts = {
   etat: "ouverte",
@@ -66,11 +66,5 @@ describe("les faits que l'app dessine", () => {
     for (const { name, value } of cases) {
       assert.match(informs(renderedOnes({ ...FACTS, compteurs: { ...FACTS.compteurs, [name]: value } })), new RegExp(`“compteurs\\.${name}”`), `${name} = ${String(value)}`);
     }
-  });
-
-  test("une durée se dit comme `status` la dit", () => {
-    assert.deepEqual([0, 999, 59_000, 60_000, 12 * 60_000, 3_599_000, 3_600_000, (3 * 60 + 2) * 60_000, 24 * 3_600_000 - 1, 2 * 24 * 3_600_000].map(duration), ["0 s", "0 s", "59 s", "1 min", "12 min", "59 min", "1 h 00", "3 h 02", "23 h 59", "2 d"]);
-    // Deux horloges ne se croisent pas ici — mais une forme écrite à la main ne doit pas rendre un âge négatif.
-    assert.equal(duration(-5_000), "0 s");
   });
 });

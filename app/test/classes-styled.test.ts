@@ -22,7 +22,7 @@ const WITHOUT_RULE = new Set([
   "ajout-de-station", "resolue-entre-temps",
 ]);
 
-const SETS = /(?:className|\.class)\s*=\s*(["'`])([^"'`$]*)\1|classList\.(?:add|toggle)\(\s*(["'`])([^"'`$]*)\3|\bclass=\\?"([^"$\\]*)\\?"/g;
+const SETS = /(?:className|\.class)\s*=\s*(["'`])([^"'`$]*)\1|classList\.(?:add|toggle)\(\s*(["'`])([^"'`$]*)\3|\bclass=\\?"([^"$\\]*)\\?"|\b(?:classed|block)\(\w+, "[a-z0-9]+", (?:.*, )?"([^"$]*)"\);/g;
 
 test("each class the view sets has a rule in the CSS", () => {
   const css = files
@@ -33,7 +33,7 @@ test("each class the view sets has a rule in the CSS", () => {
   const set = new Map<string, string>();
   for (const file of files.filter((name) => /\.(js|ts)$/.test(name) && !name.endsWith(".d.ts"))) {
     for (const match of readFileSync(file, "utf8").matchAll(SETS)) {
-      for (const name of (match[2] ?? match[4] ?? match[5] ?? "").split(/\s+/).filter(Boolean)) if (!set.has(name)) set.set(name, file);
+      for (const name of (match[2] ?? match[4] ?? match[5] ?? match[6] ?? "").split(/\s+/).filter(Boolean)) if (!set.has(name)) set.set(name, file);
     }
   }
   assert.ok(set.size > 100, "the scan finds the classes of the view");

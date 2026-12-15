@@ -1,8 +1,8 @@
-// la conversation de chaque carte avec son second, tenue ici, en mémoire seulement : rien n'est écrit sur disque, et un registre neuf
-// (l'app relancée) n'en a aucune. Ouvrir une carte ne lance rien : `claude` part au premier message du chef, en mode headless
-// (headless) dans le dossier du projet, avec les arguments du second de la carte (second/card/launch.ts). Le
-// `--allowedTools Bash` : en `-p` rien ne peut demander la permission, et le second lit et écrit son issue par `gh` ; le crochet de garde
-// (guard.ts) refuse toujours tout ce qui sort de sa carte. Le crochet de parking lui donne la commande pour parquer. Le numéro de session qu'il rend est gardé ; chaque message suivant relance `claude -p --resume <session>`. Un tour à la fois par carte.
+// La conversation de chaque carte avec son second, tenue ici en mémoire seulement : rien n'est écrit sur disque. Ouvrir une carte ne
+// lance rien : `claude` part au premier message du chef, en mode headless dans le dossier du projet, avec les arguments du second de la
+// carte (second/card/launch.ts). `--allowedTools Bash` : en `-p` rien ne peut demander la permission, et le second lit et écrit son issue
+// par `gh` ; le crochet de garde (guard.ts) refuse tout ce qui sort de sa carte, celui de parking lui donne la commande pour parquer. Le
+// numéro de session rendu est gardé ; chaque message suivant relance `claude -p --resume <session>`. Un tour à la fois par carte.
 import { argumentsOfTurn, readTurn } from "./engine/claude.ts";
 export type Line = { de: "chef" | "second" | "note"; texte: string };
 export type Conversation = { messages: Line[]; enCours: boolean; erreur?: string };

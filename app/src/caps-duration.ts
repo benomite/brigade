@@ -1,37 +1,15 @@
-// Les plafonds de durée d'un projet, réglés depuis Kitchen > Health : les seuils de dérive que le chef déclare (`drift.*` de
-// `.claude/brigade/projet.json`) — au-delà, la cuisine le signale. Ils vivent dans le dépôt du projet, sur sa branche d'intégration, et
-// le runtime les y relit à chaque rapatriement : changer un plafond, c'est écrire ce fichier sur GitHub, par l'API REST et le jeton du
-// `gh` de ce poste — comme la priorité d'un ticket (priority.ts). Ni box : un plafond changé s'y propose par une pull request.
-// Le seuil du temps perdu par ticket (`lostTimeMaxMin`) n'est pas un seuil `drift.*` : la station le relit dans son clone, et la page
-// le montre tel qu'elle le publie, sans champ. L'app ne juge que ce que le runtime refuserait de lire (`SEUILS_DU_PROJET`) : un
-// nombre au-dessus de zéro, entier quand le seuil l'est. Ce module compose les demandes ; ce qui les porte est donné (`ClientDeLaPriorite`).
+// Une pull request qui propose un fichier changé du projet (Kitchen > Health, Settings) : les plafonds de durée que le chef déclare
+// (`drift.*` de `.claude/brigade/projet.json`) ou un réglage de la cuisine. Rien n'est écrit sur la branche d'intégration : le fichier
+// est écrit sur le dépôt par l'API REST et le jeton du `gh` de ce poste, comme la priorité d'un ticket (priority.ts) ; ce qui porte les
+// demandes est donné (`ClientDeLaPriorite`).
 import type { ClientOfThePriority } from "./priority.ts";
 import { refusalOf } from "./account/board/client.ts";
 import { githubHost } from "./code-host/github.ts";
 export const FILE = ".claude/brigade/projet.json";
 
 export type PrOpen = { pr: string; numero: number };
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-// Le fichier tel que GitHub le rend : son contenu lu, et son `sha` — null quand la branche ne l'a pas.
-export type FileRead = { contenu: Record<string, unknown>; sha: string } | { contenu: null; sha: null };
-
-export async function readTheFile(client: ClientOfThePriority, repository: string, branch: string | null): Promise<FileRead> {
-  const readOne = await githubHost(repository, client.lire).file(FILE, branch);
-  if (readOne.status === 404) return { contenu: null, sha: null };
-  if (readOne.status !== 200) throw refusalOf(`the reading of ${FILE}`, readOne);
-  const { content, sha } = isObject(readOne.data) ? readOne.data : {};
-  if (typeof content !== "string" || typeof sha !== "string") throw new Error(`GitHub gave ${FILE} without its content`);
-  let contents: unknown;
-  try {
-    contents = JSON.parse(Buffer.from(content, "base64").toString("utf8"));
-  } catch {
-    throw new Error(`${FILE} is not valid JSON`);
-  }
-  if (!isObject(contents)) throw new Error(`${FILE} is not a JSON object`);
-  return { contenu: contents, sha };
-}
+export const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+export const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // Propose le fichier changé par une pull request : une branche neuve, partie de la tête de la branche d'intégration (`branche` ; null :
 // celle par défaut du dépôt), le fichier écrit sur elle — le `sha` lu à la main, GitHub refuse un fichier changé entre-temps —, puis la

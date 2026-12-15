@@ -18,7 +18,6 @@
     <link rel="stylesheet" href="components/role-mark/role-mark.css" />
     <!-- La carte du tableau : avant la peau, qui ne la redessine pas. -->
     <link rel="stylesheet" href="components/card/card.css" />
-    <!-- La poêle qui grésille à côté de ce qu'un agent fait en ce moment. -->
     <!-- La confirmation, la ligne vide et la ligne d'erreur : une de chaque, pour tous les écrans. -->
     <link rel="stylesheet" href="components/confirmation/confirmation.css" />
     <link rel="stylesheet" href="components/line-empty/line-empty.css" />
@@ -69,16 +68,11 @@
     <script type="module" src="vue.js"></script>
   </head>
   <body>
-    <!-- L'invite de mise à jour de l'app Android : vide, et cachée, tant qu'aucune version plus haute n'est offerte. -->
-    <!-- Le bandeau d'une version plus haute : vide, et caché, tant qu'aucune n'est publiée pour ce poste,
-         ou quand le chef a écarté celle-ci. -->
     <!-- The welcome of the first opening, with no project yet (welcome/): over everything, empty and hidden otherwise. -->
     <section id="bienvenue" aria-label="Welcome" hidden></section>
     <section id="migration" aria-label="Your shared list" hidden></section>
     <section id="avis-de-fond" aria-label="Background activity" aria-live="polite" hidden></section>
     <section id="nouvelle-version" aria-label="New version" aria-live="polite" hidden></section>
-    <!-- La pause de quota GitHub du compte : une ligne calme, dite une fois pour tout le compte ; vide, et
-         cachée, hors pause. -->
     <!-- La connexion du téléphone à GitHub (l'app Android) : sur une installation neuve, le premier écran —
          l'app derrière reste cachée. Connecté, il ne garde qu'une ligne, en tête des projets, qui dit sous quel compte. -->
     <section id="connexion-github" aria-label="Sign in to GitHub" hidden></section>
@@ -103,11 +97,6 @@
         <!-- La station du projet et son état — cooking, stopped, paused —, à côté de l'onglet Stations. -->
         <span id="etiquette-de-station" hidden></span>
       </header>
-      <!-- Tant que le projet qu'« Add a project » vient d'ouvrir n'est pas prêt : à la place du rail, une question
-           à la fois — qui le cuit, puis sa mise en place s'il le faut —, ce qui est attendu et de qui. Prêt, une ligne au-dessus
-           du rail propose d'écrire son premier ticket avec le second. -->
-      <!-- Le premier ticket du premier projet du chef : une ligne à chaque vraie étape, à mesure qu'elle se passe —
-           pris, PR ouverte, en pass, renvoyé et pourquoi, servi avec le lien de sa PR. Rangé d'un geste, il ne revient plus. -->
       <!-- Un projet dont la mise en place vient de passer, qu'aucune station ne sert : au-dessus du rail, la
            question — quelle station le sert —, cet ordinateur en tête. -->
       <section id="installation-projet" aria-label="Which station serves this project" aria-live="polite" hidden></section>
@@ -118,8 +107,6 @@
       <!-- Ce qui manque à sa station pour ses tests : une carte par besoin, ses issues en boutons, ce qui
            suit de chacune sous elle. Aucun choix qui t'attend, rien. -->
       <section id="choix-du-projet" aria-label="What its station lacks" aria-live="polite" hidden></section>
-      <!-- Le temps de l'ajout au premier ticket servi : court tant qu'aucun n'est servi, figé ensuite. -->
-      <section id="delai-du-projet" aria-label="Time to its first served ticket" hidden></section>
       <p id="note" aria-live="polite" hidden></p>
       <!-- Le centre : l'onglet montré. Rail : ce qui t'attend, puis On the rail, TODO, WAITING, Served ;
            Stations : ses stations et leurs réglages. Une page
@@ -151,9 +138,6 @@
         <!-- Ce qui était sous « This machine » n'est plus dans Settings, qui ne tient que les réglages du
              projet : ses lignes attendent ici, cachées, que le ticket qui les range dans Stations les y pose. -->
         <div id="reglages-machine" hidden>
-          <p id="vide-machine" class="vide" hidden></p>
-          <div id="ordinaires" aria-label="Ordinary tickets on this computer" hidden></div>
-          <div id="apps-github" aria-label="This station's GitHub Apps" hidden></div>
           <div id="projets-servis" aria-label="The projects this computer serves" hidden></div>
         </div>
         <p id="lu-onglet" aria-live="polite"></p>
@@ -172,8 +156,6 @@
       <!-- « + shell » : la machine où l'ouvrir — ce poste, la box, les stations du projet. -->
       <div id="machines" role="group" aria-label="Open a shell on" hidden></div>
       <p id="note-second" aria-live="polite"></p>
-      <!-- Le second ne part pas, ou part sans tous ses outils : chacun nommé, et ce qui l'obtient. -->
-      <div id="outils-du-second" hidden></div>
       <p id="bandeau" hidden></p>
       <div id="fil"></div>
     </aside>

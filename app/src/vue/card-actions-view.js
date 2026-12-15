@@ -3,7 +3,7 @@
 // the right, in the second; what does not leave is said under the list. What the view owns comes in `env`.
 
 import { lineError } from "./components/line-error/line-error.js";
-import { buttonAction } from "./bricks.js";
+import { buttonAction, classed } from "./bricks.js";
 import { READ_OF, NOT_REACHED } from "./lexicon.js";
 
 /** @typedef {import("../bar.ts").Shown["projets"][number]} Project */
@@ -15,8 +15,7 @@ export function renderCardActions(env, project, cardItem) {
   const { document, block } = env;
   const { ticket } = cardItem;
   const key = `${project.nom}#${ticket}`;
-  const section = document.createElement("section");
-  section.className = "gestes-fiche";
+  const section = classed(document, "section", "gestes-fiche");
   section.ariaLabel = `what you can do on #${ticket}`;
   const proposes = env.actions.get(key);
   if (proposes === undefined) {

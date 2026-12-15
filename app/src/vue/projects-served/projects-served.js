@@ -1,17 +1,13 @@
 // @ts-check
-// Les projets que la station de cet ordinateur sert, sous cette machine — un bloc que Settings ne montre plus : il
-// attend, caché, avec ce qui était sous « This machine ». La station n'en a qu'une liste, sa configuration ; l'écran la
-// lit par le process principal, sans la changer : un projet s'ajoute ou se retire de cette liste sur son onglet
-// Stations.
-// Une ligne d'en-tête dit ce que sert cet ordinateur — et, à l'installation, qu'il n'en sert aucun : la liste est vide,
-// et la station ne prend aucun ticket. Puis une ligne par projet de l'app : son nom, son dépôt, `served` ou `not
-// served` — chaque ligne est la rangée de réglage de l'app (components/setting), sans contrôle. Un projet
-// dont l'app ne connaît pas le dépôt le dit au survol. Un dépôt de la liste qu'aucun projet de l'app ne porte garde sa
-// ligne, `served` : le chef voit tout ce qui cuit ici.
-// Ni `tenirLesProjetsServis` ni `poserLesProjetsServis` ne touche `document` : la vue leur donne une fabrique
-// (bricks.js).
+// Les projets que la station de cet ordinateur sert — un bloc que Settings ne montre plus : il attend, caché. La station
+// n'en a qu'une liste, sa configuration ; l'écran la lit par le process principal, sans la changer : un projet s'ajoute
+// ou se retire de cette liste sur son onglet Stations.
+// Une ligne d'en-tête dit ce que sert cet ordinateur — à l'installation, aucun : la station ne prend aucun ticket. Puis
+// une ligne par projet de l'app : son nom, son dépôt, `served` ou `not served` (rangée de components/setting, sans
+// contrôle ; un dépôt inconnu de l'app le dit au survol). Un dépôt de la liste qu'aucun projet ne porte garde sa ligne,
+// `served` : le chef voit tout ce qui cuit ici. Rien ici ne touche `document` : la vue donne une fabrique (bricks.js).
 
-import { created, hover } from "../bricks.js";
+import { created, hover, classed } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { rowOfSetting } from "../components/setting/setting.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
@@ -103,8 +99,7 @@ export function linesOfProjects(projects, repositories) {
 
 /** @param {Fabrique} doc @param {{ etat: StateOfProjectsServed, projets: readonly ProjectOfTheApp[], ici: string }} quoi */
 export function setTheProjectsServed(doc, { etat: state, projets: projects, ici: here }) {
-  const root = created(doc, "div");
-  root.className = "projets-servis";
+  const root = classed(doc, "div", "projets-servis");
   root.ariaLive = "polite";
   const readEntry = state.lecture;
   const repositories = readEntry !== undefined && "depots" in readEntry ? readEntry.depots : undefined;

@@ -59,8 +59,7 @@ export async function stopTheSurviving(pid: number, guardMs: number, isAlive: (p
     if (Date.now() >= end) {
       try {
         process.kill(pid, "SIGKILL");
-      } catch {
-      }
+      } catch {}
       return;
     }
     await sleep(50);

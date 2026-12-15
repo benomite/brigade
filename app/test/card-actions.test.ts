@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { requestOnTheTicket, REFUSAL_CONTROL_TICKET } from "../src/request.ts";
-import { ACTIONS, type CardTile, actionsOfCard, cardActions, PRICE } from "../src/card-actions.ts";
+import { ACTIONS, type CardTile, actionsOfCard, cardActions } from "../src/card-actions.ts";
 
 const card = (state: string | undefined, more: Partial<CardTile> = {}): CardTile => ({ ticket: 21, ...(state === undefined ? {} : { etat: state }), ouvrable: true, attendu: false, ...more });
 const ids = (cardOfTicket: CardTile) => cardActions(cardOfTicket).map(({ id }) => id);
@@ -31,7 +31,6 @@ describe("les gestes proposés sur une carte, quel que soit son état", () => {
   test("aucun geste ne coûte : pas de prix", () => {
     const all = cardActions(card("servi", { pr: true }));
     assert.deepEqual(Object.fromEntries(all.map(({ id, prix: cost }) => [id, cost])), { issue: null, pr: null, second: null });
-    assert.deepEqual(PRICE, { issue: null, pr: null, second: null });
   });
 
   test("d'une carte venue de la vue : ce qui n'a pas la forme d'une carte n'a pas de geste", () => {

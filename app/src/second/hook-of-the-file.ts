@@ -1,7 +1,6 @@
-// Le crochet `SessionStart` qui lit la file du projet pour le second (file.ts), tel que les réglages du lancement de
-// l'onglet Second le déclarent (launch.ts, `--settings`) : `node file.ts <nom> <depot> <gh>`, à l'ouverture de la
-// session, à sa reprise et après chaque compaction. Ce module ne lit rien : il est chargé par terminals.ts, que le
-// lancement de l'app charge avant toute dépendance (catch-up.ts) — seul Node s'y importe.
+// Le crochet `SessionStart` qui lit la file du projet pour le second (file.ts), tel que les réglages du lancement de l'onglet Second le
+// déclarent (launch.ts, `--settings`) : `node file.ts <nom> <depot> <gh>`, à l'ouverture de la session, à sa reprise et après chaque
+// compaction. Il ne lit rien : chargé par terminals.ts, que le lancement de l'app charge avant toute dépendance, seul Node s'y importe.
 import { join, sep } from "node:path";
 import type { Hooks } from "./launch.ts";
 
@@ -18,10 +17,10 @@ export type Target = { nom: string; depot?: string; base?: string };
 // Citée pour le shell qui joue le crochet. Sous Windows, `claude` le joue par le `bash` de Git, qui lit `C:/…`.
 export const cite1 = (word: string, separator: string) => `'${(separator === "\\" ? word.replaceAll("\\", "/") : word).replaceAll("'", `'\\''`)}'`;
 
+// Le crochet `SessionStart` qui joue `words` (le premier, `node`) à l'ouverture, à la reprise et après chaque compaction.
+export const sessionStartHook = (words: string[], separator: string | undefined, timeout: number): Hooks => ({ [EVENT]: [{ matcher: MATCHER, hooks: [{ type: "command", command: words.map((word) => cite1(word, separator ?? sep)).join(" "), timeout }] }] });
+
 // Le crochet des réglages du second : `node file.ts <nom> <depot> <gh>`.
 export function hooksOfTheFile(options: { node: string; gh: string; cible: Target; script?: string; separateur?: string }): Hooks {
-  const separator = options.separateur ?? sep;
-  const script = options.script ?? join(import.meta.dirname, "file.ts");
-  const words = [options.node, script, options.cible.nom, options.cible.depot ?? "", options.gh].map((word) => cite1(word, separator));
-  return { [EVENT]: [{ matcher: MATCHER, hooks: [{ type: "command", command: words.join(" "), timeout: DELAY_OF_HOOK_S }] }] };
+  return sessionStartHook([options.node, options.script ?? join(import.meta.dirname, "file.ts"), options.cible.nom, options.cible.depot ?? "", options.gh], options.separateur, DELAY_OF_HOOK_S);
 }

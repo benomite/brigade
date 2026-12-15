@@ -67,8 +67,7 @@ export function createTheIcon(image: NativeImage, platform: string): IconUnique 
       icon.destroy();
       try {
         if (Number(readFileSync(file, "utf8").trim()) === process.pid) rmSync(file, { force: true });
-      } catch {
-      }
+      } catch {}
     },
   };
 }

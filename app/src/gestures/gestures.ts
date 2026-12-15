@@ -81,6 +81,7 @@ export async function run(args: readonly string[], world: World): Promise<number
   const listing = (...options: string[]) => options.every((option) => !words.options.has(option));
   const need = (...options: string[]) => options.every((option) => words.options.has(option));
   try {
+    if ((family === "ticket" || family === "delivery") && verb === "comment" && n !== null && positional.length === 1 && need("--body") && words.options.size === 1) return done(await store.comment(n, one(words, "--body") ?? ""), `commented on #${n}`);
     if (family === "ticket") {
       if (verb === "read" && n !== null && positional.length === 1 && nothing()) {
         const [ticket, comments] = await Promise.all([store.ticket(n), store.allComments(n)]);
@@ -93,7 +94,6 @@ export async function run(args: readonly string[], world: World): Promise<number
         for (const ticket of found) tell(lineOf(ticket));
         return 0;
       }
-      if (verb === "comment" && n !== null && positional.length === 1 && need("--body") && words.options.size === 1) return done(await store.comment(n, one(words, "--body") ?? ""), `commented on #${n}`);
       if (verb === "label" && n !== null && positional.length === 1 && (need("--add") || need("--remove")) && nothing("--body", "--title", "--label", "--search", "--head", "--base")) {
         for (const label of words.options.get("--add") ?? []) { const answer = await store.label(n, label); if (answer.status >= 300) return refuse(answer); }
         for (const label of words.options.get("--remove") ?? []) { const answer = await store.unlabel(n, label); if (answer.status >= 300 && answer.status !== 404) return refuse(answer); }
@@ -143,7 +143,6 @@ export async function run(args: readonly string[], world: World): Promise<number
         const made = (answer.data ?? {}) as Raw;
         return done(answer, `opened #${String(made.number)} ${String(made.html_url ?? "")}`.trim());
       }
-      if (verb === "comment" && n !== null && positional.length === 1 && need("--body") && words.options.size === 1) return done(await store.comment(n, one(words, "--body") ?? ""), `commented on #${n}`);
       if ((verb === "close" || verb === "reopen") && n !== null && positional.length === 1 && nothing()) return done(await host.setPullState(n, verb === "close" ? "closed" : "open"), `#${n} ${verb === "close" ? "closed" : "reopened"}`);
       return bad();
     }

@@ -3,9 +3,8 @@
 // c'est celui de brigade : en tête de « Tous les projets », avec l'heure de sa lecture.
 // Lire n'écrit rien dans le clone. `git ls-remote` dit le commit de l'origine sans rien rapatrier ; si le clone ne l'a pas, les commits
 // qui manquent sont rapatriés dans un dossier d'objets jetable (`GIT_OBJECT_DIRECTORY`), le temps de les compter : ni objet, ni
-// référence, ni FETCH_HEAD n'est posé dans le clone.
-// Son propre code, l'app le met à jour elle-même (catch-up.ts) : à sa prochaine ouverture, ou au clic sur la ligne qui dit son retard.
-// Ce module ne fait que dire. Le clone d'un projet reste au chef : à la demande, l'app écrit sa commande dans un shell, sans l'envoyer.
+// référence, ni FETCH_HEAD n'est posé dans le clone. Ce module ne fait que dire : l'app met son propre code à jour elle-même
+// (catch-up.ts), et le clone d'un projet reste au chef — à la demande, l'app écrit sa commande dans un shell, sans l'envoyer.
 import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

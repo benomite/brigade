@@ -3,7 +3,7 @@
 // abouti. Une phrase y garde ses mots entre accents graves en code, son détail au survol. Ce module ne touche pas
 // `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
-import { buttonAction, created, sentence } from "../bricks.js";
+import { buttonAction, created, sentence, block, classed } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { RETRY } from "../lexicon.js";
 
@@ -24,8 +24,7 @@ export const COPIED_CODE = " It is also copied to your clipboard: paste it.";
 
 /** @param {Fabrique} doc @param {any[]} buttons */
 export function actions(doc, buttons) {
-  const pose = created(doc, "p");
-  pose.className = "gestes";
+  const pose = classed(doc, "p", "gestes");
   pose.append(...buttons);
   return pose;
 }
@@ -42,11 +41,9 @@ export function connectionSaid(doc, connection, wording, action, { recommande: r
   button.children[0].disabled = inRoute;
   if (connection === undefined || "enRoute" in connection || "connecte" in connection) return pose;
   if ("code" in connection) {
-    const said = created(doc, "p");
-    said.className = "code-de-connexion";
+    const said = classed(doc, "p", "code-de-connexion");
     const [before = "", after = ""] = tapeTheCode(connection.code).split(connection.code);
-    const code = created(doc, "strong", connection.code);
-    code.className = "mono";
+    const code = block(doc, "strong", connection.code, "mono");
     said.append(before, code, after + ("copie" in connection && connection.copie === true ? COPIED_CODE : ""));
     const page = connection.page;
     return [...pose, said, actions(doc, [buttonAction(doc, REOPEN_THE_PAGE, () => action.ouvrirLaPage(page))])];

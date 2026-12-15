@@ -4,7 +4,7 @@
 // the one key fact come from the main process (board/card-facts.ts): this module only places them. Skin: `card.css`. It does
 // not touch `document`: it receives what creates an element (a fake in the tests).
 
-import { block } from "../../bricks.js";
+import { block, classed } from "../../bricks.js";
 import { roleMark } from "../role-mark/role-mark.js";
 
 /** @typedef {import("../../../board/kitchen-board.ts").BoardCard} BoardCard */
@@ -40,13 +40,11 @@ export const holderOption = (column) => { const holder = holderOfColumn(column);
 /** @param {Fabrique} doc @param {BoardCard} item @param {{ epic?: string, holder?: AgentRole, gestures: CardGestures }} options */
 export function card(doc, item, { epic, holder, gestures }) {
   const size = item.size ?? "small";
-  const made = doc.createElement("li");
-  made.className = "board-card";
+  const made = classed(doc, "li", "board-card");
   made.dataset.size = size;
   made.dataset.ticket = String(item.ticket);
   if (item.epic !== undefined) made.dataset.epic = String(item.epic);
-  const head = doc.createElement("div");
-  head.className = "board-card-head";
+  const head = classed(doc, "div", "board-card-head");
   head.append(button(doc, `#${item.ticket}`, `open issue #${item.ticket} on GitHub`, "board-card-number mono", () => gestures.openIssue(item.ticket)));
   if (holder !== undefined) {
     made.dataset.holder = holder;
@@ -58,8 +56,7 @@ export function card(doc, item, { epic, holder, gestures }) {
   // A Backlog card opens with its kind: a mark with its own shape, then the word. An idea is quieter and dashed.
   if (item.kind !== undefined) {
     made.dataset.kind = item.kind;
-    const mark = doc.createElement("div");
-    mark.className = "board-card-kind";
+    const mark = classed(doc, "div", "board-card-kind");
     mark.append(block(doc, "span", "", "board-card-mark"), block(doc, "span", KINDS[item.kind]));
     made.append(mark);
   }
@@ -68,8 +65,7 @@ export function card(doc, item, { epic, holder, gestures }) {
   // tag below, where it goes when it comes back.
   if (item.waiting !== undefined) {
     made.dataset.waiting = "";
-    const wait = doc.createElement("div");
-    wait.className = "board-card-waiting";
+    const wait = classed(doc, "div", "board-card-waiting");
     wait.append(block(doc, "p", item.waiting.who === undefined ? "Waiting, not for you" : `Waiting for ${item.waiting.who}`, "board-card-waits"));
     if (item.waiting.what !== undefined) wait.append(block(doc, "p", item.waiting.what, "board-card-why"));
     wait.append(block(doc, "p", item.waiting.followUp === undefined ? "No follow-up date" : `Follow-up ${item.waiting.followUp}`, "board-card-follow-up"));
@@ -77,16 +73,14 @@ export function card(doc, item, { epic, holder, gestures }) {
   }
   // A Ready card whose last take failed says so first, and why, in the kitchen's words: never a silent wait.
   if (item.takeFailed !== undefined) {
-    const failed = doc.createElement("div");
-    failed.className = "board-card-waiting";
+    const failed = classed(doc, "div", "board-card-waiting");
     failed.dataset.failed = "";
     failed.append(block(doc, "p", "▲ Take failed", "board-card-waits"), block(doc, "p", item.takeFailed, "board-card-why"));
     made.append(failed);
   }
   if (item.summary !== undefined) made.append(block(doc, "p", item.summary, "board-card-summary"));
   if (item.plan !== undefined) {
-    const plan = doc.createElement("ol");
-    plan.className = "board-card-plan";
+    const plan = classed(doc, "ol", "board-card-plan");
     for (const step of item.plan) {
       const line = block(doc, "li", step.text);
       line.dataset.state = step.state;
@@ -98,8 +92,7 @@ export function card(doc, item, { epic, holder, gestures }) {
   }
   // One row of small tags: every fact the card has (a yellow one carries a triangle), and what holds it back. A card with no
   // `facts` (awaiting others, a kept answer) shows its one fact as a line of words.
-  const tags = doc.createElement("div");
-  tags.className = "board-card-tags";
+  const tags = classed(doc, "div", "board-card-tags");
   for (const tag of item.facts ?? []) {
     const one = block(doc, "span", tag.text, "board-card-tag");
     if (tag.yellow === true) {

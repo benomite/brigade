@@ -1,9 +1,8 @@
 // Les shells persistants : un shell de l'app ouvert dans une session qui lui survit — `tmux`, ou `screen` là où `tmux` manque —, sur ce
-// poste. Fermer le terminal ou l'app ne fait que s'en détacher : la session tient, sa commande tourne toujours, et le rattachement la
-// retrouve. Seule sa destruction y met fin. Ce module rend la commande qu'un pty lance (terminals.ts) — la même crée la session ou s'y
-// rattache — et lance lui-même la destruction. Le second ne passe jamais par ici.
-// La session est réglée comme un terminal ordinaire : rien n'y capture la souris (sélection, copie et collage restent ceux de la vue),
-// la molette remonte l'historique, aucun mode de copie à apprendre, aucune touche prise par le multiplexeur.
+// poste. Fermer le terminal ou l'app ne fait que s'en détacher : la session tient, et le rattachement la retrouve ; seule sa destruction y
+// met fin. Ce module rend la commande qu'un pty lance (terminals.ts) — la même crée la session ou s'y rattache — et lance la destruction.
+// Le second ne passe jamais par ici. La session est réglée comme un terminal ordinaire : rien n'y capture la souris (sélection, copie et
+// collage restent ceux de la vue), la molette remonte l'historique, aucune touche n'est prise par le multiplexeur.
 import { execFile, type ExecFileException } from "node:child_process";
 import { createHash } from "node:crypto";
 

@@ -1,10 +1,9 @@
 // L'état de la cuisine hors de la fenêtre : une icône dans la barre des menus du Mac, dans la zone de notification de Windows. Elle dit
 // d'un coup d'œil combien de cooks cuisent et combien de questions attendent le chef — « 3 cooking · 1 for you » —, son clic liste ces
 // questions, et le clic sur l'une ouvre l'app sur sa carte. Le chef la retire dans Settings (`barreDeMenus`, config.ts).
-// Ce module ne lit rien de neuf : il compte sur les derniers `faits` de chaque projet (facts.ts) — les cooks comme l'accueil les compte
-// (home.ts, `cuit`), et les entrées de son `attend`, ce que TODO pose. Un projet dont rien n'est encore lu n'est compté pour rien : la
-// ligne dit combien ne le sont pas, et ne dit jamais « 0 » d'une cuisine qu'elle n'a pas lue. Il ne touche pas à Electron : ce qui
-// pose l'icône lui est donné (`creer`), le process principal le branche.
+// Ce module ne lit rien de neuf : il compte sur les derniers `faits` de chaque projet (facts.ts) — les cooks comme l'accueil (home.ts),
+// et les entrées de son `attend`, ce que TODO pose. Un projet dont rien n'est lu n'est compté pour rien : la ligne dit combien ne le
+// sont pas, et ne dit jamais « 0 » d'une cuisine qu'elle n'a pas lue. Il ne touche pas à Electron : l'icône lui est donnée (`creer`).
 import type { Facts } from "./facts.ts";
 import { shapeOfChef } from "./board/todo-github.ts";
 
@@ -113,9 +112,8 @@ export function holdMenuBar({ creer: create, dire: tell = (line) => console.erro
   };
 }
 
-// --- La pastille de l'icône sous Windows ------------------------------------------------
-// La zone de notification de Windows ne montre qu'une icône, sans texte à côté : le nombre de questions qui attendent y
-// est peint dans un disque, en bas à droite — au-delà de 9, « + ». Le reste de la ligne est au survol.
+// La pastille de l'icône sous Windows : sa zone de notification ne montre qu'une icône, sans texte — le nombre de questions qui
+// attendent y est peint dans un disque, en bas à droite (au-delà de 9, « + »). Le reste de la ligne est au survol.
 
 // Les chiffres sur une grille de 3 × 5, ligne par ligne.
 const FIGURES: Readonly<Record<string, readonly string[]>> = {

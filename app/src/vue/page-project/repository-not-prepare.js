@@ -4,7 +4,7 @@
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js) et ce que le clic appelle. La vue
 // tient l'état, projet par projet.
 
-import { buttonAction, hover } from "../bricks.js";
+import { buttonAction, hover, classed } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { RETRY } from "../lexicon.js";
 import { created } from "../bricks.js";
@@ -66,18 +66,15 @@ export function sentenceOfRefusal(error) {
 /** @param {Fabrique} doc @param {Place} place @param {State} state @param {() => void} prepare @returns {any | undefined} */
 export function setOpinionOfRepository(doc, place, state, prepare) {
   if (state.etape === "inconnu" || state.etape === "prepare") return undefined;
-  const root = created(doc, "div");
-  root.className = "avis-depot";
+  const root = classed(doc, "div", "avis-depot");
   root.ariaLabel = TITLE;
   root.dataset.lieu = place;
   root.dataset.etape = state.etape;
-  const head = created(doc, "p");
-  head.className = "dit";
+  const head = classed(doc, "p", "dit");
   head.append(created(doc, "strong", sentenceOfMissing(state.verif)));
   const detail = detailOfMissing(state.verif);
   if (detail !== "") head.append(hover(doc, detail));
-  const control = created(doc, "div");
-  control.className = "controle";
+  const control = classed(doc, "div", "controle");
   const group = buttonAction(doc, state.etape === "refus" ? RETRY : PREPARE, prepare, { recommande: true });
   const button = group.children?.[0];
   if (button !== undefined) {

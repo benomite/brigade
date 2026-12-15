@@ -1,13 +1,12 @@
-// Ce que l'app sait de la saisie du second, sans lire son écran : de quoi dire s'il est libre — à son invite, saisie vide — avant d'y
-// faire partir un geste direct (terminals.ts, `envoyer`). Relevé sur le vrai `claude` (2.1.296), dans un pty, le 2026-10-13 : une
-// commande `!…` s'exécute aussitôt si le second est libre ; occupé, elle est mise en file et part à la fin du tour ; devant un
-// dialogue, ses caractères sont des touches ; à la suite d'une frappe du chef, le tout part comme un message. Écrire à l'aveugle
-// n'est donc pas envoyer. L'app tient trois témoins, et ne dit le second libre que s'ils s'accordent :
+// Ce que l'app sait de la saisie du second, sans lire son écran : s'il est libre — à son invite, saisie vide — avant d'y faire partir un
+// geste direct (terminals.ts, `envoyer`). Relevé sur le vrai `claude` (2.1.296) le 2026-10-13 : une commande `!…` s'exécute aussitôt si
+// le second est libre ; occupé, elle part à la fin du tour ; devant un dialogue ou à la suite d'une frappe du chef, ses caractères sont
+// des touches ou un message. Écrire à l'aveugle n'est donc pas envoyer. Le second n'est dit libre que si trois témoins s'accordent :
 // - ses tours, annoncés par les crochets de `claude` (`reglages`) : de `UserPromptSubmit` ou `PreToolUse` à `Stop` ;
-// - le titre du terminal : « ✳ … » quand il attend le chef, « ◐ … » ou « ◑ … » quand il tourne, y compris hors crochets ;
+// - le titre du terminal : « ✳ … » quand il attend le chef, « ◐ … » ou « ◑ … » quand il tourne ;
 // - ce que le chef y a tapé : tant que sa dernière touche n'est pas Entrée, sa saisie n'est pas dite vide.
-// Et une preuve avant l'Entrée : à une invite vide, `!…` fait passer `claude` en mode shell, et il l'affiche (`PREUVE`). Sans elle,
-// l'app ne fait pas Entrée. Qu'un de ces signes change, et plus rien ne part : le geste dit pourquoi.
+// Et une preuve avant l'Entrée : à une invite vide, `!…` met `claude` en mode shell, et il l'affiche (`PREUVE`) ; sans elle, pas d'Entrée.
+// Qu'un signe change, et plus rien ne part : le geste dit pourquoi.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";

@@ -6,7 +6,7 @@
 // view gives its own, the tests a fake.
 
 import { card, holderOption } from "../components/card/card.js";
-import { block } from "../bricks.js";
+import { block, classed } from "../bricks.js";
 
 /** @typedef {import("../../board/kitchen-board.ts").KitchenBoard} KitchenBoard */
 /** @typedef {import("../../board/kitchen-board.ts").BoardCard} BoardCard */
@@ -43,12 +43,10 @@ export const shortTitle = (title) => {
 export function kitchenBoardGrid(doc, board, gestures) {
   const epics = new Map((board.epics ?? []).map((epic) => [epic.number, epic]));
   const place = (/** @type {BoardCard} */ one, /** @type {string} */ column) => card(doc, one, { gestures, ...holderOption(column), ...(one.epic === undefined || !epics.has(one.epic) ? {} : { epic: shortTitle(/** @type {BoardEpic} */ (epics.get(one.epic)).title) }) });
-  const grid = doc.createElement("div");
-  grid.className = "colonnes kanban-de-la-cuisine";
+  const grid = classed(doc, "div", "colonnes kanban-de-la-cuisine");
   grid.append(
     ...board.columns.map(({ key, title, cards }) => {
-      const column = doc.createElement("section");
-      column.className = "colonne";
+      const column = classed(doc, "section", "colonne");
       column.dataset.colonne = title;
       if (key === "served") column.dataset.defile = "";
       const head = doc.createElement("h4");

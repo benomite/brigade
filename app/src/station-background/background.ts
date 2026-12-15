@@ -63,8 +63,7 @@ export function launchTheBackground(options: OptionsLaunch): void {
     host.once("error", (error) => {
       try {
         writeFileSync(log, `brigade: this computer's background station could not be launched — ${error.message} (\`${options.node}\`)\n`, { flag: "a" });
-      } catch {
-      }
+      } catch {}
     });
     host.unref();
   } finally {

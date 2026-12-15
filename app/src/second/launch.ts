@@ -1,10 +1,9 @@
 // Ce que `claude` reçoit quand l'onglet Second le lance (terminals.ts) : le rôle du second, ajouté à son prompt système, et les
 // réglages de ce lancement. Le rôle n'est pas un message de la conversation : une compaction ne le résume pas, et `claude --continue`
-// le reçoit comme une session neuve. C'est un fichier livré avec l'app (`role.md`, à côté de ce module : le paquet porte `src/`
-// entier, packaging/construire.ts et packaging/windows.ts), que `claude` lit lui-même (`--append-system-prompt-file`) : son texte ne
-// passe pas par la ligne de commande, où un `claude.cmd` sous Windows ne reçoit aucun argument sur plusieurs lignes (`ligneDeCmd`).
-// Les réglages (`--settings`) sont donnés sur la ligne de commande : rien n'est écrit dans le `.claude/` du projet, ni dans aucun
-// fichier qu'une autre session lirait. Un `claude` lancé dans le même dossier hors de l'onglet Second n'a ni le rôle, ni ces crochets.
+// le reçoit comme une session neuve. C'est un fichier livré avec l'app (`role.md`, à côté de ce module : le paquet porte `src/` entier),
+// que `claude` lit lui-même (`--append-system-prompt-file`) : son texte ne passe pas par la ligne de commande, où un `claude.cmd` sous
+// Windows ne reçoit aucun argument sur plusieurs lignes (`ligneDeCmd`). Les réglages (`--settings`) sont donnés sur la ligne de commande :
+// rien n'est écrit dans le `.claude/` du projet. Un `claude` lancé dans le même dossier hors de l'onglet Second n'a ni le rôle, ni ces crochets.
 import { join } from "node:path";
 
 export const ROLE_OF_SECOND = join(import.meta.dirname, "role.md");

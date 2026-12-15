@@ -41,8 +41,7 @@ function takeTheLock(root: string): (() => void) | undefined {
       return () => {
         try {
           if (Number.parseInt(readFileSync(file, "utf8"), 10) === process.pid) rmSync(file, { force: true });
-        } catch {
-        }
+        } catch {}
       };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -52,8 +51,7 @@ function takeTheLock(root: string): (() => void) | undefined {
       const old = Date.now() - statSync(file).mtimeMs > LOCK_MAX_MS;
       if (Number.isInteger(holder) && holder > 0 && alive(holder) && !old) return undefined;
       rmSync(file, { force: true });
-    } catch {
-    }
+    } catch {}
   }
   return undefined;
 }
@@ -254,8 +252,7 @@ async function stopTheHost(s: System, pid: number): Promise<string | undefined> 
       const said = Number((JSON.parse(readFileSync(join(s.racine, IN_SERVICE), "utf8")) as { pid?: unknown }).pid);
       const parent = await s.executer("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${Math.trunc(said)}").ParentProcessId`]);
       if (Number.isInteger(said) && said > 0 && Number.parseInt(parent.sortie, 10) === pid) kitchen = said;
-    } catch {
-    }
+    } catch {}
     const stopped = await s.executer("taskkill", ["/PID", String(pid), "/F"]);
     if (stopped.code !== 0 && alive(pid)) return `the host (pid ${pid}) could not be stopped (exit code ${stopped.code})`;
     if (kitchen !== undefined) await s.executer("taskkill", ["/PID", String(kitchen), "/F"]);
@@ -352,11 +349,11 @@ export async function replaceTheOldHost(o: Options): Promise<string | undefined>
       if (o.lancer === undefined) return "the app has no way to launch the host";
       const seen = (o.vu ?? lookAtTheProcess)(pid);
       const why = await stopTheHost(s, pid);
-      if (why === undefined) stopped = seen;
       if (why !== undefined) {
         tell(`brigade: the background host (pid ${pid}) is not replaced — ${why}`);
         return await failed(s, root, o, { old, older, trials, why, loaded: false, pid, stopped });
       }
+      stopped = seen;
       await o.lancer();
     }
     const end = Date.now() + waitMs;
@@ -381,6 +378,13 @@ export async function replaceTheOldHost(o: Options): Promise<string | undefined>
   }
 }
 
+// Attend que quelqu'un tienne la station : vrai s'il la tient à la fin de l'attente.
+async function waitForAHolder(root: string, o: Options): Promise<boolean> {
+  const end = Date.now() + (o.attenteMs ?? 60_000);
+  while (holdingOfTheStation(root) === undefined && Date.now() < end) await sleep(200);
+  return holdingOfTheStation(root) !== undefined;
+}
+
 async function startTheOldHostAgain(root: string, o: Options, seen: Seen | undefined, older: string): Promise<string> {
   const argv = seen?.argv;
   if (seen === undefined || argv === undefined || argv.length < 2) return " (the old host was stopped: it is not started again)";
@@ -395,9 +399,7 @@ async function startTheOldHostAgain(root: string, o: Options, seen: Seen | undef
   } catch (error) {
     return ` (the old host could not be started again: ${error instanceof Error ? error.message : String(error)})`;
   }
-  const end = Date.now() + (o.attenteMs ?? 60_000);
-  while (holdingOfTheStation(root) === undefined && Date.now() < end) await sleep(200);
-  const back = holdingOfTheStation(root) !== undefined;
+  const back = await waitForAHolder(root, o);
   o.dire(back ? `brigade: the old host (${older}) runs again` : "brigade: the old host did not start again");
   return back ? "" : " (the old host did not start again)";
 }
@@ -449,9 +451,7 @@ async function failed(s: System, root: string, o: Options, f: { old: string | un
       const back = await bootstrapped(s, domain, plist(s));
       if (back !== undefined) said += ` (and launchd refused the old kitchen: ${back.sortie.trim()})`;
       else {
-        const end = Date.now() + (o.attenteMs ?? 60_000);
-        while (holdingOfTheStation(root) === undefined && Date.now() < end) await sleep(200);
-        o.dire(holdingOfTheStation(root) === undefined ? "brigade: the old kitchen did not start again" : `brigade: the old kitchen (${f.older}) runs again`);
+        o.dire((await waitForAHolder(root, o)) ? `brigade: the old kitchen (${f.older}) runs again` : "brigade: the old kitchen did not start again");
       }
     } else said += " (the files of the old kitchen are gone: it is not started again)";
   } catch (error) {

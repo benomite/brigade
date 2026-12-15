@@ -14,7 +14,7 @@ import { LOG } from "./background.ts";
 
 export const LABEL = "brigade.station";
 export const ARGUMENT_BACKGROUND = "--station-fond";
-const KEY_RUN = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+export const KEY_RUN = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const VALUE_RUN = "brigade-station";
 // Ce que l'app écrit dans le dossier de la station Windows quand c'est elle qui l'inscrit : l'icône de fond la sait
 // installée (tray-background/system.ts, `stationDeFondInstallee`), et « Quit the station » arrête son hôte (`station.pid`).
@@ -23,7 +23,7 @@ const BRAND = "Written by the brigade app (app/src/station-background/registrati
 // Ce que l'app écrivait avant le renommage en anglais : ces plists sont les siens, ils sont réécrits.
 const OLD_BRANDS = ["Written by the brigade app (app/src/station-fond/inscription.ts)"];
 
-type Run = (command: string, args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
+export type Run = (command: string, args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
 
 export type System = {
   plateforme: NodeJS.Platform;
@@ -51,9 +51,9 @@ export type Registration = { par: "launchd" | "run" | "installeur" | "aucune" } 
 export const plist = (s: Pick<System, "maison">) => join(s.maison, "Library", "LaunchAgents", `${LABEL}.plist`);
 // Le plist est-il à l'app (absent, ou posé sous l'une de ses marques) ? Celui de l'installeur est laissé tel quel.
 export const plistIsTheApps = (written: string | undefined): boolean => written === undefined || [BRAND, ...OLD_BRANDS].some((brand) => written.includes(brand));
-const folderWindows = (localAppData: string | undefined) => (localAppData === undefined ? undefined : join(localAppData, "brigade-station"));
-const xml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const failure = (what: string, { code, sortie: output }: { code: number | null; sortie: string }) => `${what} (${code === null ? "it could not be run" : `exit code ${code}`})${output.trim() === "" ? "" : `: ${output.trim()}`}`;
+export const folderWindows = (localAppData: string | undefined) => (localAppData === undefined ? undefined : join(localAppData, "brigade-station"));
+export const xml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+export const failure = (what: string, { code, sortie: output }: { code: number | null; sortie: string }) => `${what} (${code === null ? "it could not be run" : `exit code ${code}`})${output.trim() === "" ? "" : `: ${output.trim()}`}`;
 
 // Ce que launchd met à retirer un service, et à accepter un `bootstrap` qu'il refuse « pour l'instant » (code 5, `Input/output
 // error`, le 30 novembre 2026) : au plus ces durées, puis le remplacement échoue comme avant.

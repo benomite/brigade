@@ -1,15 +1,13 @@
 // @ts-check
-// La connexion du téléphone à GitHub : le premier écran de l'app Android sur une
-// installation neuve. Le téléphone lit les projets du chef sur GitHub, sous son compte, sans station : il n'y a ni code
-// d'appairage à taper, ni QR à scanner, ni adresse de station. Ce qu'on attend du chef, en tête, en une phrase ; dessous,
-// un bouton, « sign in with GitHub ». Le pont du téléphone (app/android/web/pont.js) mène le login avec GitHub : la vue
-// montre le code à taper sur la page de GitHub qu'il a ouverte, comme le premier lancement du desktop le montre — la même
-// brique, `connexionDite` (addition-project/connection.js). Connecté, l'app passe à ses projets ; refusé sur GitHub, le code
-// expiré ou GitHub injoignable, une ligne le dit sous le bouton, le détail au survol, et le chef recommence d'un clic.
-// Ce module ne touche pas `document` et ne joint rien : il reçoit de quoi créer un élément (bricks.js) et le pont, et
-// rend la carte qu'il tient.
+// La connexion du téléphone à GitHub : le premier écran de l'app Android sur une installation neuve. Le téléphone lit les
+// projets du chef sur GitHub, sous son compte, sans station : ni code d'appairage, ni QR, ni adresse de station. Une
+// phrase en tête, dessous un bouton « sign in with GitHub ». Le pont du téléphone (app/android/web/pont.js) mène le
+// login : la vue montre le code à taper sur la page de GitHub qu'il a ouverte, comme le premier lancement du desktop — la
+// même brique, `connexionDite` (addition-project/connection.js). Connecté, l'app passe à ses projets ; refusé, code
+// expiré ou GitHub injoignable, une ligne le dit sous le bouton (détail au survol) et le chef recommence d'un clic.
+// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js) et le pont.
 
-import { buttonAction, hover } from "./bricks.js";
+import { buttonAction, hover, classed } from "./bricks.js";
 import { lineError } from "./components/line-error/line-error.js";
 import { connectionSaid } from "./addition-project/connection.js";
 import { NOT_STILL } from "./lexicon.js";
@@ -31,16 +29,13 @@ export const NOT_OF_CONNECTION = "The GitHub sign-in could not be started on thi
 // projets —, avec le compte GitHub, nul quand GitHub ne l'a pas dit.
 /** @param {HTMLElement} place @param {Fabrique} doc @param {{ pont: BridgeOfConnection, apres: (account: string | null) => void }} options */
 export function holdConnectionGitHub(place, doc, { pont: bridge, apres: after }) {
-  const card = doc.createElement("section");
-  card.className = "connexion-github";
+  const card = classed(doc, "section", "connexion-github");
   const title = doc.createElement("h2");
   title.textContent = TITLE;
   title.append(hover(doc, HELP));
-  const expected = doc.createElement("p");
-  expected.className = "attendu";
+  const expected = classed(doc, "p", "attendu");
   expected.textContent = EXPECTED;
-  const suite = doc.createElement("div");
-  suite.className = "suite-de-connexion";
+  const suite = classed(doc, "div", "suite-de-connexion");
   suite.ariaLive = "polite";
   card.append(title, expected, suite);
   place.replaceChildren(card);
@@ -92,12 +87,10 @@ export function holdConnectionGitHub(place, doc, { pont: bridge, apres: after })
 // Connecté : une ligne, en tête des projets, qui dit sous quel compte GitHub — ce que cela fait, au survol.
 /** @param {Fabrique} doc @param {string | null} account */
 export function setConnected(doc, account) {
-  const line = doc.createElement("p");
-  line.className = "connecte";
+  const line = classed(doc, "p", "connecte");
   if (account === null) line.append("This phone is signed in to GitHub.");
   else {
-    const name = doc.createElement("code");
-    name.className = "mono";
+    const name = classed(doc, "code", "mono");
     name.textContent = account;
     line.append("Signed in to GitHub as ", name, ".");
   }

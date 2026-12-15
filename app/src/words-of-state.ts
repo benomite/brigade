@@ -1,12 +1,10 @@
-// Ce qu'un bon du rail porte, outre son numéro, son état et son titre : ce que la file dit déjà du ticket — ce que la
-// cuisine en fait en ce moment, qui le tient, depuis quand, son bail, ce qu'il brûle, ce qui le bloque. Rien n'y est compté
-// ni déduit : chaque valeur est un morceau de ce que la box a écrit. Deux lectures y entrent :
+// Ce qu'un bon du rail porte, outre son numéro, son état et son titre : ce que la file dit déjà du ticket — ce que la cuisine en fait,
+// qui le tient, depuis quand, son bail, ce qu'il brûle, ce qui le bloque. Rien n'y est compté ni déduit : chaque valeur est un morceau
+// de ce que la box a écrit. Deux lectures y entrent :
 //   - `faits`, la forme : la station du cook en cours (`cooks`), et où elle cuit (`stations`) ;
-//   - `status`, du texte : la ligne du ticket sous la ligne `rail`, que la box écrit ainsi —
-//       `  #<ticket>  <état>  <priorité>  <détail>  <titre>`
-//     Le détail n'est découpé que s'il a, pour l'état que `faits` donne, la forme écrite là. Sinon la ligne est relayée
-// entière, mot pour mot :
-//     un texte reformulé ne devient jamais une valeur fausse.
+//   - `status`, du texte : la ligne du ticket sous la ligne `rail`, `  #<ticket>  <état>  <priorité>  <détail>  <titre>`. Le détail n'est
+//     découpé que s'il a, pour l'état que `faits` donne, la forme écrite là ; sinon la ligne est relayée entière, mot pour mot : un texte
+//     reformulé ne devient jamais une valeur fausse.
 
 export type Done = { libelle: string; valeur: string; exact?: true };
 // `dit` : ce que la file dit du ticket. `sans` : ce qu'elle n'en dit pas, parmi
