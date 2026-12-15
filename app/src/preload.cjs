@@ -89,7 +89,7 @@ const bridge = {
   suivreLaDemo: (repository, issue) => ipcRenderer.invoke("suivreLaDemo", repository, issue),
   fusionnerLaDemo: (repository, pr) => ipcRenderer.invoke("fusionnerLaDemo", repository, pr),
   ouvrirDUneStation: (name, repository, base) => ipcRenderer.invoke("ouvrirDUneStation", name, repository, base),
-  seConnecterAGitHub: () => ipcRenderer.invoke("seConnecterAGitHub"), ...Object.fromEntries(["seConnecterAGitLab", "compteGitLab", "preterGitLabAGit"].map((name) => [name, () => ipcRenderer.invoke(name)])), surConnexionGitLab: (receive) => void ipcRenderer.on("connexionGitLab", (_, end) => receive(end)), // GitLab (runtime/src/shared/connection-gitlab.ts)
+  seConnecterAGitHub: () => ipcRenderer.invoke("seConnecterAGitHub"), ...Object.fromEntries(["seConnecterAGitLab", "compteGitLab", "preterGitLabAGit"].map((name) => [name, () => ipcRenderer.invoke(name)])), surConnexionGitLab: (receive) => void ipcRenderer.on("connexionGitLab", (_, end) => receive(end)), // GitLab (shared/connection-gitlab.ts)
   // Le compte GitHub de cet ordinateur, que dit l'étape du compte du parcours d'ajout.
   compteGitHub: () => ipcRenderer.invoke("compteGitHub"),
   // L'état de `git`, `gh` et `claude` d'un coup, avec le geste de chaque pièce qui manque (prerequisites.ts), et le login de
