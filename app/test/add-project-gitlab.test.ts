@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { openTheLocalCopy } from "../src/account/local-copy.ts";
-import { projectsOfChefOnGitLab, readOneProjectOnGitLab } from "../src/account/projects/gitlab.ts";
+import { projectsOfChefOnGitLab, readOneProjectOnGitLab } from "../src/account/projects/repositories-gitlab.ts";
 import { readConfiguration } from "../src/config.ts";
 import { pathOfOrigin } from "../src/gestures/gestures.ts";
 import { openOfAStation, type LocalCopy, type OptionsOfOpen } from "../src/first-launch.ts";

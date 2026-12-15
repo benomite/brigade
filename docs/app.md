@@ -148,7 +148,7 @@ All ready, it says so and `Continue` goes on. A phone, or an app with a project,
   **On GitLab** (docs/captures/5759/direction.md): a `GitHub | GitLab` switch sits at the top of the screen, GitHub the default, so the
   GitHub flow is the one above, unchanged. With GitLab picked, the screen asks for the GitLab sign-in (`glab auth login`, in the
   browser, `app/src/vue/addition-project/gitlab.js`) only if this computer holds none — GitHub's sign-in is never asked of a project
-  that has nothing on GitHub — then lists the gitlab.com projects of the account (`glab api`, `app/src/account/projects/gitlab.ts`,
+  that has nothing on GitHub — then lists the gitlab.com projects of the account (`glab api`, `app/src/account/projects/repositories-gitlab.ts`,
   bridge `depotsGitLab`; a link or `group/subgroup/project` pasted is read by `lireUnProjetGitLab`). One click clones it from
   gitlab.com with the computer's git, which holds the GitLab sign-in (`account/git-sign-in.ts`), and the tickets follow the code.
   **Mixing** (tickets on one service, code on the other) is one deliberate extra choice, the quiet button « tickets on the other
