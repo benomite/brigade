@@ -95,7 +95,7 @@ test("an in-pass PR with no CI run is restarted after NO_RUN_MS, not left waitin
   await run(state);
   clock.t = NO_RUN_MS - 1;
   await run(state);
-  assert.deepEqual(calls, []);
+  assert.equal(calls.length, 0);
   clock.t = NO_RUN_MS;
   await run(state);
   assert.deepEqual(calls.map((c) => c.slice(0, 2).join(" ")), ["api repos/o/r/actions/runs?head_sha=abc1234&per_page=50", "pr close", "pr reopen"]);
