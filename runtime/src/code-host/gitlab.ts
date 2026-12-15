@@ -1,15 +1,15 @@
 // The code host, GitLab's: branches and merge requests of a gitlab.com project, through the transport `kitchen/gitlab.ts` (the words are in `host.ts`).
-// The CI half (pipelines, jobs, logs) is another ticket of the epic: those gestures say they are not served yet.
+// The CI half (pipelines, jobs, logs) is `gitlab-checks.ts`.
 import { inert } from "../chef-approval.ts";
 import type { PullRequest } from "../kitchen/decide.ts";
 import type { Gl } from "../kitchen/gitlab.ts";
 import type { CodeHost } from "./host.ts";
 import { branchOf, issueOfBranch } from "./github.ts";
+import { gitlabCi } from "./gitlab-checks.ts";
 
 type Mr = { iid: number; title: string; state: string; draft?: boolean; description: string | null; source_branch: string; target_branch: string; sha?: string; merged_at: string | null; created_at: string; updated_at?: string; has_conflicts?: boolean; source_project_id?: number; target_project_id?: number; author?: { username: string } | null; web_url?: string };
 // Where the tickets of the delivered branches live, when it is not this project: the URL a ticket's number is appended to (`https://github.com/o/r/issues/`).
 export type TicketsAt = string | undefined;
-const NOT_SERVED = (gesture: string) => async (): Promise<never> => { throw new Error(`${gesture}: the CI of a GitLab project is not served yet (pipelines, jobs and logs are another ticket of the epic #5759)`); };
 const WRITER = 30; // GitLab's access level of a Developer: who may write to the project
 
 // The first line of a delivery's description: the ticket it closes or is part of. On the same project `#N` is GitLab's own link; elsewhere the ticket's full URL.
@@ -21,7 +21,7 @@ export const descriptionOf = (issue: number, report: string, at: TicketsAt): str
 };
 const stripRef = (body: string, issue: number) => body.replace(new RegExp(`^(?:Closes|Part of) (?:#|\\S*/)${issue}\\b\\s*`), "");
 
-// The open merge requests of the kitchen's branches, in this project. Their checks are the CI ticket's: until it lands, `none`.
+// The open merge requests of the kitchen's branches, in this project. Their checks are read by `checksOf` (`gitlab-checks.ts`) where the deliveries are wired; here `none`.
 export const deliveriesOf = (mrs: Mr[]): PullRequest[] => mrs.flatMap((mr) => {
   const issue = issueOfBranch(mr.source_branch);
   if (issue === undefined || mr.source_project_id !== mr.target_project_id) return [];
@@ -120,6 +120,6 @@ export function gitlabCodeHost(gl: Gl, repo: string, ticketsAt?: TicketsAt): Cod
       const asked = (state: string) => gl.call({ path: gl.project(repo, "/merge_requests"), query: { state, target_branch: base, scope: "all", order_by: "updated_at", sort: "desc", per_page: 100 } }) as Promise<Mr[]>;
       return [...(await asked("merged")), ...(await asked("closed"))].map((mr) => ({ number: mr.iid, opened: mr.created_at, merged: mr.merged_at, branch: mr.source_branch }));
     },
-    runs: NOT_SERVED("runs"), cancelRun: NOT_SERVED("cancelRun"), rerunFailed: NOT_SERVED("rerunFailed"), failedJobs: NOT_SERVED("failedJobs"), failedLogs: NOT_SERVED("failedLogs"),
+    ...gitlabCi(gl, repo),
   };
 }

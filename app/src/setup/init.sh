@@ -168,10 +168,10 @@ if [ -n "$BADGE" ] && [ ! -e "$BADGE_RECORD" ]; then
 else
   [ -z "$BADGE" ] || echo "unchanged: the badge was already offered" >&2
 fi
-# The kitchen's file, merged: the project declares the two services it runs on (GitHub's for both: the one Brigade serves today, each kept when
-# already declared), and the design setting when given. Its other keys stay.
+# The kitchen's file, merged: the project declares the two services it runs on — the providers the session's gestures run with
+# (`BRIGADE_TICKET_STORE`, `BRIGADE_CODE_HOST`, GitHub's when unset; each kept when already declared) — and the design setting when given. Its other keys stay.
 mkdir -p .brigade
-DESIGN="$DESIGN" SCREENS="$SCREENS" node -e 'const f=".brigade/kitchen.json",fs=require("fs"),k=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{},was=JSON.stringify(k);k.ticketStore??="github";k.codeHost??="github";if(process.env.DESIGN){k.design=process.env.DESIGN;if(k.design==="chef")k.screens=process.env.SCREENS.split(",").map(s=>s.trim()).filter(Boolean);else delete k.screens}if(!fs.existsSync(f)||JSON.stringify(k)!==was)fs.writeFileSync(f,JSON.stringify(k,null,2)+"\n")'
+DESIGN="$DESIGN" SCREENS="$SCREENS" node -e 'const f=".brigade/kitchen.json",fs=require("fs"),k=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{},was=JSON.stringify(k);k.ticketStore??=process.env.BRIGADE_TICKET_STORE||"github";k.codeHost??=process.env.BRIGADE_CODE_HOST||"github";if(process.env.DESIGN){k.design=process.env.DESIGN;if(k.design==="chef")k.screens=process.env.SCREENS.split(",").map(s=>s.trim()).filter(Boolean);else delete k.screens}if(!fs.existsSync(f)||JSON.stringify(k)!==was)fs.writeFileSync(f,JSON.stringify(k,null,2)+"\n")'
 git add .brigade/kitchen.json
 chmod +x .claude/brigade/gates.sh .claude/brigade/worktree-setup.sh
 git add CLAUDE.md .claude/brigade/gates.sh .claude/brigade/worktree-setup.sh
