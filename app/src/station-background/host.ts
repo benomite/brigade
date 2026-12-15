@@ -13,6 +13,7 @@ import { takeTheStation, renderTheStation, HELD_BY } from "../workstation/statio
 import { environmentOfTheStation, holdProcessOfStation, versionOfRuntime, type ProcessOfStation } from "../station-process/supervisor.ts";
 import { askPairing, writeStateOfBackground, type StateOfBackground } from "./background.ts";
 import { plist, writeThePidForTheIcon } from "./registration.ts";
+import { readTheTokenForTheHost } from "./gitlab-token.ts";
 import { handOverToLaunchd, launchdOf, runLaunchctl } from "./launchd.ts";
 import { identityOf, runningBinary } from "../../../runtime/src/shared/restart-check.ts";
 const [, , root, embedded] = process.argv;
@@ -20,6 +21,10 @@ if (root === undefined || root === "" || embedded === undefined || embedded === 
   console.error("brigade: the background station is not started — it expects its directory and the station's entry point");
   process.exit(2);
 }
+
+// The GitLab token the app kept for this host after a GitLab sign-in (gitlab-token.ts): launchd's plist holds no secret, so it comes from here.
+const gitlabToken = process.env.GITLAB_TOKEN ? null : readTheTokenForTheHost(root);
+if (gitlabToken !== null) process.env.GITLAB_TOKEN = gitlabToken;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const tell = (line: string) => console.log(`${new Date().toISOString()} ${line}`);

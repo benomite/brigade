@@ -92,6 +92,7 @@ import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
 import { createTheDemo } from "./account/demo/demo.ts";
 import { lendTheSignInToGit, lendTheGitLabSignInToGit } from "./account/git-sign-in.ts";
+import { restartTheHostWithTheToken } from "./station-background/gitlab-token.ts";
 import { holdConnectionGitLab, readTheAccountGitLab, tokenForTheStation, markGitLabSignIn, hasGitLabSignIn, withTheGitLabToken } from "./account/connection-gitlab.ts";
 import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
 import { recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
@@ -654,7 +655,10 @@ const connectionGitHub = holdConnectionGitHub({
 // Signed in: the mark is written and the station starts again, to be given the token.
 const signedInToGitLab = () => {
   markGitLabSignIn(markOfGitLab);
-  void stationLocale?.relancer();
+  if (stationLocale === undefined) return;
+  void tokenOfGitLabForTheStation()
+    .then((token) => restartTheHostWithTheToken({ root: rootOfTheStation, token, restart: () => stationLocale.relancer() }))
+    .then((why) => why === undefined || console.error(`brigade: the station was not started again with the GitLab token — ${why}`));
 };
 const connectionGitLab = holdConnectionGitLab({
   glab: glabHere,
