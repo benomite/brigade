@@ -237,3 +237,28 @@ test("un projet mixte déclare ses deux fournisseurs dans la PR : les tickets su
   assert.equal(output.trim().split("\n").at(-1), `pr ${URL_OF_THE_PR}`);
   assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { ticketStore: "gitlab", codeHost: "github" });
 });
+
+test("le script prend les services du projet par ses options : GitLab des deux côtés se déclare, sans variable d'environnement (#5774)", { skip: WITHOUT_POSIX }, async (t) => {
+  const { git, origin, ouvrir: open, initialiser: initialize } = trial(t);
+  await open();
+
+  const output = initialize("--test", "true", "--ticket-store", "gitlab", "--code-host", "gitlab", "--tickets-repository", "chef/palais");
+
+  assert.equal(output.trim().split("\n").at(-1), `pr ${URL_OF_THE_PR}`);
+  assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { ticketStore: "gitlab", codeHost: "gitlab" });
+  assert.throws(() => initialize("--test", "true", "--code-host", "notion"), /--code-host is github or gitlab/);
+});
+
+test("les instructions d'un projet GitLab nomment ses services ; celles d'un projet GitHub sont celles de toujours (#5774)", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "brigade-setup-5774-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const github = setTheSetup(root, OWN, "node", "/app/gestures.ts", { nom: "parade" });
+  assert.equal(github, join(root, INSTRUCTIONS));
+  assert.doesNotMatch(readFileSync(github, "utf8"), /--ticket-store|--code-host|@SERVICES@/);
+  const mixed = setTheSetup(root, OWN, "node", "/app/gestures.ts", { nom: "palais", tickets: "gitlab", ticketsDepot: "chef/palais" });
+  assert.equal(mixed, join(root, "instructions-palais.md"));
+  assert.match(readFileSync(mixed, "utf8"), /--screens "<dossiers des écrans>" --ticket-store gitlab --code-host github --tickets-repository "chef\/palais"\n/);
+  const gitlab = readFileSync(setTheSetup(root, OWN, "node", "/app/gestures.ts", { nom: "cantine", tickets: "gitlab", code: "gitlab" }), "utf8");
+  assert.match(gitlab, / --ticket-store gitlab --code-host gitlab\n/);
+  assert.doesNotMatch(gitlab, /--tickets-repository/);
+});

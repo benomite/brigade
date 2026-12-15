@@ -6,6 +6,8 @@
 // Un déménagement ajoute `remise` (station quittée) et `reprise` (station qui reprend), et `fournit` dit ce que la machine
 // sait faire en plus de coder : l'app les relit et les réécrit tels quels.
 
+import { servicesOf, usesGitLab, type Services } from "./services.js";
+
 export const FILE_PROJECTS = "brigade-projets.json";
 export const FILE_TRACKING = "brigade-projets-suivi.json";
 export const FORMAT = 1;
@@ -14,9 +16,13 @@ export type Calibrated = { modele: string; effort: string };
 // Le fil entre l'app et les stations garde sa clé historique `principale` : la station dont le gist porte le suivi du
 // projet (son onboarding, son refus, ses choix). L'app ne le lit et ne l'écrit que par ces deux gestes.
 export const doorTheTracking = (project: Pick<ProjectRequest, "principale">): boolean => project.principale;
+// `services` et `ticketsDepot` : ce que le projet déclare de ses deux services (projects/services.js) quand l'un est GitLab — où vivent
+// ses tickets, où vit son code —, et le projet de ses tickets quand ils ne sont pas dans `depot` (un projet mixte). Absents : GitHub partout.
 export type ProjectRequest = {
   nom: string;
   depot: string;
+  services?: Services;
+  ticketsDepot?: string;
   base: string;
   principale: boolean;
   cooks: number;
@@ -167,7 +173,7 @@ export function readRequest(raw: string | undefined): ProjectRequest[] | null {
   }
   if (readOne === null || typeof readOne !== "object" || readOne.brigade !== "projets" || !Array.isArray(readOne.projets)) return null;
   return (readOne.projets as unknown[]).flatMap((raw) => {
-    const { nom: name, depot: repository, base, principale: main, cooks, fournit: provides, manager, reviewer, ouvertLe: openThe, demandeLe: requestThe, remise: putBackOne, reprise: resumption, choix: choice } = (raw ?? {}) as Record<string, unknown>;
+    const { services: declared, ticketsDepot: ticketsRepository, nom: name, depot: repository, base, principale: main, cooks, fournit: provides, manager, reviewer, ouvertLe: openThe, demandeLe: requestThe, remise: putBackOne, reprise: resumption, choix: choice } = (raw ?? {}) as Record<string, unknown>;
     if (!text(name) || !text(repository) || !text(base)) return [];
     const capacities = capacitiesRead(provides);
     const thePutBack = (putBackOne ?? {}) as Record<string, unknown>;
@@ -177,6 +183,8 @@ export function readRequest(raw: string | undefined): ProjectRequest[] | null {
       {
         nom: name,
         depot: repository,
+        ...(usesGitLab(servicesOf(declared as Record<string, unknown> | undefined)) ? { services: servicesOf(declared as Record<string, unknown>) } : {}),
+        ...(text(ticketsRepository) && ticketsRepository.trim() !== "" ? { ticketsDepot: ticketsRepository } : {}),
         base,
         principale: main === true,
         cooks: typeof cooks === "number" ? cooks : 0,

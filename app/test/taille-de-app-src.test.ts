@@ -1,5 +1,5 @@
 // gates: compte app/src/
-// app/src stays under 30,300 lines (#4804, raised from 30,000 for the GitLab ticket store, #5770): every file under it is counted like the kitchen's code (#4777),
+// app/src stays under 31,000 lines (#4804, raised from 30,000 for the GitLab ticket store, #5770, then from 30,300 for adding a project on GitLab, #5774): every file under it is counted like the kitchen's code (#4777),
 // a trailing newline ends the last line instead of starting another. Binary assets (fonts, images) are excluded.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { extname, join, resolve } from "node:path";
 import { test } from "node:test";
 
 const SRC = resolve(import.meta.dirname, "../src");
-const LIMIT = 30_300;
+const LIMIT = 31_000;
 const BINARY = new Set([".woff", ".woff2", ".ttf", ".otf", ".eot", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".icns", ".webp"]);
 
 function linesOf(dir: string): Map<string, number> {
@@ -30,7 +30,7 @@ function checkSize(dir: string, limit: number): void {
   assert.ok(total <= limit, `app/src is ${total} lines, above ${limit}; the biggest files:\n${biggest.join("\n")}`);
 }
 
-test("app/src stays under 30,300 lines, binary assets excluded (#4804)", () => {
+test("app/src stays under 31,000 lines, binary assets excluded (#4804)", () => {
   checkSize(SRC, LIMIT);
 });
 

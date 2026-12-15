@@ -9,6 +9,7 @@ import { SEATBELT, MINIMUM_VERSION, atLeast } from "../../runtime/src/shared/san
 import type { LocalCopy } from "./first-launch.ts";
 import type { SignInForGit } from "./account/git-sign-in.ts";
 import { isOneMac } from "./platform.ts";
+import { isRepositoryOf, NAMES_OF_PROVIDERS, type Provider } from "./projects/services.js";
 export type ProjectToServe = { nom: string; dossier: string; base?: string };
 export type ReadOfServed = { depots: string[] } | { refus: string; detail?: string };
 type Probes = { platform: string; seatbelt: boolean; claude: string | null; minimum: string; atLeast(version: string, minimum: string): boolean };
@@ -23,16 +24,17 @@ export function probesOfThisMachine(claude: string): () => Probes {
 type Options = {
   stationDir: string;
   repository: string;
+  // Where the project's code lives, GitHub unless it says gitlab: the copy is cloned from there, and git is lent that service's sign-in.
+  host?: Provider;
   project: ProjectToServe | undefined;
   probes(): Probes;
   // The app's own copy of the repository, or the one at the station's default place, else a new clone there.
-  openCopy(options: { repository: string; project: string; folder?: string; root: string }): Promise<LocalCopy>;
+  openCopy(options: { repository: string; host?: Provider; project: string; folder?: string; root: string }): Promise<LocalCopy>;
   readBase(folder: string): Promise<string | undefined>;
   // The kitchen fetches and pushes with this computer's git: it is given the app's GitHub sign-in when it holds none (git-sign-in.ts).
   lendSignIn(): Promise<SignInForGit>;
 };
 
-const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9_.-]{1,100}$/;
 const WORD = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const VERSION = /(\d+\.\d+\.\d+)/;
 const file = (stationDir: string) => join(stationDir, "kitchen", "projects");
@@ -58,14 +60,15 @@ export function whyNoSandbox(probes: Probes): string | undefined {
 export async function serveHere(options: Options): Promise<ReadOfServed> {
   const { stationDir, repository } = options;
   const served = () => linesOf(stationDir).flatMap(([, repo]) => (repo === undefined ? [] : [repo]));
-  if (!REPOSITORY.test(repository)) return refuse(`“${repository}” is not a GitHub repository written as <owner>/<name>`);
+  const host = options.host ?? "github";
+  if (!isRepositoryOf(host, repository)) return refuse(`“${repository}” is not a ${NAMES_OF_PROVIDERS[host]} ${host === "gitlab" ? "project written as <group>/<project>" : "repository written as <owner>/<name>"}`);
   const lend = async (): Promise<ReadOfServed | undefined> => {
     const given = await options.lendSignIn();
     return "refus" in given ? refuse(`this computer's kitchen could neither fetch nor push ${repository}: ${given.refus}`, given.detail) : undefined;
   };
   if (served().some((repo) => repo.toLowerCase() === repository.toLowerCase())) return (await lend()) ?? { depots: served() };
 
-  const name = options.project?.nom ?? repository.split("/")[1] ?? repository;
+  const name = options.project?.nom ?? repository.split("/").at(-1) ?? repository;
   if (!WORD.test(name)) return refuse(`“${name}” cannot name a folder in this computer's kitchen`);
   const taken = linesOf(stationDir).find(([other]) => other === name);
   if (taken !== undefined) return refuse(`this computer's kitchen already serves another project called ${name} (${taken[1] ?? "?"})`);
@@ -73,7 +76,7 @@ export async function serveHere(options: Options): Promise<ReadOfServed> {
   if (cannot !== undefined) return refuse(`this computer cannot cook ${repository}: ${cannot}`);
 
   const beside = join(stationDir, name);
-  const copy = await options.openCopy({ repository, project: "depot", ...(options.project === undefined ? {} : { folder: options.project.dossier }), root: beside });
+  const copy = await options.openCopy({ repository, ...(host === "gitlab" ? { host } : {}), project: "depot", ...(options.project === undefined ? {} : { folder: options.project.dossier }), root: beside });
   if (copy.state !== "open") return refuse(`${repository} has no clone on this computer and none could be made: ${copy.reason}`, "detail" in copy ? copy.detail : undefined);
   const base = options.project?.base ?? (await options.readBase(copy.folder).catch(() => undefined)) ?? "main";
   if (!WORD.test(base)) return refuse(`the base branch “${base}” of ${repository} cannot be written in this computer's kitchen`);

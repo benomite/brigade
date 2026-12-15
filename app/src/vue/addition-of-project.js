@@ -1,6 +1,11 @@
 // @ts-check
 import { setTheScreenOfAddition, readTheProject } from "./addition-project/addition.js";
 import { repositoryPastesBy, NOT_ONE_REPOSITORY } from "./addition-project/step-project.js";
+import { gitLabProjectPastedBy, isGitLabLink, NAMES_OF_PROVIDERS, otherOf, projectNameOf } from "../projects/services.js";
+
+export const NOT_ONE_PROJECT = "That is not a GitLab project: paste a link like https://gitlab.com/group/project, or group/project.";
+/** @param {import("../projects/services.js").Provider} service */
+export const PASTE_ON = (service) => `The tickets live on ${NAMES_OF_PROVIDERS[service]}: paste a ${NAMES_OF_PROVIDERS[service]} project.`;
 
 /** @typedef {import("../bar.ts").Shown["projets"][number]} Project */
 
@@ -21,7 +26,7 @@ import { repositoryPastesBy, NOT_ONE_REPOSITORY } from "./addition-project/step-
  * }} env
  */
 export function holdTheAddition(document, { pont: brigade, screen: addition, opening, adds, enter, phone, mark, projectOf, readOnlyOf, repositories, readTheRepository }) {
-  const { first, stateOfJourney, actionsOfFirst, accountOfJourney, openOfAStation } = opening;
+  const { first, stateOfJourney, stateOfGitLab, actionsOfFirst, accountOfJourney, gitlabOfJourney, hooks, openOfAStation } = opening;
   /** @type {Set<string>} */
   const preparationsInRead = new Set();
   /** @type {Set<string>} */
@@ -47,15 +52,37 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
   // gauche, et sa page s'ouvre (`ouvrirDUneStation`).
   /** @type {import("./addition-project/addition.js").StateOfTheAddition} */
   const stateOfTheAddition = { saisie: { recherche: "", colle: "" } };
+  // Les projets du compte GitLab, lus seulement quand GitLab est choisi (`depotsGitLab`).
+  /** @type {{ depots: readonly { depot: string, base: string }[] } | { refus: string } | undefined} */
+  let projectsOfGitLab;
   let readOfRepositoriesOfTheAddition = 0;
+  let readOfGitLab = 0;
   /** @type {import("./addition-project/addition.js").ActionsOfTheAddition} */
   const actionsOfTheAddition = {
     ...actionsOfFirst,
     choisir: (chosen) => chooseTheRepository(chosen),
     coller: (text) => void pasteOneRepository(text),
     relire: () => void readTheRepositoriesOfTheAddition(),
-    rafraichir: () => void readTheRepositoriesOfTheAddition({ quiet: true }),
+    rafraichir: () => void (shown() === "gitlab" ? readTheProjectsOfGitLab({ quiet: true }) : readTheRepositoriesOfTheAddition({ quiet: true })),
+    choisirLeService: (service) => {
+      delete stateOfTheAddition.refus;
+      stateOfTheAddition.service = service;
+      setTheAddition();
+      loadOf(service);
+    },
+    basculerLeMixte: () => {
+      stateOfTheAddition.mixte = stateOfTheAddition.mixte !== true;
+      setTheAddition();
+    },
+    renoncerAuCode: () => {
+      delete stateOfTheAddition.codeChoisi;
+      delete stateOfTheAddition.refus;
+      setTheAddition();
+      loadOf(shown());
+    },
   };
+  // Les gestes de GitLab : la connexion aboutie relit le compte (opening-of-project.js), et ici la liste de ses projets.
+  hooks.gitlabConnecte = () => void readTheProjectsOfGitLab();
 
   function openAddition() {
     // Reposé sur lui-même — le fichier des projets a changé pendant qu'il est montré —, il ne relit pas les dépôts.
@@ -70,10 +97,27 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
     if (phone() !== undefined) return;
     accountOfJourney.lireUneFois();
     if (!alreadyThe) void readTheRepositoriesOfTheAddition();
+    if (shown() === "gitlab") loadOf("gitlab");
+  }
+
+  // Le service dont l'écran montre les projets : celui du chef, ou — le code choisi, pour un projet mixte — l'autre.
+  /** @returns {"github" | "gitlab"} */
+  const shown = () => (stateOfTheAddition.codeChoisi === undefined ? stateOfTheAddition.service ?? "github" : otherOf(stateOfTheAddition.service ?? "github"));
+  // Ce qu'un service demande avant sa liste : GitLab, son compte puis ses projets ; GitHub, ce que l'ouverture a déjà lu.
+  /** @param {"github" | "gitlab"} service */
+  function loadOf(service) {
+    if (phone() !== undefined) return;
+    if (service === "gitlab") {
+      gitlabOfJourney.lireUneFois();
+      if (projectsOfGitLab === undefined) void readTheProjectsOfGitLab();
+    } else {
+      accountOfJourney.lireUneFois();
+      if (stateOfTheAddition.depots === undefined) void readTheRepositoriesOfTheAddition();
+    }
   }
 
   function setTheAddition() {
-    addition.replaceChildren(setTheScreenOfAddition(document, { ...stateOfTheAddition, ...stateOfJourney(), ...(phone() === undefined ? {} : { telephone: true }), ...(first.ouverture === undefined ? {} : { ouverture: first.ouverture }) }, actionsOfTheAddition));
+    addition.replaceChildren(setTheScreenOfAddition(document, { ...stateOfTheAddition, gitlab: { ...stateOfGitLab(), ...(projectsOfGitLab === undefined ? {} : { depots: projectsOfGitLab }) }, ...stateOfJourney(), ...(phone() === undefined ? {} : { telephone: true }), ...(first.ouverture === undefined ? {} : { ouverture: first.ouverture }) }, actionsOfTheAddition));
   }
 
   // Les dépôts du compte, lus sur GitHub : la dernière lecture demandée l'emporte ; ratée, l'écran le dit et offre de relire.
@@ -99,18 +143,51 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
     if (adds()) setTheAddition();
   }
 
+  // Les projets du compte GitLab, lus par `glab` : la dernière lecture demandée l'emporte ; ratée, l'écran le dit et offre de relire.
+  /** @param {{ quiet?: boolean }} [options] */
+  async function readTheProjectsOfGitLab({ quiet = false } = {}) {
+    const requested = ++readOfGitLab;
+    if (!quiet || projectsOfGitLab === undefined || "refus" in projectsOfGitLab) {
+      projectsOfGitLab = undefined;
+      if (adds()) setTheAddition();
+    }
+    /** @type {{ depots: readonly { depot: string, base: string }[] } | { refus: string }} */
+    let readOnes;
+    try {
+      readOnes = (await brigade.depotsGitLab?.()) ?? { refus: "the app gave no answer" };
+    } catch (error) {
+      readOnes = { refus: error instanceof Error ? error.message : String(error) };
+    }
+    if (requested !== readOfGitLab) return;
+    if (quiet && "refus" in readOnes && projectsOfGitLab !== undefined && !("refus" in projectsOfGitLab)) return;
+    projectsOfGitLab = readOnes;
+    if (adds()) setTheAddition();
+  }
+
   // Un dépôt choisi : le projet porte son nom, en minuscules, comme au premier lancement, et sa branche d'intégration est
-  // celle que GitHub donne.
+  // celle que le service donne. Un projet mixte, son code d'abord choisi, attend celui de ses tickets, chez l'autre.
   /** @param {{ depot: string, base: string }} chosen */
   function chooseTheRepository(chosen) {
     delete stateOfTheAddition.refus;
-    const readOne = readTheProject("", chosen.depot);
+    const service = stateOfTheAddition.service ?? "github";
+    if (stateOfTheAddition.mixte === true && stateOfTheAddition.codeChoisi === undefined) {
+      stateOfTheAddition.codeChoisi = chosen;
+      setTheAddition();
+      return loadOf(otherOf(service));
+    }
+    const code = stateOfTheAddition.codeChoisi ?? chosen;
+    const tickets = stateOfTheAddition.codeChoisi === undefined ? undefined : chosen;
+    delete stateOfTheAddition.codeChoisi;
+    // GitHub partout : l'ouverture d'avant, telle quelle. Sinon elle dit où vivent les tickets et le code.
+    /** @type {import("./addition-project/addition.js").Where | undefined} */
+    const where = service === "github" && tickets === undefined ? undefined : { services: { codeHost: service, ticketStore: tickets === undefined ? service : otherOf(service) }, ...(tickets === undefined ? {} : { ticketsRepo: tickets.depot }) };
+    const readOne = service === "gitlab" ? { depot: code.depot, nom: projectNameOf(code.depot) } : readTheProject("", code.depot);
     if ("refus" in readOne) {
       stateOfTheAddition.refus = readOne.refus;
       return setTheAddition();
     }
     setupsFollowed.add(readOne.nom);
-    void openOfAStation("", readOne.nom, readOne.depot, chosen.base).then(() => {
+    void (where === undefined ? openOfAStation("", readOne.nom, readOne.depot, code.base) : openOfAStation("", readOne.nom, readOne.depot, code.base, where)).then(() => {
       // Retenue tant que Claude Code n'est pas connecté : elle repart à la fin du login, son projet reste suivi.
       if (first.ouverture?.echec?.state === "login") return;
       if (first.ouverture?.echec !== undefined && first.ouverture.projet === readOne.nom) setupsFollowed.delete(readOne.nom);
@@ -123,18 +200,31 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
   // n'en est pas un, ou que GitHub ne rend pas, se dit sous le champ.
   /** @param {string} text */
   async function pasteOneRepository(text) {
-    const name = repositoryPastesBy(text);
     delete stateOfTheAddition.refus;
-    if (name === null) {
-      stateOfTheAddition.refus = NOT_ONE_REPOSITORY;
+    // The link says its service (gitlab.com, else GitHub's); a bare `a/b` is the one the screen shows. Picking the project of the code,
+    // a link of the other service switches the screen to it; picking the tickets' project, it must be of the other service.
+    const service = stateOfTheAddition.service ?? "github";
+    const kind = isGitLabLink(text) ? "gitlab" : /github\.com/i.test(text) ? "github" : shown();
+    if (stateOfTheAddition.codeChoisi !== undefined && kind !== shown()) {
+      stateOfTheAddition.refus = PASTE_ON(shown());
       return setTheAddition();
     }
+    if (stateOfTheAddition.codeChoisi === undefined && kind !== service) {
+      stateOfTheAddition.service = kind;
+      loadOf(kind);
+    }
+    const name = kind === "gitlab" ? gitLabProjectPastedBy(text) : repositoryPastesBy(text);
+    if (name === null) {
+      stateOfTheAddition.refus = kind === "gitlab" ? NOT_ONE_PROJECT : NOT_ONE_REPOSITORY;
+      return setTheAddition();
+    }
+    const on = NAMES_OF_PROVIDERS[kind];
     /** @type {{ depot: string, base: string } | { refus: string }} */
     let resolved;
     try {
-      resolved = (await brigade.lireUnDepot(name)) ?? { refus: `${name} could not be read on GitHub: the app gave no answer.` };
+      resolved = (await (kind === "gitlab" ? brigade.lireUnProjetGitLab?.(name) : brigade.lireUnDepot(name))) ?? { refus: `${name} could not be read on ${on}: the app gave no answer.` };
     } catch (error) {
-      resolved = { refus: `${name} could not be read on GitHub: ${error instanceof Error ? error.message : String(error)}.` };
+      resolved = { refus: `${name} could not be read on ${on}: ${error instanceof Error ? error.message : String(error)}.` };
     }
     if ("refus" in resolved) {
       stateOfTheAddition.refus = resolved.refus;

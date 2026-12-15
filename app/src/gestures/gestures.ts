@@ -7,15 +7,18 @@
 import { readFileSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { clientGitHub, byFetch, type AnswerGitHub } from "../account/board/client.ts";
-import { whoIs } from "../account/who.ts";
+import { whoIs, whoIsOnGitLab } from "../account/who.ts";
 import { SIGN_IN_HINT } from "../account/sign-in-hint.ts";
 import { tokenOfGh } from "../account/board/token-gh.ts";
+import { tokenOfGlab } from "../account/board/client-gitlab.ts";
+import { gitlabClient } from "../code-host/of-project.ts";
+import { isGitLabProject, usesGitLab, type Provider } from "../projects/services.js";
 import { clientOfThePriority, sendByFetch, type ClientOfThePriority } from "../priority.ts";
 import { NUMBER, wordsOf, type Words } from "./words.ts";
 import { contextOfGestures } from "./context.ts";
 import { EVENT } from "../second/hook-of-the-file.ts";
 import { providersFromEnvironment, ticketStoreOf, codeHostOf } from "./providers.ts";
-import type { TicketStore } from "../ticket-store/store.ts";
+import type { TicketStore, Writer } from "../ticket-store/store.ts";
 import type { CodeHost } from "../code-host/host.ts";
 type Raw = Record<string, unknown>;
 export type World = {
@@ -165,9 +168,14 @@ export async function run(args: readonly string[], world: World): Promise<number
   }
 }
 
-// The repository of the current folder: `origin`'s `owner/repo`.
+// The repository of the current folder: `origin`'s `owner/repo` — on gitlab.com, its whole path, `group/subgroup/project`.
+export function pathOfOrigin(origin: string): string | null {
+  const gitlab = /^(?:https?:\/\/(?:[^@/]+@)?|ssh:\/\/(?:[^@/]+@)?|[^@/]+@)gitlab\.com[:/](.+?)(?:\.git)?\/?$/i.exec(origin.trim())?.[1];
+  if (gitlab !== undefined) return isGitLabProject(gitlab) ? gitlab : null;
+  return /[:/]([^/:]+\/[^/]+?)(?:\.git)?\s*$/.exec(origin)?.[1] ?? null;
+}
 function repositoryHere(): Promise<string | null> {
-  return new Promise((resolve) => execFile("git", ["remote", "get-url", "origin"], { windowsHide: true }, (error, out) => resolve(error === null ? (/[:/]([^/:]+\/[^/]+?)(?:\.git)?\s*$/.exec(out)?.[1] ?? null) : null)));
+  return new Promise((resolve) => execFile("git", ["remote", "get-url", "origin"], { windowsHide: true }, (error, out) => resolve(error === null ? pathOfOrigin(out) : null)));
 }
 
 if (import.meta.main) {
@@ -177,27 +185,41 @@ if (import.meta.main) {
     try { process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: EVENT, additionalContext: contextOfGestures(args[0] ?? "", process.execPath, import.meta.filename) } })}\n`); } catch {}
     process.exit(0);
   }
-  const repository = target === "." ? await repositoryHere() : /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+$/.test(target) ? target : null;
-  if (repository === null) {
-    console.error(target === "." ? "this folder has no `origin` remote" : USAGE);
-    process.exit(2);
-  }
-  const token = tokenOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 10_000 });
-  const client: ClientOfThePriority = clientOfThePriority({ jeton: token, appeler: clientGitHub({ jeton: token, envoyer: byFetch() }), envoyer: sendByFetch() });
-  const read = async (path: string): Promise<unknown> => {
-    const answer = await client.lire(path);
-    if (answer.status >= 300) throw new Error(messageOf(answer));
-    return answer.data;
-  };
   const providers = providersFromEnvironment(process.env);
   if ("refus" in providers) {
     console.error(providers.refus);
     process.exit(2);
   }
+  const onGitLab = usesGitLab(providers);
+  const shaped = (path: string) => (onGitLab ? isGitLabProject(path) : /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+$/.test(path));
+  const repository = target === "." ? await repositoryHere() : shaped(target) ? target : null;
+  if (repository === null) {
+    console.error(target === "." ? "this folder has no `origin` remote" : USAGE);
+    process.exit(2);
+  }
+  // The tickets' project when the tickets are not where the code is (a mixed project): the session says it, the code host keeps `repository`.
+  const ticketsRepository = process.env.BRIGADE_TICKET_REPOSITORY?.trim() || repository;
+  if (ticketsRepository !== repository && !shaped(ticketsRepository)) {
+    console.error(`BRIGADE_TICKET_REPOSITORY is not a project path: ${ticketsRepository}`);
+    process.exit(2);
+  }
+  const token = tokenOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 10_000 });
+  const client: ClientOfThePriority = clientOfThePriority({ jeton: token, appeler: clientGitHub({ jeton: token, envoyer: byFetch() }), envoyer: sendByFetch() });
+  // gitlab.com: the computer's `glab` token (`GITLAB_TOKEN` first), the same answers as GitHub's — a status and its data.
+  const tokenOfGitLab = tokenOfGlab({ glab: process.env.BRIGADE_GLAB_BIN || "glab", delaiMs: 10_000 });
+  const gitlab = gitlabClient({ token: tokenOfGitLab });
+  const readerOf = (provider: Provider) => async (path: string): Promise<unknown> => {
+    const answer = await (provider === "gitlab" ? gitlab.lire(path) : client.lire(path));
+    if (answer.status >= 300) throw new Error(messageOf(answer));
+    return answer.data;
+  };
+  const writerOf = (provider: Provider): Writer => (provider === "gitlab" ? gitlab.ecrire : client.ecrire);
+  const accounts = (): Promise<string | null> =>
+    Promise.all([...new Set([providers.ticketStore, providers.codeHost])].map(async (provider) => (provider === "gitlab" ? whoIsOnGitLab(tokenOfGitLab, gitlab.lire) : whoIs(token, client.lire)))).then((who) => (who.includes(null) ? null : [...new Set(who)].join(" and ")));
   process.exitCode = await run(args, {
-    store: ticketStoreOf(providers.ticketStore, repository, read, client.ecrire),
-    host: codeHostOf(providers.codeHost, repository, read, client.ecrire),
-    account: () => whoIs(token, client.lire),
+    store: ticketStoreOf(providers.ticketStore, ticketsRepository, readerOf(providers.ticketStore), writerOf(providers.ticketStore)),
+    host: codeHostOf(providers.codeHost, repository, readerOf(providers.codeHost), writerOf(providers.codeHost)),
+    account: accounts,
     file: (path) => readFileSync(path, "utf8"),
     tell: (line) => console.log(line),
     complain: (line) => console.error(line),

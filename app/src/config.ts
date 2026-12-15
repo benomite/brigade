@@ -11,11 +11,12 @@ export type ProjectCalibration = { manager: { modele: string; effort: string }; 
 // `tickets`: the service that holds the project's tickets, `"gitlab"` for gitlab.com issues (GitHub when absent); then `depot` is its GitLab path, `group/project`.
 // `refus` : le projet reste dans la barre mais ne s'ouvre pas, et dit pourquoi. `calibrage`, `couleurs`, `sigle`, `depot`, `base` : posés par le chef ou à l'ajout depuis l'app (`depot`, `base` : de quoi
 // confier la cuisine à une station) ; absents d'un projet écrit à la main, une couleur manquante est tirée puis écrite (`colorerProjets`).
-export type Project = { nom: string; dossier: string; depot?: string; tickets?: "gitlab"; base?: string; refus?: string; calibrage?: ProjectCalibration; couleurs?: Colors; sigle?: string };
+// `code`: where its code lives, `"gitlab"` for gitlab.com (GitHub when absent), and `ticketsDepot`: its tickets' project when they are not in `depot` (a mixed project, added from the app).
+export type Project = { nom: string; dossier: string; depot?: string; tickets?: "gitlab"; code?: "gitlab"; ticketsDepot?: string; base?: string; refus?: string; calibrage?: ProjectCalibration; couleurs?: Colors; sigle?: string };
 // `refus` : fichier illisible — aucun projet, et la raison. `nonRelu` : changé depuis et relecture refusée — les projets sont ceux d'avant, la raison celle du fichier actuel.
 // `barreDeMenus` : `false`, le chef a retiré l'état de la cuisine de la barre des menus / zone de notification (menu-bar.ts) ; absent, il y est.
 export type Configuration = { chemin: string; projets: Project[]; refus?: string; nonRelu?: string; barreDeMenus?: boolean };
-export type Declare = { nom: string; dossier: string; depot?: string; base?: string; calibrage?: ProjectCalibration };
+export type Declare = { nom: string; dossier: string; depot?: string; tickets?: "gitlab"; code?: "gitlab"; ticketsDepot?: string; base?: string; calibrage?: ProjectCalibration };
 
 // Rien ici ne se recopie tel quel : chaque valeur dit ce qui la remplace.
 export const EXAMPLE = JSON.stringify(
@@ -73,11 +74,13 @@ function understand(path: string, text: string, home: string): Configuration {
     const { sigle: acronym } = declare as { sigle?: unknown };
     const acronymRefuses = acronym === undefined ? undefined : refusalOfAcronym(acronym);
     if (acronymRefuses !== undefined) return refuses(`${which}: ${acronymRefuses}`);
-    const { depot: repository, base, tickets } = declare as { depot?: unknown; base?: unknown; tickets?: unknown };
+    const { depot: repository, base, tickets, code, ticketsDepot } = declare as { depot?: unknown; base?: unknown; tickets?: unknown; code?: unknown; ticketsDepot?: unknown };
     if (tickets !== undefined && tickets !== "github" && tickets !== "gitlab") return refuses(`${which}: “tickets” must be "github" or "gitlab" — the service that holds its tickets`);
+    if (code !== undefined && code !== "github" && code !== "gitlab") return refuses(`${which}: “code” must be "github" or "gitlab" — the service that holds its code`);
+    if (ticketsDepot !== undefined && (typeof ticketsDepot !== "string" || ticketsDepot.trim() === "")) return refuses(`${which}: “ticketsDepot” must be a non-empty string — the project of its tickets, when they are not in “depot”`);
     if (repository !== undefined && (typeof repository !== "string" || repository.trim() === "")) return refuses(`${which}: “depot” must be a non-empty string — its GitHub repository, \`<owner>/<name>\``);
     if (base !== undefined && (typeof base !== "string" || base.trim() === "")) return refuses(`${which}: “base” must be a non-empty string — its integration branch`);
-    projects.push({ nom: name, dossier: absolute, ...(repository === undefined ? {} : { depot: repository }), ...(tickets === "gitlab" ? { tickets } : {}), ...(base === undefined ? {} : { base }), ...(calibration === undefined ? {} : { calibrage: calibration }), ...(refusal === undefined ? {} : { refus: refusal }), ...(colors === undefined ? {} : { couleurs: colors }), ...(typeof acronym === "string" ? { sigle: acronym.trim() } : {}) });
+    projects.push({ nom: name, dossier: absolute, ...(repository === undefined ? {} : { depot: repository }), ...(tickets === "gitlab" ? { tickets } : {}), ...(code === "gitlab" ? { code } : {}), ...(ticketsDepot === undefined ? {} : { ticketsDepot }), ...(base === undefined ? {} : { base }), ...(calibration === undefined ? {} : { calibrage: calibration }), ...(refusal === undefined ? {} : { refus: refusal }), ...(colors === undefined ? {} : { couleurs: colors }), ...(typeof acronym === "string" ? { sigle: acronym.trim() } : {}) });
   }
   return { chemin: path, projets: projects, ...(menuBar === undefined ? {} : { barreDeMenus: menuBar }) };
 }
@@ -149,7 +152,7 @@ function rewrite(path: string, fresh: string): string | undefined {
 function withProject(path: string, project: Declare, home: string): { neuf: string } | { refus: string } {
   const opened = open(path, home);
   if ("refus" in opened) return opened;
-  opened.contenu.projets.push({ nom: project.nom.trim(), dossier: project.dossier, ...(project.depot ? { depot: project.depot } : {}), ...(project.base ? { base: project.base } : {}), ...(project.calibrage === undefined ? {} : { calibrage: project.calibrage }) });
+  opened.contenu.projets.push({ nom: project.nom.trim(), dossier: project.dossier, ...(project.depot ? { depot: project.depot } : {}), ...(project.tickets === "gitlab" ? { tickets: "gitlab" } : {}), ...(project.code === "gitlab" ? { code: "gitlab" } : {}), ...(project.ticketsDepot ? { ticketsDepot: project.ticketsDepot } : {}), ...(project.base ? { base: project.base } : {}), ...(project.calibrage === undefined ? {} : { calibrage: project.calibrage }) });
   const fresh = written(opened.contenu);
   const understood = understand(path, fresh, home);
   // Un projet qui ne s'ouvrirait pas n'est pas ajouté : le chef est là pour en choisir un autre.

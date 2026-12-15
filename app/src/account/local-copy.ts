@@ -10,12 +10,14 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, stat
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { signInToGitHub } from "./connection-github.ts";
+import { signInToGitLab } from "./connection-gitlab.ts";
 import type { LocalCopy, Progress } from "../first-launch.ts";
+import { cloneAddressOf, isRepositoryOf, NAMES_OF_PROVIDERS, pageOf, type Provider } from "../projects/services.js";
 type Failed = Extract<LocalCopy, { state: "failed" }>;
 type CauseOfFailure = Failed["cause"];
 export type Session = "connectee" | "absente" | "introuvable" | "inconnue";
-export type OptionsOfCopy = { repository: string; project?: string; folder?: string; progres?: (step: Progress) => void; gh: string; git: string; env: NodeJS.ProcessEnv; delaiMs?: number };
-const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9_.-]{1,100}$/;
+// `host` : where the code lives, GitHub unless it says gitlab (the copy is then cloned from gitlab.com, by git with the GitLab sign-in lent to it).
+export type OptionsOfCopy = { repository: string; host?: Provider; project?: string; folder?: string; progres?: (step: Progress) => void; gh: string; glab?: string; git: string; env: NodeJS.ProcessEnv; delaiMs?: number };
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/;
 const DELAY_MS = 30 * 60_000;
 const DETAIL_MAX = 2000;
@@ -27,6 +29,7 @@ const FAILURES: Array<[RegExp, CauseOfFailure]> = [
   [/gh auth login|not logged in|authentication required|requires authentication|bad credentials|could not read (username|password)|terminal prompts disabled|authentication failed|returned error: 401|http 401/i, "sign-in-required"],
   [/repository not found|could not resolve to a repository|does not appear to be a git repository|returned error: 404|not found/i, "access-denied"],
 ];
+const GITLAB_SIGN_IN: [RegExp, CauseOfFailure] = [/HTTP Basic: Access denied|authentication failed/i, "sign-in-required"];
 // Ce que git écrit de sa progression n'est pas une raison.
 const PROGRESS = /^(remote: )?(Counting|Compressing|Receiving|Resolving|Enumerating|Total|Updating files|Cloning into)/i;
 const RECEIVED = /Receiving objects:\s+(\d{1,3})%/;
@@ -34,9 +37,9 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 // Vrai si cette adresse d'origine désigne ce dépôt : HTTPS, ssh, ou un chemin qui finit par `<owner>/<repo>(.git)`.
 const originOf = (repository: string, address: string) => {
-  const [owner = "", name = ""] = repository.toLowerCase().split("/");
+  const path = repository.toLowerCase();
   const clean = address.trim().toLowerCase().replace(/\\/g, "/").replace(/\/+$/, "").replace(/\.git$/, "");
-  return clean.endsWith(`/${owner}/${name}`) || clean.endsWith(`:${owner}/${name}`);
+  return clean.endsWith(`/${path}`) || clean.endsWith(`:${path}`);
 };
 
 const originOfFolder = (git: string, folder: string, env: NodeJS.ProcessEnv) =>
@@ -52,11 +55,11 @@ async function holds(git: string, folder: string, repository: string, env: NodeJ
   return originOf(repository, origin) ? "copy" : `a clone of ${origin}`;
 }
 
-function cloneBeside(gh: string, repository: string, beside: string, env: NodeJS.ProcessEnv, delayMs: number, received: (percent: number) => void): Promise<{ ok: true } | { ok: false; absent: boolean; expired: boolean; errors: string }> {
+function cloneBeside(program: string, args: string[], beside: string, env: NodeJS.ProcessEnv, delayMs: number, received: (percent: number) => void): Promise<{ ok: true } | { ok: false; absent: boolean; expired: boolean; errors: string }> {
   return new Promise((render) => {
     let errors = "";
     let expired = false;
-    const child = spawn(gh, ["repo", "clone", `https://github.com/${repository}.git`, beside, "--", "--progress"], { env, stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
+    const child = spawn(program, args, { env, stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
     const guard = setTimeout(() => {
       expired = true;
       child.kill();
@@ -76,11 +79,13 @@ function cloneBeside(gh: string, repository: string, beside: string, env: NodeJS
 
 export async function openTheLocalCopy(options: OptionsOfCopy): Promise<LocalCopy> {
   const { repository, gh, git } = options;
-  const project = options.project ?? repository.split("/")[1] ?? repository;
+  const host = options.host ?? "github";
+  const service = NAMES_OF_PROVIDERS[host];
+  const project = options.project ?? repository.split("/").at(-1) ?? repository;
   const env = { ...options.env, GH_PROMPT_DISABLED: "1", GIT_TERMINAL_PROMPT: "0", NO_COLOR: "1" };
   const say = options.progres ?? (() => {});
   const fail = (failure: { cause: CauseOfFailure; reason: string; link?: string; detail?: string }): Failed => ({ state: "failed", project, repository, ...failure });
-  if (!REPOSITORY.test(repository) || [".", ".."].includes(repository.split("/")[1] ?? "") || repository.endsWith(".git")) return fail({ cause: "invalid", reason: `“${repository}” is not a GitHub repository written as <owner>/<name>, so there is nothing to clone.` });
+  if (!isRepositoryOf(host, repository)) return fail({ cause: "invalid", reason: `“${repository}” is not a ${service} ${host === "gitlab" ? "project written as <group>/<project>" : "repository written as <owner>/<name>"}, so there is nothing to clone.` });
   if (!NAME.test(project) || project === "." || project === "..") return fail({ cause: "invalid", reason: `“${project}” cannot name a folder, so ${repository} has nowhere to be cloned.` });
   const root = resolve(options.env.BRIGADE_PROJECTS_DIR || join(homedir(), "Brigade"));
   const folder = join(root, project);
@@ -105,19 +110,24 @@ export async function openTheLocalCopy(options: OptionsOfCopy): Promise<LocalCop
   }
   say({ stage: "cloning", sentence: `Cloning ${repository} into ${folder}.`, folder });
   const delayMs = options.delaiMs ?? DELAY_MS;
-  const clone = await cloneBeside(gh, repository, beside, env, delayMs, (percent) => say({ stage: "cloning", sentence: `Cloning ${repository} into ${folder} — ${percent}%.`, folder, percent }));
+  const address = cloneAddressOf(host, repository);
+  const onPercent = (percent: number) => say({ stage: "cloning", sentence: `Cloning ${repository} into ${folder} — ${percent}%.`, folder, percent });
+  // GitHub's copy is cloned by the `gh` of this computer; gitlab.com's by its git, which holds the GitLab sign-in (git-sign-in.ts).
+  const clone = await (host === "gitlab" ? cloneBeside(git, ["clone", "--progress", address, beside], beside, env, delayMs, onPercent) : cloneBeside(gh, ["repo", "clone", address, beside, "--", "--progress"], beside, env, delayMs, onPercent));
   if (!clone.ok) {
     rmSync(beside, { recursive: true, force: true });
+    if (clone.absent && host === "gitlab") return fail({ cause: "git-missing", reason: `Git is not installed on this computer, so ${repository} cannot be cloned: install it, then open the project again.`, link: "https://git-scm.com/downloads", detail: clone.errors });
     if (clone.absent) return fail({ cause: "gh-missing", reason: `The GitHub CLI (\`${gh}\`) is not installed on this computer, and brigade clones ${repository} through it: install it, then open the project again.`, link: "https://cli.github.com", detail: clone.errors });
     const errors = clone.errors.split(/[\r\n]/).filter((line) => !PROGRESS.test(line.trim())).join("\n").trim();
     const detail = errors.slice(0, DETAIL_MAX);
     if (clone.expired) return fail({ cause: "timeout", reason: `The clone of ${repository} did not finish within ${Math.round(delayMs / 60_000)} min, so it was stopped: open the project again once the network is faster.`, detail });
-    const cause = FAILURES.find(([said]) => said.test(errors))?.[1] ?? "unknown";
+    // gitlab.com answers a clone with no credentials, or a refused one, "HTTP Basic: Access denied": that is a sign-in to do before it is a denial.
+    const cause = (host === "gitlab" ? [GITLAB_SIGN_IN, ...FAILURES] : FAILURES).find(([said]) => said.test(errors))?.[1] ?? "unknown";
     const reasons: Record<CauseOfFailure, string> = {
       "git-missing": `Git is not installed on this computer, so ${repository} cannot be cloned: install it, then open the project again.`,
-      network: `GitHub cannot be reached from this computer, so ${repository} could not be cloned: check its network connection, then open the project again.`,
-      "access-denied": `GitHub denies this computer's GitHub account access to ${repository}, so it cannot be cloned: either it is not one of its collaborators, or it no longer exists under this name.`,
-      "sign-in-required": `This computer is not signed in to GitHub, so ${repository} cannot be cloned.`,
+      network: `${service} cannot be reached from this computer, so ${repository} could not be cloned: check its network connection, then open the project again.`,
+      "access-denied": `${service} denies this computer's ${service} account access to ${repository}, so it cannot be cloned: either it is not one of its ${host === "gitlab" ? "members" : "collaborators"}, or it no longer exists under this name.`,
+      "sign-in-required": `This computer is not signed in to ${service}, so ${repository} cannot be cloned.`,
       "repository-missing": `${repository} cannot be cloned because it does not exist.`,
       "gh-missing": "",
       timeout: "",
@@ -125,8 +135,9 @@ export async function openTheLocalCopy(options: OptionsOfCopy): Promise<LocalCop
       invalid: "",
       unknown: `Git could not clone ${repository}: ${(errors.split("\n").at(-1) ?? "").replace(/[.\s]+$/, "")}.`,
     };
-    const failed = fail({ cause, reason: reasons[cause], detail, ...(cause === "git-missing" ? { link: "https://git-scm.com/downloads" } : cause === "access-denied" ? { link: `https://github.com/${repository}` } : {}) });
-    return cause === "sign-in-required" ? { ...failed, action: { id: "github-sign-in", label: "Sign in to GitHub", command: signInToGitHub(gh) } } : failed;
+    const failed = fail({ cause, reason: reasons[cause], detail, ...(cause === "git-missing" ? { link: "https://git-scm.com/downloads" } : cause === "access-denied" ? { link: pageOf(host, repository) } : {}) });
+    if (cause !== "sign-in-required") return failed;
+    return { ...failed, action: host === "gitlab" ? { id: "gitlab-sign-in", label: "Sign in to GitLab", command: signInToGitLab(options.glab ?? "glab") } : { id: "github-sign-in", label: "Sign in to GitHub", command: signInToGitHub(gh) } };
   }
   try {
     if (existsSync(folder)) rmdirSync(folder);
