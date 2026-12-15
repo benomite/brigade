@@ -24,7 +24,7 @@ import { publications } from "./publications.ts";
 import { systemeDeLaMachine } from "./systeme.ts";
 
 const REFUS = 2;
-const refuser = (motif: string): never => (console.error(`brigade : mise à jour refusée — ${motif}`), process.exit(REFUS));
+function refuser(motif: string): never { console.error(`brigade : mise à jour refusée — ${motif}`); process.exit(REFUS); }
 
 const racine = resolve(process.env.BRIGADE_STATION_DIR || refuser("BRIGADE_STATION_DIR n'est pas défini"));
 const dossier = resolve(process.env.BRIGADE_MISE_A_JOUR_DIR || refuser("BRIGADE_MISE_A_JOUR_DIR n'est pas défini"));
