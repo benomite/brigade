@@ -3,7 +3,7 @@
 // chef a changé — un dossier, les hôtes qu'il ouvre en plus du socle et de ce que le dépôt déclare ; le reste se lit
 // là où la station le calcule. Le fichier est relu à chaque lecture : ce qui est écrit se montre au rechargement.
 // Le moteur de ses agents : seuls ceux qui tournent vraiment se choisissent — aujourd'hui l'abonnement Claude, `engine` et
-// `fallbackEngine` aux valeurs de `ENGINES` (celles du runtime) (le second, autre que le premier, prend le relais quand le quota du premier est épuisé).
+// `fallbackEngine` aux valeurs de `ENGINES` (le second, autre que le premier, prend le relais quand le quota du premier est épuisé).
 // Ce que les agents ignorent n'est plus un choix : une clé d'API, Codex (une phase suivante l'ajoutera quand il tourne). Un ancien
 // fichier qui les garde n'est pas lu comme tel, et sa prochaine écriture les retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -12,11 +12,9 @@ import { ENGINES as RUNNING } from "../../runtime/src/engine/index.ts";
 
 // The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.
 export const ENGINES: readonly string[] = RUNNING.map((one) => one.id);
-export const ENGINES_SHOWN: { id: string; name: string }[] = RUNNING.map((one) => ({ id: one.id, name: one.name }));
+export { ENGINES_SHOWN, shownSettings } from "../../runtime/src/engine/shown.ts";
 type Engine = string;
-// What the kitchen says of its engine in `en-service`: the one cooking now, whether it is the fallback, and until when (ms) the main engine is back.
-export type Cooking = { id: string; fallback: boolean; until: number | null };
-export type SettingsShown = Settings | (Settings & { engines: { id: string; name: string }[]; cooking?: Cooking });
+export type SettingsShown = Settings & { engines: { id: string; name: string }[]; cooking?: { id: string; fallback: boolean; until: number | null } };
 export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; hotes: { hote: string; origine: string; ajoute: boolean }[]; engine: Engine; fallbackEngine: Engine | null };
 // `fallbackEngine: null` removes the fallback.
 export type Change = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: string | null };
@@ -27,21 +25,6 @@ type Guards = { clones?: string; worktrees?: string; hotes?: string[]; engine?: 
 const isOneEngine = (value: unknown, engines: readonly string[]): value is Engine => typeof value === "string" && engines.includes(value);
 const mainOf = (guards: Guards, engines: readonly string[]): string => (isOneEngine(guards.engine, engines) ? guards.engine : (engines[0] as string));
 const fallbackOf = (guards: Guards, engines: readonly string[]): string | null => (isOneEngine(guards.fallbackEngine, engines) && guards.fallbackEngine !== mainOf(guards, engines) ? guards.fallbackEngine : null);
-
-export function readCooking(root: string): Cooking | undefined {
-  try {
-    const said = (JSON.parse(readFileSync(join(root, "en-service"), "utf8")) as { engine?: { id?: unknown; fallback?: unknown; until?: unknown } }).engine;
-    if (typeof said?.id !== "string" || typeof said.fallback !== "boolean" || !(said.until === null || typeof said.until === "number")) return undefined;
-    return { id: said.id, fallback: said.fallback, until: said.until };
-  } catch { return undefined; }
-}
-
-// The settings with what the screen needs to offer them: the engines that run, and the one cooking now.
-export function shownSettings(settings: Settings | Refusal, root: string): SettingsShown | Refusal {
-  if ("refus" in settings) return settings;
-  const cooking = readCooking(root);
-  return { ...settings, engines: ENGINES_SHOWN, ...(cooking === undefined ? {} : { cooking }) };
-}
 
 export const BASE = [
   { hote: "anthropic.com", origine: "Anthropic — the model, through the Max connection" },

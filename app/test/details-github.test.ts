@@ -28,6 +28,16 @@ function fake(over: Record<string, unknown> = {}) {
 }
 const key = (k: string): CardKey => ({ key: k });
 
+describe("the engine that cooked a ticket (#5861)", () => {
+  test("it is the last `engine:` label of the timeline; a ticket with none has no engine", async () => {
+    const read = (life: unknown[]) => holdTheDetailsGitHub({ appeler: fake({ "/issues/7/timeline": life }).call, enPause: () => null }).lire("o/r", 7, null, key("a"));
+    const two = await read([label("labeled", "engine:claude-subscription", "2026-01-02T08:00:00Z"), label("labeled", "engine:codex", "2026-01-03T08:00:00Z")]);
+    assert.equal("engine" in two ? two.engine : "none", "codex");
+    const none = await read(timeline);
+    assert.ok(!("sans" in none) && none.engine === undefined && "history" in none);
+  });
+});
+
 describe("the details of a sheet (#5279)", () => {
   test("each history event has its date, an event without a date is absent, in order", async () => {
     const { call } = fake();

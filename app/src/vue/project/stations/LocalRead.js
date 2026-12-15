@@ -55,28 +55,24 @@ export function localStationReader(deps) {
       (rendered) => (readOne.dossiers = rendered),
       (error) => (readOne.dossiers = { refus: "its folders could not be read", detail: says(error) }),
     ).then(() => rest(readOne));
-    // Le moteur choisi et son secours, parmi ceux qui tournent, et celui qui cuit maintenant (ce que la cuisine annonce) : sa
-    // carte le dit. Illisible, la carte n'en dit rien ; la page de la station dit pourquoi.
+    // Le moteur choisi, son secours et celui qui cuit maintenant (ce que la cuisine annonce) : illisibles, la carte n'en dit rien.
     void Promise.resolve(deps.pont.lireReglagesDeLaStation?.()).then(
       (readOnes) => {
         if (readOnes === undefined || "refus" in readOnes) return;
-        const engines = "engines" in readOnes ? readOnes.engines : [];
-        const cooking = "cooking" in readOnes ? readOnes.cooking : undefined;
+        const { engines = [], cooking } = /** @type {Partial<import("../../../settings-of-the-station.ts").SettingsShown>} */ (readOnes);
         readOne.moteurs = { choix: readOnes.engine, secours: readOnes.fallbackEngine, offerts: engines };
         readOne.moteur = { name: nameOf(engines, cooking?.id ?? readOnes.engine), fallback: cooking?.fallback ?? false, until: cooking?.until ?? null };
       },
       () => undefined,
     ).then(() => rest(readOne));
   }
-  // Changer le moteur ou son secours : écrit dans les réglages de la station ; refusé, le refus se lit sous la rangée ; relu ensuite.
+  // Changer le moteur ou son secours : écrit dans les réglages, relu ensuite ; un refus se lit sous la rangée.
   /** @param {{ engine?: string, fallbackEngine?: string | null }} change */
   function changeEngine(change) {
     const name = read.projet;
-    const readOne = read;
-    readOne.moteurDit = { enCours: "saving…" };
-    rest(readOne);
-    void Promise.resolve(deps.pont.ecrireReglagesDeLaStation?.(change) ?? { refus: "this app cannot change it" }).then(
-      (done) => done,
+    read.moteurDit = { enCours: "saving…" };
+    rest(read);
+    void Promise.resolve(deps.pont.ecrireReglagesDeLaStation?.(change) ?? { refus: "this app cannot change it" }).catch(
       (error) => ({ refus: "nothing was changed", detail: says(error) }),
     ).then((done) => {
       readIt(name);
