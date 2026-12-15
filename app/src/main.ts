@@ -87,7 +87,8 @@ import { versionOfRuntime } from "./station-process/supervisor.ts";
 import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
 import { createTheDemo } from "./demo/demo.ts";
-import { lendTheSignInToGit } from "./git-sign-in.ts";
+import { lendTheSignInToGit, lendTheGitLabSignInToGit } from "./git-sign-in.ts";
+import { holdConnectionGitLab, readTheAccountGitLab, tokenOfGlab, markGitLabSignIn, hasGitLabSignIn, withTheGitLabToken } from "./connection-gitlab.ts";
 import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
 import { recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
@@ -467,8 +468,12 @@ async function holdWhatProvidesThisComputer(seenOne: SeenOfStations): Promise<vo
 }
 // Sur un ordinateur, l'app est une station (`role`), sous `station/`, qui tourne en fond sans dépendre de l'app (station-background/).
 // L'app installée l'inscrit à l'ouverture de session ; ouverte, elle la rejoint ou la lance, et l'appaire seule. Journal : `station/fond.log`.
+// The station is given the chef's GitLab token (GITLAB_TOKEN) only once the chef signed in to GitLab from the app (connection-gitlab.ts).
+const glabHere = process.env.BRIGADE_GLAB_BIN || "glab";
+const markOfGitLab = join(dirname(pathConfiguration()), "gitlab-sign-in");
+const tokenOfGitLab = tokenOfGlab({ glab: glabHere, delayMs: 10_000, signedIn: () => hasGitLabSignIn(markOfGitLab) });
 const launchTheHost = (): void => {
-  if (role.role === "station") launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env });
+  if (role.role === "station") void tokenOfGitLab().then((token) => launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: withTheGitLabToken(process.env, token) }));
 };
 const stationOpening = (principal: string) => ({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: principal, chemin: process.env.PATH, binaire: process.execPath, avertir: () => void explainOnce({ mark: join(dirname(pathConfiguration()), "background-explained"), show: showTheBackgroundNotice }) }, version: versionOfRuntime(principal), dire: (line: string) => console.error(line), lancer: launchTheHost });
 const stationLocale =
@@ -477,7 +482,7 @@ const stationLocale =
         racine: rootOfTheStation,
         inscrire: async (): Promise<Registration> => (locations.facon === "installee" ? openTheStation(stationOpening(role.principal)).then((registration) => (tell("configuration", shownEntry(), []), registration)) : { par: "aucune" }),
         ...(isOneMac(platform) ? { relancerParLaunchd: () => openTheStation(stationOpening(role.principal)) } : {}),
-        lancer: () => launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env }),
+        lancer: launchTheHost,
         dire: (line) => console.error(line),
         appairer: async (code) => stations.appairer(code, await whatProvidesHere()),
         surChangement: () => tell("configuration", shownEntry(), []),
@@ -633,6 +638,29 @@ const connectionGitHub = holdConnectionGitHub({
     tell("connexionGitHub", end);
   },
 });
+// GitLab (gitlab.com), by `glab`: asked only when the chef picks GitLab; a failure reaches the view the way GitHub's does.
+// Signed in: the mark is written and the station starts again, to be given the token.
+const signedInToGitLab = () => {
+  markGitLabSignIn(markOfGitLab);
+  void stationLocale?.relancer();
+};
+const connectionGitLab = holdConnectionGitLab({
+  glab: glabHere,
+  env: process.env,
+  open: (address) => shell.openExternal(address),
+  after: (end) => {
+    if ("connecte" in end) signedInToGitLab();
+    tell("connexionGitLab", end);
+  },
+});
+ipcMain.handle("seConnecterAGitLab", async () => {
+  const start = await connectionGitLab();
+  if ("connecte" in start) signedInToGitLab();
+  return start;
+});
+ipcMain.handle("compteGitLab", () => readTheAccountGitLab({ glab: glabHere, env: process.env }));
+// The token reaches the station at its next launch; git on this computer gets gitlab.com's credentials, with no prompt.
+ipcMain.handle("preterGitLabAGit", () => lendTheGitLabSignInToGit({ git: process.env.BRIGADE_GIT_BIN || "git", glab: glabHere, env: process.env }));
 // Le compte GitHub que le `gh` de cet ordinateur tient, pour « Add a project » (connection-github.ts) — relu par la vue après une
 // connexion.
 ipcMain.handle("compteGitHub", async () => {
