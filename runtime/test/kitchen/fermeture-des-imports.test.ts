@@ -38,7 +38,7 @@ function filesUnder(dir: string): string[] {
 function racinesDesAdaptateurs(): string[] {
   return ["kitchen/github.ts", "engine/index.ts"].flatMap((registre) => {
     const file = join(SRC, registre);
-    return [...readFileSync(file, "utf8").matchAll(/(?:from\s+|import\s*\(\s*)["'](\.\.?\/(?:\.\.\/)?[\w-]*\/?[\w-]+\/[\w.-]+\.ts)["']/g)].map((m) => resolve(dirname(file), m[1] as string)).filter((target) => /\/(ticket-store|code-host|engine)\/[\w-]+\/[\w.-]+\.ts$/.test(target));
+    return [...readFileSync(file, "utf8").matchAll(/(?:from\s+|import\s*\(\s*)["'](\.\.?\/(?:\.\.\/)?[\w-]*\/?[\w-]+\/[\w.-]+\.ts)["']/g)].map((m) => resolve(dirname(file), m[1] as string)).filter((target) => /\/(ticket-store|code-host|engine)\/[\w-]+\/[\w.-]+\.ts$/.test(target.replaceAll("\\", "/")));
   });
 }
 
