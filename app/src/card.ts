@@ -10,12 +10,8 @@ export type Line = { valeur: string; exact?: true } | { sans: string };
 // ce qu'on attend de lui, en une phrase — posée en tête de la fiche.
 export type Header = { titre: Line; priorite: Line; issue: true | Line; pr?: true | Line; attendu?: string };
 
-// D'où se compose l'en-tête d'un ticket. `titre` : celui que la box donne — absent ou vide, elle n'en donne pas. `url` : l'adresse de
-// son issue — nulle ou absente, elle n'en a rendu aucune. `pr` : sa PR mergée, d'après `livres` — nulle, il a été servi sans merge ;
-// absente, la box ne la donne pas pour ce ticket, et la fiche n'a pas de ligne PR. `rail` : son état et son titre sur le rail de `faits`,
-// qui bornent sa ligne de `status` — absents, il n'y est pas. `lignes` : les siennes sous la ligne `rail` de `status` — absentes, cette
-// ligne n'a pas été lue. `prio` : la priorité que la box donne d'une issue qui n'est pas sur le rail (upstream.ts) — nulle, son issue
-// n'en porte pas ; absente, elle se lit dans la ligne du ticket.
+// D'où se compose l'en-tête d'un ticket : `titre`, `url`, `pr` (d'après `livres`), `rail` (état et titre sur le rail de `faits`), `lignes` (sous la ligne `rail`)
+// et `prio` (celle de la box pour une issue hors rail). Nul : la box n'en a rien rendu ; absent : elle ne le donne pas, ou se lit dans la ligne du ticket.
 export type Source = { titre?: string; url?: string | null; pr?: string | null; rail?: { etat: string; titre: string }; lignes?: readonly string[]; prio?: number | null };
 const NOT_HTTPS = "the address the station returned is not https: the app does not open it";
 const WITHOUT_TITLE: Line = { sans: "not given — the station returns no title for this ticket" };

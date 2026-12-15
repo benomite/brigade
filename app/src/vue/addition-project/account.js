@@ -12,7 +12,7 @@ import { lineError } from "../components/line-error/line-error.js";
 import { READ_OF, THIS_COMPUTER } from "../lexicon.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
-/** @typedef {import("../../connection-github.ts").AccountGitHub} AccountGitHub */
+/** @typedef {import("../../account/connection-github.ts").AccountGitHub} AccountGitHub */
 /**
  * Ce que le compte dit. `compte` : absent, sa lecture est en route ; `connexion` : la connexion à GitHub lancée — la même
  * partout dans l'app (connection.js).

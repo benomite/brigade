@@ -127,8 +127,6 @@ export function setTheTodo(doc, { cartes: cards, ouvrir: open, gestes: actions, 
   return opinion;
 }
 
-
-
 /** @param {readonly any[]} message */
 export const aOneAction = (message) => message.some((element) => element.querySelectorAll("button").length > 0);
 

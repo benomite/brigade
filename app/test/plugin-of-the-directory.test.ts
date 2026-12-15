@@ -30,11 +30,11 @@ test("the marketplace publishes this plugin from the repository's own branch, in
   for (const text of [catalog.description, ...catalog.plugins.map(({ description }: { description: string }) => description)]) assert.doesNotMatch(text, FRENCH);
 });
 
-test("/brigade:start reads only, checks gh and the repository, and names the newest app-v* build for each system", () => {
+test("/brigade:start reads only, checks the account and the repository through the kitchen's gestures, and names the newest app-v* build for each system", () => {
   const start = read("commands/start.md");
   const tools = start.match(/^allowed-tools: (.*)$/m)?.[1] ?? "";
-  for (const tool of tools.split(", ")) assert.match(tool, /^Bash\((gh --version|gh auth status:\*|gh repo view:\*|gh release (list|view):\*|git (rev-parse|remote):\*|uname:\*)\)$/, tool);
-  for (const needed of ["gh auth status", "git rev-parse --show-toplevel", "gh repo view", "app-v", "mac-arm64.dmg", "linux-x64.AppImage", "windows-x64-setup.exe", "**rail**", "**cook**", "**pass**", "**second**", "user's language"]) assert.ok(start.includes(needed), needed);
+  for (const tool of tools.split(", ")) assert.match(tool, /^Bash\((node \$\{CLAUDE_PLUGIN_ROOT\}\/app\/src\/gestures\/gestures\.ts:\*|gh release (list|view):\*|git (rev-parse|remote):\*|uname:\*)\)$/, tool);
+  for (const needed of ["account status", "git rev-parse --show-toplevel", "account repository", "app-v", "mac-arm64.dmg", "linux-x64.AppImage", "windows-x64-setup.exe", "**rail**", "**cook**", "**pass**", "**second**", "user's language"]) assert.ok(start.includes(needed), needed);
 });
 
 test("/brigade:ask is in English, answers in the user's language, and still only reads", () => {

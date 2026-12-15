@@ -10,10 +10,11 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { describe, test, type TestContext } from "node:test";
 import { hooksOfTheFile, MATCHER } from "../../src/second/hook-of-the-file.ts";
-import { callByGh, contextOfTheFile, contextOfTheWriting, readTheFile } from "../../src/second/file.ts";
+import { callByGh } from "../../src/account/call-by-gh.ts";
+import { contextOfTheFile, contextOfTheWriting, readTheFile } from "../../src/second/file.ts";
 import { argumentsOfSecond, settingsOfSecond, type SettingsOfSecond } from "../../src/second/launch.ts";
 import { openTerminals, type Launch } from "../../src/terminals.ts";
-import type { CallGitHub } from "../../src/board/client.ts";
+import type { CallGitHub } from "../../src/account/board/client.ts";
 
 const SCRIPT = join(import.meta.dirname, "..", "..", "src", "second", "file.ts");
 // Le faux `gh` est un script `sh` : un Windows ne le lance pas.

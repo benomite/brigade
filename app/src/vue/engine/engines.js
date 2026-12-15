@@ -44,7 +44,6 @@ export const isOneEngine = (key) => ENGINES.some((engine) => engine.cle === key)
 /** @param {string} key */
 export const nameOf = (key) => ENGINES.find((engine) => engine.cle === key)?.nom ?? key;
 
-
 /** @param {string} key */
 const saysOf = (key) => ENGINES.find((engine) => engine.cle === key)?.dit ?? key;
 

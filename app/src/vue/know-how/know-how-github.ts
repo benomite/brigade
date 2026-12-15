@@ -4,7 +4,8 @@
 // branch (`proposerLeFichier`, caps-duration.ts), which the pass reviews like any other change. This module composes
 // the requests; what carries them is given (`ClientDeLaPriorite`).
 import { editEntry, entryText, KNOW_HOW_DIR, KNOW_HOW_FILE, parseKnowHow, removeEntry, type KnowHowEntry } from "./entries.ts";
-import { refusalOf } from "../../board/client.ts";
+import { githubHost } from "../../code-host/github.ts";
+import { refusalOf } from "../../account/board/client.ts";
 import { proposeTheFile, type PrOpen } from "../../caps-duration.ts";
 import type { ClientOfThePriority } from "../../priority.ts";
 import { PROPOSES } from "../../box.ts";
@@ -12,7 +13,7 @@ import { NOT_REACHED } from "../lexicon.js";
 
 type MarkdownRead = { texte: string; sha: string } | { texte: null; sha: null };
 async function readTheMarkdown(client: ClientOfThePriority, repository: string, branch: string | null, path: string): Promise<MarkdownRead> {
-  const readOne = await client.lire(`/repos/${repository}/contents/${path}${branch === null ? "" : `?ref=${encodeURIComponent(branch)}`}`);
+  const readOne = await githubHost(repository, client.lire).file(path, branch);
   if (readOne.status === 404) return { texte: null, sha: null };
   if (readOne.status !== 200) throw refusalOf(`the reading of ${path}`, readOne);
   const { content, sha } = typeof readOne.data === "object" && readOne.data !== null && !Array.isArray(readOne.data) ? (readOne.data as Record<string, unknown>) : {};
@@ -36,7 +37,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 // The files of `.brigade/know-how/` on the branch, in name order; none when the directory is missing (404).
 async function perTicketFiles(client: ClientOfThePriority, repository: string, branch: string | null): Promise<string[]> {
-  const readOne = await client.lire(`/repos/${repository}/contents/${KNOW_HOW_DIR}${branch === null ? "" : `?ref=${encodeURIComponent(branch)}`}`);
+  const readOne = await githubHost(repository, client.lire).file(KNOW_HOW_DIR, branch);
   if (readOne.status === 404) return [];
   if (readOne.status !== 200) throw refusalOf(`the reading of ${KNOW_HOW_DIR}`, readOne);
   if (!Array.isArray(readOne.data)) return [];

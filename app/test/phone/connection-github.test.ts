@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { forTheBar } from "../../src/bar.ts";
 import { EXAMPLE } from "../../src/config.ts";
-import type { StartOfConnection } from "../../src/connection-github.ts";
+import type { StartOfConnection } from "../../src/account/connection-github.ts";
 import { PALETTE } from "../../src/colors.ts";
 
 import { HEADINGS } from "../../src/tabs.ts";

@@ -9,10 +9,15 @@ Brigade runs on **three replaceable services**, each picked per project:
 | **Engine** | the LLM that cooks | Claude, Codex | Mistral Vibe… |
 
 The engine's seam is `runtime/src/moteur/`. The other two are the folders `ticket-store/` and `code-host/`, in the runtime
-(`runtime/src/`) and in the app (`app/src/`, the second included). They are **the only places that call GitHub** for tickets, pull
-requests and CI: `runtime/test/seams.test.ts` fails, naming the rule, when any other file calls `gh issue`, the issues GraphQL, the
-labels API, `gh pr`, `gh run`, the Actions API or the checks API. The two are separate on purpose: a ticket store such as Notion or
-Postgres hosts no code and no pull request.
+(`runtime/src/`) and in the app (`app/src/`, the second included). A third folder, `app/src/account/`, holds **the account** (who the
+app signs in as, the user's repositories, what the stations keep in gists, a repository as a whole). These three folders are **the only
+places that call GitHub**, and nothing else in Brigade speaks it — not the setup script, not an agent's instructions, not the second's
+guard — but the app's own update feed (the releases it reads to update itself, `app/src/update/`, `runtime/src/mise-a-jour/`) and
+`scripts/` (release tooling). `runtime/test/seams.test.ts` fails, naming the rule, when any other file calls `gh issue`, the issues
+GraphQL, the labels API, `gh pr`, `gh run`, the Actions API, the checks API, a file of the repository (`contents`), the sign-in, the user's
+repositories, a gist, or GitHub's API host. It reads the `.md` files of `agents/`, `commands/` and the sessions' instructions too: an agent
+is told the kitchen's gestures (below), never a `gh` command. The ticket store and the code host are separate on purpose: a ticket store
+such as Notion or Postgres hosts no code and no pull request.
 
 Each seam is an interface in Brigade's words (`store.ts`, `host.ts`: ticket, rail, park, answer, delivery, check) and one adapter
 (`github.ts`). The interface holds only the gestures the kitchen makes today, found by gathering the calls that were scattered; it
@@ -20,9 +25,14 @@ is not a generic API. **This page is the checklist of a second provider's adapte
 text that goes out of the kitchen has its Brigade markers made inert (`inert`) and every text an agent reads comes from a trusted
 author only: the adapter keeps both rules, whatever the provider.
 
-Out of both seams, on purpose: the account (sign-in, who the kitchen acts as), the list of a user's repositories, gists, the
-files of a repository (`contents`: settings, know-how), the releases and tags the app reads to update itself, and `scripts/`
-(release tooling). A provider other than GitHub changes them in its own ticket.
+## What a project declares
+
+A project names the two services it runs on in its `.brigade/kitchen.json`: `"ticketStore": "github"` and `"codeHost": "github"`
+(`runtime/src/shared/providers.ts`). A project that declares nothing is GitHub's on both, and the setup writes both keys. A name no
+adapter serves makes the settings unreadable, so nothing is judged or merged on a service Brigade cannot speak to. The project's
+Settings show both, read-only, among the settings the kitchen applies. The kitchen picks its adapters from the declaration at each
+turn (`gestures` in `runtime/src/kitchen/github.ts`); the app's gestures command takes them from `BRIGADE_TICKET_STORE` and
+`BRIGADE_CODE_HOST` (`app/src/gestures/providers.ts`).
 
 ## The ticket store (`runtime/src/ticket-store/`)
 
@@ -85,11 +95,45 @@ listing pages through. The second's own writes (unpark, answer) use the same ges
 | `branchHead(branch)`, `createBranch`, `writeFile`, `openPull`, `deleteBranch` | The settings change by delivery (`caps-duration.ts`): a branch from a commit, a file written on it, the delivery opened, the branch deleted | Ref, file and merge request writes |
 | `ghPull` | The `gh` arguments of the demo: list, merge | The same through the provider |
 
-Out of the seams in the app: `app/src/setup/init.sh`, the shell script that sets a repository up before any Brigade process runs (`gh label` to create the labels, `gh pr` to open the setup pull request; a second provider needs its own script, listed in `LEGACY` of `runtime/test/seams.test.ts`); and the second's command guard (`second/card/guard.ts`: it judges which `gh` commands a card's second may run,
-a GitHub-syntax allow list a provider would replace), sign-in, repository listing, gists, file `contents` reads and the update feed.
+The file of a repository is a gesture of the code host too: `file(path, ref?)` (`contents`: the settings, the know-how, a design review), a
+folder listing included; the settings screen reads the kitchen's own files through the same gesture (`githubHost(...).file`).
+
+| Gesture | In Brigade's words | A second provider must supply |
+|---|---|---|
+| `find(query, all?)`, `create(title, body, labels)`, `setState(ticket, state)` | The tickets that match a text, a new ticket, a ticket closed or reopened | A text search on tickets, a create, a state change |
+| `ensureLabel(name, color, description)`, `labels()`, `renameLabel(from, to)` | The catalogue of labels the rail needs, put in place by the setup | List, create (a label that exists keeps its colour and gets its description corrected), rename |
+| `findPulls(query, all?)`, `setPullState(delivery, state)`, `repository()` | The deliveries that match a text, one closed or reopened, the repository's name, base branch and what the account may do | Merge request search and state change; a repository read |
+
+## The account (`app/src/account/`)
+
+Who the app acts as, and what is not a ticket or a delivery: `connection-github.ts` (the sign-in button: a code to type on the provider's
+page), `git-sign-in.ts` (the sign-in lent to this computer's git), `board/token-gh.ts`, `board/client.ts` and `call-by-gh.ts` (the token and the REST client every
+gesture above is written through), `local-copy.ts` (cloning a project), `projects/github.ts` (the repositories of the user), `stations/github.ts`,
+`shared-list/transport-gh.ts`, `shared-list/transport-phone.ts`, `phone-connected.ts` and `read-github-phone.ts` (what the stations and the phone keep in
+gists), `demo/demo.ts` (the demo repository). A second provider supplies: a sign-in that gives a token, the list of the user's repositories, a
+private store of small documents per user (gists today), a clone address, and a repository created and deleted.
+
+## The gestures command (`app/src/gestures/`)
+
+An agent, a person's session and the setup script do not run a provider's command line: they run **one command that speaks Brigade's
+words** and plays them through the two seams above (`gestures.ts`; `node gestures.ts <owner>/<repo> <family> <verb> …`, `.` for the repository
+of the current folder).
+
+| Family | Gestures |
+|---|---|
+| `ticket` | `read <n>`, `list [--label L] [--search Q] [--all]`, `comment <n> --body T`, `label <n> [--add L]… [--remove L]…`, `open --title T --body B [--label L]…`, `close <n>`, `reopen <n>`, `ensure-labels <catalogue.tsv>` |
+| `delivery` | `read <n>` (with its checks), `list [--search Q] [--all]`, `open --head H --base B --title T --body B` (one already open from the branch is the answer), `comment <n> --body T`, `close <n>`, `reopen <n>` |
+| `account` | `status` (who is signed in), `repository` (its name, base branch, whether the account can write) |
+
+Its one line says what was read or done, or why nothing was; the exit code says which (0 done, 1 refused by the provider, 2 not formed). The
+second's start-of-session hook gives the exact command (`context.ts`, `hook-of-gestures.ts`), the card's second reads it in its own context,
+the setup script is given it (`--node`, `--gestures`) and the plugin's commands (`commands/*.md`) run it from `${CLAUDE_PLUGIN_ROOT}`. **The
+second's guard judges these gestures, not a provider's syntax** (`second/card/guard.ts`): a card's second may read anything, and write only
+`ticket comment|label|close|reopen` and `delivery comment|close|reopen` on its own card, on its own repository; any `gh` is refused with the
+gestures command in the reason.
 
 ## Adding a provider
 
 1. Write `github.ts`'s counterpart in each seam you serve (`gitlab.ts`), implementing `TicketStore` and `CodeHost`.
-2. Make a project choose it (the project's declaration, next step: today every project is GitHub's).
-3. `runtime/test/seams.test.ts` already holds every other file to the interfaces: nothing outside the seams changes.
+2. Name it in `runtime/src/shared/providers.ts` (`TICKET_STORES`, `CODE_HOSTS`), add it to the two factories (`gestures` in `runtime/src/kitchen/github.ts`, `app/src/gestures/providers.ts`): a project then declares it in its `.brigade/kitchen.json`. The account's gestures (sign-in, repositories, the store of small documents) are its counterpart in `app/src/account/`.
+3. `runtime/test/seams.test.ts` already holds every other file, and every agent's instructions, to the interfaces: nothing outside the seams changes.

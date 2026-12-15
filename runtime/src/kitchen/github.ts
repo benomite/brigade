@@ -5,6 +5,7 @@ import type { CodeHost } from "../code-host/host.ts";
 import { githubTicketStore } from "../ticket-store/github.ts";
 import type { TicketStore } from "../ticket-store/store.ts";
 import type { Issue } from "./decide.ts";
+import { GITHUB, type Providers } from "../shared/providers.ts";
 export type Gh = (args: string[], input?: string) => Promise<string>;
 export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) =>
   new Promise((resolve, reject) => {
@@ -22,4 +23,12 @@ export async function mainFacts(gh: Gh, repo: string, base: string, issues: Issu
 }
 
 export type Gestures = TicketStore & CodeHost;
-export const gestures = (gh: Gh, repo: string): Gestures => ({ ...githubTicketStore(gh, repo), ...githubCodeHost(gh, repo) });
+// The adapter each declared service is served by (the project's `.brigade/kitchen.json`, shared/providers.ts): the one place that names the provider.
+const TICKET_STORES: Record<Providers["ticketStore"], (gh: Gh, repo: string) => TicketStore> = { github: githubTicketStore };
+const CODE_HOSTS: Record<Providers["codeHost"], (gh: Gh, repo: string) => CodeHost> = { github: githubCodeHost };
+// The kitchen's gestures on the services the project declares now: read at each gesture, because the declaration is read each turn.
+export const gestures = (gh: Gh, repo: string, providers: () => Providers = () => GITHUB): Gestures => {
+  const current = (): Gestures => ({ ...TICKET_STORES[providers().ticketStore](gh, repo), ...CODE_HOSTS[providers().codeHost](gh, repo) });
+  type Gesture = (...args: unknown[]) => unknown;
+  return Object.fromEntries(Object.keys(current()).map((name) => [name, (...args: unknown[]) => (current() as unknown as Record<string, Gesture>)[name]!(...args)])) as unknown as Gestures;
+};

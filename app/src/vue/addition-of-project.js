@@ -41,7 +41,6 @@ export function holdTheAddition(document, { pont: brigade, screen: addition, ope
     void readTheRepository(project).finally(() => preparationsInRead.delete(name));
   }
 
-
   // L'écran « Add a project » (addition-project/addition.js) : il ne fait que choisir le dépôt. Ses dépôts se
   // relisent à chaque ouverture — les derniers poussés d'abord —, la recherche et le collage restent d'un passage à l'autre.
   // Un dépôt choisi s'ouvre comme un projet du premier lancement : sa copie reprise ou clonée, il entre dans la colonne de

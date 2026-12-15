@@ -1,5 +1,4 @@
 // The "a newer version is out" notice of the installed app (Mac, Windows) and of the Android app. Logic only.
-//
 // It reads the published `app-v<version>` releases of benomite/brigade (tags from `git/matching-refs`, see flux.ts), takes
 // the newest above the running version whose assets carry a package for this device (`.dmg`, `.exe`, `.apk` by extension)
 // and returns that asset's direct download URL. A release without one is skipped. Nothing dismisses the notice.

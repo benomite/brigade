@@ -18,7 +18,7 @@ const ANDROID_TEST = "app/test/packaging/android.test.ts";
 // The list of #4900 (`git show --stat 806dfd2`).
 const LISTE_4900 = ["docs/superpowers/plans/2026-11-29-app-design-and-review.md", "docs/superpowers/specs/2026-11-29-app-design-and-review-design.md"];
 // The list of #4909 (`git show --stat 3cd3f24`).
-const LISTE_4909 = [".brigade/know-how/4909.md", "app/android/web/sonde.html", "app/src/read-github-phone.ts", "app/test/read-github-phone.test.ts", "docs/app.md"];
+const LISTE_4909 = [".brigade/know-how/4909.md", "app/android/web/sonde.html", "app/src/account/read-github-phone.ts", "app/test/read-github-phone.test.ts", "docs/app.md"];
 
 // A project with the real tests, the real packager and the real phone reader, and a decoy test that reads nothing.
 function projet(t: TestContext): { racine: string; souche: string } {
@@ -27,7 +27,7 @@ function projet(t: TestContext): { racine: string; souche: string } {
     mkdirSync(dirname(join(racine, fichier)), { recursive: true });
     writeFileSync(join(racine, fichier), contenu);
   };
-  for (const reel of [DOCS_TEST, ANDROID_TEST, "app/packaging/android.ts", "app/src/read-github-phone.ts", "app/test/read-github-phone.test.ts"]) {
+  for (const reel of [DOCS_TEST, ANDROID_TEST, "app/packaging/android.ts", "app/src/account/read-github-phone.ts", "app/test/read-github-phone.test.ts"]) {
     mkdirSync(dirname(join(racine, reel)), { recursive: true });
     copyFileSync(join(RACINE, reel), join(racine, reel));
   }
@@ -74,7 +74,7 @@ test("the files of #4909, with a new export in the phone's reader, pick app/test
   const { racine, souche } = projet(t);
   const sortie = selection(racine, souche, LISTE_4909);
   assert.match(sortie[1]!, /^app fichiers .*packaging\/android\.test\.ts/);
-  assert.match(selection(racine, souche, ["app/src/read-github-phone.ts"])[1]!, /packaging\/android\.test\.ts/);
+  assert.match(selection(racine, souche, ["app/src/account/read-github-phone.ts"])[1]!, /packaging\/android\.test\.ts/);
 });
 
 test("a big diff of non-code files runs a bounded number of git commands (#5353)", { skip: posixOnly("the counting git is a #!/bin/sh script, which Windows cannot execute") }, (t) => {

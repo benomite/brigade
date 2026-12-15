@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { before, describe, test } from "node:test";
 import { answerDesign } from "../../../app/src/design-review/answer-design.ts";
 import { readDesign, type DesignSeen } from "../../../app/src/design-review/read-review.ts";
-import type { CallGitHub } from "../../../app/src/board/client.ts";
+import type { CallGitHub } from "../../../app/src/account/board/client.ts";
 // A PNG signature and IHDR header of a 1x1 image: what the limits read.
 const HEADER = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010000", "hex");
 import { gitCli } from "../../src/kitchen/kitchen.ts";

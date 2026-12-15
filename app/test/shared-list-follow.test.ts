@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { lookSync } from "../src/shared-list/look-sync.ts";
 import { followTheList } from "../src/shared-list/follow.ts";
 import { READ_EVERY_MS, sharedList, type Transport } from "../src/shared-list/gist.ts";
-import type { Repositories } from "../src/shared-list/repositories-gh.ts";
+import type { Repositories } from "../src/account/shared-list/repositories-gh.ts";
 
 function fakeGitHub() {
   const gists = new Map<string, Record<string, string>>();

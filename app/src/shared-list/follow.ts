@@ -1,7 +1,7 @@
 // The desktop's project list follows the shared gist: what it read last (shown as is when GitHub cannot be reached), the names
 // this device's own access gives to the IDs, and the writes (an ID, or `removed`; never a name).
 import type { sharedList } from "./gist.ts";
-import type { Repositories } from "./repositories-gh.ts";
+import type { Repositories } from "../account/shared-list/repositories-gh.ts";
 
 // `nom`: `<owner>/<name>` as this device reads it; `illisible`: GitHub answers 404 to this device.
 export type Shared = { id: string; nom: string; illisible?: string; sigle: string };

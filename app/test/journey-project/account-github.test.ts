@@ -7,7 +7,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { failureOfGh, readTheAccountGitHub } from "../../src/connection-github.ts";
+import { failureOfGh, readTheAccountGitHub } from "../../src/account/connection-github.ts";
 import { WITHOUT_POSIX } from "../helpers/posix.ts";
 
 const directory = (t: TestContext) => {

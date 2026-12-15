@@ -11,6 +11,7 @@ import { hooksOfTurns, SAYS, PROOF, settingsFile, followInput, type Input, type 
 import { hooksOfTheFile } from "./second/hook-of-the-file.ts";
 import { hooksOfBlockage } from "./second/hook-of-blockage.ts";
 import { hooksOfParking } from "./second/hook-of-parking.ts";
+import { hooksOfGestures } from "./gestures/hook-of-gestures.ts";
 import { argumentsOfSecond, settingsOfSecond, type Hooks } from "./second/launch.ts";
 import { argumentsOfSetup, setupInWords, setTheSetupInTemporary } from "./setup/setup.ts";
 import type { Reminder, Memory, Memories } from "./memories.ts";
@@ -262,13 +263,16 @@ export function openTerminals(options: {
   // La commande qui parque et déparque un ticket, donnée à chaque début de session (second/parking.ts, second/hook-of-parking.ts).
   const theParking = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfParking({ node: options.node, cible: held.cible }));
 
+  // La commande des gestes de la cuisine (ticket, livraison), donnée à chaque début de session (gestures/gestures.ts, gestures/hook-of-gestures.ts).
+  const theGestures = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfGestures({ node: options.node, cible: held.cible }));
+
   // Le second reprend le fil de ce dossier si `claude` en a un, avec le rôle — la dernière conversation du dossier, pas forcément celle
   // d'un second : la note le dit. Si `claude --continue` sort en erreur, une session neuve part, une seule fois.
   function launchSecond(held: Held, resumption: boolean): void {
     held.titre = TITLE_SECOND;
     if (resumption) held.note = `thread resumed: \`claude --continue\`, the latest conversation in this folder — whichever it is, not necessarily a second's; it runs ${ROLE}`;
     else held.note = `new session: \`claude\`, ${ROLE}`;
-    launch(held, options.claude, (hooks) => argumentsOfSecond({ reprise: resumption, reglages: settingsOfSecond(hooks, theFile(held), theBlockage(held), theParking(held)) }), (code) => {
+    launch(held, options.claude, (hooks) => argumentsOfSecond({ reprise: resumption, reglages: settingsOfSecond(hooks, theFile(held), theBlockage(held), theParking(held), theGestures(held)) }), (code) => {
       if (resumption && code !== 0) {
         launchSecond(held, false);
         if (held.empeche === undefined) held.note = `new session: \`claude --continue\` exited with code ${code}, the thread was not resumed — \`claude\`, ${ROLE}`;
@@ -279,10 +283,8 @@ export function openTerminals(options: {
     });
   }
 
-  // Un bouton écrit sa commande dans le second du projet, et rien qui l'envoie : c'est le chef qui fait Entrée. L'app ne lit pas le
-  // terminal : devant un dialogue ou en mode vim, ce qui est écrit est pris pour des touches, et la note ne promet donc pas que rien
-  // n'est parti. Un second qui ne tourne pas est lancé d'abord, sans rien y écrire. `dit` : la note d'un texte qui n'est pas une
-  // commande (request.ts), selon que le second était devant un dialogue.
+    // Un bouton écrit sa commande dans le second du projet, sans l'envoyer : c'est le chef qui fait Entrée. L'app ne lit pas le terminal : devant un dialogue ou en mode vim, ce qui est écrit est pris pour des touches.
+    // Un second qui ne tourne pas est lancé d'abord. `dit` : la note d'un texte qui n'est pas une commande (request.ts), selon que le second était devant un dialogue.
   function register(project: Project, command: string, said?: (inFrontOneDialog: boolean) => string): Terminal {
     const second = secondOf(project);
     delete second.nonParti;
@@ -310,10 +312,8 @@ export function openTerminals(options: {
     return shows(second);
   }
 
-  // Un geste direct : sa commande part vraiment — écrite dans le second, puis envoyée par l'app — et sa sortie se lit dans son fil.
-  // Elle ne part que d'un second dit libre (input.ts) : occupé, devant un dialogue, saisie entamée ou état inconnu, rien n'est écrit
-  // (elle serait mise en file et partirait seule, plus tard), et le refus dit pourquoi. L'Entrée n'est faite que sur preuve :
-  // `claude` s'est montré en mode shell. Sans preuve, la commande reste écrite, et la note dit que rien n'est parti.
+    // Un geste direct : sa commande part vraiment (écrite dans le second, envoyée par l'app) et sa sortie se lit dans son fil, mais seulement d'un second libre (input.ts) : sinon rien n'est écrit et le refus dit pourquoi.
+    // L'Entrée n'est faite que sur preuve (`claude` en mode shell) ; sans preuve, la commande reste écrite et la note dit que rien n'est parti.
   function send(project: Project, command: string): Promise<Terminal | { refus: string }> {
     if (CONTROL.test(command)) return Promise.resolve({ refus: WITHOUT_WRITE });
     const second = secondOf(project);
