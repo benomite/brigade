@@ -1,0 +1,5 @@
+{
+  "source": "d26ef406ac50f8e1005758e7dbc9d00e4d10b906",
+  "screens": [],
+  "reason": "Only two code comments changed (settings-of-the-station.ts, vue/engine/engines.js); no rendered text, markup or style changes, so nothing differs on screen."
+}
