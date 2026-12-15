@@ -143,7 +143,7 @@ gestures command in the reason.
 
 `Engine` in `engine.ts`; Claude's adapter `claude` in `claude/claude.ts` (with `claude/launch.ts`, Claude Code's command line, and
 `claude/token.ts`, its token); Codex's adapter `codex` in `codex/codex.ts` (with `codex/launch.ts`, the Codex CLI's command line, and
-`codex/credential.ts`, its credential), written but **not in `ENGINES`** until its safeguards come. What the kitchen asks of an engine is in Brigade's words: it never writes Claude Code's flags,
+`codex/credential.ts`, its credential), in `ENGINES`. What the kitchen asks of an engine is in Brigade's words: it never writes Claude Code's flags,
 settings or token. `runtime/test/engine-seam.test.ts` fails, naming the rule, when a file outside `engine/` names Claude's token
 (`CLAUDE_CODE_OAUTH_TOKEN`, `BRIGADE_CLAUDE_TOKEN_FILE`, an API key) or Claude Code's command line (`--permission-mode`, `--setting-sources`,
 `BRIGADE_CLAUDE_BIN`, `claude auth`…). The files that still do are listed in `LEGACY` of that test, and the list only shrinks: the
@@ -181,6 +181,13 @@ each; `missingSafeguard(engine)` names the first it cannot supply, and `startAge
 | `isolation` | The agent runs inside the sandbox it is handed (`request.sandbox`), and loads no account, setting or memory of the machine beyond it |
 | `network-filter` | The agent's traffic leaves through `request.relay` only: its HTTP client honours the proxy variables, and no other way out is open |
 | `trusted-text` | The agent reads nothing but its input: no plugin, skill, hook, memory or outside server of the account or of the repository |
+
+**How Codex supplies them** (`CODEX_SAFEGUARDS` in `codex/codex.ts`; the sandbox's settings are Claude Code's format, so Codex writes its own equivalent in `codex/launch.ts`, not in `bac-a-sable/`, and `LEGACY` does not grow):
+- `isolation`: the command is wrapped by `request.sandbox` (the `bwrap` partition), Codex's own sandbox is open for a write (`danger-full-access`) and read-only otherwise, and its `CODEX_HOME` is a private folder under the agent's temporary root: no `config.toml`, login, memory or `AGENTS.md` of the account is there.
+- `network-filter`: the relay variables are in its environment and no key of another account (`OPENAI_API_KEY`) is; nothing opens its sandbox's network.
+- `trusted-text`: `-c` overrides read no byte of the repository's `AGENTS.md` (`project_doc_max_bytes=0`) and switch off MCP servers, hooks, plugins, memories, history and skills (`skills.bundled.enabled=false`, `skills.include_instructions=false`: none of the repository, the machine or Codex itself); the input comes on its standard input.
+- A station's setup that cannot supply one is told by `codexFor({ version, platform, enclosure })`: a Codex CLI older than `MINIMUM_VERSION` or silent on `--version` lacks `network-filter` and `trusted-text`; no sandbox to enter (none handed, or macOS, where Codex's Seatbelt profile is not written) lacks `isolation`. `missingSafeguard` then names it and the kitchen launches nothing. The real launch does this itself (`launcherOf`, through `engineOf` of `engine/index.ts`): it runs `codex --version`, reads the platform and tries the enclosure, then refuses with `no agent launched: <the missingSafeguard words>`.
+- The `-c` keys (`project_doc_max_bytes`, `mcp_servers`, `features.codex_hooks`, `features.plugins`, `features.memories`, `history.persistence`, `skills.bundled.enabled`, `skills.include_instructions`) are those of Codex's published `codex-rs/core/config.schema.json` (github.com/openai/codex).  `MINIMUM_VERSION` itself is not tied to a release note: check it on a real station.
 
 **The checklist of phase 2 (#5761, Codex) and of any other engine**: (1) write `<engine>/<engine>.ts` implementing `Engine`, with its command line
 and its credential, and add it to `ENGINES` in `engine/index.ts` only when it really runs; (2) supply the three safeguards, each with its
