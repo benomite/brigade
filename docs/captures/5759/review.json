@@ -1,0 +1,9 @@
+{
+  "source": "237c77b34e97295fe5c879f5f168bed6ca7837ae",
+  "screens": [
+    { "name": "Add a project, GitLab picked and signed in", "note": "New: GitHub | GitLab switch, the gitlab.com projects listed, and the link to put tickets on the other service.", "before": null, "after": "ajout-gitlab-after.png" },
+    { "name": "Add a project, GitLab picked, not signed in", "note": "New: the GitLab sign-in is asked here; nothing is asked of GitHub.", "before": null, "after": "ajout-gitlab-non-connecte-after.png" },
+    { "name": "Board of a project on GitLab", "note": "New: tickets and code on gitlab.com; the rail in columns, cards linking to GitLab issues and merge requests.", "before": null, "after": "espace-projet-gitlab-after.png" },
+    { "name": "Board of a GitHub project", "note": "Unchanged: before and after are byte-identical.", "before": "espace-projet-github-before.png", "after": "espace-projet-github-after.png" }
+  ]
+}
