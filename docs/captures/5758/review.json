@@ -1,0 +1,7 @@
+{
+  "source": "c0282fae2343f41227e83758de7a4089eac611fa",
+  "screens": [
+    { "name": "Réglages de la cuisine, projet à approbation du chef", "note": "Two new read-only rows, ticketStore and codeHost (github), among the settings the kitchen applies.", "before": "reglages-cuisine-chef-before.png", "after": "reglages-cuisine-chef-after.png" },
+    { "name": "Réglages de la cuisine, valeurs par défaut", "note": "A project that declares nothing shows github for both services.", "before": "reglages-cuisine-defauts-before.png", "after": "reglages-cuisine-defauts-after.png" }
+  ]
+}

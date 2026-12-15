@@ -3,7 +3,6 @@
 // (wait-github.ts) et le second (second/parking.ts) : ce module n'importe rien
 // de Node.
 
-
 export type Input = { quoi: string; qui: string; relance: string };
 
 const two = (n: number) => String(n).padStart(2, "0");

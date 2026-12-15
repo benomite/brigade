@@ -1,6 +1,6 @@
 // Ce que les lectures de GitHub partagent (board/read.ts, scripts/autonomy-page/) : le ticket qu'une PR livre, et les lectures
 // conditionnelles (`If-None-Match`) — un 304 ne coûte rien au quota, la réponse gardée est reprise.
-import type { CallGitHub } from "./client.ts";
+import type { CallGitHub } from "../account/board/client.ts";
 
 // Le ticket qu'une PR livre : sa branche de cook `cook/<n>-…`, sinon le `Closes #n` de son corps — ce que la nouvelle
 // cuisine écrit en ouvrant sa PR (runtime/src/kitchen/github.ts, `branchOf`, `openPr`). Null s'il n'en nomme aucun.

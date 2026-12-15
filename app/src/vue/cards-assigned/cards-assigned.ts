@@ -7,7 +7,8 @@
 //   - le compte connecté voit en propre les cartes qui l'attendent, lui parmi d'autres ; les autres attendent quelqu'un
 //     d'autre — le chef compris, qui voit sous « Awaiting others » les cartes assignées à un autre que lui ;
 //   - un compte ou un chef qui ne se lit pas ne retire rien : la liste reste celle du chef, jamais un TODO vidé à tort.
-import type { CallGitHub } from "../../board/client.ts";
+import { githubHost } from "../../code-host/github.ts";
+import type { CallGitHub } from "../../account/board/client.ts";
 
 export const FILE_OF_PROJECT = ".claude/brigade/projet.json";
 // Le compte se relit au plus toutes les cinq minutes : un `gh api user` par lecture du rail coûterait un processus toutes
@@ -47,7 +48,7 @@ async function ownerHuman(call: CallGitHub, repository: string, organisation: st
 export async function readTheChef(call: CallGitHub, repository: string, byDefault: string | null = null): Promise<string | null> {
   try {
     const owner = () => ownerHuman(call, repository, byDefault);
-    const readOne = await call(`/repos/${repository}/contents/${FILE_OF_PROJECT}`);
+    const readOne = await githubHost(repository, call).file(FILE_OF_PROJECT);
     if (readOne.status === 404) return await owner();
     if (readOne.status !== 200) return null;
     const content = (readOne.data as { content?: unknown } | null)?.content;

@@ -13,7 +13,6 @@ const block = (doc, tag, text, className = "") => Object.assign(doc.createElemen
 /** @typedef {{ key: string, value: string | string[] }} Change */
 /** @typedef {{ enCours: string } | { pr: string, numero: number } | { refus: string, detail?: string }} State */
 
-
 /** @param {any} doc @param {ShownSettings["rows"][number]} one @param {State | undefined} state @param {(change: Change) => void} change */
 function controlOf(doc, one, state, change) {
   const control = one.control;

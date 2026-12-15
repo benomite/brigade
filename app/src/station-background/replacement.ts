@@ -20,21 +20,13 @@ import { holdingOfTheStation } from "../workstation/station.ts";
 import { readStateOfBackground } from "./background.ts";
 import { launchdOf } from "./launchd.ts";
 import { LABEL, bootstrapped, plist, plistIsTheApps, readText, removed, registerTheStationOfBackground, type Registration, type System } from "./registration.ts";
+import { alive } from "../tray-background/instance.ts";
 
 export const LOCK = "remplacement.verrou";
 const IN_SERVICE = "en-service";
 const HOST_SCRIPT = "station-background/host.ts";
 // Un verrou plus vieux que cela n'est plus celui d'une app qui travaille, même si son pid vit.
 const LOCK_MAX_MS = 5 * 60_000;
-
-const alive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
 
 // Prend le verrou du répertoire de la station : `wx`, ou celui d'un process mort (ou trop ancien), repris. `undefined` : tenu.
 // Au premier lancement, le répertoire n'existe pas encore : il est créé.

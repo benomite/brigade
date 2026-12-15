@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, stat
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { signInToGitHub } from "./connection-github.ts";
-import type { LocalCopy, Progress } from "./first-launch.ts";
+import type { LocalCopy, Progress } from "../first-launch.ts";
 
 type Failed = Extract<LocalCopy, { state: "failed" }>;
 type CauseOfFailure = Failed["cause"];

@@ -4,7 +4,6 @@
 // `owner/repo` : n'importe quel dépôt, y compris public. Tout est lu par le process principal : ce module reçoit
 // `resoudre` et `ajouter`, et une fabrique d'éléments (bricks.js) sans toucher `document`.
 
-
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {{ depot: string, base: string }} Repository */
 /** @typedef {{ depot: string, base: string } | { refus: string }} Resolved */
@@ -39,5 +38,4 @@ export function filter(repositories, search) {
   const wanted = search.trim().toLowerCase();
   return wanted === "" ? [...repositories] : repositories.filter(({ depot: repository }) => repository.toLowerCase().includes(wanted));
 }
-
 

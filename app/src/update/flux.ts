@@ -1,9 +1,7 @@
 // Où l'app installée trouve ses versions : les releases GitHub de brigade étiquetées `app-v<version>` (workflow publier-app,
 // app/packaging/README.md), chacune avec l'installeur de chaque poste et ses métadonnées (version, nom, sha512 base64, taille).
-//
 // Les étiquettes se lisent par `git/matching-refs/tags/app-v`, pas par la liste des releases, que celles de la station
 // repousseraient. La nouvelle version est la plus haute dont les métadonnées du poste sont publiées.
-//
 // Une installation d'essai lit `BRIGADE_APP_MISE_A_JOUR_SOURCE` : un serveur qui répond comme GitHub.
 
 export const REPOSITORY = "benomite/brigade";

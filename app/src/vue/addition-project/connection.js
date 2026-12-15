@@ -8,8 +8,8 @@ import { lineError } from "../components/line-error/line-error.js";
 import { RETRY } from "../lexicon.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
-/** @typedef {import("../../connection-github.ts").StartOfConnection} StartOfConnection */
-/** @typedef {import("../../connection-github.ts").EndOfConnection} EndOfConnection */
+/** @typedef {import("../../account/connection-github.ts").StartOfConnection} StartOfConnection */
+/** @typedef {import("../../account/connection-github.ts").EndOfConnection} EndOfConnection */
 /** @typedef {{ enRoute: true } | StartOfConnection | EndOfConnection} Connection */
 
 export const CONNECTION_IN_ROUTE = "signing in…";

@@ -9,7 +9,7 @@ import { describe, test } from "node:test";
 
 import { type Choice, documentOfRequest, FILE_PROJECTS, FILE_TRACKING, readRequest, readTracking, type ProjectRequest } from "../../../src/projects/request.ts";
 import { holdProjects } from "../../../src/projects/projects.ts";
-import type { Files } from "../../../src/stations/github.ts";
+import type { Files } from "../../../src/account/stations/github.ts";
 import type { StationVue } from "../../../src/stations/stations.ts";
 import { ACTION_OF_CHOICE as ACTION_DU_CHOIX, CHOICES_OF_NEEDS } from "../../helpers/choices-of-needs.ts";
 import { Fake } from "../../helpers/false-vue.ts";

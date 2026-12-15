@@ -4,7 +4,7 @@ import { describe, test } from "node:test";
 import { holdTheGreenOfMain } from "../src/main-green-github.ts";
 import { holdTheBudgetGitHub } from "../src/budget-github.ts";
 import { readConditional } from "../src/board/rail-github.ts";
-import type { AnswerGitHub, CallGitHub } from "../src/board/client.ts";
+import type { AnswerGitHub, CallGitHub } from "../src/account/board/client.ts";
 
 const run = (status: string, conclusion: string | null) => ({ status, conclusion });
 const answers = (runs: unknown[], statuses: unknown[]): CallGitHub => async (path) =>

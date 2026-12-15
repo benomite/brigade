@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { spendersOfToken } from "../src/spenders-of-token.ts";
 import { readingUnderBudget, ReadsInPause, PAUSE_WITHOUT_HOUR_MS, refusalForOverrun, holdTheBudgetGitHub, type BudgetGitHub } from "../src/budget-github.ts";
 import { withWhatAwaitingTheChef } from "../src/board/wait-of-chef.ts";
-import { byFetch, type CallGitHub, type LimitGitHub, type AnswerGitHub } from "../src/board/client.ts";
+import { byFetch, type CallGitHub, type LimitGitHub, type AnswerGitHub } from "../src/account/board/client.ts";
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository } from "../src/board/read.ts";
 import { readConditional, type MemoryOfReads } from "../src/board/rail-github.ts";
 import { FRESHNESS_MAX_OF_A_READ_MS, INTERVAL_OF_THE_STANDBY_MS } from "../src/vue/served/freshness.ts";

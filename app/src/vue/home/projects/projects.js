@@ -3,7 +3,6 @@
 // est — il cuit, il attend le chef, il est retenu, il est au repos — et les stations qui le cuisinent ; tout un clic
 // l'ouvre. Sous la liste, « Add a project » lance le parcours d'ajout unique (parcours-projet/) : ce
 // bloc ne le refait pas, il appelle son point d'entrée (`ajouter`).
-//
 // Ce module ne touche pas `document` : la vue lui donne une fabrique (bricks.js), les tests un faux.
 
 import { buttonAction } from "../../bricks.js";

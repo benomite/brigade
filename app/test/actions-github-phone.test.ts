@@ -18,7 +18,7 @@ import type { Answer } from "../src/card-todo.ts";
 import { writingByCapacitor, openTheActionsGitHub, type RequestNative, type AnswerNative } from "../src/actions-github-phone.ts";
 import { WITHOUT_DONE } from "../src/actions-github.ts";
 import { clientOfThePriority, sendByFetch } from "../src/priority.ts";
-import { clientGitHub, bodyRead, byFetch, type Send } from "../src/board/client.ts";
+import { clientGitHub, bodyRead, byFetch, type Send } from "../src/account/board/client.ts";
 import type { BoardRead } from "../src/board/read.ts";
 import { shapeOfChef, type CardOfChef } from "../src/board/todo-github.ts";
 import { answerOnGithub, attempts } from "../src/board-actions/answer-github.ts";

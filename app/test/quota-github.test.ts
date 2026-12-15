@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { holdTheQuotaGitHub, withTheQuota } from "../src/quota-github.ts";
 import { holdTheBudgetGitHub } from "../src/budget-github.ts";
-import type { AnswerGitHub } from "../src/board/client.ts";
+import type { AnswerGitHub } from "../src/account/board/client.ts";
 import type { BoardRead } from "../src/board/read.ts";
 import { quotaRead } from "../src/vue/stations-quota/quota-read.ts";
 import { setTheQuota } from "../src/vue/stations-quota/stations-quota.js";

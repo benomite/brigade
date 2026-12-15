@@ -3,10 +3,10 @@
 // GitHub out of reach it keeps its last list; it reads at most once a minute, with an ETag, never in a quota pause, and never writes.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { openTheReadGitHub, type PhoneGitHub, type ProjectOfAccount } from "../src/read-github-phone.ts";
-import { API_GITHUB, type AnswerGitHub, type Send } from "../src/board/client.ts";
+import { openTheReadGitHub, type PhoneGitHub, type ProjectOfAccount } from "../src/account/read-github-phone.ts";
+import { API_GITHUB, type AnswerGitHub, type Send } from "../src/account/board/client.ts";
 import { MARKER, FORMAT } from "../src/shared-list/format.ts";
-import { transportOfPhone } from "../src/shared-list/transport-phone.ts";
+import { transportOfPhone } from "../src/account/shared-list/transport-phone.ts";
 
 const START = Date.parse("2026-12-06T09:00:00.000Z");
 const main = (replaced = false) => JSON.stringify({ format: FORMAT, marker: MARKER, ...(replaced ? { replaced: true } : {}) });
