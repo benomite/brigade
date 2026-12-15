@@ -19,6 +19,8 @@ repositories, a gist, or GitHub's API host. It reads the `.md` files of `agents/
 is told the kitchen's gestures (below), never a `gh` command. The ticket store and the code host are separate on purpose: a ticket store
 such as Notion or Postgres hosts no code and no pull request.
 
+GitLab's calls are held to the same two folders: its transport is `runtime/src/kitchen/gitlab.ts` (REST v4 on `https://gitlab.com/api/v4`, the project addressed by its path, paging by `x-next-page`, the token `GITLAB_TOKEN`), and `seams.test.ts` fails when a file outside `ticket-store/` and `code-host/` names the API or imports the transport. The kitchen builds its gestures from the project's declaration, each service from its own provider (`gestures` in `runtime/src/kitchen/github.ts`); a service declared on GitLab fails at start until its adapter exists.
+
 Each seam is an interface in Brigade's words (`store.ts`, `host.ts`: ticket, rail, park, answer, delivery, check) and one adapter
 (`github.ts`). The interface holds only the gestures the kitchen makes today, found by gathering the calls that were scattered; it
 is not a generic API. **This page is the checklist of a second provider's adapter**: for each gesture, what it must supply. Every

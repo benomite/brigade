@@ -23,6 +23,10 @@ const FEED = ["update", "mise-a-jour"];
 // Files that still call GitHub themselves, to move behind a seam: the list only shrinks (a file that no longer matches must leave it).
 const LEGACY: string[] = [];
 
+// GitLab is held to the same two seams: its API host and its transport (`runtime/src/kitchen/gitlab.ts`) are named by the adapters only (and by the transport and by the wiring that hands it to them).
+const GITLAB = /gitlab\.com\/api|\/api\/v4\b|from\s+"[^"]*\/gitlab\.ts"/;
+const GITLAB_APART = ["runtime/src/kitchen/gitlab.ts", "runtime/src/kitchen/github.ts"];
+
 const comment = /^\s*(?:\/\/|\/\*|\*|#)/;
 // `claude auth login` is the engine's sign-in, not the account's.
 const ENGINE = /\bclaude\b/i;
@@ -44,6 +48,10 @@ export function breaches(root: string, zones: string[], legacy: readonly string[
       if (name.split("/").some((part) => part === rule.seam || rule.also.includes(part)) || legacy.includes(`${rule.seam}:${name}`)) continue;
       const at = lines.findIndex((line) => (instruction ? rule.words.test(line) : !comment.test(line) && !ENGINE.test(line) && (rule.pattern.test(line) || (file.endsWith(".sh") && rule.shell.test(line)))));
       if (at >= 0) found.push(`the ${rule.seam} is the one place that calls GitHub for ${rule.what}: ${name}:${at + 1} — make it a gesture of ${rule.seam}/ and call that (docs/seams.md)`);
+    }
+    if (!instruction && !GITLAB_APART.includes(name) && !name.split("/").some((part) => ["account", "ticket-store", "code-host"].includes(part))) {
+      const at = lines.findIndex((line) => !comment.test(line) && GITLAB.test(line));
+      if (at >= 0) found.push(`the ticket-store and the code-host are the only places that call GitLab (its API, its transport): ${name}:${at + 1} — make it a gesture of ticket-store/ or code-host/ and call that (docs/seams.md)`);
     }
     // The feed apart, GitHub's own API host is named nowhere else.
     if (!name.split("/").some((part) => FEED.includes(part) || ["account", "ticket-store", "code-host"].includes(part)) && !instruction) {
@@ -107,4 +115,25 @@ test("the rule that fails is named with its place: an agent's instruction is hel
   mkdirSync(join(dir, "agents"), { recursive: true });
   writeFileSync(join(dir, "agents", "cook.md"), "Comment with `gh issue comment 5`.\n");
   assert.deepEqual(breaches(dir, ZONES), ["the ticket-store is the one place that calls GitHub for an issue, a label or the issues GraphQL: agents/cook.md:1 — make it a gesture of ticket-store/ and call that (docs/seams.md)"]);
+});
+
+test("a file outside the seams that calls the GitLab API or imports its transport fails; the adapters, the transport and its wiring pass", () => {
+  const dir = mkdtempSync(join(tmpdir(), "seams-"));
+  for (const [path, text] of [
+    ["runtime/src/ticket-store/gitlab.ts", 'import type { Gl } from "../kitchen/gitlab.ts";\n'],
+    ["runtime/src/code-host/gitlab.ts", 'await gl.call({ path: "/projects/x/merge_requests" });\n'],
+    ["runtime/src/kitchen/gitlab.ts", 'export const GITLAB_API = "https://gitlab.com/api/v4";\n'],
+    ["runtime/src/kitchen/github.ts", 'import { gitlabApi } from "./gitlab.ts";\n'],
+    ["runtime/src/new-feature.ts", '// https://gitlab.com/api/v4 in a comment\nconst api = "https://gitlab.com/api/v4/projects";\n'],
+    ["app/src/other.ts", 'import { gitlabApi } from "../../runtime/src/kitchen/gitlab.ts";\n'],
+    ["app/src/clean.ts", 'const site = "https://gitlab.com/group/project";\n'],
+  ] as const) {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  const rule = (one: string) => one.replace(/ — make it a gesture of .*$/, "");
+  assert.deepEqual(breaches(dir, ZONES).map(rule).sort(), [
+    "the ticket-store and the code-host are the only places that call GitLab (its API, its transport): app/src/other.ts:1",
+    "the ticket-store and the code-host are the only places that call GitLab (its API, its transport): runtime/src/new-feature.ts:2",
+  ]);
 });
