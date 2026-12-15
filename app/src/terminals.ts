@@ -118,7 +118,6 @@ function sinceOneLine(written: string): string {
 export function openTerminals(options: {
   ouvrirPty(launching: Launch): Pty;
   claude: string;
-  // Le moteur de la station (engine/index.ts), relu à chaque lancement ; sans lui, Claude, par le programme `claude` ci-dessus.
   moteur?(): AppEngine;
   // Le shell de ce poste, et ses arguments — `-l` par défaut : un shell de connexion (platform.ts).
   shell: string;
@@ -147,7 +146,7 @@ export function openTerminals(options: {
 }) {
   const heldOnes = new Map<number, Held>();
   const engine = (): AppEngine => options.moteur?.() ?? CLAUDE;
-  const commandOf = (): string => (options.moteur === undefined ? options.claude : engine().binary());
+  const commandOf = (): string => (options.moteur === undefined ? options.claude : engine().engineBinary());
   const argsOfShell = options.argsDuShell ?? ["-l"];
   const persistentHere = options.persistantIci ?? true;
   // Un shell fermé ne rend pas son numéro : deux onglets ne portent jamais le même titre.
@@ -275,12 +274,12 @@ export function openTerminals(options: {
   // d'un second : la note le dit. Si `claude --continue` sort en erreur, une session neuve part, une seule fois.
   function launchSecond(held: Held, resumption: boolean): void {
     held.titre = TITLE_SECOND;
-    if (resumption) held.note = `thread resumed: \`${engine().resumes}\`, the latest conversation in this folder — whichever it is, not necessarily a second's; it runs ${ROLE}`;
+    if (resumption) held.note = `thread resumed: \`${engine().RESUMES}\`, the latest conversation in this folder — whichever it is, not necessarily a second's; it runs ${ROLE}`;
     else held.note = `new session: \`claude\`, ${ROLE}`;
     launch(held, commandOf(), (hooks) => engine().argumentsOfSecond({ reprise: resumption, reglages: settingsOfSecond(hooks, theFile(held), theBlockage(held), theParking(held), theGestures(held)) }), (code) => {
       if (resumption && code !== 0) {
         launchSecond(held, false);
-        if (held.empeche === undefined) held.note = `new session: \`${engine().resumes}\` exited with code ${code}, the thread was not resumed — \`claude\`, ${ROLE}`;
+        if (held.empeche === undefined) held.note = `new session: \`${engine().RESUMES}\` exited with code ${code}, the thread was not resumed — \`claude\`, ${ROLE}`;
       } else {
         held.arrete = true;
         held.note = stops(code);
@@ -302,7 +301,7 @@ export function openTerminals(options: {
       launchSecond(second, true);
       delete second.demandeEcrite;
       second.nonParti = true;
-      if (second.empeche === undefined) second.note = `the second was not running: launched (\`${engine().resumes}\`, ${ROLE}) — the command is not written into a second that is starting, click again when it is ready`;
+      if (second.empeche === undefined) second.note = `the second was not running: launched (\`${engine().RESUMES}\`, ${ROLE}) — the command is not written into a second that is starting, click again when it is ready`;
     } else {
       // Devant un dialogue : le second attend une réponse, et ces caractères y seraient des touches.
       const state = second.saisie?.etat();
@@ -327,7 +326,7 @@ export function openTerminals(options: {
     if (pty === undefined || input === undefined) {
       launchSecond(second, true);
       second.nonParti = true;
-      if (second.empeche === undefined) second.note = `the second was not running: launched (\`${engine().resumes}\`, ${ROLE}) — the command did not go: a second that is starting takes nothing, click again when it has finished its first turn`;
+      if (second.empeche === undefined) second.note = `the second was not running: launched (\`${engine().RESUMES}\`, ${ROLE}) — the command did not go: a second that is starting takes nothing, click again when it has finished its first turn`;
       return Promise.resolve(shows(second));
     }
     const state = input.etat();

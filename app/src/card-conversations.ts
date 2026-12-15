@@ -22,7 +22,7 @@ export function openCardConversations(options: { claude: string; moteur?(): AppE
   async function turn(card: { depot: string; numero: number; dossier: string }, message: string, session: string | undefined): Promise<{ session?: string; reponse?: string; erreur?: string; inconnue?: boolean }> {
     let run: Run;
     const engine = options.moteur?.() ?? CLAUDE;
-    const program = options.moteur === undefined ? options.claude : engine.binary();
+    const program = options.moteur === undefined ? options.claude : engine.engineBinary();
     try {
       const args = engine.argumentsOfTurn({ node: options.node, depot: card.depot, numero: card.numero }, message, session);
       run = await options.run(program, args, card.dossier);

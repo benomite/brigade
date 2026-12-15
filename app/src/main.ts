@@ -191,19 +191,19 @@ let verificationsOfVersion: ReturnType<typeof setInterval> | undefined;
 
 // Les tours de chaque second (input.ts), d'après lesquels un geste direct part ; les shells persistants (memories.ts), rattachés à
 // leur session quand l'app rouvre.
+const engineOfTheStation = () => engineOfSettings(fileOfSettingsOfTheStation);
 const turns = openTurns();
 const terminals = openTerminals({
   ouvrirPty: openPty,
   tours: turns.de,
-  planDuSecond: (folder, args) => (passFirstRun(process.env, homedir()), { state: "ready", launch: engineOfSettings(fileOfSettingsOfTheStation).launchOfSecond(folder, args), missing: [], tools: [] }),
+  planDuSecond: (folder, args) => (passFirstRun(process.env, homedir()), { state: "ready", launch: engineOfTheStation().launchOfSecond(folder, args), missing: [], tools: [] }),
   souvenirs: memoriesInFile(join(dirname(pathConfiguration()), "shells.json")),
   node: locations.node,
   // La session qui prépare un dépôt : ses instructions, posées à côté du fichier des projets (setup/setup.ts).
   preparation: () => setTheSetup(join(dirname(pathConfiguration()), FOLDER_OF_SETUP), undefined, locations.node),
   // La file que le second lit à son ouverture vient de GitHub seul, par le `gh` du poste (second/file.ts).
   gh: process.env.BRIGADE_GH_BIN || "gh",
-  claude: engineOfSettings(fileOfSettingsOfTheStation).binary(),
-  moteur: () => engineOfSettings(fileOfSettingsOfTheStation),
+  claude: engineOfTheStation().engineBinary(), moteur: engineOfTheStation,
   shell: shellHere.commande,
   argsDuShell: shellHere.args,
   persistantIci: persistentOn(platform),
@@ -213,8 +213,7 @@ const terminals = openTerminals({
 
 // Les conversations des cartes avec leur second (card-conversations.ts) : en mémoire, un `claude -p` par message, dans le dossier du projet.
 const cardConversations = openCardConversations({
-  claude: engineOfSettings(fileOfSettingsOfTheStation).binary(),
-  moteur: () => engineOfSettings(fileOfSettingsOfTheStation),
+  claude: engineOfTheStation().engineBinary(), moteur: engineOfTheStation,
   node: locations.node,
   run: (command, args, folder) =>
     new Promise((resolve) =>

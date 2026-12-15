@@ -1,6 +1,7 @@
 // The Codex adapter of the engine seam: the one place that knows the Codex CLI's command line, stream and credential.
 import { execFileSync } from "node:child_process";
 import { DENIED_COMMANDS, type Engine, type Safeguard, type StartRequest } from "../engine.ts";
+import { CODEX_SAFEGUARDS } from "../../shared/engine-safeguards.ts";
 import { argumentsCodex, codexEnvironment } from "./launch.ts";
 import { CREDENTIAL_FILE, retain, withCredential } from "./credential.ts";
 
@@ -21,13 +22,6 @@ export function endOfQuota(message: string, now: number): number | null {
   const waits = [...message.matchAll(/(\d+)\s*(second|minute|hour|day)s?/gi)];
   return waits.length === 0 ? null : now + waits.reduce((sum, one) => sum + Number(one[1]) * (UNITS[one[2]!.toLowerCase()] ?? 0), 0);
 }
-
-// How the Codex adapter supplies each safeguard.
-export const CODEX_SAFEGUARDS: Partial<Record<Safeguard, string>> = {
-  isolation: "launched inside the sandbox it is handed; its CODEX_HOME is a private folder of the agent's own, so no account setting, login or memory of the machine is loaded",
-  "network-filter": "its traffic goes through the project's relay variables; no key of another account reaches it",
-  "trusted-text": "no AGENTS.md, MCP server, hook, plugin, memory or skill (the repository's, the machine's, the ones shipped with Codex) is read: only the input",
-};
 
 // The oldest Codex CLI that reads what the adapter writes (`.rules` files, `-c` overrides of what it reads).
 export const MINIMUM_VERSION = "0.46.0";
@@ -92,3 +86,5 @@ export const codex: Engine = {
   credentialVariable: CREDENTIAL_FILE,
   credentialFile: (env) => env[CREDENTIAL_FILE] || null,
 };
+
+export { CODEX_SAFEGUARDS };
