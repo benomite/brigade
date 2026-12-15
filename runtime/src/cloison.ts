@@ -16,8 +16,9 @@ export type Lancement = { commande: string; args: string[] };
 
 // Ce qu'un lancement retrouve de ce qui est masqué. `depot` : son répertoire
 // est le dépôt d'un ticket — rendu avec les objets du clone en lecture seule, en
-// écriture pour qui y travaille, en lecture pour qui le relit. Nul : répertoire
-// que la cloison ne masque pas. `lit` : d'autres fichiers en lecture seule.
+// écriture pour qui y travaille (setup, cook, gates), en lecture pour qui le relit. Nul : il
+// part d'un répertoire que la cloison ne masque pas. `lit` : d'autres fichiers
+// rendus en lecture seule.
 export type Acces = { cwd: string; depot: "ecriture" | "lecture" | null; lit?: string[] };
 
 export type Cloison = {
@@ -36,8 +37,8 @@ export type Cloison = {
 
 // Le superviseur arrête un cook par SIGTERM au groupe, puis SIGKILL après la
 // grâce. `bwrap` ne relaie aucun signal : atteint par le SIGTERM, il mourrait
-// en emportant le cook sans grâce. Il part donc sourd à SIGTERM, et la commande
-// retrouve le sien par `env` (coreutils 8.32 au moins).
+// en emportant le cook, sans grâce. Il part donc sourd à SIGTERM — et la
+// commande retrouve le sien, par `env` (coreutils 8.32 au moins).
 const SOURD = 'trap "" TERM; exec "$@"';
 const ENTENDRE = ["env", "--default-signal=TERM"];
 
@@ -60,10 +61,12 @@ export const sous = (racine: string, chemin: string) => {
 // compte lui est rendu en lecture seule.
 const PRIVES_PAR_DEFAUT = [".cache", ".npm", ".claude.json"];
 
-// Ce que les outils écrivent sous `~` hors de `~/.cache` (`~/.local/share/pnpm`).
-// Ces répertoires sont au projet, et chaque entrée du vrai y est rendue en lecture
-// seule : un outil y crée la sienne, le binaire `claude` sous `~/.local/bin`
-// reste celui du compte. Un répertoire n'y est mêlé que sous un parent qui l'est.
+// Ce que les outils écrivent sous `~` hors de `~/.cache` : leurs données et
+// leur état (`~/.local/share/pnpm`, le store de pnpm). Ces répertoires sont au
+// projet, comme le compte, et chaque entrée du vrai y est rendue en lecture
+// seule : un outil y crée la sienne, le binaire `claude` posé sous
+// `~/.local/bin` reste celui du compte. Un répertoire n'y est mêlé que sous
+// un parent qui l'est.
 const MELES = [".local", join(".local", "share"), join(".local", "state")];
 
 const estUn = (chemin: string, quoi: "isFile" | "isDirectory" | "isSymbolicLink"): boolean => {
@@ -82,10 +85,14 @@ const amorcer = (source: string, cible: string) => {
   try {
     lstatSync(cible);
     return;
-  } catch {} // Rien n'y est.
+  } catch {
+    // Rien n'y est.
+  }
   try {
     copyFileSync(source, cible, constants.COPYFILE_EXCL);
-  } catch {} // Déjà là, ou rien à copier.
+  } catch {
+    // Déjà là, ou rien à copier.
+  }
 };
 
 // Les répertoires que `BRIGADE_SANDBOX_HIDDEN` masque : la liste que tout lancement du runtime cache, git d'un ticket compris.
@@ -112,10 +119,13 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
   if (!home) throw new InvalidConfig("BRIGADE_SANDBOX_BIN is set, but HOME is not: the partition does not know where the account keeps its credentials");
   // Séparés comme les chemins d'un PATH : `:` en POSIX.
   const masques = hiddenDirs(env);
-  if (masques.length === 0) throw new InvalidConfig(`BRIGADE_SANDBOX_BIN is set without BRIGADE_SANDBOX_HIDDEN: the partition would hide nothing — set the directories that hold the state and the secrets of all projects, separated by “${delimiter}” (/var/lib/brigade${delimiter}/etc/brigade)`);
-  // Le répertoire temporaire du runtime (le juge y part, `$TMPDIR` d'un cook y
-  // mène) : rendu en écriture comme /tmp. Hors de /tmp — /dev/shm, que `--dev`
-  // remplace —, il ne serait sinon qu'une place vide.
+  if (masques.length === 0) {
+    throw new InvalidConfig(`BRIGADE_SANDBOX_BIN is set without BRIGADE_SANDBOX_HIDDEN: the partition would hide nothing — set the directories that hold the state and the secrets of all projects, separated by “${delimiter}” (/var/lib/brigade${delimiter}/etc/brigade)`);
+  }
+  // Le répertoire temporaire du runtime, là où lui et ce qu'il lance écrivent
+  // (le juge y part, `$TMPDIR` d'un cook y mène) : rendu en écriture comme
+  // /tmp. Hors de /tmp — /dev/shm, que `--dev` remplace —, il ne serait sinon
+  // qu'une place vide.
   const temporaire = resolve(env.TMPDIR || tmpdir());
   if (sous(temporaire, "/usr")) throw new InvalidConfig(`invalid TMPDIR: “${temporaire}” would open the system to writing in the partition — set a temporary directory of its own`);
   for (const masque of masques) {
@@ -145,17 +155,22 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
 
   const prives = privateEntries(env);
   for (const nom of prives) {
-    if (nom.includes("/") || nom === "." || nom === "..") throw new InvalidConfig(`invalid BRIGADE_SANDBOX_PRIVATE: “${nom}” — expected names of entries of the account's home directory, separated by “:” (.cargo:.gradle)`);
+    if (nom.includes("/") || nom === "." || nom === "..") {
+      throw new InvalidConfig(`invalid BRIGADE_SANDBOX_PRIVATE: “${nom}” — expected names of entries of the account's home directory, separated by “:” (.cargo:.gradle)`);
+    }
   }
 
   const claude = claudeDir(env, home);
   const identifiants = join(claude, ".credentials.json");
-  // Le `~/.claude` du projet, monté à sa place : ni les transcripts ni la
-  // mémoire d'un autre.
+  // Ce qui est au projet, là où la cloison le masque : un lancement ne le
+  // retrouve que monté à sa place. Le `~/.claude` du projet — ni les
+  // transcripts ni la mémoire d'un autre ; son répertoire de compte, où
+  // s'écrit ce qui ne peut pas s'écrire dans le vrai.
   const prive = join(lieux.repertoireEtat, "claude");
   // Le jeton longue durée de la connexion Max : `claude` le reçoit par son
-  // environnement. Son fichier est recouvert d'un fichier vide en lecture seule :
-  // lu, il ne dit rien ; écrit, il refuse.
+  // environnement, pas par son fichier. Masqué avec son répertoire, le fichier
+  // est en plus recouvert d'un fichier vide, en lecture seule : lu, il ne dit
+  // rien ; écrit, il refuse — comme les identifiants du compte.
   const jeton = engine.credentialFile(env);
   const vide = join(lieux.repertoireEtat, "jeton-vide");
   const compte = join(lieux.repertoireEtat, "compte");
@@ -163,9 +178,10 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
   const lie = (option: string, chemin: string) => [option, chemin, chemin];
 
   // Le répertoire du compte, vu d'un lancement : celui du projet, inscriptible,
-  // et par-dessus chaque entrée du vrai, en lecture seule. Rien de ce qu'un cook
-  // écrit n'arrive dans le vrai, que le `git`, le `gh` et le `claude` du runtime
-  // lisent et exécutent hors cloison (`~/.gitconfig`, une chaîne d'outils).
+  // et par-dessus chaque entrée du vrai, en lecture seule. Rien de ce qu'un
+  // cook écrit n'arrive donc dans le vrai — que le `git`, le `gh` et le
+  // `claude` du runtime lisent et exécutent hors cloison (`~/.gitconfig`, une
+  // chaîne d'outils, le binaire `claude` lui-même).
   const leCompte = (): string[] => {
     mkdirSync(compte, { recursive: true });
     for (const nom of prives) {
@@ -176,7 +192,9 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
       let entrees: string[] = [];
       try {
         entrees = readdirSync(join(home, dossier));
-      } catch {} // Un compte sans répertoire : rien à rendre.
+      } catch {
+        // Un compte sans répertoire : rien à rendre.
+      }
       return entrees.flatMap((nom) => {
         const chemin = join(dossier, nom);
         if ((dossier === "" && prives.includes(nom)) || join(home, chemin) === claude) return [];
@@ -186,24 +204,27 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
         // Le parent d'un interdit (`.config` pour `.config/gh`) est mêlé comme `.local` ; un lien n'est pas suivi, il n'est pas rendu.
         if (ancetre && estUn(join(home, chemin), "isSymbolicLink")) return [];
         if ((MELES.includes(chemin) || ancetre) && estUn(join(home, chemin), "isDirectory")) {
-          // Un vrai répertoire : un lien laissé là par un cook ne fait pas
-          // écrire le runtime ni monter `bwrap` ailleurs.
+          // Un vrai répertoire, celui du projet : ce qu'un cook y aurait
+          // laissé à la place, un lien, ne fait pas écrire le runtime ni
+          // monter `bwrap` ailleurs.
           if (!estUn(join(compte, chemin), "isDirectory")) {
             rmSync(join(compte, chemin), { recursive: true, force: true });
             mkdirSync(join(compte, chemin));
           }
           return rendre(chemin);
         }
-        // `-try` : un lien mort, ou une entrée partie depuis la lecture, ne fait pas mourir `bwrap`.
+        // `-try` : un lien qui ne mène nulle part, ou une entrée partie depuis
+        // la lecture du répertoire, n'est pas rendu — et ne fait pas mourir `bwrap`.
         return lie("--ro-bind-try", join(home, chemin));
       });
     };
     return ["--bind", compte, home, ...rendre("")];
   };
 
-  // Le dépôt d'un lancement : celui du ticket, qui emprunte les objets du clone, rendu en lecture seule et réduit à ses
-  // `objects` : ni `config`, ni `hooks`, ni références, ni autres tickets. Un lancement qui part du clone lui-même
-  // (le manager, le superviseur) le relit tel quel, en lecture seule.
+  // Le dépôt d'un lancement : son répertoire est le dépôt du ticket, qui emprunte les objets du clone. Le clone n'est
+  // rendu qu'en lecture seule, réduit à ses `objects` : ni sa `config`, ni ses `hooks`, ni ses références, ni les autres
+  // tickets ne s'y lisent ni ne s'y écrivent. Le répertoire est en écriture pour qui y travaille, en lecture pour qui le relit.
+  // Un lancement qui part du clone lui-même (le manager, le superviseur) le relit tel quel, en lecture seule.
   const leDepot = (cwd: string, ecrit: boolean, lit: string[]): string[] => {
     const option = ecrit ? "--bind" : "--ro-bind";
     if (sous(lieux.clone, cwd)) return lie("--ro-bind", cwd);
@@ -242,14 +263,16 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
           "brigade",
           bin,
           "--die-with-parent",
-          // Ses process seulement : ni `ps` ni `/proc/<pid>/environ` d'un autre cook.
+          // Ses process seulement : ni `ps` ni `/proc/<pid>/environ` ne lui
+          // montrent un autre cook.
           "--unshare-pid",
           // Dans l'ordre : un montage recouvre ceux qui le précèdent.
           ...["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"],
           ...lie("--bind", "/tmp"),
           ...(sous("/tmp", temporaire) || !existsSync(temporaire) ? [] : lie("--bind", temporaire)),
           ...leCompte(),
-          // Un répertoire absent ne cache rien, et `bwrap` ne peut pas le créer en lecture seule.
+          // Un répertoire qui n'existe pas ne cache rien, et `bwrap` ne peut
+          // pas le créer sur une machine en lecture seule : il échouerait.
           ...masques.filter((masque) => existsSync(masque)).flatMap((masque) => ["--tmpfs", masque]),
           ...["--bind", prive, claude],
           ...lie("--ro-bind-try", identifiants),

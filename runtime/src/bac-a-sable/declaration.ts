@@ -3,16 +3,18 @@
 //
 //   {"ports": [5037, 8080], "ecriture": ["~/.gradle", "build-cache"]}
 //
-// `ports` : les ports TCP que le cook ouvre sur la boucle locale, elle seule (un
-// nombre, ou `127.0.0.1:port`, `[::1]:port`, `localhost:port`). `ecriture` : des
-// dossiers où il écrit en plus de son worktree (relatifs, absolus, ou sous `~`).
-// Les hôtes restent ceux de `reseau`.
+// `ports` : les ports TCP que le cook ouvre sur la boucle locale, elle seule
+// (un nombre, ou `127.0.0.1:port`, `[::1]:port`, `localhost:port`).
+// `ecriture` : des dossiers où il écrit en plus de son worktree — relatifs au
+// worktree, absolus, ou sous `~`. Les hôtes restent ceux de `reseau`.
 //
 // Lue à chaque lancement, sur la branche d'intégration, comme `reseau` et
 // `services-locaux`. Ici, seule la forme est jugée : une clé inconnue, un port
 // hors de la boucle locale ou de 1-65535, une entrée d'`ecriture` qui n'est
-// pas un chemin. Où mène un chemin se juge avec le cook (`configuration.ts`).
-// Une entrée hors des limites refuse la déclaration entière, et dit laquelle.
+// pas un chemin. Où mène un chemin — sous le worktree, hors des secrets du
+// chef et de l'état de Brigade — se juge avec le cook, dans `configuration.ts`.
+// Une entrée hors des limites refuse la déclaration entière, et le refus dit
+// laquelle et pourquoi.
 //
 // Pur : rien n'est lu ni écrit.
 
