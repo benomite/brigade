@@ -39,7 +39,7 @@ function blankMac(signedIn = true) {
   return { home, gh, env, calls: () => (existsSync(calls) ? readFileSync(calls, "utf8").trim().split("\n") : []) };
 }
 
-// What the kitchen's git does before a fetch or a push of github.com, with no prompt (runtime/src/sans-invite.ts).
+// What the kitchen's git does before a fetch or a push of github.com, with no prompt (runtime/src/shared/sans-invite.ts).
 const credentialsOfGit = (env: Record<string, string | undefined>): string => {
   try {
     return execFileSync("git", ["credential", "fill"], { input: "protocol=https\nhost=github.com\n\n", env: { ...env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "false" }, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });

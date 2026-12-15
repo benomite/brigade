@@ -1,6 +1,6 @@
 // The agents the kitchen runs, as files: each run is a directory under the project's state, launched through
 // the relay (`relais.ts`) so it outlives the kitchen. A restarted kitchen finds the same runs: nothing lives in memory.
-import { spawn } from "../sans-invite.ts";
+import { spawn } from "../shared/sans-invite.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ENGINES, engine, type Engine } from "../engine/index.ts";

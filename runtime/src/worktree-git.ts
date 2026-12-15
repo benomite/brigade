@@ -3,7 +3,7 @@
 // No hook script, no file watcher and no signing program is started, and git never works inside a submodule.
 import { lstatSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { execFile, spawn, type ChildProcess } from "./sans-invite.ts";
+import { execFile, spawn, type ChildProcess } from "./shared/sans-invite.ts";
 
 // `bytes`: the output is given byte for byte, one character per byte (for a binary file), not read as UTF-8.
 export type Git = (cwd: string, args: string[], input?: string, bytes?: boolean) => Promise<string>;
