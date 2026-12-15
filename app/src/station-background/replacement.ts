@@ -10,7 +10,7 @@
 //   Seuls l'hôte et sa cuisine s'arrêtent, les agents restent sous leurs relais. La remise en service est attendue une minute.
 // - Un seul à la fois : le verrou `remplacement.verrou` sérialise deux apps ouvertes ensemble ; celui d'un pid mort est repris.
 // - Sans hôte qui tourne (station quittée par le chef), rien n'est remplacé ni lancé.
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { sleep } from "../sleep.ts";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
@@ -264,6 +264,10 @@ async function stopTheHost(s: System, pid: number): Promise<string | undefined> 
   }
   return undefined;
 }
+
+// L'arrêt de `stopTheHost` pour un hôte dont on ne connaît que le répertoire de la station et le pid (la connexion à GitLab).
+export const stopTheHostOfTheStation = (racine: string, pid: number): Promise<string | undefined> =>
+  stopTheHost({ plateforme: process.platform, racine, executer: (command, args) => new Promise((done) => execFile(command, [...args], (error, out) => done({ code: error ? ((error as { code?: unknown }).code as number | null) ?? 1 : 0, sortie: String(out) }))) } as System, pid);
 
 // L'échec d'un remplacement : `remplacement.echec`, dans le répertoire de la station. Il dit quelle version de l'app a
 // essayé, combien de fois, quelle version tourne encore et pourquoi le remplacement a échoué ; la ligne de l'app le lit.
