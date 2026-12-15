@@ -19,10 +19,10 @@ export function openCardConversations(options: { claude: string; node: string; r
   const seen = (one: Held | undefined): Conversation => ({ messages: [...(one?.messages ?? [])], enCours: one?.enCours ?? false, ...(one?.erreur === undefined ? {} : { erreur: one.erreur }) });
 
   // Un tour de `claude`, en reprise (`session`) ou neuf.
-  async function turn(card: { depot: string; numero: number; dossier: string }, message: string, session: string | undefined): Promise<{ session?: string; reponse?: string; erreur?: string; inconnue?: boolean }> {
+  async function turn(card: { depot: string; numero: number; dossier: string; ticketStore?: "github" | "gitlab" }, message: string, session: string | undefined): Promise<{ session?: string; reponse?: string; erreur?: string; inconnue?: boolean }> {
     let run: Run;
     try {
-      const args = argumentsOfTurn({ node: options.node, depot: card.depot, numero: card.numero }, message, session);
+      const args = argumentsOfTurn({ node: options.node, depot: card.depot, numero: card.numero, ...(card.ticketStore === undefined ? {} : { ticketStore: card.ticketStore }) }, message, session);
       run = await options.run(options.claude, args, card.dossier);
     } catch (error) {
       return { erreur: `claude could not start (${error instanceof Error ? error.message : String(error)})` };
@@ -42,7 +42,7 @@ export function openCardConversations(options: { claude: string; node: string; r
     lire(project: string, ticket: number): Conversation {
       return seen(held.get(key(project, ticket)));
     },
-    async envoyer(project: string, card: { depot: string; numero: number; dossier: string }, message: unknown): Promise<Sent> {
+    async envoyer(project: string, card: { depot: string; numero: number; dossier: string; ticketStore?: "github" | "gitlab" }, message: unknown): Promise<Sent> {
       if (typeof message !== "string" || message.trim() === "") return { refus: "nothing was sent: the message is empty" };
       const k = key(project, card.numero);
       const one = held.get(k) ?? { messages: [], enCours: false };
