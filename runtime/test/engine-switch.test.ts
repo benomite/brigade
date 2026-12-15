@@ -10,7 +10,7 @@ import { engineSwitch } from "../src/engine/switch.ts";
 import { annoncerEnService, lireEnService } from "../src/mise-a-jour/en-service.ts";
 
 // A fake engine: its stream says "out until <epoch ms>" when its quota is used up.
-const fake = (id: string): Engine => ({ ...claude, id, name: id, quotaEnd: (stream) => { const found = /out until (\d+)/.exec(stream); return found === null ? null : Number(found[1]); } });
+const fake = (id: string): Engine => ({ ...claude, id, name: id, readQuotaEnd: (stream: string) => { const found = /out until (\d+)/.exec(stream); return found === null ? null : Number(found[1]); } });
 const A = fake("A"), B = fake("B");
 
 function station(settings: { engine?: string; fallbackEngine?: string }, run: (it: { sw: ReturnType<typeof engineSwitch>; at: (ms: number) => void; file: string }) => void) {
@@ -76,6 +76,6 @@ test("the station's state carries the engine cooking now, and reads back", () =>
 
 test("Claude's adapter reads the end of its subscription's quota from its stream", () => {
   const out = JSON.stringify({ type: "result", result: "Claude AI usage limit reached|1700000000" });
-  assert.equal(claude.quotaEnd(`${JSON.stringify({ type: "result", result: "done" })}\n${out}\n`), 1_700_000_000_000);
-  assert.equal(claude.quotaEnd(JSON.stringify({ type: "result", result: "done" })), null);
+  assert.equal(claude.readQuotaEnd(`${JSON.stringify({ type: "result", result: "done" })}\n${out}\n`), 1_700_000_000_000);
+  assert.equal(claude.readQuotaEnd(JSON.stringify({ type: "result", result: "done" })), null);
 });

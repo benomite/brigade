@@ -1,5 +1,5 @@
 // The engine seam (docs/seams.md): the LLM that runs the agents, in Brigade's words. The kitchen starts an agent, reads its answer
-// and its quota, and asks nothing else of it; only an adapter (`claude/`) knows its command line, settings and token
+// and its quota, and asks nothing else of it; only an adapter (`claude/`, `codex/`) knows its command line, settings and token
 // (`runtime/test/engine-seam.test.ts` fails, naming the rule, when another file does).
 import type { Launch } from "../kitchen/runs.ts";
 import { missingSafeguard, type Safeguard } from "../shared/engine-safeguards.ts";
@@ -43,8 +43,8 @@ export interface Engine {
   readAnswers(stream: string): string[];
   // The tokens a stream spent.
   readQuota(stream: string): number;
-  // When the quota this stream ran into is renewed (epoch ms), or null when the stream never ran out of it.
-  quotaEnd(stream: string): number | null;
+  // When the quota the stream says used up ends (ms since the epoch), or null: the stream does not say it, or not when.
+  readQuotaEnd(stream: string, now?: number): number | null;
   // The credential's file, named by the variable of the station's environment: the sandbox hides it, its value is masked.
   credentialVariable: string;
   credentialFile(env: Record<string, string | undefined>): string | null;

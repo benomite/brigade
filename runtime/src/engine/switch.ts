@@ -50,7 +50,7 @@ export function engineSwitch(options: { engines: readonly Engine[]; settings: ()
     choose,
     observe(engineId, stream) {
       const one = pick(engineId);
-      const end = one?.quotaEnd(stream) ?? null;
+      const end = one?.readQuotaEnd(stream) ?? null;
       if (one === undefined || end === null || end <= now()) return;
       const ends = exhausted();
       if (ends[one.id] === end) return;
