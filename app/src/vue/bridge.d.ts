@@ -99,6 +99,9 @@ export type Bridge = {
   depotsDuChef(): Promise<{ depots: RepositoryOfChef[] } | { refus: string }>;
   // Un dépôt quelconque lu par son nom `owner/repo` (public et pas au chef compris) : sa branche par défaut, ou le refus en une phrase.
   lireUnDepot(repository: string): Promise<RepositoryOfChef | { refus: string }>;
+  // The same on gitlab.com, by the `glab` of this computer: the projects of the chef, and one project read by its path `group/project`.
+  depotsGitLab?(): Promise<{ depots: RepositoryOfChef[] } | { refus: string }>;
+  lireUnProjetGitLab?(path: string): Promise<RepositoryOfChef | { refus: string }>;
   // Le dépôt choisi dans le parcours d'ajout est-il prêt pour brigade — ses bindings, ses labels (contrat
   // du runtime, joué sur la copie locale du dépôt) ; puis sa préparation, qui rend la même forme ou rejette avec
   // sa raison en une phrase.
@@ -136,7 +139,8 @@ export type Bridge = {
   creerLaDemo?(): Promise<import("./demo/demo.js").Created>;
   suivreLaDemo?(repository: string, issue: number): Promise<Followed>;
   fusionnerLaDemo?(repository: string, pr: number): Promise<{ state: "merged" } | { state: "failed"; reason: string }>;
-  ouvrirDUneStation?(name: string, repository: string, base?: string): Promise<Opening>;
+  // `where`: the services picked (tickets and code, GitHub or GitLab each) and the tickets' project when it is not `repository`.
+  ouvrirDUneStation?(name: string, repository: string, base?: string, where?: { services: import("./addition-project/services.js").Services; ticketsRepo?: string }): Promise<Opening>;
   // Lance la connexion à GitHub par le `gh` de cet ordinateur : rend le code à taper et sa page, déjà ouverte — ou pourquoi
   // rien n'est parti. Sa fin arrive par `surConnexionGitHub`. Sur le téléphone, le pont la mène
   // lui-même avec GitHub, sans station : le jeton qu'elle rend reste dans son coffre, et la vue ne le voit jamais.

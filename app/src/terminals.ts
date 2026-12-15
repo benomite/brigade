@@ -135,7 +135,7 @@ export function openTerminals(options: {
   // Le `gh` par lequel ce crochet lit la file sur GitHub — jamais posé hors des essais.
   gh?: string;
   // Pose les instructions de la session qui prépare un dépôt (setup/setup.ts) et rend leur chemin. Par défaut, dans un dossier temporaire.
-  preparation?(): string;
+  preparation?(project: Project): string;
   compte?(target: Target): string;
   detruire?(session: Session): Promise<{ detruite: true } | { erreur: string }>;
   scroll?(session: Session, lines: number): Promise<void>;
@@ -500,7 +500,7 @@ export function openTerminals(options: {
       const second = secondOf(project);
       let instructions: string;
       try {
-        instructions = preparation();
+        instructions = preparation(project);
       } catch (error) {
         second.note = `the setup session was not opened: its instructions could not be written (${error instanceof Error ? error.message : String(error)})`;
         return shows(second);

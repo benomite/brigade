@@ -6,6 +6,7 @@ import { setAddition } from "./home/projects/ProjectsBlock.js";
 import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { NOT_STILL } from "./lexicon.js";
 import { STOPPED_ROW, kitchenStopped, setKitchenStopped, stoppedHere } from "./components/kitchen-stopped/kitchen-stopped.js";
+import { chipsOf, servicesOf, usesGitLab } from "./addition-project/services.js";
 
 /** @typedef {import("../bar.ts").Shown["projets"][number]} Project */
 
@@ -50,6 +51,13 @@ export const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.o
  * }} EnvOfTheHome
  */
 
+// Where the project's tickets and code live, in chips — only a project with a GitLab service has them, so a GitHub project's row is the one it always was.
+/** @param {{ tickets?: string, code?: string }} project */
+const chipsOfTheProject = (project) => {
+  const services = servicesOf({ ticketStore: project.tickets, codeHost: project.code });
+  return usesGitLab(services) ? { puces: chipsOf(services) } : {};
+};
+
 /** @param {Document} document @param {EnvOfTheHome} env */
 export function holdTheHome(document, env) {
   const { heldOnes } = env;
@@ -84,7 +92,7 @@ export function holdTheHome(document, env) {
         const awaiting = reading.kind === "fresh" || reading.kind === "waiting" ? awaitingOf.get(project.nom) : 0;
         const unread = notRead(reading);
         const stopped = stoppedHere(project);
-        return { nom: project.nom, etat: stopped ? "stopped" : stateOfTheLine(line), stations, ...(env.stationsViews() === undefined ? { pasLues: true } : {}), maintenant: stopped ? STOPPED_ROW : nowOfTheLine(line), ...(awaiting ? { attend: awaiting } : {}), ...(unread === undefined ? {} : { nonLu: unread }), ...(reading.kind === "fresh" && reading.served !== undefined ? { servis: reading.served } : {}), ...colorOfTheHome(project), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
+        return { nom: project.nom, ...chipsOfTheProject(project), etat: stopped ? "stopped" : stateOfTheLine(line), stations, ...(env.stationsViews() === undefined ? { pasLues: true } : {}), maintenant: stopped ? STOPPED_ROW : nowOfTheLine(line), ...(awaiting ? { attend: awaiting } : {}), ...(unread === undefined ? {} : { nonLu: unread }), ...(reading.kind === "fresh" && reading.served !== undefined ? { servis: reading.served } : {}), ...colorOfTheHome(project), survol: `${line.dit}${line.survol === "" ? "" : ` — ${line.survol}`}` };
       }),
       actionsOfBlock,
     );

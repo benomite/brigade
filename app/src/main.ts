@@ -76,6 +76,8 @@ import { installerOfWorkstation } from "./update/installation.ts";
 import { machineChosen, machinesOf } from "./machines.ts";
 import { HEADINGS } from "./tabs.ts";
 import { repositoriesOfChef, readOneRepository } from "./account/projects/github.ts";
+import { projectsOfChefOnGitLab, readOneProjectOnGitLab } from "./account/projects/repositories-gitlab.ts";
+import { servicesOf, usesGitLab } from "./projects/services.ts";
 import { writeSettingsOfTheStation, readSettingsOfTheStation as readTheSettingsOfStation, type Change } from "./settings-of-the-station.ts";
 import { EFFORTS, MODELS, holdProjects, type FoldersOfTheStation } from "./projects/projects.ts";
 import { holdKitchensHere } from "./workstation/kitchen-here.ts";
@@ -197,7 +199,7 @@ const terminals = openTerminals({
   souvenirs: memoriesInFile(join(dirname(pathConfiguration()), "shells.json")),
   node: locations.node,
   // La session qui prépare un dépôt : ses instructions, posées à côté du fichier des projets (setup/setup.ts).
-  preparation: () => setTheSetup(join(dirname(pathConfiguration()), FOLDER_OF_SETUP), undefined, locations.node),
+  preparation: (project) => setTheSetup(join(dirname(pathConfiguration()), FOLDER_OF_SETUP), undefined, locations.node, undefined, project),
   // La file que le second lit à son ouverture vient de GitHub seul, par le `gh` du poste (second/file.ts).
   gh: process.env.BRIGADE_GH_BIN || "gh",
   claude: engineBinary(),
@@ -602,6 +604,12 @@ ipcMain.handle("depotsDuChef", () => projectsOfStations.depots());
 // Un dépôt quelconque, lu par son nom — public et pas au chef compris : sa branche par défaut, ou le refus.
 const readTheRepository = readOneRepository({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 30_000 });
 ipcMain.handle("lireUnDepot", (_, repository: unknown) => readTheRepository(repository));
+// The same on gitlab.com, by `glab`: asked only once the chef picked GitLab and is signed in to it.
+const glabSettings = { glab: glabHere, delaiMs: 30_000 };
+const listOfGitLab = projectsOfChefOnGitLab(glabSettings);
+const readTheProjectOnGitLab = readOneProjectOnGitLab(glabSettings);
+ipcMain.handle("depotsGitLab", () => listOfGitLab().then((depots) => ({ depots }), (error: unknown) => ({ refus: `your projects could not be read on GitLab — ${error instanceof Error ? error.message : String(error)}` })));
+ipcMain.handle("lireUnProjetGitLab", (_, path: unknown) => readTheProjectOnGitLab(path));
 // Les dossiers de la cuisine de cet ordinateur pour un projet : son clone (runtime/src/shared/projects.ts) et les worktrees de ses cooks
 // (runtime/src/kitchen/main.ts), en lecture seule. Un téléphone n'a pas de station.
 ipcMain.handle("dossiersDeLaStation", async (_, name: unknown): Promise<FoldersOfTheStation> => {
@@ -696,7 +704,7 @@ const holdThePage = <T extends { link?: string }>(rendered: T): T => {
 // Un projet ouvert d'un clic depuis « Add a project » (first-launch.ts) : sa copie reprise ou clonée par le `gh` (local-copy.ts), puis
 // ajouté au fichier des projets, une fois Claude Code connecté.
 const openOneProjectOfAStation = openOfAStation({
-  ouvrirLaCopie: (options) => openTheLocalCopy({ ...options, gh: ghHere, git: process.env.BRIGADE_GIT_BIN || "git", env: process.env }),
+  ouvrirLaCopie: (options) => openTheLocalCopy({ ...options, gh: ghHere, glab: glabHere, git: process.env.BRIGADE_GIT_BIN || "git", env: process.env }),
   lireLaBase: async (folder) => (await readClone(process.env.BRIGADE_GIT_BIN || "git", folder)).base,
   configuration: () => tracking.configuration(),
   ajouter: (project) => {
@@ -707,8 +715,12 @@ const openOneProjectOfAStation = openOfAStation({
   progres: (repository, step) => tell("ouverture", repository, step),
   connexionClaude: async () => connectionOfTheSession(await sessionOfClaude(claudeHere, process.env)),
 });
-ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown, base: unknown) => {
-  const opening = await openOneProjectOfAStation(name, repository, base);
+ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown, base: unknown, where: unknown) => {
+  // GitLab, when the chef picked it: its code is cloned from gitlab.com, so git is first lent the GitLab sign-in (git-sign-in.ts).
+  const { services, ticketsRepo } = (typeof where === "object" && where !== null ? where : {}) as { services?: unknown; ticketsRepo?: unknown };
+  const picked = servicesOf(services as Record<string, unknown> | undefined);
+  if (usesGitLab(picked)) await lendTheGitLabSignInToGit({ git: process.env.BRIGADE_GIT_BIN || "git", glab: glabHere, env: process.env }).catch(() => undefined);
+  const opening = await openOneProjectOfAStation(name, repository, base, { services: picked, ticketsRepo });
   return opening.state === "failed" && "link" in opening ? holdThePage(opening) : opening;
 });
 // Le dépôt de démonstration (demo/demo.ts) : créé sur le compte du chef, déjà préparé, puis ouvert comme tout projet.
@@ -731,11 +743,12 @@ async function serveThisHere(repository: unknown) {
   return serveHere({
     stationDir: rootOfTheStation,
     repository: repo,
+    host: known?.code === "gitlab" ? "gitlab" : "github",
     project: known === undefined ? undefined : { nom: known.nom, dossier: known.dossier, ...(known.base === undefined ? {} : { base: known.base }) },
     probes,
-    openCopy: ({ root, ...options }) => openTheLocalCopy({ ...options, gh: ghHere, git, env: { ...process.env, BRIGADE_PROJECTS_DIR: root } }),
+    openCopy: ({ root, ...options }) => openTheLocalCopy({ ...options, gh: ghHere, glab: glabHere, git, env: { ...process.env, BRIGADE_PROJECTS_DIR: root } }),
     readBase: async (folder) => (await readClone(git, folder)).base ?? undefined,
-    lendSignIn: () => lendTheSignInToGit({ git, gh: ghHere, env: process.env }),
+    lendSignIn: () => (known?.code === "gitlab" ? lendTheGitLabSignInToGit({ git, glab: glabHere, env: process.env }) : lendTheSignInToGit({ git, gh: ghHere, env: process.env })),
   });
 }
 ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown) =>

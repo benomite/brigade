@@ -8,6 +8,7 @@
 #   bash init.sh --node <node> --gestures <gestures.ts> --test <command> [--install <command>] [--base <branch>]
 #                [--zones <text>] [--dev-local <text>] [--doc <text>] [--badge yes|no]
 #                [--design chef|auto] [--screens <folder,folder,…>]
+#                [--ticket-store github|gitlab] [--code-host github|gitlab] [--tickets-repository <project>]
 #
 # What it does, each step convergent — replayed, it only fills what is missing:
 #   1. the labels of the catalogue (labels.tsv), in the ticket store
@@ -28,7 +29,7 @@
 # of it. Anything else goes to stderr. Exit code 0 only when one of the two was reached.
 set -euo pipefail
 
-NODE=""; GESTURES=""; TEST=""; INSTALL=""; BASE=""; ZONES=""; DEV_LOCAL=""; DOC=""; BADGE=""; DESIGN=""; SCREENS=""
+NODE=""; GESTURES=""; TEST=""; INSTALL=""; BASE=""; ZONES=""; DEV_LOCAL=""; DOC=""; BADGE=""; DESIGN=""; SCREENS=""; TICKET_STORE=""; CODE_HOST=""; TICKETS_REPOSITORY=""
 # The canonical site URL (the `canonical` link of site/index.html) and the two badge images, served by
 # that site from site/ (site/badge-cooked-by-brigade-{clair,sombre}.svg).
 SITE_URL="https://benomite.github.io/brigade/"
@@ -45,10 +46,19 @@ while [ $# -gt 0 ]; do
     --badge) BADGE="${2:-}"; shift 2 ;;
     --design) DESIGN="${2:-}"; shift 2 ;;
     --screens) SCREENS="${2:-}"; shift 2 ;;
+    --ticket-store) TICKET_STORE="${2:-}"; shift 2 ;;
+    --code-host) CODE_HOST="${2:-}"; shift 2 ;;
+    --tickets-repository) TICKETS_REPOSITORY="${2:-}"; shift 2 ;;
     *) echo "brigade init: unknown argument: $1" >&2; exit 64 ;;
   esac
 done
 case "$BADGE" in ""|yes|no) ;; *) echo "brigade init: --badge is yes or no" >&2; exit 64 ;; esac
+# The services the project runs on (GitHub's on both when not said): what the gestures below run with, and what `.brigade/kitchen.json` declares.
+case "$TICKET_STORE" in ""|github|gitlab) ;; *) echo "brigade init: --ticket-store is github or gitlab" >&2; exit 64 ;; esac
+case "$CODE_HOST" in ""|github|gitlab) ;; *) echo "brigade init: --code-host is github or gitlab" >&2; exit 64 ;; esac
+[ -z "$TICKET_STORE" ] || export BRIGADE_TICKET_STORE="$TICKET_STORE"
+[ -z "$CODE_HOST" ] || export BRIGADE_CODE_HOST="$CODE_HOST"
+[ -z "$TICKETS_REPOSITORY" ] || export BRIGADE_TICKET_REPOSITORY="$TICKETS_REPOSITORY"
 case "$DESIGN" in ""|chef|auto) ;; *) echo "brigade init: --design is chef or auto" >&2; exit 64 ;; esac
 [ "$DESIGN" != chef ] || [ -n "$SCREENS" ] || { echo "brigade init: --design chef needs --screens (the folders of the screens)" >&2; exit 64; }
 # A gate that runs nothing is a false green: the session asks the user rather than guessing.
