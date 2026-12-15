@@ -19,7 +19,8 @@ test("the engines offered are the ones that run: the Claude subscription alone",
     const read = readSettingsOfTheStation(file, COMPUTED);
     assert.ok(!("refus" in read));
     assert.equal(read.engine, "claude-subscription");
-    assert.ok(!("fallbackEngine" in read) && !("apiKey" in read));
+    assert.equal(read.fallbackEngine, null);
+    assert.ok(!("apiKey" in read));
   });
 });
 
@@ -27,7 +28,7 @@ test("an engine the cooks ignore is refused, naming it, and nothing is written",
   inFolder((file) => {
     for (const engine of ["codex", "claude-api-key", "mistral"]) {
       const refused = writeSettingsOfTheStation(file, { engine });
-      assert.deepEqual(refused, { refus: "nothing was changed: not an engine that runs", detail: `“${engine}”: the cooks run on claude-subscription only` });
+      assert.deepEqual(refused, { refus: "nothing was changed: not an engine that runs", detail: `“${engine}”: the agents run on claude-subscription only` });
     }
     assert.equal(existsSync(file), false);
     assert.ok("fait" in writeSettingsOfTheStation(file, { engine: "claude-subscription" }));
@@ -43,5 +44,31 @@ test("an old file that kept Codex and a fallback reads as the subscription, and 
     assert.ok("fait" in writeSettingsOfTheStation(file, { apiKey: "sk-ant-api03-xxxxxxxxxx" } as never));
     assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { clones: "/c" });
     assert.equal(existsSync(join(file, "..", "station-cle-api")), false);
+  });
+});
+
+const TWO = ["claude-subscription", "codex"];
+const readTwo = (file: string) => readSettingsOfTheStation(file, COMPUTED, false, TWO) as { engine: string; fallbackEngine: string | null };
+
+test("the fallback engine is one of the engines, different from the main one; anything else is refused and changes nothing", () => {
+  inFolder((file) => {
+    assert.ok("fait" in writeSettingsOfTheStation(file, { fallbackEngine: "codex" }, TWO));
+    assert.deepEqual([readTwo(file).engine, readTwo(file).fallbackEngine], ["claude-subscription", "codex"]);
+    const before = readFileSync(file, "utf8");
+    for (const change of [{ fallbackEngine: "mistral" }, { fallbackEngine: "claude-subscription" }, { engine: "codex" }, { fallbackEngine: 3 as never }, { engine: "mistral", fallbackEngine: "codex" }]) {
+      assert.ok("refus" in writeSettingsOfTheStation(file, { clones: "/other", ...change }, TWO), JSON.stringify(change));
+      assert.equal(readFileSync(file, "utf8"), before);
+    }
+    assert.ok("fait" in writeSettingsOfTheStation(file, { engine: "codex", fallbackEngine: "claude-subscription" }, TWO));
+    assert.deepEqual([readTwo(file).engine, readTwo(file).fallbackEngine], ["codex", "claude-subscription"]);
+    assert.ok("fait" in writeSettingsOfTheStation(file, { fallbackEngine: null }, TWO));
+    assert.equal(readTwo(file).fallbackEngine, null);
+  });
+});
+
+test("with the one engine that runs today, no fallback can be chosen", () => {
+  inFolder((file) => {
+    assert.ok("refus" in writeSettingsOfTheStation(file, { fallbackEngine: "claude-subscription" }));
+    assert.equal(existsSync(file), false);
   });
 });

@@ -102,7 +102,7 @@ test("the engines that really run supply every safeguard; one that cannot supply
   for (const safeguard of Object.keys(SAFEGUARDS) as Safeguard[]) {
     assert.match(missingSafeguard(without(safeguard)) as string, new RegExp(`^engine Fake cannot supply the safeguard "${safeguard}": `));
     assert.throws(() => startAgent(without(safeguard), "claude", REQUEST), new RegExp(`safeguard "${safeguard}"`));
-    const launcher = launcherOf({ project: "demo", env: {}, binary: "claude", engine: without(safeguard) } as never);
+    const launcher = launcherOf({ project: "demo", env: {}, binary: "claude", engines: [without(safeguard)] } as never);
     assert.match((launcher as { refused: string }).refused, new RegExp(`^no agent launched: engine Fake cannot supply the safeguard "${safeguard}"`));
   }
 });

@@ -120,6 +120,9 @@ if (path !== undefined) process.env.PATH = path;
 const role = roleOf({ plateforme: platform, runtime: locations.runtime, env: process.env });
 // Le répertoire de la station de cet ordinateur : `station/`, à côté du fichier des projets.
 const rootOfTheStation = process.env.BRIGADE_STATION_DIR || join(dirname(pathConfiguration()), "station");
+// Where the engine and fallback engine of the station are set: the kitchen reads this file at each agent it starts.
+const fileOfSettingsOfTheStation = process.env.BRIGADE_STATION_SETTINGS || join(dirname(pathConfiguration()), "station-reglages.json");
+process.env.BRIGADE_STATION_SETTINGS = fileOfSettingsOfTheStation;
 // L'icône de la barre des menus ne se pose qu'une fois l'app prête : avant, Electron n'en crée pas
 let barReady = false;
 // Où cuit chaque projet (workstation/kitchen-here.ts) : celui que la station de cet ordinateur sert se lit ici, les autres du tableau
@@ -470,7 +473,7 @@ async function holdWhatProvidesThisComputer(seenOne: SeenOfStations): Promise<vo
 const launchTheHost = (): void => {
   if (role.role === "station") launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env });
 };
-const stationOpening = (principal: string) => ({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, embarque: principal, chemin: process.env.PATH, binaire: process.execPath, avertir: () => void explainOnce({ mark: join(dirname(pathConfiguration()), "background-explained"), show: showTheBackgroundNotice }) }, version: versionOfRuntime(principal), dire: (line: string) => console.error(line), lancer: launchTheHost });
+const stationOpening = (principal: string) => ({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, reglages: fileOfSettingsOfTheStation, embarque: principal, chemin: process.env.PATH, binaire: process.execPath, avertir: () => void explainOnce({ mark: join(dirname(pathConfiguration()), "background-explained"), show: showTheBackgroundNotice }) }, version: versionOfRuntime(principal), dire: (line: string) => console.error(line), lancer: launchTheHost });
 const stationLocale =
   role.role === "station" && !installedAtLaunch
     ? holdTheStationOfBackground({
@@ -605,7 +608,6 @@ ipcMain.handle("dossiersDeLaStation", async (_, name: unknown): Promise<FoldersO
   }
 });
 // Les dossiers et la porte réseau de la station, changés depuis sa page : un fichier de cette machine (settings-of-the-station.ts).
-const fileOfSettingsOfTheStation = join(dirname(pathConfiguration()), "station-reglages.json");
 // Le bac à sable est « off » dès qu'un projet cuisiné ici a reçu « continuer sans » (suivi publié par la principale).
 const withoutSandbox = () => (projectsOfStations.vu()?.projets ?? []).some((project) => project.onboarding?.sansBacASable === true && project.suiviPar?.id === projectsOfStations.vu()?.locale);
 // Les clones de la cuisine sont sous le répertoire de la station, ses worktrees sous `kitchen/` (runtime/src/kitchen/).
