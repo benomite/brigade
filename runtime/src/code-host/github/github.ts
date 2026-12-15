@@ -8,7 +8,7 @@ import { baseWorkflows, latestCommitRuns, readHead, type BranchRun } from "./hea
 import type { Checks, PullRequest } from "../../kitchen/decide.ts";
 import type { Gh } from "../../kitchen/github.ts";
 import type { CodeHost, Run } from "../host.ts";
-import { ticketRef, type TicketsAt } from "../gitlab.ts";
+import { epicBody, ticketRef, type TicketsAt } from "../gitlab.ts";
 
 export const branchOf = (issue: number) => `cook/${issue}-github`;
 export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];
@@ -86,7 +86,7 @@ export function githubCodeHost(gh: Gh, repo: string, ticketsAt?: TicketsAt): Cod
       const now = await gh(["pr", "view", branchOf(issue), ...r, "--json", "body"]).then((out) => (JSON.parse(out) as { body: string }).body, () => null);
       return now?.includes(text) === true ? "" : "the description of the pull request does not contain the report after `gh pr edit`";
     },
-    openEpicPr: (epic, base, title, body) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(body)),
+    openEpicPr: (epic, base, title, body) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(epicBody(epic, body, ticketsAt))),
     link: async (pr) => `https://github.com/${repo}/pull/${pr}`,
     prBody: async (pr) => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "body"])) as { body: string }).body,
     setPrBody: async (pr, body) => { await gh(["pr", "edit", String(pr), ...r, "--body-file", "-"], body); },

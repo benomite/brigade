@@ -62,6 +62,13 @@ test("a report the edit did not keep is said", async () => {
   assert.match(await gitlabCodeHost(gl, "o/r").openPr(5, "main", "T", "r"), /does not contain the report/);
 });
 
+test("an epic's merge request on a mixed project names its ticket by full URL (#5871)", async () => {
+  let sent: Mr = {};
+  const { gl } = fake({ "POST /merge_requests": (call) => { sent = call.body as Mr; return mr({}); } });
+  await gitlabCodeHost(gl, "o/r", "https://github.com/t/tickets/issues/").openEpicPr(7, "main", "Epic", "Closes #7\n\nall");
+  assert.equal(sent.description, "Closes https://github.com/t/tickets/issues/7\n\nall");
+});
+
 test("an epic's delivery, its description read and replaced", async () => {
   let sent: Mr = {};
   const { gl } = fake({ "POST /merge_requests": (call) => { sent = call.body as Mr; return mr({ web_url: "https://gitlab.com/o/r/-/merge_requests/3" }); }, "GET /merge_requests/3": () => mr({ description: "body" }), "PUT /merge_requests/3": (call) => { sent = call.body as Mr; return mr({}); } });
