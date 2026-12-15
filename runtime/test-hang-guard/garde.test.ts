@@ -12,6 +12,18 @@ import { posixOnly } from "../test/support/plateforme.ts";
 const ICI = import.meta.dirname;
 const { scripts } = JSON.parse(readFileSync(join(ICI, "../package.json"), "utf8")) as { scripts: { test: string } };
 
+// Joue un fichier de test sous la garde, avec un faux `gh` connecté ou non sur le PATH.
+const jouerSousGh = (fichier: string, connecte: boolean) => {
+  const bin = mkdtempSync(join(tmpdir(), "garde-gh-bin-"));
+  writeFileSync(join(bin, "gh"), `#!/bin/sh\nexit ${connecte ? 0 : 1}\n`);
+  chmodSync(join(bin, "gh"), 0o755);
+  const r = spawnSync(process.execPath, ["--import", join(ICI, "charger.ts"), "--test", "--test-force-exit", fichier], {
+    encoding: "utf8",
+    env: { ...ENV_ENFANT, PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin` },
+  });
+  return { status: r.status, sortie: r.stdout + r.stderr };
+};
+
 test("a hanging test fails at the limit, naming file, title and what it still held; an opted-in test and a quick one pass", () => {
   const fichier = join(ICI, "aides/suspendu.ts");
   const r = spawnSync(process.execPath, ["--import", join(ICI, "charger.ts"), "--test", "--test-force-exit", "--test-timeout=120000", fichier], {
@@ -57,22 +69,12 @@ test("a frozen acceptance test that calls gh skips when gh is logged out, and ru
       "",
     ].join("\n"),
   );
-  const jouer = (connecte: boolean) => {
-    const bin = mkdtempSync(join(tmpdir(), "garde-gh-bin-"));
-    writeFileSync(join(bin, "gh"), `#!/bin/sh\nexit ${connecte ? 0 : 1}\n`);
-    chmodSync(join(bin, "gh"), 0o755);
-    const r = spawnSync(process.execPath, ["--import", join(ICI, "charger.ts"), "--test", "--test-force-exit", fichier], {
-      encoding: "utf8",
-      env: { ...ENV_ENFANT, PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin` },
-    });
-    return { status: r.status, sortie: r.stdout + r.stderr };
-  };
-  const deconnecte = jouer(false);
+  const deconnecte = jouerSousGh(fichier, false);
   assert.equal(deconnecte.status, 0, deconnecte.sortie);
   for (const titre of ["reads the PR", "reads the PR with it", "reads the PR later"]) assert.match(deconnecte.sortie, new RegExp(`﹣ ${titre} \\(.*# gh is missing or logged out`));
   assert.match(deconnecte.sortie, /hook ran/);
   assert.doesNotMatch(deconnecte.sortie, /Error: ran/);
-  const connecte = jouer(true);
+  const connecte = jouerSousGh(fichier, true);
   assert.equal(connecte.status, 1, connecte.sortie);
   assert.match(connecte.sortie, /✖ reads the PR \(/);
   assert.match(connecte.sortie, /✖ reads the PR with it/);
@@ -91,21 +93,11 @@ test("the skip reason of a gh-reading acceptance test names no frozen test, and 
     fichier,
     ['import { execFileSync } from "node:child_process";', 'import test from "node:test";', 'test("reads the PR", () => { execFileSync("gh", ["pr", "view", "1"]); throw new Error("ran it"); });', ""].join("\n"),
   );
-  const jouer = (connecte: boolean) => {
-    const bin = mkdtempSync(join(tmpdir(), "garde-gh-bin-"));
-    writeFileSync(join(bin, "gh"), `#!/bin/sh\nexit ${connecte ? 0 : 1}\n`);
-    chmodSync(join(bin, "gh"), 0o755);
-    const r = spawnSync(process.execPath, ["--import", join(ICI, "charger.ts"), "--test", "--test-force-exit", fichier], {
-      encoding: "utf8",
-      env: { ...ENV_ENFANT, PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin` },
-    });
-    return { status: r.status, sortie: r.stdout + r.stderr };
-  };
-  const deconnecte = jouer(false);
+  const deconnecte = jouerSousGh(fichier, false);
   assert.equal(deconnecte.status, 0, deconnecte.sortie);
   assert.match(deconnecte.sortie, /# gh is missing or logged out: this acceptance test reads GitHub through it/);
   assert.doesNotMatch(deconnecte.sortie, /frozen/);
-  const connecte = jouer(true);
+  const connecte = jouerSousGh(fichier, true);
   assert.equal(connecte.status, 1, connecte.sortie);
   assert.match(connecte.sortie, /Error: ran it/);
   assert.doesNotMatch(connecte.sortie, /gh is missing or logged out/);
