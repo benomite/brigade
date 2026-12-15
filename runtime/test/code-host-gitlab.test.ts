@@ -18,7 +18,7 @@ function fake(routes: Record<string, (call: GlCall) => unknown>) {
     if (route === undefined) throw new Error(`gitlab ${key}: 404 not routed`);
     return route(call);
   };
-  const gl: Gl = { call: answer, pages: async (call) => (await answer(call)) as unknown[], user: async () => ({ id: 1, username: "kitchen" }), project: (repo, rest = "") => `/projects/${encodeURIComponent(repo)}${rest}` };
+  const gl: Gl = { call: answer, text: async (call) => String(await answer(call)), pages: async (call) => (await answer(call)) as unknown[], user: async () => ({ id: 1, username: "kitchen" }), project: (repo, rest = "") => `/projects/${encodeURIComponent(repo)}${rest}` };
   return { gl, seen };
 }
 const conflict = (text: string) => () => { throw new Error(`gitlab POST /projects/o%2Fr/merge_requests: 409 ${text}`); };
@@ -159,8 +159,7 @@ test("the previous report is the description of the ticket's own merge request, 
   assert.equal(logs.length, 3);
 });
 
-test("the CI gestures are not served yet", async () => {
-  const host = gitlabCodeHost(fake({}).gl, "o/r");
-  await assert.rejects(host.runs("abc"), /not served yet/);
-  await assert.rejects(host.failedLogs(4), /not served yet/);
+test("the CI gestures of the merge-request host are the pipelines' (gitlab-checks.ts)", async () => {
+  const host = gitlabCodeHost(fake({ "GET /pipelines": () => [{ id: 3, status: "success", source: "push", sha: "abc" }] }).gl, "o/r");
+  assert.equal((await host.runs("abc")).length, 1);
 });
