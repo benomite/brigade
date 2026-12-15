@@ -1,14 +1,4 @@
-// @ts-check
-// L'onglet Stations d'un projet : qui le cuit, est-ce que ça marche, comment le changer. Ce module tient ce que
-// l'onglet dit, sans rien poser : la vue lui donne ce qu'elle a lu, il rend un état.
-// - Les stations qui servent le projet : celles que sa cuisson nomme (cooking.ts), sauf celle qui le refuse, dont la
-//   carte dit pourquoi, et celles qui le disent dans leur document sur GitHub (`StationVue.projets`). Une station qui ne
-//   le sert pas n'est nommée que comme l'origine d'un déménagement en cours. Celle de cet ordinateur le sert quand sa
-//   liste de projets servis porte son dépôt, quoi que dise sa ligne de cuisson.
-// - La ligne du haut, dans exactement un de cinq états : `cuit`, `deplacement`, `eteint`, `hors-ligne`, `personne`.
-//   Seul `cuit` est vert.
-// - Le déménagement suivi : celui que les stations publient (`demenagementDe`), sinon celui que le chef vient de
-//   demander d'ici, tant que la station visée ne le sert pas. Pas fini au bout d'une minute, il dit ce qui le bloque.
+// @ts-check L'onglet Stations d'un projet : qui le cuit, est-ce que ça marche, comment le changer. Ce module tient ce que l'onglet dit, sans rien poser : la vue lui donne ce qu'elle a lu, il rend un état. - Les stations qui servent le projet : celles que sa cuisson nomme (cooking.ts), sauf celle qui le refuse, dont la   carte dit pourquoi, et celles qui le disent dans leur document sur GitHub (`StationVue.projets`). Une station qui ne   le sert pas n'est nommée que comme l'origine d'un déménagement en cours. Celle de cet ordinateur le sert quand sa   liste de projets servis porte son dépôt, quoi que dise sa ligne de cuisson. - La ligne du haut, dans exactement un de cinq états : `cuit`, `deplacement`, `eteint`, `hors-ligne`, `personne`.   Seul `cuit` est vert. - Le déménagement suivi : celui que les stations publient (`demenagementDe`), sinon celui que le chef vient de   demander d'ici, tant que la station visée ne le sert pas. Pas fini au bout d'une minute, il dit ce qui le bloque.
 
 import { durationInClear } from "../project/delay.js";
 import { THIS_COMPUTER } from "../lexicon.js";
@@ -17,9 +7,7 @@ import { THIS_COMPUTER } from "../lexicon.js";
 /** @typedef {import("../../projects/projects.ts").MoveInProgress} MoveInProgress */
 
 /** @typedef {"ici" | "box" | "ordinateur"} Kind */
-// Son état à l'instant : en ligne, hors ligne (son `dit` dit depuis quand), illisible, qui refuse le projet, qui
-// démarre — la station où la cuisine déménage, tant qu'elle ne la sert pas encore — ou qui redémarre : celle de cet
-// ordinateur, dont la mise à jour remplace le process, n'est pas hors ligne.
+// Son état à l'instant : en ligne, hors ligne (son `dit` dit depuis quand), illisible, qui refuse le projet, qui démarre — la station où la cuisine déménage, tant qu'elle ne la sert pas encore — ou qui redémarre : celle de cet ordinateur, dont la mise à jour remplace le process, n'est pas hors ligne.
 /** @typedef {"en-ligne" | "hors-ligne" | "illisible" | "refuse" | "demarre" | "redemarre"} StateOfStation */
 /**
  * Une station qui sert le projet, telle que sa carte la montre : son état et ses mots (`dit`) ; `note` : ce qui la retient
@@ -46,13 +34,11 @@ import { THIS_COMPUTER } from "../lexicon.js";
 
 export const ONE_MINUTE_MS = 60_000;
 
-// Le nom sous lequel une station prend les tickets d'un projet : `<machine>/claude`, la machine tirée du nom qu'elle publie
-// (`stationOf` de vue/cooks/taken.ts, que la vue redit sans l'importer).
+// Le nom sous lequel une station prend les tickets d'un projet : `<machine>/claude`, la machine tirée du nom qu'elle publie (`stationOf` de vue/cooks/taken.ts, que la vue redit sans l'importer).
 /** @param {string} name */
 export const nameOfTaking = (name) => `${name.toLowerCase().replace(/[^\p{Ll}\p{N}-]+/gu, "-").replace(/^-+|-+$/g, "") || "station"}/claude`;
 
-// Une station qui tourne sur un ordinateur — un Mac, un PC —, tel que sa machine le dit (projects.ts, `estUnOrdinateur`, que
-// la vue redit sans l'importer) : elle s'arrête avec lui. Une autre est une box, toujours allumée.
+// Une station qui tourne sur un ordinateur — un Mac, un PC —, tel que sa machine le dit (projects.ts, `estUnOrdinateur`, que la vue redit sans l'importer) : elle s'arrête avec lui. Une autre est une box, toujours allumée.
 /** @param {Pick<StationVue, "machine">} station */
 export const isOneComputer = ({ machine }) => /^(macOS|Windows)\b/.test(machine);
 
@@ -96,8 +82,7 @@ export function servingOf({ projet: project, stations = [], declarees: declaredE
     servingOnes.push({ id: "", nom: name, ici: here && !remote, sorte: here && !remote ? "ici" : remote ? "ordinateur" : "box", etat: "illisible", dit: NOT_ANNOUNCED });
   }
   if (to !== undefined && !servingOnes.some(({ nom: name }) => name === to)) servingOnes.push({ id: "", nom: to, ici: false, sorte: "ordinateur", etat: "demarre", dit: "" });
-  // La liste de cet ordinateur fait foi pour lui : retiré, sa carte part ; ajouté, il a la sienne dès qu'elle est écrite.
-  // Une cuisine qui tourne ici pour le projet sans qu'il soit sur la liste ne le cuit donc pas.
+  // La liste de cet ordinateur fait foi pour lui : retiré, sa carte part ; ajouté, il a la sienne dès qu'elle est écrite. Une cuisine qui tourne ici pour le projet sans qu'il soit sur la liste ne le cuit donc pas.
   const kept = hereServes === false ? servingOnes.filter((servingOne) => !servingOne.ici) : servingOnes;
   if (hereServes === true && !kept.some((servingOne) => servingOne.ici)) {
     const itsOwnOne = stations.find(({ id }) => id === locale);
@@ -135,8 +120,7 @@ export function displacementTracking({ publie: published, demande: request, serv
 export const expectedOf = ({ de: of, vers: to, etape: step }) =>
   step === "acceptee" ? `${of} to close its kitchen` : step === "remise" ? `${to} to open the kitchen` : `${to} to take the kitchen over`;
 
-// Ce qui bloque un déménagement qui n'est pas fini au bout d'une minute : ce que la station en dit, sinon celle des deux qui
-// est hors ligne, sinon celle qui ne répond pas, et depuis quand.
+// Ce qui bloque un déménagement qui n'est pas fini au bout d'une minute : ce que la station en dit, sinon celle des deux qui est hors ligne, sinon celle qui ne répond pas, et depuis quand.
 /** @param {Displacement} deplacement @param {number} now */
 export function blockageOf({ de: of, vers: to, etape: step, dit: said, deEnLigne: ofInLine, versEnLigne: toInLine, depuis: since }, now) {
   if (said.trim() !== "") return said.trim();

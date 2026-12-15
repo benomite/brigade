@@ -32,7 +32,6 @@ type OfAccount =
 export type IssueOfTheAddition = { depot: string; issue: "seule" } | { depot: string; issue: "rejointe"; principale: string } | { depot: string; issue: "refusee"; phrase: string };
 // `offlineSince` : hors ligne, son dernier signe de vie — ou l'instant où elle s'est dite arrêtée (`avecLeurEtat`).
 export type StationRecorded = Recorded & { ajouts?: IssueOfTheAddition[]; offlineSince?: string };
-export type StationsOfAccount = Exclude<OfAccount, { state: "listed" }> | (Omit<Extract<OfAccount, { state: "listed" }>, "stations"> & { stations: StationRecorded[] });
 
 // La sélection écrite — les dépôts tels qu'ils sont dans le gist —, ou pourquoi elle ne l'est pas : une ligne, son
 // détail au survol.
