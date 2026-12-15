@@ -1,7 +1,6 @@
 // The engine seam of the app, Codex's side (docs/seams.md): the counterpart of `claude.ts`, with the same gestures. No system-prompt flag nor
 // `--settings` here: the role is `model_instructions_file`, the hooks a `-c hooks=…` override, the rest of what Codex reads is switched off.
 import { hooksOfCard, ROLE_OF_CARD } from "../second/card/launch.ts";
-import { hooksOfParking } from "../second/hook-of-parking.ts";
 import { ROLE_OF_SECOND, settingsOfSecond, type Hooks, type SettingsOfSecond } from "../second/launch.ts";
 import { readTurn, toml } from "../../../runtime/src/shared/engine/codex-stream.ts";
 export { readTurn };
@@ -35,10 +34,8 @@ export const withSettings = (args: readonly string[], settings: string): string[
 };
 
 export const argumentsOfSetup = (instructions: string, start: string): string[] => (assertSafeguards(), [...overrides(instructions, undefined), start]);
-// One headless turn of a card's second, new or resuming `session`: its commands run (nobody answers an approval; the card's guard hook still
-// refuses all that leaves its card). `exec resume` takes no `--sandbox`: everything goes through `-c`.
-export function argumentsOfTurn(card: { node: string; depot: string; numero: number }, message: string, session: string | undefined): string[] {
+// A card turn on Codex is refused: headless it would run with `approval_policy="never"`, guarded only by a `-c hooks=…` that nothing has proved on a real `codex`.
+export function argumentsOfTurn(_card: { node: string; depot: string; numero: number }, _message: string, _session: string | undefined): string[] {
   assertSafeguards();
-  const hooks = settingsOfSecond(hooksOfCard(card), hooksOfParking({ node: card.node, cible: { nom: card.depot, depot: card.depot } }));
-  return ["exec", ...(session === undefined ? [] : ["resume", session]), "--json", "--skip-git-repo-check", "-c", 'sandbox_mode="workspace-write"', "-c", 'approval_policy="never"', ...overrides(ROLE_OF_CARD, hooks.hooks), message];
+  throw new Error("card conversations are not available on Codex yet: its guard against commands and edits outside the card is not established");
 }

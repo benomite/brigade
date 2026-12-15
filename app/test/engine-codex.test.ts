@@ -52,14 +52,8 @@ describe("les lignes de commande de Codex", () => {
     assert.ok(!args.some((one) => one.startsWith("--append-system-prompt") || one === "--settings"));
   });
 
-  test("un tour de carte reprend sa session avec exec resume, et rien de Claude", () => {
-    const first = codex.argumentsOfTurn({ node: "node", depot: "o/r", numero: 7 }, "hi", undefined);
-    assert.equal(first[0], "exec");
-    assert.ok(!first.includes("resume") && first.at(-1) === "hi" && first.includes("--json"));
-    assert.ok(first.some((one) => one.includes("guard.ts")) && first.some((one) => one.includes("parking.ts")));
-    const next = codex.argumentsOfTurn({ node: "node", depot: "o/r", numero: 7 }, "more", "S1");
-    assert.deepEqual(next.slice(0, 3), ["exec", "resume", "S1"]);
-    for (const args of [first, next]) assert.ok(!args.some((one) => ["-p", "--resume", "--continue", "--allowedTools", "--settings", "--output-format"].includes(one)));
+  test("un tour de carte est refusé sur Codex tant que la garde n'est pas établie", () => {
+    for (const session of [undefined, "S1"]) assert.throws(() => codex.argumentsOfTurn({ node: "node", depot: "o/r", numero: 7 }, "hi", session), /not available on Codex/);
   });
 
   test("readTurn lit la session, la réponse et l'erreur", () => {
@@ -75,16 +69,12 @@ describe("les lignes de commande de Codex", () => {
 });
 
 describe("sur une station Codex", () => {
-  test("une conversation de carte lance codex, jamais claude, et reprend sa session", async () => {
-    const calls: { program: string; args: string[] }[] = [];
-    const answers = [turn("T1", "hello"), turn("T1", "again")];
-    const registry = openCardConversations({ claude: "claude", moteur: () => CODEX, node: "node", run: async (program, args) => (calls.push({ program, args }), answers.shift() as Run) });
+  test("une conversation de carte sur Codex est refusée, sans lancer codex ni claude", async () => {
+    const calls: string[] = [];
+    const registry = openCardConversations({ claude: "claude", moteur: () => CODEX, node: "node", run: async (program) => (calls.push(program), turn("T1", "x") as Run) });
     await registry.envoyer("p", card(7), "hi");
-    await registry.envoyer("p", card(7), "more");
-    assert.deepEqual(calls.map((one) => one.program), ["codex", "codex"]);
-    assert.equal(calls[0]?.args[0], "exec");
-    assert.deepEqual(calls[1]?.args.slice(0, 3), ["exec", "resume", "T1"]);
-    assert.deepEqual(registry.lire("p", 7).messages.map((m) => m.texte), ["hi", "hello", "more", "again"]);
+    assert.deepEqual(calls, []);
+    assert.match(registry.lire("p", 7).erreur ?? "", /not available on Codex/);
   });
 
   test("l'onglet Second et la session de préparation lancent codex, jamais claude", () => {
