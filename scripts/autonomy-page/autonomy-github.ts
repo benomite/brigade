@@ -11,7 +11,7 @@
 // sert aux deux périodes, au projet comme à tous les projets. Un dépôt qui ne se lit pas est nommé, avec sa raison ;
 // aucun ne se lit : la lecture le dit, sans chiffre.
 import { chiffresDAutonomie, commitsRevertes, LABEL_BUG, PERIODES, type ChiffresDAutonomie, type Defauts, type DonneesDuDepot } from "./compute.ts";
-import type { CallGitHub } from "../../app/src/board/client.ts";
+import type { CallGitHub } from "../../app/src/account/board/client.ts";
 import { ticketOfThePR } from "../../app/src/board/rail-github.ts";
 import { readTheServedOnTheWindow, allThePages } from "./served-github.ts";
 

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { unpark, WITHOUT_DONE } from "../src/actions-github.ts";
 import type { ClientOfThePriority } from "../src/priority.ts";
-import type { AnswerGitHub } from "../src/board/client.ts";
+import type { AnswerGitHub } from "../src/account/board/client.ts";
 
 // Les labels d'avant parked que la cuisine lit encore comme parqués (runtime/src/kitchen/decide.ts).
 const LABELS_BEFORE_PARKED = ["waiting", "blocked-on-human"];

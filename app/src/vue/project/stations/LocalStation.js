@@ -8,7 +8,6 @@
 // sous elle, et le contrôle, relu, revient à la valeur en vigueur. Tous vivent sur cette machine : aucun n'ouvre de PR.
 // Le bac à sable se règle comme sous « this machine » dans Settings, la connexion se refait par le login de la panne de
 // la station.
-//
 // Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js), l'état lu et les gestes.
 
 import { block, hover } from "../../bricks.js";

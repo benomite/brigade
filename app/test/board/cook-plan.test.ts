@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { boardOfFacts, readKitchenBoard, type BoardCard, type KitchenBoard } from "../../src/board/kitchen-board.ts";
-import type { AnswerGitHub, CallGitHub } from "../../src/board/client.ts";
+import type { AnswerGitHub, CallGitHub } from "../../src/account/board/client.ts";
 import { readConditional } from "../../src/board/rail-github.ts";
 import { planComment, type PlanStep } from "../../../runtime/src/shared/cook-plan.ts";
 import { kitchenBoardGrid } from "../../src/vue/kitchen-board/kitchen-board.js";

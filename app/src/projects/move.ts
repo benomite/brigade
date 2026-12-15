@@ -1,7 +1,6 @@
 // Déménager la cuisine d'un projet depuis sa page, d'un geste : vers cet ordinateur, vers sa box,
 // vers une autre station — sans le retirer ni le rajouter. L'opération du runtime qui le faisait n'existe plus
 // : la page n'a pas d'opération à lancer, et elle refuse chaque déménagement (projects.ts).
-//
 // - **Déménagé** : la demande est écrite sur les deux stations ; le reste se fait entre elles, par
 //   leurs gists, et le suivi de chacune dit où le projet cuit (projects.ts, `cuitSur`).
 // - **Refusé** : la raison, en une phrase, et rien n'a changé.

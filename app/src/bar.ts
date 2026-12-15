@@ -10,15 +10,8 @@ import type { Followed } from "./shared-list/follow.ts";
 // `proches` : par rôle, ce qu'une couleur libre du projet a de trop proche (colors.ts), en une ligne.
 export type Shown = Omit<Configuration, "projets"> & Partial<Followed> & { projets: (Project & { etiquette: string; servi?: true; ici?: true; sansStation?: true; redemarre?: string; cuisineAncienne?: { line: string; detail: string }; cuisineArretee?: string; cuisineRefusee?: { line: string; detail: string }; proches?: Partial<Record<Role, string>> })[] };
 
-// Ce que la vue reçoit du fichier des projets : le même, le sigle de chaque projet, et ce que ses
-// couleurs libres ont de trop proche d'une couleur d'état ou de celles des autres projets.
-// `servi` : ceux qu'une station sert, ici ou ailleurs : leur rail se lit. `ici` : ceux dont la cuisine tourne sur cet ordinateur. `stationTourne` :
-// la station de cet ordinateur tourne-t-elle ? Sinon, ceux de `ici` portent `sansStation` : rien ne
-// peut être lu de leur cuisine, et leur page le dit en une ligne. `redemarrage` : la version que la mise à jour de la station
-// de cet ordinateur vise tant qu'elle la redémarre ; ceux de `ici` portent alors `redemarre`, cette version : leur station
-// n'est pas hors ligne, elle se relance. `ancienne` : la ligne qui dit que la cuisine de cet ordinateur tourne sur une version plus
-// ancienne que l'app, et pourquoi son remplacement a échoué ; ceux de `ici` la portent, `cuisineAncienne`. `arretee` : la ligne de l'app qui a cessé de relancer la station après trois essais
-// ratés ; ceux de `ici` la portent, `cuisineArretee`. `refusee` : la ligne que la station de cet ordinateur dit d'un projet qu'elle refuse de cuire, et pourquoi ; ceux de `ici` la portent, `cuisineRefusee`.
+// Ce que la vue reçoit du fichier des projets : le même, le sigle de chaque projet, et leurs couleurs trop proches d'un état ou d'un autre projet.
+// `servi`, `ici`, `stationTourne`, `redemarrage`, `ancienne`, `arretee`, `refusee` : l'état de la station qui sert chaque projet, repris par `sansStation`, `redemarre`, `cuisineAncienne`, `cuisineArretee`, `cuisineRefusee` pour ceux de `ici`.
 export function forTheBar(configuration: Configuration, served: (project: Project) => boolean = () => false, here: (name: string) => boolean = () => false, stationRuns: () => boolean = () => true, restart: () => string | null = () => null, older: () => { line: string; detail: string } | null = () => null, stopped: () => string | null = () => null, refused: (name: string) => { line: string; detail: string } | null = () => null): Shown {
   const labels = acronyms(configuration.projets);
   const version = restart();

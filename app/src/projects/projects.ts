@@ -4,11 +4,11 @@
 // et le plafond de cooks sont proposés (cœurs de la station, calibrage des autres projets, sinon valeur de départ mesurée), jamais
 // imposés. Ajouter un projet à l'app passe par addition.ts ; déménager une cuisine, par move.ts : où il cuit se lit dans le suivi de
 // chaque station (`cuitSur`).
-import type { GitHubOfStations } from "../stations/github.ts";
+import type { GitHubOfStations } from "../account/stations/github.ts";
 import type { StationVue } from "../stations/stations.ts";
 import { capacitiesRead, documentOfRequest, FILE_PROJECTS, FILE_TRACKING, readRequest, readOnboarding, readTracking, doorTheTracking, type AccessBlocked, type Toggle, type Blockage, type Calibrated, type Choice, type Delay, type FailureOfClone, type FailureOfWorktree, type StateOfProject, type Onboarding, type ProjectRequest, type Refusal, type Selections, type TrackingOfProject, type TimePublished } from "./request.ts";
 import type { Move, Mover } from "./move.ts";
-import type { RepositoryOfChef } from "./github.ts";
+import type { RepositoryOfChef } from "../account/projects/github.ts";
 
 export const MODELS = ["opus", "sonnet", "haiku"] as const;
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;

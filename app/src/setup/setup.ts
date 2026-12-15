@@ -23,7 +23,8 @@ export const START_OF_SETUP = "Set this repository up for Brigade as your setup 
 export const setupInWords = (instructions: string): string => `Set this repository up for Brigade: read ${instructions} and follow it.`;
 
 // Pose la préparation dans `folder`, sa marque remplacée par le chemin du script ; rend le chemin des instructions.
-export function setTheSetup(folder: string, own = OWN): string {
+// `node` : le `node` de ce poste, qui joue la commande des gestes de la cuisine (gestures/gestures.ts) que la session et le script lancent.
+export function setTheSetup(folder: string, own = OWN, node = "node", gestures = join(own, "..", "gestures", "gestures.ts")): string {
   // Les chemins en barres obliques : la session les passe à `bash` et `node`, Git Bash compris.
   const slashes = (path: string) => path.replaceAll("\\", "/");
   const script = join(folder, SCRIPT);
@@ -34,8 +35,9 @@ export function setTheSetup(folder: string, own = OWN): string {
   write(
     instructions,
     readFileSync(join(own, INSTRUCTIONS), "utf8")
-      .replaceAll("@SCRIPT@", slashes(script)),
-
+      .replaceAll("@SCRIPT@", slashes(script))
+      .replaceAll("@NODE@", slashes(node))
+      .replaceAll("@GESTURES@", slashes(gestures)),
   );
   return instructions;
 }

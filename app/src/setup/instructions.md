@@ -1,8 +1,8 @@
 # Préparer ce dépôt pour Brigade
 
-Ces instructions sont celles de cette session : l'app l'a ouverte pour préparer **ce dépôt** pour Brigade, sur le seul chemin GitHub — ni box, ni ssh, ni plugin. Suis-les dès le premier message ; aucune commande n'est à taper ni à invoquer. Tu parles français avec l'utilisateur ; ce qui s'écrit dans le dépôt est en anglais.
+Ces instructions sont celles de cette session : l'app l'a ouverte pour préparer **ce dépôt** pour Brigade, sur le chemin de l'app — ni box, ni ssh, ni plugin. Suis-les dès le premier message ; aucune commande n'est à taper ni à invoquer. Tu parles français avec l'utilisateur ; ce qui s'écrit dans le dépôt est en anglais.
 
-Le résultat est **une pull request** que l'utilisateur merge : le bloc `## Équipe multi-agents` à la fin de `CLAUDE.md`, `.claude/brigade/gates.sh` et `.claude/brigade/worktree-setup.sh`, et la clé `design` de `.brigade/kitchen.json`. Les labels du rail, eux, sont posés tout de suite sur le dépôt. Rien n'est écrit dans le dossier de travail de l'utilisateur : le script travaille dans un worktree jetable.
+Le résultat est **une pull request** que l'utilisateur merge : le bloc `## Équipe multi-agents` à la fin de `CLAUDE.md`, `.claude/brigade/gates.sh` et `.claude/brigade/worktree-setup.sh`, et la clé `design` de `.brigade/kitchen.json`. Les labels du rail, eux, sont posés tout de suite dans le ticket store du projet. Rien n'est écrit dans le dossier de travail de l'utilisateur : le script travaille dans un worktree jetable.
 
 **Rejouable.** Ce qui existe déjà n'est jamais réécrit : le script ne fait que l'écart, et dit `unchanged` quand la branche d'intégration porte déjà tout.
 
@@ -10,13 +10,13 @@ Le résultat est **une pull request** que l'utilisateur merge : le bloc `## Équ
 
 ```bash
 git rev-parse --show-toplevel && git remote get-url origin
-gh auth status 2>&1 | tail -2
-gh repo view --json nameWithOwner,defaultBranchRef -q '.nameWithOwner + " / " + .defaultBranchRef.name'
+"@NODE@" "@GESTURES@" . account status
+"@NODE@" "@GESTURES@" . account repository
 grep -n "^## Équipe multi-agents" CLAUDE.md 2>/dev/null; ls .claude/brigade/ 2>/dev/null
 ls | head -30
 ```
 
-Pas de dépôt git, pas de remote `origin` sur GitHub, ou `gh` non connecté : dis-le en une phrase avec le geste qui le règle (`gh auth login`, `git remote add origin …`) et arrête-toi.
+Pas de dépôt git, pas de remote `origin`, ou compte non connecté (la commande `account status` le dit, avec le geste qui règle la connexion) : dis-le en une phrase avec le geste qui le règle (`git remote add origin …`, la connexion que la commande indique) et arrête-toi.
 
 Puis déduis, sans rien demander :
 
@@ -38,7 +38,7 @@ Pose aussi, dans ce même `AskUserQuestion`, **la question du design**, sauf si 
 ## 3. Écris — par le script, jamais à la main
 
 ```bash
-bash "@SCRIPT@" --test "<commande de test>" --install "<commande d'installation>" \
+bash "@SCRIPT@" --node "@NODE@" --gestures "@GESTURES@" --test "<commande de test>" --install "<commande d'installation>" \
   --base "<branche d'intégration>" --zones "<zones>" --dev-local "<comment lancer et tester en local>" --doc "<doc vivante, ou none>" --badge <yes|no> --design <chef|auto> --screens "<dossiers des écrans>"
 ```
 

@@ -7,7 +7,7 @@ import { describe, test } from "node:test";
 import { documentOfRequest, FILE_PROJECTS, FILE_TRACKING, type ProjectRequest } from "../../src/projects/request.ts";
 import { type Mover } from "../../src/projects/move.ts";
 import { holdProjects, type SeenOfProjects } from "../../src/projects/projects.ts";
-import type { Files, GitHubOfStations } from "../../src/stations/github.ts";
+import type { Files, GitHubOfStations } from "../../src/account/stations/github.ts";
 import type { StationVue } from "../../src/stations/stations.ts";
 
 const BOX: StationVue = { id: "gbox", nom: "parade-box", machine: "Linux 6.1.0", etat: "en-ligne", ligne: "online", dit: "online", version: "1.4.0", projets: [], max: null };

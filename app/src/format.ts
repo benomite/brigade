@@ -6,7 +6,6 @@ export const count = (value: number): string => value.toLocaleString(LOCALE);
 
 export const hour = (instant: number | string | Date): string => new Date(instant).toLocaleTimeString(LOCALE);
 
-
 // L'heure locale en 24 h, « 14:32 » : celle des lignes qui annoncent une reprise.
 export const hourHM = (instant: number | string | Date): string => {
   const d = new Date(instant);

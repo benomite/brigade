@@ -3,6 +3,7 @@
 // from the project's base branch — what the kitchen reads, not the working copy. A missing file is the defaults.
 import { readSettings, type KitchenSettings } from "./design/review-file.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
+import { GITHUB } from "./providers.ts";
 import { NETWORK_DECLARATION, readDeclaration } from "./network-declaration.ts";
 
 export const SETTINGS_FILE = ".brigade/kitchen.json";
@@ -11,10 +12,11 @@ export { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfPr
 export type NetworkOfProject = { hosts: string[]; problems: string[] };
 export type ReadOfKitchenSettings = { settings: KitchenSettings | { unreadable: string }; network: NetworkOfProject; closer: CloserOfProject; branche: string | null } | { sans: string; detail?: string };
 // What the app's GitHub client answers to a read.
-export type ReaderOfGitHub = { lire: (path: string) => Promise<{ status: number; data: unknown }> };
+// How a file of the repository is read, on a branch (null: the default one): what the code host gives, so nothing here names its paths.
+export type ReaderOfFiles = (repository: string, path: string, branch: string | null) => Promise<{ status: number; data: unknown }>;
 
-async function readTheText(client: ReaderOfGitHub, repository: string, branch: string | null, path: string): Promise<string | null> {
-  const answer = await client.lire(`/repos/${repository}/contents/${path}${branch === null ? "" : `?ref=${encodeURIComponent(branch)}`}`);
+async function readTheText(file: ReaderOfFiles, repository: string, branch: string | null, path: string): Promise<string | null> {
+  const answer = await file(repository, path, branch);
   if (answer.status === 404) return null;
   const content = typeof answer.data === "object" && answer.data !== null ? (answer.data as Record<string, unknown>).content : undefined;
   if (answer.status !== 200 || typeof content !== "string") throw new Error(`GitHub refused the reading of ${path} (HTTP ${answer.status})`);
@@ -22,17 +24,17 @@ async function readTheText(client: ReaderOfGitHub, repository: string, branch: s
 }
 
 // The project the screen names, as the main process knows it (the same as the know-how's).
-export type ProjectOfSettings<P> = { nom: unknown; projet: P | undefined; depotDe: (project: P) => Promise<string>; brancheDe: (project: P) => string | null; client: ReaderOfGitHub };
+export type ProjectOfSettings<P> = { nom: unknown; projet: P | undefined; depotDe: (project: P) => Promise<string>; brancheDe: (project: P) => string | null; fichier: ReaderOfFiles };
 
 // The screen's reading: never throws, a failure says so in one line.
-export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: project, depotDe: repositoryOf, brancheDe: branchOf, client }: ProjectOfSettings<P>): Promise<ReadOfKitchenSettings> {
+export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: project, depotDe: repositoryOf, brancheDe: branchOf, fichier: file }: ProjectOfSettings<P>): Promise<ReadOfKitchenSettings> {
   if (project === undefined) return { sans: `${String(name)} is no longer in the projects file` };
   try {
     const [repository, branch] = [await repositoryOf(project), branchOf(project)];
-    const file = await readTheText(client, repository, branch, SETTINGS_FILE);
-    const { hotes: hosts, problemes: problems } = readDeclaration((await readTheText(client, repository, branch, NETWORK_DECLARATION)) ?? "");
-    const closer = readCloserSettings(await readTheText(client, repository, branch, CLOSER_FILE));
-    return { settings: readSettings(file), network: { hosts, problems }, closer, branche: branch };
+    const settings = await readTheText(file, repository, branch, SETTINGS_FILE);
+    const { hotes: hosts, problemes: problems } = readDeclaration((await readTheText(file, repository, branch, NETWORK_DECLARATION)) ?? "");
+    const closer = readCloserSettings(await readTheText(file, repository, branch, CLOSER_FILE));
+    return { settings: readSettings(settings), network: { hosts, problems }, closer, branche: branch };
   } catch (error) {
     return { sans: "The kitchen's settings of the project not reached.", detail: error instanceof Error ? error.message : String(error) };
   }
@@ -63,6 +65,8 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
     header,
     errors: settings.warning === undefined ? [] : [settings.warning],
     rows: [
+      row("ticketStore", (settings.providers ?? GITHUB).ticketStore, false, "The service that holds the project's tickets, labels and comments (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
+      row("codeHost", (settings.providers ?? GITHUB).codeHost, false, "The service that holds the project's code, deliveries and CI results (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
       row("risk", listed(settings.risk), settings.risk.length === 0, "Paths that make a change risky: the pass leaves such a change to you instead of merging it alone.", { kind: "list", items: settings.risk }),
       row("release", settings.release, settings.release === "auto", "Who releases what has merged: the kitchen (auto), or you (chef).", choice(settings.release)),
       row("design", settings.design === "chef" ? "chef: you approve every visible change before it merges" : "auto: the pass alone judges the screens", settings.design === "auto", "Who validates a visible change: you (chef), or the pass alone (auto).", choice(settings.design)),

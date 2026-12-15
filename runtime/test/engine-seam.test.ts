@@ -25,7 +25,7 @@ const LEGACY: string[] = [
   "starts Claude:runtime/src/bac-a-sable/echappement.ts",
   "starts Claude:runtime/src/bac-a-sable/detection.ts",
   "starts Claude:app/src/serve-here.ts",
-  "starts Claude:app/src/local-copy.ts",
+  "starts Claude:app/src/account/local-copy.ts",
   "starts Claude:app/src/prerequisites.ts",
   "starts Claude:app/src/first-launch.ts",
 ];
