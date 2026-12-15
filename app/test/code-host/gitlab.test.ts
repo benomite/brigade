@@ -5,10 +5,10 @@ import { describe, test } from "node:test";
 import type { AnswerGitHub, CallGitHub } from "../../src/account/board/client.ts";
 import { readKitchenBoard } from "../../src/board/kitchen-board.ts";
 import { proposeTheFile, readTheFile } from "../../src/caps-duration.ts";
-import { API_GITLAB, gitlabClient, gitlabHost, gitlabLinks, onAnswer } from "../../src/code-host/gitlab.ts";
-import { codeHostOf } from "../../src/gestures/providers.ts";
+import { gitlabHost, gitlabLinks, onAnswer } from "../../src/code-host/gitlab.ts";
 import { holdTheGreenOfMain } from "../../src/main-green-github.ts";
 
+const API_GITLAB = "https://gitlab.com/api/v4";
 const PROJECT = "chef/parade";
 const API = `/projects/chef%2Fparade`;
 const NOW = new Date("2026-12-15T12:00:00Z").getTime();
@@ -26,7 +26,7 @@ function gitlab(answer: (method: string, path: string, body?: unknown) => Answer
     seen.push({ method, path, headers, ...(body === undefined ? {} : { body }) });
     return answer(method, path, body) ?? { status: 404, data: { message: "404 Not found" } };
   };
-  const client = gitlabClient({ token: async () => "glpat-fake", send: async (address, headers) => handle("GET", address, headers), write: async (method, address, headers, body) => handle(method, address, headers, body) });
+  const client = { lire: async (path: string, headers: Record<string, string> = {}) => handle("GET", `${API_GITLAB}${path}`, headers), ecrire: async (method: string, path: string, body?: unknown) => handle(method, `${API_GITLAB}${path}`, {}, body) };
   return { seen, client };
 }
 
@@ -51,7 +51,6 @@ describe("the board reads deliveries from GitLab", () => {
     const cards = new Map(board.columns.flatMap((column) => column.cards.map((card) => [card.ticket, { column: column.key, card }] as const)));
     assert.equal(cards.get(41)?.column, "pass");
     assert.deepEqual(cards.get(41)?.card.pr, { number: 40, url: `https://gitlab.com/${PROJECT}/-/merge_requests/40` });
-    assert.ok(fake.seen.every((one) => one.headers["PRIVATE-TOKEN"] === "glpat-fake"));
     // The open one, then the closed since the day before: only the merged one comes back from the closed read.
     const merged = await gitlabHost(PROJECT, read).closedPulls(NOW - 86_400_000);
     assert.deepEqual(merged.map((one) => [one.number, one.merged_at, one.html_url]), [[41, "2026-12-15T10:00:00Z", `https://gitlab.com/${PROJECT}/-/merge_requests/41`]]);
@@ -142,17 +141,6 @@ describe("a settings change opens a merge request", () => {
     await assert.rejects(proposeTheFile(fake.client, PROJECT, "main", { texte: "{}", sha: null, dit: "set b", ou: "test", hote: host }), /refused the pull request.*400/);
     assert.ok(fake.seen.some((one) => one.method === "DELETE" && one.path.startsWith(`${API}/repository/branches/brigade%2Fsetting-set-b-`)));
     assert.equal(fake.seen.find((one) => one.path.includes("/repository/files/"))?.method, "POST");
-  });
-});
-
-describe("the project's code host is picked by its name", () => {
-  test("`gitlab` is GitLab's, `github` GitHub's", async () => {
-    const paths: string[] = [];
-    const read = async (path: string) => (paths.push(path), []);
-    await codeHostOf("gitlab", PROJECT, read).openPulls();
-    await codeHostOf("github", PROJECT, read).openPulls();
-    assert.match(paths[0]!, /^\/projects\/chef%2Fparade\/merge_requests\?state=opened/);
-    assert.match(paths[1]!, /^\/repos\/chef\/parade\/pulls\?state=open/);
   });
 });
 

@@ -21,12 +21,6 @@ type Recorded = {
   refreshMs: number;
   selection: string[] | null;
 };
-// Les stations du compte, ou pourquoi elles ne se lisent pas : jamais une liste vide sans raison.
-type OfAccount =
-  | { state: "listed"; stations: Recorded[]; unreadable: Array<{ id: string; reason: string }>; reason?: string }
-  | { state: "sign-in-required"; reason: string; action: { id: "github-sign-in"; label: string; command: string[] } }
-  | { state: "unavailable"; cause: "gh-missing" | "network" | "timeout" | "rate-limit" | "github"; reason: string; link?: string; detail?: string };
-
 // Ce qu'une station a fait d'un dépôt choisi pour elle : `seule` (aucune autre ne le servait, elle le prépare), `rejointe` (elle cuit dans la cuisine que `principale` fait tourner),
 // `refusee` (elle ne peut la rejoindre ni en ouvrir une seconde, `phrase` dit pourquoi). Un dépôt non lu n'y est pas.
 export type IssueOfTheAddition = { depot: string; issue: "seule" } | { depot: string; issue: "rejointe"; principale: string } | { depot: string; issue: "refusee"; phrase: string };
