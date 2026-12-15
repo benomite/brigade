@@ -15,10 +15,7 @@ const PORTS_PAR_DEFAUT = [443, 80];
 const domaines = (origine: Origin, ...hotes: string[]): Regle[] => hotes.map((hote) => ({ hote, sousDomaines: true, port: null, origine }));
 
 // Ce sans quoi aucun cook ne travaille. Aucun registre de paquets : ceux du
-// projet sont ceux qu'il nomme.
-// GitHub stays open to a project that uses GitLab alone: the runtime fetches
-// there whatever the project's services — the plugin and the releases a station
-// updates itself from — so only GitLab's hosts depend on the project.
+// projet sont ceux qu'il nomme. GitHub reste ouvert à un projet GitLab seul : le runtime y prend son plugin et ses releases.
 export const REGLES_DE_BASE: Regle[] = [...domaines("anthropic", "anthropic.com", "claude.ai", "claude.com"), ...domaines("github", "github.com", "githubusercontent.com")];
 
 // Ce que joint la station elle-même, pas un cook : GitHub redirige le journal
@@ -27,15 +24,10 @@ export const REGLES_DE_BASE: Regle[] = [...domaines("anthropic", "anthropic.com"
 // ce stockage : c'est une sortie d'exfiltration, donc jamais dans le socle des cooks.
 export const STATION_RULES: Regle[] = [...REGLES_DE_BASE, ...domaines("github", "blob.core.windows.net")];
 
-// gitlab.com serves the API, git over https and the job logs. Artifacts are
-// redirected to object storage, which stays closed: anyone can rent some.
-const REGLES_GITLAB: Regle[] = domaines("gitlab", "gitlab.com");
-
-// La liste blanche d'un projet : le socle, GitLab si l'un de ses services y est,
-// puis ce que son dépôt déclare.
+// La liste blanche d'un projet : le socle, GitLab si l'un de ses services y est, puis ce que son dépôt déclare.
+// gitlab.com : API, git et journaux de jobs ; les artefacts passent par un stockage objet, qui reste fermé (n'importe qui peut en louer).
 export function reglesDuProjet(hotes: string[], services: { ticketStore: string; codeHost: string } = { ticketStore: "github", codeHost: "github" }): Regle[] {
-  const gitlab = services.ticketStore === "gitlab" || services.codeHost === "gitlab" ? REGLES_GITLAB : [];
-  return [...REGLES_DE_BASE, ...gitlab, ...hotes.map(ruleOf).filter((regle) => typeof regle !== "string")];
+  return [...REGLES_DE_BASE, ...(services.ticketStore === "gitlab" || services.codeHost === "gitlab" ? domaines("gitlab", "gitlab.com") : []), ...hotes.map(ruleOf).filter((regle) => typeof regle !== "string")];
 }
 
 export function autorise(regles: Regle[], hote: string, port: number): boolean {

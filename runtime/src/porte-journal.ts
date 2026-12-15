@@ -17,7 +17,6 @@ const dire = (erreur: unknown) => (erreur instanceof Error ? erreur.message : St
 
 // The allowlist the new kitchen publishes for its project, in its state
 // directory (`kitchen/kitchen.ts`): `{ base, hosts, problems, services }`, like `network.declared`.
-// `services` are the project's declared ticket store and code host: GitLab's hosts open from them.
 export const KITCHEN_ALLOWLIST = "network.json";
 
 // Publishes what the base declares in `.claude/brigade/reseau` at `path`,
@@ -52,12 +51,9 @@ export function publishedList(options: { avertir?: (message: string) => void; pu
   return garderLaListe(
     (): Regle[] => {
       if (options.published !== undefined && existsSync(options.published)) {
-        const { hosts, services } = JSON.parse(readFileSync(options.published, "utf8")) as { hosts?: unknown; services?: { ticketStore?: unknown; codeHost?: unknown } };
+        const { hosts, services } = JSON.parse(readFileSync(options.published, "utf8")) as { hosts?: unknown; services?: { ticketStore: string; codeHost: string } };
         if (!Array.isArray(hosts) || !hosts.every((hote) => typeof hote === "string")) throw new Error(`${options.published}: no list of hosts`);
-        // A list published before services existed is a GitHub project's.
-        const { ticketStore, codeHost } = services ?? GITHUB;
-        if (typeof ticketStore !== "string" || typeof codeHost !== "string") throw new Error(`${options.published}: services are not names`);
-        return reglesDuProjet(hosts, { ticketStore, codeHost });
+        return reglesDuProjet(hosts, { ...GITHUB, ...services }); // a list published before services existed is a GitHub project's
       }
       return REGLES_DE_BASE;
     },
