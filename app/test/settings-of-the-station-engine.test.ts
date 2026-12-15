@@ -55,7 +55,7 @@ test("the fallback engine is one of the engines, different from the main one; an
     assert.ok("fait" in writeSettingsOfTheStation(file, { fallbackEngine: "codex" }, TWO));
     assert.deepEqual([readTwo(file).engine, readTwo(file).fallbackEngine], ["claude-subscription", "codex"]);
     const before = readFileSync(file, "utf8");
-    for (const change of [{ fallbackEngine: "mistral" }, { fallbackEngine: "claude-subscription" }, { engine: "codex" }, { fallbackEngine: 3 as never }, { engine: "mistral", fallbackEngine: "codex" }]) {
+    for (const change of [{ fallbackEngine: "mistral" }, { fallbackEngine: "claude-subscription" }, { fallbackEngine: 3 as never }, { engine: "mistral", fallbackEngine: "codex" }]) {
       assert.ok("refus" in writeSettingsOfTheStation(file, { clones: "/other", ...change }, TWO), JSON.stringify(change));
       assert.equal(readFileSync(file, "utf8"), before);
     }
@@ -70,5 +70,16 @@ test("with the one engine that runs today, no fallback can be chosen", () => {
   inFolder((file) => {
     assert.ok("refus" in writeSettingsOfTheStation(file, { fallbackEngine: "claude-subscription" }, ["claude-subscription"]));
     assert.equal(existsSync(file), false);
+  });
+});
+
+test("choosing the saved fallback as the engine swaps them instead of refusing (#5862)", () => {
+  inFolder((file) => {
+    assert.ok("fait" in writeSettingsOfTheStation(file, { engine: "claude-subscription", fallbackEngine: "codex" }));
+    assert.ok("fait" in writeSettingsOfTheStation(file, { engine: "codex" }));
+    const read = readSettingsOfTheStation(file, COMPUTED);
+    assert.ok(!("refus" in read));
+    assert.equal(read.engine, "codex");
+    assert.equal(read.fallbackEngine, "claude-subscription");
   });
 });

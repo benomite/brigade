@@ -93,7 +93,9 @@ export function writeSettingsOfTheStation(file: string, change: Change, engines:
   const main = change.engine ?? mainOf(guards, engines);
   if (change.fallbackEngine !== undefined && change.fallbackEngine !== null && !isOneEngine(change.fallbackEngine, engines)) return { refus: "nothing was changed: not an engine that runs", detail: `“${String(change.fallbackEngine)}”: the fallback is one of ${engines.join(", ")}` };
   // What the agents ignore is no longer kept: a file written when the app offered it loses it at its next write.
-  const fallback = change.fallbackEngine === undefined ? (isOneEngine(guards.fallbackEngine, engines) ? guards.fallbackEngine : null) : change.fallbackEngine;
+  const saved = isOneEngine(guards.fallbackEngine, engines) ? guards.fallbackEngine : null;
+  // Choosing the saved fallback as the engine swaps them: the previous main engine becomes the fallback.
+  const fallback = change.fallbackEngine === undefined ? (saved === main && change.engine !== undefined ? mainOf(guards, engines) : saved) : change.fallbackEngine;
   if (fallback === main) return { refus: "nothing was changed: the fallback is the main engine", detail: `“${main}” cannot be its own fallback` };
   const keepMain = change.engine !== undefined || isOneEngine(guards.engine, engines);
   delete guards.engine;
