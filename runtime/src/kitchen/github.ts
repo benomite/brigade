@@ -3,6 +3,7 @@ import { execFile } from "../sans-invite.ts";
 import { baseFacts, githubCodeHost } from "../code-host/github/github.ts";
 import type { CodeHost } from "../code-host/host.ts";
 import { hostReader } from "../code-host/reader.ts";
+import { gitlabCodeHost } from "../code-host/gitlab.ts";
 import { gitlabTicketStore } from "../ticket-store/gitlab/gitlab.ts";
 import { githubTicketStore } from "../ticket-store/github/github.ts";
 import type { TicketStore } from "../ticket-store/store.ts";
@@ -31,7 +32,7 @@ export type Declared = { ticketStore: Provider; codeHost: Provider };
 export type Transports = { gh: Gh; gl: Gl };
 export type Adapters = { ticketStore: Partial<Record<Provider, (transports: Transports, repo: string, declared: Declared) => TicketStore>>; codeHost: Partial<Record<Provider, (transports: Transports, repo: string) => CodeHost>> };
 // The adapter each declared service is served by (the project's `.brigade/kitchen.json`, shared/providers.ts): the one place that names the provider.
-export const ADAPTERS: Adapters = { ticketStore: { github: ({ gh }, repo) => githubTicketStore(gh, repo), gitlab: (transports, repo, declared) => gitlabTicketStore(transports.gl, repo, hostReader(declared.codeHost, transports, repo)) }, codeHost: { github: ({ gh }, repo) => githubCodeHost(gh, repo) } };
+export const ADAPTERS: Adapters = { ticketStore: { github: ({ gh }, repo) => githubTicketStore(gh, repo), gitlab: (transports, repo, declared) => gitlabTicketStore(transports.gl, repo, hostReader(declared.codeHost, transports, repo)) }, codeHost: { github: ({ gh }, repo) => githubCodeHost(gh, repo), gitlab: ({ gl }, repo) => gitlabCodeHost(gl, repo) } };
 const SERVICE = { ticketStore: "the ticket store (tickets)", codeHost: "the code host (code, deliveries and CI)" };
 function adapterOf<K extends keyof Adapters>(service: K, provider: Provider, adapters: Adapters): NonNullable<Adapters[K][Provider]> {
   const adapter = adapters[service][provider];

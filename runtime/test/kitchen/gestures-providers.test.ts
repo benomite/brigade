@@ -23,9 +23,10 @@ test("the declaration is read at each gesture, not once", async () => {
 });
 
 test("every service name the project may declare has an adapter; any other is refused with the names that are served", () => {
-  assert.deepEqual([...TICKET_STORES], ["github"]);
+  assert.deepEqual([...TICKET_STORES], ["github", "gitlab"]);
   assert.deepEqual([...CODE_HOSTS], ["github", "gitlab"]);
   assert.deepEqual(readProviders({ codeHost: "gitlab" }), { ticketStore: "github", codeHost: "gitlab" });
+  assert.deepEqual(readProviders({ ticketStore: "gitlab" }), { ticketStore: "gitlab", codeHost: "github" });
   assert.deepEqual(readProviders({}), GITHUB);
   assert.deepEqual(readProviders({ ticketStore: "github" }), GITHUB);
   assert.deepEqual(readProviders({ codeHost: "notion" }), { unreadable: '.brigade/kitchen.json: "codeHost" is "notion": Brigade serves "github", "gitlab"' });
@@ -67,10 +68,47 @@ test("a project whose tickets are on GitLab starts with the real adapters: its q
   assert.ok(paths.some((path) => path.endsWith("/issues")), paths.join(" "));
 });
 
-test("a code host declared on GitLab fails at start, naming the service; the ticket store's GitLab adapter is served", () => {
-  assert.throws(() => gestures(async () => "", "o/r", () => ({ ticketStore: "github", codeHost: "gitlab" })), /the code host \(code, deliveries and CI\) is declared on GitLab, which Brigade does not serve yet/);
-  assert.throws(() => gestures(async () => "", "o/r", () => ({ ticketStore: "gitlab", codeHost: "gitlab" })), /GitLab/);
+// A GitLab that answers what the real adapters ask: a merge request of the kitchen's branch, its pipelines, the project's issues.
+function gitlabThatKnows(paths: string[]) {
+  return gitlabApi({ GITLAB_TOKEN: "t" }, { fetch: (async (url: string) => {
+    const path = new URL(url).pathname.replace("/api/v4", "");
+    paths.push(path);
+    const mr = { iid: 3, title: "t", state: "opened", description: "", source_branch: "cook/8-github", target_branch: "main", sha: "abc", source_project_id: 1, target_project_id: 1, merged_at: null, created_at: "", web_url: "https://gitlab.com/o/r/-/merge_requests/3" };
+    const body = path === "/user" ? { id: 1, username: "kitchen" }
+      : path.endsWith("/members/all") ? [{ id: 1, username: "kitchen", access_level: 40 }]
+      : path.endsWith("/issues") ? [{ iid: 8, title: "t", description: "", state: "opened", created_at: "", labels: [], author: { id: 1, username: "kitchen" } }]
+      : path.endsWith("/pipelines") ? [{ id: 70, status: "failed", source: "merge_request_event", sha: "abc" }]
+      : path.endsWith("/repository/branches") ? [{ name: "epic/12" }]
+      : path.endsWith("/merge_requests/3") ? mr
+      : path.endsWith("/merge_requests") ? [mr]
+      : [];
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as never });
+}
+
+test("a project on GitLab for tickets and code starts with the real adapters: its merge request and its pipeline are read on GitLab, GitHub is not asked", async () => {
+  const github: string[][] = [], paths: string[] = [];
+  const act = gestures(async (args) => (github.push(args), ""), "o/r", () => ({ ticketStore: "gitlab", codeHost: "gitlab" }), gitlabThatKnows(paths));
+  assert.equal(await act.link(3), "https://gitlab.com/o/r/-/merge_requests/3");
+  assert.deepEqual((await act.runs("abc")).map((run) => [run.id, run.status, run.conclusion]), [[70, "completed", "failure"]]);
+  const state = await act.queue();
+  assert.deepEqual(state.prs.map((one) => [one.number, one.issue]), [[3, 8]]);
+  assert.deepEqual(state.epicBranches, [12]);
+  assert.ok(paths.some((path) => path.endsWith("/merge_requests/3")) && paths.some((path) => path.endsWith("/pipelines")), paths.join(" "));
+  assert.deepEqual(github, []);
+});
+
+test("a project whose tickets are on GitHub and code on GitLab: the tickets go through gh, the merge request and its pipeline through GitLab", async () => {
+  const github: string[][] = [], paths: string[] = [];
+  const act = gestures(async (args) => (github.push(args), "[]"), "o/r", () => ({ ticketStore: "github", codeHost: "gitlab" }), gitlabThatKnows(paths));
+  await act.comment(5, "hello");
+  assert.ok(github.some((args) => args[0] === "issue" && args[1] === "comment"), JSON.stringify(github));
+  assert.equal(await act.link(3), "https://gitlab.com/o/r/-/merge_requests/3");
+  assert.deepEqual((await act.runs("abc")).map((run) => run.conclusion), ["failure"]);
+  assert.ok(paths.some((path) => path.endsWith("/merge_requests/3")) && paths.some((path) => path.endsWith("/pipelines")), paths.join(" "));
+  assert.ok(!github.some((args) => args.includes("pr")), JSON.stringify(github));
   assert.equal(typeof ADAPTERS.ticketStore.gitlab, "function");
+  assert.equal(typeof ADAPTERS.codeHost.gitlab, "function");
 });
 
 test("the reader of a GitLab code host gives its epic branches and its open deliveries", async () => {
