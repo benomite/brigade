@@ -14,7 +14,7 @@ export type TicketsAt = string | undefined;
 const WRITER = 30; // GitLab's access level of a Developer: who may write to the project
 
 // The first line of a delivery's description: the ticket it closes or is part of. On the same project `#N` is GitLab's own link; elsewhere the ticket's full URL.
-const ticketRef = (issue: number, at: TicketsAt) => (at === undefined ? `#${issue}` : `${at.replace(/\/*$/, "/")}${issue}`);
+export const ticketRef = (issue: number, at: TicketsAt) => (at === undefined ? `#${issue}` : `${at.replace(/\/*$/, "/")}${issue}`);
 export const descriptionOf = (issue: number, report: string, at: TicketsAt): string => {
   const text = inert(report.trim());
   // A cook that says its delivery is partial (a line `Part of #N`) does not close its ticket.

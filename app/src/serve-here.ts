@@ -1,5 +1,5 @@
 // « Which station also cooks <project>? → this computer »: the project joins this computer's new kitchen, as
-// docs/runtime/mac-new-kitchen.md says — one line `<name> <owner/repo> <base> [CLONE=<path>]` in
+// docs/runtime/mac-new-kitchen.md says — one line `<name> <owner/repo> <base> [CLONE=<path>] [TICKETS=<project>]` in
 // `<station dir>/kitchen/projects`, which the station rereads on its own. The clone is the one the app already holds when
 // it is a copy of the repository, else one made at `<station dir>/<name>/depot`. A refusal is one sentence naming its cause.
 import { execFileSync } from "node:child_process";
@@ -10,7 +10,7 @@ import type { LocalCopy } from "./first-launch.ts";
 import type { SignInForGit } from "./account/git-sign-in.ts";
 import { isOneMac } from "./platform.ts";
 import { isRepositoryOf, NAMES_OF_PROVIDERS, type Provider } from "./projects/services.ts";
-export type ProjectToServe = { nom: string; dossier: string; base?: string };
+export type ProjectToServe = { nom: string; dossier: string; base?: string; ticketsDepot?: string };
 export type ReadOfServed = { depots: string[] } | { refus: string; detail?: string };
 type Probes = { platform: string; seatbelt: boolean; claude: string | null; minimum: string; atLeast(version: string, minimum: string): boolean };
 // This machine's sandbox probes. The minimum version is the runtime's own (runtime/src/shared/sandbox-probes.ts): the app and the runtime ship together.
@@ -86,7 +86,7 @@ export async function serveHere(options: Options): Promise<ReadOfServed> {
   const refused = await lend();
   if (refused !== undefined) return refused;
 
-  const line = `${name} ${repository} ${base}${copy.folder === defaultClone ? "" : ` CLONE=${copy.folder}`}`;
+  const line = `${name} ${repository} ${base}${copy.folder === defaultClone ? "" : ` CLONE=${copy.folder}`}${options.project?.ticketsDepot === undefined ? "" : ` TICKETS=${options.project.ticketsDepot}`}`;
   try {
     mkdirSync(join(stationDir, "kitchen"), { recursive: true });
     let text = "";

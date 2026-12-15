@@ -744,7 +744,7 @@ async function serveThisHere(repository: unknown) {
     stationDir: rootOfTheStation,
     repository: repo,
     host: known?.code === "gitlab" ? "gitlab" : "github",
-    project: known === undefined ? undefined : { nom: known.nom, dossier: known.dossier, ...(known.base === undefined ? {} : { base: known.base }) },
+    project: known === undefined ? undefined : { nom: known.nom, dossier: known.dossier, ...(known.base === undefined ? {} : { base: known.base }), ...(known.ticketsDepot === undefined ? {} : { ticketsDepot: known.ticketsDepot }) },
     probes,
     openCopy: ({ root, ...options }) => openTheLocalCopy({ ...options, gh: ghHere, glab: glabHere, git, env: { ...process.env, BRIGADE_PROJECTS_DIR: root } }),
     readBase: async (folder) => (await readClone(git, folder)).base ?? undefined,
