@@ -93,6 +93,7 @@ export function gitlabCodeHost(gl: Gl, repo: string, ticketsAt?: TicketsAt): Cod
       return now?.includes(text) === true ? "" : "the description of the merge request does not contain the report after the edit";
     },
     openEpicPr: async (epic, base, title, body) => (await create(`epic/${epic}`, base, `#${epic} — ${title}`, inert(body))).web_url ?? "",
+    link: async (mr) => (await get(mr)).web_url ?? "",
     prBody: async (mr) => (await get(mr)).description ?? "",
     setPrBody: async (mr, body) => { await gl.call({ method: "PUT", path: mrPath(mr), body: { description: body } }); },
     // `sha`: GitLab refuses (409) a merge request whose source branch is no longer at it; the refusal throws, as `gh pr merge --match-head-commit` does.
