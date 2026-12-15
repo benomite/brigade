@@ -5,6 +5,7 @@
 // Ce qui en sort a la forme que lit la vue du rail (board/rail.ts). Ni box ni station : GitHub seul (client.ts) ; ce qui ne se lit pas
 // le dit, jamais un rail vide.
 import type { CallGitHub, AnswerGitHub } from "../account/board/client.ts";
+import type { CodeHost } from "../code-host/host.ts";
 import { writingOnTheRepository } from "./writing.ts";
 import { readKitchenBoard, type KitchenBoard } from "./kitchen-board.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
@@ -75,6 +76,8 @@ export type OptionsOfRead = {
   maintenant?: () => Date;
   // Les réponses gardées avec leur ETag : une relecture que GitHub dit inchangée (304) ne coûte rien.
   memoire?: MemoryOfReads;
+  // The code host that holds the project's deliveries, when it is not GitHub (a GitLab project: code-host/gitlab.ts).
+  hote?: CodeHost;
 };
 
 // What a card's details read gave (kitchen-board.ts), kept as long as the repository's conditional reads are.
@@ -141,7 +144,7 @@ const empty = (repository: string, readThe: string): BoardRead => ({
   activites: [],
 });
 
-export async function readTheBoardOfRepository({ depot: repository, appeler: call, maintenant: now = () => new Date(), memoire: memory }: OptionsOfRead): Promise<ReadOfBoardOfRepository> {
+export async function readTheBoardOfRepository({ depot: repository, appeler: call, maintenant: now = () => new Date(), memoire: memory, hote: host }: OptionsOfRead): Promise<ReadOfBoardOfRepository> {
   const failure = (reason: string, outsideLine?: true): BoardNotRead => ({ lu: false, depot: repository, luLe: now().toISOString(), raison: reason, ...(outsideLine === undefined ? {} : { horsLigne: outsideLine }) });
   if (!REPOSITORY.test(repository)) return failure(`The project's repository "${repository}" is not an owner/name GitHub repository, so its rail cannot be read. Its folder has no GitHub \`origin\` remote to take it from: in ~/.config/brigade/app.json, give this project the field "depot" with its GitHub repository as value, for example "depot": "acme/kitchen".`);
   const reader = memory === undefined ? call : readConditional(call, memory);
@@ -160,7 +163,7 @@ export async function readTheBoardOfRepository({ depot: repository, appeler: cal
   let readOne: BoardRead;
   let parkedForTheChef: IssueParkedForTheChef[];
   try {
-    const { board, open } = await readKitchenBoard({ depot: repository, appeler: tracking, now: readThe.getTime(), ...(memory === undefined ? {} : { kept: keptOfTheCards(memory) }) });
+    const { board, open } = await readKitchenBoard({ depot: repository, appeler: tracking, now: readThe.getTime(), ...(host === undefined ? {} : { host }), ...(memory === undefined ? {} : { kept: keptOfTheCards(memory) }) });
     readOne = withTheKanban(empty(repository, readThe.toISOString()), board);
     const putIn = new Map((board.columns.find(({ key }) => key === "parked")?.cards ?? []).flatMap(({ ticket, durationMs }) => (durationMs === undefined ? [] : [[ticket, new Date(readThe.getTime() - durationMs).toISOString()] as const])));
     parkedForTheChef = open.filter(({ labels }) => labels.includes(LABEL_PARKED_CHEF) || labels.includes(LABELS.human)).map((issue) => { const etiquetee = putIn.get(issue.ticket); return etiquetee === undefined ? issue : { ...issue, etiquetee }; });

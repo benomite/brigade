@@ -281,13 +281,15 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
 
 // The board of a project on the new kitchen, and its open issues (the TODO of the chef reads them). A reading GitHub refuses
 // throws: the rail reading says why (read.ts).
-export async function readKitchenBoard({ depot: repository, appeler: call, now, kept = new Map() }: { depot: string; appeler: CallGitHub; now: number; kept?: Kept }): Promise<{ board: KitchenBoard; open: OpenIssue[] }> {
+// `host`: the code host that holds the project's deliveries (GitHub's, on the same repository, when none is given).
+export async function readKitchenBoard({ depot: repository, appeler: call, now, kept = new Map(), host: given }: { depot: string; appeler: CallGitHub; now: number; kept?: Kept; host?: CodeHost }): Promise<{ board: KitchenBoard; open: OpenIssue[] }> {
   const read = async (path: string) => {
     const answer = await call(path);
     if (answer.status !== 200) throw new Error(`GitHub answered HTTP ${answer.status}`);
     return answer.data;
   };
-  const tickets = githubTickets(repository, read), host = githubHost(repository, read);
+  const host = given ?? githubHost(repository, read);
+  const tickets = githubTickets(repository, read);
   const issues = await tickets.open();
   const openPrs = await host.openPulls();
   // Sorted by update, a page whose last pull request is older than the day has nothing merged in the day after it.

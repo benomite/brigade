@@ -8,6 +8,8 @@
 import type { ClientOfThePriority } from "./priority.ts";
 import { refusalOf } from "./account/board/client.ts";
 import { githubHost } from "./code-host/github.ts";
+import type { CodeHost } from "./code-host/host.ts";
+import type { AnswerGitHub } from "./account/board/client.ts";
 export const FILE = ".claude/brigade/projet.json";
 
 export type PrOpen = { pr: string; numero: number };
@@ -17,8 +19,9 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 // Le fichier tel que GitHub le rend : son contenu lu, et son `sha` — null quand la branche ne l'a pas.
 export type FileRead = { contenu: Record<string, unknown>; sha: string } | { contenu: null; sha: null };
 
-export async function readTheFile(client: ClientOfThePriority, repository: string, branch: string | null): Promise<FileRead> {
-  const readOne = await githubHost(repository, client.lire).file(FILE, branch);
+// `host`: the code host that holds the project (GitHub's when none is given).
+export async function readTheFile(client: ClientOfThePriority, repository: string, branch: string | null, host: CodeHost<AnswerGitHub> = githubHost(repository, client.lire, client.ecrire)): Promise<FileRead> {
+  const readOne = await host.file(FILE, branch);
   if (readOne.status === 404) return { contenu: null, sha: null };
   if (readOne.status !== 200) throw refusalOf(`the reading of ${FILE}`, readOne);
   const { content, sha } = isObject(readOne.data) ? readOne.data : {};
@@ -40,17 +43,16 @@ export async function proposeTheFile(
   client: ClientOfThePriority,
   repository: string,
   branch: string | null,
-  { chemin: path = FILE, texte: text, sha, dit: said, ou: or }: { chemin?: string; texte: string | null; sha: string | null; dit: string; ou: string },
+  { chemin: path = FILE, texte: text, sha, dit: said, ou: or, hote: host = githubHost(repository, client.lire, client.ecrire) }: { chemin?: string; texte: string | null; sha: string | null; dit: string; ou: string; hote?: CodeHost<AnswerGitHub> },
 ): Promise<PrOpen> {
   let base = branch;
   if (base === null) {
-    const readOne = await client.lire(`/repos/${repository}`);
+    const readOne = await host.repository();
     if (readOne.status !== 200) throw refusalOf(`the reading of ${repository}`, readOne);
     const byDefault = isObject(readOne.data) ? readOne.data.default_branch : undefined;
     if (typeof byDefault !== "string" || byDefault === "") throw new Error(`GitHub gave ${repository} without its default branch`);
     base = byDefault;
   }
-  const host = githubHost(repository, client.lire, client.ecrire);
   const head = await host.branchHead(base);
   if (head.status !== 200) throw refusalOf(`the reading of ${base}`, head);
   const object = isObject(head.data) && isObject(head.data.object) ? head.data.object.sha : undefined;
