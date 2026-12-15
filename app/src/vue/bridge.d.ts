@@ -140,7 +140,7 @@ export type Bridge = {
   suivreLaDemo?(repository: string, issue: number): Promise<Followed>;
   fusionnerLaDemo?(repository: string, pr: number): Promise<{ state: "merged" } | { state: "failed"; reason: string }>;
   // `where`: the services picked (tickets and code, GitHub or GitLab each) and the tickets' project when it is not `repository`.
-  ouvrirDUneStation?(name: string, repository: string, base?: string, where?: { services: import("../projects/services.js").Services; ticketsRepo?: string }): Promise<Opening>;
+  ouvrirDUneStation?(name: string, repository: string, base?: string, where?: { services: import("./addition-project/services.js").Services; ticketsRepo?: string }): Promise<Opening>;
   // Lance la connexion à GitHub par le `gh` de cet ordinateur : rend le code à taper et sa page, déjà ouverte — ou pourquoi
   // rien n'est parti. Sa fin arrive par `surConnexionGitHub`. Sur le téléphone, le pont la mène
   // lui-même avec GitHub, sans station : le jeton qu'elle rend reste dans son coffre, et la vue ne le voit jamais.

@@ -18,7 +18,7 @@ export const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
 // `nonLu` : the yellow sentence of a project that could not be read, which never looks quiet; `servis` : its tickets served in
 // 24 hours, only when it was read; `couleur` : its color, a square beside its name.
 // `puces` : where the project's tickets and code live (projects/services.js) — one chip when one service holds both, two when they are mixed. Only a project with a GitLab service has them.
-/** @typedef {{ nom: string, etat: StateOfProject, stations: string[], maintenant: string, attend?: number, survol?: string, pasLues?: boolean, nonLu?: string, servis?: number, couleur?: string, puces?: import("../../../projects/services.js").Chip[] }} ProjectOfBlock */
+/** @typedef {{ nom: string, etat: StateOfProject, stations: string[], maintenant: string, attend?: number, survol?: string, pasLues?: boolean, nonLu?: string, servis?: number, couleur?: string, puces?: import("../../addition-project/services.js").Chip[] }} ProjectOfBlock */
 /** @typedef {{ ouvrir(name: string): void, ajouter(): void, pastille?(said: string, your: string): any }} ActionsOfBlock */
 
 // Les quatre états, dans les mots de l'app, avec le ton de leur pastille (vue.css) : le chef attendu est jaune, un

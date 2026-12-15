@@ -4,7 +4,7 @@
 // d'intégration (celle que la vue passe, sinon l'origine de la copie). Avant la copie, Claude Code doit être connecté : sinon rien ne
 // démarre et la vue propose « log in ».
 import type { Configuration, Declare } from "./config.ts";
-import { GITHUB_ON_BOTH, NAMES_OF_PROVIDERS, usesGitLab, type Services } from "./projects/services.js";
+import { GITHUB_ON_BOTH, NAMES_OF_PROVIDERS, usesGitLab, type Services } from "./projects/services.ts";
 export type Connection = { id: "github-sign-in" | "gitlab-sign-in"; label: string; command: string[] };
 export type CauseOfFailure = "git-missing" | "gh-missing" | "sign-in-required" | "access-denied" | "repository-missing" | "network" | "timeout" | "folder-taken" | "invalid" | "unknown";
 export type LocalCopy =
@@ -54,7 +54,7 @@ const text = (value: unknown): value is string => typeof value === "string" && v
 // Ouvre un projet qu'une station porte, ou un dépôt choisi dans « Add a project ». Un projet que le
 // fichier a déjà, la copie reprend son dossier ; sinon elle est faite, puis le projet y est ajouté.
 // `base` : la branche par défaut que GitHub a donnée du dépôt. Ne lève pas : un échec est un état.
-// `services` : où vivent les tickets et le code du projet (projects/services.js) — GitHub partout quand rien n'est dit ; `ticketsRepo`,
+// `services` : où vivent les tickets et le code du projet (projects/services.ts) — GitHub partout quand rien n'est dit ; `ticketsRepo`,
 // le projet de ses tickets quand ils sont ailleurs que dans `repo`. La copie se clone là où est le code, et le projet porte sa déclaration.
 export type Where = { services?: Services; ticketsRepo?: unknown };
 export function openOfAStation(options: OptionsOfOpen): (name: unknown, repo: unknown, base?: unknown, where?: Where) => Promise<Opening> {

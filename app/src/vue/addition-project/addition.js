@@ -13,13 +13,13 @@ import { setTheAccount, ITSELF_CONNECT } from "./account.js";
 import { actions, buttonOfThePage, connectionSaid } from "./connection.js";
 import { filter } from "./step-project.js";
 import { setTheAccountOfGitLab, SIGN_IN_GITLAB, SIGNING_IN_GITLAB } from "./gitlab.js";
-import { NAMES_OF_PROVIDERS, otherOf } from "../../projects/services.js";
+import { NAMES_OF_PROVIDERS, otherOf } from "./services.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../../first-launch.ts").Opening} Opened */
 /** @typedef {import("../../first-launch.ts").Progress} Progress */
-/** @typedef {import("../../projects/services.js").Provider} Provider */
-/** @typedef {import("../../projects/services.js").Services} Services */
+/** @typedef {import("./services.js").Provider} Provider */
+/** @typedef {import("./services.js").Services} Services */
 /** @typedef {{ services: Services, ticketsRepo?: string }} Where */
 /** @typedef {{ station: string, projet: string, depot: string, base?: string, ou?: Where, etape?: Progress, echec?: Extract<Opened, { state: "failed" | "login" }> }} Opening */
 /** @typedef {{ depot: string, base: string }} Repository */

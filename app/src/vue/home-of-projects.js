@@ -6,7 +6,7 @@ import { setAddition } from "./home/projects/ProjectsBlock.js";
 import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { NOT_STILL } from "./lexicon.js";
 import { STOPPED_ROW, kitchenStopped, setKitchenStopped, stoppedHere } from "./components/kitchen-stopped/kitchen-stopped.js";
-import { chipsOf, servicesOf, usesGitLab } from "../projects/services.js";
+import { chipsOf, servicesOf, usesGitLab } from "./addition-project/services.js";
 
 /** @typedef {import("../bar.ts").Shown["projets"][number]} Project */
 

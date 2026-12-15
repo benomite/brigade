@@ -12,7 +12,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { signInToGitHub } from "./connection-github.ts";
 import { signInToGitLab } from "./connection-gitlab.ts";
 import type { LocalCopy, Progress } from "../first-launch.ts";
-import { cloneAddressOf, isRepositoryOf, NAMES_OF_PROVIDERS, pageOf, type Provider } from "../projects/services.js";
+import { cloneAddressOf, isRepositoryOf, NAMES_OF_PROVIDERS, pageOf, type Provider } from "../projects/services.ts";
 type Failed = Extract<LocalCopy, { state: "failed" }>;
 type CauseOfFailure = Failed["cause"];
 export type Session = "connectee" | "absente" | "introuvable" | "inconnue";

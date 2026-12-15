@@ -9,7 +9,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { servicesOf, usesGitLab } from "../projects/services.js";
+import { servicesOf, usesGitLab } from "../projects/services.ts";
 export const OWN = import.meta.dirname;
 export const INSTRUCTIONS = "instructions.md";
 export const SCRIPT = "init.sh";
@@ -22,7 +22,7 @@ export const START_OF_SETUP = "Set this repository up for Brigade as your setup 
 // système, il les lit dans le fichier.
 export const setupInWords = (instructions: string): string => `Set this repository up for Brigade: read ${instructions} and follow it.`;
 
-// What the script is told of a project that is not GitHub's on both services (projects/services.js): where its tickets live, where its code
+// What the script is told of a project that is not GitHub's on both services (projects/services.ts): where its tickets live, where its code
 // lives, and its tickets' project when they are not in its repository. A GitHub project says nothing, and its instructions are the ones
 // every project had; another one gets instructions of its own, beside them, that name the script's three options.
 export type ProjectOfSetup = { nom: string; tickets?: "gitlab"; code?: "gitlab"; ticketsDepot?: string };

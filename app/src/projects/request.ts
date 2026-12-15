@@ -6,7 +6,7 @@
 // Un déménagement ajoute `remise` (station quittée) et `reprise` (station qui reprend), et `fournit` dit ce que la machine
 // sait faire en plus de coder : l'app les relit et les réécrit tels quels.
 
-import { servicesOf, usesGitLab, type Services } from "./services.js";
+import { servicesOf, usesGitLab, type Services } from "./services.ts";
 
 export const FILE_PROJECTS = "brigade-projets.json";
 export const FILE_TRACKING = "brigade-projets-suivi.json";
@@ -16,7 +16,7 @@ export type Calibrated = { modele: string; effort: string };
 // Le fil entre l'app et les stations garde sa clé historique `principale` : la station dont le gist porte le suivi du
 // projet (son onboarding, son refus, ses choix). L'app ne le lit et ne l'écrit que par ces deux gestes.
 export const doorTheTracking = (project: Pick<ProjectRequest, "principale">): boolean => project.principale;
-// `services` et `ticketsDepot` : ce que le projet déclare de ses deux services (projects/services.js) quand l'un est GitLab — où vivent
+// `services` et `ticketsDepot` : ce que le projet déclare de ses deux services (projects/services.ts) quand l'un est GitLab — où vivent
 // ses tickets, où vit son code —, et le projet de ses tickets quand ils ne sont pas dans `depot` (un projet mixte). Absents : GitHub partout.
 export type ProjectRequest = {
   nom: string;

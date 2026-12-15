@@ -77,7 +77,7 @@ import { machineChosen, machinesOf } from "./machines.ts";
 import { HEADINGS } from "./tabs.ts";
 import { repositoriesOfChef, readOneRepository } from "./account/projects/github.ts";
 import { projectsOfChefOnGitLab, readOneProjectOnGitLab } from "./account/projects/gitlab.ts";
-import { servicesOf, usesGitLab } from "./projects/services.js";
+import { servicesOf, usesGitLab } from "./projects/services.ts";
 import { writeSettingsOfTheStation, readSettingsOfTheStation as readTheSettingsOfStation, type Change } from "./settings-of-the-station.ts";
 import { EFFORTS, MODELS, holdProjects, type FoldersOfTheStation } from "./projects/projects.ts";
 import { holdKitchensHere } from "./workstation/kitchen-here.ts";

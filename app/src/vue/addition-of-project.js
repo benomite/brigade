@@ -1,10 +1,10 @@
 // @ts-check
 import { setTheScreenOfAddition, readTheProject } from "./addition-project/addition.js";
 import { repositoryPastesBy, NOT_ONE_REPOSITORY } from "./addition-project/step-project.js";
-import { gitLabProjectPastedBy, isGitLabLink, NAMES_OF_PROVIDERS, otherOf, projectNameOf } from "../projects/services.js";
+import { gitLabProjectPastedBy, isGitLabLink, NAMES_OF_PROVIDERS, otherOf, projectNameOf } from "./addition-project/services.js";
 
 export const NOT_ONE_PROJECT = "That is not a GitLab project: paste a link like https://gitlab.com/group/project, or group/project.";
-/** @param {import("../projects/services.js").Provider} service */
+/** @param {import("./addition-project/services.js").Provider} service */
 export const PASTE_ON = (service) => `The tickets live on ${NAMES_OF_PROVIDERS[service]}: paste a ${NAMES_OF_PROVIDERS[service]} project.`;
 
 /** @typedef {import("../bar.ts").Shown["projets"][number]} Project */

@@ -12,7 +12,8 @@ import { readConfiguration } from "../src/config.ts";
 import { pathOfOrigin } from "../src/gestures/gestures.ts";
 import { openOfAStation, type LocalCopy, type OptionsOfOpen } from "../src/first-launch.ts";
 import { documentOfRequest, readRequest } from "../src/projects/request.ts";
-import { chipsOf, gitLabProjectPastedBy, isGitLabProject, servicesOf } from "../src/projects/services.js";
+import { cloneAddressOf, isGitLabProject, isRepositoryOf, pageOf, servicesOf, usesGitLab } from "../src/projects/services.ts";
+import { chipsOf, gitLabProjectPastedBy, usesGitLab as viewUsesGitLab, servicesOf as viewServicesOf } from "../src/vue/addition-project/services.js";
 import { serveHere } from "../src/serve-here.ts";
 import { followConfiguration } from "../src/tracking.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
@@ -193,6 +194,15 @@ describe("what is read of a GitLab project", () => {
     assert.equal(gitLabProjectPastedBy("chef/cantine"), "chef/cantine");
     assert.equal(gitLabProjectPastedBy("cantine"), null);
     assert.equal(isGitLabProject("chef/../x"), false);
+    assert.equal(isRepositoryOf("gitlab", "chef/atelier/cantine"), true);
+    assert.equal(isRepositoryOf("github", "chef/atelier/cantine"), false);
+    assert.equal(cloneAddressOf("gitlab", "chef/cantine"), "https://gitlab.com/chef/cantine.git");
+    assert.equal(pageOf("github", "chef/parade"), "https://github.com/chef/parade");
+    // The view and the main process read a project's services the same way.
+    for (const one of [{}, { ticketStore: "gitlab" }, { codeHost: "gitlab" }, { ticketStore: "gitlab", codeHost: "gitlab" }, { codeHost: "notion" }]) {
+      assert.deepEqual(viewServicesOf(one), servicesOf(one));
+      assert.equal(viewUsesGitLab(servicesOf(one)), usesGitLab(servicesOf(one)));
+    }
     assert.equal(pathOfOrigin("https://gitlab.com/chef/atelier/cantine.git"), "chef/atelier/cantine");
     assert.equal(pathOfOrigin("git@gitlab.com:chef/cantine.git"), "chef/cantine");
     assert.equal(pathOfOrigin("git@github.com:benomite/parade.git"), "benomite/parade");

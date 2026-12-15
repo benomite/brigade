@@ -3,7 +3,7 @@
 // The counterpart of github.ts; nothing here runs unless the chef picks GitLab.
 import { execFile, type ExecFileException } from "node:child_process";
 import type { RepositoryOfChef } from "./github.ts";
-import { isGitLabProject } from "../../projects/services.js";
+import { isGitLabProject } from "../../projects/services.ts";
 export type SettingsOfGitLab = { glab: string; delaiMs: number };
 const BY_PAGE = 100;
 const PAGES_MAX = 10;

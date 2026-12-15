@@ -12,7 +12,7 @@ import { SIGN_IN_HINT } from "../account/sign-in-hint.ts";
 import { tokenOfGh } from "../account/board/token-gh.ts";
 import { tokenOfGlab } from "../account/board/client-gitlab.ts";
 import { gitlabClient } from "../code-host/of-project.ts";
-import { isGitLabProject, usesGitLab, type Provider } from "../projects/services.js";
+import { isGitLabProject, usesGitLab, type Provider } from "../projects/services.ts";
 import { clientOfThePriority, sendByFetch, type ClientOfThePriority } from "../priority.ts";
 import { NUMBER, wordsOf, type Words } from "./words.ts";
 import { contextOfGestures } from "./context.ts";

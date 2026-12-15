@@ -7,7 +7,7 @@ import type { CodeHost } from "../code-host/host.ts";
 import { githubTickets } from "../ticket-store/github.ts";
 import { gitlabTickets } from "../ticket-store/gitlab.ts";
 import type { TicketStore, Writer } from "../ticket-store/store.ts";
-import { GITHUB_ON_BOTH, type Provider, type Services } from "../projects/services.js";
+import { GITHUB_ON_BOTH, type Provider, type Services } from "../projects/services.ts";
 type Read<T> = (path: string) => Promise<T>;
 const TICKET_STORE: Record<Provider, <T>(repository: string, read: Read<T>, write?: Writer) => TicketStore<T>> = { github: githubTickets, gitlab: gitlabTickets };
 const CODE_HOST: Record<Provider, <T>(repository: string, read: Read<T>, write?: Writer) => CodeHost<T>> = { github: githubHost, gitlab: (repository, read, write) => gitlabHost(repository, read, write) };
