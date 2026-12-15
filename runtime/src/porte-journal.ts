@@ -6,11 +6,9 @@ import { AUTRES_HOTES, compterLesRefus, garderLaListe } from "./porte.ts";
 import { DECLARATION_RESEAU, lireDeclaration, REGLES_DE_BASE, reglesDuProjet, type Regle } from "./reseau.ts";
 import { GITHUB, type Providers } from "./shared/providers.ts";
 
-// Ce que la liste se garde entre deux lectures du fichier. Un hôte
-// fraîchement publié n'attend pas ce délai : la porte relit avant de refuser.
+// Ce que la liste se garde entre deux lectures du fichier : un hôte fraîchement publié n'attend pas ce délai, la porte relit avant de refuser.
 const RELECTURE_MS = 5000;
-// Une relecture avant refus par seconde au plus : une rafale de refus ne fait
-// pas relire le fichier à chaque connexion.
+// Une relecture avant refus par seconde au plus : une rafale de refus ne relit pas à chaque connexion.
 const RELECTURE_AVANT_REFUS_MS = 1000;
 
 const dire = (erreur: unknown) => (erreur instanceof Error ? erreur.message : String(erreur));

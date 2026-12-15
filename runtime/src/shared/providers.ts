@@ -6,10 +6,7 @@ export const CODE_HOSTS = ["github", "gitlab"] as const;
 export type Providers = { ticketStore: (typeof TICKET_STORES)[number]; codeHost: (typeof CODE_HOSTS)[number] };
 export const GITHUB: Providers = { ticketStore: "github", codeHost: "github" };
 
-const KEYS = [
-  { key: "ticketStore", served: TICKET_STORES },
-  { key: "codeHost", served: CODE_HOSTS },
-] as const;
+const KEYS = [{ key: "ticketStore", served: TICKET_STORES }, { key: "codeHost", served: CODE_HOSTS }] as const;
 
 // The providers a settings file declares; the problem, in a line, when one is not served.
 export function readProviders(file: Record<string, unknown>): Providers | { unreadable: string } {

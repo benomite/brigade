@@ -1,4 +1,4 @@
-// What the closing reads of the project's clone, its base fetched: the latest merges with the lines each added and removed, and the base's text files. Reading git commands only.
+// What the closing reads of the project's clone, its base fetched (git reading commands only): the latest merges with the lines each added and removed, and the base's text files.
 import type { Git } from "../worktree-git.ts";
 import type { Text } from "./dead-code.ts";
 export type Merge = { sha: string; at: string; added: number; removed: number };

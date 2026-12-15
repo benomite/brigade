@@ -1,8 +1,8 @@
 // The kitchen's entry point on a station: one loop that serves every project of `<BRIGADE_STATION_DIR>/kitchen/projects`
 // (format in projects.ts, read at every turn: no restart). Settings: `.brigade/kitchen.json` on the base branch (design/review-file.ts): {"risk": ["runtime/"], "release": "auto"|"chef", "design": "auto"|"chef", "screens": []}.
 import { existsSync, readFileSync } from "node:fs";
-import { sleep } from "../sleep.ts";
 import { join } from "node:path";
+import { sleep } from "../sleep.ts";
 import { sondesDeLaMachine, startTurn } from "../bac-a-sable/detection.ts";
 import { projectHosts } from "../bac-a-sable/kitchen-sandbox.ts";
 import { engineBinary, maskConsole } from "../engine/index.ts";
@@ -80,10 +80,10 @@ if (import.meta.main) {
   const refusals = new Map<string, string>();
   const causes = new Map<string, RefusalCode>();
   const failures = new Map<string, { message: string; turns: number }>(); // a turn failing the same way twice in a row shows with the refusals
-  // What the station's update and the app wait for: this kitchen started, and the projects it serves.
-  const locks = () => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const lock = served.lock.last(); return lock === null ? [] : [[name, lock.state]]; }).sort());
-  // Why each project's closer opens no closing issue (closer.ts), for the app.
-  const closers = () => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const why = served.kitchen.closer(); return why === null ? [] : [[name, why]]; }).sort());
+  // What the station's update and the app wait for: this kitchen started, and the projects it serves (and, for the app, why a closer opens no closing issue, closer.ts).
+  const sorted = (pick: (served: Served) => unknown) => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const value = pick(served); return value === null ? [] : [[name, value]]; }).sort());
+  const locks = () => sorted((served) => served.lock.last()?.state ?? null);
+  const closers = () => sorted((served) => served.kitchen.closer());
   annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: locks(), closers: closers() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   const file = projectsFile(root);
   for (;;) {

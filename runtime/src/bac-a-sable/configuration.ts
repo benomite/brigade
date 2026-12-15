@@ -12,24 +12,20 @@
 //                  qu'elle lance — fichiers et réseau, tenus par le noyau ;
 //   `permissions`  ce que `claude` refuse à ses propres outils (Read, Edit,
 //                  Write, WebFetch), qui tournent hors du bac à sable.
-// La seconde ne tient qu'en mode `dontAsk` : en `bypassPermissions`, les
-// règles qui autorisent n'ont plus d'effet, tout passe sauf ce qui est
-// interdit — l'outil Edit écrirait n'importe où. La configuration désactive
-// donc ce mode, et dit celui dans lequel le cook part.
+// La seconde ne tient qu'en mode `dontAsk` : en `bypassPermissions`, les règles
+// qui autorisent n'ont plus d'effet — Edit écrirait n'importe où. La
+// configuration désactive ce mode, et dit celui dans lequel le cook part.
 //
-// Le cook d'un ticket de setup part en mode `default` : `claude`
-// demande toute écriture sous un `.claude/` avant de lire les règles `allow`,
-// et `dontAsk` refuse toute demande — aucune règle n'y ouvre `.claude/brigade/`.
-// Lancé en `-p`, `claude` n'y pose aucune question : chaque demande va au
-// crochet PermissionRequest (`crochet-brigade.ts`), qui n'ouvre que Write et
-// Edit sous `.claude/brigade/` du worktree ; sans sa réponse, elle est
-// refusée, comme en `dontAsk`. Le bac à sable ne change pas : ses commandes y
-// écrivent déjà, sous le worktree.
+// Le cook d'un ticket de setup part en mode `default` : `claude` demande toute
+// écriture sous un `.claude/` avant de lire les règles `allow`, et `dontAsk`
+// refuse toute demande. Lancé en `-p`, chaque demande va au crochet
+// PermissionRequest (`crochet-brigade.ts`), qui n'ouvre que Write et Edit sous
+// `.claude/brigade/` du worktree ; sans sa réponse, elle est refusée. Le bac à
+// sable ne change pas.
 //
-// Ce que ni l'une ni l'autre ne retire : le répertoire temporaire du compte,
-// où `claude` fait écrire les commandes du bac à sable (`$TMPDIR`), et le
-// `.git` du clone dont le worktree est issu, sans quoi `git commit` échoue —
-// `claude` en refuse `hooks/` et `config`.
+// Ce que ni l'une ni l'autre ne retire : le répertoire temporaire du compte
+// (`$TMPDIR`), et le `.git` du clone dont le worktree est issu, sans quoi
+// `git commit` échoue — `claude` en refuse `hooks/` et `config`.
 //
 // Pur : rien n'est lu ni écrit, aucun chemin n'est résolu sur le disque. Les
 // chemins se donnent absolus, comme le Mac les voit.
@@ -43,42 +39,28 @@ import { entreesReseau, type ServiceLocal } from "../sandbox/services-locaux.ts"
 // Ce que le chef garde sous son répertoire et qu'aucun cook ne lit : ses clés,
 // ses identifiants, ses accès. Relatif à `~`.
 export const LECTURES_INTERDITES = [
-  // La clé vers la box, et celles vers le reste.
-  ".ssh",
-  ".gnupg",
-  // Le trousseau de macOS.
-  "Library/Keychains",
+  // Les clés (vers la box et le reste), le trousseau de macOS.
+  ".ssh", ".gnupg", "Library/Keychains",
   // Les jetons de GitHub et de git.
-  ".config/gh",
-  ".git-credentials",
-  ".netrc",
+  ".config/gh", ".git-credentials", ".netrc",
   // Les accès aux clouds et aux machines de prod.
-  ".aws",
-  ".azure",
-  ".config/gcloud",
-  ".kube",
-  ".docker",
-  ".terraform.d",
-  ".config/op",
+  ".aws", ".azure", ".config/gcloud", ".kube", ".docker", ".terraform.d", ".config/op",
   // La connexion de `claude` et la configuration de l'app du chef.
-  ".claude/.credentials.json",
-  ".config/brigade",
+  ".claude/.credentials.json", ".config/brigade",
 ];
 
 // Le cook pour lequel la configuration s'écrit. `hotes` : la liste réseau du
-// projet, telle que `reseau.ts` la tient — rien n'y est ajouté. `prod` : les
-// accès de prod du chef, hors de ceux que `LECTURES_INTERDITES` nomme déjà.
-// `lit` : des fichiers, hors du worktree, que la station lui remet à lire (son
-// ticket) — le seul droit de lecture que la configuration ajoute. `brigade` :
-// le ticket du cook ne livre que `.claude/brigade/` (setup du dépôt) ; seul il
-// y écrit. `services` : les services locaux que le projet déclare
+// projet (`reseau.ts`) — rien n'y est ajouté. `prod` : les accès de prod du
+// chef, hors de ceux que `LECTURES_INTERDITES` nomme déjà. `lit` : des fichiers,
+// hors du worktree, que la station lui remet à lire (son ticket) — le seul droit
+// de lecture ajouté. `brigade` : le ticket ne livre que `.claude/brigade/`
+// (setup du dépôt) ; seul il y écrit. `services` : les services locaux du projet
 // (`sandbox/services-locaux.ts`), joignables sur la boucle locale, eux seuls.
-// `declaration` : ce que le dépôt déclare dans `bac-a-sable.json`
-// (`declaration.ts`) ; ses dossiers d'`ecriture` s'ajoutent à ceux du cook,
-// dans les limites de `ecritureDeclaree`. `etat` : le répertoire où le
-// runtime tient son état — aucun dossier déclaré n'y touche. `lecture` : un
-// lancement qui relit sans écrire (reviewer, manager) — il n'écrit nulle part,
-// ni dans le répertoire où il part, ni dans les caches.
+// `declaration` : `bac-a-sable.json` (`declaration.ts`) ; ses dossiers
+// d'`ecriture` s'ajoutent à ceux du cook, dans les limites de `ecritureDeclaree`.
+// `etat` : le répertoire d'état du runtime — aucun dossier déclaré n'y touche.
+// `lecture` : un lancement qui relit sans écrire (reviewer, manager) — il
+// n'écrit nulle part.
 export type Cook = { worktree: string; caches: string[]; hotes: Regle[]; home: string; prod?: string[]; lit?: string[]; brigade?: boolean; services?: ServiceLocal[]; declaration?: DeclarationBacASable; etat?: string; lecture?: boolean };
 
 export type Reglages = {
@@ -116,13 +98,11 @@ function chemin(brut: string, home: string, quoi: string): string {
 
 // Vrai si `enfant` est `parent` ou se trouve sous lui.
 const sous = (parent: string, enfant: string) => parent === "/" || enfant === parent || enfant.startsWith(`${parent}/`);
-
 const unique = (valeurs: string[]) => [...new Set(valeurs)];
 
 // Ce que Brigade tient sous le compte du chef, en plus de ce qu'aucun cook ne
 // lit : `claude` entier — sa connexion, ses réglages, ses crochets. Relatif à `~`.
 const ETAT_DE_BRIGADE = [".claude"];
-
 // Un nom de fichier ou de dossier qui porte des identifiants ou des jetons.
 const SECRET = /credential|token|secret/i;
 
@@ -191,14 +171,12 @@ export function configurer(cook: Cook): ConfigDeBacASable {
   const home = chemin(cook.home, cook.home, "répertoire du compte");
   const interdits = unique([...LECTURES_INTERDITES.map((relatif) => posix.join(home, relatif)), ...(cook.prod ?? []).map((acces) => chemin(acces, home, "accès de prod"))]);
   const worktree = chemin(cook.worktree, home, "worktree");
-  // Les `ports` de la déclaration n'ajoutent rien ici : le bac à sable de
-  // Claude Code n'ouvre la boucle locale qu'en entier (`allowLocalBinding`),
-  // sans champ qui la borne à un port, et l'ouvre déjà.
+  // Les `ports` de la déclaration n'ajoutent rien ici : le bac à sable n'ouvre
+  // la boucle locale qu'en entier (`allowLocalBinding`), et l'ouvre déjà.
   const declares = cook.lecture === true ? [] : (cook.declaration?.ecriture ?? []).map((entree) => ecritureDeclaree(entree, { worktree, home, interdits, etat: cook.etat }));
   const ecrits = cook.lecture === true ? [] : unique([worktree, ...cook.caches.map((cache) => chemin(cache, home, "cache du projet")), ...droitsDInstallation(home), ...declares]);
   for (const lieu of ecrits) {
-    // Écrire au-dessus du compte, c'est écrire partout dessous : ses fichiers
-    // de démarrage, ses clés.
+    // Écrire au-dessus du compte, c'est écrire partout dessous (démarrage, clés).
     if (sous(lieu, home)) throw new BacASableInvalide(`${lieu} : un cook n'écrit ni à la racine du compte (${home}), ni au-dessus`);
     const touche = interdits.find((interdit) => sous(interdit, lieu) || sous(lieu, interdit));
     if (touche !== undefined) throw new BacASableInvalide(`${lieu} : un cook n'y écrirait pas sans toucher à ${touche}, qu'il ne doit pas même lire`);
@@ -214,20 +192,17 @@ export function configurer(cook: Cook): ConfigDeBacASable {
     modeDePermission: setup ? "default" : "dontAsk",
     reglages: {
       // Un projet qui fixe `packageManager` (`pnpm@10.x`) fait télécharger
-      // cette version à pnpm 10 dès son démarrage, puis vérifier sa signature
-      // auprès de registry.npmjs.org : chaque `pnpm <script>` meurt de
+      // cette version à pnpm 10, puis vérifier sa signature auprès de
+      // registry.npmjs.org : chaque `pnpm <script>` meurt de
       // ERR_PNPM_PNPM_ENGINE_IDENTITY_UNVERIFIABLE quand cette requête
-      // n'aboutit pas. Ce n'est pas le `fetch` de Node (pnpm a son client, qui
-      // lit `https_proxy` en minuscules, que le bac à sable pose). Sans
-      // changement de version, ni téléchargement ni vérification : pnpm tourne
-      // avec celui qui est installé, réseau ou non. Posé ici, donc pour les
-      // seuls lancements du bac à sable ; les autres gardent leur comportement.
+      // n'aboutit pas (le client de pnpm lit `https_proxy` en minuscules, que le
+      // bac à sable pose). Sans changement de version, pnpm tourne avec celui
+      // qui est installé. Posé ici : seuls les lancements du bac à sable.
       env: { npm_config_manage_package_manager_versions: "false" },
       sandbox: {
         enabled: true,
-        // Sans bac à sable, `claude` refuse de partir plutôt que de lancer
-        // les commandes à nu ; et une commande refusée n'est jamais rejouée
-        // hors du bac à sable.
+        // Sans bac à sable, `claude` refuse de partir ; une commande refusée
+        // n'est jamais rejouée hors du bac à sable.
         failIfUnavailable: true,
         allowUnsandboxedCommands: false,
         autoAllowBashIfSandboxed: true,
@@ -235,20 +210,16 @@ export function configurer(cook: Cook): ConfigDeBacASable {
         enableWeakerNestedSandbox: false,
         enableWeakerNetworkIsolation: false,
         filesystem: { allowWrite: ecrits, denyWrite: interdits, denyRead: interdits },
-        // `strictAllowlist` : un hôte hors de la liste est refusé, quel que
-        // soit le mode — sans lui, `bypassPermissions` le laisserait passer.
+        // `strictAllowlist` : un hôte hors liste est refusé quel que soit le mode.
         network: { allowedDomains: unique([...hotes.flatMap(({ noms }) => noms), ...entreesReseau(cook.services ?? [])]), strictAllowlist: true, allowLocalBinding: true, allowAllUnixSockets: false },
       },
       hooks: { PreToolUse: CROCHET_BASH, ...(setup ? { PermissionRequest: crochetBrigade(ecrits[0]!) } : {}) },
       permissions: {
         allow: unique([
           ...ecrits.map((lieu) => `Edit(/${lieu}/**)`),
-          // Le ticket que la station remet en fichier : les outils de `claude`
-          // ne lisent hors du worktree que ce qu'une règle autorise.
+          // Le ticket remis en fichier : hors du worktree, `claude` ne lit que ce qu'une règle autorise.
           ...lus.map((fichier) => `Read(/${fichier})`),
-          // WebFetch suit ses propres règles, pas la liste du bac à sable ; une
-          // règle WebFetch ouvre l'hôte sur tous ses ports, elle ne s'écrit
-          // donc pas pour un hôte borné à un port.
+          // WebFetch suit ses propres règles et ouvre l'hôte sur tous ses ports : pas de règle pour un hôte borné à un port.
           ...hotes.flatMap(({ regle, noms }) => (regle.port === null ? noms.map((nom) => `WebFetch(domain:${nom})`) : [])),
         ]),
         deny: interdits.flatMap((interdit) => [...regles("Read", interdit), ...regles("Edit", interdit)]),
@@ -258,38 +229,31 @@ export function configurer(cook: Cook): ConfigDeBacASable {
   };
 }
 
-// Ce que la station ajoute au lancement d'un cook dans le bac à sable, à la
-// place de son `--permission-mode`.
+// Ce que la station ajoute au lancement d'un cook dans le bac à sable, à la place de son `--permission-mode`.
 export function argumentsDuBacASable(config: ConfigDeBacASable): string[] {
   return ["--permission-mode", config.modeDePermission, "--settings", JSON.stringify(config.reglages), "--append-system-prompt", CONSIGNE_DE_REFUS];
 }
 
-// Le cook qui part sans bac à sable (Seatbelt inutilisable, le chef a accepté de
-// continuer sans) garde ce que `--settings` tient sans le noyau : `dontAsk`,
-// les lectures et écritures interdites refusées à ses outils, WebFetch borné à
-// la liste réseau du projet, Edit borné à son worktree et aux caches. Bash reste
-// ouvert : la garde du cook, posée après par `garderLeCook`, en est la
-// frontière. Mêmes sources et mêmes règles que `configurer`.
+// Le cook qui part sans bac à sable (Seatbelt inutilisable, le chef a accepté)
+// garde ce que `--settings` tient sans le noyau : `dontAsk`, les lectures et
+// écritures interdites refusées à ses outils, WebFetch borné à la liste réseau,
+// Edit borné à son worktree et aux caches. Bash reste ouvert : la garde du cook,
+// posée après par `garderLeCook`, en est la frontière. Mêmes règles que `configurer`.
 export type CookSansBac = { worktree: string; caches: string[]; hotes: Regle[]; home: string; lit?: string[] };
 
 export type ReglagesSansBac = { permissions: { allow: string[]; deny: string[]; disableBypassPermissionsMode: "disable" } };
 
-// Un chemin d'ici, sous la forme POSIX absolue que les règles attendent : sous
-// Windows, `C:\Users\x` devient `/C:/Users/x`.
-const enPosix = (brut: string): string => {
-  const droit = brut.replaceAll("\\", "/");
-  return droit.startsWith("/") ? droit : `/${droit}`;
-};
+// Un chemin d'ici en POSIX absolu : sous Windows, `C:\Users\x` devient `/C:/Users/x`.
+const enPosix = (brut: string): string => `/${brut.replaceAll("\\", "/").replace(/^\//, "")}`;
 
 export function reglagesSansBacASable(cook: CookSansBac): ReglagesSansBac {
   const home = chemin(enPosix(cook.home), "/", "répertoire du compte");
   const interdits = LECTURES_INTERDITES.map((relatif) => posix.join(home, relatif));
   const ecrits = unique([chemin(enPosix(cook.worktree), home, "worktree"), ...cook.caches.map((cache) => chemin(enPosix(cache), home, "cache du projet"))]);
   const lus = unique((cook.lit ?? []).map((fichier) => chemin(enPosix(fichier), home, "fichier remis au cook")));
-  const hotes = cook.hotes.map((regle) => domaines(regle));
   return {
     permissions: {
-      allow: unique(["Bash", ...ecrits.map((lieu) => `Edit(/${lieu}/**)`), ...lus.map((fichier) => `Read(/${fichier})`), ...cook.hotes.flatMap((regle, rang) => (regle.port === null ? hotes[rang]!.map((nom) => `WebFetch(domain:${nom})`) : []))]),
+      allow: unique(["Bash", ...ecrits.map((lieu) => `Edit(/${lieu}/**)`), ...lus.map((fichier) => `Read(/${fichier})`), ...cook.hotes.flatMap((regle) => (regle.port === null ? domaines(regle).map((nom) => `WebFetch(domain:${nom})`) : []))]),
       deny: interdits.flatMap((interdit) => [...regles("Read", interdit), ...regles("Edit", interdit)]),
       disableBypassPermissionsMode: "disable",
     },

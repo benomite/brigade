@@ -15,7 +15,4 @@ export function readProjects(text: string, stationDir: string): KitchenProject[]
 
 export const worktreesOf = (project: KitchenProject) => join(dirname(project.clone), ".brigade-worktrees", project.name); // beside the clone, never under the station dir
 export const projectsFile = (stationDir: string) => join(stationDir, "kitchen", "projects");
-
-export function projectsOfTheKitchen(stationDir: string): KitchenProject[] {
-  try { return readProjects(readFileSync(projectsFile(stationDir), "utf8"), stationDir); } catch { return []; }
-}
+export const projectsOfTheKitchen = (stationDir: string): KitchenProject[] => { try { return readProjects(readFileSync(projectsFile(stationDir), "utf8"), stationDir); } catch { return []; } };

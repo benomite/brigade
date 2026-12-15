@@ -1,10 +1,10 @@
-// A pull request whose CI stays 'pending' is told apart from one whose checks are merely running. The time a
-// head has been pending runs from when the kitchen first saw it so, kept on disk across restarts. Past `STUCK_MS` the
-// head's unfinished Actions runs are cancelled and the PR is closed and reopened, which starts its `pull_request` workflows
-// again; a head with no check at all (a push made with GITHUB_TOKEN starts no `pull_request` run) counts the same
-// while another pull request has a check, i.e. while the project has a CI; if it is still pending `STUCK_MS` later, its ticket is parked for the supervisor with the cause, never left in pass.
-// When every run of the head is over yet the PR still reads pending or has no check (a stale suite, check run or status no restart can end), the verdict is the runs': the PR is
-// handed on with it. The parking comment names the runs of the head and their states.
+// A pull request whose CI stays 'pending' is told apart from one whose checks are merely running. The time a head has
+// been pending runs from when the kitchen first saw it so, kept on disk across restarts. Past `STUCK_MS` the head's
+// unfinished Actions runs are cancelled and the PR is closed and reopened, which starts its `pull_request` workflows
+// again; a head with no check at all (a push made with GITHUB_TOKEN starts no `pull_request` run) counts the same while
+// another pull request has a check; if it is still pending `STUCK_MS` later, its ticket is parked for the supervisor
+// with the cause, never left in pass. When every run of the head is over yet the PR still reads pending or has no check
+// (a stale suite no restart can end), the verdict is the runs'. The parking comment names the runs and their states.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";

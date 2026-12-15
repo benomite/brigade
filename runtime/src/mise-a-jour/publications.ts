@@ -1,11 +1,10 @@
-// Où la station trouve les versions publiées : les releases GitHub du dépôt
-// de brigade que l'installation désigne (`BRIGADE_MISE_A_JOUR_SOURCE`, posée
-// par le paquet à sa construction — aucun dépôt n'est supposé), celles dont
-// l'étiquette est `station-<version>` et qui portent le paquet de son
-// architecture, `brigade-station_<arch>.deb` — ce que la commande
-// d'installation du guide télécharge déjà. Ni brouillon, ni pré-version.
+// Où la station trouve les versions publiées : les releases GitHub du dépôt que
+// l'installation désigne (`BRIGADE_MISE_A_JOUR_SOURCE`, posée par le paquet à sa
+// construction — aucun dépôt n'est supposé), d'étiquette `station-<version>` et
+// portant le paquet de son architecture, `brigade-station_<arch>.deb` (ce que le
+// guide télécharge déjà). Ni brouillon, ni pré-version.
 //
-// Une installation de test lit les siennes dans un répertoire
+// Une installation de test les lit dans un répertoire
 // (`BRIGADE_MISE_A_JOUR_SOURCE=/chemin`) : un sous-répertoire par version, le
 // paquet dedans sous le même nom. Publier une version, c'est l'y poser.
 import { createHash } from "node:crypto";
@@ -16,8 +15,7 @@ import { VERSION } from "./versions.ts";
 export const ETIQUETTE = "station-";
 export const paquetDe = (arch: string) => `brigade-station_${arch}.deb`;
 
-// `paquet` : son adresse, ou son chemin. `empreinte` : son sha256, quand la
-// publication le dit.
+// `paquet` : son adresse, ou son chemin. `empreinte` : son sha256, si la publication le dit.
 export type Publication = { version: string; paquet: string; empreinte: string | null };
 
 export type Publications = {
@@ -28,13 +26,11 @@ export type Publications = {
   telecharger(publication: Publication, fichier: string): Promise<void>;
 };
 
-const DELAI_LISTE_MS = 60_000;
-const DELAI_PAQUET_MS = 10 * 60_000;
+const DELAI_LISTE_MS = 60_000, DELAI_PAQUET_MS = 10 * 60_000;
 
 type Release = { tag_name?: unknown; draft?: unknown; prerelease?: unknown; body?: unknown; assets?: Array<{ name?: unknown; browser_download_url?: unknown; digest?: unknown }> };
 
-// Les versions que portent les releases d'un dépôt, telles que l'API de GitHub
-// les rend.
+// Les versions que portent les releases d'un dépôt, telles que l'API de GitHub les rend.
 export function lirePublicationsGitHub(releases: unknown, arch: string): Publication[] {
   if (!Array.isArray(releases)) throw new Error("GitHub n'a pas rendu une liste de releases");
   return (releases as Release[]).flatMap((release) => {
@@ -75,8 +71,7 @@ function depuisRepertoire(repertoire: string, arch: string): Publications {
       if (!existsSync(repertoire)) throw new Error(`le répertoire des versions publiées (${repertoire}) n'existe pas`);
       return readdirSync(repertoire, { withFileTypes: true }).flatMap((entree) => {
         const paquet = join(repertoire, entree.name, paquetDe(arch));
-        if (!entree.isDirectory() || !VERSION.test(entree.name) || !existsSync(paquet)) return [];
-        return [{ version: entree.name, paquet, empreinte: null }];
+        return !entree.isDirectory() || !VERSION.test(entree.name) || !existsSync(paquet) ? [] : [{ version: entree.name, paquet, empreinte: null }];
       });
     },
     async telecharger(publication, fichier) {

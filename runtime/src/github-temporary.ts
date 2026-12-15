@@ -1,8 +1,8 @@
-// A temporary GitHub error while the kitchen applies an agent's gesture is retried later, never parked for the chef.
+// A temporary GitHub error while the kitchen applies an agent's gesture is retried later, never parked for the chef: the
+// ticket's agent is simply called again (the gesture did not happen), and the error counts for nothing on the ticket (no
+// `try:` label). After this many in a row on one ticket, the supervisor looks.
 import { LABELS } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
-// The rule: the ticket's agent is simply called again (the gesture did not happen, so its ticket comes back to it), and the
-// error counts for nothing on the ticket (no `try:` label). After this many in a row on one ticket, the supervisor looks.
 export const TEMPORARY_LIMIT = 3;
 const TEMPORARY = /something went wrong while executing your query|HTTP 5\d\d|\b50[0234]\b|bad gateway|service unavailable|gateway time-?out|rate limit|abuse detection|ECONNRESET|ETIMEDOUT|EAI_AGAIN|timed? ?out/i;
 export const isTemporary = (error: unknown): boolean => TEMPORARY.test((error as Error)?.message ?? String(error));

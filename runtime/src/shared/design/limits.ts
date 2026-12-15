@@ -1,6 +1,5 @@
-// The design review's limits (spec 8.3), in one place: the kitchen checks a delivery against them and the app checks what it shows
-// against them, so what the kitchen accepts the app can show. Web APIs only: the app imports this file too.
-
+// The design review's limits (spec 8.3): the kitchen checks a delivery against them and the app checks what it shows
+// against them. Web APIs only: the app imports this file too.
 export const LIMITS = {
   imageBytes: 1_048_576, // a PNG file
   reviewBytes: 1_048_576, // review.json and sketches.json
@@ -11,8 +10,8 @@ export const LIMITS = {
 
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-// Why these bytes are no image the reviewer may be shown, or `null`. Only the signature and the IHDR header (the first chunk, always at
-// byte 8) are read: the size is known before anything decodes the image.
+// Why these bytes are no image the reviewer may be shown, or `null`. Only the signature and the IHDR header (at byte 8)
+// are read: the size is known before anything decodes the image.
 export function pngProblem(bytes: Uint8Array): string | null {
   if (bytes.length > LIMITS.imageBytes) return "larger than 1 MB";
   if (bytes.length < 24 || !SIGNATURE.every((byte, i) => bytes[i] === byte)) return "not a PNG image";
