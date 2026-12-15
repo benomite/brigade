@@ -134,7 +134,7 @@ LIB="${BRIGADE_STATION_LIB:-/usr/lib/brigade-station}"
 NODE="$LIB/node/bin/node"
 CONNEXION="$LIB/runtime/src/connexion-max/connecter-cli.ts"
 # La connexion Codex, pour une station qui cuisine sur Codex (BRIGADE_STATION_CODEX=1).
-CONNEXION_CODEX="$LIB/runtime/src/engine/codex/connecter-cli.ts"
+CONNEXION_CODEX="$LIB/runtime/src/engine/codex/connect-cli.ts"
 # Le PATH des unités de la station : celui où le compte trouve `gh`.
 PATH_DU_COMPTE=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 

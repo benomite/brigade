@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Sortie } from "../../src/appel.ts";
-import { principal, type Machine } from "../../src/engine/codex/connecter-cli.ts";
+import { principal, type Machine } from "../../src/engine/codex/connect-cli.ts";
 
 function jouer(args: string[], machine: Partial<Machine>, entree = "") {
   const dit: string[] = [], redit: string[] = [];

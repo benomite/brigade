@@ -1,7 +1,7 @@
 // The Codex sign-in step of a server station, beside the Max one (`connexion-max/connecter-cli.ts`), run by
 // `deploy/installer-station.sh` when the station is to cook on Codex (`BRIGADE_STATION_CODEX=1`), and replayed to sign in again:
 //
-//   sudo /usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/src/engine/codex/connecter-cli.ts [--with-api-key]
+//   sudo /usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/src/engine/codex/connect-cli.ts [--with-api-key]
 //
 // Without argument: the ChatGPT subscription (the device flow of `codex login`, its link shown). With `--with-api-key`: an
 // OpenAI key, read on the standard input, never on the command line. As root it runs `codex` under the station's account.
@@ -35,13 +35,13 @@ const launchFor = (root: boolean, compte: string): Launcher => (commande, args, 
     enfant.on("close", (code) => resoudre({ code, output }));
   });
 
-export const SERVEUR: Machine = { compte: COMPTE, dossier: DOSSIER, root: () => process.getuid?.() === 0, utilisateur: () => userInfo().username, launch: launchFor };
+export const SERVER: Machine = { compte: COMPTE, dossier: DOSSIER, root: () => process.getuid?.() === 0, utilisateur: () => userInfo().username, launch: launchFor };
 
 async function lireLaCle(lire: () => Promise<string>): Promise<string> {
   return (await lire()).trim();
 }
 
-export async function principal({ args, env, dire, redire }: Appel, machine: Machine = SERVEUR, lireEntree: () => Promise<string> = async () => {
+export async function principal({ args, env, dire, redire }: Appel, machine: Machine = SERVER, lireEntree: () => Promise<string> = async () => {
   let texte = "";
   for await (const bloc of process.stdin) texte += bloc;
   return texte;
