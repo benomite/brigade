@@ -1,5 +1,5 @@
-import { failureBlocks, failureLines } from "../failure-lines.ts";
-import type { Gh } from "../kitchen/github.ts";
+import { failureBlocks, failureLines } from "../../failure-lines.ts";
+import type { Gh } from "../../kitchen/github.ts";
 export type Step = { name: string; conclusion: string | null; status?: string };
 export type Failure = { run: string; job: number; name: string; steps?: Step[]; startedAt?: string | null };
 export type JobRow = { id: number; name: string; conclusion: string | null; steps?: Step[]; started_at?: string | null };

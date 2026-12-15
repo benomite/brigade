@@ -4,10 +4,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
-import { branchOf } from "../code-host/github.ts";
+import { branchOf } from "../code-host/github/github.ts";
 import { gestures, mainFacts, type Gh } from "./github.ts";
-import { readState, ticketText, trustedComments } from "../ticket-store/github.ts";
-import { kitchenDefects } from "../ticket-store/kitchen-defect.ts"; import { pullsText } from "../code-host/remote-state.ts";
+import { readState, ticketText, trustedComments } from "../ticket-store/github/github.ts";
+import { kitchenDefects } from "../ticket-store/github/kitchen-defect.ts"; import { pullsText } from "../code-host/github/remote-state.ts";
 import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../github-temporary.ts"; import { takeFailures } from "../take-failure.ts";
 import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
@@ -19,7 +19,7 @@ import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
 import { GITHUB } from "../shared/providers.ts";
-import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts"; import { previousReport } from "../code-host/previous-report.ts";
+import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts"; import { previousReport } from "../code-host/github/previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
