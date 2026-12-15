@@ -21,7 +21,7 @@ import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, ty
 import { GITHUB } from "../shared/providers.ts";
 import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts"; import { previousReport } from "../code-host/github/previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
-import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts";
+import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
 import { lostShells, shellLost } from "../lost-shell.ts";
 import { waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
@@ -236,6 +236,7 @@ export function openKitchen(options: KitchenOptions) {
   }
   const closeOrphanPrs = closedTicketPrs({ act, log }), sweepClosedWorktrees = worktreeSweeper({ act, git, clone: options.clone, worktrees: options.worktrees, runs, now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), act, now, log });
+  const rerunMain = mainRerun({ file: join(options.state, "main-reruns.json"), head: () => act.headOf(base), act, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ act, mask, log });
   const closer = closerOf({ act, git, clone: options.clone, base, now, log });
   const logWaiting = waitingLog(log), onTemporary = temporaryErrors({ act, log });
@@ -272,6 +273,7 @@ export function openKitchen(options: KitchenOptions) {
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
     const publishing = kept.waiting();
     await kept.retry(new Map(state.issues.map((issue) => [issue.number, issue])));
+    await rerunMain().catch((error: Error) => log(`a red main could not be run again — ${error.message}`));
     await warnNoCi(state); await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
     await closeOrphanPrs(new Set(state.issues.map((one) => one.number)), state.prs, new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])))).catch((error: Error) => log(`the pull requests of closed tickets could not be closed — ${error.message}`));
     logWaiting(state.issues, state.prs);

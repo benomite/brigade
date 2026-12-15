@@ -88,6 +88,7 @@ export function githubCodeHost(gh: Gh, repo: string): CodeHost {
     updatePr: async (pr) => { await gh(["api", "-X", "PUT", `repos/${repo}/pulls/${pr}/update-branch`]); },
     prSize: (pr) => api<{ additions: number; deletions: number }>(`pulls/${pr}`),
     mergedPrs: async (base) => (await api<Array<{ number: number; created_at: string; merged_at: string | null; head: { ref: string } }>>(`pulls?state=closed&base=${base}&sort=updated&direction=desc&per_page=100`)).map((pr) => ({ number: pr.number, opened: pr.created_at, merged: pr.merged_at, branch: pr.head.ref })),
+    headOf: async (base) => (await api<Array<{ sha?: string }>>(`commits?sha=${base}&per_page=1`))[0]?.sha,
     runs: (commit) => gh(["api", `repos/${repo}/actions/runs?head_sha=${commit}&per_page=50`]).then((out) => (JSON.parse(out) as { workflow_runs: Run[] }).workflow_runs, () => [] as Run[]),
     cancelRun: async (run) => { await gh(["run", "cancel", String(run), ...r]).catch(() => ""); },
     rerunFailed: async (run) => { await gh(["run", "rerun", String(run), "--failed", ...r]); },
