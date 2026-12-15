@@ -162,7 +162,7 @@ Brigade's words: a **role** (the second's or a card's), whether it **resumes** t
 for a card turn, its **allowed tools** and a **message** with an optional **session** to resume. `argumentsOfSecond`, `argumentsOfCard`,
 `argumentsOfSetup`, `argumentsOfTurn` return the command line, `launchOfSecond` the program (`BRIGADE_CLAUDE_BIN` or `claude`) and `readTurn` the
 session and the answer of a turn. Each checks the safeguards with the runtime's `missingSafeguard` first, and refuses naming the missing one.
-A second provider writes its counterpart of this file; the gate's `RULES` hold the flags above.
+`app/src/engine/codex.ts` is Codex's counterpart, with the same gestures (`codex`, or `BRIGADE_CODEX_BIN`; the role is `model_instructions_file`, the hooks a `-c hooks=…`, a turn `exec [resume <session>] --json`), and `app/src/engine/index.ts` picks the one the station's settings name (`engine`), at each launch. The gate's `RULES` hold the flags of both.
 
 | Gesture | In Brigade's words | A second provider must supply |
 |---|---|---|
