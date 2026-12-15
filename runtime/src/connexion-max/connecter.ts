@@ -1,7 +1,7 @@
 // L'étape de connexion Max de l'installation guidée : un jeton longue durée,
 // créé une fois par `claude setup-token` — le binaire officiel, sous le compte
 // de la station —, rangé là où le runtime le lit (`BRIGADE_CLAUDE_TOKEN_FILE`,
-// src/jeton-claude.ts), avec la date de sa création à côté. Ensuite la station
+// src/engine/claude/token.ts), avec la date de sa création à côté. Ensuite la station
 // ne demande plus aucune reconnexion.
 //
 // `claude setup-token` dessine son interface — le lien de connexion, le champ

@@ -56,6 +56,7 @@ file of `runtime/src` is not reached from `kitchen/main.ts`, an `ExecStart` of `
 | Entry point | Launched by |
 |---|---|
 | `relais.ts` | the kitchen, for each agent |
+| `engine/` | the kitchen, for every agent it starts (`bac-a-sable/kitchen-launch.ts`), the answers it reads (`kitchen/runs.ts`) and the quota it counts (`run-cost.ts`): the engine seam, Claude's adapter in `engine/claude/`; see `docs/seams.md` |
 | `station/tenir-portes.ts` | `brigade-station-porte.service`: the station's network gates |
 | `mise-a-jour/main.ts` | `brigade-station-mise-a-jour.timer`: the station's update |
 | `connexion-max/connecter-cli.ts` | `installer-station.sh`, under Linux: the Max connection of the station's account |

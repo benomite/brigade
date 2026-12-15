@@ -33,7 +33,7 @@ const git: Git = async (_cwd, args) => {
 };
 
 function place(probes: Sondes, hosts: Awaited<ReturnType<typeof projectHosts>> = []) {
-  return { project: "demo", env: { HOME: home, PATH: process.env.PATH }, claude: "claude", state: posix.join(root, "state"), clone: posix.join(root, "depot"), worktrees, hosts: () => hosts, probes, portOf: () => null };
+  return { project: "demo", env: { HOME: home, PATH: process.env.PATH }, binary: "claude", state: posix.join(root, "state"), clone: posix.join(root, "depot"), worktrees, hosts: () => hosts, probes, portOf: () => null };
 }
 
 const settingsOf = (args: string[]) => JSON.parse(args[args.indexOf("--settings") + 1] as string) as { sandbox: { filesystem: { allowWrite: string[] }; network: { allowedDomains: string[] } } };

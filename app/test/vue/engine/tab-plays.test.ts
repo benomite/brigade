@@ -1,8 +1,8 @@
-// Le moteur sur la carte, l'app jouée (#3746) : l'onglet Stations d'un projet que ce Mac sert. Sa carte dit le moteur que les
-// réglages de sa station gardent (lus par le pont, du vrai magasin de l'app dans un dossier d'essai) ; quand `facts` publie
-// que la station cuit sur son secours, la carte dit sur lequel, pourquoi et jusqu'à quand.
+// Le moteur sur la carte, l'app jouée (#3746, #5760) : l'onglet Stations d'un projet que ce Mac sert. Sa carte dit le seul moteur
+// qui tourne, l'abonnement Claude, que les réglages de sa station aient gardé un ancien choix (Codex, une clé d'API, un secours)
+// ou rien ; elle ne dit jamais un moteur que les cooks ignorent.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -14,7 +14,7 @@ import { PALETTE } from "../../../src/colors.ts";
 import { holdFacts } from "../../../src/facts.ts";
 import { HEADINGS } from "../../../src/tabs.ts";
 import { calibrationRecommended, EFFORTS, machineProposed, MODELS, type ProjectSeen, type SeenOfProjects } from "../../../src/projects/projects.ts";
-import { writeSettingsOfTheStation, readSettingsOfTheStation } from "../../../src/settings-of-the-station.ts";
+import { readSettingsOfTheStation } from "../../../src/settings-of-the-station.ts";
 import type { StationVue, SeenOfStations } from "../../../src/stations/stations.ts";
 import { type Played, playTheVue, openTab, repos } from "../../helpers/false-vue.ts";
 
@@ -39,7 +39,7 @@ async function thePage(engine: string | undefined, line: object) {
   const root = mkdtempSync(join(tmpdir(), "moteur-onglet-"));
   roots.push(root);
   const file = join(root, "station-reglages.json");
-  if (engine !== undefined) assert.ok(!("refus" in writeSettingsOfTheStation(file, { engine })));
+  if (engine !== undefined) writeFileSync(file, JSON.stringify({ engine, fallbackEngine: "claude-api-key" }));
   const vue = await playTheVue({
     demarrage: () => ({
       configuration: forTheBar({ chemin: "/tmp/app.json", projets: [PARADE] }, () => true, (name) => name === "parade"),
@@ -71,15 +71,16 @@ async function thePage(engine: string | undefined, line: object) {
 const card = (vue: Played) => vue.element("rail").dessous("section").find(({ className }) => className === "carte-de-station") ?? assert.fail("pas de carte");
 const line = (vue: Played, classe: string) => card(vue).dessous("p").find(({ className }) => className === classe);
 
-describe("le moteur sur la carte de cet ordinateur, l'app jouée (#3746)", () => {
-  for (const [name, engine, said, withoutFallback] of [
-    ["la carte dit le moteur que les réglages de sa station gardent", "codex", "engine: Codex", true],
-    ["sans moteur gardé, la carte dit l'abonnement Claude, le moteur par défaut", undefined, "engine: Claude subscription", false],
+describe("le moteur sur la carte de cet ordinateur, l'app jouée (#3746, #5760)", () => {
+  for (const [name, engine] of [
+    ["sans choix gardé, la carte dit l'abonnement Claude", undefined],
+    ["un ancien choix de Codex n'est plus dit : la carte dit l'abonnement Claude, sans secours", "codex"],
+    ["un ancien choix de la clé d'API n'est plus dit non plus", "claude-api-key"],
   ] as const) {
     test(name, async () => {
       const vue = await thePage(engine, lineOfMac);
-      assert.equal(line(vue, "moteur-de-la-carte")?.textContent, said);
-      if (withoutFallback) assert.equal(line(vue, "moteur-en-secours"), undefined);
+      assert.equal(line(vue, "moteur-de-la-carte")?.textContent, "engine: Claude subscription");
+      assert.equal(line(vue, "moteur-en-secours"), undefined);
     });
   }
 });

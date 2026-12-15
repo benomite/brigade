@@ -5,6 +5,7 @@
 import { spawn } from "../sans-invite.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { engine } from "../engine/index.ts";
 import { finalAnswer } from "../final-answer.ts";
 import { ecrireAtomique, type ConsigneDuRelais, type FinDuRelais } from "../relais.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
@@ -27,15 +28,8 @@ function alive(dir: string, name: string): boolean {
 }
 // The text the agent ended on, from the `result` of each of its turns (final-answer.ts).
 export function resultOf(stream: string): string {
-  const answers: string[] = [];
-  // A line that is no JSON (the agent was cut while writing it) is skipped; no stream: the agent never started.
-  for (const line of existsSync(stream) ? readFileSync(stream, "utf8").split("\n") : []) {
-    try {
-      const event = JSON.parse(line) as { type?: string; result?: string };
-      if (event.type === "result" && typeof event.result === "string") answers.push(event.result);
-    } catch {}
-  }
-  return finalAnswer(answers);
+  // No stream: the agent never started.
+  return finalAnswer(engine.readAnswers(existsSync(stream) ? readFileSync(stream, "utf8") : ""));
 }
 export function listRuns(root: string): { running: Run[]; finished: Finished[] } {
   const running: Run[] = [];

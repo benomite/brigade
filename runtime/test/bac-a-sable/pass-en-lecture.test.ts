@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dansLeBacASableLocal, type BacASableLocal } from "../../src/bac-a-sable/local.ts";
-import { argumentsClaude } from "../../src/claude-launch.ts";
+import { argumentsClaude } from "../../src/engine/claude/launch.ts";
 
 const BAC: BacASableLocal = { version: "2.1.300", home: "/Users/chef", caches: ["/Users/chef/.cache/projet"], hotes: () => [] };
 

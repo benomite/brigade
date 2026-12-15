@@ -8,7 +8,7 @@ import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { principal, type Machine } from "../../src/connexion-max/connecter-cli.ts";
 import { connecterMax, ConnexionNonFaite, extraireLeJeton, MasqueDuJeton, type Lancement } from "../../src/connexion-max/connecter.ts";
-import { configJeton } from "../../src/jeton-claude.ts";
+import { configJeton } from "../../src/engine/claude/token.ts";
 import { appeler, repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
 

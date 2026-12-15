@@ -8,7 +8,7 @@
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { FICHIER_DU_JETON } from "./jeton-claude.ts";
+import { engine } from "./engine/index.ts";
 import { InvalidConfig } from "./invalid-config.ts";
 import { LECTURES_INTERDITES } from "./bac-a-sable/configuration.ts";
 
@@ -145,7 +145,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
     ["BRIGADE_REPO_DIR", lieux.clone],
     ["BRIGADE_SECRETS_FILE", env.BRIGADE_SECRETS_FILE],
     ["BRIGADE_GITHUB_APPS_DIR", env.BRIGADE_GITHUB_APPS_DIR],
-    [FICHIER_DU_JETON, env[FICHIER_DU_JETON]],
+    [engine.credentialVariable, engine.credentialFile(env) ?? undefined],
   ];
   for (const [variable, chemin] of aCouvrir) {
     if (chemin && !masques.some((masque) => sous(masque, chemin))) {
@@ -171,7 +171,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
   // environnement, pas par son fichier. Masqué avec son répertoire, le fichier
   // est en plus recouvert d'un fichier vide, en lecture seule : lu, il ne dit
   // rien ; écrit, il refuse — comme les identifiants du compte.
-  const jeton = env[FICHIER_DU_JETON] || null;
+  const jeton = engine.credentialFile(env);
   const vide = join(lieux.repertoireEtat, "jeton-vide");
   const compte = join(lieux.repertoireEtat, "compte");
   const interdits = LECTURES_INTERDITES.map((chemin) => join(...chemin.split("/")));

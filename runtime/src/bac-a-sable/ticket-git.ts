@@ -4,7 +4,7 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { claudeDir, hiddenDirs, privateEntries } from "../cloison.ts";
-import { FICHIER_DU_JETON } from "../jeton-claude.ts";
+import { engine } from "../engine/index.ts";
 import { LECTURES_INTERDITES } from "./configuration.ts";
 import { programSettings } from "./ticket-config.ts";
 import { limitOf, GitTimeout, gitLimits, stop, strict, type GitLimits } from "../worktree-git.ts";
@@ -21,7 +21,7 @@ const objectsOf = (home: string): string => (existsSync(join(home, ".git", "obje
 // of the user's home (`LECTURES_INTERDITES`). Only what exists, links resolved,
 // and nothing under another entry.
 export function hiddenOf(env: NodeJS.ProcessEnv): string[] {
-  const home = env.HOME, token = env[FICHIER_DU_JETON];
+  const home = env.HOME, token = engine.credentialFile(env);
   const found = [...hiddenDirs(env), ...(token ? [token] : []), ...(home ? [...LECTURES_INTERDITES, ...privateEntries(env)].map((path) => join(home, path)) : []), ...(home ? [claudeDir(env, home)] : [])].flatMap((path) => {
     try { return [realpathSync.native(path)]; } catch { return []; }
   });

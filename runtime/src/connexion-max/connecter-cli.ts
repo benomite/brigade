@@ -24,10 +24,11 @@ import { userInfo } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { enProcess, Sortie, type Appel } from "../appel.ts";
 import { SYSTEMD_PATH } from "../systemd-path.ts";
-import { COMPTE } from "./connexion.ts";
 import { connecterMax, ConnexionNonFaite, MasqueDuJeton, type Lancement, type ModeDeLancement } from "./connecter.ts";
-import { FICHIER_DU_JETON, fichierDeCreation } from "../jeton-claude.ts";
+import { FICHIER_DU_JETON, fichierDeCreation } from "../engine/claude/token.ts";
 
+// Le compte sous lequel la station tourne, et fait sa connexion Max.
+const COMPTE = "brigade";
 const REUSSI = 0;
 const ECHEC = 1;
 const REFUS = 2;

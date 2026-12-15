@@ -5,7 +5,7 @@ import { sleep } from "../sleep.ts";
 import { join } from "node:path";
 import { sondesDeLaMachine, startTurn } from "../bac-a-sable/detection.ts";
 import { projectHosts } from "../bac-a-sable/kitchen-sandbox.ts";
-import { masquerLaConsole } from "../jeton-claude.ts";
+import { engineBinary, maskConsole } from "../engine/index.ts";
 import { annoncerEnService } from "../mise-a-jour/en-service.ts";
 import { REGLES_DE_BASE, passerParLaPorte, type Regle } from "../reseau.ts";
 import type { RefusalCode } from "../projets/refusal-codes.ts";
@@ -20,10 +20,10 @@ import { projectLock } from "../lock/project-lock.ts";
 import { ticketSandbox } from "../bac-a-sable/ticket-sandbox.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/projects.ts";
 
-masquerLaConsole();
+maskConsole();
 const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE_STATION_DIR is not set"), process.exit(2));
 const TURN_MS = Number(process.env.BRIGADE_KITCHEN_TURN_SECONDS || 60) * 1000;
-const claudeBin = process.env.BRIGADE_CLAUDE_BIN || "claude";
+const claudeBin = engineBinary(process.env);
 const portsFile = process.env.BRIGADE_STATION_PORTES;
 
 // Before any git, gh or agent launch: a vanished working directory or binary restarts the kitchen.
@@ -37,7 +37,7 @@ function kitchenOf(project: KitchenProject) {
   const portOf = () => (portsFile && existsSync(portsFile) ? (lirePortes(portsFile).projets[project.name] ?? null) : null);
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   let hosts: Regle[] = REGLES_DE_BASE;
-  const launcher = launcherOf({ project: project.name, env: process.env, claude: claudeBin, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf, log: log(project.name) });
+  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf, log: log(project.name) });
   if ("refused" in launcher) return launcher;
   return {
     // Taken if it has never existed and reported, but not enforced yet: every turn runs, whatever it says.
