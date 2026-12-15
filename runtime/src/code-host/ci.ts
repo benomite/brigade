@@ -19,9 +19,7 @@ export async function resultOf(gh: Gh, repo: string, branch: string, sha: string
 }
 
 // Whether any workflow has a run for the commit `sha` of a branch: none means nothing ever started one.
-export async function hasRun(gh: Gh, repo: string, branch: string, sha: string): Promise<boolean> {
-  return (JSON.parse(await gh(["api", `repos/${repo}/actions/runs?branch=${branch}&head_sha=${sha}&per_page=1`])) as { workflow_runs: Run[] }).workflow_runs.length > 0;
-}
+export const hasRun = async (gh: Gh, repo: string, branch: string, sha: string): Promise<boolean> => (JSON.parse(await gh(["api", `repos/${repo}/actions/runs?branch=${branch}&head_sha=${sha}&per_page=1`])) as { workflow_runs: Run[] }).workflow_runs.length > 0;
 
 // What a failing job says: its steps with their conclusions, then its failures with their lines (the duration guard's slow test and limit), else the last lines of its log.
 // A log that cannot be had says why (the HTTP status, the job never started) and gives the job's annotations and check-run output.
@@ -77,9 +75,9 @@ export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask
       return false;
     });
     const whole = [...annotations.values()].flat();
-    const tests = failureBlocks(rest, 3).filter((line) => !/^##\[error\]/.test(bare(line)));
-    if (whole.length > 0) return [...failureBlocks(rest, 3).slice(0, 10), ...whole.slice(0, 160)];
-    return tests.length > 0 ? failureBlocks(log, 3).slice(0, 20) : failureLines(log.filter(Boolean), 15).split("\n");
+    const blocks = failureBlocks(rest, 3);
+    if (whole.length > 0) return [...blocks.slice(0, 10), ...whole.slice(0, 160)];
+    return blocks.some((line) => !/^##\[error\]/.test(bare(line))) ? failureBlocks(log, 3).slice(0, 20) : failureLines(log.filter(Boolean), 15).split("\n");
   };
   // Every red run is read: the cap is per run (3 jobs), then 12 jobs in all, taken run by run in turn so that no run's failure is dropped for the sake of another's; what is cut is said.
   const perRun = new Map<string, Failure[]>();
@@ -96,12 +94,13 @@ export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask
     // A failed fetch of the log blob reads `Get "<very long URL>": <cause>`: the cause goes first, so a reader that cuts the line short still sees it.
     const why = (via: string, error: Error) => { const cause = /^[^]*?"\s*:\s*([^"]+)$/.exec(error.message.trim())?.[1]; return `${cause ? `${cause.trim()} (` : ""}${via}: ${error.message}${cause ? ")" : ""}`; };
     let log = await gh(["run", "view", "--job", String(one.job), "-R", repo, "--log-failed"]).then(strip, (error: Error) => { reasons.push(why("gh run view --log-failed", error)); return [] as string[]; });
-    if (log.filter(Boolean).length === 0) {
+    const empty = () => log.filter(Boolean).length === 0;
+    if (empty()) {
       if (reasons.length === 0) reasons.push("gh run view --log-failed returned an empty log");
       log = await gh(["api", `repos/${repo}/actions/jobs/${one.job}/logs`]).then((raw) => raw.split("\n"), (error: Error) => { reasons.push(why("logs API", error)); return [] as string[]; });
     }
-    if (log.filter(Boolean).length === 0) log = await blobLog(gh, repo, one.job, fetcher).then((raw) => strip(raw), (error: Error) => { reasons.push(`direct fetch: ${error.message}`); return [] as string[]; });
-    if (log.filter(Boolean).length > 0) return `- ${one.run} / ${one.name}:\n${[`  ${stepLine}`, ...tail(log).map((line) => `  ${line.trim()}`)].join("\n")}`;
+    if (empty()) log = await blobLog(gh, repo, one.job, fetcher).then(strip, (error: Error) => { reasons.push(`direct fetch: ${error.message}`); return [] as string[]; });
+    if (!empty()) return `- ${one.run} / ${one.name}:\n${[`  ${stepLine}`, ...tail(log).map((line) => `  ${line.trim()}`)].join("\n")}`;
     const never = ran.length === 0 ? `the job never started (no step ran${one.startedAt ? "" : ", no start time"}): it waited for or was refused its environment approval, or the runner never came; ` : "";
     const notes = await gh(["api", `repos/${repo}/check-runs/${one.job}/annotations?per_page=100`]).then((out) => (JSON.parse(out) as Array<{ path?: string; message?: string; annotation_level?: string }>).map((note) => `${note.annotation_level ?? "?"}: ${note.path ? `${note.path}: ` : ""}${note.message ?? ""}`.trim()), (error: Error) => [`annotations could not be read: ${error.message.slice(0, 120)}`]);
     const output = await gh(["api", `repos/${repo}/check-runs/${one.job}`]).then((out) => { const o = (JSON.parse(out) as { output?: { title?: string | null; summary?: string | null; text?: string | null } }).output; return [o?.title, o?.summary, o?.text].filter(Boolean).join("\n").split("\n").slice(0, 15); }, (error: Error) => [`check-run output could not be read: ${error.message.slice(0, 120)}`]);

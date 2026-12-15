@@ -2,20 +2,16 @@
 // (`BRIGADE_MISE_A_JOUR_DIR`, /var/lib/brigade-station sur une machine
 // installée — à root, lisible de tous) :
 //
-//   etat.json   où elle en est : la version installée, la plus récente
-//               publiée, le gel, et ce qui retient la suivante — l'état
-//               exposé, réécrit à chaque passage ;
-//   issues      ce que chaque mise à jour a donné, une ligne JSON chacune,
-//               en ajout seul — la station les relaie au journal de chaque
-//               projet, d'où la file les dit ;
+//   etat.json   où elle en est (version installée, plus récente publiée, gel,
+//               ce qui retient la suivante), réécrit à chaque passage ;
+//   issues      ce que chaque mise à jour a donné, une ligne JSON chacune, en
+//               ajout seul — la station les relaie au journal de chaque projet ;
 //   paquets/    le paquet de la version installée et de la précédente : de
 //               quoi revenir en arrière sans rien télécharger.
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const ETAT = "etat.json";
-export const ISSUES = "issues";
-export const PAQUETS = "paquets";
+export const ETAT = "etat.json", ISSUES = "issues", PAQUETS = "paquets";
 
 // Ce qu'une mise à jour a donné. `le` : l'instant où cela s'est su — pour un
 // passage, celui où la station a démarré sur la nouvelle version.
@@ -35,17 +31,15 @@ export type EtatMiseAJour = {
   // Le dernier passage, et ce qui l'a empêché de lire les versions publiées.
   verifieeLe: string;
   verification: string | null;
-  // Pourquoi la version disponible n'est pas installée : gel, version déjà
-  // ratée, aucun paquet pour revenir en arrière. Nul quand rien n'attend.
+  // Pourquoi la version disponible n'est pas installée (gel, version déjà ratée,
+  // aucun paquet pour revenir en arrière). Nul quand rien n'attend.
   retenue: string | null;
-  // Les versions qui n'ont pas démarré : elles ne sont pas réessayées, la
-  // suivante l'est.
+  // Les versions qui n'ont pas démarré : pas réessayées, la suivante l'est.
   ratees: string[];
   derniere: Issue | null;
-  // L'essai en cours : noté avant d'installer, effacé quand il est conclu.
-  // Trouvé au passage suivant — la machine a redémarré, la mise à jour a été
-  // tuée —, il est conclu d'abord. `servis` : les projets que la version
-  // d'avant servait.
+  // L'essai en cours : noté avant d'installer, effacé quand il est conclu. Trouvé
+  // au passage suivant (machine redémarrée, mise à jour tuée), il est conclu
+  // d'abord. `servis` : les projets que la version d'avant servait.
   essai?: { visee: string; depuis: string; servis: string[] } | null;
 };
 

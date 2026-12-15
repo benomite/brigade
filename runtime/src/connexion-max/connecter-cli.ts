@@ -4,15 +4,12 @@
 //
 //   sudo /usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/src/connexion-max/connecter-cli.ts
 //
-// En root, elle lance `claude` sous le compte de la station (`runuser`), et le
-// pose dans le PATH du service s'il n'y est pas — le binaire officiel, par
-// l'installeur d'Anthropic. Elle y fait `claude setup-token`, une fois, et
-// range le jeton dans /etc/brigade/claude-token (600, au compte de la
-// station), la date de sa création à côté (claude-token.cree, sans le
-// jeton), et de quoi dire à l'unité où il est : la station redémarre, et le
-// lit. L'interface de `claude setup-token` (le lien, le champ du code)
-// s'affiche, le jeton lui-même jamais. Sous le compte de la station, elle fait
-// la même chose, sauf poser `claude` et l'unité — ce qui demande root.
+// En root, elle lance `claude` sous le compte de la station (`runuser`), et le pose dans le PATH du
+// service s'il n'y est pas (le binaire officiel, par l'installeur d'Anthropic). Elle y fait `claude
+// setup-token`, une fois, et range le jeton dans /etc/brigade/claude-token (600, au compte de la station),
+// sa date de création à côté (claude-token.cree, sans le jeton), et de quoi dire à l'unité où il est : la
+// station redémarre, et le lit. L'interface de `claude setup-token` (lien, champ du code) s'affiche, le
+// jeton jamais. Sous le compte de la station, elle fait la même chose, sauf poser `claude` et l'unité (root).
 //
 // Codes de sortie :
 //   0  jeton rangé (ou déjà rangé)
@@ -29,34 +26,22 @@ import { FICHIER_DU_JETON, fichierDeCreation } from "../engine/claude/token.ts";
 
 // Le compte sous lequel la station tourne, et fait sa connexion Max.
 const COMPTE = "brigade";
-const REUSSI = 0;
-const ECHEC = 1;
-const REFUS = 2;
+const REUSSI = 0, ECHEC = 1, REFUS = 2;
 
 export type Machine = {
   compte: string;
-  // Le fichier du jeton : hors de l'état et du clone, que la cloison masque.
-  jeton: string;
-  // La date de création du jeton, à côté — jamais le jeton.
-  creation: string;
-  // Ce que l'unité de la station lit (`EnvironmentFile`) pour savoir où est le jeton.
-  environnement: string;
-  // Relance la station, pour qu'elle lise le jeton ; null sans systemd.
-  redemarrer: () => Promise<Lancement>;
-  // Le PATH des unités de la station : celui où elles trouvent `claude`.
-  path: string;
-  // Là où l'étape relie `claude` quand il n'est pas dans ce PATH.
-  lien: string;
-  // L'installeur officiel de `claude`, joué sous le compte.
-  installeur: string;
-  // Le répertoire du compte, ou null s'il n'existe pas.
-  home: (compte: string) => Promise<string | null>;
+  jeton: string; // Le fichier du jeton : hors de l'état et du clone, que la cloison masque.
+  creation: string; // La date de création du jeton, à côté — jamais le jeton.
+  environnement: string; // Ce que l'unité de la station lit (`EnvironmentFile`) pour savoir où est le jeton.
+  redemarrer: () => Promise<Lancement>; // Relance la station, pour qu'elle lise le jeton.
+  path: string; // Le PATH des unités de la station : celui où elles trouvent `claude`.
+  lien: string; // Là où l'étape relie `claude` quand il n'est pas dans ce PATH.
+  installeur: string; // L'installeur officiel de `claude`, joué sous le compte.
+  home: (compte: string) => Promise<string | null>; // Le répertoire du compte, ou null s'il n'existe pas.
   root: () => boolean;
   utilisateur: () => string;
-  // Montre au chef l'interface de `claude setup-token` (jeton déjà masqué).
-  afficher: (texte: string) => void;
-  // Au bout de combien de ms sans un mot de `setup-token` l'étape renonce.
-  delaiMuet: number;
+  afficher: (texte: string) => void; // Montre au chef l'interface de `claude setup-token` (jeton déjà masqué).
+  delaiMuet: number; // Au bout de combien de ms sans un mot de `setup-token` l'étape renonce.
 };
 
 export const SERVEUR: Machine = {
@@ -87,8 +72,7 @@ function executer(commande: string, args: string[], env: Record<string, string>,
     // `affiche` : l'entrée est au chef ; les sorties — où `claude setup-token`
     // dessine son interface et imprime le jeton — sont lues, et remontrées.
     const enfant = spawn(commande, args, { env, stdio: heritee ? "inherit" : mode === "affiche" ? ["inherit", "pipe", "pipe"] : ["ignore", "pipe", "pipe"] });
-    let sortie = "";
-    let muet = false;
+    let sortie = "", muet = false;
     const masque = mode === "affiche" && montrer ? new MasqueDuJeton() : null;
     const minuteur = masque && montrer ? setTimeout(() => ((muet = true), enfant.kill("SIGTERM")), montrer.delaiMuet) : null;
     const lire = (bloc: Buffer) => {
@@ -166,7 +150,6 @@ export async function principal({ args, dire, redire }: Appel, machine: Machine 
       throw new ConnexionNonFaite(`le jeton ne se range pas dans ${machine.jeton} — ${erreur instanceof Error ? erreur.message : String(erreur)}`);
     }
   };
-  const jetonRange = () => statSync(machine.jeton, { throwIfNoEntry: false })?.size;
 
   try {
     // `claude`, là où les unités de la station le trouvent.
@@ -188,7 +171,7 @@ export async function principal({ args, dire, redire }: Appel, machine: Machine 
       dire(`\`claude\` relié dans le PATH des unités : ${machine.lien} → ${local}`);
     }
 
-    await connecterMax({ lancer, claude: "claude", jetonRange: () => Boolean(jetonRange()), ranger, dire });
+    await connecterMax({ lancer, claude: "claude", jetonRange: () => Boolean(statSync(machine.jeton, { throwIfNoEntry: false })?.size), ranger, dire });
     throw new Sortie(REUSSI);
   } catch (erreur) {
     if (!(erreur instanceof ConnexionNonFaite)) throw erreur;

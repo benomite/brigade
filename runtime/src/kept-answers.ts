@@ -1,10 +1,9 @@
 // A cook's or the pass's answer that a temporary GitHub error stopped partway is kept with its run and applied again at the
-// next turn, restarted or not. Every gesture done is written in the run's `gestures.json` as it lands, and the replay
-// skips it: no comment, try, pull request or merge is made twice. A comment or a closing GitHub did but answered with an error
-// is found among the ticket's comments, a merge by its pull request's state; and a merge stands for its pull request, so the
-// replay reaches what came after it.
-// After TEMPORARY_LIMIT turns in a row, the ticket is parked for the supervisor, never for the chef, and counts no try: the
-// answer stays kept, holds its ticket without holding a place, and is applied again once the ticket is unparked.
+// next turn. Every gesture done is written in the run's `gestures.json` as it lands, and the replay skips it: no comment,
+// try, pull request or merge is made twice. A comment or a closing GitHub did but answered with an error is found among
+// the ticket's comments, a merge by its pull request's state (a merge stands for its pull request, so the replay reaches
+// what came after it). After TEMPORARY_LIMIT turns in a row, the ticket is parked for the supervisor, never for the chef,
+// and counts no try: the answer stays kept, holds its ticket without holding a place, and is applied again once unparked.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inert } from "./chef-approval.ts";
@@ -35,8 +34,7 @@ export function keptAnswers(context: { act: Gestures; log: (line: string) => voi
   const journaled = (name: (typeof WRITES)[number]) => async (...args: unknown[]) => {
     const call = () => (real[name] as (...all: unknown[]) => Promise<unknown>)(...args);
     if (now === null) return call();
-    const { run, journal, used } = now, key = JSON.stringify([name, ...args]);
-    const nth = used.get(key) ?? 0;
+    const { run, journal, used } = now, key = JSON.stringify([name, ...args]), nth = used.get(key) ?? 0;
     used.set(key, nth + 1);
     const done = journal.done.filter((one) => one.key === key);
     if (nth < done.length) return done[nth]?.result;

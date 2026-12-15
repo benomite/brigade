@@ -1,8 +1,7 @@
 // La mise à jour de la station, telle que son minuteur la lance
 // (brigade-station-mise-a-jour.timer, livré par le paquet) : un passage, puis
-// la main rendue. Elle tourne sous root — c'est elle qui remet un paquet à
-// apt —, et c'est le seul process de la station qui le fait : le chef n'a
-// aucune commande à taper.
+// la main rendue. Elle tourne sous root, seul process de la station à remettre
+// un paquet à apt : le chef n'a aucune commande à taper.
 //
 //   node src/mise-a-jour/main.ts          un passage
 //   node src/mise-a-jour/main.ts etat     où en est la mise à jour, sans rien installer
@@ -25,11 +24,7 @@ import { publications } from "./publications.ts";
 import { systemeDeLaMachine } from "./systeme.ts";
 
 const REFUS = 2;
-
-function refuser(motif: string): never {
-  console.error(`brigade : mise à jour refusée — ${motif}`);
-  process.exit(REFUS);
-}
+const refuser = (motif: string): never => (console.error(`brigade : mise à jour refusée — ${motif}`), process.exit(REFUS));
 
 const racine = resolve(process.env.BRIGADE_STATION_DIR || refuser("BRIGADE_STATION_DIR n'est pas défini"));
 const dossier = resolve(process.env.BRIGADE_MISE_A_JOUR_DIR || refuser("BRIGADE_MISE_A_JOUR_DIR n'est pas défini"));

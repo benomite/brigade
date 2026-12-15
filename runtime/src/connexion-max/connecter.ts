@@ -1,14 +1,12 @@
 // L'étape de connexion Max de l'installation guidée : un jeton longue durée,
-// créé une fois par `claude setup-token` — le binaire officiel, sous le compte
-// de la station —, rangé là où le runtime le lit (`BRIGADE_CLAUDE_TOKEN_FILE`,
-// src/engine/claude/token.ts), avec la date de sa création à côté. Ensuite la station
-// ne demande plus aucune reconnexion.
+// créé une fois par `claude setup-token` sous le compte de la station, rangé là
+// où le runtime le lit (`BRIGADE_CLAUDE_TOKEN_FILE`, src/engine/claude/token.ts),
+// avec la date de sa création à côté. Ensuite plus aucune reconnexion.
 //
-// `claude setup-token` dessine son interface — le lien de connexion, le champ
-// où coller le code — sur sa sortie standard, là même où il imprime le jeton.
-// L'étape la lit donc, et la remontre au chef à mesure, le jeton masqué
-// (`MasqueDuJeton`) : il n'est repris que pour être rangé. Aucune phrase de
-// l'étape ne le cite, pas même celle d'un échec.
+// `claude setup-token` dessine son interface (lien, champ du code) sur la même
+// sortie que le jeton : l'étape la lit et la remontre au chef à mesure, le jeton
+// masqué (`MasqueDuJeton`) ; il n'est repris que pour être rangé, et aucune
+// phrase de l'étape ne le cite, pas même d'un échec.
 //
 // Les commandes se lancent par `lancer`, injectable : sous le compte de la
 // station, quel que soit qui lance l'étape. Les tests jouent un faux `claude`.
@@ -37,10 +35,7 @@ export type OptionsConnexion = {
 
 // L'étape a échoué : la ligne dit pourquoi, et ce qu'il reste à faire.
 export class ConnexionNonFaite extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ConnexionNonFaite";
-  }
+  override name = "ConnexionNonFaite";
 }
 
 // Le jeton que `claude setup-token` imprime : `sk-ant-oat01-…`, sur une ligne,
@@ -69,14 +64,7 @@ export class MasqueDuJeton {
     const tout = (this.garde + bloc).replace(JETON_ENTIER, `${DEBUT}…`);
     // La fin qui pourrait être un début de jeton : ouvert, ou préfixe de `sk-ant-`.
     let tenu = JETON_OUVERT.exec(tout)?.index ?? tout.length;
-    if (tenu === tout.length) {
-      for (let n = DEBUT.length - 1; n > 0; n--) {
-        if (tout.endsWith(DEBUT.slice(0, n))) {
-          tenu = tout.length - n;
-          break;
-        }
-      }
-    }
+    for (let n = DEBUT.length - 1; n > 0 && tenu === tout.length; n--) if (tout.endsWith(DEBUT.slice(0, n))) tenu = tout.length - n;
     this.garde = tout.slice(tenu);
     return tout.slice(0, tenu);
   }
@@ -93,11 +81,7 @@ export async function connecterMax(options: OptionsConnexion): Promise<void> {
   const { lancer, claude, dire } = options;
   const maintenant = options.maintenant ?? (() => new Date());
 
-  if (options.jetonRange()) {
-    dire("connexion Max déjà faite : le jeton de la station est rangé, rien à refaire");
-    return;
-  }
-
+  if (options.jetonRange()) return dire("connexion Max déjà faite : le jeton de la station est rangé, rien à refaire");
   dire("connexion Max — `claude setup-token` va te donner un lien : ouvre-le, connecte-toi avec ton compte Claude Max, puis recopie ici le code qu'il affiche. Il ne se fait qu'une fois");
   const creation = maintenant().toISOString();
   const lance = await lancer(claude, ["setup-token"], "affiche");

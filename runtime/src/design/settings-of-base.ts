@@ -16,8 +16,7 @@ export async function settingsOfBase(git: Git, clone: string, base: string): Pro
 }
 
 export function watchSettings(git: Git, clone: string, base: string, say: (line: string) => void) {
-  let current: KitchenSettings | null = null;
-  let told = "";
+  let current: KitchenSettings | null = null, told = "";
   return {
     settings: () => current,
     // Read before each turn.

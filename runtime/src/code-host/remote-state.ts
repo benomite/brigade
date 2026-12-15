@@ -1,5 +1,5 @@
-// What an agent cannot read of the remote, the kitchen reads and puts in its prompt: no agent gets a GitHub token,
-// and a ticket repository has no remote. The pull requests come from `gh pr list`, run by the kitchen with its own account.
+// What an agent cannot read of the remote, the kitchen reads and puts in its prompt: no agent gets a GitHub token, and a
+// ticket repository has no remote. The pull requests come from the kitchen's own account.
 import { TRUSTED } from "../shared/trust.ts";
 import { type Gh } from "../kitchen/github.ts";
 

@@ -10,8 +10,7 @@ export type Gh = (args: string[], input?: string) => Promise<string>;
 export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) =>
   new Promise((resolve, reject) => {
     const child = execFile(bin, args, { env, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => (error ? reject(new Error(`gh ${args.slice(0, 3).join(" ")}: ${stderr.trim() || error.message}`)) : resolve(stdout)));
-    // A `gh` that exits before reading its input fails through the callback, never the kitchen (EPIPE).
-    child.stdin?.on("error", () => {});
+    child.stdin?.on("error", () => {}); // a `gh` that exits before reading its input fails through the callback, never the kitchen (EPIPE)
     child.stdin?.end(input ?? "");
   });
 
@@ -29,6 +28,5 @@ const CODE_HOSTS: Record<Providers["codeHost"], (gh: Gh, repo: string) => CodeHo
 // The kitchen's gestures on the services the project declares now: read at each gesture, because the declaration is read each turn.
 export const gestures = (gh: Gh, repo: string, providers: () => Providers = () => GITHUB): Gestures => {
   const current = (): Gestures => ({ ...TICKET_STORES[providers().ticketStore](gh, repo), ...CODE_HOSTS[providers().codeHost](gh, repo) });
-  type Gesture = (...args: unknown[]) => unknown;
-  return Object.fromEntries(Object.keys(current()).map((name) => [name, (...args: unknown[]) => (current() as unknown as Record<string, Gesture>)[name]!(...args)])) as unknown as Gestures;
+  return Object.fromEntries(Object.keys(current()).map((name) => [name, (...args: unknown[]) => (current() as unknown as Record<string, (...all: unknown[]) => unknown>)[name]!(...args)])) as unknown as Gestures;
 };

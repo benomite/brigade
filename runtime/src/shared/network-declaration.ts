@@ -11,11 +11,9 @@ export function ruleOf(ligne: string): Rule | string {
   if (port !== undefined && Number(port) > 65535) return "that port does not exist";
   return { hote, sousDomaines: etoile !== undefined, port: port === undefined ? null : Number(port), origine: "project" };
 }
-// Lit la déclaration du dépôt. `hotes` : les lignes qui ouvrent quelque chose,
-// telles qu'elles s'écrivent ; `problemes` : celles qui n'ouvrent rien.
+// Lit la déclaration du dépôt. `hotes` : les lignes qui ouvrent quelque chose, telles qu'écrites ; `problemes` : celles qui n'ouvrent rien.
 export function readDeclaration(texte: string): { hotes: string[]; problemes: string[] } {
-  const hotes: string[] = [];
-  const problemes: string[] = [];
+  const hotes: string[] = [], problemes: string[] = [];
   texte.split("\n").forEach((brute, rang) => {
     const ligne = brute.trim().toLowerCase();
     if (ligne === "" || ligne.startsWith("#") || hotes.includes(ligne)) return;

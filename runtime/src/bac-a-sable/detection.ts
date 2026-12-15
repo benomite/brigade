@@ -1,16 +1,14 @@
 // Le bac à sable natif de Claude Code est-il là, sur cette machine ? C'est la
 // condition pour qu'un cook ordinaire tourne sur le Mac du chef : sans lui, le
 // cook lirait tout ce que lit le compte — la clé ssh vers la box, les accès de
-// prod, les identifiants du chef. Le bac à sable des cooks du Mac est celui de
-// macOS (Seatbelt, piloté par `sandbox-exec`) : sur une autre plateforme, il
-// est indisponible, même si `claude` sait en monter un — la box a sa cloison
-// à elle (`cloison.ts`).
+// prod, les identifiants du chef. Celui des cooks du Mac est celui de macOS
+// (Seatbelt, `sandbox-exec`) : ailleurs il est indisponible, même si `claude`
+// sait en monter un — la box a sa cloison à elle (`cloison.ts`).
 //
 // Trois choses à réunir : macOS, l'outil de Seatbelt, et un `claude` assez
-// récent pour lire la configuration que `configuration.ts` écrit. Ce dernier
-// point n'est pas un confort : lancé avec `-p`, `claude` ignore sans rien dire
-// des réglages qu'il ne sait pas valider — et le cook partirait sans bac à
-// sable.
+// récent pour lire la configuration que `configuration.ts` écrit : lancé avec
+// `-p`, `claude` ignore sans rien dire des réglages qu'il ne sait pas valider,
+// et le cook partirait sans bac à sable.
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFile, execFileSync } from "../sans-invite.ts";
@@ -26,9 +24,8 @@ export type Sondes = {
   existe(chemin: string): boolean;
   // La sortie de `claude --version`, null s'il n'a pas répondu.
   versionDeClaude(): string | null;
-  // Le répertoire temporaire de la machine, où partent les jugements du
-  // manager. Sans valeur par défaut : un test d'un Mac simulé le donne en chemin POSIX, le `tmpdir()` de l'hôte étant un
-  // chemin de lecteur sous Windows (#5273).
+  // Le répertoire temporaire de la machine, où partent les jugements du manager. Sans valeur par défaut : un test d'un Mac
+  // simulé le donne en chemin POSIX, le `tmpdir()` de l'hôte étant un chemin de lecteur sous Windows (#5273).
   temporaire(): string;
   // Si un programme du bac à sable peut en lancer un autre hors de lui (`echappement.ts`). Absente : on ne sonde pas.
   echappement?(fabriquer: (worktree: string) => ConfigDeBacASable): Echappement;
@@ -43,19 +40,17 @@ export function detecter(sondes: Sondes): Detection {
   if (sortie === null) return { disponible: false, raison: "`claude --version` n'a pas répondu : impossible de savoir si ce `claude` connaît le bac à sable" };
   const version = VERSION.exec(sortie)?.[0];
   if (version === undefined) return { disponible: false, raison: `\`claude --version\` ne donne pas de version lisible (« ${sortie.trim().slice(0, 80)} »)` };
-  if (!auMoins(version, VERSION_MINIMALE))
-    return { disponible: false, raison: `\`claude\` ${version} est trop ancien : il faut ${VERSION_MINIMALE} au moins pour qu'il lise la configuration du bac à sable — \`claude update\`` };
+  if (!auMoins(version, VERSION_MINIMALE)) return { disponible: false, raison: `\`claude\` ${version} est trop ancien : il faut ${VERSION_MINIMALE} au moins pour qu'il lise la configuration du bac à sable — \`claude update\`` };
   return { disponible: true, version };
 }
 
 // Le constat de la sonde, gardé pour toute la station : elle fait tourner un `claude`, des minutes parfois. Un « tenu » et
-// un « sorti » se gardent — un Mac qui laisse sortir un programme ne change pas sans que la station redémarre ; un
-// « inconnu » (réseau coupé, quota, `claude` en panne) ne se garde pas, il se refait au tour suivant : une seule
-// sonde par tour pour tous les projets, et elle tourne en fond, sans figer la boucle de la station. Tant qu'elle
-// n'a pas conclu, chaque projet est refusé.
+// un « sorti » se gardent (un Mac qui laisse sortir un programme ne change pas sans redémarrage) ; un « inconnu » (réseau
+// coupé, quota, `claude` en panne) se refait au tour suivant : une seule sonde par tour pour tous les projets, en fond,
+// sans figer la boucle. Tant qu'elle n'a pas conclu, chaque projet est refusé.
 type Constat = { garde?: Echappement; enCours: boolean; tour: number; inconnu?: { tour: number; constat: Echappement } };
 const constats = new Map<string, Constat>();
-const constatDe = (bin: string): Constat => { let c = constats.get(bin); if (c === undefined) constats.set(bin, c = { enCours: false, tour: 0 }); return c; };
+const constatDe = (bin: string): Constat => constats.get(bin) ?? constats.set(bin, { enCours: false, tour: 0 }).get(bin)!;
 
 // Un nouveau tour de la cuisine : un « inconnu » du tour d'avant se sonde de nouveau.
 export function startTurn(bin: string): void { constatDe(bin).tour++; }

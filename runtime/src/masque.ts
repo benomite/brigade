@@ -1,7 +1,6 @@
 // Le masque des secrets d'un cook : chaque valeur remplacée par son nom, dans
 // tout ce qu'il dit. Seul dans son module, sans rien importer : le relais d'un
-// cook (`relais.ts`) l'applique, et un process lancé pour chaque cook ne doit
-// pas charger le reste du runtime pour dix lignes.
+// cook (`relais.ts`) l'applique, et ne doit pas charger le reste du runtime.
 
 // Ce que le masque fait d'un texte : `masquer` remplace chaque valeur par
 // `[secret:<nom>]` ; `fuites` nomme les secrets dont une valeur y paraît.

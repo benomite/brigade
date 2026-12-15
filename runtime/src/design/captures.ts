@@ -1,5 +1,5 @@
-// A delivery's captures, checked before the pass (spec 8.3): `docs/captures/<n>/review.json` and its PNG files are read from the commit,
-// never from the worktree, and must be valid and current. Nothing here trusts a file name, a mode or an image's own words.
+// A delivery's captures, checked before the pass (spec 8.3): `docs/captures/<n>/review.json` and its PNG files are read from the
+// commit, never from the worktree, and must be valid and current. Nothing here trusts a file name, a mode or an image's own words.
 import { parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches } from "../shared/design/review-file.ts";
 import type { Git } from "../kitchen/kitchen.ts";
 import type { Issue } from "../kitchen/decide.ts";
@@ -17,10 +17,8 @@ export type Captures =
   | { kind: "bad"; reason: string; later?: true };
 
 const inside = (path: string, prefixes: readonly string[]) => prefixes.some((prefix) => path.startsWith(prefix));
-
 type Entry = { mode: string; type: string; blob: string };
 type Run = (...args: string[]) => Promise<string>;
-// A blob's bytes, one character each.
 const bytesOf = async (git: Git, cwd: string, blob: string) => Buffer.from(await git(cwd, ["cat-file", "blob", blob], undefined, true), "latin1");
 // A description file (a regular file of 1 MB at most), or why not.
 async function textOf(run: Run, folder: string, name: string, file: Entry | undefined): Promise<{ text: string } | { bad: string }> {
@@ -29,7 +27,7 @@ async function textOf(run: Run, folder: string, name: string, file: Entry | unde
   if (Number((await run("cat-file", "-s", file.blob)).trim()) > LIMITS.reviewBytes) return { bad: `${folder}/${name} is over 1 MB` };
   return { text: await run("cat-file", "blob", file.blob) };
 }
-// The entries of a folder in a commit, by name (a sub-folder is a `tree`).
+// The entries of a folder in a commit, by name.
 async function folderOf(run: Run, head: string, folder: string): Promise<Map<string, Entry>> {
   const files = new Map<string, Entry>();
   for (const entry of (await run("ls-tree", "-z", head, "--", `${folder}/`)).split("\0").filter(Boolean)) {
@@ -39,15 +37,23 @@ async function folderOf(run: Run, head: string, folder: string): Promise<Map<str
   }
   return files;
 }
-// Why an image of the folder is refused, or `null`: a regular file, a PNG, 1 MB at most, its sides within the limit (read from the header).
+// Why an image of the folder is refused, or `null`: a regular file, a PNG, 1 MB at most (its size is read first), its sides within the limit.
 async function imageProblem(git: Git, cwd: string, folder: string, name: string, image: Entry | undefined): Promise<string | null> {
-  const run: Run = (...args) => git(cwd, args);
   if (image === undefined) return `${folder}/${name} is missing`;
   if (image.mode !== "100644" || image.type !== "blob") return `${folder}/${name} is not a regular file (mode ${image.mode}, ${image.type}): a link or an executable is refused`;
-  // The size first: an image over the limit is never read.
-  if (Number((await run("cat-file", "-s", image.blob)).trim()) > LIMITS.imageBytes) return `${folder}/${name} is over 1 MB`;
+  if (Number((await git(cwd, ["cat-file", "-s", image.blob])).trim()) > LIMITS.imageBytes) return `${folder}/${name} is over 1 MB`;
   const problem = pngProblem(await bytesOf(git, cwd, image.blob));
   return problem === null ? null : `${folder}/${name} is ${problem}`;
+}
+// The blobs of the named images of a folder, or why one is refused.
+async function blobsOf(git: Git, cwd: string, folder: string, names: Iterable<string>, files: Map<string, Entry>): Promise<Map<string, string> | { bad: string }> {
+  const blobs = new Map<string, string>();
+  for (const name of names) {
+    const problem = await imageProblem(git, cwd, folder, name, files.get(name));
+    if (problem !== null) return { bad: problem };
+    blobs.set(name, (files.get(name) as Entry).blob);
+  }
+  return blobs;
 }
 // The folder of a ticket's captures and sketches: its epic's, once that epic has a branch, else its own.
 export const capturesNumber = (issue: Issue, epicBranches: readonly number[]): number => (issue.epic !== undefined && epicBranches.includes(issue.epic) ? issue.epic : issue.number);
@@ -81,19 +87,14 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
 
   const files = await folderOf(run, head, folder);
   const bad = (reason: string): Captures => ({ kind: "bad", reason });
-  const file = files.get("review.json");
-  if (file === undefined) return needed ? bad(`${folder}/review.json is missing: the captures of this delivery are required`) : { kind: "not-needed" };
-  const text = await textOf(run, folder, "review.json", file);
+  if (!files.has("review.json")) return needed ? bad(`${folder}/review.json is missing: the captures of this delivery are required`) : { kind: "not-needed" };
+  const text = await textOf(run, folder, "review.json", files.get("review.json"));
   if ("bad" in text) return bad(text.bad);
   const review = parseReview(text.text);
   if ("invalid" in review) return bad(`${folder}/review.json is invalid: ${review.invalid}`);
 
-  const blobs = new Map<string, string>();
-  for (const name of new Set(review.screens.flatMap((one) => [one.before, one.after]).filter((one): one is string => one !== null))) {
-    const problem = await imageProblem(git, cwd, folder, name, files.get(name));
-    if (problem !== null) return bad(problem);
-    blobs.set(name, (files.get(name) as Entry).blob);
-  }
+  const blobs = await blobsOf(git, cwd, folder, new Set(review.screens.flatMap((one) => [one.before, one.after]).filter((one): one is string => one !== null)), files);
+  if (!(blobs instanceof Map)) return bad(blobs.bad);
 
   const why = await staleAt(run, review.source, head, base, touches);
   if (why !== null) {
@@ -106,50 +107,45 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
 }
 
 // Why captures of `source` are out of date at `head`, or `null`: something in `screens` changed since, beyond what a clean update
-// from the base brought. A git stopped at its time limit is no answer: it is thrown.
+// from the base brought. A git stopped at its time limit is thrown.
 async function staleAt(run: Run, source: string, head: string, base: string, touches: (path: string) => boolean): Promise<string | null> {
   if (!(await run("merge-base", "--is-ancestor", source, head).then(() => true, unlessTimedOut(() => false)))) return `"source" ${source} is not a commit of this branch`;
   const since = (await run("rev-list", "--parents", `${source}..${head}`, `^${base}`)).split("\n").filter(Boolean).map((line) => line.split(" ") as [string, ...string[]]);
   for (const [commit, ...parents] of since) {
     if (parents.length === 1) {
-      const paths = (await run("diff-tree", "-r", "--no-renames", "--name-only", "--no-commit-id", "-z", commit)).split("\0").filter(Boolean);
-      if (paths.some(touches)) return `commit ${commit.slice(0, 10)} changes ${paths.find(touches)}`;
+      const hit = (await run("diff-tree", "-r", "--no-renames", "--name-only", "--no-commit-id", "-z", commit)).split("\0").find((path) => path !== "" && touches(path));
+      if (hit !== undefined) return `commit ${commit.slice(0, 10)} changes ${hit}`;
       continue;
     }
-    // A merge counts when, under `screens`, it is exactly what `git merge` of its parents gives, with no conflict there: on a conflict
-    // `merge-tree` still writes its tree, then the conflicted paths. One resolved outside `screens` changes nothing on screen.
+    // A merge counts when, under `screens`, it is exactly what `git merge` of its parents gives, with no conflict there (on a conflict
+    // `merge-tree` still writes its tree, then the conflicted paths). One resolved outside `screens` changes nothing on screen.
     const out = parents.length === 2 ? await run("merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", parents[0] as string, parents[1] as string).catch(unlessTimedOut((error: Error & { stdout?: string }) => error.stdout ?? "")) : "";
     const [merged = "", ...conflicts] = out.split("\0").filter(Boolean);
     if (!/^[0-9a-f]{40,64}$/.test(merged)) return `merge ${commit.slice(0, 10)} was not a clean merge of its parents`;
     if (conflicts.some(touches)) return `merge ${commit.slice(0, 10)} was not a clean merge of its parents: it resolves a conflict in ${conflicts.find(touches)}`;
-    const paths = (await run("diff-tree", "-r", "--no-renames", "--name-only", "-z", merged, `${commit}^{tree}`)).split("\0").filter(Boolean);
-    if (paths.some(touches)) return `merge ${commit.slice(0, 10)} changes ${paths.find(touches)} beyond a clean merge`;
+    const hit = (await run("diff-tree", "-r", "--no-renames", "--name-only", "-z", merged, `${commit}^{tree}`)).split("\0").find((path) => path !== "" && touches(path));
+    if (hit !== undefined) return `merge ${commit.slice(0, 10)} changes ${hit} beyond a clean merge`;
   }
   return null;
 }
 
 // A round of sketches (spec 8.6), read from the commit like captures: it changes nothing outside its folder, `sketches.json` is valid,
-// and the folder holds that file and the images it names, each a regular PNG. A new round replaces the older one in the same folder.
+// and the folder holds that file and the images it names, each a regular PNG. A new round replaces the older one.
 export async function checkSketches(input: { git: Git; cwd: string; head: string; base: string; folder: string }): Promise<{ sketches: Sketches; images: string } | { bad: string }> {
   const { git, cwd, head, base, folder } = input;
   const run: Run = (...args) => git(cwd, args);
   const outside = (await run("diff", "--name-only", "--no-renames", "-z", `${base}...${head}`)).split("\0").filter(Boolean).find((path) => !path.startsWith(`${folder}/`));
   if (outside !== undefined) return { bad: `${outside} is changed beside the sketches: a delivery of sketches changes nothing outside ${folder}/` };
   const files = await folderOf(run, head, folder);
-  const file = files.get("sketches.json");
-  const text = await textOf(run, folder, "sketches.json", file);
+  const text = await textOf(run, folder, "sketches.json", files.get("sketches.json"));
   if ("bad" in text) return text;
   const sketches = parseSketches(text.text);
   if ("invalid" in sketches) return { bad: `${folder}/sketches.json is invalid: ${sketches.invalid}` };
   const named = new Set(sketches.sketches.map((one) => one.image));
   const stray = [...files.keys()].find((name) => name !== "sketches.json" && !named.has(name));
   if (stray !== undefined) return { bad: `${folder}/${stray} is not an image named by sketches.json: only PNG files it names belong in this folder` };
-  const blobs = new Map<string, string>();
-  for (const name of named) {
-    const problem = await imageProblem(git, cwd, folder, name, files.get(name));
-    if (problem !== null) return { bad: problem };
-    blobs.set(name, (files.get(name) as Entry).blob);
-  }
+  const blobs = await blobsOf(git, cwd, folder, named, files);
+  if (!(blobs instanceof Map)) return blobs;
   return { sketches, images: await sketchesHash(sketches, blobs) };
 }
 
@@ -168,8 +164,9 @@ export async function checkChosen(input: { git: Git; cwd: string; head: string; 
   return imageProblem(input.git, input.cwd, folder, "direction.png", files.get("direction.png"));
 }
 
-// A cook's `SKETCHES: <question>` (spec 8.6): checked in the clone at the commit fetched from the ticket's repository, then kept to be published as sketches. A direction already chosen, a change beside the
-// sketches, an invalid file or another question goes back to a cook as a counted try; it only reaches here in `chef`.
+// A cook's `SKETCHES: <question>` (spec 8.6): checked in the clone at the commit fetched from the ticket's repository, then kept to be
+// published as sketches. A direction already chosen, a change beside the sketches, an invalid file or another question goes back to
+// a cook as a counted try (only in `chef`).
 export function sketchesDelivery(deps: { git: Git; clone: string; baseFor: (issue: Issue) => string; epicBranches: () => number[]; comments: (issue: number) => Promise<string[]>; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void>; deliver: (issue: Issue, head: string, base: string, sketches: { question: string; images: string }) => Promise<void> }) {
   return async (issue: Issue, head: string, question: string): Promise<void> => {
     const state = sketchesState(await deps.comments(issue.number));
@@ -184,9 +181,9 @@ export function sketchesDelivery(deps: { git: Git; clone: string; baseFor: (issu
 }
 
 // Which captures a delivery needs (spec 8.2): a lone ticket and an epic's final PR on their own folder; an epic's captures ticket on the
-// epic's folder against its branch, whatever the diff; any other child none. Bad captures are handled here: a ticket goes back to a cook
-// (a counted try), an epic gets one captures ticket, never a second while one is open. Returns what the pass is told (in French like its
-// prompt), or `null` when the delivery was refused and no pass must judge it. Everything is read in the clone, at the head it is given.
+// epic's folder against its branch, whatever the diff; any other child none. Bad captures: a ticket goes back to a cook (a counted try),
+// an epic gets one captures ticket, never a second while one is open. Returns what the pass is told (in French), or `null` when the
+// delivery was refused and no pass must judge it. Everything is read in the clone, at the given head.
 export function capturesGate(deps: { git: Git; clone: string; base: string; settings: () => KitchenSettings | null; epicBranches: () => number[]; issues: () => Issue[]; comments: (issue: number) => Promise<string[]>; tries: EpicTries; act: Pick<Gestures, "open" | "comment" | "labels">; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void>; log: (line: string) => void }) {
   return async (issue: Issue, head: string): Promise<string | null> => {
     const settings = deps.settings();

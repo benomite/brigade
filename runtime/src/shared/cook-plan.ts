@@ -1,11 +1,9 @@
 // A cook's plan (#4052): the few steps it writes in its messages as a `PLAN:` block, one line per step: `- [x]` done,
-// `- [>]` in progress, `- [ ]` next. The kitchen keeps the last block of a cook's stream in one comment of its own on the
-// ticket (`PLAN_HEAD`, then the same lines, cook-plan.ts); the app reads that comment and draws the steps on the card.
-// No `node:` import: the app uses it too.
+// `- [>]` in progress, `- [ ]` next. The kitchen keeps the last block of a cook's stream in one comment on the ticket
+// (`PLAN_HEAD`, then the same lines); the app reads it and draws the steps on the card. No `node:` import: the app uses it too.
 export type PlanStep = { text: string; state: "done" | "doing" | "next" };
 export const PLAN_HEAD = "The kitchen: its cook's plan";
-const MAX_STEPS = 8;
-const MAX_TEXT = 100;
+const MAX_STEPS = 8, MAX_TEXT = 100;
 const STATES: Record<string, PlanStep["state"]> = { x: "done", X: "done", ">": "doing", " ": "next" };
 const MARKS: Record<PlanStep["state"], string> = { done: "x", doing: ">", next: " " };
 const STEP = /^\s*[-*]\s+\[([ xX>])\]\s+(\S.*?)\s*$/;

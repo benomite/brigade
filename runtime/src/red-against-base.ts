@@ -1,6 +1,6 @@
-// A red CI read against its base's: the tests only the ticket fails go back to a cook; when every failing test
-// also fails on the base, the ticket waits for the base with no try counted. The waits live in `base-waits.json`. The ticket
-// that repairs that base never waits for itself: its red CI goes back to a cook and counts a try, as any other.
+// A red CI read against its base's: the tests only the ticket fails go back to a cook; when every failing test also
+// fails on the base, the ticket waits for the base with no try counted (waits in `base-waits.json`). The ticket that
+// repairs that base never waits for itself: its red CI goes back to a cook and counts a try.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { repairTitle } from "./epic-ci.ts";
@@ -21,12 +21,13 @@ export function redAgainstBase({ act, state, base, now, baseFor, mergeIn }: Cont
     return named.length > 0 ? named : [one.name];
   })).catch(() => null);
   const waitsFile = join(state, "base-waits.json");
-  // A red CI read against its base's: the tests only the ticket fails (none: as today), or `null` to wait (no try counted).
+  // The tests only the ticket fails (none: as today), or `null` to wait (no try counted).
   return async function againstBase(issue: Issue, pr: PullRequest): Promise<string[] | null> {
     const waits = (existsSync(waitsFile) ? JSON.parse(readFileSync(waitsFile, "utf8")) : {}) as Record<number, Wait>;
     const keep = (entry?: Wait) => writeFileSync(waitsFile, JSON.stringify({ ...waits, [issue.number]: entry }));
-    if (repairs(issue, baseFor(issue), base)) return keep(), (await failingOn(pr.number)) ?? [];
-    const target = baseFor(issue), theirs = await failingOn(target), ours = (await failingOn(pr.number)) ?? [], wait = waits[issue.number];
+    const target = baseFor(issue);
+    if (repairs(issue, target, base)) return keep(), (await failingOn(pr.number)) ?? [];
+    const theirs = await failingOn(target), ours = (await failingOn(pr.number)) ?? [], wait = waits[issue.number];
     if (theirs === null) return (late => (keep(late ? undefined : { said: "", ...wait, since: wait?.since || now() }), late ? [] : null))(now() - (wait?.since || now()) >= BASE_WAIT_MS);
     if (theirs.length === 0 && wait?.said) {
       // The base is green: the ticket takes it in and its CI runs again, no try counted. A conflict is left to its own turn.

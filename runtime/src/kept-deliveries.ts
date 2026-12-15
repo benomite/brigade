@@ -1,6 +1,6 @@
-// A delivery the kitchen could not publish (its push or its pull request failed) is kept on disk and never cooked
-// again: at each turn, and after a restart, the kitchen retries only the step that failed. Only a failure a
-// cook can change goes back to a cook; three failures in a row on the same commit park the ticket for the supervisor.
+// A delivery the kitchen could not publish (its push or its pull request failed) is kept on disk and never cooked again:
+// at each turn, and after a restart, the kitchen retries only the step that failed. Only a failure a cook can change goes
+// back to a cook; three failures in a row on the same commit park the ticket for the supervisor.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isParked, LABELS, type Issue } from "./kitchen/decide.ts";
@@ -25,9 +25,7 @@ export function keptDeliveries({ dir, clone, git, act, mask, log, toCook, commen
   mkdirSync(dir, { recursive: true });
   const file = (issue: number) => join(dir, `${issue}.json`);
   const save = (kept: KeptDelivery) => writeFileSync(file(kept.issue), JSON.stringify(kept));
-  const read = (issue: number): KeptDelivery | null => {
-    try { return JSON.parse(readFileSync(file(issue), "utf8")) as KeptDelivery; } catch { return null; }
-  };
+  const read = (issue: number): KeptDelivery | null => { try { return JSON.parse(readFileSync(file(issue), "utf8")) as KeptDelivery; } catch { return null; } };
   // Delivered during this turn's cook ends: not retried in the same turn.
   const justTried = new Set<number>();
   const all = () => readdirSync(dir).flatMap((name) => (/^\d+\.json$/.test(name) ? [read(Number(name.slice(0, -5)))] : [])).filter((kept) => kept !== null);
@@ -48,9 +46,10 @@ export function keptDeliveries({ dir, clone, git, act, mask, log, toCook, commen
       if (!pushed) await git(clone, ["push", "--quiet", "--force-with-lease", "origin", `${kept.head}:refs/heads/${branchOf(issue.number)}`]);
       pushed = true;
       if (kept.sketches !== undefined) return await askSketches(kept, kept.sketches, issue);
-      const unreached = await act.openPr(issue.number, kept.base, issue.title, kept.report.length < MIN_REPORT ? "" : kept.report);
+      const short = kept.report.length < MIN_REPORT;
+      const unreached = await act.openPr(issue.number, kept.base, issue.title, short ? "" : kept.report);
       // A report that does not reach the description is said on the ticket, never left as a silent `Closes #N`.
-      const lost = kept.report.length < MIN_REPORT ? `delivered without a report (${kept.report.length} characters): the PR description stays as it is` : unreached;
+      const lost = short ? `delivered without a report (${kept.report.length} characters): the PR description stays as it is` : unreached;
       if (lost !== "") {
         log(`#${issue.number} ${lost}`);
         await act.comment(issue.number, `The kitchen: ${lost}.`).catch(() => "");

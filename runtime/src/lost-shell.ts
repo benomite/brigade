@@ -1,7 +1,6 @@
-// A pass whose shell Claude Code lost: from its first "task output swap refused", no command of it ran again.
-// It judged without running anything, so its answer is not used, even a `VERDICT: merge`: the review runs again and
-// costs no try. Three such reviews in a row park the ticket `parked` for the supervisor, never for the chef. The count
-// is kept in `lost-shell.json` in the project's state, so a restart keeps it.
+// A pass whose shell Claude Code lost: from its first "task output swap refused", no command of it ran again. It judged
+// without running anything, so its answer is not used, even a `VERDICT: merge`: the review runs again, no try counted.
+// Three in a row park the ticket for the supervisor, never the chef. The count is kept in `lost-shell.json` in the state.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
@@ -19,12 +18,11 @@ export function shellLost(stream: string): boolean {
   const bash = new Set<string>();
   const refused: boolean[] = [];
   for (const line of existsSync(stream) ? readFileSync(stream, "utf8").split("\n") : []) {
-    let content: Block[] = [];
+    let content: unknown;
     try {
-      const event = JSON.parse(line) as { message?: { content?: unknown } };
-      if (Array.isArray(event.message?.content)) content = event.message.content as Block[];
+      content = (JSON.parse(line) as { message?: { content?: unknown } }).message?.content;
     } catch {}
-    for (const block of content) {
+    for (const block of Array.isArray(content) ? (content as Block[]) : []) {
       if (block.type === "tool_use" && block.name === "Bash" && block.id) bash.add(block.id);
       else if (block.type === "tool_result" && bash.has(block.tool_use_id ?? "")) refused.push(text(block.content).trimStart().startsWith(REFUSAL));
     }
@@ -56,8 +54,8 @@ export function lostShells({ file, act, log }: Deps) {
     },
     // A pass that could run its commands: the count starts again from zero.
     ran: (issue: number) => (read()[issue] === undefined ? undefined : keep(issue, 0)),
-    // The cook lost its shell: it could neither test nor commit, so what it says is not used. True: the ticket goes back to
-    // a cook with no try counted (a new launch has a new root); false at the third in a row, the ticket parked (#5563).
+    // The cook lost its shell, so what it says is not used. True: back to a cook, no try counted (a new launch has a new
+    // root); false at the third in a row, the ticket parked (#5563).
     async lostCook(issue: Issue): Promise<boolean> {
       const key = -issue.number, count = (read()[key] ?? 0) + 1;
       if (count < LOST_MAX) {

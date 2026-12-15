@@ -16,9 +16,7 @@ type RawIssue = { number: number; title: string; body: string; author?: { login:
 export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]; prs: PullRequest[]; epicBranches: number[]; viewer?: string }> {
   const [owner, name] = repo.split("/");
   const issues: Issue[] = [];
-  let prs: PullRequest[] = [];
-  let epicBranches: number[] = [], viewer: string | undefined;
-  let cursor: string | null = null;
+  let prs: PullRequest[] = [], epicBranches: number[] = [], viewer: string | undefined, cursor: string | null = null;
   do {
     const args = ["api", "graphql", "-f", `query=${query()}`, "-F", `owner=${owner}`, "-F", `name=${name}`];
     if (cursor !== null) args.push("-F", `cursor=${cursor}`);
@@ -36,7 +34,6 @@ export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]
   } while (cursor !== null);
   return { issues, prs, epicBranches, viewer };
 }
-
 export async function ticketText(gh: Gh, repo: string, issue: number): Promise<string> {
   // The REST API, not `gh issue view`: only it says each author's association.
   const raw = JSON.parse(await gh(["api", `repos/${repo}/issues/${issue}`])) as { title: string; body: string | null; author_association: string; user?: { login: string; type: string } | null; labels: Array<{ name: string }> };
@@ -44,12 +41,10 @@ export async function ticketText(gh: Gh, repo: string, issue: number): Promise<s
   const comments = (await trustedComments(gh, repo, issue)).map((one) => `--- ${one.author} ---\n${one.body}`);
   return [`# #${issue} ${raw.title}`, trusted ? (raw.body ?? "") : "(body withheld: its author is not trusted)", ...(comments.length > 0 ? ["## Comments", ...comments] : [])].join("\n\n");
 }
-
 export async function trustedComments(gh: Gh, repo: string, issue: number): Promise<Array<{ author: string; body: string }>> {
   const pages = JSON.parse(await gh(["api", "--paginate", "--slurp", `repos/${repo}/issues/${issue}/comments?per_page=100`])) as Array<Array<{ user: { login: string } | null; author_association: string; body: string }>>;
   return pages.flat().filter((one) => TRUSTED.has(one.author_association)).map((one) => ({ author: one.user?.login ?? "?", body: one.body }));
 }
-
 export function githubTicketStore(gh: Gh, repo: string): TicketStore {
   const r = ["-R", repo];
   const api = async <T>(path: string): Promise<T> => JSON.parse(await gh(["api", `repos/${repo}/${path}`])) as T;
@@ -85,10 +80,7 @@ export function githubTicketStore(gh: Gh, repo: string): TicketStore {
       if (!pages.flat().some((one) => one.body.trim() === failure.trim())) await gh(["issue", "comment", String(issue), ...r, "--body-file", "-"], failure);
       throw new Error(`#${issue} not closed — ${why}`);
     },
-    appendToBody: async (issue, lines) => {
-      const body = (await api<{ body: string | null }>(`issues/${issue}`)).body ?? "";
-      await gh(["issue", "edit", String(issue), ...r, "--body-file", "-"], `${body.trimEnd()}\n\n${inert(lines)}\n`);
-    },
+    appendToBody: async (issue, lines) => void (await gh(["issue", "edit", String(issue), ...r, "--body-file", "-"], `${((await api<{ body: string | null }>(`issues/${issue}`)).body ?? "").trimEnd()}\n\n${inert(lines)}\n`)),
     comment: (issue, body, marker = "") => gh(["issue", "comment", String(issue), ...r, "--body-file", "-"], `${inert(body)}${marker}`), open: (title, body, labels = []) => create(inert(title), inert(body), labels),
     openMarked: (title, body, labels) => create(title, body, labels),
     labelled: async (label, limit, all = false) => (JSON.parse(await gh(["issue", "list", ...r, "--state", all ? "all" : "open", "--label", label, "--limit", String(limit), "--json", "number,title,state"])) as Array<{ number: number; title: string; state: string }>).map((one) => ({ number: one.number, title: one.title, open: one.state === "OPEN" })),

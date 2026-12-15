@@ -6,29 +6,23 @@
 // Son emplacement : le fichier que nomme `BRIGADE_CLAUDE_TOKEN_FILE`, hors du
 // dépôt et de l'état, lisible du seul compte du service (`chmod 600`), le
 // jeton seul dedans. Le chemin se lit au démarrage ; le contenu se relit à
-// chaque lancement de `claude` — un jeton remplacé sert au lancement suivant,
-// sans rien redémarrer.
+// chaque lancement de `claude` — un jeton remplacé sert au lancement suivant.
 //
 // Le jeton ne passe qu'aux `claude` que le runtime lance — cooks, reviewer,
-// juges, closer, et `claude auth status` —, et à rien d'autre : ni au setup,
-// ni aux gates, qui exécutent le code du projet. Sans la variable, ou sans
-// jeton lisible au moment du lancement, rien ne change : `claude` porte la
-// connexion Max du compte, comme avant.
-//
+// juges, closer, et `claude auth status` —, ni au setup, ni aux gates, qui
+// exécutent le code du projet. Sans la variable, ou sans jeton lisible au
+// lancement, rien ne change : `claude` porte la connexion Max du compte.
 // `CLAUDE_CODE_OAUTH_TOKEN` posé dans l'environnement du runtime n'est pas cet
 // emplacement : il ne refuse pas le démarrage, mais n'est transmis à aucun
 // `claude`.
 //
-// Chaque valeur lue ici — dans le fichier, ou dans un `CLAUDE_CODE_OAUTH_TOKEN`
-// d'où qu'il vienne — est retenue par `identifiants.ts` : elle est masquée,
-// comme la forme des identifiants, dans tout ce que le runtime garde ou publie
-// (journal, flux des cooks, comptes-rendus, sortie des gates, GitHub, sa
-// propre sortie). Le fichier, lui, la cloison le cache aux lancements
-// (`cloison.ts`).
-//
-// L'étape de connexion Max range la date de création du jeton à côté de lui
-// (`<fichier>.cree`, sans le jeton).
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+// Chaque valeur lue ici (fichier, ou `CLAUDE_CODE_OAUTH_TOKEN` d'où qu'il vienne)
+// est retenue par `identifiants.ts` : masquée, comme la forme des identifiants,
+// dans tout ce que le runtime garde ou publie (journal, flux des cooks,
+// comptes-rendus, sortie des gates, GitHub, sa propre sortie). Le fichier, la
+// cloison le cache aux lancements (`cloison.ts`). L'étape de connexion Max range
+// la date de création du jeton à côté de lui (`<fichier>.cree`, sans le jeton).
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { format } from "node:util";
 import { ouvertADAutres } from "../../droits.ts";
@@ -51,14 +45,13 @@ const dans = (repertoire: string, fichier: string) => {
 
 // Le jeton du fichier, ou null s'il n'y en a pas de lisible.
 function lire(fichier: string): string | null {
-  let jeton: string | null;
   try {
-    jeton = readFileSync(fichier, "utf8").trim() || null;
+    const jeton = readFileSync(fichier, "utf8").trim() || null;
+    if (jeton !== null) retenirJeton(jeton);
+    return jeton;
   } catch {
     return null;
   }
-  if (jeton !== null) retenirJeton(jeton);
-  return jeton;
 }
 
 // Lit `BRIGADE_CLAUDE_TOKEN_FILE` au démarrage. Sans la variable, null : les
@@ -70,22 +63,14 @@ export function configJeton(env: Record<string, string | undefined>, lieux: { re
   retenirJeton(env[VARIABLE_DU_JETON]);
   const fichier = env[FICHIER_DU_JETON];
   if (!fichier) return null;
-  const refuser = (pourquoi: string): never => {
-    throw new InvalidConfig(`${FICHIER_DU_JETON} invalide : « ${fichier} » ${pourquoi}`);
-  };
+  const refuser = (pourquoi: string): never => { throw new InvalidConfig(`${FICHIER_DU_JETON} invalide : « ${fichier} » ${pourquoi}`); };
   if (!isAbsolute(fichier)) refuser("n'est pas un chemin absolu");
-  try {
-    statSync(fichier);
-  } catch {
-    return refuser("est illisible ou absent");
-  }
+  if (!existsSync(fichier)) return refuser("est illisible ou absent");
   const ouvert = ouvertADAutres(fichier, "c'est le jeton de la connexion Max");
   if (ouvert !== null) refuser(ouvert);
   // Ni dans ce que `sauvegarder` emporte, ni dans un worktree, ni dans ce qui
   // se commite.
-  if (dans(lieux.repertoireEtat, reel(fichier)) || dans(lieux.clone, reel(fichier))) {
-    refuser("doit être hors de BRIGADE_STATE_DIR et de BRIGADE_REPO_DIR — ni sauvegardé avec l'état, ni à portée d'un commit");
-  }
+  if (dans(lieux.repertoireEtat, reel(fichier)) || dans(lieux.clone, reel(fichier))) refuser("doit être hors de BRIGADE_STATE_DIR et de BRIGADE_REPO_DIR — ni sauvegardé avec l'état, ni à portée d'un commit");
   if (lire(fichier) === null) refuser("ne porte aucun jeton — y écrire celui que `claude setup-token` a donné");
   return fichier;
 }
@@ -110,10 +95,9 @@ export function direJeton(fichier: string | null, env: Record<string, string | u
     : `connection of \`claude\` — the account's own (${FICHIER_DU_JETON} is not set)${ignore}`;
 }
 
-// La sortie du runtime — ce que journald garde — passe par le même masque :
-// une erreur qui citerait le jeton ne l'y écrit pas. Le message est mis en
-// forme comme `console` l'aurait fait, pile et propriétés d'une erreur
-// comprises, puis masqué.
+// La sortie du runtime — ce que journald garde — passe par le même masque : une
+// erreur qui citerait le jeton ne l'y écrit pas. Le message est mis en forme
+// comme `console` l'aurait fait (pile et propriétés comprises), puis masqué.
 export function masquerLaConsole(sortie: Pick<Console, "log" | "info" | "warn" | "error"> = console): void {
   for (const methode of ["log", "info", "warn", "error"] as const) {
     const ecrire = sortie[methode].bind(sortie);

@@ -1,9 +1,9 @@
 // An open epic's branch takes `main` in while the epic is cooked, so it never falls far behind. When the base is
 // green and has moved since the last look, and at most once an hour per epic, the base is merged into the branch with a
 // real merge commit. A conflict pushes nothing and opens one child at `prio:0` naming the files; that open child is the
-// memory against a second one, and the last look (its time and the base's commit) is a file, so a restart keeps both.
+// memory against a second one, and the last look (time and base commit) is a file, so a restart keeps both.
 // An epic whose final pull request is at the pass or waits for the chef is not changed, unless it conflicts.
-// A `parked` epic is not looked at, and its look is not written, so it is brought up to date once unparked.
+// A `parked` epic is not looked at (nor its look written): it is brought up to date once unparked.
 // A ticket's branch is never touched: it takes the epic's branch in at its own next step (`prepare`), no try counted.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,7 +23,6 @@ type Deps = { act: Pick<Gestures, "open" | "comment">; git: Git; gh: Gh; repo: s
 
 export const STALE_AFTER_MS = 15 * 60_000;
 type Stale = { sha: string; since: number; tried: boolean; logged: boolean };
-
 export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ issue: number }>; epicBranches: number[] }, deps: Deps): Promise<void> {
   const { act, git, gh, repo, clone, base, log } = deps;
   const read = <T>(name: string) => (existsSync(join(deps.state, name)) ? JSON.parse(readFileSync(join(deps.state, name), "utf8")) : {}) as Record<number, T>;
@@ -40,14 +39,9 @@ export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ is
     try {
       if (await git(clone, ["merge-base", "--is-ancestor", `origin/${base}`, `origin/${branch}`]).then(() => true, unlessTimedOut(() => false))) return "";
       const done = await bringBaseIn(git, clone, wt, branch, base, !quiet);
-      if ("sha" in done) {
-        if (quiet) return "";
-        log(`#${epic.number} epic: ${base} merged into ${branch}`);
-        return done.sha;
-      }
-      const { files } = done;
-      if (state.issues.some((child) => child.epic === epic.number && (quiet || child.title === syncTitle(epic.number, base)))) return "";
-      const title = syncTitle(epic.number, base);
+      if ("sha" in done) return quiet ? "" : (log(`#${epic.number} epic: ${base} merged into ${branch}`), done.sha);
+      const { files } = done, title = syncTitle(epic.number, base);
+      if (state.issues.some((child) => child.epic === epic.number && (quiet || child.title === title))) return "";
       const child = await openEpicChild(act, epic, title.replace(/^Epic #\d+: /, ""), `The branch ${branch} conflicts with ${base}. Merge \`origin/${base}\` into it and resolve the conflicts in:\n\n${files.map((name) => `- \`${name}\``).join("\n")}`, `its branch conflicts with ${base}`, ["prio:0"]);
       state.issues.push({ number: child, title, labels: ["fire", "prio:0"], trusted: true, dependsOn: [], epic: epic.number });
       log(`#${epic.number} epic: ${base} conflicts with ${branch} (${files.join(", ")}), child #${child} opened`);

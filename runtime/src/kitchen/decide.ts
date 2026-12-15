@@ -1,6 +1,5 @@
-// The kitchen's whole policy, as one pure function: from what GitHub says
-// and which agents run, the gestures of this turn. No memory: a restarted
-// kitchen reads the same state and decides the same thing.
+// The kitchen's whole policy, as one pure function: from what GitHub says and which agents run, the
+// gestures of this turn. No memory: a restarted kitchen reads the same state and decides the same thing.
 // Spec: docs/superpowers/specs/2026-11-26-agents-in-prompts.md.
 import { epicPlaces, groupOf } from "../epic-places.ts";
 import { LABELS } from "../shared/labels.ts";
@@ -9,35 +8,24 @@ export type Issue = {
   number: number;
   title: string;
   labels: string[];
-  // Its author has write access to the repository, or a writer labelled it `accepted`.
-  trusted: boolean;
-  // Open issues it waits for (`Depends on #N` in its body).
-  dependsOn: number[];
-  // The epic it was split from (`Epic: #N` in its body).
-  epic?: number;
-  // The epic whose captures this ticket takes (a `Captures of epic #N` line in its body).
-  capturesOf?: number;
-  // An epic the manager split (a `Split by the manager into` comment).
-  split?: boolean;
-  // The tickets its split comment names: one no longer open is closed: the epic has started.
-  children?: number[];
-  // Who opened it and how many comments it has: the kitchen closes only its own alert nobody answered (no-ci.ts).
-  author?: string; comments?: number;
-  // A closing ticket (shared/closing.ts): its pull request must remove more than it adds.
-  closing?: boolean;
+  trusted: boolean; // Its author has write access to the repository, or a writer labelled it `accepted`.
+  dependsOn: number[]; // Open issues it waits for (`Depends on #N` in its body).
+  epic?: number; // The epic it was split from (`Epic: #N` in its body).
+  capturesOf?: number; // The epic whose captures this ticket takes (a `Captures of epic #N` line in its body).
+  split?: boolean; // An epic the manager split (a `Split by the manager into` comment).
+  children?: number[]; // The tickets its split comment names: one no longer open is closed: the epic has started.
+  author?: string; comments?: number; // Who opened it and how many comments it has: the kitchen closes only its own alert nobody answered (no-ci.ts).
+  closing?: boolean; // A closing ticket (shared/closing.ts): its pull request must remove more than it adds.
 };
 
 export type PullRequest = {
   number: number;
   issue: number;
   checks: Checks;
-  // The failing checks by name, when `checks` is "failure".
-  failing: string[];
+  failing: string[]; // The failing checks by name, when `checks` is "failure".
   conflicting: boolean;
-  // Its head commit: a new head gets its own ten minutes to start a CI (no-ci.ts).
-  head?: string;
-  // Pending only because a GitHub Actions check suite reads unfinished (not a commit status, not a check run): stuck-ci.ts may read the runs instead.
-  suite?: boolean;
+  head?: string; // Its head commit: a new head gets its own ten minutes to start a CI (no-ci.ts).
+  suite?: boolean; // Pending only because a GitHub Actions check suite reads unfinished (not a commit status, not a check run): stuck-ci.ts may read the runs instead.
 };
 
 // `publishing`: tickets whose finished delivery waits to be published (kept-deliveries.ts): never taken, never requeued.
@@ -89,15 +77,15 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
   const reviewing = new Set(context.running.passes), held = new Set(context.running.heldReviews ?? []);
   const prOf = new Map(prs.map((pr) => [pr.issue, pr]));
 
-  // The pass: every delivery whose CI is complete is judged; a red or
-  // conflicting one goes back to a cook without a review. A full pass never
-  // blocks a take.
+  // The pass: every delivery whose CI is complete is judged; a red or conflicting one goes back to a
+  // cook without a review. A full pass never blocks a take.
   let passFree = context.passPlaces - reviewing.size;
   for (const issue of issues.filter((one) => has(one, LABELS.inPass)).sort(byPriorityThenAge)) {
     if (reviewing.has(issue.number)) continue;
     const pr = prOf.get(issue.number);
     if (has(issue, LABELS.epic)) {
-      if (epicBlock(issue, pr, issues) !== "") actions.push({ kind: "epic-child", epic: issue.number, reason: epicBlock(issue, pr, issues) });
+      const block = epicBlock(issue, pr, issues);
+      if (block !== "") actions.push({ kind: "epic-child", epic: issue.number, reason: block });
       else if (pr !== undefined && !unjudged(pr) && !issues.some((one) => one.epic === issue.number) && !held.has(issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
       continue;
     }
@@ -118,9 +106,7 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
   for (const issue of issues.filter((one) => has(one, LABELS.epic) && has(one, LABELS.approved) && !isParked(one) && prOf.has(one.number))) actions.push({ kind: "take", issue: issue.number });
 
   // A ticket marked taken that no cook of this kitchen holds lost its cook.
-  for (const issue of issues) {
-    if (has(issue, LABELS.taken) && !cooking.has(issue.number) && !publishing.has(issue.number)) actions.push({ kind: "requeue", issue: issue.number, reason: "its cook is gone" });
-  }
+  for (const issue of issues) if (has(issue, LABELS.taken) && !cooking.has(issue.number) && !publishing.has(issue.number)) actions.push({ kind: "requeue", issue: issue.number, reason: "its cook is gone" });
 
   // Takes: the top of the backlog, while places are free, from the epics that hold a place.
   const epics = epicPlaces(issues, prs);

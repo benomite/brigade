@@ -9,9 +9,8 @@ import type { Duplex } from "node:stream";
 import { autorise, DECLARATION_RESEAU, REGLES_DE_BASE, type Regle } from "./reseau.ts";
 
 // `node:http` pris par `process.getBuiltinModule`, pas importé : la façade ESM
-// d'un module de Node lit tous ses accesseurs, et celui de `WebSocket` charge
-// undici entier — 80 ms de processeur pour chaque process qui importe ce
-// module, qu'il serve ou non.
+// lit tous ses accesseurs, et celui de `WebSocket` charge undici entier — 80 ms
+// de processeur pour chaque process qui importe ce module.
 const { createServer, request } = process.getBuiltinModule("node:http");
 
 export type OptionsPorte = {
@@ -29,13 +28,11 @@ export type OptionsPorte = {
 export type Porte = { port: number; fermer(): Promise<void> };
 
 // Garde la liste blanche `delaiMs` entre deux lectures : une connexion qui
-// passe ne coûte pas une ouverture du journal. Demandée fraîche, elle est
-// relue quand même — une fois par `plancherFraisMs` au plus : un cook qui
-// boucle sur un hôte refusé ne fait pas lire le journal à chaque connexion.
-// Le plancher se compte depuis la dernière lecture fraîche, pas depuis la
-// dernière lecture : le premier refus qui suit une lecture ordinaire relit
-// toujours. Illisible, la dernière lue tient — le socle si aucune ne
-// l'a été : une lecture ratée ne ferme rien, et n'ouvre rien d'autre.
+// passe ne coûte pas une ouverture du journal. Demandée fraîche, elle est relue
+// quand même, une fois par `plancherFraisMs` au plus (compté depuis la dernière
+// lecture fraîche : le premier refus après une lecture ordinaire relit toujours).
+// Illisible, la dernière lue tient — le socle si aucune : une lecture ratée ne
+// ferme rien, et n'ouvre rien d'autre.
 export function garderLaListe(lire: () => Regle[], options: { delaiMs: number; plancherFraisMs?: number; maintenant?: () => number; avertir?: (message: string) => void }): (fraiches?: boolean) => Regle[] {
   const maintenant = options.maintenant ?? Date.now;
   const avertir = options.avertir ?? ((message: string) => console.error(message));
@@ -72,14 +69,9 @@ export function ouvrirPorte(options: OptionsPorte): Promise<Porte> {
   const { projet } = options;
   const joindre = options.joindre ?? ((hote, port) => connect({ host: hote, port }));
   const passe = (hote: string, port: number): boolean => {
-    // Avant de refuser, la liste est relue : un hôte publié à l'instant — la
-    // base vient d'être rapatriée, le setup part — n'attend pas la relecture.
+    // Avant de refuser, la liste est relue : un hôte publié à l'instant n'attend pas.
     if (autorise(options.regles(), hote, port) || autorise(options.regles(true), hote, port)) return true;
-    try {
-      options.surRefus?.(hote, port);
-    } catch {
-      // Un refus qui ne peut pas se noter reste un refus.
-    }
+    try { options.surRefus?.(hote, port); } catch {} // un refus qui ne peut pas se noter reste un refus
     return false;
   };
   const reponse = (statut: string, texte: string, entetes: string[] = []) =>
@@ -100,10 +92,8 @@ export function ouvrirPorte(options: OptionsPorte): Promise<Porte> {
     const amont = request({ method: demande.method, host: url.hostname, port, path: `${url.pathname}${url.search}`, headers: demande.headers, createConnection: () => joindre(url.hostname, port) }, (recu) => {
       rendu.writeHead(recu.statusCode ?? 502, recu.headers);
       recu.pipe(rendu);
-      // Un amont qui meurt au milieu du corps ne laisse pas le client attendre
-      // la suite : sa réponse est coupée, pas suspendue.
-      recu.on("error", () => rendu.destroy());
-      recu.on("aborted", () => rendu.destroy());
+      // Un amont qui meurt au milieu du corps coupe la réponse, ne la suspend pas.
+      for (const fin of ["error", "aborted"]) recu.on(fin, () => rendu.destroy());
     });
     amont.on("error", (erreur) => (rendu.headersSent ? rendu.destroy() : dire(502, `brigade : “${url.hostname}:${port}” is on the allowlist but does not answer — ${erreur.message}\n`)));
     // Un client parti avant la fin n'attend plus rien : l'amont est lâché.
@@ -111,8 +101,7 @@ export function ouvrirPorte(options: OptionsPorte): Promise<Porte> {
     demande.pipe(amont);
   });
 
-  // Les tunnels ouverts : le serveur ne les compte plus parmi ses connexions,
-  // et la porte ne se fermerait pas tant qu'un seul vit.
+  // Les tunnels ouverts : le serveur ne les compte plus, la porte ne se fermerait pas tant qu'un vit.
   const tunnels = new Set<Duplex>();
   const suivre = (prise: Duplex) => {
     tunnels.add(prise);
@@ -149,23 +138,21 @@ export function ouvrirPorte(options: OptionsPorte): Promise<Porte> {
       const adresse = serveur.address();
       resoudre({
         port: typeof adresse === "object" && adresse !== null ? adresse.port : options.port,
-        fermer: () =>
-          new Promise((ferme) => {
-            serveur.close(() => ferme());
-            serveur.closeAllConnections();
-            for (const prise of tunnels) prise.destroy();
-          }),
+        fermer: () => new Promise((ferme) => {
+          serveur.close(() => ferme());
+          serveur.closeAllConnections();
+          for (const prise of tunnels) prise.destroy();
+        }),
       });
     });
   });
 }
 
-// Un refus par hôte et par dix minutes au plus entre au journal : un cook qui
-// insiste ne le remplit pas. Ce qui est tu se compte, et part avec le suivant.
+// Un refus par hôte et par dix minutes au plus entre au journal ; ce qui est tu
+// se compte, et part avec le suivant.
 const SILENCE_MS = 600_000;
-// Et cent hôtes au plus par dix minutes : un cook qui boucle sur des noms
-// toujours neufs ne remplit ni le journal ni la mémoire de la porte. Au-delà,
-// les refus sont comptés ensemble, et dits d'une ligne à la fenêtre suivante.
+// Et cent hôtes au plus par dix minutes : au-delà, les refus sont comptés
+// ensemble, et dits d'une ligne à la fenêtre suivante.
 const HOTES_MAX = 100;
 // L'hôte sous lequel se disent les refus comptés ensemble.
 export const AUTRES_HOTES = "*";

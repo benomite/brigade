@@ -1,23 +1,20 @@
 // Le relais d'un cook : le process qui le porte, à la place du runtime, pour
-// qu'il survive au runtime. Le runtime le lance détaché — chef de son propre
-// groupe, hors du sien —, lui remet sur son entrée ce qu'il faut lancer, puis
-// ne fait plus que le lire : le flux brut, que le relais écrit masqué, et la
-// fin, qu'il écrit quand le cook est mort. Un runtime qui s'en va laisse donc
-// son cook tourner ; celui qui démarre après lui le retrouve dans ces fichiers
-// et le suit comme le sien (`superviseur.ts`, `suivreLeRelais`).
+// qu'il survive au runtime. Le runtime le lance détaché (chef de son propre
+// groupe), lui remet sur son entrée ce qu'il faut lancer, puis ne fait plus que
+// lire le flux brut, que le relais écrit masqué, et la fin, qu'il écrit quand le
+// cook est mort. Un runtime qui s'en va laisse donc son cook tourner ; le
+// suivant le retrouve dans ces fichiers (`superviseur.ts`, `suivreLeRelais`).
 //
 // Le relais ne juge rien et n'écrit aucun journal. Il sait trois choses :
-// écrire ce que le cook dit, masqué ligne à ligne comme le faisait le
-// superviseur ; arrêter le cook quand on le lui demande (SIGTERM au relais :
-// SIGTERM au groupe du cook, puis SIGKILL passé la grâce) ; et, le cook mort,
-// tuer ce qui reste de son groupe avant d'écrire sa fin. C'est le seul à
-// signaler le groupe du cook : il sait, lui, quand ce groupe a cessé d'être le
-// sien.
+// écrire ce que le cook dit, masqué ligne à ligne ; arrêter le cook quand on le
+// lui demande (SIGTERM au relais : SIGTERM au groupe du cook, puis SIGKILL passé
+// la grâce) ; et, le cook mort, tuer ce qui reste de son groupe avant d'écrire
+// sa fin. Seul à signaler ce groupe : il sait quand il a cessé d'être le sien.
 //
-// Sous Windows, un SIGTERM tue sur-le-champ, sans gestionnaire : le relais ne
-// l'entendrait pas. Le runtime y tue lui-même l'arbre du cook, dont le relais
-// a écrit le pid (`superviseur.ts`, `demanderLArret`) ; le relais voit son cook
-// mourir, tue ce qui reste de son arbre et écrit sa fin, comme ailleurs.
+// Sous Windows, un SIGTERM tue sans gestionnaire : le relais ne l'entendrait
+// pas. Le runtime y tue lui-même l'arbre du cook, dont le relais a écrit le pid
+// (`superviseur.ts`, `demanderLArret`) ; le relais voit son cook mourir, tue ce
+// qui reste de son arbre et écrit sa fin, comme ailleurs.
 //
 // `node relais.ts <run>` : le nom du run est sur la ligne de commande, pour
 // qu'un runtime qui le retrouve sache que ce pid est bien ce relais-là.
@@ -61,8 +58,7 @@ export function ecrireAtomique(fichier: string, contenu: string): void {
 }
 
 function relayer(consigne: ConsigneDuRelais): void {
-  // Le jeton que le runtime a remis à ce `claude` : masqué par sa valeur,
-  // comme le runtime le masque chez lui.
+  // Le jeton remis à ce `claude` : masqué par sa valeur, comme chez le runtime.
   engine.retainCredential(consigne.env);
   const masqueSecrets = Object.keys(consigne.secrets).length === 0 ? null : masqueDesSecrets(consigne.secrets);
   let masques = 0;
@@ -75,13 +71,9 @@ function relayer(consigne: ConsigneDuRelais): void {
   let enfant: ChildProcess | null = null;
   let mort = false;
   let grace: NodeJS.Timeout | undefined;
-  // L'arbre du cook (`arbre.ts`), et lui seul : jamais après sa mort. Sous
-  // Windows, il se lit à partir de cet instant.
+  // L'arbre du cook (`arbre.ts`), jamais après sa mort. Sous Windows, il se lit à partir de cet instant.
   let lancement = Date.now();
-  const signaler = (signal: NodeJS.Signals): Promise<void> => {
-    if (mort || enfant?.pid === undefined) return Promise.resolve();
-    return signalerLArbre(enfant.pid, signal, { depuis: lancement });
-  };
+  const signaler = (signal: NodeJS.Signals): Promise<void> => (mort || enfant?.pid === undefined ? Promise.resolve() : signalerLArbre(enfant.pid, signal, { depuis: lancement }));
   let arretDemande = false;
   const arreter = () => {
     if (arretDemande) return;
@@ -89,8 +81,7 @@ function relayer(consigne: ConsigneDuRelais): void {
     void signaler("SIGTERM");
     grace = setTimeout(() => void signaler("SIGKILL"), consigne.graceMs);
   };
-  // Le relais n'entend que la demande d'arrêt, qu'il transmet. Le reste — la
-  // fin d'un terminal, un Ctrl-C — ne le concerne pas : il n'en a pas.
+  // Le relais n'entend que la demande d'arrêt, qu'il transmet : la fin d'un terminal ou un Ctrl-C ne le concerne pas.
   process.on("SIGTERM", arreter);
   process.on("SIGINT", () => {});
   process.on("SIGHUP", () => {});
@@ -98,9 +89,7 @@ function relayer(consigne: ConsigneDuRelais): void {
   const finir = (fin: Omit<FinDuRelais, "masques">) => {
     try {
       ecrireAtomique(consigne.fin, JSON.stringify({ ...fin, masques }));
-    } catch {
-      // Le répertoire d'état a disparu : personne ne lira plus cette fin.
-    }
+    } catch {} // Le répertoire d'état a disparu : personne ne lira plus cette fin.
     process.exit(0);
   };
 
@@ -109,8 +98,7 @@ function relayer(consigne: ConsigneDuRelais): void {
     enfant = spawn(consigne.commande, consigne.args, {
       cwd: consigne.cwd,
       env: consigne.env,
-      // Son propre groupe : un signal envoyé au groupe atteint aussi ce qu'il
-      // a lancé, et jamais le relais.
+      // Son propre groupe : un signal au groupe atteint ce qu'il a lancé, jamais le relais.
       detached: true,
       stdio: ["pipe", "pipe", "pipe"],
     });
@@ -124,28 +112,16 @@ function relayer(consigne: ConsigneDuRelais): void {
   if (lance.pid !== undefined) {
     try {
       ecrireAtomique(consigne.pid, String(lance.pid));
-    } catch {
-      // Sans ce fichier, seul ce relais peut arrêter le cook : c'est le cas
-      // ordinaire.
-    }
+    } catch {} // Sans ce fichier, seul ce relais peut arrêter le cook : cas ordinaire.
   }
 
   const fichiers = [createWriteStream(consigne.flux, { flags: "a" }), createWriteStream(`${consigne.flux}.stderr`, { flags: "a" })] as const;
   const garder = (tube: Readable, fichier: WriteStream) => {
     fichier.on("error", () => {});
-    const lignes = lignesMasquees(
-      masquer,
-      (texte) => {
-        if (fichier.writable) fichier.write(texte);
-      },
-      consigne.attenteMax,
-    );
+    const lignes = lignesMasquees(masquer, (texte) => void (fichier.writable && fichier.write(texte)), consigne.attenteMax);
     let fini = false;
     const clore = () => {
-      if (fini) return;
-      fini = true;
-      lignes.vider();
-      fichier.end();
+      if (!fini) (fini = true, lignes.vider(), fichier.end());
     };
     tube.on("data", (morceau: Buffer) => lignes.recevoir(morceau));
     tube.on("end", clore);
@@ -155,22 +131,19 @@ function relayer(consigne: ConsigneDuRelais): void {
 
   const conclure = (code: number | null, signal: string | null, erreur: string | null) => {
     if (mort) return;
-    // Rien ne survit à son cook : ce qui reste de son arbre est tué
-    // maintenant, et plus aucun signal ne part ensuite. La fin ne s'écrit
-    // qu'après : qui la lit ne voit plus rien du cook.
+    // Rien ne survit à son cook : ce qui reste de son arbre est tué maintenant,
+    // puis plus aucun signal ne part. La fin ne s'écrit qu'après.
     const nettoye = signaler("SIGKILL");
     mort = true;
     clearTimeout(grace);
     let attendus = fichiers.length + 1;
     let filet: NodeJS.Timeout | undefined;
     const unDeMoins = () => {
-      attendus -= 1;
-      if (attendus > 0) return;
+      if (--attendus > 0) return;
       clearTimeout(filet);
       finir({ code, signal, erreur });
     };
-    // Un process échappé du groupe peut garder les tubes ouverts : il n'est
-    // pas attendu au-delà de la grâce.
+    // Un process échappé du groupe peut garder les tubes ouverts : pas attendu au-delà de la grâce.
     filet = setTimeout(() => {
       lance.stdout?.destroy();
       lance.stderr?.destroy();
