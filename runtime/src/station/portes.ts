@@ -12,6 +12,7 @@
 // démarrage, ceux des portes de l'ancienne installation : un cook en vol à la
 // bascule retrouve sa porte au port qu'il connaît.
 import { chownSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { sleep } from "../sleep.ts";
 import { dirname, isAbsolute, join } from "node:path";
 import { AUTRES_HOTES, compterLesRefus, ouvrirPorte, type OptionsPorte, type Porte } from "../porte.ts";
 import { KITCHEN_ALLOWLIST, publishedList, doorRefusals } from "../porte-journal.ts";
@@ -196,4 +197,21 @@ export async function tenirPortes(options: OptionsPortes): Promise<PortesTenues>
       await Promise.all(toutes.map((porte) => porte.fermer()));
     },
   };
+}
+
+// La porte de la station, attendue : elle ne joint rien sans elle. Rend son
+// port dès que le fichier le porte.
+export async function attendrePorteDeLaStation(fichier: string, options: { dire: (ligne: string) => void; pasMs?: number; patienceMs?: number }): Promise<number> {
+  const pas = options.pasMs ?? 200;
+  const debut = Date.now();
+  let dit = false;
+  for (;;) {
+    const { station } = lirePortes(fichier);
+    if (station !== null) return station;
+    if (!dit && Date.now() - debut >= (options.patienceMs ?? 3000)) {
+      options.dire(`brigade : la station attend sa porte — ${UNITE_DES_PORTES} n'a pas encore écrit son port dans ${fichier} (journalctl -u ${UNITE_DES_PORTES})`);
+      dit = true;
+    }
+    await sleep(pas);
+  }
 }

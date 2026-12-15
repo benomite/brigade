@@ -6,14 +6,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { annoncerEnService } from "../../src/mise-a-jour/en-service.ts";
-import { ecrireEtatMiseAJour, ISSUES, lireEtatMiseAJour } from "../../src/mise-a-jour/etat.ts";
+import { ecrireEtatMiseAJour, lireEtatMiseAJour, lireIssues } from "../../src/mise-a-jour/etat.ts";
 import { passer } from "../../src/mise-a-jour/mettre-a-jour.ts";
 import type { Publication, Publications } from "../../src/mise-a-jour/publications.ts";
 import type { Systeme } from "../../src/mise-a-jour/systeme.ts";
 import { jusqua, repertoireTemporaire } from "../outils.ts";
-
-// Les issues notées, dans l'ordre : une ligne JSON chacune.
-const lireIssues = (dossier: string): unknown[] => readFileSync(join(dossier, ISSUES), "utf8").split("\n").filter(Boolean).map((ligne) => JSON.parse(ligne));
 
 // Ce que fait la station relancée sur une version : elle se dit en service en
 // servant ces projets — ou elle tombe.

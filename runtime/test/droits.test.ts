@@ -1,5 +1,6 @@
 // Un fichier de secrets n'est lu qu'au seul compte du service : sous macOS et
-// Linux par ses bits de mode, sous Windows par son ACL.
+// Linux par ses bits de mode, sous Windows par son ACL — et le runtime écrit
+// les siens ainsi.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -7,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { configJeton } from "../src/engine/claude/token.ts";
 import { InvalidConfig } from "../src/invalid-config.ts";
-import { defautDeLAcl, lireAcl, ouvertADAutres, ouvertsParLAcl, remedeWindows, type Acl, type Regle } from "../src/droits.ts";
+import { defautDeLAcl, ecrireSecret, lireAcl, ouvertADAutres, ouvertsParLAcl, remedeWindows, type Acl, type Regle } from "../src/droits.ts";
 import { EVERYONE, exposer, icacls, REMEDE, USERS } from "./aides/droits.ts";
 import { repertoireTemporaire } from "./outils.ts";
 import { posixOnly, windowsOnly } from "./support/plateforme.ts";
@@ -80,7 +81,7 @@ test("on Windows, the refusal names the file, who can read it, and the icacls co
 
 test("on macOS and Linux, the mode bits decide, as before: 600 is closed, any bit for group or others opens", { skip: posixOnly("writes a secret at 600, then chmods it to each group and other bit in turn and expects each refused with `chmod 600`; on Windows chmod only toggles read-only, and the check reads the file's ACL instead of mode bits") }, (t) => {
   const fichier = join(repertoireTemporaire(t), "secrets.env");
-  writeFileSync(fichier, "CLE_API=une-valeur-de-dev\n", { mode: 0o600 });
+  ecrireSecret(fichier, "CLE_API=une-valeur-de-dev\n");
   assert.equal(statSync(fichier).mode & 0o777, 0o600);
   assert.equal(ouvertADAutres(fichier, "ce sont les secrets du projet"), null);
   for (const mode of [0o640, 0o604, 0o620, 0o602, 0o610, 0o601]) {
@@ -111,17 +112,38 @@ function sddl(fichier: string, dossier: string): { protegee: boolean; entrees: A
   };
 }
 
+test("on Windows, a secrets file the runtime writes is readable by the current account alone, and stays so when rewritten", { skip: windowsOnly("reads Windows ACLs") }, (t) => {
+  const dossier = repertoireTemporaire(t);
+  const fichier = join(dossier, "appairage.json");
+  const moi = monSid();
+  // Le compte Administrator intégré s'écrit `LA` dans un SDDL.
+  const estMoi = (sid: string) => sid === moi || (sid === "LA" && moi.endsWith("-500"));
+
+  ecrireSecret(fichier, "un code d'appairage\n");
+  ecrireSecret(fichier, "un code d'appairage renouvelé\n");
+  writeFileSync(fichier, "réécrit sans précaution\n");
+
+  const lue = sddl(fichier, dossier);
+  assert.equal(lue.protegee, true, "l'ACL n'hérite plus de son dossier");
+  assert.ok(lue.entrees.length > 0);
+  for (const entree of lue.entrees) assert.ok(entree.type === "A" && estMoi(entree.sid), `${entree.type};${entree.sid} — attendu le seul compte ${moi}`);
+  assert.equal(readFileSync(fichier, "utf8"), "réécrit sans précaution\n");
+  // Et le runtime lit ce qu'icacls a lu.
+  assert.equal(lireAcl(fichier).compte, moi);
+  assert.equal(ouvertADAutres(fichier, "c'est l'état de la station"), null);
+});
+
 test("on Windows, a file opened to Everyone or Users, or inheriting Users from its folder, is refused, named — and the given commands close it", { skip: windowsOnly("reads Windows ACLs") }, (t) => {
   const racine = repertoireTemporaire(t);
   const quoi = "ce sont les secrets du projet";
 
   const ouvertATous = join(racine, "tous.env");
-  writeFileSync(ouvertATous, "CLE_API=une-valeur-de-dev\n", { mode: 0o600 });
+  ecrireSecret(ouvertATous, "CLE_API=une-valeur-de-dev\n");
   exposer(ouvertATous, EVERYONE);
   assert.match(ouvertADAutres(ouvertATous, quoi) ?? "", /^est lisible par d'autres que le compte du service \(Everyone \(S-1-1-0\)\) — ce sont les secrets du projet : /);
 
   const ouvertAuxUtilisateurs = join(racine, "utilisateurs.env");
-  writeFileSync(ouvertAuxUtilisateurs, "CLE_API=une-valeur-de-dev\n", { mode: 0o600 });
+  ecrireSecret(ouvertAuxUtilisateurs, "CLE_API=une-valeur-de-dev\n");
   exposer(ouvertAuxUtilisateurs, USERS);
   assert.match(ouvertADAutres(ouvertAuxUtilisateurs, quoi) ?? "", /\(Users \(S-1-5-32-545\)\)/);
 
@@ -148,7 +170,7 @@ test("starting with a Max token that another account can read is refused, the fi
   const racine = repertoireTemporaire(t);
   const lieux = { repertoireEtat: join(racine, "etat"), clone: join(racine, "clone") };
   const jeton = join(racine, "jeton-claude");
-  writeFileSync(jeton, "sk-ant-oat01-un-jeton-fabrique-pour-le-test\n", { mode: 0o600 });
+  ecrireSecret(jeton, "sk-ant-oat01-un-jeton-fabrique-pour-le-test\n");
   // Fermé, il passe.
   assert.equal(configJeton({ BRIGADE_CLAUDE_TOKEN_FILE: jeton }, lieux), jeton);
 

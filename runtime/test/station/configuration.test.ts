@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { LECTURES_INTERDITES } from "../../src/bac-a-sable/configuration.ts";
-import { atelierDeLaStation, lieuxDuProjet, lireConfiguration, lireFichierDeConfiguration } from "../../src/station/configuration.ts";
+import { atelierDeLaStation, environnementDuProjet, lieuxDuProjet, lireConfiguration, lireFichierDeConfiguration, worktreesDeLaStation } from "../../src/station/configuration.ts";
 import { repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
 
 const rienNeReste = temporaireDuFichier();
@@ -63,13 +63,17 @@ test("une ligne qui porte encore le plafond de calibrage, devenu une décision d
   assert.deepEqual(projets.map((projet) => projet.nom), ["brigade"]);
 });
 
-test("une ligne qui ne nomme pas de branche : le dépôt du projet la déclare", () => {
+test("une ligne qui ne nomme pas de branche : le dépôt du projet la déclare, et l'environnement n'en hérite aucune de la station", () => {
   const { projets, problemes } = lireConfiguration(["shop acme/shop", "espace acme/espace BRIGADE_SECRETS_FILE=/srv/secrets/espace.env"].join("\n"));
   assert.deepEqual(problemes, []);
   assert.deepEqual(projets, [
     { nom: "shop", depot: "acme/shop", base: null, reglages: {}, ligne: "shop acme/shop" },
     { nom: "espace", depot: "acme/espace", base: null, reglages: { BRIGADE_SECRETS_FILE: "/srv/secrets/espace.env" }, ligne: "espace acme/espace BRIGADE_SECRETS_FILE=/srv/secrets/espace.env" },
   ]);
+  const [shop] = projets;
+  assert.ok(shop);
+  const env = environnementDuProjet("/srv/brigade", shop, { BRIGADE_BASE_BRANCH: "vieille" });
+  assert.equal(env.BRIGADE_BASE_BRANCH, undefined);
 });
 
 test("le dépôt, la branche et le nom ne se règlent que par leurs champs", () => {
@@ -80,17 +84,50 @@ test("le dépôt, la branche et le nom ne se règlent que par leurs champs", () 
   }
 });
 
+test("l'environnement d'un projet : celui de la station, ses lieux sous la station, puis sa ligne — ses trois champs l'emportent sur tout", () => {
+  const racine = "/srv/brigade";
+  const [projet] = lireConfiguration("espace acme/espace main BRIGADE_SECRETS_FILE=/srv/secrets/espace.env").projets;
+  assert.ok(projet);
+  const station = { PATH: "/usr/bin", BRIGADE_CLAUDE_BIN: "/opt/claude", BRIGADE_SECRETS_FILE: "/srv/secrets/commun.env", BRIGADE_PROJECT: "vieux", BRIGADE_STATE_DIR: "/var/lib/vieux", BRIGADE_REPO_DIR: "/srv/vieux" };
+  // Les lieux se forment avec le séparateur de la plateforme.
+  assert.deepEqual(environnementDuProjet(racine, projet, station), {
+    PATH: "/usr/bin",
+    BRIGADE_CLAUDE_BIN: "/opt/claude",
+    BRIGADE_SECRETS_FILE: "/srv/secrets/espace.env",
+    BRIGADE_REPO_DIR: join(racine, "clones", "espace"),
+    BRIGADE_PROJECT: "espace",
+    BRIGADE_GITHUB_REPO: "acme/espace",
+    BRIGADE_BASE_BRANCH: "main",
+    BRIGADE_STATE_DIR: join(racine, "etat", "espace"),
+    BRIGADE_WORKTREES_DIR: join(racine, "etat", "espace", "worktrees"),
+  });
+  // Un clone rangé ailleurs se nomme sur la ligne.
+  const [ailleurs] = lireConfiguration("espace acme/espace main BRIGADE_REPO_DIR=/srv/depots/espace").projets;
+  assert.ok(ailleurs);
+  assert.equal(environnementDuProjet(racine, ailleurs, station).BRIGADE_REPO_DIR, "/srv/depots/espace");
+});
+
 test("sur le Mac du chef, la station vit sous `~/.config/brigade`, qu'aucun cook ne lit : le clone et les worktrees d'un projet vivent dans l'atelier, hors de tout ce que le bac à sable interdit", () => {
   // Le compte tel que la plateforme l'écrit : sous Windows, avec son lecteur.
   const home = resolve("/Users/chef");
   const racine = join(home, ".config/brigade/station");
   const atelier = join(home, ".local/share/brigade/station");
+  const [projet] = lireConfiguration("gadgets acme/gadgets main").projets;
+  assert.ok(projet);
   assert.equal(atelierDeLaStation(racine, home), atelier);
-  const lieux = lieuxDuProjet(racine, "gadgets", home);
-  assert.deepEqual(lieux, { clone: join(atelier, "clones/gadgets"), worktrees: join(atelier, "worktrees/gadgets") });
-  for (const lieu of [lieux.clone, lieux.worktrees, atelierDeLaStation(racine, home)]) {
-    for (const interdit of LECTURES_INTERDITES.map((relatif) => join(home, relatif))) assert.ok(!lieu.startsWith(`${interdit}${sep}`) && lieu !== interdit, `${lieu} est sous ${interdit}`);
+  const env = environnementDuProjet(racine, projet, { HOME: home });
+  assert.deepEqual([env.BRIGADE_REPO_DIR, env.BRIGADE_WORKTREES_DIR], [join(atelier, "clones/gadgets"), join(atelier, "worktrees/gadgets")]);
+  // L'état du projet — journal, décisions, verrou — reste sous la station.
+  assert.equal(env.BRIGADE_STATE_DIR, join(racine, "etat/gadgets"));
+  for (const lieu of [env.BRIGADE_REPO_DIR, env.BRIGADE_WORKTREES_DIR, atelierDeLaStation(racine, home)]) {
+    for (const interdit of LECTURES_INTERDITES.map((relatif) => join(home, relatif))) assert.ok(!(lieu ?? "").startsWith(`${interdit}${sep}`) && lieu !== interdit, `${lieu} est sous ${interdit}`);
   }
+  assert.equal(worktreesDeLaStation(racine, home), join(atelier, "worktrees"));
+  // Le clone que la ligne nomme reste le sien ; les worktrees vont à l'atelier.
+  const [ailleurs] = lireConfiguration("gadgets acme/gadgets main BRIGADE_REPO_DIR=/Users/chef/code/gadgets").projets;
+  assert.ok(ailleurs);
+  const sien = environnementDuProjet(racine, ailleurs, { HOME: home });
+  assert.deepEqual([sien.BRIGADE_REPO_DIR, sien.BRIGADE_WORKTREES_DIR], ["/Users/chef/code/gadgets", join(atelier, "worktrees/gadgets")]);
 });
 
 test("une station posée ailleurs que sous ce qu'un cook ne lit pas garde tout sous son répertoire, comme sur un serveur", () => {
@@ -102,6 +139,7 @@ test("une station posée ailleurs que sous ce qu'un cook ne lit pas garde tout s
   ] as const) {
     assert.equal(atelierDeLaStation(racine, home), racine);
     assert.deepEqual(lieuxDuProjet(racine, "espace", home), { clone: join(racine, "clones/espace"), worktrees: join(racine, "etat/espace/worktrees") });
+    assert.equal(worktreesDeLaStation(racine, home), join(racine, "etat"));
   }
 });
 
