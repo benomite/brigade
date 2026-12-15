@@ -182,7 +182,7 @@ export type Phone = { github?: { compte: string | null }; liste?: ListOfPhone };
 // Le geste d'une pièce qui manque : une page à ouvrir, un geste que l'app lance (l'id que la vue appelle), ou les mots de ce qu'il faut faire.
 export type ActionOfPrerequisite = { kind: "install"; page: string; label: string } | { kind: "app"; id: "github-sign-in" | "claude-login"; label: string } | { kind: "words"; words: string };
 export type StateOfPrerequisite = {
-  id: "git" | "gh" | "claude";
+  id: "git" | "gh" | "claude" | "codex";
   name: string;
   state: "ready" | "missing" | "signed-out" | "unknown";
   // Le compte GitHub connecté, pour `gh`.

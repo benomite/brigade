@@ -10,7 +10,7 @@ export const ecran = {
   dit: "L'onglet Stations de « parade » : pas de secours, le quota attend (#5862)",
   donnees: () => {
     const tout = base.donnees();
-    tout.reponses.lireReglagesDeLaStation = { engine: "claude-subscription", engines: ENGINES, fallbackEngine: null };
+    tout.reponses.lireReglagesDeLaStation = { engine: "claude-subscription", engines: ENGINES, fallbackEngine: null, cooking: { id: "claude-subscription", fallback: false, until: new Date("2026-12-15T14:05:00").getTime() } };
     return tout;
   },
 };

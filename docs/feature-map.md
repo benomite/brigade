@@ -124,7 +124,7 @@ Choose a direction among two or three sketches before the code is written.
 Who cooks a project: this computer, a station, nobody; stop, move, quota, engine.
 
 - Reach: a project, then `Stations`.
-- Screens: `stations-tab-ajoute`, `stations-tab-arret`, `stations-tab-cuit`, `stations-tab-deplacement`, `stations-tab-hors-ligne`, `stations-tab-ici-refuse`, `stations-tab-non-servi`, `stations-tab-personne`, `stations-tab-quota`, `choix-station-qui-cuit`, `moteur-carte`, `moteur-carte-principal`, `moteur-carte-sans-secours`, `moteur-carte-secours`, `cooks-box-hors-fichier`
+- Screens: `stations-tab-ajoute`, `stations-tab-arret`, `stations-tab-cuit`, `stations-tab-deplacement`, `stations-tab-hors-ligne`, `stations-tab-ici-refuse`, `stations-tab-non-servi`, `stations-tab-personne`, `stations-tab-quota`, `choix-station-qui-cuit`, `moteur-carte`, `moteur-carte-principal`, `moteur-carte-sans-secours`, `moteur-carte-listes`, `moteur-carte-secours`, `cooks-box-hors-fichier`
 - Tests: `app/test/stations-tab`, `app/test/serve-here.test.ts`, `app/test/git-sign-in.test.ts`, `app/test/quota-github.test.ts`
 
 ## Move the kitchen
