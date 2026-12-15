@@ -2,6 +2,7 @@
 import type { Gl } from "../kitchen/gitlab.ts";
 import type { Result } from "./ci.ts";
 import { failedJobsOf, hasRun, isActive, latestPerSource, pipelineName, pipelinesOf, resultOf, runOf, traceTail, whatFailed, type Pipeline } from "./gitlab-ci.ts";
+import type { Checks } from "../kitchen/decide.ts";
 import type { CodeHost } from "./host.ts";
 
 export { hasRun, resultOf, whatFailed };

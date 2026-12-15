@@ -18,7 +18,7 @@ function fake(routes: Record<string, (call: GlCall) => unknown>) {
     if (route === undefined) throw new Error(`gitlab ${key}: 404 not routed`);
     return route(call);
   };
-  const gl: Gl = { call: answer, pages: async (call) => (await answer(call)) as unknown[], user: async () => ({ id: 1, username: "kitchen" }), project: (repo, rest = "") => `/projects/${encodeURIComponent(repo)}${rest}` };
+  const gl: Gl = { call: answer, text: async (call) => String(await answer(call)), pages: async (call) => (await answer(call)) as unknown[], user: async () => ({ id: 1, username: "kitchen" }), project: (repo, rest = "") => `/projects/${encodeURIComponent(repo)}${rest}` };
   return { gl, seen };
 }
 const conflict = (text: string) => () => { throw new Error(`gitlab POST /projects/o%2Fr/merge_requests: 409 ${text}`); };
