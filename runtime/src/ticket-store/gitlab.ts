@@ -8,7 +8,7 @@ import type { HostReader } from "../code-host/reader.ts";
 import type { Issue } from "../kitchen/decide.ts";
 import { isClosing } from "../shared/closing.ts";
 import { dependsOn } from "../shared/dependencies.ts";
-import { trustedIssue } from "../shared/trust.ts";
+import { ACCEPTED, trustedIssue } from "../shared/trust.ts";
 import type { TicketStore } from "./store.ts";
 
 export const DEVELOPER = 30, NOT_PLANNED = "not-planned";
@@ -22,7 +22,17 @@ export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async
   const issue = (n: number, rest = "") => at(`/issues/${n}${rest}`);
   const read = async (n: number) => (await gl.call({ path: issue(n) })) as Raw;
   const writers = async () => new Set(((await gl.pages({ path: at("/members/all") })) as Array<{ id: number; access_level: number }>).filter((one) => one.access_level >= DEVELOPER).map((one) => one.id));
-  const trustOf = (raw: Raw, members: Set<number>) => trustedIssue({ association: raw.author && members.has(raw.author.id) ? "MEMBER" : "NONE", labels: raw.labels, title: raw.title, login: raw.author?.username, bot: false });
+  // `accepted` counts only when the last event on that label is an add by a writer: a Reporter labelling their own issue does not make it trusted.
+  const acceptedByWriter = async (raw: Raw, members: Set<number>) => {
+    if (!raw.labels.includes(ACCEPTED)) return false;
+    const events = (await gl.pages({ path: issue(raw.iid, "/resource_label_events") })) as Array<{ action: string; label?: { name: string } | null; user?: { id: number } | null }>;
+    const last = events.filter((one) => one.label?.name === ACCEPTED).at(-1);
+    return last?.action === "add" && last.user !== null && last.user !== undefined && members.has(last.user.id);
+  };
+  const trustOf = async (raw: Raw, members: Set<number>) => {
+    const labels = raw.labels.filter((one) => one !== ACCEPTED), member = raw.author !== null && raw.author !== undefined && members.has(raw.author.id);
+    return trustedIssue({ association: member ? "MEMBER" : "NONE", labels: !member && await acceptedByWriter(raw, members) ? raw.labels : labels, title: raw.title, login: raw.author?.username, bot: false });
+  };
   const notes = async (n: number) => ((await gl.pages({ path: issue(n, "/notes"), query: { sort: "asc", order_by: "created_at" } })) as Note[]).filter((one) => !one.system);
   const trustedComments = async (n: number) => {
     const members = await writers();
@@ -42,12 +52,12 @@ export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async
         const body = raw.description ?? "";
         // Split: its split comment is among its notes, or its branch `epic/N` exists.
         const said = raw.labels.includes("epic") ? (await notes(raw.iid).catch(() => [])).find((one) => SPLIT.test(one.body)) : undefined;
-        issues.push({ number: raw.iid, title: raw.title, labels: raw.labels, author: raw.author?.username, comments: raw.user_notes_count, trusted: trustOf(raw, members), split: said === undefined && !epicBranches.includes(raw.iid) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing({ title: raw.title, body }) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(body)?.[1]) || undefined, capturesOf: capturesOfBody(body), dependsOn: dependsOn(body) });
+        issues.push({ number: raw.iid, title: raw.title, labels: raw.labels, author: raw.author?.username, comments: raw.user_notes_count, trusted: await trustOf(raw, members), split: said === undefined && !epicBranches.includes(raw.iid) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing({ title: raw.title, body }) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(body)?.[1]) || undefined, capturesOf: capturesOfBody(body), dependsOn: dependsOn(body) });
       }
       return { issues, prs, epicBranches, viewer: (await gl.user()).username };
     },
     text: async (n) => {
-      const raw = await read(n), trusted = trustOf(raw, await writers()), comments = (await trustedComments(n)).map((one) => `--- ${one.author} ---\n${one.body}`);
+      const raw = await read(n), trusted = await trustOf(raw, await writers()), comments = (await trustedComments(n)).map((one) => `--- ${one.author} ---\n${one.body}`);
       return [`# #${n} ${raw.title}`, trusted ? (raw.description ?? "") : "(body withheld: its author is not trusted)", ...(comments.length > 0 ? ["## Comments", ...comments] : [])].join("\n\n");
     },
     comments: trustedComments,

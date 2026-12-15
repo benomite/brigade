@@ -7,7 +7,7 @@ import { gitlabTicketStore } from "../../src/ticket-store/gitlab.ts";
 type Issue = { iid: number; title: string; description: string; state: string; created_at: string; labels: string[]; author: { id: number; username: string }; user_notes_count: number };
 const MEMBERS = [{ id: 1, access_level: 50 }, { id: 2, access_level: 30 }, { id: 3, access_level: 20 }];
 const USERS: Record<number, string> = { 1: "owner", 2: "dev", 3: "reporter", 4: "stranger" };
-function world(issues: Array<Partial<Issue> & { iid: number; by?: number }>, notes: Record<number, Array<{ id: number; body: string; system?: boolean; by: number }>> = {}) {
+function world(issues: Array<Partial<Issue> & { iid: number; by?: number }>, notes: Record<number, Array<{ id: number; body: string; system?: boolean; by: number }>> = {}, events: Record<number, Array<{ action: string; label: { name: string }; user: { id: number } }>> = {}) {
   const db = issues.map((one) => ({ title: `t${one.iid}`, description: "", state: "opened", created_at: `2026-01-0${one.iid}`, labels: [] as string[], user_notes_count: 0, ...one, author: { id: one.by ?? 1, username: USERS[one.by ?? 1]! } }) as Issue);
   const calls: string[] = [];
   let nextNote = 100;
@@ -17,6 +17,7 @@ function world(issues: Array<Partial<Issue> & { iid: number; by?: number }>, not
     if (path.endsWith("/members/all")) return MEMBERS;
     if (path === "/user") return { id: 1, username: "kitchen" };
     if (path.endsWith("/labels")) return null;
+    if (/\/resource_label_events$/.test(path)) return events[Number(/issues\/(\d+)/.exec(path)![1])] ?? [];
     let m = /\/issues\/(\d+)\/notes\/(\d+)$/.exec(path);
     if (m) { if (m[2] === "404") throw new Error("gitlab PUT: 404 404 Not found"); return { id: Number(m[2]) }; }
     m = /\/issues\/(\d+)\/notes$/.exec(path);
@@ -135,4 +136,19 @@ test("blockers read the `Depends on #N` lines of the body; block appends one, on
   assert.equal(w.db[0]!.description.match(/Depends on #6/g)?.length, 1);
   await s.appendToBody(1, "note <!-- brigade:z -->");
   assert.doesNotMatch(w.db[0]!.description, /<!-- brigade:z/);
+});
+
+test("accepted: a Reporter labelling their own issue stays untrusted, a Developer's label is taken (and a removed one is not)", async () => {
+  const add = (id: number) => ({ action: "add", label: { name: "accepted" }, user: { id } });
+  const w = world(
+    [{ iid: 1, by: 3, labels: ["accepted"], description: "self" }, { iid: 2, by: 4, labels: ["accepted"], description: "by dev" }, { iid: 3, by: 4, labels: ["accepted"], description: "removed" }, { iid: 4, by: 4, labels: ["accepted"], description: "no event" }],
+    {},
+    { 1: [add(3)], 2: [add(3), add(2)], 3: [add(2), { action: "remove", label: { name: "accepted" }, user: { id: 2 } }, add(3)] },
+  );
+  const s = store(w);
+  assert.match(await s.text(1), /withheld/);
+  assert.match(await s.text(2), /by dev/);
+  assert.match(await s.text(3), /withheld/);
+  assert.match(await s.text(4), /withheld/);
+  assert.deepEqual((await s.queue()).issues.map((one) => one.trusted), [false, true, false, false]);
 });
