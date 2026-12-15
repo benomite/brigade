@@ -1,64 +1,125 @@
-// The code host, GitLab's CI half: pipelines as the checks of a commit, through the REST transport (`kitchen/gitlab.ts`; the words are in `host.ts`, GitLab's reading in `docs/seams.md`).
-import type { Checks } from "../kitchen/decide.ts";
+// The code host, GitLab's: branches and merge requests of a gitlab.com project, through the transport `kitchen/gitlab.ts` (the words are in `host.ts`).
+// The CI half (pipelines, jobs, logs) is `gitlab-checks.ts`.
+import { inert } from "../chef-approval.ts";
+import type { PullRequest } from "../kitchen/decide.ts";
 import type { Gl } from "../kitchen/gitlab.ts";
-import type { Result } from "./ci.ts";
-import { failedJobsOf, hasRun, isActive, latestPerSource, pipelineName, pipelinesOf, resultOf, runOf, traceTail, whatFailed, type Pipeline } from "./gitlab-ci.ts";
 import type { CodeHost } from "./host.ts";
+import { branchOf, issueOfBranch } from "./github.ts";
+import { gitlabCi } from "./gitlab-checks.ts";
 
-export { hasRun, resultOf, whatFailed };
-export type GitlabCi = Pick<CodeHost, "runs" | "cancelRun" | "rerunFailed" | "failedJobs" | "failedLogs">;
+type Mr = { iid: number; title: string; state: string; draft?: boolean; description: string | null; source_branch: string; target_branch: string; sha?: string; merged_at: string | null; created_at: string; updated_at?: string; has_conflicts?: boolean; source_project_id?: number; target_project_id?: number; author?: { username: string } | null; web_url?: string };
+// Where the tickets of the delivered branches live, when it is not this project: the URL a ticket's number is appended to (`https://github.com/o/r/issues/`).
+export type TicketsAt = string | undefined;
+const WRITER = 30; // GitLab's access level of a Developer: who may write to the project
 
-// One verdict for the pipelines of a commit: the latest of each source decides; any still running is `pending` (and says a pipeline is running); no pipeline (no `.gitlab-ci.yml`) is `none`. `failed` names the failing jobs of the failed pipelines.
-export function checksOf(pipelines: Pipeline[], failed: string[] = []): { checks: Checks; failing: string[]; suite?: boolean } {
-  const latest = latestPerSource(pipelines);
-  if (latest.some(isActive)) return { checks: "pending", failing: [], suite: true };
-  if (latest.length === 0) return { checks: "none", failing: [] };
-  const red = latest.filter((one) => one.status === "failed" || one.status === "canceled");
-  return red.length > 0 ? { checks: "failure", failing: failed.length > 0 ? failed : red.map(pipelineName) } : { checks: "success", failing: [] };
+// The first line of a delivery's description: the ticket it closes or is part of. On the same project `#N` is GitLab's own link; elsewhere the ticket's full URL.
+const ticketRef = (issue: number, at: TicketsAt) => (at === undefined ? `#${issue}` : `${at.replace(/\/*$/, "/")}${issue}`);
+export const descriptionOf = (issue: number, report: string, at: TicketsAt): string => {
+  const text = inert(report.trim());
+  // A cook that says its delivery is partial (a line `Part of #N`) does not close its ticket.
+  return `${new RegExp(`^Part of #${issue}\\s*$`, "m").test(text) ? "Part of" : "Closes"} ${ticketRef(issue, at)}${text === "" ? "" : `\n\n${text}`}\n`;
+};
+const stripRef = (body: string, issue: number) => body.replace(new RegExp(`^(?:Closes|Part of) (?:#|\\S*/)${issue}\\b\\s*`), "");
+
+// The open merge requests of the kitchen's branches, in this project. Their checks are read by `checksOf` (`gitlab-checks.ts`) where the deliveries are wired; here `none`.
+export const deliveriesOf = (mrs: Mr[]): PullRequest[] => mrs.flatMap((mr) => {
+  const issue = issueOfBranch(mr.source_branch);
+  if (issue === undefined || mr.source_project_id !== mr.target_project_id) return [];
+  return [{ number: mr.iid, issue: Number(issue), conflicting: mr.has_conflicts === true, head: mr.sha, checks: "none" as const, failing: [] }];
+});
+export const openDeliveries = async (gl: Gl, repo: string): Promise<PullRequest[]> => deliveriesOf((await gl.pages({ path: gl.project(repo, "/merge_requests"), query: { state: "opened", scope: "all" } })) as Mr[]);
+
+// Whose merge requests the kitchen reads: the project's writers (Developer and above) and the account the kitchen acts as.
+const writers = async (gl: Gl, repo: string): Promise<Set<string>> => {
+  const members = (await gl.pages({ path: gl.project(repo, "/members/all") })) as Array<{ username: string; access_level: number }>;
+  return new Set([...members.filter((one) => one.access_level >= WRITER).map((one) => one.username), (await gl.user()).username]);
+};
+
+// One line a merge request: its branches, whether it is open, merged or closed, and when an open one last moved.
+const line = (mr: Mr): string =>
+  `!${mr.iid} ${mr.source_branch} → ${mr.target_branch} : ${mr.state === "merged" ? `merged at ${mr.merged_at}` : `${mr.draft ? "open (draft)" : mr.state === "opened" ? "open" : mr.state}${mr.state === "opened" && mr.updated_at ? `, updated at ${mr.updated_at}` : ""}`} — ${mr.title}`;
+// The merge requests an agent would have asked for. `branches` null: the open ones (the supervisor); else every one of a writer only, whose head or base is one of those branches (a cook: its own and its epic's). A read that fails says why.
+export async function pullsText(gl: Gl, repo: string, branches: string[] | null): Promise<string> {
+  try {
+    const trusted = await writers(gl, repo);
+    const listed = ((await gl.pages({ path: gl.project(repo, "/merge_requests"), query: { state: branches === null ? "opened" : "all", scope: "all" } })) as Mr[]).filter((mr) => mr.author != null && trusted.has(mr.author.username) && (branches === null || branches.includes(mr.source_branch) || branches.includes(mr.target_branch)));
+    return listed.map(line).join("\n") || "aucune";
+  } catch (error) { return `could not be read: ${(error as Error).message.slice(0, 200)}`; }
 }
 
-export function gitlabCi(gl: Gl, repo: string): GitlabCi {
-  const commit = async (ref: string) => ((await gl.call({ path: gl.project(repo, `/repository/commits/${encodeURIComponent(ref)}`) })) as { id: string }).id;
-  const failedOf = async (sha: string) => (await Promise.all(latestPerSource(await pipelinesOf(gl, repo, { sha })).filter((one) => one.status === "failed").map(async (one) => (await failedJobsOf(gl, repo, one.id)).map((job) => ({ pipeline: one, job }))))).flat();
-  return {
-    runs: (sha) => pipelinesOf(gl, repo, { sha }).then((all) => all.map(runOf), () => []),
-    cancelRun: async (run) => { await gl.call({ method: "POST", path: gl.project(repo, `/pipelines/${run}/cancel`) }).catch(() => ""); },
-    rerunFailed: async (run) => { await gl.call({ method: "POST", path: gl.project(repo, `/pipelines/${run}/retry`) }); },
-    failedJobs: async (sha) => (await failedOf(sha)).map(({ pipeline, job }) => ({ run: pipeline.id, job: job.id })),
-    failedLogs: async (delivery, max = 5, lines = 40) => {
-      const sha = typeof delivery === "string" ? await commit(delivery) : ((await gl.call({ path: gl.project(repo, `/merge_requests/${delivery}`) })) as { sha: string }).sha;
-      if (typeof delivery === "string") {
-        const all = latestPerSource(await pipelinesOf(gl, repo, { sha }));
-        if (all.length === 0 || all.some(isActive)) throw new Error(`the result of ${delivery} is missing or unfinished`);
-      }
-      return Promise.all((await failedOf(sha)).slice(0, max).map(async ({ job }) => ({ name: job.name, log: await traceTail(gl, repo, job.id, lines) })));
-    },
-  };
-}
-
-// What the supervisor sees of the base branch: the last finished pipeline of each source, the last commit and what it ran (or that it ran nothing, and why), and the failing jobs with the tail of their traces.
-export async function baseFacts(gl: Gl, repo: string, base: string, mask: (raw: string) => string): Promise<string> {
-  const unread = (error: Error) => `could not be read: ${error.message.slice(0, 200)}`;
-  const finished = await pipelinesOf(gl, repo, { ref: base, per_page: "100" }).then((all) => latestPerSource(all.filter((one) => !isActive(one))), unread);
-  const line = (one: Pipeline) => `${pipelineName(one)} (${one.source ?? "pipeline"}${one.sha ? ` ${one.sha.slice(0, 8)}` : ""}) : ${runOf(one).conclusion}${one.updated_at ? ` à ${one.updated_at}` : ""}`;
-  const runs = typeof finished === "string" ? finished : finished.map(line).join("\n") || "aucun run terminé";
-  const last = await gl.call({ path: gl.project(repo, "/repository/commits"), query: { ref_name: base, per_page: 1 } }).then((all) => (all as Array<{ id: string; committed_date?: string; created_at?: string }>)[0], unread);
-  let head: string;
-  if (typeof last === "string") head = last;
-  else if (!last) head = "dernière fusion : inconnue";
-  else {
-    const date = last.committed_date ?? last.created_at ?? "inconnue", sha = last.id.slice(0, 8);
-    const ran = await pipelinesOf(gl, repo, { sha: last.id }).then((all) => latestPerSource(all), unread);
-    const ci = typeof ran === "string" || ran.length > 0 ? null : await gl.call({ path: gl.project(repo, "/repository/files/.gitlab-ci.yml"), query: { ref: base } }).then(() => true, (error: Error) => (/404/.test(error.message) ? false : unread(error)));
-    const shown = typeof ran === "string" ? ran
-      : ran.length > 0 ? ran.map((one) => `${pipelineName(one)} [${one.source ?? "pipeline"}] : ${runOf(one).conclusion ?? `${one.status}, not finished`}`).join("; ")
-      : ci === false ? `no pipeline is expected for this commit: ${base} has no .gitlab-ci.yml, so the project runs no CI; the merge request's result is the verdict`
-      : `expected pipeline missing: NO pipeline exists for it: GitLab CI did not run on this commit; the pipelines above are older and say nothing about it${typeof ci === "string" ? ` (${ci})` : ""}`;
-    head = `dernière fusion : ${date}\npipeline(s) du dernier commit ${sha} : ${shown}`;
+// The report of a ticket's previous delivery, as the cook reads it, fenced as data; "" when there is none to give. Only the merge request headed by the ticket's own branch in this project, opened by a writer or by the kitchen, is read.
+export async function previousReport({ gl, repo, mask, log }: { gl: Gl; repo: string; mask: (raw: string) => string; log: (line: string) => void }, issue: number, mr: number): Promise<string> {
+  try {
+    const raw = (await gl.call({ path: gl.project(repo, `/merge_requests/${mr}`) })) as Mr;
+    if (raw.source_branch !== branchOf(issue) || raw.source_project_id !== raw.target_project_id) {
+      log(`#${issue} its previous report is not given: !${mr} is not headed by ${branchOf(issue)} in ${repo}`);
+      return "";
+    }
+    if (raw.author == null || !(await writers(gl, repo)).has(raw.author.username)) {
+      log(`#${issue} its previous report is not given: !${mr} was opened by an author who is not trusted`);
+      return "";
+    }
+    const report = stripRef(inert(mask(raw.description ?? "")).trim(), issue);
+    return report === "" ? "" : `\`\`\`\`\n${report.replaceAll("````", "` ` ` `")}\n\`\`\`\``;
+  } catch (error) {
+    log(`#${issue} its previous report could not be read — ${(error as Error).message}`);
+    return "";
   }
-  // The kitchen holds the token, the cook and the supervisor do not: it reads the failing jobs and the tail of their traces for them.
-  const reads = typeof finished === "string" ? [] : await Promise.all(finished.filter((one) => one.status === "failed").map((one) => failedJobsOf(gl, repo, one.id).then((jobs) => ({ failures: jobs.map((job) => ({ run: pipelineName(one), job: job.id, name: job.name })), note: jobs.length > 0 ? "" : `- ${pipelineName(one)}: failed, no job failed, so there is no job trace to read (the pipeline itself did not start)` }), (error: Error) => ({ failures: [], note: `- ${pipelineName(one)}: failed, its jobs could not be read: ${error.message.slice(0, 200)}` }))));
-  const failing = reads.flatMap((one) => one.failures), notes = reads.map((one) => one.note).filter(Boolean);
-  const failed = failing.length > 0 || notes.length > 0 ? `\nfailing jobs of those pipelines, with the tail of their traces (put it in a repair-main ticket's body):\n${[failing.length > 0 ? await whatFailed(gl, repo, failing, mask) : "", ...notes].filter(Boolean).join("\n")}` : "";
-  return `derniers pipelines de la branche, un par source :\n${runs}\n${head}${failed}`;
+}
+
+export function gitlabCodeHost(gl: Gl, repo: string, ticketsAt?: TicketsAt): CodeHost {
+  const mrPath = (mr: number, rest = "") => gl.project(repo, `/merge_requests/${mr}${rest}`);
+  const get = async (mr: number) => (await gl.call({ path: mrPath(mr) })) as Mr;
+  const open = async (head: string) => ((await gl.call({ path: gl.project(repo, "/merge_requests"), query: { source_branch: head, state: "opened" } })) as Mr[])[0];
+  const create = (head: string, base: string, title: string, description: string) => gl.call({ method: "POST", path: gl.project(repo, "/merge_requests"), body: { source_branch: head, target_branch: base, title, description, remove_source_branch: true } }) as Promise<Mr>;
+  return {
+    createBranch: async (name, from) => {
+      await gl.call({ method: "POST", path: gl.project(repo, "/repository/branches"), query: { branch: name, ref: from } }).catch((error: Error) => { if (!/already exists/i.test(error.message)) throw error; });
+    },
+    openPr: async (issue, base, title, report = "") => {
+      const text = inert(report.trim());
+      const body = descriptionOf(issue, report, ticketsAt);
+      let edited = false;
+      await create(branchOf(issue), base, `#${issue} — ${title}`, body).catch(async (error: Error) => {
+        if (!/already exists/i.test(error.message)) throw error;
+        if (text === "") return;
+        const existing = await open(branchOf(issue));
+        if (existing === undefined) throw error;
+        await gl.call({ method: "PUT", path: mrPath(existing.iid), body: { description: body } });
+        edited = true;
+      });
+      if (!edited) return "";
+      const now = await open(branchOf(issue)).then((mr) => mr?.description ?? null, () => null);
+      return now?.includes(text) === true ? "" : "the description of the merge request does not contain the report after the edit";
+    },
+    openEpicPr: async (epic, base, title, body) => (await create(`epic/${epic}`, base, `#${epic} — ${title}`, inert(body))).web_url ?? "",
+    prBody: async (mr) => (await get(mr)).description ?? "",
+    setPrBody: async (mr, body) => { await gl.call({ method: "PUT", path: mrPath(mr), body: { description: body } }); },
+    // `sha`: GitLab refuses (409) a merge request whose source branch is no longer at it; the refusal throws, as `gh pr merge --match-head-commit` does.
+    merge: async (mr, head) => {
+      const done = (await gl.call({ method: "PUT", path: mrPath(mr, "/merge"), body: { sha: head, should_remove_source_branch: true } })) as Mr;
+      if (done.state !== "merged") throw new Error(`merge request !${mr} was not merged (${done.state})`);
+      return "";
+    },
+    isMerged: async (mr) => (await get(mr)).state === "merged",
+    closePr: async (mr, reason) => {
+      const { source_branch } = await get(mr);
+      await gl.call({ method: "POST", path: mrPath(mr, "/notes"), body: { body: reason } });
+      await gl.call({ method: "PUT", path: mrPath(mr), body: { state_event: "close" } });
+      await gl.call({ method: "DELETE", path: gl.project(repo, `/repository/branches/${encodeURIComponent(source_branch)}`) }).catch((error: Error) => { if (!/\b404\b/.test(error.message)) throw error; });
+      return "";
+    },
+    // Closing and reopening does not start a GitLab merge request's checks again: a new pipeline for it does.
+    restartPr: async (mr) => { await gl.call({ method: "POST", path: mrPath(mr, "/pipelines") }); },
+    prSize: async (mr) => {
+      const diffs = (await gl.pages({ path: mrPath(mr, "/diffs") })) as Array<{ diff: string }>;
+      const lines = diffs.flatMap((one) => one.diff.split("\n"));
+      return { additions: lines.filter((one) => one.startsWith("+")).length, deletions: lines.filter((one) => one.startsWith("-")).length };
+    },
+    mergedPrs: async (base) => {
+      const asked = (state: string) => gl.call({ path: gl.project(repo, "/merge_requests"), query: { state, target_branch: base, scope: "all", order_by: "updated_at", sort: "desc", per_page: 100 } }) as Promise<Mr[]>;
+      return [...(await asked("merged")), ...(await asked("closed"))].map((mr) => ({ number: mr.iid, opened: mr.created_at, merged: mr.merged_at, branch: mr.source_branch }));
+    },
+    ...gitlabCi(gl, repo),
+  };
 }
