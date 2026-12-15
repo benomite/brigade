@@ -103,6 +103,22 @@ describe("la commande des gestes : lire", () => {
     assert.equal(told[2], "#9 [open] Delivery");
   });
 
+  test("`--all` fait chercher ouverts et fermés, sur les tickets comme sur les livraisons ; une option inconnue est refusée", async () => {
+    const { w, told, complained } = world({
+      reads: {
+        "/search/issues?q=repo%3Ao%2Fr%20is%3Aissue%20dup": { items: [{ number: 2, state: "closed", title: "Closed dup", labels: [] }] },
+        "/search/issues?q=repo%3Ao%2Fr%20is%3Apr%20dup": { items: [{ number: 8, state: "closed", title: "Old delivery", labels: [] }] },
+        "/search/issues?q=repo%3Ao%2Fr": { items: [{ number: 1, state: "closed", title: "Any", labels: [] }] },
+      },
+    });
+    assert.equal(await run(["ticket", "list", "--search", "dup", "--all"], w), 0);
+    assert.equal(await run(["delivery", "list", "--search", "dup", "--all"], w), 0);
+    assert.equal(await run(["ticket", "list", "--all"], w), 0);
+    assert.deepEqual(told.slice(0, 2), ["#2 [closed] Closed dup", "#8 [closed] Old delivery"]);
+    assert.equal(await run(["ticket", "list", "--nope"], w), 2);
+    assert.deepEqual(complained, [USAGE]);
+  });
+
   test("le compte : qui est connecté, ou un refus ; le dépôt : sa branche et ce qu'on peut y faire", async () => {
     const { w, told, complained } = world({ reads: { "/repos/o/r": { full_name: "o/r", default_branch: "main", private: true, permissions: { push: true } } } });
     assert.equal(await run(["account", "status"], w), 0);
