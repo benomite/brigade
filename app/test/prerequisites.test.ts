@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import { checkThePrerequisites, holdLoginOfClaude, PAGE_OF_CLAUDE, PAGE_OF_GH, PAGE_OF_GIT } from "../src/prerequisites.ts";
+import { checkThePrerequisites, holdLoginOfClaude, PAGE_OF_CLAUDE, PAGE_OF_GH, PAGE_OF_GIT, PAGE_OF_GLAB, refusalWithoutGlab } from "../src/prerequisites.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 const folder = (t: TestContext) => {
@@ -37,8 +37,35 @@ login) ${loginBody ?? `touch "${session}"`} ;;
 esac`,
   );
   const missing = join(directory, "not-installed");
-  return { directory, git, gh, claude, missing, env: process.env, check: (over: Partial<{ git: string; gh: string; claude: string }> = {}) => checkThePrerequisites({ git, gh, claude, env: process.env, ...over }) };
+  return { directory, git, gh, claude, missing, env: process.env, check: (over: Partial<{ git: string; gh: string; glab: string; claude: string }> = {}) => checkThePrerequisites({ git, gh, claude, env: process.env, ...over }) };
 }
+
+describe("the GitLab CLI, needed only by a project on GitLab", { skip: WITHOUT_POSIX }, () => {
+  test("not asked without a GitLab project; asked, ready when signed in, signed-out or missing otherwise", async (t) => {
+    const { directory, check } = computer(t);
+    assert.deepEqual((await check()).items.map((item) => item.id), ["git", "gh", "claude"]);
+    const ready = program(directory, "glab", `exit 0`);
+    const asked = await check({ glab: ready });
+    assert.deepEqual(asked.items.map(({ id, state }) => [id, state]), [["git", "ready"], ["gh", "ready"], ["glab", "ready"], ["claude", "ready"]]);
+    const out = program(directory, "glab-out", `echo "not logged in" >&2; exit 1`);
+    const signedOut = await check({ glab: out });
+    assert.equal(signedOut.ready, false);
+    assert.equal(signedOut.items.find((item) => item.id === "glab")?.state, "signed-out");
+    const gone = await check({ glab: join(directory, "no-glab") });
+    const item = gone.items.find((one) => one.id === "glab");
+    assert.equal(item?.state, "missing");
+    assert.equal(item?.action?.kind === "install" ? item.action.page : "", PAGE_OF_GLAB);
+  });
+});
+
+describe("glab at the turn of a GitLab card", { skip: WITHOUT_POSIX }, () => {
+  test("ready: no refusal; signed out: the sign-in line; missing: the install page", async (t) => {
+    const { directory } = computer(t);
+    assert.equal(await refusalWithoutGlab(program(directory, "glab", `exit 0`), process.env), undefined);
+    assert.match((await refusalWithoutGlab(program(directory, "glab-out", `exit 1`), process.env)) ?? "", /glab auth login --hostname gitlab\.com/);
+    assert.ok(((await refusalWithoutGlab(join(directory, "no-glab"), process.env)) ?? "").includes(PAGE_OF_GLAB));
+  });
+});
 
 describe("the prerequisites of a newcomer", { skip: WITHOUT_POSIX }, () => {
   test("everything present and connected: every piece is ready, with the GitHub login", async (t) => {
