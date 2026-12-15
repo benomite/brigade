@@ -29,5 +29,10 @@ export type StationRecorded = Recorded & { ajouts?: IssueOfTheAddition[]; offlin
 
 // La sélection écrite — les dépôts tels qu'ils sont dans le gist —, ou pourquoi elle ne l'est pas : une ligne, son
 // détail au survol.
+type OfAccount =
+  | { state: "listed"; stations: Recorded[]; unreadable: Array<{ id: string; reason: string }>; reason?: string }
+  | { state: "sign-in-required"; reason: string; action: { id: "github-sign-in"; label: string; command: string[] } }
+  | { state: "unavailable"; cause: "gh-missing" | "network" | "timeout" | "rate-limit" | "github"; reason: string; link?: string; detail?: string };
+export type StationsOfAccount = Exclude<OfAccount, { state: "listed" }> | (Omit<Extract<OfAccount, { state: "listed" }>, "stations"> & { stations: StationRecorded[] });
 export type Choice = { selection: string[] } | { refus: string; detail?: string };
 

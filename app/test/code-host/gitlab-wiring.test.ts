@@ -9,6 +9,7 @@ import type { CallGitHub } from "../../src/account/board/client.ts";
 import { readTheBoardOfRepository } from "../../src/board/read.ts";
 import { codeHostOfFolder, gitlabClient, hostOfAnswers, hostOfBoard } from "../../src/code-host/of-project.ts";
 import { proposeTheSetting } from "../../src/kitchen-settings-change.ts";
+import { readConditional } from "../../src/board/rail-github.ts";
 import { holdTheGreenOfMain } from "../../src/main-green-github.ts";
 import { readProviders } from "../../../runtime/src/shared/providers.ts";
 
@@ -98,6 +99,27 @@ describe("what main.ts reads and writes for a GitLab project", () => {
     const opened = await proposeTheSetting({ lire: never, ecrire: async () => assert.fail("GitHub is not written") }, PROJECT, "main", { key: "release", value: "chef" }, host);
     assert.equal(opened.pr, `https://gitlab.com/${PROJECT}/-/merge_requests/52`);
     assert.deepEqual(fake.seen.filter((one) => one.method !== "GET").map((one) => `${one.method} ${one.path.split("?")[0]}`), [`POST ${API}/repository/branches`, `PUT ${API}/repository/files/.brigade%2Fkitchen.json`, `POST ${API}/merge_requests`]);
+  });
+  test("a second GitHub read of main's state through the shared reader sends If-None-Match, and main.ts builds that reader once", async () => {
+    const sent: Array<Record<string, string> | undefined> = [];
+    const github: CallGitHub = async (path, headers) => {
+      sent.push(headers);
+      if (headers?.["If-None-Match"] !== undefined) return { status: 304, data: {} };
+      return path.includes("/check-runs")
+        ? { status: 200, data: { total_count: 1, check_runs: [{ status: "completed", conclusion: "success" }] }, etag: '"e1"' }
+        : { status: 200, data: { total_count: 0, statuses: [] }, etag: '"e2"' };
+    };
+    const readOfGreen = readConditional(github, new Map());
+    let now = 0;
+    const green = holdTheGreenOfMain({ appeler: readOfGreen, maintenant: () => now, hoteDe: (repository) => hostOfAnswers("github", repository, { lire: readOfGreen }, gitlab(() => json({})).client) });
+    assert.equal((await green.lire("o/r", true))?.etat, "green");
+    assert.ok(sent.every((one) => one === undefined));
+    now += 120_000;
+    assert.equal((await green.lire("o/r", true))?.etat, "green");
+    assert.ok(sent.some((one) => one?.["If-None-Match"] !== undefined));
+    const main = readFileSync(join(import.meta.dirname, "../../src/main.ts"), "utf8");
+    assert.equal(main.match(/readConditional\(callUnderBudget, new Map\(\)\)/g)?.length, 1);
+    assert.match(main, /const readOfGreen = readConditional\(callUnderBudget, new Map\(\)\);\nconst greenOfMain = holdTheGreenOfMain\(\{ appeler: readOfGreen, hoteDe: [^\n]*lire: readOfGreen/);
   });
   test("main.ts hands the GitLab host to the board, the green of main, the settings' reading and their change", () => {
     const main = readFileSync(join(import.meta.dirname, "../../src/main.ts"), "utf8");

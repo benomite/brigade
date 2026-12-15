@@ -261,7 +261,8 @@ const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> 
 };
 // Main est vert ? (main-green-github.ts) : lu seulement pour le projet ouvert, celui que la vue regarde seul.
 const nameOfHostByRepository = new Map<string, ReturnType<typeof codeHostOfFolder>>();
-const greenOfMain = holdTheGreenOfMain({ appeler: readConditional(callUnderBudget, new Map()), hoteDe: (repository) => hostOfAnswers(nameOfHostByRepository.get(repository) ?? "github", repository, { lire: readConditional(callUnderBudget, new Map()) }, gitlab) });
+const readOfGreen = readConditional(callUnderBudget, new Map());
+const greenOfMain = holdTheGreenOfMain({ appeler: readOfGreen, hoteDe: (repository) => hostOfAnswers(nameOfHostByRepository.get(repository) ?? "github", repository, { lire: readOfGreen }, gitlab) });
 let nameOfOpen: unknown = null;
 const readTheBoardOfGitLab = async (project: Project, repository: string): Promise<ReadOfBoardOfRepository> => {
   const host = hostOfBoard(codeHostOfFolder(project.dossier), repository, gitlab);
