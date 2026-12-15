@@ -1,6 +1,7 @@
-// Test d acceptation gelé (#4181). Critère 1 : reecrirePlistAuxiliaire rend un plist que verifier-plist.ts accepte, pour des auxiliaires sans CFBundleDisplayName, au nom qui ne colle pas, ou hors de la forme attendue.
+// Tests d acceptation gelés (#4181), réunis par la passe de fermeture #5907 sur une seule doublure d Electron.app.
+// Critère 1 : reecrirePlistAuxiliaire rend un plist que verifier-plist.ts accepte, pour des auxiliaires sans CFBundleDisplayName, au nom qui ne colle pas, ou hors de la forme attendue.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -48,4 +49,14 @@ test("des plists d'auxiliaires réels (clé absente, nom différent, forme inatt
   const { racine: root, paquet: pkg } = built();
   t.after(() => rmSync(root, { recursive: true, force: true }));
   assert.deepEqual(defautsDeNom(pkg), []);
+});
+
+// Critère 2 : le dossier et l exécutable des auxiliaires gardent le nom d Electron.
+test("les dossiers et exécutables des auxiliaires prennent le nom de Brigade", (t) => {
+  const { racine: root, paquet: pkg } = built();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const frameworks = join(pkg, "Contents", "Frameworks");
+  assert.deepEqual(readdirSync(frameworks).sort(), ["Brigade Helper (GPU).app", "Brigade Helper (Renderer).app", "Brigade Helper.app"]);
+  for (const suffix of [" (GPU)", " (Renderer)", ""])
+    assert.ok(existsSync(join(frameworks, `Brigade Helper${suffix}.app`, "Contents", "MacOS", `Brigade Helper${suffix}`)));
 });
