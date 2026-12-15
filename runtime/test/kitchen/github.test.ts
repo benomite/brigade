@@ -673,3 +673,25 @@ test("a red run with no failed job (startup_failure) says so, naming the run (#5
   const { main } = await mainFacts(gh, "o/r", "main", []);
   assert.match(main, /- CI \(run 71\): startup_failure, no job failed or timed out/);
 });
+
+test("a workflow's failing push run on commit A and a newer green one on commit B: the latest run per workflow is B's, with no failing jobs (#5784)", async () => {
+  const old = { id: 80, ...RUN(1, "tests", "push", "failure", "2026-12-15T10:42:56Z"), created_at: "2026-12-15T10:41:12Z", head_sha: "94b6ce2b00000000" };
+  const fresh = { id: 81, status: "completed", ...RUN(1, "tests", "push", "success", "2026-12-15T11:05:00Z"), created_at: "2026-12-15T10:56:10Z", head_sha: "574e272400000000" };
+  // The second order is the real one: the completed list was read before B's run was over.
+  for (const order of [[old, fresh], [old]]) {
+    const gh = async (args: string[]) => {
+      const path = args[1] ?? "";
+      if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [{ id: 1, name: "tests", path: ".github/workflows/t.yml", state: "active" }] });
+      if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: tests\non: [push]\n").toString("base64") });
+      if (path.includes("/runs/80/jobs")) return JSON.stringify({ jobs: [{ id: 9, name: "unit", conclusion: "failure" }] });
+      if (path.includes("/actions/workflows/1/runs")) return JSON.stringify({ workflow_runs: [old] });
+      if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [fresh] });
+      if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: order });
+      return path.includes("/commits?") ? JSON.stringify([{ sha: "574e2724000000000000000000000000000000aa", commit: { committer: { date: "d" } } }]) : "[]";
+    };
+    const { main } = await mainFacts(gh, "o/r", "main", []);
+    assert.match(main, /tests \(push 574e2724\) : success/);
+    assert.doesNotMatch(main, /tests \(push 94b6ce2b\)/);
+    assert.doesNotMatch(main, /failing jobs/);
+  }
+});
