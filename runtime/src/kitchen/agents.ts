@@ -84,9 +84,13 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         const old = issues.get(action.calibrate)?.labels.filter((label) => label.startsWith("model:") || label.startsWith("effort:") || (label === LABELS.epic && issues.get(action.calibrate)?.split !== true)) ?? []; // an epic not split, calibrated as one ticket, loses `epic`: a cook takes it
         await act.labels(action.calibrate, [LABELS.ready, `model:${action.model}`, `effort:${action.effort}`], old);
         did(action.calibrate, `calibrated ${action.model}/${action.effort}`);
-      } else if ("split" in action && who === "manager" && known(action.split) && Array.isArray(action.tickets) && action.tickets.length > 0 && action.tickets.length <= 30) {
+      } else if ("split" in action && known(action.split) && (who === "manager" || issues.get(action.split)?.epic !== undefined) && Array.isArray(action.tickets) && action.tickets.length > 0 && action.tickets.length <= 30) {
         // A child of an epic is replaced by children of that epic; any other ticket becomes an epic (split.ts), or waits for its group's epic.
         did(action.split, ((children) => (children.length > 0 ? `split into ${children.join(", ")}` : "not split: it waits for its group's epic"))(await split({ ...context, base, says }, issues.get(action.split) as Issue, action.tickets)));
+      } else if ("split" in action && known(action.split) && who !== "manager" && Array.isArray(action.tickets)) {
+        // Only the manager splits a ticket into an epic; the supervisor replaces an epic's child. Refused, it says so.
+        await act.comment(action.split, `${says}split refused: only the manager splits a ticket that is not an epic's child; no ticket was created.`);
+        log(`${who}: #${action.split} split refused, only the manager splits a ticket that is not an epic's child`);
       } else if ("park" in action && known(action.park) && typeof action.reason === "string") {
         const forChef = who !== "supervisor" ? " for the chef" : "";
         await act.labels(action.park, [forChef ? LABELS.parkedChef : LABELS.parked]);

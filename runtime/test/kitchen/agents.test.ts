@@ -410,3 +410,20 @@ test("the supervisor reads which `in-pass` tickets no pass runs for, with their 
   assert.match(prompt, /N'écris jamais que sa revue est en cours/);
   assert.match(prompt, /plus de trente minutes \(« updated at »/);
 });
+
+test("a supervisor split of a parked epic child opens its tickets on the epic and comments their numbers; any other supervisor split is refused, said", async () => {
+  const opened: string[] = [];
+  const comments: string[] = [];
+  const logs: string[] = [];
+  const act = { open: async (title: string) => (opened.push(title), 40 + opened.length), labels: async () => {}, latest: async () => [], comments: async () => [], comment: async (n: number, body: string) => void comments.push(`#${n} ${body}`), close: async () => {}, body: async () => "", blockers: async () => [] } as unknown as Gestures;
+  const issues = new Map([
+    [7, { number: 7, title: "child", labels: ["parked"], trusted: true, dependsOn: [], epic: 3 }],
+    [9, { number: 9, title: "lone", labels: ["parked"], trusted: true, dependsOn: [] }],
+  ]);
+  const tickets = [{ title: "app", body: "a" }, { title: "station", body: "b" }];
+  await applyAgentActions([{ split: 7, tickets }, { split: 9, tickets }], { act, issues: issues as never, log: (line) => logs.push(line), who: "supervisor" });
+  assert.deepEqual(opened, ["app", "station"]);
+  assert.ok(comments.some((c) => c.startsWith("#7 ") && c.includes("#41, #42")));
+  assert.ok(comments.some((c) => c.startsWith("#9 ") && c.includes("split refused")));
+  assert.ok(logs.some((l) => l.includes("#9 split refused")));
+});
