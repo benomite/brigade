@@ -149,6 +149,13 @@ settings or token. `runtime/test/engine-seam.test.ts` fails, naming the rule, wh
 `BRIGADE_CLAUDE_BIN`, `claude auth`…). The files that still do are listed in `LEGACY` of that test, and the list only shrinks: the
 sandbox's Claude settings (`bac-a-sable/`), the station's Max login (`connexion-max/`) and the app's own `claude` calls (sign-in, first launch).
 
+**The switch (`engine/switch.ts`, #5860).** Every agent (cook, pass, manager, supervisor) starts on the station's `engine`, read at each launch
+from its settings file (`BRIGADE_STATION_SETTINGS`; `engine` and `fallbackEngine`, one of the app's `ENGINES`, the second different from the first).
+An engine says, in `quotaEnd(stream)`, when the quota its stream ran into is renewed; a run that ended on it marks its engine used up until then
+(`<station>/kitchen/engine-quota.json`), and the next agents start on the fallback until that moment, then on the engine again by themselves. With no
+fallback nothing starts and the launch says why. Each run's `meta.json` names its `engine`; the station's `en-service` file carries
+`engine: { id, fallback, until }` for the app.
+
 **The app's side (`app/src/engine/claude.ts`).** The second (the Second tab), the setup session and the card conversations start Claude through
 it: it alone writes `--continue`, `--append-system-prompt-file`, `--settings`, `-p`, `--resume` and `--allowedTools`. The second asks in
 Brigade's words: a **role** (the second's or a card's), whether it **resumes** the folder's thread, its **hooks** (the settings it keeps), and
@@ -178,9 +185,9 @@ each; `missingSafeguard(engine)` names the first it cannot supply, and `startAge
 **How Codex supplies them** (`CODEX_SAFEGUARDS` in `codex/codex.ts`; the sandbox's settings are Claude Code's format, so Codex writes its own equivalent in `codex/launch.ts`, not in `bac-a-sable/`, and `LEGACY` does not grow):
 - `isolation`: the command is wrapped by `request.sandbox` (the `bwrap` partition), Codex's own sandbox is open for a write (`danger-full-access`) and read-only otherwise, and its `CODEX_HOME` is a private folder under the agent's temporary root: no `config.toml`, login, memory or `AGENTS.md` of the account is there.
 - `network-filter`: the relay variables are in its environment and no key of another account (`OPENAI_API_KEY`) is; nothing opens its sandbox's network.
-- `trusted-text`: `-c` overrides read no byte of the repository's `AGENTS.md` (`project_doc_max_bytes=0`) and switch off MCP servers, hooks, plugins, memories and history; the input comes on its standard input.
+- `trusted-text`: `-c` overrides read no byte of the repository's `AGENTS.md` (`project_doc_max_bytes=0`) and switch off MCP servers, hooks, plugins, memories, history and skills (`skills.bundled.enabled=false`, `skills.include_instructions=false`: none of the repository, the machine or Codex itself); the input comes on its standard input.
 - A station's setup that cannot supply one is told by `codexFor({ version, platform, enclosure })`: a Codex CLI older than `MINIMUM_VERSION` or silent on `--version` lacks `network-filter` and `trusted-text`; no sandbox to enter (none handed, or macOS, where Codex's Seatbelt profile is not written) lacks `isolation`. `missingSafeguard` then names it and the kitchen launches nothing. The real launch does this itself (`launcherOf`, through `engineOf` of `engine/index.ts`): it runs `codex --version`, reads the platform and tries the enclosure, then refuses with `no agent launched: <the missingSafeguard words>`.
-- The `-c` keys (`project_doc_max_bytes`, `mcp_servers`, `features.codex_hooks`, `features.plugins`, `features.memories`, `history.persistence`) are those of Codex's published `codex-rs/core/config.schema.json` (github.com/openai/codex).  `MINIMUM_VERSION` itself is not tied to a release note: check it on a real station.
+- The `-c` keys (`project_doc_max_bytes`, `mcp_servers`, `features.codex_hooks`, `features.plugins`, `features.memories`, `history.persistence`, `skills.bundled.enabled`, `skills.include_instructions`) are those of Codex's published `codex-rs/core/config.schema.json` (github.com/openai/codex).  `MINIMUM_VERSION` itself is not tied to a release note: check it on a real station.
 
 **The checklist of phase 2 (#5761, Codex) and of any other engine**: (1) write `<engine>/<engine>.ts` implementing `Engine`, with its command line
 and its credential, and add it to `ENGINES` in `engine/index.ts` only when it really runs; (2) supply the three safeguards, each with its

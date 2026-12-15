@@ -37,6 +37,7 @@ export type System = {
   embarque: string;
   // Le PATH que la station reçoit de launchd, qui n'en donne pas d'autre que celui du système.
   chemin: string | undefined;
+  reglages?: string; // le fichier des réglages de la station (`BRIGADE_STATION_SETTINGS`) : le moteur et son secours que la cuisine lit
   binaire: string;
   // Pour les tests : l'horloge de l'attente de launchd (`maintenant` en ms, `dormir` la fait avancer).
   maintenant?: () => number;
@@ -92,8 +93,8 @@ export async function bootstrapped(s: System, domain: string, path: string): Pro
 
 // L'agent launchd de la station : lancé à l'ouverture de session, relancé s'il tombe, pas quand il quitte de lui-même.
 // `AbandonProcessGroup`, comme l'installeur : son arrêt n'emporte pas les cooks d'un coup, la station les arrête.
-function plistOfTheStation(s: Pick<System, "node" | "hote" | "racine" | "embarque" | "chemin" | "maison">): string {
-  const env = [["BRIGADE_STATION_DIR", s.racine], ["HOME", s.maison], ...(s.chemin === undefined ? [] : [["PATH", s.chemin]]), ["LANG", "en_US.UTF-8"]];
+function plistOfTheStation(s: Pick<System, "node" | "hote" | "racine" | "embarque" | "chemin" | "maison" | "reglages">): string {
+  const env = [["BRIGADE_STATION_DIR", s.racine], ["HOME", s.maison], ...(s.reglages === undefined ? [] : [["BRIGADE_STATION_SETTINGS", s.reglages]]), ...(s.chemin === undefined ? [] : [["PATH", s.chemin]]), ["LANG", "en_US.UTF-8"]];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- ${BRAND}, and rewritten when it changes: do not edit. -->

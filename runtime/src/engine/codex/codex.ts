@@ -26,7 +26,7 @@ export function endOfQuota(message: string, now: number): number | null {
 export const CODEX_SAFEGUARDS: Partial<Record<Safeguard, string>> = {
   isolation: "launched inside the sandbox it is handed; its CODEX_HOME is a private folder of the agent's own, so no account setting, login or memory of the machine is loaded",
   "network-filter": "its traffic goes through the project's relay variables; no key of another account reaches it",
-  "trusted-text": "no AGENTS.md, MCP server, hook, plugin or memory is read: only the input",
+  "trusted-text": "no AGENTS.md, MCP server, hook, plugin, memory or skill (the repository's, the machine's, the ones shipped with Codex) is read: only the input",
 };
 
 // The oldest Codex CLI that reads what the adapter writes (`.rules` files, `-c` overrides of what it reads).

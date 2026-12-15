@@ -88,16 +88,16 @@ test("network-filter: Codex's traffic leaves through the relay only, and no key 
   assert.ok(!launch.args.some((one) => /network_access=true/.test(one)));
 });
 
-test("trusted-text: Codex reads nothing but its input (no AGENTS.md, MCP server, hook, plugin or memory)", () => {
+test("trusted-text: Codex reads nothing but its input (no AGENTS.md, MCP server, hook, plugin, memory or skill)", () => {
   const launch = launchOf();
-  for (const one of ["project_doc_max_bytes=0", "mcp_servers={}", "features.codex_hooks=false", "features.plugins=false", "features.memories=false"]) assert.ok(launch.args.includes(one), one);
+  for (const one of ["project_doc_max_bytes=0", "mcp_servers={}", "features.codex_hooks=false", "features.plugins=false", "features.memories=false", "skills.bundled.enabled=false", "skills.include_instructions=false"]) assert.ok(launch.args.includes(one), one);
   assert.equal(launch.args.at(-1), "-");
   assert.ok(!launch.args.join(" ").includes("SECRET"));
 });
 
 test("a station whose Codex setup cannot supply a safeguard cooks nothing: the real launch probes it and refuses in missingSafeguard's words", () => {
   const mac = { plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => "/private/var/folders/xy/T" };
-  const place = (probes: object, version: string | null) => ({ project: "demo", env: { HOME: "/Users/chef" }, binary: "codex", engine: codex, probes, codexVersion: () => version, state: "/s", clone: "/c", worktrees: "/w", hosts: () => [], portOf: () => null });
+  const place = (probes: object, version: string | null) => ({ project: "demo", env: { HOME: "/Users/chef" }, binary: "claude", engines: [codex], probes, codexVersion: () => version, state: "/s", clone: "/c", worktrees: "/w", hosts: () => [], portOf: () => null });
   const refused = (probes: object, version: string | null) => (launcherOf(place(probes, version) as never) as { refused?: string }).refused;
   const why = (setup: Parameters<typeof codexFor>[0], safeguard: "isolation" | "network-filter") => `no agent launched: engine Codex cannot supply the safeguard "${safeguard}": ${SAFEGUARDS[safeguard]}`;
   // Linux without a sandbox to enter (BRIGADE_SANDBOX_BIN unset): isolation is missing.
