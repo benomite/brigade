@@ -4,11 +4,11 @@
 import { hooksOfCard, ROLE_OF_CARD } from "../second/card/launch.ts";
 import { hooksOfParking } from "../second/hook-of-parking.ts";
 import { ROLE_OF_SECOND, settingsOfSecond, type Hooks, type SettingsOfSecond } from "../second/launch.ts";
-import { engine, missingSafeguard } from "../../../runtime/src/engine/index.ts";
+import { CLAUDE_SAFEGUARDS, missingSafeguard } from "../../../runtime/src/shared/engine-safeguards.ts";
 
 // Without its safeguards nothing is started: the engine that cannot supply one is refused, naming it (the runtime's check, the same one).
 export function refusal(): string | null {
-  return missingSafeguard(engine);
+  return missingSafeguard({ name: "Claude (subscription)", safeguards: CLAUDE_SAFEGUARDS });
 }
 function assertSafeguards(): void {
   const missing = refusal();
