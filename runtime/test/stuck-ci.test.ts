@@ -77,6 +77,18 @@ test("a head with no run in a project with no CI at all is left alone", async ()
   assert.deepEqual(calls, []);
 });
 
+test("an in-pass PR with no CI run, alone in the project, is restarted then its ticket parked (#5824)", async () => {
+  const { calls, labelled, clock, run } = setup([]);
+  const state = { issues: [issue(["in-pass"])], prs: [pr("none")] };
+  await run(state);
+  clock.t = STUCK_MS;
+  await run(state);
+  assert.deepEqual(calls.map((c) => c.slice(0, 2).join(" ")), ["api repos/o/r/actions/runs?head_sha=abc1234&per_page=50", "pr close", "pr reopen"]);
+  clock.t = 2 * STUCK_MS;
+  await run(state);
+  assert.deepEqual(labelled, [[7, ["parked"], ["in-pass", "taken"]]]);
+});
+
 test("every run of the head over while a suite stays unfinished gives the PR the runs' verdict (#5484)", async () => {
   const done = (id: number, conclusion: string) => ({ id, name: "CI", event: "pull_request", status: "completed", conclusion });
   for (const [conclusion, expected] of [["success", "success"], ["failure", "failure"]] as const) {
