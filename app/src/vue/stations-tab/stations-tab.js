@@ -1,8 +1,4 @@
-// @ts-check
-// L'onglet Stations d'un projet : qui le cuit et est-ce que ça marche (la ligne du haut, état de state.js `hautDe`),
-// une carte par station qui sert le projet, et le choix de station (choice.js) — qui le cuit, où déménager, ou « Add a
-// station ». Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js), ce qu'elle a lu
-// et les gestes.
+// @ts-check L'onglet Stations d'un projet : qui le cuit et est-ce que ça marche (la ligne du haut, état de state.js `hautDe`), une carte par station qui sert le projet, et le choix de station (choice.js) — qui le cuit, où déménager, ou « Add a station ». Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js), ce qu'elle a lu et les gestes.
 
 import { buttonAction, created, folded, hover } from "../bricks.js";
 import { confirmationOfAction } from "../components/confirmation/confirmation.js";
@@ -128,9 +124,7 @@ function lineOfTop(doc, seenOne, actions) {
     blocked.className = "bloque";
     line.append(blocked);
   }
-  // Les gestes : le cuire ici d'un clic, ou choisir qui le cuit ; ou, rien ne cuisant, le déménager ici d'un clic — vers une
-  // autre station, c'est le geste de sa carte. Un choix ouvert les remplace, comme le panneau de « Add a server ».
-  // Cet ordinateur choisi pour un projet réglé pour cuire sur un serveur : il le dit, puis demande confirmation.
+  // Les gestes : le cuire ici d'un clic, ou choisir qui le cuit ; ou, rien ne cuisant, le déménager ici d'un clic — vers une autre station, c'est le geste de sa carte. Un choix ouvert les remplace, comme le panneau de « Add a server ». Cet ordinateur choisi pour un projet réglé pour cuire sur un serveur : il le dit, puis demande confirmation.
   if (seenOne.avertir !== undefined) {
     line.append(confirmationOfAction(doc, { titre: seenOne.avertir, oui: YES("cook it here anyway"), non: CANCEL }, { oui: actions.confirmerIci, non: actions.renoncerIci }));
     return line;
@@ -239,8 +233,7 @@ function card(doc, seenOne, station, actions) {
     root.append(lack);
   }
   root.append(lineEmpty(doc, AT_REST, { classe: "au-repos" }));
-  // Ses gestes, ou la confirmation de son arrêt — puis, confirmé, qu'il s'écrit. La station où la cuisine déménage n'en a
-  // pas tant qu'elle démarre : la ligne du haut suit le déménagement.
+  // Ses gestes, ou la confirmation de son arrêt — puis, confirmé, qu'il s'écrit. La station où la cuisine déménage n'en a pas tant qu'elle démarre : la ligne du haut suit le déménagement.
   if (seenOne.arret?.id === key && seenOne.arret.enCours) {
     const inProgress = created(doc, "p", RECORDING);
     inProgress.className = "dit";
