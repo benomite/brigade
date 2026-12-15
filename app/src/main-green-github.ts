@@ -1,7 +1,8 @@
-// Main est vert ? : la tête de la branche de base du projet ouvert, ses checks et ses statuts, lus de GitHub avec la lecture du rail —
-// au plus une fois par minute, par des lectures conditionnelles (un 304 ne coûte rien), jamais pendant la pause du budget (budget-github.ts :
-// l'appel sous budget lève `ReadsInPause`, le dernier résultat reste). `green` : tout est fini et bon ; `checking` : quelque chose n'est
-// pas fini ; `red` : quelque chose a échoué ; nul : aucun check, ou une lecture ratée. Jamais un vert sans une lecture finie et bonne.
+// Main est vert ? : la tête de la branche de base du projet ouvert, ses checks et ses statuts, lus de
+// GitHub avec la lecture du rail — au plus une fois par minute, par des lectures conditionnelles (un 304 ne coûte rien),
+// et jamais pendant la pause du budget (budget-github.ts : l'appel sous budget lève `ReadsInPause`, le dernier résultat reste).
+// `green` : tout est fini et bon ; `checking` : quelque chose n'est pas fini ; `red` : quelque chose a échoué ; nul : aucun
+// check, ou une lecture ratée. Jamais un vert sans une lecture finie et bonne.
 import type { CallGitHub } from "./account/board/client.ts";
 import { githubHost } from "./code-host/github.ts";
 import { ReadsInPause } from "./budget-github.ts";

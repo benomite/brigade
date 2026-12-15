@@ -10,11 +10,12 @@ import { sleep } from "../sleep.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isOneMac } from "../platform.ts";
-import { failure, folderWindows, KEY_RUN, readText, REGISTERED_BY_THE_APP, type Run, xml } from "../station-background/registration.ts";
+import { readText, REGISTERED_BY_THE_APP } from "../station-background/registration.ts";
 import { STOPPED_BY_A_PERSON } from "../station-background/background.ts";
 
 const LABEL_OF_THE_STATION = "brigade.station";
 const LABEL_OF_BACKGROUND = "brigade.tray-fond";
+const KEY_RUN = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const VALUE_RUN = "brigade-tray";
 export const ARGUMENT = "--tray-fond";
 export const FOLDER_OF_BACKGROUND = "tray-fond";
@@ -32,6 +33,8 @@ export function backgroundStale(folderOfTheApp: string, version: string): boolea
     return true;
   }
 }
+
+type Run = (command: string, args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
 
 export const run: Run = (command, args) =>
   new Promise((resolve) => {
@@ -58,16 +61,19 @@ type System = {
 };
 
 const plist = (s: Pick<System, "maison">) => join(s.maison, "Library", "LaunchAgents", `${LABEL_OF_BACKGROUND}.plist`);
+const folderOfTheStationWindows = (s: Pick<System, "localAppData">) => (s.localAppData === undefined ? undefined : join(s.localAppData, "brigade-station"));
 
 // La station de fond est-elle installée sur cet ordinateur — son agent launchd, ou son lanceur Windows ? Sans elle, rien
 // ne tourne l'app fermée, et l'icône de fond n'a rien à montrer : c'est l'app qui garde la sienne (menu-bar.ts).
 export function stationOfBackgroundInstalled(s: Pick<System, "plateforme" | "maison" | "localAppData">): boolean {
   if (isOneMac(s.plateforme)) return existsSync(join(s.maison, "Library", "LaunchAgents", `${LABEL_OF_THE_STATION}.plist`));
-  const folder = folderWindows(s.localAppData);
+  const folder = folderOfTheStationWindows(s);
   // Le lanceur de l'installeur, ou la station de fond que l'app a inscrite elle-même (station-background/registration.ts).
   if (s.plateforme === "win32") return folder !== undefined && (existsSync(join(folder, "lancer-station.ps1")) || existsSync(join(folder, REGISTERED_BY_THE_APP)));
   return false;
 }
+
+const xml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 // L'agent launchd de l'icône : lancé à l'ouverture de session, relancé quelle que soit sa sortie — un 0 compris : rien d'autre ne le ramène. Une
 // deuxième icône s'efface en quittant, et launchd la relance au bout de `ThrottleInterval` : l'agent tient la place.
@@ -100,6 +106,8 @@ function plistOfBackground(binary: string, log: string): string {
 </plist>
 `;
 }
+
+const failure = (what: string, { code, sortie: output }: { code: number | null; sortie: string }) => `${what} (${code === null ? "it could not be run" : `exit code ${code}`})${output.trim() === "" ? "" : `: ${output.trim()}`}`;
 
 // Inscrit l'icône à l'ouverture de session et la lance si elle ne tourne pas. Rejoué à chaque ouverture de l'app, il ne
 // réécrit que ce qui a changé. Rend ce qui a échoué, ou rien.
@@ -187,7 +195,7 @@ export async function quitTheStation(s: System): Promise<string[]> {
     return background.code === 0 ? failures : [...failures, failure(`launchd did not unload the menu bar icon (${domain}/${LABEL_OF_BACKGROUND})`, background)];
   }
   if (s.plateforme === "win32") {
-    const folder = folderWindows(s.localAppData);
+    const folder = folderOfTheStationWindows(s);
     if (folder === undefined) return ["LOCALAPPDATA is not set: the station's launcher cannot be found"];
     const failures: string[] = [];
     // Le lanceur d'abord : sinon il relance la station cinq secondes après son arrêt.

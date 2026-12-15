@@ -1,7 +1,8 @@
 // Ce que joue la commande de parking du second (parking.ts) : les deux mêmes fonctions que les boutons de l'app — `parquer`
-// (vue/wait/wait-github.ts) et `deparquer` (actions-github.ts) —, écrites sur l'issue du ticket, sur tout dépôt GitHub, par le jeton du
-// `gh` de ce poste : un ticket parqué par le second est dans l'état exact où l'app le met. Le second la lance sous la forme que son début
-// de session lui donne (`contexte`, par le crochet de hook-of-parking.ts) :
+// (vue/wait/wait-github.ts) et `deparquer` (actions-github.ts) —, écrites sur l'issue du ticket, sur tout dépôt
+// GitHub, sans commande ni shell de la box, par le jeton du `gh` de ce poste. Un ticket parqué ou déparqué par le second
+// est donc dans l'état exact où l'app le met. Le second la lance sous la forme que son début de session lui donne
+// (`contexte`, par le crochet de hook-of-parking.ts) :
 //   node parking.ts park <owner>/<repo>#<n> --who <who> --what <what> --until <YYYY-MM-DD>
 //   node parking.ts unpark <owner>/<repo>#<n>
 // Ce qui est écrit, ou pourquoi rien ne l'est, se dit sur une ligne ; le code de sortie dit lequel : 0 fait, 1 refusé —

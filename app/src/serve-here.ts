@@ -5,7 +5,6 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { projectsFile, projectsOfTheKitchen } from "../../runtime/src/shared/projects.ts";
 import { SEATBELT, MINIMUM_VERSION, atLeast } from "../../runtime/src/shared/sandbox-probes.ts";
 import type { LocalCopy } from "./first-launch.ts";
 import type { SignInForGit } from "./account/git-sign-in.ts";
@@ -37,7 +36,14 @@ type Options = {
 const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9_.-]{1,100}$/;
 const WORD = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const VERSION = /(\d+\.\d+\.\d+)/;
+const file = (stationDir: string) => join(stationDir, "kitchen", "projects");
 const refuse = (refus: string, detail?: string): ReadOfServed => ({ refus, ...(detail === undefined ? {} : { detail }) });
+
+function linesOf(stationDir: string): string[][] {
+  let text = "";
+  try { text = readFileSync(file(stationDir), "utf8"); } catch {}
+  return text.split("\n").map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).map((line) => line.split(/\s+/));
+}
 
 // Why this computer cannot cook a project in its new kitchen, in a sentence; undefined when it can.
 export function whyNoSandbox(probes: Probes): string | undefined {
@@ -52,7 +58,7 @@ export function whyNoSandbox(probes: Probes): string | undefined {
 
 export async function serveHere(options: Options): Promise<ReadOfServed> {
   const { stationDir, repository } = options;
-  const served = () => projectsOfTheKitchen(stationDir).map(({ repo }) => repo);
+  const served = () => linesOf(stationDir).flatMap(([, repo]) => (repo === undefined ? [] : [repo]));
   if (!REPOSITORY.test(repository)) return refuse(`“${repository}” is not a GitHub repository written as <owner>/<name>`);
   const lend = async (): Promise<ReadOfServed | undefined> => {
     const given = await options.lendSignIn();
@@ -62,8 +68,8 @@ export async function serveHere(options: Options): Promise<ReadOfServed> {
 
   const name = options.project?.nom ?? repository.split("/")[1] ?? repository;
   if (!WORD.test(name)) return refuse(`“${name}” cannot name a folder in this computer's kitchen`);
-  const taken = projectsOfTheKitchen(stationDir).find((other) => other.name === name);
-  if (taken !== undefined) return refuse(`this computer's kitchen already serves another project called ${name} (${taken.repo})`);
+  const taken = linesOf(stationDir).find(([other]) => other === name);
+  if (taken !== undefined) return refuse(`this computer's kitchen already serves another project called ${name} (${taken[1] ?? "?"})`);
   const cannot = whyNoSandbox(options.probes());
   if (cannot !== undefined) return refuse(`this computer cannot cook ${repository}: ${cannot}`);
 
@@ -82,8 +88,8 @@ export async function serveHere(options: Options): Promise<ReadOfServed> {
   try {
     mkdirSync(join(stationDir, "kitchen"), { recursive: true });
     let text = "";
-    try { text = readFileSync(projectsFile(stationDir), "utf8"); } catch {}
-    appendFileSync(projectsFile(stationDir), `${text === "" || text.endsWith("\n") ? "" : "\n"}${line}\n`);
+    try { text = readFileSync(file(stationDir), "utf8"); } catch {}
+    appendFileSync(file(stationDir), `${text === "" || text.endsWith("\n") ? "" : "\n"}${line}\n`);
   } catch (error) {
     return refuse(`this computer's kitchen could not be written to (${error instanceof Error ? error.message : String(error)})`);
   }

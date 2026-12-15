@@ -1,17 +1,17 @@
 // @ts-check
 // Le TODO du chef fait des tickets parked qui l'attendent (spec 2026-11-24-simplified-process, règle 16) : exactement
-// les enregistrements dont « who » est le chef. Chaque item dit qui, pour quoi et jusqu'à quand, et porte ses boutons :
-// un clic répond — l'action de réponse, une fois, avec le ticket et la réponse choisie —, et l'item quitte le TODO. Le
-// rail le pose (kitchen.js, `poserLeTodo`), qui lui donne les boutons de chaque carte. `choices` : les mêmes pour chaque
-// item, ou ceux de son ticket — le recommandé, plein. `open` : son numéro ouvre sa carte (`openTitle` au survol). En
-// lecture seule (`readOnly`, la raison), l'item se lit sans bouton. Au clavier : `1` à `5` ses choix, Entrée le
-// recommandé, Échap le replie sur une ligne (« later »), qu'Entrée rouvre. Répondu, un item se replie sur une ligne qui
-// dit la réponse envoyée, et le focus passe au suivant. Ce module ne touche pas `document` : il reçoit de quoi créer
-// un élément.
+// les enregistrements dont « who » est le chef, et aucun autre. Chaque item dit qui, pour quoi et jusqu'à quand, et
+// porte ses boutons : un clic répond — l'action de réponse, une fois, avec le ticket et la réponse choisie —, et l'item
+// quitte le TODO. C'est le TODO que le rail pose (kitchen.js, `poserLeTodo`), qui lui donne les boutons de chaque
+// carte. `choices` : les mêmes pour chaque item, ou ceux de son ticket — le recommandé, plein. `open` : son numéro
+// ouvre sa carte, d'un clic (`openTitle` au survol). En lecture seule (`readOnly`, la raison), l'item se lit sans
+// bouton. Au clavier : un item qui a le focus se répond — `1` à `5` ses choix, Entrée le recommandé,
+// Échap le replie sur une ligne (« later »), qu'Entrée rouvre. Répondu, à la souris ou au clavier, un item se replie
+// sur une ligne qui dit la réponse envoyée, et le focus passe au suivant. Ce module ne touche pas `document` : il
+// reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
 
 import { button } from "../components/button/button.js";
 import { waitingFor } from "./records.js";
-import { classed } from "../bricks.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("./records.js").ParkedRecord} ParkedRecord */
@@ -38,7 +38,8 @@ const TYPING = ["INPUT", "TEXTAREA", "SELECT"];
 // Qui il attend et jusqu'à quand, sur une ligne ; et pour quoi, quand rien ne le dit au-dessus.
 /** @param {Fabrique} doc @param {ParkedRecord} record */
 function whoAndWhen(doc, { who, what, until }) {
-  const line = classed(doc, "span", "qui-jusqua");
+  const line = doc.createElement("span");
+  line.className = "qui-jusqua";
   line.textContent = [`waits for ${who}`, ...(what === null ? [NO_WHAT] : []), until === null ? NO_UNTIL : `until ${until}`].join(" · ");
   return line;
 }
@@ -46,19 +47,24 @@ function whoAndWhen(doc, { who, what, until }) {
 /** @param {Fabrique} doc @param {Options} options */
 export function parkedTodo(doc, { records, chef, choices, answer, readOnly, open, openTitle = (ticket) => `open #${ticket}'s card`, answered = new Map(), later = new Set() }) {
   const itsOwn = waitingFor(records, chef);
-  const frame = classed(doc, "div", "todo-du-rail");
+  const frame = doc.createElement("div");
+  frame.className = "todo-du-rail";
   frame.ariaLabel = "What awaits you";
-  const head = classed(doc, "p", "tete-du-todo");
+  const head = doc.createElement("p");
+  head.className = "tete-du-todo";
   let remaining = itsOwn.filter(({ ticket }) => !answered.has(ticket)).length;
   head.textContent = headOf(remaining);
-  const list = classed(doc, "ol", "entrees-du-todo");
+  const list = doc.createElement("ol");
+  list.className = "entrees-du-todo";
   list.append(
     ...itsOwn.map((record) => {
       const { ticket } = record;
-      const item = classed(doc, "li", "entree-du-todo");
+      const item = doc.createElement("li");
+      item.className = "entree-du-todo";
       item.dataset.ticket = String(ticket);
       const name = `#${ticket}${record.title === undefined ? "" : ` ${record.title}`}`;
-      const folded = classed(doc, "span", "pli-du-todo");
+      const folded = doc.createElement("span");
+      folded.className = "pli-du-todo";
       /** @param {string} text */
       const foldTo = (text) => {
         folded.textContent = `${name} · ${text}`;
@@ -102,7 +108,8 @@ export function parkedTodo(doc, { records, chef, choices, answer, readOnly, open
       };
       const buttons = theChoice.map((choice) => button(doc, choice.texte, () => choose(choice), { sorte: choice.recommande === true ? "recommande" : "secondaire" }));
       if (buttons.length > 0) {
-        const answers = classed(doc, "div", "reponses-du-todo");
+        const answers = doc.createElement("div");
+        answers.className = "reponses-du-todo";
         answers.append(...buttons);
         item.append(answers);
       }

@@ -1,7 +1,7 @@
 // What a ticket's sheet reads when it opens (spec 7.2 and 9): the issue, its comments, its timeline and its PR, given as
 // plain text. Kept per ticket until the board's key for it changes; never polled; nothing starts during a quota pause.
 import type { CallGitHub } from "./account/board/client.ts";
-import { githubTickets, readGitHub as read, object, list, text, dated, type Raw } from "./ticket-store/github.ts";
+import { githubTickets, readGitHub as read, object, list, text, dated } from "./ticket-store/github.ts";
 import { githubHost } from "./code-host/github.ts";
 import { tokensOf } from "./board/kitchen-board.ts";
 import { LABELS } from "../../runtime/src/shared/labels.ts";

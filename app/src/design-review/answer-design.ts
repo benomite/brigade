@@ -1,6 +1,6 @@
 // The chef's answer to a design request (spec 8.4, 8.6): one comment, then `parked:chef` removed. The app never merges: the kitchen
 // reads the comment and merges if the delivery is still what the chef saw. Every step replays after a timeout without posting twice.
-import { message, same, type ClientOfTheAnswer } from "../board-actions/answer-github.ts";
+import type { ClientOfTheAnswer } from "../board-actions/answer-github.ts";
 import { githubTickets } from "../ticket-store/github.ts";
 import { postOnce } from "../board-actions/post-once.ts";
 import { LABEL_PARKED_CHEF, designWaiting } from "../board/parked-chef-github.ts";
@@ -8,6 +8,8 @@ import { LENGTH_MAX } from "../discussion.ts";
 import { answerBody, readAnswer, type DesignAnswer } from "../../../runtime/src/shared/design/review-file.ts";
 import { commentsOf } from "./read-review.ts";
 
+const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 export type DesignSent = { sent: true } | { changed: true } | { notSent: string } | { unknown: string };
 
 export async function answerDesign({ repository, ticket, answer, client }: { repository: string; ticket: number; answer: DesignAnswer; client: ClientOfTheAnswer }): Promise<DesignSent> {

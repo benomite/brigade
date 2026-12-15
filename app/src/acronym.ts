@@ -1,7 +1,9 @@
-// Le sigle d'un projet : ce que sa case écrit dans la barre — trois signes au plus, sur une ligne ; son nom entier est au survol. Il se
-// tire du nom et de ceux des autres projets : deux projets n'ont jamais le même. Plusieurs mots donnent leurs initiales (`brigade-site` →
-// `BS`) ; un mot seul, sa première lettre et celle où il se sépare des noms qui commencent comme lui (`mirrorscreen`, `mirrorlab` → `MS`,
-// `ML`), sa deuxième sinon (`brigade` → `BR`). Le sigle du chef (`sigle`, config.ts) passe avant tout sigle tiré, qui l'évite.
+// Le sigle d'un projet : ce que sa case écrit dans la barre — trois signes au plus, en grand, sur une ligne, jamais coupé. Son nom
+// entier est au survol de la case, et en tête de son espace.
+// Il se tire du nom, et de ceux des autres projets de l'app : deux projets n'ont jamais le même. Un nom fait de plusieurs mots donne
+// ses initiales (`brigade-site` → `BS`) ; un mot seul, sa première lettre et celle où il se sépare des noms qui commencent comme lui
+// (`mirrorscreen`, `mirrorlab` → `MS`, `ML`), sa deuxième sinon (`brigade` → `BR`). Le chef peut écrire le sien dans le fichier des
+// projets (`sigle`, config.ts) : il passe avant tout sigle tiré, qui l'évite.
 
 export const ACRONYM_MAX = 3;
 const signs = (text: string): string[] => [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].map(({ segment }) => segment);

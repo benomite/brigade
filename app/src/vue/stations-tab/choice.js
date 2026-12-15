@@ -7,7 +7,7 @@
 // les boutons ; un refus se dit en une ligne, son détail au survol. Ce module ne touche pas `document` : il reçoit de
 // quoi créer un élément (bricks.js), et rend des éléments.
 
-import { buttonAction, created, classed } from "../bricks.js";
+import { buttonAction, created } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { THIS_COMPUTER, RECORDING } from "../lexicon.js";
 import { OUTSIDE_LINE_SINCE } from "../choice-station/choice-station.js";
@@ -60,7 +60,8 @@ export function choiceOfDisplacement(destinations, { locale, ordinateur: compute
  * @param {(choice: Choice) => void} choose
  */
 export function setTheChoice(doc, { choix: choice, enCours: inProgress, refus: refusal }, choose) {
-  const list = classed(doc, "ul", "choix-de-station");
+  const list = created(doc, "ul");
+  list.className = "choix-de-station";
   list.append(
     ...choice.map((oneOf) => {
       const line = created(doc, "li");

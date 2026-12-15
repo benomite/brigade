@@ -4,7 +4,7 @@
 // components/button ; peau : `confirmation.css`. Ce module ne touche pas `document` : il reçoit de quoi créer un
 // élément (un faux dans les tests).
 
-import { priceSays, hover, classed } from "../../bricks.js";
+import { priceSays, hover } from "../../bricks.js";
 import { button } from "../button/button.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -13,14 +13,17 @@ import { button } from "../button/button.js";
 // ou `choix` : un « oui » par choix avec ce qu'il engage (`dit`, à côté du bouton si `aCote`, sinon au survol), puis `non`. `phrase` (`aide` au survol) remplace `prix`.
 /** @param {Fabrique} doc @param {{ titre: string, prix?: number | string | null, phrase?: string, aide?: string, oui?: string, non: string, choix?: { libelle: string, dit: string, partir: () => void }[], aCote?: boolean }} confirmation @param {{ oui?: () => void, non: () => void }} actions */
 export function confirmationOfAction(doc, { titre: title, prix: price, phrase: sentence, aide: help = "", oui: yes, non: not, choix: choice, aCote: aSide = false }, actions) {
-  const root = classed(doc, "section", "confirmation");
+  const root = doc.createElement("section");
+  root.className = "confirmation";
   root.ariaLabel = title;
-  const header = classed(doc, "p", "titre");
+  const header = doc.createElement("p");
+  header.className = "titre";
   header.textContent = title;
   root.append(header);
   const cost = sentence ?? priceSays(price);
   if (cost !== "") {
-    const line = classed(doc, "p", "prix");
+    const line = doc.createElement("p");
+    line.className = "prix";
     line.textContent = cost.replace(/\s*\n\s*/g, " ");
     if (help !== "") line.append(hover(doc, help));
     root.append(line);
@@ -31,7 +34,8 @@ export function confirmationOfAction(doc, { titre: title, prix: price, phrase: s
   }
   /** @param {any} answer @param {string} said */
   const row = (answer, said) => {
-    const line = classed(doc, "p", "gestes");
+    const line = doc.createElement("p");
+    line.className = "gestes";
     if (aSide) {
       const engaged = doc.createElement("span");
       engaged.textContent = said;

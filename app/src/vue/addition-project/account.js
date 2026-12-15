@@ -6,7 +6,7 @@
 // pourquoi il ne se lit pas : connecté, il ne dit pas le compte, qui se change dans les réglages. Ce module ne touche
 // pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
-import { buttonAction, created, sentence, block, classed } from "../bricks.js";
+import { buttonAction, created, sentence } from "../bricks.js";
 import { buttonOfThePage, connectionSaid, actions } from "./connection.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { READ_OF, THIS_COMPUTER } from "../lexicon.js";
@@ -42,22 +42,27 @@ export const connectedAs = (login) => `Connected to GitHub as ${login}.`;
 export function setTheAccount(doc, state, action) {
   const { compte: account, connexion: connection } = state;
   if (account === undefined) {
-    const said = block(doc, "p", READ_OF_ACCOUNT, "dit");
+    const said = created(doc, "p", READ_OF_ACCOUNT);
+    said.className = "dit";
     said.role = "status";
     return [said];
   }
   if ("login" in account) {
-    const state = block(doc, "span", STATE_CONNECTED, "etat-connecte");
-    const said = classed(doc, "p", "compte-connecte");
+    const state = created(doc, "span", STATE_CONNECTED);
+    state.className = "etat-connecte";
+    const said = created(doc, "p");
+    said.className = "compte-connecte";
     const [before = "", after = ""] = connectedAs(account.login).split(account.login);
-    const login = block(doc, "strong", account.login, "mono");
+    const login = created(doc, "strong", account.login);
+    login.className = "mono";
     said.append(before, login, after);
     const [change, ...suite] = connectionSaid(doc, connection, CHANGE_OF_ACCOUNT, { seConnecter: action.changerDeCompte, ouvrirLaPage: action.ouvrirLaPage }, { recommande: false, sorte: "discret" });
     // Un petit lien sous le compte, pas un bouton : la suite du parcours est d'ajouter un projet.
     change.className = "gestes changer-de-compte";
     change.dataset.boutons = "lien";
     change.children[0].children[0].title = CHANGE_OF_ACCOUNT_HOVER;
-    const card = classed(doc, "div", "compte-carte");
+    const card = created(doc, "div");
+    card.className = "compte-carte";
     card.append(state, said);
     return [card, change, ...suite];
   }

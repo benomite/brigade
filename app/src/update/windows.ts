@@ -164,7 +164,8 @@ export function launchInstallationWindows(options: OptionsInstallationWindows): 
   let pid = Number.NaN;
   try {
     pid = Number(readFileSync(pidWritten, "utf8").trim());
-  } catch {}
+  } catch {
+  }
   rmSync(pidWritten, { force: true });
   if (launcher.error !== undefined || launcher.status !== 0 || !Number.isSafeInteger(pid) || pid <= 0) throw new Error(`the installer could not be launched${launcher.error === undefined ? ` (PowerShell exited with ${launcher.status ?? launcher.signal})` : `: ${launcher.error.message}`}`);
   return pid;

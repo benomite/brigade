@@ -4,7 +4,7 @@
 // station ». Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js), ce qu'elle a lu
 // et les gestes.
 
-import { buttonAction, created, folded, hover, block, classed } from "../bricks.js";
+import { buttonAction, created, folded, hover } from "../bricks.js";
 import { confirmationOfAction } from "../components/confirmation/confirmation.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
@@ -113,16 +113,19 @@ export const yourOfTop = (top) => (top.vert ? "vert" : top.etat === "deplacement
 /** @param {Fabrique} doc @param {SeenOfTheTab} seenOne @param {ActionsOfTheTab} actions */
 function lineOfTop(doc, seenOne, actions) {
   const { haut: top } = seenOne;
-  const line = classed(doc, "div", "haut-des-stations");
+  const line = created(doc, "div");
+  line.className = "haut-des-stations";
   line.dataset.etat = top.etat;
   line.dataset.ton = yourOfTop(top);
   line.ariaLive = "polite";
-  const sentence = classed(doc, "p", "phrase");
+  const sentence = created(doc, "p");
+  sentence.className = "phrase";
   sentence.append(brand(doc, yourOfTop(top)), created(doc, "strong", sentenceOfTop(top)));
   if ((top.etat === "hors-ligne" || top.etat === "eteint") && seenOne.ramener !== undefined && seenOne.ramener !== "") sentence.append(hover(doc, seenOne.ramener));
   line.append(sentence);
   if (top.etat === "deplacement" && top.bloque !== null) {
-    const blocked = block(doc, "p", BLOCKED(top.bloque), "bloque");
+    const blocked = created(doc, "p", BLOCKED(top.bloque));
+    blocked.className = "bloque";
     line.append(blocked);
   }
   // Les gestes : le cuire ici d'un clic, ou choisir qui le cuit ; ou, rien ne cuisant, le déménager ici d'un clic — vers une
@@ -142,7 +145,8 @@ function lineOfTop(doc, seenOne, actions) {
     ...((top.etat === "cuit" || top.etat === "hors-ligne" || (top.etat === "eteint" && top.servi)) && seenOne.quiCuit === true ? [buttonAction(doc, ADD, actions.choisirQuiCuit)] : []),
   ];
   if (buttons.length > 0) {
-    const foot = classed(doc, "p", "gestes");
+    const foot = created(doc, "p");
+    foot.className = "gestes";
     foot.append(...buttons);
     line.append(foot);
   }
@@ -163,18 +167,22 @@ function buttonOfDisplacement(doc, { deplacable: movable }, actions) {
 
 /** @param {Fabrique} doc @param {NonNullable<SeenOfTheTab["choix"]>} choice @param {ActionsOfTheTab} actions */
 function theChoice(doc, choice, actions) {
-  const root = classed(doc, "section", "choix-des-stations");
+  const root = created(doc, "section");
+  root.className = "choix-des-stations";
   root.ariaLabel = choice.titre;
-  const expected = block(doc, "p", choice.titre, "attendu");
+  const expected = created(doc, "p", choice.titre);
+  expected.className = "attendu";
   root.append(expected);
   const state = { choix: choice.choix, ...(choice.enCours === undefined ? {} : { enCours: choice.enCours }), ...(choice.refus === undefined ? {} : { refus: choice.refus }) };
   root.append(...setTheChoice(doc, state, actions.choisir));
   if (choice.choix.length === 0) root.append(lineEmpty(doc, NO_CHOICE, { classe: "aucun-choix" }));
   if (choice.deplacement) {
-    const price = block(doc, "p", PRICE_OF_DISPLACEMENT, "prix");
+    const price = created(doc, "p", PRICE_OF_DISPLACEMENT);
+    price.className = "prix";
     root.append(price);
   }
-  const foot = classed(doc, "p", "gestes");
+  const foot = created(doc, "p");
+  foot.className = "gestes";
   const cancel = buttonAction(doc, CANCEL, actions.annuler);
   const button = cancel.children?.[0];
   if (button !== undefined) button.disabled = choice.enCours !== undefined;
@@ -193,7 +201,8 @@ export const keyOf = ({ id, nom: name }) => (id === "" ? name : id);
 
 /** @param {Fabrique} doc @param {SeenOfTheTab} seenOne @param {Serving} station @param {ActionsOfTheTab} actions */
 function card(doc, seenOne, station, actions) {
-  const root = classed(doc, "section", "carte-de-station");
+  const root = created(doc, "section");
+  root.className = "carte-de-station";
   const key = keyOf(station);
   root.dataset.station = key;
   root.dataset.etat = station.etat;
@@ -204,31 +213,37 @@ function card(doc, seenOne, station, actions) {
   if (!station.ici) called.className = "mono";
   name.append(called);
   if (station.ici) {
-    const host = block(doc, "span", station.nom, "hote mono");
+    const host = created(doc, "span", station.nom);
+    host.className = "hote mono";
     name.append(host);
   }
   const { mot: word, ton: your } = stateSays(station);
-  const state = classed(doc, "span", "pilule etat");
+  const state = created(doc, "span");
+  state.className = "pilule etat";
   state.dataset.ton = your;
   state.append(brand(doc, your), created(doc, "strong", word));
   if (station.note !== undefined && station.note !== "") {
-    const note = block(doc, "small", station.note, "note");
+    const note = created(doc, "small", station.note);
+    note.className = "note";
     state.append(note);
   }
   head.append(name, state);
-  const whatItIs = block(doc, "p", WHAT_IT_IS(seenOne.poste)[station.sorte], "ce-qu-elle-est");
+  const whatItIs = created(doc, "p", WHAT_IT_IS(seenOne.poste)[station.sorte]);
+  whatItIs.className = "ce-qu-elle-est";
   root.append(head, whatItIs);
   root.append(...linesOfEngine(doc, station.ici ? seenOne.moteurIci : undefined));
   // Ce qu'elle n'a pas pu cuire — les dépendances qui ne s'installent pas — se dit en une ligne : le chef sait quoi réparer ou décocher.
   if (station.lacks !== undefined) {
-    const lack = block(doc, "p", `Could not run a ticket: ${station.lacks}`, "manque");
+    const lack = created(doc, "p", `Could not run a ticket: ${station.lacks}`);
+    lack.className = "manque";
     root.append(lack);
   }
   root.append(lineEmpty(doc, AT_REST, { classe: "au-repos" }));
   // Ses gestes, ou la confirmation de son arrêt — puis, confirmé, qu'il s'écrit. La station où la cuisine déménage n'en a
   // pas tant qu'elle démarre : la ligne du haut suit le déménagement.
   if (seenOne.arret?.id === key && seenOne.arret.enCours) {
-    const inProgress = block(doc, "p", RECORDING, "dit");
+    const inProgress = created(doc, "p", RECORDING);
+    inProgress.className = "dit";
     root.append(inProgress);
   } else if (seenOne.arret?.id === key) {
     root.append(
@@ -239,13 +254,15 @@ function card(doc, seenOne, station, actions) {
       ),
     );
   } else if (seenOne.choix === undefined && seenOne.lecture !== true && station.etat !== "demarre") {
-    const foot = classed(doc, "p", "gestes");
+    const foot = created(doc, "p");
+    foot.className = "gestes";
     foot.append(buttonOfDisplacement(doc, seenOne, actions), buttonAction(doc, STOP, () => actions.arreter(key), { sorte: "discret" }));
     root.append(foot);
   }
   const lines = seenOne.details.get(key) ?? [];
   if (lines.length > 0) {
-    const content = classed(doc, "div", "details-de-station");
+    const content = created(doc, "div");
+    content.className = "details-de-station";
     content.append(...lines);
     root.append(folded(doc, { titre: DETAILS, resume: DETAILS_RESUME, ouvert: seenOne.ouverts.has(key), basculer: (opened) => actions.basculer(key, opened) }, [content]));
   }
@@ -254,7 +271,8 @@ function card(doc, seenOne, station, actions) {
 
 /** @param {Fabrique} doc @param {SeenOfTheTab} seenOne @param {ActionsOfTheTab} actions */
 export function setTheTabOfStations(doc, seenOne, actions) {
-  const root = classed(doc, "section", "onglet-des-stations");
+  const root = created(doc, "section");
+  root.className = "onglet-des-stations";
   root.dataset.bloc = "stations-tab";
   root.ariaLabel = "Stations";
   if (!seenOne.lues) {
@@ -264,12 +282,14 @@ export function setTheTabOfStations(doc, seenOne, actions) {
   root.append(lineOfTop(doc, seenOne, actions));
   if (seenOne.quota !== undefined) root.append(setTheQuota(doc, seenOne.quota));
   if (seenOne.dit !== undefined && seenOne.dit.texte !== "") {
-    const said = block(doc, "p", seenOne.dit.texte, "dit-des-stations");
+    const said = created(doc, "p", seenOne.dit.texte);
+    said.className = "dit-des-stations";
     root.append(seenOne.dit.refus ? lineError(doc, seenOne.dit.texte, seenOne.dit.detail ?? "", { classe: "dit-des-stations" }) : said);
   }
   if (seenOne.choix !== undefined) root.append(theChoice(doc, seenOne.choix, actions));
   if (seenOne.servantes.length > 0) {
-    const cards = classed(doc, "div", "cartes-des-stations");
+    const cards = created(doc, "div");
+    cards.className = "cartes-des-stations";
     cards.append(...seenOne.servantes.map((station) => card(doc, seenOne, station, actions)));
     root.append(cards);
   }

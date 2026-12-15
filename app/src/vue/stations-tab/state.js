@@ -131,6 +131,10 @@ export function displacementTracking({ publie: published, demande: request, serv
   return { de: request.de, vers: request.vers, depuis: request.depuis, etape: "demandee", dit: "", deEnLigne: inLine(request.de), versEnLigne: inLine(request.vers) };
 }
 
+/** @param {Displacement} deplacement */
+export const expectedOf = ({ de: of, vers: to, etape: step }) =>
+  step === "acceptee" ? `${of} to close its kitchen` : step === "remise" ? `${to} to open the kitchen` : `${to} to take the kitchen over`;
+
 // Ce qui bloque un déménagement qui n'est pas fini au bout d'une minute : ce que la station en dit, sinon celle des deux qui
 // est hors ligne, sinon celle qui ne répond pas, et depuis quand.
 /** @param {Displacement} deplacement @param {number} now */
@@ -153,7 +157,7 @@ export function blockageOf({ de: of, vers: to, etape: step, dit: said, deEnLigne
 export function topOf({ servantes: servingOnes, deplacement: displacement, maintenant: now, fire, eteint: off }) {
   if (displacement !== null) {
     const blocked = now - displacement.depuis >= ONE_MINUTE_MS ? blockageOf(displacement, now) : null;
-    return { etat: "deplacement", vert: false, de: displacement.de, vers: displacement.vers, attend: displacement.etape === "acceptee" ? `${displacement.de} to close its kitchen` : displacement.etape === "remise" ? `${displacement.vers} to open the kitchen` : `${displacement.vers} to take the kitchen over`, depuis: displacement.depuis, bloque: blocked };
+    return { etat: "deplacement", vert: false, de: displacement.de, vers: displacement.vers, attend: expectedOf(displacement), depuis: displacement.depuis, bloque: blocked };
   }
   if (off !== undefined) return { etat: "eteint", vert: false, dit: off.dit, releve: off.releve, servi: servingOnes.some(({ etat: state }) => state !== "demarre") };
   const inLine = servingOnes.filter(({ etat: state }) => state === "en-ligne");
@@ -166,6 +170,8 @@ export function topOf({ servantes: servingOnes, deplacement: displacement, maint
 }
 
 export const AT_REST = "idle, nothing on the rail";
+/** @param {readonly string[]} stations */
+export const COOKED_BY = (stations) => `Cooked by ${stations.join(", ")} · online`;
 /** @param {number} instant */
 const hour = (instant) => `${new Date(instant).toISOString().slice(11, 16)} UTC`;
 /** @param {string} of @param {string} to @param {string} awaiting @param {number} since */
@@ -176,6 +182,8 @@ export const BLOCKED = (blocked) => `Not done after a minute: ${blocked}`;
 export const OUTSIDE_LINE = (station, said) => `${station} cooks this project, but it is ${said}: nothing cooks`;
 /** @param {string} version */
 export const RESTARTS = (version) => `restarting: update to ${version}`;
+/** @param {string} station @param {string} said */
+export const IN_RESTART = (station, said) => `${station} cooks this project, it is ${said}`;
 export const NOBODY = "No station cooks this project";
 // Le serveur où le projet est réglé pour cuire, dont l'état n'est pas lu : ce n'est ni « hors ligne » ni « personne ».
 /** @param {string} server */
@@ -186,17 +194,19 @@ export const MAY_STILL_COOK = (server, project) => `${server} may still cook ${p
 // Le projet éteint : la phrase de la bande, celle de la tête du rail, en tête de ligne.
 /** @param {string} said */
 export const OFF = (said) => `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
+/** @param {number} howMany */
+export const FIRE_QUEUED = (howMany) => `${howMany} fire ticket${howMany === 1 ? "" : "s"} waiting`;
 export const CHOOSE = "Choose who cooks it";
 export const TO_HERE = `Move to ${THIS_COMPUTER}`;
 export const COOK_HERE = `Cook it on ${THIS_COMPUTER}`;
 
 /** @param {Top} top */
 export function sentenceOfTop(top) {
-  if (top.etat === "cuit") return `Cooked by ${top.stations.join(", ")} · online`;
+  if (top.etat === "cuit") return COOKED_BY(top.stations);
   if (top.etat === "deplacement") return IN_DISPLACEMENT(top.de, top.vers, top.attend, top.depuis);
   if (top.etat === "eteint") return OFF(top.dit);
   if (top.etat === "hors-ligne" && top.illisible) return SET_TO_COOK_ON(top.station);
   if (top.etat === "hors-ligne") return OUTSIDE_LINE(top.station, top.dit);
-  if (top.etat === "redemarre") return `${top.station} cooks this project, it is ${top.dit}`;
-  return top.fire === undefined ? NOBODY : `${NOBODY} · ${top.fire} fire ticket${top.fire === 1 ? "" : "s"} waiting`;
+  if (top.etat === "redemarre") return IN_RESTART(top.station, top.dit);
+  return top.fire === undefined ? NOBODY : `${NOBODY} · ${FIRE_QUEUED(top.fire)}`;
 }

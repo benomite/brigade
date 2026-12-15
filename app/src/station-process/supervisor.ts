@@ -67,6 +67,7 @@ export type ProcessOfStation = StationLocale & {
 type InService = { version: string; pid: number; depuis: string; servis: string[]; refuses: Record<string, string> };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const pause = sleep;
 
 export function compareVersions(a: string, b: string): number {
   const numbers = (v: string) => (v.split("+")[0] ?? "").split(/[^0-9]+/).filter((n) => n !== "").map(Number);
@@ -216,7 +217,7 @@ export function holdProcessOfStation(options: OptionsProcessOfStation): ProcessO
       }
       if (stopped) return { motif: "the app closed during the restart" };
       if (Date.now() >= end) return { motif: `${wait} within ${startupMs / 1000} s` };
-      await sleep(notMs);
+      await pause(notMs);
     }
   };
 

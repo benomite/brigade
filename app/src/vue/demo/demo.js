@@ -2,7 +2,7 @@
 // L'écran de la démo, sur l'accueil : sans projet, l'offre « Try Brigade on a demo repository » ; un clic crée le dépôt, l'ouvre et lance
 // la cuisine sur cet ordinateur ; puis le ticket est suivi à chaque étape, `Merge` une fois sa PR prête, et `Add your own project`.
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
-import { buttonAction, created, classed } from "../bricks.js";
+import { buttonAction, created } from "../bricks.js";
 import { RETRY, THIS_COMPUTER } from "../lexicon.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { setKitchenStopped } from "../components/kitchen-stopped/kitchen-stopped.js";
@@ -39,7 +39,8 @@ export const STEPS = [["queued", "Queued"], ["cooking", `Taken by a cook on ${TH
 // le bouton qui la relance.
 /** @param {Fabrique} doc @param {State} state @param {Actions} action @param {{ why: string }} [kitchen] */
 export function setTheDemo(doc, state, action, kitchen) {
-  const root = classed(doc, "section", "demo carte");
+  const root = created(doc, "section");
+  root.className = "demo carte";
   root.ariaLabel = "Demo";
   if (state.stage === "offer" || state.stage === "failed") {
     root.append(created(doc, "p", OFFER));

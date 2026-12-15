@@ -7,7 +7,7 @@
 
 import { card, holderOption } from "../../components/card/card.js";
 import { shortTitle } from "../../kitchen-board/kitchen-board.js";
-import { block, classed } from "../../bricks.js";
+import { block } from "../../bricks.js";
 
 /** @typedef {import("../../../board/kitchen-board.ts").KitchenBoard} KitchenBoard */
 /** @typedef {import("../../../board/kitchen-board.ts").BoardCard} BoardCard */
@@ -37,15 +37,19 @@ export const bySize = (cards) => [...cards].sort((a, b) => SIZES.indexOf(a.size 
  */
 export function narrowBoard(doc, board, gestures, { selected, select }) {
   const epics = new Map((board.epics ?? []).map((epic) => [epic.number, epic]));
-  const root = classed(doc, "div", "colonnes-etroites");
-  const tiles = classed(doc, "div", "tuiles-de-colonnes");
+  const root = doc.createElement("div");
+  root.className = "colonnes-etroites";
+  const tiles = doc.createElement("div");
+  tiles.className = "tuiles-de-colonnes";
   tiles.setAttribute?.("role", "tablist");
-  const panel = classed(doc, "div", "cartes-de-colonne");
+  const panel = doc.createElement("div");
+  panel.className = "cartes-de-colonne";
   panel.setAttribute?.("role", "tabpanel");
   /** @type {string | undefined} */
   let shown = board.columns.some(({ key }) => key === selected) ? selected : firstColumn(board);
   const buttons = board.columns.map((column) => {
-    const tile = classed(doc, "button", "tuile-de-colonne");
+    const tile = doc.createElement("button");
+    tile.className = "tuile-de-colonne";
     tile.dataset.colonne = column.title;
     tile.setAttribute?.("role", "tab");
     tile.append(block(doc, "span", "", "coche"), block(doc, "span", column.title, "nom"), block(doc, "span", String(column.cards.length), "nombre"));

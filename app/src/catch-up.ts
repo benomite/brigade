@@ -4,7 +4,8 @@
 // d'elle-même (main.ts).
 // Rien que de l'avance rapide (`git merge --ff-only`), sur la branche où est le clone : un clone qui a des commits que l'origine n'a
 // pas, ou des changements que la nouvelle version écraserait, n'est pas touché — elle le dit, et tourne sur le code qu'elle a. Une
-// origine qui ne répond pas n'empêche jamais l'app de s'ouvrir. Joué aussi par Node seul, avant toute dépendance (launch.ts).
+// origine qui ne répond pas n'empêche jamais l'app de s'ouvrir.
+// Joué aussi par Node seul, avant toute dépendance (launch.ts) : rien ne s'importe hors de Node.
 import { announcementOf, git, readUpstream, type Settings } from "./delay.ts";
 
 // Ce que le rattrapage a fait du clone. `commits` : ceux qu'il a gagnés — zéro, il était déjà

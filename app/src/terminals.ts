@@ -13,7 +13,7 @@ import { hooksOfBlockage } from "./second/hook-of-blockage.ts";
 import { hooksOfParking } from "./second/hook-of-parking.ts";
 import { hooksOfGestures } from "./gestures/hook-of-gestures.ts";
 import { settingsOfSecond, type Hooks } from "./second/launch.ts";
-import { argumentsOfSecond, argumentsOfSetup, RESUMES, withSettings } from "./engine/claude.ts";
+import { CLAUDE, type AppEngine } from "./engine/index.ts";
 import { START_OF_SETUP, setupInWords, setTheSetupInTemporary } from "./setup/setup.ts";
 import type { Reminder, Memory, Memories } from "./memories.ts";
 
@@ -37,7 +37,8 @@ export type Launch = {
   env?: Record<string, string>;
 };
 
-// Un outil qui manque au second : son nom, pourquoi il en a besoin, comment l'obtenir sur ce poste, et la page qui l'explique.
+// Un outil qui manque au second : son nom, pourquoi il en a besoin, la phrase qui dit comment l'obtenir sur ce poste, et la page
+// qui l'explique.
 export type ToolMissing = { tool: string; reason: string; install: string; link: string };
 type ToolSeen = { tool: string; present: true } | ({ present: false } & ToolMissing);
 // Le plan du second, tel que main.ts le donne : ce qui lance `claude`, ou pourquoi il ne part pas.
@@ -100,11 +101,13 @@ type Held = Terminal & {
   inHistory?: boolean;
 };
 
-// Ce qui ne s'écrit jamais dans un terminal à la place du chef : un retour à la ligne enverrait la commande, tout autre caractère de contrôle y est une touche.
+// Ce qui ne s'écrit jamais dans un terminal à la place du chef : un retour à la ligne enverrait la commande, tout autre caractère de
+// contrôle y est une touche. Qui prépare une commande (actions.ts) la refuse par la même règle.
 export const CONTROL = /[\x00-\x1f\x7f]/;
 export const WITHOUT_WRITE = "nothing is written: the command carries a control character, and a line break would have sent it — check “nom” of this project in the projects file";
 
-// Ce qu'une vue rechargée rejoue : la fin de ce qui a été écrit, à partir d'un début de ligne si elle a été coupée.
+// Ce qu'une vue rechargée rejoue : la fin de ce qui a été écrit, à partir d'un début de ligne si elle a été coupée (pas de séquence
+// d'échappement tranchée).
 function sinceOneLine(written: string): string {
   if (written.length <= HELD) return written;
   const end = written.slice(-HELD);
@@ -115,10 +118,12 @@ function sinceOneLine(written: string): string {
 export function openTerminals(options: {
   ouvrirPty(launching: Launch): Pty;
   claude: string;
+  moteur?(): AppEngine;
   // Le shell de ce poste, et ses arguments — `-l` par défaut : un shell de connexion (platform.ts).
   shell: string;
   argsDuShell?: readonly string[];
-  // Un shell de ce poste tient-il une session persistante ? Oui par défaut ; non sous Windows : « + shell » y ouvre un shell qui finit avec son terminal.
+  // Un shell de ce poste tient-il une session persistante ? Oui par défaut ; non sous Windows, sans `tmux` ni `screen` : « + shell » y
+  // ouvre un shell qui finit avec son terminal.
   persistantIci?: boolean;
   surSortie(id: number, data: string): void;
   surEtat(terminal: Terminal): void;
@@ -140,6 +145,8 @@ export function openTerminals(options: {
   planDuSecond?(folder: string, args: readonly string[]): PlanOfSecond;
 }) {
   const heldOnes = new Map<number, Held>();
+  const engine = (): AppEngine => options.moteur?.() ?? CLAUDE;
+  const commandOf = (): string => (options.moteur === undefined ? options.claude : engine().engineBinary());
   const argsOfShell = options.argsDuShell ?? ["-l"];
   const persistentHere = options.persistantIci ?? true;
   // Un shell fermé ne rend pas son numéro : deux onglets ne portent jamais le même titre.
@@ -195,7 +202,7 @@ export function openTerminals(options: {
     delete held.aReprendre;
     const turns = held.genre === "second" ? options.tours?.(held.id) : undefined;
     const all =
-      typeof args === "function" ? args(turns === undefined ? {} : hooksOfTurns(turns.chemin)) : turns === undefined ? args : withSettings(args, settingsFile(turns.chemin));
+      typeof args === "function" ? args(turns === undefined ? {} : hooksOfTurns(turns.chemin)) : turns === undefined ? args : engine().withSettings(args, settingsFile(turns.chemin));
     // Le second part comme le runtime le dit : le `claude` du PATH, ou sous Windows ce qui le lance — ou il ne part pas, et dit pourquoi.
     let launching: Pick<Launch, "commande" | "args" | "verbatim" | "env"> = { commande: command, args: all };
     if (held.genre === "second" && options.planDuSecond !== undefined) {
@@ -252,21 +259,27 @@ export function openTerminals(options: {
   const TITLE_OTHER = "Claude";
   const preparation = options.preparation ?? setTheSetupInTemporary;
 
-  // Les crochets du second, chacun donné à chaque début de session : la file du projet (second/file.ts), la vue du projet rendue à une
-  // question de blocage (second/blockage-of-second.ts), la commande qui parque et déparque un ticket (second/parking.ts) et celle des
-  // gestes de la cuisine (gestures/gestures.ts). Sans `node`, le second n'a aucun de ces crochets.
-  const hooksOf = (held: Held, make: (given: { node: string; cible: Held["cible"] }) => Hooks): Hooks => (options.node === undefined ? {} : make({ node: options.node, cible: held.cible }));
+  // Les crochets du second : la file du projet, lue à chaque début de session et après chaque compaction (second/file.ts, déclaré par
+  // second/hook-of-the-file.ts).
+  const theFile = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfTheFile({ node: options.node, gh: options.gh ?? "gh", cible: held.cible }));
+  // La vue du projet, rendue à une question de blocage du chef (second/blockage-of-second.ts, second/hook-of-blockage.ts).
+  const theBlockage = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfBlockage({ node: options.node, cible: held.cible }));
+  // La commande qui parque et déparque un ticket, donnée à chaque début de session (second/parking.ts, second/hook-of-parking.ts).
+  const theParking = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfParking({ node: options.node, cible: held.cible }));
+
+  // La commande des gestes de la cuisine (ticket, livraison), donnée à chaque début de session (gestures/gestures.ts, gestures/hook-of-gestures.ts).
+  const theGestures = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfGestures({ node: options.node, cible: held.cible }));
 
   // Le second reprend le fil de ce dossier si `claude` en a un, avec le rôle — la dernière conversation du dossier, pas forcément celle
   // d'un second : la note le dit. Si `claude --continue` sort en erreur, une session neuve part, une seule fois.
   function launchSecond(held: Held, resumption: boolean): void {
     held.titre = TITLE_SECOND;
-    if (resumption) held.note = `thread resumed: \`${RESUMES}\`, the latest conversation in this folder — whichever it is, not necessarily a second's; it runs ${ROLE}`;
+    if (resumption) held.note = `thread resumed: \`${engine().RESUMES}\`, the latest conversation in this folder — whichever it is, not necessarily a second's; it runs ${ROLE}`;
     else held.note = `new session: \`claude\`, ${ROLE}`;
-    launch(held, options.claude, (hooks) => argumentsOfSecond({ reprise: resumption, reglages: settingsOfSecond(hooks, hooksOf(held, (given) => hooksOfTheFile({ ...given, gh: options.gh ?? "gh" })), hooksOf(held, hooksOfBlockage), hooksOf(held, hooksOfParking), hooksOf(held, hooksOfGestures)) }), (code) => {
+    launch(held, commandOf(), (hooks) => engine().argumentsOfSecond({ reprise: resumption, reglages: settingsOfSecond(hooks, theFile(held), theBlockage(held), theParking(held), theGestures(held)) }), (code) => {
       if (resumption && code !== 0) {
         launchSecond(held, false);
-        if (held.empeche === undefined) held.note = `new session: \`${RESUMES}\` exited with code ${code}, the thread was not resumed — \`claude\`, ${ROLE}`;
+        if (held.empeche === undefined) held.note = `new session: \`${engine().RESUMES}\` exited with code ${code}, the thread was not resumed — \`claude\`, ${ROLE}`;
       } else {
         held.arrete = true;
         held.note = stops(code);
@@ -288,7 +301,7 @@ export function openTerminals(options: {
       launchSecond(second, true);
       delete second.demandeEcrite;
       second.nonParti = true;
-      if (second.empeche === undefined) second.note = `the second was not running: launched (\`${RESUMES}\`, ${ROLE}) — the command is not written into a second that is starting, click again when it is ready`;
+      if (second.empeche === undefined) second.note = `the second was not running: launched (\`${engine().RESUMES}\`, ${ROLE}) — the command is not written into a second that is starting, click again when it is ready`;
     } else {
       // Devant un dialogue : le second attend une réponse, et ces caractères y seraient des touches.
       const state = second.saisie?.etat();
@@ -313,7 +326,7 @@ export function openTerminals(options: {
     if (pty === undefined || input === undefined) {
       launchSecond(second, true);
       second.nonParti = true;
-      if (second.empeche === undefined) second.note = `the second was not running: launched (\`${RESUMES}\`, ${ROLE}) — the command did not go: a second that is starting takes nothing, click again when it has finished its first turn`;
+      if (second.empeche === undefined) second.note = `the second was not running: launched (\`${engine().RESUMES}\`, ${ROLE}) — the command did not go: a second that is starting takes nothing, click again when it has finished its first turn`;
       return Promise.resolve(shows(second));
     }
     const state = input.etat();
@@ -500,7 +513,7 @@ export function openTerminals(options: {
       if (second.pty !== undefined) return register(project, setupInWords(instructions));
       second.titre = TITLE_OTHER;
       second.note = "setup session launched: `claude`, a new conversation in this folder with the repository setup instructions in its system prompt — it is not the second: it runs without the second's role";
-      launch(second, options.claude, argumentsOfSetup(instructions, START_OF_SETUP), (code) => {
+      launch(second, commandOf(), engine().argumentsOfSetup(instructions, START_OF_SETUP), (code) => {
         second.arrete = true;
         second.note = stops(code);
       });

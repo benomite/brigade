@@ -1,9 +1,9 @@
-// The kitchen's agents on a project, for the Agents tab: each of the five (manager, cook, pass, supervisor, closer), what it is for,
-// what it does now and its last actions, read from GitHub alone. What it does now comes from the board: a ticket `taken` has a cook, a
-// ticket `in-pass` has the pass, since the label was put on; an open closing issue has the closer. What it did comes from what the
-// agents leave on GitHub: their signed comments (`The kitchen's supervisor: …`), the labels they put on (`taken`, `in-pass`, `model:…`),
-// the issues they open and the pull requests merged. An agent with nothing at work is idle since its last action, except the closer,
-// which shows its last closing issue and why it cannot run.
+// The kitchen's agents on a project, for the Agents tab: each of the five (manager, cook, pass, supervisor, closer), what it
+// is for, what it does now and its last actions, read from GitHub alone. What it does now comes from the board: a ticket
+// `taken` has a cook, a ticket `in-pass` has the pass, since the label was put on; an open closing issue has the closer. What
+// it did comes from what the agents leave on GitHub: their signed comments (`The kitchen's supervisor: …`), the labels they
+// put on (`taken`, `in-pass`, `model:…`), the issues they open and the pull requests merged. Nothing is read from the station
+// and nothing is launched; an agent with nothing at work is idle since its last action read, except the closer, which shows its last closing issue and why it cannot run.
 import type { KitchenBoard } from "./board/kitchen-board.ts";
 import type { CallGitHub } from "./account/board/client.ts";
 import { githubTickets, readGitHub as read, object, list, text, dated, type Raw } from "./ticket-store/github.ts";

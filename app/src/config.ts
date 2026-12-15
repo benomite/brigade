@@ -94,7 +94,8 @@ function readCalibration(readOne: unknown): ProjectCalibration | undefined {
   return gestionnaire === undefined || relecteur === undefined ? undefined : { manager: gestionnaire, reviewer: relecteur };
 }
 
-// Le fichier qui manque est créé — une liste vide, et son dossier avec ; un fichier déjà là n'est jamais réécrit ici. Rend la raison, s'il n'a pas pu l'être.
+// Le fichier qui manque est créé — une liste vide, et son dossier avec. Un
+// fichier déjà là n'est jamais réécrit ici. Rend la raison, s'il n'a pas pu l'être.
 export function createConfiguration(path: string): string | undefined {
   const refusal = (error: unknown) => `this file could not be created: ${(error as Error).message}`;
   try {
@@ -114,7 +115,8 @@ export function createConfiguration(path: string): string | undefined {
 const written = (content: unknown): string => `${JSON.stringify(content, null, 2)}\n`;
 type Open = { contenu: { projets: unknown[] }; lue: Configuration } | { refus: string };
 
-// Le fichier tel qu'il est, pour y ajouter : créé s'il manque, et compris — ou la raison. L'app n'écrit pas dans un fichier qu'elle n'a pas compris.
+// Le fichier tel qu'il est, pour y ajouter : créé s'il manque, et compris — ou
+// la raison. L'app n'écrit pas dans un fichier qu'elle n'a pas compris.
 function open(path: string, home: string): Open {
   const created = createConfiguration(path);
   return created === undefined ? reread(path, home) : { refus: created };
@@ -171,7 +173,8 @@ function edit(path: string, home: string, change: (opened: Extract<Open, { conte
 const indexOfProject = (projects: unknown[], name: string) => projects.findIndex((declare) => (declare as { nom?: unknown } | null)?.nom === name);
 const notInFile = (name: string) => `“${name}” is not in this file: nothing was changed there`;
 
-// Retire un projet du fichier : sa ligne, et elle seule. Rend la raison, s'il n'a pas été retiré.
+// Retire un projet du fichier : sa ligne, et elle seule — ni les autres projets, ni
+// ce que l'app n'y lit pas. Rend la raison, s'il n'a pas été retiré.
 export function removeProject(path: string, name: string, home = homedir()): string | undefined {
   return edit(path, home, ({ contenu: { projets: projects } }) => {
     const rank = indexOfProject(projects, name);
@@ -180,8 +183,9 @@ export function removeProject(path: string, name: string, home = homedir()): str
   });
 }
 
-// Range un projet à la place `rang` (depuis zéro) : les autres se décalent, chaque ligne reste entière. Lâché à sa propre place, rien
-// n'est écrit. Rend la raison, s'il n'a pas été rangé.
+// Range un projet à une autre place de la liste — `rang`, compté depuis zéro, est celle qu'il prend : les autres se décalent. Chaque
+// ligne reste entière, rien d'autre ne bouge. Un projet ajouté ensuite arrive à la fin. Lâché à sa propre place, rien n'est écrit. Rend
+// la raison, s'il n'a pas été rangé.
 export function tidyProject(path: string, name: string, rank: number, home = homedir()): string | undefined {
   return edit(path, home, ({ contenu: { projets: projects } }) => {
     const before = indexOfProject(projects, name);
@@ -192,8 +196,9 @@ export function tidyProject(path: string, name: string, rank: number, home = hom
   });
 }
 
-// Les couleurs qui manquent aux projets du fichier : une teinte de la palette qu'aucun autre projet ne porte, tant qu'il en reste une,
-// écrite dans « couleurs » sur chaque rôle qui en manque. Celles qui y sont ne changent pas. Rend la raison, si elles ne l'ont pas été.
+// Les couleurs qui manquent aux projets du fichier : une teinte de la palette qu'aucun autre projet ne porte, dans aucun rôle, tant qu'il
+// en reste une, posée sur chaque rôle qui en manque et écrite dans « couleurs ». Celles qui y sont ne changent pas, et rien n'est écrit
+// s'il n'en manque aucune. Rend la raison, si elles ne l'ont pas été.
 export function colorProjects(path: string, home = homedir(), chance: () => number = Math.random): string | undefined {
   return edit(path, home, ({ contenu, lue }) => {
     const heldEntries: Colors[] = lue.projets.map(({ couleurs: colors }) => ({ ...colors }));
@@ -208,7 +213,8 @@ export function colorProjects(path: string, home = homedir(), chance: () => numb
   });
 }
 
-// Change une couleur d'un projet (son onglet, ou son accent), rien d'autre du fichier. Rend la raison, si elle ne l'a pas été.
+// Change une couleur d'un projet : celle de son onglet, ou celle de son accent — rien d'autre du
+// fichier. Rend la raison, si elle ne l'a pas été.
 export function changeColor(path: string, name: string, role: Role, color: string, home = homedir()): string | undefined {
   if (!isColor(color)) return `“${color}” is not a color written as \`#rrggbb\``;
   return edit(path, home, ({ contenu }) => {
@@ -241,7 +247,8 @@ export function changeAcronym(path: string, name: string, acronym: unknown, home
   });
 }
 
-// Montre ou retire l'état de la cuisine de la barre des menus (menu-bar.ts), rien d'autre du fichier. Rend la raison, si rien n'a été écrit.
+// Montre ou retire l'état de la cuisine de la barre des menus du Mac et de la zone de notification de Windows
+// (menu-bar.ts) — rien d'autre du fichier. Rend la raison, si rien n'a été écrit.
 export function changeMenuBar(path: string, active: unknown, home = homedir()): string | undefined {
   if (typeof active !== "boolean") return "nothing was written: whether the kitchen's state shows in the menu bar is true or false";
   return edit(path, home, ({ contenu }) => {
@@ -251,7 +258,8 @@ export function changeMenuBar(path: string, active: unknown, home = homedir()): 
   });
 }
 
-// Un dossier absent n'invalide pas le fichier : un disque débranché ne doit pas cacher les autres projets.
+// Un dossier absent n'invalide pas le fichier : un disque débranché ne doit pas
+// cacher les autres projets.
 function refusalOfFolder(folder: string): string | undefined {
   try {
     return statSync(folder).isDirectory() ? undefined : `this is not a folder: ${folder}`;

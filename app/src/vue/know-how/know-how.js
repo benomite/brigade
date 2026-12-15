@@ -7,7 +7,7 @@
 // most once a minute —, keeps what the chef types, drawn again after each gesture. This module does not touch
 // `document`: it receives what creates an element.
 
-import { created, hover, classed } from "../bricks.js";
+import { created, hover } from "../bricks.js";
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
@@ -61,13 +61,15 @@ function saysOfTheEntry(doc, state, open) {
  * @param {{ editer: (entry: Entry) => void, taper: (entry: Entry, text: string) => void, annuler: (entry: Entry) => void, changer: (changeEntry: Change) => void, ouvrir: (url: string) => void }} gestes
  */
 function setTheEntry(doc, entry, state, { editer: edit, taper: type, annuler: cancel, changer: change, ouvrir: open }) {
-  const item = classed(doc, "li", "entree-du-savoir");
+  const item = created(doc, "li");
+  item.className = "entree-du-savoir";
   item.dataset.ligne = String(entry.line);
   if (entry.file !== undefined) item.dataset.fichier = entry.file;
   const busy = state?.enCours !== undefined;
   const ticket = created(doc, "span", entry.ticket === null ? WITHOUT_TICKET : `#${entry.ticket}`);
   ticket.className = entry.ticket === null ? "ticket sans" : "ticket mono";
-  const actions = classed(doc, "span", "gestes");
+  const actions = created(doc, "span");
+  actions.className = "gestes";
   if (state?.edition !== undefined) {
     // No Save button: the field applies on its `change` — Enter, or leaving it — when its text is a new one; the
     // text left as it was, or emptied, closes it; Escape closes it.
@@ -107,7 +109,8 @@ function setTheEntry(doc, entry, state, { editer: edit, taper: type, annuler: ca
   }
   const below = saysOfTheEntry(doc, state, open);
   if (below.length === 0) return item;
-  const under = classed(doc, "div", "sous");
+  const under = created(doc, "div");
+  under.className = "sous";
   under.append(...below);
   item.append(under);
   return item;
@@ -118,7 +121,8 @@ function setTheEntry(doc, entry, state, { editer: edit, taper: type, annuler: ca
  * @param {{ lecture?: Reading, etats?: ReadonlyMap<number | string, State>, editer?: (entry: Entry) => void, taper?: (entry: Entry, text: string) => void, annuler?: (entry: Entry) => void, changer?: (changeEntry: Change) => void, ouvrir?: (url: string) => void }} [options]
  */
 function setBlockKnowledge(doc, { lecture: reading, etats: states = new Map(), editer: edit = () => {}, taper: type = () => {}, annuler: cancel = () => {}, changer: change = () => {}, ouvrir: open = () => {} } = {}) {
-  const block = classed(doc, "section", "bloc-du-projet");
+  const block = created(doc, "section");
+  block.className = "bloc-du-projet";
   block.dataset.bloc = "know-how";
   block.ariaLabel = TITLE;
   const title = created(doc, "h3", TITLE);
@@ -137,7 +141,8 @@ function setBlockKnowledge(doc, { lecture: reading, etats: states = new Map(), e
     return block;
   }
   for (const [section, entries] of bySection(reading.entries)) {
-    const part = classed(doc, "div", "section-du-savoir");
+    const part = created(doc, "div");
+    part.className = "section-du-savoir";
     part.dataset.section = section;
     const head = created(doc, "h4", section === "" ? OUTSIDE_SECTION : section);
     const account = created(doc, "small", String(entries.length));

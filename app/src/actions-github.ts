@@ -11,6 +11,7 @@ export type Written = { fait: string; detail: string } | { refus: string; detail
 // Le label du ticket parqué (`parked`) : le retirer le déparque, et le ticket reprend où il était (d'abord `waiting`).
 export const LABELS_OF_ACTIONS = { cuisine: LABELS.parked } as const;
 // Les labels d'attente d'avant parked que la cuisine lit encore comme parqués (runtime/src/kitchen/decide.ts).
+const LABEL_PARKED_CHEF = "parked:chef";
 const LABELS_BEFORE_PARKED: readonly string[] = ["waiting", "blocked-on-human"];
 
 // Ce que la vue demande et qui n'a aucun fait sur GitHub qu'une station lise.
@@ -26,7 +27,7 @@ export async function unpark(repository: string, ticket: number, client: ClientO
   const label = LABELS_OF_ACTIONS.cuisine;
   const issue = `https://github.com/${repository}/issues/${ticket}`;
   const gone: string[] = [];
-  for (const removed of [label, LABELS.parkedChef, ...LABELS_BEFORE_PARKED]) {
+  for (const removed of [label, LABEL_PARKED_CHEF, ...LABELS_BEFORE_PARKED]) {
     try {
       const answer = await githubTickets(repository, client.lire, client.ecrire).unlabel(ticket, removed);
       if (answer.status !== 200 && answer.status !== 404) throw refusalOf(`the removal of \`${removed}\``, answer);
@@ -37,8 +38,7 @@ export async function unpark(repository: string, ticket: number, client: ClientO
       return { refus: `${already} GitHub did not remove \`${removed}\` from #${ticket}`, detail: reason(error) };
     }
   }
-  const parked = gone.filter((name) => name === label || name === LABELS.parkedChef);
-  const names = (parked.length > 0 ? parked : [label]).map((name) => `\`${name}\``).join(" and ");
+  const names = (gone.some((name) => name === label || name === LABEL_PARKED_CHEF) ? gone.filter((name) => name === label || name === LABEL_PARKED_CHEF) : [label]).map((name) => `\`${name}\``).join(" and ");
   const done = `back to the kitchen on GitHub: #${ticket} no longer carries ${names} — it resumes exactly where it was`;
   return { fait: done, detail: issue };
 }

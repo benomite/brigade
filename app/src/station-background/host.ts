@@ -47,7 +47,8 @@ const keepTheBrand = () => {
       const now = new Date();
       utimesSync(join(root, HELD_BY), now, now);
     }
-  } catch {}
+  } catch {
+  }
 };
 setInterval(keepTheBrand, 500);
 writeThePidForTheIcon({ plateforme: process.platform, localAppData: process.env.LOCALAPPDATA, pid: process.pid, dire: tell });
@@ -161,7 +162,8 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
     void station?.arreter().finally(() => {
       try {
         writeStateOfBackground(root, { pid: process.pid, etat: "arretee", redemarrage: null, motif: null });
-      } catch {}
+      } catch {
+      }
       process.exit(0);
     });
   });

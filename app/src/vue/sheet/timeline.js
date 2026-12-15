@@ -4,7 +4,6 @@
 // under it says the step: when, what, how long, what it cost. Does not touch `document` (sheet.js). Skin: `sheet.css`.
 
 import { durationInClear } from "../project/delay.js";
-import { classed } from "../bricks.js";
 
 /** @typedef {import("../../details-github.ts").Event} Event */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -24,17 +23,21 @@ export function renderTimeline(doc, key, steps) {
   const lasted = steps.map(({ at }, rank) => Date.parse(steps[rank + 1]?.at ?? at) - Date.parse(at));
   const whole = lasted.reduce((sum, ms) => sum + ms, 0);
   const tokens = steps.reduce((sum, { tokens: spent = 0 }) => sum + spent, 0);
-  const total = classed(doc, "p", "duree-totale");
+  const total = doc.createElement("p");
+  total.className = "duree-totale";
   total.textContent = [`${durationInClear(whole)} in all`, ...(tokens === 0 ? [] : [`${tokensText(tokens)} tokens`])].join(" · ");
-  const line = classed(doc, "div", "frise");
+  const line = doc.createElement("div");
+  line.className = "frise";
   line.role = "slider";
   line.tabIndex = 0;
   line.ariaLabel = "the life of the ticket, one step at a time";
   line.ariaValueMin = "1";
   line.ariaValueMax = String(steps.length);
-  const said = classed(doc, "p", "etape");
+  const said = doc.createElement("p");
+  said.className = "etape";
   const stretches = steps.map(({ event }, rank) => {
-    const stretch = classed(doc, "span", "troncon");
+    const stretch = doc.createElement("span");
+    stretch.className = "troncon";
     stretch.dataset.event = event;
     stretch.style.setProperty("--duree", String(whole === 0 ? 0 : (lasted[rank] ?? 0) / whole));
     stretch.addEventListener("pointerenter", () => show(rank));

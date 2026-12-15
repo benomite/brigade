@@ -6,7 +6,7 @@
 // —, et la vue passe à sa page. Ni dossier, ni branche : celle d'intégration est la branche par défaut que GitHub donne
 // du dépôt. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
-import { buttonAction, created, sentence, block, classed } from "../bricks.js";
+import { buttonAction, created, sentence } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { ADD_ONE_PROJECT, READ_OF, NOT_REACHED, RETRY } from "../lexicon.js";
 import { setTheAccount, ITSELF_CONNECT } from "./account.js";
@@ -80,7 +80,8 @@ export const CLONE_IN = (folder) => `Cloned into ${folder.replace(HOME, "~")}`;
 
 /** @param {Fabrique} doc @param {StateOfTheAddition} state @param {ActionsOfTheAddition} action */
 export function setTheScreenOfAddition(doc, state, action) {
-  const root = classed(doc, "section", "ajout-d-un-projet carte");
+  const root = created(doc, "section");
+  root.className = "ajout-d-un-projet carte";
   root.ariaLabel = TITLE;
   const title = created(doc, "h2", TITLE);
   root.append(title);
@@ -96,11 +97,13 @@ export function setTheScreenOfAddition(doc, state, action) {
     return root;
   }
   const inProgress = opening !== undefined && opening.echec === undefined;
-  const expected = block(doc, "p", EXPECTED, "attendu");
+  const expected = created(doc, "p", EXPECTED);
+  expected.className = "attendu";
   root.append(expected);
 
   if (repositories === undefined) {
-    const said = block(doc, "p", READING, "dit");
+    const said = created(doc, "p", READING);
+    said.className = "dit";
     said.role = "status";
     root.append(said);
   } else if ("refus" in repositories) {
@@ -112,7 +115,8 @@ export function setTheScreenOfAddition(doc, state, action) {
     search.ariaLabel = SEARCH;
     search.placeholder = SEARCH;
     search.value = input.recherche;
-    const list = classed(doc, "ul", "depots");
+    const list = created(doc, "ul");
+    list.className = "depots";
     const none = repositories.depots.length === 0;
     const setList = () => {
       const seenOnes = filter(repositories.depots, input.recherche);
@@ -122,7 +126,8 @@ export function setTheScreenOfAddition(doc, state, action) {
           : seenOnes.length === 0
           ? [Object.assign(created(doc, "li", NO), { className: "aucun" })]
           : seenOnes.map((repository) => {
-              const line = classed(doc, "li", "depot");
+              const line = created(doc, "li");
+              line.className = "depot";
               line.dataset.depot = repository.depot;
               const choice = buttonAction(doc, repository.depot, () => action.choisir(repository));
               choice.children[0].disabled = inProgress;
@@ -160,7 +165,8 @@ export function setTheScreenOfAddition(doc, state, action) {
   });
   const add = buttonAction(doc, ADD, paste);
   add.children[0].disabled = inProgress;
-  const lineOfPaste = classed(doc, "p", "coller");
+  const lineOfPaste = created(doc, "p");
+  lineOfPaste.className = "coller";
   lineOfPaste.append(pastes, add);
   root.append(lineOfPaste);
   if (state.refus !== undefined) root.append(lineError(doc, sentence(doc, "span", state.refus), undefined, { classe: "refus", alerte: true }));
@@ -192,7 +198,8 @@ export function readTheProject(account, project) {
  */
 export function openingSaid(doc, opening, state, action) {
   if (opening.echec === undefined) {
-    const said = block(doc, "p", opening.etape?.sentence ?? OPENING_OF(opening.projet), "ouverture");
+    const said = created(doc, "p", opening.etape?.sentence ?? OPENING_OF(opening.projet));
+    said.className = "ouverture";
     said.role = "status";
     return [said];
   }

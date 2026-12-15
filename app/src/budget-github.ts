@@ -1,10 +1,11 @@
-// Le budget GitHub de l'app : elle lit GitHub avec le jeton du `gh` du chef — 5 000 demandes par heure, que son `gh` dépense aussi — et
-// doit rester loin dessous (au plus 1 000 comptées par heure pour six projets ouverts). Trois freins, posés sur la lecture du rail (main.ts) :
+// Le budget GitHub de l'app : l'app lit GitHub avec le jeton du `gh` du chef — 5 000 demandes par heure, que le `gh` du chef dépense
+// aussi. Six projets ouverts toute la journée, l'app seule doit rester loin dessous (au plus 1 000 demandes comptées par heure). Trois
+// freins, posés sur la lecture du rail (main.ts) :
 //   - les lectures conditionnelles : l'ETag gardé repart en `If-None-Match`, et un 304 ne coûte rien (board/rail-github.ts) ;
 //   - les veilles lancées ensemble ne font qu'une lecture par projet (board/rail.ts, `fraicheurMs`, plafonnée à 55 s : vue/served/freshness.ts) ;
-//   - la pause, ici : sous 20 % de budget restant (`x-ratelimit-remaining`), ou sur un refus pour dépassement, plus aucune lecture ne part,
-//     pour aucun projet, jusqu'à l'heure où GitHub dit que le budget se remplit (`x-ratelimit-reset`, `retry-after`) ; chaque projet garde
-//     son dernier rail lu.
+//   - la pause, ici : quand ce que GitHub dit rester du budget (`x-ratelimit-remaining`) passe sous 20 % de son total, ou qu'il refuse
+//     une demande pour dépassement, plus aucune lecture ne part, pour aucun projet, jusqu'à l'heure où il dit que le budget se remplit
+//     (`x-ratelimit-reset`, ou `retry-after`). Chaque projet garde alors son dernier rail lu.
 // Le compteur dit ce que l'app a demandé dans la dernière heure : toutes les demandes parties, et celles que GitHub compte (tout sauf un 304).
 import { spendersOfToken, type CountOfHour } from "./spenders-of-token.ts";
 import type { CallGitHub, AnswerGitHub } from "./account/board/client.ts";

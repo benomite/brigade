@@ -5,7 +5,7 @@
 // - **Installée** (le .dmg, app/packaging/) : tout est dans le paquet — `Contents/Resources/` porte l'app (`app/`), le runtime
 //   (`runtime/`), le `node` qui le joue (`node/bin/brigade-node`). Ni clone, ni `npm` à chercher : rien ne s'y met à jour par `git`.
 // Ouverte depuis le Finder, une app ne reçoit que le PATH du système : `claude`, `gh` et le `git` d'Homebrew n'y sont pas. L'app
-// installée prend donc le PATH du shell de connexion du chef, et y ajoute le dossier de son `node`.
+// installée prend donc le PATH du shell de connexion du chef, comme un terminal, et y ajoute le dossier de son `node`.
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";

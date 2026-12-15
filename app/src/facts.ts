@@ -83,8 +83,9 @@ export type Board = {
   quotaGithub?: QuotaGithub;
 };
 
-// Ce qu'une lecture de `faits` donne à la vue : le tableau ; ou, sous un `titre`, ce qui a été `rendu` à la place, mot pour mot, et en quoi
-// ce n'est pas la forme (`informe`) ; ou l'échec de la veille. `publieLe` : l'heure où GitHub a été lu pour ce rail, absent hors du tableau.
+// Ce qu'une lecture de `faits` donne à la vue : le tableau ; ou, sous un `titre` qui dit lequel, ce qui a été `rendu` à la place, mot pour
+// mot, et en quoi ce n'est pas la forme (`informe`) ; ou l'échec de la veille, tel quel. `publieLe` : l'heure où GitHub a été lu pour ce
+// rail — absent d'une lecture qui ne vient pas du tableau.
 export type Drawable = { projet: string; demande: number; a: string; publieLe?: string; pause?: PauseOfReads } & ({ tableau: Board } | { titre: string; informe: string; rendu: string } | ({ titre: string } & Failure));
 
 class Informs extends Error {}
@@ -194,7 +195,8 @@ const TONES_OF_PROJECT = new Map([
   ["arrêtée", "rouge"],
   ["éteinte", "rouge"],
 ]);
-// Le mot et, s'il est de la liste, sa couleur (un mot inconnu n'en porte aucune) ; `mot` : ce qui s'affiche à sa place, en anglais (words-of-state.ts).
+// Le mot et, s'il est de la liste, sa couleur : un mot inconnu n'en porte aucune.
+// `mot` : ce qui s'affiche à sa place, en anglais (words-of-state.ts) ; `etat` reste la valeur lue.
 const colored = (tones: ReadonlyMap<string, string>, state: string): { etat: string; mot?: string; ton?: string } => {
   const your = tones.get(state);
   const word = wordOfState(state);
@@ -221,7 +223,8 @@ export function rail(facts: Facts, awaiting?: BlockRead): Rail {
   for (const entry of awaiting === undefined ? [] : ticketsOf(awaiting.bloc)) saidOnes.set(entry.ticket, [...(saidOnes.get(entry.ticket) ?? []), saysOf(entry)]);
   for (const { ticket } of facts.attend ?? []) if (!saidOnes.has(ticket)) saidOnes.set(ticket, []);
 
-  // La carte d'un ticket qui attend : ce que `faits.attend` en donne — son titre, son adresse si GitHub l'a rendue —, puis ce que la file dit de lui.
+  // La carte d'un ticket qui attend : ce que `faits.attend` en donne — son titre s'il y en a un, son adresse si GitHub l'a
+  // rendue —, puis ce que la file dit de lui.
   const card = (ticket: number): Card => {
     const gives = facts.attend?.find((expected) => expected.ticket === ticket) ?? ofOthers.get(ticket);
     const url = gives?.url;
@@ -290,8 +293,8 @@ export function board(facts: Facts, awaiting?: BlockRead, read?: { at: string; m
 const cardOfKanban = (given: Facts | undefined, ticket: unknown) => given?.kitchenBoard?.columns.flatMap(({ cards }) => cards).find((card) => card.ticket === ticket);
 const epicOfKanban = (given: Facts | undefined, ticket: unknown) => given?.kitchenBoard?.epics?.find((epic) => epic.number === ticket);
 
-// Les derniers faits de chaque projet, tenus par le process principal (la vue nomme un projet et un ticket, jamais une adresse), et son
-// dernier bloc `attend`, d'une autre lecture : le rail se dessine des deux.
+// Les derniers faits de chaque projet, tenus par le process principal : la vue nomme un projet et un ticket, jamais une adresse. Le dernier
+// bloc `attend` de chaque projet y est tenu aussi : il vient d'une autre lecture, et le rail se dessine des deux.
 export function holdFacts() {
   const heldOnes = new Map<string, { faits: Facts; lecture: Reading }>();
   const blocks = new Map<string, BlockRead>();
@@ -305,8 +308,9 @@ export function holdFacts() {
       else heldOnes.set(reading.projet, { faits: facts, lecture: reading });
       return receivedOne;
     },
-    // Ce que `status` vient de rendre pour un projet, son bloc mis à part : si cela change ce qui est dessiné, les derniers faits reviennent
-    // redessinés. Une lecture ratée retire tout de celle d'avant ; hors ligne, ou d'un tableau non lu, rien n'est retiré ni redessiné.
+    // Ce que `status` vient de rendre pour un projet, son bloc mis à part : s'il change ce qui est dessiné, les derniers faits du projet
+    // reviennent redessinés. Une lecture ratée retire tout de celle d'avant ; hors ligne, ou d'un tableau qui ne s'est pas lu, rien n'est
+    // retiré et rien ne se redessine.
     attendre(shownOne: Shown): Drawable | undefined {
       if (isMissedOfBoard(shownOne)) return undefined;
       const before = blocks.has(shownOne.projet);
@@ -318,7 +322,8 @@ export function holdFacts() {
       if (held === undefined || (!before && block === undefined)) return undefined;
       return read(held.lecture, block).recue;
     },
-    // Les projets dont `status` est lu désormais — celui qui est affiché, ou tous : ce qu'il a rendu pour les autres est lâché. Rend ce qui est à redessiner.
+    // Les projets dont `status` est lu désormais — celui qui est affiché, ou tous. Ce qu'il a rendu pour un projet qui n'en
+    // est plus est lâché. Rend ce qui est à redessiner, sans lui.
     veiller(projects: readonly string[]): Drawable[] {
       return [...blocks.keys()].filter((project) => !projects.includes(project)).flatMap((project) => {
         blocks.delete(project);

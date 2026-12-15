@@ -1,10 +1,11 @@
 // La notification d'une carte de TODO : l'app Android prévient le chef quand une carte lui est posée, sans qu'il ait ouvert l'app. Une
 // carte de TODO se reconnaît au signal que l'app lit pour la dessiner (board/wait-of-chef.ts, `lireCeQuiAttendLeChef`) : aucun nouveau
-// marquage sur GitHub. Ce module ne touche à rien du téléphone : il lit GitHub par l'`appeler` qu'on lui donne, retient ce qui a été
-// notifié par la `memoire` (elle survit au redémarrage), et montre ou retire une notification par le `notifier`. Sur le téléphone, un job
-// périodique d'Android (SondeWorker.java, toutes les quinze minutes, sans serveur de brigade) le rejoue dans une WebView sans écran
-// (android/web/sonde.html). Une carte notifie une fois : retenue par son dépôt, son ticket et sa question. Elle est retirée quand le chef
-// y répond dans l'app (`carteRepondue`), ou quand la lecture suivante ne la porte plus. Un projet dont la lecture échoue ne retire rien.
+// marquage sur GitHub, et tout le reste ne dit rien. Ce module ne lance rien et ne touche à rien du téléphone : il lit GitHub par
+// l'`appeler` qu'on lui donne, retient ce qui a été notifié par la `memoire` qu'on lui donne (elle survit au redémarrage), et montre ou
+// retire une notification par le `notifier` qu'on lui donne. Sur le téléphone, un job périodique d'Android (SondeWorker.java, toutes
+// les quinze minutes, sans serveur de brigade) le rejoue dans une WebView sans écran (android/web/sonde.html). Une carte notifie une
+// fois : retenue par son dépôt, son ticket et sa question. Elle est retirée quand le chef y répond dans l'app (`carteRepondue`), ou
+// quand la lecture suivante ne la porte plus. Un projet dont la lecture échoue ne retire rien : « rien n'est lu » n'est pas « répondu ».
 import { questionOfChef } from "./card-todo.ts";
 import type { CallGitHub } from "./account/board/client.ts";
 import { readWhatAwaitingTheChef, type WaitOfChef } from "./board/wait-of-chef.ts";
@@ -94,17 +95,4 @@ export async function probe({ appeler: call, memoire: memory, notifier: notify, 
     for (const [key, card] of Object.entries(kept)) if (card.depot.toLowerCase() === repository.toLowerCase() && !present.has(key)) await remove(key);
   }
   return failure === undefined ? { lu: true, notifiees: notified, retirees: removed } : { lu: false, raison: failure };
-}
-
-export async function cardAnswered({ memoire: memory, notifier: notify }: Pick<Options, "memoire" | "notifier">, project: string, ticket: number): Promise<number> {
-  const kept = await memory.lire();
-  let removed = 0;
-  for (const [key, card] of Object.entries(kept)) {
-    if (card.projet !== project || card.ticket !== ticket) continue;
-    delete kept[key];
-    await notify.retirer(card.id);
-    removed++;
-  }
-  if (removed > 0) await memory.ecrire(kept);
-  return removed;
 }

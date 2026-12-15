@@ -5,7 +5,7 @@
 // il change, et sa rangée le dit sous son contrôle. Peau : `setting.css`. Ce module ne touche pas `document` : il
 // reçoit de quoi créer un élément (un faux dans les tests).
 
-import { buttonAction, classed } from "../../bricks.js";
+import { buttonAction } from "../../bricks.js";
 import { lineError } from "../line-error/line-error.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -32,17 +32,21 @@ export function rowOfSetting(doc, { nom: name, cle: key, niveau: level, valeur: 
   const row = doc.createElement("div");
   row.className = classe === undefined || classe === "" ? "reglage" : `reglage ${classe}`;
   if (key !== undefined) row.dataset.cle = key;
-  const named = classed(doc, "span", "nom");
+  const named = doc.createElement("span");
+  named.className = "nom";
   named.textContent = name;
   if (level !== undefined) named.append(level);
-  const isWorth = classed(doc, "p", "valeur");
+  const isWorth = doc.createElement("p");
+  isWorth.className = "valeur";
   isWorth.append(...value);
-  const field = classed(doc, "div", "champ");
+  const field = doc.createElement("div");
+  field.className = "champ";
   field.append(...control);
   row.append(named, isWorth, field);
   if (repository ?? level?.dataset?.niveau === "project") {
     row.dataset.depot = "";
-    const line = classed(doc, "p", "par-pr");
+    const line = doc.createElement("p");
+    line.className = "par-pr";
     line.textContent = BY_PR;
     row.append(line);
   }

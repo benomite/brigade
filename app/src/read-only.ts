@@ -4,8 +4,6 @@
 // d'adresse, seulement ce qu'elle veut ouvrir.
 export const ACCESS_IN_WRITING = "https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-access-to-your-personal-repositories/inviting-collaborators-to-a-personal-repository";
 
-export type PageOfTheReadOnly = "acces" | "fork";
-
 const REPOSITORY = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 
 // L'adresse de la page demandée pour ce dépôt ; rien pour une demande ou un dépôt qui ne se lit pas.

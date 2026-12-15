@@ -5,7 +5,6 @@
 // touche pas `document` : il reçoit de quoi créer un élément et de quoi copier.
 
 import { button } from "../components/button/button.js";
-import { classed } from "../bricks.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
@@ -30,10 +29,13 @@ export function actionOfTheQuestion(question) {
 // bouton. `copier` rend une promesse : le bouton dit « copied » quand elle tient, « copy failed » (la raison au survol) sinon.
 /** @param {Fabrique} doc @param {{ avant: string, commande: string }} geste @param {(text: string) => Promise<unknown> | undefined} copy */
 export function blockOfAction(doc, { avant: before, commande: command }, copy) {
-  const block = classed(doc, "div", "geste-carte");
-  const wording = classed(doc, "p", "geste-libelle");
+  const block = doc.createElement("div");
+  block.className = "geste-carte";
+  const wording = doc.createElement("p");
+  wording.className = "geste-libelle";
   wording.textContent = before === "" ? BRAND : `${BRAND} ${before}`;
-  const code = classed(doc, "pre", "geste-commande");
+  const code = doc.createElement("pre");
+  code.className = "geste-commande";
   code.textContent = command;
   const copied = button(doc, COPY, undefined, { sorte: "secondaire" });
   copied.className = "geste-copie";

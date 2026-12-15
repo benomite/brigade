@@ -2,7 +2,7 @@
 // The shared list's first preparation (shared-list/migration.ts), grouped (docs/captures/5361/direction.md): the projects that
 // are ready, then, in a yellow group, the ones this computer cannot read, each with its 404. A small tag says where each
 // came from. Confirming creates the gist and moves no project to another station; cancelling writes nothing.
-import { buttonAction, classed } from "../bricks.js";
+import { buttonAction } from "../bricks.js";
 import { THIS_COMPUTER } from "../lexicon.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
@@ -22,7 +22,8 @@ function group(doc, title, rows, kind = "pret") {
     const row = doc.createElement("li");
     row.append(repository);
     for (const source of sources) {
-      const tag = classed(doc, "span", "etiquette-migration");
+      const tag = doc.createElement("span");
+      tag.className = "etiquette-migration";
       tag.textContent = TAGS[source] ?? source;
       row.append(" ", tag);
     }

@@ -1,6 +1,7 @@
-// Le crochet `SessionStart` qui lit la file du projet pour le second (file.ts), tel que les réglages du lancement de l'onglet Second le
-// déclarent (launch.ts, `--settings`) : `node file.ts <nom> <depot> <gh>`, à l'ouverture de la session, à sa reprise et après chaque
-// compaction. Il ne lit rien : chargé par terminals.ts, que le lancement de l'app charge avant toute dépendance, seul Node s'y importe.
+// Le crochet `SessionStart` qui lit la file du projet pour le second (file.ts), tel que les réglages du lancement de
+// l'onglet Second le déclarent (launch.ts, `--settings`) : `node file.ts <nom> <depot> <gh>`, à l'ouverture de la
+// session, à sa reprise et après chaque compaction. Ce module ne lit rien : il est chargé par terminals.ts, que le
+// lancement de l'app charge avant toute dépendance (catch-up.ts) — seul Node s'y importe.
 import { join, sep } from "node:path";
 import type { Hooks } from "./launch.ts";
 

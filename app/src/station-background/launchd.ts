@@ -5,7 +5,6 @@ import { execFile } from "node:child_process";
 import { sleep } from "../sleep.ts";
 import { existsSync } from "node:fs";
 import { holdingOfTheStation, renderTheStation } from "../workstation/station.ts";
-import { alive } from "../tray-background/instance.ts";
 import { LABEL, LAUNCHD_WAIT_MS, bootstrapped, removed, type System } from "./registration.ts";
 
 export type Launchctl = (args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
@@ -27,6 +26,15 @@ export async function launchdOf(run: Launchctl, uid: number, pid: number): Promi
   if (printed.code === null) return "no-launchd";
   return pidOfTheAgent(printed) === pid ? "managed" : "unmanaged";
 }
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 // Un hôte que launchd ne tient pas et qui ne peut plus tourner passe la station à un hôte tenu : sa station est arrêtée et la
 // marque rendue (le nouvel hôte ne cuisine pas tant que l'ancien la tient), l'agent est (re)chargé depuis son plist, puis il

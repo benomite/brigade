@@ -1,14 +1,17 @@
 // @ts-check
 // Ce que les stations d'un projet font tourner, et la ligne d'alerte de Rail.
-//   - Les cooks en cours d'une station, une ligne chacun — avant eux, ce qu'elle fait tourner à côté : la pass, le
-//     manager, le triage, le closer —, sur la carte de chaque station de l'onglet Stations (stations-tab/).
-//   - Dans « Details » de la carte d'une station, le plafond du projet sur elle, et ce qui la sature quand elle l'est.
-//   - Sur l'onglet Rail, une seule ligne qui dit ce qui, côté cooks, demande un geste au chef — station saturée, projet
-//     refusé, accès au dépôt bloqué — avec de quoi ouvrir l'onglet Stations ; aucune quand rien ne le demande.
+//   - Les cooks en cours d'une station, une ligne chacun — et, avant eux, ce qu'elle fait tourner à côté : la
+//     pass qui juge une livraison, le manager qui juge ou découpe une issue, le triage, le closer qui nettoie le projet —,
+//     sur la carte de chaque station de l'onglet Stations (stations-tab/).
+//   - Dans « Details » de la carte d'une station, le plafond du projet sur elle comme sa box le dit, et en une
+//     phrase ce qui la sature quand elle l'est.
+//   - Sur l'onglet Rail, la ligne qui dit ce qui, du côté des cooks, demande un geste au chef — une station saturée, un
+//     projet refusé, l'accès au dépôt bloqué — avec de quoi ouvrir l'onglet Stations. Une seule ligne, quel que soit le
+//     nombre de causes ; aucune quand rien ne le demande.
 // Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js).
 
 import { button } from "./components/button/button.js";
-import { created, classed } from "./bricks.js";
+import { created } from "./bricks.js";
 
 /** @typedef {import("./bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../projects/request.ts").AccessBlocked} Access */
@@ -33,7 +36,8 @@ export function lineOfAlert(doc, { refusee: refused, acces: access, clone = null
     ...(refusal === null || refused || clone !== null ? [] : [refusal.message.replace(/\.$/, "")]),
   ];
   if (causes.length === 0) return null;
-  const pose = classed(doc, "p", "alerte-de-cuisine");
+  const pose = created(doc, "p");
+  pose.className = "alerte-de-cuisine";
   pose.role = "alert";
   const said = created(doc, "span", `${causes.join(" · ")}.`);
   const link = button(doc, OPEN_COOKS, open);

@@ -111,7 +111,8 @@ export function renderTheStation(root: string, pid: number): void {
   const heldOne = join(root, HELD_BY);
   try {
     if (Number.parseInt(readFileSync(heldOne, "utf8"), 10) === pid) rmSync(heldOne, { force: true });
-  } catch {}
+  } catch {
+  }
 }
 
 // Le délai avant le `essai`-ième nouvel essai d'une station refusée : `relanceMs` tant que `platMs` n'est pas écoulé — une

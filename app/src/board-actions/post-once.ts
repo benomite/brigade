@@ -1,10 +1,12 @@
 // A comment posted once: GitHub may accept it and still time out, and a retry must not post it twice. After a timeout or
 // a 5xx, the comments after `after` are read: the same trusted body is the comment posted. A body that is not found is never
 // "not sent", because GitHub may show a comment late.
-import { message, same, type ClientOfTheAnswer } from "./answer-github.ts";
+import type { ClientOfTheAnswer } from "./answer-github.ts";
 import { githubTickets } from "../ticket-store/github.ts";
 import { commentsOf } from "../design-review/read-review.ts";
 import { isTrusted } from "../board/parked-chef-github.ts";
+const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export async function postOnce({ repository, ticket, body, after, client }: { repository: string; ticket: number; body: string; after: number; client: ClientOfTheAnswer }): Promise<{ posted: number } | { notSent: string } | { unknown: string }> {
   // The id of the comment already there with this body, after the request.

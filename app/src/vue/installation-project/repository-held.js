@@ -6,7 +6,7 @@
 // principal (projets/demande.ts) ; le runtime efface l'état dès que le geste est fait, et la page, relue, revient à son
 // message. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js).
 
-import { buttonAction, created, sentence, block, classed } from "../bricks.js";
+import { buttonAction, created, sentence } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
@@ -60,7 +60,8 @@ function accessSays(doc, access, copy) {
 /** @param {Fabrique} doc @param {Refusal} refusal */
 function refusalSays(doc, refusal) {
   const pose = created(doc, "div");
-  const action = block(doc, "p", refusal.action, "refus-action");
+  const action = created(doc, "p", refusal.action);
+  action.className = "refus-action";
   pose.append(lineError(doc, refusal.message, refusal.code), action);
   return pose;
 }
@@ -101,7 +102,8 @@ export function setRepositoryHeld(doc, { acces: access, clone, refus: refusal, w
   const withoutCopy = blocked === null && clone !== null && clone !== undefined ? clone : null;
   const refuses = blocked === null && withoutCopy === null && refusal !== null && refusal !== undefined ? refusal : null;
   if (blocked === null && withoutCopy === null && refuses === null && (worktree === null || worktree === undefined)) return null;
-  const pose = classed(doc, "div", "depot-retenu");
+  const pose = created(doc, "div");
+  pose.className = "depot-retenu";
   pose.role = "alert";
   if (blocked !== null) {
     pose.append(accessSays(doc, blocked, copy));

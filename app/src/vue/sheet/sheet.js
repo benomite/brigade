@@ -5,7 +5,7 @@
 
 import { RETRY } from "../lexicon.js";
 import { renderTimeline } from "./timeline.js";
-import { block, classed } from "../bricks.js";
+import { block } from "../bricks.js";
 import { WORDS, nameOf } from "../engine/engines.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -24,9 +24,11 @@ const section = (doc, title, body) => {
 function renderConversation(doc, m) {
   const { conversation: talk } = m;
   const messages = talk?.messages ?? [];
-  const section = classed(doc, "section", "conversation");
+  const section = doc.createElement("section");
+  section.className = "conversation";
   section.ariaLabel = `the conversation about #${m.ticket}`;
-  const thread = classed(doc, "div", "fil");
+  const thread = doc.createElement("div");
+  thread.className = "fil";
   thread.ariaLive = "polite";
   if (messages.length === 0) thread.append(block(doc, "p", "Nothing said yet. Your first message starts the second on this card.", "vide"));
   for (const { de: from, texte: text } of messages) {
@@ -40,7 +42,8 @@ function renderConversation(doc, m) {
   }
   const reason = talk?.erreur ?? m.refus;
   if (!waiting && reason !== undefined) {
-    const lost = classed(doc, "p", "erreur-fil");
+    const lost = doc.createElement("p");
+    lost.className = "erreur-fil";
     lost.dataset.etat = "erreur";
     const last = messages.findLast(({ de: from }) => from === "chef");
     lost.append(block(doc, "span", `The second could not answer: ${reason}`));
@@ -69,14 +72,16 @@ function renderConversation(doc, m) {
   const go = m.bouton("Send", send);
   go.className = "envoyer";
   go.disabled = waiting;
-  const foot = classed(doc, "div", "pied-fil");
+  const foot = doc.createElement("div");
+  foot.className = "pied-fil";
   foot.append(field, go);
   section.append(thread, foot);
   return section;
 }
 /** @param {Fabrique} doc @param {string} text */
 function secondsLine(doc, text) {
-  const made = classed(doc, "div", "message-second");
+  const made = doc.createElement("div");
+  made.className = "message-second";
   made.append(block(doc, "span", "second", "qui"), block(doc, "p", text, "texte"));
   return made;
 }
@@ -100,7 +105,8 @@ export function renderSheet(doc, m) {
   if (rows.length > 0) out.push(list);
   if (d === undefined) out.push(block(doc, "p", "Reading the details on GitHub…", "lecture"));
   else if ("sans" in d) {
-    const lost = classed(doc, "p", "sans");
+    const lost = doc.createElement("p");
+    lost.className = "sans";
     lost.append(block(doc, "span", `The rest could not be read: ${d.sans.replace(/^not read: /, "")}`), m.bouton(RETRY, m.relire));
     out.push(lost);
   } else {
@@ -110,15 +116,19 @@ export function renderSheet(doc, m) {
     out.push(section(doc, "History", d.history.length === 0 ? [block(doc, "p", "No dated fact.")] : renderTimeline(doc, `${m.projet}#${m.ticket}`, d.history)));
   }
   const head = doc.createElement("header");
-  const title = classed(doc, "div", "titre-fiche");
+  const title = doc.createElement("div");
+  title.className = "titre-fiche";
   title.append(block(doc, "p", `${m.projet} · #${m.ticket}${m.colonne === undefined ? "" : ` · ${m.colonne}`}`, "numero mono"));
   if (m.titre !== undefined) title.append(block(doc, "h3", m.titre));
-  const gestures = classed(doc, "div", "gestes-bandeau");
+  const gestures = doc.createElement("div");
+  gestures.className = "gestes-bandeau";
   gestures.append(m.gestes, m.fermer);
   head.append(title, gestures);
-  const facts = classed(doc, "div", "faits");
+  const facts = doc.createElement("div");
+  facts.className = "faits";
   facts.append(...(m.fait === undefined ? [] : [block(doc, "p", m.fait, "fait")]), ...out, ...m.pied);
-  const body = classed(doc, "div", "corps");
+  const body = doc.createElement("div");
+  body.className = "corps";
   body.append(facts, renderConversation(doc, m));
   return [head, body];
 }

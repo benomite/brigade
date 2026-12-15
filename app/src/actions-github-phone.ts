@@ -1,8 +1,9 @@
-// Les gestes du chef depuis le téléphone, écrits sur GitHub même : avec le jeton du coffre du téléphone, l'app Android écrit sur l'issue
-// du ticket ce que le desktop y écrit (main.ts `repondreCarte`, priority.ts `clientDeLaPriorite`), par le HTTP natif de Capacitor
-// (`ecritureParCapacitor`) ; aucune station n'est jointe. Répondre à une carte de TODO (board-actions/answer-github.ts) : la réponse est
-// postée en commentaire, puis son geste joué (`resume`, `merge`, `drop`, `close`). Une écriture refusée se dit en une ligne et n'est jamais
-// tenue pour faite ; la lecture n'est relancée qu'après une écriture que GitHub a prise (`ecrit`).
+// Les gestes du chef depuis le téléphone, écrits sur GitHub même : avec le jeton du coffre du téléphone, l'app Android écrit
+// sur l'issue du ticket ce que le desktop y écrit (main.ts `repondreCarte`, priority.ts `clientDeLaPriorite`), par le HTTP
+// natif de Capacitor (`ecritureParCapacitor`) ; aucune station n'est jointe.
+// Répondre à une carte de TODO (board-actions/answer-github.ts) : la réponse est postée en commentaire, puis son geste joué
+// (`resume`, `merge`, `drop`, `close`). Une écriture refusée se dit en une ligne et n'est jamais tenue pour faite ; la lecture
+// n'est relancée qu'après une écriture que GitHub a prise (`ecrit`).
 import type { Rendered } from "./card-todo.ts";
 import { WITHOUT_DONE } from "./actions-github.ts";
 import { clientOfThePriority, type SendGitHub, type MethodOfWriting } from "./priority.ts";

@@ -1,6 +1,7 @@
-// Le crochet `SessionStart` qui donne au second la commande pour parquer et déparquer un ticket (parking.ts), tel que les réglages du
-// lancement de l'onglet Second le déclarent (launch.ts, `--settings`) : `node parking.ts context <depot>`, à l'ouverture de la session,
-// à sa reprise et après chaque compaction. Comme hook-of-the-file.ts, il ne lit rien : seul Node s'y importe.
+// Le crochet `SessionStart` qui donne au second la commande pour parquer et déparquer un ticket (parking.ts), tel
+// que les réglages du lancement de l'onglet Second le déclarent (launch.ts, `--settings`) : `node parking.ts context
+// <depot>`, à l'ouverture de la session, à sa reprise et après chaque compaction. Comme hook-of-the-file.ts, ce module
+// ne lit rien : seul Node s'y importe.
 import { join } from "node:path";
 import { sessionStartHook, type Target } from "./hook-of-the-file.ts";
 import type { Hooks } from "./launch.ts";

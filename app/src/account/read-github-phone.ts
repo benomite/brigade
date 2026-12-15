@@ -199,7 +199,8 @@ export function openTheReadGitHub(options: Options) {
   const readTheGists = readConditional(call, memory(""));
   // La liste partagée : lue seule (jamais créée, jamais marquée `replaced`), au plus une fois par minute, jamais pendant la pause.
   // Sa liste de gists est celle des anciens gists : la même réponse gardée, donc la seconde demande d'une lecture ne coûte rien.
-  const shared = sharedList({ transport: transportOfPhone((path, headers) => (path.startsWith("/gists?") ? readTheGists(path) : call(path, headers))), now: () => now().getTime(), quotaPause: () => budget.enPauseJusqua() !== null, readOnly: true });
+  const listCall = readTheGists;
+  const shared = sharedList({ transport: transportOfPhone((path, headers) => (path.startsWith("/gists?") ? listCall(path) : call(path, headers))), now: () => now().getTime(), quotaPause: () => budget.enPauseJusqua() !== null, readOnly: true });
   const readTheRepositories = readConditional(call, memory("repositories"));
   // Ce que la dernière lecture a dit : le contenu du gist, `null` s'il n'y en a pas (les anciens gists), rien avant la première.
   let sharedSaid: Content | null | undefined;
@@ -220,7 +221,8 @@ export function openTheReadGitHub(options: Options) {
     try {
       await setTheTrace({ client: clientOfThePriority({ jeton: options.jeton, appeler: readTheGists, envoyer: options.ecrire }), maintenant: now });
       drawn = true;
-    } catch {}
+    } catch {
+    }
   };
   // Les demandes de la vue : celle des faits (la barre), celle de l'écran affiché, les projets dont il lit `status`, et
   // celui dont l'espace est ouvert — ce qui est avant son rail se lit aussi.

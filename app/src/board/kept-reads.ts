@@ -28,7 +28,8 @@ export function keptReadsInFile(path: string): KeptReads {
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(`${path}.tmp`, JSON.stringify(all));
         renameSync(`${path}.tmp`, path);
-      } catch {}
+      } catch {
+      }
     },
   };
 }
