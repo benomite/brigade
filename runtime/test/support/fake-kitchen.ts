@@ -20,7 +20,7 @@ export function fakeGh() {
   // `origin`: the bare repository a merge's head is checked against, as GitHub does with `--match-head-commit`.
   // `failCreates`: the next `gh pr create` calls that fail; `createdThenFails`: the next ones that open the PR, then fail.
   // `base`: the check-runs of the base's head (none: its result is missing), each with its job's log.
-  const options = { headRuns: [] as unknown[], base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, results: new Map<string, { sha: string; conclusion: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }>, reruns: [] as string[], failReruns: false, failWhen: null as null | ((args: string[]) => boolean) };
+  const options = { headRuns: [] as unknown[], base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, epicBranchOfRun8: "", results: new Map<string, { sha: string; conclusion: string; test?: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }>, reruns: [] as string[], failReruns: false, failWhen: null as null | ((args: string[]) => boolean) };
   // What GitHub reports as a PR's head: the tip of its branch in the origin when there is one, else a made-up one.
   const tipOf = (p: FakePr) => {
     if (p.sha !== undefined) return p.sha;
@@ -88,9 +88,12 @@ export function fakeGh() {
     // The runs of a branch's head commit (#4923): the result set for that very commit, none for any other.
     if (args[0] === "api" && args[1]?.includes("/actions/runs?branch=") && args[1].includes("head_sha=")) {
       const [, branch = "", sha = ""] = /branch=([^&]+)&head_sha=(\w+)/.exec(args[1]) ?? [];
-      const one = options.results.get(branch);
-      return JSON.stringify({ workflow_runs: one?.sha === sha ? [{ id: 7, workflow_id: 1, name: "tests", status: "completed", conclusion: one.conclusion }] : [] });
+      const one = options.results.get(`${branch}@${sha}`) ?? options.results.get(branch);
+      return JSON.stringify({ workflow_runs: one?.sha === sha ? [{ id: one.test === undefined ? 7 : branch === "main" ? 9 : (options.epicBranchOfRun8 = branch, 8), workflow_id: 1, name: "tests", status: "completed", conclusion: one.conclusion }] : [] });
     }
+    // A result with its own `test` (#5879): run 8 is the epic branch's, run 9 main's; one job whose log names only that failing test.
+    if (args[0] === "api" && /^repos\/o\/r\/actions\/runs\/[89]\/jobs/.test(args[1] ?? "")) return JSON.stringify({ jobs: [{ id: args[1]?.includes("runs/8/") ? 91 : 92, name: "tests runtime (1/3)", conclusion: "failure" }] });
+    if (args[0] === "run" && (args[3] === "91" || args[3] === "92")) return `tests runtime\tRun\t2026-12-01T10:40:23Z ✖ ${options.results.get(args[3] === "91" ? options.epicBranchOfRun8 : "main")?.test} (3.2ms)\n`;
     if (args[0] === "api" && args[1] === "repos/o/r/actions/runs/7/jobs?per_page=100") return JSON.stringify({ jobs: [{ id: 99, name: "tests runtime (1/3)", conclusion: "failure" }, { id: 98, name: "gates", conclusion: "success" }] });
     if (args[0] === "run" && args[3] === "99") return "tests runtime\tRun\tnot ok 1 - the epic's own test\ntests runtime\tRun\tok 2 - fine\ntests runtime\tRun\t2026-12-01T10:40:23Z ✖ garde de durée (#2129) : aucun test ne dure plus de 2 s\ntests runtime\tRun\t2026-12-01T10:40:23Z   - test/z.test.ts : le test « slow » dure 3010 ms, la limite est 2000 ms\n";
     if (args[0] === "run" && args[1] === "view") {
