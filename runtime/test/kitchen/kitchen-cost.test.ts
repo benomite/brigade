@@ -65,6 +65,6 @@ test("a cook's engine is written on its ticket as `engine:<id>`, replacing anoth
   assert.deepEqual(calls, [[7, ["engine:claude-subscription"], ["engine:codex"]], [7, ["spent:60k"], []]]);
   calls.length = 0;
   await recordCost({ issue: 7, dir, kind: "cook" } as Finished, [], act, () => {});
-  await recordCost({ issue: 7, dir, kind: "pass", engine: "codex" } as Finished, ["engine:claude-subscription"], act, () => {});
+  await recordCost({ issue: 7, dir, kind: "pass", engine: "claude-subscription" } as Finished, ["engine:codex"], act, () => {});
   assert.deepEqual(calls.map(([, add]) => add), [["spent:60k"], ["spent:60k"]]);
 });
