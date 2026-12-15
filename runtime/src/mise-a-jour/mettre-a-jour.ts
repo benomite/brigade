@@ -1,22 +1,15 @@
-// Un passage de la mise à jour de la station, comme son minuteur le lance :
-// elle lit les versions publiées et, s'il y en a une plus récente que celle
-// installée, elle l'installe — sauf si la version est gelée, ou si celle-ci a
-// déjà raté. Installer, c'est remettre le paquet à apt : dpkg pose le nouveau
-// code et les unités qu'il porte, puis son postinst recharge systemd et relance
-// la station. Seul le process de la station est relancé (`KillMode=process`) :
-// ses cooks, portés chacun par un relais, lui survivent, et la station relancée
-// les suit jusqu'à leur fin. L'installation n'attend donc rien d'eux.
+// Un passage de la mise à jour de la station, comme son minuteur le lance : elle lit les versions
+// publiées et installe la plus récente si elle dépasse l'installée — sauf version gelée, ou déjà ratée.
+// Installer, c'est remettre le paquet à apt : dpkg pose le code et les unités, son postinst recharge
+// systemd et relance la station. Seul son process est relancé (`KillMode=process`) : ses cooks, portés
+// chacun par un relais, lui survivent et elle les suit jusqu'à leur fin ; l'installation n'attend rien d'eux.
 //
-// Une version est gardée quand la station relancée sur elle s'est dite en
-// service — sa version, sous le pid que systemd lui donne — et sert au moins
-// les projets que la version d'avant servait. Sinon elle n'a pas démarré : le
-// paquet de la version d'avant est réinstallé, la station revient dessus, et
-// l'issue le dit en une ligne. Une version ratée n'est pas réessayée ; la
-// suivante l'est.
+// Une version est gardée quand la station relancée sur elle s'est dite en service — sa version, sous le
+// pid de systemd — et sert au moins les projets que la version d'avant servait. Sinon le paquet d'avant
+// est réinstallé, et l'issue le dit en une ligne. Une version ratée n'est pas réessayée ; la suivante l'est.
 //
-// Ce que la mise à jour a donné est noté dans son répertoire (`etat.ts`) :
-// c'est ce que la station relaie au journal de chaque projet, et ce que la
-// file dit.
+// Ce que la mise à jour a donné est noté dans son répertoire (`etat.ts`) : la station le relaie au
+// journal de chaque projet, et la file le dit.
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { sleep } from "../sleep.ts";
 import { join } from "node:path";
@@ -29,38 +22,29 @@ import { PAQUET, type Systeme } from "./systeme.ts";
 import { comparerVersions } from "./versions.ts";
 
 export type OptionsMiseAJour = {
-  // Le répertoire de la station (`BRIGADE_STATION_DIR`) : ses réglages, sa
-  // configuration, ce qu'elle dit de son démarrage.
-  racine: string;
-  // Le répertoire de la mise à jour (`BRIGADE_MISE_A_JOUR_DIR`).
-  dossier: string;
+  racine: string; // Le répertoire de la station (`BRIGADE_STATION_DIR`) : réglages, configuration, démarrage.
+  dossier: string; // Le répertoire de la mise à jour (`BRIGADE_MISE_A_JOUR_DIR`).
   systeme: Systeme;
   publications: Publications;
   dire: (ligne: string) => void;
   maintenant?: () => Date;
-  // Le temps laissé à la station pour se dire en service sur une version.
-  gardeMs?: number;
-  // Entre deux regards sur la station qui démarre.
-  pasMs?: number;
+  gardeMs?: number; // Le temps laissé à la station pour se dire en service sur une version.
+  pasMs?: number; // Entre deux regards sur la station qui démarre.
 };
 
 export const GARDE_MS = 120_000;
 const PAS_MS = 250;
 
 const message = (erreur: unknown) => (erreur instanceof Error ? erreur.message : String(erreur));
-const pause = sleep;
 
-// Ce qu'un passage a laissé : l'état exposé, et l'issue de la mise à jour
-// qu'il a faite — nulle s'il n'en a fait aucune.
+// Ce qu'un passage a laissé : l'état exposé, et l'issue de la mise à jour faite (nulle sinon).
 export type Passage = { etat: EtatMiseAJour; issue: Issue | null };
 
 export async function passer(options: OptionsMiseAJour): Promise<Passage> {
   const { racine, dossier, systeme, publications, dire } = options;
   const maintenant = options.maintenant ?? (() => new Date());
-  const gardeMs = options.gardeMs ?? GARDE_MS;
-  const pasMs = options.pasMs ?? PAS_MS;
-  const paquets = join(dossier, PAQUETS);
-  const paquetDe = (version: string) => join(paquets, `${version}.deb`);
+  const gardeMs = options.gardeMs ?? GARDE_MS, pasMs = options.pasMs ?? PAS_MS;
+  const paquets = join(dossier, PAQUETS), paquetDe = (version: string) => join(paquets, `${version}.deb`);
 
   const avant = lireEtatMiseAJour(dossier);
   const ratees = new Set(avant?.ratees ?? []);
@@ -83,15 +67,13 @@ export async function passer(options: OptionsMiseAJour): Promise<Passage> {
   };
   const conclure = (issue: Issue | null = null): Passage => {
     ecrire();
-    if (etat.verification !== null) dire(`brigade : mise à jour — ${etat.verification}`);
-    if (etat.retenue !== null) dire(`brigade : mise à jour — ${etat.retenue}`);
+    for (const ligne of [etat.verification, etat.retenue]) if (ligne !== null) dire(`brigade : mise à jour — ${ligne}`);
     return { etat, issue };
   };
 
-  // Attend que la station se dise en service en `version`, sous le pid que
-  // systemd lui donne, démarrée après `debut`, en servant encore les projets
-  // `servis` qui sont toujours configurés. Rend l'instant où elle a démarré,
-  // ou pourquoi elle ne l'a pas fait.
+  // Attend que la station se dise en service en `version`, sous le pid de systemd, démarrée après
+  // `debut`, en servant encore les projets `servis` toujours configurés. Rend l'instant où elle a
+  // démarré, ou pourquoi elle ne l'a pas fait.
   const attendreEnService = async (version: string, debut: number, servis: string[]): Promise<{ le: string } | { motif: string }> => {
     const fin = Date.now() + gardeMs;
     const relances = systeme.service().redemarrages;
@@ -108,7 +90,7 @@ export async function passer(options: OptionsMiseAJour): Promise<Passage> {
         attente = perdus.map((projet) => `le projet ${projet} n'est plus servi en ${version}${dite.refuses[projet] ? ` : ${dite.refuses[projet]}` : ""}`).join(" ; ");
       }
       if (Date.now() >= fin) return { motif: `${attente} en ${Math.round(gardeMs / 1000)} s (systemd : ${service.actif})` };
-      await pause(pasMs);
+      await sleep(pasMs);
     }
   };
 
@@ -144,17 +126,14 @@ export async function passer(options: OptionsMiseAJour): Promise<Passage> {
 
   mkdirSync(paquets, { recursive: true, mode: 0o755 });
 
-  // Un essai que le passage d'avant n'a pas conclu — la machine a redémarré,
-  // la mise à jour a été tuée — se conclut d'abord : la station tourne-t-elle
-  // sur la version visée ?
+  // Un essai que le passage d'avant n'a pas conclu (machine redémarrée, mise à jour tuée) se conclut
+  // d'abord : la station tourne-t-elle sur la version visée ?
   if (etat.essai) {
     const { visee, depuis, servis } = etat.essai;
     dire(`brigade : mise à jour — l'essai de ${visee} n'a pas été conclu : la station est regardée`);
     const installee = etat.installee;
-    if (installee !== null && comparerVersions(installee, depuis) === 0) {
-      // Rien n'a été installé : il n'y a rien à conclure.
-      etat.essai = null;
-    } else {
+    if (installee !== null && comparerVersions(installee, depuis) === 0) etat.essai = null; // Rien n'a été installé : rien à conclure.
+    else {
       const constat =
         installee !== null && comparerVersions(installee, visee) === 0
           ? await attendreEnService(visee, 0, servis)
@@ -192,8 +171,7 @@ export async function passer(options: OptionsMiseAJour): Promise<Passage> {
     return conclure();
   }
 
-  // Un paquet vérifié, posé dans le répertoire de la mise à jour : celui qui
-  // y est déjà, ou celui de la publication.
+  // Un paquet vérifié, posé dans le répertoire de la mise à jour : celui qui y est, ou celui de la publication.
   const obtenir = async (version: string, publication: Publication | undefined): Promise<string> => {
     const fichier = paquetDe(version);
     const lu = existsSync(fichier) ? systeme.lirePaquet(fichier) : null;
@@ -208,8 +186,7 @@ export async function passer(options: OptionsMiseAJour): Promise<Passage> {
     return fichier;
   };
 
-  // Le chemin du retour d'abord : sans le paquet de la version installée,
-  // une nouvelle qui ne démarrerait pas ne laisserait rien en service.
+  // Le chemin du retour d'abord : sans le paquet installé, une nouvelle qui ne démarre pas ne laisse rien en service.
   try {
     await obtenir(installee, liste.find((publication) => comparerVersions(publication.version, installee) === 0));
   } catch (erreur) {

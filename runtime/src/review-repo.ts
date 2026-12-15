@@ -1,7 +1,7 @@
-// The repository a pass judges in (design "One repository per ticket"): made fresh, with `ticket-repo.ts`, at exactly the
-// commit judged (the pushed branch, whatever the cook's folder holds), in a folder of its own that is never the cook's, mounted
-// read-only for the pass, and removed when the review ends. The kitchen's merge of the base before a red CI is read again goes in
-// another folder, a worktree of the clone no agent ever runs in.
+// The repository a pass judges in (design "One repository per ticket"): made fresh, with `ticket-repo.ts`, at exactly the commit
+// judged (the pushed branch, whatever the cook's folder holds), in a folder of its own never the cook's, mounted read-only for the
+// pass, and removed when the review ends. The kitchen's merge of the base before a red CI is read again goes in a worktree of the
+// clone no agent ever runs in.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -9,8 +9,8 @@ import { execFile } from "./sans-invite.ts";
 import { createTicketRepo } from "./ticket-repo.ts";
 import { gitLimits, strict, type Git } from "./worktree-git.ts";
 
-// Git in a folder just made, where no agent has been: no system or user configuration, no hook, no file watcher, no submodule.
-// The kitchen's `gitCli` only runs in the clone's worktrees, so this one makes the review repository's few first steps.
+// Git in a folder just made, where no agent has been: no system or user configuration, no hook, no file watcher, no submodule
+// (the kitchen's `gitCli` only runs in the clone's worktrees).
 const fresh: Git = async (cwd, args) => (await promisify(execFile)("git", ["-C", cwd, ...args], {
   env: strict({ PATH: process.env.PATH, LANG: "C", HOME: "/nonexistent", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0" }), timeout: gitLimits().local,
 })).stdout;
@@ -19,7 +19,7 @@ export function reviewRepos({ git, clone, worktrees, headOf }: { git: Git; clone
   const folderOf = (issue: number) => join(worktrees, `review-${issue}-github`);
   const kitchenOf = (issue: number) => join(worktrees, `base-${issue}-github`);
   const remove = (folder: string) => rmSync(folder, { recursive: true, force: true });
-  // The commit a review folder was made at, kept beside it: the kitchen's git never runs in it.
+  // The commit a review folder was made at, kept beside it (the kitchen's git never runs in it).
   const commitFile = (folder: string) => `${folder}.commit`;
   return {
     // A new repository at the commit `origin/<branch>` names now, its folder emptied first. Returns the folder.

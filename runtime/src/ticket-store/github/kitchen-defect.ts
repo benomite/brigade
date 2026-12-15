@@ -4,11 +4,11 @@ import { githubTicketStore } from "./github.ts";
 
 export const BRIGADE_REPO = "benomite/brigade";
 export const DEFECT_LABELS = ["fire", "prio:0", "kitchen-defect"];
-const same = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
+const norm = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
 
 // What was done, for the log: the ticket opened, or the comment added to the open ticket about the same defect.
 export async function fileKitchenDefect(gh: Gh, defect: { title: string; body: string }, says: string, repo = BRIGADE_REPO): Promise<string> {
-  const store = githubTicketStore(gh, repo), found = (await store.labelled("kitchen-defect", 100)).find((one) => same(one.title, defect.title));
+  const store = githubTicketStore(gh, repo), found = (await store.labelled("kitchen-defect", 100)).find((one) => norm(one.title) === norm(defect.title));
   if (found) return await store.comment(found.number, `${says}Seen again.\n\n${defect.body}`), `kitchen defect already filed, commented on ${repo}#${found.number}`;
   await store.ensureLabels(DEFECT_LABELS);
   return `kitchen defect filed as ${repo}#${await store.open(defect.title, `${defect.body}\n\nFiled by the kitchen's supervisor.`, DEFECT_LABELS)}`;

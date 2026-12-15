@@ -1,6 +1,6 @@
 // A cook's ticket repository, from its take to its delivery (design: docs/superpowers/specs/2026-12-02-ticket-repos-design.md).
-// The kitchen's own git runs in the clone only; every step in a ticket's folder (bringing in the target, committing what a cook left,
-// reading its head) goes through the sandboxed runner, and its work comes out by `ticket-fetch.ts`, into the clone.
+// The kitchen's own git runs in the clone only; every step in a ticket's folder (bringing in the target, committing what a cook
+// left, reading its head) goes through the sandboxed runner, and its work comes out by `ticket-fetch.ts`, into the clone.
 import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ticketRef, fetchTicket, type UploadPack } from "./ticket-fetch.ts";
@@ -51,8 +51,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
   // the pushed delivery. Made from what the clone has fetched of the ticket, else its published branch, else the target.
   const prepare = async (n: number, branch: string, target: string, forReview = false): Promise<string> => {
     const folder = folderOf(n);
-    // No process of an earlier run of the cook is left in its folder when the kitchen writes there.
-    await quiet(folder);
+    await quiet(folder); // no process of an earlier run of the cook is left in its folder when the kitchen writes there
     await git(clone, ["fetch", "--quiet", "--prune", "origin"]);
     const run = await repo(n);
     let targetAt = await sha(`refs/remotes/origin/${target}`);
@@ -60,8 +59,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     if (targetAt === "" && target === base && !forReview) targetAt = await startEmptyBase(git, clone, base, await signature());
     const baseAt = target === base ? "" : await sha(`refs/remotes/origin/${base}`), published = await sha(`refs/remotes/origin/${branch}`);
     if (await unreadable(folder)) {
-      rmSync(asideOf(n), { recursive: true, force: true });
-      renameSync(folder, asideOf(n));
+      rmSync(asideOf(n), { recursive: true, force: true }), renameSync(folder, asideOf(n));
       log(`#${n} its repository could not be read: moved to ${asideOf(n)}, made again`);
     }
     if (!existsSync(join(folder, ".git"))) {
@@ -69,8 +67,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
       const start = forReview ? published : (await sha(ticketRef(n))) || published || targetAt;
       await createTicketRepo(git, run.run, clone, folder, branch, start, targetAt === "" ? undefined : { branch: target, commit: targetAt });
     } else if (targetAt !== "") await sandbox.write(folder, ["update-ref", `refs/remotes/origin/${target}`, targetAt]);
-    // The integration branch too, as of this try, so a ticket that merges it (or a child whose base lacks a fix of it) can: the kitchen
-    // puts it there, the folder still has no remote to fetch or push by.
+    // The integration branch too, as of this try, so a ticket that merges it can: the folder has no remote to fetch it by.
     if (baseAt !== "") await sandbox.write(folder, ["update-ref", `refs/remotes/origin/${base}`, baseAt]);
     if (forReview) {
       if (published === "") throw new Error(`its branch ${branch} is not published: nothing to review`);
@@ -118,8 +115,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     },
     // The ticket is over: its folder goes, and what the clone fetched of it.
     remove: async (n: number): Promise<void> => {
-      rmSync(folderOf(n), { recursive: true, force: true });
-      rmSync(asideOf(n), { recursive: true, force: true });
+      for (const folder of [folderOf(n), asideOf(n)]) rmSync(folder, { recursive: true, force: true });
       await git(clone, ["update-ref", "-d", ticketRef(n)]).catch(unlessTimedOut(() => ""));
     },
   };

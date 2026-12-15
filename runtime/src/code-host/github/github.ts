@@ -17,8 +17,7 @@ type Suite = { status: string; app: { slug: string } | null };
 export type RawPr = { number: number; headRefName: string; headRefOid?: string; mergeable: string; commits: { nodes: Array<{ commit: { checkSuites?: { nodes: Suite[] }; statusCheckRollup: { state: string; contexts: { nodes: Context[] } } | null } }> } };
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR"]);
 // A workflow still running is pending even when every check it has created so far is green: jobs that wait on
-// another job's output (a planned matrix) appear only later. Other apps' suites
-// can stay queued forever, so only GitHub Actions' count.
+// another job's output (a planned matrix) appear only later. Other apps' suites can stay queued forever: only GitHub Actions' count.
 export function checksOf(rollup: { state: string; contexts: { nodes: Context[] } } | null, suites: Suite[] = []): { checks: Checks; failing: string[]; suite?: boolean } {
   if (suites.some((one) => one.app?.slug === "github-actions" && one.status !== "COMPLETED")) return { checks: "pending", failing: [], suite: true };
   if (rollup === null) return { checks: "none", failing: [] };
@@ -32,8 +31,7 @@ export function checksOf(rollup: { state: string; contexts: { nodes: Context[] }
 // The pull requests of the kitchen's branches, with the verdict of their checks.
 export const deliveriesOf = (raws: RawPr[]): PullRequest[] => raws.flatMap((raw) => {
   const issue = issueOfBranch(raw.headRefName);
-  if (issue === undefined) return [];
-  return [{ number: raw.number, issue: Number(issue), conflicting: raw.mergeable === "CONFLICTING", head: raw.headRefOid, ...checksOf(raw.commits.nodes[0]?.commit.statusCheckRollup ?? null, raw.commits.nodes[0]?.commit.checkSuites?.nodes) }];
+  return issue === undefined ? [] : [{ number: raw.number, issue: Number(issue), conflicting: raw.mergeable === "CONFLICTING", head: raw.headRefOid, ...checksOf(raw.commits.nodes[0]?.commit.statusCheckRollup ?? null, raw.commits.nodes[0]?.commit.checkSuites?.nodes) }];
 });
 
 // What the supervisor sees of the base branch: the last completed run of each workflow, whatever its name and trigger, and its last merge. A read that fails says why.
@@ -63,8 +61,7 @@ export function githubCodeHost(gh: Gh, repo: string): CodeHost {
   const FAILED_RUN = new Set(["failure", "timed_out", "cancelled", "startup_failure", "action_required"]);
   return {
     createBranch: async (name, from) => {
-      const sha = (await api<{ object: { sha: string } }>(`git/ref/heads/${from}`)).object.sha;
-      await gh(["api", "-X", "POST", `repos/${repo}/git/refs`, "-f", `ref=refs/heads/${name}`, "-f", `sha=${sha}`]).catch((error: Error) => { if (!/already exists/i.test(error.message)) throw error; });
+      await gh(["api", "-X", "POST", `repos/${repo}/git/refs`, "-f", `ref=refs/heads/${name}`, "-f", `sha=${(await api<{ object: { sha: string } }>(`git/ref/heads/${from}`)).object.sha}`]).catch((error: Error) => { if (!/already exists/i.test(error.message)) throw error; });
     },
     openPr: async (issue, base, title, report = "") => {
       const text = inert(report.trim());

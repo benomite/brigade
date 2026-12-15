@@ -1,6 +1,5 @@
-// What a station knows of one project's lock (plan 2026-12-01-one-station-lock.md, task 3): read before each of
-// the project's turns, taken when it has never existed, and logged when it changes. In this first release it blocks
-// nothing: the kitchen runs every turn, whatever it says.
+// What a station knows of one project's lock (plan 2026-12-01-one-station-lock.md, task 3): read before each turn,
+// taken when it has never existed, logged when it changes. In this first release it blocks nothing.
 import { markOf, moveLock, readLock, STOPPED } from "./lock.ts";
 import type { Git } from "../worktree-git.ts";
 
@@ -14,7 +13,6 @@ const lineOf = (lock: LockState): string => {
   return lock.state === "elsewhere" ? `the lock is held by another station; ${NOT_ENFORCED}` : `the lock says the project is stopped; ${NOT_ENFORCED}`;
 };
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).split("\n").map((line) => line.trim()).filter(Boolean).join(" ").slice(0, 300) || "no reason given";
-
 export function projectLock(options: { git: Git; clone: string; id: () => string; log: (line: string) => void }): { check(): Promise<LockState>; last(): LockState | null } {
   let last: LockState | null = null;
   const read = async (): Promise<LockState> => {
@@ -24,8 +22,7 @@ export function projectLock(options: { git: Git; clone: string; id: () => string
       let mark = await readLock(options.git, options.clone);
       // Taken only if it has never existed; after that, only its holder or the user moves it.
       if (mark === null) mark = (await moveLock(options.git, options.clone, null, id)) === "moved" ? markOf(id) : await readLock(options.git, options.clone);
-      if (mark === markOf(id)) return { state: "held" };
-      return { state: mark === markOf(STOPPED) ? "stopped" : "elsewhere" };
+      return mark === markOf(id) ? { state: "held" } : { state: mark === markOf(STOPPED) ? "stopped" : "elsewhere" };
     } catch (error) {
       return { state: "unknown", reason: reasonOf(error) };
     }

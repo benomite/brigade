@@ -1,8 +1,6 @@
 // Point d'entrée des portes de la station : `brigade-station-porte.service`.
-// Un process, hors du filtre réseau de l'unité de la station — c'est lui, la
-// sortie —, qui tient la porte de la station et celle de chaque projet de sa
-// configuration (`portes.ts`). Il ne lance rien : ni `claude`, ni `git`, ni le
-// code d'un projet.
+// Un process, hors du filtre réseau de l'unité de la station — c'est lui, la sortie —, qui tient la porte
+// de la station et celle de chaque projet de sa configuration (`portes.ts`). Il ne lance ni `claude`, ni `git`, ni le code d'un projet.
 import { resolve } from "node:path";
 import { InvalidConfig } from "../invalid-config.ts";
 import { configPortes, tenirPortes, VARIABLE_PORTES } from "./portes.ts";
@@ -36,8 +34,6 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 // Relire la configuration tout de suite, sans attendre la relecture suivante.
 process.on("SIGHUP", () => void tenues.relire());
 
-// Les signaux sont tenus avant de se dire ouvertes : qui lit cette ligne peut
-// en envoyer un.
-const { projets } = tenues.ports();
-const ouvertes = Object.keys(projets).length;
-console.log(`brigade : portes de la station ouvertes — pid ${process.pid}, ports écrits dans ${fichier} ; ${ouvertes === 0 ? "aucun projet" : `${ouvertes} projet${ouvertes > 1 ? "s" : ""} : ${Object.keys(projets).join(", ")}`}`);
+// Les signaux sont tenus avant de se dire ouvertes : qui lit cette ligne peut en envoyer un.
+const noms = Object.keys(tenues.ports().projets);
+console.log(`brigade : portes de la station ouvertes — pid ${process.pid}, ports écrits dans ${fichier} ; ${noms.length === 0 ? "aucun projet" : `${noms.length} projet${noms.length > 1 ? "s" : ""} : ${noms.join(", ")}`}`);

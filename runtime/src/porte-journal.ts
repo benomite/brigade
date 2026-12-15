@@ -5,11 +5,9 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { AUTRES_HOTES, compterLesRefus, garderLaListe } from "./porte.ts";
 import { DECLARATION_RESEAU, lireDeclaration, REGLES_DE_BASE, reglesDuProjet, type Regle } from "./reseau.ts";
 
-// Ce que la liste se garde entre deux lectures du fichier. Un hôte
-// fraîchement publié n'attend pas ce délai : la porte relit avant de refuser.
+// Ce que la liste se garde entre deux lectures du fichier : un hôte fraîchement publié n'attend pas ce délai, la porte relit avant de refuser.
 const RELECTURE_MS = 5000;
-// Une relecture avant refus par seconde au plus : une rafale de refus ne fait
-// pas relire le fichier à chaque connexion.
+// Une relecture avant refus par seconde au plus : une rafale de refus ne relit pas à chaque connexion.
 const RELECTURE_AVANT_REFUS_MS = 1000;
 
 const dire = (erreur: unknown) => (erreur instanceof Error ? erreur.message : String(erreur));
@@ -48,12 +46,10 @@ export function allowlistPublisher(path: string, base: string, git: (args: strin
 export function publishedList(options: { avertir?: (message: string) => void; published?: string } = {}): (fraiches?: boolean) => Regle[] {
   return garderLaListe(
     (): Regle[] => {
-      if (options.published !== undefined && existsSync(options.published)) {
-        const { hosts } = JSON.parse(readFileSync(options.published, "utf8")) as { hosts?: unknown };
-        if (!Array.isArray(hosts) || !hosts.every((hote) => typeof hote === "string")) throw new Error(`${options.published}: no list of hosts`);
-        return reglesDuProjet(hosts);
-      }
-      return REGLES_DE_BASE;
+      if (options.published === undefined || !existsSync(options.published)) return REGLES_DE_BASE;
+      const { hosts } = JSON.parse(readFileSync(options.published, "utf8")) as { hosts?: unknown };
+      if (!Array.isArray(hosts) || !hosts.every((hote) => typeof hote === "string")) throw new Error(`${options.published}: no list of hosts`);
+      return reglesDuProjet(hosts);
     },
     { delaiMs: RELECTURE_MS, plancherFraisMs: RELECTURE_AVANT_REFUS_MS, avertir: options.avertir },
   );

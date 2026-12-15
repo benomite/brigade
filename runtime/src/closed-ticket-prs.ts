@@ -1,5 +1,5 @@
-// A cook's pull request whose ticket is closed has nothing left to merge (the ticket was closed by hand, or its fix landed on main through another PR),
-// yet it stays open, untouched, and keeps 'PRs are waiting and nothing was merged' alive. The kitchen closes it and deletes its branch.
+// A cook's pull request whose ticket is closed has nothing left to merge (closed by hand, or its fix landed through another PR), yet it
+// stays open and keeps 'PRs are waiting and nothing was merged' alive. The kitchen closes it and deletes its branch.
 import type { PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 

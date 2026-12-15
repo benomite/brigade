@@ -1,8 +1,7 @@
 // The station's own random ID: what its projects' lock will name (plan 2026-12-01-one-station-lock.md, task 1).
-// `<stationDir>/kitchen/station-id.json` holds `{"format":1,"id":"<32 hex>","machine":"<64 hex>"|null}`, mode 0600, and is
-// created once. `machine` is a SHA-256 of what identifies the computer: a station folder copied to another computer
-// (Migration Assistant, a restored backup) gets a new ID, and the old file is kept aside. What identifies the computer
-// never leaves this file, and is never logged. An unreadable or invalid file is an error, never replaced by a new ID.
+// `<stationDir>/kitchen/station-id.json` holds `{"format":1,"id":"<32 hex>","machine":"<64 hex>"|null}`, mode 0600, created
+// once. `machine` is a SHA-256 of what identifies the computer (never logged): a station folder copied to another computer
+// gets a new ID, and the old file is kept aside. An unreadable or invalid file is an error, never replaced by a new ID.
 import { createHash, randomBytes } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -50,7 +49,7 @@ function readIdFile(path: string): IdFile | null {
 }
 
 // A new ID, written whole under a temporary name, then linked to `path`: the link fails if `path` exists, so two first
-// starts keep one ID, and a crash never leaves a partial ID file. False if another start wrote it first.
+// starts keep one ID and a crash leaves no partial file. False if another start wrote it first.
 function create(path: string, machine: string | null): boolean {
   const temporary = `${path}.${process.pid}-${randomBytes(6).toString("hex")}.tmp`;
   const fd = openSync(temporary, "wx", 0o600);
@@ -82,9 +81,7 @@ function setAside(path: string, stale: IdFile, machine: string): void {
     console.error(`kitchen: the station folder came from another computer: this station gets a new ID, the old file is kept as ${aside}`);
     return;
   }
-  if (moved?.machine === machine) {
-    try { linkSync(aside, path); unlinkSync(aside); } catch {}
-  }
+  if (moved?.machine === machine) try { linkSync(aside, path); unlinkSync(aside); } catch {}
 }
 
 // The station's ID: 32 lowercase hex characters. Throws a StationIdProblem when the file cannot be read or is invalid.

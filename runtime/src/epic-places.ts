@@ -1,14 +1,13 @@
 // The places of epics, read by decide.ts, the kitchen's log of waiting tickets and the manager's split. Pure, with no I/O, like decide.ts.
 import { byPriorityThenAge, free, has, isParked, LABELS, priority, type Issue, type PullRequest } from "./kitchen/decide.ts";
 
-// One epic at a time, plus one prio:0 epic. An epic holds its group's place from its split until it is closed or
-// parked, even when its open children all wait: an approved epic waiting for the chef's merge (`parked:chef` and
-// `approved`) holds it too, so the child that fixes its conflict starts. An epic not yet split holds none: it waits
-// for the place, never for itself. The place goes first to an epic whose final pull request is open, then to one with a
-// child closed (`children`: it may be between two children), then to one with a child under way (taken, in pass, or with
-// a pull request), then by priority and age. A free child of another open epic waits for the place (`waits`: the epic it
-// waits for), unless its pull request is open (started work finishes) or a child of the holder waits for it, through its
-// `Depends on`: two epics never wait for each other.
+// One epic at a time, plus one prio:0 epic. An epic holds its group's place from its split until it is closed or parked,
+// even when its open children all wait: an approved epic waiting for the chef's merge (`parked:chef` and `approved`) holds
+// it too, so the child that fixes its conflict starts. An epic not yet split holds none. The place goes first to an epic
+// whose final pull request is open, then to one with a child closed (`children`: it may be between two children), then to
+// one with a child under way (taken, in pass, or with a pull request), then by priority and age. A free child of another
+// open epic waits for the place (`waits`: the epic it waits for), unless its pull request is open (started work finishes)
+// or a child of the holder waits for it, through its `Depends on`: two epics never wait for each other.
 export const groupOf = (issue: Issue) => (priority(issue) === 0 ? 0 : 1);
 const unfinished = (epic: Issue, issues: readonly Issue[]) =>
   epic.trusted && has(epic, LABELS.epic) && (!isParked(epic) || (has(epic, LABELS.parkedChef) && has(epic, LABELS.approved))) && !has(epic, LABELS.human) && !has(epic, LABELS.idea) && (epic.split === true || issues.some((one) => one.epic === epic.number));

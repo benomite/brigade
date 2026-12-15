@@ -1,12 +1,12 @@
-// The manager's split. A lone ticket, or an epic with no parent, becomes an epic with its own branch `epic/<n>`, as
-// before. A ticket that is already an epic's child (`Epic: #N`) never becomes a second level of epic: its tickets are opened
+// The manager's split. A lone ticket, or an epic with no parent, becomes an epic with its own branch `epic/<n>`.
+// A ticket that is already an epic's child (`Epic: #N`) never becomes a second level of epic: its tickets are opened
 // as children of #N (cooked and merged on `epic/N`), every open ticket that waited for it waits for all of them, in its body
 // and in GitHub's "blocked by" links, then it closes as not planned. It closes last, so nothing that waits for it starts
 // early and its epic always has an open child. A split that stops in the middle throws `SplitStopped`: the kitchen keeps
-// the manager's run and replays its answer at its next turn, restarted or not, without asking the manager again. What is already
-// done is found again on GitHub and never done twice: every child ends on `Split from #<n>.`, so a child GitHub created but
-// answered with an error is found like the others. The parent's label and comment, or the replaced ticket's rewiring and closing,
-// come only once all the children exist.
+// the manager's run and replays its answer at its next turn, without asking the manager again. What is already done is
+// found again on GitHub and never done twice: every child ends on `Split from #<n>.`, so a child GitHub created but
+// answered with an error is found like the others. The parent's label and comment, or the replaced ticket's rewiring and
+// closing, come only once all the children exist.
 import { epicOfGroup, groupOf } from "./epic-places.ts";
 import { epicBranch, siblingDependencies } from "./epics.ts";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
@@ -15,8 +15,6 @@ import type { Gestures } from "./kitchen/github.ts";
 
 // `issues`: the open tickets of this turn; a lone ticket split becomes an epic there too, for the rest of the answer.
 export type SplitContext = { act: Gestures; base: string; says: string; issues: Map<number, Issue> };
-
-// The latest issues (not pull requests) of a trusted author.
 
 // A split that could not be finished: nothing is lost, the kitchen replays it.
 export class SplitStopped extends Error {
@@ -41,7 +39,7 @@ async function finish(context: SplitContext, issue: Issue, tickets: ReadonlyArra
   if (issue.epic === undefined) {
     const children = await opened(act, issue.number);
     // One epic at a time per group: while another epic of its group is unfinished, a lone ticket whose split has not
-    // started (no child yet) waits, labelled `epic` and not split; the manager is called on it once the place is free.
+    // started waits, labelled `epic` and not split; the manager is called on it once the place is free.
     const other = children.length === 0 ? epicOfGroup([...context.issues.values()], groupOf(issue), issue.number) : undefined;
     if (other !== undefined) {
       await act.labels(issue.number, [LABELS.epic], [LABELS.ready]);
@@ -58,8 +56,7 @@ async function finish(context: SplitContext, issue: Issue, tickets: ReadonlyArra
     context.issues.set(issue.number, { ...issue, labels: [...issue.labels.filter((label) => label !== LABELS.ready), LABELS.epic], split: true, children });
     return children;
   }
-  const n = issue.number;
-  const all = await opened(act, n);
+  const n = issue.number, all = await opened(act, n);
   for (const ticket of tickets.slice(all.length)) all.push(await act.open(ticket.title, `${siblingDependencies(ticket.body, all)}\n\nEpic: #${issue.epic}\nSplit from #${n}.`, labels));
   const replacements = all.map((one) => `#${one}`).join(", ");
   for (const waiting of [...context.issues.values()].filter((one) => one.dependsOn.includes(n) && one.number !== n && !all.includes(one.number))) {

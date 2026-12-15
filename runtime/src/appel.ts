@@ -3,15 +3,8 @@
 // code de sortie. `npm --prefix runtime run <commande>` la joue dans son propre
 // process ; qui l'importe la joue dans le sien, sans payer un Node qui démarre.
 
-export type Appel = {
-  // Les arguments de la commande, sans `node` ni le fichier.
-  args: string[];
-  env: Record<string, string | undefined>;
-  // Une ligne sur la sortie standard.
-  dire: (ligne: string) => void;
-  // Une ligne sur la sortie d'erreur.
-  redire: (ligne: string) => void;
-};
+// `args` : sans `node` ni le fichier ; `dire` : une ligne sur la sortie standard ; `redire` : sur la sortie d'erreur.
+export type Appel = { args: string[]; env: Record<string, string | undefined>; dire: (ligne: string) => void; redire: (ligne: string) => void };
 
 export type Commande = (appel: Appel) => void | Promise<void>;
 
@@ -19,7 +12,6 @@ export type Commande = (appel: Appel) => void | Promise<void>;
 // qui rattrape une erreur pour la dire ne doit la prendre pour telle.
 export class Sortie {
   readonly code: number;
-
   constructor(code: number) {
     this.code = code;
   }
@@ -37,12 +29,10 @@ export async function enProcess(commande: Commande): Promise<void> {
   }
 }
 
-// Ce que lève une lecture faite pour une commande, jouée hors d'elle, sans
-// lancer de process : ce que la commande dirait, et son code de sortie.
-// La commande le dit et sort avec ce code.
+// Ce que lève une lecture faite pour une commande, jouée hors d'elle sans
+// process : ce que la commande dirait, et son code de sortie.
 export class LectureImpossible extends Error {
   readonly code: number;
-
   constructor(code: number, message: string) {
     super(message);
     this.name = "LectureImpossible";

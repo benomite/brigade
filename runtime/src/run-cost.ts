@@ -1,7 +1,7 @@
 // A ticket's cost, kept on the ticket itself: the tokens its agents spent, as one `spent:<n>` label that the app reads
-// with the labels it already has (as `try:N`). Counted: input, output and cache writes of each turn of a run; cache reads are
-// not (they are most of a long run and cost a tenth). Each finished run adds to the label, which is rounded (two figures), so
-// the repository's labels stay few; a total is a fair size, not a bill. Best effort: a cost that cannot be written costs nothing.
+// with the labels it already has (as `try:N`). Counted: input, output and cache writes of each turn; cache reads are not
+// (most of a long run, a tenth of the cost). Each finished run adds to the label, rounded (two figures), so the labels stay
+// few; a total is a fair size, not a bill. Best effort: a cost that cannot be written costs nothing.
 import { existsSync, readFileSync } from "node:fs";
 import type { Finished } from "./kitchen/runs.ts";
 import { engine } from "./engine/index.ts";

@@ -1,10 +1,10 @@
 // Tickets in progress move from worktrees of the clone to ticket repositories (design "Moving tickets in progress").
 // Each `<worktrees>/<n>-github` whose `.git` is still a file is taken one last time through the sandboxed path: the kitchen
 // copies the worktree's HEAD and index into a repository of its own in the folder (files only, no git), then the sandboxed
-// runner commits and the fetch reads the folder through the sandboxed `upload-pack` into the kitchen-only reference.
-// The kitchen's own git never runs in the folder. The folder is moved aside, and unregistered from the clone;
-// the ticket's next prepare makes its repository from the fetched commit. A ticket that cannot be moved is parked with its
-// reason and keeps its folder. Kitchen-only worktrees (`epic-<n>`) are not `<n>-github` and are never looked at.
+// runner commits and the fetch reads the folder through the sandboxed `upload-pack` into the kitchen-only reference. The
+// kitchen's own git never runs in the folder. The folder is moved aside, and unregistered from the clone; the ticket's next
+// prepare makes its repository from the fetched commit. A ticket that cannot be moved is parked with its reason and keeps its
+// folder. Kitchen-only worktrees (`epic-<n>`) are never looked at.
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { TicketSandbox } from "./ticket-cook.ts";
@@ -20,9 +20,9 @@ export type MoveTickets = {
   clone: string;
   // The kitchen's git: it runs in the clone only.
   git: Git;
-  // True for a ticket already labelled `parked`: it was tried and is left alone.
+  // True for a ticket already labelled `parked`: it is left alone.
   parked: (ticket: number) => Promise<boolean>;
-  // Tickets with a run still going: their folder is left until the run's end is read.
+  // Tickets with a run still going: their folder is left until its end is read.
   busy?: number[];
   park: (ticket: number, reason: string) => Promise<void>;
   log: (line: string) => void;
@@ -31,8 +31,8 @@ export type MoveTickets = {
 
 const isWorktree = (folder: string): boolean => { try { return lstatSync(join(folder, ".git")).isFile(); } catch { return false; } };
 
-// An old worktree's `.git` file must name an administrative folder of the clone: a file that names anything else (another
-// ticket's repository, the clone itself) would make the kitchen's git commit there.
+// An old worktree's `.git` file must name an administrative folder of the clone: anything else (another ticket's repository,
+// the clone itself) would make the kitchen's git commit there.
 function ownGitdir(folder: string, clone: string): string {
   const found = /^gitdir: (.+)$/m.exec(readFileSync(join(folder, ".git"), "utf8"));
   const target = found?.[1] === undefined ? "" : resolve(folder, found[1].trim());
@@ -42,16 +42,15 @@ function ownGitdir(folder: string, clone: string): string {
 }
 
 const BUSY = ["EBUSY", "EPERM", "EACCES"];
+const namesIn = (folder: string): string[] => { try { return readdirSync(folder); } catch { return []; } };
 const tryRename = (from: string, to: string): boolean => {
   try { renameSync(from, to); return true; } catch (error) { if (BUSY.includes((error as NodeJS.ErrnoException).code ?? "")) return false; throw error; }
 };
 
-// The old worktree becomes a repository of its own, by files alone (the kitchen's git never runs in the folder): its objects are
-// the clone's (alternates), its branch is the commit the clone holds, its index is the worktree's. Returns the branch. The sandboxed
-// git is the first program to read what the folder holds.
+// The old worktree becomes a repository of its own, by files alone: its objects are the clone's (alternates), its branch is the
+// commit the clone holds, its index is the worktree's. Returns the branch. The sandboxed git is the first to read the folder.
 async function standalone(git: Git, clone: string, folder: string, admin: string): Promise<string> {
-  const head = /^ref: refs\/heads\/(.+)$/.exec(readFileSync(join(admin, "HEAD"), "utf8").trim());
-  const branch = head?.[1] ?? "";
+  const branch = /^ref: refs\/heads\/(.+)$/.exec(readFileSync(join(admin, "HEAD"), "utf8").trim())?.[1] ?? "";
   if (!isSafeBranch(branch)) throw new Error(`its HEAD names ${JSON.stringify(branch || "no branch")}, not a branch the kitchen takes`);
   const commit = (await git(clone, ["rev-parse", "--verify", `refs/heads/${branch}^{commit}`])).trim();
   const objects = resolve(clone, (await git(clone, ["rev-parse", "--git-common-dir"])).trim(), "objects");
@@ -77,9 +76,8 @@ function restoreLink(folder: string, link: string | null): void {
 // The tickets moved. Never throws for one ticket: it is parked and the next is tried.
 export async function moveTicketsToRepositories(options: MoveTickets): Promise<number[]> {
   const { worktrees, clone, git, sandbox, log } = options, quiet = options.quiet ?? quietFolder();
-  const names = (() => { try { return readdirSync(worktrees); } catch { return []; } })();
   const moved: number[] = [];
-  for (const name of names) {
+  for (const name of namesIn(worktrees)) {
     const found = /^(\d+)-github$/.exec(name);
     const folder = join(worktrees, name);
     if (found === null || !isWorktree(folder)) continue;
@@ -113,12 +111,11 @@ export async function moveTicketsToRepositories(options: MoveTickets): Promise<n
 }
 
 // The station's start: tickets already labelled `parked` are left alone, a ticket that cannot be moved is parked with its reason.
-// False when the step itself failed or a ticket's folder is still a worktree (a cook running there, or a parked ticket):
-// it is tried again next turn, and it changes nothing the second time.
+// False when the step failed or a folder is still a worktree (a cook running there, or a parked ticket): tried again next turn.
 export async function moveAtStart(options: Omit<MoveTickets, "parked" | "park">, issues: { number: number; labels: string[] }[], act: { labels: (n: number, add: string[], remove: string[]) => Promise<unknown>; comment: (n: number, body: string) => Promise<unknown> }, mask: (text: string) => string): Promise<boolean> {
   return moveTicketsToRepositories({
     ...options,
     parked: async (n) => issues.find((one) => one.number === n)?.labels.includes("parked") === true,
     park: async (n, reason) => { await act.labels(n, ["parked"], ["taken", "in-pass"]); await act.comment(n, `Parked for the supervisor: ${mask(reason)}`); },
-  }).then(() => !(() => { try { return readdirSync(options.worktrees); } catch { return []; } })().some((name) => /^\d+-github$/.test(name) && isWorktree(join(options.worktrees, name))), (error: Error) => (options.log(`the tickets in worktrees could not be moved — ${error.message}`), false));
+  }).then(() => !namesIn(options.worktrees).some((name) => /^\d+-github$/.test(name) && isWorktree(join(options.worktrees, name))), (error: Error) => (options.log(`the tickets in worktrees could not be moved — ${error.message}`), false));
 }

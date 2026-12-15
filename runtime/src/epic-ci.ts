@@ -1,6 +1,5 @@
-// The CI result of an epic's branch. A red `epic/<n>` opens one repair ticket, a child of the epic at `prio:0`,
-// so a cook repairs it on that branch; a fix merged on the base reaches the branch by merging the base into it once the
-// base is green: the branch is brought up to date, never repaired twice. No agent.
+// The CI result of an epic's branch. A red `epic/<n>` opens one repair ticket, a child of the epic at `prio:0`, so a cook repairs it on
+// that branch; a fix merged on the base reaches the branch by merging the base into it once the base is green. No agent.
 import { join } from "node:path";
 import { bringBaseIn } from "./code-host/github/branch.ts";
 import { resultOf, whatFailed, type Result } from "./code-host/github/ci.ts";
@@ -40,8 +39,7 @@ export async function keepEpicBranchesGreen(state: { issues: Issue[]; prs: Array
         conflict = ` ${base} is green but conflicts with the branch: merge \`origin/${base}\` into it too.`;
       }
       const title = repairTitle(epic.number);
-      const why = `its branch is red, ${base} is green`;
-      const child = await openEpicChild(act, epic, title.replace(/^Epic #\d+: /, ""), `The branch ${branch} is red. Failing:\n\n${await whatFailed(gh, repo, mine.failures, deps.mask)}\n\nFix it on the branch ${branch}.${conflict}`, why, ["prio:0"]);
+      const child = await openEpicChild(act, epic, title.replace(/^Epic #\d+: /, ""), `The branch ${branch} is red. Failing:\n\n${await whatFailed(gh, repo, mine.failures, deps.mask)}\n\nFix it on the branch ${branch}.${conflict}`, `its branch is red, ${base} is green`, ["prio:0"]);
       state.issues.push({ number: child, title, labels: ["fire", "prio:0"], trusted: true, dependsOn: [], epic: epic.number });
       log(`#${epic.number} epic: ${branch} is red, repair ticket #${child} opened`);
     } catch (error) {

@@ -33,8 +33,7 @@ export { gitCli, type Git };
 export type KitchenOptions = {
   repo: string; base: string; clone: string; worktrees: string; state: string;
   gh: Gh; git: Git;
-  // The agents' sandbox, in which every git step of a ticket's own repository runs.
-  sandbox: TicketSandbox;
+  sandbox: TicketSandbox; // the agents' sandbox, in which every git step of a ticket's own repository runs
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
   ended?: (kind: "cook" | "pass", cwd: string) => void; // its Claude Code root goes only if no other agent of its kind runs on the worktree
@@ -42,8 +41,7 @@ export type KitchenOptions = {
   places: () => number; passPlaces?: number;
   // The base branch's settings (risk zones, who merges an epic's PR, design); null: kitchen.json cannot be read, so nothing is judged or merged.
   settings?: () => KitchenSettings | null;
-  // The kitchen's own secrets, masked by value in the CI logs it posts, as the relay masks an agent's.
-  secrets?: Record<string, string>;
+  secrets?: Record<string, string>; // the kitchen's own secrets, masked by value in the CI logs it posts, as the relay masks an agent's
   prompts?: Prompts; supervisorEveryMs?: number; now?: () => number; log: (line: string) => void;
 };
 const calibrationOf = (labels: readonly string[], fallback: { model: string; effort: string }) => ({
@@ -57,19 +55,16 @@ export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
   const answers = keptAnswers({ act: gestures(gh, repo, () => options.settings?.()?.providers ?? GITHUB), log }), act = answers.act;
   const runs = join(options.state, "runs");
-  const lastSupervisorFile = join(options.state, "supervisor.last");
-  const now = options.now ?? Date.now;
+  const lastSupervisorFile = join(options.state, "supervisor.last"), now = options.now ?? Date.now;
   const settings = options.settings ?? (() => ({ risk: [], release: "auto" as const, design: "auto" as const, screens: [] }));
   const text = prompts({ ...(options.prompts ?? { dir: DEFAULT_DIR }), design: () => settings()?.design ?? "auto" });
   const tickets = ticketCooks({ clone: options.clone, worktrees: options.worktrees, git, sandbox: options.sandbox, log, base });
   mkdirSync(runs, { recursive: true });
-  const maskSecrets = masqueDesSecrets(options.secrets ?? {});
-  const mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
+  const maskSecrets = masqueDesSecrets(options.secrets ?? {}), mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
   const lastSupervisor = () => (existsSync(lastSupervisorFile) ? Number(readFileSync(lastSupervisorFile, "utf8")) || 0 : 0);
   const ciLogs = ciLogsOf(act, mask), takeFailed = takeFailures({ act, mask, log });
   async function sendBack(issue: Issue, reason: string, counts: boolean, details = "") {
-    const tries = triesOf(issue.labels) + (counts ? 1 : 0);
-    const old = issue.labels.filter((label) => /^try:\d+$/.test(label));
+    const tries = triesOf(issue.labels) + (counts ? 1 : 0), old = issue.labels.filter((label) => /^try:\d+$/.test(label));
     // The reason first, then the labels and the try: a cook never starts on a refused ticket without it.
     if (counts && tries >= TRIES_MAX) {
       await act.comment(issue.number, `Parked for the supervisor: refused ${tries} times. Last reason: ${reason}${details}`);
@@ -81,8 +76,8 @@ export function openKitchen(options: KitchenOptions) {
     await act.labels(issue.number, counts ? [`try:${tries}`] : [], [LABELS.inPass, LABELS.taken, ...waiting, ...(counts ? old : [])]);
     log(`#${issue.number} sent back — ${reason}`);
   }
-  const redTry = ciTries({ file: join(options.state, "ci-tries.json"), act, log });
-  const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log }), lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log });
+  const redTry = ciTries({ file: join(options.state, "ci-tries.json"), act, log }), lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log });
+  const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
   const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
   const tries = epicTries(git, options.clone, commentsOf);
@@ -112,7 +107,7 @@ export function openKitchen(options: KitchenOptions) {
     // Only a product or design question (`PARK:`) reaches the chef; any other (`STUCK:`) goes to the supervisor, unless its cook left uncommitted work: that is delivered, or sent back to a cook when the kitchen could not commit it.
     const park = parsePark(run.result), stuck = park === null ? parseStuck(run.result) : null;
     const read = await tickets.finish(issue.number, branchOf(issue.number), baseFor(issue));
-    if (stuck !== null && read.kind === "staged") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
+    if (park === null && read.kind === "staged") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
     if ((park !== null || stuck !== null) && (park !== null || !(read.kind === "read" && read.left && read.ahead > 0))) {
       await act.labels(issue.number, park !== null ? [LABELS.parkedChef] : [LABELS.parked], [LABELS.taken]);
       return act.comment(issue.number, `Parked for the ${park !== null ? "chef" : "supervisor"} by its cook: ${park ?? stuck}`);
@@ -239,39 +234,29 @@ export function openKitchen(options: KitchenOptions) {
       }
     }
   }
-  const closeOrphanPrs = closedTicketPrs({ act, log });
-  const sweepClosedWorktrees = worktreeSweeper({ act, git, clone: options.clone, worktrees: options.worktrees, runs, now, log });
+  const closeOrphanPrs = closedTicketPrs({ act, log }), sweepClosedWorktrees = worktreeSweeper({ act, git, clone: options.clone, worktrees: options.worktrees, runs, now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ act, mask, log });
   const closer = closerOf({ act, git, clone: options.clone, base, now, log });
-  let labelled = false;
-  const logWaiting = waitingLog(log);
-  const onTemporary = temporaryErrors({ act, log });
+  const logWaiting = waitingLog(log), onTemporary = temporaryErrors({ act, log });
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when
-  let ticketsMoved = options.moveTickets === undefined;
+  let labelled = false, ticketsMoved = options.moveTickets === undefined;
   const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once
   async function turn() {
     await publishAllowlist();
-    if (!labelled) {
-      await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]);
-      labelled = true;
-    }
+    if (!labelled) await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]), (labelled = true);
     const listed = listRuns(runs); await publishPlans([...listed.running, ...listed.finished]); // a cook's plan, on its ticket (#4052)
     let state = await keepEpicLabels(await readState(gh, repo), act, log);
-    epicBranches = state.epicBranches;
-    openIssues = state.issues;
+    ({ epicBranches, issues: openIssues } = state);
     if (listed.finished.length > 0) {
       // The runs' verdict of a stuck suite is read before the passes that ended are applied: a pass's merge reads it.
       await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
-      const issues = new Map(state.issues.map((issue) => [issue.number, issue]));
-      const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
+      const issues = new Map(state.issues.map((issue) => [issue.number, issue])), prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
       for (const run of listed.finished) {
         const issue = run.issue === null ? undefined : issues.get(run.issue);
         try {
           if (run.kind === "cook" || run.kind === "pass") { let waiting = false; if (!(await answers.apply(run, issue, async () => { if (run.kind === "cook") waiting = (await onCookEnd(run, issue)) === "wait"; else await onPassEnd(run, issue, prs.get(run.issue as number) ?? answers.merged(run)); })) || waiting) continue; } // kept on a temporary GitHub error
-          else {
-            await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(actions, { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save }), onTemporary, managerRetry, issues });
-          }
+          else await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(actions, { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save }), onTemporary, managerRetry, issues });
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing
@@ -296,8 +281,7 @@ export function openKitchen(options: KitchenOptions) {
     await openFinishedEpics(state, { act, git, clone: options.clone, worktrees: options.worktrees, base, log });
     await backToThePass(state, act, log);
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
-    const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held);
-    const waiting = settings() === null;
+    const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held), waiting = settings() === null;
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
     const actions = decide(state.issues, state.prs, {
       places: options.places(),
@@ -319,10 +303,10 @@ export function openKitchen(options: KitchenOptions) {
       if (skipped && !waited.has(`${action.kind} ${(action as { issue: number }).issue}`)) { waited.add(`${action.kind} ${(action as { issue: number }).issue}`); log(`#${(action as { issue: number }).issue} ${action.kind} skipped: kitchen.json cannot be read`); }
       return !skipped;
     });
-    const issues = new Map(state.issues.map((issue) => [issue.number, issue]));
+    const issues = new Map(state.issues.map((issue) => [issue.number, issue])), prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
     for (const action of actions) {
       try {
-        await execute(action, issues, new Map(state.prs.map((pr) => [pr.issue, pr])));
+        await execute(action, issues, prs);
       } catch (error) {
         if (action.kind === "review") reviewFailedAt.set(action.issue, now());
         log(`${action.kind}${"issue" in action ? ` #${action.issue}` : ""} failed — ${(error as Error).message}`);

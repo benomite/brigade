@@ -1,8 +1,7 @@
 // A cook's plan on its ticket (#4052): at each turn, the last `PLAN:` block the cook wrote in its own messages (not a
-// subagent's) is kept in one comment of the kitchen's, posted the first time and edited when the plan changes. What was
-// posted is in the run's folder (`plan.json`), so a restarted kitchen edits the same comment, and a new run posts its own.
-// A cook that writes no plan gets no comment. Best effort: a plan that cannot be written is said in the log, and tried
-// again at the next turn.
+// subagent's) is kept in one comment of the kitchen's, posted once and edited when the plan changes. What was posted is in
+// the run's folder (`plan.json`), so a restarted kitchen edits the same comment, and a new run posts its own. No plan, no
+// comment. Best effort: a plan that cannot be written is said in the log, and tried again at the next turn.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inert } from "./chef-approval.ts";

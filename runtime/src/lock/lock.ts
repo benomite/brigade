@@ -1,7 +1,7 @@
-// A project's lock (plan 2026-12-01-one-station-lock.md, task 2): `refs/brigade/station` on GitHub points to a
-// commit that names its holder, a station's random ID or `stopped`. The commit is computed the same way on every machine,
-// with no git and no network, so a mark is compared without reading any object. Every change is a push with a lease on
-// the exact commit that was read; the reference is never deleted, and a lock that cannot be read is never a free one.
+// A project's lock (plan 2026-12-01-one-station-lock.md, task 2): `refs/brigade/station` on GitHub points to a commit
+// that names its holder, a station's random ID or `stopped`. The commit is computed the same way on every machine, with
+// no git and no network, so a mark is compared without reading any object. Every change is a push with a lease on the
+// exact commit that was read; the reference is never deleted, and a lock that cannot be read is never a free one.
 import { createHash } from "node:crypto";
 import type { Git } from "../worktree-git.ts";
 
@@ -10,8 +10,7 @@ export const STOPPED = "stopped";
 // A station's ID (32 lowercase hex characters) or STOPPED.
 export type Holder = string;
 
-const ID = /^[0-9a-f]{32}$/;
-const SHA1 = /^[0-9a-f]{40}$/;
+const ID = /^[0-9a-f]{32}$/, SHA1 = /^[0-9a-f]{40}$/;
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 function contentOf(holder: Holder): string {

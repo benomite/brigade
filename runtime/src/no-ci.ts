@@ -1,7 +1,7 @@
-// A project whose pull requests have no CI is told once, in one `parked:chef` issue; an alert that no longer holds
-// closes itself. The ten minutes a CI has to start run from when the kitchen first saw a pull request's
-// current head (GitHub's query gives no push time, and a commit's own date can be long before its push), kept on disk
-// across restarts; a conflicting head gets them again once the conflict is gone, since GitHub may start no check on it.
+// A project whose pull requests have no CI is told once, in one `parked:chef` issue; an alert that no longer holds closes itself.
+// The ten minutes a CI has to start run from when the kitchen first saw a pull request's current head (GitHub's query gives
+// no push time, a commit's own date can be long before it), kept on disk across restarts; a conflicting head gets them again
+// once the conflict is gone, since GitHub may start no check on it.
 // Everything is read from the turn's state: this module makes no GitHub call, but to open or close the alert.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
@@ -23,8 +23,8 @@ export function noCiWatch({ file, act, now, log }: Context) {
     const memory: Memory = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { heads: {}, checks: null };
     const at = now(), heads: Memory["heads"] = {};
     for (const pr of prs) {
-      const head = `${pr.head ?? ""}${pr.conflicting ? " (conflicting)" : ""}`;
-      heads[pr.number] = memory.heads[pr.number]?.head === head ? (memory.heads[pr.number] as { head: string; at: number }) : { head, at };
+      const head = `${pr.head ?? ""}${pr.conflicting ? " (conflicting)" : ""}`, seen = memory.heads[pr.number];
+      heads[pr.number] = seen?.head === head ? seen : { head, at };
     }
     const checked = prs.find((pr) => pr.checks !== "none");
     const checks = checked === undefined ? memory.checks : { pr: checked.number, at };

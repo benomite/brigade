@@ -9,8 +9,7 @@ import { execFile, spawn, type ChildProcess } from "./sans-invite.ts";
 export type Git = (cwd: string, args: string[], input?: string, bytes?: boolean) => Promise<string>;
 
 // How long a git command of the kitchen may run: one that never ends would stop every project of the station. Two
-// minutes, as the old runtime gave; a command that waits on the remote gets five times as long. `BRIGADE_GIT_LIMIT_SECONDS`
-// (a test's) sets the first.
+// minutes; a command that waits on the remote gets five times as long. `BRIGADE_GIT_LIMIT_SECONDS` (a test's) sets the first.
 export type GitLimits = { local: number; network: number };
 export const gitLimits = (env: NodeJS.ProcessEnv = process.env): GitLimits => {
   const local = Number(env.BRIGADE_GIT_LIMIT_SECONDS || 120) * 1000;
@@ -20,8 +19,8 @@ const NETWORK = new Set(["fetch", "push", "pull", "ls-remote", "clone"]);
 // The value after `-c` is a setting, never the command.
 export const limitOf = (args: readonly string[], limits: GitLimits): number => (NETWORK.has(args.find((arg, i) => !arg.startsWith("-") && args[i - 1] !== "-c") ?? "") ? limits.network : limits.local);
 
-// A failure that says nothing of the ticket: it counts no try, parks nothing, and its work is read again later. A command
-// stopped at its limit is one, and so will be a project's lock this station does not hold.
+// A failure that says nothing of the ticket: it counts no try, parks nothing, and its work is read again later (a command
+// stopped at its limit, a project's lock this station does not hold).
 export class Undecided extends Error {}
 export class GitTimeout extends Undecided {}
 export const timedOut = (error: unknown): boolean => error instanceof Undecided;
@@ -56,14 +55,13 @@ const CONFIG = [["core.fsmonitor", "false"], ["core.hooksPath", "/dev/null"], ["
 // Given by the environment, which wins over every configuration file; what the environment already gives is kept.
 export function strict(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const first = Number(env.GIT_CONFIG_COUNT) || 0;
-  const given = CONFIG.flatMap(([key, value], i) => [[`GIT_CONFIG_KEY_${first + i}`, key], [`GIT_CONFIG_VALUE_${first + i}`, value]]);
-  return { ...env, ...Object.fromEntries(given), GIT_CONFIG_COUNT: String(first + CONFIG.length) };
+  return { ...env, ...Object.fromEntries(CONFIG.flatMap(([key, value], i) => [[`GIT_CONFIG_KEY_${first + i}`, key], [`GIT_CONFIG_VALUE_${first + i}`, value]])), GIT_CONFIG_COUNT: String(first + CONFIG.length) };
 }
 
 export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimits(given)): Git {
   const env = strict(given);
-  // `bytes`: what git reads and prints is kept byte for byte (one character each), as a path may not be UTF-8. At its limit,
-  // the command is stopped with what it started, and the error names it.
+  // `bytes`: what git reads and prints is kept byte for byte, as a path may not be UTF-8. At its limit, the command is
+  // stopped with what it started, and the error names it.
   const run = (cwd: string, args: string[], input = "", bytes = false) =>
     new Promise<string>((done, reject) => {
       const encoding = bytes ? "latin1" : "utf8", limit = limitOf(args, limits), started = Date.now();
@@ -73,8 +71,7 @@ export function gitCli(given: NodeJS.ProcessEnv, clone: string, limits = gitLimi
       let size = 0;
       const end = (error: Error | null) => {
         clearTimeout(timer);
-        if (error !== null) reject(error);
-        else done(Buffer.concat(out).toString(encoding));
+        return error !== null ? reject(error) : done(Buffer.concat(out).toString(encoding));
       };
       const timer = setTimeout(() => {
         stop(child);
