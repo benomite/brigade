@@ -374,6 +374,8 @@ test("a process that holds the station but is not its host is never stopped, nor
   writeFileSync(plist, `<!-- ${BRAND} -->\n<array><string>${process.execPath}</string><string>-e</string><string>setInterval(() => {}, 1000)</string><string>${c.root}</string></array>\n`);
   await c.launchd.executer("launchctl", ["bootstrap", "gui/501", plist]);
   const heldBy = c.launchd.agents.get(LABEL)?.pid ?? assert.fail("not loaded");
+  // Tout juste lancé, un process n'a pas encore sa ligne de commande (/proc la rend vide pendant l'exec) : il n'est alors « pas regardable », pas « pas l'hôte ».
+  await jusqua(() => lookAtTheProcess(heldBy)?.line.includes(c.root) === true, 5_000);
   writeFileSync(join(c.root, "app.pid"), `${heldBy}\n`);
   c.launchd.calls.length = 0;
   const lines: string[] = [];
