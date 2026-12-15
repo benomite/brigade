@@ -1,11 +1,9 @@
-// The lines of a failed CI log that a cook is given: its last lines, and before them every failure that the
-// tail leaves out. A failure is a `✖` line (a failing test, or a rule judged once the tests have passed, as the
-// duration guard), a `not ok`, a gates `FAIL` or a `##[error]`, with the more indented lines that follow it
-// (the guard's `  - <file> : le test « … » dure … ms, la limite est 2000 ms`).
+// The lines of a failed CI log that a cook is given: its last lines, and before them every failure that the tail leaves out.
+// A failure is a `✖` line (a failing test, or a rule judged once the tests have passed, as the duration guard), a `not ok`, a
+// gates `FAIL` or a `##[error]`, with the more indented lines that follow it.
 const STAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z /;
 const FAILURE = /^\s*(?:✖|not ok\b|FAIL\b|##\[error\])/;
 const BEFORE_MAX = 20;
-
 const indentOf = (line: string) => /^\s*/.exec(line.replace(STAMP, ""))?.[0].length ?? 0;
 // A long line keeps its start and its end, where the guard writes the duration and the limit.
 const cut = (line: string) => (line.length > 300 ? `${line.slice(0, 150)}…${line.slice(-149)}` : line);

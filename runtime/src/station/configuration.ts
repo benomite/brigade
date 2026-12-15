@@ -1,49 +1,36 @@
-// La configuration d'une station : les projets qu'elle sert, une ligne
-// chacun. C'est le seul fichier qu'ajouter ou retirer un projet touche — ni
-// unité, ni drop-in, ni règle du système.
+// La configuration d'une station : les projets qu'elle sert, une ligne chacun. C'est le seul fichier qu'ajouter ou retirer
+// un projet touche — ni unité, ni drop-in, ni règle du système.
 //
-// Une ligne : le nom du projet, son dépôt GitHub, puis, au besoin, des
-// réglages `BRIGADE_…=valeur` propres à ce projet. La branche d'intégration
-// vient du projet — celle que son dépôt déclare, sinon sa branche par défaut
-// du dépôt —, jamais de la ligne : une branche qu'une
-// ancienne ligne a gardée est ignorée.
+// Une ligne : le nom du projet, son dépôt GitHub, puis, au besoin, des réglages `BRIGADE_…=valeur` propres à ce projet. La
+// branche d'intégration vient du projet (celle que son dépôt déclare, sinon sa branche par défaut), jamais de la ligne :
+// une branche qu'une ancienne ligne a gardée est ignorée.
 //
 //   # projet  dépôt              réglages
 //   brigade   acme/brigade
 //   web       acme/web    BRIGADE_SECRETS_FILE=/srv/secrets/web.env
 //   shop      acme/shop
 //
-// Tout le reste vient de la station : son environnement, que chaque projet
-// hérite, et ses répertoires, où chaque projet a sa place.
+// Tout le reste vient de la station : son environnement, que chaque projet hérite, et ses répertoires.
 import { readFileSync } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { LECTURES_INTERDITES } from "../bac-a-sable/configuration.ts";
 import { PROJECT_NAME } from "../project-name.ts";
 import { DECISIONS } from "../decision-names.ts";
 
-// Ce que la station porte sous son répertoire (`BRIGADE_STATION_DIR`).
+// Ce que la station porte sous son répertoire (`BRIGADE_STATION_DIR`) : la configuration, l'état de chaque projet (journal,
+// verrou, runs, worktrees), le clone de chacun, et les worktrees de ses cooks (sous son état, ou sous l'atelier).
 export const CONFIGURATION = "projets";
-// L'état de chaque projet : son journal, son verrou, ses runs, ses worktrees.
 export const ETATS = "etat";
-// Le clone de chaque projet, quand sa ligne n'en nomme pas un autre.
 export const CLONES = "clones";
-// Les worktrees des cooks d'un projet, sous son état — ou sous l'atelier.
 export const WORKTREES = "worktrees";
 
-// L'atelier de la station : là où vit le git de ses projets — le clone de
-// chacun et les worktrees de ses cooks. Sur un serveur, c'est le répertoire de
-// la station lui-même : le clone sous `clones/`, les worktrees sous l'état du
-// projet. Sur l'ordinateur du chef, l'app pose la station sous
-// `~/.config/brigade`, qu'aucun cook du bac à sable ne lit ni n'écrit
-// (`bac-a-sable/configuration.ts`) : un cook n'y écrirait pas dans son
-// worktree, et son `git` n'y lirait pas le clone. L'atelier vit alors hors de
-// tout ce qu'un cook ne lit pas, sous le compte — seul son propre worktree y
-// est ouvert à l'écriture —, et l'état du projet (journal, décisions, verrou)
-// reste sous la station, hors de sa portée. Aucun réglage : la place se
-// déduit de celle de la station.
+// L'atelier de la station : là où vit le git de ses projets (le clone de chacun et les worktrees de ses cooks). Sur un
+// serveur, c'est le répertoire de la station : le clone sous `clones/`, les worktrees sous l'état du projet. Sur
+// l'ordinateur du chef, l'app pose la station sous `~/.config/brigade`, qu'aucun cook du bac à sable ne lit ni n'écrit
+// (`bac-a-sable/configuration.ts`) : ni son worktree ni son `git` n'y fonctionneraient. L'atelier vit alors sous le
+// compte, hors de ce qu'un cook ne lit pas, et l'état du projet (journal, décisions, verrou) reste sous la station.
+// Aucun réglage : la place se déduit de celle de la station.
 export const ATELIER_SOUS_LE_COMPTE = join(".local", "share", "brigade", "station");
-
-// Vrai si `enfant` est `parent` ou se trouve sous lui.
 const sous = (parent: string, enfant: string) => enfant === parent || enfant.startsWith(`${parent}${sep}`);
 
 export function atelierDeLaStation(racine: string, home: string | undefined): string {
@@ -52,11 +39,9 @@ export function atelierDeLaStation(racine: string, home: string | undefined): st
   return LECTURES_INTERDITES.some((relatif) => sous(join(home, relatif), station)) ? join(home, ATELIER_SOUS_LE_COMPTE) : station;
 }
 
-// Où vivent le clone d'un projet et les worktrees de ses cooks.
 export type LieuxDuProjet = { clone: string; worktrees: string };
 
-// Les lieux d'un projet dans le répertoire de la station : ceux d'avant
-// l'atelier, et ceux d'un serveur.
+// Les lieux d'un projet dans le répertoire de la station : ceux d'avant l'atelier, et ceux d'un serveur.
 export const lieuxSousLaStation = (racine: string, nom: string): LieuxDuProjet => ({ clone: join(racine, CLONES, nom), worktrees: join(racine, ETATS, nom, WORKTREES) });
 
 export function lieuxDuProjet(racine: string, nom: string, home: string | undefined): LieuxDuProjet {
@@ -64,9 +49,8 @@ export function lieuxDuProjet(racine: string, nom: string, home: string | undefi
   return atelier === resolve(racine) ? lieuxSousLaStation(racine, nom) : { clone: join(atelier, CLONES, nom), worktrees: join(atelier, WORKTREES, nom) };
 }
 
-// Le répertoire sous lequel vivent les worktrees de tous les projets de la
-// station, chacun sous un nom : c'est là que le bac à sable s'éprouve, pour un
-// cook d'essai.
+// Le répertoire sous lequel vivent les worktrees de tous les projets de la station : c'est là que le bac à sable
+// s'éprouve, pour un cook d'essai.
 export function worktreesDeLaStation(racine: string, home: string | undefined): string {
   const atelier = atelierDeLaStation(racine, home);
   return atelier === resolve(racine) ? join(atelier, ETATS) : join(atelier, WORKTREES);
@@ -79,17 +63,14 @@ export type ProjetConfigure = {
   base: string | null;
   // Les réglages propres au projet, tels que sa ligne les écrit.
   reglages: Record<string, string>;
-  // La ligne, ses blancs ramenés à un : deux lectures qui rendent la même
-  // n'ont rien changé au projet.
+  // La ligne, ses blancs ramenés à un : deux lectures qui rendent la même n'ont rien changé au projet.
   ligne: string;
 };
 
 export type Configuration = { projets: ProjetConfigure[]; problemes: string[] };
-
 const REGLAGE = /^(BRIGADE_[A-Z0-9_]+)=(.*)$/;
 
-// Ce qu'une ligne ne règle pas : ses trois premiers champs, et ce que la
-// station tient elle-même.
+// Ce qu'une ligne ne règle pas : ses trois premiers champs, et ce que la station tient elle-même.
 const TENUS: Record<string, string> = {
   BRIGADE_PROJECT: "c'est le premier champ de la ligne",
   BRIGADE_GITHUB_REPO: "c'est le deuxième champ de la ligne",
@@ -99,13 +80,11 @@ const TENUS: Record<string, string> = {
   BRIGADE_STATION_DIR: "c'est le répertoire de la station, pas d'un projet",
 };
 
-// Les décisions du chef qu'une ligne a pu porter quand elles étaient encore
-// des réglages : la ligne n'est pas refusée pour elles, et le projet est
-// servi — son runtime les dit ignorées, avec le geste qui les remplace.
+// Les décisions du chef qu'une ligne a pu porter quand elles étaient encore des réglages : la ligne n'est pas refusée
+// pour elles, et le projet est servi — son runtime les dit ignorées, avec le geste qui les remplace.
 const DEVENUES_DECISIONS: readonly string[] = ["BRIGADE_CEILING_MODEL", "BRIGADE_CEILING_EFFORT"];
 
-// Lit le texte de la configuration. Une ligne illisible n'est que la sienne :
-// elle est dite, et les autres projets sont servis.
+// Lit le texte de la configuration. Une ligne illisible n'est que la sienne : elle est dite, les autres projets sont servis.
 export function lireConfiguration(texte: string): Configuration {
   const projets: ProjetConfigure[] = [];
   const problemes: string[] = [];
@@ -136,21 +115,17 @@ export function lireConfiguration(texte: string): Configuration {
   return { projets, problemes };
 }
 
-// Lit le fichier de configuration. Absent, la station ne sert aucun projet :
-// elle est installée, ses projets viendront.
+// Lit le fichier de configuration. Absent, la station ne sert aucun projet : ses projets viendront.
 export function lireFichierDeConfiguration(fichier: string): Configuration {
-  let texte: string;
   try {
-    texte = readFileSync(fichier, "utf8");
+    return lireConfiguration(readFileSync(fichier, "utf8"));
   } catch (erreur) {
     if ((erreur as NodeJS.ErrnoException).code === "ENOENT") return { projets: [], problemes: [] };
     return { projets: [], problemes: [`configuration illisible (${fichier}) — ${erreur instanceof Error ? erreur.message : String(erreur)}`] };
   }
-  return lireConfiguration(texte);
 }
 
-// L'environnement d'un projet : celui de la station, ses lieux, puis les
-// réglages de sa ligne. C'est celui qu'un runtime de projet lisait seul.
+// L'environnement d'un projet : celui de la station, ses lieux, puis les réglages de sa ligne.
 export function environnementDuProjet(racine: string, projet: ProjetConfigure, env: Record<string, string | undefined>): Record<string, string | undefined> {
   const { clone, worktrees } = lieuxDuProjet(racine, projet.nom, env.HOME);
   return {

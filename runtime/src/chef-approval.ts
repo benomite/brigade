@@ -1,6 +1,6 @@
-// The chef's approval: what lets the kitchen merge a pull request that touches a risk zone, or an epic whose
-// release is the chef's. Only the chef's own answer approves, only for the change the chef was shown, and only the
-// kitchen merges. This file is a risk zone of `.brigade/kitchen.json`: a change to it waits for the chef's merge.
+// The chef's approval: what lets the kitchen merge a pull request that touches a risk zone, or an epic whose release
+// is the chef's. Only the chef's own answer approves, only for the change shown, and only the kitchen merges.
+// This file is a risk zone of `.brigade/kitchen.json`: a change to it waits for the chef's merge.
 import { LABELS, unjudged, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
@@ -24,9 +24,8 @@ export function answerOf(body: string): { approves: boolean; text: string } {
 }
 
 // The kitchen's request: its first words name the pull request (the app's card reads them), its last line is the marker
-// with the fingerprint of the change the chef is shown and the commit the pass judged. Older requests may have no
-// marker, so no fingerprint; somewhat less old ones have a marker without `head=`, so they name no commit.
-// Requests posted today always carry both.
+// with the fingerprint of the change the chef is shown and the commit the pass judged. Older requests may lack the
+// marker (no fingerprint) or `head=` (no commit).
 export const REQUEST = (pr: number) => `The pass approves PR #${pr}, but `;
 export const requestMarker = (pr: number, change: string, head: string) => `\n\n<!-- brigade:merge-request pr=${pr} change=${change} head=${head} -->`;
 const REQUEST_LINE = /^The pass approves PR #(\d+), but /;
@@ -63,8 +62,8 @@ export async function changeOf(git: Git, clone: string, base: string, head: stri
   return { risky, change: (await git(clone, ["patch-id", "--verbatim"], diff)).trim().split(/\s+/)[0] || "empty" };
 }
 
-// What the kitchen gives: its gestures, its clone, the pull request's base and branch, the risk zones that apply to it
-// (none for an epic's child), the project's release, the design review's settings (`null`: off, or an epic's child), the trusted
+// What the kitchen gives: its gestures, clone, the pull request's base and branch, the risk zones that apply (none for an
+// epic's child), the project's release, the design review's settings (`null`: off, or an epic's child), the trusted
 // comments of a ticket, and its own merge of a head.
 export type ChefKitchen = {
   act: Pick<Gestures, "labels" | "comment" | "open">; git: Git; clone: string; base: string; branch: string; zones: readonly string[]; chefRelease: boolean; design?: KitchenSettings | null;
@@ -74,10 +73,7 @@ const scope = (k: ChefKitchen, issue: Issue) => (issue.labels.includes(LABELS.ep
 // The captures of the exact head, read again from the commit (spec 8.3): `null` when the design review is off for this ticket.
 const captures = (k: ChefKitchen, issue: Issue, head: string): Promise<Captures | null> =>
   !k.design ? Promise.resolve(null) : checkCaptures({ git: k.git, cwd: k.clone, head, base: `origin/${k.base}`, folder: `docs/captures/${issue.number}`, settings: k.design });
-const headOf = async (k: ChefKitchen): Promise<string> => {
-  await k.git(k.clone, ["fetch", "--quiet", "origin"]);
-  return (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim();
-};
+const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, ["fetch", "--quiet", "origin"]), (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim());
 
 // The pass approved `head` of `pr`: merged, unless it needs the chef and the chef did not approve this very change. Then the
 // request is posted before the labels: a kitchen stopped between the two finds it standing, and only puts the labels.
@@ -119,13 +115,9 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
   const { change } = await changeOf(k.git, k.clone, k.base, head, scope(k, issue));
   const seen = await captures(k, issue, head);
   const state = seen?.kind === "review" ? reviewState(comments, { pr: pr.number, images: seen.images, change: change || "none" }) : null;
-  const again = async () => {
-    k.log(`#${n} is not the change the chef approved: the pass judges it again`);
-    await k.act.labels(n, [LABELS.inPass], [LABELS.approved]);
-    return true;
-  };
+  const again = async () => (k.log(`#${n} is not the change the chef approved: the pass judges it again`), await k.act.labels(n, [LABELS.inPass], [LABELS.approved]), true);
   // An approval is for the commit the pass judged: a branch that moved since is judged again by the pass, and the chef is asked
-  // again only if its images or its change differ (`ask`). A version whose screens changed, or whose captures are bad or gone, is for the pass and the captures check to judge again.
+  // again only if its images or its change differ (`ask`). A version whose screens changed, or whose captures are bad or gone, is judged again.
   // Bad captures never merge; if the chef had asked for a change, its words still reach the cook.
   const asks = asked?.answer !== undefined && !asked.answer.approves ? asked.answer.text : undefined;
   const wanted = seen?.kind === "bad" ? (reviewWords(comments, pr.number) ?? asks) : undefined;

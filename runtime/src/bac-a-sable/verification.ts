@@ -1,24 +1,18 @@
-// Les commandes Bash qu'un cook du bac à sable peut lancer pour vérifier son
-// travail : les tests et les linters de son projet. Pur : juge un texte.
+// Les commandes Bash qu'un cook du bac à sable peut lancer pour vérifier son travail : les tests et les linters de son projet. Pur : juge un texte.
 //
-// Une règle `Bash(motif)` ne convient pas ici. Établi en lançant `claude` en
-// `dontAsk` : le `*` d'un motif couvre n'importe quoi, espaces comprises, donc
-// `Bash(VAR=* ./node_modules/.bin/*)` autorise `VAR=a curl x ./node_modules/.bin/y`,
-// et `./node_modules/.bin/*` autorise `./node_modules/.bin/../../usr/bin/curl`.
-// La commande se juge donc ici, mot à mot, par un crochet PreToolUse
-// (`crochet-bash.ts`) : il autorise ce que cette fonction accepte, et ne dit
-// rien du reste, que `dontAsk` traite comme avant.
+// Une règle `Bash(motif)` ne convient pas ici. Établi en lançant `claude` en `dontAsk` : le `*` d'un motif couvre
+// n'importe quoi, espaces comprises, donc `Bash(VAR=* ./node_modules/.bin/*)` autorise `VAR=a curl x ./node_modules/.bin/y`,
+// et `./node_modules/.bin/*` autorise `./node_modules/.bin/../../usr/bin/curl`. La commande se juge donc ici, mot à
+// mot, par un crochet PreToolUse (`crochet-bash.ts`) : il autorise ce que cette fonction accepte, et ne dit rien du
+// reste, que `dontAsk` traite comme avant.
 //
-// Accepté : une suite de commandes séparées par `;`, dont chacune est
-//   - une lecture simple (`ls`, `pwd`, `cat`, `head`, `tail`, `wc`), ou
-//   - une vérification, précédée ou non d'affectations `NOM=valeur` :
-//     `./node_modules/.bin/<outil> …`, ou `pnpm|npm|yarn [run] <script> …`
-//     pour un script usuel de test ou de lint.
-// Refusé : tout ce qui compose autrement (`&`, `|`, `$`, `` ` ``, redirections,
-// guillemets, sous-shell), un chemin qui sort du worktree (un `..` dans un mot,
-// un mot absolu ou en `~`, nu ou collé à une option (`=`, `:`, `-c`) : sans quoi `cat /etc/passwd`
-// passerait outre le périmètre que `dontAsk` donne à ses lectures), une variable qui change ce que
-// le shell ou Node charge (`PATH`, `LD_PRELOAD`, `NODE_OPTIONS`…).
+// Accepté : une suite de commandes séparées par `;`, dont chacune est une lecture simple (`ls`, `pwd`, `cat`, `head`,
+// `tail`, `wc`), ou une vérification, précédée ou non d'affectations `NOM=valeur` : `./node_modules/.bin/<outil> …`, ou
+// `pnpm|npm|yarn [run] <script> …` pour un script usuel de test ou de lint.
+// Refusé : tout ce qui compose autrement (`&`, `|`, `$`, `` ` ``, redirections, guillemets, sous-shell), un chemin qui
+// sort du worktree (un `..` dans un mot, un mot absolu ou en `~`, nu ou collé à une option (`=`, `:`, `-c`) : sans quoi
+// `cat /etc/passwd` passerait outre le périmètre que `dontAsk` donne à ses lectures), une variable qui change ce que le
+// shell ou Node charge (`PATH`, `LD_PRELOAD`, `NODE_OPTIONS`…).
 
 const GESTIONNAIRES = ["pnpm", "npm", "yarn"];
 const SCRIPTS = ["test", "lint", "format", "typecheck"];
@@ -26,10 +20,8 @@ const LECTURES = ["ls", "pwd", "cat", "head", "tail", "wc"];
 const INTERDIT = /[&|$`()<>{}\\"'\n\r\t]/;
 const AFFECTATION = /^([A-Za-z_][A-Za-z0-9_]*)=(\S*)$/;
 const VARIABLE_DANGEREUSE = /^(PATH|HOME|SHELL|IFS|ENV|BASH_ENV|NODE_.*|LD_.*|DYLD_.*|PYTHON.*|npm_config_.*|NPM_CONFIG_.*)$/i;
-// Un chemin absolu ou en `~` au début du mot, ou collé à ce qui le précède :
-// `=` (`--config=/x`), `,` ou `@`, ou `:` après une option (`--config:/x` ; pas
-// celui d'une URL), ou une option courte
-// (`-c/x`, `-o~/x`).
+// Un chemin absolu ou en `~` au début du mot, ou collé à ce qui le précède : `=` (`--config=/x`), `,` ou `@`, ou `:`
+// après une option (`--config:/x` ; pas celui d'une URL), ou une option courte (`-c/x`, `-o~/x`).
 const HORS_DU_WORKTREE = /(^|[=,@]|^--?[\w-]+:|^-[A-Za-z0-9]+)[\/~]/;
 const BINAIRE = /^\.\/node_modules\/\.bin\/[A-Za-z0-9_@][A-Za-z0-9_@.-]*$/;
 
@@ -58,10 +50,7 @@ export function estUneVerification(commande: string): boolean {
   return maillons.some((maillon) => maillon.trim() !== "") && maillons.every(unMaillon);
 }
 
-// Une commande qui vise visiblement les tests ou les linters du projet (un
-// binaire de `node_modules/.bin`, un gestionnaire de paquets, une affectation
-// de variable en tête) sans que `estUneVerification` l'accepte : `dontAsk` va la
-// refuser, et le crochet y joint ce que le cook doit lancer à la place.
-export function viseUneVerification(commande: string): boolean {
-  return /node_modules\/\.bin|(^|[;\s])(pnpm|npm|yarn|npx)(\s|$)|(^|;)\s*[A-Za-z_][A-Za-z0-9_]*=/.test(commande);
-}
+// Une commande qui vise visiblement les tests ou les linters du projet (un binaire de `node_modules/.bin`, un
+// gestionnaire de paquets, une affectation en tête) sans que `estUneVerification` l'accepte : `dontAsk` va la refuser,
+// et le crochet y joint ce que le cook doit lancer à la place.
+export const viseUneVerification = (commande: string): boolean => /node_modules\/\.bin|(^|[;\s])(pnpm|npm|yarn|npx)(\s|$)|(^|;)\s*[A-Za-z_][A-Za-z0-9_]*=/.test(commande);

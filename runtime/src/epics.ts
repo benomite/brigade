@@ -15,11 +15,10 @@ export async function closeFinishedEpics(
   branches: readonly number[] = [],
 ): Promise<void> {
   const parents = new Set(issues.flatMap((one) => (one.epic === undefined ? [] : [one.epic])));
-  // An epic with an open child is not done, and one with a branch ends in its own PR (openFinishedEpics); the issues list holds open tickets only, so any other child is closed.
+  // An epic with an open child is not done, and one with a branch ends in its own PR (openFinishedEpics); issues holds open tickets only, so any other child is closed.
   for (const epic of issues.filter((one) => one.trusted && one.labels.includes("epic") && !parents.has(one.number) && !branches.includes(one.number))) {
     try {
-      const split = (await commentsOf(epic.number)).find((one) => SPLIT.test(one.body));
-      if (split === undefined) continue;
+      if (!(await commentsOf(epic.number)).some((one) => SPLIT.test(one.body))) continue;
       await act.close(epic.number, "Closed by the kitchen: every ticket it was split into is closed.", "completed");
       log(`#${epic.number} closed: its children are all closed`);
     } catch (error) {
@@ -34,12 +33,11 @@ export const baseOf = (issue: Issue, base: string): string => (issue.epic === un
 
 // A merge into an epic's branch does not close the child by itself (`Closes #N` acts on the default branch only).
 export const closeMergedChild = async (act: Pick<Gestures, "close">, issue: Issue): Promise<void> => {
-  if (issue.epic === undefined) return;
-  await act.close(issue.number, `Merged into ${epicBranch(issue.epic)}: ships with #${issue.epic}.`, "completed");
+  if (issue.epic !== undefined) await act.close(issue.number, `Merged into ${epicBranch(issue.epic)}: ships with #${issue.epic}.`, "completed");
 };
 
-// One child for an epic whose branch cannot reach `main` by itself; the epic waits while it is open. The epic records why
-// in a comment: a refusal by the pass recorded there cancels the chef's earlier approvals (chef-approval.ts).
+// One child for an epic whose branch cannot reach `main` by itself; the epic waits while it is open and records why
+// in a comment (a refusal by the pass recorded there cancels the chef's earlier approvals, chef-approval.ts).
 type Opener = Pick<Gestures, "open" | "comment">;
 export async function openEpicChild(act: Opener, epic: Issue, title: string, body: string, why: string, priority = epic.labels.filter((label) => /^prio:\d+$/.test(label))): Promise<number> {
   const child = await act.open(`Epic #${epic.number}: ${title}`, `Epic: #${epic.number}\n\n${body}`, ["fire", ...priority]);
@@ -60,10 +58,10 @@ export const epicTries = (git: Git, clone: string, comments: EpicTries["comments
   comments,
 });
 
-// One try of an epic's final PR, in its own `try:N` label: a pass refusal, a red CI, missing or old captures. A head already written in
-// a comment of the epic counts once, so a turn read again or a restart adds nothing. The third parks the epic for the supervisor.
-// A conflict and the chef's send-back never come here; nor does the red CI of a head the chef approved (`FREE_RED`). Only the
-// comments after the epic's last return to the pass (`BACK`) count: its tries start again from zero.
+// One try of an epic's final PR, in its own `try:N` label: a pass refusal, a red CI, missing or old captures. A head already
+// written in a comment of the epic counts once (a turn read again or a restart adds nothing). The third parks the epic for the
+// supervisor. A conflict, the chef's send-back and the red CI of a head the chef approved (`FREE_RED`) never come here. Only
+// the comments after the epic's last return to the pass (`BACK`) count: its tries start again from zero.
 const TRY_COMMENT = /^The kitchen: try (\d+)\/\d+ of this epic's pull request, at ([0-9a-f]{40,64}): /;
 const FREE_RED = /^The kitchen: the CI of this epic's pull request is red at ([0-9a-f]{40,64}) after the chef approved it/;
 export const freeRed = (head: string) => `The kitchen: the CI of this epic's pull request is red at ${head} after the chef approved it: it goes back to the pass, and this red costs no try.`;
@@ -119,9 +117,8 @@ export const openCapturesChild = (act: Opener, epic: Issue, reason: string): Pro
 export const doneWhen = (body: string): string => {
   const lines = body.split("\n");
   const at = lines.findIndex((line) => /done when/i.test(line));
-  if (at < 0) return "";
   const next = lines.findIndex((line, i) => i > at && /^#/.test(line));
-  return lines.slice(at, next < 0 ? undefined : next).join("\n").trim();
+  return at < 0 ? "" : lines.slice(at, next < 0 ? undefined : next).join("\n").trim();
 };
 
 type Deps = { act: Pick<Gestures, "labels" | "open" | "comment" | "openEpicPr" | "childrenOf" | "body">; git: Git; clone: string; worktrees: string; base: string; log: (line: string) => void };
@@ -146,8 +143,7 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
       }
       // A ticket closed as not planned (one replaced by its split) is no work of the epic.
       const children = (await act.childrenOf(epic.number)).filter((one) => new RegExp(`^Epic: #${epic.number}\\b`, "m").test(one.body) && !one.dropped).map((one) => `- #${one.number} — ${one.title}`);
-      const body = await act.body(epic.number);
-      await act.openEpicPr(epic.number, base, epic.title, [`Closes #${epic.number}`, doneWhen(body), children.length > 0 ? `## Children\n\n${children.join("\n")}` : ""].filter((part) => part !== "").join("\n\n"));
+      await act.openEpicPr(epic.number, base, epic.title, [`Closes #${epic.number}`, doneWhen(await act.body(epic.number)), children.length > 0 ? `## Children\n\n${children.join("\n")}` : ""].filter((part) => part !== "").join("\n\n"));
       await act.labels(epic.number, ["in-pass"]);
       log(`#${epic.number} epic: pull request opened on ${base}`);
     } catch (error) {

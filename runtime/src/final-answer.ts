@@ -1,7 +1,7 @@
-// What the kitchen reads in an agent's answer, and which answer it reads. A background command that ends after
-// an agent's final answer starts one more turn, so a run may hold several answers: the newest one that holds something
-// the kitchen reads counts alone; when none does, all of them are kept, oldest first. A short reply never replaces a report.
-// The same parsers decide that choice and read the chosen answer afterwards.
+// What the kitchen reads in an agent's answer, and which answer it reads. A background command that ends after an agent's
+// final answer starts one more turn, so a run may hold several answers: the newest one that holds something the kitchen
+// reads counts alone; when none does, all are kept, oldest first. A short reply never replaces a report. The same parsers
+// decide that choice and read the chosen answer.
 export type Verdict = { merge: true } | { merge: false; reason: string };
 // The last `VERDICT:` line, whatever its spaces or letter case.
 const verdictLine = (result: string) => result.split("\n").filter((line) => /^\s*VERDICT\s*:/i.test(line)).at(-1)?.trim();
@@ -22,10 +22,10 @@ export const parsePark = (result: string): string | null => /^PARK:\s*(.+)$/m.ex
 // A cook's `STUCK: <question>`: any other question (access, logs, CI, a budget, a scope, a technical choice), for the supervisor.
 export const parseStuck = (result: string): string | null => /^STUCK:\s*(.+)$/m.exec(result)?.[1] ?? null;
 // A cook's `DONE:` proof: from that line to the end of the answer.
-export function parseDone(result: string): string | null {
-  const done = /^DONE:/m.exec(result);
-  return done === null ? null : result.slice(done.index);
-}
+export const parseDone = (result: string): string | null => {
+  const at = result.search(/^DONE:/m);
+  return at < 0 ? null : result.slice(at);
+};
 // A cook's `SKETCHES: <question>` (spec 8.6).
 export const parseSketchesQuestion = (result: string): string | null => /^SKETCHES:[ \t]*(.+)$/m.exec(result)?.[1] ?? null;
 // The `actions` of the manager's or the supervisor's last ```json block; null when it has none that parses.

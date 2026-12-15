@@ -48,7 +48,7 @@ function adapterOf(file: string, src: string): string | null {
 function checkSize(entries: string[], src: string, limit: number): void {
   const reached = new Map([...reachedFrom(entries)].filter(([file]) => adapterOf(file, src) === null));
   const total = [...reached.values()].reduce((a, b) => a + b, 0);
-  const biggest = [...reached].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([file, lines]) => `${lines} ${file.slice(src.length + 1)}`);
+  const biggest = [...reached].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([file, lines]) => `${lines} ${file.slice(src.length + 1).replaceAll("\\", "/")}`);
   assert.ok(total <= limit, `the reached code is ${total} lines, above ${limit}; the biggest files:\n${biggest.join("\n")}`);
 }
 
@@ -67,7 +67,7 @@ function checkAdapters(src: string, limit: number): void {
     const adapter = adapterOf(file, src);
     if (adapter === null) continue;
     const text = readFileSync(file, "utf8");
-    byAdapter.set(adapter, [...(byAdapter.get(adapter) ?? []), [file.slice(src.length + 1), text.split("\n").length - (text.endsWith("\n") ? 1 : 0)]]);
+    byAdapter.set(adapter, [...(byAdapter.get(adapter) ?? []), [file.slice(src.length + 1).replaceAll("\\", "/"), text.split("\n").length - (text.endsWith("\n") ? 1 : 0)]]);
   }
   for (const [adapter, list] of byAdapter) {
     const total = list.reduce((a, [, n]) => a + n, 0);

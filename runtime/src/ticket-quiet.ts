@@ -1,8 +1,8 @@
 // No process of a cook runs while the kitchen writes in the ticket's folder. On Linux the cook's enclosure has its own
 // process namespace: nothing outlives it. On macOS there is none, and the relay (`relais.ts`) signals only the cook's process
-// group: a process that left it (`setsid`, a second fork) lives on, and may write while the kitchen does. So before the kitchen
-// writes in a folder, on macOS, every process that has a file or its current directory under it, or names it on its command
-// line, is killed; the step goes on only once none is left.
+// group: a process that left it (`setsid`, a second fork) may write while the kitchen does. So before the kitchen writes in
+// a folder, on macOS, every process with a file or its current directory under it, or naming it on its command line, is
+// killed; the step goes on only once none is left.
 import { execFile } from "./sans-invite.ts";
 import { Undecided } from "./worktree-git.ts";
 
@@ -32,8 +32,7 @@ export const pidsOf = (text: string): number[] => [...new Set(text.split("\n").m
 // whose command line names it.
 export async function macHolders(folder: string, self = process.pid): Promise<number[]> {
   // One after the other: `lsof` itself names the folder on its command line, and `ps` must not see it.
-  const named = await run("/bin/ps", ["-axo", "pid=,command="]);
-  const open = await run("/usr/sbin/lsof", ["-t", "+D", folder]);
+  const named = await run("/bin/ps", ["-axo", "pid=,command="]), open = await run("/usr/sbin/lsof", ["-t", "+D", folder]);
   if (open === FAILED || named === FAILED) throw new ListingFailed(`the processes under ${folder} cannot be listed`);
   return [...new Set([...pidsOf(open), ...named.split("\n").filter((line) => line.includes(folder)).flatMap((line) => pidsOf(line))])].filter((pid) => pid !== self && pid !== process.ppid);
 }

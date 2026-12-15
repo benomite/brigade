@@ -1,9 +1,7 @@
-// The enclosure of the new kitchen's agents (`kitchen-launch.ts`): the `bwrap`
-// partition on Linux (`cloison.ts`), unchanged; on macOS, Claude Code's
-// sandbox, where each agent writes only in its worktree (nowhere for a
-// read-only launch) and reaches only the hosts of the project's network
-// allowlist. A Mac without a usable sandbox, or another station without
-// `bwrap` (Windows, a Linux desktop), gets no enclosure: the project's kitchen
+// The enclosure of the new kitchen's agents (`kitchen-launch.ts`): the `bwrap` partition on Linux
+// (`cloison.ts`), unchanged; on macOS, Claude Code's sandbox, where each agent writes only in its worktree
+// (nowhere for a read-only launch) and reaches only the hosts of the project's network allowlist. A Mac
+// without a usable sandbox, or another station without `bwrap`, gets no enclosure: the project's kitchen
 // launches no agent, and the reason says why.
 import { configCloison, envelopper } from "../cloison.ts";
 import { DECLARATION_RESEAU, lireDeclaration, reglesDuProjet, REGLES_DE_BASE, type Regle } from "../reseau.ts";
@@ -28,10 +26,8 @@ export type EnclosurePlace = {
   state: string;
   clone: string;
   worktrees: string;
-  // Read at each launch: the allowlist changes with the base branch.
-  hosts: () => Regle[];
-  // What the sandbox detection looks at on this machine.
-  probes: Sondes;
+  hosts: () => Regle[]; // Read at each launch: the allowlist changes with the base branch.
+  probes: Sondes; // What the sandbox detection looks at on this machine.
 };
 
 export type Wrap = (claude: string, args: string[], cwd: string, write: boolean) => { commande: string; args: string[] };

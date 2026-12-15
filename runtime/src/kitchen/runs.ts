@@ -1,7 +1,5 @@
-// The agents the kitchen runs, as files: each run is a directory under the
-// project's state, launched through the relay (`relais.ts`) so it outlives
-// the kitchen. A restarted kitchen lists the same directories and finds the
-// same runs: nothing about them lives in memory.
+// The agents the kitchen runs, as files: each run is a directory under the project's state, launched through
+// the relay (`relais.ts`) so it outlives the kitchen. A restarted kitchen finds the same runs: nothing lives in memory.
 import { spawn } from "../sans-invite.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,9 +13,7 @@ export type Finished = Run & { end: FinDuRelais; result: string };
 const RELAY = join(import.meta.dirname, "..", "relais.ts");
 export const runName = (kind: Kind, issue: number | null) => (issue === null ? kind : `${kind}-${issue}`);
 const files = (dir: string) => ({ meta: join(dir, "meta.json"), relay: join(dir, "relay.json"), stream: join(dir, "stream.jsonl"), pid: join(dir, "agent.pid"), end: join(dir, "end.json") });
-const readJson = <T>(file: string): T | null => {
-  try { return JSON.parse(readFileSync(file, "utf8")) as T; } catch { return null; }
-};
+const readJson = <T>(file: string): T | null => { try { return JSON.parse(readFileSync(file, "utf8")) as T; } catch { return null; } };
 function alive(dir: string, name: string): boolean {
   try {
     const { pid } = JSON.parse(readFileSync(files(dir).relay, "utf8")) as { pid: number };
@@ -27,21 +23,15 @@ function alive(dir: string, name: string): boolean {
   } catch { return false; }
 }
 // The text the agent ended on, from the `result` of each of its turns (final-answer.ts).
-export function resultOf(stream: string): string {
-  // No stream: the agent never started.
-  return finalAnswer(engine.readAnswers(existsSync(stream) ? readFileSync(stream, "utf8") : ""));
-}
+// No stream: the agent never started.
+export const resultOf = (stream: string): string => finalAnswer(engine.readAnswers(existsSync(stream) ? readFileSync(stream, "utf8") : ""));
 export function listRuns(root: string): { running: Run[]; finished: Finished[] } {
-  const running: Run[] = [];
-  const finished: Finished[] = [];
+  const running: Run[] = [], finished: Finished[] = [];
   if (!existsSync(root)) return { running, finished };
   for (const name of readdirSync(root)) {
     const dir = join(root, name);
     const meta = readJson<RunMeta>(files(dir).meta);
-    if (meta === null) {
-      rmSync(dir, { recursive: true, force: true });
-      continue;
-    }
+    if (meta === null) { rmSync(dir, { recursive: true, force: true }); continue; }
     const run = { ...meta, name, dir };
     // Not alive and no end yet: read it again, a relay may have written it and exited since the first read. Still none: it died
     // with the machine, and ended with nothing to say.
@@ -69,10 +59,10 @@ export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: L
   writeFileSync(files(dir).meta, JSON.stringify(full));
   const relay = spawn(process.execPath, [RELAY, name], { detached: true, stdio: ["pipe", "ignore", "ignore"], env: process.env });
   relay.stdin?.on("error", () => {});
-  const { stream: flux, pid, end: fin } = files(dir);
+  const { stream: flux, pid, end: fin, relay: relayFile } = files(dir);
   const order: ConsigneDuRelais = { commande: launch.command, args: launch.args, entree: launch.input, cwd: launch.cwd, env: launch.env, flux, pid, fin, secrets: launch.secrets, graceMs: 10_000 };
   relay.stdin?.end(`${JSON.stringify(order)}\n`);
-  ecrireAtomique(files(dir).relay, JSON.stringify({ pid: relay.pid, run: name }));
+  ecrireAtomique(relayFile, JSON.stringify({ pid: relay.pid, run: name }));
   relay.unref();
   return { ...full, name, dir };
 }

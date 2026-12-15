@@ -1,8 +1,8 @@
-// The closer of a project served by the kitchen: once `MERGES_PER_PASS` merges reached the base since the last closing issue, never
-// twice within a day and never while one is open, it observes the base (duplicated passages, dead code, the drift of the latest merges)
-// and opens one closing issue, an ordinary ticket. The last one is read back from GitHub, by its mark or its title, so a restart or a
-// second station opens no duplicate. When it cannot open one, `reason()` says why in one line (logged by the kitchen, published by
-// `en-service`). Its settings are `closer.calibration` (without one, no pass) and `closer.maxRemovedLines` (500) of `projet.json` on the base.
+// The closer of a project served by the kitchen: once `MERGES_PER_PASS` merges reached the base since the last closing issue, never twice
+// within a day and never while one is open, it observes the base (duplicated passages, dead code, the drift of the latest merges) and opens
+// one closing issue, an ordinary ticket. The last one is read back from GitHub, by its mark or its title, so a restart or a second station
+// opens no duplicate. `reason()` says in one line why none is opened (logged by the kitchen, published by `en-service`). Settings, in
+// `projet.json` on the base: `closer.calibration` (without one, no pass) and `closer.maxRemovedLines` (500).
 import { inert } from "./chef-approval.ts";
 import { candidates, propose, type Candidate } from "./closing/candidates.ts";
 import { readMerges, readTexts } from "./closing/reading.ts";
@@ -35,14 +35,12 @@ export async function readCloserSettings(git: Git, clone: string, base: string):
   return { calibration, maxRemovedLines: maxRemovedLines ?? DEFAULT_REMOVED_LINES };
 }
 
-// The latest issues of the project, newest first, closed ones included.
 async function readIssues(act: Pick<Gestures, "latest">): Promise<{ issues: Ticket[]; closings: Closing[] }> {
   const issues: Ticket[] = [];
   for (let page = 1; page <= LAST_PAGE; page++) {
     const got = await act.latest(page);
     issues.push(...got);
-    const found = issues.some((one) => one.trusted && isClosing(one));
-    if (got.length < 100 || (page >= PAGES && found)) break;
+    if (got.length < 100 || (page >= PAGES && issues.some((one) => one.trusted && isClosing(one)))) break;
   }
   const closings = issues.filter((one) => one.trusted && isClosing(one)).map((one) => ({ number: one.number, createdAt: one.created, open: one.open })).sort((a, b) => b.number - a.number);
   return { issues, closings };

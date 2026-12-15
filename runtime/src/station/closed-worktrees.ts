@@ -1,7 +1,6 @@
-// Retire les worktrees dont le ticket est fermé ou mergé. Le worktree d'un
-// cook sorti part déjà à sa sortie (`restes-du-cook.ts`) ; celui d'une livraison
-// gardée pour un renvoi, ou d'un cook dont la station a été coupée, resterait
-// jusqu'à la fin des temps. Un ticket ouvert, illisible ou en cuisine garde le sien.
+// Retire les worktrees dont le ticket est fermé ou mergé. Celui d'un cook sorti part à sa sortie (`restes-du-cook.ts`) ;
+// celui d'une livraison gardée pour un renvoi, ou d'un cook dont la station a été coupée, resterait à jamais. Un ticket
+// ouvert, illisible ou en cuisine garde le sien.
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -23,21 +22,20 @@ export type ClosedWorktrees = {
 
 // Les worktrees retirés. Ne lève jamais : un échec est dit, le suivant est tenté.
 export async function removeWorktreesOfClosedTickets({ dossier, ferme, enCuisine, avertir = (m) => console.error(m) }: ClosedWorktrees): Promise<string[]> {
+  const retires: string[] = [];
   let noms: string[];
   try {
     noms = readdirSync(dossier);
   } catch {
-    return [];
+    return retires;
   }
-  const retires: string[] = [];
   for (const nom of noms) {
     const ticket = ticketOfWorktree(nom);
     if (ticket === null || enCuisine(ticket)) continue;
-    const chemin = join(dossier, nom);
     try {
       if (!(await ferme(ticket))) continue;
-      rmSync(chemin, { recursive: true, force: true });
-      retires.push(chemin);
+      rmSync(join(dossier, nom), { recursive: true, force: true });
+      retires.push(join(dossier, nom));
     } catch (erreur) {
       avertir(`brigade : worktree ${nom} of a closed ticket could not be removed — ${erreur instanceof Error ? erreur.message : String(erreur)}`);
     }

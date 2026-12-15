@@ -1,11 +1,9 @@
 // The design review's files and markers (spec 8.1, 8.3, 8.4, 8.6): the project's setting, `review.json` and `sketches.json`, the hash of what the
 // chef sees, and the markers the kitchen and the app write in comments. The app imports this file too: it uses no `node:` module, only web APIs.
-
 import { LIMITS, misleading } from "./limits.ts";
 import { GITHUB, readProviders, type Providers } from "../providers.ts";
 // The app reads the same limits through this file (the kitchen imports it; the app names no other file of the old runtime).
-export { pngProblem, visible } from "./limits.ts";
-export { LIMITS } from "./limits.ts";
+export { LIMITS, pngProblem, visible } from "./limits.ts";
 
 export type Design = "auto" | "chef";
 export type KitchenSettings = { risk: string[]; release: "auto" | "chef"; design: Design; screens: string[]; providers?: Providers; warning?: string };
@@ -70,7 +68,7 @@ export function parseReview(text: string): Review | { invalid: string } {
     if (typeof one.note !== "string") return { invalid: `${at}: "note" must be text` };
     for (const side of ["before", "after"] as const) if (one[side] !== null && !isFileName(one[side])) return { invalid: `${at}: "${side}" must be null or a PNG file name of the folder` };
     if (one.before === null && one.after === null) return { invalid: `${at}: "before" and "after" are both null` };
-    for (const text of [one.name, one.note]) if (textProblem(text) !== null) return { invalid: `${at}: ${textProblem(text)}` };
+    for (const problem of [one.name, one.note].map(textProblem)) if (problem !== null) return { invalid: `${at}: ${problem}` };
     screens.push({ name: one.name, note: one.note, before: one.before as string | null, after: one.after as string | null });
   }
   if (typeof file.reason === "string" && textProblem(file.reason) !== null) return { invalid: `"reason": ${textProblem(file.reason)}` };
@@ -93,7 +91,7 @@ export function parseSketches(text: string): Sketches | { invalid: string } {
     if (!isFileName(one.image)) return { invalid: `sketch ${letter}: "image" must be a PNG file name of the folder` };
     if (typeof one.reason !== "string") return { invalid: `sketch ${letter}: "reason" must be text` };
     if (typeof one.recommended !== "boolean") return { invalid: `sketch ${letter}: "recommended" must be true or false` };
-    for (const text of [one.name, one.reason]) if (textProblem(text) !== null) return { invalid: `sketch ${letter}: ${textProblem(text)}` };
+    for (const problem of [one.name, one.reason].map(textProblem)) if (problem !== null) return { invalid: `sketch ${letter}: ${problem}` };
     sketches.push({ letter, name: one.name, image: one.image, reason: one.reason, recommended: one.recommended });
   }
   if (sketches.filter((one) => one.recommended).length !== 1) return { invalid: "exactly one sketch must be recommended" };
@@ -150,8 +148,7 @@ export function readRequest(body: string): DesignRequest | null {
     if (opening !== undefined) fence = opening;
     else if (/^(?: {4}|\t)/.test(line) || /^ {0,3}>/.test(line)) continue;
     const text = line.trimEnd();
-    const review = REVIEW_REQUEST.exec(text);
-    const sketches = SKETCHES_REQUEST.exec(text);
+    const review = REVIEW_REQUEST.exec(text), sketches = SKETCHES_REQUEST.exec(text);
     if (review !== null) found = { kind: "review", pr: Number(review[1]), head: review[2] as string, images: review[3] as string, change: review[4] as string };
     else if (sketches !== null) found = { kind: "sketches", head: sketches[1] as string, images: sketches[2] as string };
   }
@@ -169,12 +166,11 @@ export function answerBody(answer: DesignAnswer): string {
 // An answer is a comment that starts with its marker. A request to change something needs the chef's words.
 export function readAnswer(body: string): DesignAnswer | null {
   const rest = (match: RegExpExecArray) => body.slice(match[0].length).trim();
-  const review = REVIEW_ANSWER.exec(body);
+  const review = REVIEW_ANSWER.exec(body), choose = CHOOSE_ANSWER.exec(body);
   if (review !== null) {
     const decision = review[4] as "approve" | "send-back", text = rest(review);
     return decision === "send-back" && text === "" ? null : { decision, pr: Number(review[1]), images: review[2] as string, change: review[3] as string, text };
   }
-  const choose = CHOOSE_ANSWER.exec(body);
   if (choose !== null) return { decision: "choose", choice: choose[2] as "A" | "B" | "C", images: choose[1] as string, text: rest(choose) };
   const others = OTHERS_ANSWER.exec(body);
   const text = others === null ? "" : rest(others);

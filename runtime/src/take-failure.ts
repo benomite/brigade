@@ -10,8 +10,8 @@ export const plainError = (message: string): string => {
   return said.length > 300 ? `${said.slice(0, 299)}…` : said;
 };
 
+// `step`: what the kitchen could not do, as in "the kitchen could not <step>".
 export function takeFailures({ act, mask, log }: { act: Gestures; mask: (raw: string) => string; log: (line: string) => void }) {
-  // `step`: what the kitchen could not do, as in "the kitchen could not <step>".
   return async (issue: Issue, step: string, error: Error): Promise<void> => {
     const n = issue.number, tries = triesOf(issue.labels) + 1;
     const reason = `the kitchen could not ${step}: ${plainError(mask(error.message))}`;

@@ -1,4 +1,4 @@
-// The design review's decisions (spec 8.4), pure: from the trusted comments of a ticket and the version now on the branch, what the kitchen
+// The design review's decisions (spec 8.4), pure: from a ticket's trusted comments and the version now on the branch, what the kitchen
 // does with a pass that approved it. Only an answer written by the app, naming this PR, these images and this change, approves or sends back.
 // The app imports this file too: it says an answer is sent only if `standingRequest` reads it as the kitchen does.
 import { readAnswer, readRequest, type DesignAnswer, type DesignRequest, type ReviewRequest } from "./review-file.ts";
@@ -68,9 +68,7 @@ type Standing = { request: DesignRequest; at: number; answer: { value: DesignAns
 // one, whatever its kind, and an answer to the older one no longer counts. A refusal by the pass, or an applied send-back, ends a review
 // request too; a round of sketches outlives them, since the cook builds the direction chosen. An answer counts when it names the
 // request's PR, images and change (a review) or its images (sketches); the latest that does stands, an invalid one changes nothing.
-export function standingRequest(comments: readonly string[]): Standing | null {
-  return readThread(comments).standing;
-}
+export const standingRequest = (comments: readonly string[]): Standing | null => readThread(comments).standing;
 
 // The same reading, which also keeps the latest round of sketches for the kitchen (`sketchesState`): a newer request replaces a round
 // still waiting, but a round the chef already answered keeps its answer, closed to later ones, for the cook builds the direction chosen.

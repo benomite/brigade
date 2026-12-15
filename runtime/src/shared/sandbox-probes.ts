@@ -5,10 +5,9 @@
 export const SEATBELT = "/usr/bin/sandbox-exec";
 
 // La version de `claude` la plus ancienne qui lit toute la configuration du
-// bac à sable : `network.strictAllowlist` (v2.1.219), sans quoi un cook
-// joindrait les hôtes hors de la liste, et le bac à sable bâti des seuls
-// réglages de `--settings` quand `--setting-sources` coupe les autres sources
-// (v2.1.246) — c'est ainsi qu'un cook est lancé (`claude.ts`).
+// bac à sable : `network.strictAllowlist` (v2.1.219), sans quoi un cook joindrait
+// les hôtes hors de la liste, et le bac bâti des seuls réglages de `--settings`
+// quand `--setting-sources` coupe les autres sources (v2.1.246) — ainsi lance-t-on un cook (`claude.ts`).
 export const MINIMUM_VERSION = "2.1.246";
 
 export const VERSION = /(\d+)\.(\d+)\.(\d+)/;

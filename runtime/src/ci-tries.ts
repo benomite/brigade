@@ -1,7 +1,7 @@
-// A red CI counts one try per commit. The commit a try was counted for is kept in `ci-tries.json` in the
-// project's state, so a restart keeps it. A cook that delivers that same commit again costs no try: its result is the
-// old one. The commit's failed jobs run again once; if they fail again, no cook can fix it by delivering it again, so
-// the ticket is parked for the supervisor with the cause, never for the chef.
+// A red CI counts one try per commit, kept in `ci-tries.json` in the project's state so a restart keeps it. A cook that
+// delivers that same commit again costs no try: its result is the old one. The commit's failed jobs run again once; if
+// they fail again, no cook can fix it by delivering it again, so the ticket is parked for the supervisor with the cause,
+// never for the chef.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
@@ -15,8 +15,7 @@ export function ciTries({ file, act, log }: Deps) {
   const read = (): Record<string, Counted | undefined> => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {});
   const keep = (issue: number, counted: Counted) => writeFileSync(file, JSON.stringify({ ...read(), [issue]: counted }));
   async function park(issue: Issue, head: string, why: string, cause: string) {
-    // The next delivery of the same commit, once the supervisor unparks it, gets one more run of its failed jobs.
-    keep(issue.number, { head });
+    keep(issue.number, { head }); // the next delivery of the same commit, once unparked, gets one more run of its failed jobs
     await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
     await act.comment(issue.number, `Parked for the supervisor: commit ${head.slice(0, 7)} was delivered again unchanged after its CI failed, and ${why}. Its failure already counted one try; delivering it again cannot fix it. Last reason: ${cause}`);
     log(`#${issue.number} parked for the supervisor — commit ${head.slice(0, 7)} delivered again, ${why}`);
