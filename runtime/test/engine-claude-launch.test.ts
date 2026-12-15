@@ -1,8 +1,8 @@
-// What a cook's `claude` is launched with: its arguments and its environment (claude-launch.ts).
+// What a cook's `claude` is launched with: its arguments and its environment (engine/claude/launch.ts).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
-import { argumentsClaude, cookEnvironment, SETTING_SOURCES } from "../src/claude-launch.ts";
+import { argumentsClaude, cookEnvironment, SETTING_SOURCES } from "../src/engine/claude/launch.ts";
 import { ENV_ENFANT, FAUX_CLAUDE, lancementsDuFauxClaude, repertoireTemporaire } from "./outils.ts";
 import { posixOnly } from "./support/plateforme.ts";
 

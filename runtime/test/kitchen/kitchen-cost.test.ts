@@ -4,7 +4,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { recordCost, spentLabel, tokensOfLabel, tokensOfStream } from "../../src/run-cost.ts";
+import { engine } from "../../src/engine/index.ts";
+import { recordCost, spentLabel, tokensOfLabel } from "../../src/run-cost.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { AGENT, fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
@@ -15,8 +16,8 @@ const turn = (usage: object) => JSON.stringify({ type: "result", result: "x", us
 
 test("a stream's tokens are the input, output and cache writes of each turn, never the cache reads, and a broken line counts for nothing", () => {
   const stream = [turn({ input_tokens: 10, output_tokens: 20, cache_creation_input_tokens: 5, cache_read_input_tokens: 9_000_000 }), "{not json", turn({ output_tokens: 100 }), JSON.stringify({ type: "assistant", usage: { output_tokens: 7 } })].join("\n");
-  assert.equal(tokensOfStream(stream), 135);
-  assert.equal(tokensOfStream(""), 0);
+  assert.equal(engine.readQuota(stream), 135);
+  assert.equal(engine.readQuota(""), 0);
 });
 
 test("the label rounds to two figures and reads back as the same size", () => {

@@ -31,9 +31,9 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { format } from "node:util";
-import { ouvertADAutres } from "./droits.ts";
-import { masquerIdentifiants, retenirJeton } from "./identifiants.ts";
-import { InvalidConfig } from "./invalid-config.ts";
+import { ouvertADAutres } from "../../droits.ts";
+import { masquerIdentifiants, retenirJeton } from "../../identifiants.ts";
+import { InvalidConfig } from "../../invalid-config.ts";
 
 // La variable du service qui nomme le fichier.
 export const FICHIER_DU_JETON = "BRIGADE_CLAUDE_TOKEN_FILE";

@@ -1,30 +1,18 @@
 // @ts-check
-// Le moteur sur la carte d'une station : une ligne qui dit le moteur choisi — « engine: Claude subscription » — et,
-// quand ses cooks cuisent sur le secours, une seconde, en jaune (« cooking on the API key: the subscription's cap is
-// reached until … »). Le moteur choisi vient de l'état publié par le runtime (engines.js, `statutLu`) ; à défaut, pour
-// la station de cet ordinateur, de son réglage. Rien de lu : la carte ne dit aucun moteur. Ce module ne touche pas
-// `document` : il reçoit de quoi créer un élément.
+// Le moteur sur la carte d'une station : une ligne qui dit le moteur sur lequel ses cooks tournent — « engine: Claude
+// subscription ». Il vient du réglage de la station de cet ordinateur ; rien de lu : la carte ne dit aucun moteur. Ce
+// module ne touche pas `document` : il reçoit de quoi créer un élément.
 
 import { block } from "../bricks.js";
-import { brand } from "../components/pill/pill.js";
-import { WORDS, nameOf, sentenceOfFallback } from "./engines.js";
+import { WORDS, nameOf } from "./engines.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
-/** @typedef {import("./engines.js").Status} Status */
-/** Ce que la carte sait du moteur : l'état publié (`statut`), sinon le moteur choisi en réglage (`choisi`). @typedef {{ statut?: Status, choisi?: string }} EngineKnown */
 
-/** @param {Fabrique} doc @param {EngineKnown | undefined} knownOne @returns {any[]} */
-export function linesOfEngine(doc, knownOne) {
-  const chosen = knownOne?.statut?.choisi ?? knownOne?.choisi;
+/** @param {Fabrique} doc @param {string | undefined} chosen @returns {any[]} */
+export function linesOfEngine(doc, chosen) {
   if (chosen === undefined) return [];
   const line = doc.createElement("p");
   line.className = "moteur-de-la-carte";
   line.append(block(doc, "span", `${WORDS.moteur}: `), block(doc, "strong", nameOf(chosen)));
-  const status = knownOne?.statut;
-  if (status === undefined || !status.secours) return [line];
-  const fallback = doc.createElement("p");
-  fallback.className = "moteur-en-secours";
-  fallback.dataset.ton = "jaune";
-  fallback.append(brand(doc, "jaune"), block(doc, "span", sentenceOfFallback(status)));
-  return [line, fallback];
+  return [line];
 }

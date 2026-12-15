@@ -1,15 +1,17 @@
+import { DENIED_COMMANDS } from "../engine.ts";
+
 // What a cook's `claude` process is launched with: its arguments and its environment. Imports nothing of the old station.
 
 // What a cook must not do itself: only the pass merges, and the station pushes. A good-faith guard, not a fence — the
 // fence is that it gets no GitHub token and the repository's branch protection lets only the pass's identity merge.
 // `git merge` is not listed: its instruction asks it to merge the base into its branch before its final gates, and a
 // local merge touches no base — only a push would.
-const FORBIDDEN = ["Bash(gh pr merge:*)", "Bash(git push:*)"];
+const forbidden = (commands: readonly string[]) => commands.map((command) => `Bash(${command}:*)`);
 
 // The variables through which `claude` would bill the kitchen by token, outside the Max plan.
 const KEY_VARIABLES = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
 
-// The ones no launch inherits: the keys, and the Max connection's token, which only `jeton-claude.ts` hands back, and
+// The ones no launch inherits: the keys, and the Max connection's token, which only `token.ts` hands back, and
 // only to `claude`.
 const TOKEN_VARIABLES = [...KEY_VARIABLES, "CLAUDE_CODE_OAUTH_TOKEN"];
 
@@ -21,7 +23,7 @@ export const SETTING_SOURCES: string[] = [];
 // There is no default calibration: whoever launches supplies the model and the effort. `--disallowedTools` comes last,
 // it swallows everything after it. The instruction is not here: it goes in the cook's input, never on its command line
 // (Linux caps one argument at 128 KiB, and `spawn` fails with `E2BIG`).
-export function argumentsClaude(calibration: { model: string; effort: string }, session?: string): string[] {
+export function argumentsClaude(calibration: { model: string; effort: string }, session?: string, denied: readonly string[] = DENIED_COMMANDS): string[] {
   return [
     "-p",
     "--output-format", "stream-json", "--verbose", "--model", calibration.model, "--effort", calibration.effort,
@@ -37,7 +39,7 @@ export function argumentsClaude(calibration: { model: string; effort: string }, 
     "--strict-mcp-config",
     ...(session === undefined ? [] : ["--resume", session, "--fork-session"]),
     "--disallowedTools",
-    ...FORBIDDEN,
+    ...forbidden(denied),
   ];
 }
 

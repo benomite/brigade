@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { configJeton } from "../src/jeton-claude.ts";
+import { configJeton } from "../src/engine/claude/token.ts";
 import { InvalidConfig } from "../src/invalid-config.ts";
 import { defautDeLAcl, ecrireSecret, lireAcl, ouvertADAutres, ouvertsParLAcl, remedeWindows, type Acl, type Regle } from "../src/droits.ts";
 import { EVERYONE, exposer, icacls, REMEDE, USERS } from "./aides/droits.ts";
