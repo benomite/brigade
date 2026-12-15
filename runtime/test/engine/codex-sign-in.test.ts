@@ -5,7 +5,7 @@ import { chmodSync, readFileSync, statSync, writeFileSync, mkdirSync } from "nod
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { spawnSync } from "node:child_process";
-import { codexTient, connecterCodex, ConnexionNonFaite, fichierDesIdentifiants, type Lanceur } from "../../src/engine/codex/connexion.ts";
+import { codexHolds, signInToCodex, SignInNotDone, credentialsFile, type Launcher } from "../../src/engine/codex/sign-in.ts";
 import { repertoireTemporaire } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
 
@@ -26,57 +26,57 @@ function installation(t: TestContext, etat: "ok" | "expire" | "refuse" = "ok") {
     '  "login --device-auth") echo "Open https://auth.example/device" >&2; umask 022; echo \'{"tokens":{}}\' > "$f";;',
     '  *) exit 99;;', "esac", ""].join("\n"));
   chmodSync(codex, 0o755);
-  const lancer: Lanceur = async (commande, args, env, entree) => {
+  const launch: Launcher = async (commande, args, env, entree) => {
     const r = spawnSync(commande, args, { env: { ...process.env, ...env }, input: entree ?? "", encoding: "utf8" });
-    return { code: r.status, sortie: `${r.stdout}${r.stderr}` };
+    return { code: r.status, output: `${r.stdout}${r.stderr}` };
   };
-  return { codex, dossier: join(racine, "etc", "codex"), lancer, dit: [] as string[] };
+  return { codex, folder: join(racine, "etc", "codex"), launch, dit: [] as string[] };
 }
 
 test("a station with no Claude account signs in to Codex with a key, and the credential is the service account's only", { skip: posixOnly(RAISON) }, async (t) => {
   const m = installation(t);
-  await connecterCodex({ ...m, cle: CLE, dire: (l) => m.dit.push(l) });
-  const fichier = fichierDesIdentifiants(m.dossier);
+  await signInToCodex({ ...m, key: CLE, say: (l) => m.dit.push(l) });
+  const fichier = credentialsFile(m.folder);
   assert.match(readFileSync(fichier, "utf8"), /OPENAI_API_KEY/);
   assert.equal(statSync(fichier).mode & 0o777, 0o600);
-  assert.equal(statSync(m.dossier).mode & 0o777, 0o700);
-  assert.deepEqual(await codexTient(m), { tient: true });
+  assert.equal(statSync(m.folder).mode & 0o777, 0o700);
+  assert.deepEqual(await codexHolds(m), { holds: true });
   assert.doesNotMatch(m.dit.join("\n"), /AbCdEf/);
 });
 
 test("the ChatGPT subscription signs in through the device flow, and a sign-in that already holds is not redone", { skip: posixOnly(RAISON) }, async (t) => {
   const m = installation(t);
-  await connecterCodex({ ...m, dire: (l) => m.dit.push(l) });
-  assert.equal(statSync(fichierDesIdentifiants(m.dossier)).mode & 0o777, 0o600);
-  await connecterCodex({ ...m, dire: (l) => m.dit.push(l) });
+  await signInToCodex({ ...m, say: (l) => m.dit.push(l) });
+  assert.equal(statSync(credentialsFile(m.folder)).mode & 0o777, 0o600);
+  await signInToCodex({ ...m, say: (l) => m.dit.push(l) });
   assert.match(m.dit.at(-1) as string, /already holds/);
 });
 
 test("an expired sign-in is said in plain words, and so is a refused one; neither holds", { skip: posixOnly(RAISON) }, async (t) => {
   for (const [etat, mots] of [["expire", /has expired — sign in again/], ["refuse", /OpenAI refused the Codex sign-in/]] as const) {
     const m = installation(t, etat);
-    mkdirSync(m.dossier, { recursive: true });
-    writeFileSync(fichierDesIdentifiants(m.dossier), "{}", { mode: 0o600 });
-    const e = await codexTient(m);
-    assert.equal(e.tient, false);
-    assert.match(e.tient ? "" : e.pourquoi, mots);
-    await assert.rejects(connecterCodex({ ...m, cle: CLE, dire: () => {} }), (erreur) => erreur instanceof ConnexionNonFaite && mots.test(erreur.message) && /nothing is cooked on Codex until it holds/.test(erreur.message));
+    mkdirSync(m.folder, { recursive: true });
+    writeFileSync(credentialsFile(m.folder), "{}", { mode: 0o600 });
+    const e = await codexHolds(m);
+    assert.equal(e.holds, false);
+    assert.match(e.holds ? "" : e.reason, mots);
+    await assert.rejects(signInToCodex({ ...m, key: CLE, say: () => {} }), (erreur) => erreur instanceof SignInNotDone && mots.test(erreur.message) && /nothing is cooked on Codex until it holds/.test(erreur.message));
   }
 });
 
 test("no credential, or one open to others, does not hold", { skip: posixOnly(RAISON) }, async (t) => {
   const m = installation(t);
-  const sans = await codexTient(m);
-  assert.equal(sans.tient, false);
-  mkdirSync(m.dossier, { recursive: true });
-  writeFileSync(fichierDesIdentifiants(m.dossier), "{}", { mode: 0o644 });
-  chmodSync(fichierDesIdentifiants(m.dossier), 0o644);
-  const ouvert = await codexTient(m);
-  assert.equal(ouvert.tient, false);
-  assert.match(ouvert.tient ? "" : ouvert.pourquoi, /chmod 600/);
+  const sans = await codexHolds(m);
+  assert.equal(sans.holds, false);
+  mkdirSync(m.folder, { recursive: true });
+  writeFileSync(credentialsFile(m.folder), "{}", { mode: 0o644 });
+  chmodSync(credentialsFile(m.folder), 0o644);
+  const ouvert = await codexHolds(m);
+  assert.equal(ouvert.holds, false);
+  assert.match(ouvert.holds ? "" : ouvert.reason, /chmod 600/);
 });
 
 test("the Codex sign-in names no Claude flag or token", () => {
-  const source = readFileSync(join(import.meta.dirname, "../../src/engine/codex/connexion.ts"), "utf8");
+  const source = readFileSync(join(import.meta.dirname, "../../src/engine/codex/sign-in.ts"), "utf8");
   assert.doesNotMatch(source, /CLAUDE_CODE_OAUTH_TOKEN|BRIGADE_CLAUDE_TOKEN_FILE|ANTHROPIC_|setup-token|--permission-mode|--setting-sources|--output-format|engine\/claude/);
 });
