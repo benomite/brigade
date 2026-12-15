@@ -8,7 +8,7 @@
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { engine } from "./engine/index.ts";
+import { engine, ENGINES } from "./engine/index.ts";
 import { InvalidConfig } from "./invalid-config.ts";
 import { LECTURES_INTERDITES } from "./bac-a-sable/configuration.ts";
 
@@ -145,7 +145,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
     ["BRIGADE_REPO_DIR", lieux.clone],
     ["BRIGADE_SECRETS_FILE", env.BRIGADE_SECRETS_FILE],
     ["BRIGADE_GITHUB_APPS_DIR", env.BRIGADE_GITHUB_APPS_DIR],
-    [engine.credentialVariable, engine.credentialFile(env) ?? undefined],
+    ...ENGINES.map((one): [string, string | undefined] => [one.credentialVariable, one.credentialFile(env) ?? undefined]),
   ];
   for (const [variable, chemin] of aCouvrir) {
     if (chemin && !masques.some((masque) => sous(masque, chemin))) {
@@ -172,6 +172,8 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
   // est en plus recouvert d'un fichier vide, en lecture seule : lu, il ne dit
   // rien ; écrit, il refuse — comme les identifiants du compte.
   const jeton = engine.credentialFile(env);
+  // Les fichiers d'identifiants des autres moteurs (la clé d'API) : cachés de même.
+  const autres = ENGINES.filter((one) => one !== engine).flatMap((one) => one.credentialFile(env) ?? []);
   const vide = join(lieux.repertoireEtat, "jeton-vide");
   const compte = join(lieux.repertoireEtat, "compte");
   const interdits = LECTURES_INTERDITES.map((chemin) => join(...chemin.split("/")));
@@ -251,7 +253,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
     envelopper({ commande, args }, acces) {
       mkdirSync(prive, { recursive: true });
       // Vide et à lui : ce qui serait là d'autre — un contenu, un lien — part.
-      if (jeton !== null && !(estUn(vide, "isFile") && statSync(vide).size === 0)) {
+      if ((jeton !== null || autres.length > 0) && !(estUn(vide, "isFile") && statSync(vide).size === 0)) {
         rmSync(vide, { recursive: true, force: true });
         writeFileSync(vide, "", { flag: "wx", mode: 0o400 });
       }
@@ -276,7 +278,7 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
           ...masques.filter((masque) => existsSync(masque)).flatMap((masque) => ["--tmpfs", masque]),
           ...["--bind", prive, claude],
           ...lie("--ro-bind-try", identifiants),
-          ...(jeton === null ? [] : ["--ro-bind", vide, jeton]),
+          ...[...(jeton === null ? [] : [jeton]), ...autres].flatMap((fichier) => ["--ro-bind", vide, fichier]),
           ...(acces.lit ?? []).flatMap((fichier) => lie("--ro-bind", fichier)),
           ...(acces.depot === null ? [] : leDepot(acces.cwd, acces.depot === "ecriture", acces.lit ?? [])),
           ...["--chdir", acces.cwd, "--"],

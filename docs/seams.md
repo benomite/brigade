@@ -6,7 +6,7 @@ Brigade runs on **three replaceable services**, each picked per project:
 |---|---|---|---|
 | **Ticket store** | tickets, their state, labels, comments, the chef's answers | GitHub issues | GitLab issues, Notion, Postgres… |
 | **Code host** | git, pull/merge requests, CI results | GitHub | GitLab… |
-| **Engine** | the LLM that runs the agents | Claude (subscription) | Codex (phase 2, #5761), Mistral Vibe… |
+| **Engine** | the LLM that runs the agents | Claude (subscription), Claude (API key) | Codex (phase 2, #5761), Mistral Vibe… |
 
 **The core and the adapters (#5812).** The core is the code the kitchen reaches from its entry points: the interfaces (`store.ts`, `host.ts`,
 `engine.ts`) and everything that is not a provider's. An adapter is the folder `<service>/<provider>/` of a service (`ticket-store/github/`,
@@ -142,7 +142,7 @@ gestures command in the reason.
 ## The engine (`runtime/src/engine/`)
 
 `Engine` in `engine.ts`; Claude's adapter `claude` in `claude/claude.ts` (with `claude/launch.ts`, Claude Code's command line, and
-`claude/token.ts`, its token). What the kitchen asks of an engine is in Brigade's words: it never writes Claude Code's flags,
+`claude/token.ts`, its token); the engine "Claude (API key)" is `claude-api/claude-api.ts`: the same command line and safeguards (it reuses `claude/launch.ts`), another credential — an Anthropic API key in the file named by `BRIGADE_ANTHROPIC_API_KEY_FILE` (readable by the service account only, read again at each launch), handed to the agent as `ANTHROPIC_API_KEY` in its environment, never on a command line, masked, its file hidden by the sandbox; the subscription token never reaches it, nor the key a subscription agent. What the kitchen asks of an engine is in Brigade's words: it never writes Claude Code's flags,
 settings or token. `runtime/test/engine-seam.test.ts` fails, naming the rule, when a file outside `engine/` names Claude's token
 (`CLAUDE_CODE_OAUTH_TOKEN`, `BRIGADE_CLAUDE_TOKEN_FILE`, an API key) or Claude Code's command line (`--permission-mode`, `--setting-sources`,
 `BRIGADE_CLAUDE_BIN`, `claude auth`…). The files that still do are listed in `LEGACY` of that test, and the list only shrinks: the
