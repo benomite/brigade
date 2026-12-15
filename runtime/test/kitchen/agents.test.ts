@@ -6,7 +6,7 @@ import { applyAgentActions, parseAgentActions, prompts, type AgentAction } from 
 import { closeFinishedEpics } from "../../src/epics.ts";
 import { dependenciesOf, dependsOn } from "../../src/shared/dependencies.ts";
 import { gestures, type Gestures } from "../../src/kitchen/github.ts";
-import { decide, type Issue } from "../../src/kitchen/decide.ts";
+import { decide, free, type Issue } from "../../src/kitchen/decide.ts";
 
 test("the supervisor's open gesture carries its labels, minus the locked ones (#4600)", async () => {
   const opened: Array<{ title: string; labels: string[] }> = [];
@@ -426,4 +426,19 @@ test("a supervisor split of a parked epic child opens its tickets on the epic an
   assert.ok(comments.some((c) => c.startsWith("#7 ") && c.includes("#41, #42")));
   assert.ok(comments.some((c) => c.startsWith("#9 ") && c.includes("split refused")));
   assert.ok(logs.some((l) => l.includes("#9 split refused")));
+});
+
+test("a supervisor's park with `after` holds the ticket back by a dependency, not a park; a park for someone outside the kitchen is unchanged (#5847)", async () => {
+  const appended: string[] = [];
+  const { act, done } = recorder();
+  (act as unknown as { appendToBody: (n: number, l: string) => Promise<void> }).appendToBody = async (n, l) => void appended.push(`#${n}: ${l}`);
+  const issues = new Map([[5, { number: 5, title: "t", labels: ["fire", "parked"], trusted: true, dependsOn: [] }], [6, { number: 6, title: "t", labels: ["fire"], trusted: true, dependsOn: [] }], [9, { number: 9, title: "t", labels: ["fire"], trusted: true, dependsOn: [] }]]);
+  await applyAgentActions([{ park: 5, reason: "for the kitchen: capture scenarios; follow up on 2026-12-17", after: [9] }, { park: 6, reason: "for the client: a reply; follow up on 2026-12-20" }], { act, issues, log: () => {}, who: "supervisor" });
+  assert.deepEqual(appended, ["#5: Depends on #9 (noted by the supervisor)."]);
+  assert.deepEqual(done.filter((line) => /^labels/.test(line)), ["labels #5 + -parked", "labels #6 +parked -"]);
+  assert.ok(!done.some((line) => /#6.*Held back/.test(line)));
+  assert.deepEqual(dependsOn("Do it.\n\nDepends on #9 (noted by the supervisor)."), [9]);
+  const t = { number: 5, title: "t", labels: ["fire"], trusted: true, dependsOn: [9] };
+  assert.equal(free(t, new Set([9])), false);
+  assert.equal(free(t, new Set()), true);
 });

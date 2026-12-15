@@ -80,6 +80,7 @@ export async function run(args: readonly string[], world: World): Promise<number
   const { positional } = words;
   const n = positional[0] !== undefined && NUMBER.test(positional[0]) ? Number(positional[0]) : null;
   const nothing = (...options: string[]) => options.every((option) => !words.options.has(option)) && words.flags.size === 0;
+  const listing = (...options: string[]) => options.every((option) => !words.options.has(option));
   const need = (...options: string[]) => options.every((option) => words.options.has(option));
   try {
     if (family === "ticket") {
@@ -88,7 +89,7 @@ export async function run(args: readonly string[], world: World): Promise<number
         tell(sheet(ticket, comments, "ticket"));
         return 0;
       }
-      if (verb === "list" && positional.length === 0 && nothing("--body", "--title", "--add", "--remove", "--head", "--base")) {
+      if (verb === "list" && positional.length === 0 && listing("--body", "--title", "--add", "--remove", "--head", "--base")) {
         const label = one(words, "--label"), search = one(words, "--search");
         const found = search !== undefined || words.flags.has("--all") ? await store.find(`${search ?? ""}${label === undefined ? "" : ` label:"${label}"`}`, words.flags.has("--all")) : (await store.open(label)).filter((ticket) => ticket.pull_request === undefined);
         for (const ticket of found) tell(lineOf(ticket));
@@ -129,7 +130,7 @@ export async function run(args: readonly string[], world: World): Promise<number
         if (typeof sha === "string") tell(`\n${checksLine(await host.checks(sha))}`);
         return 0;
       }
-      if (verb === "list" && positional.length === 0 && nothing("--body", "--title", "--label", "--add", "--remove", "--head", "--base")) {
+      if (verb === "list" && positional.length === 0 && listing("--body", "--title", "--label", "--add", "--remove", "--head", "--base")) {
         const search = one(words, "--search");
         const found = search !== undefined || words.flags.has("--all") ? await host.findPulls(search ?? "", words.flags.has("--all")) : await host.openPulls();
         for (const delivery of found) tell(lineOf(delivery));
