@@ -27,8 +27,8 @@ export const REGLES_DE_BASE: Regle[] = [...domaines("anthropic", "anthropic.com"
 // ce stockage : c'est une sortie d'exfiltration, donc jamais dans le socle des cooks.
 export const STATION_RULES: Regle[] = [...REGLES_DE_BASE, ...domaines("github", "blob.core.windows.net")];
 
-// gitlab.com serves the API, git over https and the job logs; its artifacts
-// come through it too. Object storage is not opened: anyone can rent some.
+// gitlab.com serves the API, git over https and the job logs. Artifacts are
+// redirected to object storage, which stays closed: anyone can rent some.
 const REGLES_GITLAB: Regle[] = domaines("gitlab", "gitlab.com");
 
 // La liste blanche d'un projet : le socle, GitLab si l'un de ses services y est,
