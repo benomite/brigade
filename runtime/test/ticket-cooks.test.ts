@@ -69,7 +69,7 @@ const mac: Sondes = { plateforme: "darwin", existe: () => true, versionDeClaude:
 test("a cook's sandbox on macOS lets it write only in its own ticket folder: not in the clone, nor in another ticket's folder (#5218)", () => {
   const [root, home] = ["/Users/chef/Library/Application Support/brigade", "/Users/chef"];
   const [clone, worktrees] = [posix.join(root, "depot"), posix.join(root, "state", "worktrees")];
-  const launcher = launcherOf({ project: "demo", env: { HOME: home, PATH: process.env.PATH }, claude: "claude", state: posix.join(root, "state"), clone, worktrees, hosts: () => [], probes: mac, portOf: () => null });
+  const launcher = launcherOf({ project: "demo", env: { HOME: home, PATH: process.env.PATH }, binary: "claude", state: posix.join(root, "state"), clone, worktrees, hosts: () => [], probes: mac, portOf: () => null });
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
   const [own, other] = [posix.join(worktrees, "7-github"), posix.join(worktrees, "8-github")];
   const { sandbox } = JSON.parse((args => args[args.indexOf("--settings") + 1] as string)(launcher.launch("cook", own, true, { model: "sonnet", effort: "low" }, "ticket").args)) as { sandbox: { filesystem: { allowWrite: string[] } } };

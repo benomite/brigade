@@ -1,0 +1,6 @@
+{
+  "source": "6a50fbda729121b1de41083ad3b55583b3465951",
+  "screens": [
+    { "name": "Stations tab: the engine line of this computer's card, with an old setting that kept Codex", "note": "Before, a station that kept Codex said \"engine: Codex\" while its cooks ran on the Claude subscription. Now the card says the one engine that runs; Codex, the API key and the fallback engine are no longer offered.", "before": "engine-before.png", "after": "engine-after.png" }
+  ]
+}

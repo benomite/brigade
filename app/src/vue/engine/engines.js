@@ -1,66 +1,19 @@
 // @ts-check
-// Les moteurs d'une station : ce sur quoi ses cooks tournent — l'abonnement Claude, par défaut, une clé d'API de
-// Claude, ou Codex — et le moteur de secours, sur lequel ils passent quand le premier est à son plafond. Le contrat est
-// celui des réglages de la station, `engine` et `fallbackEngine`, aux valeurs `claude-subscription`, `claude-api-key`
-// et `codex`. Ce module lit l'état que le runtime publie d'une station (`facts`, son champ `engine`) : le moteur
-// choisi, celui sur lequel elle cuit, si c'est le secours, et jusqu'à quand. Il ne pose rien.
+// Les moteurs d'une station : ce sur quoi ses cooks tournent. Seul ce qui tourne vraiment se montre — l'abonnement Claude ;
+// une clé d'API de Claude, Codex et un moteur de secours sont retirés tant que les cooks les ignorent (#5760 ; Codex revient
+// avec la phase 2, #5761). Le contrat est celui des réglages de la station (`engine`, `settings-of-the-station.ts`).
 
-import { THIS_COMPUTER } from "../lexicon.js";
-
-/** @typedef {"claude-subscription" | "claude-api-key" | "codex"} Engine */
-/**
- * L'état du moteur d'une station, tel que le runtime le publie : `choisi` (son réglage `engine`), `actif` (celui sur lequel
- * ses cooks cuisent), `secours` (actif est le moteur de secours), `jusqua` (le choisi est bloqué jusqu'à cette heure, ISO).
- * @typedef {{ choisi: Engine, actif: Engine, secours: boolean, jusqua: string | null }} Status
- */
+/** @typedef {"claude-subscription"} Engine */
 
 export const ENGINES = /** @type {const} */ ([
-  { cle: "claude-subscription", nom: "Claude subscription", dit: "the subscription" },
-  { cle: "claude-api-key", nom: "Claude API key", dit: "the API key" },
-  { cle: "codex", nom: "Codex", dit: "Codex" },
+  { cle: "claude-subscription", nom: "Claude subscription" },
 ]);
 /** @type {Engine} */
 export const BY_DEFAULT = "claude-subscription";
 
 export const WORDS = {
   moteur: "engine",
-  secours: "fallback engine",
-  cle: "Claude API key",
-  aucun: "none",
-  cleGardee: "saved",
-  cleAbsente: "not saved yet",
-  masque: "••••••••",
-  saisirLaCle: "paste the key",
-  remplacerLaCle: "paste a new key to replace it",
-  aideMoteur: "what this station's cooks run on",
-  aideSecours: "what its cooks run on while the engine has reached its cap (none: they wait)",
-  aideCle: `kept on ${THIS_COMPUTER} as a secret, readable only by your account; it is never shown again`,
-  inconnu: (/** @type {string} */ raw) => `“${raw}” is an engine this app does not know`,
 };
-
-/** @param {unknown} key @returns {key is Engine} */
-export const isOneEngine = (key) => ENGINES.some((engine) => engine.cle === key);
 
 /** @param {string} key */
 export const nameOf = (key) => ENGINES.find((engine) => engine.cle === key)?.nom ?? key;
-
-
-/** @param {string} key */
-const saysOf = (key) => ENGINES.find((engine) => engine.cle === key)?.dit ?? key;
-
-/** @param {string | null} iso */
-function hourSaid(iso) {
-  if (iso === null) return null;
-  const instant = Date.parse(iso);
-  if (Number.isNaN(instant)) return null;
-  return new Date(instant).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
-// La phrase de la carte quand la station cuit sur son secours : sur quoi, pourquoi, et jusqu'à quand (sans date
-// lisible, elle s'arrête au plafond).
-/** @param {Status} statut */
-export function sentenceOfFallback({ choisi: chosen, actif: active, jusqua: until }) {
-  const when = hourSaid(until);
-  return `cooking on ${saysOf(active)}: ${saysOf(chosen)}'s cap is reached${when === null ? "" : ` until ${when}`}`;
-}
-
