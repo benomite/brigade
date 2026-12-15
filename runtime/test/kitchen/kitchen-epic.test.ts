@@ -219,6 +219,37 @@ test("a green or unfinished epic branch opens nothing; a red one waits while mai
   assert.equal(fake.issues.size, 2, "main's own repair stays the supervisor's");
 });
 
+test("a branch still red after its repair is merged, on a test main does not fail, gets a new repair while main is red or still running (#5879, 1)", async () => {
+  for (const baseResult of ["red", "waiting"] as const) {
+    const { fake, epic, root, seed, kitchen, repairs, lines } = redEpic();
+    const bare = join(root, "origin.git");
+    const sha = (branch: string) => sh(bare, "rev-parse", `refs/heads/${branch}`).trim();
+    // Main: its tip has no result yet (`waiting`) or fails another test; the branch fails the test of its own.
+    fake.options.results.set(`main@${sha("main")}`, { sha: sha("main"), conclusion: "failure", test: "the base's test" });
+    if (baseResult === "waiting") { // a newer commit of main, its CI not finished
+      sh(seed, "checkout", "-q", "main"); writeFileSync(join(seed, "newer.txt"), "newer"); sh(seed, "add", "newer.txt");
+      sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "newer"); sh(seed, "push", "-q", "origin", "HEAD:main");
+    }
+    fake.options.results.set(`epic/${epic}`, { sha: sha(`epic/${epic}`), conclusion: "failure", test: "import closure" });
+    await kitchen.turn();
+    assert.equal(repairs().length, 1, `${baseResult}: ${lines.join("\n")}`);
+    assert.match((repairs()[0] as FakeIssue).body, /✖ import closure/);
+    (repairs()[0] as FakeIssue).closed = true;
+    await kitchen.turn();
+    assert.equal(repairs().length, 2, "the repair is merged and closed, the branch is still red");
+    assert.ok(fake.issues.get(epic)?.comments.length, "the epic is told");
+  }
+});
+
+test("a red branch whose failing tests all fail on main too gets no repair while main is red (#5879, 1)", async () => {
+  const { fake, epic, root, kitchen, repairs } = redEpic();
+  const sha = (branch: string) => sh(join(root, "origin.git"), "rev-parse", `refs/heads/${branch}`).trim();
+  fake.options.results.set("main", { sha: sha("main"), conclusion: "failure", test: "the same test" });
+  fake.options.results.set(`epic/${epic}`, { sha: sha(`epic/${epic}`), conclusion: "failure", test: "the same test" });
+  await kitchen.turn();
+  assert.equal(repairs().length, 0);
+});
+
 test("a fix merged on main reaches the red epic branch once main is green, and opens no repair ticket (#4923, 4)", async () => {
   const { fake, epic, seed, root, result, kitchen, repairs, main, lines } = redEpic();
   // The epic was cut from a red main; the fix lands on main afterwards.
