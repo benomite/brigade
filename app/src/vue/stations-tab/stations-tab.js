@@ -35,8 +35,7 @@ import { linesOfEngine } from "../engine/CardEngine.js";
  * `details` les lignes de « Details » de chaque station, par sa clé (`cleDe`) ; `ouverts` : celles dont « Details » est
  * déplié. `lecture` l'écran étroit : il se lit sans rien régler.
  * `quota` le quota GitHub du compte (`quotaGithub` des faits), en tête, détail par station et projet (stations-quota/).
- * `moteurIci` le moteur que la station de cet ordinateur a choisi dans ses réglages : sa carte le dit quand le runtime
- * n'en publie rien. `quiCuit` « Choose who cooks it » est offert et, quand une station le sert déjà, « Add a station ».
+ * `moteurIci` le moteur sur lequel la station de cet ordinateur cuit (ses réglages) : sa carte le dit. `quiCuit` « Choose who cooks it » est offert et, quand une station le sert déjà, « Add a station ».
  * `serveur`, `avertir` : le serveur où le projet est réglé pour cuire, et l'avertissement qui remplace les gestes.
  * @typedef {{
  * projet: string,
@@ -232,7 +231,7 @@ function card(doc, seenOne, station, actions) {
   const whatItIs = created(doc, "p", WHAT_IT_IS(seenOne.poste)[station.sorte]);
   whatItIs.className = "ce-qu-elle-est";
   root.append(head, whatItIs);
-  root.append(...linesOfEngine(doc, { ...(station.moteur === undefined ? {} : { statut: station.moteur }), ...(station.ici && seenOne.moteurIci !== undefined ? { choisi: seenOne.moteurIci } : {}) }));
+  root.append(...linesOfEngine(doc, station.ici ? seenOne.moteurIci : undefined));
   // Ce qu'elle n'a pas pu cuire — les dépendances qui ne s'installent pas — se dit en une ligne : le chef sait quoi réparer ou décocher.
   if (station.lacks !== undefined) {
     const lack = created(doc, "p", `Could not run a ticket: ${station.lacks}`);

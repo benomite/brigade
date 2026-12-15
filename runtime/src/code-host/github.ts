@@ -2,7 +2,7 @@
 import { inert } from "../chef-approval.ts";
 import { failureLines } from "../failure-lines.ts";
 import { failingJobs, type Failure, type JobRow, whatFailed } from "./ci.ts";
-import { baseWorkflows, latestCommitRuns, type BranchRun } from "./head-runs.ts";
+import { baseWorkflows, latestCommitRuns, readHead, type BranchRun } from "./head-runs.ts";
 import type { Checks, PullRequest } from "../kitchen/decide.ts";
 import type { Gh } from "../kitchen/github.ts";
 import type { CodeHost, Run } from "./host.ts";
@@ -41,7 +41,10 @@ export async function baseFacts(gh: Gh, repo: string, base: string, mask: (raw: 
   const workflows = await baseWorkflows(gh, repo, base);
   const fetched = await gh(["api", `repos/${repo}/actions/runs?branch=${base}&status=completed&per_page=100`]).then((raw) => (JSON.parse(raw) as { workflow_runs: BranchRun[] }).workflow_runs, (error: Error) => `could not be read: ${error.message.slice(0, 200)}`);
   const own = typeof fetched === "string" || !workflows ? [] : (await Promise.all([...workflows.keys()].map((id) => gh(["api", `repos/${repo}/actions/workflows/${id}/runs?branch=${base}&status=completed&per_page=1`]).then((raw) => (JSON.parse(raw) as { workflow_runs?: BranchRun[] }).workflow_runs ?? [], () => [] as BranchRun[])))).flat();
-  const newest = typeof fetched === "string" ? [] : [...new Map([...fetched, ...own].filter((run) => !workflows || workflows.has(run.workflow_id)).sort((a, b) => (a.created_at ?? a.updated_at).localeCompare(b.created_at ?? b.updated_at)).map((run) => [run.workflow_id, run])).values()];
+  // A workflow's run on the last commit, if over and newer, is its latest run: the completed list can predate it (it finished between the two reads).
+  const head = await readHead(gh, repo, base);
+  const onHead = typeof head.runs === "string" ? [] : head.runs.filter((run): run is typeof run & BranchRun => run.status === "completed" && run.event === "push" && run.workflow_id !== undefined && run.conclusion !== null && !!run.id);
+  const newest = typeof fetched === "string" ? [] : [...new Map([...fetched, ...own, ...onHead].filter((run) => !workflows || workflows.has(run.workflow_id)).sort((a, b) => (a.created_at ?? a.updated_at).localeCompare(b.created_at ?? b.updated_at)).map((run) => [run.workflow_id, run])).values()];
   const runs = typeof fetched === "string" ? fetched : newest.map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé";
   // The kitchen holds the token, the cook and the supervisor do not: it reads the failing jobs and the tail of their logs for them (#5542).
   const reads = await Promise.all(newest.filter((run) => run.id && ["failure", "timed_out", "startup_failure"].includes(run.conclusion)).map((run) => gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`]).then((raw) => {
@@ -51,7 +54,7 @@ export async function baseFacts(gh: Gh, repo: string, base: string, mask: (raw: 
   const failing = reads.flatMap((one) => one.jobs);
   const notes = reads.map((one) => one.note).filter(Boolean);
   const failed = failing.length > 0 || notes.length > 0 ? `\nfailing jobs of those runs, with the tail of their logs (put it in a repair-main ticket's body):\n${[failing.length > 0 ? await whatFailed(gh, repo, failing, mask) : "", ...notes].filter(Boolean).join("\n")}` : "";
-  return `derniers runs de la branche, un par workflow :\n${runs}\n${await latestCommitRuns(gh, repo, base, workflows, newest)}${failed}`;
+  return `derniers runs de la branche, un par workflow :\n${runs}\n${await latestCommitRuns(gh, repo, base, workflows, newest, head)}${failed}`;
 }
 
 export function githubCodeHost(gh: Gh, repo: string): CodeHost {

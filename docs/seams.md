@@ -1,4 +1,4 @@
-# The two services Brigade runs on: ticket store and code host
+# The three services Brigade runs on: ticket store, code host and engine
 
 Brigade runs on **three replaceable services**, each picked per project:
 
@@ -6,9 +6,9 @@ Brigade runs on **three replaceable services**, each picked per project:
 |---|---|---|---|
 | **Ticket store** | tickets, their state, labels, comments, the chef's answers | GitHub issues | GitLab issues, Notion, Postgres… |
 | **Code host** | git, pull/merge requests, CI results | GitHub | GitLab… |
-| **Engine** | the LLM that cooks | Claude, Codex | Mistral Vibe… |
+| **Engine** | the LLM that runs the agents | Claude (subscription) | Codex (phase 2, #5761), Mistral Vibe… |
 
-The engine's seam is `runtime/src/moteur/`. The other two are the folders `ticket-store/` and `code-host/`, in the runtime
+The engine's seam is `runtime/src/engine/` (see "The engine" below). The other two are the folders `ticket-store/` and `code-host/`, in the runtime
 (`runtime/src/`) and in the app (`app/src/`, the second included). A third folder, `app/src/account/`, holds **the account** (who the
 app signs in as, the user's repositories, what the stations keep in gists, a repository as a whole). These three folders are **the only
 places that call GitHub**, and nothing else in Brigade speaks it — not the setup script, not an agent's instructions, not the second's
@@ -132,8 +132,40 @@ second's guard judges these gestures, not a provider's syntax** (`second/card/gu
 `ticket comment|label|close|reopen` and `delivery comment|close|reopen` on its own card, on its own repository; any `gh` is refused with the
 gestures command in the reason.
 
+## The engine (`runtime/src/engine/`)
+
+`Engine` in `engine.ts`; Claude's adapter `claude` in `claude/claude.ts` (with `claude/launch.ts`, Claude Code's command line, and
+`claude/token.ts`, its token). What the kitchen asks of an engine is in Brigade's words: it never writes Claude Code's flags,
+settings or token. `runtime/test/engine-seam.test.ts` fails, naming the rule, when a file outside `engine/` names Claude's token
+(`CLAUDE_CODE_OAUTH_TOKEN`, `BRIGADE_CLAUDE_TOKEN_FILE`, an API key) or Claude Code's command line (`--permission-mode`, `--setting-sources`,
+`BRIGADE_CLAUDE_BIN`, `claude auth`…). The files that still do are listed in `LEGACY` of that test, and the list only shrinks: the
+sandbox's Claude settings (`bac-a-sable/`), the station's Max login (`connexion-max/`) and the app's own `claude` calls.
+
+| Gesture | In Brigade's words | A second provider must supply |
+|---|---|---|
+| `startAgent(engine, binary, request)` → `engine.start` | Start an agent with its **role** (cook, pass, manager, supervisor, closer, second, conversation), its **calibration** (model and effort), the **commands it may not run** (`DENIED_COMMANDS`: `gh pr merge`, `git push`), its **sandbox** (a wrapper of its command), the **relay** that sends it through its project's network gate, its private temporary root, and its input (never on a command line). It returns the command, its arguments and its environment | A command line that reads the input on its standard input and answers as a stream; a way to name a model and an effort; a way to refuse two command lines; the credential read from its file at each launch and given to that agent only |
+| `readAnswers(stream)` | The text of each turn of an agent's stream, oldest first (`final-answer.ts` then picks the answer that counts) | A stream the adapter can cut into turns, a line cut in half being skipped |
+| `readQuota(stream)` | The tokens a stream spent (the `spent:<n>` label of a ticket) | A count of the tokens (or a stable unit) of each turn |
+| `credentialFile(env)`, `credentialVariable`, `retainCredential(env)` | The file that holds the engine's credential, named by the station's environment: the sandbox hides it from every agent, and its value is masked wherever it would appear | A credential kept in one file readable by the service account only, and a way to hand it to the agent at launch |
+
+**The safeguards hold through the interface, whatever the engine** (`SAFEGUARDS`, Brigade's security goal). An engine declares how it supplies
+each; `missingSafeguard(engine)` names the first it cannot supply, and `startAgent` and the kitchen's launcher refuse it
+(`engine X cannot supply the safeguard "isolation": …`): without its safeguards nothing is cooked.
+
+| Safeguard | A second provider must supply |
+|---|---|
+| `isolation` | The agent runs inside the sandbox it is handed (`request.sandbox`), and loads no account, setting or memory of the machine beyond it |
+| `network-filter` | The agent's traffic leaves through `request.relay` only: its HTTP client honours the proxy variables, and no other way out is open |
+| `trusted-text` | The agent reads nothing but its input: no plugin, skill, hook, memory or outside server of the account or of the repository |
+
+**The checklist of phase 2 (#5761, Codex) and of any other engine**: (1) write `<engine>/<engine>.ts` implementing `Engine`, with its command line
+and its credential, and add it to `ENGINES` in `engine/index.ts` only when it really runs; (2) supply the three safeguards, each with its
+proof in a test (`engine-seam.test.ts` shows how an engine without one is refused); (3) move what is still in `LEGACY` that the engine
+must replace (the sandbox settings are a Claude Code format: the second provider writes its own); (4) the station's engine setting
+(`app/src/settings-of-the-station.ts`, `ENGINES`) offers it, and the card says it, only from then on: **an engine that does not run is never offered**.
+
 ## Adding a provider
 
-1. Write `github.ts`'s counterpart in each seam you serve (`gitlab.ts`), implementing `TicketStore` and `CodeHost`.
+1. Write `github.ts`'s counterpart in each seam you serve (`gitlab.ts`), implementing `TicketStore` and `CodeHost`; for an engine, follow its checklist above.
 2. Name it in `runtime/src/shared/providers.ts` (`TICKET_STORES`, `CODE_HOSTS`), add it to the two factories (`gestures` in `runtime/src/kitchen/github.ts`, `app/src/gestures/providers.ts`): a project then declares it in its `.brigade/kitchen.json`. The account's gestures (sign-in, repositories, the store of small documents) are its counterpart in `app/src/account/`.
 3. `runtime/test/seams.test.ts` already holds every other file, and every agent's instructions, to the interfaces: nothing outside the seams changes.

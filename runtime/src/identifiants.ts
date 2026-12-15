@@ -4,7 +4,7 @@
 // module ne lit rien — ni fichier, ni environnement —, et la règle de
 // `claude.ts` (le runtime n'ouvre jamais les identifiants du compte) reste
 // entière. Il ne compare qu'aux valeurs qu'on lui a remises : celles du jeton
-// longue durée que le runtime donne lui-même à `claude` (`jeton-claude.ts`),
+// longue durée que le runtime donne lui-même à `claude` (`engine/claude/token.ts`),
 // masquées quelle que soit leur forme. Une copie transformée — encodée,
 // chiffrée, découpée — passe.
 //

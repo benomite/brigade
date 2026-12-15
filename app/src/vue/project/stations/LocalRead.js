@@ -55,11 +55,11 @@ export function localStationReader(deps) {
       (rendered) => (readOne.dossiers = rendered),
       (error) => (readOne.dossiers = { refus: "its folders could not be read", detail: says(error) }),
     ).then(() => rest(readOne));
-    // Le moteur choisi dans ses réglages (moteur/) — l'abonnement, sans choix gardé : sa carte le dit. Illisible,
+    // Le moteur sur lequel elle cuit (moteur/) : l'abonnement Claude, le seul qui tourne ; sa carte le dit. Illisible,
     // la carte n'en dit rien ; la page de la station dit pourquoi.
     void Promise.resolve(deps.pont.lireReglagesDeLaStation?.()).then(
       (readOnes) => {
-        if (readOnes !== undefined && !("refus" in readOnes)) readOne.moteur = readOnes.engine ?? ENGINE_BY_DEFAULT;
+        if (readOnes !== undefined && !("refus" in readOnes)) readOne.moteur = ENGINE_BY_DEFAULT;
       },
       () => undefined,
     ).then(() => rest(readOne));
