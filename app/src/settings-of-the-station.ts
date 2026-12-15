@@ -3,8 +3,8 @@
 // chef a changé — un dossier, les hôtes qu'il ouvre en plus du socle et de ce que le dépôt déclare ; le reste se lit
 // là où la station le calcule. Le fichier est relu à chaque lecture : ce qui est écrit se montre au rechargement.
 // Le moteur de ses cooks : seuls ceux qui tournent vraiment se choisissent — aujourd'hui l'abonnement Claude, `engine` aux
-// valeurs de `ENGINES`. Ce que les cooks ignorent n'est plus un choix : un moteur de secours, une clé d'API, Codex (la phase 2,
-// #5761, ajoute celui-ci quand il tourne). Un ancien fichier qui les garde n'est pas lu comme tel, et sa prochaine écriture les retire.
+// valeurs de `ENGINES`. Ce que les cooks ignorent n'est plus un choix : un moteur de secours, une clé d'API, Codex (une phase suivante
+// ajoutera celui-ci quand il tourne). Un ancien fichier qui les garde n'est pas lu comme tel, et sa prochaine écriture les retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, win32 } from "node:path";
 
