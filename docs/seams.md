@@ -80,6 +80,18 @@ workflow suite is still running, plus whether the branch conflicts), the CI resu
 (`remote-state.ts`), the report of a previous delivery (`previous-report.ts`) and the supervisor's reading of the base (`baseFacts`).
 A second provider supplies the same facts from its own API.
 
+**What GitLab supplies for the CI half** (`code-host/gitlab.ts`, `gitlab-ci.ts`; gitlab.com REST v4, the project addressed by its path; a run is a pipeline, a job is a pipeline job; the newest pipeline of each source — push, merge request, schedule — is the verdict, as the latest run of each workflow is GitHub's):
+
+| Gesture or function | GitLab's reading |
+|---|---|
+| `runs(commit)` | `GET /pipelines?sha=`: each pipeline is a run (`name` its name or `pipeline #id`, `event` its source; `running` and `canceling` are `in_progress`, the other unfinished ones `queued`; `failed` is `failure`, `canceled` `cancelled`, `manual` counts as `success`) |
+| `cancelRun(run)`, `rerunFailed(run)` | `POST /pipelines/:id/cancel`, `POST /pipelines/:id/retry` (retries the failed jobs, in the same pipeline); a cancel that fails is no error |
+| `failedJobs(commit)` | `GET /pipelines/:id/jobs?scope[]=failed` of each failed pipeline; a job with `allow_failure` is no failure |
+| `failedLogs(delivery \| branch, max?, lines?)` | the commit is the merge request's `sha`, or the branch's head; `GET /jobs/:id/trace` (plain text), cleaned of colours and section markers, then the failures it holds and its last lines; a branch's pipelines must all be over; a trace that cannot be read says so |
+| `checksOf` | `success`, `failure` (`failed` or `canceled`, with the failing jobs' names), `pending` (a pipeline created, pending, running… and the suite flag), `none` (no pipeline, or only `skipped` ones: a project without `.gitlab-ci.yml`) |
+| `ci.ts`: `resultOf`, `hasRun`, `whatFailed` | `GET /pipelines?ref=&sha=`: green, red with its failed jobs, or waiting (none yet, or one running); `whatFailed` tells each job with its trace's tail |
+| `head-runs.ts`, `baseFacts` | the last finished pipeline of each source on the base, the last commit (`/repository/commits`) and its pipelines; a commit with none is explained by `.gitlab-ci.yml` missing on the base (`/repository/files/.gitlab-ci.yml`, a 404) |
+
 ## The app (`app/src/ticket-store/`, `app/src/code-host/`)
 
 The app reads and writes the same two services through its own REST client (`board/client.ts`, the app's token) and the `gh` of the
