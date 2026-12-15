@@ -73,8 +73,8 @@ test("no file outside the ticket store and the code host calls GitHub for an iss
 test("a new file or instruction outside the seams that calls GitHub fails, naming the rule; the same call inside a seam passes", () => {
   const dir = mkdtempSync(join(tmpdir(), "seams-"));
   for (const [path, text] of [
-    ["runtime/src/ticket-store/github.ts", 'await gh(["issue", "list"]);\n'],
-    ["runtime/src/code-host/github.ts", 'await gh(["pr", "merge"]);\nawait read(`/commits/${sha}/check-runs`);\nawait read(`/repos/${repo}/contents/${path}`);\nawait gh(["auth", "token"]);\n'],
+    ["runtime/src/ticket-store/github/github.ts", 'await gh(["issue", "list"]);\n'],
+    ["runtime/src/code-host/github/github.ts", 'await gh(["pr", "merge"]);\nawait read(`/commits/${sha}/check-runs`);\nawait read(`/repos/${repo}/contents/${path}`);\nawait gh(["auth", "token"]);\n'],
     ["app/src/account/sign-in.ts", 'await gh(["auth", "login"]);\nawait read("/user/repos");\nconst api = "https://api.github.com";\n'],
     ["app/src/update/feed.ts", 'const api = "https://api.github.com";\n'],
     ["runtime/src/new-feature.ts", '// gh pr view is only a comment here\nawait gh(["issue", "comment", "1"]);\n'],
