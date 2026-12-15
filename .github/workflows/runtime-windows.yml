@@ -72,6 +72,10 @@ jobs:
       - name: Créer /tmp pour le bash de Git
         shell: bash
         run: mkdir -p /tmp
+      # Le test de taille du code formate les sources avec prettier (#5821, #5833) : sans `npm ci`, il
+      # ne trouve pas le paquet et la part qui le joue sort en échec.
+      - name: Dépendances du runtime
+        run: npm ci --prefix runtime
       - name: Tests du runtime
         working-directory: runtime
         run: node test/support/windows.ts --part ${{ matrix.part }}/8

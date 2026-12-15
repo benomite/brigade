@@ -4,14 +4,17 @@
 // compte du chef : chaque `claude` que la cuisine lance — cook, closer,
 // reviewer de la pass, jugement du manager — part donc dans le bac à sable de
 // Claude Code, avec la configuration d'un cook prêté par la box
-// (`configuration.ts`) : il n'écrit que dans son répertoire et les caches du
-// projet, ne lit ni `~/.ssh` ni les identifiants du chef, ne joint que les
-// hôtes de la liste réseau du projet.
+// (`configuration.ts`) : il n'écrit que dans le répertoire où il travaille et
+// dans les caches du projet, ne lit ni `~/.ssh` ni les identifiants du chef,
+// ne joint que les hôtes de la liste réseau du projet.
 //
-// Une cuisine locale est une cuisine sous macOS (la box n'en est jamais une).
-// Sans bac à sable, elle ne s'ouvre pas — aucun cook n'y part à nu —, et la
-// raison se dit en une phrase. Hors du bac : les commandes que le runtime lance
-// lui-même pour le projet (setup du worktree, gates), celles du dépôt.
+// Une cuisine locale est une cuisine sous macOS : c'est là que tourne l'app du
+// chef, et la box n'en est jamais une. Sans bac à sable, elle ne s'ouvre pas —
+// aucun cook n'y part à nu —, et la raison se dit en une phrase.
+//
+// Ce que le bac à sable ne garde pas : les commandes que le runtime lance
+// lui-même pour le projet, hors de `claude` — setup du worktree, gates. Elles
+// sont celles du dépôt, pas du modèle.
 import { isAbsolute } from "node:path";
 import { REGLES_DE_BASE, type Regle } from "../reseau.ts";
 import { InvalidConfig } from "../invalid-config.ts";
@@ -31,12 +34,12 @@ export const PLATEFORME_LOCALE = "darwin";
 export type Verification = { ok: true; version: string } | { ok: false; raison: string };
 
 // Ce que la cuisine retient de son bac à sable : de quoi configurer celui de
-// chaque lancement. `hotes` : la liste réseau du projet (celle de sa branche
-// d'intégration) et `services` : ses services locaux, relus à chaque lancement.
-// `declaration` : le contenu de sa déclaration de bac à sable
-// (`declaration.ts`), relu de même — nul, il n'en a pas ; `etat` : le
-// répertoire d'état du runtime, qu'aucun dossier déclaré ne touche ; `avertir` :
-// où se dit une déclaration refusée ou illisible.
+// chaque lancement. `hotes` : la liste réseau du projet, relue à chaque
+// lancement — celle que sa branche d'intégration déclare. `services` : ses
+// services locaux, relus de même. `declaration` : le contenu de sa
+// déclaration de bac à sable (`declaration.ts`), relu de même — nul, il n'en a
+// pas ; `etat` : le répertoire d'état du runtime, qu'aucun dossier déclaré ne
+// touche ; `avertir` : où se dit une déclaration refusée ou illisible.
 export type BacASableLocal = { version: string; home: string; caches: string[]; hotes: () => Regle[]; services?: () => ServiceLocal[] } & Partial<Declaree>;
 
 // Ce que la cuisine sait de la déclaration de bac à sable de son projet.
@@ -46,12 +49,14 @@ export type Declaree = { declaration: () => string | null; etat: string; avertir
 // `worktrees` : où ses cooks travaillent ; `caches` : les caches du projet.
 export type Lieux = { home: string | undefined; worktrees: string; caches: string[] };
 
-export const lireCaches = (env: Record<string, string | undefined>): string[] => (env[VARIABLE_DES_CACHES] ?? "").split(":").filter(Boolean);
+export function lireCaches(env: Record<string, string | undefined>): string[] {
+  return (env[VARIABLE_DES_CACHES] ?? "").split(":").filter(Boolean);
+}
 
 // Le bac à sable est-il utilisable sur cette machine pour une cuisine locale ?
 // `ok`, avec la version de `claude` ; sinon, ce qui manque, en une phrase.
 // Les lieux sont éprouvés comme un cook les recevrait : son worktree, et le
-// répertoire temporaire des jugements du manager.
+// répertoire temporaire où partent les jugements du manager.
 export function verifier(sondes: Sondes, lieux: Lieux, hotes: Regle[] = REGLES_DE_BASE): Verification {
   const detection = detecter(sondes);
   if (!detection.disponible) return { ok: false, raison: detection.raison };
@@ -59,7 +64,8 @@ export function verifier(sondes: Sondes, lieux: Lieux, hotes: Regle[] = REGLES_D
   if (home === undefined || !isAbsolute(home)) return { ok: false, raison: "HOME n'est pas un chemin absolu : le bac à sable ne sait pas quel compte protéger" };
   const relatif = caches.find((cache) => !isAbsolute(cache));
   if (relatif !== undefined) return { ok: false, raison: `${VARIABLE_DES_CACHES} nomme « ${relatif} » : un cache du projet se donne en chemin absolu` };
-  // Un cook d'essai sous `worktrees` : celui de chaque cook tiendra.
+  // Un cook d'essai sous `worktrees`, comme pour un poste qui tire : celui de
+  // chaque cook tiendra, son nom n'étant qu'un nom sous ce répertoire.
   const constat = constater(pourLaBox(detection, { home, worktrees, caches }), hotes);
   if (!constat.disponible) return { ok: false, raison: constat.raison.replace(/^the sandbox configuration does not hold on this workstation — /, "la configuration du bac à sable ne tient pas sur ce Mac — ") };
   try {
@@ -97,12 +103,13 @@ export function poserLeBacASable(args: readonly string[], config: ConfigDeBacASa
 
 // Le lancement d'un `claude` de la cuisine : dans le bac à sable si elle en a
 // un, tel quel sinon. `ou` : le répertoire où il travaille — le seul, avec les
-// caches du projet, où il écrit. `lit` : les fichiers que la station lui remet
-// à lire hors de ce répertoire. `brigade` : son ticket ne livre que
-// `.claude/brigade/`, il y écrit. `ecrit` : faux, il relit sans écrire.
-// La déclaration du projet, relue à chaque lancement, refusée ou illisible,
-// ne s'applique pas du tout : le lancement part avec le bac à sable d'avant, et
-// le refus se dit.
+// caches du projet, où il écrit.
+// `lit` : les fichiers que la station lui remet à lire hors de ce répertoire.
+// `brigade` : son ticket ne livre que `.claude/brigade/`, il y écrit.
+// `ecrit` : faux, il relit sans écrire (reviewer, manager) — nulle part.
+// La déclaration du projet est relue à chaque lancement. Refusée — une entrée
+// hors des limites — ou illisible, elle ne s'applique pas du tout : le
+// lancement part avec le bac à sable d'avant, et le refus se dit.
 export function dansLeBacASableLocal(bac: BacASableLocal | null | undefined, args: string[], ou: string, lit: string[] = [], brigade = false, ecrit = true): string[] {
   if (!bac) return args;
   const cook: Cook = { worktree: ou, caches: bac.caches, hotes: bac.hotes(), home: bac.home, lit, brigade, services: bac.services?.(), ...(bac.etat === undefined ? {} : { etat: bac.etat }), ...(ecrit ? {} : { lecture: true }) };
