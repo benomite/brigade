@@ -12,7 +12,7 @@ import { launcherOf } from "../src/bac-a-sable/kitchen-launch.ts";
 
 const RULES = [
   { what: "reads the engine's token", pattern: /CLAUDE_CODE_OAUTH_TOKEN|BRIGADE_CLAUDE_TOKEN_FILE|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|engine\/claude\// },
-  { what: "starts Claude", pattern: /--permission-mode|--setting-sources|--disallowedTools|--output-format|BRIGADE_CLAUDE_BIN|\bclaude\b\s*,\s*\[\s*"(?:auth|setup-token|--version)"|\["--version"\]|\["setup-token"\]/ },
+  { what: "starts Claude", pattern: /--permission-mode|--setting-sources|--disallowedTools|--output-format|--append-system-prompt-file|--settings\b|--continue|--resume|BRIGADE_CLAUDE_BIN|\bclaude\b\s*,\s*\[\s*"(?:auth|setup-token|--version)"|\["--version"\]|\["setup-token"\]/ },
 ];
 // Files that still start Claude or read its token themselves, to move behind the engine: the list only shrinks (a file that no
 // longer matches must leave it). They are the sandbox's Claude settings (`bac-a-sable/`), the Max login of the station
@@ -68,6 +68,7 @@ test("a new file outside the engine seam that starts Claude or reads its token f
     ["runtime/src/new-feature.ts", '// --permission-mode is only a comment here\nconst token = env.CLAUDE_CODE_OAUTH_TOKEN;\n'],
     ["runtime/src/starts.ts", 'spawn(bin, ["-p", "--output-format", "stream-json"]);\n'],
     ["app/src/other.ts", 'const bin = process.env.BRIGADE_CLAUDE_BIN || "claude";\n'],
+    ["app/src/second-start.ts", 'const args = ["--append-system-prompt-file", role, "--settings", json];\n'],
     ["app/src/clean.ts", 'await gh(["api", "user"]);\n'],
   ] as const) {
     mkdirSync(join(dir, path, ".."), { recursive: true });
@@ -77,6 +78,7 @@ test("a new file outside the engine seam that starts Claude or reads its token f
   assert.deepEqual(breaches(dir, ZONES).map(rule).sort(), [
     "the engine seam is the one place that reads the engine's token: runtime/src/new-feature.ts:2",
     "the engine seam is the one place that starts Claude: app/src/other.ts:1",
+    "the engine seam is the one place that starts Claude: app/src/second-start.ts:1",
     "the engine seam is the one place that starts Claude: runtime/src/starts.ts:1",
   ]);
 });

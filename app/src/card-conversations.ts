@@ -20,9 +20,9 @@ export function openCardConversations(options: { claude: string; node: string; r
 
   // Un tour de `claude`, en reprise (`session`) ou neuf.
   async function turn(card: { depot: string; numero: number; dossier: string }, message: string, session: string | undefined): Promise<{ session?: string; reponse?: string; erreur?: string; inconnue?: boolean }> {
-    const args = argumentsOfTurn({ node: options.node, depot: card.depot, numero: card.numero }, message, session);
     let run: Run;
     try {
+      const args = argumentsOfTurn({ node: options.node, depot: card.depot, numero: card.numero }, message, session);
       run = await options.run(options.claude, args, card.dossier);
     } catch (error) {
       return { erreur: `claude could not start (${error instanceof Error ? error.message : String(error)})` };
