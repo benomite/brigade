@@ -12,9 +12,9 @@ import type { Gestures } from "./kitchen/github.ts";
 
 export const STUCK_MS = 30 * 60_000, NO_RUN_MS = 10 * 60_000; // a head GitHub gave no run at all is restarted sooner (#5826)
 
-type Memory = Record<string, { head: string; since: number; retriggered?: number; runs?: string }>;
+type Memory = Record<string, { head: string; since: number; retriggered?: number; updated?: boolean; runs?: string }>;
 const OK = new Set(["success", "skipped", "neutral"]);
-type Deps = { file: string; act: Pick<Gestures, "labels" | "comment" | "runs" | "cancelRun" | "restartPr">; now: () => number; log: (line: string) => void };
+type Deps = { file: string; act: Pick<Gestures, "labels" | "comment" | "runs" | "cancelRun" | "restartPr" | "updatePr">; now: () => number; log: (line: string) => void };
 
 export function stuckCiWatch({ file, act, now, log }: Deps) {
   return async function unstick({ issues, prs }: { issues: Issue[]; prs: PullRequest[] }) {
@@ -22,7 +22,7 @@ export function stuckCiWatch({ file, act, now, log }: Deps) {
     for (const pr of prs.filter((one) => (one.checks === "pending" || (one.checks === "none" && (prs.some((other) => other.checks !== "none") || issues.some((it) => it.number === one.issue && it.labels.includes(LABELS.inPass))))) && !one.conflicting)) {
       const head = pr.head ?? "", seen = before[pr.number]?.head === head ? before[pr.number] : undefined;
       const entry = memory[pr.number] = seen ?? { head, since: at };
-      if (at - entry.since < (pr.checks === "none" && entry.retriggered === undefined ? NO_RUN_MS : STUCK_MS)) continue;
+      if (at - entry.since < (pr.checks === "none" ? NO_RUN_MS : STUCK_MS)) continue;
       const minutes = Math.round((at - entry.since) / 60_000), issue = issues.find((one) => one.number === pr.issue);
       const all = await act.runs(head);
       const runs = all.filter((run) => run.status !== "completed"), latest = [...new Map(all.sort((a, b) => a.id - b.id).map((run) => [run.name, run])).values()];
@@ -38,6 +38,11 @@ export function stuckCiWatch({ file, act, now, log }: Deps) {
         for (const run of runs) await act.cancelRun(run.id);
         await act.restartPr(pr.number).catch((error: Error) => log(`PR #${pr.number} could not be closed to start its CI again — ${error.message}`));
         log(`PR #${pr.number} has had ${pr.checks === "none" ? "no CI run" : "its CI pending"} for ${minutes} minutes (${runs.length} unfinished run${runs.length === 1 ? "" : "s"}): cancelled, the pull request closed and reopened to start it again`);
+      } else if (pr.checks === "none" && !entry.updated && at - entry.retriggered >= NO_RUN_MS && at - entry.retriggered < STUCK_MS) {
+        // Closing and reopening gave no run: a new head (the branch brought up to date with the base) starts the workflows the PR predates (#5837).
+        entry.updated = true;
+        await act.updatePr(pr.number).catch((error: Error) => log(`PR #${pr.number} could not be brought up to date with its base — ${error.message}`));
+        log(`PR #${pr.number} still has no CI run ${Math.round((at - entry.retriggered) / 60_000)} minutes after its restart: its branch brought up to date with its base to start one`);
       } else if (at - entry.retriggered >= STUCK_MS && issue !== undefined && issue.labels.includes(LABELS.inPass)) {
         await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
         await act.comment(issue.number, `Parked for the supervisor: the CI of PR #${pr.number} (commit ${head.slice(0, 7)}) has been pending for ${minutes} minutes, and starting it again (its unfinished runs cancelled, the pull request closed and reopened) did not give it a result. On GitHub: ${entry.runs}. No pass can judge it without one.`);

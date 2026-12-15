@@ -101,6 +101,28 @@ test("an in-pass PR with no CI run is restarted after NO_RUN_MS, not left waitin
   assert.deepEqual(calls.map((c) => c.slice(0, 2).join(" ")), ["api repos/o/r/actions/runs?head_sha=abc1234&per_page=50", "pr close", "pr reopen"]);
 });
 
+test("an in-pass PR with no CI run, not started by its restart, has its branch updated, then its ticket parked (#5837)", async () => {
+  const { calls, labelled, clock, run } = setup([]);
+  const state = { issues: [issue(["in-pass"])], prs: [pr("none")] };
+  const seen = () => calls.map((c) => c.slice(0, 2).join(" ")).filter((c) => !c.startsWith("api repos/o/r/actions"));
+  await run(state);
+  clock.t = NO_RUN_MS;
+  await run(state);
+  assert.deepEqual(seen(), ["pr close", "pr reopen"]);
+  clock.t = 2 * NO_RUN_MS - 1;
+  await run(state);
+  assert.equal(seen().length, 2);
+  clock.t = 2 * NO_RUN_MS;
+  await run(state);
+  assert.deepEqual(calls.at(-1), ["api", "-X", "PUT", "repos/o/r/pulls/70/update-branch"]);
+  await run(state);
+  assert.equal(seen().length, 3, "updated once per head");
+  assert.deepEqual(labelled, []);
+  clock.t = NO_RUN_MS + STUCK_MS;
+  await run(state);
+  assert.deepEqual(labelled, [[7, ["parked"], ["in-pass", "taken"]]]);
+});
+
 test("every run of the head over while a suite stays unfinished gives the PR the runs' verdict (#5484)", async () => {
   const done = (id: number, conclusion: string) => ({ id, name: "CI", event: "pull_request", status: "completed", conclusion });
   for (const [conclusion, expected] of [["success", "success"], ["failure", "failure"]] as const) {
