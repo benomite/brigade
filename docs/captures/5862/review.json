@@ -1,0 +1,4 @@
+{"source":"49dd96d35f8342d2a29488255ecbb03741b2fa03","screens":[
+{"name":"Station card, main engine cooking","note":"The card says which engine cooks.","before":"card-before.png","after":"card-main-after.png"},
+{"name":"Station card, fallback cooking","note":"On the fallback the card says so and when the main engine is back.","before":"card-before.png","after":"card-fallback-after.png"},
+{"name":"Station card, no fallback chosen","note":"No fallback: the card names the main engine only.","before":"card-before.png","after":"card-no-fallback-after.png"}]}
