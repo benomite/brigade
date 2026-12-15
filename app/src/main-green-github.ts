@@ -3,8 +3,9 @@
 // et jamais pendant la pause du budget (budget-github.ts : l'appel sous budget lève `ReadsInPause`, le dernier résultat reste).
 // `green` : tout est fini et bon ; `checking` : quelque chose n'est pas fini ; `red` : quelque chose a échoué ; nul : aucun
 // check, ou une lecture ratée. Jamais un vert sans une lecture finie et bonne.
-import type { CallGitHub } from "./account/board/client.ts";
+import type { AnswerGitHub, CallGitHub } from "./account/board/client.ts";
 import { githubHost } from "./code-host/github.ts";
+import type { CodeHost } from "./code-host/host.ts";
 import { ReadsInPause } from "./budget-github.ts";
 export type GreenOfMain = { etat: "green" | "checking" | "red" | null; luLe: string };
 const FRESHNESS_MS = 60_000;
@@ -24,7 +25,7 @@ function seenOf(runs: unknown, statuses: unknown): Seen[] | null {
   ];
 }
 
-export function holdTheGreenOfMain({ appeler: call, maintenant: now = Date.now }: { appeler: CallGitHub; maintenant?: () => number }) {
+export function holdTheGreenOfMain({ appeler: call, maintenant: now = Date.now, hoteDe: hostOf = (repository) => githubHost(repository, call) }: { appeler: CallGitHub; maintenant?: () => number; hoteDe?: (repository: string) => CodeHost<AnswerGitHub> }) {
   const last = new Map<string, { at: number; read: GreenOfMain }>();
   return {
     // Rien (`undefined`) pour un projet qui n'est pas ouvert, ou si la pause retient la lecture sans résultat gardé.
@@ -35,7 +36,7 @@ export function holdTheGreenOfMain({ appeler: call, maintenant: now = Date.now }
       const at = now();
       let etat: GreenOfMain["etat"] = null;
       try {
-        const [runs, statuses] = await githubHost(repository, call).checks(base ?? "HEAD");
+        const [runs, statuses] = await hostOf(repository).checks(base ?? "HEAD");
         const seen = runs.status === 200 && statuses.status === 200 ? seenOf(runs.data, statuses.data) : null;
         const one = seen === null ? null : worst(seen);
         etat = one === "failed" ? "red" : one === "pending" ? "checking" : one === "good" ? "green" : null;

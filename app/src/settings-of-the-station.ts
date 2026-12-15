@@ -7,6 +7,7 @@
 // ajoutera celui-ci quand il tourne). Un ancien fichier qui les garde n'est pas lu comme tel, et sa prochaine écriture les retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, win32 } from "node:path";
+
 export const ENGINES = ["claude-subscription"] as const;
 type Engine = (typeof ENGINES)[number];
 export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; hotes: { hote: string; origine: string; ajoute: boolean }[]; engine: Engine };

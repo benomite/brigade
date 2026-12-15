@@ -5,6 +5,7 @@
 // Ce qui en sort a la forme que lit la vue du rail (board/rail.ts). Ni box ni station : GitHub seul (client.ts) ; ce qui ne se lit pas
 // le dit, jamais un rail vide.
 import type { CallGitHub, AnswerGitHub } from "../account/board/client.ts";
+import type { CodeHost } from "../code-host/host.ts";
 import { writingOnTheRepository, writingOnTheGitLabProject } from "./writing.ts";
 import { readKitchenBoard, type KitchenBoard } from "./kitchen-board.ts";
 import type { TicketProvider } from "../ticket-store/provider.ts";
@@ -75,6 +76,7 @@ export type OptionsOfRead = {
   maintenant?: () => Date;
   // Les réponses gardées avec leur ETag : une relecture que GitHub dit inchangée (304) ne coûte rien.
   memoire?: MemoryOfReads;
+  hote?: CodeHost;
   // The service that holds the project's tickets (GitHub when absent): its `depot` is then a GitLab project path, and its code is not read.
   provider?: TicketProvider;
 };
@@ -145,7 +147,7 @@ const empty = (repository: string, readThe: string): BoardRead => ({
   activites: [],
 });
 
-export async function readTheBoardOfRepository({ depot: repository, appeler: call, maintenant: now = () => new Date(), memoire: memory, provider }: OptionsOfRead): Promise<ReadOfBoardOfRepository> {
+export async function readTheBoardOfRepository({ depot: repository, appeler: call, maintenant: now = () => new Date(), memoire: memory, provider, hote: host }: OptionsOfRead): Promise<ReadOfBoardOfRepository> {
   const failure = (reason: string, outsideLine?: true): BoardNotRead => ({ lu: false, depot: repository, luLe: now().toISOString(), raison: reason, ...(outsideLine === undefined ? {} : { horsLigne: outsideLine }) });
   const service = provider === "gitlab" ? "GitLab" : "GitHub";
   if (provider === "gitlab" ? !PROJECT_GITLAB.test(repository) : !REPOSITORY.test(repository)) return failure(provider === "gitlab" ? `The project's path "${repository}" is not a GitLab project path (group/project), so its rail cannot be read: in ~/.config/brigade/app.json, give this project the field "depot" with its GitLab path, for example "depot": "acme/kitchen".` : `The project's repository "${repository}" is not an owner/name GitHub repository, so its rail cannot be read. Its folder has no GitHub \`origin\` remote to take it from: in ~/.config/brigade/app.json, give this project the field "depot" with its GitHub repository as value, for example "depot": "acme/kitchen".`);
@@ -165,7 +167,7 @@ export async function readTheBoardOfRepository({ depot: repository, appeler: cal
   let readOne: BoardRead;
   let parkedForTheChef: IssueParkedForTheChef[];
   try {
-    const { board, open } = await readKitchenBoard({ depot: repository, appeler: tracking, now: readThe.getTime(), ...(provider === undefined ? {} : { provider }), ...(memory === undefined ? {} : { kept: keptOfTheCards(memory) }) });
+    const { board, open } = await readKitchenBoard({ depot: repository, appeler: tracking, now: readThe.getTime(), ...(provider === undefined ? {} : { provider }), ...(host === undefined ? {} : { host }), ...(memory === undefined ? {} : { kept: keptOfTheCards(memory) }) });
     readOne = withTheKanban(empty(repository, readThe.toISOString()), board);
     const putIn = new Map((board.columns.find(({ key }) => key === "parked")?.cards ?? []).flatMap(({ ticket, durationMs }) => (durationMs === undefined ? [] : [[ticket, new Date(readThe.getTime() - durationMs).toISOString()] as const])));
     parkedForTheChef = open.filter(({ labels }) => labels.includes(LABEL_PARKED_CHEF) || labels.includes(LABELS.human)).map((issue) => { const etiquetee = putIn.get(issue.ticket); return etiquetee === undefined ? issue : { ...issue, etiquetee }; });

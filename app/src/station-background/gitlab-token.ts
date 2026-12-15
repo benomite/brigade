@@ -21,8 +21,7 @@ export function readTheTokenForTheHost(root: string): string | null {
 }
 // Stops the host that holds the station, the way the app replaces a stale host (replacement.ts), and waits for it to be gone.
 export async function stopTheHostOf(root: string): Promise<string | undefined> {
-  const pid = holdingOfTheStation(root);
-  return pid === undefined ? undefined : stopTheHostOfTheStation(root, pid);
+  const pid = holdingOfTheStation(root); return pid === undefined ? undefined : stopTheHostOfTheStation(root, pid);
 }
 // After a GitLab sign-in: the token is kept for the host, the host is stopped, then `restart` starts the station the way the app does
 // (launchd on a Mac) — the new host reads the token at its start.
