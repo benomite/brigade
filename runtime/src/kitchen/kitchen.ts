@@ -18,6 +18,7 @@ import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; imp
 import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
+import { closeDelivered } from "../delivery-closing.ts";
 import { GITHUB } from "../shared/providers.ts";
 import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts"; import { previousReport } from "../code-host/github/previous-report.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
@@ -178,6 +179,7 @@ export function openKitchen(options: KitchenOptions) {
   async function merge(issue: Issue, pr: number, head: string) {
     await act.merge(pr, head);
     await closeMergedChild(act, issue).catch(unlessTemporary((error) => log(`#${issue.number} not closed — ${error.message}`)));
+    await closeDelivered(act, issue, pr, options.settings?.()?.providers ?? GITHUB).catch(unlessTemporary((error) => log(`#${issue.number} not closed — ${error.message}`)));
     await act.labels(issue.number, [], [LABELS.inPass, LABELS.approved]).catch(unlessTemporary(() => ""));
     await tickets.remove(issue.number).catch(() => "");
     log(`#${issue.number} merged (PR #${pr})`);

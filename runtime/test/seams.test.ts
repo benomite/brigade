@@ -120,7 +120,7 @@ test("the rule that fails is named with its place: an agent's instruction is hel
 test("a file outside the seams that calls the GitLab API or imports its transport fails; the adapters, the transport and its wiring pass", () => {
   const dir = mkdtempSync(join(tmpdir(), "seams-"));
   for (const [path, text] of [
-    ["runtime/src/ticket-store/gitlab.ts", 'import type { Gl } from "../kitchen/gitlab.ts";\n'],
+    ["runtime/src/ticket-store/gitlab/gitlab.ts", 'import type { Gl } from "../kitchen/gitlab.ts";\n'],
     ["runtime/src/code-host/gitlab.ts", 'await gl.call({ path: "/projects/x/merge_requests" });\n'],
     ["runtime/src/kitchen/gitlab.ts", 'export const GITLAB_API = "https://gitlab.com/api/v4";\n'],
     ["runtime/src/kitchen/github.ts", 'import { gitlabApi } from "./gitlab.ts";\n'],
