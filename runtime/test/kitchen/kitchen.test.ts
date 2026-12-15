@@ -1,17 +1,13 @@
 // A whole ticket through the new kitchen: a real git origin, a fake `gh`
 // that holds issues and pull requests in memory, and a fake agent.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";
-import { gestures } from "../../src/kitchen/github.ts";
 import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
-import { applyAgentActions } from "../../src/kitchen/agents.ts";
-import { answerBody, readRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
