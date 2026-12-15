@@ -263,12 +263,13 @@ const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> 
 const nameOfHostByRepository = new Map<string, ReturnType<typeof codeHostOfFolder>>();
 const greenOfMain = holdTheGreenOfMain({ appeler: readConditional(callUnderBudget, new Map()), hoteDe: (repository) => hostOfAnswers(nameOfHostByRepository.get(repository) ?? "github", repository, { lire: readConditional(callUnderBudget, new Map()) }, gitlab) });
 let nameOfOpen: unknown = null;
-const readTheBoardOfGitLab = async (repository: string): Promise<ReadOfBoardOfRepository> => {
-  const readOne = await readTheBoardOfRepository({ depot: repository, appeler: callGitLab, memoire: memoryOfRail(repository), provider: "gitlab" });
+const readTheBoardOfGitLab = async (project: Project, repository: string): Promise<ReadOfBoardOfRepository> => {
+  const host = hostOfBoard(codeHostOfFolder(project.dossier), repository, gitlab);
+  const readOne = await readTheBoardOfRepository({ depot: repository, appeler: callGitLab, memoire: memoryOfRail(repository), provider: "gitlab", ...(host === undefined ? {} : { hote: host }) });
   return withWhatAwaitingTheChef(readOne, readConditional(callGitLab, memoryOfRail(repository)), undefined, "gitlab");
 };
 const readTheBoardUnderBudget = (project: Project, repository: string): Promise<ReadOfBoardOfRepository> => {
-  if (project.tickets === "gitlab") return readTheBoardOfGitLab(repository);
+  if (project.tickets === "gitlab") return readTheBoardOfGitLab(project, repository);
   return readingUnderBudget({
     budget: budgetGitHub,
     depot: repository,

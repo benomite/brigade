@@ -64,6 +64,15 @@ describe("what main.ts reads and writes for a GitLab project", () => {
     assert.ok(fake.seen.length > 0 && fake.seen.every((one) => one.token === "glpat-1" && one.path.startsWith(API)));
     assert.equal(hostOfBoard("github", PROJECT, fake.client), undefined);
   });
+  test("a project with its tickets and its code on GitLab: the open merge request is the delivery of the card in the pass", async () => {
+    const issue = { iid: 41, title: "Ticket 41", web_url: `https://gitlab.com/${PROJECT}/-/issues/41`, labels: ["fire", "in-pass"], description: "", created_at: "2026-12-14T09:00:00Z", state: "opened" };
+    const fake = gitlab((_, path) => (path.startsWith(`${API}/merge_requests?state=opened`) ? json([mr(40, "opened")]) : path.startsWith(`${API}/merge_requests`) ? json([]) : undefined));
+    const callGitLab: CallGitHub = async (path) => ({ status: 200, data: path.includes("/issues") && !path.includes("/notes") ? [issue] : [] });
+    const read = await readTheBoardOfRepository({ depot: PROJECT, appeler: callGitLab, provider: "gitlab", hote: hostOfBoard("gitlab", PROJECT, fake.client) });
+    assert.ok(read.lu, JSON.stringify(read));
+    const card = (read.faits as { kitchenBoard?: { columns: { cards: { ticket: number; pr: unknown }[] }[] } }).kitchenBoard?.columns.flatMap((column) => column.cards).find((one) => one.ticket === 41);
+    assert.deepEqual(card?.pr, { number: 40, url: `https://gitlab.com/${PROJECT}/-/merge_requests/40` });
+  });
   test("a merge request with no address is linked by gitlabLinks", async () => {
     const fake = gitlab((_, path) => (path === `${API}/merge_requests?state=opened&per_page=100&page=1` ? json([mr(40, "opened", { web_url: undefined })]) : undefined));
     assert.deepEqual((await hostOfAnswers("gitlab", PROJECT, { lire: async () => assert.fail("GitHub") }, fake.client).openPulls()).map((one) => one.html_url), [`https://gitlab.com/${PROJECT}/-/merge_requests/40`]);
@@ -94,6 +103,7 @@ describe("what main.ts reads and writes for a GitLab project", () => {
     const main = readFileSync(join(import.meta.dirname, "../../src/main.ts"), "utf8");
     assert.match(main, /gitlabClient\(\{ token: tokenOfGitLab \}\)/);
     assert.match(main, /hostOfBoard\(codeHostOfFolder\(project\.dossier\), repository, gitlab\)[\s\S]*?readTheBoardOfRepository\(\{[^\n]*\.\.\.\(host === undefined \? \{\} : \{ hote: host \}\)/);
+    assert.match(main, /readTheBoardOfGitLab = async \(project: Project, repository: string\)[\s\S]*?hostOfBoard\(codeHostOfFolder\(project\.dossier\), repository, gitlab\)[\s\S]*?provider: "gitlab", \.\.\.\(host === undefined \? \{\} : \{ hote: host \}\)/);
     assert.match(main, /holdTheGreenOfMain\(\{[^\n]*hoteDe: \(repository\) => hostOfAnswers\(nameOfHostByRepository\.get\(repository\)/);
     assert.match(main, /nameOfHostByRepository\.set\(repository, codeHostOfFolder\(project\.dossier\)\)/);
     assert.match(main, /fichier: \(repository, path, branch\) => \(project === undefined \? githubHost\(repository, clientOfLabels\.lire\) : hostOfProject\(project, repository\)\)/);
