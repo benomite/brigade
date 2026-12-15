@@ -123,6 +123,21 @@ test("an in-pass PR with no CI run, not started by its restart, has its branch u
   assert.deepEqual(labelled, [[7, ["parked"], ["in-pass", "taken"]]]);
 });
 
+test("an in-pass PR with no run whose head changes after the update is still parked (#5837)", async () => {
+  const { labelled, clock, run } = setup([]);
+  await run({ issues: [issue(["in-pass"])], prs: [pr("none")] });
+  clock.t = NO_RUN_MS;
+  await run({ issues: [issue(["in-pass"])], prs: [pr("none")] });
+  clock.t = 2 * NO_RUN_MS;
+  await run({ issues: [issue(["in-pass"])], prs: [pr("none")] });
+  clock.t = 2 * NO_RUN_MS + 1;
+  await run({ issues: [issue(["in-pass"])], prs: [pr("none", "new5678")] });
+  assert.deepEqual(labelled, []);
+  clock.t = NO_RUN_MS + STUCK_MS;
+  await run({ issues: [issue(["in-pass"])], prs: [pr("none", "new5678")] });
+  assert.deepEqual(labelled, [[7, ["parked"], ["in-pass", "taken"]]]);
+});
+
 test("every run of the head over while a suite stays unfinished gives the PR the runs' verdict (#5484)", async () => {
   const done = (id: number, conclusion: string) => ({ id, name: "CI", event: "pull_request", status: "completed", conclusion });
   for (const [conclusion, expected] of [["success", "success"], ["failure", "failure"]] as const) {

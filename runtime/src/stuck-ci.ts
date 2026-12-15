@@ -20,7 +20,9 @@ export function stuckCiWatch({ file, act, now, log }: Deps) {
   return async function unstick({ issues, prs }: { issues: Issue[]; prs: PullRequest[] }) {
     const before: Memory = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}, memory: Memory = {}, at = now();
     for (const pr of prs.filter((one) => (one.checks === "pending" || (one.checks === "none" && (prs.some((other) => other.checks !== "none") || issues.some((it) => it.number === one.issue && it.labels.includes(LABELS.inPass))))) && !one.conflicting)) {
-      const head = pr.head ?? "", seen = before[pr.number]?.head === head ? before[pr.number] : undefined;
+      const head = pr.head ?? "", last = before[pr.number];
+      // The head our own update made is new: the restart and update stay remembered, or the cycle would never end (#5837).
+      const seen = last?.head === head ? last : last?.updated ? { head, since: at, retriggered: last.retriggered, updated: true } : undefined;
       const entry = memory[pr.number] = seen ?? { head, since: at };
       if (at - entry.since < (pr.checks === "none" ? NO_RUN_MS : STUCK_MS)) continue;
       const minutes = Math.round((at - entry.since) / 60_000), issue = issues.find((one) => one.number === pr.issue);
