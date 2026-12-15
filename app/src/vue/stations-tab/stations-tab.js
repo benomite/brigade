@@ -59,7 +59,7 @@ import { linesOfEngine } from "../engine/CardEngine.js";
  * quota?: import("../stations-quota/stations-quota.js").QuotaGithub,
  * serveur?: string,
  * avertir?: string,
- * moteurIci?: string, }} SeenOfTheTab
+ * moteurIci?: { name: string, fallback: boolean, until: number | null }, }} SeenOfTheTab
  */
 /**
  * @typedef {{

@@ -108,7 +108,7 @@ export type Bridge = {
   // ou pourquoi ils ne se lisent pas. Absent d'un pont qui n'en a pas (le téléphone).
   dossiersDeLaStation?(name: string): Promise<import("../projects/projects.ts").FoldersOfTheStation>;
   // Les dossiers et la porte réseau de la station de cet ordinateur : lus, et changés depuis sa page.
-  lireReglagesDeLaStation?(): Promise<import("../settings-of-the-station.ts").Settings | import("../settings-of-the-station.ts").Refusal>;
+  lireReglagesDeLaStation?(): Promise<import("../settings-of-the-station.ts").SettingsShown | import("../settings-of-the-station.ts").Refusal>;
   ecrireReglagesDeLaStation?(change: import("../settings-of-the-station.ts").Change): Promise<{ fait: string } | import("../settings-of-the-station.ts").Refusal>;
   // Déménage la cuisine d'un projet vers une station appairée — son gist (projects/move.ts).
   demenagerLaCuisine(name: string, to: string): Promise<Move>;

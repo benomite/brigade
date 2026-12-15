@@ -14,7 +14,7 @@ import { PALETTE } from "../../../src/colors.ts";
 import { holdFacts } from "../../../src/facts.ts";
 import { HEADINGS } from "../../../src/tabs.ts";
 import { calibrationRecommended, EFFORTS, machineProposed, MODELS, type ProjectSeen, type SeenOfProjects } from "../../../src/projects/projects.ts";
-import { readSettingsOfTheStation } from "../../../src/settings-of-the-station.ts";
+import { readSettingsOfTheStation, shownSettings } from "../../../src/settings-of-the-station.ts";
 import type { StationVue, SeenOfStations } from "../../../src/stations/stations.ts";
 import { type Played, playTheVue, openTab, repos } from "../../helpers/false-vue.ts";
 
@@ -54,7 +54,7 @@ async function thePage(engine: string | undefined, line: object) {
     }),
     espace: () => [],
     projetsServis: () => ({ depots: [REPOSITORY] }),
-    lireReglagesDeLaStation: () => readSettingsOfTheStation(file, { clone: "/st/clones", worktrees: "/st/worktrees" }),
+    lireReglagesDeLaStation: () => shownSettings(readSettingsOfTheStation(file, { clone: "/st/clones", worktrees: "/st/worktrees" }), root),
   } as never);
   (vue.element("projets").children.at(1) ?? assert.fail("pas de case « parade »")).click();
   await repos();
@@ -79,7 +79,7 @@ describe("le moteur sur la carte de cet ordinateur, l'app jouée (#3746, #5760)"
   ] as const) {
     test(name, async () => {
       const vue = await thePage(engine, lineOfMac);
-      assert.equal(line(vue, "moteur-de-la-carte")?.textContent, "engine: Claude subscription");
+      assert.equal(line(vue, "moteur-de-la-carte")?.textContent, "engine: Claude (subscription)");
       assert.equal(line(vue, "moteur-en-secours"), undefined);
     });
   }

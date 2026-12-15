@@ -13,12 +13,15 @@
 import { block, hover } from "../../bricks.js";
 import { lineError } from "../../components/line-error/line-error.js";
 import { rowOfSetting } from "../../components/setting/setting.js";
+import { nameOf, WORDS } from "../../engine/engines.js";
+import { saysOfSetting } from "../../components/setting/setting.js";
 import { levelOf } from "../../levels.js";
 import { READING, NOT_REACHED, THIS_COMPUTER } from "../../lexicon.js";
 
 /** @typedef {import("../../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../../../projects/projects.ts").FoldersOfTheStation} Folders */
 /** @typedef {Pick<import("../../../stations/stations.ts").StationVue, "id" | "nom" | "max">} Station */
+/** @typedef {{ choix: string, secours: string | null, offerts: readonly import("../../engine/engines.js").EngineShown[] }} EnginesOffered */
 /**
  * Ce que le bloc montre. `poste` : le nom que l'écran donne à cet ordinateur (« this Mac »). `station` : la station de
  * cet ordinateur telle que GitHub la publie — indéfinie tant qu'elle n'est pas lue, nulle quand cet appareil n'en a pas
@@ -31,6 +34,8 @@ import { READING, NOT_REACHED, THIS_COMPUTER } from "../../lexicon.js";
  *   projet: string,
  *   station?: Station | null,
  *   dossiers?: Folders,
+ *   moteurs?: EnginesOffered,
+ *   moteurDit?: import("../../components/setting/setting.js").Says,
  * }} StateOfTheStationLocale
  */
 export { READING };
@@ -71,11 +76,42 @@ function connection(doc, station) {
   return row(doc, { nom: "Claude connection", cle: "claude", niveau: levelOf(doc, "claude"), valeur: [value, ...(station === undefined ? [] : [hover(doc, seenOne.survol)])], controle: [] });
 }
 
-// Les lignes de cet ordinateur : ses dossiers, sa connexion à Claude — chacune une rangée de réglage.
-/** @param {Fabrique} doc @param {StateOfTheStationLocale} state @returns {any[]} */
-export function linesOfTheStationLocale(doc, state) {
+// Le moteur et son secours : une liste chacun, des moteurs qui tournent (`offerts`) et d'eux seuls ; le secours peut n'être aucun.
+// Le contrôle s'applique dès qu'il change ; son résultat se lit sous les deux rangées.
+/** @param {Fabrique} doc @param {StateOfTheStationLocale} state @param {{ moteur?: (change: { engine?: string, fallbackEngine?: string | null }) => void }} gestures */
+function engines(doc, { moteurs: offered, moteurDit: said }, { moteur: change = () => {} }) {
+  if (offered === undefined) return [];
+  const select = (/** @type {string} */ label, /** @type {{ value: string, text: string }[]} */ options, /** @type {string} */ current, /** @type {(value: string) => void} */ apply) => {
+    const field = doc.createElement("select");
+    field.ariaLabel = label;
+    field.disabled = said !== undefined && "enCours" in said;
+    for (const { value, text } of options) field.append(Object.assign(doc.createElement("option"), { value, textContent: text }));
+    field.value = current;
+    field.addEventListener("change", () => {
+      if (field.value !== current) apply(field.value);
+    });
+    return field;
+  };
+  const all = offered.offerts.map((one) => ({ value: one.id, text: one.name }));
+  const under = said === undefined ? [] : saysOfSetting(doc, said);
+  return [
+    row(doc, { nom: "engine", cle: "moteur", niveau: levelOf(doc, "moteur"), valeur: [block(doc, "span", nameOf(offered.offerts, offered.choix))], controle: [select("engine", all, offered.choix, (value) => change({ engine: value }))] }),
+    row(doc, {
+      nom: "fallback engine",
+      cle: "moteur",
+      niveau: levelOf(doc, "moteur"),
+      valeur: [block(doc, "span", offered.secours === null ? WORDS.aucun : nameOf(offered.offerts, offered.secours))],
+      controle: [select("fallback engine", [{ value: "", text: WORDS.aucun }, ...all.filter((one) => one.value !== offered.choix)], offered.secours ?? "", (value) => change({ fallbackEngine: value === "" ? null : value }))],
+      dessous: under,
+    }),
+  ];
+}
+
+// Les lignes de cet ordinateur : ses dossiers, son moteur, sa connexion à Claude — chacune une rangée de réglage.
+/** @param {Fabrique} doc @param {StateOfTheStationLocale} state @param {Parameters<typeof engines>[2]} [gestures] @returns {any[]} */
+export function linesOfTheStationLocale(doc, state, gestures = {}) {
   const station = state.station === null ? undefined : state.station;
-  return [...folders(doc, state), connection(doc, station)];
+  return [...folders(doc, state), ...engines(doc, state, gestures), connection(doc, station)];
 }
 
 // La connexion à Claude d'une autre station, telle qu'elle la publie : elle se refait sur sa machine, pas d'ici.

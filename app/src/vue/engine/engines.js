@@ -1,19 +1,16 @@
 // @ts-check
-// Les moteurs d'une station : ce sur quoi ses cooks tournent. Seul ce qui tourne vraiment se montre — l'abonnement Claude ;
-// une clé d'API de Claude, Codex et un moteur de secours sont retirés tant que les cooks les ignorent ; Codex revient
-// avec une phase suivante. Le contrat est celui des réglages de la station (`engine`, `settings-of-the-station.ts`).
+// Les moteurs d'une station : ce sur quoi ses cooks tournent. La liste n'est pas écrite ici : elle vient des réglages de la
+// station (`engines`, le `ENGINES` du runtime), pour que seul ce qui tourne vraiment se montre.
 
-/** @typedef {"claude-subscription"} Engine */
-
-export const ENGINES = /** @type {const} */ ([
-  { cle: "claude-subscription", nom: "Claude subscription" },
-]);
-/** @type {Engine} */
-export const BY_DEFAULT = "claude-subscription";
+/** @typedef {{ id: string, name: string }} EngineShown */
+/** @typedef {{ id: string, fallback: boolean, until: number | null }} Cooking */
 
 export const WORDS = {
   moteur: "engine",
+  secours: "fallback",
+  attente: "quota used up",
+  aucun: "none",
 };
 
-/** @param {string} key */
-export const nameOf = (key) => ENGINES.find((engine) => engine.cle === key)?.nom ?? key;
+/** @param {readonly EngineShown[]} engines @param {string} key */
+export const nameOf = (engines, key) => engines.find((engine) => engine.id === key)?.name ?? key;
