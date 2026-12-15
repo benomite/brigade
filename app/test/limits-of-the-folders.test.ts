@@ -57,7 +57,6 @@ const VIEW_READS_THE_MAIN = new Set([
   "card-todo.ts",
   "colors.ts",
   "connection-github.ts",
-  "connection-gitlab.ts",
   "delay.ts",
   "design-review/answer-design.ts",
   "design-review/read-review.ts",

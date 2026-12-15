@@ -12,12 +12,11 @@ import type { RepositoryOfChef } from "../projects/github.ts";
 import type { Move, EFFORTS, MODELS, SeenOfProjects } from "../projects/projects.ts";
 import type { SeenOfStations } from "../stations/stations.ts";
 import type { Open, Terminal } from "../terminals.ts";
-import type { AccountGitLab, StartOfGitLab, EndOfGitLab } from "../connection-gitlab.ts";
 import type { AccountGitHub, StartOfConnection, EndOfConnection } from "../connection-github.ts";
 import type { Opening, Progress } from "../first-launch.ts";
 import type { Conversation, Sent } from "../card-conversations.ts";
 
-export type Bridge = {
+export type Bridge = import("../../../runtime/src/shared/connection-gitlab.ts").BridgeOfGitLab & {
   // `poste` : le nom que l'écran donne à cet ordinateur (« this Mac », « this PC »), et s'il est un Mac — les raccourcis du terminal en dépendent.
   demarrage(): Promise<{ poste?: { nom: string; mac: boolean }; configuration: Shown; palette: typeof PALETTE; exemple: string; rubriques: readonly Heading[]; calibrage: { modeles: typeof MODELS; efforts: typeof EFFORTS }; stations?: SeenOfStations; projetsDesStations?: SeenOfProjects; accueil?: Home; miseAJour?: StateOfUpdate; telephone?: Phone }>;
   // Change la couleur d'onglet ou d'accent d'un projet, par le nom d'une couleur de la palette ou
@@ -153,10 +152,6 @@ export type Bridge = {
   // Le compte GitHub que le `gh` de cet ordinateur tient (connection-github.ts) : son login, aucun, ou
   // pourquoi il ne se lit pas. L'étape du compte du parcours d'ajout le dit, et le relit au bout d'une connexion.
   compteGitHub?(): Promise<AccountGitHub>;
-  // GitLab (gitlab.com) by the `glab` of this computer, only when the chef picks GitLab (connection-gitlab.ts); its end arrives by `surConnexionGitLab`.
-  seConnecterAGitLab?(): Promise<StartOfGitLab>;
-  compteGitLab?(): Promise<AccountGitLab>;
-  preterGitLabAGit?(): Promise<{ kept: true } | { setUp: true } | { refus: string; detail?: string }>;
   // L'état de `git`, `gh` (et son compte) et `claude` (connecté ou non) d'un coup, chacun avec son geste s'il manque.
   prerequis?(): Promise<Prerequisites>;
   // Lance le login de Claude Code (`claude auth login`, dans le navigateur) : connecté, annulé, ou raté avec sa raison.
@@ -227,7 +222,6 @@ export type Bridge = {
   surOuverture?(receive: (repository: string, step: Progress) => void): void;
   // La connexion à GitHub finie : connecté, ou pourquoi pas.
   surConnexionGitHub?(receive: (end: EndOfConnection) => void): void;
-  surConnexionGitLab?(receive: (end: EndOfGitLab) => void): void;
 };
 
 declare global {

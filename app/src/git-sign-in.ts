@@ -33,19 +33,3 @@ export async function lendTheSignInToGit(options: OptionsOfLending): Promise<Sig
   if (setUp.code === "ENOENT") return { refus: `the GitHub CLI (\`${options.gh}\`) is not installed on this computer, and git gets your GitHub sign-in through it`, detail };
   return { refus: "git on this computer cannot use your GitHub sign-in: choose Sign in to GitHub in the app, then try again", ...(detail === "" ? {} : { detail }) };
 }
-
-// The same for gitlab.com (#5769), only when a project is on GitLab: git is asked whether it already holds credentials for gitlab.com;
-// it does not: `glab`'s credential helper becomes git's for gitlab.com, in the global config. GitHub's setup is never touched.
-export type OptionsOfGitLabLending = { git: string; glab: string; env: Record<string, string | undefined>; delayMs?: number };
-const QUESTION_GITLAB = "protocol=https\nhost=gitlab.com\n\n";
-export async function lendTheGitLabSignInToGit(options: OptionsOfGitLabLending): Promise<SignInForGit> {
-  const delayMs = options.delayMs ?? DELAY_MS;
-  const asked = await ran(options.git, ["credential", "fill"], options.env, delayMs, QUESTION_GITLAB);
-  if ((asked.code === 0 && /^password=./m.test(asked.stdout)) || asked.killed) return { kept: true };
-  const key = "credential.https://gitlab.com.helper";
-  const cleared = await ran(options.git, ["config", "--global", "--replace-all", key, ""], options.env, delayMs);
-  const added = cleared.code === 0 ? await ran(options.git, ["config", "--global", "--add", key, `!'${options.glab.replace(/'/g, "'\\''")}' auth git-credential`], options.env, delayMs) : cleared;
-  if (added.code === 0) return { setUp: true };
-  const detail = `${added.stderr} ${added.stdout}`.trim().slice(0, DETAIL_MAX);
-  return { refus: "git on this computer cannot use your GitLab sign-in: choose Sign in to GitLab in the app, then try again", ...(detail === "" ? {} : { detail }) };
-}

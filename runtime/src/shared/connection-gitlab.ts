@@ -144,3 +144,55 @@ export const markGitLabSignIn = (file: string): void => {
 export const hasGitLabSignIn = (file: string): boolean => existsSync(file);
 
 export const withTheGitLabToken = (env: NodeJS.ProcessEnv, token: string | null): NodeJS.ProcessEnv => (token === null ? env : { ...env, GITLAB_TOKEN: token });
+
+// git on this computer, for gitlab.com (as git-sign-in.ts does for github.com): git is asked, with no prompt, whether it holds credentials
+// for gitlab.com. It does: nothing changes. It does not: `glab`'s credential helper becomes git's for gitlab.com, in the global config.
+export type SignInForGitLab = { kept: true } | { setUp: true } | { refus: string; detail?: string };
+const NO_PROMPT = { GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", SSH_ASKPASS: "", SSH_ASKPASS_REQUIRE: "never", GCM_INTERACTIVE: "never", NO_COLOR: "1" };
+type Ran = { code: number | string | null; killed: boolean; stdout: string; stderr: string };
+const ran = (command: string, args: string[], env: Record<string, string | undefined>, delayMs: number, input?: string) =>
+  new Promise<Ran>((render) => {
+    const child = execFile(command, args, { env: { ...env, ...NO_PROMPT }, timeout: delayMs, windowsHide: true, encoding: "utf8" }, (error, stdout, stderr) =>
+      render({ code: error === null ? 0 : (error.code ?? 1), killed: error?.killed === true, stdout, stderr: error !== null && typeof error.code !== "number" ? `${error.message} ${stderr}` : stderr }),
+    );
+    child.stdin?.on("error", () => undefined).end(input ?? "");
+  });
+export async function lendTheGitLabSignInToGit(options: { git: string; glab: string; env: Record<string, string | undefined>; delayMs?: number }): Promise<SignInForGitLab> {
+  const delayMs = options.delayMs ?? 30_000;
+  const asked = await ran(options.git, ["credential", "fill"], options.env, delayMs, "protocol=https\nhost=gitlab.com\n\n");
+  if ((asked.code === 0 && /^password=./m.test(asked.stdout)) || asked.killed) return { kept: true };
+  const key = "credential.https://gitlab.com.helper";
+  const cleared = await ran(options.git, ["config", "--global", "--replace-all", key, ""], options.env, delayMs);
+  const added = cleared.code === 0 ? await ran(options.git, ["config", "--global", "--add", key, `!'${options.glab.replace(/'/g, "'\\''")}' auth git-credential`], options.env, delayMs) : cleared;
+  if (added.code === 0) return { setUp: true };
+  const detail = `${added.stderr} ${added.stdout}`.trim().slice(0, DETAIL_MAX);
+  return { refus: "git on this computer cannot use your GitLab sign-in: choose Sign in to GitLab in the app, then try again", ...(detail === "" ? {} : { detail }) };
+}
+
+// The app's wiring, in one call: the channels of the view, the mark of the sign-in, and the env the station is launched with (the token
+// of this `glab`, read only once the chef signed in from the app).
+export function wireGitLab(app: {
+  handle: (channel: string, run: () => unknown) => void;
+  open: (address: string) => unknown;
+  tell: (channel: string, end: EndOfGitLab) => void;
+  relaunch: () => unknown;
+  markFile: string;
+  env: NodeJS.ProcessEnv;
+}): (env: NodeJS.ProcessEnv) => Promise<NodeJS.ProcessEnv> {
+  const glab = app.env.BRIGADE_GLAB_BIN || "glab";
+  const signedIn = () => { markGitLabSignIn(app.markFile); void app.relaunch(); };
+  const hold = holdConnectionGitLab({ glab, env: app.env, open: app.open, after: (end) => { if ("connecte" in end) signedIn(); app.tell("connexionGitLab", end); } });
+  app.handle("seConnecterAGitLab", async () => { const start = await hold(); if ("connecte" in start) signedIn(); return start; });
+  app.handle("compteGitLab", () => readTheAccountGitLab({ glab, env: app.env }));
+  app.handle("preterGitLabAGit", () => lendTheGitLabSignInToGit({ git: app.env.BRIGADE_GIT_BIN || "git", glab, env: app.env }));
+  const token = tokenOfGlab({ glab, env: app.env, delayMs: 10_000, signedIn: () => hasGitLabSignIn(app.markFile) });
+  return async (env) => withTheGitLabToken(env, await token());
+}
+
+// What the view's bridge holds for GitLab; its end arrives by `surConnexionGitLab`.
+export type BridgeOfGitLab = {
+  seConnecterAGitLab?(): Promise<StartOfGitLab>;
+  compteGitLab?(): Promise<AccountGitLab>;
+  preterGitLabAGit?(): Promise<SignInForGitLab>;
+  surConnexionGitLab?(receive: (end: EndOfGitLab) => void): void;
+};
