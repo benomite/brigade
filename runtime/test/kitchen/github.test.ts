@@ -707,3 +707,10 @@ test("a workflow's failing push run on commit A and a newer green one on commit 
     assert.doesNotMatch(main, /failing jobs/);
   }
 });
+
+test("a parked epic with no open child is told stuck to the supervisor; one with an open child is not (#5872)", async () => {
+  const gh = async (args: string[]) => (args[1]?.includes("/actions/") ? '{"workflow_runs":[]}' : "[]");
+  const epic = { number: 3, title: "e", labels: ["epic", "parked"], trusted: true, dependsOn: [] };
+  assert.match((await mainFacts(host(gh), "main", [epic])).parked[0]!, /STUCK/);
+  assert.doesNotMatch((await mainFacts(host(gh), "main", [epic, { number: 4, title: "c", labels: [], trusted: true, dependsOn: [], epic: 3 }])).parked[0]!, /STUCK/);
+});
