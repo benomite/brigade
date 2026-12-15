@@ -62,7 +62,7 @@ function checksLine([runs]: [unknown, unknown]): string {
 const lineOf = (raw: Raw): string => `#${String(raw.number)} [${String(raw.state)}] ${String(raw.title)}${labelsOf(raw.labels) === "" ? "" : ` (${labelsOf(raw.labels)})`}`;
 
 // A catalogue of labels: `name<TAB>color<TAB>description`, one per line.
-export function catalogueOf(text: string): { name: string; color: string; description: string }[] {
+export function catalogOf(text: string): { name: string; color: string; description: string }[] {
   return text.split("\n").map((line) => line.split("\t")).filter(([name]) => (name ?? "") !== "").map(([name = "", color = "", description = ""]) => ({ name, color, description }));
 }
 const LEGACY_LABEL = { from: "hors-cuisine", to: "served-elsewhere" };
@@ -106,7 +106,7 @@ export async function run(args: readonly string[], world: World): Promise<number
       }
       if ((verb === "close" || verb === "reopen") && n !== null && positional.length === 1 && nothing()) return done(await store.setState(n, verb === "close" ? "closed" : "open"), `#${n} ${verb === "close" ? "closed" : "reopened"}`);
       if (verb === "ensure-labels" && positional.length === 1 && nothing()) {
-        const catalogue = catalogueOf(world.file(positional[0] ?? ""));
+        const catalogue = catalogOf(world.file(positional[0] ?? ""));
         const names = new Set((await store.labels()).map((label) => String(label.name)));
         if (names.has(LEGACY_LABEL.from) && !names.has(LEGACY_LABEL.to)) { const answer = await store.renameLabel(LEGACY_LABEL.from, LEGACY_LABEL.to); if (answer.status >= 300) return refuse(answer); }
         for (const { name, color, description } of catalogue) {

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { catalogueOf, run, USAGE, type World } from "../../src/gestures/gestures.ts";
+import { catalogOf, run, USAGE, type World } from "../../src/gestures/gestures.ts";
 import { commandOf, contextOfGestures } from "../../src/gestures/context.ts";
 import { hooksOfGestures } from "../../src/gestures/hook-of-gestures.ts";
 import { providersFromEnvironment, codeHostOf, ticketStoreOf } from "../../src/gestures/providers.ts";
@@ -175,7 +175,7 @@ describe("la commande des gestes : poser les labels du catalogue", () => {
   });
 
   test("le catalogue : nom, couleur, description ; les lignes vides se sautent", () => {
-    assert.deepEqual(catalogueOf(CATALOGUE), [{ name: "fix", color: "ff0000", description: "A bug" }, { name: "idea", color: "00ff00", description: "An idea" }]);
+    assert.deepEqual(catalogOf(CATALOGUE), [{ name: "fix", color: "ff0000", description: "A bug" }, { name: "idea", color: "00ff00", description: "An idea" }]);
   });
 });
 
