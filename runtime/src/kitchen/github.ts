@@ -17,9 +17,12 @@ export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) 
 // What the supervisor sees of the base branch (the last completed run of each workflow, whatever its name and trigger; its last merge) and of each parked ticket (its last comment). A read that fails says why.
 export async function mainFacts(gh: Gh, repo: string, base: string, issues: Issue[], mask: (raw: string) => string = (raw) => raw): Promise<{ main: string; parked: string[] }> {
   const store = githubTicketStore(gh, repo);
-  const parked = issues.filter((one) => one.labels.includes("parked")).map(async (one) => `#${one.number}: ${(await store.comments(one.number).catch(() => [])).at(-1)?.body.slice(0, 1500) ?? "(no comment)"}`);
+  const parked = issues.filter((one) => one.labels.includes("parked")).map(async (one) => `#${one.number}: ${(await store.comments(one.number).catch(() => [])).at(-1)?.body.slice(0, 1500) ?? "(no comment)"}${stuckEpic(one, issues) ? "\nSTUCK: this epic has no open child, so it waits for nothing; open the missing child (split on this epic)." : ""}`);
   return { main: await baseFacts(gh, repo, base, mask), parked: await Promise.all(parked) };
 }
+
+// A parked epic with no open child of its own is not waiting for a ticket: the child it names does not exist.
+export const stuckEpic = (epic: Issue, issues: Issue[]): boolean => epic.labels.includes("epic") && !issues.some((one) => one.epic === epic.number);
 
 export type Gestures = TicketStore & CodeHost;
 // The adapter each declared service is served by (the project's `.brigade/kitchen.json`, shared/providers.ts): the one place that names the provider.

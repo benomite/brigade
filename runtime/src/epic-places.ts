@@ -3,7 +3,7 @@ import { byPriorityThenAge, free, has, isParked, LABELS, priority, type Issue, t
 
 // One epic at a time, plus one prio:0 epic. An epic holds its group's place from its split until it is closed or parked,
 // even when its open children all wait: an approved epic waiting for the chef's merge (`parked:chef` and `approved`) holds
-// it too, so the child that fixes its conflict starts. An epic not yet split holds none. The place goes first to an epic
+// it only while its pull request conflicts, so the child that fixes it starts; mergeable, it waits for the chef and holds nothing (#5888). An epic not yet split holds none. The place goes first to an epic
 // whose final pull request is open, then to one with a child closed (`children`: it may be between two children), then to
 // one with a child under way (taken, in pass, or with a pull request), then by priority and age. A free child of another
 // open epic waits for the place (`waits`: the epic it waits for), unless its pull request is open (started work finishes)
@@ -18,7 +18,9 @@ export function epicPlaces(issues: readonly Issue[], prs: readonly PullRequest[]
   const underWay = (epic: Issue) => issues.some((one) => one.epic === epic.number && (has(one, LABELS.taken) || has(one, LABELS.inPass) || started.has(one.number)));
   const rank = (epic: Issue) => (started.has(epic.number) ? 0 : (epic.children ?? []).some((n) => !open.has(n)) ? 1 : underWay(epic) ? 2 : 3);
   const epics = issues.filter((one) => has(one, LABELS.epic)).sort(byPriorityThenAge);
-  const holding = epics.filter((epic) => unfinished(epic, issues)).sort((a, b) => rank(a) - rank(b));
+  // An epic that waits only for the chef holds nothing while its pull request is mergeable: the kitchen goes on with the next epic (#5888).
+  const forChef = (epic: Issue) => has(epic, LABELS.parkedChef) && has(epic, LABELS.approved) && prs.find((pr) => pr.issue === epic.number)?.conflicting !== true;
+  const holding = epics.filter((epic) => unfinished(epic, issues) && !forChef(epic)).sort((a, b) => rank(a) - rank(b));
   const holder = [0, 1].map((group) => holding.find((epic) => groupOf(epic) === group));
   const needed = new Set<number>();
   // What a ticket waits for, followed: its own `Depends on`, and every child of an epic it waits for.

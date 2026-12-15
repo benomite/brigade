@@ -230,6 +230,19 @@ test("an epic waiting for the chef's merge takes its group's place, so the ticke
   assert.deepEqual(takes(decide(taken, conflicting, context({ places: 10, running: { cooks: [5081], passes: [], manager: false, supervisor: true } }))), [5080]);
 });
 
+test("an epic approved and waiting only for the chef holds no place: the next epic's tickets start, and it is merged when the chef answers (#5888)", () => {
+  const issues = [
+    issue(5759, ["epic", "prio:1", "parked:chef", "approved"], { split: true, children: [5760] }),
+    issue(5761, ["epic", "prio:1"], { split: true }), child(5878, 5761, ["fire", "prio:1"]),
+  ];
+  const mergeable = [pr(5759, { number: 5852 })];
+  assert.deepEqual(takes(decide(issues, mergeable, context({ places: 4 }))), [5878]);
+  assert.deepEqual(waitsOf(issues, mergeable), []);
+  // The chef answers: no longer parked, the approved epic is merged by a take.
+  const answered = issues.map((one) => (one.number === 5759 ? issue(5759, ["epic", "prio:1", "approved"], { split: true, children: [5760] }) : one));
+  assert.deepEqual(takes(decide(answered, mergeable, context({ places: 4 }))).includes(5759), true);
+});
+
 test("an epic parked, or parked for the chef but not approved, still holds no place (#5082, 2)", () => {
   for (const labels of [["parked"], ["parked:chef"], ["parked", "approved"]]) {
     const issues = awaitingMerge(labels);

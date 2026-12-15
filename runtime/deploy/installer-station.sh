@@ -133,6 +133,8 @@ COMPTE=brigade
 LIB="${BRIGADE_STATION_LIB:-/usr/lib/brigade-station}"
 NODE="$LIB/node/bin/node"
 CONNEXION="$LIB/runtime/src/connexion-max/connecter-cli.ts"
+# La connexion Codex, pour une station qui cuisine sur Codex (BRIGADE_STATION_CODEX=1).
+CONNEXION_CODEX="$LIB/runtime/src/engine/codex/connect-cli.ts"
 # Le PATH des unités de la station : celui où le compte trouve `gh`.
 PATH_DU_COMPTE=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
@@ -200,6 +202,11 @@ linux() {
   echo
   dire "la connexion Max du compte $COMPTE"
   en_root "$NODE" "$CONNEXION" <"$TERMINAL" || non_connectee "sa connexion Max n'est pas faite"
+  if [ "${BRIGADE_STATION_CODEX:-}" = 1 ]; then
+    [ -f "$CONNEXION_CODEX" ] || non_connectee "l'étape de sa connexion Codex manque au paquet ($CONNEXION_CODEX)"
+    dire "la connexion Codex du compte $COMPTE"
+    en_root "$NODE" "$CONNEXION_CODEX" <"$TERMINAL" || non_connectee "sa connexion Codex n'est pas faite"
+  fi
   dire "la station est connectée à GitHub et à Claude — la suite : tes projets, une ligne chacun dans /var/lib/brigade/kitchen/projects (le guide : docs/installation-station.md, dépôt $DEPOT)"
 }
 
