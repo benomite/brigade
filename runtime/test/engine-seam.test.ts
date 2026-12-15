@@ -14,7 +14,7 @@ const RULES = [
   { what: "reads the engine's token", pattern: /CLAUDE_CODE_OAUTH_TOKEN|BRIGADE_CLAUDE_TOKEN_FILE|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|engine\/claude\// },
   { what: "starts Claude", pattern: /--permission-mode|--setting-sources|--disallowedTools|--output-format|--append-system-prompt-file|--settings\b|--continue|--resume|BRIGADE_CLAUDE_BIN|\bclaude\b\s*,\s*\[\s*"(?:auth|setup-token|--version)"|\["--version"\]|\["setup-token"\]/ },
   { what: "reads Codex's credential", pattern: /CODEX_API_KEY|OPENAI_API_KEY|BRIGADE_CODEX_CREDENTIAL_FILE|engine\/codex\// },
-  { what: "starts Codex", pattern: /--skip-git-repo-check|BRIGADE_CODEX_BIN|model_reasoning_effort/ },
+  { what: "starts Codex", pattern: /--skip-git-repo-check|BRIGADE_CODEX_BIN|model_reasoning_effort|model_instructions_file|features\.codex_hooks|project_doc_max_bytes|"resume"\s*,\s*"--last"|\bexec\b\s*,\s*(?:\.\.\.[^,]*,\s*)?"--json"/ },
 ];
 // Files that still start Claude or read its token themselves, to move behind the engine: the list only shrinks (a file that no
 // longer matches must leave it). They are the sandbox's Claude settings (`bac-a-sable/`), the Max login of the station
@@ -74,6 +74,7 @@ test("a new file outside the engine seam that starts Claude or reads its token f
     ["runtime/src/engine/codex/launch.ts", 'const a = ["--skip-git-repo-check"]; env.CODEX_API_KEY;\n'],
     ["runtime/src/codex-start.ts", 'spawn(bin, ["exec", "--skip-git-repo-check"]);\n'],
     ["app/src/codex-key.ts", 'const key = env.OPENAI_API_KEY;\n'],
+    ["app/src/codex-second.ts", 'const args = ["resume", "--last", "-c", "model_instructions_file=role.md"];\n'],
     ["app/src/clean.ts", 'await gh(["api", "user"]);\n'],
   ] as const) {
     mkdirSync(join(dir, path, ".."), { recursive: true });
@@ -86,6 +87,7 @@ test("a new file outside the engine seam that starts Claude or reads its token f
     "the engine seam is the one place that starts Claude: app/src/other.ts:1",
     "the engine seam is the one place that starts Claude: app/src/second-start.ts:1",
     "the engine seam is the one place that starts Claude: runtime/src/starts.ts:1",
+    "the engine seam is the one place that starts Codex: app/src/codex-second.ts:1",
     "the engine seam is the one place that starts Codex: runtime/src/codex-start.ts:1",
   ]);
 });
