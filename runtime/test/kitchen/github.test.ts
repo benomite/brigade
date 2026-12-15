@@ -373,6 +373,16 @@ test("a PR says `Part of #N` when the cook's report says its delivery is partial
   assert.match(bodies[2] ?? "", /^Closes #8\n/);
 });
 
+test("an epic's PR on a mixed project names its ticket by full URL, and the previous report strips that line (#5871)", async () => {
+  const bodies: string[] = [];
+  const host = githubCodeHost(async (_args, input) => (bodies.push(input ?? ""), ""), "o/r", "https://gitlab.com/t/tickets/-/issues/");
+  await host.openEpicPr(7, "main", "t", "Closes #7\n\n## Children\n\n- #8 — x");
+  assert.ok(bodies[0]?.startsWith("Closes https://gitlab.com/t/tickets/-/issues/7\n"), String(bodies[0]));
+  assert.doesNotMatch(bodies[0] ?? "", /Closes #\d/);
+  const gh = async (args: string[]) => args[0] === "api" && args[1] === "user" ? "kitchen" : JSON.stringify({ head: { ref: "cook/7-github", repo: { full_name: "o/r" } }, author_association: "MEMBER", body: "Closes https://gitlab.com/t/tickets/-/issues/7\n\nthe report" });
+  assert.match(String(await githubCodeHost(gh, "o/r", "https://gitlab.com/t/tickets/-/issues/").previousReport?.(7, 3, (t) => t, () => {})), /^````\nthe report\n````$/);
+});
+
 test("main's reading shows CI's push run next to a schedule run when the branch's list holds only the schedule runs; a schedule-only workflow never declares a push (#5465)", async () => {
   const push = { ...RUN(1, "CI", "push", "success", "2026-12-05T12:47:00Z"), head_sha: "a3c628b111" };
   const gh = async (args: string[]) => {

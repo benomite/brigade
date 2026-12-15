@@ -14,12 +14,14 @@ export type TicketsAt = string | undefined;
 const WRITER = 30; // GitLab's access level of a Developer: who may write to the project
 
 // The first line of a delivery's description: the ticket it closes or is part of. On the same project `#N` is GitLab's own link; elsewhere the ticket's full URL.
-const ticketRef = (issue: number, at: TicketsAt) => (at === undefined ? `#${issue}` : `${at.replace(/\/*$/, "/")}${issue}`);
+export const ticketRef = (issue: number, at: TicketsAt) => (at === undefined ? `#${issue}` : `${at.replace(/\/*$/, "/")}${issue}`);
 export const descriptionOf = (issue: number, report: string, at: TicketsAt): string => {
   const text = inert(report.trim());
   // A cook that says its delivery is partial (a line `Part of #N`) does not close its ticket.
   return `${new RegExp(`^Part of #${issue}\\s*$`, "m").test(text) ? "Part of" : "Closes"} ${ticketRef(issue, at)}${text === "" ? "" : `\n\n${text}`}\n`;
 };
+// The epic's pull request closes the epic's ticket: its first line `Closes #N` names it by its full URL when the tickets live elsewhere.
+export const epicBody = (epic: number, body: string, at: TicketsAt): string => body.replace(new RegExp(`^Closes #${epic}\\b`), `Closes ${ticketRef(epic, at)}`);
 const stripRef = (body: string, issue: number) => body.replace(new RegExp(`^(?:Closes|Part of) (?:#|\\S*/)${issue}\\b\\s*`), "");
 
 // The open merge requests of the kitchen's branches, in this project. Their checks are filled in by `openDeliveries`; here `none`.
@@ -99,7 +101,7 @@ export function gitlabCodeHost(gl: Gl, repo: string, ticketsAt?: TicketsAt): Cod
       const now = await open(branchOf(issue)).then((mr) => mr?.description ?? null, () => null);
       return now?.includes(text) === true ? "" : "the description of the merge request does not contain the report after the edit";
     },
-    openEpicPr: async (epic, base, title, body) => (await create(`epic/${epic}`, base, `#${epic} — ${title}`, inert(body))).web_url ?? "",
+    openEpicPr: async (epic, base, title, body) => (await create(`epic/${epic}`, base, `#${epic} — ${title}`, inert(epicBody(epic, body, ticketsAt)))).web_url ?? "",
     link: async (mr) => (await get(mr)).web_url ?? "",
     prBody: async (mr) => (await get(mr)).description ?? "",
     setPrBody: async (mr, body) => { await gl.call({ method: "PUT", path: mrPath(mr), body: { description: body } }); },

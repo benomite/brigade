@@ -6,21 +6,21 @@ import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { gitlabApi } from "../../src/kitchen/gitlab.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import type { Declared } from "../../src/kitchen/github.ts";
+import { gestures, type Declared } from "../../src/kitchen/github.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, sh } from "../support/fake-kitchen.ts";
 
 type Called = { method: string; path: string };
 // GitLab, as a project of `o/r` answers it: one ready ticket (#1), one in pass (#2) with its merge request (!5) and a green pipeline.
-function gitlab(sha: string) {
-  const called: Called[] = [];
+function gitlab(sha: string, project = "o/r") {
+  const called: Called[] = [], posted: Array<{ path: string; body: Record<string, unknown> }> = [];
   const issues = [
     { iid: 1, title: "Add a feature", description: "do it", state: "opened", created_at: "2026-01-01T00:00:00Z", labels: ["fire"], author: { id: 1, username: "kitchen" }, user_notes_count: 0 },
     { iid: 2, title: "Another", description: "done", state: "opened", created_at: "2026-01-02T00:00:00Z", labels: ["in-pass"], author: { id: 1, username: "kitchen" }, user_notes_count: 0 },
   ];
   const mr = { iid: 5, title: "Another", state: "opened", description: "Closes #2", source_branch: "cook/2-github", target_branch: "main", sha, merged_at: null, created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z", has_conflicts: false, source_project_id: 7, target_project_id: 7, author: { username: "kitchen" } };
   const route = (method: string, path: string, query: URLSearchParams): unknown => {
-    const rest = path.replace("/projects/o%2Fr", "");
+    const rest = path.replace(`/projects/${encodeURIComponent(project)}`, "");
     if (path === "/user") return { id: 1, username: "kitchen" };
     if (rest === "/members/all") return [{ id: 1, username: "kitchen", access_level: 50 }];
     if (rest === "/issues" && method === "GET") return query.get("state") === "opened" ? issues : [...issues].reverse();
@@ -40,15 +40,16 @@ function gitlab(sha: string) {
     if (rest.startsWith("/repository/commits/")) return { id: sha };
     throw new Error(`unexpected GitLab ${method} ${path}`);
   };
-  const fetch = (async (url: string, init: { method?: string } = {}) => {
+  const fetch = (async (url: string, init: { method?: string; body?: unknown } = {}) => {
     const { pathname, searchParams } = new URL(url), path = pathname.replace("/api/v4", ""), method = init.method ?? "GET";
     called.push({ method, path });
+    if (method === "POST" && typeof init.body === "string") posted.push({ path, body: JSON.parse(init.body) as Record<string, unknown> });
     try { return new Response(JSON.stringify(route(method, path, searchParams)), { status: 200 }); } catch (error) { return new Response((error as Error).message, { status: 404 }); }
   }) as unknown as typeof globalThis.fetch;
-  return { called, gl: gitlabApi({ GITLAB_TOKEN: "t" }, { fetch }) };
+  return { called, posted, gl: gitlabApi({ GITLAB_TOKEN: "t" }, { fetch }) };
 }
 
-function turn(providers: Declared, gh: Gh) {
+function turn(providers: Declared, gh: Gh, repos = { code: "o/r", tickets: "o/r" }) {
   const { root, clone, agent, seed } = origin();
   sh(seed, "checkout", "-q", "-b", "cook/2-github");
   sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-q", "--allow-empty", "-m", "work");
@@ -56,9 +57,10 @@ function turn(providers: Declared, gh: Gh) {
   const sha = sh(seed, "rev-parse", "HEAD").trim();
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const launched: Array<{ kind: Kind; input: string }> = [], lines: string[] = [];
-  const lab = gitlab(sha);
+  // GitLab answers for the project it hosts: the tickets' when they live there, the code's otherwise.
+  const lab = gitlab(sha, providers.ticketStore === "gitlab" ? repos.tickets : repos.code);
   const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, gl: lab.gl, git: gitCli(env, clone),
+    repo: repos.code, ...(repos.tickets === repos.code ? {} : { ticketsRepo: repos.tickets }), base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, gl: lab.gl, git: gitCli(env, clone),
     settings: () => ({ risk: [], release: "auto", design: "auto", screens: [], providers }),
     launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push({ kind, input }), { command: agent, args: [], input, cwd, env, secrets: {} }),
     places: () => 2, supervisorEveryMs: 0, now: () => 1_000_000, log: (line) => lines.push(line),
@@ -86,22 +88,41 @@ test("a project on GitLab for its tickets and its code: a turn reads the queue, 
   assert.deepEqual(ghCalls.filter((line) => !line.includes("benomite/brigade") && !line.includes("repo:benomite/brigade")), [], ghCalls.join("\n"));
 });
 
+const MIXED = { code: "o/r", tickets: "t/tickets" };
 for (const providers of [{ ticketStore: "gitlab", codeHost: "github" }, { ticketStore: "github", codeHost: "gitlab" }] as Declared[]) {
-  test(`a project with its tickets on ${providers.ticketStore} and its code on ${providers.codeHost}: each service is read on its own provider, none on the other`, async () => {
+  test(`a project with its tickets on ${providers.ticketStore} (t/tickets) and its code on ${providers.codeHost} (o/r): the queue is read on the tickets repository, a delivery names its ticket by its full URL`, async () => {
     const fake = fakeGh();
     const ghCalls: string[] = [];
-    const gh: Gh = async (args, input) => (ghCalls.push(args.join(" ")), fake.gh(args, input));
+    const gh: Gh = async (args, input) => (ghCalls.push(args.join(" ")), args[0] === "pr" && args[1] === "create" ? (ghCalls.push(`BODY ${input}`), "") : fake.gh(args, input));
     fake.add("Add a feature", ["fire"]);
-    const k = turn(providers, gh);
+    const k = turn(providers, gh, MIXED);
     await k.kitchen.turn();
-    assert.ok(k.launched.some((one) => one.kind === "cook"), k.launched.map((one) => one.kind).join());
+    assert.ok(k.launched.some((one) => one.kind === "cook"), `${k.launched.map((one) => one.kind).join()}\n${k.lines.join("\n")}`);
+    const expected = providers.ticketStore === "gitlab" ? "https://gitlab.com/t/tickets/-/issues/7" : "https://github.com/t/tickets/issues/7";
+    const act = gestures(gh, MIXED.code, () => providers, k.gl, undefined, MIXED.tickets);
+    await act.openPr(7, "main", "Title", "the report");
     if (providers.ticketStore === "gitlab") {
       assert.match(k.launched.find((one) => one.kind === "cook")?.input ?? "", /# #1 Add a feature/);
-      assert.ok(k.called.some((one) => one.path.includes("/issues")), "the tickets are read on GitLab");
-      assert.deepEqual(ghCalls.filter((line) => /issues|comments/.test(line) && !line.includes("benomite/brigade")), [], ghCalls.join("\n"));
+      assert.ok(k.called.some((one) => one.path.startsWith("/projects/t%2Ftickets/issues")), "the queue is read on the tickets repository");
+      assert.ok(!k.called.some((one) => one.path.startsWith("/projects/o%2Fr/issues")), "never on the code repository");
+      assert.deepEqual(ghCalls.filter((line) => /issues|comments/.test(line) && !line.includes("benomite/brigade") && !line.startsWith("BODY ")), [], ghCalls.join("\n"));
+      const body = ghCalls.find((line) => line.startsWith("BODY "));
+      assert.ok(body?.startsWith(`BODY Closes ${expected}\n`), String(body));
+      assert.ok(!/Closes #\d/.test(body ?? ""), "never a bare `Closes #N`");
     } else {
-      assert.ok(k.called.some((one) => one.path.includes("/merge_requests") || one.path.includes("/pipelines")), "the deliveries are read on GitLab");
-      assert.deepEqual(ghCalls.filter((line) => /pulls|actions\/|commits/.test(line) && !line.includes("benomite/brigade")), [], ghCalls.join("\n"));
+      assert.ok(k.called.some((one) => one.path.startsWith("/projects/o%2Fr/merge_requests") || one.path.startsWith("/projects/o%2Fr/pipelines")), "the deliveries are read on GitLab, on the code repository");
+      const issueReads = ghCalls.filter((line) => !line.includes("benomite/brigade") && !line.startsWith("BODY "));
+      assert.ok(issueReads.length > 0 && issueReads.every((line) => (line.includes("t/tickets") || line.includes("owner=t -F name=tickets")) && !line.includes("o/r") && !line.includes("name=r")), `the queue is read on the tickets repository\n${ghCalls.join("\n")}`);
+      const created = k.posted.find((one) => one.path.endsWith("/merge_requests") && String(one.body.description).includes("Closes"));
+      assert.ok(String(created?.body.description).startsWith(`Closes ${expected}\n`), JSON.stringify(created));
+      assert.ok(!/Closes #\d/.test(String(created?.body.description)), "never a bare `Closes #N`");
     }
   });
 }
+
+test("the projects file carries the tickets' repository of a mixed project (TICKETS=)", async () => {
+  const { readProjects } = await import("../../src/shared/projects.ts");
+  const [mixed, plain] = readProjects("m o/r main TICKETS=t/tickets\np o/p main\n", "/s");
+  assert.equal(mixed?.ticketsRepo, "t/tickets");
+  assert.equal(plain?.ticketsRepo, undefined);
+});

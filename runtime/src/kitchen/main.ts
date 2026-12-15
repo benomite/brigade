@@ -50,6 +50,7 @@ function kitchenOf(project: KitchenProject) {
     },
     kitchen: openKitchen({
       repo: project.repo,
+      ...(project.ticketsRepo === undefined ? {} : { ticketsRepo: project.ticketsRepo }),
       base: project.base,
       clone: project.clone,
       worktrees: worktreesOf(project),

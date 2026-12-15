@@ -8,6 +8,7 @@ import { baseWorkflows, latestCommitRuns, readHead, type BranchRun } from "./hea
 import type { Checks, PullRequest } from "../../kitchen/decide.ts";
 import type { Gh } from "../../kitchen/github.ts";
 import type { CodeHost, Run } from "../host.ts";
+import { epicBody, ticketRef, type TicketsAt } from "../gitlab.ts";
 
 export const branchOf = (issue: number) => `cook/${issue}-github`;
 export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];
@@ -57,7 +58,7 @@ export async function baseFacts(gh: Gh, repo: string, base: string, mask: (raw: 
   return `derniers runs de la branche, un par workflow :\n${runs}\n${await latestCommitRuns(gh, repo, base, workflows, newest, head)}${failed}`;
 }
 
-export function githubCodeHost(gh: Gh, repo: string): CodeHost {
+export function githubCodeHost(gh: Gh, repo: string, ticketsAt?: TicketsAt): CodeHost {
   const r = ["-R", repo];
   const api = async <T>(path: string): Promise<T> => JSON.parse(await gh(["api", `repos/${repo}/${path}`])) as T;
   const FAILED_RUN = new Set(["failure", "timed_out", "cancelled", "startup_failure", "action_required"]);
@@ -73,7 +74,7 @@ export function githubCodeHost(gh: Gh, repo: string): CodeHost {
       const text = inert(report.trim());
       // A cook that says its delivery is partial (a line `Part of #N`) does not close its ticket.
       const link = new RegExp(`^Part of #${issue}\\s*$`, "m").test(text) ? "Part of" : "Closes";
-      const body = `${link} #${issue}${text === "" ? "" : `\n\n${text}`}\n`;
+      const body = `${link} ${ticketRef(issue, ticketsAt)}${text === "" ? "" : `\n\n${text}`}\n`;
       let edited = false;
       await gh(["pr", "create", ...r, "--head", branchOf(issue), "--base", base, "--title", `#${issue} — ${title}`, "--body-file", "-"], body).catch(async (error: Error) => {
         if (!/already exists/.test(error.message)) throw error;
@@ -85,7 +86,7 @@ export function githubCodeHost(gh: Gh, repo: string): CodeHost {
       const now = await gh(["pr", "view", branchOf(issue), ...r, "--json", "body"]).then((out) => (JSON.parse(out) as { body: string }).body, () => null);
       return now?.includes(text) === true ? "" : "the description of the pull request does not contain the report after `gh pr edit`";
     },
-    openEpicPr: (epic, base, title, body) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(body)),
+    openEpicPr: (epic, base, title, body) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(epicBody(epic, body, ticketsAt))),
     link: async (pr) => `https://github.com/${repo}/pull/${pr}`,
     prBody: async (pr) => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "body"])) as { body: string }).body,
     setPrBody: async (pr, body) => { await gh(["pr", "edit", String(pr), ...r, "--body-file", "-"], body); },

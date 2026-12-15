@@ -31,7 +31,7 @@ import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closer
 
 export { gitCli, type Git };
 export type KitchenOptions = {
-  repo: string; base: string; clone: string; worktrees: string; state: string;
+  repo: string; ticketsRepo?: string; base: string; clone: string; worktrees: string; state: string;
   gh: Gh; git: Git;
   gl?: Parameters<typeof gestures>[3]; // the GitLab transport (the kitchen's own token by default)
   sandbox: TicketSandbox; // the agents' sandbox, in which every git step of a ticket's own repository runs
@@ -54,7 +54,7 @@ const REVIEW_RETRY_MS = 5 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
-  const answers = keptAnswers({ act: gestures(gh, repo, () => options.settings?.()?.providers ?? GITHUB, options.gl), log }), act = answers.act;
+  const answers = keptAnswers({ act: gestures(gh, repo, () => options.settings?.()?.providers ?? GITHUB, options.gl, undefined, options.ticketsRepo), log }), act = answers.act;
   const runs = join(options.state, "runs");
   const lastSupervisorFile = join(options.state, "supervisor.last"), now = options.now ?? Date.now;
   const settings = options.settings ?? (() => ({ risk: [], release: "auto" as const, design: "auto" as const, screens: [] }));
