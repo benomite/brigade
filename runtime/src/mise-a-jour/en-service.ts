@@ -16,7 +16,7 @@ export const EN_SERVICE = "en-service";
 // lecteur plus ancien l'ignore. `closers` : pourquoi le closer d'un projet n'ouvre pas d'issue de fermeture (une ligne,
 // `closer.ts`) — absent quand il n'a rien à dire.
 export type Locks = Record<string, LockState["state"]>;
-export type EnService = { version: string; pid: number; depuis: string; servis: string[]; refuses: Record<string, string>; causes?: Record<string, RefusalCode>; locks?: Locks; closers?: Record<string, string> };
+export type EnService = { version: string; pid: number; depuis: string; servis: string[]; refuses: Record<string, string>; causes?: Record<string, RefusalCode>; locks?: Locks; closers?: Record<string, string>; engine?: { id: string; fallback: boolean; until: number | null } };
 const LOCK_STATES: readonly string[] = ["held", "elsewhere", "stopped", "unknown"];
 
 // La version du runtime qui tourne : celle que la construction du paquet écrit dans son package.json (hors du paquet, celle du dépôt).
@@ -36,6 +36,8 @@ export function lireEnService(racine: string): EnService | null {
     const causes = typeof lu.causes === "object" && lu.causes !== null ? Object.entries(lu.causes).filter(([, code]) => (REFUSAL_CODES as readonly unknown[]).includes(code)) : [];
     const locks = typeof lu.locks === "object" && lu.locks !== null && !Array.isArray(lu.locks) ? Object.entries(lu.locks).filter(([, state]) => LOCK_STATES.includes(state as string)) : [];
     const closers = typeof lu.closers === "object" && lu.closers !== null && !Array.isArray(lu.closers) ? Object.entries(lu.closers).flatMap(([nom, motif]) => (typeof motif === "string" ? [[nom, motif.slice(0, MOTIF_MAX)]] : [])) : [];
+    const e = lu.engine as Partial<NonNullable<EnService["engine"]>> | undefined;
+    const engine = typeof e === "object" && e !== null && typeof e.id === "string" && typeof e.fallback === "boolean" && (e.until === null || typeof e.until === "number") ? { id: e.id.slice(0, 100), fallback: e.fallback, until: e.until } : null;
     return {
       version: lu.version.slice(0, 100),
       pid: lu.pid,
@@ -45,6 +47,7 @@ export function lireEnService(racine: string): EnService | null {
       ...(causes.length === 0 ? {} : { causes: Object.fromEntries(causes) }),
       ...(locks.length === 0 ? {} : { locks: Object.fromEntries(locks) }),
       ...(closers.length === 0 ? {} : { closers: Object.fromEntries(closers) }),
+      ...(engine === null ? {} : { engine }),
     };
   } catch { return null; }
 }
@@ -52,7 +55,7 @@ export function lireEnService(racine: string): EnService | null {
 // La station annonce qu'elle est en service, puis réannonce dès que ce qu'elle sert change. Rend de quoi arrêter ; n'empêche jamais le process de sortir.
 export function annoncerEnService(
   racine: string,
-  lire: () => { servis: string[]; refuses: Record<string, string>; causes?: Record<string, RefusalCode>; locks?: Locks; closers?: Record<string, string> },
+  lire: () => { servis: string[]; refuses: Record<string, string>; causes?: Record<string, RefusalCode>; locks?: Locks; closers?: Record<string, string>; engine?: EnService["engine"] },
   options: { version?: string; pid?: number; maintenant?: () => Date; intervalleMs?: number; dire?: (ligne: string) => void } = {},
 ): () => void {
   const version = options.version ?? versionDuRuntime();
@@ -62,8 +65,8 @@ export function annoncerEnService(
   let ecrit = "";
   let ditEchec = false;
   const annoncer = () => {
-    const { servis, refuses, causes = {}, locks = {}, closers = {} } = lire();
-    const texte = `${JSON.stringify({ version, pid, depuis, servis: [...servis].sort(), refuses, ...(Object.keys(causes).length === 0 ? {} : { causes }), ...(Object.keys(locks).length === 0 ? {} : { locks }), ...(Object.keys(closers).length === 0 ? {} : { closers }) } satisfies EnService)}\n`;
+    const { servis, refuses, causes = {}, locks = {}, closers = {}, engine } = lire();
+    const texte = `${JSON.stringify({ version, pid, depuis, servis: [...servis].sort(), refuses, ...(Object.keys(causes).length === 0 ? {} : { causes }), ...(Object.keys(locks).length === 0 ? {} : { locks }), ...(Object.keys(closers).length === 0 ? {} : { closers }), ...(engine === undefined ? {} : { engine }) } satisfies EnService)}\n`;
     if (texte === ecrit) return;
     try {
       writeFileSync(`${fichier}.${pid}`, texte);

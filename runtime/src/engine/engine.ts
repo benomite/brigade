@@ -43,6 +43,8 @@ export interface Engine {
   readAnswers(stream: string): string[];
   // The tokens a stream spent.
   readQuota(stream: string): number;
+  // When the quota this stream ran into is renewed (epoch ms), or null when the stream never ran out of it.
+  quotaEnd(stream: string): number | null;
   // The credential's file, named by the variable of the station's environment: the sandbox hides it, its value is masked.
   credentialVariable: string;
   credentialFile(env: Record<string, string | undefined>): string | null;

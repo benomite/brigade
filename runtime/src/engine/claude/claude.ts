@@ -26,6 +26,14 @@ export const claude: Engine = {
   readAnswers: (stream) => events(stream).flatMap((event) => (event.type === "result" && typeof event.result === "string" ? [event.result] : [])),
   readQuota: (stream) =>
     events(stream).reduce((total, event) => total + (event.type === "result" && event.usage !== undefined ? (event.usage.input_tokens ?? 0) + (event.usage.output_tokens ?? 0) + (event.usage.cache_creation_input_tokens ?? 0) : 0), 0),
+  // Claude Code ends a stream on the result "Claude AI usage limit reached|<epoch seconds>" when the subscription's quota is used up.
+  quotaEnd: (stream) => {
+    for (const event of events(stream)) {
+      const found = event.type === "result" && typeof event.result === "string" ? /usage limit reached\|(\d{9,})/i.exec(event.result) : null;
+      if (found !== null) return Number(found[1]) * 1000;
+    }
+    return null;
+  },
   retainCredential: (env) => retenirJeton(env[VARIABLE_DU_JETON]),
   credentialVariable: FICHIER_DU_JETON,
   credentialFile: (env) => env[FICHIER_DU_JETON] || null,

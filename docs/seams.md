@@ -148,6 +148,13 @@ settings or token. `runtime/test/engine-seam.test.ts` fails, naming the rule, wh
 `BRIGADE_CLAUDE_BIN`, `claude auth`…). The files that still do are listed in `LEGACY` of that test, and the list only shrinks: the
 sandbox's Claude settings (`bac-a-sable/`), the station's Max login (`connexion-max/`) and the app's own `claude` calls (sign-in, first launch).
 
+**The switch (`engine/switch.ts`, #5860).** Every agent (cook, pass, manager, supervisor) starts on the station's `engine`, read at each launch
+from its settings file (`BRIGADE_STATION_SETTINGS`; `engine` and `fallbackEngine`, one of the app's `ENGINES`, the second different from the first).
+An engine says, in `quotaEnd(stream)`, when the quota its stream ran into is renewed; a run that ended on it marks its engine used up until then
+(`<station>/kitchen/engine-quota.json`), and the next agents start on the fallback until that moment, then on the engine again by themselves. With no
+fallback nothing starts and the launch says why. Each run's `meta.json` names its `engine`; the station's `en-service` file carries
+`engine: { id, fallback, until }` for the app.
+
 **The app's side (`app/src/engine/claude.ts`).** The second (the Second tab), the setup session and the card conversations start Claude through
 it: it alone writes `--continue`, `--append-system-prompt-file`, `--settings`, `-p`, `--resume` and `--allowedTools`. The second asks in
 Brigade's words: a **role** (the second's or a card's), whether it **resumes** the folder's thread, its **hooks** (the settings it keeps), and
