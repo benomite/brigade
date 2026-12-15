@@ -1,13 +1,14 @@
 // The Codex adapter (engine/codex/): its stream, its command line, its credential; and the quota's end for Claude too.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { codex } from "../src/engine/codex/codex.ts";
+import { codex, codexFor } from "../src/engine/codex/codex.ts";
 import { claude } from "../src/engine/claude/claude.ts";
-import { ENGINES, startAgent } from "../src/engine/index.ts";
+import { ENGINES, missingSafeguard, SAFEGUARDS, startAgent } from "../src/engine/index.ts";
+import { launcherOf } from "../src/bac-a-sable/kitchen-launch.ts";
 import { masquerIdentifiants } from "../src/identifiants.ts";
 
 const lines = (...events: object[]) => events.map((one) => JSON.stringify(one)).join("\n") + "\n";
@@ -39,7 +40,7 @@ test("a Claude stream that says its quota used up gives its end", () => {
 });
 
 test("Codex's input never reaches its command line, and both denied commands are refused", () => {
-  const launch = startAgent({ ...codex, safeguards: claude.safeguards }, "codex", REQUEST);
+  const launch = startAgent(codex, "codex", REQUEST);
   assert.equal(launch.input, "SECRET INSTRUCTION");
   assert.ok(!launch.args.join(" ").includes("SECRET"));
   assert.equal(launch.args.at(-1), "-");
@@ -61,16 +62,60 @@ test("Codex's input never reaches its command line, and both denied commands are
   assert.equal(launch.args[launch.args.indexOf("--model") + 1], "gpt-5-codex");
 });
 
-test("Codex is not offered while its safeguards are missing", () => {
-  assert.ok(!ENGINES.includes(codex));
-  assert.throws(() => startAgent(codex, "codex", REQUEST), /cannot supply the safeguard/);
+const station = { version: "codex-cli 0.50.1", platform: "linux", enclosure: true } as const;
+const launchOf = () => startAgent(codexFor(station), "codex", { ...REQUEST, relay: { HTTPS_PROXY: "http://127.0.0.1:9" }, environment: { HOME: "/home/chef", PATH: "/bin", OPENAI_API_KEY: "sk-account" } });
+
+test("Codex is offered, and supplies the three safeguards", () => {
+  assert.ok(ENGINES.includes(codex));
+  assert.equal(missingSafeguard(codex), null);
+  assert.equal(missingSafeguard(codexFor(station)), null);
+});
+
+test("isolation: Codex runs inside the sandbox it is handed and loads nothing of the machine's account", () => {
+  const launch = startAgent(codex, "codex", { ...REQUEST, sandbox: (command, args) => ({ commande: "bwrap", args: [command, ...args] }), environment: { HOME: "/home/chef", CODEX_HOME: "/home/chef/.codex" } });
+  assert.equal(launch.command, "bwrap");
+  assert.equal(launch.args[0], "codex");
+  assert.notEqual(launch.env.CODEX_HOME, "/home/chef/.codex");
+  assert.ok(launch.env.CODEX_HOME!.startsWith(REQUEST.privateTemp));
+  assert.deepEqual(readdirSync(launch.env.CODEX_HOME!).sort(), ["rules"]);
+  assert.throws(() => startAgent(codex, "codex", { ...REQUEST, privateTemp: undefined }), /private temporary root/);
+});
+
+test("network-filter: Codex's traffic leaves through the relay only, and no key of another account reaches it", () => {
+  const launch = launchOf();
+  assert.equal(launch.env.HTTPS_PROXY, "http://127.0.0.1:9");
+  assert.equal(launch.env.OPENAI_API_KEY, undefined);
+  assert.ok(!launch.args.some((one) => /network_access=true/.test(one)));
+});
+
+test("trusted-text: Codex reads nothing but its input (no AGENTS.md, MCP server, hook, plugin or memory)", () => {
+  const launch = launchOf();
+  for (const one of ["project_doc_max_bytes=0", "mcp_servers={}", "features.codex_hooks=false", "features.plugins=false", "features.memories=false"]) assert.ok(launch.args.includes(one), one);
+  assert.equal(launch.args.at(-1), "-");
+  assert.ok(!launch.args.join(" ").includes("SECRET"));
+});
+
+test("a station whose Codex setup cannot supply a safeguard cooks nothing, and the kitchen says which and why", () => {
+  const refused = (one: Parameters<typeof codexFor>[0]) => (launcherOf({ project: "demo", env: {}, binary: "codex", engine: codexFor(one) } as never) as { refused?: string }).refused;
+  for (const [setup, safeguard] of [
+    [{ ...station, version: "codex-cli 0.20.0" }, "network-filter"],
+    [{ ...station, version: null }, "network-filter"],
+    [{ ...station, enclosure: false }, "isolation"],
+    [{ ...station, platform: "darwin" }, "isolation"],
+  ] as const) {
+    const engine = codexFor(setup);
+    assert.equal(missingSafeguard(engine), `engine Codex cannot supply the safeguard "${safeguard}": ${SAFEGUARDS[safeguard]}`);
+    assert.throws(() => startAgent(engine, "codex", REQUEST), new RegExp(`safeguard "${safeguard}"`));
+    assert.equal(refused(setup), `no agent launched: ${missingSafeguard(engine)}`);
+  }
+  assert.equal(missingSafeguard(codexFor({ ...station, version: "0.20.0", enclosure: false })), `engine Codex cannot supply the safeguard "isolation": ${SAFEGUARDS.isolation}`);
 });
 
 test("Codex's credential is read from its file at each launch, handed to that agent only, and masked", () => {
   const dir = mkdtempSync(join(tmpdir(), "codex-"));
   const file = join(dir, "key");
   const env = { BRIGADE_CODEX_CREDENTIAL_FILE: file, OPENAI_API_KEY: "sk-other-account-key", PATH: "/bin" };
-  const start = () => startAgent({ ...codex, safeguards: claude.safeguards }, "codex", { ...REQUEST, environment: env, privateTemp: dir });
+  const start = () => startAgent(codex, "codex", { ...REQUEST, environment: env, privateTemp: dir });
   assert.equal(codex.credentialVariable, "BRIGADE_CODEX_CREDENTIAL_FILE");
   assert.equal(codex.credentialFile(env), file);
   writeFileSync(file, "sk-first-key-12345678\n");

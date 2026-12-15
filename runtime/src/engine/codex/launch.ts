@@ -14,6 +14,18 @@ const refused = (command: string) => {
 // The `.rules` file of the agent's private `CODEX_HOME` (`<home>/rules/brigade.rules`, where Codex loads its rules from).
 export const rulesFile = (denied: readonly string[] = DENIED_COMMANDS): string => denied.map(refused).join("\n") + "\n";
 
+// What Codex reads besides its input, switched off (the account's own are out already: its `CODEX_HOME` is private and holds no
+// config, memory or `AGENTS.md`): the repository's `AGENTS.md` (no byte of it is read), MCP servers, hooks, plugins, memories and
+// history.
+export const TRUSTED_TEXT_ONLY: string[] = [
+  "-c", "project_doc_max_bytes=0",
+  "-c", "mcp_servers={}",
+  "-c", "features.codex_hooks=false",
+  "-c", "features.plugins=false",
+  "-c", "features.memories=false",
+  "-c", 'history.persistence="none"',
+];
+
 // There is no default calibration: whoever launches supplies the model and the effort. The `-` last: the instruction is read on the
 // standard input, never on the command line (Linux caps one argument at 128 KiB: `E2BIG`). Brigade's own sandbox is the enclosure, so
 // Codex's is open for a write and read-only otherwise; nobody is there to answer an approval.
@@ -23,6 +35,7 @@ export function argumentsCodex(calibration: { model: string; effort: string }, w
     "--model", calibration.model, "-c", `model_reasoning_effort=${JSON.stringify(calibration.effort)}`,
     "--sandbox", write ? "danger-full-access" : "read-only",
     "-c", 'approval_policy="never"',
+    ...TRUSTED_TEXT_ONLY,
     "-",
   ];
 }
