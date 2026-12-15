@@ -5,7 +5,8 @@ import { test } from "node:test";
 import { blobLog, whatFailed } from "../../src/code-host/github/ci.ts";
 import { checksOf, issueOfBranch } from "../../src/code-host/github/github.ts";
 import { dependsOn } from "../../src/shared/dependencies.ts";
-import { ghCli, gestures, mainFacts } from "../../src/kitchen/github.ts";
+import { githubCodeHost } from "../../src/code-host/github/github.ts";
+import { ghCli, gestures, mainFacts, type Gh } from "../../src/kitchen/github.ts";
 import { readState, ticketText } from "../../src/ticket-store/github/github.ts";
 import { decide } from "../../src/kitchen/decide.ts";
 import { repertoireTemporaire } from "../outils.ts";
@@ -98,7 +99,8 @@ test("a failed job whose log can't be read is reported from its check-run annota
 });
 
 const RUN = (workflow_id: number, name: string, event: string, conclusion: string, updated_at: string) => ({ workflow_id, name, event, conclusion, updated_at });
-const factsOf = (runs: () => unknown) => mainFacts(async (args) => (args[1]?.includes("/actions/runs") ? JSON.stringify(runs()) : args[1]?.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "2026-11-27T11:00:00Z" } } }]) : "[]"), "o/r", "main", []);
+const host = (gh: Gh) => ({ ...githubCodeHost(gh, "o/r"), comments: async () => [] });
+const factsOf = (runs: () => unknown) => mainFacts(host(async (args) => (args[1]?.includes("/actions/runs") ? JSON.stringify(runs()) : args[1]?.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "2026-11-27T11:00:00Z" } } }]) : "[]")), "main", []);
 
 test("main's verdict is read from the last run of each workflow, whatever its name or trigger (#4822)", async () => {
   const { main } = await factsOf(() => ({ workflow_runs: [RUN(2, "CI", "workflow_dispatch", "failure", "t3"), RUN(1, "build", "schedule", "success", "t2"), RUN(2, "CI", "push", "success", "t1")] }));
@@ -115,7 +117,7 @@ test("main's last run of a workflow is the newest by creation, whatever the orde
 });
 
 test("a main whose runs cannot be read says so with the reason, not 'inconnu' (#4822)", async () => {
-  const facts = await mainFacts(async () => { throw new Error("gh: HTTP 403 rate limit"); }, "o/r", "main", []);
+  const facts = await mainFacts(host(async () => { throw new Error("gh: HTTP 403 rate limit"); }), "main", []);
   assert.match(facts.main, /could not be read: gh: HTTP 403 rate limit/);
   assert.doesNotMatch(facts.main, /inconnu/);
   assert.match((await factsOf(() => ({ workflow_runs: [] }))).main, /aucun run terminé/);
@@ -212,15 +214,15 @@ test("main's reading names the latest commit's runs with their real state, and s
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [{ ...RUN(2, "CI", "workflow_dispatch", "success", "2026-12-04T11:06:00Z") }] });
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
-  const none = await mainFacts(answer({ workflow_runs: [] }), "o/r", "main", []);
+  const none = await mainFacts(host(answer({ workflow_runs: [] })), "main", []);
   assert.match(none.main, /CI \(workflow_dispatch\) : success/);
   assert.match(none.main, /run\(s\) du dernier commit abcdef01 : expected push run missing \(CI declare a push to main\): NO run exists for it.*Actions did not run/);
   assert.match(none.main, /Actions DISABLED for the repository; workflows: CI disabled_manually; newest push run on main: CI 01234567 at 2026-12-04T11:06:00Z \(success\)/);
-  const queued = await mainFacts(answer({ workflow_runs: [{ name: "CI", event: "push", status: "queued", conclusion: null }] }), "o/r", "main", []);
+  const queued = await mainFacts(host(answer({ workflow_runs: [{ name: "CI", event: "push", status: "queued", conclusion: null }] })), "main", []);
   assert.match(queued.main, /abcdef01 : CI \[push\] : queued, not finished/);
-  const red = await mainFacts(answer({ workflow_runs: [{ name: "CI", event: "push", status: "completed", conclusion: "failure" }] }), "o/r", "main", []);
+  const red = await mainFacts(host(answer({ workflow_runs: [{ name: "CI", event: "push", status: "completed", conclusion: "failure" }] })), "main", []);
   assert.match(red.main, /abcdef01 : CI \[push\] : failure/);
-  const refused = await mainFacts(async (args) => { if ((args[1] ?? "").includes("head_sha=")) throw new Error("HTTP 403"); return answer({})(args); }, "o/r", "main", []);
+  const refused = await mainFacts(host(async (args) => { if ((args[1] ?? "").includes("head_sha=")) throw new Error("HTTP 403"); return answer({})(args); }), "main", []);
   assert.match(refused.main, /abcdef01 : could not be read: HTTP 403/);
 });
 
@@ -246,15 +248,15 @@ test("main's reading checks the workflows' triggers on main: a PR-only CI explai
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [RUN(1, "tests", "pull_request", "success", "t1"), RUN(3, "preprod", "push", "success", "t2")] });
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.match(main, /no workflow is triggered by a push to main \(tests, release run on other events\).*Actions is not at fault/);
   assert.doesNotMatch(main, /did not run|disabled, minutes/);
   assert.doesNotMatch(main, /preprod/);
   assert.match(main, /tests \(pull_request\)/);
   files[".github/workflows/test.yml"] = "name: tests\non: [push, pull_request]\n";
-  assert.match((await mainFacts(gh, "o/r", "main", [])).main, /NO run exists for it/);
+  assert.match((await mainFacts(host(gh), "main", [])).main, /NO run exists for it/);
   files[".github/workflows/test.yml"] = "name: tests\non:\n  push:\n    branches:\n      - dev\n";
-  assert.match((await mainFacts(gh, "o/r", "main", [])).main, /no workflow is triggered by a push to main/);
+  assert.match((await mainFacts(host(gh), "main", [])).main, /no workflow is triggered by a push to main/);
 });
 
 test("a push workflow whose `on:` has a column-0 comment is still read as a push workflow, and its missing run is called missing (#5456)", async () => {
@@ -267,7 +269,7 @@ test("a push workflow whose `on:` has a column-0 comment is still read as a push
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.match(main, /expected push run missing \(CI declare a push to main\)/);
   assert.doesNotMatch(main, /no run is expected/);
 });
@@ -288,7 +290,7 @@ test("workflows with no push in their `on:` (push only in comments, a concurrenc
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.doesNotMatch(main, /expected push run missing/);
   assert.doesNotMatch(main, /CI, Deploy|Deploy to Preprod declare/);
 });
@@ -307,7 +309,7 @@ test("a last commit with only a scheduled run says the push runs of CI and Deplo
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.match(main, /Nightly \[schedule\] : success/);
   assert.match(main, /expected push run missing \(CI, Deploy declare a push to main, no push run on this commit\)/);
   assert.match(main, /Cause, read from the API: Actions enabled/);
@@ -333,14 +335,14 @@ test("a push workflow with a `paths` filter is expected only for a commit that t
     if (path.includes("/commits/abcdef")) return JSON.stringify({ files: changed.map((filename) => ({ filename })) });
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
-  const runtimeOnly = (await mainFacts(gh(["runtime/src/head-runs.ts", "docs/a.md"]), "o/r", "main", [])).main;
+  const runtimeOnly = (await mainFacts(host(gh(["runtime/src/head-runs.ts", "docs/a.md"])), "main", [])).main;
   assert.match(runtimeOnly, /expected push run missing \(ignoring declare a push to main, no push run/);
   assert.doesNotMatch(runtimeOnly, /android/);
-  const docsOnly = (await mainFacts(gh(["docs/a.md", "README.md"]), "o/r", "main", [])).main;
+  const docsOnly = (await mainFacts(host(gh(["docs/a.md", "README.md"])), "main", [])).main;
   assert.doesNotMatch(docsOnly, /expected push run missing/);
-  const app = (await mainFacts(gh(["app/src/x.ts"]), "o/r", "main", [])).main;
+  const app = (await mainFacts(host(gh(["app/src/x.ts"])), "main", [])).main;
   assert.match(app, /expected push run missing \(android, ignoring declare a push to main, no push run/);
-  const unknown = (await mainFacts(async (args) => { if ((args[1] ?? "").includes("/commits/abcdef")) throw new Error("HTTP 500"); return gh([])(args); }, "o/r", "main", [])).main;
+  const unknown = (await mainFacts(host(async (args) => { if ((args[1] ?? "").includes("/commits/abcdef")) throw new Error("HTTP 500"); return gh([])(args); }), "main", [])).main;
   assert.match(unknown, /expected push run missing \(android, ignoring declare/);
 });
 
@@ -355,7 +357,7 @@ test("with no run at all, a commit matching no push workflow's paths says no run
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.match(main, /no run is expected for this commit: pages declare a push to main only for changes to certain paths/);
   assert.doesNotMatch(main, /expected push run missing/);
 });
@@ -385,7 +387,7 @@ test("main's reading shows CI's push run next to a schedule run when the branch'
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [RUN(3, "Rappel", "schedule", "success", "2026-12-08T03:00:00Z")] });
     return JSON.stringify([{ sha: "a3c628b1119999", commit: { committer: { date: "2026-12-05T12:46:11Z" } } }]);
   };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.match(main, /CI \(push a3c628b1\) : success à 2026-12-05T12:47:00Z/);
   assert.match(main, /Rappel \(schedule\)/);
   assert.match(main, /CI \[push\] : success/);
@@ -406,10 +408,10 @@ test("main's reading says a workflow's newest push run belongs to an older commi
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [old] });
     return JSON.stringify([{ sha: "a3c628b1119999", commit: { committer: { date: "2026-12-05T12:46:11Z" } } }]);
   };
-  const read = (await mainFacts(gh(true), "o/r", "main", [])).main;
+  const read = (await mainFacts(host(gh(true)), "main", [])).main;
   assert.match(read, /expected push run missing \(CI declare a push to main/);
   assert.match(read, /CI: its newest push run on main is for 5ce13c3d \(2026-10-23T15:36:18Z\), not for the last commit a3c628b1/);
-  const blind = (await mainFacts(gh(false), "o/r", "main", [])).main;
+  const blind = (await mainFacts(host(gh(false)), "main", [])).main;
   assert.match(blind, /not for the last commit a3c628b1/);
   assert.match(blind, /workflow files could not be read: whether a push run is expected/);
 });
@@ -417,7 +419,7 @@ test("main's reading says a workflow's newest push run belongs to an older commi
 test("main's facts carry the failing jobs and the tail of their logs, for a repair-main ticket on a private repository (#5542)", async () => {
   const gh = async (args: string[]) => args[0] === "run" ? "tests\tRun tests\t2026 ✖ guard fails\nboom: expected 1" : args[1]?.includes("/jobs") ? JSON.stringify({ jobs: [{ id: 9, name: "tests", conclusion: "failure" }] })
     : args[1]?.includes("/actions/runs") ? JSON.stringify({ workflow_runs: [{ id: 5, ...RUN(2, "CI", "push", "failure", "t1") }] }) : args[1]?.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
-  const { main } = await mainFacts(gh, "o/r", "main", [], (raw) => raw.replace("boom", "***"));
+  const { main } = await mainFacts(host(gh), "main", [], (raw) => raw.replace("boom", "***"));
   assert.match(main, /failing jobs[^]*CI \/ tests/);
   assert.match(main, /\*\*\*: expected 1/);
 });
@@ -441,7 +443,7 @@ test("a workflow whose only trigger is `release` (block, list or string form, ev
       if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
       return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
     };
-    const { main } = await mainFacts(gh, "o/r", "main", []);
+    const { main } = await mainFacts(host(gh), "main", []);
     assert.doesNotMatch(main, /expected push run missing/, JSON.stringify(release));
   }
 });
@@ -459,7 +461,7 @@ test("a workflow declaring only `push: tags`, or whose content GitHub did not in
       if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
       return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
     };
-    const { main } = await mainFacts(gh, "o/r", "main", []);
+    const { main } = await mainFacts(host(gh), "main", []);
     assert.doesNotMatch(main, /expected push run missing/, JSON.stringify(release));
   }
 });
@@ -479,7 +481,7 @@ test("a workflow file that fails to read is never reported as an expected push r
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.doesNotMatch(main, /expected push run missing/);
 });
 
@@ -498,14 +500,14 @@ const reusable = (log: "ok" | "refused") => async (args: string[]) => {
 };
 
 test("the main facts give a reusable-workflow job's steps and log tail", async () => {
-  const { main } = await mainFacts(reusable("ok"), "o/r", "main", []);
+  const { main } = await mainFacts(host(reusable("ok")), "main", []);
   assert.match(main, /Deploy \/ deploy \/ call:\s+steps: Set up job success; Build failure/);
   assert.match(main, /Process completed with exit code 1/);
   assert.doesNotMatch(main, /log unreadable/);
 });
 
 test("the main facts say why a failing job has no log: the status, the job never started, its annotations and output", async () => {
-  const { main } = await mainFacts(reusable("refused"), "o/r", "main", []);
+  const { main } = await mainFacts(host(reusable("refused")), "main", []);
   assert.match(main, /steps: none listed by GitHub/);
   assert.match(main, /gh run view --log-failed: HTTP 403: log gone/);
   assert.match(main, /logs API: HTTP 410: Gone/);
@@ -518,7 +520,7 @@ test("the main facts say why a failing job has no log: the status, the job never
 test("the main facts print a log fetch error in full, the blob URL included (#5556)", async () => {
   const url = `Get "https://productionresultssa31.blob.core.windows.net/actions-results/${"a".repeat(300)}/logs/job/job-logs.txt?sig=x": dial tcp: lookup failed`;
   const gh = async (args: string[]) => { if (args[0] === "run" || (args[1] ?? "").includes("/jobs/9/logs")) throw new Error(url); return reusable("refused")(args); };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.ok(main.includes(`gh run view --log-failed: ${url}`));
   assert.ok(main.includes(`logs API: ${url}`));
   // The cause comes before the long URL, so a reader that cuts the line short still sees it (#5558).
@@ -628,7 +630,7 @@ test("main's facts carry the failing jobs, steps and log tail of a workflow's la
     if (path.includes("/actions/runs") || path.includes("/actions/workflows/7/runs")) return JSON.stringify({ workflow_runs: path.includes("status=completed") ? [failed] : [running] });
     return JSON.stringify([{ sha: "bbbbbbbb2299", commit: { committer: { date: "2026-12-11T16:59:00Z" } } }]);
   };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.match(main, /ticket-git-macos \[push\] : in_progress, not finished/);
   assert.match(main, /failing jobs[^]*ticket-git-macos \/ macos:\n\s+steps: Run suite failure\n[^]*boom: expected 1/);
 });
@@ -644,7 +646,7 @@ test("a red run's failing job is read even when other red runs have many failing
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [many, mac] });
     return args[1]?.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
   };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.match(main, /ticket-git-macos \/ macos:/);
   assert.match(main, /boom of job 9/);
   assert.match(main, /more failing job\(s\) not read: .*CI \/ shard-/);
@@ -658,7 +660,7 @@ test("a red run whose jobs cannot be read says so, naming the run and the reason
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [red] });
     return path.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
   };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.match(main, /- CI \(run 70\): failure, its jobs could not be read: HTTP 502 bad gateway/);
 });
 
@@ -670,7 +672,7 @@ test("a red run with no failed job (startup_failure) says so, naming the run (#5
     if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [red] });
     return path.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
   };
-  const { main } = await mainFacts(gh, "o/r", "main", []);
+  const { main } = await mainFacts(host(gh), "main", []);
   assert.match(main, /- CI \(run 71\): startup_failure, no job failed or timed out/);
 });
 
@@ -689,7 +691,7 @@ test("a workflow's failing push run on commit A and a newer green one on commit 
       if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: order });
       return path.includes("/commits?") ? JSON.stringify([{ sha: "574e2724000000000000000000000000000000aa", commit: { committer: { date: "d" } } }]) : "[]";
     };
-    const { main } = await mainFacts(gh, "o/r", "main", []);
+    const { main } = await mainFacts(host(gh), "main", []);
     assert.match(main, /tests \(push 574e2724\) : success/);
     assert.doesNotMatch(main, /tests \(push 94b6ce2b\)/);
     assert.doesNotMatch(main, /failing jobs/);

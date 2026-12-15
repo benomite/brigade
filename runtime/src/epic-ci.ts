@@ -2,18 +2,18 @@
 // that branch; a fix merged on the base reaches the branch by merging the base into it once the base is green. No agent.
 import { join } from "node:path";
 import { bringBaseIn } from "./code-host/github/branch.ts";
-import { resultOf, whatFailed, type Result } from "./code-host/github/ci.ts";
+import type { Result } from "./code-host/github/ci.ts";
 import { epicBranch, openEpicChild } from "./epics.ts";
 import type { Issue } from "./kitchen/decide.ts";
-import type { Gestures, Gh } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { unlessTimedOut } from "./worktree-git.ts";
 
 export const repairTitle = (epic: number) => `Epic #${epic}: repair the red branch ${epicBranch(epic)}`;
-type Deps = { act: Pick<Gestures, "open" | "comment">; git: Git; gh: Gh; repo: string; clone: string; worktrees: string; base: string; mask: (raw: string) => string; log: (line: string) => void };
+type Deps = { act: Pick<Gestures, "open" | "comment" | "result" | "whatFailed">; git: Git; clone: string; worktrees: string; base: string; mask: (raw: string) => string; log: (line: string) => void };
 
 export async function keepEpicBranchesGreen(state: { issues: Issue[]; prs: Array<{ issue: number }>; epicBranches: number[] }, deps: Deps): Promise<void> {
-  const { act, git, gh, repo, clone, base, log } = deps;
+  const { act, git, clone, base, log } = deps;
   const waiting = (one: Issue) => one.labels.some((label) => label.startsWith("parked") || label === "human");
   // An open repair ticket is the only memory: it survives a restart, and a second one waits for it to close.
   const epics = state.issues.filter((one) => one.trusted && one.labels.includes("epic") && state.epicBranches.includes(one.number) && !waiting(one)
@@ -25,10 +25,10 @@ export async function keepEpicBranchesGreen(state: { issues: Issue[]; prs: Array
   for (const epic of epics) {
     const branch = epicBranch(epic.number);
     try {
-      const mine = await resultOf(gh, repo, branch, await shaOf(branch));
+      const mine = await act.result(branch, await shaOf(branch));
       if (mine.state !== "red") continue;
       // A red branch is blamed on the base until the base is green; then it takes the base in, or is repaired.
-      baseResult ??= shaOf(base).then((sha) => resultOf(gh, repo, base, sha));
+      baseResult ??= shaOf(base).then((sha) => act.result(base, sha));
       if ((await baseResult).state !== "green") continue;
       let conflict = "";
       if (await git(clone, ["merge-base", "--is-ancestor", `origin/${base}`, `origin/${branch}`]).then(() => false, unlessTimedOut(() => true))) {
@@ -39,7 +39,7 @@ export async function keepEpicBranchesGreen(state: { issues: Issue[]; prs: Array
         conflict = ` ${base} is green but conflicts with the branch: merge \`origin/${base}\` into it too.`;
       }
       const title = repairTitle(epic.number);
-      const child = await openEpicChild(act, epic, title.replace(/^Epic #\d+: /, ""), `The branch ${branch} is red. Failing:\n\n${await whatFailed(gh, repo, mine.failures, deps.mask)}\n\nFix it on the branch ${branch}.${conflict}`, `its branch is red, ${base} is green`, ["prio:0"]);
+      const child = await openEpicChild(act, epic, title.replace(/^Epic #\d+: /, ""), `The branch ${branch} is red. Failing:\n\n${await act.whatFailed(mine.failures, deps.mask)}\n\nFix it on the branch ${branch}.${conflict}`, `its branch is red, ${base} is green`, ["prio:0"]);
       state.issues.push({ number: child, title, labels: ["fire", "prio:0"], trusted: true, dependsOn: [], epic: epic.number });
       log(`#${epic.number} epic: ${branch} is red, repair ticket #${child} opened`);
     } catch (error) {

@@ -5,7 +5,8 @@ import type { PullRequest } from "../kitchen/decide.ts";
 import type { Gl } from "../kitchen/gitlab.ts";
 import type { CodeHost } from "./host.ts";
 import { branchOf, issueOfBranch } from "./github/github.ts";
-import { gitlabCi } from "./gitlab-checks.ts";
+import { baseFacts, checksOf, gitlabCi, hasRun, resultOf, whatFailed } from "./gitlab-checks.ts";
+import { failedJobsOf, latestPerSource, pipelinesOf } from "./gitlab-ci.ts";
 
 type Mr = { iid: number; title: string; state: string; draft?: boolean; description: string | null; source_branch: string; target_branch: string; sha?: string; merged_at: string | null; created_at: string; updated_at?: string; has_conflicts?: boolean; source_project_id?: number; target_project_id?: number; author?: { username: string } | null; web_url?: string };
 // Where the tickets of the delivered branches live, when it is not this project: the URL a ticket's number is appended to (`https://github.com/o/r/issues/`).
@@ -21,13 +22,19 @@ export const descriptionOf = (issue: number, report: string, at: TicketsAt): str
 };
 const stripRef = (body: string, issue: number) => body.replace(new RegExp(`^(?:Closes|Part of) (?:#|\\S*/)${issue}\\b\\s*`), "");
 
-// The open merge requests of the kitchen's branches, in this project. Their checks are read by `checksOf` (`gitlab-checks.ts`) where the deliveries are wired; here `none`.
+// The open merge requests of the kitchen's branches, in this project. Their checks are filled in by `openDeliveries`; here `none`.
 export const deliveriesOf = (mrs: Mr[]): PullRequest[] => mrs.flatMap((mr) => {
   const issue = issueOfBranch(mr.source_branch);
   if (issue === undefined || mr.source_project_id !== mr.target_project_id) return [];
   return [{ number: mr.iid, issue: Number(issue), conflicting: mr.has_conflicts === true, head: mr.sha, checks: "none" as const, failing: [] }];
 });
-export const openDeliveries = async (gl: Gl, repo: string): Promise<PullRequest[]> => deliveriesOf((await gl.pages({ path: gl.project(repo, "/merge_requests"), query: { state: "opened", scope: "all" } })) as Mr[]);
+// Each with the verdict of its head's pipelines (`checksOf`): a delivery without one is never judged.
+export const openDeliveries = async (gl: Gl, repo: string): Promise<PullRequest[]> => Promise.all(deliveriesOf((await gl.pages({ path: gl.project(repo, "/merge_requests"), query: { state: "opened", scope: "all" } })) as Mr[]).map(async (delivery) => {
+  if (delivery.head === undefined) return delivery;
+  const pipelines = await pipelinesOf(gl, repo, { sha: delivery.head });
+  const failed = (await Promise.all(latestPerSource(pipelines).filter((one) => one.status === "failed").map((one) => failedJobsOf(gl, repo, one.id)))).flat().map((job) => job.name);
+  return { ...delivery, ...checksOf(pipelines, failed) };
+}));
 
 // Whose merge requests the kitchen reads: the project's writers (Developer and above) and the account the kitchen acts as.
 const writers = async (gl: Gl, repo: string): Promise<Set<string>> => {
@@ -125,5 +132,9 @@ export function gitlabCodeHost(gl: Gl, repo: string, ticketsAt?: TicketsAt): Cod
     },
     headOf: async (base) => ((await gl.call({ path: gl.project(repo, "/repository/commits"), query: { ref_name: base, per_page: 1 } })) as Array<{ id?: string }>)[0]?.id,
     ...gitlabCi(gl, repo),
+    baseFacts: (base, mask) => baseFacts(gl, repo, base, mask),
+    pullsText: (branches) => pullsText(gl, repo, branches),
+    previousReport: (issue, mr, mask, log) => previousReport({ gl, repo, mask, log }, issue, mr),
+    result: (branch, sha) => resultOf(gl, repo, branch, sha), hasRun: (branch, sha) => hasRun(gl, repo, branch, sha), whatFailed: (failures, mask) => whatFailed(gl, repo, failures, mask),
   };
 }

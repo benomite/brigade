@@ -8,23 +8,22 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { bringBaseIn } from "./code-host/github/branch.ts";
-import { hasRun, resultOf } from "./code-host/github/ci.ts";
 import { repairTitle } from "./epic-ci.ts";
 import { epicBranch, openEpicChild } from "./epics.ts";
 import type { Issue } from "./kitchen/decide.ts";
-import type { Gestures, Gh } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { unlessTimedOut } from "./worktree-git.ts";
 
 export const SYNC_EVERY_MS = 60 * 60_000;
 export const syncTitle = (epic: number, base: string) => `Epic #${epic}: merge ${base} into ${epicBranch(epic)}`;
 type Look = { at: number; base: string };
-type Deps = { act: Pick<Gestures, "open" | "comment">; git: Git; gh: Gh; repo: string; clone: string; worktrees: string; base: string; state: string; now: () => number; log: (line: string) => void };
+type Deps = { act: Pick<Gestures, "open" | "comment" | "result" | "hasRun">; git: Git; clone: string; worktrees: string; base: string; state: string; now: () => number; log: (line: string) => void };
 
 export const STALE_AFTER_MS = 15 * 60_000;
 type Stale = { sha: string; since: number; tried: boolean; logged: boolean };
 export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ issue: number }>; epicBranches: number[] }, deps: Deps): Promise<void> {
-  const { act, git, gh, repo, clone, base, log } = deps;
+  const { act, git, clone, base, log } = deps;
   const read = <T>(name: string) => (existsSync(join(deps.state, name)) ? JSON.parse(readFileSync(join(deps.state, name), "utf8")) : {}) as Record<number, T>;
   const looks = read<Look>("epic-sync.json");
   const stale = read<Stale>("epic-stale.json");
@@ -54,7 +53,7 @@ export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ is
     await git(clone, ["fetch", "--quiet", "--prune", "origin"]);
     const tip = (await git(clone, ["rev-parse", `origin/${base}`])).trim();
     let baseGreen: Promise<boolean> | undefined;
-    const green = () => (baseGreen ??= resultOf(gh, repo, base, tip).then((result) => result.state === "green"));
+    const green = () => (baseGreen ??= act.result(base, tip).then((result) => result.state === "green"));
     const due = epics.filter((one) => !one.labels.includes("parked") && deps.now() - (looks[one.number]?.at ?? Number.NEGATIVE_INFINITY) >= SYNC_EVERY_MS
       && !childOpen(one.number, syncTitle(one.number, base), repairTitle(one.number)) && looks[one.number]?.base !== tip);
     if (due.length > 0 && (await green())) for (const epic of due) {
@@ -68,7 +67,7 @@ export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ is
         const sha = (await git(clone, ["rev-parse", `origin/${branch}`])).trim();
         const files = (await git(clone, ["ls-tree", "--name-only", `origin/${branch}`, ".github/workflows/"])).split("\n").filter((name) => /\.ya?ml$/.test(name));
         const starts = (await Promise.all(files.map((name) => git(clone, ["show", `origin/${branch}:${name}`])))).some((text) => /epic\/\*\*/.test(text));
-        if (files.length === 0 || starts || (await hasRun(gh, repo, branch, sha))) { delete stale[epic.number]; continue; }
+        if (files.length === 0 || starts || (await act.hasRun(branch, sha))) { delete stale[epic.number]; continue; }
         const rec = stale[epic.number]?.sha === sha ? stale[epic.number] as Stale : (stale[epic.number] = { sha, since: deps.now(), tried: false, logged: false });
         if (deps.now() - rec.since < STALE_AFTER_MS || rec.logged) continue;
         if (rec.tried) {

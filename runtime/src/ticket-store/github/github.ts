@@ -8,28 +8,30 @@ import type { Issue, PullRequest } from "../../kitchen/decide.ts";
 import { isClosing } from "../../shared/closing.ts";
 import { dependenciesOf } from "../../shared/dependencies.ts";
 import { TRUSTED, trustedIssue } from "../../shared/trust.ts";
+import type { HostReader } from "../../code-host/reader.ts";
 import type { TicketStore } from "../store.ts";
 
-const query = () => `query($owner: String!, $name: String!, $cursor: String) { viewer { login } repository(owner: $owner, name: $name) { issues(states: OPEN, first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: ASC}) { pageInfo { hasNextPage endCursor } nodes { number title body author { login __typename } authorAssociation labels(first: 30) { nodes { name } } blockedBy(first: 20) { nodes { number state } } comments(last: 5) { totalCount nodes { body } } } } refs(refPrefix: "refs/heads/epic/", first: 100) { nodes { name } } ${OPEN_PRS_QUERY} } }`;
+const query = (host: boolean) => `query($owner: String!, $name: String!, $cursor: String) { viewer { login } repository(owner: $owner, name: $name) { issues(states: OPEN, first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: ASC}) { pageInfo { hasNextPage endCursor } nodes { number title body author { login __typename } authorAssociation labels(first: 30) { nodes { name } } blockedBy(first: 20) { nodes { number state } } comments(last: 5) { totalCount nodes { body } } } } ${host ? "" : `refs(refPrefix: "refs/heads/epic/", first: 100) { nodes { name } } ${OPEN_PRS_QUERY}`} } }`;
 type RawIssue = { number: number; title: string; body: string; author?: { login: string; __typename?: string } | null; authorAssociation: string; labels: { nodes: Array<{ name: string }> }; blockedBy?: { nodes: Array<{ number: number; state: string }> }; comments?: { totalCount?: number; nodes: Array<{ body: string }> } };
 
-export async function readState(gh: Gh, repo: string): Promise<{ issues: Issue[]; prs: PullRequest[]; epicBranches: number[]; viewer?: string }> {
+// `host`: the open deliveries and the epic branches are another code host's to say (GitLab), not this repository's.
+export async function readState(gh: Gh, repo: string, host?: HostReader): Promise<{ issues: Issue[]; prs: PullRequest[]; epicBranches: number[]; viewer?: string }> {
   const [owner, name] = repo.split("/");
   const issues: Issue[] = [];
   let prs: PullRequest[] = [], epicBranches: number[] = [], viewer: string | undefined, cursor: string | null = null;
   do {
-    const args = ["api", "graphql", "-f", `query=${query()}`, "-F", `owner=${owner}`, "-F", `name=${name}`];
+    const args = ["api", "graphql", "-f", `query=${query(host !== undefined)}`, "-F", `owner=${owner}`, "-F", `name=${name}`];
     if (cursor !== null) args.push("-F", `cursor=${cursor}`);
     const { repository: data, viewer: you } = JSON.parse(await gh(args)).data;
     viewer ??= you?.login;
-    if (cursor === null) epicBranches = ((data.refs?.nodes ?? []) as Array<{ name: string }>).map((ref) => Number(ref.name)).filter(Number.isInteger);
+    if (cursor === null) epicBranches = host !== undefined ? (await host()).epicBranches : ((data.refs?.nodes ?? []) as Array<{ name: string }>).map((ref) => Number(ref.name)).filter(Number.isInteger);
     for (const raw of data.issues.nodes as RawIssue[]) {
       const labels = raw.labels.nodes.map((label) => label.name);
       // Split: its split comment is among its last five, or its branch `epic/N` exists (a busy epic's comment is older).
       const said = labels.includes("epic") ? (raw.comments?.nodes ?? []).find((one) => /^(?:The kitchen's manager: split|Split by the manager) into /.test(one.body)) : undefined;
       issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, trusted: trustedIssue({ association: raw.authorAssociation, labels, title: raw.title, login: raw.author?.login, bot: raw.author?.__typename === "Bot" }), split: said === undefined && !epicBranches.includes(raw.number) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing(raw) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, capturesOf: capturesOfBody(raw.body), dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
     }
-    if (cursor === null) prs = deliveriesOf(data.pullRequests.nodes as RawPr[]);
+    if (cursor === null) prs = host !== undefined ? (await host()).prs : deliveriesOf(data.pullRequests.nodes as RawPr[]);
     cursor = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
   } while (cursor !== null);
   return { issues, prs, epicBranches, viewer };
@@ -45,13 +47,13 @@ export async function trustedComments(gh: Gh, repo: string, issue: number): Prom
   const pages = JSON.parse(await gh(["api", "--paginate", "--slurp", `repos/${repo}/issues/${issue}/comments?per_page=100`])) as Array<Array<{ user: { login: string } | null; author_association: string; body: string }>>;
   return pages.flat().filter((one) => TRUSTED.has(one.author_association)).map((one) => ({ author: one.user?.login ?? "?", body: one.body }));
 }
-export function githubTicketStore(gh: Gh, repo: string): TicketStore {
+export function githubTicketStore(gh: Gh, repo: string, host?: HostReader): TicketStore {
   const r = ["-R", repo];
   const api = async <T>(path: string): Promise<T> => JSON.parse(await gh(["api", `repos/${repo}/${path}`])) as T;
   const ensureLabels = async (names: string[]) => { for (const name of names) await gh(["label", "create", name, ...r, "--force"]).catch(() => ""); };
   const create = async (title: string, body: string, labels: string[]) => Number((await gh(["issue", "create", ...r, "--title", title, "--body-file", "-", ...(labels.length ? ["--label", labels.join(",")] : [])], body)).trim().split("/").pop());
   return {
-    queue: () => readState(gh, repo), text: (ticket) => ticketText(gh, repo, ticket),
+    queue: () => readState(gh, repo, host), text: (ticket) => ticketText(gh, repo, ticket),
     comments: (ticket) => trustedComments(gh, repo, ticket), state: async (ticket) => (await api<{ state?: "open" | "closed" }>(`issues/${ticket}`)).state,
     body: async (ticket) => (await api<{ body: string | null }>(`issues/${ticket}`)).body ?? "",
     latest: async (page) => (await api<Array<{ number: number; title: string; body: string | null; state: "open" | "closed"; created_at: string; author_association: string; labels: Array<{ name: string }>; pull_request?: unknown }>>(`issues?state=all&sort=created&direction=desc&per_page=100${page === undefined ? "" : `&page=${page}`}`))

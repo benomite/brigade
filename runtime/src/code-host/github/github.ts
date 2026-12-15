@@ -1,7 +1,9 @@
 // The code host, GitHub's: branches, pull requests, Actions runs and the checks of a commit, through `gh` (the words are in `host.ts`).
 import { inert } from "../../chef-approval.ts";
 import { failureLines } from "../../failure-lines.ts";
-import { failingJobs, type Failure, type JobRow, whatFailed } from "./ci.ts";
+import { failingJobs, type Failure, type JobRow, hasRun, resultOf, whatFailed } from "./ci.ts";
+import { previousReport } from "./previous-report.ts";
+import { pullsText } from "./remote-state.ts";
 import { baseWorkflows, latestCommitRuns, readHead, type BranchRun } from "./head-runs.ts";
 import type { Checks, PullRequest } from "../../kitchen/decide.ts";
 import type { Gh } from "../../kitchen/github.ts";
@@ -60,6 +62,10 @@ export function githubCodeHost(gh: Gh, repo: string): CodeHost {
   const api = async <T>(path: string): Promise<T> => JSON.parse(await gh(["api", `repos/${repo}/${path}`])) as T;
   const FAILED_RUN = new Set(["failure", "timed_out", "cancelled", "startup_failure", "action_required"]);
   return {
+    baseFacts: (base, mask) => baseFacts(gh, repo, base, mask),
+    pullsText: (branches) => pullsText(gh, repo, branches),
+    previousReport: (issue, pr, mask, log) => previousReport({ gh, repo, mask, log }, issue, pr),
+    result: (branch, sha) => resultOf(gh, repo, branch, sha), hasRun: (branch, sha) => hasRun(gh, repo, branch, sha), whatFailed: (failures, mask) => whatFailed(gh, repo, failures, mask),
     createBranch: async (name, from) => {
       await gh(["api", "-X", "POST", `repos/${repo}/git/refs`, "-f", `ref=refs/heads/${name}`, "-f", `sha=${(await api<{ object: { sha: string } }>(`git/ref/heads/${from}`)).object.sha}`]).catch((error: Error) => { if (!/already exists/i.test(error.message)) throw error; });
     },
