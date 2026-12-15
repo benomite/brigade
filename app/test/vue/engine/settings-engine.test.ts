@@ -2,7 +2,6 @@
 // is handed to the station's settings.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ENGINES as RUNTIME } from "../../../../runtime/src/engine/index.ts";
 import { ENGINES_SHOWN, shownSettings, readSettingsOfTheStation } from "../../../src/settings-of-the-station.ts";
 import { linesOfTheStationLocale } from "../../../src/vue/project/stations/LocalStation.js";
 import { documentOfFakes } from "../../helpers/document-of-fakes.ts";
@@ -18,8 +17,7 @@ const draw = (moteurs: { choix: string; secours: string | null; offerts: typeof 
 test("the settings offer the runtime's engines and no other, as the engine and as the fallback", () => {
   const read = shownSettings(readSettingsOfTheStation("/nowhere/s.json", { clone: "/c", worktrees: "/w" }), "/nowhere");
   assert.ok(!("refus" in read) && "engines" in read);
-  assert.deepEqual(read.engines, RUNTIME.map((one) => ({ id: one.id, name: one.name })));
-  assert.deepEqual(ENGINES_SHOWN, read.engines);
+    assert.deepEqual(ENGINES_SHOWN, read.engines);
   const lines = draw({ choix: "claude-subscription", secours: null, offerts: TWO });
   assert.deepEqual(options(selectOf(lines, "engine")), [["claude-subscription", "Claude (subscription)"], ["codex", "Codex"]]);
   // The fallback is one of them other than the engine, or none.

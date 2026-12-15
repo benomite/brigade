@@ -6,11 +6,11 @@
 // prend le relais quand le quota du premier est épuisé). Un moteur qui ne tourne pas n'est plus un choix : la prochaine écriture le retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, win32 } from "node:path";
-import { ENGINES as RUNNING } from "../../runtime/src/engine/index.ts";
+import { ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
 
 // The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.
-export const ENGINES: readonly string[] = RUNNING.map((one) => one.id);
-export { ENGINES_SHOWN, shownSettings } from "../../runtime/src/engine/shown.ts";
+export const ENGINES: readonly string[] = ENGINES_SHOWN.map((one) => one.id);
+export { ENGINES_SHOWN, shownSettings } from "../../runtime/src/shared/engines-shown.ts";
 export type SettingsShown = Settings & { engines: { id: string; name: string }[]; cooking?: { id: string; fallback: boolean; until: number | null } };
 export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; hotes: { hote: string; origine: string; ajoute: boolean }[]; engine: string; fallbackEngine: string | null };
 // `fallbackEngine: null` removes the fallback.
