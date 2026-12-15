@@ -37,6 +37,7 @@ export type KitchenOptions = {
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
   finished?: (run: Finished) => void; // each run that ended, before its outcome is applied: the engine reads its stream for a used-up quota
+  quotaWait?: () => number | null; // when the engine's quota ends while no engine can start an agent, else null: no agent is launched, no try is counted
   ended?: (kind: "cook" | "pass", cwd: string) => void; // its Claude Code root goes only if no other agent of its kind runs on the worktree
   moveTickets?: boolean; // on the first turn, tickets in worktrees move, every git step of theirs in `sandbox`
   places: () => number; passPlaces?: number;
@@ -124,6 +125,7 @@ export function openKitchen(options: KitchenOptions) {
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
     const done = parseDone(run.result);
     if (ahead === "0" && done !== null) {
+      if (options.quotaWait?.() != null) return (waited.add(run.name), "wait"); // its pass starts once an engine can
       const proof = mask(done).trim(), ticket = await ticketText(gh, repo, issue.number); // read first: once in pass, nothing that can fail is left before its pass
       await act.comment(issue.number, `Already done, according to its cook:\n\n${proof}`);
       await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);
@@ -244,6 +246,7 @@ export function openKitchen(options: KitchenOptions) {
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once
+  let waitedQuota = false; // the quota wait, said once
   async function turn() {
     await publishAllowlist();
     if (!labelled) await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]), (labelled = true);
@@ -303,10 +306,14 @@ export function openKitchen(options: KitchenOptions) {
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
     // With kitchen.json unreadable no pass starts and no approved ticket is taken (its answer would merge); a cook still starts.
     }).filter((action) => {
+      // While no engine can start an agent, nothing that starts one is taken: no run, no try, and the supervisor keeps its turn.
+      const quota = options.quotaWait?.();
+      if (quota != null && ["take", "review", "manager", "supervisor"].includes(action.kind)) { if (!waitedQuota) log(`no agent starts until ${new Date(quota).toISOString()}: the engine's quota is used up and no fallback engine is set`); waitedQuota = true; return false; }
       const skipped = waiting && (action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved)));
       if (skipped && !waited.has(`${action.kind} ${(action as { issue: number }).issue}`)) { waited.add(`${action.kind} ${(action as { issue: number }).issue}`); log(`#${(action as { issue: number }).issue} ${action.kind} skipped: kitchen.json cannot be read`); }
       return !skipped;
     });
+    if (options.quotaWait?.() == null) waitedQuota = false;
     const issues = new Map(state.issues.map((issue) => [issue.number, issue])), prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
     for (const action of actions) {
       try {

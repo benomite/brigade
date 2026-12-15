@@ -64,6 +64,7 @@ function kitchenOf(project: KitchenProject) {
       log: log(project.name),
       launch: footing.guarded(launcher.launch),
       finished: launcher.finished,
+      quotaWait: () => { const chosen = engines.choose(); return "waitUntil" in chosen ? chosen.waitUntil : null; },
       ended: launcher.ended,
       moveTickets: true,
     }),
