@@ -3,7 +3,7 @@
 // verdict. This says the commit, its runs with their real state, or that it has none.
 import type { Gh } from "../kitchen/github.ts";
 
-type Run = { name: string; event: string; status: string; conclusion: string | null };
+type Run = { id?: number; workflow_id?: number; name: string; event: string; status: string; conclusion: string | null; created_at?: string; updated_at?: string; head_sha?: string };
 
 // The workflows whose file is still on the base branch, each with whether a push to the base triggers it. A file
 // gone from the base (deleted, or listed as such) is left out; a workflow list that cannot be read gives null.
@@ -107,13 +107,22 @@ async function changedFiles(gh: Gh, repo: string, sha: string): Promise<string[]
 
 export type BranchRun = { id?: number; workflow_id: number; name: string; event: string; conclusion: string; created_at?: string; updated_at: string; head_sha?: string };
 
-export async function latestCommitRuns(gh: Gh, repo: string, base: string, workflows: Workflows | null = null, latest: BranchRun[] = []): Promise<string> {
+// The base branch's last commit and the runs of it, as GitHub has them now (a read that fails says why).
+export type Head = { commit: { sha?: string; commit: { committer: { date: string } } } | undefined | string; runs: Run[] | string };
+
+export async function readHead(gh: Gh, repo: string, base: string): Promise<Head> {
   const fail = (error: Error) => `could not be read: ${error.message.slice(0, 200)}`;
   const commit = await gh(["api", `repos/${repo}/commits?sha=${base}&per_page=1`]).then((raw) => (JSON.parse(raw) as Array<{ sha?: string; commit: { committer: { date: string } } }>)[0], fail);
+  if (typeof commit === "string" || !commit?.sha) return { commit, runs: [] };
+  const runs = await gh(["api", `repos/${repo}/actions/runs?head_sha=${commit.sha}&per_page=50`]).then((raw) => (JSON.parse(raw) as { workflow_runs: Run[] }).workflow_runs, fail);
+  return { commit, runs };
+}
+
+export async function latestCommitRuns(gh: Gh, repo: string, base: string, workflows: Workflows | null = null, latest: BranchRun[] = [], head?: Head): Promise<string> {
+  const { commit, runs } = head ?? await readHead(gh, repo, base);
   if (typeof commit === "string") return commit;
   const date = commit?.commit.committer.date ?? "inconnue";
   if (!commit?.sha) return `dernière fusion : ${date}`;
-  const runs = await gh(["api", `repos/${repo}/actions/runs?head_sha=${commit.sha}&per_page=50`]).then((raw) => (JSON.parse(raw) as { workflow_runs: Run[] }).workflow_runs, fail);
   const sha = commit.sha.slice(0, 8);
   // Only the workflows whose push trigger matches the commit's changed files are expected to have run.
   const filtered = workflows && [...workflows.values()].some((one) => one.push && (one.paths || one.pathsIgnore));
