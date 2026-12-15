@@ -8,6 +8,7 @@
 //
 // Exit codes: 0 signed in (or already), 1 sign-in not done (said in a line), 2 refused (not root nor the station's account, or an argument).
 import { spawn } from "../../sans-invite.ts";
+import { mkdirSync } from "node:fs";
 import { userInfo } from "node:os";
 import { enProcess, Sortie, type Appel } from "../../appel.ts";
 import { SYSTEMD_PATH } from "../../systemd-path.ts";
@@ -16,7 +17,7 @@ import { CODEX_HOME_VARIABLE, signInToCodex, SignInNotDone, type Launcher } from
 const COMPTE = "brigade";
 const DOSSIER = "/var/lib/brigade-codex";
 
-export type Machine = { compte: string; dossier: string; root: () => boolean; utilisateur: () => string; launch: (root: boolean, compte: string) => Launcher };
+export type Machine = { compte: string; dossier: string; root: () => boolean; utilisateur: () => string; launch: (root: boolean, compte: string) => Launcher; chown: (compte: string, folder: string) => Promise<{ code: number | null; output: string }> };
 
 // Runs a command (under the station's account when root), shows what it says, and keeps it; a missing binary is 127, as a shell says it.
 const launchFor = (root: boolean, compte: string): Launcher => (commande, args, env, entree) =>
@@ -35,7 +36,18 @@ const launchFor = (root: boolean, compte: string): Launcher => (commande, args, 
     enfant.on("close", (code) => resoudre({ code, output }));
   });
 
-export const SERVER: Machine = { compte: COMPTE, dossier: DOSSIER, root: () => process.getuid?.() === 0, utilisateur: () => userInfo().username, launch: launchFor };
+// Gives the folder to the station's account, so that `codex` run under it can write its credential there.
+const chownFor = (compte: string, folder: string) =>
+  new Promise<{ code: number | null; output: string }>((resoudre) => {
+    const enfant = spawn("chown", [`${compte}:`, folder], { env: { PATH: SYSTEMD_PATH }, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    enfant.stdout?.on("data", (bloc: Buffer) => (output += bloc.toString()));
+    enfant.stderr?.on("data", (bloc: Buffer) => (output += bloc.toString()));
+    enfant.on("error", (erreur) => resoudre({ code: 126, output: erreur.message }));
+    enfant.on("close", (code) => resoudre({ code, output }));
+  });
+
+export const SERVER: Machine = { compte: COMPTE, dossier: DOSSIER, root: () => process.getuid?.() === 0, utilisateur: () => userInfo().username, launch: launchFor, chown: chownFor };
 
 async function lireLaCle(lire: () => Promise<string>): Promise<string> {
   return (await lire()).trim();
@@ -57,6 +69,14 @@ export async function principal({ args, env, dire, redire }: Appel, machine: Mac
   const key = avecCle ? await lireLaCle(lireEntree) : undefined;
   if (avecCle && !key) refuser("aucune clé OpenAI sur l'entrée standard");
   const folder = env[CODEX_HOME_VARIABLE] || machine.dossier;
+  if (root) {
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    const chown = await machine.chown(machine.compte, folder);
+    if (chown.code !== 0) {
+      redire(`brigade : connexion Codex non faite — chown a rendu ${chown.code ?? "un signal"} — ${chown.output.trim().split("\n").pop() ?? ""}`);
+      throw new Sortie(1);
+    }
+  }
   try {
     await signInToCodex({ launch: machine.launch(root, machine.compte), codex: "codex", folder, ...(key ? { key } : {}), say: dire });
   } catch (erreur) {
