@@ -3,7 +3,7 @@
 import { isParked, LABELS, triesOf, TRIES_MAX, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
-import { bringBaseIn } from "./code-host/branch.ts";
+import { bringBaseIn } from "./code-host/github/branch.ts";
 import { join } from "node:path";
 
 export const SPLIT = /^(?:The kitchen's manager: split|Split by the manager) into /;

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { repairTitle } from "./epic-ci.ts";
 import { epicBranch } from "./epics.ts";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
-import { branchOf } from "./code-host/github.ts";
+import { branchOf } from "./code-host/github/github.ts";
 import { type Gestures } from "./kitchen/github.ts";
 const BASE_WAIT_MS = 15 * 60_000; export const RED_BASE_MAX_MS = 30 * 60_000; // past this, a ticket waiting for a red base is parked for the supervisor
 type Wait = { since: number; said: string; red?: number };

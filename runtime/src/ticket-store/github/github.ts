@@ -1,14 +1,14 @@
 // The ticket store, GitHub's: issues, labels and comments, through `gh`; the turn's state is one paged GraphQL query (it answers the code host's
 // open pull requests too). Only text from trusted authors leaves this module; every text it posts has its markers made inert.
-import { inert } from "../chef-approval.ts";
-import { deliveriesOf, OPEN_PRS_QUERY, type RawPr } from "../code-host/github.ts";
-import { capturesOfBody } from "../design/captures.ts";
-import type { Gh } from "../kitchen/github.ts";
-import type { Issue, PullRequest } from "../kitchen/decide.ts";
-import { isClosing } from "../shared/closing.ts";
-import { dependenciesOf } from "../shared/dependencies.ts";
-import { TRUSTED, trustedIssue } from "../shared/trust.ts";
-import type { TicketStore } from "./store.ts";
+import { inert } from "../../chef-approval.ts";
+import { deliveriesOf, OPEN_PRS_QUERY, type RawPr } from "../../code-host/github/github.ts";
+import { capturesOfBody } from "../../design/captures.ts";
+import type { Gh } from "../../kitchen/github.ts";
+import type { Issue, PullRequest } from "../../kitchen/decide.ts";
+import { isClosing } from "../../shared/closing.ts";
+import { dependenciesOf } from "../../shared/dependencies.ts";
+import { TRUSTED, trustedIssue } from "../../shared/trust.ts";
+import type { TicketStore } from "../store.ts";
 
 const query = () => `query($owner: String!, $name: String!, $cursor: String) { viewer { login } repository(owner: $owner, name: $name) { issues(states: OPEN, first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: ASC}) { pageInfo { hasNextPage endCursor } nodes { number title body author { login __typename } authorAssociation labels(first: 30) { nodes { name } } blockedBy(first: 20) { nodes { number state } } comments(last: 5) { totalCount nodes { body } } } } refs(refPrefix: "refs/heads/epic/", first: 100) { nodes { name } } ${OPEN_PRS_QUERY} } }`;
 type RawIssue = { number: number; title: string; body: string; author?: { login: string; __typename?: string } | null; authorAssociation: string; labels: { nodes: Array<{ name: string }> }; blockedBy?: { nodes: Array<{ number: number; state: string }> }; comments?: { totalCount?: number; nodes: Array<{ body: string }> } };

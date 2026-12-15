@@ -1,8 +1,8 @@
 // The CI result of an epic's branch. A red `epic/<n>` opens one repair ticket, a child of the epic at `prio:0`, so a cook repairs it on
 // that branch; a fix merged on the base reaches the branch by merging the base into it once the base is green. No agent.
 import { join } from "node:path";
-import { bringBaseIn } from "./code-host/branch.ts";
-import { resultOf, whatFailed, type Result } from "./code-host/ci.ts";
+import { bringBaseIn } from "./code-host/github/branch.ts";
+import { resultOf, whatFailed, type Result } from "./code-host/github/ci.ts";
 import { epicBranch, openEpicChild } from "./epics.ts";
 import type { Issue } from "./kitchen/decide.ts";
 import type { Gestures, Gh } from "./kitchen/github.ts";

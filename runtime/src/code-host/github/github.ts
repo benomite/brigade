@@ -1,11 +1,11 @@
 // The code host, GitHub's: branches, pull requests, Actions runs and the checks of a commit, through `gh` (the words are in `host.ts`).
-import { inert } from "../chef-approval.ts";
-import { failureLines } from "../failure-lines.ts";
+import { inert } from "../../chef-approval.ts";
+import { failureLines } from "../../failure-lines.ts";
 import { failingJobs, type Failure, type JobRow, whatFailed } from "./ci.ts";
 import { baseWorkflows, latestCommitRuns, readHead, type BranchRun } from "./head-runs.ts";
-import type { Checks, PullRequest } from "../kitchen/decide.ts";
-import type { Gh } from "../kitchen/github.ts";
-import type { CodeHost, Run } from "./host.ts";
+import type { Checks, PullRequest } from "../../kitchen/decide.ts";
+import type { Gh } from "../../kitchen/github.ts";
+import type { CodeHost, Run } from "../host.ts";
 
 export const branchOf = (issue: number) => `cook/${issue}-github`;
 export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];

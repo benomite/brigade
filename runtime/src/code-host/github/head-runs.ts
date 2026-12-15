@@ -1,6 +1,6 @@
 // What GitHub Actions did with the base branch's latest commit. The completed-runs reading alone cannot see a push that
 // never ran (Actions disabled, minutes used up, a broken workflow file): an older run then looks like main's verdict.
-import type { Gh } from "../kitchen/github.ts";
+import type { Gh } from "../../kitchen/github.ts";
 
 type Run = { id?: number; workflow_id?: number; name: string; event: string; status: string; conclusion: string | null; created_at?: string; updated_at?: string; head_sha?: string };
 

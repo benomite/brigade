@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { prompts } from "../src/kitchen/agents.ts";
-import { pullsText } from "../src/code-host/remote-state.ts";
+import { pullsText } from "../src/code-host/github/remote-state.ts";
 
 const pulls = [
   { number: 7, title: "merge main", state: "closed", draft: false, head: { ref: "cook/5-github" }, base: { ref: "epic/4" }, merged_at: "2026-12-07T08:00:00Z", user: { login: "u" }, author_association: "OWNER" },

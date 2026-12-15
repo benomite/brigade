@@ -1,4 +1,4 @@
-import { unlessTimedOut, type Git } from "../worktree-git.ts";
+import { unlessTimedOut, type Git } from "../../worktree-git.ts";
 
 // The base brought into an epic's branch, in a throwaway worktree `wt` of the clone: pushed when it merges clean (unless `push` is false), with its commit; else the conflicting files (merge aborted).
 export async function bringBaseIn(git: Git, clone: string, wt: string, branch: string, base: string, push = true): Promise<{ sha: string } | { files: string[] }> {
