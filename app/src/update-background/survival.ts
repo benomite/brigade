@@ -9,7 +9,6 @@ import { join } from "node:path";
 
 const SURVIVES = "survit-a-l-app";
 const IN_SERVICE = "en-service";
-
 export const mustSurvive = (root: string | undefined): boolean => root !== undefined && root !== "" && existsSync(join(root, SURVIVES));
 
 export function leaveSurvive(root: string): void {

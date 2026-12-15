@@ -10,7 +10,6 @@ import { ReadsInPause } from "./budget-github.ts";
 export type GreenOfMain = { etat: "green" | "checking" | "red" | null; luLe: string };
 const FRESHNESS_MS = 60_000;
 const GOOD = new Set(["success", "neutral", "skipped"]);
-
 type Seen = "good" | "pending" | "failed";
 const worst = (seen: Seen[]): Seen | null => (seen.includes("failed") ? "failed" : seen.includes("pending") ? "pending" : seen.length > 0 ? "good" : null);
 

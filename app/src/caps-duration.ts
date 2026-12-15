@@ -10,11 +10,9 @@ import { refusalOf } from "./board/client.ts";
 import { githubHost } from "./code-host/github.ts";
 export const FILE = ".claude/brigade/projet.json";
 
-
 export type PrOpen = { pr: string; numero: number };
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 
 // Le fichier tel que GitHub le rend : son contenu lu, et son `sha` — null quand la branche ne l'a pas.
 export type FileRead = { contenu: Record<string, unknown>; sha: string } | { contenu: null; sha: null };
@@ -90,7 +88,4 @@ export async function proposeTheFile(
   if (typeof number !== "number" || typeof html_url !== "string") throw new Error(`GitHub opened the pull request of ${freshOne} without its number`);
   return { pr: html_url, numero: number };
 }
-
-
-
 

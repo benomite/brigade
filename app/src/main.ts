@@ -132,7 +132,6 @@ const kitchens = holdKitchensHere({
   },
 });
 const readable = (_project: Project) => true;
-
 let window: BrowserWindow | undefined;
 const tell = (channel: string, ...facts: unknown[]) => {
   if (window !== undefined && !window.isDestroyed()) window.webContents.send(channel, ...facts);

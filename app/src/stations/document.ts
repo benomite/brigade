@@ -69,7 +69,6 @@ export function normalize(tape: string): string | null {
 }
 
 export const fingerprint = (code: string): string => createHash("sha256").update(normalize(code) ?? code).digest("hex");
-
 const text = (value: unknown): value is string => typeof value === "string";
 const date = (value: unknown): value is string => text(value) && !Number.isNaN(Date.parse(value));
 

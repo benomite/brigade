@@ -117,8 +117,3 @@ export type Clone = { id: string; etat: State; tete: string; lignes: string[]; c
 // `alerte` : ce que la barre en dit quel que soit l'écran — rien, tant que rien n'est périmé.
 export type Seen = { a: string; clones: Clone[]; alerte?: string };
 
-
-
-
-
-

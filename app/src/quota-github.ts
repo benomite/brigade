@@ -9,7 +9,6 @@ import type { QuotaGithub } from "./vue/stations-quota/quota-read.ts";
 // Le seul chemin que GitHub ne compte pas : https://docs.github.com/en/rest/rate-limit/rate-limit
 const RATE_LIMIT = "/rate_limit";
 const FRESHNESS_MS = 60_000;
-
 const whole = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 // Le budget `core` (les appels REST du jeton) que GitHub dit : utilisé, sur combien, et l'heure où il se remplit ; nul s'il ne se lit pas.

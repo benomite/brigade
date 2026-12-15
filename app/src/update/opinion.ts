@@ -8,7 +8,6 @@ import { isOneMac } from "../platform.ts";
 import { compareVersions, REPOSITORY, isOneVersion, LABEL } from "./flux.ts";
 
 export type Workstation = "mac" | "windows" | "android";
-
 export const EXTENSIONS: Record<Workstation, string> = { mac: ".dmg", windows: ".exe", android: ".apk" };
 
 // The first-open hint: what to do the first time the unsigned app is opened. Android has none.

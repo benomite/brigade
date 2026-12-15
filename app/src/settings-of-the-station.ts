@@ -14,7 +14,6 @@ export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; h
 export type Change = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string };
 export type Refusal = { refus: string; detail?: string };
 type Guards = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: unknown };
-
 const isOneEngine = (value: unknown): value is Engine => ENGINES.includes(value as Engine);
 
 export const BASE = [
@@ -25,7 +24,6 @@ export const BASE = [
 ];
 export const OPEN_BY_THE_CHEF = "opened by you on this computer";
 const HOST = /^(\*\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?)(:[1-9][0-9]{0,4})?$/;
-
 const absolute = (path: string) => posix.isAbsolute(path) || win32.isAbsolute(path);
 
 // Un fichier absent n'a rien gardé ; un fichier illisible (JSON corrompu) se dit, pour que l'écriture ne l'écrase pas.

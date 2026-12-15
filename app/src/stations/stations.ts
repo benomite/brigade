@@ -21,7 +21,6 @@ export type SeenOfStations = { a: string; stations: StationVue[]; sans?: string;
 // `detail` : ce que GitHub a répondu, quand c'est lui qui a manqué — il se lit au survol, jamais à plat.
 export type RemovalOfStation = { retiree: string } | { refus: string; detail?: string };
 export type Pairing = { appairee: string } | { refus: string; detail?: string };
-
 export const CADENCE_MS = 30_000;
 
 // La station est dite hors ligne quand elle a manqué deux signes de vie, à la minute près (un signe en retard ne la fait pas clignoter).
@@ -60,7 +59,6 @@ export function lineOf(document: DocumentStation, now: number): { etat: StateOfS
 
 // Ce que `gh` répond quand GitHub limite les appels du compte (« API rate limit exceeded… »).
 export const LIMIT = /rate limit/i;
-
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export type OptionsStations = {

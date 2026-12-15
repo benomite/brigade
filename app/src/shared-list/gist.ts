@@ -25,7 +25,6 @@ export type Settings = {
 };
 
 export const READ_EVERY_MS = 60_000;
-
 export type Found = { id: string; replaced: string[]; notice: string | null };
 export type Content = { projects: Map<string, Project>; looks: Map<string, Look>; unreadable: string[] };
 export type ReadResult = { status: "fresh" | "unchanged" | "throttled" | "paused" | "no-gist"; content: Content | null };

@@ -29,7 +29,6 @@ export type StateOfUpdate =
   | { etat: "erreur"; version: string; raison: string; nouvelle?: string };
 
 export type Ready = { version: string; installeur: string };
-
 export const READY = "prete.json";
 export const FAILURE = "echec.txt";
 

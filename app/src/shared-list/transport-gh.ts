@@ -4,7 +4,6 @@ import type { Reading, Transport } from "./gist.ts";
 
 const BY_PAGE = 100;
 const PAGES_MAX = 30;
-
 type Answer = { status: number; head: string; body: string };
 
 export function transportOfGh(settings: { gh: string; delayMs: number }): Transport & { repositoryId(repository: string): Promise<string | null> } {

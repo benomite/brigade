@@ -8,7 +8,6 @@ import { EVENT } from "../hook-of-the-file.ts";
 
 export type Card = { depot: string; numero: number };
 export type Verdict = { ok: true } | { ok: false; motif: string };
-
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 // Les verbes de `gh` connus, par groupe : les lectures, et les écritures qui ne visent que l'issue ou la PR de la carte.
 // Tout autre groupe ou verbe (`alias`, `extension`, `secret`, `workflow`, `repo sync`, `pr checkout`…) est refusé.

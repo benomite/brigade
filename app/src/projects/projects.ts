@@ -73,7 +73,6 @@ export type CapacityOfTheMachine = { capacite: string; nom: string; detectee: bo
 export type FoldersOfTheStation = { clone: string; worktrees: string } | { refus: string; detail?: string };
 export type Removal = { retire: string } | { refus: string };
 export type { Move } from "./move.ts";
-
 const text = (received: unknown) => (typeof received === "string" ? received.trim() : "");
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

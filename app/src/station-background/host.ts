@@ -27,7 +27,6 @@ if (root === undefined || root === "" || embedded === undefined || embedded === 
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const tell = (line: string) => console.log(`${new Date().toISOString()} ${line}`);
-
 let other: number | undefined;
 try {
   other = takeTheStation(root, process.pid);

@@ -11,7 +11,6 @@ import type { CallGitHub } from "./board/client.ts";
 import { readWhatAwaitingTheChef, type WaitOfChef } from "./board/wait-of-chef.ts";
 import { readTheProjectsOfAccount, type ProjectOfAccount } from "./read-github-phone.ts";
 
-
 export type Notified = { id: number; projet: string; depot: string; ticket: number; question: string };
 export type NotifiedEntries = Record<string, Notified>;
 // Les ports peuvent être asynchrones : le pont de l'app les passe au natif, la page du sondage les a de plain-pied.
@@ -28,7 +27,6 @@ export type Options = {
   projets?: () => Promise<ProjectOfAccount[]>;
 };
 export type Probe = { lu: true; notifiees: number; retirees: number } | { lu: false; raison: string };
-
 const keyOf = (repository: string, ticket: number) => `${repository.toLowerCase()}#${ticket}`;
 // Un identifiant d'Android : un entier positif, le même pour la même carte (FNV-1a).
 export function identifierOf(key: string): number {

@@ -28,9 +28,7 @@ const DETAIL_MAX = 2_000;
 const COLORS = /\x1b\[[0-9;]*m/g;
 const PAGE = /https:\/\/gitlab\.com\/\S+/i;
 export const GITLAB_SCOPES = "api,read_repository,write_repository";
-
 export const signInToGitLab = (glab: string): string[] => [glab, "auth", "login", "--hostname", "gitlab.com", "--web", "--git-protocol", "https"];
-
 const UNANSWERED = /HTTP 5\d\d|bad gateway|service unavailable|gateway time-?out|internal server error/i;
 const UNREACHABLE = /error connecting|could not resolve|no such host|dial tcp|network is unreachable|connection refused|connection reset|i\/o timeout|TLS handshake|EAI_AGAIN|ENOTFOUND|ECONNREFUSED/i;
 const DECLINED = /access_denied|access denied|denied|cancel|declined|refused|expired|HTTP 40[13]|401 Unauthorized/i;
@@ -142,5 +140,4 @@ export const markGitLabSignIn = (file: string): void => {
   writeFileSync(file, "gitlab.com\n");
 };
 export const hasGitLabSignIn = (file: string): boolean => existsSync(file);
-
 export const withTheGitLabToken = (env: NodeJS.ProcessEnv, token: string | null): NodeJS.ProcessEnv => (token === null ? env : { ...env, GITLAB_TOKEN: token });

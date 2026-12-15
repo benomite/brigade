@@ -30,7 +30,6 @@ export type ReadOfKnowledge = (KnowledgeRead & { depot: string; branche: string 
 // on a file that moved since.
 export type ChangeOfKnowledge = { kind: "edit"; line: number; text: string; avant?: string; file?: string } | { kind: "remove"; line: number; avant?: string; file?: string };
 export type RenderedOfKnowledge = ({ propose: string; kind: "edit" | "remove" } & PrOpen) | { refus: string; detail?: string };
-
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

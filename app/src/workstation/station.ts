@@ -27,7 +27,6 @@ const REFUSAL_FLAT_MS = 60_000;
 const durationSaid = (ms: number) => (ms < 1000 ? `${ms} ms` : `${Math.round(ms / 1000)} s`);
 export const HELD_BY = "app.pid";
 const ENVELOPE = join(import.meta.dirname, "envelope.ts");
-
 export type StateStationLocale = "demarree" | "relancee" | "tenue-ailleurs" | "refusee" | "arretee";
 
 export type OptionsStationLocale = {

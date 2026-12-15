@@ -4,7 +4,6 @@
 // est omise.
 export type CallOfQuota = { station: string; projet: string; typeAppel: string; nombre: number };
 export type QuotaGithub = { limite: string; pauseJusqua: string | null; utilise: number; maximum: number; renouvellement: string | null; parStationEtProjet?: CallOfQuota[] };
-
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 const count = (value: unknown): number => (typeof value === "number" ? value : Number.NaN);
 

@@ -6,9 +6,7 @@ import { execFile, type ExecFileException } from "node:child_process";
 import { FILE_PAIRING, FILE_STATION } from "./document.ts";
 
 export type Settings = { gh: string; delaiMs: number };
-
 export type GistOfStation = { id: string; misAJour: string; appairee: boolean };
-
 export type Files = Record<string, string>;
 
 export type GitHubOfStations = {

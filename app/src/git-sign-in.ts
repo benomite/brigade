@@ -6,13 +6,11 @@ import { execFile } from "node:child_process";
 
 export type SignInForGit = { kept: true } | { setUp: true } | { refus: string; detail?: string };
 export type OptionsOfLending = { git: string; gh: string; env: Record<string, string | undefined>; delayMs?: number };
-
 const DELAY_MS = 30_000;
 const DETAIL_MAX = 2_000;
 // No terminal, no askpass program, no credential manager window: a helper that holds nothing makes git fail at once.
 const NO_PROMPT = { GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", SSH_ASKPASS: "", SSH_ASKPASS_REQUIRE: "never", GCM_INTERACTIVE: "never", GH_PROMPT_DISABLED: "1", NO_COLOR: "1" };
 const QUESTION = "protocol=https\nhost=github.com\n\n";
-
 type Ran = { code: number | string | null; killed: boolean; stdout: string; stderr: string };
 const ran = (command: string, args: string[], env: Record<string, string | undefined>, delayMs: number, input?: string) =>
   new Promise<Ran>((render) => {

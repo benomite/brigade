@@ -94,7 +94,6 @@ const attempt = <T>(read: () => T): T | undefined => {
   }
 };
 const readlink = (path: string) => attempt(() => readlinkSync(path));
-
 const splitTheLine = (line: string): string[] => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2] ?? "");
 
 // Ce que le système dit d'un process : sa ligne de commande, son binaire, son script et son répertoire de travail. Rien quand
@@ -127,7 +126,6 @@ export function lookAtTheProcess(pid: number, platform: NodeJS.Platform = proces
 }
 
 const gone = (path: string | undefined | null) => path !== null && (path === undefined || path.endsWith(" (deleted)") || !existsSync(path));
-
 export type Verdict = { quoi: "ignore"; motif: string } | { quoi: "recent" } | { quoi: "perime"; motifs: string[] };
 
 // L'hôte `pid` est-il celui de cette station, et périmé ? `launchdPid` : le pid que ce qui tient l'hôte lui donne — celui de

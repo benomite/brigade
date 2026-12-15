@@ -38,7 +38,6 @@ export function connectionOfTheSession(session: Session): ConnectionClaude {
 
 // Le `claude` de cet ordinateur : celui que nomme `BRIGADE_CLAUDE_BIN` (un essai), sinon celui du PATH.
 export const claudeOf = (env: NodeJS.ProcessEnv): string => env.BRIGADE_CLAUDE_BIN || "claude";
-
 export const NOT_CONNECTED = (projectName: string) => `Claude Code is not logged in on this computer: log in, and ${projectName} starts cooking.`;
 
 export type OptionsOfOpen = {

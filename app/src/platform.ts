@@ -6,7 +6,6 @@ export const isOneMac = (platform: string): boolean => platform === "darwin";
 
 // Le nom de ce poste, tel que l'écran le dit : « this computer » sur toutes les plateformes (lexique de l'app, src/vue/lexicon.js).
 export const nameOfWorkstation = (): string => THIS_COMPUTER;
-
 export type Shell = { commande: string; args: string[] };
 
 // Là où Git for Windows pose son `bash` — ceux que Claude Code cherche aussi, `CLAUDE_CODE_GIT_BASH_PATH`
@@ -34,8 +33,6 @@ export const persistentOn = (platform: string): boolean => platform !== "win32";
 
 // Ce que l'app dit d'un shell de ce poste qui ne tient pas de session.
 export const WITHOUT_SESSION = "not persistent: neither tmux nor screen runs on Windows, this shell ends with its terminal";
-
-
 
 // Le nom de ce poste-ci, celui où l'app tourne. Lu sans supposer Node : la lecture du téléphone (app/android/web/
 // lecture.ts) charge ce module dans la WebView de l'app Android, où `process` n'existe pas.

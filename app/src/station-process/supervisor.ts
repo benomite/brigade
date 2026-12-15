@@ -65,7 +65,6 @@ export type ProcessOfStation = StationLocale & {
 };
 
 type InService = { version: string; pid: number; depuis: string; servis: string[]; refuses: Record<string, string> };
-
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const pause = sleep;
 
@@ -106,7 +105,6 @@ export function readRequest(root: string): { version: string } | { motif: string
     return { motif: `it is not JSON: ${message(error)}` };
   }
 }
-
 
 export function readStateOfVersions(versions: string): StateOfVersions {
   try {

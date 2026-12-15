@@ -12,7 +12,6 @@ import type { ClientOfThePriority } from "./priority.ts";
 
 export type SettingChange = { key: "design" | "release"; value: string } | { key: "risk" | "screens" | "reseau"; value: string[] };
 export type RenderedOfSetting = ({ propose: string; key: string } & PrOpen) | { refus: string; detail?: string };
-
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

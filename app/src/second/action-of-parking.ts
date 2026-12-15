@@ -21,7 +21,6 @@ const USAGE = [
 
 // Ce que la commande touche : le client GitHub du poste, le jour du poste — qui borne la date —, et ses deux sorties.
 export type World = { client: ClientOfThePriority; aujourdhui: Date; dire: (line: string) => void; redire: (line: string) => void };
-
 const TARGET = /^([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+)#([1-9][0-9]*)$/;
 const OPTIONS = ["--who", "--what", "--until"];
 

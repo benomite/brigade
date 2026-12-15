@@ -49,7 +49,6 @@ const locations = locationsOf({ ressources: process.resourcesPath, src, env: pro
 const path = pathOf({ emplacements: locations, env: process.env, maison: homedir(), plateforme: platform, duShell: () => (platform === "win32" ? undefined : readPathOfShell(shellOfWorkstation(platform, process.env).commande, 10_000)) });
 if (path !== undefined) process.env.PATH = path;
 const root = process.env.BRIGADE_STATION_DIR || join(dirname(pathConfiguration()), "station");
-
 let icon: IconUnique | undefined;
 let projects: string[] = [];
 let saidOne = "";

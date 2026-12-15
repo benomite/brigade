@@ -15,6 +15,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/local-copy.ts": [1, GUARD],
   "app/src/terminals.ts": [1, GUARD],
   "app/src/connection-github.ts": [2, GUARD],
+  "app/src/connection-gitlab.ts": [2, GUARD],
   "app/src/main.ts": [4, `${WATCH}; the end of the first-launch quiet period sends no event`],
   "app/src/station-background/background.ts": [1, POLL],
   "app/src/station-background/launchd.ts": [1, POLL],

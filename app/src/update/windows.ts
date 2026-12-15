@@ -135,7 +135,6 @@ export function powershellOf(env: Record<string, string | undefined>): string {
 const ARGUMENTS = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand"];
 const encoder = (script: string) => Buffer.from(script, "utf16le").toString("base64");
 
-
 // Le script de l'installeur, encodé, attend dans cette variable que le lanceur le reprenne : il ne
 // tiendrait pas deux fois encodé sur une ligne de commande de Windows (32 767 caractères).
 export const SCRIPT_QUEUED = "BRIGADE_MAJ_SCRIPT";

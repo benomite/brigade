@@ -5,7 +5,6 @@ import { execFile, type ExecFileException } from "node:child_process";
 
 export type Settings = { gh: string; delaiMs: number };
 export type RepositoryOfChef = { depot: string; base: string };
-
 const BY_PAGE = 100;
 const PAGES_MAX = 10;
 

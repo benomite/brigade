@@ -13,7 +13,6 @@ export type Memory = { rang: number; session: string; cible: Target };
 export type OfProject = { dernier: number; shells: Memory[] };
 export type Reminder = Record<string, OfProject>;
 export type Memories = { lire(): Reminder; ecrire(reminder: Reminder): void };
-
 const text = (readOne: unknown): readOne is string => typeof readOne === "string" && readOne !== "";
 const rank = (readOne: unknown): readOne is number => typeof readOne === "number" && Number.isInteger(readOne) && readOne > 0;
 
