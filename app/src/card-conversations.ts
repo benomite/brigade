@@ -12,7 +12,7 @@ export type Sent = { envoye: true } | { refus: string };
 type Held = { messages: Line[]; enCours: boolean; erreur?: string; session?: string };
 const UNKNOWN_SESSION = /no conversation found|session.*not found|unknown session/i;
 
-export function openCardConversations(options: { claude: string; node: string; run: Runner; surChangement?(project: string, ticket: number): void }) {
+export function openCardConversations(options: { claude: string; node: string; run: Runner; avant?(card: { ticketStore?: "github" | "gitlab" }): Promise<string | undefined>; surChangement?(project: string, ticket: number): void }) {
   const held = new Map<string, Held>();
   const key = (project: string, ticket: number) => `${project}#${ticket}`;
 
@@ -44,6 +44,8 @@ export function openCardConversations(options: { claude: string; node: string; r
     },
     async envoyer(project: string, card: { depot: string; numero: number; dossier: string; ticketStore?: "github" | "gitlab" }, message: unknown): Promise<Sent> {
       if (typeof message !== "string" || message.trim() === "") return { refus: "nothing was sent: the message is empty" };
+      const unready = card.ticketStore === "gitlab" ? await options.avant?.(card) : undefined;
+      if (unready !== undefined) return { refus: unready };
       const k = key(project, card.numero);
       const one = held.get(k) ?? { messages: [], enCours: false };
       held.set(k, one);

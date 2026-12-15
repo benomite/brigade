@@ -45,6 +45,14 @@ async function readGlab(glab: string, env: NodeJS.ProcessEnv): Promise<StateOfPr
   return { id: "glab", name: "GitLab", state, action: { kind: "words", words: "Sign in to gitlab.com with `glab auth login --hostname gitlab.com`." } };
 }
 
+// Before a GitLab card's second starts: why it cannot, with the page to install `glab` or the line to sign in; undefined when `glab` is ready.
+export async function refusalWithoutGlab(glab: string, env: NodeJS.ProcessEnv): Promise<string | undefined> {
+  const state = await stateOfGlab(glab, env);
+  if (state === "ready") return undefined;
+  if (state === "missing") return `nothing was sent: this project keeps its tickets on GitLab and the GitLab CLI (\`glab\`) is not installed on this computer: install it from ${PAGE_OF_GLAB}, then sign in.`;
+  return "nothing was sent: this project keeps its tickets on GitLab and `glab` is not signed in to gitlab.com: run `glab auth login --hostname gitlab.com`, then send again.";
+}
+
 async function readClaude(claude: string, env: NodeJS.ProcessEnv): Promise<StateOfPrerequisite> {
   const session = await sessionOfClaude(claude, env);
   if (session === "connectee") return { id: "claude", name: "Claude Code", state: "ready" };

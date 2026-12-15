@@ -95,7 +95,7 @@ import { recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
 import { openTheLocalCopy, sessionOfClaude } from "./account/local-copy.ts";
 import { ticketStoreOfFolder } from "./second/card/store.ts";
-import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES } from "./prerequisites.ts";
+import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES, refusalWithoutGlab } from "./prerequisites.ts";
 import { probesOfThisMachine, serveHere } from "./serve-here.ts";
 import { titleOf } from "./question.ts";
 import { openTurns } from "./input.ts";
@@ -212,6 +212,8 @@ const terminals = openTerminals({
 const cardConversations = openCardConversations({
   claude: engineBinary(),
   node: locations.node,
+  // A GitLab card's second reads and writes through `glab`: checked at the card's turn, with the install page or the sign-in line.
+  avant: (card) => (card.ticketStore === "gitlab" ? refusalWithoutGlab(process.env.BRIGADE_GLAB_BIN || "glab", process.env) : Promise.resolve(undefined)),
   run: (command, args, folder) =>
     new Promise((resolve) =>
       execFile(command, args, { cwd: folder, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
