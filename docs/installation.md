@@ -12,10 +12,10 @@ as a pull request. You need nothing but this page. The words (*cook*, *rail*, *s
 
 | What | Why |
 |---|---|
-| **A GitHub account**, and a repository you can push to and merge in. For a first run, use a **throwaway repository** with a `README.md` on its default branch | the cooks push branches there; the pass merges there |
+| **A GitHub account**, and a repository you can push to and merge in. For a first run, use a **throwaway repository** with a `README.md` on its default branch. Or, for a project on GitLab, **a gitlab.com account** and a project you can push to and merge in (Developer or above) | the cooks push branches there; the pass merges there |
 | **A Claude Max subscription** | every cook, judgment and review runs on your Max session. **An API key does not fit**: the station refuses to start if `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set in its environment |
 | **Your own computer**: a Mac (Apple silicon, M1 or newer) or a Windows PC (64-bit x64) | it runs the app, and the station that makes the cooks work |
-| **`git`, `gh` (the GitHub CLI) and `claude` (Claude Code)** on that machine | the app finds them through your shell's `PATH` |
+| **`git`, `gh` (the GitHub CLI) and `claude` (Claude Code)** on that machine; **`glab` (the GitLab CLI)** too if a project uses GitLab | the app finds them through your shell's `PATH` |
 
 Not covered: Intel Macs, 32-bit or ARM Windows. Linux: [`installation-linux.md`](installation-linux.md).
 
@@ -89,6 +89,34 @@ and one click on yours opens it.
 **You see**: `Cloning owner/repo into <folder> — 40%.` Then the project appears in the icon bar and
 its **space** opens, with the tabs **Rail** and **Cooks**.
 
+### 2 bis. Or a project on GitLab (gitlab.com)
+
+On the same screen, the switch **GitHub | GitLab** at the top picks the service; GitHub is the default and the steps above are unchanged.
+Brigade serves **gitlab.com only**: a self-hosted GitLab is not served yet.
+
+1. **Install `glab`**, the GitLab CLI (<https://gitlab.com/gitlab-org/cli>), next to `git` and `claude`. The welcome lists it as a
+   row **GitLab** once a project of yours uses GitLab, with **get the GitLab CLI** when it is missing.
+2. **Pick GitLab.** If this computer holds no GitLab sign-in, the screen shows **Sign in with GitLab**: the app runs
+   `glab auth login` and opens a gitlab.com page; accept brigade there (`open the GitLab page again` reopens it). From a terminal:
+   `glab auth login --hostname gitlab.com`. GitHub is never asked of a project that has nothing on GitHub.
+3. **Choose the project.** The list shows your gitlab.com projects; or paste a link or `group/subgroup/project`. One click clones it
+   with your computer's git, which the app signs in to gitlab.com for you. **By default the tickets follow the code**: GitLab issues
+   and merge requests of the same project.
+4. **Tickets and code apart** (optional): the quiet button **tickets on the other service…** under the list. Pick the code project
+   first, then the project where the tickets live, on the other service, signing in to that service if needed. A project with tickets
+   on GitHub and code on GitLab, or the reverse, is a *mixed* project. The kitchen closes its tickets itself after the merge, since
+   `Closes #N` closes nothing across services.
+5. **Set up for Brigade.** The setup creates the labels (`fire`, `ready`…) on the tickets' project and opens a **setup merge
+   request**, merged like a pull request. The project's row shows a chip `GitLab · tickets and code`, or two chips (`Tickets`,
+   `Code`) when mixed.
+
+What changes after that: your tickets are GitLab issues, with the label `fire` to start one; a delivery is a **merge request**, its
+checks are the project's **pipelines** (a project with no `.gitlab-ci.yml` has no checks); a ticket's dependencies are `Depends on #N`
+lines in its body, since GitLab's free tier has no "blocked by" link; the app gives the station the token of your `glab` as its own
+secret, never to an agent. The cooks' network opens `gitlab.com` (API, git, job logs) only for a project that uses GitLab: GitHub
+stays open to all. Who is trusted: the owner and the members at Developer or above ([`trusted-authors.md`](trusted-authors.md); the
+gestures of each service: [`seams.md`](seams.md)).
+
 ### 3. Choose the station
 
 The project's page asks `Who cooks <owner/repo>?`. Click **this computer**: the project's line is
@@ -101,7 +129,7 @@ every project's **Stations** tab, under its top line and under its `Who cooks <p
 
 ### 4. Create the ticket
 
-On GitHub, open a new issue in your repository, something small (title `Add a CONTRIBUTING.md`,
+On GitHub (or, on GitLab, in the project's Issues), open a new issue in your repository, something small (title `Add a CONTRIBUTING.md`,
 body `Create a CONTRIBUTING.md with a three-line "how to propose a change" section.`), and put the
 label **`fire`** on it. If the label list does not offer `fire`, create a label named `fire`
 yourself on GitHub, then put it on the issue.
@@ -136,6 +164,7 @@ the project's tile. That is your first ticket, cooked.
   `The GitHub CLI (gh) is not installed…` → <https://cli.github.com> (**get the GitHub CLI**);
   `Git is not installed…` → <https://git-scm.com/downloads> (**get Git**); reopen the app afterwards.
   `GitHub denies <you> access to <owner/repo>…` → you are not a collaborator, or the name is wrong.
+- **GitLab**: `glab auth status`; if not signed in, `glab auth login --hostname gitlab.com` or the app's **Sign in with GitLab**. `glab` missing → <https://gitlab.com/gitlab-org/cli> (**get the GitLab CLI**), then reopen the app.
 - **Nothing happens after the label**: check that the app is still open.
 
 ## Going further

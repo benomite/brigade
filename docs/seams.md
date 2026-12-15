@@ -4,8 +4,8 @@ Brigade runs on **three replaceable services**, each picked per project:
 
 | Service | What it holds | Today | Later |
 |---|---|---|---|
-| **Ticket store** | tickets, their state, labels, comments, the chef's answers | GitHub issues | GitLab issues, Notion, Postgres… |
-| **Code host** | git, pull/merge requests, CI results | GitHub | GitLab… |
+| **Ticket store** | tickets, their state, labels, comments, the chef's answers | GitHub issues, GitLab issues (gitlab.com) | Notion, Postgres… |
+| **Code host** | git, pull/merge requests, CI results | GitHub, GitLab (gitlab.com) | Gitea… |
 | **Engine** | the LLM that runs the agents | Claude (subscription) | Codex (phase 2, #5761), Mistral Vibe… |
 
 **The core and the adapters (#5812).** The core is the code the kitchen reaches from its entry points: the interfaces (`store.ts`, `host.ts`,
@@ -26,7 +26,7 @@ repositories, a gist, or GitHub's API host. It reads the `.md` files of `agents/
 is told the kitchen's gestures (below), never a `gh` command. The ticket store and the code host are separate on purpose: a ticket store
 such as Notion or Postgres hosts no code and no pull request.
 
-GitLab's calls are held to the same two folders: its transport is `runtime/src/kitchen/gitlab.ts` (REST v4 on `https://gitlab.com/api/v4`, the project addressed by its path, paging by `x-next-page`, the token `GITLAB_TOKEN`), and `seams.test.ts` fails when a file outside `ticket-store/` and `code-host/` names the API or imports the transport. The kitchen builds its gestures from the project's declaration, each service from its own provider (`gestures` in `runtime/src/kitchen/github.ts`); a service declared on GitLab fails at start until its adapter is wired there (the ticket store's is: `ADAPTERS.ticketStore.gitlab`, which reads the deliveries and epic branches through `code-host/reader.ts` on the declared code host, GitHub for now; the code host's is not yet).
+GitLab's calls are held to the same two folders: its transport is `runtime/src/kitchen/gitlab.ts` (REST v4 on `https://gitlab.com/api/v4`, the project addressed by its path, paging by `x-next-page`, the token `GITLAB_TOKEN`), and `seams.test.ts` fails when a file outside `ticket-store/` and `code-host/` names the API or imports the transport. The kitchen builds its gestures from the project's declaration, each service from its own provider (`gestures` in `runtime/src/kitchen/github.ts`); a service declared on a provider with no adapter wired there fails at start and says which. The ticket store's GitLab adapter is `ADAPTERS.ticketStore.gitlab`, which reads the deliveries and epic branches through `code-host/reader.ts` on the declared code host. **Where the kitchen stands:** the kitchen's own wiring is not complete yet: `TICKET_STORES` in `runtime/src/shared/providers.ts` still names GitHub only, `ADAPTERS.codeHost` has no GitLab entry, and the kitchen holds one `repo` per project, so a project whose tickets live elsewhere than its code is not yet readable by it. The app, the station's token and network, and the gestures command already serve GitLab; see "GitLab, the second provider" below.
 
 Each seam is an interface in Brigade's words (`store.ts`, `host.ts`: ticket, rail, park, answer, delivery, check) and one adapter
 (`github.ts`). The interface holds only the gestures the kitchen makes today, found by gathering the calls that were scattered; it
@@ -37,7 +37,7 @@ author only: the adapter keeps both rules, whatever the provider.
 ## What a project declares
 
 A project names the two services it runs on in its `.brigade/kitchen.json`: `"ticketStore": "github"` and `"codeHost": "github"`
-(`runtime/src/shared/providers.ts`). A project that declares nothing is GitHub's on both, and the setup writes both keys. A name no
+(`runtime/src/shared/providers.ts`). A project that declares nothing is GitHub's on both, and the setup writes both keys; `"gitlab"` is the other name, and the two keys may differ (a mixed project, below). A name no
 adapter serves makes the settings unreadable, so nothing is judged or merged on a service Brigade cannot speak to. The project's
 Settings show both, read-only, among the settings the kitchen applies. The kitchen picks its adapters from the declaration at each
 turn (`gestures` in `runtime/src/kitchen/github.ts`); the app's gestures command takes them from `BRIGADE_TICKET_STORE` and
@@ -67,7 +67,7 @@ on Brigade's own repository, once).
 
 ## The code host (`runtime/src/code-host/`)
 
-`CodeHost` in `host.ts`; GitHub's adapter `githubCodeHost(gh, repo)` in `github/github.ts`, GitLab's `gitlabCodeHost(gl, repo, ticketsAt?)` in `gitlab.ts` (its delivery half; its CI gestures say they are not served yet until the CI ticket of the epic lands). A delivery is a pull or merge request.
+`CodeHost` in `host.ts`; GitHub's adapter `githubCodeHost(gh, repo)` in `github/github.ts`, GitLab's `gitlabCodeHost(gl, repo, ticketsAt?)` in `gitlab.ts` (its delivery half in `gitlab.ts`, its CI half in `gitlab-ci.ts` and `gitlab-checks.ts`). A delivery is a pull or merge request.
 
 | Gesture | In Brigade's words | A second provider must supply | GitLab supplies |
 |---|---|---|---|
@@ -78,15 +78,15 @@ on Brigade's own repository, once).
 | `merge(pr, head)`, `isMerged(pr)` | The merge, naming the head the pass judged (refused if the branch moved), its branch deleted; whether it happened | Merge with an expected head commit; read the merge state | `PUT /merge_requests/:iid/merge` with `sha` (409 when the branch moved: it throws, as `gh` does) and `should_remove_source_branch`; `state` of `GET /merge_requests/:iid` |
 | `closePr(pr, reason)`, `restartPr(pr)` | A delivery closed with its reason and its branch deleted; closed and reopened to start its checks again | Close, reopen, delete the branch | a note, `state_event=close`, `DELETE /repository/branches/:branch`; `restartPr` is `POST /merge_requests/:iid/pipelines` (closing and reopening does not start the checks again) |
 | `prSize(pr)`, `mergedPrs(base)` | The lines a delivery adds and removes; the deliveries merged on a branch with their opening and merge times | Line counts and merge history | the `+` / `-` lines of `GET /merge_requests/:iid/diffs`; `GET /merge_requests?state=merged` and `closed` on `target_branch` |
-| `runs(commit)`, `cancelRun(run)`, `rerunFailed(run)`, `failedJobs(commit)` | The runs of a commit's checks, cancelling one, running the failed jobs again, which jobs failed | A CI run list per commit, cancel and rerun | not served yet (the CI ticket of the epic) |
-| `failedLogs(pr \| branch, max?, lines?)` | The last lines of each failing job: the cook has no token to read them | A failing job's log tail, or its annotations | not served yet (the CI ticket of the epic) |
+| `runs(commit)`, `cancelRun(run)`, `rerunFailed(run)`, `failedJobs(commit)` | The runs of a commit's checks, cancelling one, running the failed jobs again, which jobs failed | A CI run list per commit, cancel and rerun | pipelines: see "What GitLab supplies for the CI half" below |
+| `failedLogs(pr \| branch, max?, lines?)` | The last lines of each failing job: the cook has no token to read them | A failing job's log tail, or its annotations | a job's trace: see the same table |
 
 What is not a gesture of the interface but belongs to the folder (functions of the adapter that the kitchen calls with `gh` and the repository):
 the open deliveries with their checks (`deliveriesOf`, `checksOf`: one verdict `success`, `failure`, `pending`, `none` and whether a
 workflow suite is still running, plus whether the branch conflicts), the CI result of an epic branch (`github/ci.ts`: `resultOf`, `hasRun`,
 `whatFailed`), what the base branch's last commit ran (`head-runs.ts`), the deliveries text a cook or the supervisor reads
 (`github/remote-state.ts`), the report of a previous delivery (`github/previous-report.ts`) and the supervisor's reading of the base (`baseFacts`).
-GitLab's `gitlab.ts` supplies `deliveriesOf`/`openDeliveries` (the open merge requests of the kitchen's branches in the project, with `has_conflicts`; their checks stay `none` until the CI ticket), `pullsText` (writers' merge requests only, by the project's members) and `previousReport`. A second provider supplies the same facts from its own API.
+GitLab's `gitlab.ts` supplies `deliveriesOf`/`openDeliveries` (the open merge requests of the kitchen's branches in the project, with `has_conflicts`; their checks are read as below), `pullsText` (writers' merge requests only, by the project's members) and `previousReport`. A second provider supplies the same facts from its own API.
 
 **What GitLab supplies for the CI half** (`code-host/gitlab.ts`, `gitlab-ci.ts`; gitlab.com REST v4, the project addressed by its path; a run is a pipeline, a job is a pipeline job; the newest pipeline of each source — push, merge request, schedule — is the verdict, as the latest run of each workflow is GitHub's):
 
@@ -121,7 +121,7 @@ listing pages through. The second's own writes (unpark, answer) use the same ges
 delivery (read with Brigade's words: `number`, `html_url` = `…/-/merge_requests/<n>`, `head.ref`, `merged_at`), a commit's latest pipeline is its checks
 (one check run: success, failure, or not finished; no pipeline, no check), and the settings change opens a merge request (branch, file, merge request;
 the file's `sha` is the commit that last changed it). `gitlabLinks` gives the links to a delivery, a commit and a pipeline. A project says it runs on GitLab with `"codeHost": "gitlab"` in its
-`.brigade/kitchen.json` (`codeHostOfFolder`); `main.ts` then hands that host to the board read (`host`), to the green of main (`hoteDe`), to the Settings' reading of the project's files and to the settings change (`hote` of `proposeTheFile`). The app's gestures command (`gestures/providers.ts`) stays on GitHub.
+`.brigade/kitchen.json` (`codeHostOfFolder`); `main.ts` then hands that host to the board read (`host`), to the green of main (`hoteDe`), to the Settings' reading of the project's files and to the settings change (`hote` of `proposeTheFile`). The app's gestures command (`gestures/providers.ts`) takes GitLab's adapters through the seams' own provider modules (`ticket-store/provider.ts`, `code-host/provider.ts`), from `BRIGADE_TICKET_STORE` and `BRIGADE_CODE_HOST`.
 
 The file of a repository is a gesture of the code host too: `file(path, ref?)` (`contents`: the settings, the know-how, a design review), a
 folder listing included; the settings screen reads the kitchen's own files through the same gesture (`githubHost(...).file`).
@@ -131,6 +131,44 @@ folder listing included; the settings screen reads the kitchen's own files throu
 | `find(query, all?)`, `create(title, body, labels)`, `setState(ticket, state)` | The tickets that match a text, a new ticket, a ticket closed or reopened | A text search on tickets, a create, a state change |
 | `ensureLabel(name, color, description)`, `labels()`, `renameLabel(from, to)` | The catalogue of labels the rail needs, put in place by the setup | List, create (a label that exists keeps its colour and gets its description corrected), rename |
 | `findPulls(query, all?)`, `setPullState(delivery, state)`, `repository()` | The deliveries that match a text, one closed or reopened, the repository's name, base branch and what the account may do | Merge request search and state change; a repository read |
+
+## GitLab, the second provider (gitlab.com)
+
+GitLab is the second provider of both seams: issues are the ticket store, merge requests and pipelines are the code host. What each gesture
+becomes is in the "GitLab supplies" columns above; this section is what is specific to GitLab as a whole. The words stay Brigade's: a merge
+request is a *delivery*, a pipeline is a *run*.
+
+**What replaces what the free tier lacks.** The free tier of gitlab.com has no "blocked by" link between issues, no closing reason and no
+parent/child epics. Brigade does not ask for them:
+
+| GitHub has | On GitLab (free tier) |
+|---|---|
+| Issue dependencies | `Depends on #N` lines in the body: the ticket waits for those still open (`blockers` reads them, `block` appends one). **These lines are the blockers**: write them in the ticket's body, one per line |
+| A closing reason (`not planned`) | The label `not-planned`, added on closing: a ticket that carries it is a dropped child, as `not planned` is on GitHub |
+| Sub-issues of an epic | `Epic: #N` in the child's body, found by a text search |
+| A run per workflow | The newest pipeline of each source (push, merge request, schedule) is the verdict; a project with no `.gitlab-ci.yml` has no checks (`none`) |
+| `Closes #N` closing the issue at the merge | The same, on one project; see "Mixed projects" |
+
+**Its trust rule.** The kitchen trusts the text of the project's **owner and its members at Developer (30) and above**, inherited group
+members included (`GET /members/all`): the same people as GitHub's `OWNER`, `MEMBER` and `COLLABORATOR`. A Guest or a Reporter, or anyone who
+only sees the project, is a stranger; their issue waits for the `accepted` label, which counts only when a Developer or above added it. See
+[`trusted-authors.md`](trusted-authors.md).
+
+**Mixed projects.** A project's two services are declared apart (`"ticketStore"`, `"codeHost"`), so its tickets may live on one provider and
+its code on the other, in either direction. The delivery then cannot close the ticket by itself (`Closes #N` closes nothing across
+providers) and carries the ticket's full address instead (`ticketsAt`). **The kitchen closes the ticket**, after the merge, through the ticket
+store, with a comment that links the delivery (`runtime/src/delivery-closing.ts`; a delivery that says `Part of #N`, and an epic's child, are
+handled as on one provider). A mixed project's tickets' project is a second repository (`ticketsDepot` in the projects file,
+`--tickets-repository` of the setup), with its own sign-in.
+
+**What it needs on the machine.** The station holds one secret for it, `GITLAB_TOKEN`, the token of the chef's `glab`, given by the app and
+never to an agent. The cooks' network opens `gitlab.com` (API, git and jobs' logs; its object storage stays shut) only for a project that
+uses GitLab for one of its services, from the project's declaration; GitHub stays open to every project, for the runtime's plugin and releases.
+The setup of a GitLab project is a setup merge request and its labels, made through the gestures like any gesture.
+
+**Not served yet: a self-hosted GitLab.** Every call goes to `https://gitlab.com/api/v4` and the network opens `gitlab.com` only. A project
+on a GitLab of your own (or any other host) cannot be declared; add-project reads gitlab.com addresses only. Serving one means a host
+per project, in the transport, the network rules and the app's sign-in.
 
 ## The account (`app/src/account/`)
 
@@ -202,6 +240,7 @@ must replace (the sandbox settings are a Claude Code format: the second provider
 
 ## Adding a provider
 
-1. Write the counterpart of the `github/` folder in each seam you serve (`gitlab/`, with `gitlab/gitlab.ts`), implementing `TicketStore` and `CodeHost`; for an engine, follow its checklist above.
+1. Write the counterpart of the `github/` folder in each seam you serve (`gitlab/`, with `gitlab/gitlab.ts`), implementing `TicketStore` and `CodeHost`; for an engine, follow its checklist above. Count its lines against the adapter's own ceiling.
 2. Name it in `runtime/src/shared/providers.ts` (`TICKET_STORES`, `CODE_HOSTS`), add it to the two factories (`gestures` in `runtime/src/kitchen/github.ts`, `app/src/gestures/providers.ts`): a project then declares it in its `.brigade/kitchen.json`. The account's gestures (sign-in, repositories, the store of small documents) are its counterpart in `app/src/account/`.
 3. `runtime/test/seams.test.ts` already holds every other file, and every agent's instructions, to the interfaces: nothing outside the seams changes.
+4. What GitLab took beyond those three steps, which a next provider will take too: a **transport** for the kitchen (`runtime/src/kitchen/gitlab.ts`) and one for the app's client; a **token** the station keeps as its own secret and never gives an agent (`GITLAB_TOKEN`); **git credentials** for the host, so the computer's git can clone and push; a **network rule** opened only for the projects that declare the provider (`runtime/src/reseau.ts`); the app's **sign-in** and its list of repositories (`app/src/account/`, `connection-gitlab.ts`, `repositories-gitlab.ts`); the add-project screen's switch; the **setup** (labels, setup merge request) through the gestures; a **trust rule** written for the provider's roles; a **substitute** for each thing its free tier lacks (the table above); and the **closing** of a ticket whose code lives elsewhere. Each has its test, and `seams.test.ts` holds every file outside the seams to the interfaces.

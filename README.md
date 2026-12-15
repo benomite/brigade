@@ -10,11 +10,11 @@
 
 **[Brigade builds itself — see its live autonomy figures](https://benomite.github.io/brigade/autonomie.html)**
 
-You write the ticket, a **cook** creates what it asks, the **pass** judges it and merges it: you are called only when only you can judge. Open source, free. No Brigade account needed — just GitHub and your Claude subscription.
+You write the ticket, a **cook** creates what it asks, the **pass** judges it and merges it: you are called only when only you can judge. Open source, free. No Brigade account needed — just GitHub or GitLab (gitlab.com) and your Claude subscription.
 
 The kitchen's words, once: the **rail** is the line of your tickets, from queued to served; a **cook** is a Claude session that takes one ticket and creates its content, whatever the kind (code, images, sound, scenes, design), then opens its pull request; the **pass** is the check that judges that the pull request matches the ticket (gates, CI, review, its own proofs) and merges it, and asks you when only you can judge, as a matter of taste; the **second** is your product assistant, who helps you write the tickets.
 
-Brigade is a team of AI agents that works your GitHub tickets.
+Brigade is a team of AI agents that works your tickets, on GitHub or on GitLab (gitlab.com).
 
 Questions, sharing and ideas: **[GitHub Discussions](https://github.com/benomite/brigade/discussions)** is the place to ask a question, share what you cook and propose ideas.
 
@@ -36,12 +36,14 @@ A desktop app shows it all: your projects, the **rail** of tickets (queued, take
 
 1. **Download** `Brigade-<version>-mac-arm64.dmg` from the **[releases page](https://github.com/benomite/brigade/releases/latest)**, open it and drag **Brigade** into **Applications**.
 2. **Open it.** The app is not signed, so macOS asks once. Right-click **Brigade**, choose **Open**, then **Open** again. If macOS says the app is damaged, or asks for more, see **[docs/installation.md](docs/installation.md)**.
-3. **The welcome.** The app opens on `Welcome` and lists what it needs: Git, the GitHub CLI and Claude Code. Each row has its button: **Sign in with GitHub**, **Log in to Claude**, or, for a tool you have not installed, a link to its install page and **I installed it**. When everything is ready, click **Continue**.
+3. **The welcome.** The app opens on `Welcome` and lists what it needs: Git, the GitHub CLI and Claude Code (and the GitLab CLI, `glab`, once a project of yours uses GitLab). Each row has its button: **Sign in with GitHub**, **Log in to Claude**, or, for a tool you have not installed, a link to its install page and **I installed it**. When everything is ready, click **Continue**.
 4. **The demo.** The home screen offers `Try Brigade on a demo repository we create for you`. Click **Create the demo**: the app creates a small repository under your GitHub account, already set up, with one quick ticket. It shows the ticket going from `Queued` to `Taken by a cook on this computer`, `Pull request open` and `Ready to merge`. Click **Merge**: the ticket is `Served`, and that was the whole loop.
 5. **Your own project.** Click **Add your own project** (or **or add your own project** from the offer), pick your repository in the list, or paste `owner/repo`, and click **add**. The page asks `Who cooks <owner/repo>?`: keep **this computer**, marked `recommended`.
 6. **The setup pull request, last.** Before your own first ticket moves, brigade cooks and merges a **setup pull request** in your repository (gates, worktree setup, allowed sites). Count a while, from a few minutes to under an hour; it runs on your Claude quota. The project's page says what is awaited and from whom, and when the project is ready. Then the second asks what you want to change first, writes the ticket and puts it on the rail.
 
-You need a **GitHub account** and a **Claude account** (a Max session: an API key does not fit). Git, `gh` and `claude` are checked by the welcome; the details of each are in **[docs/installation.md](docs/installation.md)**.
+**On GitLab (gitlab.com)**: at **Add your own project**, switch to **GitLab**, click **Sign in with GitLab** if the computer holds no sign-in, and pick your project: its tickets are its GitLab issues and its deliveries merge requests; the tickets can also live on the other service. A self-hosted GitLab is not served yet; the cooks' network opens gitlab.com only for a project that uses it. The steps: [docs/installation.md](docs/installation.md#2-bis-or-a-project-on-gitlab-gitlabcom).
+
+You need a **GitHub account** (or a gitlab.com one) and a **Claude account** (a Max session: an API key does not fit). Git, `gh` and `claude` are checked by the welcome; the details of each are in **[docs/installation.md](docs/installation.md)**.
 
 **Alternative, on GitHub**: open an issue in your project and put the label `fire` on it. The setup created that label; brigade picks the model and the effort itself.
 
