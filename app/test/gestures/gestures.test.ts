@@ -2,7 +2,6 @@
 // The command speaks Brigade's words and plays them through the project's ticket store and code host: here the real GitHub adapters, over a
 // recorded transport, so what goes out is what the provider receives. Nothing names a `gh` command.
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { describe, test } from "node:test";
 import { catalogOf, run, USAGE, type World } from "../../src/gestures/gestures.ts";
 import { commandOf, contextOfGestures } from "../../src/gestures/context.ts";
@@ -198,7 +197,7 @@ describe("les mots, le contexte et les fournisseurs", () => {
   });
 
   test("le crochet de début de session rejoue `context <dépôt>` avec le node de ce poste", () => {
-    const hooks = hooksOfGestures({ node: "/usr/bin/node", cible: { nom: "p", depot: "o/r" }, script: join("/app", "gestures.ts"), separateur: "/" });
+    const hooks = hooksOfGestures({ node: "/usr/bin/node", cible: { nom: "p", depot: "o/r" }, script: "/app/gestures.ts", separateur: "/" });
     const [only] = Object.values(hooks).flat();
     assert.equal(only?.hooks[0]?.command, "'/usr/bin/node' '/app/gestures.ts' 'context' 'o/r'");
   });
