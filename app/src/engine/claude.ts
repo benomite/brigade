@@ -34,7 +34,7 @@ export function argumentsOfSecond(options: { reprise: boolean; reglages: Setting
 }
 
 // A card's second: its role, and settings that carry its guard hook and what tells it its card; `others` are the project's second's hooks it keeps.
-export function argumentsOfCard(options: { node: string; depot: string; numero: number; reprise: boolean; others?: readonly Hooks[]; script?: string; separateur?: string }): string[] {
+export function argumentsOfCard(options: { node: string; depot: string; numero: number; ticketStore?: "github" | "gitlab"; reprise: boolean; others?: readonly Hooks[]; script?: string; separateur?: string }): string[] {
   return argumentsOfSecond({ reprise: options.reprise, role: ROLE_OF_CARD, reglages: settingsOfSecond(hooksOfCard(options), ...(options.others ?? [])) });
 }
 
@@ -46,9 +46,9 @@ export const argumentsOfSetup = (instructions: string, start: string): string[] 
 
 // One headless turn of a card's second, in the project's folder: new, or resuming `session`. Only Bash is allowed — in `-p` nothing
 // can ask for permission, and the second reads and writes its issue through `gh`; the card's guard hook still refuses all that leaves its card.
-export function argumentsOfTurn(card: { node: string; depot: string; numero: number }, message: string, session: string | undefined): string[] {
+export function argumentsOfTurn(card: { node: string; depot: string; numero: number; ticketStore?: "github" | "gitlab" }, message: string, session: string | undefined): string[] {
   return [
-    ...argumentsOfCard({ node: card.node, depot: card.depot, numero: card.numero, reprise: false, others: [hooksOfParking({ node: card.node, cible: { nom: card.depot, depot: card.depot } })] }),
+    ...argumentsOfCard({ node: card.node, depot: card.depot, numero: card.numero, ...(card.ticketStore === undefined ? {} : { ticketStore: card.ticketStore }), reprise: false, others: [hooksOfParking({ node: card.node, cible: { nom: card.depot, depot: card.depot } })] }),
     "--allowedTools", "Bash", "-p", message, "--output-format", "stream-json", "--verbose", ...(session === undefined ? [] : ["--resume", session]),
   ];
 }
