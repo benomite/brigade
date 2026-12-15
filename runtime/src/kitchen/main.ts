@@ -11,6 +11,7 @@ import { REGLES_DE_BASE, passerParLaPorte, type Regle } from "../reseau.ts";
 import type { RefusalCode } from "../projets/refusal-codes.ts";
 import { lirePortes } from "../station/portes.ts";
 import { ghCli } from "./github.ts";
+import { secretsOf } from "./secrets.ts";
 import { launcherOf } from "../bac-a-sable/kitchen-launch.ts";
 import { gitCli, openKitchen } from "./kitchen.ts";
 import { watchSettings } from "../design/settings-of-base.ts";
@@ -58,7 +59,7 @@ function kitchenOf(project: KitchenProject) {
       sandbox: ticketSandbox(project.clone, process.env),
       places: () => project.places,
       settings: watched.settings,
-      secrets: Object.fromEntries(["GH_TOKEN", "GITHUB_TOKEN"].flatMap((name) => (process.env[name] ? [[name, process.env[name] as string]] : []))),
+      secrets: secretsOf(process.env),
       log: log(project.name),
       launch: footing.guarded(launcher.launch),
       ended: launcher.ended,
