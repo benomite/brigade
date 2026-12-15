@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CARD_READERS, boardOf, columnOf, boardOfFacts, readKitchenBoard, tokensOf, triesOf, type BoardCard, type KitchenBoard } from "../../src/board/kitchen-board.ts";
-import type { CallGitHub, AnswerGitHub } from "../../src/board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "../../src/account/board/client.ts";
 import type { MemoryOfReads } from "../../src/board/rail-github.ts";
 import { readTheBoardOfRepository, type BoardRead } from "../../src/board/read.ts";
 

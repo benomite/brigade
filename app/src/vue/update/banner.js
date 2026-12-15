@@ -5,7 +5,6 @@
 // tant qu'elle n'est pas lancée —, ou, quand elle ne se fait pas d'elle-même (une release sans `latest-mac.yml`, une
 // mise à jour en échec, Android), le lien « Download » du paquet de ce poste — .dmg, .exe ou .apk —, jamais la page des
 // releases. Elle reste tant que l'app ne tourne pas sur la dernière version. Sans version plus haute, rien n'est posé.
-//
 // Ce que la ligne montre vient du process principal — l'avis (update/opinion.ts) et l'état de la mise à jour
 // (mise-a-jour/etat.ts) : la vue ne lit pas GitHub. Ce module ne touche pas `document` et n'ouvre rien : il reçoit de
 // quoi créer un élément (bricks.js) et ce que chaque geste appelle, et rend un élément — ou rien.
@@ -55,12 +54,8 @@ export function lineOfVersion(opinion, state) {
   return { courante: current, derniere: last, nouvelle: newEntry };
 }
 
-// La ligne : la phrase, puis la suite que donne l'état de la mise à jour — son geste « Update now », ou le lien
-// « Download » quand l'app ne se met pas à jour d'elle-même. `refus` : pourquoi « Update now » n'a pas installé.
-// `demande` : « Update now » a été cliqué, et attend la fin du téléchargement pour installer.
-// La ligne ne nomme jamais deux versions à venir : la suite dit où en est la dernière ; une mise à jour qui
-// porte une version moins haute (une plus haute est sortie depuis) n'en dit rien, et « Update now » va chercher la
-// dernière.
+// La ligne : la phrase, puis la suite que donne l'état de la mise à jour — « Update now », ou « Download » quand l'app ne se met pas à jour d'elle-même. `refus` : pourquoi « Update now » n'a pas installé ; `demande` : cliqué, il attend la fin du téléchargement.
+// Jamais deux versions à venir : une mise à jour moins haute que la dernière publiée n'en dit rien, et « Update now » va chercher la dernière.
 /** @param {Fabrique} doc @param {{ courante: string, derniere: string, nouvelle?: string }} line @param {Opinion | undefined} opinion @param {StateOfUpdate | undefined} state @param {{ telecharger: (url: string) => void, installer: () => void }} gestes @param {string} [refusal] @param {boolean} [asked] */
 export function setBanner(doc, line, opinion, state, { telecharger: fetchDownload, installer }, refusal, asked = false) {
   const root = doc.createElement("div");

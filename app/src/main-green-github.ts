@@ -3,7 +3,7 @@
 // et jamais pendant la pause du budget (budget-github.ts : l'appel sous budget lève `ReadsInPause`, le dernier résultat reste).
 // `green` : tout est fini et bon ; `checking` : quelque chose n'est pas fini ; `red` : quelque chose a échoué ; nul : aucun
 // check, ou une lecture ratée. Jamais un vert sans une lecture finie et bonne.
-import type { CallGitHub } from "./board/client.ts";
+import type { CallGitHub } from "./account/board/client.ts";
 import { githubHost } from "./code-host/github.ts";
 import { ReadsInPause } from "./budget-github.ts";
 

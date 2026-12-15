@@ -58,10 +58,8 @@ export type Facts = {
   attendAutres?: ExpectedOfOthers[];
 };
 
-// Une carte de TODO : `ouvrable`, ce ticket s'ouvre sur son issue ; `attendu`, il attend une décision du chef ; `attend`, ce que le bloc
-// `attend` dit de lui, mot pour mot. `ligne` : ce qui se passe, `signal` : ce qui demande l'attention (line-card.ts). `fiche` : l'en-tête
-// de sa fiche, ouverte par un clic (card.ts). `todo` : sur une carte du chef lue de GitHub, sa question et ses choix (card-todo.ts).
-// `etape` : la colonne de son étape.
+// Une carte de TODO : `ouvrable` (s'ouvre sur son issue), `attendu` (attend le chef), `attend` (le bloc `attend`, mot pour mot), `ligne` et `signal` (line-card.ts), `fiche` (en-tête de sa fiche, card.ts),
+// `todo` (question et choix d'une carte du chef lue de GitHub, card-todo.ts) et `etape` (sa colonne).
 export type Card = Partial<LineOfCard> & { ticket: number; titre?: string; ouvrable: boolean; attendu: boolean; attend: string[]; fiche: Header; todo?: CardOfTodo; chef?: CardOfChef; qui?: string[]; etape?: string; tableau?: { carte: BoardCard; colonne: string } } & Door;
 // `compte` : le nombre de ses cartes — ou `?`, pour TODO, tant que rien ne dit qui attend. `vide` : ce qui se lit à la place des cartes
 // quand il n'y en a pas. `autres` : dans TODO, les cartes qui attendent un autre humain du projet, repliées sous « Awaiting others » après
@@ -226,10 +224,8 @@ const NOTHING_N_AWAITING = "nothing awaits you";
 const blockEmpty = ({ bloc: block }: BlockRead) => /^(awaiting|attend)\s+(nothing awaits the chef|rien n'attend le chef)\s*$/.test(block.split("\n")[0] ?? "");
 const NOTHING_OF_READ = "not read: this station's runtime does not give `attend` in `facts`, and the `attend` block of the station's “status” step was not taken for this project. This is not “nothing awaits you” — the tickets stay in their columns";
 
-// La liste de ce qui attend le chef — TODO, « Awaiting you » —, que la vue ne dessine pas en colonne : elle pose chaque carte, en rouge,
-// dans la colonne de son étape (`etape`). Un ticket qui attend une décision du chef est dans TODO, et là seulement. Il y est dès que la
-// file le nomme — dans `attend` de `faits`, ou en tête d'une ligne du bloc `attend` de `status`. TODO garde l'ordre du bloc, le plus
-// ancien d'abord, puis celui de `faits`.
+// La liste de ce qui attend le chef (TODO, « Awaiting you »), que la vue pose carte par carte, en rouge, dans la colonne de son étape (`etape`). Un ticket qui attend une décision du chef est dans TODO, et là seulement,
+// dès que la file le nomme (`attend` de `faits`, ou en tête d'une ligne du bloc `attend` de `status`) ; l'ordre est celui du bloc, le plus ancien d'abord, puis celui de `faits`.
 export function rail(facts: Facts, awaiting?: BlockRead): Rail {
   const ofOthers = new Map((facts.attendAutres ?? []).map((expected) => [expected.ticket, expected]));
   const saidOnes = new Map<number, string[]>();

@@ -27,10 +27,8 @@ type OfAccount =
   | { state: "sign-in-required"; reason: string; action: { id: "github-sign-in"; label: string; command: string[] } }
   | { state: "unavailable"; cause: "gh-missing" | "network" | "timeout" | "rate-limit" | "github"; reason: string; link?: string; detail?: string };
 
-// Ce qu'une station a fait d'un dépôt choisi pour elle, une fois lu : `seule` — aucune autre ne le servait, elle le
-// prépare elle-même, comme avant ; `rejointe` — elle cuit dans la cuisine que `principale` fait tourner ; `refusee` —
-// elle ne peut pas la rejoindre, n'en ouvre pas une seconde, et `phrase` dit pourquoi. Un dépôt qu'elle n'a pas encore
-// lu n'y est pas.
+// Ce qu'une station a fait d'un dépôt choisi pour elle : `seule` (aucune autre ne le servait, elle le prépare), `rejointe` (elle cuit dans la cuisine que `principale` fait tourner),
+// `refusee` (elle ne peut la rejoindre ni en ouvrir une seconde, `phrase` dit pourquoi). Un dépôt non lu n'y est pas.
 export type IssueOfTheAddition = { depot: string; issue: "seule" } | { depot: string; issue: "rejointe"; principale: string } | { depot: string; issue: "refusee"; phrase: string };
 // `offlineSince` : hors ligne, son dernier signe de vie — ou l'instant où elle s'est dite arrêtée (`avecLeurEtat`).
 export type StationRecorded = Recorded & { ajouts?: IssueOfTheAddition[]; offlineSince?: string };

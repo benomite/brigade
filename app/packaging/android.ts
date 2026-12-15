@@ -173,9 +173,9 @@ export function poserLaVue(demarrage: Demarrage, www = WWW, app = APP, version: 
 // Et ceux du sondage des cartes de TODO (#2747) : `src/notifications-todo.js`, que le pont (la réponse retire la notification)
 // et android/sonde.html chargent, et le client de GitHub que sonde.html compose. Et l'avis d'une version plus haute
 // (#5232) : `src/update/opinion.js`, que le pont lit au lancement puis tous les quarts d'heure.
-export const LECTURE_GITHUB = join(APP, "src", "read-github-phone.ts");
+export const LECTURE_GITHUB = join(APP, "src", "account", "read-github-phone.ts");
 export const NOTIFICATIONS_TODO = join(APP, "src", "notifications-todo.ts");
-export const CLIENT_GITHUB = join(APP, "src", "board", "client.ts");
+export const CLIENT_GITHUB = join(APP, "src", "account", "board", "client.ts");
 export const AVIS_DE_VERSION = join(APP, "src", "update", "opinion.ts");
 export function poserLesModules(www = WWW, app = APP, entrees: string | readonly string[] = [LECTURE_GITHUB, NOTIFICATIONS_TODO, CLIENT_GITHUB, AVIS_DE_VERSION]): string[] {
   const posee = (source: string): string => {

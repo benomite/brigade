@@ -2,11 +2,8 @@
 // que la cuisine (`runtime/src/kitchen/main.ts`) : ces lectures viennent de GitHub (board/rail.ts).
 import type { PauseOfReads } from "./board/read.ts";
 export type Output = { commande: string; texte: string };
-// `atteinte` : la station a été jointe, et c'est la commande qui a échoué, ou qui
-// n'a rien rendu. Fausse : rien ne le prouve — la commande n'a pas pu être lancée, ou
-// il a fallu l'arrêter sans qu'elle ait dit jusqu'où elle était allée.
-// `cas` : toujours nul — la lecture de GitHub ne dit aucun cas de refus de la station. Ce qui a été écrit est dans `erreur`.
-// `duTableau` : ce n'est pas la station d'ici qui a échoué, mais la lecture du projet sur GitHub (board/rail.ts) — `erreur` est alors sa raison, en une phrase.
+// `atteinte` : la station a été jointe et la commande a échoué ou n'a rien rendu ; fausse : rien ne le prouve (commande non lancée, ou arrêtée sans dire jusqu'où).
+// `cas` : toujours nul, la lecture de GitHub ne dit aucun refus. `duTableau` : la lecture du projet sur GitHub (board/rail.ts) a échoué, `erreur` en est la raison.
 export type Failure = { erreur: string; atteinte: boolean; cas: null; duTableau?: true; pasPublie?: true; horsLigne?: true; pause?: PauseOfReads };
 // `a` : l'instant où la lecture a fini. Une lecture a des sorties, ou une
 // erreur — jamais les deux.

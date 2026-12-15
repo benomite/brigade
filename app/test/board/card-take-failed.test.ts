@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { boardOfFacts, readKitchenBoard, type BoardCard, type KitchenBoard } from "../../src/board/kitchen-board.ts";
-import type { AnswerGitHub, CallGitHub } from "../../src/board/client.ts";
+import type { AnswerGitHub, CallGitHub } from "../../src/account/board/client.ts";
 import { card } from "../../src/vue/components/card/card.js";
 import { takeFailedText } from "../../../runtime/src/shared/take-failed.ts";
 import { Fake } from "../helpers/false-vue.ts";

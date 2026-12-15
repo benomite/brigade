@@ -2,7 +2,7 @@
 // main.ts reads it: what Home and the project's page draw of it.
 import type { Facts } from "../../../app/src/facts.ts";
 import { withWhatAwaitingTheChef } from "../../../app/src/board/wait-of-chef.ts";
-import type { CallGitHub, AnswerGitHub } from "../../../app/src/board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "../../../app/src/account/board/client.ts";
 import { readTheBoardOfRepository } from "../../../app/src/board/read.ts";
 import { statusOfBoard } from "../../../app/src/board/rail.ts";
 import { MAINTENANT, type Rendu } from "./commun.ts";

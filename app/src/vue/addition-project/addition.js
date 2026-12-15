@@ -26,7 +26,7 @@ import { filter } from "./step-project.js";
  * `telephone` : l'app Android, qui n'ajoute aucun projet — elle lit ceux d'un ordinateur sur GitHub.
  * @typedef {{
  *   telephone?: boolean,
- *   compte?: import("../../connection-github.ts").AccountGitHub,
+ *   compte?: import("../../account/connection-github.ts").AccountGitHub,
  *   connexion?: import("./connection.js").Connection,
  *   depots?: { depots: readonly Repository[] } | { refus: string },
  *   saisie: { recherche: string, colle: string },

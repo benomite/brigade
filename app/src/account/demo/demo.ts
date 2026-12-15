@@ -5,9 +5,9 @@ import { execFile } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { ghPull } from "../code-host/github.ts";
-import { ghTicket } from "../ticket-store/github.ts";
-import { BASE, CONTENT, DEMO_BODY, DEMO_LABELS, DEMO_TITLE, MARKER } from "./content.ts";
+import { ghFile, ghPull } from "../../code-host/github.ts";
+import { ghTicket } from "../../ticket-store/github.ts";
+import { BASE, CONTENT, DEMO_BODY, DEMO_LABELS, DEMO_TITLE, MARKER } from "../../demo/content.ts";
 export const NAME = "brigade-demo";
 export type Result = { code: number; stdout: string; stderr: string };
 export type Run = (command: "gh" | "git", args: string[], options?: { cwd?: string }) => Promise<Result>;
@@ -15,7 +15,7 @@ export type CauseOfDemo = "gh-missing" | "sign-in-required" | "network" | "name-
 export type Demo =
   | { state: "ready"; project: string; repository: string; base: string; reused: boolean; issue: { url: string; opened: boolean } }
   | { state: "failed"; project: string; repository: string; cause: CauseOfDemo; reason: string; detail?: string; signIn?: true };
-const LABELS = join(import.meta.dirname, "..", "setup", "labels.tsv");
+const LABELS = join(import.meta.dirname, "..", "..", "setup", "labels.tsv");
 const FAILURES: Array<[RegExp, CauseOfDemo, string]> = [
   [/executable file not found|ENOENT|command not found/i, "gh-missing", "The GitHub tool (gh) is not installed on this computer: install it from cli.github.com, then try the demo again."],
   [/gh auth login|not logged in|authentication required|bad credentials|http 401|could not read (username|password)|terminal prompts disabled/i, "sign-in-required", "You are not signed in to GitHub on this computer: choose Sign in to GitHub in the app, then try the demo again."],
@@ -82,7 +82,7 @@ export async function createTheDemo(runner: Run = run): Promise<Demo> {
     if (/"isEmpty":\s*true/.test(seen.stdout)) {
       const pushed = await pushContent(repository, runner);
       if (pushed.code !== 0) return fail(pushed);
-    } else if ((await gh("api", `repos/${repository}/contents/${MARKER}`, "--silent")).code === 0) {
+    } else if ((await gh(...ghFile.exists(repository, MARKER))).code === 0) {
       reused = true;
     } else {
       return { state: "failed", project: NAME, repository, cause: "name-taken", reason: `You already have a repository named ${NAME} that is not the Brigade demo: rename or delete it on GitHub, then try the demo again.` };

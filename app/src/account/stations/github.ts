@@ -3,7 +3,7 @@
 // station directement, par aucun chemin : elle lit sur GitHub ce que chacune y a
 // écrit, et y écrit l'appairage.
 import { execFile, type ExecFileException } from "node:child_process";
-import { FILE_PAIRING, FILE_STATION } from "./document.ts";
+import { FILE_PAIRING, FILE_STATION } from "../../stations/document.ts";
 
 export type Settings = { gh: string; delaiMs: number };
 

@@ -8,7 +8,8 @@ import { join, relative, sep } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { ligneDeCmd } from "../../../runtime/src/sans-invite.ts";
 import { hooksOfTurns, openTurns, settingsFile } from "../../src/input.ts";
-import { argumentsOfSecond, settingsOfSecond, ROLE_OF_SECOND } from "../../src/second/launch.ts";
+import { settingsOfSecond, ROLE_OF_SECOND } from "../../src/second/launch.ts";
+import { argumentsOfSecond } from "../../src/engine/claude.ts";
 import { START_OF_SETUP } from "../../src/setup/setup.ts";
 import { openTerminals, type Launch } from "../../src/terminals.ts";
 
@@ -225,4 +226,15 @@ describe("le rôle du second, sur un projet qui vient d'être installé", () => 
     assert.match(role, /`product` label, its `prio:` label and `fire`/);
     assert.match(role, /manager then qualifies the model and the effort/);
   });
+});
+
+test("the engine's start of the second is refused, naming the safeguard, when the engine cannot supply one", async () => {
+  const { engine } = await import("../../../runtime/src/engine/index.ts");
+  const saved = { ...engine.safeguards };
+  delete (engine.safeguards as Record<string, string>)["trusted-text"];
+  try {
+    assert.throws(() => argumentsOfSecond({ reprise: false, reglages: {} }), /cannot supply the safeguard "trusted-text"/);
+  } finally {
+    Object.assign(engine.safeguards, saved);
+  }
 });

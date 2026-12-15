@@ -12,7 +12,7 @@
 // When the figures cannot be computed (GitHub refuses, the period is only read in part, no ticket served), it writes
 // nothing and exits non-zero: the step fails, and the page last published stays.
 import { writeFileSync } from "node:fs";
-import { API_GITHUB, byFetch, clientGitHub, postByFetch, type CallGitHub } from "../../app/src/board/client.ts";
+import { API_GITHUB, byFetch, clientGitHub, postByFetch, type CallGitHub } from "../../app/src/account/board/client.ts";
 import { readTheAutonomyOfRepository, type IssuesRead } from "./autonomy-github.ts";
 import { readTheServedOnTheWindow } from "./served-github.ts";
 import { chiffresDAutonomie } from "./compute.ts";

@@ -6,26 +6,26 @@
 //
 // Ce qui ne se lit pas se dit : la liste garde les projets connus et `liste` dit pourquoi (`injoignable`, `oublie`, `inattendu`) ;
 // le rail d'un projet illisible est l'échec du desktop. Les gestes du chef passent par actions-github-phone.ts, puis relancent la lecture.
-import { holdHome, type Home } from "./home.ts";
-import { putAside } from "./awaiting.ts";
-import { forTheBar, type Shown } from "./bar.ts";
-import type { Project } from "./config.ts";
-import type { Colors } from "./colors.ts";
-import { holdFacts, type Drawable } from "./facts.ts";
-import { pageOfFacts } from "./read-only.ts";
-import { openTheActionsGitHub } from "./actions-github-phone.ts";
-import { clientOfThePriority, type SendGitHub } from "./priority.ts";
-import { FILE_PROJECTS, readRequest } from "./projects/request.ts";
-import { nameOfProject } from "./projects/projects.ts";
-import { withWhatAwaitingTheChef } from "./board/wait-of-chef.ts";
-import { shareOfCardsAssigned } from "./vue/cards-assigned/cards-assigned.ts";
+import { holdHome, type Home } from "../home.ts";
+import { putAside } from "../awaiting.ts";
+import { forTheBar, type Shown } from "../bar.ts";
+import type { Project } from "../config.ts";
+import type { Colors } from "../colors.ts";
+import { holdFacts, type Drawable } from "../facts.ts";
+import { pageOfFacts } from "../read-only.ts";
+import { openTheActionsGitHub } from "../actions-github-phone.ts";
+import { clientOfThePriority, type SendGitHub } from "../priority.ts";
+import { FILE_PROJECTS, readRequest } from "../projects/request.ts";
+import { nameOfProject } from "../projects/projects.ts";
+import { withWhatAwaitingTheChef } from "../board/wait-of-chef.ts";
+import { shareOfCardsAssigned } from "../vue/cards-assigned/cards-assigned.ts";
 import { clientGitHub, bodyRead, refusalOf, type CallGitHub, type Send, type AnswerGitHub } from "./board/client.ts";
-import { readTheBoardOfRepository, type ReadOfBoardOfRepository, type BoardRead } from "./board/read.ts";
-import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
-import { FACTS, readOfBoard, STATUS } from "./board/rail.ts";
-import { holdTheBudgetGitHub, readingUnderBudget, ReadsInPause } from "./budget-github.ts";
+import { readTheBoardOfRepository, type ReadOfBoardOfRepository, type BoardRead } from "../board/read.ts";
+import { readConditional, type MemoryOfReads } from "../board/rail-github.ts";
+import { FACTS, readOfBoard, STATUS } from "../board/rail.ts";
+import { holdTheBudgetGitHub, readingUnderBudget, ReadsInPause } from "../budget-github.ts";
 import { setTheTrace } from "./phone-connected.ts";
-import { sharedList, type Content } from "./shared-list/gist.ts";
+import { sharedList, type Content } from "../shared-list/gist.ts";
 import { GistRefusal, transportOfPhone } from "./shared-list/transport-phone.ts";
 
 const FILE_SELECTION = "brigade-selection.json";

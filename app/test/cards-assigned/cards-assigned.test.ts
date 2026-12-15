@@ -6,7 +6,7 @@
 // (`parked:chef`, #4474) : sa question est le commentaire de la cuisine qui dit pourquoi.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { CallGitHub, AnswerGitHub } from "../../src/board/client.ts";
+import type { CallGitHub, AnswerGitHub } from "../../src/account/board/client.ts";
 import { readTheChef, shareTheCards, holdTheLogin } from "../../src/vue/cards-assigned/cards-assigned.ts";
 
 const REPOSITORY = "acme/kitchen";

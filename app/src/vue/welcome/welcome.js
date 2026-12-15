@@ -11,8 +11,8 @@ import { connectionSaid } from "../addition-project/connection.js";
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../bridge.d.ts").Prerequisites} Prerequisites */
 /** @typedef {import("../bridge.d.ts").StateOfPrerequisite} StateOfPrerequisite */
-/** @typedef {import("../../connection-github.ts").StartOfConnection} StartOfConnection */
-/** @typedef {import("../../connection-github.ts").EndOfConnection} EndOfConnection */
+/** @typedef {import("../../account/connection-github.ts").StartOfConnection} StartOfConnection */
+/** @typedef {import("../../account/connection-github.ts").EndOfConnection} EndOfConnection */
 /** @typedef {{ prerequis(): Promise<Prerequisites>, seConnecterAClaude?(): Promise<import("../bridge.d.ts").ResultOfClaudeLogin>, seConnecterAGitHub?(): Promise<StartOfConnection>, surConnexionGitHub?(receive: (end: EndOfConnection) => void): void, ouvrirLaPage?(url: string): Promise<boolean> }} BridgeOfWelcome */
 
 export const TITLE = "Welcome";
