@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { stuckCiWatch, STUCK_MS } from "../src/stuck-ci.ts";
+import { stuckCiWatch, STUCK_MS, NO_RUN_MS } from "../src/stuck-ci.ts";
 import { gestures } from "../src/kitchen/github.ts";
 import type { Issue, PullRequest } from "../src/kitchen/decide.ts";
 
@@ -87,6 +87,18 @@ test("an in-pass PR with no CI run, alone in the project, is restarted then its 
   clock.t = 2 * STUCK_MS;
   await run(state);
   assert.deepEqual(labelled, [[7, ["parked"], ["in-pass", "taken"]]]);
+});
+
+test("an in-pass PR with no CI run is restarted after NO_RUN_MS, not left waiting STUCK_MS (#5826)", async () => {
+  const { calls, clock, run } = setup([]);
+  const state = { issues: [issue(["in-pass"])], prs: [pr("none")] };
+  await run(state);
+  clock.t = NO_RUN_MS - 1;
+  await run(state);
+  assert.deepEqual(calls, []);
+  clock.t = NO_RUN_MS;
+  await run(state);
+  assert.deepEqual(calls.map((c) => c.slice(0, 2).join(" ")), ["api repos/o/r/actions/runs?head_sha=abc1234&per_page=50", "pr close", "pr reopen"]);
 });
 
 test("every run of the head over while a suite stays unfinished gives the PR the runs' verdict (#5484)", async () => {

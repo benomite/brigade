@@ -10,7 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 
-export const STUCK_MS = 30 * 60_000;
+export const STUCK_MS = 30 * 60_000, NO_RUN_MS = 10 * 60_000; // a head GitHub gave no run at all is restarted sooner (#5826)
 
 type Memory = Record<string, { head: string; since: number; retriggered?: number; runs?: string }>;
 const OK = new Set(["success", "skipped", "neutral"]);
@@ -22,7 +22,7 @@ export function stuckCiWatch({ file, act, now, log }: Deps) {
     for (const pr of prs.filter((one) => (one.checks === "pending" || (one.checks === "none" && (prs.some((other) => other.checks !== "none") || issues.some((it) => it.number === one.issue && it.labels.includes(LABELS.inPass))))) && !one.conflicting)) {
       const head = pr.head ?? "", seen = before[pr.number]?.head === head ? before[pr.number] : undefined;
       const entry = memory[pr.number] = seen ?? { head, since: at };
-      if (at - entry.since < STUCK_MS) continue;
+      if (at - entry.since < (pr.checks === "none" && entry.retriggered === undefined ? NO_RUN_MS : STUCK_MS)) continue;
       const minutes = Math.round((at - entry.since) / 60_000), issue = issues.find((one) => one.number === pr.issue);
       const all = await act.runs(head);
       const runs = all.filter((run) => run.status !== "completed"), latest = [...new Map(all.sort((a, b) => a.id - b.id).map((run) => [run.name, run])).values()];
