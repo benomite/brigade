@@ -24,6 +24,7 @@ function unProjet(t: TestContext) {
   const script = join(racine, "scripts", "init.sh");
   copyFileSync(join(PLUGIN_DE_L_APP, "init.sh"), script);
   copyFileSync(join(PLUGIN_DE_L_APP, "labels.tsv"), join(racine, "scripts", "labels.tsv"));
+  copyFileSync(join(PLUGIN_DE_L_APP, "bindings.sh"), join(racine, "scripts", "bindings.sh"));
   chmodSync(script, 0o755);
   const env = { ...ENV_GIT, PATH: `${join(racine, "bin")}:${process.env.PATH}`, TMPDIR: racine };
   writeFileSync(join(clone, "README.md"), README);

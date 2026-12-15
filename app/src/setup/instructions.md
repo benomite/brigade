@@ -1,8 +1,8 @@
 # Préparer ce dépôt pour Brigade
 
-Ces instructions sont celles de cette session : l'app l'a ouverte pour préparer **ce dépôt** pour Brigade, sur le seul chemin GitHub — ni box, ni ssh, ni plugin. Suis-les dès le premier message ; aucune commande n'est à taper ni à invoquer. Tu parles français avec l'utilisateur ; ce qui s'écrit dans le dépôt est en anglais.
+Ces instructions sont celles de cette session : l'app l'a ouverte pour préparer **ce dépôt** pour Brigade, sur GitHub ou gitlab.com — ni box, ni ssh, ni plugin. Suis-les dès le premier message ; aucune commande n'est à taper ni à invoquer. Tu parles français avec l'utilisateur ; ce qui s'écrit dans le dépôt est en anglais.
 
-Le résultat est **une pull request** que l'utilisateur merge : le bloc `## Équipe multi-agents` à la fin de `CLAUDE.md`, `.claude/brigade/gates.sh` et `.claude/brigade/worktree-setup.sh`, et la clé `design` de `.brigade/kitchen.json`. Les labels du rail, eux, sont posés tout de suite sur le dépôt. Rien n'est écrit dans le dossier de travail de l'utilisateur : le script travaille dans un worktree jetable.
+Le résultat est **une pull request** (une merge request sur gitlab.com) que l'utilisateur merge : le bloc `## Équipe multi-agents` à la fin de `CLAUDE.md`, `.claude/brigade/gates.sh` et `.claude/brigade/worktree-setup.sh`, et la clé `design` de `.brigade/kitchen.json`. Les labels du rail, eux, sont posés tout de suite là où vivent les tickets. Rien n'est écrit dans le dossier de travail de l'utilisateur : le script travaille dans un worktree jetable.
 
 **Rejouable.** Ce qui existe déjà n'est jamais réécrit : le script ne fait que l'écart, et dit `unchanged` quand la branche d'intégration porte déjà tout.
 
@@ -16,7 +16,9 @@ grep -n "^## Équipe multi-agents" CLAUDE.md 2>/dev/null; ls .claude/brigade/ 2>
 ls | head -30
 ```
 
-Pas de dépôt git, pas de remote `origin` sur GitHub, ou `gh` non connecté : dis-le en une phrase avec le geste qui le règle (`gh auth login`, `git remote add origin …`) et arrête-toi.
+Pas de dépôt git, pas de remote `origin`, ou l'outil du fournisseur non connecté : dis-le en une phrase avec le geste qui le règle (`gh auth login` ou `glab auth login`, `git remote add origin …`) et arrête-toi.
+
+**Où vivent les tickets, où vit le code.** Lis la déclaration du projet : si elle n'en dit rien, tout est sur GitHub. Le code vit là où pointe `origin` (`github.com` ou `gitlab.com`) ; les tickets vivent là que dit la déclaration, et peuvent être sur l'autre fournisseur (projet mixte). Pour un projet GitLab, `glab auth status 2>&1 | tail -2` remplace `gh auth status`.
 
 Puis déduis, sans rien demander :
 
@@ -37,12 +39,18 @@ Pose aussi, dans ce même `AskUserQuestion`, **la question du design**, sauf si 
 
 ## 3. Écris — par le script, jamais à la main
 
+Tout sur GitHub : un seul appel, celui-ci.
+
 ```bash
 bash "@SCRIPT@" --test "<commande de test>" --install "<commande d'installation>" \
   --base "<branche d'intégration>" --zones "<zones>" --dev-local "<comment lancer et tester en local>" --doc "<doc vivante, ou none>" --badge <yes|no> --design <chef|auto> --screens "<dossiers des écrans>"
 ```
 
-Omets `--install` si le projet n'installe rien, `--badge` si le badge a déjà été proposé, et `--design` (avec `--screens`) si `design` est déjà écrit ; `--screens` ne s'ajoute que pour `chef`. Le badge ne s'écrit que s'il est accepté, en première ligne du README, dans la même PR ; un badge retiré à la main n'est jamais remis. Les valeurs sont en anglais (elles vont dans `CLAUDE.md`). La commande joue le script, qui ouvre la pull request de setup et rend sur sa dernière ligne `pr <url>` (ou `unchanged`). Un code de sortie non nul : recopie son erreur, dis le geste qui la lève, et arrête-toi — ne refais pas son travail à la main.
+Omets `--install` si le projet n'installe rien, `--badge` si le badge a déjà été proposé, et `--design` (avec `--screens`) si `design` est déjà écrit ; `--screens` ne s'ajoute que pour `chef`. Le badge ne s'écrit que s'il est accepté, en première ligne du README, dans la même PR ; un badge retiré à la main n'est jamais remis. Les valeurs sont en anglais (elles vont dans `CLAUDE.md`). La commande joue le script, qui ouvre la pull request de setup et rend sur sa dernière ligne `pr <url>` (ou `unchanged`).
+
+**Tout sur GitLab** : le même appel, avec le script `@SCRIPT_GITLAB@` à la place de `@SCRIPT@` (mêmes arguments) ; il ouvre une merge request. Ajoute `--tickets-project "<groupe/projet>"` si les tickets sont sur un autre projet GitLab que le code.
+
+**Projet mixte** : chaque script fait sa moitié, avec `--steps` — `labels` pour les tickets, `request` pour le code. Joue le script du fournisseur des tickets avec `--steps labels` (pour GitLab, `--tickets-project "<groupe/projet>"` ; il rend `unchanged`), puis celui du fournisseur du code avec `--steps request` et tous les autres arguments : c'est lui qui rend `pr <url>`. Pour des tickets sur GitHub et du code sur GitLab, le script GitHub reçoit `--tickets-repo "<owner/repo>"` (le dépôt des tickets). Un code de sortie non nul : recopie son erreur, dis le geste qui la lève, et arrête-toi — ne refais pas son travail à la main.
 
 ## 4. Résume
 

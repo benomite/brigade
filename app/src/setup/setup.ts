@@ -13,6 +13,9 @@ import { dirname, join } from "node:path";
 export const OWN = import.meta.dirname;
 export const INSTRUCTIONS = "instructions.md";
 export const SCRIPT = "init.sh";
+export const SCRIPT_GITLAB = "init-gitlab.sh";
+// Les fichiers que les deux scripts partagent : le script l'un de l'autre n'est jamais appelé, mais les deux lisent ceux-ci.
+export const SHARED = ["bindings.sh"];
 export const CATALOG_OF_LABELS = "labels.tsv";
 export const FOLDER = "setup";
 
@@ -29,13 +32,17 @@ export function setTheSetup(folder: string, own = OWN): string {
   const script = join(folder, SCRIPT);
   write(script, readFileSync(join(own, SCRIPT), "utf8"));
   chmodSync(script, 0o755);
+  const scriptGitlab = join(folder, SCRIPT_GITLAB);
+  write(scriptGitlab, readFileSync(join(own, SCRIPT_GITLAB), "utf8"));
+  chmodSync(scriptGitlab, 0o755);
+  for (const name of SHARED) write(join(folder, name), readFileSync(join(own, name), "utf8"));
   write(join(folder, CATALOG_OF_LABELS), readFileSync(join(own, CATALOG_OF_LABELS), "utf8"));
   const instructions = join(folder, INSTRUCTIONS);
   write(
     instructions,
     readFileSync(join(own, INSTRUCTIONS), "utf8")
+      .replaceAll("@SCRIPT_GITLAB@", slashes(scriptGitlab))
       .replaceAll("@SCRIPT@", slashes(script)),
-
   );
   return instructions;
 }
