@@ -67,7 +67,7 @@ file of `runtime/src` is not reached from `kitchen/main.ts`, the providers' regi
 One line per project in `<BRIGADE_STATION_DIR>/kitchen/projects`, read again at every turn — no restart:
 
 ```
-<name> <owner/repo> <base> [PLACES=<n>] [CLONE=<path>]
+<name> <owner/repo> <base> [PLACES=<n>] [CLONE=<path>] [TICKETS=<project>]
 ```
 
 - `PLACES` is the number of cooks at once (4 by default).
