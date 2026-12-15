@@ -71,7 +71,10 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   // A label the kitchen keeps is refused, and said: the agent's comments on that ticket are not posted, so none says it changed.
   const refuse = (n: number, label: string) => LOCKED(label) || (label === LABELS.parkedChef && held(n)) || (label === LABELS.epic && issues.get(n)?.split === true); // a split epic keeps `epic`
   const refusedOf = (action: AgentAction) => ("labels" in action && known(action.labels) ? [...(action.add ?? []), ...(action.remove ?? [])].filter((label) => refuse(action.labels, label)) : []);
-  const refused = new Set(actions.slice(0, 20).flatMap((action) => (refusedOf(action).length > 0 ? [(action as { labels: number }).labels] : [])));
+  // The supervisor replaces an epic's child, or adds children to a split epic; any other split of a ticket is the manager's.
+  const splits = (n: number) => who === "manager" || issues.get(n)?.epic !== undefined || issues.get(n)?.split === true;
+  const splitRefused = (action: AgentAction | undefined) => action !== undefined && "split" in action && known(action.split) && !splits(action.split) && Array.isArray(action.tickets);
+  const refused = new Set(actions.slice(0, 20).flatMap((action) => (refusedOf(action).length > 0 ? [(action as { labels: number }).labels] : splitRefused(action) ? [(action as { split: number }).split] : [])));
   const says = `The kitchen's ${who}: `;
   const waitingFor = (action: { park: number; after?: number[] }) => (Array.isArray(action.after) ? action.after : []).filter((n) => typeof n === "number" && n !== action.park && issues.has(n));
   const did = (n: number, what: string) => { acted.add(n); log(`${who}: #${n} ${what}`); };
@@ -85,13 +88,13 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         const old = issues.get(action.calibrate)?.labels.filter((label) => label.startsWith("model:") || label.startsWith("effort:") || (label === LABELS.epic && issues.get(action.calibrate)?.split !== true)) ?? []; // an epic not split, calibrated as one ticket, loses `epic`: a cook takes it
         await act.labels(action.calibrate, [LABELS.ready, `model:${action.model}`, `effort:${action.effort}`], old);
         did(action.calibrate, `calibrated ${action.model}/${action.effort}`);
-      } else if ("split" in action && known(action.split) && (who === "manager" || issues.get(action.split)?.epic !== undefined) && Array.isArray(action.tickets) && action.tickets.length > 0 && action.tickets.length <= 30) {
-        // A child of an epic is replaced by children of that epic; any other ticket becomes an epic (split.ts), or waits for its group's epic.
+      } else if ("split" in action && known(action.split) && splits(action.split) && Array.isArray(action.tickets) && action.tickets.length > 0 && action.tickets.length <= 30) {
+        // A child of an epic is replaced by children of that epic; a split epic gets more children; any other ticket becomes an epic (split.ts), or waits for its group's epic.
         did(action.split, ((children) => (children.length > 0 ? `split into ${children.join(", ")}` : "not split: it waits for its group's epic"))(await split({ ...context, base, says }, issues.get(action.split) as Issue, action.tickets)));
       } else if ("split" in action && known(action.split) && who !== "manager" && Array.isArray(action.tickets)) {
-        // Only the manager splits a ticket into an epic; the supervisor replaces an epic's child. Refused, it says so.
-        await act.comment(action.split, `${says}split refused: only the manager splits a ticket that is not an epic's child; no ticket was created.`);
-        log(`${who}: #${action.split} split refused, only the manager splits a ticket that is not an epic's child`);
+        // Only the manager splits a ticket into an epic; the supervisor replaces an epic's child or adds to a split epic. Refused, it says so.
+        await act.comment(action.split, `${says}split refused: only the manager splits a ticket that is not an epic's child or a split epic; no ticket was created.`);
+        log(`${who}: #${action.split} split refused, only the manager splits a ticket that is not an epic's child or a split epic`);
       } else if ("park" in action && who === "supervisor" && known(action.park) && typeof action.reason === "string" && waitingFor(action).length > 0) {
         // Held back for other tickets of this project: a dependency, which the kitchen lifts itself once they are merged (closed).
         const on = waitingFor(action).map((n) => `#${n}`).join(", ");
@@ -114,7 +117,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
       } else if ("close" in action && known(action.close) && !held(action.close) && typeof action.reason === "string") {
         await act.close(action.close, `${says}Closed: ${action.reason}`); did(action.close, "closed");
       } else if ("comment" in action && refused.has(action.comment)) {
-        log(`${who}: #${action.comment} comment not posted, its label change was refused`);
+        log(`${who}: #${action.comment} comment not posted, its ${splitRefused(actions.find((one) => "split" in one && one.split === action.comment) as AgentAction) ? "split" : "label change"} was refused`);
       } else if ("comment" in action && known(action.comment) && typeof action.body === "string") {
         await act.comment(action.comment, `${says}${action.body}`), acted.add(action.comment); // a comment alone: answered, not unusable
       } else if ("open" in action && typeof action.open?.title === "string" && opened++ < 2) {
