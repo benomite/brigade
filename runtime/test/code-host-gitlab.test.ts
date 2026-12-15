@@ -163,3 +163,11 @@ test("the CI gestures of the merge-request host are the pipelines' (gitlab-check
   const host = gitlabCodeHost(fake({ "GET /pipelines": () => [{ id: 3, status: "success", source: "push", sha: "abc" }] }).gl, "o/r");
   assert.equal((await host.runs("abc")).length, 1);
 });
+
+test("updating a merge request rebases it, and the head of the base is its last commit", async () => {
+  const { gl, seen } = fake({ "PUT /merge_requests/4/rebase": () => ({}), "GET /repository/commits": () => [{ id: "abc" }] });
+  const host = gitlabCodeHost(gl, "o/r");
+  await host.updatePr(4);
+  assert.equal(await host.headOf("main"), "abc");
+  assert.equal(seen[0], "PUT /merge_requests/4/rebase");
+});

@@ -112,6 +112,8 @@ export function gitlabCodeHost(gl: Gl, repo: string, ticketsAt?: TicketsAt): Cod
     },
     // Closing and reopening does not start a GitLab merge request's checks again: a new pipeline for it does.
     restartPr: async (mr) => { await gl.call({ method: "POST", path: mrPath(mr, "/pipelines") }); },
+    // A rebase brings the source branch up to date with the target, a new head.
+    updatePr: async (mr) => { await gl.call({ method: "PUT", path: mrPath(mr, "/rebase") }); },
     prSize: async (mr) => {
       const diffs = (await gl.pages({ path: mrPath(mr, "/diffs") })) as Array<{ diff: string }>;
       const lines = diffs.flatMap((one) => one.diff.split("\n"));
@@ -121,6 +123,7 @@ export function gitlabCodeHost(gl: Gl, repo: string, ticketsAt?: TicketsAt): Cod
       const asked = (state: string) => gl.call({ path: gl.project(repo, "/merge_requests"), query: { state, target_branch: base, scope: "all", order_by: "updated_at", sort: "desc", per_page: 100 } }) as Promise<Mr[]>;
       return [...(await asked("merged")), ...(await asked("closed"))].map((mr) => ({ number: mr.iid, opened: mr.created_at, merged: mr.merged_at, branch: mr.source_branch }));
     },
+    headOf: async (base) => ((await gl.call({ path: gl.project(repo, "/repository/commits"), query: { ref_name: base, per_page: 1 } })) as Array<{ id?: string }>)[0]?.id,
     ...gitlabCi(gl, repo),
   };
 }
