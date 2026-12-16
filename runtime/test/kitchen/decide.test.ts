@@ -400,3 +400,10 @@ test("a ready ticket left only because the places are full says so, not 'no rule
   // A free place left and nothing takes the ticket: the old answer stands.
   assert.equal(readyReasons(issues, [], { places: 2, running }, 0).get(1), "no rule takes it");
 });
+
+test("with no agent running, open unparked fire tickets carrying triage, model, effort and spent labels are taken by priority (#5923)", () => {
+  const labels = (n: number) => ["fire", "prio:2", "triage:ready", "model:sonnet", "effort:low", "spent:340k", ...(n === 5902 ? ["try:1"] : [])];
+  const issues = [5890, 5895, 5902, 5905].map((n) => issue(n, labels(n)));
+  const actions = decide(issues, [], context({ places: 2 }));
+  assert.deepEqual(actions.filter((a) => a.kind === "take").map((a) => (a as { issue: number }).issue), [5890, 5895]);
+});
