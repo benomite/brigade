@@ -1,9 +1,4 @@
-// Confier la cuisine d'un projet à ses stations depuis l'app : le chef choisit le dépôt GitHub et les stations qui le servent. L'app écrit
-// la demande dans le gist de chaque station choisie (request.ts) ; chaque station la lit là, prépare le projet et l'ajoute à sa
-// configuration. Choisir seulement l'app d'un ordinateur se dit au moment du choix : la cuisine s'arrête quand on la ferme. Le calibrage
-// et le plafond de cooks sont proposés (cœurs de la station, calibrage des autres projets, sinon valeur de départ mesurée), jamais
-// imposés. Ajouter un projet à l'app passe par addition.ts ; déménager une cuisine, par move.ts : où il cuit se lit dans le suivi de
-// chaque station (`cuitSur`).
+// Confier la cuisine d'un projet à ses stations depuis l'app : le chef choisit le dépôt GitHub et les stations qui le servent. L'app écrit la demande dans le gist de chaque station choisie (request.ts) ; chaque station la lit là, prépare le projet et l'ajoute à sa configuration. Choisir seulement l'app d'un ordinateur se dit au moment du choix : la cuisine s'arrête quand on la ferme. Le calibrage et le plafond de cooks sont proposés (cœurs de la station, calibrage des autres projets, sinon valeur de départ mesurée), jamais imposés. Ajouter un projet à l'app passe par addition.ts ; déménager une cuisine, par move.ts : où il cuit se lit dans le suivi de chaque station (`cuitSur`).
 import type { GitHubOfStations } from "../account/stations/github.ts";
 import type { StationVue } from "../stations/stations.ts";
 import { capacitiesRead, documentOfRequest, FILE_PROJECTS, FILE_TRACKING, readRequest, readOnboarding, readTracking, doorTheTracking, type AccessBlocked, type Toggle, type Blockage, type Calibrated, type Choice, type Delay, type FailureOfClone, type FailureOfWorktree, type StateOfProject, type Onboarding, type ProjectRequest, type Refusal, type Selections, type TrackingOfProject, type TimePublished } from "./request.ts";
@@ -13,11 +8,9 @@ import type { RepositoryOfChef } from "../account/projects/github.ts";
 export const MODELS = ["opus", "sonnet", "haiku"] as const;
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
-// Une station d'un projet, telle que la home la montre : toutes de la même façon, ce qu'elle en dit et les autorisations
-// GitHub qu'elle attend.
+// Une station d'un projet, telle que la home la montre : toutes de la même façon, ce qu'elle en dit et les autorisations GitHub qu'elle attend.
 export type StationOfProject = { id: string; nom: string; etat: StateOfProject | "attendu"; dit: string; autoriser: string[] };
-// Où cuit un projet : la station qui le sert — son gist quand elle est appairée —, et si c'est
-// celle de cet ordinateur.
+// Où cuit un projet : la station qui le sert — son gist quand elle est appairée —, et si c'est celle de cet ordinateur.
 export type CookedOn = { id: string | null; nom: string; ici: boolean };
 // Un déménagement en cours : d'où, vers où, son étape — `dit`, pourquoi il est refusé.
 export type MoveInProgress = Toggle & { dit: string };
@@ -33,9 +26,7 @@ export type ProjectSeen = {
   // Où il cuit, tel que ses stations le disent.
   cuitSur?: CookedOn | null;
   demenagement?: MoveInProgress | null;
-  // Les champs qui suivent sont ceux que le suivi publie, absents ou nuls quand la station n'en dit rien :
-  // l'ajout jusqu'au premier ticket (onboarding), ce qui retient la cuisine (accès refusé avec son geste, worktree avec sa raison
-  // et l'heure du prochain essai), le refus de servir, le clone en échec, les blocages (une ligne chacun), les délais et temps.
+  // Les champs qui suivent sont ceux que le suivi publie, absents ou nuls quand la station n'en dit rien : l'ajout jusqu'au premier ticket (onboarding), ce qui retient la cuisine (accès refusé avec son geste, worktree avec sa raison et l'heure du prochain essai), le refus de servir, le clone en échec, les blocages (une ligne chacun), les délais et temps.
   onboarding?: Onboarding | null;
   acces?: AccessBlocked | null;
   refus?: Refusal | null;
@@ -44,19 +35,15 @@ export type ProjectSeen = {
   blocages?: Blockage[];
   delai?: Delay;
   temps?: TimePublished;
-  // Ce qui manque à la station pour ses tests, un choix par besoin, et les issues que l'app a écrites dans sa demande et que la
-  // station n'a peut-être pas encore lues.
+  // Ce qui manque à la station pour ses tests, un choix par besoin, et les issues que l'app a écrites dans sa demande et que la station n'a peut-être pas encore lues.
   choix?: Choice[];
   choisis?: Selections;
 };
-// Ce que l'app propose pour une station choisie : ce que ce choix implique (toujours allumée, ou arrêtée avec l'app de son
-// ordinateur) et le nombre de cooks à la fois que ses cœurs permettent, avec d'où il vient.
+// Ce que l'app propose pour une station choisie : ce que ce choix implique (toujours allumée, ou arrêtée avec l'app de son ordinateur) et le nombre de cooks à la fois que ses cœurs permettent, avec d'où il vient.
 export type MachineProposed = { toujoursAllumee: boolean; implique: string; cooks: number; cooksDit: string };
 // Le calibrage que l'app propose pour un projet qui prend sa première station, et d'où il vient.
 export type CalibrationRecommended = { manager: Calibrated; reviewer: Calibrated; dit: string };
-// `recommandee` : la station proposée d'office (un serveur en ligne) ; `avertissements` : ce qui se dit au choix d'une station ;
-// `machines` : ce que l'écran de confiance dit de chaque station, `calibrage` ce qu'il propose ; `locale` : le gist de la station
-// de cet ordinateur, nul sans elle.
+// `recommandee` : la station proposée d'office (un serveur en ligne) ; `avertissements` : ce qui se dit au choix d'une station ; `machines` : ce que l'écran de confiance dit de chaque station, `calibrage` ce qu'il propose ; `locale` : le gist de la station de cet ordinateur, nul sans elle.
 export type SeenOfProjects = {
   a: string;
   projets: ProjectSeen[];
@@ -85,12 +72,10 @@ export function nameOfProject(repository: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-// Une station est l'app d'un ordinateur quand sa machine est un Mac ou un PC Windows ;
-// un Linux est tenu pour un serveur, allumé en permanence.
+// Une station est l'app d'un ordinateur quand sa machine est un Mac ou un PC Windows ; un Linux est tenu pour un serveur, allumé en permanence.
 export const isOneComputer = (station: Pick<StationVue, "machine">) => /^(macOS|Windows)\b/.test(station.machine);
 
-// Les temps de deux stations d'un même projet : un ticket n'est compté qu'une fois (le plus récent des deux enregistrements) ;
-// le seuil, le résumé, les chiffres et le temps de la pass sont ceux de la première station qui en publie.
+// Les temps de deux stations d'un même projet : un ticket n'est compté qu'une fois (le plus récent des deux enregistrements) ; le seuil, le résumé, les chiffres et le temps de la pass sont ceux de la première station qui en publie.
 export function mergeTheTime(a: TimePublished | undefined, b: TimePublished): TimePublished {
   if (a === undefined) return b;
   const byTicket = new Map<unknown, unknown>();
@@ -112,14 +97,12 @@ export function mergeTheTime(a: TimePublished | undefined, b: TimePublished): Ti
   return { enregistrements: [...byTicket.values(), ...merge], lostTimeMaxMin: a.lostTimeMaxMin, ...(resume === undefined ? {} : { resume }), ...(figures === undefined ? {} : { chiffres: figures }), ...(pass === undefined || pass === null ? {} : { passe: pass }) };
 }
 
-// La station que l'app recommande : un serveur qui peut cuire maintenant — en ligne. Aucun en ligne : aucune ; une
-// station hors ligne n'est jamais recommandée.
+// La station que l'app recommande : un serveur qui peut cuire maintenant — en ligne. Aucun en ligne : aucune ; une station hors ligne n'est jamais recommandée.
 export function stationRecommended(stations: readonly StationVue[]): string | undefined {
   return stations.find((station) => station.etat === "en-ligne" && station.cuisine !== false && !isOneComputer(station))?.id;
 }
 
-// Le nombre de cooks que les cœurs d'une machine permettent, comme la station le dérive (`plafondDesCoeurs`) : deux cœurs
-// gardés pour le runtime, la pass et ses gates, puis environ un par cook (8 cœurs : 6).
+// Le nombre de cooks que les cœurs d'une machine permettent, comme la station le dérive (`plafondDesCoeurs`) : deux cœurs gardés pour le runtime, la pass et ses gates, puis environ un par cook (8 cœurs : 6).
 export const cooksOfCores = (cores: number): number => Math.max(1, cores - 2);
 // Une station qui ne publie pas encore ses cœurs : un départ prudent.
 export const COOKS_WITHOUT_CORES = 2;
@@ -138,12 +121,10 @@ export function machineProposed(station: Pick<StationVue, "nom" | "machine" | "c
   };
 }
 
-// La valeur de départ mesurée : celle sur laquelle la box de brigade tourne, qui a jugé,
-// découpé et relu sans un désaccord.
+// La valeur de départ mesurée : celle sur laquelle la box de brigade tourne, qui a jugé, découpé et relu sans un désaccord.
 export const CALIBRATION_MEASURE: Calibrated = { modele: "sonnet", effort: "medium" };
 
-// Le calibrage que l'app propose : celui du projet confié le plus récemment à une station — ce sur
-// quoi les autres projets du chef tournent —, ou, à défaut, la valeur de départ mesurée.
+// Le calibrage que l'app propose : celui du projet confié le plus récemment à une station — ce sur quoi les autres projets du chef tournent —, ou, à défaut, la valeur de départ mesurée.
 export function calibrationRecommended(requests: readonly ProjectRequest[]): CalibrationRecommended {
   const valid = ({ modele: model, effort }: Calibrated) => (MODELS as readonly string[]).includes(model) && (EFFORTS as readonly string[]).includes(effort);
   const last = requests
@@ -167,8 +148,7 @@ export function withWhatItProvides(station: Pick<StationVue, "fournit">, project
 type Says = { station: StationVue; suivi: TrackingOfProject };
 const ORDER_OF_STEPS: readonly Toggle["etape"][] = ["demandee", "acceptee", "remise", "refusee"];
 
-// Où cuit un projet, d'après ce que ses stations en disent : celle qui le sert ; entre deux — celle
-// qu'il quitte a fermé sa cuisine, l'autre ne l'a pas encore ouverte —, celle qu'elles nomment.
+// Où cuit un projet, d'après ce que ses stations en disent : celle qui le sert ; entre deux — celle qu'il quitte a fermé sa cuisine, l'autre ne l'a pas encore ouverte —, celle qu'elles nomment.
 export function cookedOnOf(saidOnes: readonly Says[], locale: string | null): CookedOn | null {
   const served = saidOnes.find(({ suivi: tracking }) => tracking.etat === "servi");
   if (served !== undefined) return { id: served.station.id, nom: served.station.nom, ici: served.suivi.ici || served.station.id === locale };
@@ -178,8 +158,7 @@ export function cookedOnOf(saidOnes: readonly Says[], locale: string | null): Co
   return { id: station?.id ?? null, nom: named, ici: station !== undefined && station.id === locale };
 }
 
-// Le déménagement en cours d'un projet, d'après ses stations : le plus récent, à son étape la plus avancée. Reçu par celle qui le
-// reprend, il est fini : rien. Refusé, `dit` dit pourquoi — ce que la station visée en a écrit.
+// Le déménagement en cours d'un projet, d'après ses stations : le plus récent, à son étape la plus avancée. Reçu par celle qui le reprend, il est fini : rien. Refusé, `dit` dit pourquoi — ce que la station visée en a écrit.
 export function moveOf(saidOnes: readonly Says[]): MoveInProgress | null {
   const toggles = saidOnes.flatMap(({ station, suivi: tracking }) => (tracking.bascule === null ? [] : [{ station, suivi: tracking, bascule: tracking.bascule }]));
   const last = toggles.reduce<string | undefined>((retainedOne, { bascule: toggle }) => (retainedOne === undefined || toggle.demandeLe > retainedOne ? toggle.demandeLe : retainedOne), undefined);
@@ -198,8 +177,7 @@ function duration(ms: number): string {
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`;
 }
 
-// Les projets se relisent quand les stations se relisent (stations/stations.ts) : c'est à
-// chaque lecture des stations que l'app demande `relire`.
+// Les projets se relisent quand les stations se relisent (stations/stations.ts) : c'est à chaque lecture des stations que l'app demande `relire`.
 export type OptionsProjects = {
   github: GitHubOfStations;
   stations: () => readonly StationVue[] | undefined;
@@ -207,11 +185,9 @@ export type OptionsProjects = {
   surLecture: (seenOne: SeenOfProjects) => void;
   maintenant?: () => number;
   locale?: () => string | null;
-  // L'opération du runtime qui déménage une cuisine (move.ts). Absente, l'app n'a pas de
-  // runtime à côté d'elle : rien ne se déménage d'ici.
+  // L'opération du runtime qui déménage une cuisine (move.ts). Absente, l'app n'a pas de runtime à côté d'elle : rien ne se déménage d'ici.
   demenager?: Mover;
-  // Note la décision du chef de cuire sans bac à sable pour `station`, dans l'état de `projet` sur cet
-  // ordinateur (`accepterSansBacASable`). Absente, l'app n'a pas de runtime à côté d'elle.
+  // Note la décision du chef de cuire sans bac à sable pour `station`, dans l'état de `projet` sur cet ordinateur (`accepterSansBacASable`). Absente, l'app n'a pas de runtime à côté d'elle.
   accepterSansBac?: (project: string, station: string) => Promise<void>;
 };
 
@@ -319,8 +295,7 @@ export function holdProjects(options: OptionsProjects): Projects {
     return inProgress;
   };
 
-  // Porte dans la demande de chaque station ce que son appairage dit qu'elle fournit, à la suite des gestes du
-  // chef. GitHub en panne : la lecture suivante réessaie.
+  // Porte dans la demande de chaque station ce que son appairage dit qu'elle fournit, à la suite des gestes du chef. GitHub en panne : la lecture suivante réessaie.
   let door: Promise<unknown> | undefined;
   const carryWhatEllesProvide = () => {
     door ??= inFile(() => rewrite((station, before) => before.map((project) => withWhatItProvides(station, project))))
@@ -362,8 +337,7 @@ export function holdProjects(options: OptionsProjects): Projects {
       return rendered;
     });
 
-  // Continuer sans bac à sable : la décision s'écrit dans l'état du projet, sur la station de cet
-  // ordinateur — la seule que l'app atteigne ; une autre station dit qui peut la prendre.
+  // Continuer sans bac à sable : la décision s'écrit dans l'état du projet, sur la station de cet ordinateur — la seule que l'app atteigne ; une autre station dit qui peut la prendre.
   return {
     vu: () => seenOne,
     relire: reread,
@@ -375,8 +349,7 @@ export function holdProjects(options: OptionsProjects): Projects {
         return { refus: `your repositories could not be read on GitHub — ${message(error)}` };
       }
     },
-    // Et celles que son onboarding montre : le geste attendu, le ticket de préparation, sa PR ; et celles
-    // du geste d'un clone en échec ; et celles où lever un blocage hors de l'app.
+    // Et celles que son onboarding montre : le geste attendu, le ticket de préparation, sa PR ; et celles du geste d'un clone en échec ; et celles où lever un blocage hors de l'app.
     pages: () =>
       [...new Set((seenOne?.projets ?? []).flatMap(({ stations, onboarding, clone, blocages: blockages }) => [
         ...stations.flatMap(({ autoriser: allow }) => allow),

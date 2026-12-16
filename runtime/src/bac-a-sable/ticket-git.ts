@@ -8,7 +8,7 @@ import { ENGINES } from "../engine/index.ts";
 import { LECTURES_INTERDITES } from "./configuration.ts";
 import { programSettings } from "./ticket-config.ts";
 import { limitOf, GitTimeout, gitLimits, stop, strict, type GitLimits } from "../worktree-git.ts";
-import { execFileSync, spawn, type ChildProcess } from "../sans-invite.ts";
+import { execFileSync, spawn, type ChildProcess } from "../shared/sans-invite.ts";
 import { SEATBELT } from "./detection.ts";
 
 export type TicketGit = (dir: string, args: string[], input?: string) => Promise<string>;

@@ -1059,7 +1059,7 @@ function tabOfStations(project) {
       lecture: reading,
       quiCuit: addition !== undefined,
       ...(tableauOf(project.nom)?.quotaGithub === undefined ? {} : { quota: tableauOf(project.nom)?.quotaGithub }),
-      ...(local.engineOf(project.nom) === undefined ? {} : { moteurIci: /** @type {string} */ (local.engineOf(project.nom)) }),
+      ...(local.engineOf(project.nom) === undefined ? {} : { moteurIci: /** @type {NonNullable<ReturnType<typeof local.engineOf>>} */ (local.engineOf(project.nom)) }),
     },
     {
       choisirQuiCuit: () => addition?.gestes.ouvrir(),

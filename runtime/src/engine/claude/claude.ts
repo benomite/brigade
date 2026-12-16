@@ -1,6 +1,7 @@
 // The Claude adapter of the engine seam: the one place that knows Claude Code's command line, settings and token.
 import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
 import { CLAUDE_SAFEGUARDS } from "../../shared/engine-safeguards.ts";
+import { CLAUDE_SHOWN } from "../../shared/engines-shown.ts";
 import { argumentsClaude, cookEnvironment } from "./launch.ts";
 import { retenirJeton } from "../../identifiants.ts";
 import { environnementClaude, FICHIER_DU_JETON, VARIABLE_DU_JETON } from "./token.ts";
@@ -14,8 +15,7 @@ const events = (stream: string): Event[] =>
   });
 
 export const claude: Engine = {
-  id: "claude-subscription",
-  name: "Claude (subscription)",
+  ...CLAUDE_SHOWN,
   safeguards: CLAUDE_SAFEGUARDS,
   start(binary: string, request: StartRequest) {
     // No BRIGADE_ variable and no key reach the agent; its credential is read from its file at each launch.
