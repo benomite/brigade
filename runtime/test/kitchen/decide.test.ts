@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decide, triesOf, type Issue, type PullRequest } from "../../src/kitchen/decide.ts";
-import { waitingLog } from "../../src/waiting-log.ts";
+import { idleLog, waitingLog } from "../../src/waiting-log.ts";
 
 const issue = (number: number, labels: string[] = [], extra: Partial<Issue> = {}): Issue => ({ number, title: `#${number}`, labels, trusted: true, dependsOn: [], ...extra });
 const pr = (n: number, extra: Partial<PullRequest> = {}): PullRequest => ({ number: 1000 + n, issue: n, checks: "success", failing: [], conflicting: false, ...extra });
@@ -230,6 +230,19 @@ test("an epic waiting for the chef's merge takes its group's place, so the ticke
   assert.deepEqual(takes(decide(taken, conflicting, context({ places: 10, running: { cooks: [5081], passes: [], manager: false, supervisor: true } }))), [5080]);
 });
 
+test("an epic approved and waiting only for the chef holds no place: the next epic's tickets start, and it is merged when the chef answers (#5888)", () => {
+  const issues = [
+    issue(5759, ["epic", "prio:1", "parked:chef", "approved"], { split: true, children: [5760] }),
+    issue(5761, ["epic", "prio:1"], { split: true }), child(5878, 5761, ["fire", "prio:1"]),
+  ];
+  const mergeable = [pr(5759, { number: 5852 })];
+  assert.deepEqual(takes(decide(issues, mergeable, context({ places: 4 }))), [5878]);
+  assert.deepEqual(waitsOf(issues, mergeable), []);
+  // The chef answers: no longer parked, the approved epic is merged by a take.
+  const answered = issues.map((one) => (one.number === 5759 ? issue(5759, ["epic", "prio:1", "approved"], { split: true, children: [5760] }) : one));
+  assert.deepEqual(takes(decide(answered, mergeable, context({ places: 4 }))).includes(5759), true);
+});
+
 test("an epic parked, or parked for the chef but not approved, still holds no place (#5082, 2)", () => {
   for (const labels of [["parked"], ["parked:chef"], ["parked", "approved"]]) {
     const issues = awaitingMerge(labels);
@@ -332,4 +345,23 @@ test("the state of 30 November 2026: seven epics cooked at once, 17 open pull re
   assert.deepEqual([...new Set(takes(actions).map((n) => epicOf.get(n)))], [4931, 4970, undefined]);
   assert.deepEqual(takes(actions), [4936, 4973, 4974, 5000]);
   assert.deepEqual(actions.filter((a) => a.kind !== "take"), [], "no cook is requeued, no pass is lost, no new epic is split");
+});
+
+test("a kitchen with no agent running that takes none of its ready tickets says why, once, and again when the reason changes (#5911)", () => {
+  const lines: string[] = [];
+  const say = idleLog((line) => lines.push(line));
+  const idle = (issues: Issue[], prs: PullRequest[] = [], extra: Partial<Context> = {}) => {
+    const ctx = context({ running: { cooks: [], passes: [], manager: false, supervisor: false }, ...extra });
+    say(issues, prs, decide(issues, prs, ctx), ctx);
+  };
+  const waiting = [issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire", "parked:chef"]), issue(20, ["epic", "prio:2"], { split: true }), child(21, 20), child(22, 20, ["fire"], { dependsOn: [99] }), issue(99, ["human"])];
+  idle(waiting, [], { lastSupervisor: 1e9 });
+  idle(waiting, [], { lastSupervisor: 1e9 });
+  assert.deepEqual(lines, ["idle, with ready tickets and no take: #21 (it waits for the place of epic #10); #22 (it depends on #99)"]);
+  idle([issue(1, ["fire"])], [], { places: 0, lastSupervisor: 1e9 });
+  assert.equal(lines.length, 2);
+  assert.match(lines[1] ?? "", /#1 \(the kitchen has no place for a cook/);
+  // A ticket taken, or any agent at work, is not idleness.
+  idle([issue(1, ["fire"])], [], { lastSupervisor: 1e9 });
+  assert.equal(lines.length, 2);
 });
