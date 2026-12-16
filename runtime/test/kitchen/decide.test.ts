@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decide, triesOf, type Issue, type PullRequest } from "../../src/kitchen/decide.ts";
-import { idleLog, waitingLog } from "../../src/waiting-log.ts";
+import { idleLog, readyReasons, waitingLog } from "../../src/waiting-log.ts";
 
 const issue = (number: number, labels: string[] = [], extra: Partial<Issue> = {}): Issue => ({ number, title: `#${number}`, labels, trusted: true, dependsOn: [], ...extra });
 const pr = (n: number, extra: Partial<PullRequest> = {}): PullRequest => ({ number: 1000 + n, issue: n, checks: "success", failing: [], conflicting: false, ...extra });
@@ -388,4 +388,15 @@ test("the idle line and the supervisor's facts name why a ready ticket is not ta
   const issues = [issue(1, ["fire"], { trusted: false }), issue(2, ["fire", "parked"]), issue(3, ["fire"])];
   idleLog((line) => lines.push(line))(issues, [], [], { places: 2, running: { cooks: [], passes: [], manager: false, supervisor: false } });
   assert.equal(lines[0], "idle, with ready tickets and no take: #3 (no rule takes it)");
+});
+
+test("a ready ticket left only because the places are full says so, not 'no rule takes it' (#5919)", () => {
+  const issues = [issue(1, ["fire"]), issue(2, ["fire"]), issue(3, ["fire"])];
+  const running = { cooks: [9], passes: [], manager: false, supervisor: false };
+  // One place, one cook running: every ready ticket waits for a place.
+  for (const why of readyReasons(issues, [], { places: 1, running }).values()) assert.match(why, /places are full \(1 cooks running, 0 taken this turn, 1 places\)/);
+  // Two places, one cook, one take this turn: the others wait for a place too.
+  for (const why of readyReasons(issues, [], { places: 2, running }, 1).values()) assert.match(why, /places are full/);
+  // A free place left and nothing takes the ticket: the old answer stands.
+  assert.equal(readyReasons(issues, [], { places: 2, running }, 0).get(1), "no rule takes it");
 });
