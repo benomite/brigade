@@ -24,7 +24,7 @@ import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } 
 import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
 import { lostShells, shellLost } from "../lost-shell.ts";
-import { idleLog, waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
+import { idleLog, readyReasons, waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
 import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
 import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts";
@@ -229,7 +229,7 @@ export function openKitchen(options: KitchenOptions) {
       case "supervisor": {
         writeFileSync(lastSupervisorFile, String(now()));
         const { running } = listRuns(runs); await refreshClone((args) => git(options.clone, args), base, log);
-        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), ...(await mainFacts(gh, repo, base, [...issues.values()], mask)), defects: await kitchenDefects(gh), pulls: await pullsText(gh, repo, null) })));
+        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), notTaken, ...(await mainFacts(gh, repo, base, [...issues.values()], mask)), defects: await kitchenDefects(gh), pulls: await pullsText(gh, repo, null) })));
         return log("supervisor called");
       }
     }
@@ -242,13 +242,14 @@ export function openKitchen(options: KitchenOptions) {
   const logWaiting = waitingLog(log), logIdle = idleLog(log), onTemporary = temporaryErrors({ act, log });
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
+  let notTaken: ReadonlyMap<number, string> = new Map(); // why the ready tickets are not taken, as of the last decision: the supervisor reads it (#5919)
   const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once
   // A step before the decision that fails (an epic's upkeep, a state file) is logged and the turn goes on to its decision: it never leaves the ready tickets idle (#5911).
   const upkeep = (step: () => Promise<unknown>, what: string) => step().catch((error: Error) => { if (timedOut(error)) throw error; log(`${what} — ${error.message}`); });
   async function turn() {
-    await publishAllowlist();
+    await upkeep(publishAllowlist, "the allowlist could not be published");
     if (!labelled) await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]), (labelled = true);
-    const listed = listRuns(runs); await publishPlans([...listed.running, ...listed.finished]); // a cook's plan, on its ticket (#4052)
+    const listed = listRuns(runs); await upkeep(() => publishPlans([...listed.running, ...listed.finished]), "the cooks' plans could not be published"); // a cook's plan, on its ticket (#4052)
     let state = await keepEpicLabels(await readState(gh, repo), act, log);
     ({ epicBranches, issues: openIssues } = state);
     if (listed.finished.length > 0) {
@@ -278,7 +279,7 @@ export function openKitchen(options: KitchenOptions) {
     await rerunMain().catch((error: Error) => log(`a red main could not be run again — ${error.message}`));
     await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
     await closeOrphanPrs(new Set(state.issues.map((one) => one.number)), state.prs, new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])))).catch((error: Error) => log(`the pull requests of closed tickets could not be closed — ${error.message}`));
-    logWaiting(state.issues, state.prs);
+    await upkeep(async () => logWaiting(state.issues, state.prs), "the waiting tickets could not be logged");
     await upkeep(() => closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches), "the finished epics could not be closed");
     await upkeep(() => keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log }), "the epic branches could not be kept green");
     await upkeep(() => syncEpicBranches(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, state: options.state, now, log }), "the epic branches could not be synced");
@@ -303,7 +304,7 @@ export function openKitchen(options: KitchenOptions) {
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
     };
     const decided = decide(state.issues, state.prs, context);
-    logIdle(state.issues, state.prs, decided, context);
+    await upkeep(async () => { notTaken = new Map([...readyReasons(state.issues, state.prs, context)].filter(([n]) => !decided.some((action) => action.kind === "take" && action.issue === n))); logIdle(state.issues, state.prs, decided, context); }, "the idle kitchen could not be explained");
     // With kitchen.json unreadable no pass starts and no approved ticket is taken (its answer would merge); a cook still starts.
     const actions = decided.filter((action) => {
       const skipped = waiting && (action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved)));

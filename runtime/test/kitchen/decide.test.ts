@@ -373,3 +373,19 @@ test("with no agent running, a child of an unparked split epic carrying fire is 
   const actions = decide(issues, prs, context({ places: 3 }));
   assert.deepEqual(actions.filter((a) => a.kind === "take" || a.kind === "review").map((a) => (a as { issue: number }).issue).sort(), [5859, 5866, 5898]);
 });
+
+test("children of an unparked epic with open PRs are taken beside an approved parked:chef epic with a mergeable PR, no agent running (#5919)", () => {
+  const epic = issue(5761, ["epic", "prio:2"], { split: true, children: [5859, 5898, 5866, 5800] });
+  const chefEpic = issue(5759, ["epic", "prio:2", "parked:chef", "approved"], { split: true, children: [5700, 5701] });
+  const issues = [chefEpic, epic, issue(5859, ["fire", "prio:2", "try:2"], { epic: 5761 }), issue(5898, ["fire", "prio:2"], { epic: 5761 }), issue(5866, ["fire", "prio:2"], { epic: 5761 })];
+  const prs = [pr(5859), pr(5898), pr(5759)];
+  const actions = decide(issues, prs, context({ places: 3 }));
+  assert.ok(actions.some((a) => a.kind === "take"), JSON.stringify(actions));
+});
+
+test("the idle line and the supervisor's facts name why a ready ticket is not taken, and the deliberate waits are left out (#5919)", () => {
+  const lines: string[] = [];
+  const issues = [issue(1, ["fire"], { trusted: false }), issue(2, ["fire", "parked"]), issue(3, ["fire"])];
+  idleLog((line) => lines.push(line))(issues, [], [], { places: 2, running: { cooks: [], passes: [], manager: false, supervisor: false } });
+  assert.equal(lines[0], "idle, with ready tickets and no take: #3 (no rule takes it)");
+});
