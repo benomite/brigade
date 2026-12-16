@@ -24,7 +24,7 @@ import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } 
 import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
 import { lostShells, shellLost } from "../lost-shell.ts";
-import { waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
+import { idleLog, waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
 import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
 import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts";
@@ -239,10 +239,12 @@ export function openKitchen(options: KitchenOptions) {
   const rerunMain = mainRerun({ file: join(options.state, "main-reruns.json"), head: () => act.headOf(base), act, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ act, mask, log });
   const closer = closerOf({ act, git, clone: options.clone, base, now, log });
-  const logWaiting = waitingLog(log), onTemporary = temporaryErrors({ act, log });
+  const logWaiting = waitingLog(log), logIdle = idleLog(log), onTemporary = temporaryErrors({ act, log });
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once
+  // An epic's upkeep that fails is logged and the turn goes on to its decision: a red epic never leaves the ready tickets idle (#5911).
+  const upkeep = (step: () => Promise<unknown>, what: string) => step().catch((error: Error) => { if (timedOut(error)) throw error; log(`${what} — ${error.message}`); });
   async function turn() {
     await publishAllowlist();
     if (!labelled) await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]), (labelled = true);
@@ -277,15 +279,15 @@ export function openKitchen(options: KitchenOptions) {
     await warnNoCi(state); await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
     await closeOrphanPrs(new Set(state.issues.map((one) => one.number)), state.prs, new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])))).catch((error: Error) => log(`the pull requests of closed tickets could not be closed — ${error.message}`));
     logWaiting(state.issues, state.prs);
-    await closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches);
-    await keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log });
-    await syncEpicBranches(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, state: options.state, now, log });
-    await openFinishedEpics(state, { act, git, clone: options.clone, worktrees: options.worktrees, base, log });
-    await backToThePass(state, act, log);
+    await upkeep(() => closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches), "the finished epics could not be closed");
+    await upkeep(() => keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log }), "the epic branches could not be kept green");
+    await upkeep(() => syncEpicBranches(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, state: options.state, now, log }), "the epic branches could not be synced");
+    await upkeep(() => openFinishedEpics(state, { act, git, clone: options.clone, worktrees: options.worktrees, base, log }), "the finished epics could not be opened");
+    await upkeep(() => backToThePass(state, act, log), "the epics could not go back to the pass");
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held), waiting = settings() === null;
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
-    const actions = decide(state.issues, state.prs, {
+    const context = {
       places: options.places(),
       passPlaces: options.passPlaces ?? 2,
       running: {
@@ -299,8 +301,11 @@ export function openKitchen(options: KitchenOptions) {
       now: now(),
       lastSupervisor: lastSupervisor(),
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
+    };
+    const decided = decide(state.issues, state.prs, context);
+    logIdle(state.issues, state.prs, decided, context);
     // With kitchen.json unreadable no pass starts and no approved ticket is taken (its answer would merge); a cook still starts.
-    }).filter((action) => {
+    const actions = decided.filter((action) => {
       const skipped = waiting && (action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved)));
       if (skipped && !waited.has(`${action.kind} ${(action as { issue: number }).issue}`)) { waited.add(`${action.kind} ${(action as { issue: number }).issue}`); log(`#${(action as { issue: number }).issue} ${action.kind} skipped: kitchen.json cannot be read`); }
       return !skipped;
