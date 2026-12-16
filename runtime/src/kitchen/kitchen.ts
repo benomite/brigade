@@ -243,7 +243,7 @@ export function openKitchen(options: KitchenOptions) {
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once
-  // An epic's upkeep that fails is logged and the turn goes on to its decision: a red epic never leaves the ready tickets idle (#5911).
+  // A step before the decision that fails (an epic's upkeep, a state file) is logged and the turn goes on to its decision: it never leaves the ready tickets idle (#5911).
   const upkeep = (step: () => Promise<unknown>, what: string) => step().catch((error: Error) => { if (timedOut(error)) throw error; log(`${what} — ${error.message}`); });
   async function turn() {
     await publishAllowlist();
@@ -274,9 +274,9 @@ export function openKitchen(options: KitchenOptions) {
     if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, sandbox: options.sandbox, log, busy: listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])) }, state.issues, act, mask);
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
     const publishing = kept.waiting();
-    await kept.retry(new Map(state.issues.map((issue) => [issue.number, issue])));
+    await upkeep(() => kept.retry(new Map(state.issues.map((issue) => [issue.number, issue]))), "the kept deliveries could not be retried");
     await rerunMain().catch((error: Error) => log(`a red main could not be run again — ${error.message}`));
-    await warnNoCi(state); await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
+    await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
     await closeOrphanPrs(new Set(state.issues.map((one) => one.number)), state.prs, new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])))).catch((error: Error) => log(`the pull requests of closed tickets could not be closed — ${error.message}`));
     logWaiting(state.issues, state.prs);
     await upkeep(() => closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches), "the finished epics could not be closed");

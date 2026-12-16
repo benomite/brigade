@@ -365,3 +365,11 @@ test("a kitchen with no agent running that takes none of its ready tickets says 
   idle([issue(1, ["fire"])], [], { lastSupervisor: 1e9 });
   assert.equal(lines.length, 2);
 });
+
+test("with no agent running, a child of an unparked split epic carrying fire is taken, its PR open or not (#5915)", () => {
+  const epic = issue(5761, ["epic", "prio:2"], { split: true, children: [5859, 5898, 5866, 5800] });
+  const issues = [epic, issue(5859, ["fire", "try:2"], { epic: 5761 }), issue(5898, ["fire"], { epic: 5761 }), issue(5866, ["fire"], { epic: 5761 })];
+  const prs = [pr(5859), pr(5898)];
+  const actions = decide(issues, prs, context({ places: 3 }));
+  assert.deepEqual(actions.filter((a) => a.kind === "take" || a.kind === "review").map((a) => (a as { issue: number }).issue).sort(), [5859, 5866, 5898]);
+});
