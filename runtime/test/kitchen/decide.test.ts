@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decide, triesOf, type Issue, type PullRequest } from "../../src/kitchen/decide.ts";
-import { idleLog, waitingLog } from "../../src/waiting-log.ts";
+import { idleLog, readyReasons, waitingLog } from "../../src/waiting-log.ts";
 
 const issue = (number: number, labels: string[] = [], extra: Partial<Issue> = {}): Issue => ({ number, title: `#${number}`, labels, trusted: true, dependsOn: [], ...extra });
 const pr = (n: number, extra: Partial<PullRequest> = {}): PullRequest => ({ number: 1000 + n, issue: n, checks: "success", failing: [], conflicting: false, ...extra });
@@ -364,4 +364,39 @@ test("a kitchen with no agent running that takes none of its ready tickets says 
   // A ticket taken, or any agent at work, is not idleness.
   idle([issue(1, ["fire"])], [], { lastSupervisor: 1e9 });
   assert.equal(lines.length, 2);
+});
+
+test("with no agent running, a child of an unparked split epic carrying fire is taken, its PR open or not (#5915)", () => {
+  const epic = issue(5761, ["epic", "prio:2"], { split: true, children: [5859, 5898, 5866, 5800] });
+  const issues = [epic, issue(5859, ["fire", "try:2"], { epic: 5761 }), issue(5898, ["fire"], { epic: 5761 }), issue(5866, ["fire"], { epic: 5761 })];
+  const prs = [pr(5859), pr(5898)];
+  const actions = decide(issues, prs, context({ places: 3 }));
+  assert.deepEqual(actions.filter((a) => a.kind === "take" || a.kind === "review").map((a) => (a as { issue: number }).issue).sort(), [5859, 5866, 5898]);
+});
+
+test("children of an unparked epic with open PRs are taken beside an approved parked:chef epic with a mergeable PR, no agent running (#5919)", () => {
+  const epic = issue(5761, ["epic", "prio:2"], { split: true, children: [5859, 5898, 5866, 5800] });
+  const chefEpic = issue(5759, ["epic", "prio:2", "parked:chef", "approved"], { split: true, children: [5700, 5701] });
+  const issues = [chefEpic, epic, issue(5859, ["fire", "prio:2", "try:2"], { epic: 5761 }), issue(5898, ["fire", "prio:2"], { epic: 5761 }), issue(5866, ["fire", "prio:2"], { epic: 5761 })];
+  const prs = [pr(5859), pr(5898), pr(5759)];
+  const actions = decide(issues, prs, context({ places: 3 }));
+  assert.ok(actions.some((a) => a.kind === "take"), JSON.stringify(actions));
+});
+
+test("the idle line and the supervisor's facts name why a ready ticket is not taken, and the deliberate waits are left out (#5919)", () => {
+  const lines: string[] = [];
+  const issues = [issue(1, ["fire"], { trusted: false }), issue(2, ["fire", "parked"]), issue(3, ["fire"])];
+  idleLog((line) => lines.push(line))(issues, [], [], { places: 2, running: { cooks: [], passes: [], manager: false, supervisor: false } });
+  assert.equal(lines[0], "idle, with ready tickets and no take: #3 (no rule takes it)");
+});
+
+test("a ready ticket left only because the places are full says so, not 'no rule takes it' (#5919)", () => {
+  const issues = [issue(1, ["fire"]), issue(2, ["fire"]), issue(3, ["fire"])];
+  const running = { cooks: [9], passes: [], manager: false, supervisor: false };
+  // One place, one cook running: every ready ticket waits for a place.
+  for (const why of readyReasons(issues, [], { places: 1, running }).values()) assert.match(why, /places are full \(1 cooks running, 0 taken this turn, 1 places\)/);
+  // Two places, one cook, one take this turn: the others wait for a place too.
+  for (const why of readyReasons(issues, [], { places: 2, running }, 1).values()) assert.match(why, /places are full/);
+  // A free place left and nothing takes the ticket: the old answer stands.
+  assert.equal(readyReasons(issues, [], { places: 2, running }, 0).get(1), "no rule takes it");
 });
