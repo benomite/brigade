@@ -244,7 +244,8 @@ export function openKitchen(options: KitchenOptions) {
   const rerunMain = mainRerun({ file: join(options.state, "main-reruns.json"), head: () => act.headOf(base), act, log });
   const closer = closerOf({ act, git, clone: options.clone, base, now, log });
   const logWaiting = waitingLog(log), logIdle = idleLog(log), noteHeld = heldNotice({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), log }), onTemporary = temporaryErrors({ act, log });
-  const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker), log });
+  const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker) });
+  const upkeepHeld = async (actions: Action[], issues: readonly Issue[]) => toolsHeld === undefined ? actions : toolsHeld.hold(actions, issues).catch((error: Error) => { log(`the tickets lacking a tool could not be told — ${error.message}`); return actions; });
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   let notTaken: ReadonlyMap<number, string> = new Map(); // why the ready tickets are not taken, as of the last decision: the supervisor reads it (#5919)
@@ -312,14 +313,7 @@ export function openKitchen(options: KitchenOptions) {
       lastSupervisor: lastSupervisor(),
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
     };
-    const lacking = new Map<number, string>();
-    const decided = await Promise.all(decide(state.issues, state.prs, context).map(async (action) => {
-      const why = action.kind === "take" ? await toolsHeld?.lacks(state.issues.find((one) => one.number === action.issue) ?? { number: action.issue }) : null;
-      if (why) lacking.set((action as { issue: number }).issue, why);
-      return why ? null : action;
-    })).then((all) => all.filter((action): action is Action => action !== null));
-    await upkeep(() => toolsHeld?.tell(lacking) ?? Promise.resolve(), "the tickets lacking a tool could not be told");
-    await upkeep(async () => { notTaken = new Map([...readyReasons(state.issues, state.prs, context, decided.filter((action) => action.kind === "take").length)].filter(([n]) => !decided.some((action) => action.kind === "take" && action.issue === n))); logIdle(state.issues, state.prs, decided, context); await noteHeld(notTaken, context, decided); }, "the idle kitchen could not be explained");
+    const decided = await upkeepHeld(decide(state.issues, state.prs, context), state.issues);
     // With kitchen.json unreadable no pass starts and no approved ticket is taken (its answer would merge); a cook still starts.
     const actions = decided.filter((action) => {
       const skipped = waiting && (action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved)));
