@@ -120,23 +120,24 @@ test("un --install npm déclare le registre dans le réseau du projet : sans lui
 
   initialize("--test", "npm test", "--install", "npm ci");
 
-  assert.equal(git("--git-dir", origin, "show", "brigade/init:.claude/brigade/reseau").split("\n").filter((l) => l !== "" && !l.startsWith("#")).join(","), "registry.npmjs.org");
+  assert.equal((JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/tools.json")) as { tools: { hosts: string[] }[] }).tools.flatMap((tool) => tool.hosts).join(","), "registry.npmjs.org");
+  assert.doesNotMatch(git("--git-dir", origin, "ls-tree", "-r", "--name-only", "brigade/init"), /brigade\/res/);
   assert.match(git("--git-dir", origin, "show", "brigade/init:.claude/brigade/worktree-setup.sh"), /npm ci/);
 });
 
-test("un réseau déjà là sans le registre le reçoit, ses autres hôtes gardés (#5483)", { skip: WITHOUT_POSIX }, async (t) => {
+test("des outils déjà déclarés restent tels quels : la préparation n'y touche pas", { skip: WITHOUT_POSIX }, async (t) => {
   const { git, origin, dossier: folder, ouvrir: open, initialiser: initialize } = trial(t);
   await open();
-  mkdirSync(join(folder, ".claude", "brigade"), { recursive: true });
-  writeFileSync(join(folder, ".claude", "brigade", "reseau"), "# mes hôtes\nexample.org");
+  mkdirSync(join(folder, ".brigade"), { recursive: true });
+  const declared = '{"tools":[{"name":"lint","command":"lint.sh","hosts":["example.org"]}]}\n';
+  writeFileSync(join(folder, ".brigade", "tools.json"), declared);
   git("-C", folder, "add", ".");
-  git("-C", folder, "commit", "-q", "-m", "reseau");
+  git("-C", folder, "commit", "-q", "-m", "tools");
   git("-C", folder, "push", "-q", "origin", "main");
 
   initialize("--test", "npm test", "--install", "npm ci");
 
-  const hosts = git("--git-dir", origin, "show", "brigade/init:.claude/brigade/reseau").split("\n").filter((l) => l !== "" && !l.startsWith("#"));
-  assert.deepEqual(hosts, ["example.org", "registry.npmjs.org"]);
+  assert.equal(git("--git-dir", origin, "show", "brigade/init:.brigade/tools.json"), declared);
 });
 
 test("sans installation, la préparation ne déclare aucun hôte (#5483)", { skip: WITHOUT_POSIX }, async (t) => {
@@ -145,7 +146,7 @@ test("sans installation, la préparation ne déclare aucun hôte (#5483)", { ski
 
   initialize("--test", "true");
 
-  assert.doesNotMatch(git("--git-dir", origin, "ls-tree", "-r", "--name-only", "brigade/init"), /reseau/);
+  assert.doesNotMatch(git("--git-dir", origin, "ls-tree", "-r", "--name-only", "brigade/init"), /tools\.json/);
 });
 
 test("rejouée une fois la PR mergée, la préparation ne propose rien : la branche d'intégration porte déjà tout", { skip: WITHOUT_POSIX }, async (t) => {
