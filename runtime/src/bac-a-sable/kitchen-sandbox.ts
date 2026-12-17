@@ -6,6 +6,7 @@
 // `bwrap` (Windows, a Linux desktop), gets no enclosure: the project's kitchen
 // launches no agent, and the reason says why.
 import { existsSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { configCloison, envelopper, sous } from "../cloison.ts";
 import { answersOf } from "../tools/spool.ts";
 import { reglesDuProjet, type Regle } from "../reseau.ts";
@@ -57,7 +58,7 @@ export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refu
       // The kitchen's answers sit beside the worktree, where the partition shows nothing: the agent gets that very file back, read-only
       // (it exists before the launch, and the kitchen rewrites it in place).
       const answers = answersOf(cwd);
-      const lit = cloison !== null && sous(place.worktrees, cwd) && cwd !== place.worktrees ? [answers] : [];
+      const lit = cloison !== null && sous(place.worktrees, cwd) && cwd !== place.worktrees && existsSync(dirname(answers)) ? [answers] : [];
       if (lit.length > 0 && !existsSync(answers)) writeFileSync(answers, "{}");
       return envelopper(cloison, { commande: claude, args: dansLeBacASableLocal(sandbox, args, cwd, [], false, write) }, { cwd, depot: write ? "ecriture" : "lecture", lit });
     },
