@@ -61,6 +61,9 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   const tool = tools.find((one) => one.name === name);
   if (tool === undefined) return refuse(`tool “${String(name).slice(0, 80)}” is not declared in \`${TOOLS_DECLARATION}\` on the base branch${tools.length > 0 ? ` (declared: ${tools.map((one) => one.name).join(", ")})` : " (no tool is declared)"}`);
   if (!Array.isArray(args) || args.length > MAX_ARGS || args.some((arg) => typeof arg !== "string" || arg.length > MAX_ARG || arg.includes("\0"))) return refuse(`the arguments of tool “${tool.name}” must be a list of at most ${MAX_ARGS} texts`);
+  // A tool with neither a secret nor a station capability gains nothing from the kitchen: it runs in the cook's own sandbox. The kitchen
+  // runs it outside any sandbox, on arguments (a worktree path) the cook chose, where it could run the cook's code (an `npm ci` and its scripts).
+  if (tool.secret === undefined && tool.capability === undefined) return refuse(`tool “${tool.name}” holds no secret and needs no capability of the station: the kitchen does not run it. Run \`${tool.command}\` yourself, in your sandbox`);
   const secrets: Record<string, string> = tool.secret === undefined ? {} : { [tool.secret]: options.secrets[tool.secret] ?? "" };
   if (tool.secret !== undefined && secrets[tool.secret] === "") return refuse(`tool “${tool.name}” needs the secret ${tool.secret}, and this project's secrets do not have it: the chef sets it on the station`);
   const argv = argvOf(tool, root);

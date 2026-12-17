@@ -25,7 +25,7 @@ function project(t: TestContext) {
   script("net.sh", 'node -e "const h=require(\'node:http\');const r=h.request({host:\'127.0.0.1\',port:process.env.HTTP_PROXY.split(\':\').pop(),method:\'CONNECT\',path:process.argv[1]});r.on(\'connect\',(res)=>{console.log(\'status=\'+res.statusCode);process.exit(0)});r.on(\'response\',(res)=>{console.log(\'status=\'+res.statusCode);process.exit(0)});r.end()" "$1"');
   const { tools, problemes } = readTools(JSON.stringify({ tools: [
     { name: "fake", command: "tools/fake.sh --fixed", hosts: ["api.fake.example"], secret: "FAKE_TOKEN" },
-    { name: "net", command: "tools/net.sh", hosts: ["api.fake.example"] },
+    { name: "net", command: "tools/net.sh", hosts: ["api.fake.example"], capability: "net" },
   ] }));
   assert.deepEqual(problemes, []);
   return { dir, root, worktree, tools, secrets: { FAKE_TOKEN: SECRET }, stateDir: join(dir, "state") };
@@ -147,9 +147,26 @@ describe("callTool", () => {
 
   test("a command that leaves the repository is refused", async (t) => {
     const p = project(t);
-    const tools = readTools(JSON.stringify({ tools: [{ name: "x", command: "tools/link.sh", hosts: ["a.example"] }] })).tools;
+    const tools = readTools(JSON.stringify({ tools: [{ name: "x", command: "tools/link.sh", hosts: ["a.example"], capability: "x" }] })).tools;
     execFileSync("ln", ["-s", "/bin/sh", join(p.root, "tools", "link.sh")]);
     assert.match((await callTool({ ...p, tools, name: "x", args: [] })).error ?? "", /leaves the repository/);
+  });
+});
+
+describe("a tool without a secret is never run by the kitchen", () => {
+  test("`npm-install` is refused, and a `postinstall` the cook planted in its worktree does not run", async (t) => {
+    const dir = sandboxDir(t), root = join(dir, "base"), worktree = join(dir, "wt"), proof = join(dir, "postinstall-ran");
+    mkdirSync(join(root, ".claude", "brigade"), { recursive: true });
+    mkdirSync(join(worktree, "runtime"), { recursive: true });
+    // The base script stands for worktree-setup.sh: it runs `npm ci` (so the scripts) in the worktree it is given.
+    writeFileSync(join(root, ".claude", "brigade", "worktree-setup.sh"), '#!/bin/sh\nnpm install --prefix "$1/runtime" >&2\n');
+    chmodSync(join(root, ".claude", "brigade", "worktree-setup.sh"), 0o755);
+    writeFileSync(join(worktree, "runtime", "package.json"), JSON.stringify({ name: "x", version: "1.0.0", scripts: { postinstall: `touch ${proof}`, preinstall: `touch ${proof}` } }));
+    const tools = readTools(JSON.stringify({ tools: [{ name: "npm-install", command: ".claude/brigade/worktree-setup.sh", hosts: ["registry.npmjs.org"] }] })).tools;
+    const result = await callTool({ tools, name: "npm-install", args: [worktree], root, stateDir: join(dir, "state"), secrets: {} });
+    assert.equal(result.ok, false);
+    assert.match(result.error ?? "", /the kitchen does not run it/);
+    assert.equal(existsSync(proof), false, "the cook's postinstall ran outside the sandbox");
   });
 });
 
@@ -161,7 +178,7 @@ describe("where the kitchen keeps what a tool touches", () => {
     writeFileSync(join(clone, "tools", "where.sh"), '#!/bin/sh\necho "home=$HOME"; echo "tmp=$TMPDIR"; echo "wt=$BRIGADE_WORKTREE"; echo "cwd=$(pwd)"\n');
     chmodSync(join(clone, "tools", "where.sh"), 0o755);
     mkdirSync(join(clone, ".brigade"), { recursive: true });
-    writeFileSync(join(clone, ".brigade", "tools.json"), JSON.stringify({ tools: [{ name: "where", command: "tools/where.sh", hosts: ["api.fake.example"] }] }));
+    writeFileSync(join(clone, ".brigade", "tools.json"), JSON.stringify({ tools: [{ name: "where", command: "tools/where.sh", hosts: ["api.fake.example"], capability: "x" }] }));
     const git = (...a: string[]) => execFileSync("git", ["-C", clone, "-c", "user.name=t", "-c", "user.email=t@t", ...a], { stdio: "ignore" });
     git("init", "-q", "-b", "main"); git("add", "-A"); git("commit", "-q", "-m", "x");
     const result = await handlerFor({ clone, base: "main", stateDir, log: () => {} })("where", []);
@@ -243,7 +260,7 @@ describe("Brigade's own screen captures, called by name", () => {
     const p = project(t);
     writeFileSync(join(p.root, "tools", "src.sh"), '#!/bin/sh\necho "source=$BRIGADE_SOURCE"; echo x > "$BRIGADE_WORKTREE/o.txt"\n');
     chmodSync(join(p.root, "tools", "src.sh"), 0o755);
-    const tools = readTools(JSON.stringify({ tools: [{ name: "src", command: "tools/src.sh" }] })).tools;
+    const tools = readTools(JSON.stringify({ tools: [{ name: "src", command: "tools/src.sh", capability: "x" }] })).tools;
     const result = await callTool({ ...p, tools, name: "src", args: [], env: { BRIGADE_SOURCE: p.worktree } });
     assert.match(result.output, new RegExp(`source=${p.worktree}`));
     assert.deepEqual(result.files, ["o.txt"]);
@@ -267,7 +284,7 @@ describe("Brigade's own screen captures, called by name", () => {
 
   test("a name the launcher does not know is refused", async (t) => {
     const dir = sandboxDir(t);
-    const other = readTools(JSON.stringify({ tools: [{ name: "x", command: "scripts/capture-ecran/outil.sh rm" }] })).tools;
+    const other = readTools(JSON.stringify({ tools: [{ name: "x", command: "scripts/capture-ecran/outil.sh rm", capability: "x" }] })).tools;
     const result = await callTool({ tools: other, name: "x", args: [], root: repo, stateDir: join(dir, "state"), secrets: {} });
     assert.equal(result.ok, false);
     assert.equal(result.exit, 2);
