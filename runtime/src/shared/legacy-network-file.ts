@@ -6,7 +6,7 @@ import { agentHosts, readTools, TOOLS_DECLARATION } from "./tools-declaration.ts
 export const LEGACY_NETWORK_FILE = ".claude/brigade/reseau";
 
 // The old file: one host per line, blank lines and `#` lines skipped.
-function readLegacyHosts(text: string): { hosts: string[]; problems: string[] } {
+export function readLegacyHosts(text: string): { hosts: string[]; problems: string[] } {
   const hosts: string[] = [], problems: string[] = [];
   text.split("\n").forEach((raw, index) => {
     const line = raw.trim().toLowerCase();
