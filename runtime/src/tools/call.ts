@@ -81,9 +81,8 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   const rules = tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");
   const gate = await ouvrirPorte({ port: 0, projet: tool.name, regles: () => rules, ...(options.onRefused === undefined ? {} : { surRefus: options.onRefused }), ...(options.joindre === undefined ? {} : { joindre: options.joindre }) });
   try {
-    const [program = "", ...fixed] = argv;
     const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: worktree, ...secrets };
-    const child = spawn(program, [...fixed, ...(args as string[])], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], shell: false, detached: true });
+    const child = spawn(argv[0] ?? "", [...argv.slice(1), ...(args as string[])], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], shell: false, detached: true });
     let output = "", truncated = false;
     const take = (chunk: Buffer) => { if (output.length < MAX_OUTPUT) output += chunk.toString(); else truncated = true; };
     child.stdout?.on("data", take);
@@ -106,10 +105,14 @@ function maskFiles(worktree: string, before: Seen, masked: (text: string) => str
   const written: string[] = [];
   for (const [path, mark] of snapshot(worktree)) {
     if (before.get(path) === mark) continue;
-    written.push(relative(worktree, path)); if (values.length === 0) continue;
+    written.push(relative(worktree, path));
+    if (values.length === 0) continue;
     try {
-      // A link is not masked through: one that leaves the worktree is removed (what it reaches is not the kitchen's to mask), one inside reaches a file masked on its own.
-      if (lstatSync(path).isSymbolicLink()) { if (relative(realpathSync(worktree), realpathSync(path)).startsWith("..")) rmSync(path, { force: true }); continue; }
+      // A link is not masked through: one that leaves the worktree is removed, one inside reaches a file masked on its own.
+      if (lstatSync(path).isSymbolicLink()) {
+        if (relative(realpathSync(worktree), realpathSync(path)).startsWith("..")) rmSync(path, { force: true });
+        continue;
+      }
       const content = readFileSync(path);
       // Too large to be read whole: removed, since nothing says it holds no secret.
       if (content.length > MAX_FILE) rmSync(path, { force: true });
