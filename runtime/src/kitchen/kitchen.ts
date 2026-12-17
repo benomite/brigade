@@ -19,7 +19,7 @@ import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
 import { closeDelivered } from "../delivery-closing.ts";
-import { toolsGate, type StationTools } from "../ticket-tools.ts"; import type { Tool } from "../shared/tools-declaration.ts";
+import { toolsGate, toolsHelp, type StationTools } from "../ticket-tools.ts"; import type { Tool } from "../shared/tools-declaration.ts";
 import { GITHUB } from "../shared/providers.ts";
 import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
@@ -211,7 +211,7 @@ export function openKitchen(options: KitchenOptions) {
         try {
           const wt = await tickets.prepare(action.issue, branchOf(action.issue), baseFor(issue));
           step = "read the ticket and its pull requests on GitHub";
-          const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, aside: tickets.aside(action.issue), ticket: await act.text(action.issue), pr: pr?.number ?? 0, remote: await act.pullsText([branchOf(action.issue), baseFor(issue), epicBranch(issue?.epic ?? action.issue)]), previous: pr === undefined ? "" : await act.previousReport(action.issue, pr.number, mask, log) });
+          const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, aside: tickets.aside(action.issue), ticket: await act.text(action.issue), pr: pr?.number ?? 0, tools: toolsHelp(issue?.tools), remote: await act.pullsText([branchOf(action.issue), baseFor(issue), epicBranch(issue?.epic ?? action.issue)]), previous: pr === undefined ? "" : await act.previousReport(action.issue, pr.number, mask, log) });
           step = "start its cook";
           await act.labels(action.issue, [LABELS.taken]);
           startRun(runs, { kind: "cook", issue: action.issue, pr: null, worktree: wt }, options.launch("cook", wt, true, calibrationOf(issue?.labels ?? [], COOK), input));

@@ -47,10 +47,10 @@ the tool: the ticket goes to a station that has it, or the ticket says once what
 
 ## How a cook calls a tool
 
-From its worktree:
+From its worktree: (the cook's prompt gives the command with its absolute path, in any project)
 
 ```
-node runtime/src/tools/ask.ts <tool> [argument…]
+node <brigade>/runtime/src/tools/ask.ts <tool> [argument…]
 ```
 
 The command leaves a request in the worktree; the kitchen reads the declaration and the command from the **base branch**

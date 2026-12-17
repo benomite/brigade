@@ -2,8 +2,9 @@
 // the ticket is not taken here (another station may have it). What is missing is said once on the ticket. A secret is only checked by
 // name: its value is never kept, returned or logged.
 import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { readSecrets } from "./tools/call.ts";
-import type { Tool } from "./shared/tools-declaration.ts";
+import { readTools, TOOLS_DECLARATION, type Tool } from "./shared/tools-declaration.ts";
 
 export type StationTools = { name: string; capabilities: ReadonlySet<string>; secrets: ReadonlySet<string> };
 export type ToolCheck = { ok: true } | { ok: false; message: string };
@@ -55,3 +56,12 @@ export function toolsGate({ station, declared, comments, comment }: {
     for (const n of [...seen.keys()]) if (!waiting.has(n)) seen.delete(n);
   }
 }
+
+// What a cook is told about the tools of its ticket: the command that calls one, by its absolute path, so it works in a project that is not Brigade.
+const ASK = fileURLToPath(new URL("./tools/ask.ts", import.meta.url));
+export const toolsHelp = (names: readonly string[] | undefined): string =>
+  names === undefined || names.length === 0 ? "" : `Ce ticket utilise : ${names.join(", ")}. Appelle un outil depuis ton worktree : \`node ${ASK} <outil> [argument…]\`. La cuisine l'exécute, avec son secret, et te rend sa sortie ; les fichiers qu'il écrit arrivent dans ton worktree.`;
+
+// The tools the base declares, read on `origin/<base>` like the rest of the kitchen: the clone's local branch may lag behind.
+export const declaredTools = async (git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string): Promise<Tool[]> =>
+  readTools(await git(clone, ["show", `origin/${base}:${TOOLS_DECLARATION}`]).catch(() => '{"tools":[]}')).tools;
