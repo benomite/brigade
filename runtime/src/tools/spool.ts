@@ -68,7 +68,7 @@ function readAnswers(path: string): Record<string, ToolResult> {
 // The kitchen's side: answers every request waiting in the worktree it has not served yet, one at a time. A spool that is a link, or a
 // request that is not a plain small file, is ignored. The answer goes into the file beside the worktree, rewritten in place (the cook's
 // sandbox holds that very file, read-only).
-export async function servePending(worktree: string, handle: (name: unknown, args: unknown) => Promise<ToolResult>, served: Set<string> = new Set()): Promise<number> {
+export async function servePending(worktree: string, handle: (name: unknown, args: unknown, worktree: string) => Promise<ToolResult>, served: Set<string> = new Set()): Promise<number> {
   const spool = join(worktree, SPOOL);
   const requests = join(spool, "requests");
   if (![spool, requests].every(isDir)) return 0;
@@ -82,7 +82,7 @@ export async function servePending(worktree: string, handle: (name: unknown, arg
     let request: { name?: unknown; args?: unknown } = {};
     try { request = JSON.parse(readFileSync(path, "utf8")) as typeof request; } catch { /* an unreadable request is refused below */ }
     let result: ToolResult;
-    try { result = await handle(request.name, request.args); } catch { result = { ok: false, exit: null, output: "", error: "the kitchen could not run the tool", files: [] }; }
+    try { result = await handle(request.name, request.args, worktree); } catch { result = { ok: false, exit: null, output: "", error: "the kitchen could not run the tool", files: [] }; }
     const answers = readAnswers(answersOf(worktree));
     answers[id] = result;
     const kept = Object.fromEntries(Object.entries(answers).slice(-ANSWERS_KEPT));

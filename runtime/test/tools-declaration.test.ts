@@ -22,9 +22,9 @@ describe("readTools", () => {
   test("Brigade's own file declares the screen captures: no secret, no host, the headless browser", () => {
     const { tools, problemes } = readTools(readFileSync(new URL("../../.brigade/tools.json", import.meta.url), "utf8"));
     assert.deepEqual(problemes, []);
-    for (const [name, script] of [["capture", "capture.ts"], ["drive", "drive.ts"]]) {
+    for (const name of ["capture", "drive"]) {
       const tool = tools.find((one) => one.name === name);
-      assert.deepEqual(tool, { name, command: `node scripts/capture-ecran/${script}`, hosts: [], capability: "navigateur-headless" });
+      assert.deepEqual(tool, { name, command: `scripts/capture-ecran/outil.sh ${name}`, hosts: [], capability: "navigateur-headless" });
     }
   });
   test("each bad entry gives one problem and leaves the others", () => {

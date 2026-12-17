@@ -48,6 +48,8 @@ export type CallOptions = {
   // Where the kitchen makes the staging directory the tool writes into (`BRIGADE_WORKTREE`): the kitchen's own state, never the cook's reach.
   stateDir: string;
   secrets: Record<string, string>;
+  // The cook's worktree, for a tool that reads the cook's files as data (`BRIGADE_SOURCE`); the tool never writes there.
+  source?: string;
   timeoutMs?: number;
   // Where the tool's connections go instead of the network (tests).
   joindre?: Parameters<typeof ouvrirPorte>[0]["joindre"];
@@ -72,7 +74,7 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   mkdirSync(options.stateDir, { recursive: true, mode: 0o700 });
   const staging = mkdtempSync(join(options.stateDir, "brigade-tool-out-"));
   try {
-    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: staging, ...secrets };
+    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: staging, ...(options.source === undefined ? {} : { BRIGADE_SOURCE: options.source }), ...secrets };
     const child = spawn(argv[0] ?? "", [...argv.slice(1), ...(args as string[])], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], shell: false, detached: true });
     let output = "", truncated = false;
     const take = (chunk: Buffer) => { if (output.length < MAX_OUTPUT) output += chunk.toString(); else truncated = true; };

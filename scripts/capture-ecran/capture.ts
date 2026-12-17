@@ -14,7 +14,8 @@ import { type Evenement, lancer, navigateur, type Pilote } from "./navigateur.ts
 process.env.TZ = "UTC";
 
 const ICI = import.meta.dirname;
-const APP = resolve(ICI, "../../app");
+// Lancée par la cuisine (outil `capture`), la vue rendue est celle du worktree du cook (BRIGADE_SOURCE), lue comme des données.
+const APP = process.env.BRIGADE_SOURCE ? resolve(process.env.BRIGADE_SOURCE, "app") : resolve(ICI, "../../app");
 // L'adresse sous laquelle la page voit l'app : un nom qui ne se résout jamais (.invalid). Chaque
 // requête qui la vise est servie depuis app/, sur le disque ; toute autre est refusée.
 const ORIGINE = "http://app.brigade.invalid";
