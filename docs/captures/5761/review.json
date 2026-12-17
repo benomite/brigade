@@ -1,4 +1,4 @@
-{"source":"aa101227f6a5c99a80e1a0491d8453e7da7536a8","screens":[
+{"source":"6f18461da8f028f92c9ef97fdae4ae244acdebcc","screens":[
 {"name":"Station card, main engine cooking","note":"The card says which engine cooks.","before":"stations-tab-cuit-before.png","after":"moteur-carte-principal-after.png"},
 {"name":"Station card, fallback cooking until a time","note":"On the fallback the card says so and until when.","before":"stations-tab-cuit-before.png","after":"moteur-carte-secours-after.png"},
 {"name":"Station settings: engine and fallback choice","note":"Details open: the chef picks the engine and the fallback.","before":"stations-tab-cuit-before.png","after":"moteur-carte-listes-after.png"},
