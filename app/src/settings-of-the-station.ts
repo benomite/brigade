@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, posix, win32 } from "node:path";
 import { ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
 import { versionOf } from "./engine/codex.ts";
+import { isOneMac } from "./platform.ts";
 import { codexSafeguards, missingSafeguard } from "../../runtime/src/shared/engine-safeguards.ts";
 
 // The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.
@@ -20,8 +21,8 @@ export function lacksOfEngine(binary: string, platform: NodeJS.Platform = proces
   let probed: { at: number; version: string | null } | undefined;
   return (id) => {
     if (id !== "codex") return null;
-    if (probed === undefined || Date.now() - probed.at > 60_000) probed = { at: Date.now(), version: platform === "darwin" ? null : probe(binary) };
-    return missingSafeguard({ name: "Codex", safeguards: codexSafeguards({ version: probed.version, platform, enclosure: platform !== "darwin" }) });
+    if (probed === undefined || Date.now() - probed.at > 60_000) probed = { at: Date.now(), version: isOneMac(platform) ? null : probe(binary) };
+    return missingSafeguard({ name: "Codex", safeguards: codexSafeguards({ version: probed.version, platform, enclosure: !isOneMac(platform) }) });
   };
 }
 
