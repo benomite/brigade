@@ -5,7 +5,10 @@
 // allowlist. A Mac without a usable sandbox, or another station without
 // `bwrap` (Windows, a Linux desktop), gets no enclosure: the project's kitchen
 // launches no agent, and the reason says why.
-import { configCloison, envelopper } from "../cloison.ts";
+import { existsSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { configCloison, envelopper, sous } from "../cloison.ts";
+import { answersOf } from "../tools/spool.ts";
 import { reglesDuProjet, type Regle } from "../reseau.ts";
 import { LEGACY_NETWORK_FILE, projectNetwork } from "../shared/legacy-network-file.ts";
 import { TOOLS_DECLARATION } from "../shared/tools-declaration.ts";
@@ -51,6 +54,13 @@ export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refu
     return { refused: `no agent launched: on ${place.probes.plateforme} every agent runs inside the bwrap partition, and BRIGADE_SANDBOX_BIN is not set` };
   }
   return {
-    wrap: (claude, args, cwd, write) => envelopper(cloison, { commande: claude, args: dansLeBacASableLocal(sandbox, args, cwd, [], false, write) }, { cwd, depot: write ? "ecriture" : "lecture" }),
+    wrap: (claude, args, cwd, write) => {
+      // The kitchen's answers sit beside the worktree, where the partition shows nothing: the agent gets that very file back, read-only
+      // (it exists before the launch, and the kitchen rewrites it in place).
+      const answers = answersOf(cwd);
+      const lit = cloison !== null && sous(place.worktrees, cwd) && cwd !== place.worktrees && existsSync(dirname(answers)) ? [answers] : [];
+      if (lit.length > 0 && !existsSync(answers)) writeFileSync(answers, "{}");
+      return envelopper(cloison, { commande: claude, args: dansLeBacASableLocal(sandbox, args, cwd, [], false, write) }, { cwd, depot: write ? "ecriture" : "lecture", lit });
+    },
   };
 }
