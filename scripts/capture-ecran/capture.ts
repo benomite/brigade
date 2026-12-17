@@ -17,7 +17,7 @@ process.env.TZ = "UTC";
 const ICI = import.meta.dirname;
 // Toujours l'app de cette copie (la base) : le JavaScript du worktree du cook ne tourne jamais hors cloison.
 const APP = resolve(ICI, "../../app");
-export const NOTICE = "renders the base branch's app/, not the cook's changes";
+export const NOTICE = "renders the app/ of the worktree it runs in";
 // L'adresse sous laquelle la page voit l'app : un nom qui ne se résout jamais (.invalid). Chaque
 // requête qui la vise est servie depuis app/, sur le disque ; toute autre est refusée.
 const ORIGINE = "http://app.brigade.invalid";

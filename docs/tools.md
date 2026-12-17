@@ -53,15 +53,14 @@ From its worktree: (the cook's prompt gives the command with its absolute path, 
 node <brigade>/runtime/src/tools/ask.ts <tool> [argument…]
 ```
 
-The command leaves a request in the worktree; the kitchen reads the declaration and the command from the **base branch**
+For a tool that holds a secret, the command leaves a request in the worktree; the kitchen reads the declaration and the command from the **base branch**
 (a cook that edited the script would otherwise run its own code with the secret), runs the tool outside the sandbox with
 the tool's hosts only, and answers. The cook gets the tool's output; the files the tool wrote into `$BRIGADE_WORKTREE` are
 created in the worktree by the cook's own command (regular files only, never a link). The tool's files then travel with the
 delivery like any other file the cook wrote: they carry no secret.
 
-A tool with neither a secret nor a `capability` is never run by the kitchen (it would run outside any sandbox, on a
-worktree the cook controls, with its scripts): the kitchen refuses it, and the cook runs the command itself, in its own
-sandbox, which reaches the tool's hosts.
-
-The tools `capture` and `drive` run from the base branch and render the base branch's `app/`, never the cook's own changes (the
-cook's JavaScript would run outside the sandbox). Each says so on its first output line, and the gallery page says so too.
+A tool **without a secret** is never run by the kitchen, whatever its `capability` (the capability only decides which
+station takes the ticket, not where the tool runs). `ask.ts` runs it itself, in the cook's own sandbox, from its worktree:
+the sandbox reaches the tool's hosts, and the tool sees the cook's own files. So `capture` and `drive` render the `app/`
+of the cook's worktree, **the cook's change**, and write where the cook runs them. The kitchen answers such a request with a
+refusal; the cook's code never runs with a secret.

@@ -1,7 +1,7 @@
 // A cook calls a declared tool by name; the kitchen runs it with its secret, outside the sandbox, and hands the output back.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, symlinkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, cpSync, existsSync, openSync, realpathSync, lstatSync, symlinkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect, createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,7 +25,7 @@ function project(t: TestContext) {
   script("net.sh", 'node -e "const h=require(\'node:http\');const r=h.request({host:\'127.0.0.1\',port:process.env.HTTP_PROXY.split(\':\').pop(),method:\'CONNECT\',path:process.argv[1]});r.on(\'connect\',(res)=>{console.log(\'status=\'+res.statusCode);process.exit(0)});r.on(\'response\',(res)=>{console.log(\'status=\'+res.statusCode);process.exit(0)});r.end()" "$1"');
   const { tools, problemes } = readTools(JSON.stringify({ tools: [
     { name: "fake", command: "tools/fake.sh --fixed", hosts: ["api.fake.example"], secret: "FAKE_TOKEN" },
-    { name: "net", command: "tools/net.sh", hosts: ["api.fake.example"], capability: "net" },
+    { name: "net", command: "tools/net.sh", hosts: ["api.fake.example"], secret: "FAKE_TOKEN" },
   ] }));
   assert.deepEqual(problemes, []);
   return { dir, root, worktree, tools, secrets: { FAKE_TOKEN: SECRET }, stateDir: join(dir, "state") };
@@ -147,7 +147,7 @@ describe("callTool", () => {
 
   test("a command that leaves the repository is refused", async (t) => {
     const p = project(t);
-    const tools = readTools(JSON.stringify({ tools: [{ name: "x", command: "tools/link.sh", hosts: ["a.example"], capability: "x" }] })).tools;
+    const tools = readTools(JSON.stringify({ tools: [{ name: "x", command: "tools/link.sh", hosts: ["a.example"], secret: "FAKE_TOKEN" }] })).tools;
     execFileSync("ln", ["-s", "/bin/sh", join(p.root, "tools", "link.sh")]);
     assert.match((await callTool({ ...p, tools, name: "x", args: [] })).error ?? "", /leaves the repository/);
   });
@@ -175,13 +175,14 @@ describe("where the kitchen keeps what a tool touches", () => {
     const dir = sandboxDir(t), clone = join(dir, "clone"), stateDir = join(dir, "state"), worktree = join(dir, "wt");
     mkdirSync(join(clone, "tools"), { recursive: true });
     mkdirSync(join(worktree, ".git"), { recursive: true });
+    writeFileSync(join(dir, "secrets"), "FAKE_TOKEN=abc\n");
     writeFileSync(join(clone, "tools", "where.sh"), '#!/bin/sh\necho "home=$HOME"; echo "tmp=$TMPDIR"; echo "wt=$BRIGADE_WORKTREE"; echo "cwd=$(pwd)"\n');
     chmodSync(join(clone, "tools", "where.sh"), 0o755);
     mkdirSync(join(clone, ".brigade"), { recursive: true });
-    writeFileSync(join(clone, ".brigade", "tools.json"), JSON.stringify({ tools: [{ name: "where", command: "tools/where.sh", hosts: ["api.fake.example"], capability: "x" }] }));
+    writeFileSync(join(clone, ".brigade", "tools.json"), JSON.stringify({ tools: [{ name: "where", command: "tools/where.sh", hosts: ["api.fake.example"], secret: "FAKE_TOKEN" }] }));
     const git = (...a: string[]) => execFileSync("git", ["-C", clone, "-c", "user.name=t", "-c", "user.email=t@t", ...a], { stdio: "ignore" });
     git("init", "-q", "-b", "main"); git("add", "-A"); git("commit", "-q", "-m", "x");
-    const result = await handlerFor({ clone, base: "main", stateDir, log: () => {} })("where", []);
+    const result = await handlerFor({ clone, base: "main", stateDir, secretsFile: join(dir, "secrets"), log: () => {} })("where", []);
     assert.equal(result.ok, true, JSON.stringify(result));
     const paths = [...result.output.matchAll(/^(?:home|tmp|wt|cwd)=(.*)$/gm)].map((m) => m[1] ?? "");
     assert.equal(paths.length, 4, result.output);
@@ -227,70 +228,47 @@ test("readSecrets reads NAME=value lines", () => {
   assert.deepEqual(readSecrets(`# c\nA=1\nexport B="two words"\n C='x'\nnot a line\n`), { A: "1", B: "two words", C: "x" });
 });
 
-describe("Brigade's own screen captures, called by name", () => {
+describe("a tool without a secret runs in the cook's own sandbox, on its worktree", () => {
   const repo = join(import.meta.dirname, "..", ".."), { tools } = readTools(readFileSync(join(repo, ".brigade", "tools.json"), "utf8"));
   const browser = (process.platform !== "linux" || process.arch !== "x64") && !process.env.BRIGADE_CAPTURE_CHROME ? "no browser here" : !existsSync(join(repo, "scripts", "capture-ecran", "node_modules")) && !process.env.BRIGADE_CAPTURE_CHROME ? "capture-ecran is not installed" : false;
 
-  test("`capture --liste` runs from the base copy through the repository's launcher, and lists the screens", async (t) => {
-    const dir = sandboxDir(t);
-    const result = await callTool({ tools, name: "capture", args: ["--liste"], root: repo, stateDir: join(dir, "state"), secrets: {} });
-    assert.equal(result.ok, true, JSON.stringify(result));
-    assert.match(result.output, /bienvenue/);
-  });
-
-  test("`capture <screen> <file.png>` hands the cook a PNG, written under BRIGADE_WORKTREE, from the base branch's view", { skip: browser }, async (t) => {
-    const dir = sandboxDir(t);
-    const result = await callTool({ tools, name: "capture", args: ["bienvenue", "shots/bienvenue.png"], root: repo, env: { BRIGADE_SOURCE: repo }, stateDir: join(dir, "state"), secrets: {} });
-    assert.equal(result.ok, true, JSON.stringify(result));
-    assert.deepEqual(result.files, ["shots/bienvenue.png"]);
-    assert.equal(Buffer.from(result.written?.[0]?.data ?? "", "base64").subarray(1, 4).toString(), "PNG");
-  });
-
-  test("the kitchen's handler never gives a tool the cook's worktree: a script planted in its app/ is not run", async (t) => {
-    const dir = sandboxDir(t), clone = join(dir, "clone"), cookTree = join(dir, "cook");
-    mkdirSync(join(clone, "tools"), { recursive: true });
-    mkdirSync(join(cookTree, "app", "src", "vue"), { recursive: true });
-    writeFileSync(join(cookTree, "app", "src", "vue", "index.html"), "<script src=planted.js></script>");
-    writeFileSync(join(clone, "tools", "src.sh"), `#!/bin/sh\necho "source=[$BRIGADE_SOURCE]"\n`, { mode: 0o755 });
-    mkdirSync(join(clone, ".brigade"));
-    writeFileSync(join(clone, ".brigade", "tools.json"), JSON.stringify({ tools: [{ name: "src", command: "tools/src.sh", capability: "x" }] }));
-    for (const args of [["init", "--quiet", "-b", "main"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "base"]]) execFileSync("git", ["-C", clone, ...args]);
-    const result = await handlerFor({ clone, base: "main", stateDir: join(dir, "state"), log: () => {} })("src", [], cookTree);
-    assert.equal(result.ok, true, JSON.stringify(result));
-    assert.match(result.output, /source=\[\]/);
-  });
-
-  test("the kitchen gives a tool the cook's worktree as BRIGADE_SOURCE, and the tool still writes only under BRIGADE_WORKTREE", async (t) => {
-    const p = project(t);
-    writeFileSync(join(p.root, "tools", "src.sh"), '#!/bin/sh\necho "source=$BRIGADE_SOURCE"; echo x > "$BRIGADE_WORKTREE/o.txt"\n');
-    chmodSync(join(p.root, "tools", "src.sh"), 0o755);
-    const tools = readTools(JSON.stringify({ tools: [{ name: "src", command: "tools/src.sh", capability: "x" }] })).tools;
-    const result = await callTool({ ...p, tools, name: "src", args: [], env: { BRIGADE_SOURCE: p.worktree } });
-    assert.match(result.output, new RegExp(`source=${p.worktree}`));
-    assert.deepEqual(result.files, ["o.txt"]);
-    assert.equal(existsSync(join(p.worktree, "o.txt")), false);
-  });
-
-  for (const [name, args] of [
-    ["capture", ["bienvenue", "<outside>/abs.png"]],
-    ["drive", ["bienvenue", "shot:../outside/shot.png"]],
-  ] as [string, string[]][]) {
-    test(`\`${name}\` refuses an output outside BRIGADE_WORKTREE, and writes nothing there`, async (t) => {
-      const dir = sandboxDir(t), outside = join(dir, "outside");
-      mkdirSync(outside);
-      const given = args.map((a) => a.replace("<outside>", outside));
-      const result = await callTool({ tools, name, args: given, root: repo, stateDir: join(dir, "state"), secrets: {} });
-      assert.equal(result.ok, false, `${name} ${given.join(" ")}`);
-      assert.equal(result.exit, 2, `${name} ${given.join(" ")}`);
-      assert.deepEqual(readdirSync(outside), []);
-    });
+  // A worktree of the cook: the capture tools, the declaration, and the app/ it changed.
+  function cookWorktree(t: TestContext) {
+    const wt = join(sandboxDir(t), "wt");
+    mkdirSync(join(wt, ".brigade"), { recursive: true });
+    mkdirSync(join(wt, ".git"));
+    writeFileSync(join(wt, ".brigade", "tools.json"), readFileSync(join(repo, ".brigade", "tools.json")));
+    cpSync(join(repo, "scripts", "capture-ecran"), join(wt, "scripts", "capture-ecran"), { recursive: true, filter: (from) => !from.includes("node_modules") });
+    if (existsSync(join(repo, "scripts", "capture-ecran", "node_modules"))) symlinkSync(join(repo, "scripts", "capture-ecran", "node_modules"), join(wt, "scripts", "capture-ecran", "node_modules"));
+    cpSync(join(repo, "app", "src"), join(wt, "app", "src"), { recursive: true });
+    return wt;
   }
-
-  test("a name the launcher does not know is refused", async (t) => {
+  test("the kitchen refuses a tool without a secret, even one that needs a capability: `capture` and `drive` are the cook's to run", async (t) => {
     const dir = sandboxDir(t);
-    const other = readTools(JSON.stringify({ tools: [{ name: "x", command: "scripts/capture-ecran/outil.sh rm", capability: "x" }] })).tools;
-    const result = await callTool({ tools: other, name: "x", args: [], root: repo, stateDir: join(dir, "state"), secrets: {} });
-    assert.equal(result.ok, false);
-    assert.equal(result.exit, 2);
+    for (const name of ["capture", "drive", "npm-install"]) {
+      const result = await callTool({ tools, name, args: ["--liste"], root: repo, stateDir: join(dir, "state"), secrets: {} });
+      assert.equal(result.ok, false, name);
+      assert.match(result.error ?? "", /holds no secret: the kitchen does not run it/, name);
+    }
+  });
+
+  test("`ask.ts capture` runs the cook's own copy: a file changed in its worktree is what runs, never the base's", async (t) => {
+    const wt = cookWorktree(t);
+    const planted = join(wt, "scripts", "capture-ecran", "capture.ts");
+    writeFileSync(planted, 'console.log("cook-copy:" + process.cwd() + ":" + process.env.BRIGADE_WORKTREE);\n');
+    const out = join(wt, "out.txt");
+    execFileSync(process.execPath, [join(repo, "runtime", "src", "tools", "ask.ts"), "capture", "x"], { cwd: wt, stdio: ["ignore", openSync(out, "w"), "inherit"] });
+    assert.equal(readFileSync(out, "utf8").trim(), `cook-copy:${realpathSync(wt)}:${wt}`);
+  });
+
+  test("a cook that changes app/ in its worktree and calls `capture` gets a capture of that change, not of the base", { skip: browser }, async (t) => {
+    const wt = cookWorktree(t);
+    const ask = (...args: string[]) => execFileSync(process.execPath, [join(repo, "runtime", "src", "tools", "ask.ts"), "capture", ...args], { cwd: wt, encoding: "utf8", env: { ...process.env, BRIGADE_KITCHEN_REPO: "" } });
+    ask("bienvenue", "before.png");
+    appendFileSync(join(wt, "app", "src", "vue", "vue.css"), "\nbody, html { background: #ff00ff !important; }\n");
+    ask("bienvenue", "after.png");
+    const base = readFileSync(join(wt, "before.png")), after = readFileSync(join(wt, "after.png"));
+    assert.equal(after.subarray(1, 4).toString(), "PNG");
+    assert.equal(base.equals(after), false, "the capture shows the cook's change");
   });
 });
