@@ -2,6 +2,7 @@
 // A real git origin; the issues, comments and labels of the kitchen's fake `gh` are what the app reads and writes through REST,
 // and the images it reads are the blobs of that origin. Each suite is one delivery from the first cook to the merge, played in
 // steps (`inSteps`): each test plays one of them, a second at most (#5112).
+import { reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -81,7 +82,7 @@ function circuit(design: "auto" | "chef", from?: Kept) {
     return answer;
   };
   const cooks: string[] = [...(from?.cooks ?? [])], launched: Kind[] = [...(from?.launched ?? [])];
-  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push(kind), kind === "cook" && cooks.push(input), { command: join(root, "circuit-agent.sh"), args: [], input, cwd, env: { ...env, CAPTURES: design === "chef" ? "1" : "" }, secrets: {} }), places: () => 2, settings: () => ({ risk: [], release: "auto", design, screens: design === "chef" ? ["feature"] : [] }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push(kind), kind === "cook" && cooks.push(input), { command: join(root, "circuit-agent.sh"), args: [], input, cwd, env: { ...env, CAPTURES: design === "chef" ? "1" : "" }, secrets: {} }), places: () => 2, settings: () => ({ reviews: reviewsOfOldKeys({ design, screens: design === "chef" ? ["feature"] : [] }) }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   const kitchen = restart();
   const ticket = (number: number) => fake.issues.get(number) as FakeIssue;
   // GitHub's REST, as the app calls it: comments with an id and a trusted author, the contents and blobs of the origin.

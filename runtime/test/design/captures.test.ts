@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +24,8 @@ const png = (width: number, height: number, size = 0) => {
   return Buffer.concat([header, Buffer.alloc(Math.max(0, size - 24), 1)]);
 };
 const PNG = png(300, 200);
-const chef: KitchenSettings = { risk: [], release: "auto", design: "chef", screens: ["app/vue/"] };
+const withScreens = (design: "auto" | "chef", screens: string[]): KitchenSettings => ({ reviews: reviewsOfOldKeys({ design, screens }) });
+const chef = withScreens("chef", ["app/vue/"]);
 // Each call is given the clone it runs in.
 const git: Git = (cwd, args, input, bytes) => gitCli(process.env, cwd)(cwd, args, input, bytes);
 
@@ -60,15 +62,15 @@ const bad = (result: { kind: string; reason?: string }, ...words: RegExp[]) => {
 test("in `auto`, the result is always `not-needed`, even with a screen changed and no file", async () => {
   const r = repo();
   r.commit("screen", { "app/vue/card.txt": "changed\n" });
-  assert.deepEqual(await r.check({ ...chef, design: "auto" }), { kind: "not-needed" });
-  assert.deepEqual(await r.check({ ...chef, design: "auto" }, true), { kind: "not-needed" });
+  assert.deepEqual(await r.check(withScreens("auto", ["app/vue/"])), { kind: "not-needed" });
+  assert.deepEqual(await r.check(withScreens("auto", ["app/vue/"]), true), { kind: "not-needed" });
 });
 
 test("in `chef`, a change outside `screens` needs nothing; an empty `screens` needs the file; a change in `screens` needs it too", async () => {
   const r = repo();
   r.commit("code", { "src/code.txt": "y\n" });
   assert.deepEqual(await r.check(), { kind: "not-needed" });
-  bad(await r.check({ ...chef, screens: [] }), new RegExp(`${FOLDER}/review.json is missing`));
+  bad(await r.check(withScreens("chef", [])), new RegExp(`${FOLDER}/review.json is missing`));
   r.commit("screen", { "app/vue/card.txt": "changed\n" });
   bad(await r.check(), new RegExp(`${FOLDER}/review.json is missing`));
 });
@@ -168,9 +170,9 @@ test("with an empty `screens`, any commit outside the folder makes the captures 
   const r = repo();
   const source = r.commit("code", { "src/code.txt": "y\n" });
   r.commit("captures", r.captures(source));
-  assert.equal((await r.check({ ...chef, screens: [] })).kind, "review");
+  assert.equal((await r.check(withScreens("chef", []))).kind, "review");
   r.commit("more code", { "src/code.txt": "z\n" });
-  bad(await r.check({ ...chef, screens: [] }), /out of date/);
+  bad(await r.check(withScreens("chef", [])), /out of date/);
 });
 
 // `main` moves on, and the branch is updated from it.
@@ -336,7 +338,7 @@ test("after a choice: a `sketches/` folder left is refused; an epic's choice tic
   r.commit("direction back and captures", { [`${FOLDER}/direction.md`]: "B.\n", ...r.captures("0".repeat(40)) });
   const source = r.sh("rev-parse", "HEAD");
   r.commit("captures of the head", r.captures(source));
-  const result = await r.check({ ...chef, screens: ["app/vue/"] }, true);
+  const result = await r.check(chef, true);
   assert.equal(result.kind, "review", JSON.stringify(result));
 });
 

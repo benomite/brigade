@@ -1,4 +1,5 @@
 // The scenes several kitchen test files share: a kitchen with a risk zone, an epic with its PR open, a project with a design review (#5168).
+import { reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -48,7 +49,7 @@ export async function riskKitchen(body = "", stopAt?: (args: string[]) => boolea
     git: gitCli(env, clone),
     launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
     places: () => 2,
-    settings: () => (gate.unreadable ? null : { risk: ["feature"], release: "auto", design: "auto", screens: [] }),
+    settings: () => (gate.unreadable ? null : { reviews: reviewsOfOldKeys({ risk: ["feature"] }) }),
     supervisorEveryMs: Number.MAX_SAFE_INTEGER,
     log: (line) => lines.push(line),
   });
@@ -101,7 +102,7 @@ export function epicKitchen(release: "auto" | "chef", riskPaths: string[], answe
   writeFileSync(pass, `#!/bin/sh\ncat >/dev/null\ncat <<'EOF_ANSWER'\n${JSON.stringify({ type: "result", result: answer })}\nEOF_ANSWER\n`, { mode: 0o755 });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => ({ command: kind === "pass" ? pass : agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ risk: riskPaths, release, design, screens: design === "chef" ? ["feature"] : [] }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => ({ command: kind === "pass" ? pass : agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ reviews: reviewsOfOldKeys({ risk: riskPaths, release, design, screens: design === "chef" ? ["feature"] : [] }) }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   return { fake, epic, ticket: fake.issues.get(epic) as FakeIssue, kitchen: restart(), restart, lines, seed };
 }
 export const SOUND = "All of Done when is there.\n## What changes for the user\nYou can now do the big thing.\nVERDICT: merge";
@@ -133,6 +134,6 @@ esac
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
   const inputs: Array<{ kind: Kind; input: string }> = [];
-  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (inputs.push({ kind, input }), { command: script, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ risk: options.risk ?? [], release: options.release ?? "auto", design: options.design, screens: ["feature"] }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (inputs.push({ kind, input }), { command: script, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ reviews: reviewsOfOldKeys({ risk: options.risk ?? [], release: options.release ?? "auto", design: options.design, screens: ["feature"] }) }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   return { fake, root, clone, seed, ticket: fake.issues.get(issue) as FakeIssue, kitchen: restart(), restart, lines, inputs, passes: () => inputs.filter((one) => one.kind === "pass").length };
 }

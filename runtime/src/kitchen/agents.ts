@@ -8,7 +8,7 @@ import { LABELS, type Issue, type PullRequest } from "./decide.ts";
 import { ACCEPTED } from "../shared/trust.ts";
 import { type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
-import type { Design } from "../shared/design/review-file.ts";
+type Design = "auto" | "chef";
 import { parseActions } from "../final-answer.ts";
 import { askChef } from "../ask-chef.ts"; import { fileKitchenDefect } from "../ticket-store/github/kitchen-defect.ts";
 import { isTemporary } from "../github-temporary.ts";

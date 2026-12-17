@@ -1,6 +1,6 @@
 // A delivery's captures, checked before the pass (spec 8.3): `docs/captures/<n>/review.json` and its PNG files are read from the
 // commit, never from the worktree, and must be valid and current. Nothing here trusts a file name, a mode or an image's own words.
-import { parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches } from "../shared/design/review-file.ts";
+import { designByChef, screensOf, parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches } from "../shared/design/review-file.ts";
 import type { Git } from "../kitchen/kitchen.ts";
 import type { Issue } from "../kitchen/decide.ts";
 import type { Gestures } from "../kitchen/github.ts";
@@ -78,12 +78,13 @@ export function capturesOfBody(body: string): number | undefined {
 
 export async function checkCaptures(input: { git: Git; cwd: string; head: string; base: string; folder: string; settings: KitchenSettings; required?: boolean }): Promise<Captures> {
   const { git, cwd, head, base, folder, settings } = input;
-  if (settings.design !== "chef") return { kind: "not-needed" };
+  if (!designByChef(settings)) return { kind: "not-needed" };
+  const screens = screensOf(settings);
   const run = (...args: string[]) => git(cwd, args);
   // Renames and copies are read as a delete and an add (`--no-renames`): both sides count. In `screens`, or, when the list is empty, anywhere but the captures' own folder.
-  const touches = (path: string) => !path.startsWith(`${folder}/`) && (settings.screens.length === 0 || inside(path, settings.screens));
+  const touches = (path: string) => !path.startsWith(`${folder}/`) && (screens.length === 0 || inside(path, screens));
   const changed = (await run("diff", "--name-only", "--no-renames", "-z", `${base}...${head}`)).split("\0").filter(Boolean);
-  const needed = input.required === true || settings.screens.length === 0 || changed.some(touches);
+  const needed = input.required === true || screens.length === 0 || changed.some(touches);
 
   const files = await folderOf(run, head, folder);
   const bad = (reason: string): Captures => ({ kind: "bad", reason });
@@ -187,7 +188,7 @@ export function sketchesDelivery(deps: { git: Git; clone: string; baseFor: (issu
 export function capturesGate(deps: { git: Git; clone: string; base: string; settings: () => KitchenSettings | null; epicBranches: () => number[]; issues: () => Issue[]; comments: (issue: number) => Promise<string[]>; tries: EpicTries; act: Pick<Gestures, "open" | "comment" | "labels">; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void>; log: (line: string) => void }) {
   return async (issue: Issue, head: string): Promise<string | null> => {
     const settings = deps.settings();
-    if (settings === null || settings.design !== "chef") return "";
+    if (settings === null || !designByChef(settings)) return "";
     const child = issue.epic !== undefined && deps.epicBranches().includes(issue.epic);
     const n = capturesNumber(issue, deps.epicBranches());
     if (!issue.labels.includes("epic")) {

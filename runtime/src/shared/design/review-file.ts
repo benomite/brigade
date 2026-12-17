@@ -5,15 +5,53 @@ import { GITHUB, readProviders, type Providers } from "../providers.ts";
 // The app reads the same limits through this file (the kitchen imports it; the app names no other file of the old runtime).
 export { LIMITS, pngProblem, visible } from "./limits.ts";
 
-export type Design = "auto" | "chef";
-export type KitchenSettings = { risk: string[]; release: "auto" | "chef"; design: Design; screens: string[]; providers?: Providers; warning?: string };
+// One rule: these files, this proof, this judge. `judge` is "pass", "chef", or a human of the project by their login on the code host.
+// `epic`: the rule covers only an epic's pull request (what `release: chef` translates to).
+export type ReviewRule = { paths: string[]; proof: string | null; judge: string; reference?: string; epic?: boolean };
+export type KitchenSettings = { reviews: ReviewRule[]; providers?: Providers; warning?: string };
+export type OldKeys = { risk?: readonly string[]; release?: "auto" | "chef"; design?: "auto" | "chef"; screens?: readonly string[] };
 
 const isList = (value: unknown): value is string[] => Array.isArray(value) && value.every((one) => typeof one === "string");
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
+// What the old keys `risk`, `release`, `design` and `screens` mean, as reviews.
+export const reviewsOfOldKeys = (old: OldKeys): ReviewRule[] => [
+  ...(old.risk === undefined || old.risk.length === 0 ? [] : [{ paths: [...old.risk], proof: null, judge: "chef" }]),
+  ...(old.release === "chef" ? [{ paths: [], proof: null, judge: "chef", epic: true }] : []),
+  ...(old.design === "chef" ? [{ paths: [...(old.screens ?? [])], proof: "captures", judge: "chef" }] : []),
+];
+
+const LOGIN = /^[a-z0-9][a-z0-9._-]*$/i;
+function readReviews(value: unknown): ReviewRule[] | string {
+  if (!Array.isArray(value)) return '.brigade/kitchen.json: "reviews" must be a list of reviews';
+  const rules: ReviewRule[] = [];
+  for (const [i, one] of value.entries()) {
+    const at = `.brigade/kitchen.json: "reviews" #${i + 1}`;
+    if (!isRecord(one)) return `${at} is not an object`;
+    if (!isList(one.paths)) return `${at}: "paths" must be a list of paths`;
+    if (one.proof !== undefined && one.proof !== null && (typeof one.proof !== "string" || one.proof === "")) return `${at}: "proof" must be the name of a tool, or null`;
+    const judge = one.judge === undefined ? "chef" : one.judge;
+    if (typeof judge !== "string" || !(judge === "pass" || judge === "chef" || LOGIN.test(judge))) return `${at}: "judge" must be "pass", "chef", or a login on the code host`;
+    if (one.reference !== undefined && (typeof one.reference !== "string" || one.reference === "")) return `${at}: "reference" must be a path`;
+    if (one.epic !== undefined && typeof one.epic !== "boolean") return `${at}: "epic" must be true or false`;
+    rules.push({ paths: one.paths, proof: (one.proof as string | null | undefined) ?? null, judge, ...(one.reference === undefined ? {} : { reference: one.reference }), ...(one.epic === undefined ? {} : { epic: one.epic }) });
+  }
+  return rules;
+}
+
+// What the kitchen decides from the reviews. Only the chef judges for now: another judge's reviews hold nothing yet.
+const chefs = (settings: KitchenSettings) => settings.reviews.filter((one) => one.judge === "chef");
+// The paths whose change waits for the chef alone (no proof): `[""]` is every file.
+export const zonesOf = (settings: KitchenSettings): string[] => chefs(settings).filter((one) => one.proof === null && one.epic !== true).flatMap((one) => (one.paths.length === 0 ? [""] : one.paths));
+export const chefReleases = (settings: KitchenSettings): boolean => chefs(settings).some((one) => one.epic === true && one.proof === null);
+const capturing = (settings: KitchenSettings) => chefs(settings).filter((one) => one.proof === "captures" && one.epic !== true);
+export const designByChef = (settings: KitchenSettings | null): boolean => settings !== null && capturing(settings).length > 0;
+// The paths that count as screens; empty: every file.
+export const screensOf = (settings: KitchenSettings): string[] => (capturing(settings).some((one) => one.paths.length === 0) ? [] : capturing(settings).flatMap((one) => one.paths));
+
 // `null`: `.brigade/kitchen.json` is confirmed missing from the base branch. Any other trouble is `unreadable`: nothing merges until it is fixed.
 export function readSettings(text: string | null): KitchenSettings | { unreadable: string } {
-  if (text === null) return { risk: [], release: "auto", design: "auto", screens: [], providers: GITHUB };
+  if (text === null) return { reviews: [], providers: GITHUB };
   let file: unknown;
   try {
     file = JSON.parse(text);
@@ -22,11 +60,14 @@ export function readSettings(text: string | null): KitchenSettings | { unreadabl
   }
   if (!isRecord(file)) return { unreadable: ".brigade/kitchen.json is not a JSON object" };
   for (const key of ["risk", "screens"]) if (file[key] !== undefined && !isList(file[key])) return { unreadable: `.brigade/kitchen.json: "${key}" must be a list of paths` };
+  const declared = file.reviews === undefined ? [] : readReviews(file.reviews);
+  if (typeof declared === "string") return { unreadable: declared };
   const providers = readProviders(file);
   if ("unreadable" in providers) return providers;
   const design = file.design === undefined || file.design === "auto" ? "auto" : "chef";
   const warning = file.design !== undefined && file.design !== "auto" && file.design !== "chef" ? `.brigade/kitchen.json: unknown "design" value ${JSON.stringify(file.design)}, counted as "chef"` : undefined;
-  return { risk: (file.risk as string[] | undefined) ?? [], release: file.release === "chef" ? "chef" : "auto", design, screens: (file.screens as string[] | undefined) ?? [], providers, ...(warning === undefined ? {} : { warning }) };
+  const reviews = [...declared, ...reviewsOfOldKeys({ risk: file.risk as string[] | undefined, release: file.release === "chef" ? "chef" : "auto", design, screens: file.screens as string[] | undefined })];
+  return { reviews, providers, ...(warning === undefined ? {} : { warning }) };
 }
 
 export type ReviewScreen = { name: string; note: string; before: string | null; after: string | null };

@@ -4,25 +4,54 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { answerBody, parseReview, parseSketches, readAnswer, readRequest, readSettings, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest } from "../../src/shared/design/review-file.ts";
+import { answerBody, chefReleases, designByChef, screensOf, zonesOf, parseReview, parseSketches, readAnswer, readRequest, readSettings, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest } from "../../src/shared/design/review-file.ts";
 import { settingsOfBase, watchSettings } from "../../src/design/settings-of-base.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
 const SHA = "a".repeat(40), HASH = "b".repeat(64), OTHER = "c".repeat(64);
 
-test("readSettings: a missing file and an empty object are `auto`; an unknown design is `chef` with a warning", () => {
+test("readSettings: a missing file and an empty object have no review; an unknown design is `chef` with a warning", () => {
   const GITHUB = { ticketStore: "github", codeHost: "github" };
-  assert.deepEqual(readSettings(null), { risk: [], release: "auto", design: "auto", screens: [], providers: GITHUB });
-  assert.deepEqual(readSettings("{}"), { risk: [], release: "auto", design: "auto", screens: [], providers: GITHUB });
-  assert.deepEqual(readSettings('{"design":"chef"}'), { risk: [], release: "auto", design: "chef", screens: [], providers: GITHUB });
+  assert.deepEqual(readSettings(null), { reviews: [], providers: GITHUB });
+  assert.deepEqual(readSettings("{}"), { reviews: [], providers: GITHUB });
+  assert.deepEqual(readSettings('{"design":"chef"}'), { reviews: [{ paths: [], proof: "captures", judge: "chef" }], providers: GITHUB });
   const unknown = readSettings('{"design":"CHEF"}');
-  assert.ok("design" in unknown && unknown.design === "chef" && /design/.test(unknown.warning ?? ""));
-  assert.deepEqual(readSettings('{"risk":["a/"],"release":"chef","design":"chef","screens":["app/"]}'), { risk: ["a/"], release: "chef", design: "chef", screens: ["app/"], providers: GITHUB });
+  assert.ok("reviews" in unknown && unknown.reviews.length === 1 && /design/.test(unknown.warning ?? ""));
+  assert.deepEqual(readSettings('{"risk":["a/"],"release":"chef","design":"chef","screens":["app/"]}'), {
+    reviews: [{ paths: ["a/"], proof: null, judge: "chef" }, { paths: [], proof: null, judge: "chef", epic: true }, { paths: ["app/"], proof: "captures", judge: "chef" }],
+    providers: GITHUB,
+  });
+});
+
+test("readSettings: a file with only `reviews` gives that list, with the defaults of a review", () => {
+  const read = readSettings('{"reviews":[{"paths":["a/"]},{"paths":[],"proof":"captures","judge":"pass","reference":"docs/anchors/"},{"paths":["b/"],"judge":"marie-dupont"}]}');
+  assert.deepEqual("reviews" in read ? read.reviews : read, [
+    { paths: ["a/"], proof: null, judge: "chef" },
+    { paths: [], proof: "captures", judge: "pass", reference: "docs/anchors/" },
+    { paths: ["b/"], proof: null, judge: "marie-dupont" },
+  ]);
+});
+
+test("readSettings: a review that cannot be read makes the file unreadable, and the message names `reviews`", () => {
+  for (const reviews of ['"x"', "[1]", '[{"paths":"a/"}]', "[{}]", '[{"paths":[],"proof":3}]', '[{"paths":[],"judge":"not a login"}]', '[{"paths":[],"judge":4}]', '[{"paths":[],"reference":""}]', '[{"paths":[],"epic":"yes"}]']) {
+    const read = readSettings(`{"reviews":${reviews}}`);
+    assert.ok("unreadable" in read && /"reviews"/.test(read.unreadable), reviews);
+  }
+});
+
+test("Brigade's own kitchen.json, in its old keys, holds the same deliveries as before", async () => {
+  const read = readSettings(readFileSync(new URL("../../../.brigade/kitchen.json", import.meta.url), "utf8"));
+  assert.ok("reviews" in read);
+  const old = JSON.parse(readFileSync(new URL("../../../.brigade/kitchen.json", import.meta.url), "utf8")) as { risk: string[]; screens: string[] };
+  assert.deepEqual(zonesOf(read), old.risk);
+  assert.deepEqual(screensOf(read), old.screens);
+  assert.equal(designByChef(read), true);
+  assert.equal(chefReleases(read), false);
 });
 
 test("readSettings: a project declares its ticket store and its code host; a name no adapter serves makes the settings unreadable", () => {
-  assert.deepEqual(readSettings('{"ticketStore":"github","codeHost":"github"}'), { risk: [], release: "auto", design: "auto", screens: [], providers: { ticketStore: "github", codeHost: "github" } });
-  assert.deepEqual(readSettings('{"ticketStore":"gitlab"}'), { risk: [], release: "auto", design: "auto", screens: [], providers: { ticketStore: "gitlab", codeHost: "github" } });
+  assert.deepEqual(readSettings('{"ticketStore":"github","codeHost":"github"}'), { reviews: [], providers: { ticketStore: "github", codeHost: "github" } });
+  assert.deepEqual(readSettings('{"ticketStore":"gitlab"}'), { reviews: [], providers: { ticketStore: "gitlab", codeHost: "github" } });
   assert.deepEqual(readSettings('{"ticketStore":"notion"}'), { unreadable: '.brigade/kitchen.json: "ticketStore" is "notion": Brigade serves "github", "gitlab"' });
   assert.deepEqual(readSettings('{"codeHost":"notion"}'), { unreadable: '.brigade/kitchen.json: "codeHost" is "notion": Brigade serves "github", "gitlab"' });
   assert.ok("unreadable" in readSettings('{"codeHost":7}'));
@@ -183,9 +212,9 @@ function repoWith(file: string | null) {
 test("settingsOfBase tells a file missing from the base (default) from a Git command that fails (unreadable)", async () => {
   const git: Git = (cwd, args, input) => gitCli(process.env, cwd)(cwd, args, input);
   const missing = repoWith(null);
-  assert.deepEqual(await settingsOfBase(git, missing.clone, "main"), { risk: [], release: "auto", design: "auto", screens: [], providers: { ticketStore: "github", codeHost: "github" } });
+  assert.deepEqual(await settingsOfBase(git, missing.clone, "main"), { reviews: [], providers: { ticketStore: "github", codeHost: "github" } });
   const present = repoWith('{"design":"chef","screens":["app/"]}');
-  assert.deepEqual(await settingsOfBase(git, present.clone, "main"), { risk: [], release: "auto", design: "chef", screens: ["app/"], providers: { ticketStore: "github", codeHost: "github" } });
+  assert.deepEqual(await settingsOfBase(git, present.clone, "main"), { reviews: [{ paths: ["app/"], proof: "captures", judge: "chef" }], providers: { ticketStore: "github", codeHost: "github" } });
   assert.ok("unreadable" in (await settingsOfBase(git, present.clone, "no-such-branch")));
   assert.ok("unreadable" in (await settingsOfBase(git, join(present.clone, "nowhere"), "main")));
   assert.ok("unreadable" in (await settingsOfBase(git, repoWith("{").clone, "main")));
@@ -204,6 +233,6 @@ test("watchSettings logs a problem once, not at every turn, and again when it ch
   const warned = watchSettings(gitCli(process.env, maybe), maybe, "main", (line) => lines.push(line));
   await warned.read();
   await warned.read();
-  assert.equal(warned.settings()?.design, "chef");
+  assert.equal(designByChef(warned.settings()), true);
   assert.equal(lines.length, 2);
 });

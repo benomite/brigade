@@ -61,7 +61,7 @@ function turn(providers: Declared, gh: Gh, repos = { code: "o/r", tickets: "o/r"
   const lab = gitlab(sha, providers.ticketStore === "gitlab" ? repos.tickets : repos.code);
   const kitchen = openKitchen({
     repo: repos.code, ...(repos.tickets === repos.code ? {} : { ticketsRepo: repos.tickets }), base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, gl: lab.gl, git: gitCli(env, clone),
-    settings: () => ({ risk: [], release: "auto", design: "auto", screens: [], providers }),
+    settings: () => ({ reviews: [], providers }),
     launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push({ kind, input }), { command: agent, args: [], input, cwd, env, secrets: {} }),
     places: () => 2, supervisorEveryMs: 0, now: () => 1_000_000, log: (line) => lines.push(line),
   });

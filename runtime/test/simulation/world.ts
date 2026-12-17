@@ -1,6 +1,7 @@
 // One world of the simulation (#4936): the real kitchen (`openKitchen`) on a real git origin and clone, a fake GitHub (`fakeGh`) wrapped so
 // that it fails the way the network does, and fake agents that do what the sequence says. The rules the kitchen must keep are checked in
 // `rules.ts` from what happens at its two borders (GitHub and git) and from what the world itself knows; a world never asks the kitchen.
+import { reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -242,7 +243,7 @@ export async function openWorld(): Promise<World> {
     return done("none", actions.length === 0 ? "none" : `\`\`\`json\n${JSON.stringify({ actions })}\n\`\`\``);
   }
 
-  const settings = () => ({ risk: ["feature"], release: "auto" as const, design: "auto" as const, screens: [] as string[] });
+  const settings = () => ({ reviews: reviewsOfOldKeys({ risk: ["feature"] }) });
   function open() {
     generation = { dead: false };
     return openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: makeGh(generation), git: makeGit(generation), launch: launcher(generation), places: () => 2, settings, supervisorEveryMs: 60 * MINUTE, now: facts.now, log: (line) => lines.push(line) });
