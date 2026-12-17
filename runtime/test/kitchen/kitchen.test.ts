@@ -1,7 +1,7 @@
 // A whole ticket through the new kitchen: a real git origin, a fake `gh`
 // that holds issues and pull requests in memory, and a fake agent.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -670,3 +670,29 @@ test("an in-pass epic whose PR conflicts with main gets one child, and nothing e
   assert.match(children[0]?.body ?? "", new RegExp(`^Epic: #${epic}\\n\\n.*conflicts with main`));
 });
 
+
+test("a step before the decision that throws every turn (an unreadable no-ci.json) is logged and never keeps a ready ticket from being taken (#5915)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines });
+  mkdirSync(join(root, "state"), { recursive: true });
+  writeFileSync(join(root, "state", "no-ci.json"), "{ not json");
+  await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
+  assert.equal(fake.issues.get(issue)?.closed, true, lines.join("\n"));
+  assert.ok(lines.some((line) => /^the pull requests without a CI could not be watched — /.test(line)), lines.join("\n"));
+});
+
+test("eight open unparked fire + prio:2 + triage tickets with model, effort and spent labels, no agent, no open PR: a cook is launched on the first (#5925)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const labels = ["fire", "prio:2", "triage", "model:sonnet", "effort:medium", "spent:2"];
+  const numbers = Array.from({ length: 8 }, (_, i) => fake.add(`Ticket ${i + 1}`, labels));
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines });
+  await turnsUntil(() => numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), kitchen.turn);
+  assert.ok(numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), lines.join("\n"));
+});

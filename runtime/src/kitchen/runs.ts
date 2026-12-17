@@ -49,7 +49,9 @@ export function listRuns(root: string): { running: Run[]; finished: Finished[] }
 export function forget(run: Run) {
   const done = join(run.dir, "..", "..", "done");
   mkdirSync(done, { recursive: true });
-  renameSync(run.dir, join(done, `${run.started}-${run.name}`));
+  const target = join(done, `${run.started}-${run.name}`);
+  rmSync(target, { recursive: true, force: true }); // an older copy under the same name would refuse the move, and the run would end again every turn (#5923)
+  renameSync(run.dir, target);
   for (const old of readdirSync(done).sort().slice(0, -100)) rmSync(join(done, old), { recursive: true, force: true });
 }
 export type Launch = { command: string; args: string[]; input: string; cwd: string; env: NodeJS.ProcessEnv; secrets: Record<string, string>; engine?: string };
