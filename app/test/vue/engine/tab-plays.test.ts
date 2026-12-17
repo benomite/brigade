@@ -35,11 +35,11 @@ after(() => {
 });
 
 // Ce Mac sert parade ; ses réglages gardent `engine` ; `facts` publie sa ligne.
-async function thePage(engine: string | undefined, line: object) {
+async function thePage(engine: string | undefined, line: object, fallback = "claude-api-key", lacks?: (id: string) => string | null) {
   const root = mkdtempSync(join(tmpdir(), "moteur-onglet-"));
   roots.push(root);
   const file = join(root, "station-reglages.json");
-  if (engine !== undefined) writeFileSync(file, JSON.stringify({ engine, fallbackEngine: "claude-api-key" }));
+  if (engine !== undefined) writeFileSync(file, JSON.stringify({ engine, fallbackEngine: fallback }));
   const vue = await playTheVue({
     demarrage: () => ({
       configuration: forTheBar({ chemin: "/tmp/app.json", projets: [PARADE] }, () => true, (name) => name === "parade"),
@@ -54,7 +54,7 @@ async function thePage(engine: string | undefined, line: object) {
     }),
     espace: () => [],
     projetsServis: () => ({ depots: [REPOSITORY] }),
-    lireReglagesDeLaStation: () => shownSettings(readSettingsOfTheStation(file, { clone: "/st/clones", worktrees: "/st/worktrees" }), root),
+    lireReglagesDeLaStation: () => shownSettings(readSettingsOfTheStation(file, { clone: "/st/clones", worktrees: "/st/worktrees" }), root, lacks),
   } as never);
   (vue.element("projets").children.at(1) ?? assert.fail("pas de case « parade »")).click();
   await repos();
@@ -82,4 +82,10 @@ describe("le moteur sur la carte de cet ordinateur, l'app jouée (#3746, #5760)"
       assert.equal(line(vue, "moteur-en-secours"), undefined);
     });
   }
+
+  test("a fallback this computer lacks the safeguards of: the main engine still cooks, the card does not say nothing cooks", async () => {
+    const vue = await thePage("claude-subscription", lineOfMac, "codex", (id) => (id === "codex" ? "engine Codex cannot supply the safeguard \"isolation\"" : null));
+    assert.equal(line(vue, "moteur-de-la-carte moteur-en-secours-inutilisable")?.textContent, "engine: Claude (subscription) (fallback unusable here: engine Codex cannot supply the safeguard \"isolation\")");
+    assert.equal(line(vue, "moteur-en-refus"), undefined);
+  });
 });
