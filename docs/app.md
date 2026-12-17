@@ -5,7 +5,7 @@ kitchen's rail read from GitHub and a real terminal where the second runs. You n
 move into a folder.
 
 The app **adds nothing to the kitchen**. It reads GitHub with this computer's `gh` token, writes the chef's gestures
-there (a comment, a label), and writes commands into the second's terminal. The code of `app/src` stays under 44,500
+there (a comment, a label), and writes commands into the second's terminal. The code of `app/src` stays under 44,800
 lines of code, counted after formatting and without comments or blank lines, prose and binary assets excluded:
 `app/test/taille-de-app-src.test.ts` counts them and fails above.
 
@@ -484,7 +484,7 @@ the browser (`app/src/help-community.ts`).
 
 - **No build.** The main process is TypeScript run as is by Electron (its Node strips the types); the view is JavaScript
   checked by `tsc` (`// @ts-check`) that imports xterm.js through an import map — no bundler, no compilation step.
-- **The size is capped**: `app/test/taille-de-app-src.test.ts` fails when `app/src` goes above 44,500 lines of code; the cap is
+- **The size is capped**: `app/test/taille-de-app-src.test.ts` fails when `app/src` goes above 44,800 lines of code; the cap is
   counted like the kitchen's code (#4777, #5821): prettier-formatted, without comments or blank lines, so adding a comment
   never fails it. Prose (`.md`, `.txt`) and binary assets such as fonts and images are not counted.
 - **No test launches Electron.** `main.ts` and the view only wire things up; the view is played against a fake document
