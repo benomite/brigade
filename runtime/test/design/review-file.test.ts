@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { answerBody, chefReleases, designByChef, screensOf, zonesOf, parseReview, parseSketches, readAnswer, readRequest, readSettings, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest } from "../../src/shared/design/review-file.ts";
+import { answerBody, decided, parseReview, parseSketches, readAnswer, readRequest, readSettings, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest } from "../../src/shared/design/review-file.ts";
 import { settingsOfBase, watchSettings } from "../../src/design/settings-of-base.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
@@ -43,10 +43,10 @@ test("Brigade's own kitchen.json, in its old keys, holds the same deliveries as 
   const read = readSettings(readFileSync(new URL("../../../.brigade/kitchen.json", import.meta.url), "utf8"));
   assert.ok("reviews" in read);
   const old = JSON.parse(readFileSync(new URL("../../../.brigade/kitchen.json", import.meta.url), "utf8")) as { risk: string[]; screens: string[] };
-  assert.deepEqual(zonesOf(read), old.risk);
-  assert.deepEqual(screensOf(read), old.screens);
-  assert.equal(designByChef(read), true);
-  assert.equal(chefReleases(read), false);
+  assert.deepEqual(decided(read).zones, old.risk);
+  assert.deepEqual(decided(read).screens, old.screens);
+  assert.equal(decided(read).design, true);
+  assert.equal(decided(read).release, false);
 });
 
 test("readSettings: a project declares its ticket store and its code host; a name no adapter serves makes the settings unreadable", () => {
@@ -233,6 +233,6 @@ test("watchSettings logs a problem once, not at every turn, and again when it ch
   const warned = watchSettings(gitCli(process.env, maybe), maybe, "main", (line) => lines.push(line));
   await warned.read();
   await warned.read();
-  assert.equal(designByChef(warned.settings()), true);
+  assert.equal(decided(warned.settings()).design, true);
   assert.equal(lines.length, 2);
 });

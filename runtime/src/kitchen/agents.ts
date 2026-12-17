@@ -8,11 +8,10 @@ import { LABELS, type Issue, type PullRequest } from "./decide.ts";
 import { ACCEPTED } from "../shared/trust.ts";
 import { type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
-type Design = "auto" | "chef";
 import { parseActions } from "../final-answer.ts";
 import { askChef } from "../ask-chef.ts"; import { fileKitchenDefect } from "../ticket-store/github/kitchen-defect.ts";
 import { isTemporary } from "../github-temporary.ts";
-export type Prompts = { dir: string; design?: () => Design };
+export type Prompts = { dir: string; design?: () => "auto" | "chef" };
 // Next to the runtime in a station's package, at the repository's root in a clone.
 export const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";
 const fill = (template: string, values: Record<string, string | number>) => template.replace(/\{\{(\w+)\}\}/g, (all, key: string) => (key in values ? String(values[key]) : all));

@@ -9,45 +9,40 @@ export { LIMITS, pngProblem, visible } from "./limits.ts";
 // `epic`: the rule covers only an epic's pull request (what `release: chef` translates to).
 export type ReviewRule = { paths: string[]; proof: string | null; judge: string; reference?: string; epic?: boolean };
 export type KitchenSettings = { reviews: ReviewRule[]; providers?: Providers; warning?: string };
-export type OldKeys = { risk?: readonly string[]; release?: "auto" | "chef"; design?: "auto" | "chef"; screens?: readonly string[] };
+// The old keys as the file has them: `risk` and `screens` lists of paths, `release` and `design` words.
+export type OldKeys = Record<string, any>;
 
 const isList = (value: unknown): value is string[] => Array.isArray(value) && value.every((one) => typeof one === "string");
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 // What the old keys `risk`, `release`, `design` and `screens` mean, as reviews.
 export const reviewsOfOldKeys = (old: OldKeys): ReviewRule[] => [
-  ...(old.risk === undefined || old.risk.length === 0 ? [] : [{ paths: [...old.risk], proof: null, judge: "chef" }]),
+  ...(old.risk?.length ? [{ paths: [...old.risk], proof: null, judge: "chef" }] : []),
   ...(old.release === "chef" ? [{ paths: [], proof: null, judge: "chef", epic: true }] : []),
-  ...(old.design === "chef" ? [{ paths: [...(old.screens ?? [])], proof: "captures", judge: "chef" }] : []),
+  ...(old.design !== undefined && old.design !== "auto" ? [{ paths: [...(old.screens ?? [])], proof: "captures", judge: "chef" }] : []),
 ];
 
 const LOGIN = /^[a-z0-9][a-z0-9._-]*$/i;
+const named = (value: unknown) => typeof value === "string" && value !== "";
 function readReviews(value: unknown): ReviewRule[] | string {
-  if (!Array.isArray(value)) return '.brigade/kitchen.json: "reviews" must be a list of reviews';
-  const rules: ReviewRule[] = [];
-  for (const [i, one] of value.entries()) {
-    const at = `.brigade/kitchen.json: "reviews" #${i + 1}`;
-    if (!isRecord(one)) return `${at} is not an object`;
-    if (!isList(one.paths)) return `${at}: "paths" must be a list of paths`;
-    if (one.proof !== undefined && one.proof !== null && (typeof one.proof !== "string" || one.proof === "")) return `${at}: "proof" must be the name of a tool, or null`;
-    const judge = one.judge === undefined ? "chef" : one.judge;
-    if (typeof judge !== "string" || !(judge === "pass" || judge === "chef" || LOGIN.test(judge))) return `${at}: "judge" must be "pass", "chef", or a login on the code host`;
-    if (one.reference !== undefined && (typeof one.reference !== "string" || one.reference === "")) return `${at}: "reference" must be a path`;
-    if (one.epic !== undefined && typeof one.epic !== "boolean") return `${at}: "epic" must be true or false`;
-    rules.push({ paths: one.paths, proof: (one.proof as string | null | undefined) ?? null, judge, ...(one.reference === undefined ? {} : { reference: one.reference }), ...(one.epic === undefined ? {} : { epic: one.epic }) });
-  }
-  return rules;
+  const readable = (one: unknown) => isRecord(one) && isList(one.paths) && (one.proof === undefined || one.proof === null || named(one.proof)) && (one.judge === undefined || (named(one.judge) && LOGIN.test(one.judge as string))) && (one.reference === undefined || named(one.reference)) && (one.epic === undefined || typeof one.epic === "boolean");
+  if (Array.isArray(value) && value.every(readable)) return value.map((one) => ({ proof: null, judge: "chef", ...one }));
+  return '.brigade/kitchen.json: "reviews" must be a list of reviews, each with "paths" (a list), and optionally "proof" (a tool or null), "judge" ("pass", "chef" or a login), "reference" (a path), "epic" (true or false)';
 }
 
 // What the kitchen decides from the reviews. Only the chef judges for now: another judge's reviews hold nothing yet.
-const chefs = (settings: KitchenSettings) => settings.reviews.filter((one) => one.judge === "chef");
-// The paths whose change waits for the chef alone (no proof): `[""]` is every file.
-export const zonesOf = (settings: KitchenSettings): string[] => chefs(settings).filter((one) => one.proof === null && one.epic !== true).flatMap((one) => (one.paths.length === 0 ? [""] : one.paths));
-export const chefReleases = (settings: KitchenSettings): boolean => chefs(settings).some((one) => one.epic === true && one.proof === null);
-const capturing = (settings: KitchenSettings) => chefs(settings).filter((one) => one.proof === "captures" && one.epic !== true);
-export const designByChef = (settings: KitchenSettings | null): boolean => settings !== null && capturing(settings).length > 0;
-// The paths that count as screens; empty: every file.
-export const screensOf = (settings: KitchenSettings): string[] => (capturing(settings).some((one) => one.paths.length === 0) ? [] : capturing(settings).flatMap((one) => one.paths));
+// `zones`: the paths whose change waits for the chef alone (`[""]` is every file); `release`: the chef releases an epic's pull
+// request; `design`: the chef approves what carries captures; `screens`: the paths that carry them (empty: every file).
+export function decided(settings: KitchenSettings | null) {
+  const chef = (settings?.reviews ?? []).filter((one) => one.judge === "chef" && !one.epic);
+  const shots = chef.filter((one) => one.proof === "captures");
+  return {
+    zones: chef.filter((one) => one.proof === null).flatMap((one) => (one.paths.length === 0 ? [""] : one.paths)),
+    release: (settings?.reviews ?? []).some((one) => one.judge === "chef" && one.epic && one.proof === null),
+    design: shots.length > 0,
+    screens: shots.some((one) => one.paths.length === 0) ? [] : shots.flatMap((one) => one.paths),
+  };
+}
 
 // `null`: `.brigade/kitchen.json` is confirmed missing from the base branch. Any other trouble is `unreadable`: nothing merges until it is fixed.
 export function readSettings(text: string | null): KitchenSettings | { unreadable: string } {
@@ -64,9 +59,8 @@ export function readSettings(text: string | null): KitchenSettings | { unreadabl
   if (typeof declared === "string") return { unreadable: declared };
   const providers = readProviders(file);
   if ("unreadable" in providers) return providers;
-  const design = file.design === undefined || file.design === "auto" ? "auto" : "chef";
   const warning = file.design !== undefined && file.design !== "auto" && file.design !== "chef" ? `.brigade/kitchen.json: unknown "design" value ${JSON.stringify(file.design)}, counted as "chef"` : undefined;
-  const reviews = [...declared, ...reviewsOfOldKeys({ risk: file.risk as string[] | undefined, release: file.release === "chef" ? "chef" : "auto", design, screens: file.screens as string[] | undefined })];
+  const reviews = [...declared, ...reviewsOfOldKeys(file as OldKeys)];
   return { reviews, providers, ...(warning === undefined ? {} : { warning }) };
 }
 
