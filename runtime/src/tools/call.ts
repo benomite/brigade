@@ -63,7 +63,7 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   if (!Array.isArray(args) || args.length > MAX_ARGS || args.some((arg) => typeof arg !== "string" || arg.length > MAX_ARG || arg.includes("\0"))) return refuse(`the arguments of tool “${tool.name}” must be a list of at most ${MAX_ARGS} texts`);
   // A tool with neither a secret nor a station capability gains nothing from the kitchen: it runs in the cook's own sandbox. The kitchen
   // runs it outside any sandbox, on arguments (a worktree path) the cook chose, where it could run the cook's code (an `npm ci` and its scripts).
-  if (tool.secret === undefined && tool.capability === undefined) return refuse(`tool “${tool.name}” holds no secret and needs no capability of the station: the kitchen does not run it. Run \`${tool.command}\` yourself, in your sandbox`);
+  if (tool.secret === undefined && tool.capability === undefined) return refuse(`tool “${tool.name}” needs no secret or capability: the kitchen does not run it, run \`${tool.command}\` in your sandbox`);
   const secrets: Record<string, string> = tool.secret === undefined ? {} : { [tool.secret]: options.secrets[tool.secret] ?? "" };
   if (tool.secret !== undefined && secrets[tool.secret] === "") return refuse(`tool “${tool.name}” needs the secret ${tool.secret}, and this project's secrets do not have it: the chef sets it on the station`);
   const argv = argvOf(tool, root);
@@ -81,16 +81,14 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
     const child = spawn(argv[0] ?? "", [...argv.slice(1), ...(args as string[])], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], shell: false, detached: true });
     let output = "", truncated = false;
     const take = (chunk: Buffer) => { if (output.length < MAX_OUTPUT) output += chunk.toString(); else truncated = true; };
-    child.stdout?.on("data", take);
-    child.stderr?.on("data", take);
+    for (const stream of [child.stdout, child.stderr]) stream?.on("data", take);
     const done = await new Promise<{ code: number | null; error?: string }>((resolveDone) => {
       const timer = setTimeout(() => { try { process.kill(-(child.pid ?? 0), "SIGKILL"); } catch { child.kill("SIGKILL"); } resolveDone({ code: null, error: `tool “${tool.name}” took too long and was stopped` }); }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
       child.on("error", (error) => { clearTimeout(timer); resolveDone({ code: null, error: `tool “${tool.name}” did not start: ${error.message}` }); });
       child.on("close", (code) => { clearTimeout(timer); resolveDone({ code }); });
     });
     const { written, skipped } = collect(staging, masked, Object.values(secrets));
-    const text = masked(output) + (truncated ? "\n[output cut]" : "");
-    return { ok: done.error === undefined && done.code === 0, exit: done.code, output: text, ...(done.error === undefined ? {} : { error: masked(done.error) }), files: written.map((one) => one.path), written, ...(skipped.length === 0 ? {} : { skipped }) };
+    return { ok: done.error === undefined && done.code === 0, exit: done.code, output: masked(output) + (truncated ? "\n[output cut]" : ""), ...(done.error === undefined ? {} : { error: masked(done.error) }), files: written.map((one) => one.path), written, ...(skipped.length === 0 ? {} : { skipped }) };
   } finally {
     rmSync(staging, { recursive: true, force: true });
     await gate.fermer();
