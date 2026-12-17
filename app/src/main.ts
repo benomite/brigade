@@ -79,7 +79,7 @@ import { HEADINGS } from "./tabs.ts";
 import { repositoriesOfChef, readOneRepository } from "./account/projects/github.ts";
 import { projectsOfChefOnGitLab, readOneProjectOnGitLab } from "./account/projects/repositories-gitlab.ts";
 import { servicesOf, usesGitLab } from "./projects/services.ts";
-import { writeSettingsOfTheStation, readSettingsOfTheStation as readTheSettingsOfStation, shownSettings, type Change } from "./settings-of-the-station.ts";
+import { writeSettingsOfTheStation, readSettingsOfTheStation as readTheSettingsOfStation, shownSettings, lacksOfEngine, rejectsWhatLacks, type Change } from "./settings-of-the-station.ts";
 import { EFFORTS, MODELS, holdProjects, type FoldersOfTheStation } from "./projects/projects.ts";
 import { holdKitchensHere } from "./workstation/kitchen-here.ts";
 import { isOneMac, nameOfWorkstation, persistentOn, shellOfWorkstation } from "./platform.ts";
@@ -620,10 +620,12 @@ ipcMain.handle("dossiersDeLaStation", async (_, name: unknown): Promise<FoldersO
 // Les dossiers et la porte réseau de la station, changés depuis sa page : un fichier de cette machine (settings-of-the-station.ts). Le bac à sable est « off » dès qu'un projet cuisiné ici a reçu « continuer sans » (suivi publié par la principale).
 const withoutSandbox = () => (projectsOfStations.vu()?.projets ?? []).some((project) => project.onboarding?.sansBacASable === true && project.suiviPar?.id === projectsOfStations.vu()?.locale);
 // Les clones de la cuisine sont sous le répertoire de la station, ses worktrees sous `kitchen/` (runtime/src/kitchen/).
-ipcMain.handle("reglagesDeLaStation:lire", () => (role.role !== "station" ? { refus: "this device runs no station" } : shownSettings(readTheSettingsOfStation(fileOfSettingsOfTheStation, { clone: rootOfTheStation, worktrees: join(rootOfTheStation, "kitchen") }, withoutSandbox()), rootOfTheStation)));
-ipcMain.handle("reglagesDeLaStation:ecrire", (_, change: unknown) =>
-  role.role !== "station" ? { refus: "this device runs no station" } : writeSettingsOfTheStation(fileOfSettingsOfTheStation, typeof change === "object" && change !== null ? (change as Change) : {}),
-);
+const lacksHere = lacksOfEngine(CODEX.engineBinary());
+ipcMain.handle("reglagesDeLaStation:lire", () => (role.role !== "station" ? { refus: "this device runs no station" } : shownSettings(readTheSettingsOfStation(fileOfSettingsOfTheStation, { clone: rootOfTheStation, worktrees: join(rootOfTheStation, "kitchen") }, withoutSandbox()), rootOfTheStation, lacksHere)));
+ipcMain.handle("reglagesDeLaStation:ecrire", (_, change: unknown) => {
+  const asked = typeof change === "object" && change !== null ? (change as Change) : {};
+  return role.role !== "station" ? { refus: "this device runs no station" } : (rejectsWhatLacks(asked, lacksHere) ?? writeSettingsOfTheStation(fileOfSettingsOfTheStation, asked));
+});
 ipcMain.handle("demenagerLaCuisine", (_, name: unknown, to: unknown) => projectsOfStations.demenager(name, to));
 // La page GitHub où autoriser brigade sur un dépôt : seulement une de celles qu'une station a publiées.
 ipcMain.handle("autoriserSurGitHub", (_, url: unknown) => {

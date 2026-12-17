@@ -7,11 +7,34 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, posix, win32 } from "node:path";
 import { ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
+import { versionOf } from "./engine/codex.ts";
+import { codexSafeguards, missingSafeguard } from "../../runtime/src/shared/engine-safeguards.ts";
 
 // The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.
 export const ENGINES: readonly string[] = ENGINES_SHOWN.map((one) => one.id);
 export { ENGINES_SHOWN, shownSettings } from "../../runtime/src/shared/engines-shown.ts";
-export type SettingsShown = Settings & { engines: { id: string; name: string }[]; cooking?: { id: string; fallback: boolean; until: number | null } };
+// Why this computer cannot cook on an engine, in the words of `missingSafeguard`, or null: only Codex can lack one here (its CLI, its
+// platform, a sandbox to enter); the kitchen refuses it at each launch, so the settings neither offer it nor take it. The CLI is probed
+// once a minute at most. `enclosure`: a sandbox can be entered, which off macOS the kitchen's launch tries for real.
+export function lacksOfEngine(binary: string, platform: NodeJS.Platform = process.platform, probe: (binary: string) => string | null = versionOf): (id: string) => string | null {
+  let probed: { at: number; version: string | null } | undefined;
+  return (id) => {
+    if (id !== "codex") return null;
+    if (probed === undefined || Date.now() - probed.at > 60_000) probed = { at: Date.now(), version: platform === "darwin" ? null : probe(binary) };
+    return missingSafeguard({ name: "Codex", safeguards: codexSafeguards({ version: probed.version, platform, enclosure: platform !== "darwin" }) });
+  };
+}
+
+// A change that names an engine this computer cannot cook on is refused, with the safeguard that is missing.
+export function rejectsWhatLacks(change: Change, lacks: (id: string) => string | null): Refusal | null {
+  for (const id of [change.engine, change.fallbackEngine]) {
+    const why = typeof id === "string" ? lacks(id) : null;
+    if (why !== null) return { refus: "nothing was changed: this computer cannot cook on that engine", detail: why };
+  }
+  return null;
+}
+
+export type SettingsShown = Settings & { engines: { id: string; name: string; lacks?: string }[]; cooking?: { id: string; fallback: boolean; until: number | null } };
 export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; hotes: { hote: string; origine: string; ajoute: boolean }[]; engine: string; fallbackEngine: string | null };
 // `fallbackEngine: null` removes the fallback.
 export type Change = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: string | null };

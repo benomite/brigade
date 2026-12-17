@@ -1,8 +1,9 @@
 // The Codex adapter of the engine seam: the one place that knows the Codex CLI's command line, stream and credential.
 import { execFileSync } from "../../shared/sans-invite.ts";
-import { DENIED_COMMANDS, type Engine, type Safeguard, type StartRequest } from "../engine.ts";
+import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
 import { CODEX_SHOWN } from "../../shared/engines-shown.ts";
-import { CODEX_SAFEGUARDS } from "../../shared/engine-safeguards.ts";
+import { CODEX_SAFEGUARDS, codexSafeguards, MINIMUM_VERSION, type CodexStation } from "../../shared/engine-safeguards.ts";
+export { MINIMUM_VERSION, type CodexStation };
 import { argumentsCodex, codexEnvironment } from "./launch.ts";
 import { CREDENTIAL_FILE, retain, withCredential } from "./credential.ts";
 
@@ -24,34 +25,13 @@ export function endOfQuota(message: string, now: number): number | null {
   return waits.length === 0 ? null : now + waits.reduce((sum, one) => sum + Number(one[1]) * (UNITS[one[2]!.toLowerCase()] ?? 0), 0);
 }
 
-// The oldest Codex CLI that reads what the adapter writes (`.rules` files, `-c` overrides of what it reads).
-export const MINIMUM_VERSION = "0.46.0";
-const atLeast = (version: string, minimum: string): boolean => {
-  const [a, b] = [version, minimum].map((one) => one.split(".").map(Number));
-  for (let i = 0; i < 3; i++) if ((a![i] ?? 0) !== (b![i] ?? 0)) return (a![i] ?? 0) > (b![i] ?? 0);
-  return true;
-};
-
-// What a station's Codex setup is: the output of `codex --version` (null: it did not answer), the platform, and whether a sandbox can be entered.
-export type CodexStation = { version: string | null; platform: NodeJS.Platform; enclosure: boolean };
-
 // The output of `<binary> --version`, or null when the binary does not answer.
 export const versionOf = (binary: string): string | null => {
   try { return execFileSync(binary, ["--version"], { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; }
 };
 
 // Codex as this station can run it: a safeguard its setup cannot supply is absent, and `missingSafeguard` then names it.
-// An unreadable or old CLI cannot be told what not to read (trusted-text) nor be trusted to honour its rules and proxy (network-filter);
-// no sandbox to enter (none handed, or macOS, where Codex's own Seatbelt profile is not written) leaves isolation out.
-export function codexFor(station: CodexStation): Engine {
-  const version = station.version === null ? undefined : /\d+\.\d+\.\d+/.exec(station.version)?.[0];
-  const current = version !== undefined && atLeast(version, MINIMUM_VERSION);
-  const lacks: Safeguard[] = [
-    ...(station.enclosure && station.platform !== "darwin" ? [] : ["isolation" as const]),
-    ...(current ? [] : (["network-filter", "trusted-text"] as const)),
-  ];
-  return { ...codex, safeguards: Object.fromEntries(Object.entries(CODEX_SAFEGUARDS).filter(([name]) => !lacks.includes(name as Safeguard))) };
-}
+export const codexFor = (station: CodexStation): Engine => ({ ...codex, safeguards: codexSafeguards(station) });
 
 export const codex: Engine = {
   ...CODEX_SHOWN,

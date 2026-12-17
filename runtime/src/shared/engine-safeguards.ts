@@ -31,3 +31,26 @@ export function assertSafeguards(name: string, safeguards: Partial<Record<Safegu
   const missing = missingSafeguard({ name, safeguards });
   if (missing !== null) throw new Error(missing);
 }
+
+// The oldest Codex CLI that reads what the adapter writes (`.rules` files, `-c` overrides of what it reads).
+export const MINIMUM_VERSION = "0.46.0";
+const atLeast = (version: string, minimum: string): boolean => {
+  const [a, b] = [version, minimum].map((one) => one.split(".").map(Number));
+  for (let i = 0; i < 3; i++) if ((a![i] ?? 0) !== (b![i] ?? 0)) return (a![i] ?? 0) > (b![i] ?? 0);
+  return true;
+};
+
+// What a station's Codex setup is: the output of `codex --version` (null: it did not answer), the platform, and whether a sandbox can be entered.
+export type CodexStation = { version: string | null; platform: NodeJS.Platform; enclosure: boolean };
+
+// The safeguards Codex has on this station: an unreadable or old CLI cannot be told what not to read (trusted-text) nor be trusted to honour its
+// rules and proxy (network-filter); no sandbox to enter (none handed, or macOS, where Codex's own Seatbelt profile is not written) leaves isolation out.
+export function codexSafeguards(station: CodexStation): Partial<Record<Safeguard, string>> {
+  const version = station.version === null ? undefined : /\d+\.\d+\.\d+/.exec(station.version)?.[0];
+  const current = version !== undefined && atLeast(version, MINIMUM_VERSION);
+  const lacks: Safeguard[] = [
+    ...(station.enclosure && station.platform !== "darwin" ? [] : ["isolation" as const]),
+    ...(current ? [] : (["network-filter", "trusted-text"] as const)),
+  ];
+  return Object.fromEntries(Object.entries(CODEX_SAFEGUARDS).filter(([name]) => !lacks.includes(name as Safeguard)));
+}

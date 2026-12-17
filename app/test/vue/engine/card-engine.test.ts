@@ -26,3 +26,16 @@ test("an engine the list does not know is named by its key; no engine, no line",
   assert.equal(nameOf([{ id: "a", name: "A" }], "b"), "b");
   assert.deepEqual(text(undefined), []);
 });
+
+test("an engine whose safeguards this computer cannot supply: the card says nothing cooks, and why, instead of naming the engine as if it cooked", () => {
+  const lacks = 'engine Codex cannot supply the safeguard "isolation": the agent is isolated to its project';
+  assert.deepEqual(text({ name: "Codex", fallback: true, until: null, lacks }), [["moteur-de-la-carte moteur-en-refus", `engine: Codex (nothing cooks here: ${lacks})`]]);
+});
+
+test("a fallback this computer cannot supply the safeguards of does not stop the main engine: the card says the fallback is unusable, not that nothing cooks", () => {
+  const fallbackLacks = 'engine Codex cannot supply the safeguard "isolation": the agent is isolated to its project';
+  const [name, line] = text({ name: "Claude (subscription)", fallback: false, until: null, fallbackLacks })[0] ?? [];
+  assert.equal(line, `engine: Claude (subscription) (fallback unusable here: ${fallbackLacks})`);
+  assert.doesNotMatch(String(line), /nothing cooks/);
+  assert.match(String(name), /moteur-en-secours-inutilisable/);
+});

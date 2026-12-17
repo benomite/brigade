@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { ENGINES, readSettingsOfTheStation, writeSettingsOfTheStation } from "../src/settings-of-the-station.ts";
+import { ENGINES, lacksOfEngine, readSettingsOfTheStation, rejectsWhatLacks, shownSettings, writeSettingsOfTheStation } from "../src/settings-of-the-station.ts";
 
 const COMPUTED = { clone: "/st/clones", worktrees: "/st/worktrees" };
 const inFolder = (run: (file: string) => void) => {
@@ -82,4 +82,19 @@ test("choosing the saved fallback as the engine swaps them instead of refusing (
     assert.equal(read.engine, "codex");
     assert.equal(read.fallbackEngine, "claude-subscription");
   });
+});
+
+test("this computer cannot supply Codex's safeguards: the settings mark it, and a change that names it as engine or fallback is refused", () => {
+  const mac = lacksOfEngine("codex", "darwin", () => assert.fail("the CLI is not probed where isolation is missing anyway"));
+  const linux = lacksOfEngine("codex", "linux", () => "codex-cli 0.120.0");
+  const old = lacksOfEngine("codex", "linux", () => "codex-cli 0.40.0");
+  assert.match(mac("codex") ?? "", /^engine Codex cannot supply the safeguard "isolation"/);
+  assert.equal(mac("claude-subscription"), null);
+  assert.equal(linux("codex"), null);
+  assert.match(old("codex") ?? "", /^engine Codex cannot supply the safeguard "network-filter"/);
+  const shown = shownSettings({ engine: "codex" }, "/nowhere", mac) as unknown as { engines: { id: string; lacks?: string }[] };
+  assert.deepEqual(shown.engines.map(({ id, lacks }) => [id, lacks === undefined]), [["claude-subscription", true], ["claude-api-key", true], ["codex", false]]);
+  for (const change of [{ engine: "codex" }, { fallbackEngine: "codex" }]) assert.match(rejectsWhatLacks(change, mac)?.detail ?? "", /isolation/);
+  assert.equal(rejectsWhatLacks({ engine: "claude-api-key", fallbackEngine: null }, mac), null);
+  assert.equal(rejectsWhatLacks({ engine: "codex" }, linux), null);
 });

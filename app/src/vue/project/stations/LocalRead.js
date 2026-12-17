@@ -9,7 +9,7 @@ import { RECORDING } from "../../lexicon.js";
 import { connectionAtTheStation, linesOfTheStationLocale } from "./LocalStation.js";
 
 const REVIEW_MS = 30_000;
-/** @typedef {Omit<import("./LocalStation.js").StateOfTheStationLocale, "poste" | "projet" | "station"> & { projet: string, a: number, moteurs?: import("./LocalStation.js").EnginesOffered, moteurDit?: import("../../components/setting/setting.js").Says, moteur?: { name: string, fallback: boolean, until: number | null } }} Read */
+/** @typedef {Omit<import("./LocalStation.js").StateOfTheStationLocale, "poste" | "projet" | "station"> & { projet: string, a: number, moteurs?: import("./LocalStation.js").EnginesOffered, moteurDit?: import("../../components/setting/setting.js").Says, moteur?: { name: string, fallback: boolean, until: number | null, lacks?: string, fallbackLacks?: string } }} Read */
 /** @typedef {{ nom: string }} Named */
 /**
  * `pont` : le pont de l'app ; `poste` : le nom que l'écran donne à cet ordinateur ; `telephone` : l'app est celle d'un
@@ -62,7 +62,13 @@ export function localStationReader(deps) {
         if (readOnes === undefined || "refus" in readOnes) return;
         const { engines = [], cooking } = /** @type {Partial<import("../../../settings-of-the-station.ts").SettingsShown>} */ (readOnes);
         readOne.moteurs = { choix: readOnes.engine, secours: readOnes.fallbackEngine, offerts: engines };
-        readOne.moteur = { name: nameOf(engines, cooking?.id ?? readOnes.engine), fallback: cooking?.fallback ?? false, until: cooking?.until ?? null };
+        // The engine that cooks (the one the kitchen announces, else the chosen one) lacking safeguards here cooks nothing: the card says why.
+        // A fallback that lacks them is only unusable: the main engine still cooks, and the card says that instead.
+        const cookingId = cooking?.id ?? readOnes.engine;
+        const lacksOf = (/** @type {string | undefined} */ id) => engines.find((one) => one.id === id && one.lacks !== undefined)?.lacks;
+        const lacks = lacksOf(cookingId);
+        const fallbackLacks = cookingId === readOnes.fallbackEngine ? undefined : lacksOf(readOnes.fallbackEngine);
+        readOne.moteur = { name: nameOf(engines, cookingId), fallback: cooking?.fallback ?? false, until: cooking?.until ?? null, ...(lacks === undefined ? {} : { lacks }), ...(fallbackLacks === undefined ? {} : { fallbackLacks }) };
       },
       () => undefined,
     ).then(() => rest(readOne));

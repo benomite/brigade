@@ -17,7 +17,12 @@ export function readCooking(root: string): Cooking | undefined {
   } catch { return undefined; }
 }
 
-export function shownSettings<T extends object>(settings: T, root: string): T | (T & { engines: typeof ENGINES_SHOWN; cooking?: Cooking }) {
+// An engine as the settings offer it: `lacks` says why this computer cannot cook on it (the safeguard it cannot supply), when it cannot.
+export type EngineOffered = { id: string; name: string; lacks?: string };
+
+// `lacks(id)`: the words of the safeguard this computer cannot supply for that engine, or null.
+export function shownSettings<T extends object>(settings: T, root: string, lacks: (id: string) => string | null = () => null): T | (T & { engines: EngineOffered[]; cooking?: Cooking }) {
   const cooking = readCooking(root);
-  return "refus" in settings ? settings : { ...settings, engines: ENGINES_SHOWN, ...(cooking === undefined ? {} : { cooking }) };
+  const engines = ENGINES_SHOWN.map((one) => ({ ...one, ...(lacks(one.id) === null ? {} : { lacks: lacks(one.id) as string }) }));
+  return "refus" in settings ? settings : { ...settings, engines, ...(cooking === undefined ? {} : { cooking }) };
 }
