@@ -83,7 +83,7 @@ The median and p75 time of a served ticket, and the time since a project was add
 A card opened: its details, its life as a line, the conversation with the second.
 
 - Reach: click a card's title on the board.
-- Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`
+- Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-feuille-moteur`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`
 - Tests: `app/test/card-open.test.ts`, `app/test/details-github.test.ts`
 
 ## Conversation with the second
