@@ -43,3 +43,21 @@ export function idleLog(log: (line: string) => void) {
     said = line;
   };
 }
+
+// A kitchen with no agent running that holds a ready ticket says so on the ticket, once per reason: the hold is never silent there either (#5927).
+export function heldNotice({ comments, comment, log }: { comments: (n: number) => Promise<string[]>; comment: (n: number, body: string, marker: string) => Promise<unknown>; log: (line: string) => void }) {
+  const said = new Map<number, string>();
+  return async (reasons: ReadonlyMap<number, string>, context: { running: Running }, actions: readonly Action[]) => {
+    const { cooks, passes, manager, supervisor } = context.running;
+    if (cooks.length + passes.length > 0 || manager || supervisor || actions.some((action) => action.kind === "take" || action.kind === "review")) return said.clear();
+    for (const [n, why] of reasons) {
+      if (said.get(n) === why) continue;
+      const marker = `<!-- kitchen-held: ${why} -->`;
+      try {
+        if (!(await comments(n)).some((body) => body.includes(marker))) await comment(n, `The kitchen holds this ticket, no cook takes it: ${why}.`, `\n\n${marker}`);
+        said.set(n, why);
+      } catch (error) { log(`#${n} held, the reason could not be written on it — ${(error as Error).message}`); }
+    }
+    for (const n of [...said.keys()]) if (!reasons.has(n)) said.delete(n);
+  };
+}
