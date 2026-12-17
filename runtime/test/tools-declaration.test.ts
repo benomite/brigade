@@ -28,6 +28,18 @@ describe("readTools", () => {
     assert.deepEqual(tools.map(({ name }) => name), ["c"]);
     assert.equal(problemes.length, 2);
   });
+  test("anything that looks like a secret value gives a problem, in the command as in the secret", () => {
+    const values = ["ghp_abcdefghij0123456789", "github_pat_11ABCDEFG0abcdefgh", "sk-abcdefghijklmnopqrstuvwx", "xoxb-1234567890-abcdef", "AKIAIOSFODNN7EXAMPLE", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"];
+    for (const value of values) {
+      const inCommand = readTools(file({ ...ok, command: `tools/run.sh --key ${value}` }));
+      assert.equal(inCommand.tools.length, 0, value);
+      assert.match(inCommand.problemes[0]!, /`command` looks like a secret value/, value);
+      const inSecret = readTools(file({ ...ok, secret: value }));
+      assert.equal(inSecret.tools.length, 0, value);
+      assert.equal(inSecret.problemes.length, 1, value);
+    }
+    assert.equal(readTools(file({ ...ok, command: "tools/sk-build.sh --mode=fast" })).problemes.length, 0);
+  });
   test("a command outside the repository is refused", () => {
     assert.equal(readTools(file({ ...ok, command: "../x.sh" }, { ...ok, name: "b", command: "/bin/sh" })).problemes.length, 2);
   });

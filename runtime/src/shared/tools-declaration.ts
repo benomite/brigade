@@ -11,11 +11,21 @@ const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const CAPABILITY = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,59}$/u;
 const text = (value: unknown): value is string => typeof value === "string";
 
+// Ce qui ressemble à une valeur de secret : un préfixe de jeton connu, ou une longue chaîne aléatoire (lettres et chiffres mêlés).
+const KNOWN_SECRET = /^(?:gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9_-]{16,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[0-9A-Z]{16})$/;
+const RANDOM = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9+_-]{32,}$/;
+const looksLikeSecret = (value: string) => value.split(/[\s/:=,;"'@]+/).some((part) => KNOWN_SECRET.test(part) || RANDOM.test(part));
+
 function toolOf(entry: unknown, seen: Set<string>): Tool | string {
   if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return "not an object";
   const fields = entry as Record<string, unknown>;
   const extra = Object.keys(fields).filter((key) => !ALLOWED.has(key));
   if (extra.length > 0) return `field not allowed: ${extra.map((key) => `\`${key}\``).join(", ")} (allowed: ${[...ALLOWED].join(", ")}; a secret is declared by its name only, never its value)`;
+  for (const [key, value] of Object.entries(fields)) {
+    for (const part of Array.isArray(value) ? value : [value]) {
+      if (text(part) && looksLikeSecret(part)) return `\`${key}\` looks like a secret value: a secret is declared by its name only, never its value`;
+    }
+  }
   const { name, command, hosts, secret, capability } = fields;
   if (!text(name) || !NAME.test(name)) return "`name` is missing or not a name (lower case letters, digits, `.`, `_`, `-`)";
   if (seen.has(name)) return `\`name\` “${name}” is already used by another tool`;
