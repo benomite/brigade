@@ -9,7 +9,7 @@ import { RECORDING } from "../../lexicon.js";
 import { connectionAtTheStation, linesOfTheStationLocale } from "./LocalStation.js";
 
 const REVIEW_MS = 30_000;
-/** @typedef {Omit<import("./LocalStation.js").StateOfTheStationLocale, "poste" | "projet" | "station"> & { projet: string, a: number, moteurs?: import("./LocalStation.js").EnginesOffered, moteurDit?: import("../../components/setting/setting.js").Says, moteur?: { name: string, fallback: boolean, until: number | null } }} Read */
+/** @typedef {Omit<import("./LocalStation.js").StateOfTheStationLocale, "poste" | "projet" | "station"> & { projet: string, a: number, moteurs?: import("./LocalStation.js").EnginesOffered, moteurDit?: import("../../components/setting/setting.js").Says, moteur?: { name: string, fallback: boolean, until: number | null, lacks?: string } }} Read */
 /** @typedef {{ nom: string }} Named */
 /**
  * `pont` : le pont de l'app ; `poste` : le nom que l'écran donne à cet ordinateur ; `telephone` : l'app est celle d'un
@@ -62,7 +62,9 @@ export function localStationReader(deps) {
         if (readOnes === undefined || "refus" in readOnes) return;
         const { engines = [], cooking } = /** @type {Partial<import("../../../settings-of-the-station.ts").SettingsShown>} */ (readOnes);
         readOne.moteurs = { choix: readOnes.engine, secours: readOnes.fallbackEngine, offerts: engines };
-        readOne.moteur = { name: nameOf(engines, cooking?.id ?? readOnes.engine), fallback: cooking?.fallback ?? false, until: cooking?.until ?? null };
+        // A chosen engine (the main one, or the fallback) this computer cannot supply the safeguards of cooks nothing: the card says why.
+        const lacks = engines.find((one) => one.lacks !== undefined && (one.id === readOnes.engine || one.id === readOnes.fallbackEngine))?.lacks;
+        readOne.moteur = { name: nameOf(engines, cooking?.id ?? readOnes.engine), fallback: cooking?.fallback ?? false, until: cooking?.until ?? null, ...(lacks === undefined ? {} : { lacks }) };
       },
       () => undefined,
     ).then(() => rest(readOne));

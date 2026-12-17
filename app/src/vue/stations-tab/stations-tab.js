@@ -10,6 +10,7 @@ import { setTheQuota } from "../stations-quota/stations-quota.js";
 import { setTheChoice } from "./choice.js";
 import { BLOCKED, CHOOSE, COOK_HERE, sentenceOfTop, TO_HERE } from "./state.js";
 import { linesOfEngine } from "../engine/CardEngine.js";
+import { nameOfRun } from "../engine/engines.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("./state.js").Top} Top */
@@ -193,6 +194,10 @@ export const stateSays = ({ etat: state, dit: said }) =>
 /** @param {Pick<Serving, "id" | "nom">} station */
 export const keyOf = ({ id, nom: name }) => (id === "" ? name : id);
 
+// The engine another station says is cooking (its `en-service`, published on its gist): it cannot be changed from here.
+/** @param {Serving} station */
+const engineOfRemote = ({ moteur }) => (moteur === undefined ? undefined : { name: nameOfRun(moteur.id), fallback: moteur.fallback, until: moteur.until });
+
 /** @param {Fabrique} doc @param {SeenOfTheTab} seenOne @param {Serving} station @param {ActionsOfTheTab} actions */
 function card(doc, seenOne, station, actions) {
   const root = created(doc, "section");
@@ -225,7 +230,7 @@ function card(doc, seenOne, station, actions) {
   const whatItIs = created(doc, "p", WHAT_IT_IS(seenOne.poste)[station.sorte]);
   whatItIs.className = "ce-qu-elle-est";
   root.append(head, whatItIs);
-  root.append(...linesOfEngine(doc, station.ici ? seenOne.moteurIci : undefined));
+  root.append(...linesOfEngine(doc, station.ici ? seenOne.moteurIci : engineOfRemote(station)));
   // Ce qu'elle n'a pas pu cuire — les dépendances qui ne s'installent pas — se dit en une ligne : le chef sait quoi réparer ou décocher.
   if (station.lacks !== undefined) {
     const lack = created(doc, "p", `Could not run a ticket: ${station.lacks}`);

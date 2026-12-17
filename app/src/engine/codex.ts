@@ -1,5 +1,6 @@
 // The engine seam of the app, Codex's side (docs/seams.md): the counterpart of `claude.ts`, with the same gestures. No system-prompt flag nor
 // `--settings` here: the role is `model_instructions_file`, the hooks a `-c hooks=…` override, the rest of what Codex reads is switched off.
+import { execFileSync } from "node:child_process";
 import { hooksOfCard, ROLE_OF_CARD } from "../second/card/launch.ts";
 import { ROLE_OF_SECOND, settingsOfSecond, type Hooks, type SettingsOfSecond } from "../second/launch.ts";
 import { readTurn, toml } from "../../../runtime/src/shared/engine/codex-stream.ts";
@@ -9,6 +10,10 @@ import { assertSafeguards as assertSafeguardsOf, CODEX_SAFEGUARDS } from "../../
 const assertSafeguards = (): void => assertSafeguardsOf("Codex", CODEX_SAFEGUARDS);
 export const engineBinary = (env: NodeJS.ProcessEnv = process.env): string => env.BRIGADE_CODEX_BIN || "codex";
 export const launchOfSecond = (folder: string, args: readonly string[]) => (assertSafeguards(), { command: engineBinary(), args: [...args], verbatim: false, folder, env: {} });
+// The output of `<binary> --version`, or null when it does not answer: what tells whether this computer's Codex is recent enough to supply the safeguards.
+export const versionOf = (binary: string): string | null => {
+  try { return execFileSync(binary, ["--version"], { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; }
+};
 export const RESUMES = "codex resume --last";
 // What Codex reads besides its input: the trusted-text switches (hooks stay on when there are some), the role as instructions, the hooks.
 const hooksOf = (hooks: unknown): string[] => ["-c", "features.codex_hooks=true", "-c", `hooks=${toml(hooks)}`];

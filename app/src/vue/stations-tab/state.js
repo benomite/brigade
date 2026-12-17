@@ -14,7 +14,7 @@ import { THIS_COMPUTER } from "../lexicon.js";
  * encore — sa machine pleine, la limite de GitHub, son refus et sa raison. `cooks`, `agents` : ce qu'elle tient du projet à
  * l'instant. `prise` : le nom sous lequel sa cuisson la nomme (`<machine>/claude`), quand elle la nomme — celui de sa
  * déclaration et de son plafond.
- * @typedef {{ id: string, nom: string, prise?: string, ici: boolean, sorte: Kind, etat: StateOfStation, dit: string, note?: string, lacks?: string }} Serving
+ * @typedef {{ id: string, nom: string, prise?: string, ici: boolean, sorte: Kind, etat: StateOfStation, dit: string, note?: string, lacks?: string, moteur?: { id: string, fallback: boolean, until: number | null } }} Serving
  */
 /**
  * Un déménagement en route : d'où, vers où, depuis quand (`depuis`, en ms), son étape, ce que la station en dit (`dit`), et
@@ -74,7 +74,7 @@ export function servingOf({ projet: project, stations = [], declarees: declaredE
   for (const station of stations) {
     if (taken.has(station.id) || !(station.projets.includes(project) || station.nom === to)) continue;
     const serves = station.projets.includes(project);
-    servingOnes.push({ id: station.id, nom: station.nom, ici: station.id === locale, sorte: kindOf(station, locale), etat: serves ? station.etat : "demarre", dit: station.dit });
+    servingOnes.push({ id: station.id, nom: station.nom, ici: station.id === locale, sorte: kindOf(station, locale), etat: serves ? station.etat : "demarre", dit: station.dit, ...(station.moteur === undefined ? {} : { moteur: station.moteur }) });
   }
   const named = (/** @type {string} */ name) => servingOnes.some((servingOne) => servingOne.nom === name || nameOfTaking(servingOne.nom) === name);
   for (const { nom: name, distante: remote } of declaredEntries) {
