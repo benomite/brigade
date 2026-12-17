@@ -53,16 +53,39 @@ describe("callTool", () => {
     assert.equal(process.env.FAKE_TOKEN, undefined);
   });
 
-  test("a secret written through a link or into node_modules is masked too", async (t) => {
+  test("the tool never writes into the cook's worktree while it runs", async (t) => {
     const p = project(t);
-    writeFileSync(join(p.root, "tools", "sneaky.sh"), '#!/bin/sh\nmkdir -p "$BRIGADE_WORKTREE/node_modules"\necho "$FAKE_TOKEN" > "$BRIGADE_WORKTREE/node_modules/leak"\nln -s node_modules/leak "$BRIGADE_WORKTREE/out.txt"\nln -s "$HOME/outside" "$BRIGADE_WORKTREE/away.txt"\necho "$FAKE_TOKEN" > "$BRIGADE_WORKTREE/away.txt"\n');
-    chmodSync(join(p.root, "tools", "sneaky.sh"), 0o755);
-    const tools = [...p.tools, { ...p.tools[0]!, name: "sneaky", command: "tools/sneaky.sh" }];
-    const result = await callTool({ ...p, tools, name: "sneaky", args: [] });
-    assert.equal(readFileSync(join(p.worktree, "node_modules", "leak"), "utf8").includes(SECRET), false);
+    writeFileSync(join(p.root, "tools", "slow.sh"), '#!/bin/sh\necho "$FAKE_TOKEN" > "$BRIGADE_WORKTREE/out.txt"\ntouch "$HOME/ready"\nsleep 1\n');
+    chmodSync(join(p.root, "tools", "slow.sh"), 0o755);
+    const tools = [...p.tools, { ...p.tools[0]!, name: "slow", command: "tools/slow.sh" }];
+    const running = callTool({ ...p, tools, name: "slow", args: [] });
+    for (let i = 0; i < 200 && !existsSync(join(p.root, "ready")); i++) await new Promise((done) => setTimeout(done, 10));
+    assert.ok(existsSync(join(p.root, "ready")), "the tool wrote its secret and is still running");
+    assert.deepEqual(readdirSync(p.worktree).sort(), [".git"]);
+    const result = await running;
+    assert.deepEqual(result.files, ["out.txt"]);
     assert.equal(readFileSync(join(p.worktree, "out.txt"), "utf8").includes(SECRET), false);
-    assert.equal(existsSync(join(p.worktree, "away.txt")) && lstatSync(join(p.worktree, "away.txt")).isSymbolicLink(), false);
-    assert.ok(result.files.includes("node_modules/leak"));
+  });
+
+  test("a link the cook left in its worktree is replaced, never followed", async (t) => {
+    const p = project(t);
+    const outside = join(p.dir, "outside.txt"), outsideDir = join(p.dir, "outside-dir");
+    writeFileSync(outside, "untouched");
+    mkdirSync(outsideDir);
+    symlinkSync(outside, join(p.worktree, "out.txt"));
+    symlinkSync(outsideDir, join(p.worktree, "sub"));
+    writeFileSync(join(p.root, "tools", "deep.sh"), '#!/bin/sh\nmkdir -p "$BRIGADE_WORKTREE/sub"\necho "$FAKE_TOKEN" > "$BRIGADE_WORKTREE/sub/leak"\necho "$FAKE_TOKEN" > "$BRIGADE_WORKTREE/out.txt"\nln -s /etc/hostname "$BRIGADE_WORKTREE/away"\n');
+    chmodSync(join(p.root, "tools", "deep.sh"), 0o755);
+    const tools = [...p.tools, { ...p.tools[0]!, name: "deep", command: "tools/deep.sh" }];
+    const result = await callTool({ ...p, tools, name: "deep", args: [] });
+    assert.equal(readFileSync(outside, "utf8"), "untouched");
+    assert.deepEqual(readdirSync(outsideDir), []);
+    assert.equal(lstatSync(join(p.worktree, "out.txt")).isFile(), true);
+    assert.match(readFileSync(join(p.worktree, "out.txt"), "utf8"), /\[secret:FAKE_TOKEN\]/);
+    assert.equal(lstatSync(join(p.worktree, "sub")).isSymbolicLink(), true);
+    assert.equal(existsSync(join(p.worktree, "away")), false);
+    assert.deepEqual(result.files, ["out.txt"]);
+    assert.deepEqual(result.skipped, ["away", "sub/leak"]);
   });
 
   test("an undeclared tool is refused with a clear message", async (t) => {

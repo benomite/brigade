@@ -1,8 +1,9 @@
 // A declared tool, run by the kitchen. The agent never runs it and never sees its secret: the kitchen reads the secret from the
 // station's secrets, runs the command OUTSIDE the agent's sandbox with the network of the tool's own hosts only, masks the secret
 // in everything the tool gives back (its output and the files it wrote into the worktree), and returns that.
-import { lstatSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { join, relative, resolve, isAbsolute } from "node:path";
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve, isAbsolute, sep } from "node:path";
 import { spawn } from "../sans-invite.ts";
 import { masque } from "../masque.ts";
 import { ouvrirPorte } from "../porte.ts";
@@ -10,7 +11,7 @@ import { variablesDeRelais } from "../reseau.ts";
 import { ruleOf } from "../shared/host-rules.ts";
 import { TOOLS_DECLARATION, type Tool } from "../shared/tools-declaration.ts";
 
-export type ToolResult = { ok: boolean; exit: number | null; output: string; error?: string; files: string[] };
+export type ToolResult = { ok: boolean; exit: number | null; output: string; error?: string; files: string[]; skipped?: string[] };
 
 const MAX_ARGS = 64, MAX_ARG = 4096, MAX_OUTPUT = 1 << 20, MAX_FILE = 5 << 20, DEFAULT_TIMEOUT_MS = 10 * 60_000;
 const refuse = (error: string): ToolResult => ({ ok: false, exit: null, output: "", error, files: [] });
@@ -27,21 +28,6 @@ export function readSecrets(text: string): Record<string, string> {
   return secrets;
 }
 
-// What the tool wrote: the files that are new or changed under the worktree (`.git` and `node_modules` too, links included), found by size and mtime.
-type Seen = Map<string, string>;
-function snapshot(root: string): Seen {
-  const seen: Seen = new Map();
-  const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (entry.isFile() || entry.isSymbolicLink()) { const stat = lstatSync(path); seen.set(path, `${stat.size}:${stat.mtimeMs}`); }
-    }
-  };
-  try { walk(root); } catch { /* a worktree that is not there has no files */ }
-  return seen;
-}
-
 // The command is split on blanks and never goes through a shell; its first word is a file of the repository.
 function argvOf(tool: Tool, root: string): string[] | string {
   const [program = "", ...fixed] = tool.command.split(/\s+/);
@@ -56,9 +42,11 @@ export type CallOptions = {
   tools: Tool[];
   name: unknown;
   args: unknown;
-  // The pristine checkout of the base branch the command comes from, and the worktree of the cook the tool writes into (`BRIGADE_WORKTREE`).
+  // The pristine checkout of the base branch the command comes from, and the worktree of the cook the tool's files are copied back into.
   root: string;
   worktree: string;
+  // Where the kitchen makes the staging directory the tool writes into (`BRIGADE_WORKTREE`): the kitchen's own state, never the cook's reach.
+  stateDir?: string;
   secrets: Record<string, string>;
   timeoutMs?: number;
   // Where the tool's connections go instead of the network (tests).
@@ -76,12 +64,14 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   const argv = argvOf(tool, root);
   if (typeof argv === "string") return refuse(argv);
 
-  const masked = masque(secrets).masquer, before = snapshot(worktree);
+  const masked = masque(secrets).masquer;
   // The tool's own gate: its hosts, and nothing of the project's.
   const rules = tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");
   const gate = await ouvrirPorte({ port: 0, projet: tool.name, regles: () => rules, ...(options.onRefused === undefined ? {} : { surRefus: options.onRefused }), ...(options.joindre === undefined ? {} : { joindre: options.joindre }) });
+  // The tool never sees the cook's worktree: it writes into a directory of the kitchen, copied back masked once it is over.
+  const staging = mkdtempSync(join(options.stateDir ?? tmpdir(), "brigade-tool-out-"));
   try {
-    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: worktree, ...secrets };
+    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: staging, ...secrets };
     const child = spawn(argv[0] ?? "", [...argv.slice(1), ...(args as string[])], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], shell: false, detached: true });
     let output = "", truncated = false;
     const take = (chunk: Buffer) => { if (output.length < MAX_OUTPUT) output += chunk.toString(); else truncated = true; };
@@ -92,32 +82,49 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
       child.on("error", (error) => { clearTimeout(timer); resolveDone({ code: null, error: `tool “${tool.name}” did not start: ${error.message}` }); });
       child.on("close", (code) => { clearTimeout(timer); resolveDone({ code }); });
     });
-    const files = maskFiles(worktree, before, masked, Object.values(secrets));
+    const { files, skipped } = copyBack(staging, worktree, masked, Object.values(secrets));
     const text = masked(output) + (truncated ? "\n[output cut]" : "");
-    return { ok: done.error === undefined && done.code === 0, exit: done.code, output: text, ...(done.error === undefined ? {} : { error: masked(done.error) }), files };
+    return { ok: done.error === undefined && done.code === 0, exit: done.code, output: text, ...(done.error === undefined ? {} : { error: masked(done.error) }), files, ...(skipped.length === 0 ? {} : { skipped }) };
   } finally {
+    rmSync(staging, { recursive: true, force: true });
     await gate.fermer();
   }
 }
 
-// The files the tool wrote, masked: a secret it wrote into one never stays in the worktree. A file too large to be read is removed.
-function maskFiles(worktree: string, before: Seen, masked: (text: string) => string, values: string[]): string[] {
-  const written: string[] = [];
-  for (const [path, mark] of snapshot(worktree)) {
-    if (before.get(path) === mark) continue;
-    written.push(relative(worktree, path));
-    if (values.length === 0) continue;
+// What the tool wrote into the staging directory, copied into the worktree: regular files only, masked, each through a temp file renamed
+// into place so a link the cook put there is replaced, never followed. A link, a special file, a path whose parent in the worktree is a
+// link or a file, or a file too large to be read whole is skipped and reported.
+function copyBack(staging: string, worktree: string, masked: (text: string) => string, values: string[]): { files: string[]; skipped: string[] } {
+  const files: string[] = [], skipped: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name), rel = relative(staging, path);
+      if (entry.isDirectory()) { if (rel !== ".git") walk(path); else skipped.push(rel); }
+      else if (!entry.isFile() || rel === ".git" || !place(path, rel)) skipped.push(rel);
+      else files.push(rel);
+    }
+  };
+  const place = (path: string, rel: string): boolean => {
+    const target = resolve(worktree, rel);
+    if (relative(worktree, target).startsWith("..") || isAbsolute(relative(worktree, target))) return false;
     try {
-      // A link is not masked through: one that leaves the worktree is removed, one inside reaches a file masked on its own.
-      if (lstatSync(path).isSymbolicLink()) {
-        if (relative(realpathSync(worktree), realpathSync(path)).startsWith("..")) rmSync(path, { force: true });
-        continue;
-      }
       const content = readFileSync(path);
-      // Too large to be read whole: removed, since nothing says it holds no secret.
-      if (content.length > MAX_FILE) rmSync(path, { force: true });
-      else if (values.some((value) => content.includes(Buffer.from(value)) || content.includes(Buffer.from(JSON.stringify(value).slice(1, -1))))) writeFileSync(path, masked(content.toString("utf8")));
-    } catch { /* a file that vanished has nothing left to hide */ }
-  }
-  return written.sort();
+      if (content.length > MAX_FILE) return false;
+      let dir = worktree;
+      for (const part of dirname(rel).split(sep).filter((one) => one !== ".")) {
+        dir = join(dir, part);
+        const stat = lstatSync(dir, { throwIfNoEntry: false });
+        if (stat === undefined) mkdirSync(dir);
+        else if (!stat.isDirectory()) return false;
+      }
+      if (lstatSync(target, { throwIfNoEntry: false })?.isDirectory()) return false;
+      const hit = values.some((value) => content.includes(Buffer.from(value)) || content.includes(Buffer.from(JSON.stringify(value).slice(1, -1))));
+      const temp = join(dir, `.brigade-tool-${process.pid}-${files.length}.tmp`);
+      writeFileSync(temp, hit ? masked(content.toString("utf8")) : content, { flag: "wx" });
+      renameSync(temp, target);
+      return true;
+    } catch { return false; }
+  };
+  try { walk(staging); } catch { /* a staging directory that is not there has no files */ }
+  return { files: files.sort(), skipped: skipped.sort() };
 }
