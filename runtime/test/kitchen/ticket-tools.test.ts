@@ -1,13 +1,15 @@
 // A ticket that needs a tool goes to a station that holds the tool's secret and provides its capability; a station lacking one does
 // not take it, and the ticket says once what is missing and where. The secret is checked by name, its value never read out.
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import type { Tool } from "../../src/shared/tools-declaration.ts";
-import { capabilitiesOf, checkTool, secretNames, toolsOf, type StationTools } from "../../src/ticket-tools.ts";
+import { TOOLS_DECLARATION } from "../../src/shared/tools-declaration.ts";
+import { capabilitiesOf, checkTool, declaredTools, secretNames, toolsOf, type StationTools } from "../../src/ticket-tools.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { ENV_GIT } from "../outils.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
@@ -87,4 +89,31 @@ test("a ticket states its tools on a `Tools:` line; a station states its capabil
   assert.deepEqual(toolsOf("Do it.\n\nTools: voice, godot\nMore."), ["voice", "godot"]);
   assert.deepEqual(toolsOf("no tools here"), []);
   assert.deepEqual([...capabilitiesOf({ BRIGADE_STATION_PROVIDES: "godot, macos" })].sort(), ["godot", "macos"]);
+});
+
+test("the declaration is read on origin/main, even when the clone's local main lags behind it", async () => {
+  const { clone, seed } = origin();
+  mkdirSync(join(seed, ".brigade"), { recursive: true });
+  writeFileSync(join(seed, TOOLS_DECLARATION), JSON.stringify({ tools: [VOICE] }));
+  execFileSync("git", ["-C", seed, "add", "."]);
+  execFileSync("git", ["-C", seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "declare"]);
+  execFileSync("git", ["-C", seed, "push", "-q", "origin", "HEAD:main"]);
+  execFileSync("git", ["-C", clone, "fetch", "-q", "origin"]); // origin/main moves, the local `main` does not
+  assert.deepEqual((await declaredTools(gitCli({ ...ENV_GIT }, clone), clone, "main")).map((tool) => tool.name), ["voice"]);
+});
+
+test("a cook of a ticket that names a tool is told the command, by a path that exists whatever the project", async () => {
+  const fake = fakeGh();
+  fake.add("Voice the intro", ["fire"], "Tools: voice");
+  const { root, clone } = origin(), env = { ...ENV_GIT }, inputs: string[] = [];
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
+    launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "cook") inputs.push(input); return { command: "true", args: [], input, cwd, env, secrets: {} }; },
+    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
+    tools: { station: () => station("holder", ["ELEVENLABS_API_KEY"]), declared: async () => [VOICE] },
+  });
+  await kitchen.turn();
+  const command = /`node (\S+) <outil>/.exec(inputs[0] ?? "")?.[1];
+  assert.ok(command !== undefined && isAbsolute(command) && existsSync(command), inputs[0]);
+  assert.match(inputs[0] ?? "", /Ce ticket utilise : voice/);
 });

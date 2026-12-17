@@ -11,8 +11,7 @@ import { REGLES_DE_BASE, passerParLaPorte, type Regle } from "../reseau.ts";
 import type { RefusalCode } from "../projets/refusal-codes.ts";
 import { lirePortes } from "../station/portes.ts";
 import { ghCli } from "./github.ts";
-import { capabilitiesOf, secretNames } from "../ticket-tools.ts";
-import { readTools, TOOLS_DECLARATION } from "../shared/tools-declaration.ts";
+import { capabilitiesOf, declaredTools, secretNames } from "../ticket-tools.ts";
 import { secretsOf } from "./secrets.ts";
 import { launcherOf } from "../bac-a-sable/kitchen-launch.ts";
 import { gitCli, openKitchen } from "./kitchen.ts";
@@ -64,7 +63,7 @@ function kitchenOf(project: KitchenProject) {
       git,
       tools: {
         station: () => ({ name: stationId(root), capabilities: capabilitiesOf(process.env), secrets: secretNames(process.env.BRIGADE_SECRETS_FILE) }),
-        declared: async () => readTools(await git(project.clone, ["show", `${project.base}:${TOOLS_DECLARATION}`]).catch(() => '{"tools":[]}')).tools,
+        declared: () => declaredTools(git, project.clone, project.base),
       },
       sandbox: ticketSandbox(project.clone, process.env),
       places: () => project.places,
