@@ -223,7 +223,7 @@ describe("Brigade's own screen captures, called by name", () => {
 
   test("`capture <screen> <file.png>` hands the cook a PNG, written under BRIGADE_WORKTREE, from the cook's own view", { skip: browser }, async (t) => {
     const dir = sandboxDir(t);
-    const result = await callTool({ tools, name: "capture", args: ["bienvenue", "shots/bienvenue.png"], root: repo, source: repo, stateDir: join(dir, "state"), secrets: {} });
+    const result = await callTool({ tools, name: "capture", args: ["bienvenue", "shots/bienvenue.png"], root: repo, env: { BRIGADE_SOURCE: repo }, stateDir: join(dir, "state"), secrets: {} });
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.deepEqual(result.files, ["shots/bienvenue.png"]);
     assert.equal(Buffer.from(result.written?.[0]?.data ?? "", "base64").subarray(1, 4).toString(), "PNG");
@@ -244,7 +244,7 @@ describe("Brigade's own screen captures, called by name", () => {
     writeFileSync(join(p.root, "tools", "src.sh"), '#!/bin/sh\necho "source=$BRIGADE_SOURCE"; echo x > "$BRIGADE_WORKTREE/o.txt"\n');
     chmodSync(join(p.root, "tools", "src.sh"), 0o755);
     const tools = readTools(JSON.stringify({ tools: [{ name: "src", command: "tools/src.sh" }] })).tools;
-    const result = await callTool({ ...p, tools, name: "src", args: [], source: p.worktree });
+    const result = await callTool({ ...p, tools, name: "src", args: [], env: { BRIGADE_SOURCE: p.worktree } });
     assert.match(result.output, new RegExp(`source=${p.worktree}`));
     assert.deepEqual(result.files, ["o.txt"]);
     assert.equal(existsSync(join(p.worktree, "o.txt")), false);
