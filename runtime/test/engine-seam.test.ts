@@ -3,15 +3,17 @@
 // (`runtime/src/engine/`, `app/src/engine/`). Any other file that names Claude's token or Claude Code's command line fails here,
 // with the rule. `docs/seams.md` lists the gestures of the interface.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import { engine, ENGINES, missingSafeguard, SAFEGUARDS, startAgent, type Engine, type Safeguard } from "../src/engine/index.ts";
 import { launcherOf } from "../src/bac-a-sable/kitchen-launch.ts";
+import { masquerIdentifiants } from "../src/identifiants.ts";
+import { hiddenOf } from "../src/bac-a-sable/ticket-git.ts";
 
 const RULES = [
-  { what: "reads the engine's token", pattern: /CLAUDE_CODE_OAUTH_TOKEN|BRIGADE_CLAUDE_TOKEN_FILE|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|engine\/claude\// },
+  { what: "reads the engine's token", pattern: /CLAUDE_CODE_OAUTH_TOKEN|BRIGADE_CLAUDE_TOKEN_FILE|BRIGADE_ANTHROPIC_API_KEY_FILE|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|engine\/claude\// },
   { what: "starts Claude", pattern: /--permission-mode|--setting-sources|--disallowedTools|--output-format|--append-system-prompt-file|--settings\b|--continue|--resume|BRIGADE_CLAUDE_BIN|\bclaude\b\s*,\s*\[\s*"(?:auth|setup-token|--version)"|\["--version"\]|\["setup-token"\]/ },
   { what: "reads Codex's credential", pattern: /CODEX_API_KEY|OPENAI_API_KEY|BRIGADE_CODEX_CREDENTIAL_FILE|engine\/codex\// },
   { what: "starts Codex", pattern: /--skip-git-repo-check|BRIGADE_CODEX_BIN|model_reasoning_effort|model_instructions_file|features\.codex_hooks|project_doc_max_bytes|"resume"\s*,\s*"--last"|\bexec\b\s*,\s*(?:\.\.\.[^,]*,\s*)?"--json"/ },
@@ -68,6 +70,7 @@ test("a new file outside the engine seam that starts Claude or reads its token f
   for (const [path, text] of [
     ["runtime/src/engine/claude/launch.ts", 'const a = ["--permission-mode"]; env.CLAUDE_CODE_OAUTH_TOKEN;\n'],
     ["runtime/src/new-feature.ts", '// --permission-mode is only a comment here\nconst token = env.CLAUDE_CODE_OAUTH_TOKEN;\n'],
+    ["runtime/src/api-key.ts", 'const file = env.BRIGADE_ANTHROPIC_API_KEY_FILE;\n'],
     ["runtime/src/starts.ts", 'spawn(bin, ["-p", "--output-format", "stream-json"]);\n'],
     ["app/src/other.ts", 'const bin = process.env.BRIGADE_CLAUDE_BIN || "claude";\n'],
     ["app/src/second-start.ts", 'const args = ["--append-system-prompt-file", role, "--settings", json];\n'],
@@ -83,6 +86,7 @@ test("a new file outside the engine seam that starts Claude or reads its token f
   const rule = (one: string) => one.replace(/ — make it a gesture of the engine \(engine\/\) and call that \(docs\/seams\.md\)$/, "");
   assert.deepEqual(breaches(dir, ZONES).map(rule).sort(), [
     "the engine seam is the one place that reads Codex's credential: app/src/codex-key.ts:1",
+    "the engine seam is the one place that reads the engine's token: runtime/src/api-key.ts:1",
     "the engine seam is the one place that reads the engine's token: runtime/src/new-feature.ts:2",
     "the engine seam is the one place that starts Claude: app/src/other.ts:1",
     "the engine seam is the one place that starts Claude: app/src/second-start.ts:1",
@@ -118,4 +122,26 @@ test("the engine reads an agent's answer and its quota from its stream", () => {
   const stream = [{ type: "result", result: "one", usage: { input_tokens: 5, output_tokens: 7 } }, { type: "result", result: "two", usage: { input_tokens: 1, cache_creation_input_tokens: 2 } }].map((one) => JSON.stringify(one)).join("\n") + "\n{cut";
   assert.deepEqual(engine.readAnswers(stream), ["one", "two"]);
   assert.equal(engine.readQuota(stream), 15);
+});
+
+test("an agent on Claude with the API key gets the key and never the subscription token, and the other way round; the key is masked and not on a command line", () => {
+  const dir = mkdtempSync(join(tmpdir(), "engine-api-"));
+  const keyFile = join(dir, "api-key"), tokenFile = join(dir, "token");
+  const KEY = "sk-ant-api03-the-machines-key-0123456789", TOKEN = "sk-ant-oat01-the-subscription-token-0123456789";
+  writeFileSync(keyFile, `${KEY}\n`, { mode: 0o600 });
+  writeFileSync(tokenFile, `${TOKEN}\n`, { mode: 0o600 });
+  const environment = { PATH: "/bin", ANTHROPIC_API_KEY: "ambient", CLAUDE_CODE_OAUTH_TOKEN: "ambient-token", BRIGADE_ANTHROPIC_API_KEY_FILE: keyFile, BRIGADE_CLAUDE_TOKEN_FILE: tokenFile };
+  const api = ENGINES.find((one) => one.id === "claude-api-key") as Engine;
+  const withKey = startAgent(api, "claude", { ...REQUEST, environment });
+  assert.equal(withKey.env.ANTHROPIC_API_KEY, KEY);
+  assert.equal(withKey.env.CLAUDE_CODE_OAUTH_TOKEN, undefined);
+  assert.equal(withKey.args.some((one) => one.includes(KEY)), false);
+  assert.equal(withKey.args.includes("--setting-sources"), true);
+  assert.equal(masquerIdentifiants(`stream ${KEY} end`).texte.includes(KEY), false);
+  const withToken = startAgent(engine, "claude", { ...REQUEST, environment });
+  assert.equal(withToken.env.CLAUDE_CODE_OAUTH_TOKEN, TOKEN);
+  assert.equal(withToken.env.ANTHROPIC_API_KEY, undefined);
+  assert.equal(api.credentialFile(environment), keyFile);
+  assert.throws(() => startAgent(api, "claude", { ...REQUEST, environment: { PATH: "/bin" } }), /no key/);
+  assert.deepEqual(hiddenOf({ ...environment, BRIGADE_SANDBOX_HIDDEN: "" }).filter((one) => one.endsWith("api-key")), [realpathSync.native(keyFile)]);
 });
