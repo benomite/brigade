@@ -725,3 +725,69 @@ test("fire tickets of an epic that waits only for the chef (approved, mergeable)
     assert.ok(started(), `${epicLabels.join(",")}\n${lines.join("\n")}`);
   }
 });
+
+test("a take that fails every turn (a temporary error on `taken`) is said on the ticket after three turns, once, and read in the supervisor's reasons (#5961)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const top = fake.add("Top", ["fire", "prio:1", "triage", "model:sonnet", "effort:medium", "spent:2"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const gh: typeof fake.gh = async (args, input) => {
+    if (args.includes("--add-label") && args[args.indexOf("--add-label") + 1] === "taken") throw new Error("gh: HTTP 502");
+    return fake.gh(args, input);
+  };
+  const kitchen = kitchenOn({ gh, root, clone, agent, env, lines });
+  for (let i = 0; i < 5; i++) await kitchen.turn();
+  const said = (fake.issues.get(top)?.comments ?? []).filter((body) => body.includes("fails, no cook starts"));
+  assert.equal(said.length, 1, lines.join("\n"));
+  assert.match(said[0] ?? "", /^The kitchen tries to take this ticket and fails, no cook starts: gh: HTTP 502\./);
+});
+
+test("the supervisor's input names a take that fails every turn, though the ticket is decided for a take in that turn (#5961)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const top = fake.add("Top", ["fire", "prio:1", "triage", "model:sonnet", "effort:medium", "spent:2"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const gh: typeof fake.gh = async (args, input) => {
+    if (args.includes("--add-label") && args[args.indexOf("--add-label") + 1] === "taken") throw new Error("gh: HTTP 502");
+    return fake.gh(args, input);
+  };
+  const lines: string[] = [], supervisors: string[] = [];
+  let clock = 1_000_000;
+  const kitchen = kitchenOn({ gh, root, clone, agent, env, lines }, {
+    now: () => clock, supervisorEveryMs: 1000,
+    launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "supervisor") supervisors.push(input ?? ""); return kind === "supervisor" ? { command: process.execPath, args: ["-e", "setTimeout(() => {}, 900)"], input, cwd, env, secrets: {} } : { command: agent, args: [], input, cwd, env, secrets: {} }; },
+  });
+  // A supervisor run lasts several turns, as on Windows: the count in the reason keeps rising, so any count from 3 on is the reason.
+  const stuck = /its take failed (\d+) turns in a row/;
+  const stuckFor = (input: string) => Number(stuck.exec(input)?.[1] ?? 0);
+  const named = () => supervisors.some((input) => input.includes(`#${top} `) && stuckFor(input) >= 3);
+  await turnsUntil(named, async () => { await kitchen.turn(); clock += 5000; }, 200);
+  assert.ok(supervisors.some((input) => input.includes(`#${top} `) && stuckFor(input) >= 3 && input.includes(" turns in a row: gh: HTTP 502")), `${supervisors.length} supervisors\n${lines.join("\n")}`);
+});
+
+test("a secret in the error of a stuck take reaches neither the ticket comment nor the supervisor's input (#5961)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const top = fake.add("Top", ["fire", "prio:1", "triage", "model:sonnet", "effort:medium", "spent:2"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const gh: typeof fake.gh = async (args, input) => {
+    if (args.includes("--add-label") && args[args.indexOf("--add-label") + 1] === "taken") throw new Error("gh: HTTP 502 with hunter2-secret");
+    return fake.gh(args, input);
+  };
+  const lines: string[] = [], supervisors: string[] = [];
+  let clock = 1_000_000;
+  const kitchen = kitchenOn({ gh, root, clone, agent, env, lines }, {
+    now: () => clock, supervisorEveryMs: 1000, secrets: { TOKEN: "hunter2-secret" },
+    launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "supervisor") supervisors.push(input ?? ""); return { command: agent, args: [], input, cwd, env, secrets: {} }; },
+  });
+  // A supervisor run lasts longer on Windows: the turns go on until one launched after the third failed take has read the reason.
+  const stuck = /its take failed (\d+) turns in a row/;
+  const stuckFor = (input: string) => Number(stuck.exec(input)?.[1] ?? 0);
+  const named = () => supervisors.some((input) => input.includes(`#${top} `) && stuckFor(input) >= 3);
+  await turnsUntil(named, async () => { await kitchen.turn(); clock += 5000; }, 200);
+  const said = (fake.issues.get(top)?.comments ?? []).filter((body) => body.includes("fails, no cook starts"));
+  assert.equal(said.length, 1, lines.join("\n"));
+  assert.ok(supervisors.some((input) => stuckFor(input) >= 3), lines.join("\n"));
+  assert.ok(!said.join("\n").includes("hunter2-secret") && !supervisors.some((input) => input.includes("hunter2-secret")));
+});
