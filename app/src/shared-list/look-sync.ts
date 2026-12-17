@@ -112,5 +112,5 @@ export function lookSync(settings: { list: List; idOf: (repository: string) => P
     return applied;
   }
 
-  return { change: (bar: OfTheBar[]) => inTurn(() => changeNow(bar)), flush: () => inTurn(flushNow), pull: (bar: OfTheBar[]) => inTurn(() => pullNow(bar)), waiting: () => pending.size };
+  return { change: (bar: OfTheBar[]) => inTurn(() => changeNow(bar)), flush: () => inTurn(flushNow), pull: (bar: OfTheBar[]) => inTurn(() => pullNow(bar)) };
 }

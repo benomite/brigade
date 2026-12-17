@@ -46,10 +46,9 @@ export type BoardRead = {
   // Les rubriques de `status` que GitHub dit : le rail et les cooks.
   cuisine: { rubriques: HeadingOfBoard[] };
   faits: FactsPublished;
-  // Ce qui attend le chef, lu de GitHub (wait-of-chef.ts, `avecLAttenteDuChef`) : la file du bloc `awaiting`, et ce qui
-  // n'en est pas une entrée mais que le second doit savoir (`bilans`). Vides tant que cette lecture n'est pas posée.
+  // Ce qui attend le chef, lu de GitHub (wait-of-chef.ts, `avecLAttenteDuChef`) : la file du bloc `awaiting`. Vide tant
+  // que cette lecture n'est pas posée.
   file: LineOfTheFile[];
-  bilans: string[];
   lignesDuRail: LineOfRail[];
   activites: ActivityOfCook[];
   // Les issues ouvertes que la cuisine parque pour le chef (`parked:chef`), tirées de la liste du kanban : TODO les
@@ -136,7 +135,6 @@ const empty = (repository: string, readThe: string): BoardRead => ({
   cuisine: { rubriques: [] },
   faits: { etat: "ouverte", lu: readThe, dernierTick: null, dernierEvenement: null, compteurs: { rail: 0, auTravail: 0, aLaPass: 0, attend: 0, livres24h: 0 }, rail: [] },
   file: [],
-  bilans: [],
   lignesDuRail: [],
   activites: [],
 });

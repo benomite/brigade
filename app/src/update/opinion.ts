@@ -4,7 +4,7 @@
 // and returns that asset's direct download URL. A release without one is skipped. Nothing dismisses the notice.
 // Every failure gives "no update" and never throws.
 import { isOneMac } from "../platform.ts";
-import { compareVersions, REPOSITORY, isOneVersion, LABEL } from "./flux.ts";
+import { isOneVersion, LABEL, newerVersions, REPOSITORY } from "./flux.ts";
 
 export type Workstation = "mac" | "windows" | "android";
 
@@ -25,13 +25,8 @@ export type Opinion = { version: string; courante: string; url: string; indice?:
 export type OptionsOpinion = {
   version: string;
   poste: Workstation;
-  depot?: string;
-  api?: string;
-  delaiMs?: number;
   fetch?: typeof fetch;
 };
-
-const TRIALS = 3;
 
 export function linkOfPackage(release: unknown, workstation: Workstation): string | undefined {
   const assets = (release as { assets?: unknown } | null)?.assets;
@@ -46,22 +41,15 @@ export function linkOfPackage(release: unknown, workstation: Workstation): strin
 export async function searchOneUpdate(options: OptionsOpinion): Promise<Opinion | undefined> {
   try {
     if (!isOneVersion(options.version)) return undefined;
-    const repository = options.depot ?? REPOSITORY;
-    const api = options.api ?? "https://api.github.com";
+    const api = "https://api.github.com";
     const read = async (url: string) => {
-      const answer = await (options.fetch ?? fetch)(url, { headers: { accept: "application/vnd.github+json", "user-agent": "brigade-app" }, signal: AbortSignal.timeout(options.delaiMs ?? 30_000) });
+      const answer = await (options.fetch ?? fetch)(url, { headers: { accept: "application/vnd.github+json", "user-agent": "brigade-app" }, signal: AbortSignal.timeout(30_000) });
       return answer.ok ? ((await answer.json()) as unknown) : undefined;
     };
-    const refs = await read(`${api}/repos/${repository}/git/matching-refs/tags/${LABEL}`);
+    const refs = await read(`${api}/repos/${REPOSITORY}/git/matching-refs/tags/${LABEL}`);
     if (!Array.isArray(refs)) return undefined;
-    const prefix = `refs/tags/${LABEL}`;
-    const candidates = refs
-      .flatMap((r) => (typeof (r as { ref?: unknown })?.ref === "string" && (r as { ref: string }).ref.startsWith(prefix) ? [(r as { ref: string }).ref.slice(prefix.length)] : []))
-      .filter((version) => isOneVersion(version) && compareVersions(version, options.version) > 0)
-      .sort((a, b) => compareVersions(b, a))
-      .slice(0, TRIALS);
-    for (const version of candidates) {
-      const url = linkOfPackage(await read(`${api}/repos/${repository}/releases/tags/${encodeURIComponent(`${LABEL}${version}`)}`), options.poste);
+    for (const version of newerVersions(refs, options.version)) {
+      const url = linkOfPackage(await read(`${api}/repos/${REPOSITORY}/releases/tags/${encodeURIComponent(`${LABEL}${version}`)}`), options.poste);
       if (url === undefined) continue;
       const hint = hintOf(options.poste);
       return hint === undefined ? { version, courante: options.version, url } : { version, courante: options.version, url, indice: hint };

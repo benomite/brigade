@@ -16,12 +16,11 @@ const OF_THE_KITCHEN = /^\s*(?:The kitchen's \w+: )?Parked for the chef\b/;
 const WITHOUT_WHY = "Parked for the chef, with no kitchen comment that says why: read the issue, then answer.";
 export type Comment = { id?: unknown; body?: unknown; created_at?: unknown; author_association?: unknown };
 
-// Le dernier commentaire de la cuisine qui dit pourquoi le ticket est parqué, et quand ; nul s'il n'y en a aucun.
-export function whyParked(comments: readonly Comment[]): { texte: string; le: string | null } | null {
+// Le dernier commentaire de la cuisine qui dit pourquoi le ticket est parqué ; nul s'il n'y en a aucun.
+export function whyParked(comments: readonly Comment[]): { texte: string } | null {
   const said = [...comments].reverse().find(({ body, author_association }) => typeof body === "string" && OF_TRUST.includes(String(author_association)) && OF_THE_KITCHEN.test(body));
   if (said === undefined) return null;
-  const the = typeof said.created_at === "string" && !Number.isNaN(Date.parse(said.created_at)) ? said.created_at : null;
-  return { texte: (said.body as string).trim(), le: the };
+  return { texte: (said.body as string).trim() };
 }
 
 // Le commentaire d'une PR que la passe approuve mais qui touche une zone à risque, ou d'une épique dont la sortie est

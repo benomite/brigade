@@ -29,12 +29,15 @@ export const AGENT_ROLES: readonly { nom: string; valeur: string }[] = [
 export const HUMAN = "#f3efe6";
 export const INK = "#0f0e0c";
 // Le contraste WCAG 2 de deux couleurs `#rrggbb` : de 1 à 21.
+// Les trois canaux d'une couleur `#rrggbb`, sRGB linéarisé.
+const linear = (color: string) =>
+  [1, 3, 5].map((rank) => {
+    const channel = Number.parseInt(color.slice(rank, rank + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
 export function contrast(one: string, other: string): number {
   const light = (color: string) => {
-    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((rank) => {
-      const channel = Number.parseInt(color.slice(rank, rank + 2), 16) / 255;
-      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    });
+    const [r, g, b] = linear(color);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const [high, low] = [light(one), light(other)].sort((a, b) => b - a) as [number, number];
@@ -83,10 +86,7 @@ export function gap(one: string, other: string): number {
 }
 
 export function lab(color: string): [number, number, number] {
-  const [r, v, b] = [1, 3, 5].map((rank) => {
-    const channel = Number.parseInt(color.slice(rank, rank + 2), 16) / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
+  const [r, v, b] = linear(color);
   const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116);
   const x = f((0.4124564 * r + 0.3575761 * v + 0.1804375 * b) / 0.95047);
   const y = f(0.2126729 * r + 0.7151522 * v + 0.072175 * b);

@@ -5,8 +5,8 @@ import type { ClientOfTheAnswer } from "./answer-github.ts";
 import { githubTickets } from "../ticket-store/github.ts";
 import { commentsOf } from "../design-review/read-review.ts";
 import { isTrusted } from "../board/parked-chef-github.ts";
-const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();
+export const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export async function postOnce({ repository, ticket, body, after, client }: { repository: string; ticket: number; body: string; after: number; client: ClientOfTheAnswer }): Promise<{ posted: number } | { notSent: string } | { unknown: string }> {
   // The id of the comment already there with this body, after the request.

@@ -14,22 +14,20 @@ import type { CallGitHub, AnswerGitHub } from "../account/board/client.ts";
 import { LABEL_PARKED_CHEF } from "../board/parked-chef-github.ts";
 import type { CardOfChef, ActionOfChef } from "../board/todo-github.ts";
 import { refusalOf } from "../account/board/client.ts";
-import { githubTickets } from "../ticket-store/github.ts";
+import { githubTickets, object } from "../ticket-store/github.ts";
 
 // Le client : les lectures par le `GET` du tableau (client.ts), les écritures avec le même jeton — celui des labels de
 // priorité (priority.ts, `clientDeLaPriorite`).
 export type ClientOfTheAnswer = { lire: CallGitHub; ecrire: (method: MethodOfWriting, path: string, body?: unknown) => Promise<AnswerGitHub> };
 export const commentOfAnswer = (action: ActionOfChef, saidOne: string): string => `<!-- brigade:reponse gesture=${action} -->\n${saidOne}`;
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
 // Le geste joué sur l'issue de `ticket` — ce qu'il dit fait, ou l'erreur de GitHub : toute réponse retire `parked:chef`, et
 // le ticket retourne à la cuisine ; un `merge` n'est pas joué ici, la cuisine merge.
 async function play(repository: string, ticket: number, client: ClientOfTheAnswer): Promise<string> {
   const withdrawn = await githubTickets(repository, client.lire, client.ecrire).unlabel(ticket, LABEL_PARKED_CHEF);
-  const removed = withdrawn.status === 200 ? [`\`${LABEL_PARKED_CHEF}\``] : [];
   if (withdrawn.status !== 200 && withdrawn.status !== 404) throw refusalOf(`the removal of \`${LABEL_PARKED_CHEF}\``, withdrawn);
-  return removed.length === 0 ? "nothing else to change on the issue" : `${removed.join(" and ")} removed`;
+  return withdrawn.status === 200 ? `\`${LABEL_PARKED_CHEF}\` removed` : "nothing else to change on the issue";
 }
 
 // When the app first tried to post an answer (repository, issue, comment): a retry reads GitHub for it first.

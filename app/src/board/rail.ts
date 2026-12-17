@@ -15,12 +15,11 @@ export const STATUS = "status";
 // GitHub — `duTableau` la distingue d'une commande en échec, et `erreur` est sa raison en une phrase.
 export type OutputOfBoard = { commande: string; texte: string };
 // `horsLigne` : GitHub n'a pas été joint (read.ts) — l'app est hors ligne, rien n'est en panne.
-export type FailureOfBoard = { erreur: string; atteinte: true; cas: null; duTableau: true; pasPublie?: true; horsLigne?: true; pause?: PauseOfReads };
+export type FailureOfBoard = { erreur: string; atteinte: true; cas: null; duTableau: true; horsLigne?: true; pause?: PauseOfReads };
 // `publieLe` : l'heure où l'état montré a été lu sur GitHub — l'âge du rail.
 export type ReadOfRail = { projet: string; demande: number; a: string } & ({ sorties: OutputOfBoard[]; publieLe?: string; pause?: PauseOfReads; mainVerte?: BoardRead["mainVerte"] } | FailureOfBoard);
-// Une commande demandée : son texte — ou ce qui le compose d'après les sorties d'avant (box.ts, `Commande`), que la
-// lecture ne rend pas.
-export type CommandRequested = string | ((...readEntries: never[]) => string);
+// Une commande demandée : celles que la lecture rend.
+export type CommandRequested = string;
 
 // Les titres de `status` sur onze colonnes.
 const TITLE = 11;
@@ -46,7 +45,7 @@ const linesOfHeading = ({ titre: title, lignes: lines }: HeadingOfBoard): string
 // Le bloc `awaiting` de `status` : sa tête, une ligne par attente — son nom, depuis combien de temps, ce qui attend et le geste, son
 // titre —, puis ce qui n'est pas une décision. Les durées se comptent jusqu'à la lecture (`lu`). Ce qui attend le chef lu de GitHub
 // (wait-of-chef.ts) passe par lui : l'app et le second en lisent le même bloc.
-export function blockAwaiting({ file, bilans, lu: readOne }: { file: readonly LineOfTheFile[]; bilans: readonly string[]; lu: string }): string[] {
+export function blockAwaiting({ file, lu: readOne }: { file: readonly LineOfTheFile[]; lu: string }): string[] {
   // Une attente dont le début n'est pas connu ne dit aucune durée.
   const since = (instant: string | null, before = "") => (instant === null ? "" : `${before}for ${durationIn(Date.parse(readOne) - Date.parse(instant))}`);
   const oldest = file.find(({ depuis }) => depuis !== null)?.depuis ?? null;
@@ -59,7 +58,6 @@ export function blockAwaiting({ file, bilans, lu: readOne }: { file: readonly Li
   return [
     line(HEAD_AWAITING, head),
     ...file.map(({ nom: name, depuis: instant, ligne: said, titre: title }) => `  ${name}  ${since(instant) === "" ? "" : `${since(instant)}  `}${said}${title === null ? "" : `  ${title}`}`),
-    ...bilans.map((bilan) => `  ${bilan}`),
     END_AWAITING,
     "",
   ];
@@ -68,7 +66,7 @@ export function blockAwaiting({ file, bilans, lu: readOne }: { file: readonly Li
 // La sortie de `status` que la lecture porte : ses rubriques dans l'ordre de `status`, le bloc `awaiting` juste avant la
 // ligne `rail`, et sous elle la ligne de chaque ticket. Sans ce que la box seule lit (les serveurs, les worktrees, les
 // transcripts, les derniers événements) : GitHub ne le porte pas.
-export function statusOfBoard(readOne: Pick<BoardRead, "file" | "bilans" | "cuisine" | "lignesDuRail" | "luLe">): string {
+export function statusOfBoard(readOne: Pick<BoardRead, "file" | "cuisine" | "lignesDuRail" | "luLe">): string {
   const { rubriques: headings } = readOne.cuisine;
   const rankOfRail = headings.findIndex(({ titre: title }) => title === "rail");
   const before = rankOfRail === -1 ? headings : headings.slice(0, rankOfRail);
@@ -77,7 +75,7 @@ export function statusOfBoard(readOne: Pick<BoardRead, "file" | "bilans" | "cuis
   return [
     ...before.flatMap(linesOfHeading),
     "",
-    ...blockAwaiting({ file: readOne.file, bilans: readOne.bilans, lu: readOne.luLe }),
+    ...blockAwaiting({ file: readOne.file, lu: readOne.luLe }),
     line("rail", rail.lignes[0] ?? ""),
     ...readOne.lignesDuRail.map(({ ligne: itsOwnOne }) => itsOwnOne),
     "",
@@ -86,25 +84,14 @@ export function statusOfBoard(readOne: Pick<BoardRead, "file" | "bilans" | "cuis
   ].join("\n");
 }
 
-// La sortie d'une commande demandée, tirée de la lecture — ou pourquoi elle ne s'en tire pas, en une phrase.
-export function outputOfBoard(readOne: BoardRead, command: CommandRequested): { texte: string } | { raison: string; pasPublie?: true } {
-  if (command === FACTS) return { texte: JSON.stringify(readOne.faits) };
-  if (command === STATUS) return { texte: statusOfBoard(readOne) };
-  const name = typeof command === "string" ? `\`${command}\`` : "this reading";
-  return { raison: `${name.charAt(0).toUpperCase()}${name.slice(1)} is not read from GitHub for ${readOne.depot}: only the station's log carries it.`, pasPublie: true };
-}
-
 // La lecture de la veille que celle de GitHub donne, pour ces commandes, dans leur ordre : la première qui ne s'en tire
 // pas fait l'échec, comme la première commande qui échoue sur une box.
 export function readOfBoard(readOne: ReadOfBoardOfRepository, project: string, request: number, commands: readonly CommandRequested[]): ReadOfRail {
-  const failure = (error: string, notPublished?: true, outsideLine?: true, pause?: PauseOfReads): ReadOfRail => ({ projet: project, demande: request, a: readOne.luLe, erreur: error, atteinte: true, cas: null, duTableau: true, ...(notPublished === undefined ? {} : { pasPublie: notPublished }), ...(outsideLine === undefined ? {} : { horsLigne: outsideLine }), ...(pause === undefined ? {} : { pause }) });
-  if (!readOne.lu) return failure(readOne.raison, undefined, readOne.horsLigne, readOne.pause);
-  const outputs: OutputOfBoard[] = [];
-  for (const command of commands) {
-    const output = outputOfBoard(readOne, command);
-    if ("raison" in output) return failure(output.raison, output.pasPublie);
-    outputs.push({ commande: command as string, texte: output.texte });
+  if (!readOne.lu) {
+    const { horsLigne: outsideLine, pause } = readOne;
+    return { projet: project, demande: request, a: readOne.luLe, erreur: readOne.raison, atteinte: true, cas: null, duTableau: true, ...(outsideLine === undefined ? {} : { horsLigne: outsideLine }), ...(pause === undefined ? {} : { pause }) };
   }
+  const outputs: OutputOfBoard[] = commands.map((command) => ({ commande: command, texte: command === FACTS ? JSON.stringify(readOne.faits) : statusOfBoard(readOne) }));
   return { projet: project, demande: request, a: readOne.luLe, sorties: outputs, publieLe: readOne.luLe, ...(readOne.pause === undefined ? {} : { pause: readOne.pause }), ...(readOne.mainVerte === undefined ? {} : { mainVerte: readOne.mainVerte }) };
 }
 
@@ -150,27 +137,23 @@ export function holdReadsOfBoard<P extends { nom: string }>(options: { lire: (pr
 }
 
 // La veille du rail sur GitHub : l'usage de celle des box (box.ts, `ouvrirVeille`) — ce qui est affiché, les commandes à y lire, la
-// demande à laquelle chaque lecture répond. Chaque projet est lu tout de suite, puis à chaque intervalle. `lisible` : un projet dont
-// la vue lit le rail (absent : tous).
+// demande à laquelle chaque lecture répond. Chaque projet est lu tout de suite, puis à chaque intervalle.
 export function openStandbyOfBoard<P extends { nom: string }>(options: {
   lire: (project: P) => Promise<ReadOfBoardOfRepository>;
   // Absent, la veille du rail de l'app : `INTERVALLE_DE_LA_VEILLE_MS`.
   intervalleMs?: number;
   // L'attente entre deux lectures : celle de Node, sauf aux tests, qui lisent l'intervalle demandé sans l'attendre.
   attendre?: typeof wait;
-  lisible?: (project: P) => boolean;
   surLecture(reading: ReadOfRail): void;
 }) {
   let tour: AbortController | undefined;
 
   async function follow(project: P, commands: readonly CommandRequested[], request: number, signal: AbortSignal): Promise<void> {
     for (;;) {
-      if (options.lisible?.(project) ?? true) {
-        // `lire` ne lève pas (read.ts) ; un pont qui lèverait quand même rend un échec, pas une veille arrêtée.
-        const readOne = await options.lire(project).catch((error: unknown): ReadOfBoardOfRepository => ({ lu: false, depot: project.nom, luLe: new Date().toISOString(), raison: `The rail was not read: ${error instanceof Error ? error.message : String(error)}` }));
-        if (signal.aborted) return;
-        options.surLecture(readOfBoard(readOne, project.nom, request, commands));
-      }
+      // `lire` ne lève pas (read.ts) ; un pont qui lèverait quand même rend un échec, pas une veille arrêtée.
+      const readOne = await options.lire(project).catch((error: unknown): ReadOfBoardOfRepository => ({ lu: false, depot: project.nom, luLe: new Date().toISOString(), raison: `The rail was not read: ${error instanceof Error ? error.message : String(error)}` }));
+      if (signal.aborted) return;
+      options.surLecture(readOfBoard(readOne, project.nom, request, commands));
       await (options.attendre ?? wait)(options.intervalleMs ?? INTERVAL_OF_THE_STANDBY_MS, undefined, { signal }).catch(() => {});
       if (signal.aborted) return;
     }

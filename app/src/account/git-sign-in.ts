@@ -5,7 +5,7 @@
 import { execFile } from "node:child_process";
 
 export type SignInForGit = { kept: true } | { setUp: true } | { refus: string; detail?: string };
-export type OptionsOfLending = { git: string; gh: string; env: Record<string, string | undefined>; delayMs?: number };
+export type OptionsOfLending = { git: string; gh: string; env: Record<string, string | undefined> };
 
 const DELAY_MS = 30_000;
 const DETAIL_MAX = 2_000;
@@ -23,11 +23,10 @@ const ran = (command: string, args: string[], env: Record<string, string | undef
   });
 
 export async function lendTheSignInToGit(options: OptionsOfLending): Promise<SignInForGit> {
-  const delayMs = options.delayMs ?? DELAY_MS;
-  const asked = await ran(options.git, ["credential", "fill"], options.env, delayMs, QUESTION);
+  const asked = await ran(options.git, ["credential", "fill"], options.env, DELAY_MS, QUESTION);
   // A helper that does not answer in time may still be the chef's own: it is left as it is.
   if ((asked.code === 0 && /^password=./m.test(asked.stdout)) || asked.killed) return { kept: true };
-  const setUp = await ran(options.gh, ["auth", "setup-git", "--hostname", "github.com"], options.env, delayMs);
+  const setUp = await ran(options.gh, ["auth", "setup-git", "--hostname", "github.com"], options.env, DELAY_MS);
   if (setUp.code === 0) return { setUp: true };
   const detail = `${setUp.stderr} ${setUp.stdout}`.trim().slice(0, DETAIL_MAX);
   if (setUp.code === "ENOENT") return { refus: `the GitHub CLI (\`${options.gh}\`) is not installed on this computer, and git gets your GitHub sign-in through it`, detail };

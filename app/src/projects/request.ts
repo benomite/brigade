@@ -45,40 +45,18 @@ export type StepOfToggle = "demandee" | "acceptee" | "refusee" | "remise" | "rec
 export type Toggle = { de: string; vers: string; demandeLe: string; etape: StepOfToggle };
 // `cuitSur` : la station où il cuit, telle que celle-ci la connaît ; `ici` : il cuit sur l'ordinateur du chef. `acces` : le dépôt
 // refuse à la station de le récupérer ou d'y pousser, avec le geste qui le lève ; `worktree` : sa cuisine ne prépare pas de
-// worktree, avec la raison et l'heure du prochain essai. `depot`, `base`, `cooks` : ce que la station sert du projet (dépôt,
-// branche d'intégration, plafond de cooks), d'où l'app reprend ce qu'une station de plus doit servir. Absents quand elle n'en dit rien.
+// worktree, avec la raison et l'heure du prochain essai.
 export type AccessBlocked = { bloque: "fetch" | "push"; raison: string; geste: string };
 export type FailureOfWorktree = { ticket: number; raison: string; prochainEssai: string | null; acces: AccessBlocked | null };
 // `clone` : la station ne parvient pas à cloner le dépôt : cause, geste, où le faire, pages GitHub, compte de la station, ce que
 // gh et git ont dit (`detail`, replié) et l'écart entre deux essais en secondes. Absent quand le clone n'échoue pas.
-export type FailureOfClone = { cause: string; raison: string; geste: string; ou: string; liens: string[]; compte: string | null; detail: string; reessaieToutesLes: number };
+export type FailureOfClone = { raison: string; geste: string; ou: string; liens: string[]; detail: string; reessaieToutesLes: number };
 // `refus` : pourquoi la station ne sert pas le projet, pour le chef — un code stable, une phrase, et ce
 // que le chef fait. Absent quand rien n'est refusé.
 export type Refusal = { code: string; message: string; action: string };
-// `blocages` : ce qui bloque le projet, de son ajout à son service : une clé stable, ce qui est bloqué et pourquoi, et s'il y a
-// lieu le geste de l'app (`action`), la page GitHub (`link`) et ce qu'une commande a dit (`detail`, replié). Absent sans blocage.
-export type Blockage = { id: string; message: string; cause: string; action?: string; link?: string; detail?: string };
-// `choix` : ce qui manque à la principale pour les tests, un choix par besoin : sa clé (`need:<besoin>`), le besoin, ce qui
-// manque et pourquoi, ses issues (libellé, conséquence, `recommended` si la station la conseille), et s'il attend le chef
-// (`pending`) ou est tranché (`chosen`). Absent quand rien ne manque.
-export type OptionOfChoice = { id: string; label: string; consequence: string; recommended?: true };
-export type Choice = { id: string; need: string; message: string; cause: string; options: OptionOfChoice[] } & ({ status: "pending" } | { status: "chosen"; selected: string; selectedAt: string });
 export type Selections = Record<string, string>;
-// Le temps de l'ajout du projet à son premier ticket servi : `ajouteLe` (ISO),
-// `serviLe` (ISO, ou null tant qu'aucun ticket n'est servi) et `duree` (millisecondes, figée, ou null).
 export type Delay = { ajouteLe: string; serviLe: string | null; duree: number | null };
-// Les temps des derniers tickets mesurés, tels que la principale les lit dans `.claude/brigade/` : les enregistrements (la vue
-// écarte les illisibles) et le seuil du temps perdu par ticket (`lostTimeMaxMin`, médiane des tickets récents). `resume`,
-// `passe` (temps de chaque phase de la pass sur 7 jours) et `chiffres` sont relayés tels quels, la vue ne les recalcule pas.
-export type TimePublished = { enregistrements: unknown[]; lostTimeMaxMin: number; resume?: unknown; chiffres?: unknown; passe?: unknown };
-// `secondaires` : les stations que l'app appaire au projet en plus de sa principale, telles que la principale les
-// tient — déclarées à son journal, chacune par son gist, avec ce qu'elle
-// fournit, si elle est atteinte, et pourquoi en une phrase — pas atteinte, le geste du chef qui y remédie (`geste`). Seule la principale les publie ; absentes sans elles.
-export type SecondaryHeld = { nom: string; station: string; gist: string; cooks: number; fournit: string[]; atteinte: boolean; dit: string; geste?: string };
-// `rejoindre` : le chef a ajouté le projet à cette station alors qu'une autre le servait déjà : elle en a rejoint la cuisine, celle que `principale` fait tourner, ou elle refuse
-// en une phrase (`phrase`), sans en ouvrir une seconde. Absent quand aucune autre station ne le sert.
-export type Join = { issue: "rejointe"; principale: string } | { issue: "refusee"; phrase: string };
-export type TrackingOfProject = { nom: string; etat: StateOfProject; dit: string; autoriser: string[]; serviLe: string | null; cuitSur: string | null; ici: boolean; bascule: Toggle | null; acces: AccessBlocked | null; refus: Refusal | null; worktree: FailureOfWorktree | null; clone?: FailureOfClone; blocages?: Blockage[]; delai?: Delay; temps?: TimePublished; choix?: Choice[]; secondaires?: SecondaryHeld[]; rejoindre?: Join; depot: string | null; base: string | null; cooks: number | null };
+export type TrackingOfProject = { nom: string; etat: StateOfProject; dit: string; autoriser: string[]; cuitSur: string | null; ici: boolean; bascule: Toggle | null; acces: AccessBlocked | null; refus: Refusal | null; worktree: FailureOfWorktree | null; clone?: FailureOfClone };
 
 const STATES: readonly string[] = ["servi", "a-autoriser", "en-preparation", "refuse", "secondaire"];
 const STEPS: readonly string[] = ["demandee", "acceptee", "refusee", "remise", "recue"];
@@ -104,50 +82,19 @@ const readFailure = (readOne: unknown): FailureOfWorktree | null => {
   return { ticket, raison: reason, prochainEssai: date(nextTrial), acces: readAccess(access) };
 };
 const readClone = (readOne: unknown): FailureOfClone | null => {
-  const { cause, raison: reason, geste: action, ou: or, liens: links, compte: account, detail, reessaieToutesLes: reessaieAllThe } = (readOne ?? {}) as Record<string, unknown>;
+  const { cause, raison: reason, geste: action, ou: or, liens: links, detail, reessaieToutesLes: reessaieAllThe } = (readOne ?? {}) as Record<string, unknown>;
   if (!text(cause) || !text(reason) || reason.trim() === "" || !text(action) || action.trim() === "") return null;
   return {
-    cause,
     raison: reason,
     geste: action,
     ou: text(or) ? or : "",
     // Seules des pages de GitHub s'ouvrent d'un geste.
     liens: Array.isArray(links) ? links.filter((url): url is string => text(url) && /^https:\/\/github\.com\//.test(url)) : [],
-    compte: text(account) && account.trim() !== "" ? account : null,
     detail: text(detail) ? detail : "",
     reessaieToutesLes: typeof reessaieAllThe === "number" && Number.isFinite(reessaieAllThe) && reessaieAllThe > 0 ? reessaieAllThe : 30,
   };
 };
-// Un blocage illisible — sans clé, sans message ou sans cause — n'est pas montré. Comme partout dans l'app, seule
-// une page de GitHub s'ouvre d'un geste : un autre lien est oublié, le blocage reste.
-const readOneBlockage = (readOne: unknown): Blockage[] => {
-  const { id, message, cause, action, link, detail } = (readOne ?? {}) as Record<string, unknown>;
-  if (!text(id) || id.trim() === "" || !text(message) || message.trim() === "" || !text(cause) || cause.trim() === "") return [];
-  return [
-    {
-      id,
-      message,
-      cause,
-      ...(text(action) && /^[a-z0-9][a-z0-9.:_-]{0,79}$/.test(action) ? { action } : {}),
-      ...(text(link) && /^https:\/\/github\.com\/\S*$/.test(link) ? { link } : {}),
-      ...(text(detail) && detail.trim() !== "" ? { detail } : {}),
-    },
-  ];
-};
-// Un choix illisible — sans clé, sans phrase, sans issue lisible — n'est pas montré ; une issue illisible non plus.
 const sentence = (value: unknown): value is string => text(value) && value.trim() !== "";
-const readOneOption = (readOne: unknown): OptionOfChoice[] => {
-  const { id, label, consequence, recommended } = (readOne ?? {}) as Record<string, unknown>;
-  return sentence(id) && sentence(label) && sentence(consequence) ? [{ id, label, consequence, ...(recommended === true ? { recommended } : {}) }] : [];
-};
-const readOneChoice = (readOne: unknown): Choice[] => {
-  const { id, need, message, cause, options, status, selected, selectedAt } = (readOne ?? {}) as Record<string, unknown>;
-  const issues = Array.isArray(options) ? options.flatMap(readOneOption) : [];
-  if (!sentence(id) || !sentence(need) || !sentence(message) || !sentence(cause) || issues.length === 0) return [];
-  if (status === "pending") return [{ id, need, message, cause, options: issues, status }];
-  if (status === "chosen" && sentence(selected)) return [{ id, need, message, cause, options: issues, status, selected, selectedAt: date(selectedAt) ?? "" }];
-  return [];
-};
 const readSelections = (readOne: unknown): Selections => (readOne === null || typeof readOne !== "object" || Array.isArray(readOne) ? {} : Object.fromEntries(Object.entries(readOne as Record<string, unknown>).filter((entry): entry is [string, string] => sentence(entry[0]) && sentence(entry[1]))));
 const calibrated = (readOne: unknown): Calibrated => {
   const { modele: model, effort } = (readOne ?? {}) as Record<string, unknown>;
@@ -197,67 +144,21 @@ export function readRequest(raw: string | undefined): ProjectRequest[] | null {
   });
 }
 
-// Une station secondaire illisible — sans gist, sans nom, sans phrase — n'est pas montrée.
-const readOneSecondary = (readEntry: unknown): SecondaryHeld[] => {
-  const { nom: name, station, gist: itsOwn, cooks, fournit: provides, atteinte: reached, dit: said, geste: action } = (readEntry ?? {}) as Record<string, unknown>;
-  if (!nameOfStation(name) || !text(station) || !gist(itsOwn) || typeof reached !== "boolean" || !sentence(said)) return [];
-  return [{ nom: name, station, gist: itsOwn, cooks: typeof cooks === "number" && Number.isSafeInteger(cooks) && cooks >= 1 ? cooks : 0, fournit: capacitiesRead(provides), atteinte: reached, dit: said, ...(sentence(action) ? { geste: action } : {}) }];
-};
-
-// Une cuisine rejointe sans le nom de sa principale, ou un refus sans sa phrase, n'est pas montré.
-const readJoin = (readOne: unknown): Join | null => {
-  const { issue, principale: main, phrase: saidOne } = (readOne ?? {}) as Record<string, unknown>;
-  if (issue === "rejointe" && nameOfStation(main)) return { issue, principale: main };
-  if (issue === "refusee" && sentence(saidOne)) return { issue, phrase: saidOne };
-  return null;
-};
-
-function readDelay(readOne: unknown): Delay | null {
-  const { ajouteLe: addsThe, serviLe: servedAt, duree: duration } = (readOne ?? {}) as Record<string, unknown>;
-  const adds = date(addsThe);
-  if (adds === null) return null;
-  const served = date(servedAt);
-  return served !== null && typeof duration === "number" && Number.isFinite(duration) && duration >= 0 ? { ajouteLe: adds, serviLe: served, duree: duration } : { ajouteLe: adds, serviLe: null, duree: null };
-}
-
-// Les temps publiés d'un projet. Absents ou illisibles : rien — la vue dit alors que la station ne les publie pas.
-function readTime(readOne: unknown): TimePublished | null {
-  const { enregistrements, lostTimeMaxMin, resume, chiffres: figures, passe: pass } = (readOne ?? {}) as Record<string, unknown>;
-  const withFigures = Array.isArray(figures);
-  const withResume = typeof resume === "object" && resume !== null;
-  const withPass = typeof pass === "object" && pass !== null;
-  if (!Array.isArray(enregistrements) && !withResume && !withFigures && !withPass) return null;
-  return {
-    enregistrements: Array.isArray(enregistrements) ? enregistrements : [],
-    lostTimeMaxMin: typeof lostTimeMaxMin === "number" && Number.isFinite(lostTimeMaxMin) && lostTimeMaxMin > 0 ? lostTimeMaxMin : 2,
-    ...(withResume ? { resume } : {}),
-    ...(withFigures ? { chiffres: figures } : {}),
-    ...(withPass ? { passe: pass } : {}),
-  };
-}
-
 export function readTracking(raw: string | undefined): TrackingOfProject[] {
   if (raw === undefined) return [];
   try {
     const readOne = JSON.parse(raw) as { brigade?: unknown; projets?: unknown };
     if (readOne?.brigade !== "projets-suivi" || !Array.isArray(readOne.projets)) return [];
     return (readOne.projets as unknown[]).flatMap((raw) => {
-      const { nom: name, etat: state, dit: said, autoriser: allow, serviLe: servedAt, cuitSur: cookedOn, ici: here, bascule: toggle, acces: access, refus: refusal, worktree, clone, blocages: blockages, delai: delay, temps: time, choix: choice, secondaires: secondary, rejoindre: join, depot: repository, base, cooks } = (raw ?? {}) as Record<string, unknown>;
+      const { nom: name, etat: state, dit: said, autoriser: allow, cuitSur: cookedOn, ici: here, bascule: toggle, acces: access, refus: refusal, worktree, clone } = (raw ?? {}) as Record<string, unknown>;
       if (!text(name) || !text(state) || !STATES.includes(state)) return [];
       const failureOfClone = readClone(clone);
-      const theBlockages = Array.isArray(blockages) ? blockages.flatMap(readOneBlockage) : [];
-      const theDelay = readDelay(delay);
-      const theTime = readTime(time);
-      const theChoice = Array.isArray(choice) ? choice.flatMap(readOneChoice) : [];
-      const theSecondary = Array.isArray(secondary) ? secondary.flatMap(readOneSecondary) : [];
-      const theJunction = readJoin(join);
       return [
         {
           nom: name,
           etat: state as StateOfProject,
           dit: text(said) ? said : "",
           autoriser: Array.isArray(allow) ? allow.filter((url): url is string => text(url) && /^https:\/\/github\.com\//.test(url)) : [],
-          serviLe: date(servedAt),
           cuitSur: nameOfStation(cookedOn) ? cookedOn : null,
           ici: here === true,
           bascule: readToggle(toggle),
@@ -265,15 +166,6 @@ export function readTracking(raw: string | undefined): TrackingOfProject[] {
           refus: readRefusal(refusal),
           worktree: readFailure(worktree),
           ...(failureOfClone === null ? {} : { clone: failureOfClone }),
-          ...(theBlockages.length === 0 ? {} : { blocages: theBlockages }),
-          ...(theDelay === null ? {} : { delai: theDelay }),
-          ...(theTime === null ? {} : { temps: theTime }),
-          ...(theChoice.length === 0 ? {} : { choix: theChoice }),
-          ...(theSecondary.length === 0 ? {} : { secondaires: theSecondary }),
-          ...(theJunction === null ? {} : { rejoindre: theJunction }),
-          depot: text(repository) && repository.trim() !== "" ? repository.trim() : null,
-          base: text(base) && base.trim() !== "" ? base.trim() : null,
-          cooks: typeof cooks === "number" && Number.isSafeInteger(cooks) && cooks >= 1 ? cooks : null,
         },
       ];
     });
@@ -286,12 +178,10 @@ export function readTracking(raw: string | undefined): TrackingOfProject[] {
 // `onboarding`, par nom de projet. Quatre étapes dans l'ordre, chacune faite, courante ou à venir, avec sa phrase et, courante, le
 // geste attendu du chef ; le ticket qui prépare le dépôt, son état, et, en échec, pourquoi et quand il repart. L'app n'en ouvre que
 // des pages de GitHub.
-export type StateOfStep = "faite" | "courante" | "a-venir";
-export type ActionOfOnboarding = { quoi: string; ou: string; liens: string[] };
-export type StepOfOnboarding = { etape: string; titre: string; etat: StateOfStep; dit: string; geste: ActionOfOnboarding | null };
-export type StateOfPreparation = "en-cours" | "en-echec" | "a-relire" | "suspendu" | "faite" | "abandonne";
-export type PreparationOfRepository = { ticket: number; url: string; etat: StateOfPreparation; raison: string | null; prochainEssai: string | null; pr: string | null };
-export type Onboarding = { etat: "en-cours" | "pret"; termine: boolean; courante: string | null; etapes: StepOfOnboarding[]; preparation: PreparationOfRepository | null; sansBacASable: boolean | null; decisionAttendue: boolean };
+export type ActionOfOnboarding = { liens: string[] };
+export type StepOfOnboarding = { geste: ActionOfOnboarding | null };
+export type PreparationOfRepository = { url: string; pr: string | null };
+export type Onboarding = { etapes: StepOfOnboarding[]; preparation: PreparationOfRepository | null; sansBacASable: boolean | null };
 
 const STATES_OF_STEP: readonly string[] = ["faite", "courante", "a-venir"];
 const STATES_OF_PREPARATION: readonly string[] = ["en-cours", "en-echec", "a-relire", "suspendu", "faite", "abandonne"];
@@ -299,29 +189,29 @@ const pageGitHub = (value: unknown): value is string => text(value) && /^https:\
 
 function readAction(readOne: unknown): ActionOfOnboarding | null {
   if (readOne === null || typeof readOne !== "object") return null;
-  const { quoi: what, ou: or, liens: links } = readOne as Record<string, unknown>;
+  const { quoi: what, liens: links } = readOne as Record<string, unknown>;
   if (!text(what) || what.trim() === "") return null;
-  return { quoi: what, ou: text(or) ? or : "", liens: Array.isArray(links) ? links.filter(pageGitHub) : [] };
+  return { liens: Array.isArray(links) ? links.filter(pageGitHub) : [] };
 }
 
 function readPreparation(readEntry: unknown): PreparationOfRepository | null {
   if (readEntry === null || typeof readEntry !== "object") return null;
-  const { ticket, url, etat: state, raison: reason, prochainEssai: nextTrial, pr } = readEntry as Record<string, unknown>;
+  const { ticket, url, etat: state, pr } = readEntry as Record<string, unknown>;
   if (typeof ticket !== "number" || !Number.isInteger(ticket) || ticket <= 0 || !pageGitHub(url) || !text(state) || !STATES_OF_PREPARATION.includes(state)) return null;
-  return { ticket, url, etat: state as StateOfPreparation, raison: text(reason) && reason !== "" ? reason : null, prochainEssai: date(nextTrial), pr: pageGitHub(pr) ? pr : null };
+  return { url, pr: pageGitHub(pr) ? pr : null };
 }
 
 function readOneOnboarding(readOne: unknown): Onboarding | null {
   if (readOne === null || typeof readOne !== "object") return null;
-  const { etat: state, termine: finished, courante: current, etapes: steps, preparation, sansBacASable: withoutSandbox, decisionAttendue: decisionExpected } = readOne as Record<string, unknown>;
+  const { etat: state, etapes: steps, preparation, sansBacASable: withoutSandbox } = readOne as Record<string, unknown>;
   if ((state !== "en-cours" && state !== "pret") || !Array.isArray(steps)) return null;
   const readEntries = steps.flatMap((raw): StepOfOnboarding[] => {
-    const { etape: step, titre: title, etat: itsOwn, dit: said, geste: action } = (raw ?? {}) as Record<string, unknown>;
+    const { etape: step, titre: title, etat: itsOwn, geste: action } = (raw ?? {}) as Record<string, unknown>;
     if (!text(step) || !text(title) || !text(itsOwn) || !STATES_OF_STEP.includes(itsOwn)) return [];
-    return [{ etape: step, titre: title, etat: itsOwn as StateOfStep, dit: text(said) ? said : "", geste: readAction(action) }];
+    return [{ geste: readAction(action) }];
   });
   if (readEntries.length === 0) return null;
-  return { etat: state as Onboarding["etat"], termine: finished === true, courante: text(current) ? current : null, etapes: readEntries, preparation: readPreparation(preparation), sansBacASable: typeof withoutSandbox === "boolean" ? withoutSandbox : null, decisionAttendue: decisionExpected === true };
+  return { etapes: readEntries, preparation: readPreparation(preparation), sansBacASable: typeof withoutSandbox === "boolean" ? withoutSandbox : null };
 }
 
 export function readOnboarding(raw: string | undefined): Record<string, Onboarding> {

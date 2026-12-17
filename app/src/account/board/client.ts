@@ -36,6 +36,12 @@ export function clientGitHub({ jeton: token, envoyer: send }: OptionsClient): Ca
   };
 }
 
+export type Raw = Record<string, unknown>;
+export const object = (value: unknown): Raw | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : null);
+export const text = (value: unknown): string => (typeof value === "string" ? value : "");
+export const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.flatMap((one: unknown) => { const o = object(one); return o === null ? [] : [o]; }) : []);
+export const labelsOf = (issue: Raw): string[] => list(issue.labels).flatMap(({ name }) => (typeof name === "string" ? [name] : []));
+
 export function bodyRead(text: string): unknown {
   try {
     return JSON.parse(text);

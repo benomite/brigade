@@ -19,7 +19,7 @@ import { FILE_PROJECTS, readRequest } from "../projects/request.ts";
 import { nameOfProject } from "../projects/projects.ts";
 import { withWhatAwaitingTheChef } from "../board/wait-of-chef.ts";
 import { shareOfCardsAssigned } from "../vue/cards-assigned/cards-assigned.ts";
-import { clientGitHub, bodyRead, refusalOf, type CallGitHub, type Send, type AnswerGitHub } from "./board/client.ts";
+import { clientGitHub, bodyRead, object, refusalOf, type CallGitHub, type Send, type AnswerGitHub } from "./board/client.ts";
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository, type BoardRead } from "../board/read.ts";
 import { readConditional, type MemoryOfReads } from "../board/rail-github.ts";
 import { FACTS, readOfBoard, STATUS } from "../board/rail.ts";
@@ -110,8 +110,6 @@ class Refusal extends Error {
   }
 }
 
-type Raw = Record<string, unknown>;
-const object = (value: unknown): Raw | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : null);
 const saysOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).trim().split("\n")[0]?.replace(/[.\s]+$/, "") ?? "";
 
 // La réponse de GitHub, ou le refus de la liste : `quoi` nomme ce qui était demandé.

@@ -2,8 +2,7 @@
 // peut pas écrire en lecture seule (board/read.ts, `lectureSeule`), et le second le sait à son ouverture (second/file.ts). Une seule
 // lecture, `GET /repos/<depot>`, la même que celle de la branche de la base (scripts/autonomy-page/served-github.ts) : sa relecture est
 // un 304, qui ne coûte rien.
-import type { CallGitHub } from "../account/board/client.ts";
-const object = (value: unknown): Record<string, unknown> | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
+import { object, type CallGitHub } from "../account/board/client.ts";
 
 // `permissions.push` du dépôt : vrai, le compte y écrit ; faux, il ne fait que le lire. Nul quand GitHub ne le dit pas —
 // une réponse sans `permissions` (lue sans jeton), un refus, rien qui réponde : rien n'est alors décidé à sa place.

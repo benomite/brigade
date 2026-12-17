@@ -75,14 +75,11 @@ async function play(action: Action): Promise<void> {
   if (inProgress) return;
   inProgress = true;
   try {
-    if (action === "quitter") {
-      const text = confirmationOfQuit();
-      const { response } = await dialog.showMessageBox({ type: "warning", message: text.message, detail: text.detail, buttons: [text.quitter, text.annuler], defaultId: 1, cancelId: 1 });
-      if (response !== 0) return;
-      await tell(await quitTheStation({ plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, binaire: process.execPath, executer: run, racine: root }));
-      app.quit();
-      return;
-    }
+    const text = confirmationOfQuit();
+    const { response } = await dialog.showMessageBox({ type: "warning", message: text.message, detail: text.detail, buttons: [text.quitter, text.annuler], defaultId: 1, cancelId: 1 });
+    if (response !== 0) return;
+    await tell(await quitTheStation({ plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, binaire: process.execPath, executer: run, racine: root }));
+    app.quit();
   } finally {
     inProgress = false;
   }
@@ -92,7 +89,7 @@ function entryOfMenu(entry: EntryOfBackground): MenuItemConstructorOptions {
   if (entry.genre === "separateur") return { type: "separator" };
   if (entry.genre === "texte") return { label: entry.libelle, enabled: false };
   const { geste: action } = entry;
-  return { label: entry.libelle, enabled: entry.actif, click: () => void play(action) };
+  return { label: entry.libelle, click: () => void play(action) };
 }
 
 function set(active: boolean): void {

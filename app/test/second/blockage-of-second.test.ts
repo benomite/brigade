@@ -12,7 +12,6 @@ import { blockage } from "../../src/second/blockage-of-second.ts";
 const VUE = {
   banners: [{ label: "STOPPED", waitsFor: "a restart", waitsOn: "the chef" }, { label: "FAULT #221", waitsFor: "a fix", waitsOn: "the cook" }],
   rail: [{ number: 221, title: "Espace card", displayed: "queued - ready, waits for a place in the kitchen", real: "cannot start", waitsOn: "the chef" }],
-  offRail: [{ number: 1078, title: "Off the rail" }],
 };
 
 function withVue(body: string | undefined, trial: (views: string) => void) {
@@ -31,7 +30,6 @@ test("la question de blocage reçoit la vue du projet, bandeaux et carte #221 av
     const output = JSON.parse(blockage({ prompt: "pourquoi on est bloqués ?" }, { nom: "espace" }, views)) as { hookSpecificOutput: { additionalContext: string } };
     const context = output.hookSpecificOutput.additionalContext;
     assert.ok(context.includes("STOPPED") && context.includes("FAULT #221") && context.includes("#221 Espace card"));
-    assert.ok(context.indexOf("#221") < context.indexOf("#1078"));
   });
 });
 

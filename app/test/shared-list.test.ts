@@ -81,12 +81,10 @@ test("two clients that create at the same time end on the oldest gist; the other
   assert.deepEqual(parseProject(github.gists.get("100")!.files["project-11.json"]!), { removed: false });
   const found = await open(github).list.find();
   assert.equal(found!.id, "100");
-  assert.equal(found!.notice, null);
   // The device that finds two live gists says so.
   github.gists.set("102", { id: "102", createdAt: "2030-01-01T00:00:00Z", secret: true, files: { "brigade.json": serializeMain(false) } });
   const merged = await open(github).list.find();
-  assert.deepEqual(merged!.replaced, ["102"]);
-  assert.match(merged!.notice!, /marked replaced/);
+  assert.equal(merged!.id, "100");
 });
 
 test("the lowest ID breaks a tie on the date", async () => {
@@ -95,57 +93,19 @@ test("the lowest ID breaks a tie on the date", async () => {
   assert.equal((await open(github).list.find())!.id, "9");
 });
 
-test("replacing copies every file to a new secret gist and marks the old one replaced, without the new link", async () => {
+test("a device that knew a gist moves to the merged one and writes nothing to the old one", async () => {
   const github = fakeGitHub();
-  const client = open(github);
-  await client.list.writeProject("123456", { removed: false });
-  await client.list.writeLook("123456", { colors: ["#112233"], rank: 3 });
-  const created = await client.list.replace();
-  assert.notEqual(created, "100");
-  const fresh = github.gists.get(created)!;
-  assert.equal(fresh.secret, true);
-  assert.deepEqual(Object.keys(fresh.files).sort(), ["brigade.json", "look-123456.json", "project-123456.json"]);
-  assert.deepEqual(parseMain(fresh.files["brigade.json"]!), { replaced: false });
-  const old = github.gists.get("100")!;
-  assert.deepEqual(parseMain(old.files["brigade.json"]!), { replaced: true });
-  assert.ok(!JSON.stringify(old).includes(created), "the new link is nowhere in the old gist");
-  assert.equal((await open(github).list.find())!.id, created);
-});
-
-test("a device that knew a gist moves to the new one after a replace or a merge, and writes nothing to the old one", async () => {
-  const github = fakeGitHub();
-  const a = open(github);
-  const b = open(github);
-  await a.list.writeProject("11", { removed: false });
-  assert.equal((await b.list.read()).status, "fresh");
-  // A replaces the gist; B reads, then writes.
-  const created = await a.list.replace();
-  b.time.now += READ_EVERY_MS;
-  const read = await b.list.read();
-  assert.equal(read.status, "fresh");
-  assert.deepEqual([...read.content!.projects.keys()], ["11"]);
-  const oldBefore = JSON.stringify(github.gists.get("100"));
-  await b.list.writeProject("22", { removed: false });
-  assert.equal(JSON.stringify(github.gists.get("100")), oldBefore, "nothing written to the old gist");
-  assert.ok("project-22.json" in github.gists.get(created)!.files);
-  // B writes without reading first: it still checks and moves.
-  const c = open(github);
-  await c.list.read();
-  const again = await a.list.replace();
-  const oldCreated = JSON.stringify(github.gists.get(created));
-  await c.list.writeProject("33", { removed: false });
-  assert.equal(JSON.stringify(github.gists.get(created)), oldCreated);
-  assert.ok("project-33.json" in github.gists.get(again)!.files);
-  // A merge: B sits on a gist that another device marks replaced in favour of an older one.
   const d = open(github);
+  await d.list.writeProject("11", { removed: false });
   await d.list.read();
+  // A merge: D sits on a gist that another device marks replaced in favour of an older one.
   github.gists.set("1", { id: "1", createdAt: "2000-01-01T00:00:00Z", secret: true, files: { "brigade.json": serializeMain(false) } });
   await open(github).list.find();
   d.time.now += READ_EVERY_MS;
   await d.list.read();
-  const before = JSON.stringify(github.gists.get(again));
+  const before = JSON.stringify(github.gists.get("100"));
   await d.list.writeProject("44", { removed: false });
-  assert.equal(JSON.stringify(github.gists.get(again)), before);
+  assert.equal(JSON.stringify(github.gists.get("100")), before);
   assert.ok("project-44.json" in github.gists.get("1")!.files);
 });
 
@@ -161,7 +121,6 @@ test("no repository name and no token is ever written to the gist, whatever goes
   // A foreign gist with free text is cleaned when copied, never copied as is.
   github.gists.set("5", { id: "5", createdAt: "2030-01-01T00:00:00Z", secret: true, files: { "brigade.json": serializeMain(false), "project-7.json": JSON.stringify({ removed: false, name: "acme/secret-repo", token: "ghp_SECRET123" }), "notes.txt": "ghp_SECRET123 acme/secret-repo" } });
   await client.list.find();
-  await client.list.replace();
   // Gist 5 is the planted foreign one, which Brigade did not write.
   const everything = JSON.stringify([...github.gists.values()].filter((one) => one.id !== "5"));
   assert.ok(!everything.includes("acme") && !everything.includes("ghp_") && !everything.includes("station"), everything);

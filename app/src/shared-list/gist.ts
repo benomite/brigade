@@ -26,18 +26,18 @@ export type Settings = {
 
 export const READ_EVERY_MS = 60_000;
 
-export type Found = { id: string; replaced: string[]; notice: string | null };
-export type Content = { projects: Map<string, Project>; looks: Map<string, Look>; unreadable: string[] };
+export type Found = { id: string };
+export type Content = { projects: Map<string, Project>; looks: Map<string, Look> };
 export type ReadResult = { status: "fresh" | "unchanged" | "throttled" | "paused" | "no-gist"; content: Content | null };
 
 function contentOf(files: Record<string, string>): Content {
-  const content: Content = { projects: new Map(), looks: new Map(), unreadable: [] };
+  const content: Content = { projects: new Map(), looks: new Map() };
   for (const [name, text] of Object.entries(files).slice(0, MAX_FILES)) {
     const known = kindOf(name);
     if (known === null) continue;
     const parsed = known.kind === "project" ? parseProject(text) : parseLook(text);
-    if (parsed === null) content.unreadable.push(name);
-    else if (known.kind === "project") content.projects.set(known.id, parsed as Project);
+    if (parsed === null) continue;
+    if (known.kind === "project") content.projects.set(known.id, parsed as Project);
     else content.looks.set(known.id, parsed as Look);
   }
   return content;
@@ -66,12 +66,11 @@ export function sharedList(settings: Settings) {
     const chosen = chooseGist(live);
     if (chosen === null) return null;
     const others = live.filter((one) => one.id !== chosen.id);
-    if (others.length === 0 || settings.readOnly === true) return { id: chosen.id, replaced: [], notice: null };
+    if (others.length === 0 || settings.readOnly === true) return { id: chosen.id };
     const copied = filesToCopy(chosen.files, others.map((one) => one.files));
     if (Object.keys(copied).length > 0) await transport.update(chosen.id, copied);
     for (const other of others) await mark(other.id);
-    const replaced = others.map((one) => one.id);
-    return { id: chosen.id, replaced, notice: `Several shared list gists were found: ${chosen.id} is used, ${replaced.join(", ")} marked replaced. Nothing was deleted.` };
+    return { id: chosen.id };
   }
 
   // The gist to write to: found, or created now (only a write needs one), then found again in case another device created one too.
@@ -181,23 +180,6 @@ export function sharedList(settings: Settings) {
       if (reading === null || reading.notModified === true) throw new Error("the shared list gist is no longer on GitHub");
       if (!(projectFile(project) in reading.files)) throw new Error(`project ${project} is not in the shared list: there is nothing to remove`);
       await write({ [projectFile(project)]: serializeProject({ removed: true }) });
-    },
-
-    // The link leaked: copy every file to a new secret gist, then mark the old one `replaced`, without the new link.
-    async replace(): Promise<string> {
-      const old = await forWriting();
-      const reading = await transport.read(old, null);
-      if (reading === null || reading.notModified === true) throw new Error("the shared list gist is no longer on GitHub");
-      const files: Record<string, string> = { [FILE_MAIN]: serializeMain(false) };
-      for (const [name, text] of Object.entries(reading.files).slice(0, MAX_FILES)) {
-        const clean = normalise(name, text);
-        if (clean !== null) files[name] = clean;
-      }
-      const created = await transport.create(files);
-      await mark(old);
-      id = created;
-      cache = null;
-      return created;
     },
   };
 }

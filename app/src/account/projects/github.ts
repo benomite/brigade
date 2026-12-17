@@ -9,8 +9,8 @@ export type RepositoryOfChef = { depot: string; base: string };
 const BY_PAGE = 100;
 const PAGES_MAX = 10;
 
-function failure(settings: Settings, error: ExecFileException, errors: string): string {
-  if (error.code === "ENOENT") return `\`${settings.gh}\` is not on this computer: the app reads your repositories with your own \`gh\``;
+export function failure(settings: Settings, what: string, error: ExecFileException, errors: string): string {
+  if (error.code === "ENOENT") return `\`${settings.gh}\` is not on this computer: the app reads ${what} with your own \`gh\``;
   if (error.killed === true) return `GitHub gave no answer within ${Math.round(settings.delaiMs / 1000)} s`;
   return errors.trim().split("\n").at(-1) || error.message;
 }
@@ -18,7 +18,7 @@ function failure(settings: Settings, error: ExecFileException, errors: string): 
 function callGh(settings: Settings, path: string): Promise<string> {
   return new Promise((resolve, rejeter) => {
     execFile(settings.gh, ["api", path], { windowsHide: true, timeout: settings.delaiMs, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } }, (error, output, errors) =>
-      error === null ? resolve(output) : rejeter(new Error(failure(settings, error, errors))),
+      error === null ? resolve(output) : rejeter(new Error(failure(settings, "your repositories", error, errors))),
     );
   });
 }

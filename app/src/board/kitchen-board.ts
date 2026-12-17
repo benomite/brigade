@@ -2,7 +2,7 @@
 // (docs/superpowers/specs/2026-11-26-agents-in-prompts.md), so the board is read from them alone — the open issues, the open pull
 // requests and those merged in the last 24 hours. Nothing of the old runtime is read: no claim comment, station gist, `facts`, merge
 // order or ticket sheet.
-import type { CallGitHub } from "../account/board/client.ts";
+import { labelsOf, list, object, text, type CallGitHub, type Raw } from "../account/board/client.ts";
 import { githubTickets, } from "../ticket-store/github.ts";
 import { githubHost } from "../code-host/github.ts";
 import type { TicketStore } from "../ticket-store/store.ts";
@@ -65,15 +65,10 @@ export function summaryOf(body: unknown): string | undefined {
   return undefined;
 }
 const agoOf = (ms: number): string => (ms < 3_600_000 ? `${Math.max(1, Math.floor(ms / 60_000))} min` : ms < 48 * 3_600_000 ? `${Math.floor(ms / 3_600_000)} h` : `${Math.floor(ms / 86_400_000)} d`);
-type Raw = Record<string, unknown>;
-const object = (value: unknown): Raw | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : null);
-const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.flatMap((one: unknown) => { const o = object(one); return o === null ? [] : [o]; }) : []);
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
 export const epicOf = (body: unknown): number | null => {
   const n = /^\s*Epic:\s*#(\d+)\b/im.exec(text(body))?.[1];
   return n === undefined ? null : Number(n);
 };
-const labelsOf = (issue: Raw): string[] => list(issue.labels).flatMap(({ name }) => (typeof name === "string" ? [name] : []));
 export const triesOf = (labels: readonly string[]): number => Math.max(0, ...labels.filter((label) => /^try:\d+$/.test(label)).map((label) => Number(label.slice(4))));
 export const tokensOf = (labels: readonly string[]): number | undefined => {
   const found = labels.flatMap((label) => { const m = /^spent:(\d+(?:\.\d)?)([km])$/.exec(label); return m === null ? [] : [Math.round(Number(m[1]) * (m[2] === "m" ? 1_000_000 : 1000))]; });
@@ -292,8 +287,8 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
   const openPrs = await host.openPulls();
   // Sorted by update, a page whose last pull request is older than the day has nothing merged in the day after it.
   const closedPrs = await host.closedPulls(now - DAY_MS);
-  const open = issues
-    .filter((issue) => issue.pull_request === undefined && typeof issue.number === "number")
+  const real = issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number");
+  const open = real
     .map((issue) => {
       const assignes = list(issue.assignees).flatMap(({ login }) => (typeof login === "string" ? [login] : []));
       return { ticket: issue.number as number, titre: text(issue.title), url: text(issue.html_url) || `https://github.com/${repository}/issues/${issue.number}`, creee: typeof issue.created_at === "string" ? issue.created_at : null, labels: labelsOf(issue), ...(assignes.length === 0 ? {} : { assignes }) };
@@ -301,7 +296,7 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
   // The epics cost a bounded number of reads, two per open epic and none per card: its closed children (a search of the closed issues
   // naming it, kept to those whose body says `Epic: #n`; no `Epic:` label) and the pull requests merged on its branch (kept past the
   // day: the child stays served until the epic reaches main).
-  const epicNumbers = issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && labelsOf(issue).includes(LABELS.epic)).map((issue) => issue.number as number);
+  const epicNumbers = real.filter((issue) => labelsOf(issue).includes(LABELS.epic)).map((issue) => issue.number as number);
   const closedChildren = new Map<number, number>();
   const onEpics: Raw[] = [];
   await Promise.all(epicNumbers.map(async (n) => {
@@ -316,7 +311,7 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
   // GitHub's "blocked by" links: the list tells how many an issue has (`issue_dependencies_summary`), so only an issue that has
   // one is read — never a card without. Kept while the issue is not updated.
   const blockedBy = new Map<number, number[]>();
-  await Promise.all(issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && ["backlog", "ready"].includes(columnOf(labelsOf(issue))) && Number(object(issue.issue_dependencies_summary)?.blocked_by) > 0).map(async (issue) => {
+  await Promise.all(real.filter((issue) => ["backlog", "ready"].includes(columnOf(labelsOf(issue))) && Number(object(issue.issue_dependencies_summary)?.blocked_by) > 0).map(async (issue) => {
     const ticket = issue.number as number;
     const slot = `${repository}~${ticket}`;
     const key = `blocked|${text(issue.updated_at)}`;

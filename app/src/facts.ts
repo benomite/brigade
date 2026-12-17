@@ -172,9 +172,9 @@ export const isOutsideLine = (reading: object): boolean => "horsLigne" in readin
 // ne dit rien de ce que GitHub tient encore. Rien ne s'efface ; la vue garde le dernier rail lu et dit depuis quand il est périmé.
 export const isMissedOfBoard = (reading: object): boolean => "erreur" in reading && "duTableau" in reading && reading.duTableau === true;
 
-export function titleOfFailure({ atteinte: reached, duTableau: ofBoard }: Failure, withoutAnswer = "REACHED, BUT `facts` DID NOT ANSWER"): string {
+export function titleOfFailure({ atteinte: reached, duTableau: ofBoard }: Failure): string {
   if (ofBoard === true) return "NOT READ FROM GITHUB";
-  return reached ? withoutAnswer : "NOT REACHED";
+  return reached ? "REACHED, BUT `facts` DID NOT ANSWER" : "NOT REACHED";
 }
 
 // Une lecture de la veille, et ce qui s'en dessine. Sans faits, rien n'est dessiné : le titre dit quel cas, et ce qui a été obtenu suit.
@@ -360,7 +360,7 @@ export function holdFacts() {
       const title = entryOf(heldOnes.get(project as string)?.faits, ticket)?.titre;
       return { lignes: entries.flatMap(({ ligne: line, suite }) => [line, ...suite]), ...(title === undefined || title === "" ? {} : { titre: title }) };
     },
-    ticket(project: unknown, ticket: unknown): { etat?: string; titre?: string } | undefined {
+    ticket(project: unknown, ticket: unknown): { titre?: string } | undefined {
       const given = factsOf(project);
       const expected = entryOf(given, ticket);
       if (expected === undefined) return undefined;

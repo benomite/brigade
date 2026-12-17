@@ -11,7 +11,7 @@ export type Action = "ouvrir" | "quitter";
 export type EntryOfBackground =
   | { genre: "texte"; libelle: string }
   | { genre: "separateur" }
-  | { genre: "geste"; geste: Action; libelle: string; actif: boolean };
+  | { genre: "geste"; geste: Action; libelle: string };
 
 // La station de fond, d'après les faits de ses projets : en pause quand chacun est éteint — ou rien d'elle ne se lit.
 export function stateOfTheStation(projects: readonly ProjectRead[]): StateOfTheStation {
@@ -34,9 +34,9 @@ export function menuOfBackground(servedOnes: readonly string[]): EntryOfBackgrou
   return [
     { genre: "texte", libelle: lineOfTheStationHere(servedOnes) },
     { genre: "separateur" },
-    { genre: "geste", geste: "ouvrir", libelle: "Open brigade", actif: true },
+    { genre: "geste", geste: "ouvrir", libelle: "Open brigade" },
     { genre: "separateur" },
-    { genre: "geste", geste: "quitter", libelle: "Quit the station…", actif: true },
+    { genre: "geste", geste: "quitter", libelle: "Quit the station…" },
   ];
 }
 

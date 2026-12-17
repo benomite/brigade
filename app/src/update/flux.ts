@@ -63,7 +63,6 @@ export function readMetadata(text: string, format: Format = MAC): { version: str
 }
 
 export type OptionsFlux = {
-  depot?: string;
   format?: Format;
   api?: string;
   telechargements?: string;
@@ -73,8 +72,19 @@ export type OptionsFlux = {
 // Au plus tant d'étiquettes essayées, de la plus haute à la plus basse, avant de dire l'app à jour.
 const TRIALS = 3;
 
+// Les versions que disent les étiquettes `app-v<version>` d'une lecture de `git/matching-refs`, plus hautes que `current` : les
+// plus hautes d'abord, `TRIALS` au plus.
+export const newerVersions = (refs: unknown[], current: string): string[] =>
+  refs
+    .flatMap((entry) => {
+      const { ref } = (entry ?? {}) as { ref?: unknown };
+      return typeof ref === "string" && ref.startsWith(`refs/tags/${LABEL}`) ? [ref.slice(`refs/tags/${LABEL}`.length)] : [];
+    })
+    .filter((version) => isOneVersion(version) && compareVersions(version, current) > 0)
+    .sort((a, b) => compareVersions(b, a))
+    .slice(0, TRIALS);
+
 export function fluxGitHub(options: OptionsFlux = {}): Flux {
-  const repository = options.depot ?? REPOSITORY;
   const api = options.api ?? "https://api.github.com";
   const downloads = options.telechargements ?? "https://github.com";
   const delayMs = options.delaiMs ?? 30_000;
@@ -84,19 +94,14 @@ export function fluxGitHub(options: OptionsFlux = {}): Flux {
     return fetch(url, { headers: { accept: "application/vnd.github+json", "user-agent": "brigade-app" }, signal: signal === undefined ? guard : AbortSignal.any([signal, guard]) });
   };
   return {
-    nom: `the releases of ${repository}`,
+    nom: `the releases of ${REPOSITORY}`,
     async nouvelle(current, signal) {
-      const labels = await read(`${api}/repos/${repository}/git/matching-refs/tags/${LABEL}`, signal);
-      if (!labels.ok) throw new Error(`GitHub answered ${labels.status} to the list of tags of ${repository}`);
+      const labels = await read(`${api}/repos/${REPOSITORY}/git/matching-refs/tags/${LABEL}`, signal);
+      if (!labels.ok) throw new Error(`GitHub answered ${labels.status} to the list of tags of ${REPOSITORY}`);
       const refs: unknown = await labels.json();
-      if (!Array.isArray(refs)) throw new Error(`GitHub did not answer a list of tags for ${repository}`);
-      const candidates = refs
-        .flatMap(({ ref }: { ref?: unknown }) => (typeof ref === "string" && ref.startsWith(`refs/tags/${LABEL}`) ? [ref.slice(`refs/tags/${LABEL}`.length)] : []))
-        .filter((version) => isOneVersion(version) && compareVersions(version, current) > 0)
-        .sort((a, b) => compareVersions(b, a))
-        .slice(0, TRIALS);
-      for (const version of candidates) {
-        const release = `${downloads}/${repository}/releases/download/${encodeURIComponent(`${LABEL}${version}`)}`;
+      if (!Array.isArray(refs)) throw new Error(`GitHub did not answer a list of tags for ${REPOSITORY}`);
+      for (const version of newerVersions(refs, current)) {
+        const release = `${downloads}/${REPOSITORY}/releases/download/${encodeURIComponent(`${LABEL}${version}`)}`;
         const answer = await read(`${release}/${format.metadonnees}`, signal);
         if (answer.status === 404) continue;
         if (!answer.ok) throw new Error(`GitHub answered ${answer.status} to ${format.metadonnees} of ${LABEL}${version}`);

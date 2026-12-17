@@ -532,7 +532,7 @@ ipcMain.handle("demander", (_, name: unknown, ticket: unknown) => {
   const said = facts.attendu(aims.nom, ticket);
   const gives = said === undefined ? facts.ticket(aims.nom, ticket) : undefined;
   if (said === undefined && gives === undefined) return undefined;
-  const written = said !== undefined ? requestOf(aims.nom, ticket, said.lignes, said.titre) : requestOnTheTicket(aims.nom, ticket, gives?.etat, gives?.titre);
+  const written = said !== undefined ? requestOf(aims.nom, ticket, said.lignes, said.titre) : requestOnTheTicket(aims.nom, ticket, gives?.titre);
   return "refus" in written ? written : terminals.inscrire(aims, written.demande, noteOfTheRequest);
 });
 // Les gestes de la fiche d'un ticket (card-actions.ts) : ceux qui tranchent ce qu'on attend du chef, puis ceux que la table du chef permet pour son état, chacun avec son prix.

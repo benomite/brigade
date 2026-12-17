@@ -5,7 +5,7 @@
 // ancienne à la plus récente et dit « nothing awaits the chef » s'il n'y en a aucune. Une lecture qui échoue n'est jamais « rien
 // n'attend » : elle dit pourquoi.
 import type { Share } from "../vue/cards-assigned/cards-assigned.ts";
-import type { CallGitHub } from "../account/board/client.ts";
+import { labelsOf, list, object, text, type CallGitHub, type Raw } from "../account/board/client.ts";
 import { githubTickets } from "../ticket-store/github.ts";
 import type { IssueParkedForTheChef, ReadOfBoardOfRepository, LineOfTheFile, BoardRead } from "./read.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
@@ -31,14 +31,9 @@ export type WaitOfChef = {
   assignes?: string[];
 };
 // Ce que la lecture rend : les entrées et l'heure de la lecture — ou pourquoi rien ne se lit. `horsLigne` : GitHub n'a
-// pas été joint du tout. `illisibles` : les lignes du bloc qui ne sont pas des entrées — ce qui ne se lit pas.
-export type WaitRead = { lue: true; lu: string; attentes: WaitOfChef[]; illisibles: string[] } | { lue: false; raison: string; horsLigne?: true };
-type Raw = Record<string, unknown>;
-const object = (value: unknown): Raw | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : null);
-const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.flatMap((oneOf: unknown) => { const o = object(oneOf); return o === null ? [] : [o]; }) : []);
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
+// pas été joint du tout.
+export type WaitRead = { lue: true; lu: string; attentes: WaitOfChef[] } | { lue: false; raison: string; horsLigne?: true };
 const date = (value: unknown): string | null => (typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null);
-const labelsOf = (issue: Raw): string[] => list(issue.labels).flatMap(({ name }) => (typeof name === "string" ? [name] : []));
 
 class Refusal extends Error {}
 class OutsideLine extends Error {}
@@ -93,7 +88,7 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
     // La plus ancienne d'abord ; une entrée sans durée connue, en dernier.
     const instant = (iso: string | null) => (iso === null ? Infinity : Date.parse(iso));
     waits.sort((a, b) => (instant(a.depuis) === instant(b.depuis) ? 0 : instant(a.depuis) - instant(b.depuis)) || a.ticket - b.ticket);
-    return { lue: true, lu: readOne, attentes: waits, illisibles: [] };
+    return { lue: true, lu: readOne, attentes: waits };
   } catch (error) {
     const said = (error instanceof Error ? error.message : String(error)).split("\n")[0]?.replace(/[.\s]+$/, "") ?? "";
     const reason = `What awaits the chef in ${repository} was not read from GitHub: ${said}.`;
@@ -107,13 +102,12 @@ export const fileOfChef = (waits: readonly WaitOfChef[]): LineOfTheFile[] =>
 
 // Le bloc `awaiting` de ce qui attend le chef, de sa tête à `end awaiting` : ce que le second relaie, et ce que le TODO
 // de l'app lit.
-export const blockOfChef = ({ lu: readOne, attentes: waits, illisibles: unreadable }: { lu: string; attentes: readonly WaitOfChef[]; illisibles: readonly string[] }): string[] =>
-  blockAwaiting({ file: fileOfChef(waits), bilans: [...unreadable], lu: readOne });
+export const blockOfChef = ({ lu: readOne, attentes: waits }: { lu: string; attentes: readonly WaitOfChef[] }): string[] => blockAwaiting({ file: fileOfChef(waits), lu: readOne });
 
 // La lecture du rail, dont ce qui attend le chef est cette lecture, et rien d'autre : la file du bloc `awaiting` de `status` et
 // `faits.attend`, que TODO dessine, dans le même ordre. `autres` : les entrées qui attendent un autre humain que le compte connecté,
 // repliées sous « Awaiting others » (`faits.attendAutres`) — hors de la file.
-export function withTheWaitOfChef(readOne: BoardRead, { attentes: waits, illisibles: unreadable, autres: others = [] }: { attentes: readonly WaitOfChef[]; illisibles: readonly string[]; autres?: Share<WaitOfChef>["autres"] }): BoardRead {
+export function withTheWaitOfChef(readOne: BoardRead, { attentes: waits, autres: others = [] }: { attentes: readonly WaitOfChef[]; autres?: Share<WaitOfChef>["autres"] }): BoardRead {
   const said = ({ ticket, titre: title, url, chef }: WaitOfChef) => ({
     ticket,
     titre: title,
@@ -127,7 +121,6 @@ export function withTheWaitOfChef(readOne: BoardRead, { attentes: waits, illisib
   return {
     ...readOne,
     file: fileOfChef(waits),
-    bilans: [...unreadable],
     faits: { ...readOne.faits, ...(placed === undefined ? {} : { kitchenBoard: placed }), attend: awaiting, ...(others.length === 0 ? {} : { attendAutres: others.map(({ attente: wait, qui: who }) => ({ ...said(wait), qui: who })) }), compteurs: { ...(object(readOne.faits.compteurs) ?? {}), attend: awaiting.length } },
   };
 }

@@ -71,10 +71,11 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 export function downloadByFetch(silenceMs: number): Download {
   return async (published, file, progress, signal) => {
     const silence = new AbortController();
-    let guard = setTimeout(() => silence.abort(new Error(`nothing received for ${Math.round(silenceMs / 1000)} s`)), silenceMs);
+    const arm = () => setTimeout(() => silence.abort(new Error(`nothing received for ${Math.round(silenceMs / 1000)} s`)), silenceMs);
+    let guard = arm();
     const relaunch = () => {
       clearTimeout(guard);
-      guard = setTimeout(() => silence.abort(new Error(`nothing received for ${Math.round(silenceMs / 1000)} s`)), silenceMs);
+      guard = arm();
     };
     try {
       const answer = await fetch(published.url, { headers: { "user-agent": "brigade-app" }, signal: AbortSignal.any([signal, silence.signal]) });

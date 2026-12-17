@@ -16,7 +16,7 @@ type Failed = Extract<LocalCopy, { state: "failed" }>;
 type CauseOfFailure = Failed["cause"];
 export type Session = "connectee" | "absente" | "introuvable" | "inconnue";
 
-export type OptionsOfCopy = { repository: string; project?: string; folder?: string; progres?: (step: Progress) => void; gh: string; git: string; env: NodeJS.ProcessEnv; delaiMs?: number };
+export type OptionsOfCopy = { repository: string; project?: string; folder?: string; progres?: (step: Progress) => void; gh: string; git: string; env: NodeJS.ProcessEnv };
 
 const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9_.-]{1,100}$/;
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/;
@@ -108,14 +108,13 @@ export async function openTheLocalCopy(options: OptionsOfCopy): Promise<LocalCop
     return fail({ cause: "folder-taken", reason: `${repository} cannot be cloned because brigade cannot write in ${root}: ${message(error)}.`, detail: message(error) });
   }
   say({ stage: "cloning", sentence: `Cloning ${repository} into ${folder}.`, folder });
-  const delayMs = options.delaiMs ?? DELAY_MS;
-  const clone = await cloneBeside(gh, repository, beside, env, delayMs, (percent) => say({ stage: "cloning", sentence: `Cloning ${repository} into ${folder} — ${percent}%.`, folder, percent }));
+  const clone = await cloneBeside(gh, repository, beside, env, DELAY_MS, (percent) => say({ stage: "cloning", sentence: `Cloning ${repository} into ${folder} — ${percent}%.`, folder, percent }));
   if (!clone.ok) {
     rmSync(beside, { recursive: true, force: true });
     if (clone.absent) return fail({ cause: "gh-missing", reason: `The GitHub CLI (\`${gh}\`) is not installed on this computer, and brigade clones ${repository} through it: install it, then open the project again.`, link: "https://cli.github.com", detail: clone.errors });
     const errors = clone.errors.split(/[\r\n]/).filter((line) => !PROGRESS.test(line.trim())).join("\n").trim();
     const detail = errors.slice(0, DETAIL_MAX);
-    if (clone.expired) return fail({ cause: "timeout", reason: `The clone of ${repository} did not finish within ${Math.round(delayMs / 60_000)} min, so it was stopped: open the project again once the network is faster.`, detail });
+    if (clone.expired) return fail({ cause: "timeout", reason: `The clone of ${repository} did not finish within ${Math.round(DELAY_MS / 60_000)} min, so it was stopped: open the project again once the network is faster.`, detail });
     const cause = FAILURES.find(([said]) => said.test(errors))?.[1] ?? "unknown";
     const reasons: Record<CauseOfFailure, string> = {
       "git-missing": `Git is not installed on this computer, so ${repository} cannot be cloned: install it, then open the project again.`,

@@ -106,16 +106,6 @@ export function folded(doc, { titre: title, resume, aide: help, ouvert: opened =
   return root;
 }
 
-// Un bloc qui n'a rien à dire — tout à zéro, rien en cours — tient en une ligne, pas un tableau : son
-// titre, et ce qu'il dirait, en mots.
-/** @param {Fabrique} doc @param {string} title @param {string} said */
-export function oneLine(doc, title, said) {
-  const root = doc.createElement("p");
-  root.className = "une-ligne";
-  root.append(...titleAndResume(doc, title, said));
-  return root;
-}
-
 /** @param {Fabrique} doc @param {string} title @param {string} resume */
 function titleAndResume(doc, title, resume) {
   const said = block(doc, "span", resume, "resume");
@@ -128,9 +118,6 @@ export function block(doc, tag, text, className) {
   if (className !== undefined) made.className = className;
   return made;
 }
-
-/** @param {Fabrique} doc @param {string} tag @param {string} className */
-export const classed = (doc, tag, className) => block(doc, tag, undefined, className);
 
 /** @param {Fabrique} doc @param {string} balise @param {string} [text] */
 export function created(doc, balise, text) {

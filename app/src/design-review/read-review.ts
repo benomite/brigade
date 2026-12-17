@@ -3,7 +3,7 @@
 // computed again from the blob IDs read: if it differs from the request's, nothing is shown.
 import type { CallGitHub } from "../account/board/client.ts";
 import { githubHost } from "../code-host/github.ts";
-import { githubTickets } from "../ticket-store/github.ts";
+import { githubTickets, object } from "../ticket-store/github.ts";
 import { designWaiting, type Comment } from "../board/parked-chef-github.ts";
 import { LIMITS, parseReview, parseSketches, pngProblem, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
 
@@ -26,8 +26,6 @@ export async function commentsOf(read: CallGitHub, repository: string, ticket: n
   };
   return (await githubTickets(repository, get).allComments(ticket)) as Comment[];
 }
-
-const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
 // The ticket's acceptance criteria, or the start of its body when it has none: plain text.
 function askedOf(body: string): string {

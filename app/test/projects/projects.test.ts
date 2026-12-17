@@ -10,7 +10,7 @@ import { describe, test, type TestContext } from "node:test";
 import { FILE_PROJECTS, FILE_TRACKING } from "../../src/projects/request.ts";
 import { repositoriesOfChef } from "../../src/account/projects/github.ts";
 import type { ProjectRequest } from "../../src/projects/request.ts";
-import { warning, CALIBRATION_MEASURE, calibrationRecommended, cooksOfCores, isOneComputer, mergeTheTime, machineProposed, stationRecommended, holdProjects, type OptionsProjects, type SeenOfProjects } from "../../src/projects/projects.ts";
+import { warning, CALIBRATION_MEASURE, calibrationRecommended, cooksOfCores, isOneComputer, machineProposed, stationRecommended, holdProjects, type OptionsProjects, type SeenOfProjects } from "../../src/projects/projects.ts";
 import { githubOfStations } from "../../src/account/stations/github.ts";
 import type { StationVue } from "../../src/stations/stations.ts";
 import { ghOfDirectory } from "../helpers/gh-of-directory.ts";
@@ -154,21 +154,4 @@ test("l'app ne joint aucune station : ce module ne parle qu'au `gh` du poste", (
     const source = readFileSync(join(SOURCES, file), "utf8");
     assert.doesNotMatch(source, /node:(net|http|https|dgram|tls)|fetch\(|WebSocket/, file);
   }
-});
-
-test("les temps de deux stations d'un projet : un ticket n'est compté qu'une fois, le plus récent l'emporte (#2567)", () => {
-  const oneOf = (ticket: number, mergedAt: string, cooking = 60) => ({ ticket, mergedAt, cuisson: cooking });
-  const merge = mergeTheTime({ enregistrements: [oneOf(1, "2026-11-06T07:00:00Z"), oneOf(2, "2026-11-06T07:10:00Z")], lostTimeMaxMin: 2 }, { enregistrements: [oneOf(2, "2026-11-06T07:10:00Z"), oneOf(3, "2026-11-06T07:20:00Z")], lostTimeMaxMin: 3 });
-  assert.deepEqual(merge.enregistrements.map((e) => (e as { ticket: number }).ticket).sort(), [1, 2, 3]);
-  assert.equal(merge.lostTimeMaxMin, 2);
-  assert.deepEqual(mergeTheTime(undefined, { enregistrements: [], lostTimeMaxMin: 2 }), { enregistrements: [], lostTimeMaxMin: 2 });
-  // Le résumé de la mesure (#2664) passe tel quel : celui de la première station qui en publie un.
-  const resume = { n: 3, medianMin: 14, p75Min: 47, perduMedianMin: 5, lostTimeMaxMin: 2, phaseLaPlusLongue: null, perteLaPlusLourde: null };
-  assert.deepEqual(mergeTheTime({ enregistrements: [], lostTimeMaxMin: 2 }, { enregistrements: [], lostTimeMaxMin: 2, resume }).resume, resume);
-});
-
-test("the pass time of two stations (#3512) is the first one published: a station that publishes none (null) does not hide the other's", () => {
-  const pass = { jours: 7, livraisons: 2, parts: [], phaseLaPlusLourde: null, partLaPlusLourde: { nom: "CI", partPct: 70 }, relancees: null, renvoyees: 0, passesRenvoyeesS: 0 };
-  assert.deepEqual(mergeTheTime({ enregistrements: [], lostTimeMaxMin: 2, passe: null }, { enregistrements: [], lostTimeMaxMin: 2, passe: pass }).passe, pass);
-  assert.equal(mergeTheTime({ enregistrements: [], lostTimeMaxMin: 2, passe: null }, { enregistrements: [], lostTimeMaxMin: 2 }).passe, undefined);
 });
