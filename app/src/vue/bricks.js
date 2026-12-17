@@ -108,7 +108,8 @@ export function folded(doc, { titre: title, resume, aide: help, ouvert: opened =
 
 /** @param {Fabrique} doc @param {string} title @param {string} resume */
 function titleAndResume(doc, title, resume) {
-  const said = block(doc, "span", resume, "resume");
+  const said = created(doc, "span", resume);
+  said.className = "resume";
   return [created(doc, "strong", title), said];
 }
 
