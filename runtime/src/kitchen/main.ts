@@ -20,6 +20,7 @@ import { watchSettings } from "../design/settings-of-base.ts";
 import { footingGuard } from "../shared/restart-check.ts";
 import { stationId } from "../lock/station-id.ts";
 import { projectLock } from "../lock/project-lock.ts";
+import { serveTools } from "../tools/serve.ts";
 import { ticketSandbox } from "../bac-a-sable/ticket-sandbox.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/projects.ts";
 
@@ -38,6 +39,8 @@ function kitchenOf(project: KitchenProject) {
   const git = footing.guarded(gitCli(process.env, project.clone));
   // Read at each launch: the gate may open the project's port after the kitchen started.
   const portOf = () => (portsFile && existsSync(portsFile) ? (lirePortes(portsFile).projets[project.name] ?? null) : null);
+  // A cook asks the kitchen for its project's tools (`.brigade/tools.json`); the kitchen runs them, with their secret, outside the cook's sandbox.
+  serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), ...(process.env.BRIGADE_SECRETS_FILE ? { secretsFile: process.env.BRIGADE_SECRETS_FILE } : {}), log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   let hosts: Regle[] = REGLES_DE_BASE;
   const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf, log: log(project.name) });
