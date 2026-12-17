@@ -185,7 +185,6 @@ export type Bridge = {
   // a rendue pour elle n'est pas en https, il n'est plus dans les derniers faits lus, ou le poste
   // n'a pas pu l'ouvrir.
   ouvrirPr(project: string, ticket: number): Promise<boolean>;
-  ouvrirBuild?(address: string): Promise<boolean>;
   lireConversationDeCarte(project: string, ticket: number): Promise<Conversation>;
   envoyerALaCarte(project: string, ticket: number, message: string): Promise<Sent>;
   surConversationDeCarte(receive: (project: string, ticket: number, conversation: Conversation) => void): void;

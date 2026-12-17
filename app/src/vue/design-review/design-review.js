@@ -48,10 +48,10 @@ const screens = (n) => `${n} ${n === 1 ? "screen" : "screens"}`;
 
 /**
  * @param {Fabrique} doc
- * @param {{ project: { name: string; accent: string; repository?: string }; seen: Review | Sketches; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; openPr: () => void; openBuild?: (address: string) => void; close: () => void }} input
+ * @param {{ project: { name: string; accent: string; repository?: string }; seen: Review | Sketches; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; openPr: () => void; close: () => void }} input
  * @returns {any} the screen; `update(seen)` shows a newer version of the same request and keeps the comment; `failed(reason)` shows a failed new reading beside what is on screen
  */
-export function designReview(doc, { project, seen: first, phone, send, retry, openPr, openBuild, close }) {
+export function designReview(doc, { project, seen: first, phone, send, retry, openPr, close }) {
   let seen = first;
   const sketch = first.kind === "sketches";
   /** @type {"A" | "B" | "C" | null} */
@@ -259,12 +259,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
       link.href = address;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      // The click stays in the app when it can: the bridge opens the build in the browser.
-      link.addEventListener("click", (/** @type {any} */ event) => {
-        if (openBuild === undefined) return;
-        event.preventDefault();
-        openBuild(address);
-      });
       box.append(link);
     }
     return box;

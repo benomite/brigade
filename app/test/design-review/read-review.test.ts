@@ -115,7 +115,8 @@ test("a reference image of the review's rule, an audio sample and a build link a
   const sound = Buffer.from("ID3 a short clip");
   const screens = [{ name: "Voice", note: "n", before: null, after: "b1.png", sample: "clip.mp3", build: "https://builds.example/app/42" }];
   const blobs = new Map([["b1.png", "b1"], ["clip.mp3", "d1"]]);
-  const base = { ".brigade/kitchen.json": JSON.stringify({ reviews: [{ paths: ["app/"], proof: "captures", judge: "chef", reference: "docs/reference.png" }] }), "docs/reference.png": png(2) };
+  const base = { ".brigade/kitchen.json": JSON.stringify({ reviews: [{ paths: ["docs/"], proof: null, judge: "amel", reference: "docs/other.png" }, { paths: ["app/"], proof: "captures", judge: "chef", reference: "docs/reference.png" }] }), "docs/reference.png": png(2) };
+  // The rule of another judge, listed first, declares a reference that does not exist: it is not the one that applies.
   const hash = (review: unknown) => reviewHash(review as never, blobs);
   const images = await hash({ source: SOURCE, screens });
   const w = world({ files: files(reviewOf(screens), { "clip.mp3": { sha: "d1", content: sound } }), base, comments: [requestComment(5, request(images))] });

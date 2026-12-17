@@ -1,5 +1,5 @@
 // gates: compte app/src/
-// app/src stays under 44,550 lines of code (#4804, #5899; raised from 41,990 for GitLab, #5929, and from 44,500 for the review card's reference image, #5983): every file under it that is code is counted like the kitchen's code (#4777, #5821),
+// app/src stays under 44,500 lines of code (#4804, #5899; raised from 41,990 for GitLab, #5929): every file under it that is code is counted like the kitchen's code (#4777, #5821),
 // after automatic formatting, without comments or blank lines (test/helpers/code-lines.ts): packing lines or adding comments changes
 // nothing, so the ceiling is met by deleting code. Prose (.md, .txt) and binary assets (fonts, images) are not counted.
 // The test formats the code with prettier, a dev dependency of the app.
@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { codeLines, codeLinesOf, isCounted } from "./helpers/code-lines.ts";
 
 const SRC = resolve(import.meta.dirname, "../src");
-const LIMIT = 44_550;
+const LIMIT = 44_500;
 
 // Fails above the limit, printing the total and the biggest files.
 async function checkSize(dir: string, limit: number): Promise<void> {
@@ -22,7 +22,7 @@ async function checkSize(dir: string, limit: number): Promise<void> {
   assert.ok(total <= limit, `app/src is ${total} code lines, above ${limit}; the biggest files:\n${biggest.join("\n")}`);
 }
 
-test("app/src stays under 44,550 lines of code, comments, blank lines, prose and binary assets excluded (#4804, #5899; raised from 41,990 for GitLab, #5929, and from 44,500 for the review card's reference image, #5983)", async () => {
+test("app/src stays under 44,500 lines of code, comments, blank lines, prose and binary assets excluded (#4804, #5899; raised from 41,990 for GitLab, #5929)", async () => {
   await checkSize(SRC, LIMIT);
 });
 

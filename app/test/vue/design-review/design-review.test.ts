@@ -453,15 +453,11 @@ describe("the proof next to its reference", () => {
     assert.equal(by(failed.view, "Approve and merge").disabled, false);
   });
 
-  test("a build is a link to try, opened by the app and shown as text; it is never a script", () => {
-    const opened: string[] = [];
-    const view = designReview(doc, { project: { name: "parade", accent: "", repository: "acme/parade" }, seen: proof({ build: "https://builds.example/app/42" }) as never, phone: false, send: (async () => ({ sent: true })) as never, retry: () => {}, openPr: () => {}, openBuild: (address: string) => void opened.push(address), close: () => {} }) as Fake;
+  test("a build is a link to try, shown as text; it is never a script", () => {
+    const view = designReview(doc, { project: { name: "parade", accent: "", repository: "acme/parade" }, seen: proof({ build: "https://builds.example/app/42" }) as never, phone: false, send: (async () => ({ sent: true })) as never, retry: () => {}, openPr: () => {}, close: () => {} }) as Fake;
     const link = view.dessous("a").find((one) => one.textContent === "https://builds.example/app/42") ?? assert.fail("no link");
     assert.equal((link as any).href, "https://builds.example/app/42");
     assert.equal((link as any).rel, "noopener noreferrer");
-    let prevented = false;
-    link.declencher("click", { preventDefault: () => (prevented = true) });
-    assert.deepEqual([opened, prevented], [["https://builds.example/app/42"], true]);
     assert.ok(view.descendants().some((one) => one.textContent === "https://builds.example/app/42"));
   });
 

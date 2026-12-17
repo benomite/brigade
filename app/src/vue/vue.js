@@ -1381,7 +1381,6 @@ async function openDesign(project, ticket, opener) {
       view.failed(again.refused);
     },
     openPr: () => void openPr(project, ticket),
-    openBuild: (address) => void brigade.ouvrirBuild?.(address),
     close,
   });
   reviewOfDesign.replaceChildren(view);

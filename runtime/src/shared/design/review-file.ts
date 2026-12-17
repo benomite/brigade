@@ -72,13 +72,6 @@ export function readSettings(text: string | null): KitchenSettings | { unreadabl
   return { reviews, providers, ...(warning === undefined ? {} : { warning }) };
 }
 
-// The reference image a human review declares (a PNG path of the project), or null.
-export function referenceOf(file: Uint8Array): string | null {
-  const settings = readSettings(new TextDecoder().decode(file));
-  const path = "reviews" in settings ? settings.reviews.find((one) => one.judge !== "pass" && one.reference !== undefined)?.reference : undefined;
-  return path !== undefined && /^[a-z0-9][a-z0-9/._-]*\.png$/i.test(path) && !path.includes("..") ? path : null;
-}
-
 // A screen's proof: the captures `before` and `after`, and optionally an audio `sample` to play, a `build` to try (an https link).
 export type ReviewScreen = { name: string; note: string; before: string | null; after: string | null; sample?: string; build?: string };
 export type Review = { source: string; screens: ReviewScreen[]; reason?: string };
@@ -89,8 +82,6 @@ const FILE_NAME = /^[a-z0-9][a-z0-9._-]*\.png$/i;
 const isFileName = (value: unknown): value is string => typeof value === "string" && FILE_NAME.test(value) && !value.includes("..");
 const AUDIO_NAME = /^[a-z0-9][a-z0-9._-]*\.(?:mp3|ogg|wav|m4a)$/i;
 export const isAudioName = (value: unknown): value is string => typeof value === "string" && AUDIO_NAME.test(value) && !value.includes("..");
-// The media type of an audio sample: an m4a is `audio/mp4`.
-export const audioType = (name: string): string => `audio/${/\.m4a$/i.test(name) ? "mp4" : name.split(".").pop()}`;
 const isBuild = (value: unknown) => /^https:\/\/\S{1,500}$/.test(String(value));
 // The files a screen names, to read in its folder.
 export const filesOf = (one: ReviewScreen): string[] => [one.before, one.after, one.sample].filter((name): name is string => typeof name === "string");

@@ -5,7 +5,7 @@ import type { CallGitHub } from "../account/board/client.ts";
 import { githubHost } from "../code-host/github.ts";
 import { ticketStore, ticketUrl, type TicketProvider } from "../ticket-store/provider.ts";
 import { designWaiting, type Comment } from "../board/parked-chef-github.ts";
-import { LIMITS, NO_IMAGES, filesOf, audioType, isAudioName, parseReview, parseSketches, pngProblem, referenceOf, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
+import { LIMITS, NO_IMAGES, filesOf, isAudioName, parseReview, parseSketches, pngProblem, readSettings, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
 export type Picture = { data: string } | { error: string }; // data: "data:image/png;base64,…" (an audio sample: "data:audio/…")
 export type DesignSeen =
   | { kind: "review"; request: ReviewRequest; title: string; asked: string; prUrl: string; reasons: string; screens: ({ name: string; note: string; build: string | null } & Record<"before" | "after" | "reference" | "sample", Picture | null>)[] }
@@ -49,7 +49,7 @@ export async function readDesign({ repository, ticket, read, provider }: { repos
     if (waiting === null) throw new Refused("no design request waits on this ticket: it was answered or replaced");
     const { request, reasons } = waiting;
     // A review whose proof is the change alone shows no image: nothing is read from the repository.
-    if (request.kind === "review" && request.images === NO_IMAGES) return { kind: "review", request, ...(await summary(request)), reasons: visible(reasons), screens: [] };
+    if (request.kind === "review" && request.images === NO_IMAGES) return review([]);
     // A child of an epic draws its sketches in the epic's folder; a ticket with no such folder, in its own.
     const epic = request.kind === "sketches" ? /^Epic: #(\d+)/m.exec(String(object((await ticketStore(provider, repository, read).ticket(ticket)).data).body ?? ""))?.[1] : undefined;
     const folders = request.kind === "review" ? [`docs/captures/${ticket}`] : [...(epic === undefined ? [] : [`docs/captures/${epic}/sketches`]), `docs/captures/${ticket}/sketches`];
@@ -60,8 +60,7 @@ export async function readDesign({ repository, ticket, read, provider }: { repos
     if (listing.status !== 200 || !Array.isArray(listing.data)) throw new Refused(`the folder ${folder} cannot be read at ${request.head.slice(0, 7)}`);
     const entries = new Map(listing.data.map(object).map((one) => [String(one.name), one]));
     // A file the request names: a plain PNG or JSON file of the folder, within the size limit, never a link.
-    const entryOf = (name: string) => {
-      const one = entries.get(name);
+    const entryOf = (name: string, one = entries.get(name)) => {
       if (one === undefined || one.type !== "file" || typeof one.sha !== "string" || !BLOB.test(one.sha) || typeof one.size !== "number" || one.size > (name.endsWith(".json") ? LIMITS.reviewBytes : isAudioName(name) ? LIMITS.audioBytes : LIMITS.imageBytes)) throw new Refused(`${name} is missing, not a plain file, or larger than its limit`);
       return one.sha;
     };
@@ -94,10 +93,10 @@ export async function readDesign({ repository, ticket, read, provider }: { repos
     for (const name of names) blobs.set(name, entryOf(name));
     const hash = "screens" in parsed ? await reviewHash(parsed, blobs) : await sketchesHash(parsed, blobs);
     if (hash !== request.images) throw new Refused("the images are not the ones the kitchen asked about: read the request again");
-    // The ticket's title and what it asked, and the pull request's address.
-    async function summary(one: ReviewRequest) {
+    // The review: the ticket's title and what it asked, the pull request's address, and the screens read.
+    async function review(screens: Extract<DesignSeen, { kind: "review" }>["screens"]): Promise<DesignSeen> {
       const issue = await ticketStore(provider, repository, get).ticket(ticket);
-      return { title: visible(String(issue.title ?? "")), asked: visible(askedOf(String(issue.body ?? ""))), prUrl: `https://github.com/${repository}/pull/${one.pr}` };
+      return { kind: "review", request: request as ReviewRequest, title: visible(String(issue.title ?? "")), asked: visible(askedOf(String(issue.body ?? ""))), prUrl: `https://github.com/${repository}/pull/${(request as ReviewRequest).pr}`, reasons: visible(reasons), screens };
     }
     const picture = async (name: string | null): Promise<Picture | null> => {
       if (name === null) return null;
@@ -108,7 +107,7 @@ export async function readDesign({ repository, ticket, read, provider }: { repos
         return { error: `${name} cannot be read: ${(error as Error).message}` };
       }
       // An audio sample is played by the view's own player: only its size (checked above) and its type by name are known.
-      if (isAudioName(name)) return { data: `data:${audioType(name)};base64,${loaded.base64}` };
+      if (isAudioName(name)) return { data: `data:audio/${/\.m4a$/i.test(name) ? "mp4" : name.split(".").pop()};base64,${loaded.base64}` };
       const problem = pngProblem(loaded.bytes);
       if (problem !== null) throw new Refused(`${name} is ${problem}`);
       return { data: `data:image/png;base64,${loaded.base64}` };
@@ -117,17 +116,18 @@ export async function readDesign({ repository, ticket, read, provider }: { repos
     async function reference(): Promise<Picture | null> {
       const kitchen = await host.file(".brigade/kitchen.json");
       if (kitchen.status === 404) return null;
-      entries.set(".brigade/kitchen.json", object(kitchen.data));
-      const found = referenceOf((await blob(entryOf(".brigade/kitchen.json"))).bytes);
-      if (found === null) return null;
-      entries.set(found, object((await host.file(found)).data));
-      blobs.set(found, entryOf(found));
+      const settings = readSettings(new TextDecoder().decode((await blob(entryOf(".brigade/kitchen.json", object(kitchen.data)))).bytes));
+      // The rule that applies: the one asking for captures, judged by the request's judge (else any rule of that judge).
+      const rules = "reviews" in settings ? settings.reviews.filter((one) => one.judge === ((request as ReviewRequest).judge ?? "chef") && one.reference !== undefined) : [];
+      const found = (rules.find((one) => one.proof === "captures") ?? rules[0])?.reference;
+      if (found === undefined) return null;
+      blobs.set(found, entryOf(found, object((await host.file(found)).data)));
       return picture(found);
     }
     if ("screens" in parsed) {
       const shared = await reference();
       const screens = await Promise.all(parsed.screens.map(async ({ name, note, build, ...files }) => ({ name, note, build: build ?? null, before: await picture(files.before), after: await picture(files.after), reference: shared, sample: await picture(files.sample ?? null) })));
-      return { kind: "review", request: request as ReviewRequest, ...(await summary(request as ReviewRequest)), reasons: visible(reasons), screens };
+      return review(screens);
     }
     const sketches = await Promise.all(parsed.sketches.map(async (one) => ({ letter: one.letter, name: one.name, reason: one.reason, recommended: one.recommended, image: (await picture(one.image)) as Picture })));
     return { kind: "sketches", request: request as SketchesRequest, question: parsed.question, issueUrl: ticketUrl(provider, repository, ticket), sketches };

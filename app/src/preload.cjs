@@ -111,7 +111,6 @@ const bridge = {
   faits: (request) => ipcRenderer.send("faits", request),
   ouvrirIssue: (project, ticket) => ipcRenderer.invoke("ouvrirIssue", project, ticket),
   ouvrirPr: (project, ticket) => ipcRenderer.invoke("ouvrirPr", project, ticket),
-  ouvrirBuild: (address) => ipcRenderer.invoke("ouvrirBuild", address),
   lireConversationDeCarte: (project, ticket) => ipcRenderer.invoke("lireConversationDeCarte", project, ticket),
   envoyerALaCarte: (project, ticket, message) => ipcRenderer.invoke("envoyerALaCarte", project, ticket, message),
   surConversationDeCarte: (receive) => void ipcRenderer.on("conversationDeCarte", (_, project, ticket, conversation) => receive(project, ticket, conversation)),

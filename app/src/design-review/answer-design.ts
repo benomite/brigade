@@ -14,7 +14,7 @@ export type DesignSent = { sent: true } | { changed: true } | { notSent: string 
 
 export async function answerDesign({ repository, ticket, answer, client }: { repository: string; ticket: number; answer: DesignAnswer; client: ClientOfTheAnswer }): Promise<DesignSent> {
   // A request that shows no image takes the plain form of ticket 4 (the approval gesture, or the words); one that shows images, the marker with its hash.
-  const plain = answer?.images === NO_IMAGES && (answer.decision === "approve" || answer.decision === "send-back");
+  const plain = answer?.images === NO_IMAGES;
   const body = typeof answer?.text === "string" ? (plain ? (answer.decision === "approve" ? commentOfAnswer(GESTURE_OF_APPROVAL, answer.text || "Approved.") : commentOfAnswer("resume", answer.text)) : answerBody(answer)) : "";
   // An answer the kitchen would not read (a send-back with no words, or words that read as an approval, a marker broken by a field) is never sent.
   const read = answerOf(body);
