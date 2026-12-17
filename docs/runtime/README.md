@@ -515,7 +515,7 @@ the previous package comes back. `gel=oui` in `/var/lib/brigade/reglages` freeze
 | `BRIGADE_GIT_LIMIT_SECONDS` | `120` | Time limit of a git command of the kitchen; one that waits on the remote gets five times as long (#5100) |
 | `BRIGADE_CLAUDE_BIN` | `claude` | The `claude` the agents run (the tests give a fake one) |
 | `BRIGADE_GH_BIN` | `gh` | The `gh` the kitchen runs |
-| `BRIGADE_STATION_PROVIDES` | none | The capabilities this station provides (`godot, macos`). A ticket's `Tools: a, b` line names project tools (`.brigade/tools.json`): a station lacking a tool's capability, or a value for its secret name (in the project's `SECRETS_FILE=` or `BRIGADE_SECRETS_FILE`, checked by name, never read out), does not take the ticket and says once on it what is missing and where (`ticket-tools.ts`) |
+| `BRIGADE_STATION_PROVIDES` | none | The capabilities this station provides (`godot, macos`). A ticket's `Tools: a, b` line names project tools (`.brigade/tools.json`): a station lacking a tool's capability, or a value for its secret name (in `BRIGADE_SECRETS_FILE`, checked by name, never read out), does not take the ticket and says once on it what is missing and where (`ticket-tools.ts`) |
 | `BRIGADE_STATION_PORTES` | none | The gates' ports file: the kitchen and each project go out through their gate |
 | `BRIGADE_SANDBOX_BIN`, `BRIGADE_SANDBOX_HIDDEN` | none | `bwrap`, and the folders it hides from agents (Linux) |
 | `GH_TOKEN`, `GITHUB_TOKEN` | none | The kitchen's own GitHub token; never given to an agent |

@@ -60,7 +60,7 @@ function kitchenOf(project: KitchenProject) {
       gh: footing.guarded(ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env)),
       git,
       tools: {
-        station: () => ({ name: stationId(root), capabilities: capabilitiesOf(process.env), secrets: secretNames(project.secretsFile ?? process.env.BRIGADE_SECRETS_FILE) }),
+        station: () => ({ name: stationId(root), capabilities: capabilitiesOf(process.env), secrets: secretNames(process.env.BRIGADE_SECRETS_FILE) }),
         declared: async () => readTools(await git(project.clone, ["show", `${project.base}:${TOOLS_DECLARATION}`]).catch(() => '{"tools":[]}')).tools,
       },
       sandbox: ticketSandbox(project.clone, process.env),
