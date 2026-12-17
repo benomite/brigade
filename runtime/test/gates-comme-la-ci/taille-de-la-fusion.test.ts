@@ -3,7 +3,7 @@
 // closure stops at product code); #4945: two merges, each green alone, took runtime/src/kitchen/ to 1,001 lines.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { git, repertoireTemporaire } from "../outils.ts";
@@ -11,6 +11,7 @@ import { git, repertoireTemporaire } from "../outils.ts";
 const RACINE = join(import.meta.dirname, "../../..");
 const SELECTION = join(RACINE, ".claude/brigade/tests-touches.mjs");
 const APP_TEST = "app/test/taille-de-app-src.test.ts";
+const APP_HELPER = "app/test/helpers/code-lines.ts";
 const CUISINE_TEST = "runtime/test/kitchen/taille-de-la-cuisine.test.ts";
 const ATTEINT_TEST = "runtime/test/kitchen/taille-du-code-atteint.test.ts";
 const SCRIPTS = [".claude/brigade/tests-touches.mjs", ".claude/brigade/taille-de-la-fusion.sh"];
@@ -21,10 +22,13 @@ function projet(t: TestContext): string {
     mkdirSync(dirname(join(racine, fichier)), { recursive: true });
     writeFileSync(join(racine, fichier), contenu);
   };
-  for (const reel of [APP_TEST, CUISINE_TEST, ATTEINT_TEST, ...SCRIPTS]) {
+  for (const reel of [APP_TEST, APP_HELPER, CUISINE_TEST, ATTEINT_TEST, ...SCRIPTS]) {
     mkdirSync(dirname(join(racine, reel)), { recursive: true });
     copyFileSync(join(RACINE, reel), join(racine, reel));
   }
+  // The size tests format the code with prettier: the project finds the runtime's or the app's, as `node_modules` is looked up from its parents.
+  const modules = ["runtime", "app"].map((zone) => join(RACINE, zone, "node_modules")).find((dir) => existsSync(join(dir, "prettier")));
+  if (modules) symlinkSync(modules, join(racine, "node_modules"));
   poser("runtime/test/decoy.test.ts", "");
   poser("app/test/decoy.test.ts", "");
   poser("app/test/decoy2.test.ts", "");
@@ -71,10 +75,10 @@ test("--compte lists only the tests that count a changed file", (t) => {
   assert.deepEqual(selection(racine, ["docs/app.md"], "--compte"), []);
 });
 
-test("two branches that each respect a limit and break it together turn the check red (app/src, 31,000 lines)", (t) => {
+test("two branches that each respect a limit and break it together turn the check red (app/src, 44,500 lines)", (t) => {
   const racine = projet(t);
-  livrer(racine, "a", "app/src/a-big.ts", 16_000);
-  livrer(racine, "b", "app/src/b-big.ts", 16_000);
+  livrer(racine, "a", "app/src/a-big.ts", 23_000);
+  livrer(racine, "b", "app/src/b-big.ts", 23_000);
   git(racine, "checkout", "-q", "a");
   const seule = fusion(racine, "main");
   assert.equal(seule.status, 0, `a alone is under the limit: ${seule.stdout}${seule.stderr}`);
@@ -82,7 +86,7 @@ test("two branches that each respect a limit and break it together turn the chec
   git(racine, "update-ref", "refs/heads/base", "a");
   const ensemble = fusion(racine, "base");
   assert.notEqual(ensemble.status, 0, ensemble.stdout);
-  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 32\d{3} lines, above 31000/);
+  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 46\d{3} code lines, above 44500/);
 });
 
 test("two branches that each respect a limit and break it together turn the check red (runtime/src/kitchen/, 1,000 lines)", (t) => {
@@ -112,13 +116,13 @@ test("the check is green when the merge stays under the limit, and has nothing t
 test("a global file changed alongside a counted one does not excuse the size tests: still red when the merge breaks the limit", (t) => {
   const racine = projet(t);
   assert.deepEqual(selection(racine, ["app/src/mod.ts", "app/package-lock.json"], "--compte"), [APP_TEST]);
-  livrer(racine, "a", "app/src/a-big.ts", 16_000);
-  livrer(racine, "b", "app/src/b-big.ts", 16_000);
+  livrer(racine, "a", "app/src/a-big.ts", 23_000);
+  livrer(racine, "b", "app/src/b-big.ts", 23_000);
   writeFileSync(join(racine, "app/package-lock.json"), "{}\n");
   git(racine, "add", "-A");
   git(racine, "commit", "-q", "-m", "lock");
   git(racine, "update-ref", "refs/heads/base", "a");
   const ensemble = fusion(racine, "base");
   assert.notEqual(ensemble.status, 0, ensemble.stdout);
-  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 32\d{3} lines, above 31000/);
+  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 46\d{3} code lines, above 44500/);
 });
