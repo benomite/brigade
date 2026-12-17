@@ -513,6 +513,7 @@ the previous package comes back. `gel=oui` in `/var/lib/brigade/reglages` freeze
 | `BRIGADE_STATION_DIR` | required | The station's folder: `kitchen/projects`, `kitchen/station-id.json`, each project's state, `en-service` |
 | `BRIGADE_KITCHEN_TURN_SECONDS` | `60` | Time between two turns |
 | `BRIGADE_GIT_LIMIT_SECONDS` | `120` | Time limit of a git command of the kitchen; one that waits on the remote gets five times as long (#5100) |
+| `BRIGADE_GH_LIMIT_SECONDS` | `120` | Time limit of a `gh` call of the kitchen; one that never answers is stopped and fails as a temporary error, so it never freezes the turn (#5977) |
 | `BRIGADE_CLAUDE_BIN` | `claude` | The `claude` the agents run (the tests give a fake one) |
 | `BRIGADE_GH_BIN` | `gh` | The `gh` the kitchen runs |
 | `BRIGADE_STATION_PORTES` | none | The gates' ports file: the kitchen and each project go out through their gate |
