@@ -10,7 +10,7 @@ Mac, it is the station itself: the app runs it as this computer's station (`PRIN
 Add one line to `<BRIGADE_STATION_DIR>/kitchen/projects` (create the `kitchen/` folder if needed):
 
 ```
-<name> <owner/repo> <base> [PLACES=<n>] [CLONE=<path>]
+<name> <owner/repo> <base> [PLACES=<n>] [CLONE=<path>] [TICKETS=<project>]
 ```
 
 - `CLONE=` points at an existing clone; without it, the clone is `<BRIGADE_STATION_DIR>/<name>/depot`. The kitchen's

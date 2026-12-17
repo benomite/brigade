@@ -10,7 +10,6 @@ import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, write
 import { join } from "node:path";
 import { holdingOfTheStation, type StateStationLocale } from "../workstation/station.ts";
 import type { Pairing } from "../stations/stations.ts";
-
 const STATE_OF_BACKGROUND = "fond.json";
 const PAIRING = "fond-appairage.json";
 export const LOG = "fond.log";
@@ -18,9 +17,7 @@ export const LOG = "fond.log";
 // Elle s'efface dès qu'une station tourne de nouveau.
 export const STOPPED_BY_A_PERSON = "arret-demande";
 export const HOST = join(import.meta.dirname, "host.ts");
-
 export type StateOfBackground = { pid: number; etat: StateStationLocale; redemarrage: string | null; motif: string | null; version?: string };
-
 const STATES: readonly string[] = ["demarree", "relancee", "tenue-ailleurs", "refusee", "arretee"];
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

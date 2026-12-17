@@ -13,15 +13,16 @@ import type { ClientOfThePriority } from "../priority.ts";
 import { park } from "../vue/wait/wait-github.ts";
 import { inputRead } from "../vue/wait/input.ts";
 import { cite1 } from "./hook-of-the-file.ts";
-
 const USAGE = [
   "usage: parking.ts park <owner>/<repo>#<issue> --who <who it waits for> --what <what it waits for> --until <YYYY-MM-DD>",
   "       parking.ts unpark <owner>/<repo>#<issue>",
 ].join("\n");
 
 // Ce que la commande touche : le client GitHub du poste, le jour du poste — qui borne la date —, et ses deux sorties.
-export type World = { client: ClientOfThePriority; aujourdhui: Date; dire: (line: string) => void; redire: (line: string) => void };
+// `clientGitLab` : le client de gitlab.com, pour un projet dont les tickets y sont (`--gitlab`, que le crochet donne au second).
+export type World = { client: ClientOfThePriority; clientGitLab?: ClientOfThePriority; aujourdhui: Date; dire: (line: string) => void; redire: (line: string) => void };
 
+const TARGET_GITLAB = /^([A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+)#([1-9][0-9]*)$/;
 const TARGET = /^([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+)#([1-9][0-9]*)$/;
 const OPTIONS = ["--who", "--what", "--until"];
 
@@ -37,12 +38,14 @@ function optionsRead(suite: readonly string[]): Map<string, string> | null {
 }
 
 // Joue le geste que les mots nomment ; rend le code de sortie.
-export async function principal(args: readonly string[], { client, aujourdhui: today, dire: tell, redire }: World): Promise<number> {
-  const [action, target, ...suite] = args;
-  const [, repository, number] = TARGET.exec(target ?? "") ?? [];
+export async function principal(all: readonly string[], { client: clientGitHub, clientGitLab, aujourdhui: today, dire: tell, redire }: World): Promise<number> {
+  const gitlab = all[0] === "--gitlab";
+  const [action, target, ...suite] = gitlab ? all.slice(1) : all;
+  const [, repository, number] = (gitlab ? TARGET_GITLAB : TARGET).exec(target ?? "") ?? [];
+  const client = gitlab ? clientGitLab : clientGitHub;
   const options = optionsRead(suite);
   const formed = repository !== undefined && options !== null && (action === "park" ? options.size === OPTIONS.length : action === "unpark" && options.size === 0);
-  if (!formed) {
+  if (!formed || client === undefined) {
     redire(USAGE);
     return 2;
   }
@@ -67,8 +70,8 @@ export async function principal(args: readonly string[], { client, aujourdhui: t
 
 // Ce que le second reçoit à chaque début de session : la commande exacte, avec le `node` et le chemin de ce poste, et le
 // dépôt du projet quand l'app le connaît.
-export function context(repository: string, node: string, script: string, separator: string = sep): string {
-  const launch = `${cite1(node, separator)} ${cite1(script, separator)}`;
+export function context(repository: string, node: string, script: string, separator: string = sep, provider = ""): string {
+  const launch = `${cite1(node, separator)} ${cite1(script, separator)}${provider === "gitlab" ? " --gitlab" : ""}`;
   const ticket = `${repository === "" ? "<owner>/<repo>" : repository}#<n>`;
   return [
     "To park a ticket — it waits for someone: who, for what, until when — or to unpark it, run exactly this command. It writes on the ticket's issue what the app's buttons write, on any project, with no box command:",

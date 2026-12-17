@@ -31,7 +31,6 @@ export const BASE = [
 ];
 export const OPEN_BY_THE_CHEF = "opened by you on this computer";
 const HOST = /^(\*\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?)(:[1-9][0-9]{0,4})?$/;
-
 const absolute = (path: string) => posix.isAbsolute(path) || win32.isAbsolute(path);
 
 // Un fichier absent n'a rien gardé ; un fichier illisible (JSON corrompu) se dit, pour que l'écriture ne l'écrase pas.

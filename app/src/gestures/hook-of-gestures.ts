@@ -4,7 +4,6 @@
 import { join, sep } from "node:path";
 import { cite1, EVENT, MATCHER, type Target } from "../second/hook-of-the-file.ts";
 import type { Hooks } from "../second/launch.ts";
-
 const DELAY_OF_HOOK_S = 10;
 
 export function hooksOfGestures(options: { node: string; cible: Target; script?: string; separateur?: string }): Hooks {

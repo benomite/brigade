@@ -37,6 +37,8 @@ import { lookSync, type OfTheBar } from "./shared-list/look-sync.ts";
 import { COMMAND, holdFacts, type Drawable } from "./facts.ts";
 import { holdTheColumns } from "./columns-emptied.ts";
 import { clientGitHub, byFetch } from "./account/board/client.ts";
+import { clientGitLab, tokenOfGlab } from "./account/board/client-gitlab.ts";
+import { providerOf } from "./ticket-store/provider.ts";
 import { withWhatAwaitingTheChef } from "./board/wait-of-chef.ts";
 import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
 import { shareOfCardsAssigned, holdTheLogin } from "./vue/cards-assigned/cards-assigned.ts";
@@ -59,6 +61,7 @@ import { actionsOfCard } from "./card-actions.ts";
 import { clientOfThePriority, sendByFetch } from "./priority.ts";
 import { readTheKitchenSettingsOfProject, shownKitchenSettings } from "../../runtime/src/shared/kitchen-settings-of-project.ts";
 import { githubHost } from "./code-host/github.ts";
+import { codeHostOfFolder, gitlabClient, hostOfAnswers, hostOfBoard } from "./code-host/of-project.ts";
 import { changeTheSetting } from "./kitchen-settings-change.ts";
 import { changeTheKnowledge, readTheKnowledgeOfProject } from "./vue/know-how/know-how-github.ts";
 import { answerOnGithub } from "./board-actions/answer-github.ts";
@@ -74,6 +77,8 @@ import { installerOfWorkstation } from "./update/installation.ts";
 import { machineChosen, machinesOf } from "./machines.ts";
 import { HEADINGS } from "./tabs.ts";
 import { repositoriesOfChef, readOneRepository } from "./account/projects/github.ts";
+import { projectsOfChefOnGitLab, readOneProjectOnGitLab } from "./account/projects/repositories-gitlab.ts";
+import { servicesOf, usesGitLab } from "./projects/services.ts";
 import { writeSettingsOfTheStation, readSettingsOfTheStation as readTheSettingsOfStation, shownSettings, type Change } from "./settings-of-the-station.ts";
 import { EFFORTS, MODELS, holdProjects, type FoldersOfTheStation } from "./projects/projects.ts";
 import { holdKitchensHere } from "./workstation/kitchen-here.ts";
@@ -89,12 +94,15 @@ import { versionOfRuntime } from "./station-process/supervisor.ts";
 import { openPty } from "./pty.ts";
 import { localGist } from "./stations/local-gist.ts";
 import { createTheDemo } from "./account/demo/demo.ts";
-import { lendTheSignInToGit } from "./account/git-sign-in.ts";
+import { lendTheSignInToGit, lendTheGitLabSignInToGit } from "./account/git-sign-in.ts";
+import { restartTheHostWithTheToken } from "./station-background/gitlab-token.ts";
+import { holdConnectionGitLab, readTheAccountGitLab, tokenForTheStation, markGitLabSignIn, hasGitLabSignIn, withTheGitLabToken } from "./account/connection-gitlab.ts";
 import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
 import { recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
 import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
 import { openTheLocalCopy, sessionOfClaude } from "./account/local-copy.ts";
-import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES } from "./prerequisites.ts";
+import { ticketStoreOfFolder } from "./second/card/store.ts";
+import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES, refusalWithoutGlab } from "./prerequisites.ts";
 import { probesOfThisMachine, serveHere } from "./serve-here.ts";
 import { titleOf } from "./question.ts";
 import { openTurns } from "./input.ts";
@@ -133,7 +141,6 @@ const kitchens = holdKitchensHere({
   },
 });
 const readable = (_project: Project) => true;
-
 let window: BrowserWindow | undefined;
 const tell = (channel: string, ...facts: unknown[]) => {
   if (window !== undefined && !window.isDestroyed()) window.webContents.send(channel, ...facts);
@@ -195,7 +202,7 @@ const terminals = openTerminals({
   souvenirs: memoriesInFile(join(dirname(pathConfiguration()), "shells.json")),
   node: locations.node,
   // La session qui prépare un dépôt : ses instructions, posées à côté du fichier des projets (setup/setup.ts).
-  preparation: () => setTheSetup(join(dirname(pathConfiguration()), FOLDER_OF_SETUP), undefined, locations.node),
+  preparation: (project) => setTheSetup(join(dirname(pathConfiguration()), FOLDER_OF_SETUP), undefined, locations.node, undefined, project),
   // La file que le second lit à son ouverture vient de GitHub seul, par le `gh` du poste (second/file.ts).
   gh: process.env.BRIGADE_GH_BIN || "gh",
   claude: engineOfTheStation().engineBinary(), moteur: engineOfTheStation,
@@ -210,6 +217,8 @@ const terminals = openTerminals({
 const cardConversations = openCardConversations({
   claude: engineOfTheStation().engineBinary(), moteur: engineOfTheStation,
   node: locations.node,
+  // A GitLab card's second reads and writes through `glab`: checked at the card's turn, with the install page or the sign-in line.
+  avant: (card) => (card.ticketStore === "gitlab" ? refusalWithoutGlab(process.env.BRIGADE_GLAB_BIN || "glab", process.env) : Promise.resolve(undefined)),
   run: (command, args, folder) =>
     new Promise((resolve) =>
       execFile(command, args, { cwd: folder, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
@@ -222,6 +231,12 @@ const cardConversations = openCardConversations({
 
 // Le rail d'un projet — colonnes, cartes, file TODO, état de la cuisine, bande — se lit des issues, labels et PR de son dépôt (board/read.ts), avec le jeton du `gh` du poste. Les veilles partagent une lecture par projet, reprise tant qu'elle a moins d'une minute. Le dépôt est son `depot`, ou celui de l'`origin` de son dossier.
 const callGitHub = clientGitHub({ jeton: tokenOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 10_000 }), envoyer: byFetch() });
+// The computer's gitlab.com access, for a project whose tickets are on GitLab (board/client-gitlab.ts): its token is the one of `glab`. GitLab has no hourly budget the app holds back for.
+const tokenOfGitLab = tokenOfGlab({ glab: process.env.BRIGADE_GLAB_BIN || "glab", delaiMs: 10_000 });
+const callGitLab = clientGitLab({ jeton: tokenOfGitLab, envoyer: byFetch() });
+// A project whose `codeHost` is GitLab has its deliveries, pipelines and settings on gitlab.com (code-host/), by the same token.
+const gitlab = gitlabClient({ token: tokenOfGitLab });
+const hostOfProject = (project: Project, repository: string) => hostOfAnswers(codeHostOfFolder(project.dossier), repository, { lire: clientOfLabels.lire, ecrire: clientOfLabels.ecrire }, gitlab);
 const repositoryOfProject = async (project: Project) => project.depot ?? (await repositoryOfTheOrigin(process.env.BRIGADE_GIT_BIN || "git", project.dossier)) ?? project.nom;
 // Le kanban et TODO (board/kitchen-board.ts, board/wait-of-chef.ts) : lectures conditionnelles, dont un 304 ne coûte rien.
 const memoriesOfRail = new Map<string, MemoryOfReads>();
@@ -242,20 +257,30 @@ ipcMain.handle("lireDetailsDeFiche", async (_, name: unknown, ticket: unknown, p
 });
 const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> => {
   const repository = await repositoryOfProject(project);
+  nameOfHostByRepository.set(repository, codeHostOfFolder(project.dossier));
   const [readOne, quota, green] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base)]);
   const withQuota = withTheQuota(readOne, quota);
   return withQuota.lu && green !== undefined ? { ...withQuota, mainVerte: green } : withQuota;
 };
 // Main est vert ? (main-green-github.ts) : lu seulement pour le projet ouvert, celui que la vue regarde seul.
-const greenOfMain = holdTheGreenOfMain({ appeler: readConditional(callUnderBudget, new Map()) });
+const nameOfHostByRepository = new Map<string, ReturnType<typeof codeHostOfFolder>>();
+const readOfGreen = readConditional(callUnderBudget, new Map());
+const greenOfMain = holdTheGreenOfMain({ appeler: readOfGreen, hoteDe: (repository) => hostOfAnswers(nameOfHostByRepository.get(repository) ?? "github", repository, { lire: readOfGreen }, gitlab) });
 let nameOfOpen: unknown = null;
+const readTheBoardOfGitLab = async (project: Project, repository: string): Promise<ReadOfBoardOfRepository> => {
+  const host = hostOfBoard(codeHostOfFolder(project.dossier), repository, gitlab);
+  const readOne = await readTheBoardOfRepository({ depot: repository, appeler: callGitLab, memoire: memoryOfRail(repository), provider: "gitlab", ...(host === undefined ? {} : { hote: host }) });
+  return withWhatAwaitingTheChef(readOne, readConditional(callGitLab, memoryOfRail(repository)), undefined, "gitlab");
+};
 const readTheBoardUnderBudget = (project: Project, repository: string): Promise<ReadOfBoardOfRepository> => {
+  if (project.tickets === "gitlab") return readTheBoardOfGitLab(project, repository);
   return readingUnderBudget({
     budget: budgetGitHub,
     depot: repository,
     dernier: () => boards.dernier(project.nom),
     lire: async () => {
-      const readOne = await readTheBoardOfRepository({ depot: repository, appeler: callUnderBudget, memoire: memoryOfRail(repository) });
+      const host = hostOfBoard(codeHostOfFolder(project.dossier), repository, gitlab);
+      const readOne = await readTheBoardOfRepository({ depot: repository, appeler: callUnderBudget, memoire: memoryOfRail(repository), ...(host === undefined ? {} : { hote: host }) });
       const call = readConditional(callUnderBudget, memoryOfRail(repository));
       return withWhatAwaitingTheChef(readOne, call, shareOfCardsAssigned({ appeler: call, depot: repository, login: accountConnected.login }));
     },
@@ -451,8 +476,12 @@ async function holdWhatProvidesThisComputer(seenOne: SeenOfStations): Promise<vo
   }
 }
 // Sur un ordinateur, l'app est une station (`role`), sous `station/`, qui tourne en fond sans dépendre de l'app (station-background/). L'app installée l'inscrit à l'ouverture de session ; ouverte, elle la rejoint ou la lance, et l'appaire seule. Journal : `station/fond.log`.
+// The station is given the chef's GitLab token (GITLAB_TOKEN) only once the chef signed in to GitLab from the app (connection-gitlab.ts).
+const glabHere = process.env.BRIGADE_GLAB_BIN || "glab";
+const markOfGitLab = join(dirname(pathConfiguration()), "gitlab-sign-in");
+const tokenOfGitLabForTheStation = tokenForTheStation({ glab: glabHere, delayMs: 10_000, signedIn: () => hasGitLabSignIn(markOfGitLab) });
 const launchTheHost = (): void => {
-  if (role.role === "station") launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env });
+  if (role.role === "station") void tokenOfGitLabForTheStation().then((token) => launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: withTheGitLabToken(process.env, token) }));
 };
 const stationOpening = (principal: string) => ({ system: { plateforme: platform, maison: homedir(), localAppData: process.env.LOCALAPPDATA, uid: userInfo().uid, executer: run, node: locations.node, hote: HOST, racine: rootOfTheStation, reglages: fileOfSettingsOfTheStation, embarque: principal, chemin: process.env.PATH, binaire: process.execPath, avertir: () => void explainOnce({ mark: join(dirname(pathConfiguration()), "background-explained"), show: showTheBackgroundNotice }) }, version: versionOfRuntime(principal), dire: (line: string) => console.error(line), lancer: launchTheHost });
 const stationLocale =
@@ -461,7 +490,7 @@ const stationLocale =
         racine: rootOfTheStation,
         inscrire: async (): Promise<Registration> => (locations.facon === "installee" ? openTheStation(stationOpening(role.principal)).then((registration) => (tell("configuration", shownEntry(), []), registration)) : { par: "aucune" }),
         ...(isOneMac(platform) ? { relancerParLaunchd: () => openTheStation(stationOpening(role.principal)) } : {}),
-        lancer: () => launchTheBackground({ node: locations.node, embarque: role.principal, racine: rootOfTheStation, env: process.env }),
+        lancer: launchTheHost,
         dire: (line) => console.error(line),
         appairer: async (code) => stations.appairer(code, await whatProvidesHere()),
         surChangement: () => tell("configuration", shownEntry(), []),
@@ -541,7 +570,7 @@ ipcMain.handle("lireConversationDeCarte", (_, name: unknown, ticket: unknown) =>
 ipcMain.handle("envoyerALaCarte", async (_, name: unknown, ticket: unknown, message: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined || typeof ticket !== "number") return { refus: "nothing was sent: the card names no ticket of a known project" };
-  return cardConversations.envoyer(aims.nom, { depot: await repositoryOfProject(aims), numero: ticket, dossier: aims.dossier }, message);
+  return cardConversations.envoyer(aims.nom, { depot: await repositoryOfProject(aims), numero: ticket, dossier: aims.dossier, ticketStore: ticketStoreOfFolder(aims.dossier) }, message);
 });
 ipcMain.handle("gestesDeFiche", (_, card: unknown) => actionsOfCard(card));
 // Réglages du `gh` du poste pour lire une issue : la question d'une carte de T'attend (question.ts) à l'ouverture de sa fiche.
@@ -570,6 +599,12 @@ ipcMain.handle("depotsDuChef", () => projectsOfStations.depots());
 // Un dépôt quelconque, lu par son nom — public et pas au chef compris : sa branche par défaut, ou le refus.
 const readTheRepository = readOneRepository({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 30_000 });
 ipcMain.handle("lireUnDepot", (_, repository: unknown) => readTheRepository(repository));
+// The same on gitlab.com, by `glab`: asked only once the chef picked GitLab and is signed in to it.
+const glabSettings = { glab: glabHere, delaiMs: 30_000 };
+const listOfGitLab = projectsOfChefOnGitLab(glabSettings);
+const readTheProjectOnGitLab = readOneProjectOnGitLab(glabSettings);
+ipcMain.handle("depotsGitLab", () => listOfGitLab().then((depots) => ({ depots }), (error: unknown) => ({ refus: `your projects could not be read on GitLab — ${error instanceof Error ? error.message : String(error)}` })));
+ipcMain.handle("lireUnProjetGitLab", (_, path: unknown) => readTheProjectOnGitLab(path));
 // Les dossiers de la cuisine de cet ordinateur pour un projet : son clone (runtime/src/shared/projects.ts) et les worktrees de ses cooks (runtime/src/kitchen/main.ts), en lecture seule. Un téléphone n'a pas de station.
 ipcMain.handle("dossiersDeLaStation", async (_, name: unknown): Promise<FoldersOfTheStation> => {
   if (role.role !== "station") return { refus: "this device runs no station" };
@@ -608,6 +643,32 @@ const connectionGitHub = holdConnectionGitHub({
     tell("connexionGitHub", end);
   },
 });
+// GitLab (gitlab.com), by `glab`: asked only when the chef picks GitLab; a failure reaches the view the way GitHub's does.
+// Signed in: the mark is written and the station starts again, to be given the token.
+const signedInToGitLab = () => {
+  markGitLabSignIn(markOfGitLab);
+  if (stationLocale === undefined) return;
+  void tokenOfGitLabForTheStation()
+    .then((token) => restartTheHostWithTheToken({ root: rootOfTheStation, token, restart: () => stationLocale.relancer() }))
+    .then((why) => why === undefined || console.error(`brigade: the station was not started again with the GitLab token — ${why}`));
+};
+const connectionGitLab = holdConnectionGitLab({
+  glab: glabHere,
+  env: process.env,
+  open: (address) => shell.openExternal(address),
+  after: (end) => {
+    if ("connecte" in end) signedInToGitLab();
+    tell("connexionGitLab", end);
+  },
+});
+ipcMain.handle("seConnecterAGitLab", async () => {
+  const start = await connectionGitLab();
+  if ("connecte" in start) signedInToGitLab();
+  return start;
+});
+ipcMain.handle("compteGitLab", () => readTheAccountGitLab({ glab: glabHere, env: process.env }));
+// The token reaches the station at its next launch; git on this computer gets gitlab.com's credentials, with no prompt.
+ipcMain.handle("preterGitLabAGit", () => lendTheGitLabSignInToGit({ git: process.env.BRIGADE_GIT_BIN || "git", glab: glabHere, env: process.env }));
 // Le compte GitHub que le `gh` de cet ordinateur tient, pour « Add a project » (connection-github.ts) — relu par la vue après une connexion.
 ipcMain.handle("compteGitHub", async () => {
   const readOne = await readTheAccountGitHub({ gh: ghHere, env: process.env });
@@ -618,7 +679,8 @@ ipcMain.handle("compteGitHub", async () => {
 for (const page of PAGES_OF_PREREQUISITES) pagesOfFirst.add(page);
 const loginOfClaude = holdLoginOfClaude({ claude: claudeHere, env: process.env });
 ipcMain.handle("prerequis", async () => {
-  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, codex: onCodex(), env: process.env });
+  const needsGlab = projects().some((project) => ticketStoreOfFolder(project.dossier) === "gitlab");
+  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, codex: onCodex(), env: process.env, ...(needsGlab ? { glab: process.env.BRIGADE_GLAB_BIN || "glab" } : {}) });
   recordPrerequisites(recordStep, read);
   return read;
 });
@@ -633,7 +695,7 @@ const holdThePage = <T extends { link?: string }>(rendered: T): T => {
 };
 // Un projet ouvert d'un clic depuis « Add a project » (first-launch.ts) : sa copie reprise ou clonée par le `gh` (local-copy.ts), puis ajouté au fichier des projets, une fois Claude Code connecté.
 const openOneProjectOfAStation = openOfAStation({
-  ouvrirLaCopie: (options) => openTheLocalCopy({ ...options, gh: ghHere, git: process.env.BRIGADE_GIT_BIN || "git", env: process.env }),
+  ouvrirLaCopie: (options) => openTheLocalCopy({ ...options, gh: ghHere, glab: glabHere, git: process.env.BRIGADE_GIT_BIN || "git", env: process.env }),
   lireLaBase: async (folder) => (await readClone(process.env.BRIGADE_GIT_BIN || "git", folder)).base,
   configuration: () => tracking.configuration(),
   ajouter: (project) => {
@@ -645,8 +707,12 @@ const openOneProjectOfAStation = openOfAStation({
   engineName: () => (onCodex() ? "Codex" : "Claude Code"),
   connexionClaude: async () => connectionOfTheSession(await (onCodex() ? sessionOfCodex(process.env) : sessionOfClaude(claudeHere, process.env))),
 });
-ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown, base: unknown) => {
-  const opening = await openOneProjectOfAStation(name, repository, base);
+ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown, base: unknown, where: unknown) => {
+  // GitLab, when the chef picked it: its code is cloned from gitlab.com, so git is first lent the GitLab sign-in (git-sign-in.ts).
+  const { services, ticketsRepo } = (typeof where === "object" && where !== null ? where : {}) as { services?: unknown; ticketsRepo?: unknown };
+  const picked = servicesOf(services as Record<string, unknown> | undefined);
+  if (usesGitLab(picked)) await lendTheGitLabSignInToGit({ git: process.env.BRIGADE_GIT_BIN || "git", glab: glabHere, env: process.env }).catch(() => undefined);
+  const opening = await openOneProjectOfAStation(name, repository, base, { services: picked, ticketsRepo });
   return opening.state === "failed" && "link" in opening ? holdThePage(opening) : opening;
 });
 // Le dépôt de démonstration (demo/demo.ts) : créé sur le compte du chef, déjà préparé, puis ouvert comme tout projet.
@@ -669,11 +735,12 @@ async function serveThisHere(repository: unknown) {
   return serveHere({
     stationDir: rootOfTheStation,
     repository: repo,
-    project: known === undefined ? undefined : { nom: known.nom, dossier: known.dossier, ...(known.base === undefined ? {} : { base: known.base }) },
+    host: known?.code === "gitlab" ? "gitlab" : "github",
+    project: known === undefined ? undefined : { nom: known.nom, dossier: known.dossier, ...(known.base === undefined ? {} : { base: known.base }), ...(known.ticketsDepot === undefined ? {} : { ticketsDepot: known.ticketsDepot }) },
     probes,
-    openCopy: ({ root, ...options }) => openTheLocalCopy({ ...options, gh: ghHere, git, env: { ...process.env, BRIGADE_PROJECTS_DIR: root } }),
+    openCopy: ({ root, ...options }) => openTheLocalCopy({ ...options, gh: ghHere, glab: glabHere, git, env: { ...process.env, BRIGADE_PROJECTS_DIR: root } }),
     readBase: async (folder) => (await readClone(git, folder)).base ?? undefined,
-    lendSignIn: () => lendTheSignInToGit({ git, gh: ghHere, env: process.env }),
+    lendSignIn: () => (known?.code === "gitlab" ? lendTheGitLabSignInToGit({ git, glab: glabHere, env: process.env }) : lendTheSignInToGit({ git, gh: ghHere, env: process.env })),
   });
 }
 ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown) =>
@@ -706,14 +773,20 @@ ipcMain.handle("ouvrirLaPage", (_, url: unknown) => {
   return opens(typeof url === "string" && (pagesOfFirst.has(url) || url === "https://github.com/new" || terminals.pagesDesOutils().has(url)) ? url : undefined);
 });
 // Les labels d'une issue et le commentaire du chef, lus et changés depuis une fiche (priority.ts, actions-github.ts), par le jeton du `gh`.
-const clientOfLabels = clientOfThePriority({ jeton: tokenOfGh({ gh: ghHere, delaiMs: 10_000 }), appeler: callGitHub, envoyer: sendByFetch() });
+const clientOfGitHubLabels = clientOfThePriority({ jeton: tokenOfGh({ gh: ghHere, delaiMs: 10_000 }), appeler: callGitHub, envoyer: sendByFetch() });
+const clientOfGitLabLabels = clientOfThePriority({ jeton: tokenOfGitLab, appeler: callGitLab, envoyer: sendByFetch(), provider: "gitlab" });
+const clientOfLabels = clientOfGitHubLabels;
+const clientOfTickets = (project: Project) => (project.tickets === "gitlab" ? clientOfGitLabLabels : clientOfGitHubLabels);
 const branchOfProject = (project: Project) => project.base ?? projectsOfStations.vu()?.projets.find(({ nom: name }) => name === project.nom)?.base ?? null;
 // Le savoir-faire du projet, sous Settings (vue/know-how/) : `.brigade/know-how.md` lu sur sa branche d'intégration, une entrée changée proposée par une pull request vers elle.
 const knowledgeOf = (name: unknown) => ({ nom: name, projet: knownOne(name), depotDe: repositoryOfProject, brancheDe: branchOfProject, client: clientOfLabels });
 // Les réglages que la cuisine applique au projet, sous Settings (vue/kitchen-settings/) : lus sur sa branche de base, sans rien écrire.
-ipcMain.handle("reglagesDeLaCuisine", async (_, name: unknown) => shownKitchenSettings(await readTheKitchenSettingsOfProject({ ...knowledgeOf(name), fichier: (repository, path, branch) => githubHost(repository, clientOfLabels.lire).file(path, branch) })));
+ipcMain.handle("reglagesDeLaCuisine", async (_, name: unknown) => {
+  const project = knownOne(name);
+  return shownKitchenSettings(await readTheKitchenSettingsOfProject({ ...knowledgeOf(name), fichier: (repository, path, branch) => (project === undefined ? githubHost(repository, clientOfLabels.lire) : hostOfProject(project, repository)).file(path, branch) }));
+});
 ipcMain.handle("changerUnReglageDeLaCuisine", async (_, name: unknown, change: unknown) => {
-  const rendered = await changeTheSetting({ ...knowledgeOf(name), changement: change });
+  const rendered = await changeTheSetting({ ...knowledgeOf(name), changement: change, hoteDe: hostOfProject });
   if ("pr" in rendered) proposalsOfSetting.add(rendered.pr);
   return rendered;
 });
@@ -731,7 +804,7 @@ const linksOfAgents = new Set<string>();
 ipcMain.handle("agentsAtWork", async (_, name: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined) throw new Error(`${String(name)} is no longer in the projects file`);
-  const read = await readTheAgents({ station: hostname(), cooksHere: kitchens.cuisineDe(aims) !== undefined, board: () => boards.lire(aims), repository: await repositoryOfProject(aims), call: readConditional(callUnderBudget, readsOfAgents), now: Date.now, closerSaid: () => closerSaid(rootOfTheStation, aims.nom) });
+  const read = await readTheAgents({ station: hostname(), cooksHere: kitchens.cuisineDe(aims) !== undefined, board: () => boards.lire(aims), repository: await repositoryOfProject(aims), call: readConditional(aims.tickets === "gitlab" ? callGitLab : callUnderBudget, readsOfAgents), provider: providerOf(aims.tickets), now: Date.now, closerSaid: () => closerSaid(rootOfTheStation, aims.nom) });
   for (const { now, actions } of read.agents) for (const { url } of [...now, ...actions]) if (URL.parse(url)?.protocol === "https:") linksOfAgents.add(url);
   return read;
 });
@@ -762,19 +835,19 @@ ipcMain.handle("repondreCarte", async (_, name: unknown, ticket: unknown, answer
   if (aims === undefined) return undefined;
   const chef = facts.chef(aims.nom, ticket);
   if (chef === undefined) return { refus: WITHOUT_DONE.carte, detail: "" };
-  const rendered = await answerOnGithub({ depot: await repositoryOfProject(aims), ticket, chef, reponse: answer, client: clientOfLabels });
+  const rendered = await answerOnGithub({ depot: await repositoryOfProject(aims), ticket, chef, reponse: answer, client: clientOfTickets(aims) });
   if ("repondue" in rendered) boards.oublier();
   return rendered;
 });
 // A design request: its images are read from the project's own repository, and the answer is one comment, never a merge.
 ipcMain.handle("readDesign", async (_, name: unknown, ticket: unknown) => {
   const aims = knownOne(name);
-  return aims === undefined || typeof ticket !== "number" ? { refused: "this project or ticket is not known" } : readDesign({ repository: await repositoryOfProject(aims), ticket, read: clientOfLabels.lire });
+  return aims === undefined || typeof ticket !== "number" ? { refused: "this project or ticket is not known" } : readDesign({ repository: await repositoryOfProject(aims), ticket, read: clientOfTickets(aims).lire, provider: providerOf(aims.tickets) });
 });
 ipcMain.handle("answerDesign", async (_, name: unknown, ticket: unknown, answer: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined || typeof ticket !== "number") return { notSent: "nothing was sent: this project or ticket is not known" };
-  const sent = await answerDesign({ repository: await repositoryOfProject(aims), ticket, answer: answer as Parameters<typeof answerDesign>[0]["answer"], client: clientOfLabels });
+  const sent = await answerDesign({ repository: await repositoryOfProject(aims), ticket, answer: answer as Parameters<typeof answerDesign>[0]["answer"], client: clientOfTickets(aims) });
   if ("sent" in sent || "unknown" in sent) boards.oublier();
   return sent;
 });

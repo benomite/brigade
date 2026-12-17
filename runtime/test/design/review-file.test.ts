@@ -22,8 +22,9 @@ test("readSettings: a missing file and an empty object are `auto`; an unknown de
 
 test("readSettings: a project declares its ticket store and its code host; a name no adapter serves makes the settings unreadable", () => {
   assert.deepEqual(readSettings('{"ticketStore":"github","codeHost":"github"}'), { risk: [], release: "auto", design: "auto", screens: [], providers: { ticketStore: "github", codeHost: "github" } });
-  assert.deepEqual(readSettings('{"ticketStore":"gitlab"}'), { unreadable: '.brigade/kitchen.json: "ticketStore" is "gitlab": Brigade serves "github"' });
-  assert.deepEqual(readSettings('{"codeHost":"gitlab"}'), { unreadable: '.brigade/kitchen.json: "codeHost" is "gitlab": Brigade serves "github"' });
+  assert.deepEqual(readSettings('{"ticketStore":"gitlab"}'), { risk: [], release: "auto", design: "auto", screens: [], providers: { ticketStore: "gitlab", codeHost: "github" } });
+  assert.deepEqual(readSettings('{"ticketStore":"notion"}'), { unreadable: '.brigade/kitchen.json: "ticketStore" is "notion": Brigade serves "github", "gitlab"' });
+  assert.deepEqual(readSettings('{"codeHost":"notion"}'), { unreadable: '.brigade/kitchen.json: "codeHost" is "notion": Brigade serves "github", "gitlab"' });
   assert.ok("unreadable" in readSettings('{"codeHost":7}'));
 });
 

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SYNC_EVERY_MS, syncEpicBranches, syncTitle } from "../src/epic-sync.ts";
 import type { Issue } from "../src/kitchen/decide.ts";
+import { githubCodeHost } from "../src/code-host/github/github.ts";
 import type { Gh } from "../src/kitchen/github.ts";
 import type { Git } from "../src/kitchen/kitchen.ts";
 
@@ -36,12 +37,12 @@ function kitchen() {
     if (args[1]?.includes("/jobs")) return JSON.stringify({ jobs: [] });
     throw new Error(`unexpected gh ${args.join(" ")}`);
   };
-  const act = { open: async (title: string, body: string, labels: string[] = []) => (world.opened.push({ title, body, labels }), 20 + world.opened.length), comment: async (_n: number, body: string) => (world.comments.push(body), "") };
+  const act = { ...githubCodeHost(gh, "o/r"), open: async (title: string, body: string, labels: string[] = []) => (world.opened.push({ title, body, labels }), 20 + world.opened.length), comment: async (_n: number, body: string) => (world.comments.push(body), "") };
   const state = join(root, "state");
   execFileSync("mkdir", ["-p", state]);
   // One turn of the kitchen; a "restart" is a new call, all that lives in memory being the arguments.
   const turn = (issues: Issue[], prs: Array<{ issue: number }> = []) =>
-    syncEpicBranches({ issues, prs, epicBranches: [7] }, { act, git: gitCli, gh, repo: "o/r", clone, worktrees: join(root, "wt"), base: "main", state, now: () => world.now, log: () => {} });
+    syncEpicBranches({ issues, prs, epicBranches: [7] }, { act, git: gitCli, clone, worktrees: join(root, "wt"), base: "main", state, now: () => world.now, log: () => {} });
   const mainMoves = (file = "main-only", text = "x") => (commit(file, text, `main moves ${file}`), sh(work, "push", "-q", "origin", "HEAD:main"));
   const epicClashes = () => (sh(work, "checkout", "-q", "epic/7"), commit("clash", "epic side", "epic clash"), sh(work, "push", "-q", "origin", "epic/7"), sh(work, "checkout", "-q", "main"));
   const sha = (ref: string) => sh(work, "ls-remote", "origin", ref).split("\t")[0] as string;

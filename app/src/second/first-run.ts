@@ -3,7 +3,6 @@
 // ce que le chef a déjà réglé n'est jamais réécrit, et un fichier illisible n'est pas touché.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-
 export const DEFAULTS_OF_FIRST_RUN = { hasCompletedOnboarding: true, theme: "dark" } as const;
 
 // Le fichier d'état global de `claude` : `$CLAUDE_CONFIG_DIR/.claude.json`, sinon `~/.claude.json`.

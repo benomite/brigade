@@ -53,6 +53,8 @@ const bridge = {
   telechargerVersion: (url) => ipcRenderer.invoke("telechargerVersion", url),
   depotsDuChef: () => ipcRenderer.invoke("depotsDuChef"),
   lireUnDepot: (repository) => ipcRenderer.invoke("lireUnDepot", repository),
+  depotsGitLab: () => ipcRenderer.invoke("depotsGitLab"),
+  lireUnProjetGitLab: (path) => ipcRenderer.invoke("lireUnProjetGitLab", path),
   // Le dépôt choisi dans « Add a project » est-il prêt pour brigade, puis sa préparation : le constat
   // `{ ready, missingBindings, missingLabels }`, ou un rejet dont le message est la phrase du refus.
   checkRepoSetup: (repo) => ipcRenderer.invoke("checkRepoSetup", repo).then(findingOrRejection),
@@ -85,10 +87,14 @@ const bridge = {
   creerLaDemo: () => ipcRenderer.invoke("creerLaDemo"),
   suivreLaDemo: (repository, issue) => ipcRenderer.invoke("suivreLaDemo", repository, issue),
   fusionnerLaDemo: (repository, pr) => ipcRenderer.invoke("fusionnerLaDemo", repository, pr),
-  ouvrirDUneStation: (name, repository, base) => ipcRenderer.invoke("ouvrirDUneStation", name, repository, base),
+  ouvrirDUneStation: (name, repository, base, where) => ipcRenderer.invoke("ouvrirDUneStation", name, repository, base, where),
   seConnecterAGitHub: () => ipcRenderer.invoke("seConnecterAGitHub"),
   // Le compte GitHub de cet ordinateur, que dit l'étape du compte du parcours d'ajout.
   compteGitHub: () => ipcRenderer.invoke("compteGitHub"),
+  // GitLab (gitlab.com), by the `glab` of this computer: same shapes as GitHub's (connection-gitlab.ts).
+  seConnecterAGitLab: () => ipcRenderer.invoke("seConnecterAGitLab"),
+  compteGitLab: () => ipcRenderer.invoke("compteGitLab"),
+  preterGitLabAGit: () => ipcRenderer.invoke("preterGitLabAGit"),
   // L'état de `git`, `gh` et `claude` d'un coup, avec le geste de chaque pièce qui manque (prerequisites.ts), et le login de
   // Claude Code que l'app lance elle-même.
   prerequis: () => ipcRenderer.invoke("prerequis"),
@@ -123,6 +129,7 @@ const bridge = {
   surAccueil: (receive) => void ipcRenderer.on("accueil", (_, seenOne) => receive(seenOne)),
   surOuverture: (receive) => void ipcRenderer.on("ouverture", (_, repository, step) => receive(repository, step)),
   surConnexionGitHub: (receive) => void ipcRenderer.on("connexionGitHub", (_, end) => receive(end)),
+  surConnexionGitLab: (receive) => void ipcRenderer.on("connexionGitLab", (_, end) => receive(end)),
   surConfiguration: (receive) => void ipcRenderer.on("configuration", (_, configuration, closed) => receive(configuration, closed)),
 };
 contextBridge.exposeInMainWorld("brigade", bridge);

@@ -7,7 +7,6 @@
 // déconnecté ne la retire pas : elle dit qu'un téléphone a été connecté à ce compte, et cela suffit à l'offre.
 import type { ClientOfThePriority } from "../priority.ts";
 import { refusalOf, type CallGitHub } from "./board/client.ts";
-
 export const FILE_PHONE = "brigade-telephone.json";
 export const DESCRIPTION_OF_PHONE = "brigade — phone";
 const BY_PAGE = 100;

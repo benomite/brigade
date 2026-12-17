@@ -1,12 +1,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { THIS_COMPUTER } from "./vue/lexicon.js";
-
 export const isOneMac = (platform: string): boolean => platform === "darwin";
 
 // Le nom de ce poste, tel que l'écran le dit : « this computer » sur toutes les plateformes (lexique de l'app, src/vue/lexicon.js).
 export const nameOfWorkstation = (): string => THIS_COMPUTER;
-
 export type Shell = { commande: string; args: string[] };
 
 // Là où Git for Windows pose son `bash` — ceux que Claude Code cherche aussi, `CLAUDE_CODE_GIT_BASH_PATH`

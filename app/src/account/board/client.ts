@@ -19,7 +19,6 @@ export type AnswerGitHub = { status: number; data: unknown; etag?: string; limit
 export type LimitGitHub = { restant: number; total: number; repriseLe: number };
 export type CallGitHub = (path: string, headers?: Record<string, string>) => Promise<AnswerGitHub>;
 export type Send = (address: string, headers: Record<string, string>) => Promise<AnswerGitHub>;
-
 export type OptionsClient = {
   // Le jeton GitHub de l'app ; nul sans lui — la demande part alors sans, et ne lit que ce qui est public.
   jeton: () => Promise<string | null>;

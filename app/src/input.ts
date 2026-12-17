@@ -14,9 +14,7 @@ import { join, sep } from "node:path";
 
 // Ce que `claude` affiche sous sa saisie quand elle est en mode shell.
 export const PROOF = "! for shell mode";
-
 export type Turns = { chemin: string; lire(): string; vider(): void };
-
 const TOUR = "tour";
 const END = "fin";
 
@@ -65,7 +63,6 @@ export const SAYS = {
 } as const;
 
 export type State = { libre: true } | { libre: false; dit: string };
-
 export type Input = ReturnType<typeof followInput>;
 
 // Un titre de terminal : `OSC 0` ou `OSC 2`, fermé par BEL ou par ST.
