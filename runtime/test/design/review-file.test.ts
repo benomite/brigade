@@ -19,7 +19,7 @@ test("readSettings: a missing file and an empty object have no review; an unknow
   assert.ok("reviews" in unknown && unknown.reviews.length === 1 && /design/.test(unknown.warning ?? ""));
   assert.deepEqual(readSettings('{"risk":["a/"],"release":"chef","design":"chef","screens":["app/"]}'), {
     reviews: [{ paths: ["a/"], proof: null, judge: "chef" }, { paths: [], proof: null, judge: "chef", epic: true }, { paths: ["app/"], proof: "captures", judge: "chef" }],
-    providers: GITHUB,
+    providers: GITHUB, fromOldKeys: 3,
   });
 });
 
