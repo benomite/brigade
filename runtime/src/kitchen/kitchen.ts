@@ -268,9 +268,13 @@ export function openKitchen(options: KitchenOptions) {
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing
           if (error instanceof SplitStopped && (await replayStoppedSplit(run.dir, error, { act, log }))) continue;
         }
-        const refused = swapReport(join(run.dir, "stream.jsonl")); if (refused !== null) log(`${run.name} ended: ${refused}`);
-        if (run.worktree !== null) { if ((run.kind === "cook" || run.kind === "pass") && !listRuns(runs).running.some((o) => o.worktree === run.worktree && o.kind === run.kind)) options.ended?.(run.kind, run.worktree); reviews.close(run.worktree); }
-        await recordCost(run, issue?.labels, act, log); forget(run);
+        // Clearing a finished run never throws out of the turn: a run that cannot be cleared would stop every decision, every turn (#5923).
+        await upkeep(async () => {
+          const refused = swapReport(join(run.dir, "stream.jsonl")); if (refused !== null) log(`${run.name} ended: ${refused}`);
+          if (run.worktree !== null) { if ((run.kind === "cook" || run.kind === "pass") && !listRuns(runs).running.some((o) => o.worktree === run.worktree && o.kind === run.kind)) options.ended?.(run.kind, run.worktree); reviews.close(run.worktree); }
+          await recordCost(run, issue?.labels, act, log);
+        }, `${run.name} ended, it could not be cleared up`);
+        await upkeep(async () => forget(run), `${run.name} ended, it could not be put away`);
       }
       state = await keepEpicLabels(await act.queue(), act, log);
     }

@@ -22,9 +22,9 @@ export function waitingLog(log: (line: string) => void) {
 export function readyReasons(issues: readonly Issue[], prs: readonly PullRequest[], context: { places: number; running: Running }, taking = 0): Map<number, string> {
   const open = new Set(issues.map((one) => one.number)), { waits } = epicPlaces(issues, prs), publishing = new Set(context.running.publishing ?? []);
   const reasons = new Map<number, string>();
-  for (const one of issues.filter((issue) => has(issue, LABELS.ready) && !has(issue, LABELS.taken) && !has(issue, LABELS.inPass) && !has(issue, LABELS.epic) && issue.trusted && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea))) {
+  for (const one of issues.filter((issue) => has(issue, LABELS.ready) && !has(issue, LABELS.taken) && !has(issue, LABELS.inPass) && !has(issue, LABELS.epic) && !isParked(issue))) {
     const on = one.dependsOn.filter((n) => open.has(n)).map((n) => `#${n}`).join(", ");
-    reasons.set(one.number, publishing.has(one.number) ? "its delivery waits to be published" : on !== "" ? `it depends on ${on}` : waits.has(one.number) ? `it waits for the place of epic #${waits.get(one.number)}`
+    reasons.set(one.number, !one.trusted ? "its author is not trusted: a writer labels it `accepted` for the kitchen to take it" : has(one, LABELS.human) ? "it carries `human`: it waits for a person" : has(one, LABELS.idea) ? "it carries `idea`: it is not work yet" : publishing.has(one.number) ? "its delivery waits to be published" : on !== "" ? `it depends on ${on}` : waits.has(one.number) ? `it waits for the place of epic #${waits.get(one.number)}`
       : context.places <= 0 ? "the kitchen has no place for a cook (places is 0)"
       : context.places - context.running.cooks.length - taking <= 0 ? `the kitchen's places are full (${context.running.cooks.length} cooks running, ${taking} taken this turn, ${context.places} places)` : "no rule takes it");
   }
