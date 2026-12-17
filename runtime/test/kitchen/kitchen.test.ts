@@ -756,12 +756,14 @@ test("the supervisor's input names a take that fails every turn, though the tick
   let clock = 1_000_000;
   const kitchen = kitchenOn({ gh, root, clone, agent, env, lines }, {
     now: () => clock, supervisorEveryMs: 1000,
-    launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "supervisor") supervisors.push(input ?? ""); return { command: agent, args: [], input, cwd, env, secrets: {} }; },
+    launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "supervisor") supervisors.push(input ?? ""); return kind === "supervisor" ? { command: process.execPath, args: ["-e", "setTimeout(() => {}, 900)"], input, cwd, env, secrets: {} } : { command: agent, args: [], input, cwd, env, secrets: {} }; },
   });
-  // A supervisor run lasts longer on Windows: the turns go on until one launched after the third failed take has read the reason.
-  const named = () => supervisors.some((input) => input.includes(`#${top} `) && input.includes("its take failed 3 turns in a row"));
-  await turnsUntil(named, async () => { await kitchen.turn(); clock += 5000; }, 200).catch(() => {});
-  assert.ok(supervisors.some((input) => input.includes(`#${top} `) && input.includes("its take failed 3 turns in a row: gh: HTTP 502")), `${supervisors.length} supervisors\n${lines.join("\n")}`);
+  // A supervisor run lasts several turns, as on Windows: the count in the reason keeps rising, so any count from 3 on is the reason.
+  const stuck = /its take failed (\d+) turns in a row/;
+  const stuckFor = (input: string) => Number(stuck.exec(input)?.[1] ?? 0);
+  const named = () => supervisors.some((input) => input.includes(`#${top} `) && stuckFor(input) >= 3);
+  await turnsUntil(named, async () => { await kitchen.turn(); clock += 5000; }, 200);
+  assert.ok(supervisors.some((input) => input.includes(`#${top} `) && stuckFor(input) >= 3 && input.includes(" turns in a row: gh: HTTP 502")), `${supervisors.length} supervisors\n${lines.join("\n")}`);
 });
 
 test("a secret in the error of a stuck take reaches neither the ticket comment nor the supervisor's input (#5961)", async () => {
@@ -780,10 +782,12 @@ test("a secret in the error of a stuck take reaches neither the ticket comment n
     launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "supervisor") supervisors.push(input ?? ""); return { command: agent, args: [], input, cwd, env, secrets: {} }; },
   });
   // A supervisor run lasts longer on Windows: the turns go on until one launched after the third failed take has read the reason.
-  const named = () => supervisors.some((input) => input.includes(`#${top} `) && input.includes("its take failed 3 turns in a row"));
-  await turnsUntil(named, async () => { await kitchen.turn(); clock += 5000; }, 200).catch(() => {});
+  const stuck = /its take failed (\d+) turns in a row/;
+  const stuckFor = (input: string) => Number(stuck.exec(input)?.[1] ?? 0);
+  const named = () => supervisors.some((input) => input.includes(`#${top} `) && stuckFor(input) >= 3);
+  await turnsUntil(named, async () => { await kitchen.turn(); clock += 5000; }, 200);
   const said = (fake.issues.get(top)?.comments ?? []).filter((body) => body.includes("fails, no cook starts"));
   assert.equal(said.length, 1, lines.join("\n"));
-  assert.ok(supervisors.some((input) => input.includes("its take failed 3 turns in a row")), lines.join("\n"));
+  assert.ok(supervisors.some((input) => stuckFor(input) >= 3), lines.join("\n"));
   assert.ok(!said.join("\n").includes("hunter2-secret") && !supervisors.some((input) => input.includes("hunter2-secret")));
 });
