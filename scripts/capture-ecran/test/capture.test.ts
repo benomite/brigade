@@ -146,6 +146,19 @@ describe("ce que la page reçoit", () => {
     }
   });
 
+  test("un app/ qui est lui-même un lien vers l'extérieur n'est pas servi", () => {
+    const dir = mkdtempSync(join(tmpdir(), "fichier-de-"));
+    try {
+      mkdirSync(join(dir, "dehors"));
+      mkdirSync(join(dir, "worktree"));
+      writeFileSync(join(dir, "dehors", "secret.js"), "secret");
+      symlinkSync(join(dir, "dehors"), join(dir, "worktree", "app"));
+      assert.ok("absente" in fichierDe("http://app.brigade.invalid/secret.js", undefined, join(realpathSync(join(dir, "worktree")), "app")));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("rien d'ailleurs : toute autre adresse est refusée", () => {
     for (const adresse of ["https://github.com/benomite/brigade", "http://127.0.0.1:20839/", "https://fonts.googleapis.com/css2?family=Archivo"]) {
       assert.ok("refusee" in fichierDe(adresse), adresse);

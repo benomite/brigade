@@ -6,7 +6,7 @@
 // Les écrans sont dans ecrans/ (`--liste` les donne). Le même écran, sur un code inchangé, donne le même PNG
 // à l'octet près : l'heure, le fuseau, la langue, la taille et les polices sont arrêtés.
 import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { dirname, extname, join, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import type { Donnees, Ecran, Etape } from "./ecrans/commun.ts";
 import { type Evenement, lancer, navigateur, type Pilote } from "./navigateur.ts";
 
@@ -240,9 +240,10 @@ export function fichierDe(adresse: string, page?: string, app = APP): { fichier:
   if (page !== undefined && url.pathname === `${RACINE_DES_PAGES}${page}`) return { fichier: join(ICI, page) };
   const chemin = resolve(app, `.${decodeURIComponent(url.pathname)}`);
   if (!chemin.startsWith(app + sep) || statSync(chemin, { throwIfNoEntry: false })?.isFile() !== true) return { absente: chemin };
-  // Un lien symbolique du worktree du cook ne sert pas un fichier d'ailleurs : le chemin réel reste sous celui de app/.
+  // Un lien symbolique du worktree du cook (app/ lui-même compris) ne sert pas un fichier d'ailleurs :
+  // le chemin réel reste sous app/, ancré sur le chemin réel du worktree.
   const reel = realpathSync(chemin);
-  return reel.startsWith(realpathSync(app) + sep) ? { fichier: reel } : { absente: chemin };
+  return reel.startsWith(join(realpathSync(dirname(app)), basename(app)) + sep) ? { fichier: reel } : { absente: chemin };
 }
 
 async function servir(dire: (methode: string, params?: Record<string, unknown>) => Promise<unknown>, { params }: Evenement, accrocs: Accrocs, page?: string): Promise<void> {
