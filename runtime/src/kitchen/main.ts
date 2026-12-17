@@ -105,7 +105,7 @@ if (import.meta.main) {
         refusals.delete(project.name); causes.delete(project.name);
         kitchens.set(project.name, served);
         await served.lock.check();
-        await served.readBase().catch((error: Error) => log(project.name)(`the base branch's settings could not be read, the last ones stay — ${error.message}`)); // a failing read never keeps the turn (and its takes) from running (#5977)
+        await served.readBase();
         await served.kitchen.turn(); failures.delete(project.name);
       } catch (error) {
         const message = (error as Error).message, turns = (failures.get(project.name)?.message === message ? failures.get(project.name)!.turns : 0) + 1;
