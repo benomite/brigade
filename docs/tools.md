@@ -62,3 +62,6 @@ delivery like any other file the cook wrote: they carry no secret.
 A tool with neither a secret nor a `capability` is never run by the kitchen (it would run outside any sandbox, on a
 worktree the cook controls, with its scripts): the kitchen refuses it, and the cook runs the command itself, in its own
 sandbox, which reaches the tool's hosts.
+
+The tools `capture` and `drive` run from the base branch and render the base branch's `app/`, never the cook's own changes (the
+cook's JavaScript would run outside the sandbox). Each says so on its first output line, and the gallery page says so too.

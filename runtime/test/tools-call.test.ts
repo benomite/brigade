@@ -238,7 +238,7 @@ describe("Brigade's own screen captures, called by name", () => {
     assert.match(result.output, /bienvenue/);
   });
 
-  test("`capture <screen> <file.png>` hands the cook a PNG, written under BRIGADE_WORKTREE, from the cook's own view", { skip: browser }, async (t) => {
+  test("`capture <screen> <file.png>` hands the cook a PNG, written under BRIGADE_WORKTREE, from the base branch's view", { skip: browser }, async (t) => {
     const dir = sandboxDir(t);
     const result = await callTool({ tools, name: "capture", args: ["bienvenue", "shots/bienvenue.png"], root: repo, env: { BRIGADE_SOURCE: repo }, stateDir: join(dir, "state"), secrets: {} });
     assert.equal(result.ok, true, JSON.stringify(result));

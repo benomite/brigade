@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { sortieDans } from "./sortie.ts";
-import { ecrans, piloter, type Session } from "./capture.ts";
+import { ecrans, NOTICE, piloter, type Session } from "./capture.ts";
 
 export type Element = { role: string; name: string };
 export type Reading = { text: string; elements: Element[]; focus: string | null };
@@ -125,6 +125,7 @@ export async function random(session: Session, seed: number, count: number, rule
 const USAGE = "usage : node scripts/capture-ecran/drive.ts <screen> <step>…\n  steps: click:<accessible name>  read  calls  shot:<file.png>  random:<seed>:<count>\n  --list: the screens";
 
 export async function main(args: string[]): Promise<number> {
+  console.log(`drive ${NOTICE}`);
   const known = await ecrans();
   if (args[0] === "--list") {
     for (const [name, { dit }] of known) console.log(`${name.padEnd(30)} ${dit}`);
