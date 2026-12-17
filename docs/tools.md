@@ -1,0 +1,60 @@
+# Project tools
+
+A project's **tools** are the outside services and commands its cooks may use: install packages, ask a voice service for
+the audio of a line of dialogue, push a build to a store. The project declares them in `.brigade/tools.json`, on its base
+branch. A tool that holds a secret is run by the kitchen, never by the agent.
+
+## The security rule
+
+In the chef's words: **a tool that holds a secret is run by the kitchen, never by the agent, so the agent never holds
+private data and a way out together.** An agent that reads untrusted content and could both hold a key and reach the
+network could be tricked into sending the key away (see [the lethal trifecta](runtime/isolation-and-network-filter.md)).
+So the two are kept apart: the agent's sandbox reaches the hosts of the tools that have no secret; the host of a tool that
+has a secret is reached by the kitchen alone, when it runs that tool, with the secret in the tool's environment and nowhere
+else. What the tool prints and the files it writes are masked (the value of the secret is replaced by `[secret:NAME]`)
+before the cook reads them.
+
+## Declare a tool
+
+`.brigade/tools.json`, read on the base branch (a change goes through a pull request):
+
+```json
+{
+  "tools": [
+    { "name": "npm-install", "command": ".claude/brigade/worktree-setup.sh", "hosts": ["registry.npmjs.org"] },
+    { "name": "voice", "command": "tools/voice.sh", "hosts": ["api.elevenlabs.io"], "secret": "ELEVENLABS_API_KEY" },
+    { "name": "screenshots", "command": "tools/shots.sh", "hosts": ["*.example.com"], "capability": "navigateur-headless" }
+  ]
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | yes | What a cook calls it by: lower case letters, digits, `.`, `_`, `-`; unique in the file. |
+| `command` | yes | A file of the repository, relative, no `..`, with fixed arguments after it. It never goes through a shell. |
+| `hosts` | yes | The hosts the tool reaches: `host`, `*.domain` or `host:port` (see [settings](reglages.md)). Nothing else is reachable. |
+| `secret` | no | The NAME of the secret the tool holds (like `ELEVENLABS_API_KEY`), never its value: a value is refused. |
+| `capability` | no | A capability a station must have to run the tool (`navigateur-headless`…). |
+
+An entry that is refused is reported and opens nothing; the other tools still apply.
+
+## How the station holds its secret
+
+The value lives on the station, never in the repository: the kitchen reads `NAME=value` lines (`#` comments, `export `
+and quotes allowed) from the file named by `BRIGADE_SECRETS_FILE` in the kitchen's own environment. The agent's
+environment, its worktree and its sandbox do not have it. A station that lacks a tool's secret or capability does not run
+the tool: the ticket goes to a station that has it, or the ticket says once what is missing.
+
+## How a cook calls a tool
+
+From its worktree:
+
+```
+node runtime/src/tools/ask.ts <tool> [argument…]
+```
+
+The command leaves a request in the worktree; the kitchen reads the declaration and the command from the **base branch**
+(a cook that edited the script would otherwise run its own code with the secret), runs the tool outside the sandbox with
+the tool's hosts only, and answers. The cook gets the tool's output; the files the tool wrote into `$BRIGADE_WORKTREE` are
+created in the worktree by the cook's own command (regular files only, never a link). The tool's files then travel with the
+delivery like any other file the cook wrote: they carry no secret.
