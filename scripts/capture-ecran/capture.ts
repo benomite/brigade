@@ -5,7 +5,7 @@
 //   node scripts/capture-ecran/capture.ts --gallery <dossier>
 // Les écrans sont dans ecrans/ (`--liste` les donne). Le même écran, sur un code inchangé, donne le même PNG
 // à l'octet près : l'heure, le fuseau, la langue, la taille et les polices sont arrêtés.
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import type { Donnees, Ecran, Etape } from "./ecrans/commun.ts";
 import { type Evenement, lancer, navigateur, type Pilote } from "./navigateur.ts";
@@ -234,12 +234,15 @@ export async function gallery(dir: string, names?: readonly string[]): Promise<{
 // Ce qu'une requête de la page reçoit : un fichier de app/, sous l'adresse de l'app — rien
 // d'autre. `refusee` : elle visait ailleurs, le réseau ; `absente` : un chemin hors de app/, ou
 // un fichier qui n'y est pas.
-export function fichierDe(adresse: string, page?: string): { fichier: string } | { refusee: string } | { absente: string } {
+export function fichierDe(adresse: string, page?: string, app = APP): { fichier: string } | { refusee: string } | { absente: string } {
   const url = new URL(adresse);
   if (url.origin !== ORIGINE) return { refusee: url.href };
   if (page !== undefined && url.pathname === `${RACINE_DES_PAGES}${page}`) return { fichier: join(ICI, page) };
-  const chemin = resolve(APP, `.${decodeURIComponent(url.pathname)}`);
-  return chemin.startsWith(APP + sep) && statSync(chemin, { throwIfNoEntry: false })?.isFile() === true ? { fichier: chemin } : { absente: chemin };
+  const chemin = resolve(app, `.${decodeURIComponent(url.pathname)}`);
+  if (!chemin.startsWith(app + sep) || statSync(chemin, { throwIfNoEntry: false })?.isFile() !== true) return { absente: chemin };
+  // Un lien symbolique du worktree du cook ne sert pas un fichier d'ailleurs : le chemin réel reste sous celui de app/.
+  const reel = realpathSync(chemin);
+  return reel.startsWith(realpathSync(app) + sep) ? { fichier: reel } : { absente: chemin };
 }
 
 async function servir(dire: (methode: string, params?: Record<string, unknown>) => Promise<unknown>, { params }: Evenement, accrocs: Accrocs, page?: string): Promise<void> {

@@ -4,7 +4,7 @@
 // demanderait au réseau, et, là où l'on peut couper le réseau sans être root, elle tourne sans.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
@@ -129,6 +129,21 @@ describe("ce que la page reçoit", () => {
   test("un fichier de l'app, sous l'adresse de l'app", () => {
     const servi = fichierDe("http://app.brigade.invalid/src/vue/vue.js");
     assert.ok("fichier" in servi && servi.fichier.endsWith(join("app", "src", "vue", "vue.js")));
+  });
+
+  test("un lien symbolique vers un fichier hors de app/ n'est pas servi, un fichier ordinaire l'est", () => {
+    const dir = mkdtempSync(join(tmpdir(), "fichier-de-"));
+    try {
+      mkdirSync(join(dir, "app"));
+      writeFileSync(join(dir, "secret.txt"), "secret");
+      writeFileSync(join(dir, "app", "ok.js"), "ok");
+      symlinkSync(join(dir, "secret.txt"), join(dir, "app", "lien.js"));
+      const app = realpathSync(join(dir, "app"));
+      assert.ok("fichier" in fichierDe("http://app.brigade.invalid/ok.js", undefined, app));
+      assert.ok("absente" in fichierDe("http://app.brigade.invalid/lien.js", undefined, app));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("rien d'ailleurs : toute autre adresse est refusée", () => {
