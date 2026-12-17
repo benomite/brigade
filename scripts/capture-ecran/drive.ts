@@ -3,7 +3,8 @@
 // the view makes, and the bridge is the fake one). A screen of the gallery is the starting point; the steps follow, in order:
 //   click:<accessible name>   read   calls   shot:<file.png>   random:<seed>:<count>
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
+import { sortieDans } from "./sortie.ts";
 import { ecrans, piloter, type Session } from "./capture.ts";
 
 export type Element = { role: string; name: string };
@@ -140,6 +141,12 @@ export async function main(args: string[]): Promise<number> {
     console.error(`unknown step: ${bad}\n${USAGE}`);
     return 2;
   }
+  try {
+    for (const step of steps) if (step.startsWith("shot:")) sortieDans(step.slice(5));
+  } catch (error) {
+    console.error((error as Error).message);
+    return 2;
+  }
   return piloter(screen, {}, async (session) => {
     let code = 0;
     for (const step of steps) {
@@ -151,8 +158,9 @@ export async function main(args: string[]): Promise<number> {
         console.log(`${text.trim()}\n\nfocus: ${focus ?? "nothing"}\n${elements.map(({ role, name: one }) => `- ${role} « ${one} »`).join("\n")}`);
       } else if (verb === "calls") for (const { nom, args: given, issue } of await calls(session)) console.log(`${nom}(${given.map((one) => JSON.stringify(one)).join(", ")}) → ${issue}`);
       else if (verb === "shot") {
-        mkdirSync(dirname(resolve(arg)), { recursive: true });
-        writeFileSync(arg, await session.photographier());
+        const fichier = sortieDans(arg);
+        mkdirSync(dirname(fichier), { recursive: true });
+        writeFileSync(fichier, await session.photographier());
         console.log(`${arg} written`);
       } else {
         const [seed = 0, count = 0] = rest.map(Number);

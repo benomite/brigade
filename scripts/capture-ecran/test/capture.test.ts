@@ -4,7 +4,7 @@
 // demanderait au réseau, et, là où l'on peut couper le réseau sans être root, elle tourne sans.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
@@ -139,7 +139,9 @@ describe("ce que la page reçoit", () => {
       writeFileSync(join(dir, "app", "ok.js"), "ok");
       symlinkSync(join(dir, "secret.txt"), join(dir, "app", "lien.js"));
       const app = realpathSync(join(dir, "app"));
-      assert.ok("fichier" in fichierDe("http://app.brigade.invalid/ok.js", undefined, app));
+      const servi = fichierDe("http://app.brigade.invalid/ok.js", undefined, app);
+      assert.ok("fichier" in servi);
+      if (servi.fd !== undefined) closeSync(servi.fd);
       assert.ok("absente" in fichierDe("http://app.brigade.invalid/lien.js", undefined, app));
     } finally {
       rmSync(dir, { recursive: true, force: true });
