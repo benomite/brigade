@@ -1,6 +1,6 @@
 #!/bin/sh
 # Le lanceur des outils déclarés `capture` et `drive` (.brigade/tools.json) : la cuisine les lance depuis la copie de la branche de base,
-# dans $BRIGADE_WORKTREE (là où les fichiers écrits sont rendus au cook), et $BRIGADE_SOURCE est le worktree du cook, dont la vue est rendue.
+# dans $BRIGADE_WORKTREE (là où les fichiers écrits sont rendus au cook), et ils rendent l'app de la branche de base, jamais les changements du cook (son JavaScript ne tourne pas hors cloison).
 #   outil.sh capture <écran> <fichier.png> | --gallery <dossier>      outil.sh drive <écran> <étape>…
 set -eu
 case "${1:-}" in capture | drive) ;; *) echo "usage: outil.sh capture|drive <argument…>" >&2; exit 2 ;; esac

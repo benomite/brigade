@@ -15,8 +15,9 @@ import { type Evenement, lancer, navigateur, type Pilote } from "./navigateur.ts
 process.env.TZ = "UTC";
 
 const ICI = import.meta.dirname;
-// Lancée par la cuisine (outil `capture`), la vue rendue est celle du worktree du cook (BRIGADE_SOURCE), lue comme des données.
-const APP = process.env.BRIGADE_SOURCE ? resolve(process.env.BRIGADE_SOURCE, "app") : resolve(ICI, "../../app");
+// Toujours l'app de cette copie (la base) : le JavaScript du worktree du cook ne tourne jamais hors cloison.
+const APP = resolve(ICI, "../../app");
+export const NOTICE = "renders the base branch's app/, not the cook's changes";
 // L'adresse sous laquelle la page voit l'app : un nom qui ne se résout jamais (.invalid). Chaque
 // requête qui la vise est servie depuis app/, sur le disque ; toute autre est refusée.
 const ORIGINE = "http://app.brigade.invalid";
@@ -227,7 +228,7 @@ export async function gallery(dir: string, names?: readonly string[]): Promise<{
   const echapper = (texte: string) => texte.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const figures = written.map((name) => `<figure id="${echapper(name)}"><figcaption><h2>${echapper(name)}</h2><p>${echapper(connus.get(name)?.dit ?? "")}</p></figcaption><img src="${encodeURIComponent(name)}.png" alt="${echapper(name)}" loading="lazy"></figure>`);
   const ratees = failed.map(({ name, reason }) => `<li><strong>${echapper(name)}</strong> <pre>${echapper(reason)}</pre></li>`);
-  const page = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Brigade gallery</title><style>body{color-scheme:dark;font:15px sans-serif;margin:24px}figure{margin:0 0 32px}img{max-width:100%;border:1px solid gray}pre{white-space:pre-wrap}</style></head><body>\n<h1>Brigade gallery</h1>\n${failed.length === 0 ? "" : `<h2>Failed</h2><ul>${ratees.join("")}</ul>\n`}${figures.join("\n")}\n</body></html>\n`;
+  const page = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Brigade gallery</title><style>body{color-scheme:dark;font:15px sans-serif;margin:24px}figure{margin:0 0 32px}img{max-width:100%;border:1px solid gray}pre{white-space:pre-wrap}</style></head><body>\n<h1>Brigade gallery</h1>\n<p>This gallery ${NOTICE}.</p>\n${failed.length === 0 ? "" : `<h2>Failed</h2><ul>${ratees.join("")}</ul>\n`}${figures.join("\n")}\n</body></html>\n`;
   writeFileSync(join(dir, "index.html"), page);
   return { written, failed };
 }
@@ -301,6 +302,7 @@ function verifier({ refusees, absentes, exceptions }: Accrocs, quand: string): v
 const USAGE = "usage : node scripts/capture-ecran/capture.ts <écran> <fichier.png> [--largeur <px>] [--hauteur <px>] [--densite <1|2>]\n        node scripts/capture-ecran/capture.ts --liste\n        node scripts/capture-ecran/capture.ts --gallery <dossier> [écran…]";
 
 async function principal(args: string[]): Promise<number> {
+  console.log(`capture-ecran ${NOTICE}`);
   if (args[0] === "--liste") {
     for (const [nom, { dit, largeur, hauteur }] of await ecrans()) console.log(`${nom.padEnd(20)} ${largeur}×${hauteur}  ${dit}`);
     return 0;
