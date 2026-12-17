@@ -19,7 +19,7 @@ function exportBase(clone: string, base: string, into: string): void {
   execFileSync("tar", ["-xf", tar, "-C", tree]);
 }
 
-export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secretsFile" | "stateDir" | "log">, worktree: string) {
+export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secretsFile" | "stateDir" | "log">) {
   return async (name: unknown, args: unknown): Promise<ToolResult> => {
     mkdirSync(options.stateDir, { recursive: true, mode: 0o700 });
     const scratch = mkdtempSync(join(options.stateDir, "brigade-tool-"));
@@ -30,7 +30,7 @@ export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secre
       const { tools } = readTools(declaration);
       let secrets: Record<string, string> = {};
       try { secrets = options.secretsFile ? readSecrets(readFileSync(options.secretsFile, "utf8")) : {}; } catch { /* no readable secrets: a tool that needs one says so */ }
-      const result = await callTool({ tools, name, args, root, worktree, secrets, stateDir: options.stateDir, onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
+      const result = await callTool({ tools, name, args, root, secrets, stateDir: options.stateDir, onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
       options.log(`tool ${String(name).slice(0, 80)}: ${result.ok ? "done" : `failed (${result.error ?? `exit ${result.exit}`})`}`);
       return result;
     } finally {
@@ -42,10 +42,11 @@ export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secre
 // Looks for requests in every worktree of the project, until stopped.
 export function serveTools(options: ServeOptions): { stop(): void } {
   let busy = false;
+  const served = new Map<string, Set<string>>();
   const timer = setInterval(() => {
     if (busy || !existsSync(options.worktrees)) return;
     busy = true;
-    const work = readdirSync(options.worktrees).filter((name) => existsSync(join(options.worktrees, name, SPOOL))).map((name) => servePending(join(options.worktrees, name), handlerFor(options, join(options.worktrees, name))));
+    const work = readdirSync(options.worktrees).filter((name) => existsSync(join(options.worktrees, name, SPOOL))).map((name) => servePending(join(options.worktrees, name), handlerFor(options), served.get(name) ?? served.set(name, new Set()).get(name)));
     void Promise.allSettled(work).finally(() => { busy = false; });
   }, options.intervalMs ?? 500);
   timer.unref();

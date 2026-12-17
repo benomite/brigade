@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { callTool, readSecrets } from "../src/tools/call.ts";
 import { handlerFor } from "../src/tools/serve.ts";
-import { askTool, servePending, SPOOL } from "../src/tools/spool.ts";
+import { answersOf, askTool, servePending, SPOOL } from "../src/tools/spool.ts";
 import { readTools } from "../src/shared/tools-declaration.ts";
 
 const SECRET = "hunter2-Zq81xLmP0wRt";
@@ -46,15 +46,16 @@ describe("callTool", () => {
   test("the secret value is nowhere the cook can look: output, worktree, delivery", async (t) => {
     const p = project(t);
     const result = await callTool({ ...p, name: "fake", args: [] });
-    const everything = JSON.stringify(result) + readdirSync(p.worktree, { recursive: true }).map((file) => { try { return readFileSync(join(p.worktree, String(file)), "utf8"); } catch { return ""; } }).join("\n");
-    assert.equal(everything.includes(SECRET), false);
-    // The tool also base64-encoded it: that is the tool's own doing, and the kitchen's tools are the project's code from its base branch — the worktree file written with the plain value is masked.
-    assert.match(readFileSync(join(p.worktree, "out.txt"), "utf8"), /\[secret:FAKE_TOKEN\]/);
+    const text = (file: string) => Buffer.from(result.written?.find((one) => one.path === file)?.data ?? "", "base64").toString();
+    // The answer carries the plain value nowhere (the base64 the tool made itself is the tool's own doing: the project's code, from its base branch).
+    assert.equal(JSON.stringify({ ...result, written: result.written?.filter((one) => one.path !== "encoded.txt") }).includes(SECRET), false);
+    assert.equal(readdirSync(p.worktree).join(), ".git");
+    assert.match(text("out.txt"), /\[secret:FAKE_TOKEN\]/);
     // The cook's own environment never held it.
     assert.equal(process.env.FAKE_TOKEN, undefined);
   });
 
-  test("the tool never writes into the cook's worktree while it runs", async (t) => {
+  test("the kitchen never writes into the cook's worktree, while the tool runs or after", async (t) => {
     const p = project(t);
     writeFileSync(join(p.root, "tools", "slow.sh"), '#!/bin/sh\necho "$FAKE_TOKEN" > "$BRIGADE_WORKTREE/out.txt"\ntouch "$HOME/ready"\nsleep 1\n');
     chmodSync(join(p.root, "tools", "slow.sh"), 0o755);
@@ -65,28 +66,40 @@ describe("callTool", () => {
     assert.deepEqual(readdirSync(p.worktree).sort(), [".git"]);
     const result = await running;
     assert.deepEqual(result.files, ["out.txt"]);
-    assert.equal(readFileSync(join(p.worktree, "out.txt"), "utf8").includes(SECRET), false);
+    assert.deepEqual(readdirSync(p.worktree).sort(), [".git"]);
+    assert.equal(JSON.stringify(result).includes(SECRET), false);
   });
 
-  test("a link the cook left in its worktree is replaced, never followed", async (t) => {
+  test("links and special files the tool makes are skipped and reported, never carried", async (t) => {
     const p = project(t);
-    const outside = join(p.dir, "outside.txt"), outsideDir = join(p.dir, "outside-dir");
-    writeFileSync(outside, "untouched");
-    mkdirSync(outsideDir);
-    symlinkSync(outside, join(p.worktree, "out.txt"));
-    symlinkSync(outsideDir, join(p.worktree, "sub"));
-    writeFileSync(join(p.root, "tools", "deep.sh"), '#!/bin/sh\nmkdir -p "$BRIGADE_WORKTREE/sub"\necho "$FAKE_TOKEN" > "$BRIGADE_WORKTREE/sub/leak"\necho "$FAKE_TOKEN" > "$BRIGADE_WORKTREE/out.txt"\nln -s /etc/hostname "$BRIGADE_WORKTREE/away"\n');
+    writeFileSync(join(p.root, "tools", "deep.sh"), '#!/bin/sh\nmkdir -p "$BRIGADE_WORKTREE/sub"\necho "$FAKE_TOKEN" > "$BRIGADE_WORKTREE/sub/leak"\nln -s /etc/hostname "$BRIGADE_WORKTREE/away"\nmkdir "$BRIGADE_WORKTREE/.git"; echo x > "$BRIGADE_WORKTREE/.git/config"\n');
     chmodSync(join(p.root, "tools", "deep.sh"), 0o755);
     const tools = [...p.tools, { ...p.tools[0]!, name: "deep", command: "tools/deep.sh" }];
     const result = await callTool({ ...p, tools, name: "deep", args: [] });
-    assert.equal(readFileSync(outside, "utf8"), "untouched");
-    assert.deepEqual(readdirSync(outsideDir), []);
-    assert.equal(lstatSync(join(p.worktree, "out.txt")).isFile(), true);
-    assert.match(readFileSync(join(p.worktree, "out.txt"), "utf8"), /\[secret:FAKE_TOKEN\]/);
-    assert.equal(lstatSync(join(p.worktree, "sub")).isSymbolicLink(), true);
-    assert.equal(existsSync(join(p.worktree, "away")), false);
-    assert.deepEqual(result.files, ["out.txt"]);
-    assert.deepEqual(result.skipped, ["away", "sub/leak"]);
+    assert.deepEqual(result.files, ["sub/leak"]);
+    assert.deepEqual(result.skipped, [".git", "away"]);
+  });
+
+  test("a cook that swaps a parent directory for a link while the tool runs makes the kitchen write nothing outside the worktree", async (t) => {
+    const p = project(t);
+    const outside = join(p.dir, "outside");
+    mkdirSync(outside);
+    writeFileSync(join(p.root, "tools", "deep.sh"), '#!/bin/sh\nmkdir -p "$BRIGADE_WORKTREE/sub"\necho "$FAKE_TOKEN" > "$BRIGADE_WORKTREE/sub/leak"\nsleep 0.5\n');
+    chmodSync(join(p.root, "tools", "deep.sh"), 0o755);
+    const tools = [...p.tools, { ...p.tools[0]!, name: "deep", command: "tools/deep.sh" }];
+    mkdirSync(join(p.worktree, SPOOL, "requests"), { recursive: true });
+    const id = "a".repeat(24);
+    writeFileSync(join(p.worktree, SPOOL, "requests", `${id}.json`), JSON.stringify({ name: "deep", args: [] }));
+    let swapping = true;
+    const swap = (async () => { while (swapping) { rmSync(join(p.worktree, "sub"), { recursive: true, force: true }); symlinkSync(outside, join(p.worktree, "sub")); await new Promise((done) => setTimeout(done, 1)); } })();
+    await servePending(p.worktree, (name, args) => callTool({ ...p, tools, name, args }));
+    swapping = false;
+    await swap;
+    assert.deepEqual(readdirSync(outside), []);
+    // The answer is beside the worktree, masked; the cook's own command makes the files from it.
+    const answers = JSON.parse(readFileSync(answersOf(p.worktree), "utf8")) as Record<string, { files: string[] }>;
+    assert.deepEqual(answers[id]?.files, ["sub/leak"]);
+    assert.equal(readFileSync(answersOf(p.worktree), "utf8").includes(SECRET), false);
   });
 
   test("an undeclared tool is refused with a clear message", async (t) => {
@@ -151,7 +164,7 @@ describe("where the kitchen keeps what a tool touches", () => {
     writeFileSync(join(clone, ".brigade", "tools.json"), JSON.stringify({ tools: [{ name: "where", command: "tools/where.sh", hosts: ["api.fake.example"] }] }));
     const git = (...a: string[]) => execFileSync("git", ["-C", clone, "-c", "user.name=t", "-c", "user.email=t@t", ...a], { stdio: "ignore" });
     git("init", "-q", "-b", "main"); git("add", "-A"); git("commit", "-q", "-m", "x");
-    const result = await handlerFor({ clone, base: "main", stateDir, log: () => {} }, worktree)("where", []);
+    const result = await handlerFor({ clone, base: "main", stateDir, log: () => {} })("where", []);
     assert.equal(result.ok, true, JSON.stringify(result));
     const paths = [...result.output.matchAll(/^(?:home|tmp|wt|cwd)=(.*)$/gm)].map((m) => m[1] ?? "");
     assert.equal(paths.length, 4, result.output);
@@ -173,7 +186,8 @@ describe("the spool between a cook and the kitchen", () => {
     assert.match(result.output, /arg=hello/);
     const refused = await askTool(p.worktree, "nope", [], { pollMs: 20, timeoutMs: 1_500 });
     assert.match(refused.error ?? "", /is not declared/);
-    assert.equal(readFileSync(join(p.worktree, SPOOL, "requests", "..", "..", "out.txt"), "utf8").includes(SECRET), false);
+    assert.match(readFileSync(join(p.worktree, "out.txt"), "utf8"), /\[secret:FAKE_TOKEN\]/);
+    assert.equal(readFileSync(answersOf(p.worktree), "utf8").includes(SECRET), false);
   });
 
   test("a spool that is a link, or a request that is not an id, is left alone", async (t) => {
@@ -181,12 +195,10 @@ describe("the spool between a cook and the kitchen", () => {
     const calls: unknown[] = [];
     const handle = async (name: unknown) => (calls.push(name), { ok: true, exit: 0, output: "", files: [] });
     mkdirSync(join(p.worktree, SPOOL, "requests"), { recursive: true });
-    mkdirSync(join(p.worktree, SPOOL, "answers"), { recursive: true });
     writeFileSync(join(p.worktree, SPOOL, "requests", "not-an-id.json"), JSON.stringify({ name: "fake", args: [] }));
     assert.equal(await servePending(p.worktree, handle), 0);
     rmSync(join(p.worktree, SPOOL), { recursive: true });
     mkdirSync(join(p.dir, "elsewhere", "requests"), { recursive: true });
-    mkdirSync(join(p.dir, "elsewhere", "answers"), { recursive: true });
     execFileSync("ln", ["-s", join(p.dir, "elsewhere"), join(p.worktree, SPOOL)]);
     writeFileSync(join(p.dir, "elsewhere", "requests", `${"a".repeat(24)}.json`), JSON.stringify({ name: "fake", args: [] }));
     assert.equal(await servePending(p.worktree, handle), 0);

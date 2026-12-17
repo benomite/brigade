@@ -1,5 +1,5 @@
 // What a cook runs to use a tool of its project: `node runtime/src/tools/ask.ts <tool> [argument…]`, from its worktree.
-// The kitchen runs the tool and sends back its output; the files it writes land in the worktree.
+// The kitchen runs the tool and sends back its output; this command creates the files it wrote in the worktree.
 import { askTool, worktreeOf } from "./spool.ts";
 
 const [name, ...args] = process.argv.slice(2);
