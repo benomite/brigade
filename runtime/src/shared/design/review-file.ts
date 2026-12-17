@@ -8,8 +8,7 @@ export { LIMITS, pngProblem, visible } from "./limits.ts";
 // One rule: these files, this proof, this judge. `judge` is "pass", "chef", or a human of the project by their login on the code host.
 // `epic`: the rule covers only an epic's pull request (what `release: chef` translates to).
 export type ReviewRule = { paths: string[]; proof: string | null; judge: string; reference?: string; epic?: boolean };
-// `fromOldKeys`: how many of the last `reviews` the old keys translate to (Settings says so).
-export type KitchenSettings = { reviews: ReviewRule[]; providers?: Providers; warning?: string; fromOldKeys?: number };
+export type KitchenSettings = { reviews: ReviewRule[]; providers?: Providers; warning?: string };
 // The old keys as the file has them: `risk` and `screens` lists of paths, `release` and `design` words.
 export type OldKeys = Record<string, any>;
 
@@ -61,8 +60,8 @@ export function readSettings(text: string | null): KitchenSettings | { unreadabl
   const providers = readProviders(file);
   if ("unreadable" in providers) return providers;
   const warning = file.design !== undefined && file.design !== "auto" && file.design !== "chef" ? `.brigade/kitchen.json: unknown "design" value ${JSON.stringify(file.design)}, counted as "chef"` : undefined;
-  const translated = reviewsOfOldKeys(file as OldKeys);
-  return { reviews: [...declared, ...translated], providers, ...(translated.length === 0 ? {} : { fromOldKeys: translated.length }), ...(warning === undefined ? {} : { warning }) };
+  const reviews = [...declared, ...reviewsOfOldKeys(file as OldKeys)];
+  return { reviews, providers, ...(warning === undefined ? {} : { warning }) };
 }
 
 export type ReviewScreen = { name: string; note: string; before: string | null; after: string | null };

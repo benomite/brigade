@@ -14,12 +14,12 @@ test("readSettings: a missing file and an empty object have no review; an unknow
   const GITHUB = { ticketStore: "github", codeHost: "github" };
   assert.deepEqual(readSettings(null), { reviews: [], providers: GITHUB });
   assert.deepEqual(readSettings("{}"), { reviews: [], providers: GITHUB });
-  assert.deepEqual(readSettings('{"design":"chef"}'), { reviews: [{ paths: [], proof: "captures", judge: "chef" }], providers: GITHUB, fromOldKeys: 1 });
+  assert.deepEqual(readSettings('{"design":"chef"}'), { reviews: [{ paths: [], proof: "captures", judge: "chef" }], providers: GITHUB });
   const unknown = readSettings('{"design":"CHEF"}');
   assert.ok("reviews" in unknown && unknown.reviews.length === 1 && /design/.test(unknown.warning ?? ""));
   assert.deepEqual(readSettings('{"risk":["a/"],"release":"chef","design":"chef","screens":["app/"]}'), {
     reviews: [{ paths: ["a/"], proof: null, judge: "chef" }, { paths: [], proof: null, judge: "chef", epic: true }, { paths: ["app/"], proof: "captures", judge: "chef" }],
-    providers: GITHUB, fromOldKeys: 3,
+    providers: GITHUB,
   });
 });
 
@@ -214,7 +214,7 @@ test("settingsOfBase tells a file missing from the base (default) from a Git com
   const missing = repoWith(null);
   assert.deepEqual(await settingsOfBase(git, missing.clone, "main"), { reviews: [], providers: { ticketStore: "github", codeHost: "github" } });
   const present = repoWith('{"design":"chef","screens":["app/"]}');
-  assert.deepEqual(await settingsOfBase(git, present.clone, "main"), { reviews: [{ paths: ["app/"], proof: "captures", judge: "chef" }], providers: { ticketStore: "github", codeHost: "github" }, fromOldKeys: 1 });
+  assert.deepEqual(await settingsOfBase(git, present.clone, "main"), { reviews: [{ paths: ["app/"], proof: "captures", judge: "chef" }], providers: { ticketStore: "github", codeHost: "github" } });
   assert.ok("unreadable" in (await settingsOfBase(git, present.clone, "no-such-branch")));
   assert.ok("unreadable" in (await settingsOfBase(git, join(present.clone, "nowhere"), "main")));
   assert.ok("unreadable" in (await settingsOfBase(git, repoWith("{").clone, "main")));

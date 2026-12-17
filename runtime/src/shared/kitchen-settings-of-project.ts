@@ -1,7 +1,7 @@
 // The settings the kitchen applies to a project, shown read-only in its Settings: `.brigade/kitchen.json` (read by the
 // kitchen's own `readSettings`) and the network allowlist `.claude/brigade/reseau` (`readDeclaration`), both read on GitHub
 // from the project's base branch — what the kitchen reads, not the working copy. A missing file is the defaults.
-import { readSettings, type KitchenSettings } from "./design/review-file.ts";
+import { readSettings, reviewsOfOldKeys, type KitchenSettings } from "./design/review-file.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
 import { GITHUB } from "./providers.ts";
 import { NETWORK_DECLARATION, readDeclaration } from "./network-declaration.ts";
@@ -10,7 +10,7 @@ export const SETTINGS_FILE = ".brigade/kitchen.json";
 export { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject };
 // The network: the hosts the repository opens, and the lines of its file that open nothing.
 export type NetworkOfProject = { hosts: string[]; problems: string[] };
-export type ReadOfKitchenSettings = { settings: KitchenSettings | { unreadable: string }; network: NetworkOfProject; closer: CloserOfProject; branche: string | null } | { sans: string; detail?: string };
+export type ReadOfKitchenSettings = { settings: KitchenSettings | { unreadable: string }; network: NetworkOfProject; closer: CloserOfProject; branche: string | null; fromOldKeys?: number } | { sans: string; detail?: string };
 // What the app's GitHub client answers to a read.
 // How a file of the repository is read, on a branch (null: the default one): what the code host gives, so nothing here names its paths.
 export type ReaderOfFiles = (repository: string, path: string, branch: string | null) => Promise<{ status: number; data: unknown }>;
@@ -34,7 +34,10 @@ export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: pr
     const settings = await readTheText(file, repository, branch, SETTINGS_FILE);
     const { hotes: hosts, problemes: problems } = readDeclaration((await readTheText(file, repository, branch, NETWORK_DECLARATION)) ?? "");
     const closer = readCloserSettings(await readTheText(file, repository, branch, CLOSER_FILE));
-    return { settings: readSettings(settings), network: { hosts, problems }, closer, branche: branch };
+    const read = readSettings(settings);
+    // How many of the last reviews the old keys translate to (a file that parsed, since `read` is not unreadable).
+    const fromOldKeys = settings === null || "unreadable" in read ? 0 : reviewsOfOldKeys(JSON.parse(settings)).length;
+    return { settings: read, network: { hosts, problems }, closer, branche: branch, fromOldKeys };
   } catch (error) {
     return { sans: "The kitchen's settings of the project not reached.", detail: error instanceof Error ? error.message : String(error) };
   }
@@ -62,9 +65,8 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
   // Read-only: one row per review (files → proof → judge); a change from Settings would write `reviews`, which no screen does yet.
   const judges: Record<string, string> = { pass: "the pass", chef: "the chef" };
   const lines = settings.reviews.map((r) => [r.paths.join(", ") || "every file", r.proof ?? "none", judges[r.judge] ?? r.judge].join(" → "));
-  const old = settings.fromOldKeys ?? 0;
   return {
-    header: old === 0 ? header : `${header} ${old} of the reviews come from the old keys of .brigade/kitchen.json.`,
+    header: read.fromOldKeys ? `${header} ${read.fromOldKeys} of the reviews come from the old keys of .brigade/kitchen.json.` : header,
     errors: settings.warning === undefined ? [] : [settings.warning],
     rows: [
       row("ticketStore", (settings.providers ?? GITHUB).ticketStore, false, "The service that holds the project's tickets, labels and comments (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
