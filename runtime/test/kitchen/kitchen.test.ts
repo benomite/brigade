@@ -713,7 +713,7 @@ test("a ready ticket the idle kitchen holds says the exact reason in a comment o
 test("fire tickets of an epic that waits only for the chef (approved, mergeable) are taken, no agent running; so are those of an unparked epic (#5927)", async () => {
   const { root, clone, agent } = origin();
   const labels = ["fire", "prio:2", "triage", "model:sonnet", "effort:medium"];
-  for (const epicLabels of [["epic", "prio:2", "parked:chef", "approved"], ["epic", "prio:2"]] as const) {
+  for (const epicLabels of [["epic", "prio:2", "parked:chef", "approved"], ["epic", "prio:2"]] as string[][]) {
     const fake = fakeGh();
     const epic = fake.add("Phase 2", epicLabels);
     const numbers = Array.from({ length: 8 }, (_, i) => fake.add(`Ticket ${i + 1}`, labels, `Epic: #${epic}`));
