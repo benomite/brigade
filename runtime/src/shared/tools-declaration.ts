@@ -1,5 +1,5 @@
 // Les outils extérieurs d'un projet (`.brigade/tools.json`) : partagés entre le runtime et l'app. Un outil qui tient un secret est lancé par la cuisine, jamais par l'agent : le fichier ne dit que le NOM du secret.
-import { ruleOf } from "./network-declaration.ts";
+import { ruleOf } from "./host-rules.ts";
 
 export const TOOLS_DECLARATION = ".brigade/tools.json";
 export type Tool = { name: string; command: string; hosts: string[]; secret?: string; capability?: string };
@@ -60,3 +60,6 @@ export function readTools(texte: string): { tools: Tool[]; problemes: string[] }
   });
   return { tools, problemes };
 }
+
+// Les hôtes que l'AGENT joint : ceux des outils sans secret. Ceux d'un outil qui tient un secret ne sont joints que par la cuisine, quand elle le lance.
+export const agentHosts = (tools: Tool[]): string[] => [...new Set(tools.filter((tool) => tool.secret === undefined).flatMap((tool) => tool.hosts))];

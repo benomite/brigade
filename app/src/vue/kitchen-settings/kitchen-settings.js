@@ -55,7 +55,7 @@ export function rowsOfKitchenSettings(doc, shown, { etats: states = new Map(), c
       rowOfSetting(doc, {
         nom: one.name,
         cle: one.key,
-        valeur: [block(doc, "span", one.value, "mono")],
+        valeur: one.value.split("\n").map((line) => block(doc, "span", line, "mono")),
         controle: controlOf(doc, one, states.get(one.key), change),
         depot: one.control !== undefined,
         dessous: [block(doc, "p", one.does), ...one.problems.map(error), ...says(states.get(one.key))],

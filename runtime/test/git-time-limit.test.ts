@@ -12,6 +12,8 @@ import { test, type TestContext } from "node:test";
 import type { Issue } from "../src/kitchen/decide.ts";
 import { keptDeliveries } from "../src/kept-deliveries.ts";
 import { gitCli, gitLimits, GitTimeout, limitOf, type Git } from "../src/worktree-git.ts";
+import { TOOLS_DECLARATION } from "../src/shared/tools-declaration.ts";
+import { LEGACY_NETWORK_FILE } from "../src/shared/legacy-network-file.ts";
 import { ENV_GIT, FAUX_BWRAP, FAUX_CLAUDE, fauxGh, jusqua, repertoireTemporaire } from "./outils.ts";
 
 const env = { ...ENV_GIT };
@@ -149,7 +151,7 @@ test("a project whose git never ends fails its turn at the limit, naming the com
 
 // What the base declares (its risk zones and who merges an epic, its network hosts) read at the limit is no answer: taken for an
 // absent file, it would make the release `auto` with no risk zone, and the chef's PRs would merge without the chef.
-for (const declared of [".brigade/kitchen.json", ".claude/brigade/reseau"]) {
+for (const declared of [".brigade/kitchen.json", TOOLS_DECLARATION, LEGACY_NETWORK_FILE]) {
   test(`a read of the base's ${declared} stopped at its limit fails the turn: risk and release stay, nothing merges (#5100, 3)`, { skip: process.platform === "win32" && "skipped on win32: a shell script cannot stand in for git.exe, and the kitchen launches no agent there" }, async (t) => {
     const station = realpathSync.native(repertoireTemporaire(t));
     const gh = fauxGh(t);

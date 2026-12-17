@@ -3,7 +3,9 @@
 // la station (`station/portes.ts`) la lisent ainsi.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { AUTRES_HOTES, compterLesRefus, garderLaListe } from "./porte.ts";
-import { DECLARATION_RESEAU, lireDeclaration, REGLES_DE_BASE, reglesDuProjet, type Regle } from "./reseau.ts";
+import { REGLES_DE_BASE, reglesDuProjet, type Regle } from "./reseau.ts";
+import { LEGACY_NETWORK_FILE, projectNetwork } from "./shared/legacy-network-file.ts";
+import { TOOLS_DECLARATION } from "./shared/tools-declaration.ts";
 import { GITHUB, type Providers } from "./shared/providers.ts";
 
 // Ce que la liste se garde entre deux lectures du fichier : un hôte fraîchement publié n'attend pas ce délai, la porte relit avant de refuser.
@@ -17,7 +19,7 @@ const dire = (erreur: unknown) => (erreur instanceof Error ? erreur.message : St
 // directory (`kitchen/kitchen.ts`): `{ base, hosts, problems, services }`, like `network.declared`.
 export const KITCHEN_ALLOWLIST = "network.json";
 
-// Publishes what the base declares in `.claude/brigade/reseau` at `path`,
+// Publishes the hosts the base's tools open to the agent (`.brigade/tools.json`, tools with a secret left out) at `path`,
 // where the project's gate reads it, only when it changed. `git` runs in the
 // kitchen's clone. A failed read keeps the last list: it never closes the
 // project's hosts.
@@ -26,8 +28,8 @@ export function allowlistPublisher(path: string, base: string, git: (args: strin
   return async () => {
     try {
       await git(["fetch", "--quiet", "origin", base]).catch(() => "");
-      const present = (await git(["ls-tree", `origin/${base}`, "--", DECLARATION_RESEAU])).trim() !== "";
-      const { hotes, problemes } = lireDeclaration(present ? await git(["show", `origin/${base}:${DECLARATION_RESEAU}`]) : "");
+      const read = async (file: string) => ((await git(["ls-tree", `origin/${base}`, "--", file])).trim() === "" ? null : git(["show", `origin/${base}:${file}`]));
+      const { hosts: hotes, problems: problemes } = projectNetwork(await read(TOOLS_DECLARATION), await read(LEGACY_NETWORK_FILE));
       const { ticketStore, codeHost } = services() ?? GITHUB;
       const declared = `${JSON.stringify({ base, hosts: hotes, problems: problemes, services: { ticketStore, codeHost } })}\n`;
       unreadable = null;

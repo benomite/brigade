@@ -1,12 +1,10 @@
-// Le réseau d'un projet : la liste blanche de ce qu'il joint (Anthropic, GitHub, et ce que son dépôt déclare), et de
+// Le réseau d'un projet : la liste blanche de ce qu'il joint (Anthropic, GitHub, et les hôtes des outils de son dépôt que l'agent joint), et de
 // quoi faire passer par la porte tout ce que le runtime lance. La porte est dans `porte.ts` ; ce qui refuse une
 // connexion qui la contourne est l'unité systemd, pas ce code.
 import { createSocket } from "node:dgram";
 import { readNumber } from "./invalid-config.ts";
-import { NETWORK_DECLARATION, readDeclaration, ruleOf, type Origin, type Rule } from "./shared/network-declaration.ts";
+import { ruleOf, type Origin, type Rule } from "./shared/host-rules.ts";
 
-export const DECLARATION_RESEAU = NETWORK_DECLARATION;
-export const lireDeclaration = readDeclaration;
 export type Regle = Rule;
 const PORTS_PAR_DEFAUT = [443, 80];
 const domaines = (origine: Origin, ...hotes: string[]): Regle[] => hotes.map((hote) => ({ hote, sousDomaines: true, port: null, origine }));

@@ -87,7 +87,7 @@ What the project's base branch declares, read before each turn:
   is the defaults. If Git cannot read the file, or its JSON is invalid, no pass starts and nothing merges in that project
   (a cook still starts) until it is fixed; the reason is logged once. A pass that was running then merges nothing: its
   ticket stays `in-pass` and is judged again (#4905);
-- `.claude/brigade/reseau` — its network allowlist, one host per line (see [`bac-a-sable.md`](bac-a-sable.md)). The
+- `.brigade/tools.json` — its tools; the hosts of those without a secret are its network allowlist (see [`bac-a-sable.md`](bac-a-sable.md)). The
   kitchen publishes it to `<BRIGADE_STATION_DIR>/kitchen/<name>/network.json`, where the station's gate reads it.
 
 ## On GitHub

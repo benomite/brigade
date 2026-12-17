@@ -1,0 +1,5 @@
+{
+  "tools": [
+    { "name": "npm-install", "command": ".claude/brigade/worktree-setup.sh", "hosts": ["registry.npmjs.org"] }
+  ]
+}
