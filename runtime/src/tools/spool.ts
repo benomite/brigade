@@ -9,8 +9,9 @@ import type { ToolResult } from "./call.ts";
 export const SPOOL = ".brigade-tools";
 const ID = /^[a-f0-9]{16,64}$/;
 const MAX_REQUEST = 1 << 20;
-const isDir = (path: string) => { try { return lstatSync(path).isDirectory(); } catch { return false; } };
-const isFile = (path: string) => { try { return lstatSync(path).isFile(); } catch { return false; } };
+const is = (path: string, kind: "isDirectory" | "isFile") => { try { return lstatSync(path)[kind](); } catch { return false; } };
+const isDir = (path: string) => is(path, "isDirectory");
+const isFile = (path: string) => is(path, "isFile");
 const writeWhole = (path: string, content: string) => { const temporary = `${path}.${randomBytes(6).toString("hex")}.tmp`; writeFileSync(temporary, content, { flag: "wx" }); renameSync(temporary, path); };
 
 // The root of the worktree a command runs in: the nearest parent that has a `.git`.

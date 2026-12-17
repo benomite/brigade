@@ -7,7 +7,7 @@ import { spawn } from "../sans-invite.ts";
 import { masque } from "../masque.ts";
 import { ouvrirPorte } from "../porte.ts";
 import { variablesDeRelais } from "../reseau.ts";
-import { ruleOf } from "../shared/network-declaration.ts";
+import { ruleOf } from "../shared/host-rules.ts";
 import { TOOLS_DECLARATION, type Tool } from "../shared/tools-declaration.ts";
 
 export type ToolResult = { ok: boolean; exit: number | null; output: string; error?: string; files: string[] };
@@ -73,12 +73,11 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   const tool = tools.find((one) => one.name === name);
   if (tool === undefined) return refuse(`tool “${String(name).slice(0, 80)}” is not declared in \`${TOOLS_DECLARATION}\` on the base branch${tools.length > 0 ? ` (declared: ${tools.map((one) => one.name).join(", ")})` : " (no tool is declared)"}`);
   if (!Array.isArray(args) || args.length > MAX_ARGS || args.some((arg) => typeof arg !== "string" || arg.length > MAX_ARG || arg.includes("\0"))) return refuse(`the arguments of tool “${tool.name}” must be a list of at most ${MAX_ARGS} texts`);
-  const secretValue = tool.secret === undefined ? undefined : options.secrets[tool.secret];
-  if (tool.secret !== undefined && (secretValue === undefined || secretValue === "")) return refuse(`tool “${tool.name}” needs the secret ${tool.secret}, and this project's secrets do not have it: the chef sets it on the station`);
+  const secrets: Record<string, string> = tool.secret === undefined ? {} : { [tool.secret]: options.secrets[tool.secret] ?? "" };
+  if (tool.secret !== undefined && secrets[tool.secret] === "") return refuse(`tool “${tool.name}” needs the secret ${tool.secret}, and this project's secrets do not have it: the chef sets it on the station`);
   const argv = argvOf(tool, root);
   if (typeof argv === "string") return refuse(argv);
 
-  const secrets = tool.secret === undefined || secretValue === undefined ? {} : { [tool.secret]: secretValue };
   const masked = masque(secrets).masquer;
   // The tool's own gate: its hosts, and nothing of the project's.
   const rules = tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");
