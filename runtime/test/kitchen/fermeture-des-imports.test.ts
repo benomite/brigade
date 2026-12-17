@@ -11,7 +11,7 @@ const INSTALLATEUR = resolve(import.meta.dirname, "../../deploy/installer-statio
 
 // The programs the units launch, beside the kitchen: `ExecStart=<node> src/<file>.ts`.
 // Modules of epic #5213 landed before the kitchen loads them: each leaves this list in the ticket that wires it in, and the list stays empty outside the epic.
-const EN_ATTENTE_DU_CABLAGE = ["bac-a-sable/ticket-git.ts", "ticket-fetch.ts", "ticket-repo.ts", "code-host/gitlab.ts", "code-host/gitlab-checks.ts", "code-host/gitlab-ci.ts", "shared/tools-declaration.ts"]; // gitlab*: GitLab's code host, not wired into `ADAPTERS` yet (epic #5759); tools-declaration: the app reads it in #5949 (epic #5795)
+const EN_ATTENTE_DU_CABLAGE = ["bac-a-sable/ticket-git.ts", "ticket-fetch.ts", "ticket-repo.ts", "code-host/gitlab.ts", "code-host/gitlab-checks.ts", "code-host/gitlab-ci.ts", "shared/tools-declaration.ts", "tools/ask.ts"]; // tools/ask.ts: the cook's command, named in its prompt by the ticket that finishes #5947; gitlab*: GitLab's code host, not wired into `ADAPTERS` yet (epic #5759); tools-declaration: the app reads it in #5949 (epic #5795)
 
 function racinesDesUnites(): string[] {
   return readdirSync(UNITES)
