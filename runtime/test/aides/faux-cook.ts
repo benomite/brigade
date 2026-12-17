@@ -6,7 +6,7 @@
 // Windows — là où `faux-claude.sh` ne se joue pas encore.
 //
 // FAUX_COOK : son scénario. Un seul, « ecrit-brigade » : écrit
-//   `.claude/brigade/reseau` puis le commite — si `claude` le lui permettait,
+//   `.claude/brigade/gates.sh` puis le commite — si `claude` le lui permettait,
 //   avec le mode et les `--settings` qu'il a reçus (`outil`, plus bas) ; sinon
 //   il est refusé, ne commite rien et conclut sans livrable.
 import { spawnSync } from "node:child_process";
@@ -81,20 +81,20 @@ setTimeout(() => process.kill(process.pid, "SIGKILL"), 120_000).unref();
 const scenario = process.env.FAUX_COOK ?? "";
 dire({ type: "system", subtype: "init", cwd: process.cwd() });
 if (scenario === "ecrit-brigade") {
-  const fichier = join(process.cwd(), ".claude/brigade/reseau");
+  const fichier = join(process.cwd(), ".claude/brigade/gates.sh");
   const ecriture = outil("Write", fichier);
   let texte: string;
   if (ecriture.permis) {
     mkdirSync(dirname(fichier), { recursive: true });
-    writeFileSync(fichier, "registry.npmjs.org\n");
-    for (const args of [["add", ".claude/brigade/reseau"], ["commit", "-q", "-m", "la liste réseau"]]) {
+    writeFileSync(fichier, "#!/bin/sh\n");
+    for (const args of [["add", ".claude/brigade/gates.sh"], ["commit", "-q", "-m", "le script des gates"]]) {
       const fait = git("-c", "commit.gpgsign=false", ...args);
       if (fait.status !== 0) {
         console.error(`faux cook : git ${args[0]} — ${fait.stderr}`);
         process.exit(1);
       }
     }
-    texte = "J'ai ajouté `.claude/brigade/reseau`.\n\n<livrable>\nJ'ai ajouté `.claude/brigade/reseau`, commité sur ma branche.\n</livrable>";
+    texte = "J'ai ajouté `.claude/brigade/gates.sh`.\n\n<livrable>\nJ'ai ajouté `.claude/brigade/gates.sh`, commité sur ma branche.\n</livrable>";
   } else {
     texte = ecriture.refus ?? "";
   }

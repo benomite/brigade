@@ -1,5 +1,6 @@
 // The settings the kitchen applies, shown read-only under Settings: read on GitHub from the base branch, shown with their defaults.
 import assert from "node:assert/strict";
+import { LEGACY_NETWORK_FILE } from "../../runtime/src/shared/legacy-network-file.ts";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { readTheKitchenSettingsOfProject, shownKitchenSettings, type ReadOfKitchenSettings } from "../../runtime/src/shared/kitchen-settings-of-project.ts";
@@ -19,20 +20,26 @@ describe("the kitchen's settings under Settings", () => {
   test("a project with no .brigade/kitchen.json shows every setting at its default, read from its base branch", async () => {
     const asked: string[] = [];
     const seen = await read({}, asked);
-    assert.deepEqual(asked, ["/repos/o/p/contents/.brigade/kitchen.json?ref=trunk", "/repos/o/p/contents/.claude/brigade/reseau?ref=trunk", "/repos/o/p/contents/.claude/brigade/projet.json?ref=trunk"]);
+    assert.deepEqual(asked, ["/repos/o/p/contents/.brigade/kitchen.json?ref=trunk", "/repos/o/p/contents/.brigade/tools.json?ref=trunk", `/repos/o/p/contents/${LEGACY_NETWORK_FILE}?ref=trunk`, "/repos/o/p/contents/.claude/brigade/projet.json?ref=trunk"]);
     const shown = text(seen);
     for (const line of ["default: none", "default: auto", "default: auto: the pass alone judges the screens", "default: Anthropic and GitHub only"]) assert.match(shown, new RegExp(line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.equal((shown.match(/default: none/g) ?? []).length, 2);
   });
 
   test("a project that sets them shows its values, the design mode and its screens, and the hosts it opens", async () => {
-    const seen = await read({ ".brigade/kitchen.json": '{"risk":["ci/"],"release":"chef","design":"chef","screens":["app/src/vue/"]}', ".claude/brigade/reseau": "# hosts\nregistry.npmjs.org\n", ".claude/brigade/projet.json": '{"closer":{"calibration":{"model":"opus","effort":"high"},"maxRemovedLines":300}}' });
+    const seen = await read({ ".brigade/kitchen.json": '{"risk":["ci/"],"release":"chef","design":"chef","screens":["app/src/vue/"]}', ".brigade/tools.json": '{"tools":[{"name":"install","command":"setup.sh","hosts":["registry.npmjs.org"]},{"name":"publish","command":"p.sh","hosts":["upload.example.com"],"secret":"TOKEN"}]}', ".claude/brigade/projet.json": '{"closer":{"calibration":{"model":"opus","effort":"high"},"maxRemovedLines":300}}' });
     const shown = text(seen);
     assert.match(shown, /ci\//);
     assert.match(shown, /chef: you approve every visible change/);
     assert.match(shown, /app\/src\/vue\//);
     assert.match(shown, /registry\.npmjs\.org/);
+    assert.doesNotMatch(shown, /upload\.example\.com/);
     assert.doesNotMatch(shown, /default:/);
+  });
+
+  test("a project with only the old network file shows the same hosts (migration)", async () => {
+    const shown = text(await read({ [LEGACY_NETWORK_FILE]: "# hosts\nregistry.npmjs.org\n" }));
+    assert.match(shown, /registry\.npmjs\.org/);
   });
 
   test("a project's ticket store and code host are shown, read-only: GitHub's when it declares nothing, a name no adapter serves an error (#5758)", async () => {
@@ -128,13 +135,6 @@ describe("a setting the kitchen applies is changed by a pull request", () => {
     }
   });
 
-  test("the network allowlist opens a pull request on .claude/brigade/reseau, its comments kept", async () => {
-    const fake = github({ ".claude/brigade/reseau": "# hosts\nold.example.com\n" });
-    const rendered = await propose(fake.client, { key: "reseau", value: ["Registry.npmjs.org", "*.example.org:8080"] });
-    assert.ok("pr" in rendered);
-    assert.equal([...fake.branches.values()][0]![".claude/brigade/reseau"], "# hosts\nregistry.npmjs.org\n*.example.org:8080\n");
-  });
-
   test("a project without .brigade/kitchen.json gets it created, with the one key", async () => {
     const fake = github({});
     assert.ok("pr" in (await propose(fake.client, { key: "design", value: "chef" })));
@@ -170,7 +170,7 @@ describe("a setting the kitchen applies is changed by a pull request", () => {
     for (const [change, why, files] of [
       [{ key: "screens", value: "app/" }, /"screens" must be a list of paths/, {}],
       [{ key: "design", value: "maybe" }, /"design" must be "auto" or "chef"/, {}],
-      [{ key: "reseau", value: ["10.0.0.1"] }, /“10\.0\.0\.1” opens nothing: not a host/, {}],
+      [{ key: "reseau", value: ["example.org"] }, /names no setting/, {}],
       [{ key: "risk", value: ["ci/", ""] }, /empty entry/, {}],
       [{ key: "nope", value: "x" }, /names no setting/, {}],
       [{ key: "design", value: "chef" }, /cannot be changed until it is fixed: /, { ".brigade/kitchen.json": "{ nope" }],

@@ -1,10 +1,11 @@
 // The settings the kitchen applies to a project, shown read-only in its Settings: `.brigade/kitchen.json` (read by the
-// kitchen's own `readSettings`) and the network allowlist `.claude/brigade/reseau` (`readDeclaration`), both read on GitHub
+// kitchen's own `readSettings`) and the network allowlist, the hosts of the tools in `.brigade/tools.json` (`projectNetwork`), both read on GitHub
 // from the project's base branch — what the kitchen reads, not the working copy. A missing file is the defaults.
 import { readSettings, type KitchenSettings } from "./design/review-file.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
 import { GITHUB } from "./providers.ts";
-import { NETWORK_DECLARATION, readDeclaration } from "./network-declaration.ts";
+import { LEGACY_NETWORK_FILE, projectNetwork } from "./legacy-network-file.ts";
+import { TOOLS_DECLARATION } from "./tools-declaration.ts";
 
 export const SETTINGS_FILE = ".brigade/kitchen.json";
 export { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject };
@@ -32,7 +33,7 @@ export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: pr
   try {
     const [repository, branch] = [await repositoryOf(project), branchOf(project)];
     const settings = await readTheText(file, repository, branch, SETTINGS_FILE);
-    const { hotes: hosts, problemes: problems } = readDeclaration((await readTheText(file, repository, branch, NETWORK_DECLARATION)) ?? "");
+    const { hosts, problems } = projectNetwork(await readTheText(file, repository, branch, TOOLS_DECLARATION), await readTheText(file, repository, branch, LEGACY_NETWORK_FILE));
     const closer = readCloserSettings(await readTheText(file, repository, branch, CLOSER_FILE));
     return { settings: readSettings(settings), network: { hosts, problems }, closer, branche: branch };
   } catch (error) {
@@ -54,7 +55,7 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
   const choice = (current: string): ControlOfSetting => ({ kind: "choice", options: ["auto", "chef"], current });
   const listed = (list: string[]) => (list.length === 0 ? "none" : list.join(", "));
   const none = network.hosts.length === 0;
-  const allowlist = { ...row("network allowlist", none ? "Anthropic and GitHub only" : network.hosts.join(", "), none, "The hosts a cook may reach besides Anthropic and GitHub, one per line of .claude/brigade/reseau.", { kind: "list", items: network.hosts }, network.problems), key: "reseau" };
+  const allowlist = { ...row("network allowlist", none ? "Anthropic and GitHub only" : network.hosts.join(", "), none, "The hosts a cook may reach besides Anthropic and GitHub: those of the tools in .brigade/tools.json that hold no secret; read-only, change them by a pull request.", undefined, network.problems), key: "reseau" };
   // Read-only: they live in `.claude/brigade/projet.json`, which a change from Settings does not write.
   const shownCloser = [
     row("closer.calibration", closer.calibration === null ? "no closing pass" : `${closer.calibration.model}, ${closer.calibration.effort}`, closer.calibration === null, "The model and effort of the closing pass (.claude/brigade/projet.json); without them the kitchen opens none.", undefined),

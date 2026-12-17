@@ -1,7 +1,7 @@
 // La déclaration des outils d'un projet : ce que le lecteur garde, et une seule remarque par entrée refusée.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { readTools } from "../src/shared/tools-declaration.ts";
+import { agentHosts, readTools } from "../src/shared/tools-declaration.ts";
 
 const file = (...tools: unknown[]) => JSON.stringify({ tools });
 const ok = { name: "lint", command: "tools/lint.sh", hosts: ["api.example.com"] };
@@ -46,5 +46,12 @@ describe("readTools", () => {
   test("a file that is not a tools list gives one problem", () => {
     assert.equal(readTools("nope").problemes.length, 1);
     assert.equal(readTools("{}").problemes.length, 1);
+  });
+});
+
+describe("agentHosts", () => {
+  test("the hosts of the tools without a secret, once each; a tool with a secret opens nothing to the agent", () => {
+    const { tools } = readTools(file(ok, { ...ok, name: "b", hosts: ["api.example.com", "registry.npmjs.org"] }, { name: "c", command: "c.sh", hosts: ["upload.example.com"], secret: "TOKEN" }));
+    assert.deepEqual(agentHosts(tools), ["api.example.com", "registry.npmjs.org"]);
   });
 });

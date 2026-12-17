@@ -29,19 +29,19 @@ function cuire(corps: string, brigade: boolean) {
   return { cook, worktree, commits: git(worktree, "log", "--format=%s").stdout.trim().split("\n"), suivis: git(worktree, "ls-files").stdout.trim() };
 }
 
-test("un ticket de setup qui ne livre que `.claude/brigade/` : son cook y écrit `reseau`, et c'est commité (#2855)", { skip: posixOnly("the fake cook is a POSIX script and the sandbox is a Mac's") }, () => {
-  const { cook, worktree, commits, suivis } = cuire("Write `.claude/brigade/reseau` and `.claude/brigade/gates.sh`.", true);
+test("un ticket de setup qui ne livre que `.claude/brigade/` : son cook y écrit `gates.sh`, et c'est commité (#2855)", { skip: posixOnly("the fake cook is a POSIX script and the sandbox is a Mac's") }, () => {
+  const { cook, worktree, commits, suivis } = cuire("Write `.claude/brigade/gates.sh`.", true);
   assert.equal(cook.status, 0, cook.stderr);
-  assert.ok(existsSync(join(worktree, ".claude/brigade/reseau")));
-  assert.equal(suivis, ".claude/brigade/reseau");
-  assert.equal(commits[0], "la liste réseau");
+  assert.ok(existsSync(join(worktree, ".claude/brigade/gates.sh")));
+  assert.equal(suivis, ".claude/brigade/gates.sh");
+  assert.equal(commits[0], "le script des gates");
 });
 
 test("un ticket ordinaire : la même écriture est refusée, rien n'est commité (#2855)", { skip: posixOnly("the fake cook is a POSIX script and the sandbox is a Mac's") }, () => {
   for (const corps of ["Edit `runtime/src/x.ts`.", "Edit `.claude/brigade/gates.sh` and `runtime/src/x.ts`.", "No file named."]) {
     const { cook, worktree, commits, suivis } = cuire(corps, false);
     assert.match(cook.stdout, /Permission to use Write has been denied because Claude Code is running in don't ask mode/);
-    assert.equal(existsSync(join(worktree, ".claude/brigade/reseau")), false);
+    assert.equal(existsSync(join(worktree, ".claude/brigade/gates.sh")), false);
     assert.equal(suivis, "");
     assert.deepEqual(commits, ["base"]);
   }
