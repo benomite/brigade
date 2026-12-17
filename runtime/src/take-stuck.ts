@@ -5,12 +5,12 @@ import { plainError } from "./take-failure.ts";
 
 export const TAKE_STUCK_TURNS = 3;
 
-export function takeStuck({ comments, comment, log }: { comments: (n: number) => Promise<string[]>; comment: (n: number, body: string, marker: string) => Promise<unknown>; log: (line: string) => void }) {
+export function takeStuck({ comments, comment, mask, log }: { comments: (n: number) => Promise<string[]>; comment: (n: number, body: string, marker: string) => Promise<unknown>; mask: (raw: string) => string; log: (line: string) => void }) {
   const failing = new Map<number, { turns: number; reason: string }>();
   return {
     // The take of `n` threw this turn.
     failed(n: number, error: Error) {
-      const reason = plainError(error.message);
+      const reason = plainError(mask(error.message));
       failing.set(n, { turns: (failing.get(n)?.reason === reason ? failing.get(n)!.turns : 0) + 1, reason });
     },
     // Tickets whose take is not decided this turn, or no longer fails, are forgotten; the stuck ones are named, on their ticket once per reason.

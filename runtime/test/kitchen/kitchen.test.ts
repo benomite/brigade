@@ -761,3 +761,25 @@ test("the supervisor's input names a take that fails every turn, though the tick
   for (let i = 0; i < 8; i++) { await kitchen.turn(); clock += 5000; await new Promise((done) => setTimeout(done, 200)); }
   assert.ok(supervisors.some((input) => input.includes(`#${top} `) && input.includes("its take failed 3 turns in a row: gh: HTTP 502")), `${supervisors.length} supervisors\n${lines.join("\n")}`);
 });
+
+test("a secret in the error of a stuck take reaches neither the ticket comment nor the supervisor's input (#5961)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const top = fake.add("Top", ["fire", "prio:1", "triage", "model:sonnet", "effort:medium", "spent:2"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const gh: typeof fake.gh = async (args, input) => {
+    if (args.includes("--add-label") && args[args.indexOf("--add-label") + 1] === "taken") throw new Error("gh: HTTP 502 with hunter2-secret");
+    return fake.gh(args, input);
+  };
+  const lines: string[] = [], supervisors: string[] = [];
+  let clock = 1_000_000;
+  const kitchen = kitchenOn({ gh, root, clone, agent, env, lines }, {
+    now: () => clock, supervisorEveryMs: 1000, secrets: { TOKEN: "hunter2-secret" },
+    launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "supervisor") supervisors.push(input ?? ""); return { command: agent, args: [], input, cwd, env, secrets: {} }; },
+  });
+  for (let i = 0; i < 8; i++) { await kitchen.turn(); clock += 5000; await new Promise((done) => setTimeout(done, 200)); }
+  const said = (fake.issues.get(top)?.comments ?? []).filter((body) => body.includes("fails, no cook starts"));
+  assert.equal(said.length, 1, lines.join("\n"));
+  assert.ok(supervisors.some((input) => input.includes("its take failed 3 turns in a row")), lines.join("\n"));
+  assert.ok(!said.join("\n").includes("hunter2-secret") && !supervisors.some((input) => input.includes("hunter2-secret")));
+});
