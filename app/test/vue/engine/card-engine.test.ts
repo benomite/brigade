@@ -34,7 +34,7 @@ test("an engine whose safeguards this computer cannot supply: the card says noth
 
 test("a fallback this computer cannot supply the safeguards of does not stop the main engine: the card says the fallback is unusable, not that nothing cooks", () => {
   const fallbackLacks = 'engine Codex cannot supply the safeguard "isolation": the agent is isolated to its project';
-  const [[name, line]] = text({ name: "Claude (subscription)", fallback: false, until: null, fallbackLacks });
+  const [name, line] = text({ name: "Claude (subscription)", fallback: false, until: null, fallbackLacks })[0] ?? [];
   assert.equal(line, `engine: Claude (subscription) (fallback unusable here: ${fallbackLacks})`);
   assert.doesNotMatch(String(line), /nothing cooks/);
   assert.match(String(name), /moteur-en-secours-inutilisable/);
