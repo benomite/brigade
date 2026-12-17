@@ -5,8 +5,8 @@
 // (board-actions/answer-github.ts).
 
 // Ce que la vue pose sur une carte du chef : la sorte et le texte du commentaire.
-export type CardOfChef = { sorte: string; texte: string; design?: "review" | "sketches"; tache?: true };
-export const ACTIONS_OF_CHEF = ["resume", "merge"] as const;
+export type CardOfChef = { sorte: string; texte: string; design?: "review" | "sketches"; juge?: string; tache?: true };
+export const ACTIONS_OF_CHEF = ["resume"] as const;
 export type ActionOfChef = (typeof ACTIONS_OF_CHEF)[number];
 export type ChoiceOfChef = { texte: string; suite: ActionOfChef };
 // Ce que le texte d'une carte du chef pose : sa question — sa première ligne écrite, nulle sur un texte vide —, ses choix,

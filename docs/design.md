@@ -36,7 +36,7 @@ The size depends on importance, never on the column. Inside a card (the chef cho
 
 | Size | When | Look |
 |---|---|---|
-| Large | A human must act, in any column | Cream, full title, one action: `Answer`, `Choose a direction`, `Approve screens`, `Review and merge` or `See what to do` |
+| Large | A human must act, in any column | Cream, full title, one action: `Answer`, `Choose a direction`, `Review`, `Review and merge` or `See what to do` |
 | Medium | The ticket is moving or can be taken | Card surface, three-line title, summary, tags |
 | Small | A record: served, set aside, held by another ticket, or not ready | No background, a thin line, three-line title, summary, tags |
 

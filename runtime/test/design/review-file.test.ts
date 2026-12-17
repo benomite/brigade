@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { answerBody, decided, parseReview, parseSketches, readAnswer, readRequest, readSettings, NO_IMAGES, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
+import { answerBody, decided, parseReview, parseSketches, readAnswer, readRequest, readSettings, NO_IMAGES, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest, type Review, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import { settingsOfBase, watchSettings } from "../../src/design/settings-of-base.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
@@ -252,4 +252,19 @@ test("decided: a review judged by a named human holds a delivery as the chef's d
   assert.deepEqual([held.judges.zone(["docs/x.md", "secure/a.ts"]), held.judges.design, held.judges.release], ["alice", "bob", "carol"]);
   assert.equal(held.judges.zone(["docs/x.md"]), "chef", "no review covers it: the chef");
   assert.deepEqual(rules([{ paths: ["auto/"], proof: null, judge: "pass" }]).zones, []);
+});
+
+test("parseReview reads an audio sample and a build link, and refuses the others", async () => {
+  const proof = { before: null, after: null, sample: "voice.ogg", build: "https://example.com/build/42" };
+  const ok = parseReview(review({ screens: [shot(proof)] }));
+  assert.ok("screens" in ok && ok.screens[0]?.sample === "voice.ogg" && ok.screens[0]?.build === "https://example.com/build/42");
+  for (const extra of [{ sample: "voice.exe" }, { sample: "../voice.mp3" }, { build: "http://example.com" }, { build: "javascript:alert(1)" }, { build: "https://a b" }]) assert.ok("invalid" in parseReview(review({ screens: [shot(extra)] })), JSON.stringify(extra));
+  assert.ok("invalid" in parseReview(review({ screens: [shot({ before: null, after: null })] })));
+  // The hash keeps the old captures' value, and moves with each new proof.
+  const blobs = new Map([["card-before.png", "a1"], ["card-after.png", "b2"], ["voice.ogg", "d4"]]);
+  const plain = parseReview(review({ screens: [shot()] })) as Review;
+  const withProof = parseReview(review({ screens: [shot({ sample: "voice.ogg", build: "https://example.com/b" })] })) as Review;
+  const other = parseReview(review({ screens: [shot({ sample: "voice.ogg", build: "https://example.com/c" })] })) as Review;
+  assert.notEqual(await reviewHash(plain, blobs), await reviewHash(withProof, blobs));
+  assert.notEqual(await reviewHash(withProof, blobs), await reviewHash(other, blobs));
 });

@@ -106,7 +106,7 @@ A question or a merge for the chef: choose, write, send; what was sent and where
 
 Approve a change that touches the screens: before and after side by side, `Approve and merge` or `Send back`.
 
-- Reach: a card that says `Approve screens`.
+- Reach: a card that says `Review`.
 - Screens: `design-review`, `design-review-eleven`, `design-review-eleven-tall`, `design-review-image-error`, `design-review-new-screen`, `design-review-phone`, `design-review-unknown`
 - Tests: `app/test/design-review/answer-design.test.ts`, `app/test/design-review/read-review.test.ts`, `app/test/vue/design-review/design-review.test.ts`, `scripts/capture-ecran/test/design-review-keyboard.test.ts`
 - Diagram: `docs/design-review-flow.md`

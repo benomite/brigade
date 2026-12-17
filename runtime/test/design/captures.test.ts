@@ -517,3 +517,20 @@ test("an ordinary child of an epic is asked no captures, whatever its body says;
   assert.equal(await child(ticket({}), r.sh("rev-parse", "HEAD")), null);
   assert.match(sent.join("\n"), /docs\/captures\/9\/review\.json is missing/);
 });
+
+test("an audio sample is checked like the captures: a regular file, within the audio limit (#5983)", async () => {
+  const proof = (source: string) => JSON.stringify({ source, screens: [{ name: "Voice", note: "n", before: null, after: "after.png", sample: "clip.mp3", build: "https://builds.example/42" }] });
+  const r = repo();
+  const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
+  r.commit("proof", r.captures(source, { [`${FOLDER}/review.json`]: proof(source), [`${FOLDER}/clip.mp3`]: "ID3 a short clip" }));
+  const result = await r.check();
+  assert.equal(result.kind, "review", JSON.stringify(result));
+  if (result.kind !== "review") return;
+  const clip = r.sh("rev-parse", `HEAD:${FOLDER}/clip.mp3`);
+  const after = r.sh("rev-parse", `HEAD:${FOLDER}/after.png`);
+  assert.equal(result.images, await reviewHash(result.review, new Map([["after.png", after], ["clip.mp3", clip as string]])));
+  r.commit("a long sample", { [`${FOLDER}/clip.mp3`]: Buffer.alloc(2_097_153, 1) });
+  bad(await r.check(), /clip\.mp3 is over 2 MB/);
+  r.record(`${FOLDER}/clip.mp3`, "120000", "after.png", "a link for a sample");
+  bad(await r.check(), /clip\.mp3 is not a regular file/);
+});

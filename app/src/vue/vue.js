@@ -1243,7 +1243,6 @@ const todoEnv = {
   readOnly: (/** @type {Project} */ project) => readOnlyOf(project) !== undefined,
   askAtSecond,
   openIssue: (/** @type {Project} */ project, /** @type {number} */ ticket) => void openIssue(project, ticket),
-  openChange: (/** @type {Project} */ project, /** @type {number} */ ticket) => void openPr(project, ticket),
   openDesign: (/** @type {Project} */ project, /** @type {number} */ ticket) => void openDesign(project, ticket, document.activeElement),
 };
 /** @param {Project} project @param {number} ticket @param {import("../card-todo.ts").CardOfTodo} todo */
