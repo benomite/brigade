@@ -27,7 +27,7 @@ export function fakeGh() {
     try { return sh(options.origin || lastOrigin, "rev-parse", `refs/heads/${p.head}`).trim(); } catch { return `sha${p.number}`; }
   };
   // A kitchen stopped in the middle of a turn: the first call `stopAt` names never returns.
-  let stopAt: ((args: string[]) => boolean) | null = null;
+  let stopAt: ((args: string[], input?: string) => boolean) | null = null;
   let stop = () => {};
   const stopped = new Promise<void>((resolve) => (stop = resolve));
   const gh: Gh = async (args, input) => {
@@ -36,7 +36,7 @@ export function fakeGh() {
       options.failWhen = null;
       throw new Error("gh: HTTP 502");
     }
-    if (stopAt?.(args) === true) {
+    if (stopAt?.(args, input) === true) {
       stopAt = null;
       stop();
       return new Promise<string>(() => {});
@@ -190,7 +190,7 @@ export function fakeGh() {
     if (args[0] === "label") return "";
     throw new Error(`fake gh: ${args.join(" ")}`);
   };
-  return { gh, issues, prs, options, branches, stopped, stopAt: (when: (args: string[]) => boolean) => void (stopAt = when), add: (title: string, labels: string[], body = "") => {
+  return { gh, issues, prs, options, branches, stopped, stopAt: (when: (args: string[], input?: string) => boolean) => void (stopAt = when), add: (title: string, labels: string[], body = "") => {
     const number = next++;
     issues.set(number, { number, title, body, labels, comments: [], closed: false });
     return number;

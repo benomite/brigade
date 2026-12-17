@@ -696,3 +696,32 @@ test("eight open unparked fire + prio:2 + triage tickets with model, effort and 
   await turnsUntil(() => numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), kitchen.turn);
   assert.ok(numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), lines.join("\n"));
 });
+
+test("a ready ticket the idle kitchen holds says the exact reason in a comment on it, once (#5927)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const held = fake.add("Held", ["fire", "prio:2", "triage", "model:sonnet", "effort:medium", "human"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines });
+  await kitchen.turn(); await kitchen.turn();
+  const said = fake.issues.get(held)?.comments ?? [];
+  assert.equal(said.length, 1, lines.join("\n"));
+  assert.match(said[0] ?? "", /^The kitchen holds this ticket, no cook takes it: it carries `human`: it waits for a person\./);
+});
+
+test("fire tickets of an epic that waits only for the chef (approved, mergeable) are taken, no agent running; so are those of an unparked epic (#5927)", async () => {
+  const { root, clone, agent } = origin();
+  const labels = ["fire", "prio:2", "triage", "model:sonnet", "effort:medium"];
+  for (const epicLabels of [["epic", "prio:2", "parked:chef", "approved"], ["epic", "prio:2"]] as string[][]) {
+    const fake = fakeGh();
+    const epic = fake.add("Phase 2", epicLabels);
+    const numbers = Array.from({ length: 8 }, (_, i) => fake.add(`Ticket ${i + 1}`, labels, `Epic: #${epic}`));
+    const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+    const lines: string[] = [];
+    const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines });
+    const started = () => numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true);
+    await turnsUntil(started, kitchen.turn);
+    assert.ok(started(), `${epicLabels.join(",")}\n${lines.join("\n")}`);
+  }
+});
