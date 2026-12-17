@@ -71,7 +71,7 @@ export const HELD = 1_000_000;
 const missing = (tools: readonly ToolSeen[]): ToolMissing[] =>
   tools.flatMap((seenOne) => (seenOne.present ? [] : [{ tool: seenOne.tool, reason: seenOne.reason, install: seenOne.install, link: seenOne.link }]));
 
-// `saisie` : ce que l'app sait de la saisie d'un second qui tourne (input.ts). `persistant` : la session d'un shell persistant, et son rang dans le projet. `lances` : le numéro du dernier lancement — la fin d'un pty que l'app a remplacé ne dit plus rien. `ici` : le bandeau d'un shell persistant tel qu'il est quand sa machine répond.
+// `saisie` : ce que l'app sait de la saisie d'un second qui tourne (input.ts). `persistant` : la session d'un shell persistant, et son rang dans le projet. `lances` : le numéro du dernier lancement — la fin d'un pty que l'app a remplacé ne dit plus rien.
 type Held = Terminal & {
   dossier: string;
   cible: { nom: string; depot?: string; base?: string; tickets?: string };
@@ -81,7 +81,6 @@ type Held = Terminal & {
   pty?: Pty;
   saisie?: Input;
   persistant?: { rang: number; session: Session };
-  ici?: string;
   ecrit: string;
   // Le défilement d'un shell persistant : ce qui part vers sa session dans l'ordre, les lignes qui attendent le prochain défilement, et si son historique a pu être remonté depuis la dernière frappe.
   queue?: Promise<void>;
@@ -378,8 +377,7 @@ export function openTerminals(options: {
     const { session } = persistent;
     const held = hold(project, "shell", titleOf(persistent.rang));
     held.persistant = persistent;
-    held.ici = textBanner(session.cible, (options.compte ?? accountOf)(session.cible));
-    held.bandeau = held.ici;
+    held.bandeau = textBanner(session.cible, (options.compte ?? accountOf)(session.cible));
     held.note = `${comment} on ${whereIs(project.dossier)} — session \`${session.nom}\`: closing the app only detaches from it, closing this shell destroys it`;
     bind(held);
     return held;

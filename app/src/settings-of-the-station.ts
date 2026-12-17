@@ -5,7 +5,7 @@
 // Le moteur de ses agents : `engine` et `fallbackEngine` aux valeurs de `ENGINES` du runtime (le second, autre que le premier,
 // prend le relais quand le quota du premier est épuisé). Un moteur qui ne tourne pas n'est plus un choix : la prochaine écriture le retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join, posix, win32 } from "node:path";
+import { dirname, posix, win32 } from "node:path";
 import { ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
 
 // The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.

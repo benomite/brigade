@@ -35,6 +35,8 @@ export function clientGitHub({ jeton: token, envoyer: send }: OptionsClient): Ca
   };
 }
 
+export const object = (value: unknown): Record<string, unknown> | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
+
 export function bodyRead(text: string): unknown {
   try {
     return JSON.parse(text);

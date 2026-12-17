@@ -1,6 +1,19 @@
 // The GitHub adapter of the app's ticket store (REST, through the app's client), and the `gh` arguments the app plays on issues.
 import { pages } from "../account/board/client.ts";
+import type { CallGitHub } from "../account/board/client.ts";
 import type { TicketStore, Writer } from "./store.ts";
+
+export async function readGitHub(call: CallGitHub, path: string): Promise<unknown> {
+  const answer = await call(path);
+  if (answer.status !== 200) throw new Error(`GitHub answered HTTP ${answer.status} to ${path}`);
+  return answer.data;
+}
+
+export type Raw = Record<string, unknown>;
+export const object = (value: unknown): Raw => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : {});
+export const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.map(object) : []);
+export const text = (value: unknown): string => (typeof value === "string" ? value : "");
+export const dated = (value: unknown): string | null => (Number.isNaN(Date.parse(text(value))) ? null : new Date(text(value)).toISOString());
 
 export function githubTickets<T>(repository: string, read: (path: string) => Promise<T>, write?: Writer): TicketStore<T> {
   const base = `/repos/${repository}/issues`, issue = (ticket: number) => `${base}/${ticket}`;

@@ -1,7 +1,7 @@
 // What a ticket's sheet reads when it opens (spec 7.2 and 9): the issue, its comments, its timeline and its PR, given as
 // plain text. Kept per ticket until the board's key for it changes; never polled; nothing starts during a quota pause.
 import type { CallGitHub } from "./account/board/client.ts";
-import { githubTickets } from "./ticket-store/github.ts";
+import { githubTickets, readGitHub as read, object, list, text, dated } from "./ticket-store/github.ts";
 import { githubHost } from "./code-host/github.ts";
 import { tokensOf } from "./board/kitchen-board.ts";
 import { LABELS } from "../../runtime/src/shared/labels.ts";
@@ -10,11 +10,6 @@ import { LABELS } from "../../runtime/src/shared/labels.ts";
 export type Event = { event: "filed" | "qualified" | "taken" | "delivered" | "sent back" | "approved" | "parked" | "answered" | "merged" | "released"; at: string; try?: number; tokens?: number };
 export type Details = { sans: string } | { history: Event[]; asks: string; done?: string; refusal?: string; waitsFor?: number[]; epic?: number; engine?: string };
 export type CardKey = { key: string; waitsFor?: number[]; epic?: number };
-type Raw = Record<string, unknown>;
-const object = (value: unknown): Raw => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : {});
-const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.map(object) : []);
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
-const dated = (value: unknown): string | null => (Number.isNaN(Date.parse(text(value))) ? null : new Date(text(value)).toISOString());
 
 // GitHub's text as text: comments, images (their alt text stays) and tags are dropped, never rendered.
 export const plain = (raw: string): string =>
@@ -29,12 +24,6 @@ function asks(body: string): string {
 
 const CLOSING = /^\s*(?:closes|fixes|resolves)\s+#\d+\s*$/i;
 const done = (body: string) => plain(body.split("\n").filter((line) => !CLOSING.test(line)).join("\n"));
-
-async function read(call: CallGitHub, path: string): Promise<unknown> {
-  const answer = await call(path);
-  if (answer.status !== 200) throw new Error(`GitHub answered HTTP ${answer.status} to ${path}`);
-  return answer.data;
-}
 
 // Each `spent:<n>` label is the ticket's running total, written just after a run's outcome (run-cost.ts): what it added
 // is paid to the step that run worked in, the one before the last step it follows. Rounded, as the label is.
