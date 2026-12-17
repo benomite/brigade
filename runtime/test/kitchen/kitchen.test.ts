@@ -341,7 +341,7 @@ test("a branch that moved after the chef's approval is not merged: the pass judg
   assert.equal(fake.prs[0]?.merged, false, lines.join("\n"));
   assert.deepEqual(lines, ["#1 is not the change the chef approved: the pass judges it again", "#1 in review (PR #100)"]);
   assert.equal(requests(ticket).length, 2);
-  assert.ok(requests(ticket)[1]?.endsWith(`change=${changeOn(clone, "cook/1-github", ["feature-two.txt", "feature.txt"])} head=${sh(clone, "rev-parse", "origin/cook/1-github").trim()} -->`), requests(ticket)[1] ?? "");
+  assert.ok(requests(ticket)[1]?.endsWith(`head=${sh(clone, "rev-parse", "origin/cook/1-github").trim()} images=none change=${changeOn(clone, "cook/1-github", ["feature-two.txt", "feature.txt"])} -->`), requests(ticket)[1] ?? "");
   // The chef approves this change: it is merged.
   ticket.comments.push("Merge.");
   ticket.labels = ticket.labels.filter((label) => label !== "parked:chef");
@@ -369,7 +369,8 @@ test("a branch moved after the chef's approval with the same risk-zone change is
 test("a chef's approval of a request posted before #5198, which names no commit, has the pass judge the commit once, then merges it without asking the chef again (#5198, 3)", async () => {
   const { fake, ticket, kitchen, lines, judged } = await riskKitchen();
   const at = ticket.comments.findIndex((body) => body.startsWith("The pass approves PR #"));
-  ticket.comments[at] = (ticket.comments[at] ?? "").replace(/ head=[0-9a-f]+ -->$/, " -->");
+  // The request as it was posted then: the merge request's marker, with its change and no commit.
+  ticket.comments[at] = (ticket.comments[at] ?? "").replace(/<!-- brigade:review-request judge=chef pr=(\d+) head=[0-9a-f]+ images=none change=(\w+) -->$/, "<!-- brigade:merge-request pr=$1 change=$2 -->");
   await turnsUntil(() => ticket.closed, kitchen.turn);
   assert.deepEqual(lines, ["#1 is not the change the chef approved: the pass judges it again", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
   assert.equal(fake.prs[0]?.mergedHead, judged);

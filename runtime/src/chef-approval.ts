@@ -81,7 +81,7 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
   const head = await headOf(k);
   const seen = await captures(k, issue, head);
   const { change } = await changeOf(k.git, k.clone, k.base, head, scope(k, issue, seen));
-  const again = async () => (k.log(`#${n} is not the change its judge approved: the pass judges it again`), await k.act.labels(n, [LABELS.inPass], [LABELS.approved]), true);
+  const again = async () => (k.log(`#${n} is not the change the chef approved: the pass judges it again`), await k.act.labels(n, [LABELS.inPass], [LABELS.approved]), true);
   // Bad captures never merge; if the judge had asked for a change, its words still reach the cook, otherwise the pass judges it again.
   const wanted = seen?.kind === "bad" ? reviewWords(comments, pr.number) : undefined;
   if (seen?.kind === "bad" && wanted === undefined) return again();
@@ -101,7 +101,7 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
   if (red && epic && !text.includes(freeRed(head))) await k.act.comment(n, freeRed(head));
   const words = state.kind === "send-back" ? state.text : wanted;
   if (approves && !red && !pr.conflicting) {
-    if (await k.merge(issue, pr.number, head).then(() => true, (error: Error) => (k.log(`#${n} could not be merged as its judge answered, a cook brings it up to date — ${error.message}`), false))) return true;
+    if (await k.merge(issue, pr.number, head).then(() => true, (error: Error) => (k.log(`#${n} could not be merged as the chef answered, a cook brings it up to date — ${error.message}`), false))) return true;
   } else if (epic && words !== undefined) {
     // One child with the judge's exact words: a child already open for this answer (a restart) is not opened again.
     const title = `the chef's answer on PR #${pr.number}`;
