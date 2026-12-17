@@ -27,16 +27,15 @@ export function readSecrets(text: string): Record<string, string> {
   return secrets;
 }
 
-// What the tool wrote: the files that are new or changed under the worktree (`.git` and `node_modules` left out), found by size and mtime.
+// What the tool wrote: the files that are new or changed under the worktree (`.git` and `node_modules` too, links included), found by size and mtime.
 type Seen = Map<string, string>;
 function snapshot(root: string): Seen {
   const seen: Seen = new Map();
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === ".git" || entry.name === "node_modules") continue;
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
-      else if (entry.isFile()) { const stat = lstatSync(path); seen.set(path, `${stat.size}:${stat.mtimeMs}`); }
+      else if (entry.isFile() || entry.isSymbolicLink()) { const stat = lstatSync(path); seen.set(path, `${stat.size}:${stat.mtimeMs}`); }
     }
   };
   try { walk(root); } catch { /* a worktree that is not there has no files */ }
@@ -46,9 +45,8 @@ function snapshot(root: string): Seen {
 // The command is split on blanks and never goes through a shell; its first word is a file of the repository.
 function argvOf(tool: Tool, root: string): string[] | string {
   const [program = "", ...fixed] = tool.command.split(/\s+/);
-  const path = resolve(root, program);
   let real: string;
-  try { real = realpathSync(path); } catch { return `the command of tool “${tool.name}” (${program}) is not a file of the repository`; }
+  try { real = realpathSync(resolve(root, program)); } catch { return `the command of tool “${tool.name}” (${program}) is not a file of the repository`; }
   const inside = relative(realpathSync(root), real);
   if (inside.startsWith("..") || isAbsolute(inside)) return `the command of tool “${tool.name}” leaves the repository`;
   return [real, ...fixed];
@@ -78,11 +76,10 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   const argv = argvOf(tool, root);
   if (typeof argv === "string") return refuse(argv);
 
-  const masked = masque(secrets).masquer;
+  const masked = masque(secrets).masquer, before = snapshot(worktree);
   // The tool's own gate: its hosts, and nothing of the project's.
   const rules = tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");
   const gate = await ouvrirPorte({ port: 0, projet: tool.name, regles: () => rules, ...(options.onRefused === undefined ? {} : { surRefus: options.onRefused }), ...(options.joindre === undefined ? {} : { joindre: options.joindre }) });
-  const before = snapshot(worktree);
   try {
     const [program = "", ...fixed] = argv;
     const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: worktree, ...secrets };
@@ -109,10 +106,10 @@ function maskFiles(worktree: string, before: Seen, masked: (text: string) => str
   const written: string[] = [];
   for (const [path, mark] of snapshot(worktree)) {
     if (before.get(path) === mark) continue;
-    const rel = relative(worktree, path);
-    written.push(rel);
-    if (values.length === 0) continue;
+    written.push(relative(worktree, path)); if (values.length === 0) continue;
     try {
+      // A link is not masked through: one that leaves the worktree is removed (what it reaches is not the kitchen's to mask), one inside reaches a file masked on its own.
+      if (lstatSync(path).isSymbolicLink()) { if (relative(realpathSync(worktree), realpathSync(path)).startsWith("..")) rmSync(path, { force: true }); continue; }
       const content = readFileSync(path);
       // Too large to be read whole: removed, since nothing says it holds no secret.
       if (content.length > MAX_FILE) rmSync(path, { force: true });
