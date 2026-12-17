@@ -4,6 +4,7 @@
 // through its environment (never a command line), is masked wherever it would appear, and the sandbox hides its file.
 import { readFileSync } from "node:fs";
 import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
+import { CLAUDE_API_SHOWN } from "../../shared/engines-shown.ts";
 import { CLAUDE_SAFEGUARDS } from "../../shared/engine-safeguards.ts";
 import { claude } from "../claude/claude.ts";
 import { argumentsClaude, cookEnvironment } from "../claude/launch.ts";
@@ -26,8 +27,7 @@ function readKey(file: string | undefined): string | null {
 
 export const claudeApiKey: Engine = {
   ...claude,
-  id: "claude-api-key",
-  name: "Claude (API key)",
+  ...CLAUDE_API_SHOWN,
   safeguards: CLAUDE_SAFEGUARDS,
   start(binary: string, request: StartRequest) {
     // `cookEnvironment` drops every Anthropic credential, the subscription token included: only the key of the file comes back.
