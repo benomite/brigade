@@ -63,4 +63,5 @@ A tool **without a secret** is never run by the kitchen, whatever its `capabilit
 station takes the ticket, not where the tool runs). `ask.ts` runs it itself, in the cook's own sandbox, from its worktree:
 the sandbox reaches the tool's hosts, and the tool sees the cook's own files. So `capture` and `drive` render the `app/`
 of the cook's worktree, **the cook's change**, and write where the cook runs them. The kitchen answers such a request with a
-refusal; the cook's code never runs with a secret.
+refusal; the cook's code never runs with a secret. `worktree-setup.sh` installs the browser of `capture` and `drive`
+(`scripts/capture-ecran`) in the worktree, so they need nothing from the kitchen's install.

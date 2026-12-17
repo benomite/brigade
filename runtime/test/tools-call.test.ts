@@ -230,7 +230,7 @@ test("readSecrets reads NAME=value lines", () => {
 
 describe("a tool without a secret runs in the cook's own sandbox, on its worktree", () => {
   const repo = join(import.meta.dirname, "..", ".."), { tools } = readTools(readFileSync(join(repo, ".brigade", "tools.json"), "utf8"));
-  const browser = (process.platform !== "linux" || process.arch !== "x64") && !process.env.BRIGADE_CAPTURE_CHROME ? "no browser here" : !existsSync(join(repo, "scripts", "capture-ecran", "node_modules")) && !process.env.BRIGADE_CAPTURE_CHROME ? "capture-ecran is not installed" : false;
+  const browser = (process.platform !== "linux" || process.arch !== "x64") && !process.env.BRIGADE_CAPTURE_CHROME ? "no browser here" : (!existsSync(join(repo, "scripts", "capture-ecran", "node_modules")) || !existsSync(join(repo, "app", "node_modules", "@xterm"))) && !process.env.BRIGADE_CAPTURE_CHROME ? "capture-ecran or the app is not installed" : false;
 
   // A worktree of the cook: the capture tools, the declaration, and the app/ it changed.
   function cookWorktree(t: TestContext) {
@@ -238,9 +238,11 @@ describe("a tool without a secret runs in the cook's own sandbox, on its worktre
     mkdirSync(join(wt, ".brigade"), { recursive: true });
     mkdirSync(join(wt, ".git"));
     writeFileSync(join(wt, ".brigade", "tools.json"), readFileSync(join(repo, ".brigade", "tools.json")));
-    cpSync(join(repo, "scripts", "capture-ecran"), join(wt, "scripts", "capture-ecran"), { recursive: true, filter: (from) => !from.includes("node_modules") });
-    if (existsSync(join(repo, "scripts", "capture-ecran", "node_modules"))) symlinkSync(join(repo, "scripts", "capture-ecran", "node_modules"), join(wt, "scripts", "capture-ecran", "node_modules"));
+    // What worktree-setup.sh leaves in a worktree: the tool and its installed dependencies.
+    cpSync(join(repo, "scripts", "capture-ecran"), join(wt, "scripts", "capture-ecran"), { recursive: true });
     cpSync(join(repo, "app", "src"), join(wt, "app", "src"), { recursive: true });
+    cpSync(join(repo, "runtime", "src", "shared"), join(wt, "runtime", "src", "shared"), { recursive: true });
+    if (existsSync(join(repo, "app", "node_modules", "@xterm"))) cpSync(join(repo, "app", "node_modules", "@xterm"), join(wt, "app", "node_modules", "@xterm"), { recursive: true });
     return wt;
   }
   test("the kitchen refuses a tool without a secret, even one that needs a capability: `capture` and `drive` are the cook's to run", async (t) => {
@@ -263,10 +265,10 @@ describe("a tool without a secret runs in the cook's own sandbox, on its worktre
 
   test("a cook that changes app/ in its worktree and calls `capture` gets a capture of that change, not of the base", { skip: browser }, async (t) => {
     const wt = cookWorktree(t);
-    const ask = (...args: string[]) => execFileSync(process.execPath, [join(repo, "runtime", "src", "tools", "ask.ts"), "capture", ...args], { cwd: wt, encoding: "utf8", env: { ...process.env, BRIGADE_KITCHEN_REPO: "" } });
-    ask("bienvenue", "before.png");
-    appendFileSync(join(wt, "app", "src", "vue", "vue.css"), "\nbody, html { background: #ff00ff !important; }\n");
-    ask("bienvenue", "after.png");
+    const ask = (...args: string[]) => execFileSync(process.execPath, [join(repo, "runtime", "src", "tools", "ask.ts"), "capture", ...args], { cwd: wt, encoding: "utf8" });
+    ask("ajout", "before.png");
+    appendFileSync(join(wt, "app", "src", "vue", "tokens.css"), "\nbody, html { background: #ff00ff !important; }\n");
+    ask("ajout", "after.png");
     const base = readFileSync(join(wt, "before.png")), after = readFileSync(join(wt, "after.png"));
     assert.equal(after.subarray(1, 4).toString(), "PNG");
     assert.equal(base.equals(after), false, "the capture shows the cook's change");
