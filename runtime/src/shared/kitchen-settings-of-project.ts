@@ -1,17 +1,16 @@
 // The settings the kitchen applies to a project, shown read-only in its Settings: `.brigade/kitchen.json` (read by the
-// kitchen's own `readSettings`) and the network allowlist, the hosts of the tools in `.brigade/tools.json` (`projectNetwork`), both read on GitHub
+// kitchen's own `readSettings`) and the project's tools `.brigade/tools.json` (`readTools`), both read on GitHub
 // from the project's base branch — what the kitchen reads, not the working copy. A missing file is the defaults.
 import { readSettings, type KitchenSettings } from "./design/review-file.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
 import { GITHUB } from "./providers.ts";
-import { LEGACY_NETWORK_FILE, projectNetwork } from "./legacy-network-file.ts";
-import { TOOLS_DECLARATION } from "./tools-declaration.ts";
+import { TOOLS_DECLARATION, readTools, type Tool } from "./tools-declaration.ts";
 
 export const SETTINGS_FILE = ".brigade/kitchen.json";
 export { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject };
-// The network: the hosts the repository opens, and the lines of its file that open nothing.
-export type NetworkOfProject = { hosts: string[]; problems: string[] };
-export type ReadOfKitchenSettings = { settings: KitchenSettings | { unreadable: string }; network: NetworkOfProject; closer: CloserOfProject; branche: string | null } | { sans: string; detail?: string };
+// The tools: the ones the project declares, and the entries of its file the reader refuses.
+export type ToolsOfProject = { tools: Tool[]; problems: string[] };
+export type ReadOfKitchenSettings = { settings: KitchenSettings | { unreadable: string }; tools: ToolsOfProject; closer: CloserOfProject; branche: string | null } | { sans: string; detail?: string };
 // What the app's GitHub client answers to a read.
 // How a file of the repository is read, on a branch (null: the default one): what the code host gives, so nothing here names its paths.
 export type ReaderOfFiles = (repository: string, path: string, branch: string | null) => Promise<{ status: number; data: unknown }>;
@@ -33,9 +32,10 @@ export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: pr
   try {
     const [repository, branch] = [await repositoryOf(project), branchOf(project)];
     const settings = await readTheText(file, repository, branch, SETTINGS_FILE);
-    const { hosts, problems } = projectNetwork(await readTheText(file, repository, branch, TOOLS_DECLARATION), await readTheText(file, repository, branch, LEGACY_NETWORK_FILE));
+    const declared = await readTheText(file, repository, branch, TOOLS_DECLARATION);
+    const { tools, problemes: problems } = declared === null ? { tools: [], problemes: [] } : readTools(declared);
     const closer = readCloserSettings(await readTheText(file, repository, branch, CLOSER_FILE));
-    return { settings: readSettings(settings), network: { hosts, problems }, closer, branche: branch };
+    return { settings: readSettings(settings), tools: { tools, problems }, closer, branche: branch };
   } catch (error) {
     return { sans: "The kitchen's settings of the project not reached.", detail: error instanceof Error ? error.message : String(error) };
   }
@@ -49,19 +49,21 @@ export type ShownSettings = { header: string | null; errors: string[]; rows: { n
 
 export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings {
   if ("sans" in read) return { header: null, errors: [read.detail === undefined ? read.sans : `${read.sans} ${read.detail}`], rows: [] };
-  const { settings, network, closer } = read;
+  const { settings, tools, closer } = read;
   const header = `Read from ${read.branche === null ? "the base branch" : `\`${read.branche}\``} of the repository, as the kitchen applies them.`;
   const row = (name: string, value: string, isDefault: boolean, does: string, control: ControlOfSetting | undefined, problems: string[] = []) => ({ name, key: name, value: isDefault ? `default: ${value}` : value, does, problems, control });
   const choice = (current: string): ControlOfSetting => ({ kind: "choice", options: ["auto", "chef"], current });
   const listed = (list: string[]) => (list.length === 0 ? "none" : list.join(", "));
-  const none = network.hosts.length === 0;
-  const allowlist = { ...row("network allowlist", none ? "Anthropic and GitHub only" : network.hosts.join(", "), none, "The hosts a cook may reach besides Anthropic and GitHub: those of the tools in .brigade/tools.json that hold no secret; read-only, change them by a pull request.", undefined, network.problems), key: "reseau" };
+  const none = tools.tools.length === 0;
+  const describe = (tool: Tool) => `${tool.name}: ${tool.command} · hosts: ${tool.hosts.join(", ")}${tool.secret === undefined ? "" : ` · secret: ${tool.secret}`}${tool.capability === undefined ? "" : ` · capability: ${tool.capability}`}`;
+  // Read-only: the declaration is changed by a pull request on .brigade/tools.json, not from Settings.
+  const toolsRow = row("tools", none ? "Anthropic and GitHub only" : tools.tools.map(describe).join("\n"), none, "The outside tools the project declares (.brigade/tools.json): the hosts each reaches besides Anthropic and GitHub, and the name of its secret, never a value.", undefined, tools.problems);
   // Read-only: they live in `.claude/brigade/projet.json`, which a change from Settings does not write.
   const shownCloser = [
     row("closer.calibration", closer.calibration === null ? "no closing pass" : `${closer.calibration.model}, ${closer.calibration.effort}`, closer.calibration === null, "The model and effort of the closing pass (.claude/brigade/projet.json); without them the kitchen opens none.", undefined),
     row("closer.maxRemovedLines", String(closer.maxRemovedLines ?? DEFAULT_REMOVED_LINES), closer.maxRemovedLines === null, "The most lines a closing pass may remove (.claude/brigade/projet.json).", undefined),
   ];
-  if ("unreadable" in settings) return { header, errors: [`${settings.unreadable}: nothing merges until it is fixed`], rows: [allowlist, ...shownCloser] };
+  if ("unreadable" in settings) return { header, errors: [`${settings.unreadable}: nothing merges until it is fixed`], rows: [toolsRow, ...shownCloser] };
   return {
     header,
     errors: settings.warning === undefined ? [] : [settings.warning],
@@ -72,7 +74,7 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
       row("release", settings.release, settings.release === "auto", "Who releases what has merged: the kitchen (auto), or you (chef).", choice(settings.release)),
       row("design", settings.design === "chef" ? "chef: you approve every visible change before it merges" : "auto: the pass alone judges the screens", settings.design === "auto", "Who validates a visible change: you (chef), or the pass alone (auto).", choice(settings.design)),
       row("screens", listed(settings.screens), settings.screens.length === 0, "The paths that count as screens: a change touching one carries its captures.", { kind: "list", items: settings.screens }),
-      allowlist,
+      toolsRow,
       ...shownCloser,
     ],
   };

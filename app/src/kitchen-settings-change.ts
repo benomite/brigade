@@ -1,5 +1,5 @@
 // A setting the kitchen applies to a project, changed from its Settings: `.brigade/kitchen.json` (risk, release, design, screens),
-// on the project's base branch (the network allowlist comes from the project's tools and is not changed from Settings). Never written in place: the new file is proposed by a
+// on the project's base branch (the tools are not changed from Settings). Never written in place: the new file is proposed by a
 // pull request towards that branch (`proposeTheFile`, caps-duration.ts), one setting at a time. What the kitchen would refuse is
 // refused here, naming why, before any request is written. This module composes the requests; what carries them is given.
 import { proposeTheFile, type PrOpen } from "./caps-duration.ts";
