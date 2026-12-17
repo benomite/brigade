@@ -15,7 +15,6 @@ import { header, type Header } from "./card.ts";
 import { cardOfChefOfTodo, type CardOfTodo } from "./card-todo.ts";
 import type { CardOfChef } from "./board/todo-github.ts";
 import { quotaRead, type QuotaGithub } from "./vue/stations-quota/quota-read.ts";
-
 export const COMMAND = "facts";
 
 // La carte du chef lue de GitHub (board/todo-github.ts) : sa sorte et son texte, ou rien si elle n'a pas cette forme.
@@ -42,7 +41,6 @@ const sentenceOfChef = (kind: string): string => WHO_M_AWAITING_OF_CHEF[kind] ??
 // sous « Awaiting others », avec `qui` elle attend (logins GitHub) ; tout humain du projet l'ouvre et y répond.
 export type ExpectedOfOthers = Expected & { qui: string[] };
 export type Expected = { ticket: number; titre: string; url: string | null; chef?: CardOfChef; illisible?: string };
-
 export type Facts = {
   etat: string;
   lu: string;

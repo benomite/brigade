@@ -47,8 +47,8 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
       const engine = stationed(chosen.engine);
       const missing = missingSafeguard(engine);
       if (missing !== null) throw new Error(`no agent launched: ${missing}`);
-      // No BRIGADE_ variable and no GitHub token reach an agent: it reads its ticket from its input.
-      const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, ...environment } = place.env;
+      // No BRIGADE_ variable and no GitHub or GitLab token reach an agent: it reads its ticket from its input.
+      const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, GITLAB_TOKEN: _gitlab, ...environment } = place.env;
       const port = place.portOf();
       // On a station with gates, an agent never leaves without its project's.
       if (place.portsFile && port === null) throw new Error(`no network gate is open for ${place.project}: no agent leaves without one`);

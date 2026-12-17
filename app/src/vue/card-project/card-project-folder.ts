@@ -6,7 +6,6 @@
 //   - l'écriture passe par un fichier à côté, puis le remplace : une écriture coupée ne laisse pas une fiche à moitié.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-
 const CARD = ".brigade/fiche-projet.json";
 
 function fileOf(project: { dossier: string } | undefined, path: unknown): string {

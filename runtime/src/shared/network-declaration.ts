@@ -1,7 +1,7 @@
 // La déclaration réseau d'un projet (`.claude/brigade/reseau`) et ses règles : partagées entre le runtime et l'app, qui la montre.
 // Ce que le dépôt du projet déclare : un hôte par ligne.
 export const NETWORK_DECLARATION = ".claude/brigade/reseau";
-export type Origin = "anthropic" | "github" | "project";
+export type Origin = "anthropic" | "github" | "gitlab" | "project";
 // `port` nul : 443 et 80. `sousDomaines` : l'hôte et tout ce qui est sous lui.
 export type Rule = { hote: string; sousDomaines: boolean; port: number | null; origine: Origin };
 const HOTE = /^(\*\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?)(?::([1-9][0-9]{0,4}))?$/;

@@ -1,6 +1,5 @@
 // The repositories the desktop turns IDs into, and names into IDs, with this device's own `gh`: a name never comes from the gist.
 import { execFile } from "node:child_process";
-
 export type Repositories = {
   // `null`: GitHub answers 404 (no such repository, or this account cannot read it). Any other failure throws.
   nameOf(id: string): Promise<string | null>;

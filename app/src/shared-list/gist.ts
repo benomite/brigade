@@ -1,10 +1,8 @@
 // The shared list gist over a transport the caller injects: the desktop's is `gh` (`transport-gh.ts`), the phone's is another.
 // Nothing from the gist is passed to an agent, a prompt, a file, an environment variable or a command argument.
 import { FILE_MAIN, MAX_FILES, chooseGist, filesToCopy, kindOf, lookFile, normalise, parseLook, parseMain, parseProject, projectFile, serializeLook, serializeMain, serializeProject, type Look, type Project } from "./format.ts";
-
 export type GistSummary = { id: string; createdAt: string; fileNames: string[] };
 export type Reading = { notModified: true } | { notModified?: false; files: Record<string, string>; etag: string | null };
-
 export type Transport = {
   list(): Promise<GistSummary[]>;
   // `null`: the gist is gone. With an ETag, a 304 answers `notModified` and costs nothing.
@@ -25,7 +23,6 @@ export type Settings = {
 };
 
 export const READ_EVERY_MS = 60_000;
-
 export type Found = { id: string; replaced: string[]; notice: string | null };
 export type Content = { projects: Map<string, Project>; looks: Map<string, Look>; unreadable: string[] };
 export type ReadResult = { status: "fresh" | "unchanged" | "throttled" | "paused" | "no-gist"; content: Content | null };

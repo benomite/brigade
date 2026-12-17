@@ -171,11 +171,11 @@ describe("un dépôt public qui n'est pas au chef : son lien ou son owner/name, 
 });
 
 describe("ce qui ne se lit pas, ou n'est pas encore là", () => {
-  test("sans compte connecté : une phrase et le bouton « connect to GitHub », rien d'autre — et aucune erreur", async () => {
+  test("sans compte connecté : une phrase, l'interrupteur GitHub | GitLab et le bouton « connect to GitHub », rien d'autre — et aucune erreur", async () => {
     const vue = await theApp({ compteGitHub: () => ({ nonConnecte: true }) });
     await openTheAddition(vue);
     assert.ok(screen(vue).dessous("p").some((pose) => pose.textContent === WITHOUT_ACCOUNT));
-    assert.deepEqual(screen(vue).dessous("button").map((b) => b.textContent), [ITSELF_CONNECT]);
+    assert.deepEqual(screen(vue).dessous("button").map((b) => b.textContent), ["GitHub", "GitLab", ITSELF_CONNECT]);
     assert.deepEqual(screen(vue).dessous("input"), []);
     assert.deepEqual(errors(vue), []);
   });

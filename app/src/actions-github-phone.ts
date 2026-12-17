@@ -14,7 +14,6 @@ import { answerOnGithub } from "./board-actions/answer-github.ts";
 import { readDesign } from "./design-review/read-review.ts";
 import { answerDesign } from "./design-review/answer-design.ts";
 import type { DesignAnswer } from "../../runtime/src/shared/design/review-file.ts";
-
 export type Options = {
   // Le jeton GitHub du chef — celui du coffre du téléphone ; nul sans lui, et GitHub dit ce qu'il refuse.
   jeton: () => Promise<string | null>;

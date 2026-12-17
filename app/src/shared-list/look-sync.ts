@@ -8,9 +8,7 @@ import type { ReadResult, sharedList } from "./gist.ts";
 // A project of the bar, in the bar's order; `repository` is its GitHub `<owner>/<name>`, when it has one.
 export type OfTheBar = { name: string; repository?: string; colors?: Colors };
 export type Applied = { colors: Map<string, Colors>; order: string[] };
-
 type List = Pick<ReturnType<typeof sharedList>, "read" | "writeLookIfGist">;
-
 const lookOf = (project: OfTheBar, rank: number): Look | null => {
   const colors = ROLES.map((role) => project.colors?.[role]?.toLowerCase());
   return colors.every((one) => one !== undefined && isColor(one)) ? { colors: colors as string[], rank } : null;

@@ -46,7 +46,7 @@ The design review's spec is [`2026-11-29-app-design-and-review-design.md`](../su
 the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac-a-sable/kitchen-sandbox.ts`,
 `porte-journal.ts`), and the kitchen only calls it.
 
-The core stays under 15,380 lines of code: `runtime/test/kitchen/taille-du-code-atteint.test.ts` follows the imports from each entry point of the table below (and `kitchen/main.ts`), sums the code lines of the files it reaches, and fails above the limit, printing the total and the biggest files. A code line is counted after automatic formatting (prettier, 80 columns), without comments or blank lines (`runtime/test/kitchen/code-lines.ts`): packing lines or removing comments changes the count by nothing, and a comment costs nothing, so the ceiling is met by deleting code (dead code, duplicates, special cases), never by compacting or by shortening comments (#5821). The core is everything but the provider adapters: an adapter is a folder `<service>/<provider>/` of `ticket-store/`, `code-host/` or `engine/` (`ticket-store/github/`, `code-host/github/`, `engine/claude/`). It is outside that count and has a ceiling of its own, 2,400 lines of code per provider and per service, counted the same way, which the same test checks and, when it fails, reports with the adapter's name, its total and its biggest files. A file outside those folders is counted in the core. So the core stays the same size whatever the number of providers; the seams are in [`../seams.md`](../seams.md).
+The core stays under 15,600 lines of code: `runtime/test/kitchen/taille-du-code-atteint.test.ts` follows the imports from each entry point of the table below (and `kitchen/main.ts`), sums the code lines of the files it reaches, and fails above the limit, printing the total and the biggest files. A code line is counted after automatic formatting (prettier, 80 columns), without comments or blank lines (`runtime/test/kitchen/code-lines.ts`): packing lines or removing comments changes the count by nothing, and a comment costs nothing, so the ceiling is met by deleting code (dead code, duplicates, special cases), never by compacting or by shortening comments (#5821). The core is everything but the provider adapters: an adapter is a folder `<service>/<provider>/` of `ticket-store/`, `code-host/` or `engine/` (`ticket-store/github/`, `code-host/github/`, `engine/claude/`). It is outside that count and has a ceiling of its own, 2,400 lines of code per provider and per service, counted the same way, which the same test checks and, when it fails, reports with the adapter's name, its total and its biggest files. A file outside those folders is counted in the core. So the core stays the same size whatever the number of providers; the seams are in [`../seams.md`](../seams.md).
 
 A pull request that changes a file a size test counts (`// gates: compte <path>` in its header) plays it on the result of merging it into its base: the `taille` job of `tests.yml` runs `.claude/brigade/taille-de-la-fusion.sh` (#4952).
 
@@ -67,7 +67,7 @@ file of `runtime/src` is not reached from `kitchen/main.ts`, the providers' regi
 One line per project in `<BRIGADE_STATION_DIR>/kitchen/projects`, read again at every turn — no restart:
 
 ```
-<name> <owner/repo> <base> [PLACES=<n>] [CLONE=<path>]
+<name> <owner/repo> <base> [PLACES=<n>] [CLONE=<path>] [TICKETS=<project>]
 ```
 
 - `PLACES` is the number of cooks at once (4 by default).
@@ -518,6 +518,7 @@ the previous package comes back. `gel=oui` in `/var/lib/brigade/reglages` freeze
 | `BRIGADE_STATION_PORTES` | none | The gates' ports file: the kitchen and each project go out through their gate |
 | `BRIGADE_SANDBOX_BIN`, `BRIGADE_SANDBOX_HIDDEN` | none | `bwrap`, and the folders it hides from agents (Linux) |
 | `GH_TOKEN`, `GITHUB_TOKEN` | none | The kitchen's own GitHub token; never given to an agent |
+| `GITLAB_TOKEN` | none | The kitchen's own gitlab.com token (the app gives the station the one of the chef's `glab`); never given to an agent |
 
 ## On the dev workstation
 

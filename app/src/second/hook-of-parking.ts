@@ -12,6 +12,6 @@ const DELAY_OF_HOOK_S = 10;
 export function hooksOfParking(options: { node: string; cible: Target; script?: string; separateur?: string }): Hooks {
   const separator = options.separateur ?? sep;
   const script = options.script ?? join(import.meta.dirname, "parking.ts");
-  const words = [options.node, script, "context", options.cible.depot ?? ""].map((word) => cite1(word, separator));
+  const words = [options.node, script, "context", options.cible.depot ?? "", ...(options.cible.tickets === "gitlab" ? ["gitlab"] : [])].map((word) => cite1(word, separator));
   return { [EVENT]: [{ matcher: MATCHER, hooks: [{ type: "command", command: words.join(" "), timeout: DELAY_OF_HOOK_S }] }] };
 }

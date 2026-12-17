@@ -218,9 +218,12 @@ describe("les mots, le contexte et les fournisseurs", () => {
     assert.equal(only?.hooks[0]?.command, "'/usr/bin/node' '/app/gestures.ts' 'context' 'o/r'");
   });
 
-  test("sans rien déclarer, un projet est GitHub pour ses deux services ; un nom que rien ne sert est refusé", () => {
+  test("sans rien déclarer, un projet est GitHub pour ses deux services ; GitLab se sert sur chacun, mélangé compris ; un nom que rien ne sert est refusé", () => {
     assert.deepEqual(providersFromEnvironment({}), { ticketStore: "github", codeHost: "github" });
-    assert.deepEqual(providersFromEnvironment({ BRIGADE_TICKET_STORE: "gitlab" }), { refus: 'no ticket store "gitlab": Brigade serves github' });
-    assert.deepEqual(providersFromEnvironment({ BRIGADE_CODE_HOST: "gitlab" }), { refus: 'no code host "gitlab": Brigade serves github' });
+    assert.deepEqual(providersFromEnvironment({ BRIGADE_TICKET_STORE: "gitlab" }), { ticketStore: "gitlab", codeHost: "github" });
+    assert.deepEqual(providersFromEnvironment({ BRIGADE_CODE_HOST: "gitlab" }), { ticketStore: "github", codeHost: "gitlab" });
+    assert.deepEqual(providersFromEnvironment({ BRIGADE_TICKET_STORE: "gitlab", BRIGADE_CODE_HOST: "gitlab" }), { ticketStore: "gitlab", codeHost: "gitlab" });
+    assert.deepEqual(providersFromEnvironment({ BRIGADE_CODE_HOST: "notion" }), { refus: 'no code host "notion": Brigade serves github, gitlab' });
+    assert.deepEqual(providersFromEnvironment({ BRIGADE_TICKET_STORE: "notion" }), { refus: 'no ticket store "notion": Brigade serves github, gitlab' });
   });
 });

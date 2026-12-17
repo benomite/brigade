@@ -5,7 +5,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import type { Card, Board } from "../facts.ts";
 import type { CardOfTheVue, VueOfProject } from "./context-of-blockage.ts";
 import { VIEWS, vueOf } from "./blockage-of-second.ts";
-
 const THE_CHEF = "the chef";
 
 // Qui est vraiment attendu d'une carte : le chef seulement quand elle lui demande quelque chose.

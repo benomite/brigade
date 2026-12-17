@@ -3,7 +3,6 @@
 // Désinstaller un projet d'une station se fait sur la station elle-même (docs/installer.md,
 // « Désinstaller »).
 import type { Project } from "./config.ts";
-
 export const REMOVE = "Remove from the app";
 const DOC = "docs/installer.md";
 

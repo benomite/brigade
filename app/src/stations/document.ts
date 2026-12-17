@@ -5,10 +5,8 @@
 // reprend dans la demande de chaque projet ajouté (projects/projects.ts).
 import { createHash } from "node:crypto";
 import { capacitiesRead } from "../projects/request.ts";
-
 export const FILE_STATION = "brigade-station.json";
 export const FILE_PAIRING = "brigade-appairage.json";
-
 export type DocumentStation = {
   nom: string;
   machine: string;
@@ -68,7 +66,6 @@ export function normalize(tape: string): string | null {
 }
 
 export const fingerprint = (code: string): string => createHash("sha256").update(normalize(code) ?? code).digest("hex");
-
 const text = (value: unknown): value is string => typeof value === "string";
 const date = (value: unknown): value is string => text(value) && !Number.isNaN(Date.parse(value));
 

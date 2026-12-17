@@ -6,3 +6,10 @@ export async function whoIs(token: () => Promise<string | null>, read: CallGitHu
   const answer = (await read("/user")).data as Record<string, unknown> | null;
   return typeof answer?.login === "string" ? answer.login : null;
 }
+
+// The same on gitlab.com: `GET /user` answers the account's `username`.
+export async function whoIsOnGitLab(token: () => Promise<string | null>, read: CallGitHub): Promise<string | null> {
+  if ((await token()) === null) return null;
+  const answer = (await read("/user")).data as Record<string, unknown> | null;
+  return typeof answer?.username === "string" ? answer.username : null;
+}
