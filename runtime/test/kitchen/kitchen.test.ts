@@ -725,3 +725,20 @@ test("fire tickets of an epic that waits only for the chef (approved, mergeable)
     assert.ok(started(), `${epicLabels.join(",")}\n${lines.join("\n")}`);
   }
 });
+
+test("a take that fails every turn (a temporary error on `taken`) is said on the ticket after three turns, once, and read in the supervisor's reasons (#5961)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const top = fake.add("Top", ["fire", "prio:1", "triage", "model:sonnet", "effort:medium", "spent:2"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const gh: typeof fake.gh = async (args, input) => {
+    if (args.includes("--add-label") && args[args.indexOf("--add-label") + 1] === "taken") throw new Error("gh: HTTP 502");
+    return fake.gh(args, input);
+  };
+  const kitchen = kitchenOn({ gh, root, clone, agent, env, lines });
+  for (let i = 0; i < 5; i++) await kitchen.turn();
+  const said = (fake.issues.get(top)?.comments ?? []).filter((body) => body.includes("fails, no cook starts"));
+  assert.equal(said.length, 1, lines.join("\n"));
+  assert.match(said[0] ?? "", /^The kitchen tries to take this ticket and fails, no cook starts: gh: HTTP 502\./);
+});
