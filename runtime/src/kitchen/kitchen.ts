@@ -18,6 +18,7 @@ import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
 import { closeDelivered } from "../delivery-closing.ts";
+import { toolsGate, type StationTools } from "../ticket-tools.ts"; import type { Tool } from "../shared/tools-declaration.ts";
 import { GITHUB } from "../shared/providers.ts";
 import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
@@ -33,6 +34,7 @@ export { gitCli, type Git };
 export type KitchenOptions = {
   repo: string; ticketsRepo?: string; base: string; clone: string; worktrees: string; state: string;
   gh: Gh; git: Git;
+  tools?: { station: () => StationTools; declared: () => Promise<readonly Tool[]> }; // Which tickets this station cannot take for want of a tool's secret or capability (ticket-tools.ts)
   gl?: Parameters<typeof gestures>[3]; // the GitLab transport (the kitchen's own token by default)
   sandbox: TicketSandbox; // the agents' sandbox, in which every git step of a ticket's own repository runs
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
@@ -242,6 +244,8 @@ export function openKitchen(options: KitchenOptions) {
   const rerunMain = mainRerun({ file: join(options.state, "main-reruns.json"), head: () => act.headOf(base), act, log });
   const closer = closerOf({ act, git, clone: options.clone, base, now, log });
   const logWaiting = waitingLog(log), logIdle = idleLog(log), noteHeld = heldNotice({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), log }), onTemporary = temporaryErrors({ act, log });
+  const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker) });
+  const upkeepHeld = async (actions: Action[], issues: readonly Issue[]) => toolsHeld === undefined ? actions : toolsHeld.hold(actions, issues).catch((error: Error) => { log(`the tickets lacking a tool could not be told — ${error.message}`); return actions; });
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   let notTaken: ReadonlyMap<number, string> = new Map(); // why the ready tickets are not taken, as of the last decision: the supervisor reads it (#5919)
@@ -309,7 +313,7 @@ export function openKitchen(options: KitchenOptions) {
       lastSupervisor: lastSupervisor(),
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
     };
-    const decided = decide(state.issues, state.prs, context);
+    const decided = await upkeepHeld(decide(state.issues, state.prs, context), state.issues);
     await upkeep(async () => { notTaken = new Map([...readyReasons(state.issues, state.prs, context, decided.filter((action) => action.kind === "take").length)].filter(([n]) => !decided.some((action) => action.kind === "take" && action.issue === n))); logIdle(state.issues, state.prs, decided, context); await noteHeld(notTaken, context, decided); }, "the idle kitchen could not be explained");
     // With kitchen.json unreadable no pass starts and no approved ticket is taken (its answer would merge); a cook still starts.
     const actions = decided.filter((action) => {
