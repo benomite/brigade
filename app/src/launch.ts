@@ -6,7 +6,6 @@ import { spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { tellAtLaunch, catchUp } from "./catch-up.ts";
-
 const POSE = ["ci", "--ignore-scripts"];
 
 // Pourquoi les dépendances sont à poser — ou rien, si elles sont à jour. npm

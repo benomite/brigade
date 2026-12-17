@@ -4,16 +4,16 @@
 // auth login` ouvre le navigateur, et rend connecté, annulé, ou raté avec sa raison.
 import { execFile, spawn } from "node:child_process";
 import type { ActionOfPrerequisite, Prerequisites, ResultOfClaudeLogin, StateOfPrerequisite } from "./vue/bridge.d.ts";
+import { stateOfGlab } from "./account/glab-state.ts";
 import { readTheAccountGitHub } from "./account/connection-github.ts";
 import { sessionOfClaude } from "./account/local-copy.ts";
-
 export const PAGE_OF_GIT = "https://git-scm.com/downloads";
 export const PAGE_OF_GH = "https://cli.github.com";
 export const PAGE_OF_CLAUDE = "https://docs.claude.com/en/docs/claude-code/setup";
-export const PAGES_OF_PREREQUISITES: readonly string[] = [PAGE_OF_GIT, PAGE_OF_GH, PAGE_OF_CLAUDE];
-
-export type OptionsOfPrerequisites = { git: string; gh: string; claude: string; env: NodeJS.ProcessEnv };
-
+export const PAGE_OF_GLAB = "https://gitlab.com/gitlab-org/cli";
+export const PAGES_OF_PREREQUISITES: readonly string[] = [PAGE_OF_GIT, PAGE_OF_GH, PAGE_OF_GLAB, PAGE_OF_CLAUDE];
+// `glab`: given only when a project keeps its tickets on GitLab; then the GitLab CLI, signed in to gitlab.com, is a prerequisite too.
+export type OptionsOfPrerequisites = { git: string; gh: string; glab?: string; claude: string; env: NodeJS.ProcessEnv };
 const installOf = (page: string, label: string): ActionOfPrerequisite => ({ kind: "install", page, label });
 
 function readGit(git: string, env: NodeJS.ProcessEnv): Promise<StateOfPrerequisite> {
@@ -35,6 +35,21 @@ async function readGh(gh: string, env: NodeJS.ProcessEnv): Promise<StateOfPrereq
   return { id: "gh", name: "GitHub", state: "unknown", detail: account.refus, action: { kind: "words", words: account.refus } };
 }
 
+async function readGlab(glab: string, env: NodeJS.ProcessEnv): Promise<StateOfPrerequisite> {
+  const state = await stateOfGlab(glab, env);
+  if (state === "ready") return { id: "glab", name: "GitLab", state };
+  if (state === "missing") return { id: "glab", name: "GitLab", state, action: installOf(PAGE_OF_GLAB, "get the GitLab CLI") };
+  return { id: "glab", name: "GitLab", state, action: { kind: "words", words: "Sign in to gitlab.com with `glab auth login --hostname gitlab.com`." } };
+}
+
+// Before a GitLab card's second starts: why it cannot, with the page to install `glab` or the line to sign in; undefined when `glab` is ready.
+export async function refusalWithoutGlab(glab: string, env: NodeJS.ProcessEnv): Promise<string | undefined> {
+  const state = await stateOfGlab(glab, env);
+  if (state === "ready") return undefined;
+  if (state === "missing") return `nothing was sent: this project keeps its tickets on GitLab and the GitLab CLI (\`glab\`) is not installed on this computer: install it from ${PAGE_OF_GLAB}, then sign in.`;
+  return "nothing was sent: this project keeps its tickets on GitLab and `glab` is not signed in to gitlab.com: run `glab auth login --hostname gitlab.com`, then send again.";
+}
+
 async function readClaude(claude: string, env: NodeJS.ProcessEnv): Promise<StateOfPrerequisite> {
   const session = await sessionOfClaude(claude, env);
   if (session === "connectee") return { id: "claude", name: "Claude Code", state: "ready" };
@@ -43,7 +58,7 @@ async function readClaude(claude: string, env: NodeJS.ProcessEnv): Promise<State
 }
 
 export async function checkThePrerequisites(options: OptionsOfPrerequisites): Promise<Prerequisites> {
-  const items = await Promise.all([readGit(options.git, options.env), readGh(options.gh, options.env), readClaude(options.claude, options.env)]);
+  const items = await Promise.all([readGit(options.git, options.env), readGh(options.gh, options.env), ...(options.glab === undefined ? [] : [readGlab(options.glab, options.env)]), readClaude(options.claude, options.env)]);
   return { ready: items.every((item) => item.state === "ready"), items };
 }
 

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { STALE_AFTER_MS, SYNC_EVERY_MS, syncEpicBranches, syncTitle } from "../src/epic-sync.ts";
 import type { Issue } from "../src/kitchen/decide.ts";
+import { githubCodeHost } from "../src/code-host/github/github.ts";
 import type { Gh } from "../src/kitchen/github.ts";
 import type { Git } from "../src/kitchen/kitchen.ts";
 
@@ -42,11 +43,11 @@ function kitchen(workflow: string | null) {
     const sha = /head_sha=(\w+)/.exec(args[1] ?? "")?.[1] ?? "";
     return JSON.stringify({ workflow_runs: world.runs.has(sha) ? [{ id: 2, workflow_id: 1, name: "ci", status: "completed", conclusion: "success" }] : [] });
   };
-  const act = { open: async (title: string, _body: string, labels: string[] = []) => (world.opened.push({ title, labels }), 20 + world.opened.length), comment: async () => "" };
+  const act = { ...githubCodeHost(gh, "o/r"), open: async (title: string, _body: string, labels: string[] = []) => (world.opened.push({ title, labels }), 20 + world.opened.length), comment: async () => "" };
   const state = join(root, "state");
   mkdirSync(state);
   // One turn; a restart is another call, nothing but `state` surviving.
-  const turn = (issues: Issue[] = [epic]) => syncEpicBranches({ issues, prs: [], epicBranches: [7] }, { act, git: gitCli, gh, repo: "o/r", clone, worktrees: join(root, "wt"), base: "main", state, now: () => world.now, log: (line) => world.logs.push(line) });
+  const turn = (issues: Issue[] = [epic]) => syncEpicBranches({ issues, prs: [], epicBranches: [7] }, { act, git: gitCli, clone, worktrees: join(root, "wt"), base: "main", state, now: () => world.now, log: (line) => world.logs.push(line) });
   const sha = () => sh(work, "ls-remote", "origin", "refs/heads/epic/7").split("\t")[0] as string;
   const parents = () => (sh(work, "fetch", "-q", "origin"), sh(work, "rev-list", "--parents", "-n", "1", "origin/epic/7").split(" ").length - 1);
   const epicClashes = () => (sh(work, "checkout", "-q", "epic/7"), commit("main-only", "epic side"), sh(work, "push", "-q", "origin", "epic/7"), sh(work, "checkout", "-q", "main"));

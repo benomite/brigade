@@ -1,7 +1,6 @@
 // Le gist de la station tenue dans `root`, ou null tant qu'elle n'en a pas : ce que la station garde d'elle (`appairage.json`).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-
 const FILE_LOCAL = "appairage.json";
 
 export function localGist(root: string): string | null {

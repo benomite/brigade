@@ -4,7 +4,6 @@
 // de Node.
 
 export type Input = { quoi: string; qui: string; relance: string };
-
 const two = (n: number) => String(n).padStart(2, "0");
 // Un jour du calendrier du poste, tel qu'un `<input type="date">` l'écrit.
 export const dayOf = (date: Date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;

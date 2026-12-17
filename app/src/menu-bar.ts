@@ -7,12 +7,10 @@
 // pose l'icône lui est donné (`creer`), le process principal le branche.
 import type { Facts } from "./facts.ts";
 import { shapeOfChef } from "./board/todo-github.ts";
-
 export type ProjectRead = { nom: string; faits: Facts | undefined };
 export type Question = { projet: string; ticket: number; question: string };
 // `enBloc` : un projet dont le runtime donne combien de décisions attendent, sans les nommer (d'avant `attend`).
 export type StateOfTheKitchen = { lus: number; nonLus: number; cuisent: number; questions: Question[]; enBloc: { projet: string; combien: number }[] };
-
 export type Entry =
   | { genre: "texte"; libelle: string }
   | { genre: "separateur" }

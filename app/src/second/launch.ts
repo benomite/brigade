@@ -6,7 +6,6 @@
 // Les réglages (`--settings`) sont donnés sur la ligne de commande : rien n'est écrit dans le `.claude/` du projet, ni dans aucun
 // fichier qu'une autre session lirait. Un `claude` lancé dans le même dossier hors de l'onglet Second n'a ni le rôle, ni ces crochets.
 import { join } from "node:path";
-
 export const ROLE_OF_SECOND = join(import.meta.dirname, "role.md");
 
 // Les crochets de `claude`, par événement (`UserPromptSubmit`, `PreToolUse`, `Stop`, `SessionStart`…).

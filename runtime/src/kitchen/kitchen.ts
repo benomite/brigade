@@ -6,8 +6,7 @@ import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { branchOf } from "../code-host/github/github.ts";
 import { gestures, mainFacts, type Gh } from "./github.ts";
-import { readState, ticketText, trustedComments } from "../ticket-store/github/github.ts";
-import { kitchenDefects } from "../ticket-store/github/kitchen-defect.ts"; import { pullsText } from "../code-host/github/remote-state.ts";
+import { kitchenDefects } from "../ticket-store/github/kitchen-defect.ts";
 import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../github-temporary.ts"; import { takeFailures } from "../take-failure.ts";
 import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
@@ -18,8 +17,9 @@ import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; imp
 import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
+import { closeDelivered } from "../delivery-closing.ts";
 import { GITHUB } from "../shared/providers.ts";
-import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts"; import { previousReport } from "../code-host/github/previous-report.ts";
+import type { KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
@@ -31,8 +31,9 @@ import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closer
 
 export { gitCli, type Git };
 export type KitchenOptions = {
-  repo: string; base: string; clone: string; worktrees: string; state: string;
+  repo: string; ticketsRepo?: string; base: string; clone: string; worktrees: string; state: string;
   gh: Gh; git: Git;
+  gl?: Parameters<typeof gestures>[3]; // the GitLab transport (the kitchen's own token by default)
   sandbox: TicketSandbox; // the agents' sandbox, in which every git step of a ticket's own repository runs
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string) => Launch;
@@ -53,7 +54,7 @@ const REVIEW_RETRY_MS = 5 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
-  const answers = keptAnswers({ act: gestures(gh, repo, () => options.settings?.()?.providers ?? GITHUB), log }), act = answers.act;
+  const answers = keptAnswers({ act: gestures(gh, repo, () => options.settings?.()?.providers ?? GITHUB, options.gl, undefined, options.ticketsRepo), log }), act = answers.act;
   const runs = join(options.state, "runs");
   const lastSupervisorFile = join(options.state, "supervisor.last"), now = options.now ?? Date.now;
   const settings = options.settings ?? (() => ({ risk: [], release: "auto" as const, design: "auto" as const, screens: [] }));
@@ -78,7 +79,7 @@ export function openKitchen(options: KitchenOptions) {
   }
   const redTry = ciTries({ file: join(options.state, "ci-tries.json"), act, log }), lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log });
   const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
-  const commentsOf = async (n: number) => (await trustedComments(gh, repo, n)).map((one) => one.body);
+  const commentsOf = async (n: number) => (await act.comments(n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
   const tries = epicTries(git, options.clone, commentsOf);
   // A child goes to its epic's branch once it exists; an older epic without one still goes to the base.
@@ -123,7 +124,7 @@ export function openKitchen(options: KitchenOptions) {
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
     const done = parseDone(run.result);
     if (ahead === "0" && done !== null) {
-      const proof = mask(done).trim(), ticket = await ticketText(gh, repo, issue.number); // read first: once in pass, nothing that can fail is left before its pass
+      const proof = mask(done).trim(), ticket = await act.text(issue.number); // read first: once in pass, nothing that can fail is left before its pass
       await act.comment(issue.number, `Already done, according to its cook:\n\n${proof}`);
       await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);
       startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket, description: proof })));
@@ -173,6 +174,7 @@ export function openKitchen(options: KitchenOptions) {
   async function merge(issue: Issue, pr: number, head: string) {
     await act.merge(pr, head);
     await closeMergedChild(act, issue).catch(unlessTemporary((error) => log(`#${issue.number} not closed — ${error.message}`)));
+    await closeDelivered(act, issue, pr, options.settings?.()?.providers ?? GITHUB).catch(unlessTemporary((error) => log(`#${issue.number} not closed — ${error.message}`)));
     await act.labels(issue.number, [], [LABELS.inPass, LABELS.approved]).catch(unlessTemporary(() => ""));
     await tickets.remove(issue.number).catch(() => "");
     log(`#${issue.number} merged (PR #${pr})`);
@@ -206,7 +208,7 @@ export function openKitchen(options: KitchenOptions) {
         try {
           const wt = await tickets.prepare(action.issue, branchOf(action.issue), baseFor(issue));
           step = "read the ticket and its pull requests on GitHub";
-          const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, aside: tickets.aside(action.issue), ticket: await ticketText(gh, repo, action.issue), pr: pr?.number ?? 0, remote: await pullsText(gh, repo, [branchOf(action.issue), baseFor(issue), epicBranch(issue?.epic ?? action.issue)]), previous: pr === undefined ? "" : await previousReport({ gh, repo, mask, log }, action.issue, pr.number) });
+          const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, aside: tickets.aside(action.issue), ticket: await act.text(action.issue), pr: pr?.number ?? 0, remote: await act.pullsText([branchOf(action.issue), baseFor(issue), epicBranch(issue?.epic ?? action.issue)]), previous: pr === undefined ? "" : await act.previousReport(action.issue, pr.number, mask, log) });
           step = "start its cook";
           await act.labels(action.issue, [LABELS.taken]);
           startRun(runs, { kind: "cook", issue: action.issue, pr: null, worktree: wt }, options.launch("cook", wt, true, calibrationOf(issue?.labels ?? [], COOK), input));
@@ -217,27 +219,27 @@ export function openKitchen(options: KitchenOptions) {
         const wt = await reviews.open(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue));
         const captures = await gate(issue as Issue, await reviews.head(wt));
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its captures were refused`);
-        const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await ticketText(gh, repo, action.issue), description: await act.prBody(action.pr), captures });
+        const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures });
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
         return log(`#${action.issue} in review (PR #${action.pr})`);
       }
       case "manager": {
-        const tickets = await Promise.all(action.issues.map((n) => ticketText(gh, repo, n)));
+        const tickets = await Promise.all(action.issues.map((n) => act.text(n)));
         startRun(runs, { kind: "manager", issue: null, pr: null, worktree: null, given: action.issues }, options.launch("manager", options.clone, false, JUDGE, text.manager({ tickets })));
         return log(`manager called on ${action.issues.map((n) => `#${n}`).join(", ")}`);
       }
       case "supervisor": {
         writeFileSync(lastSupervisorFile, String(now()));
         const { running } = listRuns(runs); await refreshClone((args) => git(options.clone, args), base, log);
-        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), notTaken, ...(await mainFacts(gh, repo, base, [...issues.values()], mask)), defects: await kitchenDefects(gh), pulls: await pullsText(gh, repo, null) })));
+        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), notTaken, ...(await mainFacts(act, base, [...issues.values()], mask)), defects: await kitchenDefects(gh), pulls: await act.pullsText(null) })));
         return log("supervisor called");
       }
     }
   }
   const closeOrphanPrs = closedTicketPrs({ act, log }), sweepClosedWorktrees = worktreeSweeper({ act, git, clone: options.clone, worktrees: options.worktrees, runs, now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), act, now, log });
+  const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log, () => options.settings?.()?.providers); const publishPlans = cookPlans({ act, mask, log });
   const rerunMain = mainRerun({ file: join(options.state, "main-reruns.json"), head: () => act.headOf(base), act, log });
-  const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log); const publishPlans = cookPlans({ act, mask, log });
   const closer = closerOf({ act, git, clone: options.clone, base, now, log });
   const logWaiting = waitingLog(log), logIdle = idleLog(log), noteHeld = heldNotice({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), log }), onTemporary = temporaryErrors({ act, log });
   const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when
@@ -250,7 +252,7 @@ export function openKitchen(options: KitchenOptions) {
     await upkeep(publishAllowlist, "the allowlist could not be published");
     if (!labelled) await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]), (labelled = true);
     const listed = listRuns(runs); await upkeep(() => publishPlans([...listed.running, ...listed.finished]), "the cooks' plans could not be published"); // a cook's plan, on its ticket (#4052)
-    let state = await keepEpicLabels(await readState(gh, repo), act, log);
+    let state = await keepEpicLabels(await act.queue(), act, log);
     ({ epicBranches, issues: openIssues } = state);
     if (listed.finished.length > 0) {
       // The runs' verdict of a stuck suite is read before the passes that ended are applied: a pass's merge reads it.
@@ -274,7 +276,7 @@ export function openKitchen(options: KitchenOptions) {
         }, `${run.name} ended, it could not be cleared up`);
         await upkeep(async () => forget(run), `${run.name} ended, it could not be put away`);
       }
-      state = await keepEpicLabels(await readState(gh, repo), act, log);
+      state = await keepEpicLabels(await act.queue(), act, log);
     }
     if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, sandbox: options.sandbox, log, busy: listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])) }, state.issues, act, mask);
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
@@ -284,9 +286,9 @@ export function openKitchen(options: KitchenOptions) {
     await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
     await closeOrphanPrs(new Set(state.issues.map((one) => one.number)), state.prs, new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])))).catch((error: Error) => log(`the pull requests of closed tickets could not be closed — ${error.message}`));
     await upkeep(async () => logWaiting(state.issues, state.prs), "the waiting tickets could not be logged");
-    await upkeep(() => closeFinishedEpics(state.issues, (n) => trustedComments(gh, repo, n), act, log, state.epicBranches), "the finished epics could not be closed");
-    await upkeep(() => keepEpicBranchesGreen(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, mask, log }), "the epic branches could not be kept green");
-    await upkeep(() => syncEpicBranches(state, { act, git, gh, repo, clone: options.clone, worktrees: options.worktrees, base, state: options.state, now, log }), "the epic branches could not be synced");
+    await upkeep(() => closeFinishedEpics(state.issues, (n) => act.comments(n), act, log, state.epicBranches), "the finished epics could not be closed");
+    await upkeep(() => keepEpicBranchesGreen(state, { act, git, clone: options.clone, worktrees: options.worktrees, base, mask, log }), "the epic branches could not be kept green");
+    await upkeep(() => syncEpicBranches(state, { act, git, clone: options.clone, worktrees: options.worktrees, base, state: options.state, now, log }), "the epic branches could not be synced");
     await upkeep(() => openFinishedEpics(state, { act, git, clone: options.clone, worktrees: options.worktrees, base, log }), "the finished epics could not be opened");
     await upkeep(() => backToThePass(state, act, log), "the epics could not go back to the pass");
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.

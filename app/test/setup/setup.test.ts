@@ -61,8 +61,9 @@ function trial(t: TestContext) {
     assert.ok(script !== undefined && script.startsWith(setup), `the instructions name its script: ${script}`);
     return execFileSync("bash", [script, "--node", process.execPath, "--gestures", gestures, ...args], { cwd: folder, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   };
+  const withProviders = (providers: Record<string, string>) => Object.assign(env, providers);
   const callsOfGestures = () => readFileSync(env.GESTURES_LOG, "utf8").trim().split("\n");
-  return { git, origin, dossier: folder, ouvrir: open, initialiser: initialize, appelsDesGestes: callsOfGestures, setup };
+  return { git, origin, dossier: folder, ouvrir: open, initialiser: initialize, appelsDesGestes: callsOfGestures, setup, avecFournisseurs: withProviders };
 }
 
 test("un dépôt neuf ouvert par l'app se prépare par sa session : les labels posés, les bindings et les gates dans une PR, rien dans le dossier de l'utilisateur", { skip: WITHOUT_POSIX }, async (t) => {
@@ -224,4 +225,40 @@ test("la session s'ouvre avec les instructions dans son prompt système et un pr
   assert.doesNotMatch(START_OF_SETUP, /^\/|brigade:/);
   // Un second qui tourne déjà reçoit une demande d'une ligne qui nomme ses instructions.
   assert.equal(setupInWords("/config/setup/instructions.md"), "Set this repository up for Brigade: read /config/setup/instructions.md and follow it.");
+});
+
+test("un projet mixte déclare ses deux fournisseurs dans la PR : les tickets sur GitLab, le code sur GitHub, chacun gardé au rejeu (#5773)", { skip: WITHOUT_POSIX }, async (t) => {
+  const { git, origin, ouvrir: open, initialiser: initialize, avecFournisseurs } = trial(t);
+  await open();
+  avecFournisseurs({ BRIGADE_TICKET_STORE: "gitlab", BRIGADE_CODE_HOST: "github" });
+
+  const output = initialize("--test", "true");
+
+  assert.equal(output.trim().split("\n").at(-1), `pr ${URL_OF_THE_PR}`);
+  assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { ticketStore: "gitlab", codeHost: "github" });
+});
+
+test("le script prend les services du projet par ses options : GitLab des deux côtés se déclare, sans variable d'environnement (#5774)", { skip: WITHOUT_POSIX }, async (t) => {
+  const { git, origin, ouvrir: open, initialiser: initialize } = trial(t);
+  await open();
+
+  const output = initialize("--test", "true", "--ticket-store", "gitlab", "--code-host", "gitlab", "--tickets-repository", "chef/palais");
+
+  assert.equal(output.trim().split("\n").at(-1), `pr ${URL_OF_THE_PR}`);
+  assert.deepEqual(JSON.parse(git("--git-dir", origin, "show", "brigade/init:.brigade/kitchen.json")), { ticketStore: "gitlab", codeHost: "gitlab" });
+  assert.throws(() => initialize("--test", "true", "--code-host", "notion"), /--code-host is github or gitlab/);
+});
+
+test("les instructions d'un projet GitLab nomment ses services ; celles d'un projet GitHub sont celles de toujours (#5774)", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "brigade-setup-5774-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const github = setTheSetup(root, OWN, "node", "/app/gestures.ts", { nom: "parade" });
+  assert.equal(github, join(root, INSTRUCTIONS));
+  assert.doesNotMatch(readFileSync(github, "utf8"), /--ticket-store|--code-host|@SERVICES@/);
+  const mixed = setTheSetup(root, OWN, "node", "/app/gestures.ts", { nom: "palais", tickets: "gitlab", ticketsDepot: "chef/palais" });
+  assert.equal(mixed, join(root, "instructions-palais.md"));
+  assert.match(readFileSync(mixed, "utf8"), /--screens "<dossiers des écrans>" --ticket-store gitlab --code-host github --tickets-repository "chef\/palais"\n/);
+  const gitlab = readFileSync(setTheSetup(root, OWN, "node", "/app/gestures.ts", { nom: "cantine", tickets: "gitlab", code: "gitlab" }), "utf8");
+  assert.match(gitlab, / --ticket-store gitlab --code-host gitlab\n/);
+  assert.doesNotMatch(gitlab, /--tickets-repository/);
 });

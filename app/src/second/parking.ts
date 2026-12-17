@@ -8,6 +8,7 @@
 import { clientOfThePriority, sendByFetch } from "../priority.ts";
 import { clientGitHub, byFetch } from "../account/board/client.ts";
 import { tokenOfGh } from "../account/board/token-gh.ts";
+import { clientGitLab, tokenOfGlab } from "../account/board/client-gitlab.ts";
 import { EVENT } from "./hook-of-the-file.ts";
 import { context, principal } from "./action-of-parking.ts";
 
@@ -15,11 +16,13 @@ if (import.meta.main) {
   const args = process.argv.slice(2);
   if (args[0] === "context") {
     try {
-      process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: EVENT, additionalContext: context(args[1] ?? "", process.execPath, import.meta.filename) } })}\n`);
+      process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: EVENT, additionalContext: context(args[1] ?? "", process.execPath, import.meta.filename, undefined, args[2]) } })}\n`);
     } catch {}
     process.exit(0);
   }
   const token = tokenOfGh({ gh: process.env.BRIGADE_GH_BIN || "gh", delaiMs: 10_000 });
   const client = clientOfThePriority({ jeton: token, appeler: clientGitHub({ jeton: token, envoyer: byFetch() }), envoyer: sendByFetch() });
-  process.exitCode = await principal(args, { client, aujourdhui: new Date(), dire: (line) => console.log(line), redire: (line) => console.error(line) });
+  const tokenGitLab = tokenOfGlab({ glab: process.env.BRIGADE_GLAB_BIN || "glab", delaiMs: 10_000 });
+  const clientOfGitLab = clientOfThePriority({ jeton: tokenGitLab, appeler: clientGitLab({ jeton: tokenGitLab, envoyer: byFetch() }), envoyer: sendByFetch(), provider: "gitlab" });
+  process.exitCode = await principal(args, { client, clientGitLab: clientOfGitLab, aujourdhui: new Date(), dire: (line) => console.log(line), redire: (line) => console.error(line) });
 }

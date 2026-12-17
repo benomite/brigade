@@ -8,7 +8,6 @@ import { join } from "node:path";
 import type { Pairing } from "../stations/stations.ts";
 import type { Registration } from "./registration.ts";
 import { readStateOfBackground, joinOrLaunch, answerAtPairings, STOPPED_BY_A_PERSON, type Attachment } from "./background.ts";
-
 type OptionsStationOfBackground = {
   racine: string;
   // Inscrit la station à l'ouverture de session ; `launchd` : elle y est lancée, l'app n'a rien à lancer.
@@ -31,7 +30,6 @@ type OptionsStationOfBackground = {
 
 // Après trois essais ratés, l'app cesse d'essayer et le dit.
 const TRIES = 3;
-
 export type StationOfBackground = {
   // `demarree` : lancée par cette app ; `tenue-ailleurs` : elle tournait déjà, l'app l'a rejointe.
   etat(): StateStationLocale;

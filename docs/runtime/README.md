@@ -67,7 +67,7 @@ file of `runtime/src` is not reached from `kitchen/main.ts`, the providers' regi
 One line per project in `<BRIGADE_STATION_DIR>/kitchen/projects`, read again at every turn — no restart:
 
 ```
-<name> <owner/repo> <base> [PLACES=<n>] [CLONE=<path>]
+<name> <owner/repo> <base> [PLACES=<n>] [CLONE=<path>] [TICKETS=<project>]
 ```
 
 - `PLACES` is the number of cooks at once (4 by default).
@@ -518,6 +518,7 @@ the previous package comes back. `gel=oui` in `/var/lib/brigade/reglages` freeze
 | `BRIGADE_STATION_PORTES` | none | The gates' ports file: the kitchen and each project go out through their gate |
 | `BRIGADE_SANDBOX_BIN`, `BRIGADE_SANDBOX_HIDDEN` | none | `bwrap`, and the folders it hides from agents (Linux) |
 | `GH_TOKEN`, `GITHUB_TOKEN` | none | The kitchen's own GitHub token; never given to an agent |
+| `GITLAB_TOKEN` | none | The kitchen's own gitlab.com token (the app gives the station the one of the chef's `glab`); never given to an agent |
 
 ## On the dev workstation
 

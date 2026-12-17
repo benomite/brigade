@@ -9,11 +9,8 @@ import type { Block, Word } from "../../runtime/src/shared/markdown.ts";
 
 // Au-delà, le dernier message est coupé : le second relit l'issue entière par `/brigade:ask`.
 export const LENGTH_OF_MESSAGE = 1500;
-
 export const withoutQuestion = (ticket: number) => `no question found on #${ticket}`;
-
 const number = (ticket: unknown): ticket is number => typeof ticket === "number" && Number.isSafeInteger(ticket) && ticket >= 1;
-
 const oneLine = (text: string) => text.replace(/[\s\x00-\x1f\x7f]+/g, " ").trim();
 
 function wordsInText(words: readonly Word[]): string {

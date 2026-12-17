@@ -3,8 +3,9 @@
 // requests and those merged in the last 24 hours. Nothing of the old runtime is read: no claim comment, station gist, `facts`, merge
 // order or ticket sheet.
 import type { CallGitHub } from "../account/board/client.ts";
-import { githubTickets, } from "../ticket-store/github.ts";
+import { ticketStore, ticketUrl, type TicketProvider } from "../ticket-store/provider.ts";
 import { githubHost } from "../code-host/github.ts";
+import { noCodeHost } from "../code-host/none.ts";
 import type { TicketStore } from "../ticket-store/store.ts";
 import type { CodeHost } from "../code-host/host.ts";
 import { ticketOfThePR } from "./rail-github.ts";
@@ -41,7 +42,6 @@ export type KitchenBoard = { columns: BoardColumn[]; epics?: BoardEpic[] };
 // An open issue of the board, as the TODO of the chef reads it (wait-of-chef.ts, `parqueesPourLeChef`): `assignes`, the
 // logins of its assignees, who it waits for instead of the chef (vue/cards-assigned/).
 export type OpenIssue = { ticket: number; titre: string; url: string; creee: string | null; labels: string[]; assignes?: string[] };
-
 const COLUMNS: readonly { key: BoardColumnKey; title: string }[] = [
   { key: "backlog", title: "Backlog" },
   { key: "ready", title: "Ready" },
@@ -92,7 +92,6 @@ export function columnOf(labels: readonly string[]): Exclude<BoardColumnKey, "se
 }
 
 const ticketOfPr = (pr: Raw): number | null => ticketOfThePR(text(object(pr.head)?.ref), text(pr.body));
-
 const priority = (labels: readonly string[]): number => {
   const found = labels.flatMap((label) => { const n = /^prio:(\d+)$/.exec(label)?.[1]; return n === undefined ? [] : [Number(n)]; });
   return found.length === 0 ? 9 : Math.min(...found);
@@ -185,7 +184,7 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
 // column (priority, then age; Served, latest merged first; served = closed issue whose pull request merged in the 24 hours before
 // `now`). `closedChildren`: per open epic, how many children are closed. An open epic is no card unless parked (its entry
 // is in `epics`); a child merged on `epic/<n>` is in Served, `notReleased`.
-export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new Map(), blockedBy = new Map() }: { issues: readonly Raw[]; openPrs: readonly Raw[]; closedPrs: readonly Raw[]; now: number; closedChildren?: ReadonlyMap<number, number>; blockedBy?: ReadonlyMap<number, readonly number[]> }): KitchenBoard {
+export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new Map(), blockedBy = new Map(), issueLink }: { issues: readonly Raw[]; openPrs: readonly Raw[]; closedPrs: readonly Raw[]; now: number; closedChildren?: ReadonlyMap<number, number>; blockedBy?: ReadonlyMap<number, readonly number[]>; issueLink?: (ticket: number) => string }): KitchenBoard {
   const open = issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number");
   const epicNumbers = new Set(open.filter((issue) => labelsOf(issue).includes(LABELS.epic)).map((issue) => issue.number as number));
   const epicBranch = (pr: Raw): number | null => {
@@ -261,7 +260,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     if (known !== undefined && -known.order >= merged) continue;
     const url = text(pr.html_url);
     const repo = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+$/.exec(url)?.[1];
-    served.set(ticket, { ticket, size: "small", mergedAt: merged, title: text(pr.title).replace(/^#\d+\s*[—-]\s*/, ""), summary: `Merged ${agoOf(now - merged)} ago.`, url: repo === undefined ? "" : `https://github.com/${repo}/issues/${ticket}`, tries: 0, pr: { number: pr.number, url }, ...(onEpic ? { epic: epicBranch(pr) as number, notReleased: true as const } : {}), order: -merged });
+    served.set(ticket, { ticket, size: "small", mergedAt: merged, title: text(pr.title).replace(/^#\d+\s*[—-]\s*/, ""), summary: `Merged ${agoOf(now - merged)} ago.`, url: issueLink?.(ticket) ?? (repo === undefined ? "" : ticketUrl("github", repo, ticket)), tries: 0, pr: { number: pr.number, url }, ...(onEpic ? { epic: epicBranch(pr) as number, notReleased: true as const } : {}), order: -merged });
   }
   columns.set("served", [...served.values()]);
   const epics: BoardEpic[] = open.filter((issue) => epicNumbers.has(issue.number as number)).map((issue) => {
@@ -280,14 +279,14 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
 }
 
 // The board of a project on the new kitchen, and its open issues (the TODO of the chef reads them). A reading GitHub refuses
-// throws: the rail reading says why (read.ts).
-export async function readKitchenBoard({ depot: repository, appeler: call, now, kept = new Map() }: { depot: string; appeler: CallGitHub; now: number; kept?: Kept }): Promise<{ board: KitchenBoard; open: OpenIssue[] }> {
+// throws: the rail reading says why (read.ts). `host`: the code host of the deliveries (GitHub's when none is given, none for tickets on GitLab).
+export async function readKitchenBoard({ depot: repository, appeler: call, now, kept = new Map(), provider, host: given }: { depot: string; appeler: CallGitHub; now: number; kept?: Kept; provider?: TicketProvider; host?: CodeHost }): Promise<{ board: KitchenBoard; open: OpenIssue[] }> {
   const read = async (path: string) => {
     const answer = await call(path);
     if (answer.status !== 200) throw new Error(`GitHub answered HTTP ${answer.status}`);
     return answer.data;
   };
-  const tickets = githubTickets(repository, read), host = githubHost(repository, read);
+  const tickets = ticketStore(provider, repository, read), host = given ?? (provider === "gitlab" ? noCodeHost() : githubHost(repository, read));
   const issues = await tickets.open();
   const openPrs = await host.openPulls();
   // Sorted by update, a page whose last pull request is older than the day has nothing merged in the day after it.
@@ -296,7 +295,7 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
     .filter((issue) => issue.pull_request === undefined && typeof issue.number === "number")
     .map((issue) => {
       const assignes = list(issue.assignees).flatMap(({ login }) => (typeof login === "string" ? [login] : []));
-      return { ticket: issue.number as number, titre: text(issue.title), url: text(issue.html_url) || `https://github.com/${repository}/issues/${issue.number}`, creee: typeof issue.created_at === "string" ? issue.created_at : null, labels: labelsOf(issue), ...(assignes.length === 0 ? {} : { assignes }) };
+      return { ticket: issue.number as number, titre: text(issue.title), url: text(issue.html_url) || ticketUrl(provider, repository, issue.number as number), creee: typeof issue.created_at === "string" ? issue.created_at : null, labels: labelsOf(issue), ...(assignes.length === 0 ? {} : { assignes }) };
     });
   // The epics cost a bounded number of reads, two per open epic and none per card: its closed children (a search of the closed issues
   // naming it, kept to those whose body says `Epic: #n`; no `Epic:` label) and the pull requests merged on its branch (kept past the
@@ -330,7 +329,7 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
     }
     blockedBy.set(ticket, numbers);
   }));
-  const bare = boardOf({ issues, openPrs, closedPrs: allClosed, now, closedChildren, blockedBy });
+  const bare = boardOf({ issues, openPrs, closedPrs: allClosed, now, closedChildren, blockedBy, issueLink: (ticket) => ticketUrl(provider, repository, ticket) });
   return { board: await detailsOf(bare, issues, openPrs, allClosed, tickets, host, repository, now, kept), open };
 }
 

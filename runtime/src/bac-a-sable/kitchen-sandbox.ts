@@ -14,9 +14,9 @@ import { dansLeBacASableLocal, lireCaches, verifier, PLATEFORME_LOCALE, type Bac
 
 // The project's network allowlist, as its base branch declares it; unreadable or absent, the base hosts alone.
 // A read stopped at its limit is thrown again: the turn fails, and no agent runs with the wrong hosts.
-export async function projectHosts(git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string): Promise<Regle[]> {
+export async function projectHosts(git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string, services?: Parameters<typeof reglesDuProjet>[1]): Promise<Regle[]> {
   try {
-    return reglesDuProjet(lireDeclaration(await git(clone, ["show", `origin/${base}:${DECLARATION_RESEAU}`])).hotes);
+    return reglesDuProjet(lireDeclaration(await git(clone, ["show", `origin/${base}:${DECLARATION_RESEAU}`])).hotes, services);
   } catch (error) {
     if (timedOut(error)) throw error;
     return REGLES_DE_BASE;

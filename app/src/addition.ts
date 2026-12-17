@@ -22,7 +22,6 @@ export function branchOf(output: string): string | undefined {
 
 // Le dépôt et la branche d'un clone : ils se lisent, ils ne se devinent pas — sans origine lisible, rien.
 export type Read = { depot?: string; base?: string };
-
 const git = (binary: string, folder: string, args: string[]) =>
   new Promise<string | undefined>((resolve) => execFile(binary, ["-C", folder, ...args], { windowsHide: true, timeout: 10_000 }, (error, output) => resolve(error === null ? output : undefined)));
 

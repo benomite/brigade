@@ -9,7 +9,6 @@ import type { StationVue } from "../stations/stations.ts";
 import { capacitiesRead, documentOfRequest, FILE_PROJECTS, FILE_TRACKING, readRequest, readOnboarding, readTracking, doorTheTracking, type AccessBlocked, type Toggle, type Blockage, type Calibrated, type Choice, type Delay, type FailureOfClone, type FailureOfWorktree, type StateOfProject, type Onboarding, type ProjectRequest, type Refusal, type Selections, type TrackingOfProject, type TimePublished } from "./request.ts";
 import type { Move, Mover } from "./move.ts";
 import type { RepositoryOfChef } from "../account/projects/github.ts";
-
 export const MODELS = ["opus", "sonnet", "haiku"] as const;
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
@@ -73,7 +72,6 @@ export type CapacityOfTheMachine = { capacite: string; nom: string; detectee: bo
 export type FoldersOfTheStation = { clone: string; worktrees: string } | { refus: string; detail?: string };
 export type Removal = { retire: string } | { refus: string };
 export type { Move } from "./move.ts";
-
 const text = (received: unknown) => (typeof received === "string" ? received.trim() : "");
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

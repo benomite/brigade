@@ -39,7 +39,7 @@ Pose aussi, dans ce même `AskUserQuestion`, **la question du design**, sauf si 
 
 ```bash
 bash "@SCRIPT@" --node "@NODE@" --gestures "@GESTURES@" --test "<commande de test>" --install "<commande d'installation>" \
-  --base "<branche d'intégration>" --zones "<zones>" --dev-local "<comment lancer et tester en local>" --doc "<doc vivante, ou none>" --badge <yes|no> --design <chef|auto> --screens "<dossiers des écrans>"
+  --base "<branche d'intégration>" --zones "<zones>" --dev-local "<comment lancer et tester en local>" --doc "<doc vivante, ou none>" --badge <yes|no> --design <chef|auto> --screens "<dossiers des écrans>"@SERVICES@
 ```
 
 Omets `--install` si le projet n'installe rien, `--badge` si le badge a déjà été proposé, et `--design` (avec `--screens`) si `design` est déjà écrit ; `--screens` ne s'ajoute que pour `chef`. Le badge ne s'écrit que s'il est accepté, en première ligne du README, dans la même PR ; un badge retiré à la main n'est jamais remis. Les valeurs sont en anglais (elles vont dans `CLAUDE.md`). La commande joue le script, qui ouvre la pull request de setup et rend sur sa dernière ligne `pr <url>` (ou `unchanged`). Un code de sortie non nul : recopie son erreur, dis le geste qui la lève, et arrête-toi — ne refais pas son travail à la main.

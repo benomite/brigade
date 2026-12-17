@@ -9,7 +9,6 @@
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
-
 export type Locations = {
   facon: "depot" | "installee";
   // Le dossier du runtime : son point d'entrée de station, la cuisine, y est sous `src/kitchen/main.ts`.

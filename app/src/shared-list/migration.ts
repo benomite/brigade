@@ -4,13 +4,11 @@
 // user confirms, and then only the new gist: the old gists and the station's file are not touched.
 import type { AnswerGitHub, CallGitHub } from "../account/board/client.ts";
 import type { sharedList } from "./gist.ts";
-
 export type Source = "computer" | "station" | "phone";
 export type Ready = { id: string; repository: string; sources: Source[] };
 export type Unreadable = { repository: string; reason: string; sources: Source[] };
 // `notes`: a source that could not be read at all, said on the screen instead of leaving its projects out silently.
 export type Plan = { ready: Ready[]; unreadable: Unreadable[]; notes: string[] };
-
 const NAME = /^(?!\.+\/)(?!.*\/\.+$)[\w.-]+\/[\w.-]+$/;
 
 // GitHub's answer for one repository: its numeric ID, or why there is none.

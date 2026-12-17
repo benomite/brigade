@@ -3,7 +3,6 @@ import type { AnswerGitHub } from "../account/board/client.ts";
 import type { MethodOfWriting } from "../priority.ts";
 type Raw = Record<string, unknown>;
 export type Writer = (method: MethodOfWriting, path: string, body?: unknown) => Promise<AnswerGitHub>;
-
 export type TicketStore<T = unknown> = {
   // A ticket, its timeline of events, its comments (since `since` ms, or one `page` of a hundred), and the tickets that block it.
   ticket(ticket: number): Promise<T>; timeline(ticket: number): Promise<T>; comments(ticket: number, since?: number, page?: number): Promise<T>; blockers(ticket: number): Promise<T>;

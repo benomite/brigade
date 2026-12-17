@@ -8,6 +8,7 @@
 #   bash init.sh --node <node> --gestures <gestures.ts> --test <command> [--install <command>] [--base <branch>]
 #                [--zones <text>] [--dev-local <text>] [--doc <text>] [--badge yes|no]
 #                [--design chef|auto] [--screens <folder,folder,…>]
+#                [--ticket-store github|gitlab] [--code-host github|gitlab] [--tickets-repository <project>]
 #
 # What it does, each step convergent — replayed, it only fills what is missing:
 #   1. the labels of the catalogue (labels.tsv), in the ticket store
@@ -28,7 +29,7 @@
 # of it. Anything else goes to stderr. Exit code 0 only when one of the two was reached.
 set -euo pipefail
 
-NODE=""; GESTURES=""; TEST=""; INSTALL=""; BASE=""; ZONES=""; DEV_LOCAL=""; DOC=""; BADGE=""; DESIGN=""; SCREENS=""
+NODE=""; GESTURES=""; TEST=""; INSTALL=""; BASE=""; ZONES=""; DEV_LOCAL=""; DOC=""; BADGE=""; DESIGN=""; SCREENS=""; TICKET_STORE=""; CODE_HOST=""; TICKETS_REPOSITORY=""
 # The canonical site URL (the `canonical` link of site/index.html) and the two badge images, served by
 # that site from site/ (site/badge-cooked-by-brigade-{clair,sombre}.svg).
 SITE_URL="https://benomite.github.io/brigade/"
@@ -45,10 +46,19 @@ while [ $# -gt 0 ]; do
     --badge) BADGE="${2:-}"; shift 2 ;;
     --design) DESIGN="${2:-}"; shift 2 ;;
     --screens) SCREENS="${2:-}"; shift 2 ;;
+    --ticket-store) TICKET_STORE="${2:-}"; shift 2 ;;
+    --code-host) CODE_HOST="${2:-}"; shift 2 ;;
+    --tickets-repository) TICKETS_REPOSITORY="${2:-}"; shift 2 ;;
     *) echo "brigade init: unknown argument: $1" >&2; exit 64 ;;
   esac
 done
 case "$BADGE" in ""|yes|no) ;; *) echo "brigade init: --badge is yes or no" >&2; exit 64 ;; esac
+# The services the project runs on (GitHub's on both when not said): what the gestures below run with, and what `.brigade/kitchen.json` declares.
+case "$TICKET_STORE" in ""|github|gitlab) ;; *) echo "brigade init: --ticket-store is github or gitlab" >&2; exit 64 ;; esac
+case "$CODE_HOST" in ""|github|gitlab) ;; *) echo "brigade init: --code-host is github or gitlab" >&2; exit 64 ;; esac
+[ -z "$TICKET_STORE" ] || export BRIGADE_TICKET_STORE="$TICKET_STORE"
+[ -z "$CODE_HOST" ] || export BRIGADE_CODE_HOST="$CODE_HOST"
+[ -z "$TICKETS_REPOSITORY" ] || export BRIGADE_TICKET_REPOSITORY="$TICKETS_REPOSITORY"
 case "$DESIGN" in ""|chef|auto) ;; *) echo "brigade init: --design is chef or auto" >&2; exit 64 ;; esac
 [ "$DESIGN" != chef ] || [ -n "$SCREENS" ] || { echo "brigade init: --design chef needs --screens (the folders of the screens)" >&2; exit 64; }
 # A gate that runs nothing is a false green: the session asks the user rather than guessing.
@@ -168,10 +178,10 @@ if [ -n "$BADGE" ] && [ ! -e "$BADGE_RECORD" ]; then
 else
   [ -z "$BADGE" ] || echo "unchanged: the badge was already offered" >&2
 fi
-# The kitchen's file, merged: the project declares the two services it runs on (GitHub's for both: the one Brigade serves today, each kept when
-# already declared), and the design setting when given. Its other keys stay.
+# The kitchen's file, merged: the project declares the two services it runs on — the providers the session's gestures run with
+# (`BRIGADE_TICKET_STORE`, `BRIGADE_CODE_HOST`, GitHub's when unset; each kept when already declared) — and the design setting when given. Its other keys stay.
 mkdir -p .brigade
-DESIGN="$DESIGN" SCREENS="$SCREENS" node -e 'const f=".brigade/kitchen.json",fs=require("fs"),k=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{},was=JSON.stringify(k);k.ticketStore??="github";k.codeHost??="github";if(process.env.DESIGN){k.design=process.env.DESIGN;if(k.design==="chef")k.screens=process.env.SCREENS.split(",").map(s=>s.trim()).filter(Boolean);else delete k.screens}if(!fs.existsSync(f)||JSON.stringify(k)!==was)fs.writeFileSync(f,JSON.stringify(k,null,2)+"\n")'
+DESIGN="$DESIGN" SCREENS="$SCREENS" node -e 'const f=".brigade/kitchen.json",fs=require("fs"),k=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):{},was=JSON.stringify(k);k.ticketStore??=process.env.BRIGADE_TICKET_STORE||"github";k.codeHost??=process.env.BRIGADE_CODE_HOST||"github";if(process.env.DESIGN){k.design=process.env.DESIGN;if(k.design==="chef")k.screens=process.env.SCREENS.split(",").map(s=>s.trim()).filter(Boolean);else delete k.screens}if(!fs.existsSync(f)||JSON.stringify(k)!==was)fs.writeFileSync(f,JSON.stringify(k,null,2)+"\n")'
 git add .brigade/kitchen.json
 chmod +x .claude/brigade/gates.sh .claude/brigade/worktree-setup.sh
 git add CLAUDE.md .claude/brigade/gates.sh .claude/brigade/worktree-setup.sh

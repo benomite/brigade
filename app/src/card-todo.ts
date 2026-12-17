@@ -89,7 +89,6 @@ export function cardReadOfChef({ sorte: kind, texte: text }: CardOfChef): CardRe
 
 const text = (value: unknown): value is string => typeof value === "string";
 const object = (value: unknown): Record<string, unknown> | undefined => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined);
-
 export const answerSaid = (choice: readonly { texte: string }[], answer: { choix: number } | { texte: string }): string =>
   "choix" in answer ? (choice[answer.choix - 1]?.texte ?? `choice ${answer.choix}`) : answer.texte;
 

@@ -12,7 +12,6 @@ import { dirname, join } from "node:path";
 import { isOneMac } from "../platform.ts";
 import { readText, REGISTERED_BY_THE_APP } from "../station-background/registration.ts";
 import { STOPPED_BY_A_PERSON } from "../station-background/background.ts";
-
 const LABEL_OF_THE_STATION = "brigade.station";
 const LABEL_OF_BACKGROUND = "brigade.tray-fond";
 const KEY_RUN = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -35,7 +34,6 @@ export function backgroundStale(folderOfTheApp: string, version: string): boolea
 }
 
 type Run = (command: string, args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
-
 export const run: Run = (command, args) =>
   new Promise((resolve) => {
     let output = "";

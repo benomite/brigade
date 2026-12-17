@@ -9,7 +9,7 @@ Words (*rail*, *cook*, *pass*, *served*…) are those of [`docs/glossary.md`](..
 ## Before you start
 
 - The app is installed and open past the `Welcome` screen: GitHub and Claude are signed in ([`docs/installation.md`](../installation.md)). Cooks run on your Claude Max quota.
-- For your own project afterwards: a GitHub repository you can push to. **Use a throwaway one**: an empty `<you>/brigade-tryout` with a `README.md`. Cooks push branches there and the pass merges there.
+- For your own project afterwards: a GitHub repository you can push to (for a gitlab.com project, see [`docs/installation.md`](../installation.md#2-bis-or-a-project-on-gitlab-gitlabcom)). **Use a throwaway one**: an empty `<you>/brigade-tryout` with a `README.md`. Cooks push branches there and the pass merges there.
 
 ## 1. Try the demo first
 

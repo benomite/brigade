@@ -11,10 +11,10 @@ import type { RepositoryOfChef } from "../account/projects/github.ts";
 import type { Move, EFFORTS, MODELS, SeenOfProjects } from "../projects/projects.ts";
 import type { SeenOfStations } from "../stations/stations.ts";
 import type { Open, Terminal } from "../terminals.ts";
+import type { AccountGitLab, StartOfGitLab, EndOfGitLab } from "../account/connection-gitlab.ts";
 import type { AccountGitHub, StartOfConnection, EndOfConnection } from "../account/connection-github.ts";
 import type { Opening, Progress } from "../first-launch.ts";
 import type { Conversation, Sent } from "../card-conversations.ts";
-
 export type Bridge = {
   // `poste` : le nom que l'écran donne à cet ordinateur (« this Mac », « this PC »), et s'il est un Mac — les raccourcis du terminal en dépendent.
   demarrage(): Promise<{ poste?: { nom: string; mac: boolean }; configuration: Shown; palette: typeof PALETTE; exemple: string; rubriques: readonly Heading[]; calibrage: { modeles: typeof MODELS; efforts: typeof EFFORTS }; stations?: SeenOfStations; projetsDesStations?: SeenOfProjects; accueil?: Home; miseAJour?: StateOfUpdate; telephone?: Phone }>;
@@ -99,6 +99,9 @@ export type Bridge = {
   depotsDuChef(): Promise<{ depots: RepositoryOfChef[] } | { refus: string }>;
   // Un dépôt quelconque lu par son nom `owner/repo` (public et pas au chef compris) : sa branche par défaut, ou le refus en une phrase.
   lireUnDepot(repository: string): Promise<RepositoryOfChef | { refus: string }>;
+  // The same on gitlab.com, by the `glab` of this computer: the projects of the chef, and one project read by its path `group/project`.
+  depotsGitLab?(): Promise<{ depots: RepositoryOfChef[] } | { refus: string }>;
+  lireUnProjetGitLab?(path: string): Promise<RepositoryOfChef | { refus: string }>;
   // Le dépôt choisi dans le parcours d'ajout est-il prêt pour brigade — ses bindings, ses labels (contrat
   // du runtime, joué sur la copie locale du dépôt) ; puis sa préparation, qui rend la même forme ou rejette avec
   // sa raison en une phrase.
@@ -136,7 +139,8 @@ export type Bridge = {
   creerLaDemo?(): Promise<import("./demo/demo.js").Created>;
   suivreLaDemo?(repository: string, issue: number): Promise<Followed>;
   fusionnerLaDemo?(repository: string, pr: number): Promise<{ state: "merged" } | { state: "failed"; reason: string }>;
-  ouvrirDUneStation?(name: string, repository: string, base?: string): Promise<Opening>;
+  // `where`: the services picked (tickets and code, GitHub or GitLab each) and the tickets' project when it is not `repository`.
+  ouvrirDUneStation?(name: string, repository: string, base?: string, where?: { services: import("./addition-project/services.js").Services; ticketsRepo?: string }): Promise<Opening>;
   // Lance la connexion à GitHub par le `gh` de cet ordinateur : rend le code à taper et sa page, déjà ouverte — ou pourquoi
   // rien n'est parti. Sa fin arrive par `surConnexionGitHub`. Sur le téléphone, le pont la mène
   // lui-même avec GitHub, sans station : le jeton qu'elle rend reste dans son coffre, et la vue ne le voit jamais.
@@ -144,6 +148,10 @@ export type Bridge = {
   // Le compte GitHub que le `gh` de cet ordinateur tient (connection-github.ts) : son login, aucun, ou
   // pourquoi il ne se lit pas. L'étape du compte du parcours d'ajout le dit, et le relit au bout d'une connexion.
   compteGitHub?(): Promise<AccountGitHub>;
+  // GitLab (gitlab.com) by the `glab` of this computer, only when the chef picks GitLab (connection-gitlab.ts); its end arrives by `surConnexionGitLab`.
+  seConnecterAGitLab?(): Promise<StartOfGitLab>;
+  compteGitLab?(): Promise<AccountGitLab>;
+  preterGitLabAGit?(): Promise<{ kept: true } | { setUp: true } | { refus: string; detail?: string }>;
   // L'état de `git`, `gh` (et son compte) et `claude` (connecté ou non) d'un coup, chacun avec son geste s'il manque.
   prerequis?(): Promise<Prerequisites>;
   // Lance le login de Claude Code (`claude auth login`, dans le navigateur) : connecté, annulé, ou raté avec sa raison.
@@ -208,6 +216,7 @@ export type Bridge = {
   surOuverture?(receive: (repository: string, step: Progress) => void): void;
   // La connexion à GitHub finie : connecté, ou pourquoi pas.
   surConnexionGitHub?(receive: (end: EndOfConnection) => void): void;
+  surConnexionGitLab?(receive: (end: EndOfGitLab) => void): void;
 };
 
 declare global {
@@ -227,7 +236,7 @@ export type Phone = { github?: { compte: string | null }; liste?: ListOfPhone };
 // Le geste d'une pièce qui manque : une page à ouvrir, un geste que l'app lance (l'id que la vue appelle), ou les mots de ce qu'il faut faire.
 export type ActionOfPrerequisite = { kind: "install"; page: string; label: string } | { kind: "app"; id: "github-sign-in" | "claude-login"; label: string } | { kind: "words"; words: string };
 export type StateOfPrerequisite = {
-  id: "git" | "gh" | "claude";
+  id: "git" | "gh" | "glab" | "claude";
   name: string;
   state: "ready" | "missing" | "signed-out" | "unknown";
   // Le compte GitHub connecté, pour `gh`.
