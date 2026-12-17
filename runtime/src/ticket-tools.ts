@@ -2,6 +2,7 @@
 // the ticket is not taken here (another station may have it). What is missing is said once on the ticket. A secret is only checked by
 // name: its value is never kept, returned or logged.
 import { existsSync, readFileSync } from "node:fs";
+import { readSecrets } from "./tools/call.ts";
 import type { Tool } from "./shared/tools-declaration.ts";
 
 export type StationTools = { name: string; capabilities: ReadonlySet<string>; secrets: ReadonlySet<string> };
@@ -12,12 +13,9 @@ const words = (text: string) => text.split(/[,\s]+/).filter(Boolean);
 export const toolsOf = (body: string): string[] => [...new Set(words(/^Tools:[ \t]*(.+)$/im.exec(body)?.[1] ?? ""))];
 export const capabilitiesOf = (env: NodeJS.ProcessEnv): Set<string> => new Set(words(env.BRIGADE_STATION_PROVIDES ?? ""));
 
-// The names of the secrets the file holds a non-empty value for (`NAME=value` lines); the values are dropped as they are read.
+// The names of the secrets the file holds a non-empty value for; the values are dropped as they are read.
 export const secretNames = (file: string | undefined): Set<string> =>
-  new Set(file === undefined || !existsSync(file) ? [] : readFileSync(file, "utf8").split("\n").flatMap((line) => {
-    const [, name, value] = /^\s*(?:export\s+)?(\w+)\s*=\s*(.*?)\s*$/.exec(line) ?? [];
-    return name !== undefined && (value ?? "").replace(/^["']|["']$/g, "") !== "" ? [name] : [];
-  }));
+  new Set(file === undefined || !existsSync(file) ? [] : Object.entries(readSecrets(readFileSync(file, "utf8"))).flatMap(([name, value]) => (value === "" ? [] : [name])));
 
 // May this station run this tool? The message is the one the ticket and the cook both get.
 export function checkTool(name: string, declared: readonly Tool[], station: StationTools): ToolCheck {
