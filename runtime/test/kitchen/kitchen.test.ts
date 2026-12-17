@@ -1,22 +1,27 @@
 // A whole ticket through the new kitchen: a real git origin, a fake `gh`
 // that holds issues and pull requests in memory, and a fake agent.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";
-import { gestures } from "../../src/kitchen/github.ts";
 import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
-import { applyAgentActions } from "../../src/kitchen/agents.ts";
-import { answerBody, readRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { riskKitchen, changeOn } from "../support/kitchen-scenes.ts";
+
+// A kitchen on a clone of the fake origin: `agent` launched for every kind with `env`, two places, no supervisor,
+// each log line kept in `lines`; `more` adds or replaces options.
+const kitchenOn = (on: { gh: Gh; root: string; clone: string; agent: string; env: NodeJS.ProcessEnv; lines: string[] }, more: Partial<Parameters<typeof openKitchen>[0]> = {}) =>
+  openKitchen({
+    repo: "o/r", base: "main", clone: on.clone, worktrees: join(on.root, "wt"), state: join(on.root, "state"), gh: on.gh, git: gitCli(on.env, on.clone),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: on.agent, args: [], input, cwd, env: on.env, secrets: {} }),
+    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => on.lines.push(line), ...more,
+  });
 
 test("no call of the kitchen's own git has a ticket folder as cwd during a cook's cycle: take, end, delivery, even for a cook that rewrites its own .git (#5218)", async () => {
   const { root, clone } = origin();
@@ -85,11 +90,7 @@ test("work a cook left and that cannot be committed is sent back, never left out
   // It commits a first part, stages a second one, and asks for a signature that no program gives.
   writeFileSync(agent, AGENT.replace("git add feature.txt;", `git add feature.txt; moved=yes;`).replace("echo '{", `if [ "$moved" = yes ]; then echo more > more.txt; git add more.txt; git config commit.gpgsign true; git config gpg.program false; fi; echo '{`), { mode: 0o755 });
   const lines: string[] = [];
-  const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
-    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
-    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
-  });
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines });
   await turnsUntil(() => lines.some((line) => line.startsWith("#1 sent back") || line === "#1 delivered"), kitchen.turn);
   assert.ok(lines.some((line) => /^#1 sent back — .*could not be committed/.test(line)), lines.join("\n"));
   assert.equal(fake.prs.length, 0);
@@ -106,11 +107,7 @@ test("a STUCK: whose work the kitchen cannot commit is sent back to a cook, not 
   const agent = join(root, "stuck-agent.sh");
   writeFileSync(agent, AGENT.replace(` git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work";`, ` echo more > more.txt; git add more.txt; git config commit.gpgsign true; git config gpg.program false;`).replace("Done: the work is committed, and this report is long enough to be one", "git commit is refused.\\nSTUCK: please commit my work by hand"), { mode: 0o755 });
   const lines: string[] = [];
-  const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
-    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
-    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
-  });
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines });
   await turnsUntil(() => lines.some((line) => line.startsWith("#1 sent back") || line.includes("parked")), kitchen.turn);
   const ticket = fake.issues.get(issue);
   assert.ok(lines.some((line) => /^#1 sent back — .*could not be committed/.test(line)), lines.join("\n"));
@@ -124,19 +121,7 @@ test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and
   const issue = fake.add("Add a feature", ["fire"]);
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  const kitchen = openKitchen({
-    repo: "o/r",
-    base: "main",
-    clone,
-    worktrees: join(root, "wt"),
-    state: join(root, "state"),
-    gh: fake.gh,
-    git: gitCli(env, clone),
-    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
-    places: () => 2,
-    supervisorEveryMs: Number.MAX_SAFE_INTEGER,
-    log: (line) => lines.push(line),
-  });
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines });
 
   await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
   assert.equal(fake.issues.get(issue)?.closed, true, lines.join("\n"));
@@ -275,19 +260,7 @@ test("a ticket the manager gives no usable gesture twice is parked for the super
   const fake = fakeGh();
   const issue = fake.add("Something vague", []);
   const lines: string[] = [];
-  const kitchen = openKitchen({
-    repo: "o/r",
-    base: "main",
-    clone: root,
-    worktrees: join(root, "wt"),
-    state: join(root, "state"),
-    gh: fake.gh,
-    git: gitCli(process.env, root),
-    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env: process.env, secrets: {} }),
-    places: () => 2,
-    supervisorEveryMs: Number.MAX_SAFE_INTEGER,
-    log: (line) => lines.push(line),
-  });
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone: root, agent, env: process.env, lines });
   await turnsUntil(() => fake.issues.get(issue)?.labels.includes("parked") === true, kitchen.turn);
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 asked of the manager once more — it gave no usable gesture", "manager called on #1", "#1 parked for the supervisor — the manager gave no usable gesture, twice"]);
   assert.equal(fake.issues.get(issue)?.labels.includes("parked:chef"), false);
@@ -311,7 +284,7 @@ test("a manager that ends while the turn reads GitHub is not called again over i
     return fake.gh(args, input);
   };
   const lines: string[] = [];
-  const kitchen = openKitchen({ repo: "o/r", base: "main", clone: root, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(process.env, root), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env: process.env, secrets: {} }), places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const kitchen = kitchenOn({ gh, root, clone: root, agent, env: process.env, lines });
   await turnsUntil(() => lines.some((line) => line.startsWith("#1 asked")) || lines.filter((line) => line.startsWith("manager called")).length > 1, kitchen.turn, 20);
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["manager called on #1", "#1 asked of the manager once more — it gave no usable gesture", "manager called on #1"]);
 });
@@ -424,20 +397,7 @@ test("a pull request parked for the chef's merge that starts conflicting goes ba
   const issue = fake.add("Touch a risk zone", ["fire"]);
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  const kitchen = openKitchen({
-    repo: "o/r",
-    base: "main",
-    clone,
-    worktrees: join(root, "wt"),
-    state: join(root, "state"),
-    gh: fake.gh,
-    git: gitCli(env, clone),
-    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
-    places: () => 2,
-    settings: () => ({ risk: ["feature.txt"], release: "auto", design: "auto", screens: [] }),
-    supervisorEveryMs: Number.MAX_SAFE_INTEGER,
-    log: (line) => lines.push(line),
-  });
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { settings: () => ({ risk: ["feature.txt"], release: "auto", design: "auto", screens: [] }) });
   const labels = () => fake.issues.get(issue)?.labels ?? [];
 
   await turnsUntil(() => labels().includes("parked:chef"), kitchen.turn);
@@ -474,20 +434,7 @@ esac
   const issue = fake.add("Report what was removed", ["fire"]);
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  const kitchen = openKitchen({
-    repo: "o/r",
-    base: "main",
-    clone,
-    worktrees: join(root, "wt"),
-    state: join(root, "state"),
-    gh: fake.gh,
-    git: gitCli(env, clone),
-    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
-    places: () => 2,
-    secrets: { GH_TOKEN: "ghp_secretvalue1234" },
-    supervisorEveryMs: Number.MAX_SAFE_INTEGER,
-    log: (line) => lines.push(line),
-  });
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { secrets: { GH_TOKEN: "ghp_secretvalue1234" } });
 
   await turnsUntil(() => fake.prs.length > 0, kitchen.turn);
   assert.equal(fake.prs[0]?.body, `Closes #${issue}\n\nCriterion 1: served, delivery 2\nToken [secret:GH_TOKEN] not shown\n`, lines.join("\n"));
@@ -515,11 +462,7 @@ esac
   fake.prs.push({ number: 100, head: `cook/${issue}-github`, checks: "SUCCESS", merged: false, body: `Closes #${issue}\n${previous}` });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
-    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
-    places: () => 2, secrets: {}, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
-  });
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { secrets: {} });
   await turnsUntil(() => lines.includes(`#${issue} delivered`), kitchen.turn);
   return { fake, issue, lines, cookInput: readFileSync(join(root, "cook-input"), "utf8") };
 }
@@ -554,11 +497,7 @@ esac
   const issue = fake.add("Report it whole", ["fire"]);
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
-    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
-    places: () => 2, secrets: {}, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
-  });
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { secrets: {} });
   const report = (n: number) => `Criterion 1: served, complete report of delivery ${n}\nCriterion 2: capture kept from the delivery before`;
   const first = readFileSync(new URL("../../../agents/kitchen/cook.md", import.meta.url), "utf8").slice(0, 60);
   const again = readFileSync(new URL("../../../agents/kitchen/cook-again.md", import.meta.url), "utf8").replace("{{pr}}", "100");
@@ -723,7 +662,7 @@ test("an in-pass epic whose PR conflicts with main gets one child, and nothing e
   fake.prs.push({ number: 50, head: `epic/${epic}`, checks: "SUCCESS", merged: false, base: "main", conflicting: true });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 0, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { places: () => 0 });
   await kitchen.turn();
   await kitchen.turn();
   const children = [...fake.issues.values()].filter((one) => one.number !== epic);
@@ -731,3 +670,29 @@ test("an in-pass epic whose PR conflicts with main gets one child, and nothing e
   assert.match(children[0]?.body ?? "", new RegExp(`^Epic: #${epic}\\n\\n.*conflicts with main`));
 });
 
+
+test("a step before the decision that throws every turn (an unreadable no-ci.json) is logged and never keeps a ready ticket from being taken (#5915)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines });
+  mkdirSync(join(root, "state"), { recursive: true });
+  writeFileSync(join(root, "state", "no-ci.json"), "{ not json");
+  await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
+  assert.equal(fake.issues.get(issue)?.closed, true, lines.join("\n"));
+  assert.ok(lines.some((line) => /^the pull requests without a CI could not be watched — /.test(line)), lines.join("\n"));
+});
+
+test("eight open unparked fire + prio:2 + triage tickets with model, effort and spent labels, no agent, no open PR: a cook is launched on the first (#5925)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const labels = ["fire", "prio:2", "triage", "model:sonnet", "effort:medium", "spent:2"];
+  const numbers = Array.from({ length: 8 }, (_, i) => fake.add(`Ticket ${i + 1}`, labels));
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines });
+  await turnsUntil(() => numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), kitchen.turn);
+  assert.ok(numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), lines.join("\n"));
+});

@@ -1,6 +1,6 @@
 // The agents the kitchen runs, as files: each run is a directory under the project's state, launched through
 // the relay (`relais.ts`) so it outlives the kitchen. A restarted kitchen finds the same runs: nothing lives in memory.
-import { spawn } from "../sans-invite.ts";
+import { spawn } from "../shared/sans-invite.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ENGINES, engine, type Engine } from "../engine/index.ts";
@@ -49,7 +49,9 @@ export function listRuns(root: string): { running: Run[]; finished: Finished[] }
 export function forget(run: Run) {
   const done = join(run.dir, "..", "..", "done");
   mkdirSync(done, { recursive: true });
-  renameSync(run.dir, join(done, `${run.started}-${run.name}`));
+  const target = join(done, `${run.started}-${run.name}`);
+  rmSync(target, { recursive: true, force: true }); // an older copy under the same name would refuse the move, and the run would end again every turn (#5923)
+  renameSync(run.dir, target);
   for (const old of readdirSync(done).sort().slice(0, -100)) rmSync(join(done, old), { recursive: true, force: true });
 }
 export type Launch = { command: string; args: string[]; input: string; cwd: string; env: NodeJS.ProcessEnv; secrets: Record<string, string>; engine?: string };

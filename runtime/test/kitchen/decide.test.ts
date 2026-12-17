@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decide, triesOf, type Issue, type PullRequest } from "../../src/kitchen/decide.ts";
-import { waitingLog } from "../../src/waiting-log.ts";
+import { idleLog, readyReasons, waitingLog } from "../../src/waiting-log.ts";
 
 const issue = (number: number, labels: string[] = [], extra: Partial<Issue> = {}): Issue => ({ number, title: `#${number}`, labels, trusted: true, dependsOn: [], ...extra });
 const pr = (n: number, extra: Partial<PullRequest> = {}): PullRequest => ({ number: 1000 + n, issue: n, checks: "success", failing: [], conflicting: false, ...extra });
@@ -345,4 +345,72 @@ test("the state of 30 November 2026: seven epics cooked at once, 17 open pull re
   assert.deepEqual([...new Set(takes(actions).map((n) => epicOf.get(n)))], [4931, 4970, undefined]);
   assert.deepEqual(takes(actions), [4936, 4973, 4974, 5000]);
   assert.deepEqual(actions.filter((a) => a.kind !== "take"), [], "no cook is requeued, no pass is lost, no new epic is split");
+});
+
+test("a kitchen with no agent running that takes none of its ready tickets says why, once, and again when the reason changes (#5911)", () => {
+  const lines: string[] = [];
+  const say = idleLog((line) => lines.push(line));
+  const idle = (issues: Issue[], prs: PullRequest[] = [], extra: Partial<Context> = {}) => {
+    const ctx = context({ running: { cooks: [], passes: [], manager: false, supervisor: false }, ...extra });
+    say(issues, prs, decide(issues, prs, ctx), ctx);
+  };
+  const waiting = [issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire", "parked:chef"]), issue(20, ["epic", "prio:2"], { split: true }), child(21, 20), child(22, 20, ["fire"], { dependsOn: [99] }), issue(99, ["human"])];
+  idle(waiting, [], { lastSupervisor: 1e9 });
+  idle(waiting, [], { lastSupervisor: 1e9 });
+  assert.deepEqual(lines, ["idle, with ready tickets and no take: #21 (it waits for the place of epic #10); #22 (it depends on #99)"]);
+  idle([issue(1, ["fire"])], [], { places: 0, lastSupervisor: 1e9 });
+  assert.equal(lines.length, 2);
+  assert.match(lines[1] ?? "", /#1 \(the kitchen has no place for a cook/);
+  // A ticket taken, or any agent at work, is not idleness.
+  idle([issue(1, ["fire"])], [], { lastSupervisor: 1e9 });
+  assert.equal(lines.length, 2);
+});
+
+test("with no agent running, a child of an unparked split epic carrying fire is taken, its PR open or not (#5915)", () => {
+  const epic = issue(5761, ["epic", "prio:2"], { split: true, children: [5859, 5898, 5866, 5800] });
+  const issues = [epic, issue(5859, ["fire", "try:2"], { epic: 5761 }), issue(5898, ["fire"], { epic: 5761 }), issue(5866, ["fire"], { epic: 5761 })];
+  const prs = [pr(5859), pr(5898)];
+  const actions = decide(issues, prs, context({ places: 3 }));
+  assert.deepEqual(actions.filter((a) => a.kind === "take" || a.kind === "review").map((a) => (a as { issue: number }).issue).sort(), [5859, 5866, 5898]);
+});
+
+test("children of an unparked epic with open PRs are taken beside an approved parked:chef epic with a mergeable PR, no agent running (#5919)", () => {
+  const epic = issue(5761, ["epic", "prio:2"], { split: true, children: [5859, 5898, 5866, 5800] });
+  const chefEpic = issue(5759, ["epic", "prio:2", "parked:chef", "approved"], { split: true, children: [5700, 5701] });
+  const issues = [chefEpic, epic, issue(5859, ["fire", "prio:2", "try:2"], { epic: 5761 }), issue(5898, ["fire", "prio:2"], { epic: 5761 }), issue(5866, ["fire", "prio:2"], { epic: 5761 })];
+  const prs = [pr(5859), pr(5898), pr(5759)];
+  const actions = decide(issues, prs, context({ places: 3 }));
+  assert.ok(actions.some((a) => a.kind === "take"), JSON.stringify(actions));
+});
+
+test("the idle line and the supervisor's facts name why a ready ticket is not taken, and the parked ones are left out (#5919)", () => {
+  const lines: string[] = [];
+  const issues = [issue(2, ["fire", "parked"]), issue(3, ["fire"])];
+  idleLog((line) => lines.push(line))(issues, [], [], { places: 2, running: { cooks: [], passes: [], manager: false, supervisor: false } });
+  assert.equal(lines[0], "idle, with ready tickets and no take: #3 (no rule takes it)");
+});
+
+test("a ready ticket left only because the places are full says so, not 'no rule takes it' (#5919)", () => {
+  const issues = [issue(1, ["fire"]), issue(2, ["fire"]), issue(3, ["fire"])];
+  const running = { cooks: [9], passes: [], manager: false, supervisor: false };
+  // One place, one cook running: every ready ticket waits for a place.
+  for (const why of readyReasons(issues, [], { places: 1, running }).values()) assert.match(why, /places are full \(1 cooks running, 0 taken this turn, 1 places\)/);
+  // Two places, one cook, one take this turn: the others wait for a place too.
+  for (const why of readyReasons(issues, [], { places: 2, running }, 1).values()) assert.match(why, /places are full/);
+  // A free place left and nothing takes the ticket: the old answer stands.
+  assert.equal(readyReasons(issues, [], { places: 2, running }, 0).get(1), "no rule takes it");
+});
+
+test("with no agent running, open unparked fire tickets carrying triage, model, effort and spent labels are taken by priority (#5923)", () => {
+  const labels = (n: number) => ["fire", "prio:2", "triage:ready", "model:sonnet", "effort:low", "spent:340k", ...(n === 5902 ? ["try:1"] : [])];
+  const issues = [5890, 5895, 5902, 5905].map((n) => issue(n, labels(n)));
+  const actions = decide(issues, [], context({ places: 2 }));
+  assert.deepEqual(actions.filter((a) => a.kind === "take").map((a) => (a as { issue: number }).issue), [5890, 5895]);
+});
+
+test("a ready ticket of an untrusted author, or carrying human or idea, is shown as waiting for someone, never left silently idle (#5925)", () => {
+  const lines: string[] = [];
+  const issues = [issue(1, ["fire", "prio:2", "triage"], { trusted: false }), issue(2, ["fire", "human"]), issue(3, ["fire", "idea"])];
+  idleLog((line) => lines.push(line))(issues, [], [], { places: 2, running: { cooks: [], passes: [], manager: false, supervisor: false } });
+  assert.match(lines[0] ?? "", /#1 \(its author is not trusted: a writer labels it `accepted`.*#2 \(it carries `human`.*#3 \(it carries `idea`/);
 });

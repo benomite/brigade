@@ -176,17 +176,8 @@ export function assembler(options: OptionsAssemblage, dossier: string): string {
   // L'icône du raccourci et de la liste des applications : posée à côté de l'exécutable.
   cpSync(join(ICI, "icones", "Brigade.ico"), join(dossier, ICONE));
 
-  // L'app : ses sources, son package.json — au nom de l'app, à la version construite — et ses
-  // dépendances de production, rangées comme dans le dépôt : la vue les charge par `../../node_modules`.
   const dansApp = join(ressources, APP_OF_PACKAGE);
-  cpSync(join(app, "src"), join(dansApp, "src"), { recursive: true });
-  const { devDependencies: _dev, scripts: _scripts, ...declare } = JSON.parse(readFileSync(join(app, "package.json"), "utf8"));
-  writeFileSync(join(dansApp, "package.json"), `${JSON.stringify({ ...declare, productName: NOM, version: options.version }, null, 2)}\n`);
-  for (const dependance of dependancesDeProduction(JSON.parse(readFileSync(join(app, "package-lock.json"), "utf8")))) {
-    const source = join(app, dependance);
-    if (!existsSync(source)) echouer(`${dependance} is missing from ${app} — install the app's dependencies first (\`npm ci --ignore-scripts --prefix app\`)`);
-    cpSync(source, join(dansApp, dependance), { recursive: true });
-  }
+  porterLApp(app, dansApp, options.version);
   // node-pty : rien que ce qui est compilé pour win32-x64, sans ses symboles de débogage (`.pdb`),
   // ni ses sources. Un `build/` compilé ici passerait devant, pour l'architecture de cette machine.
   const pty = join(dansApp, "node_modules", "node-pty");
@@ -360,23 +351,37 @@ export function construire(options: OptionsConstruction): string {
   return installeur;
 }
 
+// L'app : ses sources, son package.json — au nom de l'app, à la version construite — et ses
+// dépendances de production, rangées comme dans le dépôt : la vue les charge par `../../node_modules`.
+// Le paquet Linux la porte de même.
+export function porterLApp(app: string, dansApp: string, version: string): void {
+  cpSync(join(app, "src"), join(dansApp, "src"), { recursive: true });
+  const { devDependencies: _dev, scripts: _scripts, ...declare } = JSON.parse(readFileSync(join(app, "package.json"), "utf8"));
+  writeFileSync(join(dansApp, "package.json"), `${JSON.stringify({ ...declare, productName: NOM, version }, null, 2)}\n`);
+  for (const dependance of dependancesDeProduction(JSON.parse(readFileSync(join(app, "package-lock.json"), "utf8")))) {
+    const source = join(app, dependance);
+    if (!existsSync(source)) echouer(`${dependance} is missing from ${app} — install the app's dependencies first (\`npm ci --ignore-scripts --prefix app\`)`);
+    cpSync(source, join(dansApp, dependance), { recursive: true });
+  }
+}
+
 // Un fichier téléchargé, vérifié contre son empreinte SHA-256.
-async function telecharger(adresse: string, quoi: string): Promise<Buffer> {
+export async function telecharger(adresse: string, quoi: string): Promise<Buffer> {
   const reponse = await fetch(adresse).catch((erreur: unknown) => echouer(`${adresse} could not be fetched: ${erreur instanceof Error ? erreur.message : String(erreur)} — give ${quoi}`));
   if (!reponse.ok) echouer(`${adresse} answered ${reponse.status} — give ${quoi}`);
   return Buffer.from(await reponse.arrayBuffer());
 }
-const sha256 = (contenu: Buffer) => createHash("sha256").update(contenu).digest("hex");
+export const sha256 = (contenu: Buffer) => createHash("sha256").update(contenu).digest("hex");
 
-// Electron pour win32-x64, de la version que l'app déclare : son zip, téléchargé et vérifié
+// Electron pour `plateforme`-x64, de la version que l'app déclare : son zip, téléchargé et vérifié
 // comme `npm start` pose le sien (node_modules/electron/install.js).
-async function zipDElectron(): Promise<string> {
+export async function zipDElectron(plateforme: "win32" | "linux"): Promise<string> {
   const electron = join(APP, "node_modules", "electron");
   const { version } = JSON.parse(readFileSync(join(electron, "package.json"), "utf8"));
   const checksums = JSON.parse(readFileSync(join(electron, "checksums.json"), "utf8"));
   const { downloadArtifact } = await import(pathToFileURL(join(APP, "node_modules", "@electron", "get", "dist", "index.js")).href);
-  console.log(`brigade: downloading Electron ${version} for win32-${ARCH}…`);
-  return downloadArtifact({ version, artifactName: "electron", platform: "win32", arch: ARCH, checksums });
+  console.log(`brigade: downloading Electron ${version} for ${plateforme}-${ARCH}…`);
+  return downloadArtifact({ version, artifactName: "electron", platform: plateforme, arch: ARCH, checksums });
 }
 
 // Le `node.exe` officiel pour win-x64, dans la version de celui qui lance cette commande.
@@ -449,7 +454,7 @@ async function principal(): Promise<void> {
 
   const atelier = mkdtempSync(join(tmpdir(), "brigade-windows-"));
   try {
-    let electron = options.electron === undefined ? await zipDElectron() : resolve(options.electron);
+    let electron = options.electron === undefined ? await zipDElectron("win32") : resolve(options.electron);
     if (!statSync(electron).isDirectory()) {
       const extrait = join(atelier, "electron");
       extraireZip(readFileSync(electron), extrait);

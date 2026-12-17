@@ -38,7 +38,10 @@
 #     sous Linux, le tien sous macOS), puis `gh auth setup-git` ;
 #   - Claude : sous Linux, `claude setup-token`, dont le jeton est rangé sans
 #     être montré (runtime/src/connexion-max/connecter-cli.ts) ; sous macOS,
-#     `claude auth login`, comme le bouton de l'app.
+#     `claude auth login`, comme le bouton de l'app. Avec BRIGADE_STATION_CODEX=1,
+#     la station cuisine sur Codex et ne demande rien à Claude : la connexion
+#     Codex (runtime/src/engine/codex/connect-cli.ts sous Linux, `codex login`
+#     sous macOS) prend sa place, et `claude` n'est pas posé.
 #
 # La relancer est sans risque : elle n'installe que ce qui a changé, laisse la
 # station tourner si rien n'a changé, et ne refait pas une connexion déjà
@@ -135,6 +138,8 @@ NODE="$LIB/node/bin/node"
 CONNEXION="$LIB/runtime/src/connexion-max/connecter-cli.ts"
 # La connexion Codex, pour une station qui cuisine sur Codex (BRIGADE_STATION_CODEX=1).
 CONNEXION_CODEX="$LIB/runtime/src/engine/codex/connect-cli.ts"
+DOSSIER_CODEX=/var/lib/brigade-codex
+REGLAGES=/var/lib/brigade/station-reglages.json
 # Le PATH des unités de la station : celui où le compte trouve `gh`.
 PATH_DU_COMPTE=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
@@ -198,15 +203,27 @@ linux() {
   MAISON="$(getent passwd "$COMPTE" | cut -d: -f6)"
   [ -n "$MAISON" ] || refuser "le compte $COMPTE n'existe pas après l'installation du paquet"
   connexion_github sous_le_compte || non_connectee "sa connexion GitHub n'est pas faite"
-  [ -x "$NODE" ] && [ -f "$CONNEXION" ] || non_connectee "l'étape de sa connexion Max manque au paquet ($CONNEXION)"
+  [ -x "$NODE" ] || non_connectee "le node du paquet manque ($NODE)"
+  if [ "${BRIGADE_STATION_CODEX:-}" = 1 ]; then
+    # Une station qui cuisine sur Codex ne demande rien à Claude : ni connexion Max, ni `claude`.
+    [ -f "$CONNEXION_CODEX" ] || non_connectee "l'étape de sa connexion Codex manque au paquet ($CONNEXION_CODEX)"
+    echo
+    dire "la connexion Codex du compte $COMPTE"
+    en_root "$NODE" "$CONNEXION_CODEX" <"$TERMINAL" || non_connectee "sa connexion Codex n'est pas faite"
+    # Le moteur de la station, et l'identifiant que la cuisine lit : une fois, sans toucher à ce que le chef a réglé.
+    en_root install -d -m 755 /etc/brigade
+    printf 'BRIGADE_CODEX_CREDENTIAL_FILE=%s\n' "$DOSSIER_CODEX/auth.json" | en_root tee /etc/brigade/codex.env >/dev/null
+    if [ ! -e "$REGLAGES" ]; then
+      printf '{"engine":"codex"}\n' | en_root install -m 644 -o "$COMPTE" /dev/stdin "$REGLAGES"
+    fi
+    en_root systemctl restart "$SERVICE" || non_connectee "la station ne redémarre pas avec Codex"
+    dire "la station est connectée à GitHub et à Codex — la suite : tes projets, une ligne chacun dans /var/lib/brigade/kitchen/projects (le guide : docs/installation-station.md, dépôt $DEPOT)"
+    return 0
+  fi
+  [ -f "$CONNEXION" ] || non_connectee "l'étape de sa connexion Max manque au paquet ($CONNEXION)"
   echo
   dire "la connexion Max du compte $COMPTE"
   en_root "$NODE" "$CONNEXION" <"$TERMINAL" || non_connectee "sa connexion Max n'est pas faite"
-  if [ "${BRIGADE_STATION_CODEX:-}" = 1 ]; then
-    [ -f "$CONNEXION_CODEX" ] || non_connectee "l'étape de sa connexion Codex manque au paquet ($CONNEXION_CODEX)"
-    dire "la connexion Codex du compte $COMPTE"
-    en_root "$NODE" "$CONNEXION_CODEX" <"$TERMINAL" || non_connectee "sa connexion Codex n'est pas faite"
-  fi
   dire "la station est connectée à GitHub et à Claude — la suite : tes projets, une ligne chacun dans /var/lib/brigade/kitchen/projects (le guide : docs/installation-station.md, dépôt $DEPOT)"
 }
 
@@ -288,7 +305,10 @@ mac() {
       ln -sf "$BASE/gh/bin/gh" "$BASE/bin/gh"
     fi
   fi
-  if ! command -v claude >/dev/null; then
+  if [ "${BRIGADE_STATION_CODEX:-}" = 1 ]; then
+    # Une station sur Codex ne pose pas `claude` : elle réclame `codex`, que l'installeur ne pose pas.
+    command -v codex >/dev/null || refuser "codex manque : l'installer (npm install -g @openai/codex, ou brew install codex), puis relancer la commande"
+  elif ! command -v claude >/dev/null; then
     dire "installation de claude, par l'installeur officiel"
     curl -fsSL https://claude.ai/install.sh | bash || refuser "l'installeur de claude a échoué (sa sortie est au-dessus)"
   fi
@@ -443,6 +463,17 @@ PLIST
     return 0
   fi
   connexion_github env || non_connectee "sa connexion GitHub n'est pas faite"
+  if [ "${BRIGADE_STATION_CODEX:-}" = 1 ]; then
+    if codex login status >/dev/null 2>&1; then
+      dire "Codex : déjà connecté — rien à refaire"
+    else
+      echo
+      dire "la connexion Codex — avec ton abonnement ChatGPT, une seule fois"
+      codex login --device-auth <"$TERMINAL" || non_connectee "sa connexion Codex n'est pas faite"
+    fi
+    dire "la station est connectée à GitHub et à Codex — la suite : tes projets, une ligne chacun dans $RACINE/kitchen/projects (le guide : docs/installation-station.md, dépôt $DEPOT)"
+    return 0
+  fi
   if claude auth status >/dev/null 2>&1; then
     dire "Claude : déjà connecté — rien à refaire"
   else

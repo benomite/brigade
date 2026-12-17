@@ -33,7 +33,7 @@ export function connectionOfTheSession(session: Session): ConnectionClaude {
 // Le `claude` de cet ordinateur : celui que nomme `BRIGADE_CLAUDE_BIN` (un essai), sinon celui du PATH.
 export const claudeOf = (env: NodeJS.ProcessEnv): string => env.BRIGADE_CLAUDE_BIN || "claude";
 
-export const NOT_CONNECTED = (projectName: string) => `Claude Code is not logged in on this computer: log in, and ${projectName} starts cooking.`;
+export const NOT_CONNECTED = (projectName: string, engine = "Claude Code") => `${engine} is not logged in on this computer: log in, and ${projectName} starts cooking.`;
 
 export type OptionsOfOpen = {
   ouvrirLaCopie: (options: { repository: string; project?: string; folder?: string; progres?: (step: Progress) => void }) => Promise<LocalCopy>;
@@ -42,7 +42,7 @@ export type OptionsOfOpen = {
   configuration: () => Configuration;
   ajouter: (projectName: Declare) => string | undefined;
   progres: (repo: string, step: Progress) => void;
-  connexionClaude: () => Promise<ConnectionClaude>;
+  connexionClaude: () => Promise<ConnectionClaude>; engineName?: () => string;
 };
 
 const text = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
@@ -73,7 +73,7 @@ export function openOfAStation(options: OptionsOfOpen): (name: unknown, repo: un
         } catch {
           connection = "inconnue";
         }
-        if (connection === "perdue") return { state: "login", project, repository, cause: "login", reason: NOT_CONNECTED(project) };
+        if (connection === "perdue") return { state: "login", project, repository, cause: "login", reason: NOT_CONNECTED(project, options.engineName?.()) };
         connected = connection === "connectee";
       }
       const already = options.configuration().projets.find((projectName) => projectName.nom === project);

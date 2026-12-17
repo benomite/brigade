@@ -2,9 +2,9 @@ import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { promisify } from "node:util";
-import { argumentPourLeBashDeGit, citerArgument, envSansInvite, execFile, execFileSync, interpreteDuShebang, lancementSousWindows, ligneDeCmd, shellsDeGit, type OutilsWindows } from "../src/sans-invite.ts";
+import { argumentPourLeBashDeGit, citerArgument, envSansInvite, execFile, execFileSync, interpreteDuShebang, lancementSousWindows, ligneDeCmd, shellsDeGit, type OutilsWindows } from "../src/shared/sans-invite.ts";
 import { repertoireTemporaire } from "./outils.ts";
 import { windowsOnly } from "./support/plateforme.ts";
 
@@ -53,7 +53,7 @@ test("`runtime/src` : aucun lancement de process ne contourne l'environnement sa
       .split("\n")
       .filter((ligne) => !ligne.trimStart().startsWith("//"))
       .join("\n");
-    if (nom === "sans-invite.ts") continue;
+    if (nom.split(sep).join("/") === "shared/sans-invite.ts") continue;
     assert.doesNotMatch(code, /node:child_process/, `${nom} lance ses process lui-même`);
     assert.doesNotMatch(code, /require\(\s*["'](node:)?child_process["']\s*\)|import\(\s*["'](node:)?child_process["']\s*\)/, nom);
     assert.doesNotMatch(code, /process\.binding\(/, nom);

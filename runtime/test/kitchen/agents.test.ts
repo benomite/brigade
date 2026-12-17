@@ -470,3 +470,9 @@ test("a supervisor split of a split epic names only the new children, not the on
   assert.deepEqual(opened, ["missing"]);
   assert.ok(comments.some((c) => c.includes("added #61 as") && !c.includes("#4") && !c.includes("#5,")));
 });
+
+test("the supervisor reads why the kitchen does not take a ready ticket (#5919)", () => {
+  const issues: Issue[] = [{ number: 5859, title: "Ready", labels: ["fire"], trusted: true, dependsOn: [] }];
+  const text = prompts().supervisor({ issues, running: [], now: 0, main: "", parked: [], notTaken: new Map([[5859, "no rule takes it"]]) });
+  assert.match(text, /#5859 \[fire\] Ready — prêt, la cuisine ne le prend pas : no rule takes it/);
+});

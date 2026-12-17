@@ -219,6 +219,16 @@ describe("ce que dpkg joue à l'installation et à la mise à jour", { skip: san
     writeFileSync(copie, local);
     return copie;
   };
+  // Ce que tout postinst fait de l'ancien renouvellement avant de démarrer ou de relancer la station : arrêté, désactivé, oublié.
+  const RENOUVELLEMENT_RETIRE = [
+    "systemctl stop brigade-station-renouvellement.service",
+    "systemctl disable brigade-station-renouvellement.service",
+    "systemctl stop brigade-station-renouvellement.timer",
+    "systemctl disable brigade-station-renouvellement.timer",
+    "systemctl daemon-reload",
+    "systemctl reset-failed brigade-station-renouvellement.service",
+    "systemctl reset-failed brigade-station-renouvellement.timer",
+  ];
   // Un système vierge : ni compte ni groupe brigade.
   const vierge = { getent: "exit 2", adduser: "", systemctl: 'case "$1" in is-enabled|--quiet) exit 1 ;; esac' };
 
@@ -230,13 +240,7 @@ describe("ce que dpkg joue à l'installation et à la mise à jour", { skip: san
       systeme.appels().filter((a) => !a.startsWith("getent")),
       [
         "adduser --quiet --system --group --home /home/brigade --shell /bin/bash brigade",
-        "systemctl stop brigade-station-renouvellement.service",
-      "systemctl disable brigade-station-renouvellement.service",
-        "systemctl stop brigade-station-renouvellement.timer",
-      "systemctl disable brigade-station-renouvellement.timer",
-        "systemctl daemon-reload",
-        "systemctl reset-failed brigade-station-renouvellement.service",
-        "systemctl reset-failed brigade-station-renouvellement.timer",
+        ...RENOUVELLEMENT_RETIRE,
         "systemctl enable --now brigade-station.service",
       ],
     );
@@ -262,13 +266,7 @@ describe("ce que dpkg joue à l'installation et à la mise à jour", { skip: san
     assert.deepEqual(
       systeme.appels().filter((a) => a.startsWith("systemctl") && !a.includes("is-enabled") && !a.includes("is-active")),
       [
-        "systemctl stop brigade-station-renouvellement.service",
-      "systemctl disable brigade-station-renouvellement.service",
-        "systemctl stop brigade-station-renouvellement.timer",
-      "systemctl disable brigade-station-renouvellement.timer",
-        "systemctl daemon-reload",
-        "systemctl reset-failed brigade-station-renouvellement.service",
-        "systemctl reset-failed brigade-station-renouvellement.timer",
+        ...RENOUVELLEMENT_RETIRE,
         "systemctl restart brigade-station-porte.service",
         "systemctl restart brigade-station.service",
       ],
@@ -281,13 +279,7 @@ describe("ce que dpkg joue à l'installation et à la mise à jour", { skip: san
     assert.deepEqual(
       systeme.appels().filter((a) => a.startsWith("systemctl") && !a.includes("is-enabled") && !a.includes("is-active")),
       [
-        "systemctl stop brigade-station-renouvellement.service",
-      "systemctl disable brigade-station-renouvellement.service",
-        "systemctl stop brigade-station-renouvellement.timer",
-      "systemctl disable brigade-station-renouvellement.timer",
-        "systemctl daemon-reload",
-        "systemctl reset-failed brigade-station-renouvellement.service",
-        "systemctl reset-failed brigade-station-renouvellement.timer",
+        ...RENOUVELLEMENT_RETIRE,
         "systemctl restart brigade-station.service",
       ],
     );

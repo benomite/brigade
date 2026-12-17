@@ -6,13 +6,14 @@ import { execFile, spawn } from "node:child_process";
 import type { ActionOfPrerequisite, Prerequisites, ResultOfClaudeLogin, StateOfPrerequisite } from "./vue/bridge.d.ts";
 import { readTheAccountGitHub } from "./account/connection-github.ts";
 import { sessionOfClaude } from "./account/local-copy.ts";
+import { prerequisiteOfCodex } from "../../runtime/src/shared/engine/codex-session.ts";
 
 export const PAGE_OF_GIT = "https://git-scm.com/downloads";
 export const PAGE_OF_GH = "https://cli.github.com";
 export const PAGE_OF_CLAUDE = "https://docs.claude.com/en/docs/claude-code/setup";
 export const PAGES_OF_PREREQUISITES: readonly string[] = [PAGE_OF_GIT, PAGE_OF_GH, PAGE_OF_CLAUDE];
 
-export type OptionsOfPrerequisites = { git: string; gh: string; claude: string; env: NodeJS.ProcessEnv };
+export type OptionsOfPrerequisites = { git: string; gh: string; claude: string; codex?: boolean; env: NodeJS.ProcessEnv }; // `codex`: the station cooks on Codex, which takes the place of Claude Code
 
 const installOf = (page: string, label: string): ActionOfPrerequisite => ({ kind: "install", page, label });
 
@@ -43,7 +44,7 @@ async function readClaude(claude: string, env: NodeJS.ProcessEnv): Promise<State
 }
 
 export async function checkThePrerequisites(options: OptionsOfPrerequisites): Promise<Prerequisites> {
-  const items = await Promise.all([readGit(options.git, options.env), readGh(options.gh, options.env), readClaude(options.claude, options.env)]);
+  const items = await Promise.all([readGit(options.git, options.env), readGh(options.gh, options.env), options.codex ? prerequisiteOfCodex(options.env) : readClaude(options.claude, options.env)]);
   return { ready: items.every((item) => item.state === "ready"), items };
 }
 

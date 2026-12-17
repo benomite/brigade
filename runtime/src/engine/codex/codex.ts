@@ -1,6 +1,7 @@
 // The Codex adapter of the engine seam: the one place that knows the Codex CLI's command line, stream and credential.
-import { execFileSync } from "../../sans-invite.ts";
+import { execFileSync } from "../../shared/sans-invite.ts";
 import { DENIED_COMMANDS, type Engine, type Safeguard, type StartRequest } from "../engine.ts";
+import { CODEX_SHOWN } from "../../shared/engines-shown.ts";
 import { CODEX_SAFEGUARDS } from "../../shared/engine-safeguards.ts";
 import { argumentsCodex, codexEnvironment } from "./launch.ts";
 import { CREDENTIAL_FILE, retain, withCredential } from "./credential.ts";
@@ -53,8 +54,7 @@ export function codexFor(station: CodexStation): Engine {
 }
 
 export const codex: Engine = {
-  id: "codex",
-  name: "Codex",
+  ...CODEX_SHOWN,
   safeguards: CODEX_SAFEGUARDS,
   start(binary: string, request: StartRequest) {
     const base = { ...codexEnvironment(request.environment), ...(request.privateTemp === undefined ? {} : { TMPDIR: request.privateTemp }), ...request.relay };

@@ -54,23 +54,29 @@ function limitOf(headers: { get(name: string): string | null } | undefined): Lim
   return remaining === null || total === null || total === 0 || resumption === null ? null : { restant: remaining, total, repriseLe: resumption * 1000 };
 }
 
+// Un appel gardé : abandonné, avec ce message, quand rien n'a répondu dans le délai.
+async function guarded<T>(delay: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const abandon = new AbortController();
+  const guard = setTimeout(() => abandon.abort(new Error(`GitHub gave no answer within ${Math.round(delay / 1000)} s`)), delay);
+  try {
+    return await run(abandon.signal);
+  } catch (error) {
+    throw abandon.signal.aborted && abandon.signal.reason instanceof Error ? abandon.signal.reason : error;
+  } finally {
+    clearTimeout(guard);
+  }
+}
+
 export function byFetch(options: { fetch?: typeof fetch; delaiMs?: number } = {}): Send {
   const call = options.fetch ?? fetch;
-  return async (address, headers) => {
-    const abandon = new AbortController();
-    const guard = setTimeout(() => abandon.abort(new Error(`GitHub gave no answer within ${Math.round((options.delaiMs ?? DELAY_MS) / 1000)} s`)), options.delaiMs ?? DELAY_MS);
-    try {
-      const answer = await call(address, { headers: headers, signal: abandon.signal });
+  return (address, headers) =>
+    guarded(options.delaiMs ?? DELAY_MS, async (signal) => {
+      const answer = await call(address, { headers: headers, signal });
       const etag = answer.headers?.get("etag");
       const limit = limitOf(answer.headers);
       const after = whole(answer.headers?.get("retry-after"));
       return { status: answer.status, data: bodyRead(await answer.text()), ...(etag == null ? {} : { etag }), ...(limit === null ? {} : { limite: limit }), ...(after === null ? {} : { reessayerApresMs: after * 1000 }) };
-    } catch (error) {
-      throw abandon.signal.aborted && abandon.signal.reason instanceof Error ? abandon.signal.reason : error;
-    } finally {
-      clearTimeout(guard);
-    }
-  };
+    });
 }
 
 function messageOf(data: unknown): string | null {
