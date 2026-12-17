@@ -114,6 +114,6 @@ test("a cook of a ticket that names a tool is told the command, by a path that e
   });
   await kitchen.turn();
   const command = /`node (\S+) <outil>/.exec(inputs[0] ?? "")?.[1];
-  assert.ok(command !== undefined && isAbsolute(command) && existsSync(command), inputs[0]);
+  assert.ok(command !== undefined && isAbsolute(command) && existsSync(command), inputs[0] ?? "");
   assert.match(inputs[0] ?? "", /Ce ticket utilise : voice/);
 });
