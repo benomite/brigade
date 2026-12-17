@@ -339,12 +339,13 @@ test("a split child closes as not planned with a comment naming its replacements
 
 // The split's writes on GitHub, in order: two tickets opened, #3's body, #4's two links, the comment, the closing, its comment.
 const SPLIT_WRITES = ["issue create", "issue create", "issue edit 3", "POST repos/o/r/issues/4/dependencies/blocked_by", "POST repos/o/r/issues/4/dependencies/blocked_by", "issue comment 2", "issue close 2", "issue comment 2"];
-const writeOf = (args: string[]) => (args[0] === "issue" && ["create", "edit", "comment", "close"].includes(args[1] ?? "") ? args.slice(0, args[1] === "create" ? 2 : 3).join(" ") : args.includes("POST") ? `POST ${args[3]}` : null);
+// The kitchen's own held-ticket notice (#5927) is not one of the split's writes.
+const writeOf = (args: string[], input = "") => ([...args, input].some((arg) => arg.includes("kitchen-held")) ? null : args[0] === "issue" && ["create", "edit", "comment", "close"].includes(args[1] ?? "") ? args.slice(0, args[1] === "create" ? 2 : 3).join(" ") : args.includes("POST") ? `POST ${args[3]}` : null);
 for (let stop = 1; stop <= SPLIT_WRITES.length; stop++) {
   test(`a kitchen stopped before the split's write ${stop} of ${SPLIT_WRITES.length} (${SPLIT_WRITES[stop - 1]}) finishes it once restarted: no ticket twice, nothing started early (#4967, 2, 6)`, async () => {
     const { fake, child, byBody, byLink, kitchen, restart, replacements, startedEarly, lines } = childSplit();
     const seen: string[] = [];
-    fake.stopAt((args) => writeOf(args) !== null && seen.push(writeOf(args) as string) === stop);
+    fake.stopAt((args, input) => writeOf(args, input) !== null && seen.push(writeOf(args, input) as string) === stop);
     await Promise.race([turnsUntil(() => false, kitchen.turn, 20), fake.stopped]);
     assert.deepEqual(seen, SPLIT_WRITES.slice(0, stop), lines.join("\n"));
     const again = restart();
@@ -402,7 +403,7 @@ for (let stop = 1; stop <= LONE_WRITES.length; stop++) {
   test(`a kitchen stopped before a lone split's write ${stop} of ${LONE_WRITES.length} (${LONE_WRITES[stop - 1]}) finishes it once restarted, without asking the manager again and without a child twice (#5136, 1, 2, 3, 4)`, async () => {
     const { fake, ticket, kitchen, restart, children, done, lines } = loneSplit();
     const seen: string[] = [];
-    fake.stopAt((args) => writeOf(args) !== null && seen.push(writeOf(args) as string) === stop);
+    fake.stopAt((args, input) => writeOf(args, input) !== null && seen.push(writeOf(args, input) as string) === stop);
     await Promise.race([turnsUntil(() => false, kitchen.turn, 20), fake.stopped]);
     assert.deepEqual(seen, LONE_WRITES.slice(0, stop), lines.join("\n"));
     // Until every child exists, the parent has neither its label nor its comment.

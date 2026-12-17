@@ -50,9 +50,8 @@ export function heldNotice({ comments, comment, log }: { comments: (n: number) =
   return async (reasons: ReadonlyMap<number, string>, context: { running: Running }, actions: readonly Action[]) => {
     const { cooks, passes, manager, supervisor } = context.running;
     if (cooks.length + passes.length > 0 || manager || supervisor || actions.some((action) => action.kind === "take" || action.kind === "review")) return said.clear();
-    // A ticket that waits for another one already shows it in its own links: no comment, no write before the tickets it waits for are done.
     for (const [n, why] of reasons) {
-      if (said.get(n) === why || why.startsWith("it depends on")) continue;
+      if (said.get(n) === why) continue;
       const marker = `<!-- kitchen-held: ${why} -->`;
       try {
         if (!(await comments(n)).some((body) => body.includes(marker))) await comment(n, `The kitchen holds this ticket, no cook takes it: ${why}.`, `\n\n${marker}`);
