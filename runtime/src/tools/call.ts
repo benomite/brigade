@@ -53,6 +53,8 @@ export type CallOptions = {
   timeoutMs?: number;
   // Where the tool's connections go instead of the network (tests).
   joindre?: Parameters<typeof ouvrirPorte>[0]["joindre"];
+  // Variables the kitchen adds to the tool's environment (never the cook's).
+  env?: Record<string, string>;
   onRefused?: (host: string, port: number) => void;
 };
 
@@ -74,7 +76,7 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   mkdirSync(options.stateDir, { recursive: true, mode: 0o700 });
   const staging = mkdtempSync(join(options.stateDir, "brigade-tool-out-"));
   try {
-    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: staging, ...(options.source === undefined ? {} : { BRIGADE_SOURCE: options.source }), ...secrets };
+    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: staging, ...(options.source === undefined ? {} : { BRIGADE_SOURCE: options.source }), ...options.env, ...secrets };
     const child = spawn(argv[0] ?? "", [...argv.slice(1), ...(args as string[])], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], shell: false, detached: true });
     let output = "", truncated = false;
     const take = (chunk: Buffer) => { if (output.length < MAX_OUTPUT) output += chunk.toString(); else truncated = true; };

@@ -1,11 +1,14 @@
 // The kitchen serves the tool requests of its cooks. The declaration AND the command come from the base branch (a pristine export),
 // never from the cook's worktree: a cook that rewrote a script or the declaration would otherwise run its own code with the secret.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { execFileSync } from "../sans-invite.ts";
 import { TOOLS_DECLARATION, readTools } from "../shared/tools-declaration.ts";
 import { callTool, readSecrets, type ToolResult } from "./call.ts";
 import { SPOOL, servePending } from "./spool.ts";
+
+// The Brigade install the kitchen runs from: it holds the tools' installed dependencies (the base copy is a bare export, without node_modules).
+const KITCHEN_REPO = resolve(import.meta.dirname, "..", "..", "..");
 
 export type ServeOptions = { clone: string; base: string; worktrees: string; secretsFile?: string; stateDir: string; log: (line: string) => void; intervalMs?: number };
 
@@ -30,7 +33,7 @@ export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secre
       const { tools } = readTools(declaration);
       let secrets: Record<string, string> = {};
       try { secrets = options.secretsFile ? readSecrets(readFileSync(options.secretsFile, "utf8")) : {}; } catch { /* no readable secrets: a tool that needs one says so */ }
-      const result = await callTool({ tools, name, args, root, secrets, stateDir: options.stateDir, ...(worktree === undefined ? {} : { source: worktree }), onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
+      const result = await callTool({ tools, name, args, root, secrets, stateDir: options.stateDir, env: { BRIGADE_KITCHEN_REPO: KITCHEN_REPO, ...(process.env.BRIGADE_CAPTURE_CHROME ? { BRIGADE_CAPTURE_CHROME: process.env.BRIGADE_CAPTURE_CHROME } : {}) }, ...(worktree === undefined ? {} : { source: worktree }), onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
       options.log(`tool ${String(name).slice(0, 80)}: ${result.ok ? "done" : `failed (${result.error ?? `exit ${result.exit}`})`}`);
       return result;
     } finally {

@@ -229,6 +229,16 @@ describe("Brigade's own screen captures, called by name", () => {
     assert.equal(Buffer.from(result.written?.[0]?.data ?? "", "base64").subarray(1, 4).toString(), "PNG");
   });
 
+  test("`capture <screen> <file.png>` through the kitchen's handler (a bare export of the base) hands the cook a PNG", { skip: browser }, async (t) => {
+    const dir = sandboxDir(t);
+    const clone = join(dir, "clone"), base = execFileSync("git", ["-C", repo, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
+    execFileSync("git", ["clone", "--quiet", "--local", repo, clone]);
+    const result = await handlerFor({ clone, base, stateDir: join(dir, "state"), log: () => {} })("capture", ["bienvenue", "shots/bienvenue.png"], repo);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.deepEqual(result.files, ["shots/bienvenue.png"]);
+    assert.equal(Buffer.from(result.written?.[0]?.data ?? "", "base64").subarray(1, 4).toString(), "PNG");
+  });
+
   test("the kitchen gives a tool the cook's worktree as BRIGADE_SOURCE, and the tool still writes only under BRIGADE_WORKTREE", async (t) => {
     const p = project(t);
     writeFileSync(join(p.root, "tools", "src.sh"), '#!/bin/sh\necho "source=$BRIGADE_SOURCE"; echo x > "$BRIGADE_WORKTREE/o.txt"\n');
