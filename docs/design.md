@@ -62,8 +62,8 @@ Two raised blocks and a removal, in this order (`app/src/vue/settings/`). **In t
 ## 5. What a visual change must deliver
 
 - The change uses tokens and components. A new value goes into `tokens.css` or `colors.ts`, with its contrast checked, and a pattern used twice becomes a component.
-- The gallery shows every screen and every component in all its states: `node scripts/capture-ecran/capture.ts --gallery <dir>` writes the PNGs and an `index.html` beside them (exit 1 if a scenario fails). It is generated on demand, never committed; a component folder with no section on its page (`scripts/capture-ecran/components.html`) fails the tests.
-- Before and after captures of every screen it touches, taken with `scripts/capture-ecran/` at 1440px and at 390px for a screen that has a phone layout. A screen the change should not touch must give the same PNG, byte for byte.
+- The gallery shows every screen and every component in all its states: the tool `capture --gallery <dir>` writes the PNGs and an `index.html` beside them (exit 1 if a scenario fails). It is generated on demand, never committed; a component folder with no section on its page (`scripts/capture-ecran/components.html`) fails the tests.
+- Before and after captures of every screen it touches, taken with the tools `capture` and `drive` at 1440px and at 390px for a screen that has a phone layout. A screen the change should not touch must give the same PNG, byte for byte.
 - Text is checked on each surface it lands on, and a project color is checked on at least a dark one (cobalt), a pale one (peach, mint) and the others by the palette test.
 - The docs it makes wrong are updated in the same delivery: `docs/app.md` and `docs/glossary.md`.
 - Each new check is proved by breaking the code it guards, and the report says how.

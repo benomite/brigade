@@ -31,8 +31,8 @@ function toolOf(entry: unknown, seen: Set<string>): Tool | string {
   if (seen.has(name)) return `\`name\` “${name}” is already used by another tool`;
   if (!text(command) || command.trim() === "") return "`command` is missing";
   if (command.startsWith("/") || /(^|[\\/])\.\.([\\/]|$)/.test(command)) return "`command` must stay inside the repository (relative, no `..`)";
-  if (!Array.isArray(hosts) || hosts.length === 0) return "`hosts` is missing or empty: list the hosts the tool reaches";
-  for (const host of hosts) {
+  if (hosts !== undefined && !Array.isArray(hosts)) return "`hosts` must be a list of the hosts the tool reaches (leave it out for a tool that reaches none)";
+  for (const host of hosts ?? []) {
     const rule = text(host) ? ruleOf(host.trim().toLowerCase()) : "not a text";
     if (typeof rule === "string") return `host “${String(host).slice(0, 80)}”: ${rule}`;
   }
@@ -40,7 +40,7 @@ function toolOf(entry: unknown, seen: Set<string>): Tool | string {
   if (capability !== undefined && (!text(capability) || !CAPABILITY.test(capability))) return "`capability` is not a capability name";
   seen.add(name);
   return {
-    name, command: command.trim(), hosts: (hosts as string[]).map((host) => host.trim().toLowerCase()),
+    name, command: command.trim(), hosts: ((hosts ?? []) as string[]).map((host) => host.trim().toLowerCase()),
     ...(secret === undefined ? {} : { secret: secret as string }), ...(capability === undefined ? {} : { capability: capability as string }),
   };
 }

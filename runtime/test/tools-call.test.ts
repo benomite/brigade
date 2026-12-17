@@ -209,3 +209,67 @@ describe("the spool between a cook and the kitchen", () => {
 test("readSecrets reads NAME=value lines", () => {
   assert.deepEqual(readSecrets(`# c\nA=1\nexport B="two words"\n C='x'\nnot a line\n`), { A: "1", B: "two words", C: "x" });
 });
+
+describe("Brigade's own screen captures, called by name", () => {
+  const repo = join(import.meta.dirname, "..", ".."), { tools } = readTools(readFileSync(join(repo, ".brigade", "tools.json"), "utf8"));
+  const browser = (process.platform !== "linux" || process.arch !== "x64") && !process.env.BRIGADE_CAPTURE_CHROME ? "no browser here" : !existsSync(join(repo, "scripts", "capture-ecran", "node_modules")) && !process.env.BRIGADE_CAPTURE_CHROME ? "capture-ecran is not installed" : false;
+
+  test("`capture --liste` runs from the base copy through the repository's launcher, and lists the screens", async (t) => {
+    const dir = sandboxDir(t);
+    const result = await callTool({ tools, name: "capture", args: ["--liste"], root: repo, stateDir: join(dir, "state"), secrets: {} });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.match(result.output, /bienvenue/);
+  });
+
+  test("`capture <screen> <file.png>` hands the cook a PNG, written under BRIGADE_WORKTREE, from the cook's own view", { skip: browser }, async (t) => {
+    const dir = sandboxDir(t);
+    const result = await callTool({ tools, name: "capture", args: ["bienvenue", "shots/bienvenue.png"], root: repo, env: { BRIGADE_SOURCE: repo }, stateDir: join(dir, "state"), secrets: {} });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.deepEqual(result.files, ["shots/bienvenue.png"]);
+    assert.equal(Buffer.from(result.written?.[0]?.data ?? "", "base64").subarray(1, 4).toString(), "PNG");
+  });
+
+  test("`capture <screen> <file.png>` through the kitchen's handler (a bare export of the base) hands the cook a PNG", { skip: browser }, async (t) => {
+    const dir = sandboxDir(t);
+    const clone = join(dir, "clone"), base = execFileSync("git", ["-C", repo, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
+    execFileSync("git", ["clone", "--quiet", "--no-hardlinks", repo, clone]);
+    const result = await handlerFor({ clone, base, stateDir: join(dir, "state"), log: () => {} })("capture", ["bienvenue", "shots/bienvenue.png"], repo);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.deepEqual(result.files, ["shots/bienvenue.png"]);
+    assert.equal(Buffer.from(result.written?.[0]?.data ?? "", "base64").subarray(1, 4).toString(), "PNG");
+  });
+
+  test("the kitchen gives a tool the cook's worktree as BRIGADE_SOURCE, and the tool still writes only under BRIGADE_WORKTREE", async (t) => {
+    const p = project(t);
+    writeFileSync(join(p.root, "tools", "src.sh"), '#!/bin/sh\necho "source=$BRIGADE_SOURCE"; echo x > "$BRIGADE_WORKTREE/o.txt"\n');
+    chmodSync(join(p.root, "tools", "src.sh"), 0o755);
+    const tools = readTools(JSON.stringify({ tools: [{ name: "src", command: "tools/src.sh" }] })).tools;
+    const result = await callTool({ ...p, tools, name: "src", args: [], env: { BRIGADE_SOURCE: p.worktree } });
+    assert.match(result.output, new RegExp(`source=${p.worktree}`));
+    assert.deepEqual(result.files, ["o.txt"]);
+    assert.equal(existsSync(join(p.worktree, "o.txt")), false);
+  });
+
+  test("`capture` and `drive` refuse an output outside BRIGADE_WORKTREE, and write nothing there", async (t) => {
+    const dir = sandboxDir(t), outside = join(dir, "outside");
+    mkdirSync(outside);
+    const attempts: [string, string[]][] = [
+      ["capture", ["bienvenue", join(outside, "abs.png")]],
+      ["drive", ["bienvenue", "shot:../outside/shot.png"]],
+    ];
+    for (const [name, args] of attempts) {
+      const result = await callTool({ tools, name, args, root: repo, stateDir: join(dir, "state"), secrets: {} });
+      assert.equal(result.ok, false, `${name} ${args.join(" ")}`);
+      assert.equal(result.exit, 2, `${name} ${args.join(" ")}`);
+    }
+    assert.deepEqual(readdirSync(outside), []);
+  });
+
+  test("a name the launcher does not know is refused", async (t) => {
+    const dir = sandboxDir(t);
+    const other = readTools(JSON.stringify({ tools: [{ name: "x", command: "scripts/capture-ecran/outil.sh rm" }] })).tools;
+    const result = await callTool({ tools: other, name: "x", args: [], root: repo, stateDir: join(dir, "state"), secrets: {} });
+    assert.equal(result.ok, false);
+    assert.equal(result.exit, 2);
+  });
+});
