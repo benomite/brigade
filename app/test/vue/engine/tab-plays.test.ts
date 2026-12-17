@@ -74,11 +74,11 @@ const line = (vue: Played, classe: string) => card(vue).dessous("p").find(({ cla
 describe("le moteur sur la carte de cet ordinateur, l'app jouée (#3746, #5760)", () => {
   for (const [name, engine] of [
     ["sans choix gardé, la carte dit l'abonnement Claude", undefined],
-    ["un ancien choix de la clé d'API n'est plus dit non plus", "claude-api-key"],
+    ["un choix de la clé d'API est dit tel quel (#5859)", "claude-api-key"],
   ] as const) {
     test(name, async () => {
       const vue = await thePage(engine, lineOfMac);
-      assert.equal(line(vue, "moteur-de-la-carte")?.textContent, "engine: Claude (subscription)");
+      assert.equal(line(vue, "moteur-de-la-carte")?.textContent, engine === undefined ? "engine: Claude (subscription)" : "engine: Claude (API key)");
       assert.equal(line(vue, "moteur-en-secours"), undefined);
     });
   }

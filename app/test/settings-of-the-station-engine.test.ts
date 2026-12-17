@@ -1,5 +1,5 @@
-// The station's engine setting offers only the engines that really run (#5760, #5862): the Claude subscription and Codex. The Claude API key
-// is no choice: refused on write, dropped from an old file, never read.
+// The station's engine setting offers only the engines that really run (#5760, #5862): the Claude subscription, the Claude API key (#5859) and Codex.
+// The key itself is never a setting: a stray `apiKey` is dropped on the next write.
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,8 +13,8 @@ const inFolder = (run: (file: string) => void) => {
   try { run(join(root, "station-reglages.json")); } finally { rmSync(root, { recursive: true, force: true }); }
 };
 
-test("the engines offered are the ones that run: the Claude subscription and Codex", () => {
-  assert.deepEqual([...ENGINES], ["claude-subscription", "codex"]);
+test("the engines offered are the ones that run: the Claude subscription, the Claude API key and Codex", () => {
+  assert.deepEqual([...ENGINES], ["claude-subscription", "claude-api-key", "codex"]);
   inFolder((file) => {
     const read = readSettingsOfTheStation(file, COMPUTED);
     assert.ok(!("refus" in read));
@@ -26,23 +26,23 @@ test("the engines offered are the ones that run: the Claude subscription and Cod
 
 test("an engine the cooks ignore is refused, naming it, and nothing is written", () => {
   inFolder((file) => {
-    for (const engine of ["claude-api-key", "mistral"]) {
+    for (const engine of ["mistral"]) {
       const refused = writeSettingsOfTheStation(file, { engine });
-      assert.deepEqual(refused, { refus: "nothing was changed: not an engine that runs", detail: `“${engine}”: the agents run on claude-subscription, codex only` });
+      assert.deepEqual(refused, { refus: "nothing was changed: not an engine that runs", detail: `“${engine}”: the agents run on claude-subscription, claude-api-key, codex only` });
     }
     assert.equal(existsSync(file), false);
     assert.ok("fait" in writeSettingsOfTheStation(file, { engine: "claude-subscription" }));
   });
 });
 
-test("an old file that kept the API key and a fallback reads as the subscription, and its next write drops them; the API key's file is gone", () => {
+test("an old file with an unknown fallback reads it as none, the API key engine is kept, and a stray key is dropped on the next write", () => {
   inFolder((file) => {
     writeFileSync(file, JSON.stringify({ engine: "claude-api-key", fallbackEngine: "mistral", clones: "/c" }));
     const read = readSettingsOfTheStation(file, COMPUTED);
     assert.ok(!("refus" in read));
-    assert.deepEqual([read.engine, read.clones], ["claude-subscription", "/c"]);
+    assert.deepEqual([read.engine, read.clones], ["claude-api-key", "/c"]);
     assert.ok("fait" in writeSettingsOfTheStation(file, { apiKey: "sk-ant-api03-xxxxxxxxxx" } as never));
-    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { clones: "/c" });
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { engine: "claude-api-key", clones: "/c" });
     assert.equal(existsSync(join(file, "..", "station-cle-api")), false);
   });
 });
