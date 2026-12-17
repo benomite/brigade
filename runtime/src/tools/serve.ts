@@ -1,5 +1,5 @@
 // The kitchen serves the tool requests of its cooks. The declaration AND the command come from the base branch (a pristine export),
-// never from the cook's worktree: a cook that rewrote a script or the declaration would otherwise run its own code with the secret.
+// never from the cook's worktree, which the kitchen never gives a tool (no BRIGADE_SOURCE): it would render the cook's own JavaScript outside the sandbox. A cook that rewrote a script or the declaration would otherwise run its own code with the secret.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "../sans-invite.ts";
@@ -23,7 +23,7 @@ function exportBase(clone: string, base: string, into: string): void {
 }
 
 export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secretsFile" | "stateDir" | "log">) {
-  return async (name: unknown, args: unknown, worktree?: string): Promise<ToolResult> => {
+  return async (name: unknown, args: unknown, _worktree?: string): Promise<ToolResult> => {
     mkdirSync(options.stateDir, { recursive: true, mode: 0o700 });
     const scratch = mkdtempSync(join(options.stateDir, "brigade-tool-"));
     try {
@@ -33,7 +33,7 @@ export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secre
       const { tools } = readTools(declaration);
       let secrets: Record<string, string> = {};
       try { secrets = options.secretsFile ? readSecrets(readFileSync(options.secretsFile, "utf8")) : {}; } catch { /* no readable secrets: a tool that needs one says so */ }
-      const result = await callTool({ tools, name, args, root, secrets, stateDir: options.stateDir, env: { BRIGADE_KITCHEN_REPO: KITCHEN_REPO, BRIGADE_SOURCE: worktree ?? "", BRIGADE_CAPTURE_CHROME: process.env.BRIGADE_CAPTURE_CHROME ?? "" }, onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
+      const result = await callTool({ tools, name, args, root, secrets, stateDir: options.stateDir, env: { BRIGADE_KITCHEN_REPO: KITCHEN_REPO, BRIGADE_CAPTURE_CHROME: process.env.BRIGADE_CAPTURE_CHROME ?? "" }, onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
       options.log(`tool ${String(name).slice(0, 80)}: ${result.ok ? "done" : `failed (${result.error ?? `exit ${result.exit}`})`}`);
       return result;
     } finally {

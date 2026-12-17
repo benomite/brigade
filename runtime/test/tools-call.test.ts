@@ -246,14 +246,18 @@ describe("Brigade's own screen captures, called by name", () => {
     assert.equal(Buffer.from(result.written?.[0]?.data ?? "", "base64").subarray(1, 4).toString(), "PNG");
   });
 
-  test("`capture <screen> <file.png>` through the kitchen's handler (a bare export of the base) hands the cook a PNG", { skip: browser }, async (t) => {
-    const dir = sandboxDir(t);
-    const clone = join(dir, "clone"), base = execFileSync("git", ["-C", repo, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
-    execFileSync("git", ["clone", "--quiet", "--no-hardlinks", repo, clone]);
-    const result = await handlerFor({ clone, base, stateDir: join(dir, "state"), log: () => {} })("capture", ["bienvenue", "shots/bienvenue.png"], repo);
+  test("the kitchen's handler never gives a tool the cook's worktree: a script planted in its app/ is not run", async (t) => {
+    const dir = sandboxDir(t), clone = join(dir, "clone"), cookTree = join(dir, "cook");
+    mkdirSync(join(clone, "tools"), { recursive: true });
+    mkdirSync(join(cookTree, "app", "src", "vue"), { recursive: true });
+    writeFileSync(join(cookTree, "app", "src", "vue", "index.html"), "<script src=planted.js></script>");
+    writeFileSync(join(clone, "tools", "src.sh"), `#!/bin/sh\necho "source=[$BRIGADE_SOURCE]"\n`, { mode: 0o755 });
+    mkdirSync(join(clone, ".brigade"));
+    writeFileSync(join(clone, ".brigade", "tools.json"), JSON.stringify({ tools: [{ name: "src", command: "tools/src.sh", capability: "x" }] }));
+    for (const args of [["init", "--quiet", "-b", "main"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "base"]]) execFileSync("git", ["-C", clone, ...args]);
+    const result = await handlerFor({ clone, base: "main", stateDir: join(dir, "state"), log: () => {} })("src", [], cookTree);
     assert.equal(result.ok, true, JSON.stringify(result));
-    assert.deepEqual(result.files, ["shots/bienvenue.png"]);
-    assert.equal(Buffer.from(result.written?.[0]?.data ?? "", "base64").subarray(1, 4).toString(), "PNG");
+    assert.match(result.output, /source=\[\]/);
   });
 
   test("the kitchen gives a tool the cook's worktree as BRIGADE_SOURCE, and the tool still writes only under BRIGADE_WORKTREE", async (t) => {
