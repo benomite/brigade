@@ -76,7 +76,7 @@ test("a cook asks the voice tool for the lines it wrote: audio lands in the work
   writeFileSync(join(worktree, "dialogue.json"), JSON.stringify(dialogue));
   const told: string[] = [];
   for (const [index, line] of dialogue.entries()) {
-    const result = await askTool(worktree, "voice", [`line-${index + 1}`, line], { pollMs: 20, timeoutMs: 10_000 });
+    const result = await askTool(worktree, "voice", [`line-${index + 1}`, line], { pollMs: 20, timeoutMs: 2000 });
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.deepEqual(result.files, [`audio/line-${index + 1}.mp3`]);
     told.push(result.output, ...result.files);
