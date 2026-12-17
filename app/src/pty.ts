@@ -5,7 +5,6 @@ import { accessSync, chmodSync, constants, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { Launch, Pty } from "./terminals.ts";
-
 const require = createRequire(import.meta.url);
 const PRECOMPILED = join(dirname(require.resolve("node-pty/package.json")), "prebuilds", `${process.platform}-${process.arch}`);
 

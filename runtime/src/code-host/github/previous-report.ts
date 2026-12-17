@@ -21,7 +21,7 @@ export async function previousReport({ gh, repo, mask, log }: Context, issue: nu
     if (!TRUSTED.has(raw.author_association) && (kitchen === "" || raw.user?.login !== kitchen)) {
       return (log(`#${issue} its previous report is not given: PR #${pr} was opened by an author who is not trusted`), "");
     }
-    const report = inert(mask(raw.body ?? "")).trim().replace(new RegExp(`^(?:Closes|Part of) #${issue}\\b\\s*`), "");
+    const report = inert(mask(raw.body ?? "")).trim().replace(new RegExp(`^(?:Closes|Part of) (?:#|\\S*/)${issue}\\b\\s*`), "");
     return report === "" ? "" : `\`\`\`\`\n${report.replaceAll("````", "` ` ` `")}\n\`\`\`\``;
   } catch (error) {
     return (log(`#${issue} its previous report could not be read — ${(error as Error).message}`), "");

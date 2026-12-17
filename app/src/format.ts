@@ -1,9 +1,7 @@
 // Le format des nombres et des heures de l'app, à un seul endroit : l'anglais américain
 // (« 1,234.5 », « 3:04:05 PM »), sur tous les écrans. Aucun autre fichier ne choisit de locale.
 const LOCALE = "en-US";
-
 export const count = (value: number): string => value.toLocaleString(LOCALE);
-
 export const hour = (instant: number | string | Date): string => new Date(instant).toLocaleTimeString(LOCALE);
 
 // L'heure locale en 24 h, « 14:32 » : celle des lignes qui annoncent une reprise.

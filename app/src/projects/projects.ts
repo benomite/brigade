@@ -1,10 +1,9 @@
 // Confier la cuisine d'un projet à ses stations depuis l'app : le chef choisit le dépôt GitHub et les stations qui le servent. L'app écrit la demande dans le gist de chaque station choisie (request.ts) ; chaque station la lit là, prépare le projet et l'ajoute à sa configuration. Choisir seulement l'app d'un ordinateur se dit au moment du choix : la cuisine s'arrête quand on la ferme. Le calibrage et le plafond de cooks sont proposés (cœurs de la station, calibrage des autres projets, sinon valeur de départ mesurée), jamais imposés. Ajouter un projet à l'app passe par addition.ts ; déménager une cuisine, par move.ts : où il cuit se lit dans le suivi de chaque station (`cuitSur`).
 import type { GitHubOfStations } from "../account/stations/github.ts";
 import type { StationVue } from "../stations/stations.ts";
-import { capacitiesRead, documentOfRequest, FILE_PROJECTS, FILE_TRACKING, readRequest, readOnboarding, readTracking, doorTheTracking, type AccessBlocked, type Toggle, type Calibrated, type FailureOfClone, type FailureOfWorktree, type StateOfProject, type Onboarding, type ProjectRequest, type Refusal, type TrackingOfProject } from "./request.ts";
+import { capacitiesRead, documentOfRequest, FILE_PROJECTS, FILE_TRACKING, readRequest, readOnboarding, readTracking, doorTheTracking, type AccessBlocked, type Toggle, type Blockage, type Calibrated, type Choice, type Delay, type FailureOfClone, type FailureOfWorktree, type StateOfProject, type Onboarding, type ProjectRequest, type Refusal, type Selections, type TrackingOfProject, type TimePublished } from "./request.ts";
 import type { Move, Mover } from "./move.ts";
 import type { RepositoryOfChef } from "../account/projects/github.ts";
-
 export const MODELS = ["opus", "sonnet", "haiku"] as const;
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
@@ -21,15 +20,23 @@ export type ProjectSeen = {
   stations: StationOfProject[];
   // La station dont le gist porte le suivi du projet (onboarding, refus, choix) ; absente tant qu'aucune ne le porte.
   suiviPar?: { id: string; nom: string };
+  // Du parcours ouvert au projet servi par cette station (la spec borne à dix minutes).
+  servi: string | null;
   // Où il cuit, tel que ses stations le disent.
   cuitSur?: CookedOn | null;
   demenagement?: MoveInProgress | null;
-  // Les champs qui suivent sont ceux que le suivi publie, absents ou nuls quand la station n'en dit rien : l'ajout jusqu'au premier ticket (onboarding), ce qui retient la cuisine (accès refusé avec son geste, worktree avec sa raison et l'heure du prochain essai), le refus de servir, le clone en échec.
+  // Les champs qui suivent sont ceux que le suivi publie, absents ou nuls quand la station n'en dit rien : l'ajout jusqu'au premier ticket (onboarding), ce qui retient la cuisine (accès refusé avec son geste, worktree avec sa raison et l'heure du prochain essai), le refus de servir, le clone en échec, les blocages (une ligne chacun), les délais et temps.
   onboarding?: Onboarding | null;
   acces?: AccessBlocked | null;
   refus?: Refusal | null;
   worktree?: FailureOfWorktree | null;
   clone?: FailureOfClone;
+  blocages?: Blockage[];
+  delai?: Delay;
+  temps?: TimePublished;
+  // Ce qui manque à la station pour ses tests, un choix par besoin, et les issues que l'app a écrites dans sa demande et que la station n'a peut-être pas encore lues.
+  choix?: Choice[];
+  choisis?: Selections;
 };
 // Ce que l'app propose pour une station choisie : ce que ce choix implique (toujours allumée, ou arrêtée avec l'app de son ordinateur) et le nombre de cooks à la fois que ses cœurs permettent, avec d'où il vient.
 export type MachineProposed = { toujoursAllumee: boolean; implique: string; cooks: number; cooksDit: string };
@@ -52,7 +59,6 @@ export type CapacityOfTheMachine = { capacite: string; nom: string; detectee: bo
 export type FoldersOfTheStation = { clone: string; worktrees: string } | { refus: string; detail?: string };
 export type Removal = { retire: string } | { refus: string };
 export type { Move } from "./move.ts";
-
 const text = (received: unknown) => (typeof received === "string" ? received.trim() : "");
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -66,6 +72,28 @@ export function nameOfProject(repository: string): string {
 
 // Une station est l'app d'un ordinateur quand sa machine est un Mac ou un PC Windows ; un Linux est tenu pour un serveur, allumé en permanence.
 export const isOneComputer = (station: Pick<StationVue, "machine">) => /^(macOS|Windows)\b/.test(station.machine);
+
+// Les temps de deux stations d'un même projet : un ticket n'est compté qu'une fois (le plus récent des deux enregistrements) ; le seuil, le résumé, les chiffres et le temps de la pass sont ceux de la première station qui en publie.
+export function mergeTheTime(a: TimePublished | undefined, b: TimePublished): TimePublished {
+  if (a === undefined) return b;
+  const byTicket = new Map<unknown, unknown>();
+  const merge: unknown[] = [];
+  for (const e of [...a.enregistrements, ...b.enregistrements]) {
+    const ticket = (e as { ticket?: unknown } | null)?.ticket;
+    if (typeof ticket !== "number") {
+      merge.push(e);
+      continue;
+    }
+    const already = byTicket.get(ticket) as { mergedAt?: unknown } | undefined;
+    if (already === undefined || Date.parse(String((e as { mergedAt?: unknown }).mergedAt)) > Date.parse(String(already.mergedAt))) byTicket.set(ticket, e);
+  }
+  // Le résumé est celui de la première station qui en publie un ; le seuil, celui de la première.
+  const resume = a.resume ?? b.resume;
+  const figures = a.chiffres ?? b.chiffres;
+  // Le temps de la pass aussi : celui de la première station qui en publie un.
+  const pass = a.passe ?? b.passe;
+  return { enregistrements: [...byTicket.values(), ...merge], lostTimeMaxMin: a.lostTimeMaxMin, ...(resume === undefined ? {} : { resume }), ...(figures === undefined ? {} : { chiffres: figures }), ...(pass === undefined || pass === null ? {} : { passe: pass }) };
+}
 
 // La station que l'app recommande : un serveur qui peut cuire maintenant — en ligne. Aucun en ligne : aucune ; une station hors ligne n'est jamais recommandée.
 export function stationRecommended(stations: readonly StationVue[]): string | undefined {
@@ -142,6 +170,11 @@ export function moveOf(saidOnes: readonly Says[]): MoveInProgress | null {
   return { de: of, vers: to, demandeLe: requestThe, etape: step, dit: said };
 }
 
+function duration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`;
+}
+
 // Les projets se relisent quand les stations se relisent (stations/stations.ts) : c'est à chaque lecture des stations que l'app demande `relire`.
 export type OptionsProjects = {
   github: GitHubOfStations;
@@ -152,6 +185,8 @@ export type OptionsProjects = {
   locale?: () => string | null;
   // L'opération du runtime qui déménage une cuisine (move.ts). Absente, l'app n'a pas de runtime à côté d'elle : rien ne se déménage d'ici.
   demenager?: Mover;
+  // Note la décision du chef de cuire sans bac à sable pour `station`, dans l'état de `projet` sur cet ordinateur (`accepterSansBacASable`). Absente, l'app n'a pas de runtime à côté d'elle.
+  accepterSansBac?: (project: string, station: string) => Promise<void>;
 };
 
 export type Projects = {
@@ -208,7 +243,7 @@ export function holdProjects(options: OptionsProjects): Projects {
       for (const { station, demande: request, suivi: tracking, onboarding } of readOnes) {
         for (const project of request ?? []) {
           const itsOwn = saidOnes.get(project.nom) ?? [];
-          const seenOne: ProjectSeen = projects.get(project.nom) ?? { nom: project.nom, depot: project.depot, base: project.base, stations: [], cuitSur: cookedOnOf(itsOwn, here), demenagement: moveOf(itsOwn) };
+          const seenOne: ProjectSeen = projects.get(project.nom) ?? { nom: project.nom, depot: project.depot, base: project.base, stations: [], servi: null, cuitSur: cookedOnOf(itsOwn, here), demenagement: moveOf(itsOwn) };
           // L'onboarding, seule la station qui porte le suivi le publie.
           const door = doorTheTracking(project);
           const ownOne = door ? onboarding[project.nom] : undefined;
@@ -222,8 +257,22 @@ export function holdProjects(options: OptionsProjects): Projects {
             seenOne.worktree = said?.worktree ?? null;
             if (said?.clone !== undefined) seenOne.clone = said.clone;
             else delete seenOne.clone;
+            if (said?.blocages !== undefined) seenOne.blocages = said.blocages;
+            else delete seenOne.blocages;
+            if (said?.delai !== undefined) seenOne.delai = said.delai;
+            else delete seenOne.delai;
+            if (said?.choix !== undefined) seenOne.choix = said.choix;
+            else delete seenOne.choix;
+            if (project.choix !== undefined) seenOne.choisis = project.choix;
+            else delete seenOne.choisis;
           }
+          // Les temps, toute station qui sert le projet les publie : l'app fusionne leurs enregistrements.
+          if (said?.temps !== undefined) seenOne.temps = mergeTheTime(seenOne.temps, said.temps);
           seenOne.stations.push({ id: station.id, nom: station.nom, etat: said?.etat ?? "attendu", dit: said?.dit ?? `${station.nom} has not read it yet: it reads what the app asks every 30 s`, autoriser: said?.autoriser ?? [] });
+          if (door && said?.etat === "servi" && said.serviLe !== null) {
+            const since = project.ouvertLe ?? project.demandeLe;
+            seenOne.servi = since === null ? null : `served by ${station.nom} ${duration(Date.parse(said.serviLe) - Date.parse(since))} after “add a project” was opened`;
+          }
           projects.set(project.nom, seenOne);
         }
       }
@@ -298,11 +347,12 @@ export function holdProjects(options: OptionsProjects): Projects {
         return { refus: `your repositories could not be read on GitHub — ${message(error)}` };
       }
     },
-    // Et celles que son onboarding montre : le geste attendu, le ticket de préparation, sa PR ; et celles du geste d'un clone en échec.
+    // Et celles que son onboarding montre : le geste attendu, le ticket de préparation, sa PR ; et celles du geste d'un clone en échec ; et celles où lever un blocage hors de l'app.
     pages: () =>
-      [...new Set((seenOne?.projets ?? []).flatMap(({ stations, onboarding, clone }) => [
+      [...new Set((seenOne?.projets ?? []).flatMap(({ stations, onboarding, clone, blocages: blockages }) => [
         ...stations.flatMap(({ autoriser: allow }) => allow),
         ...(clone?.liens ?? []),
+        ...(blockages ?? []).flatMap(({ link }) => (link === undefined ? [] : [link])),
         ...(onboarding?.etapes ?? []).flatMap(({ geste: action }) => action?.liens ?? []),
         ...(onboarding?.preparation === null || onboarding?.preparation === undefined ? [] : [onboarding.preparation.url, ...(onboarding.preparation.pr === null ? [] : [onboarding.preparation.pr])]),
       ]))],

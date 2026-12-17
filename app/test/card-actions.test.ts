@@ -50,14 +50,14 @@ describe("les gestes que l'app ne joue pas : aucun bouton n'est proposé puis re
 });
 
 describe("la demande au second, depuis la fiche d'un ticket qui ne t'attend pas", () => {
-  test("elle nomme le ticket, le projet et son titre — et rien qu'elle ne sache", () => {
-    const written = requestOnTheTicket("parade", 14, "Le journal en ajout seul");
+  test("elle nomme le ticket, le projet, son mot d'état et son titre — et rien qu'elle ne sache", () => {
+    const written = requestOnTheTicket("parade", 14, "pris", "Le journal en ajout seul");
     assert.ok("demande" in written);
-    assert.match(written.demande, /^Le ticket #14 de parade \(« Le journal en ajout seul »\) : il n'est pas sur le rail que la station donne\. Lis l'issue #14/);
+    assert.match(written.demande, /^Le ticket #14 de parade \(« Le journal en ajout seul »\) : il est « pris » sur le rail\. Lis l'issue #14/);
     assert.match(written.demande, /n'agis pas avant mon accord\.$/);
     const withoutState = requestOnTheTicket("parade", 14);
     assert.ok("demande" in withoutState);
     assert.match(withoutState.demande, /^Le ticket #14 de parade : il n'est pas sur le rail que la station donne\./);
-    assert.deepEqual(requestOnTheTicket("parade", 14, "un\ntitre"), { refus: REFUSAL_CONTROL_TICKET });
+    assert.deepEqual(requestOnTheTicket("parade", 14, "pris", "un\ntitre"), { refus: REFUSAL_CONTROL_TICKET });
   });
 });

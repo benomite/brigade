@@ -2,7 +2,6 @@
 // poser une question, partager et proposer — dans le navigateur du poste. Le menu garde les rôles d'édition d'Electron
 // (copier, coller…) : poser un menu à soi remplace celui par défaut.
 import type { MenuItemConstructorOptions } from "electron";
-
 export const URL_OF_DISCUSSIONS = "https://github.com/benomite/brigade/discussions";
 export const WORDING_OF_THE_HELP = "Ask, share and propose ideas (GitHub Discussions)";
 

@@ -24,7 +24,7 @@ const HOME: Home = { projets: [] };
 const PARADE: Project = { nom: "parade", dossier: "/tmp/parade", depot: "benomite/parade", base: "main" };
 const station = (id: string, name: string) => ({ id, nom: name, etat: "servi" as const, dit: "", autoriser: [] });
 // parade, confié depuis l'app à sa box, où il cuit.
-const ON_THE_BOX: ProjectSeen = { nom: "parade", depot: "benomite/parade", base: "main", suiviPar: { id: "gbox", nom: "parade-box" }, stations: [station("gbox", "parade-box"), station("gmac", "macbook")], cuitSur: { id: "gbox", nom: "parade-box", ici: false }, demenagement: null };
+const ON_THE_BOX: ProjectSeen = { nom: "parade", depot: "benomite/parade", base: "main", suiviPar: { id: "gbox", nom: "parade-box" }, stations: [station("gbox", "parade-box"), station("gmac", "macbook")], servi: null, cuitSur: { id: "gbox", nom: "parade-box", ici: false }, demenagement: null };
 const seenOf = (project: ProjectSeen): SeenOfProjects => ({ a: A, projets: [project], locale: "gmac", recommandee: "gbox", avertissements: {}, machines: { gbox: machineProposed(BOX), gmac: machineProposed(MAC) }, calibrage: calibrationRecommended([]) });
 
 async function thePage(stations: StationVue[], seenOne: SeenOfProjects, relocate: () => Move = () => ({ demenage: { projet: "parade", de: "parade-box", vers: "macbook" } })) {

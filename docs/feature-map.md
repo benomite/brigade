@@ -11,7 +11,7 @@ A section has four lines: a sentence, `Reach`, `Screens` (gallery names, comma-s
 All the projects on one page: who is at work, what needs a human, the stations of the account.
 
 - Reach: open the app, or click `Home` in the left bar.
-- Screens: `tous-les-projets`, `tous-les-projets-installee`, `projet-5637-accueil`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`, `accueil-cuisine-arretee`
+- Screens: `tous-les-projets`, `tous-les-projets-gitlab`, `tous-les-projets-installee`, `projet-5637-accueil`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`, `accueil-cuisine-arretee`
 - Tests: `app/test/home-vue.test.ts`, `app/test/home.test.ts`, `app/test/home-of-projects.test.ts`
 
 ## Left bar
@@ -51,7 +51,7 @@ The first screen of a fresh install, before anything else: what Brigade is, then
 Pick one of the account's repositories with a click; the app prepares it and says who cooks it.
 
 - Reach: `Add a project` in the left bar.
-- Screens: `ajout`, `ajout-claude-non-connecte`, `installation-projet-sans-station`, `depart-du-projet`
+- Screens: `ajout`, `ajout-claude-non-connecte`, `ajout-gitlab`, `ajout-gitlab-non-connecte`, `installation-projet-sans-station`, `depart-du-projet`
 - Tests: `app/test/addition-of-project.test.ts`, `app/test/addition.test.ts`
 
 ## Onboarding of a project
@@ -67,7 +67,7 @@ The four steps from a new project to its first ticket: who cooks it, repository 
 A project's tickets as six columns, each ticket a card of three sizes; the main branch's state on top.
 
 - Reach: click a project in the left bar.
-- Screens: `espace-projet`, `espace-projet-ici`, `espace-projet-cuisine-neuve`, `espace-projet-cuisine-neuve-chef`, `espace-projet-cuisine-neuve-telephone`, `espace-projet-cuisine-refusee`, `espace-projet-epopees`, `espace-projet-epopees-telephone`, `espace-projet-station-arretee`, `espace-projet-second-replie`, `projet-5275-tableau`, `projet-5275-lecture-ratee`, `projet-5275-main-en-cours`, `projet-5275-main-rouge`, `projet-5319-tableau`, `projet-5319-tableau-cobalt`, `projet-5321-tableau`, `projet-5275-couleur-cobalt`, `projet-5275-couleur-mint`, `projet-5275-couleur-olive`, `projet-5275-couleur-peach`, `projet-5275-couleur-raspberry`, `projet-5580-attente`, `projet-5611-prise-ratee`, `projet-5637-epopee-garee`, `projet-blocages`, `projet-choix`, `projet-refuse`, `rail-lecture-perimee`, `rail-pause-rail-garde`, `rail-pause-sans-rail`
+- Screens: `espace-projet`, `espace-projet-ici`, `espace-projet-gitlab`, `espace-projet-cuisine-neuve`, `espace-projet-cuisine-neuve-chef`, `espace-projet-cuisine-neuve-telephone`, `espace-projet-cuisine-refusee`, `espace-projet-epopees`, `espace-projet-epopees-telephone`, `espace-projet-station-arretee`, `espace-projet-second-replie`, `projet-5275-tableau`, `projet-5275-lecture-ratee`, `projet-5275-main-en-cours`, `projet-5275-main-rouge`, `projet-5319-tableau`, `projet-5319-tableau-cobalt`, `projet-5321-tableau`, `projet-5275-couleur-cobalt`, `projet-5275-couleur-mint`, `projet-5275-couleur-olive`, `projet-5275-couleur-peach`, `projet-5275-couleur-raspberry`, `projet-5580-attente`, `projet-5611-prise-ratee`, `projet-5637-epopee-garee`, `projet-blocages`, `projet-choix`, `projet-refuse`, `rail-lecture-perimee`, `rail-pause-rail-garde`, `rail-pause-sans-rail`
 - Tests: `app/test/board/kitchen-board-view.test.ts`, `app/test/board/rail-github.test.ts`, `app/test/rail-paused.test.ts`, `app/test/board/card-take-failed.test.ts`
 
 ## Ticket times
@@ -83,7 +83,7 @@ The median and p75 time of a served ticket, and the time since a project was add
 A card opened: its details, its life as a line, the conversation with the second.
 
 - Reach: click a card's title on the board.
-- Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`
+- Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-feuille-moteur`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`
 - Tests: `app/test/card-open.test.ts`, `app/test/details-github.test.ts`
 
 ## Conversation with the second

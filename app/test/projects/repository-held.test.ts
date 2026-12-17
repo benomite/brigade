@@ -47,6 +47,7 @@ const vue = (within: object | null): SeenOfProjects => {
     depot: "benomite/parade",
     base: "main",
     suiviPar: { id: "g1", nom: "parade-box" }, stations: [{ id: "g1", nom: "parade-box", etat: readOne?.etat ?? "servi", dit: "", autoriser: [] }],
+    servi: null,
     acces: readOne?.acces ?? null,
     refus: readOne?.refus ?? null,
     worktree: readOne?.worktree ?? null,
@@ -92,8 +93,7 @@ const CLONE = {
 
 test("un clone en échec : la cause et le compte de la station en clair, le geste et sa page GitHub, le prochain essai ; la sortie de git derrière « details » seulement", () => {
   const [readOne] = readTracking(tracking({ etat: "refuse", dit: `${CLONE.raison} ${CLONE.geste}`, clone: CLONE, refus: CLONE_FAILED_REFUSAL }));
-  const { cause: _cause, compte: _account, ...kept } = CLONE;
-  assert.deepEqual(readOne?.clone, kept);
+  assert.deepEqual(readOne?.clone, CLONE);
   const openEntries: string[] = [];
   const doc = { createElement: (balise: string) => new Fabrique(balise) };
   const pose = setRepositoryHeld(doc, { clone: readOne?.clone ?? null, refus: readOne?.refus ?? null, maintenant: 0, copier: () => assert.fail(), ouvrir: (url) => openEntries.push(url) }) as unknown as Fake;

@@ -2,7 +2,6 @@
 // launch on this computer is recorded once; an install that already has a record, or a projects file, is not fresh.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-
 export const QUIET_MS = 15 * 60_000;
 
 // The end of the quiet period (epoch ms), or null when this install is not a fresh one (or its quiet period was not recorded).

@@ -10,7 +10,7 @@
 //   Seuls l'hôte et sa cuisine s'arrêtent, les agents restent sous leurs relais. La remise en service est attendue une minute.
 // - Un seul à la fois : le verrou `remplacement.verrou` sérialise deux apps ouvertes ensemble ; celui d'un pid mort est repris.
 // - Sans hôte qui tourne (station quittée par le chef), rien n'est remplacé ni lancé.
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { sleep } from "../sleep.ts";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +21,6 @@ import { readStateOfBackground } from "./background.ts";
 import { launchdOf } from "./launchd.ts";
 import { LABEL, bootstrapped, plist, plistIsTheApps, readText, removed, registerTheStationOfBackground, type Registration, type System } from "./registration.ts";
 import { alive } from "../tray-background/instance.ts";
-
 export const LOCK = "remplacement.verrou";
 const IN_SERVICE = "en-service";
 const HOST_SCRIPT = "station-background/host.ts";
@@ -77,7 +76,6 @@ export async function underTheLock<T>(root: string, work: () => Promise<T>, wait
 // `cwd` : `null` quand le système ne le dit pas (Windows) — il n'est alors pas jugé.
 // `argv` : les arguments de la ligne de commande quand le système les sépare (Linux, Windows) — ce qui permet de relancer le process.
 export type Seen = { line: string; binary: string | undefined; script: string | undefined; cwd: string | undefined | null; argv?: string[] };
-
 const attempt = <T>(read: () => T): T | undefined => {
   try {
     return read();
@@ -86,7 +84,6 @@ const attempt = <T>(read: () => T): T | undefined => {
   }
 };
 const readlink = (path: string) => attempt(() => readlinkSync(path));
-
 const splitTheLine = (line: string): string[] => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2] ?? "");
 
 // Ce que le système dit d'un process : sa ligne de commande, son binaire, son script et son répertoire de travail. Rien quand
@@ -119,7 +116,6 @@ export function lookAtTheProcess(pid: number, platform: NodeJS.Platform = proces
 }
 
 const gone = (path: string | undefined | null) => path !== null && (path === undefined || path.endsWith(" (deleted)") || !existsSync(path));
-
 export type Verdict = { quoi: "ignore"; motif: string } | { quoi: "recent" } | { quoi: "perime"; motifs: string[] };
 
 // L'hôte `pid` est-il celui de cette station, et périmé ? `launchdPid` : le pid que ce qui tient l'hôte lui donne — celui de
@@ -162,7 +158,6 @@ type Options = {
 // Sous Linux et Windows, l'hôte n'a pas de gestionnaire de services : l'app le lance. Ailleurs (un téléphone), il n'y a pas
 // d'hôte, et rien n'y est remplacé.
 const hasAHost = (platform: NodeJS.Platform) => isOneMac(platform) || platform === "linux" || platform === "win32";
-
 const launchdPidOf = async (s: System): Promise<number | undefined> => {
   const printed = await s.executer("launchctl", ["print", `gui/${s.uid}/${LABEL}`]);
   return printed.code === 0 ? Number(/^\s*pid = (\d+)/m.exec(printed.sortie)?.[1]) || undefined : undefined;
@@ -270,13 +265,16 @@ async function stopTheHost(s: System, pid: number): Promise<string | undefined> 
   return undefined;
 }
 
+// L'arrêt de `stopTheHost` pour un hôte dont on ne connaît que le répertoire de la station et le pid (la connexion à GitLab).
+export const stopTheHostOfTheStation = (racine: string, pid: number): Promise<string | undefined> =>
+  stopTheHost({ plateforme: process.platform, racine, executer: (command, args) => new Promise((done) => execFile(command, [...args], (error, out) => done({ code: error ? ((error as { code?: unknown }).code as number | null) ?? 1 : 0, sortie: String(out) }))) } as System, pid);
+
 // L'échec d'un remplacement : `remplacement.echec`, dans le répertoire de la station. Il dit quelle version de l'app a
 // essayé, combien de fois, quelle version tourne encore et pourquoi le remplacement a échoué ; la ligne de l'app le lit.
 export const FAILURE = "remplacement.echec";
 // Un essai, puis un seul de plus à l'ouverture suivante : ensuite l'app n'essaie plus avant sa prochaine mise à jour.
 const TRIALS = 2;
 export type Failure = { version: string; essais: number; ancienne: string; pourquoi: string };
-
 export const readTheFailure = (root: string): Failure | undefined => {
   const f = attempt(() => JSON.parse(readFileSync(join(root, FAILURE), "utf8")) as Partial<Failure>);
   return typeof f?.version === "string" && typeof f.essais === "number" && typeof f.ancienne === "string" && typeof f.pourquoi === "string" ? { version: f.version, essais: f.essais, ancienne: f.ancienne, pourquoi: f.pourquoi } : undefined;

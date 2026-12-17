@@ -12,19 +12,19 @@ export type Sent = { envoye: true } | { refus: string };
 type Held = { messages: Line[]; enCours: boolean; erreur?: string; session?: string };
 const UNKNOWN_SESSION = /no conversation found|session.*not found|unknown session/i;
 
-export function openCardConversations(options: { claude: string; moteur?(): AppEngine; node: string; run: Runner; surChangement?(project: string, ticket: number): void }) {
+export function openCardConversations(options: { claude: string; moteur?(): AppEngine; node: string; run: Runner; avant?(card: { ticketStore?: "github" | "gitlab" }): Promise<string | undefined>; surChangement?(project: string, ticket: number): void }) {
   const held = new Map<string, Held>();
   const key = (project: string, ticket: number) => `${project}#${ticket}`;
 
   const seen = (one: Held | undefined): Conversation => ({ messages: [...(one?.messages ?? [])], enCours: one?.enCours ?? false, ...(one?.erreur === undefined ? {} : { erreur: one.erreur }) });
 
   // Un tour de `claude`, en reprise (`session`) ou neuf.
-  async function turn(card: { depot: string; numero: number; dossier: string }, message: string, session: string | undefined): Promise<{ session?: string; reponse?: string; erreur?: string; inconnue?: boolean }> {
+  async function turn(card: { depot: string; numero: number; dossier: string; ticketStore?: "github" | "gitlab" }, message: string, session: string | undefined): Promise<{ session?: string; reponse?: string; erreur?: string; inconnue?: boolean }> {
     let run: Run;
     const engine = options.moteur?.() ?? CLAUDE;
     const program = options.moteur === undefined ? options.claude : engine.engineBinary();
     try {
-      const args = engine.argumentsOfTurn({ node: options.node, depot: card.depot, numero: card.numero }, message, session);
+      const args = engine.argumentsOfTurn({ node: options.node, depot: card.depot, numero: card.numero, ...(card.ticketStore === undefined ? {} : { ticketStore: card.ticketStore }) }, message, session);
       run = await options.run(program, args, card.dossier);
     } catch (error) {
       return { erreur: `${program} could not start (${error instanceof Error ? error.message : String(error)})` };
@@ -44,8 +44,10 @@ export function openCardConversations(options: { claude: string; moteur?(): AppE
     lire(project: string, ticket: number): Conversation {
       return seen(held.get(key(project, ticket)));
     },
-    async envoyer(project: string, card: { depot: string; numero: number; dossier: string }, message: unknown): Promise<Sent> {
+    async envoyer(project: string, card: { depot: string; numero: number; dossier: string; ticketStore?: "github" | "gitlab" }, message: unknown): Promise<Sent> {
       if (typeof message !== "string" || message.trim() === "") return { refus: "nothing was sent: the message is empty" };
+      const unready = card.ticketStore === "gitlab" ? await options.avant?.(card) : undefined;
+      if (unready !== undefined) return { refus: unready };
       const k = key(project, card.numero);
       const one = held.get(k) ?? { messages: [], enCours: false };
       held.set(k, one);

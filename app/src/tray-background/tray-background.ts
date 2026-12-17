@@ -6,7 +6,6 @@
 // de la station, ni pause, arrêt ou démarrage.
 import type { ProjectRead } from "../menu-bar.ts";
 import type { StateOfTheStation } from "../tray/line.ts";
-
 export type Action = "ouvrir" | "quitter";
 export type EntryOfBackground =
   | { genre: "texte"; libelle: string }

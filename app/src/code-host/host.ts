@@ -1,7 +1,6 @@
 // The app's code host (deliveries = pull requests, checks), in Brigade's words; only `code-host/` knows the provider (`github.ts`). A read returns what its reader gives (`T`).
 import type { AnswerGitHub } from "../account/board/client.ts";
 type Raw = Record<string, unknown>;
-
 export type CodeHost<T = unknown> = {
   // A delivery; the open ones; the closed ones, latest updated first, down to those updated before `since` (ms); the ones closed onto an epic's branch.
   pull(delivery: number): Promise<T>; openPulls(): Promise<Raw[]>; closedPulls(since: number): Promise<Raw[]>; closedOnEpic(epic: number): Promise<Raw[]>;

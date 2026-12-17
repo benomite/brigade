@@ -3,7 +3,6 @@
 // creating and updating throw, so it can never create a gist or mark one `replaced`.
 import { object, refusalOf, type CallGitHub } from "../board/client.ts";
 import type { Reading, Transport } from "../../shared-list/gist.ts";
-
 const BY_PAGE = 100;
 const PAGES_AT_MOST = 30;
 

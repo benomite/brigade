@@ -62,7 +62,7 @@ describe("le quota GitHub retient le rail (#4620)", () => {
 });
 
 describe("le dernier rail lu survit au redémarrage (#4620)", () => {
-  const board = (): BoardRead => ({ lu: true, depot: "chef/parade", luLe: a(0), cuisine: { rubriques: [] }, faits: {} as never, file: [], lignesDuRail: [], activites: [] });
+  const board = (): BoardRead => ({ lu: true, depot: "chef/parade", luLe: a(0), cuisine: { rubriques: [] }, faits: {} as never, file: [], bilans: [], lignesDuRail: [], activites: [] });
 
   test("lu avant le redémarrage, il est rendu après, avec son heure de lecture : l'âge est celui de la lecture, pas de la pause", async () => {
     const dir = mkdtempSync(join(tmpdir(), "rails-lus-"));

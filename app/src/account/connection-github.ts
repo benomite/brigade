@@ -16,17 +16,18 @@ export type StartOfConnection = { code: string; page: string; copie?: true } | C
 export type EndOfConnection = Connected | Refusal;
 // `nouvelEssai` : l'échec peut passer, la vue offre « Try again ».
 export type Refusal = { refus: string; detail?: string; nouvelEssai?: true };
-
 export type ConnectionOptions = {
   commande: () => Promise<string[]>;
   env: Record<string, string | undefined>;
   ouvrir: (address: string) => unknown;
   apres: (end: EndOfConnection) => void;
+  gardeMs?: number;
+  // Le temps laissé à `gh` pour dire son code et sa page : au-delà, le bouton cesse de tourner.
+  lectureMs?: number;
 };
 
 // Le temps laissé au chef pour taper le code : au-delà, le login est arrêté.
 const GUARD_MS = 15 * 60_000;
-// Le temps laissé à `gh` pour dire son code et sa page : au-delà, le bouton cesse de tourner.
 const READ_MS = 8_000;
 const DETAIL_MAX = 2_000;
 // Ce que `gh` écrit (cli/cli, internal/authflow) : « ! First copy your one-time code: ABCD-1234 »,
@@ -67,7 +68,7 @@ export function holdConnectionGitHub(options: ConnectionOptions): () => Promise<
           resolve(rendered);
         };
         const child = spawn(gh, args, { windowsHide: true, env: { ...options.env, NO_COLOR: "1" }, stdio: ["pipe", "pipe", "pipe"] });
-        const guard = setTimeout(() => child.kill(), GUARD_MS);
+        const guard = setTimeout(() => child.kill(), options.gardeMs ?? GUARD_MS);
         // `gh` lit Entrée sur son entrée : fermée trop tôt, l'écriture échoue — sans rien arrêter.
         child.stdin.on("error", () => undefined);
         const reading = setTimeout(() => {
@@ -76,7 +77,7 @@ export function holdConnectionGitHub(options: ConnectionOptions): () => Promise<
           inProgress = undefined;
           begin({ refus: "GitHub sign-in did not show a code the app could read, so it was stopped.", detail: detail === "" ? "gh said nothing." : detail });
           child.kill();
-        }, READ_MS);
+        }, options.lectureMs ?? READ_MS);
         const read = (piece: Buffer) => {
           output = `${output}${piece.toString().replace(COLORS, "")}`.slice(-16_384);
           if (start !== undefined) return;
@@ -130,7 +131,8 @@ export const signInToGitHub = (gh: string): string[] => [gh, "auth", "login", "-
 // est `gh api user --jq .login` ; son échec se lit par le jugement d'un `gh` en échec (`failureOfGh`) — un `gh` sans compte n'est pas
 // une panne, c'est l'étape à faire.
 export type AccountGitHub = { login: string } | { nonConnecte: true } | { refus: string; detail?: string; lien?: string };
-export type OptionsOfAccount = { gh: string; env: Record<string, string | undefined> };
+type FailureOfGh = (gh: string, delayMs: number, error: { code?: string | number | null; killed?: boolean; message: string }, errors: string) => { state: "sign-in-required" } | { state: "unavailable"; cause: string; detail?: string; link?: string };
+export type OptionsOfAccount = { gh: string; env: Record<string, string | undefined>; echecDeGh?: FailureOfGh; delaiMs?: number };
 
 // Ce que `gh` dit quand il n'a pas de compte, ou un jeton refusé — et son code de sortie dans ce cas (« authentication
 // required ») ; quand GitHub limite le compte ; quand le réseau manque.
@@ -138,7 +140,7 @@ const SIGNED_OUT = /gh auth login|not logged in|authentication required|requires
 const CODE_SIGNED_OUT = 4;
 const LIMITED = /rate limit|HTTP 429/i;
 const NETWORK = /error connecting|could not resolve|no such host|dial tcp|network is unreachable|connection refused|connection reset|i\/o timeout|TLS handshake|EAI_AGAIN|ENOTFOUND|ECONNREFUSED/i;
-export const failureOfGh = (error: { code?: string | number | null; killed?: boolean; message: string }, errors: string): { state: "sign-in-required" } | { state: "unavailable"; cause: string; detail?: string; link?: string } => {
+export const failureOfGh: FailureOfGh = (_gh, _delayMs, error, errors) => {
   const detail = errors.trim() || error.message;
   if (error.code === "ENOENT") return { state: "unavailable", cause: "gh-missing", link: "https://cli.github.com", detail };
   if (error.killed === true) return { state: "unavailable", cause: "timeout", detail };
@@ -157,13 +159,14 @@ const REASONS: Record<string, (gh: string, delayMs: number) => string> = {
 };
 
 export function readTheAccountGitHub(options: OptionsOfAccount): Promise<AccountGitHub> {
+  const delayMs = options.delaiMs ?? DELAY_OF_ACCOUNT_MS;
   return new Promise((render) => {
-    execFile(options.gh, ["api", "user", "--jq", ".login"], { timeout: DELAY_OF_ACCOUNT_MS, windowsHide: true, env: { ...options.env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } }, (error, output, errors) => {
+    execFile(options.gh, ["api", "user", "--jq", ".login"], { timeout: delayMs, windowsHide: true, env: { ...options.env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } }, (error, output, errors) => {
       const login = String(output).trim();
       if (error === null && login !== "") return render({ login });
-      const readOne = failureOfGh(error ?? { message: "gh gave no login" }, String(errors));
+      const readOne = (options.echecDeGh ?? failureOfGh)(options.gh, delayMs, error ?? { message: "gh gave no login" }, String(errors));
       if (readOne.state === "sign-in-required") return render({ nonConnecte: true });
-      const reason = REASONS[readOne.cause]?.(options.gh, DELAY_OF_ACCOUNT_MS) ?? "GitHub did not say which account this computer is connected to.";
+      const reason = REASONS[readOne.cause]?.(options.gh, delayMs) ?? "GitHub did not say which account this computer is connected to.";
       render({ refus: reason, ...(readOne.detail === undefined ? {} : { detail: readOne.detail }), ...(readOne.link === undefined ? {} : { lien: readOne.link }) });
     });
   });

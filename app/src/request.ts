@@ -42,10 +42,11 @@ export function requestOf(project: string, ticket: number, lines: readonly strin
 
 // La demande depuis la fiche d'un ticket qui ne t'attend pas : la file n'en dit rien,
 // la phrase nomme ce que le rail en donne — son mot d'état, son titre —, et rien d'autre.
-// Il n'est pas sur le rail que la box donne : la phrase ne devine pas où il en est.
-export function requestOnTheTicket(project: string, ticket: number, title?: string): { demande: string } | { refus: string } {
+// `etat` : absent, il n'est pas sur le rail que la box donne, et la phrase ne devine pas où il en est.
+export function requestOnTheTicket(project: string, ticket: number, state?: string, title?: string): { demande: string } | { refus: string } {
+  const or = state === undefined ? "il n'est pas sur le rail que la station donne" : `il est « ${state} » sur le rail`;
   const request =
-    `Le ticket #${ticket} de ${project}${title === undefined ? "" : ` (« ${title} »)`} : il n'est pas sur le rail que la station donne. ` +
+    `Le ticket #${ticket} de ${project}${title === undefined ? "" : ` (« ${title} »)`} : ${or}. ` +
     `Lis l'issue #${ticket} et ce que \`pass ${ticket}\` en dit sur la station, puis réponds-moi court, sur un écran sans défiler : ` +
     `1. où il en est, en deux phrases au plus, sans jargon du runtime ; ` +
     `2. ce qui pourrait le retenir, s'il y a quelque chose ; ` +

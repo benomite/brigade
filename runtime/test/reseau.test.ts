@@ -21,6 +21,20 @@ describe("le réseau du projet", { concurrency: 8 }, () => {
     }
   });
 
+  test("gitlab.com ne s'ouvre qu'à un projet dont un service est GitLab ; un projet GitHub garde exactement ses règles", () => {
+    const github = { ticketStore: "github", codeHost: "github" };
+    assert.deepEqual(reglesDuProjet([], github), REGLES_DE_BASE);
+    assert.deepEqual(reglesDuProjet([]), REGLES_DE_BASE);
+    for (const hote of ["gitlab.com", "api.gitlab.com"]) assert.equal(autorise(reglesDuProjet([], github), hote, 443), false, hote);
+    for (const services of [{ ticketStore: "gitlab", codeHost: "gitlab" }, { ticketStore: "gitlab", codeHost: "github" }, { ticketStore: "github", codeHost: "gitlab" }]) {
+      const regles = reglesDuProjet([], services);
+      for (const hote of ["gitlab.com", "api.gitlab.com"]) assert.equal(autorise(regles, hote, 443), true, hote);
+      assert.equal(autorise(regles, "gitlab.com.pirate.test", 443), false);
+      assert.equal(autorise(regles, "github.com", 443), true);
+      assert.deepEqual(regles.filter((regle) => regle.origine === "gitlab").map((regle) => regle.hote), ["gitlab.com"]);
+    }
+  });
+
   test("seule la porte de la station laisse passer le stockage des journaux de GitHub ; un cook ne l'atteint pas (#5561)", () => {
     assert.equal(autorise(STATION_RULES, "productionresultssa3.blob.core.windows.net", 443), true);
     for (const hote of ["windows.net", "core.windows.net", "blob.core.windows.net.pirate.test"]) assert.equal(autorise(STATION_RULES, hote, 443), false, hote);

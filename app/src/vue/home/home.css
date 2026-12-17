@@ -43,6 +43,7 @@
 #tous .ligne strong { flex: none; min-width: 9em; font-weight: 700; }
 #tous .ligne span:not(.pastille, .carre-de-projet, .nom-de-projet) { min-width: 0; color: var(--text-soft); overflow-wrap: anywhere; }
 #tous .ligne span.etat { flex: none; }
+#tous .ligne span.puce { flex: none; padding: 0 var(--pas-2); border: 1px solid var(--line-list); border-radius: var(--rayon-pastille); font-size: var(--taille-meta); line-height: 20px; }
 #tous .ligne span.maintenant { flex: 1 1 12em; }
 #tous .ligne span.servis,
 #tous .ligne span.ouvrir { flex: none; color: var(--text-muted); font-size: var(--taille-meta); }

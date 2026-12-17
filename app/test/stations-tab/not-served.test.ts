@@ -25,7 +25,7 @@ const HOME: Home = { projets: [] };
 const PARADE: Project = { nom: "parade", dossier: "/tmp/parade", depot: REPOSITORY, base: "main" };
 const CANTINE: Project = { nom: "cantine", dossier: "/tmp/cantine", depot: "benomite/cantine", base: "main" };
 // Aucune station ne dit le servir sur GitHub.
-const NOBODY_ON_GITHUB: ProjectSeen = { nom: "parade", depot: REPOSITORY, base: "main", suiviPar: undefined, stations: [], cuitSur: null, demenagement: null } as never;
+const NOBODY_ON_GITHUB: ProjectSeen = { nom: "parade", depot: REPOSITORY, base: "main", suiviPar: undefined, stations: [], servi: null, cuitSur: null, demenagement: null } as never;
 const SEEN: SeenOfProjects = { a: A, projets: [NOBODY_ON_GITHUB], locale: "gmac", recommandee: "gmac", avertissements: {}, machines: { gmac: machineProposed(MAC) }, calibrage: calibrationRecommended([]) };
 // Ce que `facts` dit de la cuisine qui tourne ici : la ligne de ce Mac, au repos — elle tourne, rien ne cuit —, et 8 tickets
 // `fire` sur le rail.

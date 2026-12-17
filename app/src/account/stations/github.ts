@@ -5,13 +5,9 @@
 import { execFile, type ExecFileException } from "node:child_process";
 import { failure } from "../projects/github.ts";
 import { FILE_PAIRING, FILE_STATION } from "../../stations/document.ts";
-
 export type Settings = { gh: string; delaiMs: number };
-
 export type GistOfStation = { id: string; misAJour: string; appairee: boolean };
-
 export type Files = Record<string, string>;
-
 export type GitHubOfStations = {
   lister(): Promise<GistOfStation[]>;
   lire(id: string): Promise<Files | null>;

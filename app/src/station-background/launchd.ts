@@ -6,9 +6,7 @@ import { sleep } from "../sleep.ts";
 import { existsSync } from "node:fs";
 import { holdingOfTheStation, renderTheStation } from "../workstation/station.ts";
 import { LABEL, LAUNCHD_WAIT_MS, bootstrapped, removed, type System } from "./registration.ts";
-
 export type Launchctl = (args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
-
 export const runLaunchctl: Launchctl = (args) =>
   new Promise((resolve) => {
     execFile("launchctl", [...args], { encoding: "utf8" }, (error, stdout, stderr) => {

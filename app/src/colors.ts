@@ -6,7 +6,6 @@
 export const ROLES = ["onglet", "accent"] as const;
 export type Role = (typeof ROLES)[number];
 export type Colors = { [R in Role]?: string };
-
 export const STATES: readonly { nom: string; valeur: string }[] = [
   { nom: "green", valeur: "#6cc28a" },
   { nom: "yellow", valeur: "#e9c46a" },

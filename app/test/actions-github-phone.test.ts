@@ -48,6 +48,7 @@ const READ: BoardRead = {
   cuisine: { rubriques: [] },
   faits: { rail: [{ ticket: 22, etat: "en attente" }, { ticket: 31, etat: "en attente" }], attend: [{ ticket: 40 }, { ticket: 41 }] },
   file: [],
+  bilans: [],
   lignesDuRail: [],
   activites: [],
 };

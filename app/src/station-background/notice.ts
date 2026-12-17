@@ -2,7 +2,6 @@
 // says what runs in the background and why. The mark is written only once it was shown, so an unseen line comes again.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-
 export const NOTICE_TITLE = "Brigade keeps cooking in the background";
 export const NOTICE_BODY = "Your kitchen keeps cooking tickets when the window is closed. macOS will say that brigade-node can run in the background: that is this kitchen, and it is expected.";
 

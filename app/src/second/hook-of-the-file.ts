@@ -4,7 +4,6 @@
 // lancement de l'app charge avant toute dépendance (catch-up.ts) — seul Node s'y importe.
 import { join, sep } from "node:path";
 import type { Hooks } from "./launch.ts";
-
 export const EVENT = "SessionStart";
 // Les trois façons dont une session commence : neuve, reprise, ou après une compaction.
 export const MATCHER = "startup|resume|compact";
@@ -13,7 +12,7 @@ const DELAY_OF_HOOK_S = 45;
 
 // Le projet tel que la file se lit : son nom, et son dépôt GitHub quand le fichier des projets le donne — sinon
 // celui de l'`origin` du dossier de la session ; `base`, sa branche d'intégration, quand il la donne.
-export type Target = { nom: string; depot?: string; base?: string };
+export type Target = { nom: string; depot?: string; base?: string; tickets?: string };
 
 // Citée pour le shell qui joue le crochet. Sous Windows, `claude` le joue par le `bash` de Git, qui lit `C:/…`.
 export const cite1 = (word: string, separator: string) => `'${(separator === "\\" ? word.replaceAll("\\", "/") : word).replaceAll("'", `'\\''`)}'`;

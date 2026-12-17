@@ -17,6 +17,7 @@ import { readTheBoardOfRepository, type ReadOfBoardOfRepository, type LineOfTheF
 import {
   readOfBoard,
   openStandbyOfBoard,
+  outputOfBoard,
   statusOfBoard,
   holdReadsOfBoard,
   type ReadOfRail,
@@ -78,8 +79,9 @@ async function readOne(call: CallGitHub = github()): Promise<BoardRead> {
 }
 
 // Une lecture faite à la main : ce que `status` en tire seulement. `file` : ce qui attend le chef (wait-of-chef.ts).
-const writtenOne = (file: LineOfTheFile[]): Pick<BoardRead, "file" | "luLe" | "cuisine" | "lignesDuRail"> => ({
+const writtenOne = (file: LineOfTheFile[], bilans: string[] = []): Pick<BoardRead, "file" | "bilans" | "luLe" | "cuisine" | "lignesDuRail"> => ({
   file,
+  bilans,
   luLe: READ_BY_THE_APP.toISOString(),
   cuisine: { rubriques: [{ titre: "kitchen", lignes: ["open"] }, { titre: "rail", lignes: ["1 queued"] }, { titre: "cooks", lignes: ["none running"] }] },
   lignesDuRail: [{ ticket: 30, priorite: 0, ligne: "  #30  queued  prio:0  since 2026-10-12 08:00 UTC  Ticket 30" }],
@@ -163,20 +165,37 @@ test("la sortie de `status` refaite de la lecture : ses rubriques, le bloc `awai
   assert.deepEqual(main, ["kitchen    open", "", "awaiting   nothing awaits the chef", "end awaiting", "", "rail       1 queued", "  #30  queued  prio:0  since 2026-10-12 08:00 UTC  Ticket 30", "", "cooks      none running", ""]);
 });
 
-test("le bloc `awaiting` de `status` : ce qui attend le chef, une ligne par entrée, datée jusqu'à la lecture, ", async () => {
+test("le bloc `awaiting` de `status` : ce qui attend le chef, une ligne par entrée, datée jusqu'à la lecture, puis ce qui n'en est pas une", async () => {
   const entry = (ticket: number, since: string): LineOfTheFile => ({ nom: `#${ticket}`, ticket, titre: `Ticket ${ticket}`, quoi: "carte", depuis: since, ligne: "Which plan? — answer on its Todo card, in your own words" });
-  const block = (file: LineOfTheFile[]) => putAside({ projet: "brigade", demande: 1, a: READ_BY_THE_APP.toISOString(), sorties: [{ commande: "status", texte: statusOfBoard(writtenOne(file)) }] });
+  const block = (file: LineOfTheFile[], bilans: string[] = []) => putAside({ projet: "brigade", demande: 1, a: READ_BY_THE_APP.toISOString(), sorties: [{ commande: "status", texte: statusOfBoard(writtenOne(file, bilans)) }] });
   const no = block([]);
-  const two = block([entry(24, "2026-10-12T09:05:00.000Z"), entry(25, "2026-10-12T10:00:00.000Z")]);
+  const two = block([entry(24, "2026-10-12T09:05:00.000Z"), entry(25, "2026-10-12T10:00:00.000Z")], ["#26 carries `chef-todo` but is not shown in Todo"]);
   assert.ok(!("erreur" in no) && !("erreur" in two));
   assert.match(no.attend ?? "", /^awaiting {3}nothing awaits the chef\nend awaiting/);
   assert.equal(
     two.attend,
-    ["awaiting   2 decisions await the chef — the oldest for 1 h 00", "  #24  for 1 h 00  Which plan? — answer on its Todo card, in your own words  Ticket 24", "  #25  for 5 min  Which plan? — answer on its Todo card, in your own words  Ticket 25", "end awaiting", ""].join("\n"),
+    ["awaiting   2 decisions await the chef — the oldest for 1 h 00", "  #24  for 1 h 00  Which plan? — answer on its Todo card, in your own words  Ticket 24", "  #25  for 5 min  Which plan? — answer on its Todo card, in your own words  Ticket 25", "  #26 carries `chef-todo` but is not shown in Todo", "end awaiting", ""].join("\n"),
   );
   assert.deepEqual(ticketsOf(two.attend ?? "").map(({ ticket }) => ticket), [24, 25]);
   // Lue de GitHub : la carte du chef #24, sa question et son geste.
   assert.match(statusOfBoard(await readOne()), /^awaiting {3}1 decision awaits the chef — for 1 h 00\n {2}#24 {2}for 1 h 00 {2}Parked for the chef: one list per project, or one for all\? — on its Todo card: Answer, in your own words — the ticket goes back on the rail {2}Ticket 24\nend awaiting$/m);
+});
+
+// La cuisine n'a pas d'avant le rail (#4507) : son Backlog est une colonne du kanban.
+test("ce qui est avant le rail n'est pas lu : l'amont n'est ni compté ni dit « pas lu » (#1770), et rien d'autre n'est lu", async (t) => {
+  const launched = withoutProcess(t);
+  const reading = readOfBoard(await readOne(), "brigade", 1, ["upstream"]);
+  assert.ok("erreur" in reading && reading.duTableau === true && reading.pasPublie === true);
+  assert.deepEqual(launched, []);
+});
+
+test("une commande que GitHub ne porte pas : elle n'est pas lue, et la phrase dit que seul le journal de la station la porte", async () => {
+  const published = await readOne();
+  assert.deepEqual(outputOfBoard(published, "manager"), { raison: "`manager` is not read from GitHub for acme/brigade: only the station's log carries it.", pasPublie: true });
+  assert.deepEqual(outputOfBoard(published, () => "composée"), { raison: "This reading is not read from GitHub for acme/brigade: only the station's log carries it.", pasPublie: true });
+  // La première qui ne se lit pas fait l'échec de la lecture entière.
+  const reading = readOfBoard(published, "brigade", 2, ["facts", "manager", "status"]);
+  assert.deepEqual(reading, { projet: "brigade", demande: 2, a: READ_BY_THE_APP.toISOString(), erreur: "`manager` is not read from GitHub for acme/brigade: only the station's log carries it.", atteinte: true, cas: null, duTableau: true, pasPublie: true });
 });
 
 test("une lecture réussie : chaque sortie dans l'ordre demandé, et l'heure de la lecture de GitHub", async () => {
@@ -236,22 +255,23 @@ test("les lectures du rail : une seule à la fois par projet, reprise tant qu'el
   assert.equal(boards.dernier(undefined), undefined);
 });
 
-test("la veille du rail se tait quand on la ferme", async () => {
+test("la veille du rail ne lit que les projets dont la vue lit le rail, puis se tait quand on la ferme", async () => {
   const readOnes: string[] = [];
   const received: ReadOfRail[] = [];
   const { promise: readEntry, resolve } = Promise.withResolvers<void>();
-  const standby = openStandbyOfBoard({
+  const standby = openStandbyOfBoard<{ nom: string; ici: boolean }>({
     lire: async (project) => {
       readOnes.push(project.nom);
       return { lu: false, depot: project.nom, luLe: READ_BY_THE_APP.toISOString(), raison: "no rail." };
     },
     intervalleMs: 3_600_000,
+    lisible: ({ ici: here }) => here,
     surLecture: (reading) => {
       received.push(reading);
       resolve();
     },
   });
-  standby.regarder([{ nom: "brigade" }], ["facts"], 4);
+  standby.regarder([{ nom: "loin", ici: false }, { nom: "brigade", ici: true }], ["facts"], 4);
   await readEntry;
   standby.fermer();
   assert.deepEqual(readOnes, ["brigade"]);

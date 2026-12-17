@@ -9,7 +9,6 @@ export const FILE_MAIN = "brigade.json";
 export const MAX_FILE_BYTES = 4096;
 export const MAX_FILES = 1000;
 const MAX_COLORS = 4;
-
 export type Project = { removed: boolean };
 export type Look = { colors: string[]; rank: number };
 
@@ -17,7 +16,6 @@ export type Look = { colors: string[]; rank: number };
 const ID = /^[1-9]\d{0,15}$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const NAME = /^(project|look)-(\d+)\.json$/;
-
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 function parse(text: string): Record<string, unknown> | null {

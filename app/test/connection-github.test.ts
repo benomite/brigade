@@ -136,7 +136,7 @@ test("un `gh` récent, sans terminal : le code, la page, puis la fin de la conne
 });
 
 describe("a `gh` that fails, judged by the app", () => {
-  const judged = (code: string | number | null, errors: string, killed = false) => failureOfGh({ code, killed, message: "Command failed" }, errors);
+  const judged = (code: string | number | null, errors: string, killed = false) => failureOfGh("gh", 30_000, { code, killed, message: "Command failed" }, errors);
 
   test("no account is the step to take; no `gh`, no network, a limit, a timeout are causes", () => {
     assert.deepEqual(judged(4, "To get started with GitHub CLI, please run:  gh auth login"), { state: "sign-in-required" });

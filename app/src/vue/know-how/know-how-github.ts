@@ -10,7 +10,6 @@ import { proposeTheFile, type PrOpen } from "../../caps-duration.ts";
 import type { ClientOfThePriority } from "../../priority.ts";
 import { PROPOSES } from "../../box.ts";
 import { NOT_REACHED } from "../lexicon.js";
-
 type MarkdownRead = { texte: string; sha: string } | { texte: null; sha: null };
 async function readTheMarkdown(client: ClientOfThePriority, repository: string, branch: string | null, path: string): Promise<MarkdownRead> {
   const readOne = await githubHost(repository, client.lire).file(path, branch);
@@ -31,7 +30,6 @@ export type ReadOfKnowledge = (KnowledgeRead & { depot: string; branche: string 
 // on a file that moved since.
 export type ChangeOfKnowledge = { kind: "edit"; line: number; text: string; avant?: string; file?: string } | { kind: "remove"; line: number; avant?: string; file?: string };
 export type RenderedOfKnowledge = ({ propose: string; kind: "edit" | "remove" } & PrOpen) | { refus: string; detail?: string };
-
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

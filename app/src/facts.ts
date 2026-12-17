@@ -15,7 +15,6 @@ import { header, type Header } from "./card.ts";
 import { cardOfChefOfTodo, type CardOfTodo } from "./card-todo.ts";
 import type { CardOfChef } from "./board/todo-github.ts";
 import { quotaRead, type QuotaGithub } from "./vue/stations-quota/quota-read.ts";
-
 export const COMMAND = "facts";
 
 // La carte du chef lue de GitHub (board/todo-github.ts) : sa sorte et son texte, ou rien si elle n'a pas cette forme.
@@ -42,7 +41,6 @@ const sentenceOfChef = (kind: string): string => WHO_M_AWAITING_OF_CHEF[kind] ??
 // sous « Awaiting others », avec `qui` elle attend (logins GitHub) ; tout humain du projet l'ouvre et y répond.
 export type ExpectedOfOthers = Expected & { qui: string[] };
 export type Expected = { ticket: number; titre: string; url: string | null; chef?: CardOfChef; illisible?: string };
-
 export type Facts = {
   etat: string;
   lu: string;
@@ -172,9 +170,9 @@ export const isOutsideLine = (reading: object): boolean => "horsLigne" in readin
 // ne dit rien de ce que GitHub tient encore. Rien ne s'efface ; la vue garde le dernier rail lu et dit depuis quand il est périmé.
 export const isMissedOfBoard = (reading: object): boolean => "erreur" in reading && "duTableau" in reading && reading.duTableau === true;
 
-export function titleOfFailure({ atteinte: reached, duTableau: ofBoard }: Failure): string {
+export function titleOfFailure({ atteinte: reached, duTableau: ofBoard }: Failure, withoutAnswer = "REACHED, BUT `facts` DID NOT ANSWER"): string {
   if (ofBoard === true) return "NOT READ FROM GITHUB";
-  return reached ? "REACHED, BUT `facts` DID NOT ANSWER" : "NOT REACHED";
+  return reached ? withoutAnswer : "NOT REACHED";
 }
 
 // Une lecture de la veille, et ce qui s'en dessine. Sans faits, rien n'est dessiné : le titre dit quel cas, et ce qui a été obtenu suit.
@@ -202,6 +200,15 @@ const colored = (tones: ReadonlyMap<string, string>, state: string): { etat: str
   const word = wordOfState(state);
   return { etat: state, ...(word === state ? {} : { mot: word }), ...(your === undefined ? {} : { ton: your }) };
 };
+
+export function duration(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+  return `${Math.floor(minutes / (24 * 60))} d`;
+}
 
 // Seule une adresse https s'ouvre : rien de ce que GitHub rend n'est lancé comme un fichier ou un programme.
 const openable = (url: string) => URL.parse(url)?.protocol === "https:";
@@ -360,7 +367,7 @@ export function holdFacts() {
       const title = entryOf(heldOnes.get(project as string)?.faits, ticket)?.titre;
       return { lignes: entries.flatMap(({ ligne: line, suite }) => [line, ...suite]), ...(title === undefined || title === "" ? {} : { titre: title }) };
     },
-    ticket(project: unknown, ticket: unknown): { titre?: string } | undefined {
+    ticket(project: unknown, ticket: unknown): { etat?: string; titre?: string } | undefined {
       const given = factsOf(project);
       const expected = entryOf(given, ticket);
       if (expected === undefined) return undefined;

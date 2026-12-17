@@ -2,27 +2,27 @@
 // that branch; a fix merged on the base reaches the branch by merging the base into it once the base is green. No agent.
 import { join } from "node:path";
 import { bringBaseIn } from "./code-host/github/branch.ts";
-import { resultOf, whatFailed, type Result } from "./code-host/github/ci.ts";
+import type { Result } from "./code-host/github/ci.ts";
 import { epicBranch, openEpicChild } from "./epics.ts";
 import type { Issue } from "./kitchen/decide.ts";
-import type { Gestures, Gh } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { unlessTimedOut } from "./worktree-git.ts";
 
 export const repairTitle = (epic: number) => `Epic #${epic}: repair the red branch ${epicBranch(epic)}`;
-type Deps = { act: Pick<Gestures, "open" | "comment">; git: Git; gh: Gh; repo: string; clone: string; worktrees: string; base: string; mask: (raw: string) => string; log: (line: string) => void };
+type Deps = { act: Pick<Gestures, "open" | "comment" | "result" | "whatFailed">; git: Git; clone: string; worktrees: string; base: string; mask: (raw: string) => string; log: (line: string) => void };
 
 // The result of the base's newest commit (among the last ten) whose CI has finished: its tip may still be running.
-async function lastKnown(git: Git, gh: Gh, repo: string, clone: string, base: string): Promise<Result | undefined> {
+async function lastKnown(act: Deps["act"], git: Git, clone: string, base: string): Promise<Result | undefined> {
   for (const sha of (await git(clone, ["rev-list", "--first-parent", "-n", "10", `origin/${base}`])).split("\n").filter(Boolean)) {
-    const result = await resultOf(gh, repo, base, sha);
+    const result = await act.result(base, sha);
     if (result.state !== "waiting") return result;
   }
   return undefined;
 }
 
 export async function keepEpicBranchesGreen(state: { issues: Issue[]; prs: Array<{ issue: number }>; epicBranches: number[] }, deps: Deps): Promise<void> {
-  const { act, git, gh, repo, clone, base, log } = deps;
+  const { act, git, clone, base, log } = deps;
   const waiting = (one: Issue) => one.labels.some((label) => label.startsWith("parked") || label === "human");
   // An open repair ticket is the only memory: it survives a restart, and a second one waits for it to close.
   const epics = state.issues.filter((one) => one.trusted && one.labels.includes("epic") && state.epicBranches.includes(one.number) && !waiting(one)
@@ -34,17 +34,17 @@ export async function keepEpicBranchesGreen(state: { issues: Issue[]; prs: Array
   for (const epic of epics) {
     const branch = epicBranch(epic.number);
     try {
-      const mine = await resultOf(gh, repo, branch, await shaOf(branch));
+      const mine = await act.result(branch, await shaOf(branch));
       if (mine.state !== "red") continue;
       // A red branch is blamed on the base until the base is green; then it takes the base in, or is repaired.
       // While the base is not green, only a test the base does not fail is the branch's own: it is repaired at once (a merged repair that left another test red).
-      baseResult ??= shaOf(base).then((sha) => resultOf(gh, repo, base, sha));
+      baseResult ??= shaOf(base).then((sha) => act.result(base, sha));
       const theirs = await baseResult, green = theirs.state === "green";
-      let body = await whatFailed(gh, repo, mine.failures, deps.mask);
+      let body = await act.whatFailed(mine.failures, deps.mask);
       if (!green) {
-        const known = theirs.state === "red" ? theirs : await lastKnown(git, gh, repo, clone, base);
+        const known = theirs.state === "red" ? theirs : await lastKnown(act, git, clone, base);
         const failing = (text: string) => [...text.matchAll(/✖ (.+?) \(\d+(?:\.\d+)?ms\)\s*$/gm)].map((found) => found[1] as string);
-        const blamed = known === undefined || known.state === "waiting" ? undefined : known.state === "green" ? [] : failing(await whatFailed(gh, repo, known.failures, deps.mask));
+        const blamed = known === undefined || known.state === "waiting" ? undefined : known.state === "green" ? [] : failing(await act.whatFailed(known.failures, deps.mask));
         const own = failing(body).filter((name) => !(blamed ?? []).includes(name));
         if (blamed === undefined || own.length === 0) continue;
         body = `${body}\n\nNot failing on ${base}: ${own.join(", ")}`;

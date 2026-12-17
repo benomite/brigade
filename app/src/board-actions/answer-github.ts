@@ -14,20 +14,22 @@ import type { CallGitHub, AnswerGitHub } from "../account/board/client.ts";
 import { LABEL_PARKED_CHEF } from "../board/parked-chef-github.ts";
 import type { CardOfChef, ActionOfChef } from "../board/todo-github.ts";
 import { refusalOf } from "../account/board/client.ts";
-import { githubTickets, object } from "../ticket-store/github.ts";
+import { ticketStore, type TicketProvider } from "../ticket-store/provider.ts";
 
 // Le client : les lectures par le `GET` du tableau (client.ts), les écritures avec le même jeton — celui des labels de
 // priorité (priority.ts, `clientDeLaPriorite`).
-export type ClientOfTheAnswer = { lire: CallGitHub; ecrire: (method: MethodOfWriting, path: string, body?: unknown) => Promise<AnswerGitHub> };
+export type ClientOfTheAnswer = { lire: CallGitHub; ecrire: (method: MethodOfWriting, path: string, body?: unknown) => Promise<AnswerGitHub>; provider?: TicketProvider };
 export const commentOfAnswer = (action: ActionOfChef, saidOne: string): string => `<!-- brigade:reponse gesture=${action} -->\n${saidOne}`;
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
 // Le geste joué sur l'issue de `ticket` — ce qu'il dit fait, ou l'erreur de GitHub : toute réponse retire `parked:chef`, et
 // le ticket retourne à la cuisine ; un `merge` n'est pas joué ici, la cuisine merge.
 async function play(repository: string, ticket: number, client: ClientOfTheAnswer): Promise<string> {
-  const withdrawn = await githubTickets(repository, client.lire, client.ecrire).unlabel(ticket, LABEL_PARKED_CHEF);
+  const withdrawn = await ticketStore(client.provider, repository, client.lire, client.ecrire).unlabel(ticket, LABEL_PARKED_CHEF);
+  const removed = withdrawn.status === 200 ? [`\`${LABEL_PARKED_CHEF}\``] : [];
   if (withdrawn.status !== 200 && withdrawn.status !== 404) throw refusalOf(`the removal of \`${LABEL_PARKED_CHEF}\``, withdrawn);
-  return withdrawn.status === 200 ? `\`${LABEL_PARKED_CHEF}\` removed` : "nothing else to change on the issue";
+  return removed.length === 0 ? "nothing else to change on the issue" : `${removed.join(" and ")} removed`;
 }
 
 // When the app first tried to post an answer (repository, issue, comment): a retry reads GitHub for it first.
@@ -36,7 +38,7 @@ const SKEW_MS = 5 * 60_000;
 
 // The comment of this answer since `since`: its id, 0 when none, null when GitHub could not be read.
 async function findComment(repository: string, ticket: number, body: string, since: number, client: ClientOfTheAnswer): Promise<number | null> {
-  const listed = await githubTickets(repository, client.lire).comments(ticket, since - SKEW_MS).catch(() => undefined);
+  const listed = await ticketStore(client.provider, repository, client.lire).comments(ticket, since - SKEW_MS).catch(() => undefined);
   if (listed === undefined || listed.status !== 200 || !Array.isArray(listed.data)) return null;
   const found = listed.data.map(object).find((one) => one.body === body);
   return typeof found?.id === "number" ? found.id : 0;
@@ -62,7 +64,7 @@ export async function answerOnGithub({ depot: repository, ticket, chef, reponse:
     let sent: AnswerGitHub | undefined;
     let failure = "";
     try {
-      sent = await githubTickets(repository, client.lire, client.ecrire).comment(readEntry.ticket, body);
+      sent = await ticketStore(client.provider, repository, client.lire, client.ecrire).comment(readEntry.ticket, body);
       if (sent.status !== 201) failure = message(refusalOf("the comment", sent));
     } catch (error) {
       failure = message(error);

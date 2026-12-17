@@ -19,7 +19,7 @@ const MAC: StationVue = { id: "gmac", nom: "macbook", machine: "macOS 25.0.0", c
 const PARADE: Project = { nom: "parade", dossier: "/tmp/parade", depot: "benomite/parade", base: "main" };
 const station = (id: string, name: string) => ({ id, nom: name, etat: "servi" as const, dit: "", autoriser: [] });
 // parade, réglé pour cuire sur le serveur « hote ».
-const ON_THE_SERVER: ProjectSeen = { nom: "parade", depot: "benomite/parade", base: "main", suiviPar: { id: "gbox", nom: "hote" }, stations: [station("gbox", "hote")], cuitSur: { id: "gbox", nom: "hote", ici: false }, demenagement: null };
+const ON_THE_SERVER: ProjectSeen = { nom: "parade", depot: "benomite/parade", base: "main", suiviPar: { id: "gbox", nom: "hote" }, stations: [station("gbox", "hote")], servi: null, cuitSur: { id: "gbox", nom: "hote", ici: false }, demenagement: null };
 const NOWHERE: ProjectSeen = { ...ON_THE_SERVER, suiviPar: undefined, cuitSur: null, stations: [] };
 const seenOf = (project: ProjectSeen): SeenOfProjects => ({ a: A, projets: [project], locale: "gmac", recommandee: "gbox", avertissements: {}, machines: { gbox: machineProposed(BOX), gmac: machineProposed(MAC) }, calibrage: calibrationRecommended([]) });
 
