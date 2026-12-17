@@ -108,7 +108,7 @@ test("a cook of a ticket that names a tool is told the command, by a path that e
   const { root, clone } = origin(), env = { ...ENV_GIT }, inputs: string[] = [];
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
-    launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "cook") inputs.push(input); return { command: "true", args: [], input, cwd, env, secrets: {} }; },
+    launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "cook") inputs.push(input ?? ""); return { command: "true", args: [], input, cwd, env, secrets: {} }; },
     places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
     tools: { station: () => station("holder", ["ELEVENLABS_API_KEY"]), declared: async () => [VOICE] },
   });

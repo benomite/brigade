@@ -6,11 +6,28 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect, createServer, type AddressInfo, type Server } from "node:net";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
+import { sleep } from "../../src/sleep.ts";
 import { KITCHEN_ALLOWLIST } from "../../src/porte-journal.ts";
 import { ouvrirPorte } from "../../src/porte.ts";
-import { attendrePorteDeLaStation, ecrirePortes, lirePortes, tenirPortes } from "../../src/station/portes.ts";
+import { ecrirePortes, lirePortes, tenirPortes, UNITE_DES_PORTES } from "../../src/station/portes.ts";
 import { jusqua, lancer, repertoireTemporaire } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
+
+// La porte de la station, attendue : elle ne joint rien sans elle. Rend son port dès que le fichier le porte.
+async function attendrePorteDeLaStation(fichier: string, options: { dire: (ligne: string) => void; pasMs?: number; patienceMs?: number }): Promise<number> {
+  const pas = options.pasMs ?? 200;
+  const debut = Date.now();
+  let dit = false;
+  for (;;) {
+    const { station } = lirePortes(fichier);
+    if (station !== null) return station;
+    if (!dit && Date.now() - debut >= (options.patienceMs ?? 3000)) {
+      options.dire(`brigade : la station attend sa porte — ${UNITE_DES_PORTES} n'a pas encore écrit son port dans ${fichier} (journalctl -u ${UNITE_DES_PORTES})`);
+      dit = true;
+    }
+    await sleep(pas);
+  }
+}
 
 const TENIR = join(import.meta.dirname, "../../src/station/tenir-portes.ts");
 

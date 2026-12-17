@@ -174,19 +174,3 @@ export async function tenirPortes(options: OptionsPortes): Promise<PortesTenues>
     },
   };
 }
-
-// La porte de la station, attendue : elle ne joint rien sans elle. Rend son port dès que le fichier le porte.
-export async function attendrePorteDeLaStation(fichier: string, options: { dire: (ligne: string) => void; pasMs?: number; patienceMs?: number }): Promise<number> {
-  const pas = options.pasMs ?? 200;
-  const debut = Date.now();
-  let dit = false;
-  for (;;) {
-    const { station } = lirePortes(fichier);
-    if (station !== null) return station;
-    if (!dit && Date.now() - debut >= (options.patienceMs ?? 3000)) {
-      options.dire(`brigade : la station attend sa porte — ${UNITE_DES_PORTES} n'a pas encore écrit son port dans ${fichier} (journalctl -u ${UNITE_DES_PORTES})`);
-      dit = true;
-    }
-    await sleep(pas);
-  }
-}
