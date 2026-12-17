@@ -7,7 +7,6 @@
 // un libre. Ces ports sont écrits dans un fichier (`BRIGADE_STATION_PORTES`), que la station relit pour donner à chaque projet
 // le sien. La bascule y écrit, avant le premier démarrage, ceux de l'ancienne installation : un cook en vol retrouve sa porte.
 import { chownSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { sleep } from "../sleep.ts";
 import { dirname, isAbsolute, join } from "node:path";
 import { AUTRES_HOTES, compterLesRefus, ouvrirPorte, type OptionsPorte, type Porte } from "../porte.ts";
 import { KITCHEN_ALLOWLIST, publishedList, doorRefusals } from "../porte-journal.ts";
