@@ -110,10 +110,10 @@ describe("the spool between a cook and the kitchen", () => {
     const handle = (name: unknown, args: unknown) => callTool({ ...p, name, args });
     const serving = setInterval(() => void servePending(p.worktree, handle), 20);
     t.after(() => clearInterval(serving));
-    const result = await askTool(p.worktree, "fake", ["hello"], { pollMs: 20, timeoutMs: 10_000 });
+    const result = await askTool(p.worktree, "fake", ["hello"], { pollMs: 20, timeoutMs: 1_500 });
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.match(result.output, /arg=hello/);
-    const refused = await askTool(p.worktree, "nope", [], { pollMs: 20, timeoutMs: 10_000 });
+    const refused = await askTool(p.worktree, "nope", [], { pollMs: 20, timeoutMs: 1_500 });
     assert.match(refused.error ?? "", /is not declared/);
     assert.equal(readFileSync(join(p.worktree, SPOOL, "requests", "..", "..", "out.txt"), "utf8").includes(SECRET), false);
   });
