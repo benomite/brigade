@@ -51,8 +51,6 @@ export type CallOptions = {
   timeoutMs?: number;
   // Where the tool's connections go instead of the network (tests).
   joindre?: Parameters<typeof ouvrirPorte>[0]["joindre"];
-  // Variables the kitchen adds to the tool's environment (never the cook's), e.g. `BRIGADE_SOURCE`: the cook's worktree, read as data, never written.
-  env?: Record<string, string>;
   onRefused?: (host: string, port: number) => void;
 };
 
@@ -65,8 +63,8 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   // runs in the cook's own sandbox, on the cook's worktree (`ask.ts`). Run here, from the base export, it would show the base and not the
   // cook's change; and the cook's code never runs with a secret.
   if (tool.secret === undefined) return refuse(`tool “${tool.name}” holds no secret: the kitchen does not run it, \`ask.ts\` runs \`${tool.command}\` in your sandbox, on your worktree`);
-  const secrets: Record<string, string> = tool.secret === undefined ? {} : { [tool.secret]: options.secrets[tool.secret] ?? "" };
-  if (tool.secret !== undefined && secrets[tool.secret] === "") return refuse(`tool “${tool.name}” needs the secret ${tool.secret}, and this project's secrets do not have it: the chef sets it on the station`);
+  const secrets: Record<string, string> = { [tool.secret]: options.secrets[tool.secret] ?? "" };
+  if (secrets[tool.secret] === "") return refuse(`tool “${tool.name}” needs the secret ${tool.secret}, and this project's secrets do not have it: the chef sets it on the station`);
   const argv = argvOf(tool, root);
   if (typeof argv === "string") return refuse(argv);
 
@@ -78,7 +76,7 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   mkdirSync(options.stateDir, { recursive: true, mode: 0o700 });
   const staging = mkdtempSync(join(options.stateDir, "brigade-tool-out-"));
   try {
-    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: staging, ...options.env, ...secrets };
+    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: staging, ...secrets };
     const child = spawn(argv[0] ?? "", [...argv.slice(1), ...(args as string[])], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], shell: false, detached: true });
     let output = "", truncated = false;
     const take = (chunk: Buffer) => { if (output.length < MAX_OUTPUT) output += chunk.toString(); else truncated = true; };

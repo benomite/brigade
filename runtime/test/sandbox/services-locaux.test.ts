@@ -5,7 +5,16 @@ import { test } from "node:test";
 import { configurer, type Cook } from "../../src/bac-a-sable/configuration.ts";
 import { dansLeBacASableLocal } from "../../src/bac-a-sable/local.ts";
 import { reglesDuProjet } from "../../src/reseau.ts";
-import { lireServicesLocaux, servicesDuDepot } from "../../src/sandbox/services-locaux.ts";
+import { lireServicesLocaux, type ServiceLocal } from "../../src/sandbox/services-locaux.ts";
+
+// Les services d'un dépôt, d'après sa déclaration : absente ou illisible, aucun ; les lignes invalides sont écartées.
+function servicesDuDepot(lire: () => string | null | undefined): ServiceLocal[] {
+  try {
+    return lireServicesLocaux(lire() ?? "").services;
+  } catch {
+    return [];
+  }
+}
 
 const projet = (declaration?: string): Cook => ({
   worktree: "/Users/chef/brigade-wt/3055-x",

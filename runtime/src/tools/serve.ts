@@ -7,9 +7,6 @@ import { TOOLS_DECLARATION, readTools } from "../shared/tools-declaration.ts";
 import { callTool, readSecrets, type ToolResult } from "./call.ts";
 import { SPOOL, servePending } from "./spool.ts";
 
-// The Brigade install the kitchen runs from: it holds the tools' installed dependencies (the base copy is a bare export, without node_modules).
-const KITCHEN_REPO = join(import.meta.dirname, "..", "..", "..");
-
 export type ServeOptions = { clone: string; base: string; worktrees: string; secretsFile?: string; stateDir: string; log: (line: string) => void; intervalMs?: number };
 
 // The base branch exported to a temporary directory: its tools, and the files their commands are.
@@ -31,7 +28,7 @@ export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secre
       const root = join(scratch, "tree");
       const { tools } = readTools(existsSync(join(root, TOOLS_DECLARATION)) ? readFileSync(join(root, TOOLS_DECLARATION), "utf8") : `{"tools":[]}`);
       const secrets = options.secretsFile && existsSync(options.secretsFile) ? readSecrets(readFileSync(options.secretsFile, "utf8")) : {}; // no secrets file: a tool that needs one says so
-      const result = await callTool({ tools, name, args, root, secrets, stateDir: options.stateDir, env: { BRIGADE_KITCHEN_REPO: KITCHEN_REPO, BRIGADE_CAPTURE_CHROME: process.env.BRIGADE_CAPTURE_CHROME ?? "" }, onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
+      const result = await callTool({ tools, name, args, root, secrets, stateDir: options.stateDir, onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
       options.log(`tool ${String(name).slice(0, 80)}: ${result.ok ? "done" : `failed (${result.error ?? `exit ${result.exit}`})`}`);
       return result;
     } finally {

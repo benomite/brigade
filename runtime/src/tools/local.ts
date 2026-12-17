@@ -12,6 +12,5 @@ export function runLocal(worktree: string, name: string, args: string[]): number
   if (tool === undefined || tool.secret !== undefined) return null;
   const [program = "", ...fixed] = tool.command.split(/\s+/);
   const done = spawnSync(join(worktree, program), [...fixed, ...args], { cwd: worktree, env: { ...process.env, BRIGADE_WORKTREE: worktree }, stdio: "inherit", shell: false });
-  if (done.error !== undefined) { console.error(`tool “${name}” did not start: ${done.error.message}`); return 1; }
   return done.status ?? 1;
 }
