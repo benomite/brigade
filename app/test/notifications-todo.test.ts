@@ -2,7 +2,7 @@
 // commentaires de deux projets, une mémoire qui survit au « redémarrage », et un faux système de notifications.
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
-import { identifierOf, probe, type Memory, type NotifiedEntries, type Notification, type Notifier } from "../src/notifications-todo.ts";
+import { cardAnswered, identifierOf, probe, type Memory, type NotifiedEntries, type Notification, type Notifier } from "../src/notifications-todo.ts";
 import type { CallGitHub, AnswerGitHub } from "../src/account/board/client.ts";
 
 type Issue = { labels: string[]; commentaires: string[] };
@@ -99,6 +99,15 @@ describe("la notification d'une carte de TODO", () => {
     assert.equal(shown.length, 2);
     assert.equal(notifications.size, 1);
     assert.ok([...notifications.values()][0]!.texte.includes("Drop the export instead?"));
+  });
+
+  test("la réponse donnée dans l'app retire la notification, tout de suite", async () => {
+    world["chef/parade"]![40] = toDo("Keep the old export?");
+    world["chef/parade"]![41] = toDo("Another one?");
+    await prober();
+    assert.equal(await cardAnswered({ memoire: memory, notifier: notify }, "parade", 40), 1);
+    assert.deepEqual([...notifications.values()].map((n) => n.ticket), [41]);
+    assert.equal(await cardAnswered({ memoire: memory, notifier: notify }, "parade", 40), 0);
   });
 
   test("la réponse donnée sur GitHub retire la notification au sondage suivant", async () => {

@@ -93,3 +93,16 @@ export async function probe({ appeler: call, memoire: memory, notifier: notify, 
   }
   return failure === undefined ? { lu: true, notifiees: notified, retirees: removed } : { lu: false, raison: failure };
 }
+
+export async function cardAnswered({ memoire: memory, notifier: notify }: Pick<Options, "memoire" | "notifier">, project: string, ticket: number): Promise<number> {
+  const kept = await memory.lire();
+  let removed = 0;
+  for (const [key, card] of Object.entries(kept)) {
+    if (card.projet !== project || card.ticket !== ticket) continue;
+    delete kept[key];
+    await notify.retirer(card.id);
+    removed++;
+  }
+  if (removed > 0) await memory.ecrire(kept);
+  return removed;
+}
