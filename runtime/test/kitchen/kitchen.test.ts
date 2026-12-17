@@ -696,3 +696,16 @@ test("eight open unparked fire + prio:2 + triage tickets with model, effort and 
   await turnsUntil(() => numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), kitchen.turn);
   assert.ok(numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), lines.join("\n"));
 });
+
+test("a ready ticket the idle kitchen holds says the exact reason in a comment on it, once (#5927)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const held = fake.add("Held", ["fire", "prio:2", "triage", "model:sonnet", "effort:medium", "human"]);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines });
+  await kitchen.turn(); await kitchen.turn();
+  const said = fake.issues.get(held)?.comments ?? [];
+  assert.equal(said.length, 1, lines.join("\n"));
+  assert.match(said[0] ?? "", /^The kitchen holds this ticket, no cook takes it: it carries `human`: it waits for a person\./);
+});
