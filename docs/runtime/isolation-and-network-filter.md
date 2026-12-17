@@ -9,19 +9,12 @@ turns this off.
 - **Isolation.** An agent cannot read another project's clone, worktrees, state or secrets: `bwrap` on
   Linux, Claude Code's sandbox on macOS.
 - **The network filter.** An agent reaches only the hosts of its project's allowed list
-  (the hosts of its tools in `.brigade/tools.json`): through its project's gate on Linux, through the sandbox's allowlist on macOS.
+  (the hosts of its tools in `.brigade/tools.json`, see [project tools](../tools.md)): through its project's gate on Linux, through the sandbox's allowlist on macOS.
   A host outside that list is refused. The hosts of a tool that holds a secret are not in it: only the kitchen reaches
   them, when it runs that tool.
 - **No station without both.** A station that cannot set up the isolation or the network filter — Windows,
   a Linux desktop without `bwrap`, a Mac whose sandbox is not usable — launches no agent for that project.
   No setting changes this.
-
-## Migration from the old network file
-
-A project that still has `.claude/brigade/reseau` (one host per line) keeps exactly the same hosts: the kitchen reads each
-line as a tool with no command and no secret, next to the tools of `.brigade/tools.json`, and the allowlist is the union
-of both (`runtime/src/shared/legacy-network-file.ts`). Nothing is converted by the app: the project moves its hosts into
-`.brigade/tools.json` when it likes, then deletes the old file. Settings shows the union, read-only.
 
 ## Why: the lethal trifecta
 

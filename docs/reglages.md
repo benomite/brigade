@@ -78,7 +78,7 @@ allowlist, read-only; change it by a pull request on this file.
 
 A host has two labels at least (`*.com` is refused) and is never an address. A tool whose entry is refused opens nothing
 and is reported; the other tools still apply. The file is read on the base branch. A connection to any other host is
-refused. See [`runtime/isolation-and-network-filter.md`](runtime/isolation-and-network-filter.md) for the old network file.
+refused. How to declare a tool, and how the kitchen runs it: [`tools.md`](tools.md).
 
 ## 2. This machine — the station's settings
 
