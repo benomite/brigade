@@ -85,6 +85,10 @@ export function byFetch(options: { fetch?: typeof fetch; delaiMs?: number } = {}
     });
 }
 
+// Un `POST` à cette adresse, avec ces en-têtes et ce corps — un objet, que la plateforme écrit en JSON. Lève quand rien
+// n'a répondu.
+export type Workstation = (address: string, headers: Record<string, string>, body: unknown) => Promise<AnswerGitHub>;
+
 function messageOf(data: unknown): string | null {
   const message = typeof data === "object" && data !== null && "message" in data ? data.message : null;
   if (typeof message !== "string") return null;
@@ -96,6 +100,15 @@ export function refusalOf(what: string, { status, data }: AnswerGitHub): Error {
   const message = messageOf(data);
   if (status === 401) return new Error(`GitHub refused the app's GitHub sign-in (HTTP 401)${message === null ? "" : `: ${message}`} — sign in to GitHub again`);
   return new Error(`GitHub refused ${what} (HTTP ${status})${message === null ? "" : `: ${message}`}`);
+}
+
+export function postByFetch(options: { fetch?: typeof fetch; delaiMs?: number } = {}): Workstation {
+  const call = options.fetch ?? fetch;
+  return (address, headers, body) =>
+    guarded(options.delaiMs ?? DELAY_MS, async (signal) => {
+      const answer = await call(address, { method: "POST", headers: headers, body: JSON.stringify(body), signal });
+      return { status: answer.status, data: bodyRead(await answer.text()) };
+    });
 }
 
 // Every page of a list (or of its `key`, for a search), ten at most; `until`: stop after a page whose last item says nothing further comes.
