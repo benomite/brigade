@@ -250,20 +250,20 @@ describe("Brigade's own screen captures, called by name", () => {
     assert.equal(existsSync(join(p.worktree, "o.txt")), false);
   });
 
-  test("`capture` and `drive` refuse an output outside BRIGADE_WORKTREE, and write nothing there", async (t) => {
-    const dir = sandboxDir(t), outside = join(dir, "outside");
-    mkdirSync(outside);
-    const attempts: [string, string[]][] = [
-      ["capture", ["bienvenue", join(outside, "abs.png")]],
-      ["drive", ["bienvenue", "shot:../outside/shot.png"]],
-    ];
-    for (const [name, args] of attempts) {
-      const result = await callTool({ tools, name, args, root: repo, stateDir: join(dir, "state"), secrets: {} });
-      assert.equal(result.ok, false, `${name} ${args.join(" ")}`);
-      assert.equal(result.exit, 2, `${name} ${args.join(" ")}`);
-    }
-    assert.deepEqual(readdirSync(outside), []);
-  });
+  for (const [name, args] of [
+    ["capture", ["bienvenue", "<outside>/abs.png"]],
+    ["drive", ["bienvenue", "shot:../outside/shot.png"]],
+  ] as [string, string[]][]) {
+    test(`\`${name}\` refuses an output outside BRIGADE_WORKTREE, and writes nothing there`, async (t) => {
+      const dir = sandboxDir(t), outside = join(dir, "outside");
+      mkdirSync(outside);
+      const given = args.map((a) => a.replace("<outside>", outside));
+      const result = await callTool({ tools, name, args: given, root: repo, stateDir: join(dir, "state"), secrets: {} });
+      assert.equal(result.ok, false, `${name} ${given.join(" ")}`);
+      assert.equal(result.exit, 2, `${name} ${given.join(" ")}`);
+      assert.deepEqual(readdirSync(outside), []);
+    });
+  }
 
   test("a name the launcher does not know is refused", async (t) => {
     const dir = sandboxDir(t);
