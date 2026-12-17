@@ -518,22 +518,19 @@ test("an ordinary child of an epic is asked no captures, whatever its body says;
   assert.match(sent.join("\n"), /docs\/captures\/9\/review\.json is missing/);
 });
 
-test("a reference image and an audio sample are checked like the captures: regular files, a PNG, a sample within the audio limit (#5983)", async () => {
-  const proof = (source: string) => JSON.stringify({ source, screens: [{ name: "Voice", note: "n", before: null, after: "after.png", reference: "mock.png", sample: "clip.mp3", build: "https://builds.example/42" }] });
+test("an audio sample is checked like the captures: a regular file, within the audio limit (#5983)", async () => {
+  const proof = (source: string) => JSON.stringify({ source, screens: [{ name: "Voice", note: "n", before: null, after: "after.png", sample: "clip.mp3", build: "https://builds.example/42" }] });
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
-  r.commit("proof", r.captures(source, { [`${FOLDER}/review.json`]: proof(source), [`${FOLDER}/mock.png`]: PNG, [`${FOLDER}/clip.mp3`]: "ID3 a short clip" }));
+  r.commit("proof", r.captures(source, { [`${FOLDER}/review.json`]: proof(source), [`${FOLDER}/clip.mp3`]: "ID3 a short clip" }));
   const result = await r.check();
   assert.equal(result.kind, "review", JSON.stringify(result));
   if (result.kind !== "review") return;
-  const [png, clip] = ["mock.png", "clip.mp3"].map((name) => r.sh("rev-parse", `HEAD:${FOLDER}/${name}`));
+  const clip = r.sh("rev-parse", `HEAD:${FOLDER}/clip.mp3`);
   const after = r.sh("rev-parse", `HEAD:${FOLDER}/after.png`);
-  assert.equal(result.images, await reviewHash(result.review, new Map([["after.png", after], ["mock.png", png as string], ["clip.mp3", clip as string]])));
-  r.commit("a text for a reference", { [`${FOLDER}/mock.png`]: "text, not an image" });
-  bad(await r.check(), /mock\.png is not a PNG/);
-  r.commit("back", { [`${FOLDER}/mock.png`]: PNG });
+  assert.equal(result.images, await reviewHash(result.review, new Map([["after.png", after], ["clip.mp3", clip as string]])));
   r.commit("a long sample", { [`${FOLDER}/clip.mp3`]: Buffer.alloc(2_097_153, 1) });
   bad(await r.check(), /clip\.mp3 is over 2 MB/);
-  r.record(`${FOLDER}/clip.mp3`, "120000", "mock.png", "a link for a sample");
+  r.record(`${FOLDER}/clip.mp3`, "120000", "after.png", "a link for a sample");
   bad(await r.check(), /clip\.mp3 is not a regular file/);
 });

@@ -254,17 +254,17 @@ test("decided: a review judged by a named human holds a delivery as the chef's d
   assert.deepEqual(rules([{ paths: ["auto/"], proof: null, judge: "pass" }]).zones, []);
 });
 
-test("parseReview reads a reference image, an audio sample and a build link, and refuses the others", async () => {
-  const proof = { before: null, after: null, reference: "mock.png", sample: "voice.ogg", build: "https://example.com/build/42" };
+test("parseReview reads an audio sample and a build link, and refuses the others", async () => {
+  const proof = { before: null, after: null, sample: "voice.ogg", build: "https://example.com/build/42" };
   const ok = parseReview(review({ screens: [shot(proof)] }));
-  assert.ok("screens" in ok && ok.screens[0]?.reference === "mock.png" && ok.screens[0]?.sample === "voice.ogg" && ok.screens[0]?.build === "https://example.com/build/42");
-  for (const extra of [{ reference: "../mock.png" }, { reference: "mock.svg" }, { sample: "voice.exe" }, { sample: "../voice.mp3" }, { build: "http://example.com" }, { build: "javascript:alert(1)" }, { build: "https://a b" }]) assert.ok("invalid" in parseReview(review({ screens: [shot(extra)] })), JSON.stringify(extra));
+  assert.ok("screens" in ok && ok.screens[0]?.sample === "voice.ogg" && ok.screens[0]?.build === "https://example.com/build/42");
+  for (const extra of [{ sample: "voice.exe" }, { sample: "../voice.mp3" }, { build: "http://example.com" }, { build: "javascript:alert(1)" }, { build: "https://a b" }]) assert.ok("invalid" in parseReview(review({ screens: [shot(extra)] })), JSON.stringify(extra));
   assert.ok("invalid" in parseReview(review({ screens: [shot({ before: null, after: null })] })));
   // The hash keeps the old captures' value, and moves with each new proof.
-  const blobs = new Map([["card-before.png", "a1"], ["card-after.png", "b2"], ["mock.png", "c3"], ["voice.ogg", "d4"]]);
+  const blobs = new Map([["card-before.png", "a1"], ["card-after.png", "b2"], ["voice.ogg", "d4"]]);
   const plain = parseReview(review({ screens: [shot()] })) as Review;
-  const withProof = parseReview(review({ screens: [shot({ reference: "mock.png", sample: "voice.ogg", build: "https://example.com/b" })] })) as Review;
-  const other = parseReview(review({ screens: [shot({ reference: "mock.png", sample: "voice.ogg", build: "https://example.com/c" })] })) as Review;
+  const withProof = parseReview(review({ screens: [shot({ sample: "voice.ogg", build: "https://example.com/b" })] })) as Review;
+  const other = parseReview(review({ screens: [shot({ sample: "voice.ogg", build: "https://example.com/c" })] })) as Review;
   assert.notEqual(await reviewHash(plain, blobs), await reviewHash(withProof, blobs));
   assert.notEqual(await reviewHash(withProof, blobs), await reviewHash(other, blobs));
 });

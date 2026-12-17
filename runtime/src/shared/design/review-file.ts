@@ -72,8 +72,15 @@ export function readSettings(text: string | null): KitchenSettings | { unreadabl
   return { reviews, providers, ...(warning === undefined ? {} : { warning }) };
 }
 
-// A screen's proof: the captures `before` and `after`, and optionally an image next to its `reference`, an audio `sample` to play, a `build` to try (an https link).
-export type ReviewScreen = { name: string; note: string; before: string | null; after: string | null; reference?: string; sample?: string; build?: string };
+// The reference image a human review declares (a PNG path of the project), or null.
+export function referenceOf(file: Uint8Array): string | null {
+  const settings = readSettings(new TextDecoder().decode(file));
+  const path = "reviews" in settings ? settings.reviews.find((one) => one.judge !== "pass" && one.reference !== undefined)?.reference : undefined;
+  return path !== undefined && /^[a-z0-9][a-z0-9/._-]*\.png$/i.test(path) && !path.includes("..") ? path : null;
+}
+
+// A screen's proof: the captures `before` and `after`, and optionally an audio `sample` to play, a `build` to try (an https link).
+export type ReviewScreen = { name: string; note: string; before: string | null; after: string | null; sample?: string; build?: string };
 export type Review = { source: string; screens: ReviewScreen[]; reason?: string };
 export type Sketch = { letter: "A" | "B" | "C"; name: string; image: string; reason: string; recommended: boolean };
 export type Sketches = { question: string; sketches: Sketch[] };
@@ -82,11 +89,13 @@ const FILE_NAME = /^[a-z0-9][a-z0-9._-]*\.png$/i;
 const isFileName = (value: unknown): value is string => typeof value === "string" && FILE_NAME.test(value) && !value.includes("..");
 const AUDIO_NAME = /^[a-z0-9][a-z0-9._-]*\.(?:mp3|ogg|wav|m4a)$/i;
 export const isAudioName = (value: unknown): value is string => typeof value === "string" && AUDIO_NAME.test(value) && !value.includes("..");
+// The media type of an audio sample: an m4a is `audio/mp4`.
+export const audioType = (name: string): string => `audio/${/\.m4a$/i.test(name) ? "mp4" : name.split(".").pop()}`;
 const isBuild = (value: unknown) => /^https:\/\/\S{1,500}$/.test(String(value));
 // The files a screen names, to read in its folder.
-export const filesOf = (one: ReviewScreen): string[] => [one.before, one.after, one.reference, one.sample].filter((name): name is string => typeof name === "string");
+export const filesOf = (one: ReviewScreen): string[] => [one.before, one.after, one.sample].filter((name): name is string => typeof name === "string");
 // What a screen may carry besides its captures, and how each is read.
-const PROOFS = { reference: isFileName, sample: isAudioName, build: isBuild };
+const PROOFS = { sample: isAudioName, build: isBuild };
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
 // Why a text is refused, or `null`: too long, or hiding something from the reader (the same on both sides).
 const textProblem = (text: string): string | null => {
@@ -124,7 +133,7 @@ export function parseReview(text: string): Review | { invalid: string } {
       if (!valid(one[key])) return { invalid: `${at}: "${key}" must be ${key === "build" ? "an https link" : key === "sample" ? "an audio file name (mp3, ogg, wav or m4a)" : "a PNG file name"} of the folder` };
       proof[key] = one[key] as string;
     }
-    if (one.before === null && one.after === null && Object.keys(proof).length === 0) return { invalid: `${at}: "before" and "after" are both null, and it has no reference, sample or build` };
+    if (one.before === null && one.after === null && Object.keys(proof).length === 0) return { invalid: `${at}: "before" and "after" are both null, and it has no sample or build` };
     for (const problem of [one.name, one.note].map(textProblem)) if (problem !== null) return { invalid: `${at}: ${problem}` };
     screens.push({ name: one.name, note: one.note, before: one.before as string | null, after: one.after as string | null, ...proof });
   }
@@ -169,7 +178,7 @@ const blobOf = (blobs: ReadonlyMap<string, string>, file: string | null): string
 
 // What the chef sees, in order: names, notes and images (by git blob). `source` is left out: identical images retaken keep the approval.
 export const reviewHash = async (review: Review, blobs: ReadonlyMap<string, string>): Promise<string> =>
-  sha256(JSON.stringify(review.screens.map((s) => [s.name, s.note, blobOf(blobs, s.before), blobOf(blobs, s.after), ...((s.reference ?? s.sample ?? s.build) === undefined ? [] : [...[s.reference, s.sample].map((file) => (file === undefined ? null : blobOf(blobs, file))), s.build ?? null])])));
+  sha256(JSON.stringify(review.screens.map((s) => [s.name, s.note, blobOf(blobs, s.before), blobOf(blobs, s.after), ...((s.sample ?? s.build) === undefined ? [] : [s.sample === undefined ? null : blobOf(blobs, s.sample), s.build ?? null])])));
 export const sketchesHash = async (sketches: Sketches, blobs: ReadonlyMap<string, string>): Promise<string> =>
   sha256(JSON.stringify([sketches.question, sketches.sketches.map((s) => [s.letter, s.name, s.reason, s.recommended, blobOf(blobs, s.image)])]));
 

@@ -5,7 +5,7 @@ import type { CallGitHub } from "../account/board/client.ts";
 import { githubHost } from "../code-host/github.ts";
 import { ticketStore, ticketUrl, type TicketProvider } from "../ticket-store/provider.ts";
 import { designWaiting, type Comment } from "../board/parked-chef-github.ts";
-import { LIMITS, NO_IMAGES, filesOf, isAudioName, parseReview, parseSketches, pngProblem, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
+import { LIMITS, NO_IMAGES, filesOf, audioType, isAudioName, parseReview, parseSketches, pngProblem, referenceOf, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
 export type Picture = { data: string } | { error: string }; // data: "data:image/png;base64,…" (an audio sample: "data:audio/…")
 export type DesignSeen =
   | { kind: "review"; request: ReviewRequest; title: string; asked: string; prUrl: string; reasons: string; screens: ({ name: string; note: string; build: string | null } & Record<"before" | "after" | "reference" | "sample", Picture | null>)[] }
@@ -108,13 +108,25 @@ export async function readDesign({ repository, ticket, read, provider }: { repos
         return { error: `${name} cannot be read: ${(error as Error).message}` };
       }
       // An audio sample is played by the view's own player: only its size (checked above) and its type by name are known.
-      if (isAudioName(name)) return { data: `data:audio/${name.split(".").pop()};base64,${loaded.base64}` };
+      if (isAudioName(name)) return { data: `data:${audioType(name)};base64,${loaded.base64}` };
       const problem = pngProblem(loaded.bytes);
       if (problem !== null) throw new Refused(`${name} is ${problem}`);
       return { data: `data:image/png;base64,${loaded.base64}` };
     };
+    // The reference image is the one the project's review rule declares (`reference` in `.brigade/kitchen.json`, on its default branch), never one the delivery supplies.
+    async function reference(): Promise<Picture | null> {
+      const kitchen = await host.file(".brigade/kitchen.json");
+      if (kitchen.status === 404) return null;
+      entries.set(".brigade/kitchen.json", object(kitchen.data));
+      const found = referenceOf((await blob(entryOf(".brigade/kitchen.json"))).bytes);
+      if (found === null) return null;
+      entries.set(found, object((await host.file(found)).data));
+      blobs.set(found, entryOf(found));
+      return picture(found);
+    }
     if ("screens" in parsed) {
-      const screens = await Promise.all(parsed.screens.map(async ({ name, note, build, ...files }) => ({ name, note, build: build ?? null, before: await picture(files.before), after: await picture(files.after), reference: await picture(files.reference ?? null), sample: await picture(files.sample ?? null) })));
+      const shared = await reference();
+      const screens = await Promise.all(parsed.screens.map(async ({ name, note, build, ...files }) => ({ name, note, build: build ?? null, before: await picture(files.before), after: await picture(files.after), reference: shared, sample: await picture(files.sample ?? null) })));
       return { kind: "review", request: request as ReviewRequest, ...(await summary(request as ReviewRequest)), reasons: visible(reasons), screens };
     }
     const sketches = await Promise.all(parsed.sketches.map(async (one) => ({ letter: one.letter, name: one.name, reason: one.reason, recommended: one.recommended, image: (await picture(one.image)) as Picture })));

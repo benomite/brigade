@@ -96,6 +96,15 @@ function circuit(design: "auto" | "chef", from?: Kept) {
     const blob = /^\/repos\/o\/r\/git\/blobs\/([0-9a-f]+)$/.exec(route);
     if (blob !== null) return { status: 200, data: { encoding: "base64", content: execFileSync("git", ["-C", bare(root), "cat-file", "blob", blob[1] as string]).toString("base64") } };
     const contents = /^\/repos\/o\/r\/contents\/(.+)$/.exec(route);
+    // A file of the default branch (no `ref`): the project's `.brigade/kitchen.json`, read for the review's reference image.
+    if (contents !== null && !query.includes("ref=")) {
+      try {
+        const sha = git(root, "rev-parse", `HEAD:${contents[1]}`);
+        return { status: 200, data: { type: "file", sha, size: Number(git(root, "cat-file", "-s", sha)) } };
+      } catch {
+        return { status: 404, data: null };
+      }
+    }
     if (contents !== null) {
       const listing = git(root, "ls-tree", "-l", /ref=([0-9a-f]+)/.exec(query)?.[1] as string, `${contents[1]}/`);
       return { status: 200, data: listing === "" ? [] : listing.split("\n").map((line) => ({ type: "file", sha: line.slice(12, 52).trim(), size: Number(line.slice(53, 61)), name: (line.split("\t")[1] ?? "").split("/").pop() })) };
