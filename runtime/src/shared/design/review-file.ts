@@ -30,17 +30,25 @@ function readReviews(value: unknown): ReviewRule[] | string {
   return '.brigade/kitchen.json: "reviews" must be a list of reviews, each with "paths" (a list), and optionally "proof" (a tool or null), "judge" ("pass", "chef" or a login), "reference" (a path), "epic" (true or false)';
 }
 
-// What the kitchen decides from the reviews. Only the chef judges for now: another judge's reviews hold nothing yet.
-// `zones`: the paths whose change waits for the chef alone (`[""]` is every file); `release`: the chef releases an epic's pull
-// request; `design`: the chef approves what carries captures; `screens`: the paths that carry them (empty: every file).
+// What the kitchen decides from the reviews: those judged by a human hold a delivery. `zones`: the paths whose change waits for the judge
+// (`[""]` is every file); `release`: an epic's pull request waits for its judge; `design`: what carries captures waits for it too; `screens`:
+// the paths that carry them (empty: every file). `judges`: who judges what applies, "chef" when no review says (the first review that covers it).
 export function decided(settings: KitchenSettings | null) {
-  const chef = (settings?.reviews ?? []).filter((one) => one.judge === "chef" && !one.epic);
-  const shots = chef.filter((one) => one.proof === "captures");
+  const human = (settings?.reviews ?? []).filter((one) => one.judge !== "pass");
+  const lone = human.filter((one) => !one.epic);
+  const shots = lone.filter((one) => one.proof === "captures");
+  const zones = lone.filter((one) => one.proof === null).map((one) => ({ paths: one.paths.length === 0 ? [""] : one.paths, judge: one.judge }));
+  const release = human.find((one) => one.epic && one.proof === null);
   return {
-    zones: chef.filter((one) => one.proof === null).flatMap((one) => (one.paths.length === 0 ? [""] : one.paths)),
-    release: (settings?.reviews ?? []).some((one) => one.judge === "chef" && one.epic && one.proof === null),
+    zones: zones.flatMap((one) => one.paths),
+    release: release !== undefined,
     design: shots.length > 0,
     screens: shots.some((one) => one.paths.length === 0) ? [] : shots.flatMap((one) => one.paths),
+    judges: {
+      zone: (files: readonly string[]) => zones.find((one) => files.some((file) => one.paths.some((path) => file.startsWith(path))))?.judge ?? "chef",
+      release: release?.judge ?? "chef",
+      design: shots[0]?.judge ?? "chef",
+    },
   };
 }
 
@@ -151,7 +159,9 @@ export const reviewHash = async (review: Review, blobs: ReadonlyMap<string, stri
 export const sketchesHash = async (sketches: Sketches, blobs: ReadonlyMap<string, string>): Promise<string> =>
   sha256(JSON.stringify([sketches.question, sketches.sketches.map((s) => [s.letter, s.name, s.reason, s.recommended, blobOf(blobs, s.image)])]));
 
-export type ReviewRequest = { kind: "review"; pr: number; head: string; images: string; change: string };
+// One request to a human judge (the chef when `judge` is missing), whatever the review: `images` is the hash of the captures it shows, or `none` when its proof is the change alone.
+export const NO_IMAGES = "none";
+export type ReviewRequest = { kind: "review"; pr: number; head: string; images: string; change: string; judge?: string };
 export type SketchesRequest = { kind: "sketches"; head: string; images: string };
 export type DesignRequest = ReviewRequest | SketchesRequest;
 export type DesignAnswer =
@@ -160,17 +170,18 @@ export type DesignAnswer =
   | { decision: "others"; images: string; text: string };
 
 const SHA = "[0-9a-f]{40}(?:[0-9a-f]{24})?", HASH = "[0-9a-f]{64}", CHANGE = "(?:[0-9a-f]+|none|empty)";
-const REVIEW_REQUEST = new RegExp(`^<!-- brigade:design-review pr=(\\d+) head=(${SHA}) images=(${HASH}) change=(${CHANGE}) -->$`);
+const OLD_REVIEW_REQUEST = new RegExp(`^<!-- brigade:design-review pr=(\\d+) head=(${SHA}) images=(${HASH}) change=(${CHANGE}) -->$`);
+const REVIEW_REQUEST = new RegExp(`^<!-- brigade:review-request judge=([a-zA-Z0-9][a-zA-Z0-9._-]*) pr=(\\d+) head=(${SHA}) images=(${HASH}|${NO_IMAGES}) change=(${CHANGE}) -->$`);
 const SKETCHES_REQUEST = new RegExp(`^<!-- brigade:design-sketches head=(${SHA}) images=(${HASH}) -->$`);
 const REVIEW_ANSWER = new RegExp(`^<!-- brigade:design-answer pr=(\\d+) images=(${HASH}) change=(${CHANGE}) decision=(approve|send-back) -->[ \\t]*(?:\\r?\\n|$)`);
 const CHOOSE_ANSWER = new RegExp(`^<!-- brigade:design-answer images=(${HASH}) decision=choose choice=([ABC]) -->[ \\t]*(?:\\r?\\n|$)`);
 const OTHERS_ANSWER = new RegExp(`^<!-- brigade:design-answer images=(${HASH}) decision=others -->[ \\t]*(?:\\r?\\n|$)`);
 
 export function requestMarker(request: DesignRequest): string {
-  return request.kind === "review" ? `<!-- brigade:design-review pr=${request.pr} head=${request.head} images=${request.images} change=${request.change} -->` : `<!-- brigade:design-sketches head=${request.head} images=${request.images} -->`;
+  return request.kind === "review" ? `<!-- brigade:review-request judge=${request.judge ?? "chef"} pr=${request.pr} head=${request.head} images=${request.images} change=${request.change} -->` : `<!-- brigade:design-sketches head=${request.head} images=${request.images} -->`;
 }
 
-// The marker counts only alone on its line, outside a quote and a fenced or indented code block; the last one wins.
+// A request posted in the old form (`design-review`, the chef's) is read as one of the chef. The marker counts only alone on its line, outside a quote and a fenced or indented code block; the last one wins.
 export function readRequest(body: string): DesignRequest | null {
   let found: DesignRequest | null = null;
   let fence: string | null = null;
@@ -183,8 +194,9 @@ export function readRequest(body: string): DesignRequest | null {
     if (opening !== undefined) fence = opening;
     else if (/^(?: {4}|\t)/.test(line) || /^ {0,3}>/.test(line)) continue;
     const text = line.trimEnd();
-    const review = REVIEW_REQUEST.exec(text), sketches = SKETCHES_REQUEST.exec(text);
-    if (review !== null) found = { kind: "review", pr: Number(review[1]), head: review[2] as string, images: review[3] as string, change: review[4] as string };
+    const review = REVIEW_REQUEST.exec(text), old = OLD_REVIEW_REQUEST.exec(text), sketches = SKETCHES_REQUEST.exec(text);
+    if (review !== null) found = { kind: "review", judge: review[1] as string, pr: Number(review[2]), head: review[3] as string, images: review[4] as string, change: review[5] as string };
+    else if (old !== null) found = { kind: "review", judge: "chef", pr: Number(old[1]), head: old[2] as string, images: old[3] as string, change: old[4] as string };
     else if (sketches !== null) found = { kind: "sketches", head: sketches[1] as string, images: sketches[2] as string };
   }
   return found;

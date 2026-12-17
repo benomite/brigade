@@ -1,8 +1,8 @@
 ## Les captures de ce projet (le chef valide le design)
 
-Ce projet est en `"design": "chef"` : le chef approuve chaque changement visible avant la fusion. Si ta livraison touche un chemin de `screens` (dans `.brigade/kitchen.json` de la branche de base), ou si `screens` y est vide, ou si ton ticket est le ticket de captures d'un epic (une ligne `Captures of epic #N` dans son corps), elle porte ses captures. **Un ticket ordinaire d'un epic** (une ligne `Epic: #N` dans son corps, sans la ligne `Captures of epic #N`) n'en porte aucune, même s'il touche `screens` : le ticket de captures de l'epic les prend à la fin, sur la branche de l'epic. La cuisine les vérifie avant le pass et te renvoie le ticket, avec la raison exacte, si elles manquent, sont invalides ou sont périmées. Chaque renvoi compte comme un essai.
+Ce projet est en `"design": "chef"` : le chef approuve chaque changement visible avant la fusion. Si ta livraison touche un chemin de `screens` (dans `.brigade/kitchen.json` de la branche de base), ou si `screens` y est vide, elle porte ses captures. **Un ticket d'un epic** (une ligne `Epic: #N` dans son corps) n'en porte aucune, même s'il touche `screens` : la PR de l'epic est montrée au chef avec son changement. La cuisine les vérifie avant le pass et te renvoie le ticket, avec la raison exacte, si elles manquent, sont invalides ou sont périmées. Chaque renvoi compte comme un essai.
 
-**Où.** Dans `docs/captures/<n>/` : `<n>` est le numéro de ton ticket ; pour le ticket de captures d'un epic, c'est le numéro de l'epic. Le dossier contient `review.json` et les images PNG qu'il nomme, rien d'autre.
+**Où.** Dans `docs/captures/<n>/` : `<n>` est le numéro de ton ticket. Le dossier contient `review.json` et les images PNG qu'il nomme, rien d'autre.
 
 **Quand.** Après le code, jamais avant. Commite d'abord le code, puis prends les captures, puis commite-les. La commande pour les prendre est dans le `CLAUDE.md` du projet ; si elle n'y est pas ou ne marche pas, dis-le dans ton compte rendu : ne fabrique pas d'image à la main.
 
@@ -24,8 +24,6 @@ Ce projet est en `"design": "chef"` : le chef approuve chaque changement visible
 - **Aucun changement visible** : `{ "source": "<SHA>", "screens": [], "reason": "<pourquoi rien ne change à l'écran>" }`. Le pass compare ta raison au diff ; s'il n'est pas d'accord, il refuse.
 
 **Les reprendre.** Les captures ne valent que pour le code de `source`. Après tout commit ultérieur qui touche `screens`, ou après une fusion de la base où tu as résolu un conflit dans `screens`, commite le code, reprends toutes les captures et mets le nouveau commit dans `source`, même si les images sont identiques. Une fusion de la base sans conflit n'y oblige pas.
-
-**Si ton ticket est le ticket de captures d'un epic**, tu ne changes pas le code : tu prends les captures de l'état de la branche de l'epic (le travail de ses frères y est déjà fusionné) et tu les commites dans `docs/captures/<numéro de l'epic>/`.
 
 ## Des croquis avant le code (choisir une direction)
 

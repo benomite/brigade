@@ -297,8 +297,7 @@ CI (not a conflict), or missing or old captures adds one to the epic's own `try:
 writes `The kitchen: try <n>/3 of this epic's pull request, at <head>: <reason>` on the epic and reads it back, so a turn
 read again or a restart counts nothing more. At the third the epic gets `parked` (for the supervisor) and no child opens.
 The chef's send-backs and conflicts do not count, nor captures made old by the change one of them, or a pass refusal,
-asked for once it is merged: a captures ticket takes them again before the next review (#5107). A captures ticket that fails three times is parked itself, and none opens
-while it is open. Unparked with its final PR still open (neither `in-pass` nor `approved`), the epic goes back to the pass on
+asked for once it is merged. No ticket takes an epic's captures any more (#5982): its final PR is asked of its judge with its change alone when it has no valid captures. Unparked with its final PR still open (neither `in-pass` nor `approved`), the epic goes back to the pass on
 its own, its tries from zero (#5105, `backToThePass`): the kitchen writes `The kitchen: this epic is unparked with its pull
 request open: …`, then puts `in-pass` and removes its `try:<n>`; a try comment written before it no longer counts, even for
 the same head.
@@ -398,20 +397,23 @@ approval gets one child, `Epic #<n>: the chef's answer on PR #<pr>`, carrying th
 
 ### The chef's approval
 
-A pull request the pass approves that touches a risk zone, or an epic's when the release is the chef's, is merged only on
-the chef's approval of that very change (#4878). The rules live in `runtime/src/chef-approval.ts`, itself a risk zone of
+A pull request the pass approves that a review judged by a human holds (a risk zone, the screens, an epic's release) is merged only on
+its judge's approval of that very change (#4878, #5982): the chef, or the human the review names. The rules live in `runtime/src/chef-approval.ts`, itself a risk zone of
 this repository's `.brigade/kitchen.json`. So is `.github/`: its workflows use the publication secrets and write to the
 repository's actions and issues (#5200). Adding, changing, moving or deleting a file there waits for the chef's merge, with
 the file named in the request; a delivery that does not touch it is merged as before.
 
-- **The request.** The kitchen posts `The pass approves PR #<pr>, but <why>: it waits for the chef to merge it.`, then,
-  on its own last line, `<!-- brigade:merge-request pr=<pr> change=<hash> head=<commit> -->`, then labels the ticket
+- **The request.** One kind, whatever the review (#5982). The kitchen posts `The pass approves PR #<pr>, but <why>: it waits for <judge>.`, then,
+  on its own last line, `<!-- brigade:review-request judge=<login or chef> pr=<pr> head=<commit> images=<hash or none> change=<hash> -->`
+  (`images` is the hash of the captures it shows, `none` when its proof is the change alone), then labels the ticket
   `parked:chef` + `approved`. `head` is the commit the pass judged (#5198); a request standing for another commit is posted
   again. `change` is `git patch-id --verbatim` of the pull request's own diff from its merge base with the base
   branch (renames not followed, binary content included): over the files in risk zones, or the whole pull request when
   the release is the chef's. The request comes before the labels: a kitchen stopped between the two finds its request
   standing at its next turn and only puts the labels, without asking the chef twice.
-- **The chef's answer.** An approval is an answer whose marker says `gesture=merge`, or a comment whose whole text is
+- **The judge's answer.** Only the judge's own comment counts: the chef's is any trusted author's, a named human's is that
+  login's alone; someone else's `merge` lifts nothing (the ticket is parked again). A request that shows images is answered by the design view's
+  answer markers only. The old forms of the request (`brigade:merge-request`, `brigade:design-review`) are still read, as the chef's. An approval is an answer whose marker says `gesture=merge`, or a comment whose whole text is
   `merge` (any case, a final full stop allowed), once the known `<!-- brigade:reponse … -->` line is removed. Any other
   text is a request. An answer counts only for the latest request posted before it and only for the pull request it
   names; the latest answer wins. The kitchen's own comments are never answers: every comment of an agent's gesture starts

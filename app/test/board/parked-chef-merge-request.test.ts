@@ -20,3 +20,8 @@ test("the card of a merge request shows the request without its marker, and its 
 test("a park by the kitchen's manager, prefixed with its role, is the card's question", () => {
   assert.deepEqual(parkedChefCard([said("The kitchen's manager: Parked for the chef: one list per project, or one for all?")]), { sorte: "parked-chef", texte: "The kitchen's manager: Parked for the chef: one list per project, or one for all?" });
 });
+
+test("the one request of the kitchen (its marker names the judge, and `images=none` when its proof is the change alone) has the same card, without its marker (#5982)", () => {
+  const request = `The pass approves PR #100, but it touches a risk zone (runtime/src/chef-approval.ts): it waits for the chef.\n\n<!-- brigade:review-request judge=chef pr=100 head=${"a".repeat(40)} images=none change=a777c7bb1475c354ebcdda84578a79d6c0b23118 -->`;
+  assert.deepEqual(parkedChefCard([said(request)]), { sorte: "parked-chef", texte: "The pass approves PR #100, but it touches a risk zone (runtime/src/chef-approval.ts): it waits for the chef.\n- [merge] Merge PR #100" });
+});

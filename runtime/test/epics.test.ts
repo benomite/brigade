@@ -4,8 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { baseOf, closeFinishedEpics, countEpicTry, epicBranch, epicChildOfAction, openCapturesChild, openFinishedEpics } from "../src/epics.ts";
-import { capturesOfBody } from "../src/design/captures.ts";
+import { baseOf, closeFinishedEpics, countEpicTry, epicBranch, epicChildOfAction, openFinishedEpics } from "../src/epics.ts";
 import { gestures, type Gh } from "../src/kitchen/github.ts";
 import type { Git } from "../src/kitchen/kitchen.ts";
 
@@ -130,18 +129,6 @@ test("an epic whose PR is red or conflicts gets a child carrying the reason, wit
   assert.match(opened[0]?.title ?? "", /^Epic #7: /);
   assert.match(opened[0]?.body ?? "", /^Epic: #7\n\n.*the CI is red: tests/);
   assert.deepEqual(opened[0]?.labels, ["fire", "prio:2"]);
-});
-
-test("an epic's captures ticket is a child with its `Captures of epic #N` line, fired at the epic's priority, and the epic records why", async () => {
-  const opened: Array<{ title: string; body: string; labels: string[] }> = [];
-  const recorded: Array<[number, string]> = [];
-  const child = await openCapturesChild({ open: async (title, body, labels = []) => (opened.push({ title, body, labels }), 21), comment: async (n, body) => (recorded.push([n, body]), "") }, epic, "docs/captures/7/review.json is missing");
-  assert.equal(child, 21);
-  assert.equal(opened[0]?.title, "Epic #7: take its captures");
-  assert.match(opened[0]?.body ?? "", /^Epic: #7\n\nCaptures of epic #7\n\n.*review\.json is missing/);
-  assert.equal(capturesOfBody(opened[0]?.body ?? ""), 7);
-  assert.deepEqual(opened[0]?.labels, ["fire", "prio:2"]);
-  assert.deepEqual(recorded, [[7, "The kitchen: docs/captures/7/review.json is missing. Child #21 is opened for it."]]);
 });
 
 // The epic's own tries (#4908, spec 8.3): `try:N` on the epic, a head counted once through the comment written on the epic.

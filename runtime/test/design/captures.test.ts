@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { capturesGate, capturesOfBody, checkCaptures, checkChosen, checkSketches, sketchesDelivery } from "../../src/design/captures.ts";
+import { capturesGate, checkCaptures, checkChosen, checkSketches, sketchesDelivery } from "../../src/design/captures.ts";
 import { SKETCHES_OPENING } from "../../src/shared/design/decisions.ts";
 import { answerBody, requestMarker, reviewHash, type KitchenSettings } from "../../src/shared/design/review-file.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
@@ -239,13 +239,6 @@ test("the files are read from the commit, never from the worktree", async () => 
   assert.equal((await r.check()).kind, "review");
 });
 
-test("`Captures of epic #N` counts alone on its line, outside quotes and code blocks", () => {
-  assert.equal(capturesOfBody("Epic: #7\n\nCaptures of epic #7\n"), 7);
-  assert.equal(capturesOfBody("Captures of epic #12  \r\nDepends on #3"), 12);
-  for (const body of ["> Captures of epic #7", "```\nCaptures of epic #7\n```", "    Captures of epic #7", "Take Captures of epic #7 please", "Captures of epic #7 and more", "captures of epic #7", ""]) assert.equal(capturesOfBody(body), undefined, body);
-  assert.equal(capturesOfBody("```\nx\n```\nCaptures of epic #8"), 8);
-});
-
 // Sketches (#4908, spec 8.6): a round read from the commit, in `docs/captures/<n>/sketches`.
 const SKETCHES = `${FOLDER}/sketches`;
 const sketchesJson = (over: object = {}) => JSON.stringify({ question: "Which layout?", sketches: [
@@ -355,7 +348,7 @@ test("the captures gate and a delivery of sketches run their git in the clone al
   const source = r.commit("a screen changes", { "app/vue/card.txt": "one\n" });
   r.commit("its captures", r.captures(source));
   const c = inClone(r), sent: string[] = [];
-  const gate = capturesGate({ git: c.git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [], issues: () => [], comments: async () => [], tries: { head: async () => "", comments: async () => [] }, act: { open: async () => 0, comment: async () => "", labels: async () => {} }, sendBack: async (_issue, reason) => { sent.push(reason); }, log: () => {} });
+  const gate = capturesGate({ git: c.git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [], comments: async () => [], sendBack: async (_issue, reason) => { sent.push(reason); } });
   assert.match((await gate(issue, r.sh("rev-parse", "HEAD"))) ?? "", /Les captures de docs\/captures\/7\/ sont valides/, sent.join("\n"));
   assert.deepEqual([...new Set(c.calls)], [r.dir]);
   assert.ok(c.calls.length > 5, c.calls.join("\n"));
@@ -426,7 +419,7 @@ test("an epic's choice ticket: a choice, then its cook parks for the chef; a del
   assert.deepEqual(sent, ["the chef already chose direction B: build it and remove the sketches folder; sketches are asked again only if the chef asked for others"]);
   r.sh("rm", "-rq", SKETCHES);
   r.commit("the direction built, without direction.md", { "src/code.txt": "y\n" });
-  const gate = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], issues: () => [], comments: async () => thread, tries: { head: async () => "", comments: async () => [] }, act: { open: async () => 0, comment: async () => "", labels: async () => {} }, sendBack: async (_issue, reason) => { sent.push(reason); }, log: () => {} });
+  const gate = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], comments: async () => thread, sendBack: async (_issue, reason) => { sent.push(reason); } });
   assert.equal(await gate(issue, r.sh("rev-parse", "HEAD")), null);
   assert.match(sent[1] ?? "", /docs\/captures\/7\/direction\.md is missing/);
 });
@@ -488,48 +481,39 @@ test("a `merge-base` or a `merge-tree` stopped at its time limit is no answer: t
   assert.equal((await r.check()).kind, "review");
 });
 
-// An epic's final PR (#7) on `feature`, its gate as the kitchen runs it, with what it does on GitHub.
-function epicGate(r: ReturnType<typeof repo>, issues: Issue[] = []) {
+// An epic's final PR (#7) on `feature`, its gate as the kitchen runs it, with what it does on GitHub: nothing, whatever its captures are.
+function epicGate(r: ReturnType<typeof repo>) {
   r.sh("update-ref", "refs/remotes/origin/main", "main");
   const done: string[] = [];
-  const gate = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], issues: () => issues, comments: async () => [], tries: { head: async () => "", comments: async () => [] },
-    act: { open: async (title) => (done.push(`open: ${title}`), 70), comment: async (n, body) => (done.push(`comment #${n}: ${body.slice(0, 40)}`), ""), labels: async (n, add) => { done.push(`labels #${n}: ${add.join(",")}`); } },
-    sendBack: async (_issue, reason) => { done.push(`sent back: ${reason}`); }, log: () => {} });
+  const gate = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], comments: async () => [], sendBack: async (_issue, reason) => { done.push(`sent back: ${reason}`); } });
   return { done, run: () => gate({ number: 7, title: "Epic", labels: ["epic", "in-pass"], trusted: true, dependsOn: [] }, r.sh("rev-parse", "HEAD")) };
 }
 
-test("an epic's captures made old by a later change open one captures ticket at no try; captures old when taken count a try (#5107, 1)", async () => {
+test("an epic's final PR is judged with its captures when they are valid, and with its change alone otherwise: no ticket takes captures for it, no try is counted (#5982)", async () => {
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
+  const none = epicGate(r);
+  assert.match((await none.run()) ?? "", /ne sont pas utilisables \(docs\/captures\/7\/review\.json is missing.*sans images/);
   r.commit("captures", r.captures(source));
-  r.commit("the chef's change, merged after them", { "app/vue/list.txt": "b\n" });
-  const later = epicGate(r);
-  assert.equal(await later.run(), null);
-  assert.deepEqual(later.done, ["open: Epic #7: take its captures", "comment #7: The kitchen: the captures are out of dat"]);
-  const old = repo();
-  const first = old.commit("screen", { "app/vue/card.txt": "changed\n" });
-  old.commit("screen again", { "app/vue/list.txt": "b\n" });
-  old.commit("captures of the first commit", old.captures(first));
-  const counted = epicGate(old);
-  assert.equal(await counted.run(), null);
-  assert.deepEqual(counted.done, ["comment #7: The kitchen: try 1/3 of this epic's pull", "labels #7: try:1", "open: Epic #7: take its captures", "comment #7: The kitchen: the captures are out of dat"]);
+  r.commit("a change after them", { "app/vue/list.txt": "b\n" });
+  const old = epicGate(r);
+  assert.match((await old.run()) ?? "", /sans images/);
+  assert.deepEqual([...none.done, ...old.done], []);
+  const good = repo();
+  good.commit("captures", good.captures(good.commit("screen", { "app/vue/card.txt": "changed\n" })));
+  assert.match((await epicGate(good).run()) ?? "", /sont valides/);
 });
 
-test("only a trusted ticket of the epic is its captures ticket: an untrusted one, or one of no epic, does not hold its captures back; an untrusted child is asked none (#5107, 4)", async () => {
+test("an ordinary child of an epic is asked no captures, whatever its body says; a lone ticket with none goes back to its cook (#5982)", async () => {
   const r = repo();
   r.commit("screen", { "app/vue/card.txt": "changed\n" });
-  const ticket = (over: Partial<Issue>): Issue => ({ number: 9, title: "t", labels: [], trusted: true, dependsOn: [], ...over });
-  const strangers = epicGate(r, [ticket({ epic: 7, capturesOf: 7, trusted: false }), ticket({ number: 10, capturesOf: 7 })]);
-  assert.equal(await strangers.run(), null);
-  assert.ok(strangers.done.includes("open: Epic #7: take its captures"), strangers.done.join("\n"));
-  const own = epicGate(r, [ticket({ epic: 7, capturesOf: 7 })]);
-  assert.equal(await own.run(), null);
-  assert.deepEqual(own.done, []);
-  // A child that is not trusted is an ordinary child: no captures asked, whatever its body says.
-  const child = epicGate(r);
+  r.sh("update-ref", "refs/remotes/origin/main", "main");
   r.sh("update-ref", "refs/remotes/origin/epic/7", "main");
-  const gate = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], issues: () => [], comments: async () => [], tries: { head: async () => "", comments: async () => [] }, act: { open: async () => 0, comment: async () => "", labels: async () => {} }, sendBack: async (_issue, reason) => { child.done.push(reason); }, log: () => {} });
-  assert.equal(await gate(ticket({ epic: 7, capturesOf: 7, trusted: false }), r.sh("rev-parse", "HEAD")), "");
-  assert.equal(await gate(ticket({ epic: 7, capturesOf: 7 }), r.sh("rev-parse", "HEAD")), null);
-  assert.match(child.done.join("\n"), /docs\/captures\/7\/review\.json is missing/);
+  const sent: string[] = [];
+  const child = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], comments: async () => [], sendBack: async (_issue, reason) => { sent.push(reason); } });
+  const ticket = (over: Partial<Issue>): Issue => ({ number: 9, title: "t", labels: [], trusted: true, dependsOn: [], ...over });
+  assert.equal(await child(ticket({ epic: 7 }), r.sh("rev-parse", "HEAD")), "");
+  assert.deepEqual(sent, []);
+  assert.equal(await child(ticket({}), r.sh("rev-parse", "HEAD")), null);
+  assert.match(sent.join("\n"), /docs\/captures\/9\/review\.json is missing/);
 });
