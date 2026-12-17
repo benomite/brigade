@@ -232,7 +232,7 @@ describe("Brigade's own screen captures, called by name", () => {
   test("`capture <screen> <file.png>` through the kitchen's handler (a bare export of the base) hands the cook a PNG", { skip: browser }, async (t) => {
     const dir = sandboxDir(t);
     const clone = join(dir, "clone"), base = execFileSync("git", ["-C", repo, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
-    execFileSync("git", ["clone", "--quiet", "--local", repo, clone]);
+    execFileSync("git", ["clone", "--quiet", "--no-hardlinks", repo, clone]);
     const result = await handlerFor({ clone, base, stateDir: join(dir, "state"), log: () => {} })("capture", ["bienvenue", "shots/bienvenue.png"], repo);
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.deepEqual(result.files, ["shots/bienvenue.png"]);
