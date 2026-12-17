@@ -1,5 +1,6 @@
 // The chef's approval (#4878): only the chef's own answer approves, only for the change shown, and the rules live in
 // one file of their own, a risk zone.
+import { reviewsOfOldKeys } from "../src/shared/design/review-file.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -180,7 +181,7 @@ test("while the design review is on, a delivery with bad captures is never merge
   const posted: string[] = [];
   const kitchen: ChefKitchen = {
     act: { comment: async (_n: number, body: string) => (posted.push(body), ""), labels: async (_n: number, add: string[] = [], remove: string[] = []) => void labels.push([add.join(), remove.join()]), open: async () => 0 },
-    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, design: { risk: ["risk/"], release: "auto", design: "chef", screens: ["app/vue/"] },
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, design: { reviews: reviewsOfOldKeys({ risk: ["risk/"], design: "chef", screens: ["app/vue/"] }) },
     comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass", "approved"], trusted: true, dependsOn: [] };

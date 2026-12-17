@@ -1,4 +1,5 @@
 // The kitchen with no CI, a failed push, and the design review (split from kitchen.test.ts, #5168).
+import { reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -352,7 +353,7 @@ test("a cook's sketches wait while kitchen.json cannot be read: no delivery, no 
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
   let readable = false;
-  const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: cook, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => (readable ? { risk: [], release: "auto", design: "chef", screens: [] } : null), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: cook, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => (readable ? { reviews: reviewsOfOldKeys({ design: "chef" }) } : null), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   await turnsUntil(() => lines.some((line) => line.includes("sketches wait")), kitchen.turn);
   for (let i = 0; i < 3; i++) await kitchen.turn();
   const ticket = fake.issues.get(issue) as FakeIssue;

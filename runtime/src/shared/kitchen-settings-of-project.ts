@@ -1,7 +1,7 @@
 // The settings the kitchen applies to a project, shown read-only in its Settings: `.brigade/kitchen.json` (read by the
 // kitchen's own `readSettings`) and the network allowlist `.claude/brigade/reseau` (`readDeclaration`), both read on GitHub
 // from the project's base branch — what the kitchen reads, not the working copy. A missing file is the defaults.
-import { readSettings, type KitchenSettings } from "./design/review-file.ts";
+import { decided, readSettings, type KitchenSettings } from "./design/review-file.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
 import { GITHUB } from "./providers.ts";
 import { NETWORK_DECLARATION, readDeclaration } from "./network-declaration.ts";
@@ -61,16 +61,17 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
     row("closer.maxRemovedLines", String(closer.maxRemovedLines ?? DEFAULT_REMOVED_LINES), closer.maxRemovedLines === null, "The most lines a closing pass may remove (.claude/brigade/projet.json).", undefined),
   ];
   if ("unreadable" in settings) return { header, errors: [`${settings.unreadable}: nothing merges until it is fixed`], rows: [allowlist, ...shownCloser] };
+  const kept = decided(settings), release = kept.release ? "chef" : "auto", design = kept.design ? "chef" : "auto";
   return {
     header,
     errors: settings.warning === undefined ? [] : [settings.warning],
     rows: [
       row("ticketStore", (settings.providers ?? GITHUB).ticketStore, false, "The service that holds the project's tickets, labels and comments (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
       row("codeHost", (settings.providers ?? GITHUB).codeHost, false, "The service that holds the project's code, deliveries and CI results (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
-      row("risk", listed(settings.risk), settings.risk.length === 0, "Paths that make a change risky: the pass leaves such a change to you instead of merging it alone.", { kind: "list", items: settings.risk }),
-      row("release", settings.release, settings.release === "auto", "Who releases what has merged: the kitchen (auto), or you (chef).", choice(settings.release)),
-      row("design", settings.design === "chef" ? "chef: you approve every visible change before it merges" : "auto: the pass alone judges the screens", settings.design === "auto", "Who validates a visible change: you (chef), or the pass alone (auto).", choice(settings.design)),
-      row("screens", listed(settings.screens), settings.screens.length === 0, "The paths that count as screens: a change touching one carries its captures.", { kind: "list", items: settings.screens }),
+      row("risk", listed(kept.zones), kept.zones.length === 0, "Paths that make a change risky: the pass leaves such a change to you instead of merging it alone.", { kind: "list", items: kept.zones }),
+      row("release", release, release === "auto", "Who releases what has merged: the kitchen (auto), or you (chef).", choice(release)),
+      row("design", design === "chef" ? "chef: you approve every visible change before it merges" : "auto: the pass alone judges the screens", design === "auto", "Who validates a visible change: you (chef), or the pass alone (auto).", choice(design)),
+      row("screens", listed(kept.screens), kept.screens.length === 0, "The paths that count as screens: a change touching one carries its captures.", { kind: "list", items: kept.screens }),
       allowlist,
       ...shownCloser,
     ],

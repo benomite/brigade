@@ -1,4 +1,5 @@
 // The design review's limits are one set for the kitchen and the app (spec 8.3, #5125): what one accepts, the other shows and answers.
+import { reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -81,7 +82,7 @@ test("a review at every limit (12 screens, 2,000-character texts, a 1 MB image o
   sh("commit", "-qm", "captures");
   const head = sh("rev-parse", "HEAD");
 
-  const checked = await checkCaptures({ git, cwd: dir, head, base: "main", folder, settings: { risk: [], release: "auto", design: "chef", screens: ["app/vue/"] } });
+  const checked = await checkCaptures({ git, cwd: dir, head, base: "main", folder, settings: { reviews: reviewsOfOldKeys({ design: "chef", screens: ["app/vue/"] }) } });
   assert.equal(checked.kind, "review", JSON.stringify(checked));
   if (checked.kind !== "review") return;
 

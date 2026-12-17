@@ -1,5 +1,6 @@
 // A whole ticket through the new kitchen: a real git origin, a fake `gh`
 // that holds issues and pull requests in memory, and a fake agent.
+import { reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -397,7 +398,7 @@ test("a pull request parked for the chef's merge that starts conflicting goes ba
   const issue = fake.add("Touch a risk zone", ["fire"]);
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { settings: () => ({ risk: ["feature.txt"], release: "auto", design: "auto", screens: [] }) });
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { settings: () => ({ reviews: reviewsOfOldKeys({ risk: ["feature.txt"] }) }) });
   const labels = () => fake.issues.get(issue)?.labels ?? [];
 
   await turnsUntil(() => labels().includes("parked:chef"), kitchen.turn);

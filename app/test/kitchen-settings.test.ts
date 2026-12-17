@@ -156,7 +156,7 @@ describe("a setting the kitchen applies is changed by a pull request", () => {
   });
 
   test("the row says it was proposed and links the pull request, and its control offers the value in force", () => {
-    const shown = shownKitchenSettings({ settings: { risk: [], release: "auto", design: "auto", screens: [] }, network: { hosts: [], problems: [] }, closer: { calibration: null, maxRemovedLines: null }, branche: "trunk" });
+    const shown = shownKitchenSettings({ settings: { reviews: [] }, network: { hosts: [], problems: [] }, closer: { calibration: null, maxRemovedLines: null }, branche: "trunk" });
     const opened: string[] = [];
     const rows = rowsOfKitchenSettings(documentOfFakes, shown, { etats: new Map([["design", { pr: "https://github.com/o/p/pull/7", numero: 7 }]]), ouvrir: (url) => opened.push(url) });
     const design = rows.find((one) => (one as Fake).dataset.cle === "design") as Fake;
