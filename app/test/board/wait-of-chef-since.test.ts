@@ -49,7 +49,7 @@ describe("the wait of a card starts with the request now waiting for the chef (#
     const world = { 4919: { created_at: "2026-11-30T08:51:55Z", labels: ["approved", "parked:chef"], comments: [kitchen("Sent back to a cook: the CI is red.", "2026-11-30T09:10:00Z"), kitchen(MERGE_4919, "2026-11-30T09:48:39Z")], labelled: "2026-11-30T09:48:40Z" } };
     const [head, line] = await block(world, "2026-11-30T09:50:21Z");
     assert.equal(head, "awaiting   1 decision awaits the chef — for 1 min");
-    assert.ok(line?.startsWith(`  #4919  for 1 min  ${MERGE_4919}`), String(line));
+    assert.ok(line?.startsWith("  #4919  for 1 min  Review PR #5020 — on its Todo card: open the review"), String(line));
   });
 
   test("each kind of request: a question, a merge, a design review, a choice between sketches", async () => {

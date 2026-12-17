@@ -109,3 +109,42 @@ test("a request from an untrusted author, in a quote, or replaced by a newer kit
   }
   assert.equal(await reviewHash({ source: SOURCE, screens: [{ name: "Écran 🍳", note: "n", before: null, after: "b1.png" }] }, new Map([["b1.png", "b1"]])), HASH_ECRAN);
 });
+
+// A screen's proof beyond its captures (#5983): an image next to its reference, an audio sample with a player, a link to a build.
+test("a reference image, an audio sample and a build link are read with the screen, and the hash moves with each", async () => {
+  const sound = Buffer.from("ID3 a short clip");
+  const screens = [{ name: "Voice", note: "n", before: null, after: "b1.png", reference: "b2.png", sample: "clip.mp3", build: "https://builds.example/app/42" }];
+  const blobs = new Map([["b1.png", "b1"], ["b2.png", "b2"], ["clip.mp3", "d1"]]);
+  const hash = (review: unknown) => reviewHash(review as never, blobs);
+  const images = await hash({ source: SOURCE, screens });
+  const w = world({ files: files(reviewOf(screens), { "clip.mp3": { sha: "d1", content: sound } }), comments: [requestComment(5, request(images))] });
+  const seen = await readDesign({ repository: w.repository, ticket: TICKET, read: w.read });
+  assert.ok("kind" in seen && seen.kind === "review", JSON.stringify(seen));
+  if (seen.kind !== "review") return;
+  assert.deepEqual(seen.screens[0]?.reference, { data: `data:image/png;base64,${png(2).toString("base64")}` });
+  assert.deepEqual(seen.screens[0]?.sample, { data: `data:audio/mp3;base64,${sound.toString("base64")}` });
+  assert.equal(seen.screens[0]?.build, "https://builds.example/app/42");
+  for (const change of [{ build: "https://builds.example/app/43" }, { sample: undefined }, { reference: undefined }]) assert.notEqual(await hash({ source: SOURCE, screens: [{ ...screens[0], ...change }] }), images);
+  // A request made for another build is no longer the one shown.
+  const old = world({ files: files(reviewOf(screens), { "clip.mp3": { sha: "d1", content: sound } }), comments: [requestComment(5, request(await hash({ source: SOURCE, screens: [{ ...screens[0], build: "https://builds.example/app/41" }] })))] });
+  assert.ok("refused" in (await readDesign({ repository: old.repository, ticket: TICKET, read: old.read })));
+});
+
+test("an audio sample over the limit, or a reference that is no PNG, refuses the whole request", async () => {
+  const screens = [{ name: "Voice", note: "n", before: null, after: null, sample: "clip.ogg" }];
+  const big = world({ files: files(reviewOf(screens), { "clip.ogg": { sha: "d1", content: "x", size: 2_097_153 } }), comments: [requestComment(5, request("0".repeat(64)))] });
+  assert.match(String((await readDesign({ repository: big.repository, ticket: TICKET, read: big.read }) as { refused: string }).refused), /larger than its limit/);
+  const fake = [{ name: "Ref", note: "n", before: null, after: "b1.png", reference: "text.png" }];
+  const images = await reviewHash({ source: SOURCE, screens: fake } as never, new Map([["b1.png", "b1"], ["text.png", "e1"]]));
+  const w = world({ files: files(reviewOf(fake), { "text.png": { sha: "e1", content: "not a png at all, only text" } }), comments: [requestComment(5, request(images))] });
+  assert.match(String((await readDesign({ repository: w.repository, ticket: TICKET, read: w.read }) as { refused: string }).refused), /text\.png is not a PNG/);
+});
+
+test("a review whose proof is the change alone (`images=none`, any form of the request) shows its text and reads no folder", async () => {
+  const w = world({ files: {}, comments: [requestComment(5, request("none"))] });
+  const seen = await readDesign({ repository: w.repository, ticket: TICKET, read: w.read });
+  assert.ok("kind" in seen && seen.kind === "review", JSON.stringify(seen));
+  if (seen.kind !== "review") return;
+  assert.deepEqual([seen.screens, seen.title, seen.prUrl], [[], "Saved cards", `https://github.com/${w.repository}/pull/12`]);
+  assert.ok(w.calls.every(({ path }) => !path.includes("/contents/") && !path.includes("/git/blobs/")), JSON.stringify(w.calls));
+});

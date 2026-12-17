@@ -1,20 +1,25 @@
 // The chef's answer to a design request (spec 8.4, 8.6): one comment, then `parked:chef` removed. The app never merges: the kitchen
 // reads the comment and merges if the delivery is still what the chef saw. Every step replays after a timeout without posting twice.
-import type { ClientOfTheAnswer } from "../board-actions/answer-github.ts";
 import { ticketStore } from "../ticket-store/provider.ts";
+import { GESTURE_OF_APPROVAL, commentOfAnswer, type ClientOfTheAnswer } from "../board-actions/answer-github.ts";
 import { postOnce } from "../board-actions/post-once.ts";
 import { LABEL_PARKED_CHEF, designWaiting } from "../board/parked-chef-github.ts";
+import { answerOf } from "../../../runtime/src/shared/design/decisions.ts";
 import { LENGTH_MAX } from "../discussion.ts";
-import { answerBody, readAnswer, type DesignAnswer } from "../../../runtime/src/shared/design/review-file.ts";
+import { NO_IMAGES, answerBody, readAnswer, type DesignAnswer } from "../../../runtime/src/shared/design/review-file.ts";
 import { commentsOf } from "./read-review.ts";
 const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 export type DesignSent = { sent: true } | { changed: true } | { notSent: string } | { unknown: string };
 
 export async function answerDesign({ repository, ticket, answer, client }: { repository: string; ticket: number; answer: DesignAnswer; client: ClientOfTheAnswer }): Promise<DesignSent> {
-  const body = typeof answer?.text === "string" ? answerBody(answer) : "";
-  // An answer the kitchen would not read (a send-back with no words, a marker broken by a field) is never sent.
-  if (!Number.isSafeInteger(ticket) || ticket < 1 || readAnswer(body)?.decision !== answer.decision) return { notSent: "nothing was sent: this answer is empty or malformed" };
+  // A request that shows no image takes the plain form of ticket 4 (the approval gesture, or the words); one that shows images, the marker with its hash.
+  const plain = answer?.images === NO_IMAGES && (answer.decision === "approve" || answer.decision === "send-back");
+  const body = typeof answer?.text === "string" ? (plain ? (answer.decision === "approve" ? commentOfAnswer(GESTURE_OF_APPROVAL, answer.text || "Approved.") : commentOfAnswer("resume", answer.text)) : answerBody(answer)) : "";
+  // An answer the kitchen would not read (a send-back with no words, or words that read as an approval, a marker broken by a field) is never sent.
+  const read = answerOf(body);
+  const readable = plain ? read.approves === (answer.decision === "approve") && (read.approves || read.text !== "") : readAnswer(body)?.decision === answer?.decision;
+  if (!Number.isSafeInteger(ticket) || ticket < 1 || !readable) return { notSent: "nothing was sent: this answer is empty or malformed" };
   if (body.length > LENGTH_MAX || body.includes("\0")) return { notSent: `nothing was sent: GitHub refuses a comment over ${LENGTH_MAX} characters, and the answer carries no NUL` };
   let waiting;
   try {

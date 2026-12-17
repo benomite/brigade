@@ -1,6 +1,6 @@
 // The decisions on a request to a human judge (spec 8.4), pure: from a ticket's trusted comments and the version now on the branch, what the kitchen
 // does with a pass that approved it. The request is one kind whatever the review (design, risk zone, an epic's release), and only an answer from
-// its judge counts. The app imports this file too: it says an answer is sent only if `standingRequest` reads it as the kitchen does.
+// its judge counts. The app imports this file too: it says an answer is sent only if `standingReview` reads it as the kitchen does.
 import { NO_IMAGES, readAnswer, readRequest, type DesignAnswer, type DesignRequest, type ReviewRequest } from "./review-file.ts";
 
 // A refusal by the pass, in the kitchen's words: sent back, parked for the supervisor, or recorded on an epic. It cancels every earlier request.
@@ -99,11 +99,6 @@ function requestOf(body: string): DesignRequest | null {
 // longer counts. A refusal by the pass, or an applied send-back, ends a review request too; a round of sketches outlives them, since the cook
 // builds the direction chosen. An answer counts when it comes from the judge and names the request's PR, images and change (a review) or its
 // images (sketches); a request that shows no images takes a plain answer (`merge`, or words) too. The latest valid one stands.
-export const standingRequest = (comments: readonly Said[]): Standing | null => {
-  const standing = readThread(comments).standing;
-  // The app's design card shows what carries images only: a request with none has its own card (the merge).
-  return standing?.request.kind === "review" && standing.request.images === NO_IMAGES ? null : standing;
-};
 export const standingReview = (comments: readonly Said[]): Standing | null => readThread(comments).standing;
 
 // The same reading, which also keeps the latest round of sketches for the kitchen (`sketchesState`): a newer request replaces a round

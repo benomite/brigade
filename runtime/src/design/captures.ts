@@ -1,6 +1,6 @@
 // A delivery's captures, checked before the pass (spec 8.3): `docs/captures/<n>/review.json` and its PNG files are read from the
 // commit, never from the worktree, and must be valid and current. Nothing here trusts a file name, a mode or an image's own words.
-import { decided, parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches } from "../shared/design/review-file.ts";
+import { decided, filesOf, isAudioName, parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches } from "../shared/design/review-file.ts";
 import type { Git } from "../kitchen/kitchen.ts";
 import type { Issue } from "../kitchen/decide.ts";
 import type { Gestures } from "../kitchen/github.ts";
@@ -37,11 +37,13 @@ async function folderOf(run: Run, head: string, folder: string): Promise<Map<str
   }
   return files;
 }
-// Why an image of the folder is refused, or `null`: a regular file, a PNG, 1 MB at most (its size is read first), its sides within the limit.
+// Why an image (or an audio sample) of the folder is refused, or `null`: a regular file, a PNG, 1 MB at most (a sample: 2 MB) (its size is read first), its sides within the limit.
 async function imageProblem(git: Git, cwd: string, folder: string, name: string, image: Entry | undefined): Promise<string | null> {
   if (image === undefined) return `${folder}/${name} is missing`;
   if (image.mode !== "100644" || image.type !== "blob") return `${folder}/${name} is not a regular file (mode ${image.mode}, ${image.type}): a link or an executable is refused`;
-  if (Number((await git(cwd, ["cat-file", "-s", image.blob])).trim()) > LIMITS.imageBytes) return `${folder}/${name} is over 1 MB`;
+  const audio = isAudioName(name);
+  if (Number((await git(cwd, ["cat-file", "-s", image.blob])).trim()) > (audio ? LIMITS.audioBytes : LIMITS.imageBytes)) return `${folder}/${name} is over ${audio ? 2 : 1} MB`;
+  if (audio) return null;
   const problem = pngProblem(await bytesOf(git, cwd, image.blob));
   return problem === null ? null : `${folder}/${name} is ${problem}`;
 }
@@ -76,7 +78,7 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
   const review = parseReview(text.text);
   if ("invalid" in review) return bad(`${folder}/review.json is invalid: ${review.invalid}`);
 
-  const blobs = await blobsOf(git, cwd, folder, new Set(review.screens.flatMap((one) => [one.before, one.after]).filter((one): one is string => one !== null)), files);
+  const blobs = await blobsOf(git, cwd, folder, new Set(review.screens.flatMap(filesOf)), files);
   if (!(blobs instanceof Map)) return bad(blobs.bad);
 
   const why = await staleAt(run, review.source, head, base, touches);

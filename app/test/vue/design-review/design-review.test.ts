@@ -267,23 +267,23 @@ describe("phone", () => {
   });
 });
 
-describe("the card says Approve screens and opens the view", () => {
+describe("the card says Review and opens the view", () => {
   const todo = cardOfChefOfTodo({ sorte: "parked:chef", texte: "Review the design of PR #7\nreasons", design: "review" }) ?? assert.fail("no card");
 
   test("TODO card: one button, no field, no Merge", () => {
     const opened: string[] = [];
     const [root] = setCardOfTodo(doc, 41, todo, REPOS, { brouillon: "", cle: "k" }, { repondre: () => {}, ecrire: () => {}, demander: () => {}, revue: () => void opened.push("open") }) as unknown as Fake[];
     const labels = (root as Fake).dessous("button").map((one) => one.textContent);
-    assert.ok(labels.includes("Approve screens"));
+    assert.ok(labels.includes("Review"));
     assert.equal(labels.some((text) => /merge/i.test(text)), false);
     assert.equal((root as Fake).dessous("textarea").length, 0);
-    by(root as Fake, "Approve screens").click();
+    by(root as Fake, "Review").click();
     assert.deepEqual(opened, ["open"]);
   });
 
   test("board TODO entry: one button that opens", () => {
     const card = { ticket: 41, titre: "t", ouvrable: true, attendu: true, attend: [], dit: [], fiche: {}, todo } as never;
-    assert.deepEqual(actionsOfTodo(card, { etat: () => REPOS, jouer: () => {} } as never), [{ texte: "Approve screens", recommande: true, sorte: "repondre", ouvre: true }]);
+    assert.deepEqual(actionsOfTodo(card, { etat: () => REPOS, jouer: () => {} } as never), [{ texte: "Review", recommande: true, sorte: "repondre", ouvre: true }]);
   });
 });
 
@@ -322,15 +322,15 @@ describe("from a GitHub request to the opened view", () => {
     return { vue, answers };
   }
 
-  test("board: the TODO entry says Approve screens, opens the view; Esc closes it, sends nothing, and gives the keyboard back", async () => {
+  test("board: the TODO entry says Review, opens the view; Esc closes it, sends nothing, and gives the keyboard back", async () => {
     const { vue, answers } = await play(false);
     const opinion = vue.element("rail").children.find(({ className }) => className === "avis-du-todo") ?? assert.fail("no TODO");
     const line = opinion.dessous("button")[0];
     if (line?.ariaExpanded !== "true") line?.click();
     const labels = opinion.dessous("button").map((one) => one.textContent);
-    assert.ok(labels.includes("Approve screens"));
+    assert.ok(labels.includes("Review"));
     assert.equal(labels.some((text) => /^merge/i.test(text)), false);
-    const opener = opinion.dessous("button").find((one) => one.textContent === "Approve screens") as Fake;
+    const opener = opinion.dessous("button").find((one) => one.textContent === "Review") as Fake;
     (globalThis as unknown as { document: { activeElement: Fake } }).document.activeElement = opener;
     opener.click();
     await repos();
@@ -346,11 +346,11 @@ describe("from a GitHub request to the opened view", () => {
     assert.deepEqual(answers, []);
   });
 
-  test("phone: the open card says Approve screens and opens the view in its phone form", async () => {
+  test("phone: the open card says Review and opens the view in its phone form", async () => {
     const { vue } = await play(true);
     by(vue.element("tous"), "Answer").click();
     await repos();
-    by(vue.element("question-ouverte"), "Approve screens").click();
+    by(vue.element("question-ouverte"), "Review").click();
     await repos();
     assert.equal(vue.element("revue-du-design").children[0]?.dataset.telephone, "true");
   });
@@ -382,8 +382,8 @@ describe("a failed reading and the pull request link", () => {
   test("the PR is a link built from the repository and the number, which opens safely", () => {
     const { view } = mount();
     const link = view.dessous("a")[0] as unknown as { href: string; rel: string; target: string; hidden: boolean; textContent: string };
-    assert.equal(link.href, "https://github.com/acme/parade/pull/7");
-    assert.equal(link.rel, "noopener noreferrer");
+    assert.equal((link as any).href, "https://github.com/acme/parade/pull/7");
+    assert.equal((link as any).rel, "noopener noreferrer");
     assert.equal(link.target, "_blank");
     assert.equal(link.hidden, false);
     assert.equal(link.textContent, "PR #7");
@@ -418,5 +418,59 @@ describe("layout of the review (ticket 5304)", () => {
   });
   test("the host covers the whole window above the app", () => {
     assert.match(rule("#revue-du-design"), /position: fixed; inset: 0; z-index: 20/);
+  });
+});
+
+// The proof of a review beyond its captures (#5983): an image next to its reference, an audio sample with a player, a link to a build, or none.
+describe("the proof next to its reference", () => {
+  const proof = (over: object) => seenOf([{ name: "Voice", note: "n", before: null, after: null, reference: null, sample: null, build: null, ...over }]);
+
+  test("an image next to the reference images: both are shown, and approving waits for both", () => {
+    const { view } = mount({ seen: proof({ after: { data: PNG }, reference: { data: PNG } }) });
+    assert.deepEqual(shown(view).map((one) => one.dessous("figcaption")[0]?.textContent), ["After", "Reference"]);
+    view.dessous("img")[0]?.declencher("load");
+    assert.equal(by(view, "Approve and merge").disabled, true, "the reference is still loading");
+    loadAll(view);
+    assert.equal(by(view, "Approve and merge").disabled, false);
+  });
+
+  test("a pair keeps its reference visible on a phone, whichever of before and after is shown", () => {
+    const { view } = mount({ phone: true, seen: seenOf([{ name: "Card", note: "n", before: { data: PNG }, after: { data: PNG }, reference: { data: PNG }, sample: null, build: null }]) });
+    assert.deepEqual(shown(view).map((one) => one.dessous("figcaption")[0]?.textContent), ["Before", "Reference"]);
+    by(view, "After").click();
+    assert.deepEqual(shown(view).map((one) => one.dessous("figcaption")[0]?.textContent), ["After", "Reference"]);
+  });
+
+  test("an audio sample has a player, and one that cannot be read says so without blocking the answer", () => {
+    const { view } = mount({ seen: proof({ sample: { data: "data:audio/mpeg;base64,SUQz" } }) });
+    const [player] = view.dessous("audio");
+    assert.equal((player as any)?.controls, true);
+    assert.equal((player as any)?.src, "data:audio/mpeg;base64,SUQz");
+    assert.equal(by(view, "Approve and merge").disabled, false);
+    const failed = mount({ seen: proof({ sample: { error: "HTTP 500" } }) });
+    assert.deepEqual(failed.view.dessous("audio"), []);
+    assert.ok(failed.view.descendants().some((one) => one.textContent === "This audio sample could not be read."));
+    assert.equal(by(failed.view, "Approve and merge").disabled, false);
+  });
+
+  test("a build is a link to try, opened by the app and shown as text; it is never a script", () => {
+    const opened: string[] = [];
+    const view = designReview(doc, { project: { name: "parade", accent: "", repository: "acme/parade" }, seen: proof({ build: "https://builds.example/app/42" }) as never, phone: false, send: (async () => ({ sent: true })) as never, retry: () => {}, openPr: () => {}, openBuild: (address: string) => void opened.push(address), close: () => {} }) as Fake;
+    const link = view.dessous("a").find((one) => one.textContent === "https://builds.example/app/42") ?? assert.fail("no link");
+    assert.equal((link as any).href, "https://builds.example/app/42");
+    assert.equal((link as any).rel, "noopener noreferrer");
+    let prevented = false;
+    link.declencher("click", { preventDefault: () => (prevented = true) });
+    assert.deepEqual([opened, prevented], [["https://builds.example/app/42"], true]);
+    assert.ok(view.descendants().some((one) => one.textContent === "https://builds.example/app/42"));
+  });
+
+  test("a review whose proof is the change alone has no image to wait for: its text and the two answers", async () => {
+    const { view, log } = mount({ seen: seenOf([]) });
+    assert.equal(by(view, "Approve and merge").disabled, false);
+    by(view, "Approve and merge").click();
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual(log.sent, [{ decision: "approve", pr: 7, images: IMAGES, change: "none", text: "" }]);
+    assert.equal(view.dessous("h2").some((one) => one.textContent === "Change approved"), true);
   });
 });

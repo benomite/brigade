@@ -18,7 +18,7 @@ import { HEADINGS } from "../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../src/projects/projects.ts";
 import type { Reading } from "../../src/box.ts";
 import { WITHOUT_DONE } from "../../src/actions-github.ts";
-import { afterRendered, FIELD, REQUEST_IN_ROUTE, ASK, QUEUED, QUEUED_DETAIL, IN_MY_WORDS, SEND, SENDING as SENDING_SAYS, PLAYED, NOT_PLAYED, NOTHING_SENT, CHANGE_ANSWER, ASK_A_CHANGE, READ_THE_CHANGE, SEE_THE_TASK, setCardOfTodo, REPOS, seenOfTheCard } from "../../src/vue/components/card-todo/card-todo.js";
+import { afterRendered, FIELD, REQUEST_IN_ROUTE, ASK, QUEUED, QUEUED_DETAIL, IN_MY_WORDS, SEND, SENDING as SENDING_SAYS, PLAYED, NOT_PLAYED, NOTHING_SENT, CHANGE_ANSWER, SEE_THE_TASK, setCardOfTodo, REPOS, seenOfTheCard } from "../../src/vue/components/card-todo/card-todo.js";
 import { Fake, type Played, playTheVue, type Answers, repos } from "../helpers/false-vue.ts";
 import { red } from "../helpers/red.ts";
 
@@ -32,7 +32,7 @@ const DESIGN: CardRead = {
   type: "design",
   question: "Does the SIRET field read as the mockup draws it?",
   choix: [
-    { texte: "Yes, merge it as delivered.", suite: "merge" },
+    { texte: "Yes, merge it as delivered.", suite: "resume" },
     { texte: "No: the error line goes under the field.", suite: "resume" },
   ],
 };
@@ -227,10 +227,9 @@ describe("le module de la carte, sur un faux document", () => {
 describe("les formes de la carte (spec 7.4)", () => {
   const doc = { createElement: (balise: string) => new Fake(balise) };
   const answers: unknown[] = [];
-  const actions = { repondre: (answer: unknown) => void answers.push(answer), ecrire: () => {}, demander: () => {}, ouvrir: () => {}, changement: () => {}, changer: () => void answers.push("change") };
+  const actions = { repondre: (answer: unknown) => void answers.push(answer), ecrire: () => {}, demander: () => {}, ouvrir: () => {}, changer: () => void answers.push("change") };
   const todoOf = (raw: CardRead) => cardOfChefOfTodo(chefOf(raw)) ?? assert.fail("carte illisible");
   const made = (card: ReturnType<typeof todoOf>, state = REPOS as Parameters<typeof setCardOfTodo>[3], draft = "") => (setCardOfTodo(doc, 77, card, state, { brouillon: draft, cle: "p#77" }, actions) as Fake[])[0] ?? assert.fail("rien de posé");
-  const MERGE: CardOfChef = { sorte: "parked-chef", texte: "The pass approves PR #100, but it touches a risk zone (runtime/src/chef-approval.ts, .brigade/kitchen.json): it waits for the chef to merge it.\n- [merge] Merge PR #100" };
 
   test("a question: its choices, its field folded, and Ask the second; the frame is the card component's", () => {
     const set = made(todoOf(PRODUCT));
@@ -239,19 +238,6 @@ describe("les formes de la carte (spec 7.4)", () => {
     assert.ok(set.className.split(" ").includes("board-card"));
     assert.equal(choice(set).length, 2);
     assert.ok(set.dessous("button").some((pose) => pose.textContent === ASK));
-  });
-
-  test("a merge: why it waits, the PR, its protected files by path, Merge, Read the change, and a field to ask for a change", () => {
-    const card = cardOfChefOfTodo(MERGE) ?? assert.fail("carte illisible");
-    assert.deepEqual(card.fusion, { pr: 100, fichiers: ["runtime/src/chef-approval.ts", ".brigade/kitchen.json"] });
-    const set = made(card);
-    assert.equal(set.dataset.form, "merge");
-    assert.deepEqual(set.dessous("li").filter((pose) => pose.className === "mono").map((pose) => pose.textContent), ["runtime/src/chef-approval.ts", ".brigade/kitchen.json"]);
-    assert.equal(set.dessous("p").find((pose) => pose.className.includes("pr-carte"))?.textContent, "PR #100");
-    assert.deepEqual(choice(set).map((pose) => pose.textContent), ["Merge PR #100"]);
-    button(set, READ_THE_CHANGE).click();
-    assert.equal(button(set, ASK_A_CHANGE).dataset.bouton, "discret");
-    assert.match(set.dessous("p").find((pose) => pose.className === "question-carte")?.textContent ?? "", /it waits for the chef to merge it/);
   });
 
   test("a task for a human: its title and See what to do on GitHub, nothing to answer", async () => {
@@ -310,7 +296,7 @@ describe("les formes de la carte (spec 7.4)", () => {
   });
 
   test("no interface text of the card has an em dash", () => {
-    const all = [made(todoOf(PRODUCT)), made(cardOfChefOfTodo(MERGE) ?? assert.fail("x")), made(todoOf(PRODUCT), { etape: "refus", dit: "x", detail: "", reponse: { question: PRODUCT.question, choix: 1 } })];
+    const all = [made(todoOf(PRODUCT)), made(todoOf(PRODUCT), { etape: "refus", dit: "x", detail: "", reponse: { question: PRODUCT.question, choix: 1 } })];
     for (const set of all) for (const one of set.dessous("p")) assert.doesNotMatch(one.textContent, /—/);
   });
 });

@@ -47,7 +47,7 @@ class OutsideLine extends Error {}
 function lineOfTheCard({ sorte: kind, texte: said, design }: CardOfChef): string {
   const { question, choix: choice } = shapeOfChef(said);
   if (kind === KIND_HUMAN) return `${question} — on its Todo card: see what to do on GitHub`;
-  if (design !== undefined) return `${question} — on its Todo card: open the design ${design === "review" ? "review" : "sketches"}`;
+  if (design !== undefined) return `${question} — on its Todo card: open the ${design === "review" ? "review" : "sketches"}`;
   if (kind === KIND_PARKED_CHEF && question !== null && choice.length > 0) return `${question} — on its Todo card: ${choice.map(({ texte: wording }) => `“${wording}”`).join(" or ")} — or answer in your own words`;
   if (kind === KIND_PARKED_CHEF && question !== null) return `${question} — on its Todo card: Answer, in your own words — the ticket goes back on the rail`;
   const reply = choice.length === 0 ? "answer on its Todo card, in your own words" : `answer on its Todo card: ${choice.map(({ texte: wording }) => `“${wording}”`).join(" or ")} — or in your own words`;
@@ -77,8 +77,9 @@ export async function readWhatAwaitingTheChef(options: { depot: string; appeler:
     const listed = alreadyListed ?? [...new Map((await Promise.all([LABEL_PARKED_CHEF, LABEL_HUMAN].map(ofLabel))).flat().map((issue) => [issue.number, issue])).values()];
     const parked = await Promise.all(listed.map((issue) => (labelsOf(issue).includes(LABEL_PARKED_CHEF) ? tickets.allComments(issue.number as number) : Promise.resolve([])).then((readOnes) => ({ issue, lus: readOnes }))));
     const waits: WaitOfChef[] = parked.map(({ issue, lus: readOnes }) => {
-      const assignes = list(issue.assignees).flatMap(({ login }) => (typeof login === "string" ? [login] : []));
       const chef: CardOfChef = labelsOf(issue).includes(LABEL_PARKED_CHEF) ? parkedChefCard(readOnes) : { sorte: KIND_HUMAN, texte: text(issue.title), tache: true };
+      // A review judged by a named human waits for that human, whoever the issue is assigned to.
+      const assignes = chef.juge === undefined ? list(issue.assignees).flatMap(({ login }) => (typeof login === "string" ? [login] : [])) : [chef.juge];
       return {
         ticket: issue.number as number,
         titre: text(issue.title),

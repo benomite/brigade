@@ -62,7 +62,6 @@ export function setTheCardOfTodo(env, project, ticket, todo, { title, openSheet 
       demander: () => void env.askAtSecond(project, ticket, () => env.brigade.passerAuSecond(project.nom, ticket, todo.question)),
       copier: (text) => navigator.clipboard?.writeText(text),
       ouvrir: () => env.openIssue(project, ticket),
-      changement: () => env.openChange(project, ticket),
       revue: () => env.openDesign(project, ticket),
       changer: () => {
         env.answers.delete(key);

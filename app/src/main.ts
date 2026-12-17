@@ -881,6 +881,8 @@ ipcMain.on("relireBox", (_, request: number) => {
 ipcMain.handle("ouvrirIssue", (_, name: unknown, ticket: unknown) => opens(facts.adresse(name, ticket)));
 // Un ticket de Livré s'ouvre aussi sur sa PR mergée, à l'adresse que la box a donnée (facts.ts).
 ipcMain.handle("ouvrirPr", (_, name: unknown, ticket: unknown) => opens(facts.pr(name, ticket)));
+// The build link of a review's proof: an https address only, opened on a click of the judge.
+ipcMain.handle("ouvrirBuild", (_, address: unknown) => opens(typeof address === "string" && address.startsWith("https://") ? address : undefined));
 ipcMain.on("ecrire", (_, id: number, data: string) => terminals.ecrire(id, data));
 ipcMain.on("redimensionner", (_, id: number, columns: number, lines: number) => terminals.redimensionner(id, columns, lines));
 ipcMain.on("scroll", (_, id: number, lines: number) => terminals.scroll(id, lines));

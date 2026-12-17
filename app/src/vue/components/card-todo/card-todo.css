@@ -3,12 +3,11 @@
 .board-card[data-form] { gap: var(--pas-3); }
 .board-card[data-form] :is(p, ul) { margin: 0; overflow-wrap: anywhere; }
 .board-card[data-form] p.question-carte { font-size: var(--taille-intertitre); font-weight: 600; }
-.board-card[data-form] :is(p.resume-carte, p.recommandation-carte, p.legende-carte, details.details-carte, ul.fichiers-proteges, div.geste-carte) {
+.board-card[data-form] :is(p.resume-carte, p.recommandation-carte, details.details-carte, div.geste-carte) {
   font-size: var(--taille-corps);
 }
-.board-card[data-form] :is(p.legende-carte, p.refus, div.geste-carte p.geste-libelle) { font-weight: 600; }
-.board-card[data-form] ul.fichiers-proteges { padding: 0; list-style: none; }
-.board-card[data-form] :is(div.choix-carte, div.phrase, div.refus-carte, div.geste-carte, ul.fichiers-proteges) {
+.board-card[data-form] :is(p.refus, div.geste-carte p.geste-libelle) { font-weight: 600; }
+.board-card[data-form] :is(div.choix-carte, div.phrase, div.refus-carte, div.geste-carte) {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -54,7 +53,7 @@
 }
 /* A narrow window and the phone: choices and sentences at 15px, a context line at 13px, the field at 16px. */
 @media (max-width: 720px) {
-  .board-card[data-form] :is(div.choix-carte, div.phrase, div.refus-carte, p.refus, p.legende-carte, p.recommandation-carte, ul.fichiers-proteges) {
+  .board-card[data-form] :is(div.choix-carte, div.phrase, div.refus-carte, p.refus, p.recommandation-carte) {
     font-size: var(--taille-intertitre);
   }
   .board-card[data-form] :is(p.resume-carte, details.details-carte, p.ou-en-est) { font-size: var(--taille-corps); }
