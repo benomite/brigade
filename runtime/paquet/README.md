@@ -72,7 +72,7 @@ Sa seule sortie est `brigade-station-porte.service` (`runtime/src/station/tenir-
 unité à côté, sans filtre, qui ne lance rien : elle tient la porte de la station — Anthropic et
 GitHub seulement — et une porte par projet de `/var/lib/brigade/kitchen/projects`, ouverte quand le
 projet y entre, fermée quand il en sort. La porte d'un projet ne laisse passer que sa liste blanche :
-Anthropic, GitHub et ce que son dépôt déclare dans `.claude/brigade/reseau`, que la cuisine publie
+Anthropic, GitHub et les hôtes des outils sans secret que son dépôt déclare dans `.brigade/tools.json`, que la cuisine publie
 dans `/var/lib/brigade/kitchen/<projet>/network.json`. Ce qu'un projet ouvre ne l'est pas pour un
 autre.
 

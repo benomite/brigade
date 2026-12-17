@@ -6,21 +6,23 @@
 // `bwrap` (Windows, a Linux desktop), gets no enclosure: the project's kitchen
 // launches no agent, and the reason says why.
 import { configCloison, envelopper } from "../cloison.ts";
-import { DECLARATION_RESEAU, lireDeclaration, reglesDuProjet, REGLES_DE_BASE, type Regle } from "../reseau.ts";
+import { reglesDuProjet, type Regle } from "../reseau.ts";
+import { LEGACY_NETWORK_FILE, projectNetwork } from "../shared/legacy-network-file.ts";
+import { TOOLS_DECLARATION } from "../shared/tools-declaration.ts";
 import type { RefusalCode } from "../projets/refusal-codes.ts";
 import type { Sondes } from "./detection.ts";
 import { timedOut } from "../worktree-git.ts";
 import { dansLeBacASableLocal, lireCaches, verifier, PLATEFORME_LOCALE, type BacASableLocal } from "./local.ts";
 
-// The project's network allowlist, as its base branch declares it; unreadable or absent, the base hosts alone.
-// A read stopped at its limit is thrown again: the turn fails, and no agent runs with the wrong hosts.
+// The project's network allowlist, as its base branch declares it: the hosts of its tools that hold no secret (a file missing or
+// unreadable opens nothing, the base hosts remain). A read stopped at its limit is thrown again: the turn fails, and no agent runs
+// with the wrong hosts.
 export async function projectHosts(git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string, services?: Parameters<typeof reglesDuProjet>[1]): Promise<Regle[]> {
-  try {
-    return reglesDuProjet(lireDeclaration(await git(clone, ["show", `origin/${base}:${DECLARATION_RESEAU}`])).hotes, services);
-  } catch (error) {
+  const read = (file: string) => git(clone, ["show", `origin/${base}:${file}`]).catch((error: unknown) => {
     if (timedOut(error)) throw error;
-    return REGLES_DE_BASE;
-  }
+    return null;
+  });
+  return reglesDuProjet(projectNetwork(await read(TOOLS_DECLARATION), await read(LEGACY_NETWORK_FILE)).hosts, services);
 }
 
 export type EnclosurePlace = {
