@@ -11,7 +11,6 @@ export type Issue = {
   trusted: boolean; // Its author has write access to the repository, or a writer labelled it `accepted`.
   dependsOn: number[]; // Open issues it waits for (`Depends on #N` in its body).
   epic?: number; // The epic it was split from (`Epic: #N` in its body).
-  capturesOf?: number; // The epic whose captures this ticket takes (a `Captures of epic #N` line in its body).
   split?: boolean; // An epic the manager split (a `Split by the manager into` comment).
   children?: number[]; // The tickets its split comment names: one no longer open is closed: the epic has started.
   author?: string; comments?: number; // Who opened it and how many comments it has: the kitchen closes only its own alert nobody answered (no-ci.ts).

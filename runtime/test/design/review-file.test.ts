@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { answerBody, decided, parseReview, parseSketches, readAnswer, readRequest, readSettings, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest } from "../../src/shared/design/review-file.ts";
+import { answerBody, decided, parseReview, parseSketches, readAnswer, readRequest, readSettings, NO_IMAGES, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import { settingsOfBase, watchSettings } from "../../src/design/settings-of-base.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
@@ -141,12 +141,15 @@ const answers: DesignAnswer[] = [
 ];
 
 test("each marker survives a round trip, with the exact format of the spec", () => {
-  assert.equal(requestMarker(requests[0] as DesignRequest), `<!-- brigade:design-review pr=12 head=${SHA} images=${HASH} change=none -->`);
+  assert.equal(requestMarker(requests[0] as DesignRequest), `<!-- brigade:review-request judge=chef pr=12 head=${SHA} images=${HASH} change=none -->`);
+  assert.equal(requestMarker({ ...(requests[0] as ReviewRequest), judge: "alice", images: NO_IMAGES }), `<!-- brigade:review-request judge=alice pr=12 head=${SHA} images=none change=none -->`);
+  // The request posted before the judge was in it is the chef's.
+  assert.deepEqual(readRequest(`<!-- brigade:design-review pr=12 head=${SHA} images=${HASH} change=none -->`), { ...requests[0], judge: "chef" });
   assert.equal(requestMarker(requests[2] as DesignRequest), `<!-- brigade:design-sketches head=${SHA} images=${HASH} -->`);
   assert.equal(answerBody(answers[2] as DesignAnswer).split("\n")[0], `<!-- brigade:design-answer pr=12 images=${HASH} change=deadbeef decision=send-back -->`);
   assert.equal(answerBody(answers[3] as DesignAnswer).split("\n")[0], `<!-- brigade:design-answer images=${HASH} decision=choose choice=B -->`);
   assert.equal(answerBody(answers[5] as DesignAnswer).split("\n")[0], `<!-- brigade:design-answer images=${HASH} decision=others -->`);
-  for (const request of requests) assert.deepEqual(readRequest(`The kitchen says things.\n\n${requestMarker(request)}`), request);
+  for (const request of requests) assert.deepEqual(readRequest(`The kitchen says things.\n\n${requestMarker(request)}`), request.kind === "review" ? { ...request, judge: request.judge ?? "chef" } : request);
   for (const answer of answers) assert.deepEqual(readAnswer(answerBody(answer)), answer);
 });
 
@@ -179,9 +182,9 @@ test("readRequest needs its marker alone on its line, outside any quote or code 
   assert.equal(readRequest(`    ${marker}`), null);
   assert.equal(readRequest(`${marker.replace("pr=12", "pr=x")}`), null);
   assert.equal(readRequest(`${marker.replace("head=" + SHA, "head=abc")}`), null);
-  assert.deepEqual(readRequest(`\`\`\`\nx\n\`\`\`\n\n${marker}\r\n`), requests[0]);
+  assert.deepEqual(readRequest(`\`\`\`\nx\n\`\`\`\n\n${marker}\r\n`), { ...requests[0], judge: "chef" });
   // An agent's marker made inert earlier in the comment never wins over the kitchen's, which comes last.
-  assert.deepEqual(readRequest(`> ${requestMarker({ ...(requests[0] as DesignRequest), images: OTHER } as DesignRequest)}\n\n${marker}`), requests[0]);
+  assert.deepEqual(readRequest(`> ${requestMarker({ ...(requests[0] as DesignRequest), images: OTHER } as DesignRequest)}\n\n${marker}`), { ...requests[0], judge: "chef" });
 });
 
 test("review-file.ts has no `node:` import: the app imports it", () => {
@@ -235,4 +238,18 @@ test("watchSettings logs a problem once, not at every turn, and again when it ch
   await warned.read();
   assert.equal(decided(warned.settings()).design, true);
   assert.equal(lines.length, 2);
+});
+
+test("decided: a review judged by a named human holds a delivery as the chef's does, and names its judge; the pass's holds nothing (#5982)", () => {
+  const rules = (reviews: Array<{ paths: string[]; proof: string | null; judge: string; epic?: boolean }>) => decided({ reviews });
+  const held = rules([
+    { paths: ["secure/"], proof: null, judge: "alice" },
+    { paths: ["ui/"], proof: "captures", judge: "bob" },
+    { paths: [], proof: null, judge: "carol", epic: true },
+    { paths: ["auto/"], proof: null, judge: "pass" },
+  ]);
+  assert.deepEqual([held.zones, held.screens, held.design, held.release], [["secure/"], ["ui/"], true, true]);
+  assert.deepEqual([held.judges.zone(["docs/x.md", "secure/a.ts"]), held.judges.design, held.judges.release], ["alice", "bob", "carol"]);
+  assert.equal(held.judges.zone(["docs/x.md"]), "chef", "no review covers it: the chef");
+  assert.deepEqual(rules([{ paths: ["auto/"], proof: null, judge: "pass" }]).zones, []);
 });

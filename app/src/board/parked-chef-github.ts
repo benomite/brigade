@@ -4,7 +4,7 @@
 // `parked:chef` retiré — le ticket retourne sur le rail (board-actions/answer-github.ts). Rien n'est lu du runtime d'avant.
 import type { CardOfChef } from "./todo-github.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
-import { readRequest, requestMarker, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
+import { readRequest, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
 import { standingRequest } from "../../../runtime/src/shared/design/decisions.ts";
 export const LABEL_PARKED_CHEF = LABELS.parkedChef;
 export const KIND_PARKED_CHEF = "parked-chef";
@@ -28,7 +28,7 @@ export function whyParked(comments: readonly Comment[]): { texte: string; le: st
 // celle du chef (runtime/src/chef-approval.ts, `REQUEST`) : le chef répond `merge`, et la cuisine la merge. Il dit la PR et
 // ses fichiers ; sa marque, sur sa dernière ligne (la PR et l'empreinte du changement montré), ne se montre pas.
 const OF_THE_RISK_ZONE = /^\s*The pass approves PR #(\d+), but /;
-const MARK = /\n*<!-- brigade:merge-request [^>]*-->\s*$/;
+const MARK = /\n*<!-- brigade:(?:merge|review)-request [^>]*-->\s*$/;
 export const isTrusted = ({ body, author_association }: Comment) => typeof body === "string" && OF_TRUST.includes(String(author_association));
 
 // Le dernier commentaire de la cuisine qui attend le chef : la PR à merger et son texte ; nul si le dernier mot de la cuisine
@@ -47,7 +47,7 @@ export function designWaiting(comments: readonly Comment[]): { request: DesignRe
   const asked = standing === null ? undefined : trusted[standing.at];
   if (standing === null || asked === undefined || typeof asked.id !== "number") return null;
   const said = standing.answer === null ? undefined : trusted[standing.answer.at];
-  const reasons = (asked.body as string).split(/\r?\n/).filter((line) => line.trimEnd() !== requestMarker(standing.request)).join("\n").trim();
+  const reasons = (asked.body as string).split(/\r?\n/).filter((line) => readRequest(line) === null).join("\n").trim();
   return { request: standing.request, reasons, id: asked.id, answer: said === undefined || typeof said.id !== "number" ? null : { id: said.id, body: said.body as string } };
 }
 

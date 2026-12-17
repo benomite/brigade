@@ -31,7 +31,6 @@ done_() { printf '%s\\n' '{"type":"result","result":"Done: the work is committed
 case "$input" in
   *"Tu es un **cook**"*)
     epic=$(printf %s "$input" | sed -n 's/^Epic: #\\([0-9]*\\)$/\\1/p' | head -1)
-    for_captures=$(printf %s "$input" | sed -n 's/^Captures of epic #\\([0-9]*\\)$/\\1/p' | head -1)
     folder=docs/captures/\${epic:-$n}
     if printf %s "$input" | grep -q "Choose the layout"; then
       if printf %s "$input" | grep -q "choice=B -->"; then
@@ -46,7 +45,6 @@ case "$input" in
         commit sketches
         printf '%s\\n' '{"type":"result","result":"Two sketches are committed.\\nSKETCHES: Which layout?"}'
       fi
-    elif [ -n "$for_captures" ]; then captures "docs/captures/$for_captures"; done_
     else echo "work $(date +%s%N)" > feature.txt; commit work; [ -n "$CAPTURES" ] && [ -z "$epic" ] && captures "$folder"; done_; fi ;;
   *"Tu es le **pass**"*) printf '%s\\n' '{"type":"result","result":"All of Done when is there.\\n## What changes for the user\\nYou can see it.\\nVERDICT: merge"}' ;;
   *) printf '%s\\n' '{"type":"result","result":"none"}' ;;
@@ -411,56 +409,60 @@ inSteps("circuit 3, the choice: an epic's choice ticket is answered through the 
   }],
 ]);
 
-inSteps("circuit 3, the captures: the final PR without captures gets one captures ticket, then the chef approves it and the epic merges", "chef", (c) => {
+// The judge's `merge` on a request that shows no images, as the app posts it on the card: the answer, then `parked:chef` lifted.
+const merges = (c: Circuit, epic: number) => {
+  c.ticket(epic).comments.push("<!-- brigade:reponse gesture=resume -->\nmerge");
+  c.ticket(epic).labels = c.ticket(epic).labels.filter((label) => label !== "parked:chef");
+};
+const lastRequest = (issue: FakeIssue) => readRequest(requests(issue).at(-1) as string);
+
+inSteps("circuit 3, the epic's request: the final PR without captures is asked of the chef with its change alone, and merges on `merge`; no ticket takes captures", "chef", (c) => {
   const epic = epicOf(c, false);
   return { epic, child: c.fake.add("Build the cards", ["fire"], `Epic: #${epic}\n\nBuild it.`) };
 }, [
-  ["circuit 3, the captures, the child: a cook builds the epic's child", launch("cook", 1)],
-  ["circuit 3, the captures, the child's merge: the child merges on the epic's branch", async (c, { child }) => {
+  ["circuit 3, the epic's request, the child: a cook builds the epic's child", launch("cook", 1)],
+  ["circuit 3, the epic's request, the child's merge: the child merges on the epic's branch", async (c, { child }) => {
     await c.turns(() => c.ticket(child).closed);
     assert.ok(c.ticket(child).closed, c.lines.join("\n"));
   }],
-  ["circuit 3, the captures, the captures ticket: the final PR without captures sends a cook to take them", launch("cook", 2)],
-  ["circuit 3, the captures, their pass: the captures go to the pass", launch("pass", 2)],
-  ["circuit 3, the captures, the epic's pass: the epic's PR goes to the pass with its captures", launch("pass", 3)],
-  ["circuit 3, the captures, the approval: one captures ticket, then the chef approves and the epic merges", async (c, { epic }) => {
+  ["circuit 3, the epic's request, the epic's pass: the epic's PR goes to the pass", launch("pass", 2)],
+  ["circuit 3, the epic's request, the approval: one request, no captures ticket, then the chef's `merge` merges the epic", async (c, { epic }) => {
     await c.turns(() => c.waits(epic));
-    assert.equal(childrenOf(c, epic, "Captures of epic").length, 1);
-    const review = shown(await c.see(epic));
-    assert.equal(review.kind, "review");
-    assert.deepEqual(await c.answer(epic, c.reply(review, "approve")), { sent: true });
+    assert.equal(childrenOf(c, epic, "Captures of epic").length, 0);
+    assert.equal(requests(c.ticket(epic)).length, 1);
+    assert.equal(lastRequest(c.ticket(epic))?.kind === "review" && (lastRequest(c.ticket(epic)) as { images: string }).images, "none");
+    merges(c, epic);
     await c.turns(() => c.ticket(epic).closed);
     assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, true, c.lines.join("\n"));
   }],
 ]);
 
-inSteps("circuit 3, the send-back: exactly one child opens with the chef's words, and its merge makes the captures out of date", "chef", (c) => ({ epic: epicOf(c, true) }), [
+inSteps("circuit 3, the send-back: exactly one child opens with the chef's words, and its merge makes the captures out of date: the chef is asked again with the change alone", "chef", (c) => ({ epic: epicOf(c, true) }), [
   ["circuit 3, the send-back, the words: the epic's captures wait for the chef, who sends them back through the app", async (c, { epic }) => {
     await c.turns(() => c.waits(epic));
     const first = shown(await c.see(epic));
     assert.deepEqual(await c.answer(epic, c.reply(first, "send-back", "Merge the two buttons")), { sent: true });
   }],
   ["circuit 3, the send-back, the child: a cook takes the child the chef's words open", launch("cook", 1)],
-  ["circuit 3, the send-back, its merge: exactly one child, with the chef's words, and its merge makes the captures out of date", async (c, { epic }) => {
-    await c.turns(() => childrenOf(c, epic, "Captures of epic").length === 1);
+  ["circuit 3, the send-back, its merge: exactly one child, with the chef's words, and a second request without images", async (c, { epic }) => {
+    await c.turns(() => requests(c.ticket(epic)).length === 2 && c.waits(epic));
+    assert.equal(childrenOf(c, epic, "Captures of epic").length, 0);
     assert.equal(childrenOf(c, epic, "The chef answered").length, 1);
     assert.match((childrenOf(c, epic, "The chef answered")[0] as FakeIssue).body, /Merge the two buttons$/);
     assert.ok((childrenOf(c, epic, "The chef answered")[0] as FakeIssue).closed);
     assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, false);
-    assert.equal(requests(c.ticket(epic)).length, 1);
+    assert.equal((lastRequest(c.ticket(epic)) as { images: string }).images, "none");
   }],
 ]);
 
-inSteps("circuit 3, new captures: out-of-date captures give one captures ticket, then the chef's approval merges the epic", "chef", (c) => ({ epic: epicOf(c, true, true) }), [
-  ["circuit 3, new captures, the captures ticket: out-of-date captures send a cook to take them again", launch("cook", 1)],
-  ["circuit 3, new captures, their pass: the new captures go to the pass", launch("pass", 1)],
-  ["circuit 3, new captures, the epic's pass: the epic's PR goes to the pass with them", launch("pass", 2)],
-  ["circuit 3, new captures, the approval: one captures ticket, then the chef's approval merges the epic", async (c, { epic }) => {
+inSteps("circuit 3, new captures: out-of-date captures open no ticket, and the chef's `merge` on the change alone merges the epic", "chef", (c) => ({ epic: epicOf(c, true, true) }), [
+  ["circuit 3, new captures, the epic's pass: the epic's PR goes to the pass with no captures to show", launch("pass", 1)],
+  ["circuit 3, new captures, the approval: no captures ticket, one request, then the chef's approval merges the epic", async (c, { epic }) => {
     await c.turns(() => requests(c.ticket(epic)).length === 1 && c.waits(epic));
-    assert.equal(childrenOf(c, epic, "Captures of epic").length, 1, c.lines.join("\n"));
-    assert.deepEqual(await c.answer(epic, c.reply(shown(await c.see(epic)), "approve")), { sent: true });
+    assert.equal(childrenOf(c, epic, "Captures of epic").length, 0, c.lines.join("\n"));
+    assert.equal((lastRequest(c.ticket(epic)) as { images: string }).images, "none");
+    merges(c, epic);
     await c.turns(() => c.ticket(epic).closed);
     assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, true, c.lines.join("\n"));
-    assert.equal(childrenOf(c, epic, "Captures of epic").length, 1);
   }],
 ]);

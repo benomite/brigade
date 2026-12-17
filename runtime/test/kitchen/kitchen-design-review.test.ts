@@ -289,56 +289,46 @@ test("what the pass judged is the pushed commit: a commit made in its own folder
   assert.equal(existsSync(join(k.root, "wt", "review-1-github")), false, "the review folder is removed once the review ended");
 });
 
-test("an ordinary child of an epic is judged without captures; its captures ticket with bad captures goes back to its own cook, with no pass (#4906)", async () => {
+test("an ordinary child of an epic is judged without captures, whatever its body says: no ticket takes an epic's captures any more (#4906, #5982)", async () => {
   const child = designKitchen({ design: "chef", body: "Epic: #7" });
   await turnsUntil(() => child.ticket.closed, child.kitchen.turn);
   assert.equal(child.fake.prs[0]?.merged, true, child.lines.join("\n"));
   assert.ok(!/# Les captures de cette livraison/.test(child.inputs.find((one) => one.kind === "pass")?.input ?? ""));
-  // Another epic's captures line is ignored: still an ordinary child.
-  const other = designKitchen({ design: "chef", body: "Epic: #7\n\nCaptures of epic #9" });
-  await turnsUntil(() => other.ticket.closed, other.kitchen.turn);
-  assert.equal(other.fake.prs[0]?.merged, true, other.lines.join("\n"));
-  const ticket = designKitchen({ design: "chef", body: "Epic: #7\n\nCaptures of epic #7" });
-  await turnsUntil(() => ticket.ticket.labels.includes("try:1"), ticket.kitchen.turn);
-  assert.ok(ticket.ticket.comments.some((c) => /^Sent back to a cook \(try 1\/3\): .*docs\/captures\/7\/review\.json is missing/.test(c)), ticket.ticket.comments.join("\n"));
-  assert.equal(ticket.passes(), 0);
+  const old = designKitchen({ design: "chef", body: "Epic: #7\n\nCaptures of epic #7" });
+  await turnsUntil(() => old.ticket.closed, old.kitchen.turn);
+  assert.equal(old.fake.prs[0]?.merged, true, old.lines.join("\n"));
+  assert.equal(old.passes(), 1);
 });
 
-test("an epic's captures ticket with valid captures on the epic's folder is judged and merged into the epic's branch (#4906)", async () => {
-  const k = designKitchen({ design: "chef", body: "Epic: #7\n\nCaptures of epic #7", folder: "docs/captures/7" });
-  await turnsUntil(() => k.ticket.closed, k.kitchen.turn);
-  assert.equal(k.fake.prs[0]?.merged, true, k.lines.join("\n"));
-  assert.match(k.inputs.find((one) => one.kind === "pass")?.input ?? "", /docs\/captures\/7\/ sont valides/);
-});
-
-test("an epic's final PR with no captures opens exactly one captures child, across two turns and a restart (#4906)", async () => {
+test("an epic's final PR with no captures is asked of its judge with its change alone, once across turns and a restart, and merges on the judge's `merge`: no captures ticket, no try (#4906, #5982)", async () => {
   const { fake, epic, ticket, restart, lines } = epicKitchen("auto", [], SOUND, "chef");
   let kitchen = restart();
   await kitchen.turn();
   await kitchen.turn();
   kitchen = restart();
-  await kitchen.turn();
-  await kitchen.turn();
-  const children = [...fake.issues.values()].filter((one) => one.body.startsWith(`Epic: #${epic}\n`) && /^Captures of epic #\d+$/m.test(one.body));
-  assert.deepEqual(children.map((one) => [one.title, one.body.split("\n").slice(0, 3)]), [[`Epic #${epic}: take its captures`, [`Epic: #${epic}`, "", `Captures of epic #${epic}`]]]);
+  await turnsUntil(() => waitsForChef(ticket), kitchen.turn);
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.deepEqual([...fake.issues.values()].filter((one) => one.number !== epic), [], "no child of any kind");
+  assert.equal(designRequests(ticket).length, 1, ticket.comments.join("\n---\n"));
+  assert.match(designRequests(ticket)[0] as string, /^The pass approves PR #50, but it changes screens, and its captures are missing or out of date: it waits for the chef\.\n\n<!-- brigade:review-request judge=chef pr=50 head=[0-9a-f]{40} images=none change=[0-9a-f]+ -->$/);
+  assert.deepEqual(ticket.labels.filter((label) => /^try:/.test(label)), []);
   assert.equal(fake.prs[0]?.merged, false);
-  assert.ok(ticket.labels.includes("in-pass"));
-  assert.ok(lines.some((line) => line.startsWith(`#${epic} review held back (PR #`) && line.endsWith("its captures were refused")), lines.join("\n"));
+  ticket.comments.push("merge");
+  ticket.labels = ticket.labels.filter((label) => label !== "parked:chef");
+  await turnsUntil(() => fake.prs[0]?.merged === true, kitchen.turn);
+  assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
 });
 
-test("an epic's captures made old by a change merged after them, as a chef's, a pass's or a conflict's child does, cost no try: one captures child takes them again before the next review (#5107, 1)", async () => {
+test("an epic's captures made old by a change merged after them cost no try and open no ticket: the request shows the change alone (#5107, 1; #5982)", async () => {
   const { fake, epic, ticket, kitchen, lines, seed } = epicKitchen("auto", [], SOUND, "chef", true);
   writeFileSync(join(seed, "feature.txt"), "the change the chef asked for");
   sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qam", "Epic #1: the chef's answer (#9)");
   sh(seed, "push", "-q", "origin", `HEAD:refs/heads/epic/${epic}`);
-  await turnsUntil(() => [...fake.issues.values()].some((one) => one.number !== epic), kitchen.turn);
-  await kitchen.turn();
-  const children = [...fake.issues.values()].filter((one) => one.number !== epic);
-  assert.deepEqual(children.map((one) => one.title), [`Epic #${epic}: take its captures`], lines.join("\n"));
-  assert.deepEqual(ticket.labels.filter((label) => /^try:|^parked/.test(label)), []);
+  await turnsUntil(() => waitsForChef(ticket), kitchen.turn);
+  assert.deepEqual([...fake.issues.values()].filter((one) => one.number !== epic), [], lines.join("\n"));
+  assert.deepEqual(ticket.labels.filter((label) => /^try:|^parked$/.test(label)), []);
   assert.equal(ticket.comments.some((body) => /try \d\/3/.test(body)), false, ticket.comments.join("\n"));
-  assert.ok(lines.some((line) => /captures child #\d+ opened, at no try — the captures are out of date: commit \w+ changes feature\.txt/.test(line)), lines.join("\n"));
-  assert.equal(lines.some((line) => line.includes("in review")), false);
+  assert.match(designRequests(ticket)[0] as string, /images=none/);
 });
 
 test("a cook's sketches wait while kitchen.json cannot be read: no delivery, no try, said once; once it is read, they go to the chef (#5107, 3)", async () => {
@@ -379,7 +369,7 @@ test("in `auto`, the same deliveries are judged as before: no captures asked, no
 });
 
 // The design review's request, approval and send-back (#4907).
-const OPENING = "Parked for the chef: the pass approved PR #";
+const OPENING = "The pass approves PR #";
 const designRequests = (ticket: FakeIssue) => ticket.comments.filter((body) => body.startsWith(OPENING));
 const lastRequest = (ticket: FakeIssue) => [...ticket.comments].reverse().map(readRequest).find((one) => one?.kind === "review") as ReviewRequest;
 const waitsForChef = (ticket: FakeIssue) => ticket.labels.includes("parked:chef") && ticket.labels.includes("approved");
@@ -410,7 +400,7 @@ test("a lone ticket that changes a screen and a protected file gets one request 
   await turnsUntil(() => waitsForChef(k.ticket), k.kitchen.turn);
   assert.equal(designRequests(k.ticket).length, 1, k.ticket.comments.join("\n---\n"));
   const text = designRequests(k.ticket)[0] as string;
-  assert.match(text, /^Parked for the chef: the pass approved PR #100, but it changes 1 screen, and it touches a risk zone \(protected\/a\.txt\): it waits for the chef\.\n\n<!-- brigade:design-review pr=100 head=[0-9a-f]{40} images=[0-9a-f]{64} change=[0-9a-f]+ -->$/);
+  assert.match(text, /^The pass approves PR #100, but it changes 1 screen, and it touches a risk zone \(protected\/a\.txt\): it waits for the chef\.\n\n<!-- brigade:review-request judge=chef pr=100 head=[0-9a-f]{40} images=[0-9a-f]{64} change=[0-9a-f]+ -->$/);
   // `merge` and a request that starts with merge do not approve it.
   k.ticket.comments.push("merge", "Merge the two buttons", "<!-- brigade:reponse gesture=merge -->\nmerge");
   for (let i = 0; i < 3; i++) await k.kitchen.turn();
@@ -539,7 +529,7 @@ test("an epic with release: chef gets one request covering its screens, its prot
   await turnsUntil(() => waitsForChef(ticket), kitchen.turn);
   for (let i = 0; i < 3; i++) await kitchen.turn();
   assert.equal(designRequests(ticket).length, 1, lines.join("\n"));
-  assert.match(designRequests(ticket)[0] as string, /^Parked for the chef: the pass approved PR #50, but it changes 1 screen, and it touches a risk zone \(feature\.txt\), and this project's release is the chef's: it waits for the chef\./);
+  assert.match(designRequests(ticket)[0] as string, /^The pass approves PR #50, but it changes 1 screen, and it touches a risk zone \(feature\.txt\), and this project's release is the chef's: it waits for the chef\./);
   chefAnswers(ticket, "approve");
   await turnsUntil(() => fake.prs[0]?.merged === true, kitchen.turn);
   assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));

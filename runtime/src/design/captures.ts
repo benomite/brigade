@@ -4,7 +4,7 @@ import { decided, parseReview, parseSketches, reviewHash, sketchesHash, type Kit
 import type { Git } from "../kitchen/kitchen.ts";
 import type { Issue } from "../kitchen/decide.ts";
 import type { Gestures } from "../kitchen/github.ts";
-import { countEpicTry, openCapturesChild, type EpicTries } from "../epics.ts";
+import type { EpicTries } from "../epics.ts";
 import { sketchesState } from "../shared/design/decisions.ts";
 import { LIMITS, pngProblem } from "../shared/design/limits.ts";
 import { unlessTimedOut } from "../worktree-git.ts";
@@ -57,24 +57,6 @@ async function blobsOf(git: Git, cwd: string, folder: string, names: Iterable<st
 }
 // The folder of a ticket's captures and sketches: its epic's, once that epic has a branch, else its own.
 export const capturesNumber = (issue: Issue, epicBranches: readonly number[]): number => (issue.epic !== undefined && epicBranches.includes(issue.epic) ? issue.epic : issue.number);
-
-// The first `Captures of epic #N` line of a body, outside quotes and code blocks.
-export function capturesOfBody(body: string): number | undefined {
-  let fence: string | null = null;
-  for (const line of body.split(/\r?\n/)) {
-    const opening = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence !== null) {
-      if (opening !== undefined && opening[0] === fence[0] && opening.length >= fence.length && /^ {0,3}[`~]+\s*$/.test(line)) fence = null;
-      continue;
-    }
-    if (opening !== undefined) fence = opening;
-    else if (!/^(?: {4}|\t)/.test(line) && !/^ {0,3}>/.test(line)) {
-      const found = /^Captures of epic #(\d+)$/.exec(line.trimEnd());
-      if (found !== null) return Number(found[1]);
-    }
-  }
-  return undefined;
-}
 
 export async function checkCaptures(input: { git: Git; cwd: string; head: string; base: string; folder: string; settings: KitchenSettings; required?: boolean }): Promise<Captures> {
   const { git, cwd, head, base, folder, settings } = input;
@@ -181,11 +163,11 @@ export function sketchesDelivery(deps: { git: Git; clone: string; baseFor: (issu
   };
 }
 
-// Which captures a delivery needs (spec 8.2): a lone ticket and an epic's final PR on their own folder; an epic's captures ticket on the
-// epic's folder against its branch, whatever the diff; any other child none. Bad captures: a ticket goes back to a cook (a counted try),
-// an epic gets one captures ticket, never a second while one is open. Returns what the pass is told (in French), or `null` when the
-// delivery was refused and no pass must judge it. Everything is read in the clone, at the given head.
-export function capturesGate(deps: { git: Git; clone: string; base: string; settings: () => KitchenSettings | null; epicBranches: () => number[]; issues: () => Issue[]; comments: (issue: number) => Promise<string[]>; tries: EpicTries; act: Pick<Gestures, "open" | "comment" | "labels">; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void>; log: (line: string) => void }) {
+// Which captures a delivery needs (spec 8.2): a lone ticket on its own folder; an epic's final PR carries them when it has valid ones, and
+// otherwise its proof is its change (the request to its judge says so; no ticket takes captures for it); any other child of an epic none.
+// Bad captures of a ticket send it back to a cook (a counted try). Returns what the pass is told (in French), or `null` when the delivery was
+// refused and no pass must judge it. Everything is read in the clone, at the given head.
+export function capturesGate(deps: { git: Git; clone: string; base: string; settings: () => KitchenSettings | null; epicBranches: () => number[]; comments: (issue: number) => Promise<string[]>; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void> }) {
   return async (issue: Issue, head: string): Promise<string | null> => {
     const settings = deps.settings();
     if (settings === null || !decided(settings).design) return "";
@@ -200,17 +182,11 @@ export function capturesGate(deps: { git: Git; clone: string; base: string; sett
         return null;
       }
     }
-    // Only a trusted ticket of the epic is its captures ticket: any other child takes none.
-    if (child && (issue.capturesOf !== issue.epic || !issue.trusted)) return "";
-    const result = await checkCaptures({ git: deps.git, cwd: deps.clone, head, base: `origin/${child ? `epic/${n}` : deps.base}`, folder: `docs/captures/${n}`, settings, required: child });
+    if (child) return "";
+    const result = await checkCaptures({ git: deps.git, cwd: deps.clone, head, base: `origin/${deps.base}`, folder: `docs/captures/${n}`, settings });
     if (result.kind === "bad") {
-      if (!issue.labels.includes("epic")) await deps.sendBack(issue, result.reason, true);
-      else if (!deps.issues().some((one) => one.trusted && one.epic === issue.number && one.capturesOf === issue.number)) {
-        // A try of the epic's own, counted once for this head: at the third it is parked and no captures ticket opens. Captures made old
-        // by a change after them (one the chef, the pass or a conflict asked for) cost no try: they are taken again.
-        if (result.later !== true && (await countEpicTry(deps.act, issue, result.reason, head, await deps.tries.comments(issue.number))) === "parked") deps.log(`#${issue.number} epic parked for the supervisor after 3 tries — ${result.reason}`);
-        else deps.log(`#${issue.number} epic: captures child #${await openCapturesChild(deps.act, issue, result.reason)} opened${result.later === true ? ", at no try" : ""} — ${result.reason}`);
-      }
+      if (issue.labels.includes("epic")) return `Les captures de docs/captures/${n}/ ne sont pas utilisables (${result.reason}) : la demande au juge de l'epic montrera le changement sans images.`;
+      await deps.sendBack(issue, result.reason, true);
       return null;
     }
     return result.kind === "no-change" ? `Les captures disent qu'aucun écran ne change : « ${result.reason} ». Vérifie cette raison contre le diff : refuse si un écran change.`
