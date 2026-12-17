@@ -791,3 +791,18 @@ test("a secret in the error of a stuck take reaches neither the ticket comment n
   assert.ok(supervisors.some((input) => stuckFor(input) >= 3), lines.join("\n"));
   assert.ok(!said.join("\n").includes("hunter2-secret") && !supervisors.some((input) => input.includes("hunter2-secret")));
 });
+
+test("open unparked fire tickets, no agent, no PR: a cook is launched though a step before the decision is stopped at its git time limit every turn (#5977)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const epic = fake.add("An epic", ["epic", "prio:1", "in-pass"]);
+  fake.options.epicBranches.push(epic);
+  const labels = ["fire", "prio:2", "triage", "model:sonnet", "effort:medium", "spent:2"];
+  const numbers = Array.from({ length: 8 }, (_, i) => fake.add(`Ticket ${i + 1}`, labels));
+  const env = { ...ENV_GIT };
+  const stalled: Git = (cwd, args, input) => (args.some((arg) => arg.includes(`epic/${epic}`) || arg.includes(`epic-${epic}`)) ? Promise.reject(new GitTimeout(`git ${args.join(" ")}: stopped after 120 s, its time limit`)) : gitCli(env, clone)(cwd, args, input));
+  const lines: string[] = [];
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { git: stalled });
+  await turnsUntil(() => numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), kitchen.turn);
+  assert.ok(numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), lines.join("\n"));
+});
