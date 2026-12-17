@@ -30,9 +30,9 @@ describe("the kitchen's settings under Settings", () => {
     const seen = await read({ ".brigade/kitchen.json": '{"risk":["ci/"],"release":"chef","design":"chef","screens":["app/src/vue/"]}', ".claude/brigade/reseau": "# hosts\nregistry.npmjs.org\n", ".claude/brigade/projet.json": '{"closer":{"calibration":{"model":"opus","effort":"high"},"maxRemovedLines":300}}' });
     const shown = text(seen);
     assert.match(shown, /ci\/ → none → the chef/);
-    assert.match(shown, /every file → none → the chef \(an epic's pull request only\)/);
+    assert.match(shown, /every file → none → the chef/);
     assert.match(shown, /app\/src\/vue\/ → captures → the chef/);
-    assert.match(shown, /3 reviews come from the old keys/);
+    assert.match(shown, /3 of the reviews come from the old keys/);
     for (const row of ["risk", "release", "design", "screens"]) assert.ok(!shownKitchenSettings(seen).rows.some((one) => one.key === row));
     assert.match(shown, /registry\.npmjs\.org/);
     assert.doesNotMatch(shown, /default:/);
