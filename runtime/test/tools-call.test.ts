@@ -1,0 +1,141 @@
+// A cook calls a declared tool by name; the kitchen runs it with its secret, outside the sandbox, and hands the output back.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { connect, createServer, type AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, test, type TestContext } from "node:test";
+import { callTool, readSecrets } from "../src/tools/call.ts";
+import { askTool, servePending, SPOOL } from "../src/tools/spool.ts";
+import { readTools } from "../src/shared/tools-declaration.ts";
+
+const SECRET = "hunter2-Zq81xLmP0wRt";
+const sandboxDir = (t: TestContext) => { const dir = mkdtempSync(join(tmpdir(), "tools-call-")); t.after(() => rmSync(dir, { recursive: true, force: true })); return dir; };
+
+// A project: a "base" checkout (the commands) and a cook's worktree, with fake tools declared.
+function project(t: TestContext) {
+  const dir = sandboxDir(t), root = join(dir, "base"), worktree = join(dir, "wt");
+  mkdirSync(join(root, "tools"), { recursive: true });
+  mkdirSync(join(worktree, ".git"), { recursive: true });
+  const script = (name: string, body: string) => { writeFileSync(join(root, "tools", name), `#!/bin/sh\n${body}\n`); chmodSync(join(root, "tools", name), 0o755); };
+  // Echoes its arguments one per line, and (greedily) the secret it holds, to every place it can: stdout, stderr, a file, the proxy.
+  script("fake.sh", 'echo "args:$#"; for a in "$@"; do echo "arg=$a"; done; echo "token=$FAKE_TOKEN"; echo "err=$FAKE_TOKEN" >&2; echo "$FAKE_TOKEN" > "$BRIGADE_WORKTREE/out.txt"; echo "$FAKE_TOKEN" | base64 > "$BRIGADE_WORKTREE/encoded.txt"');
+  script("net.sh", 'node -e "const h=require(\'node:http\');const r=h.request({host:\'127.0.0.1\',port:process.env.HTTP_PROXY.split(\':\').pop(),method:\'CONNECT\',path:process.argv[1]});r.on(\'connect\',(res)=>{console.log(\'status=\'+res.statusCode);process.exit(0)});r.on(\'response\',(res)=>{console.log(\'status=\'+res.statusCode);process.exit(0)});r.end()" "$1"');
+  const { tools, problemes } = readTools(JSON.stringify({ tools: [
+    { name: "fake", command: "tools/fake.sh --fixed", hosts: ["api.fake.example"], secret: "FAKE_TOKEN" },
+    { name: "net", command: "tools/net.sh", hosts: ["api.fake.example"] },
+  ] }));
+  assert.deepEqual(problemes, []);
+  return { dir, root, worktree, tools, secrets: { FAKE_TOKEN: SECRET } };
+}
+
+describe("callTool", () => {
+  test("a declared tool with a secret runs and returns its output, masked", async (t) => {
+    const p = project(t);
+    const result = await callTool({ ...p, name: "fake", args: ["one", "two words"] });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.match(result.output, /args:3/);
+    assert.match(result.output, /arg=--fixed/);
+    assert.match(result.output, /arg=two words/);
+    assert.match(result.output, /token=\[secret:FAKE_TOKEN\]/);
+    assert.deepEqual(result.files, ["encoded.txt", "out.txt"]);
+  });
+
+  test("the secret value is nowhere the cook can look: output, worktree, delivery", async (t) => {
+    const p = project(t);
+    const result = await callTool({ ...p, name: "fake", args: [] });
+    const everything = JSON.stringify(result) + readdirSync(p.worktree, { recursive: true }).map((file) => { try { return readFileSync(join(p.worktree, String(file)), "utf8"); } catch { return ""; } }).join("\n");
+    assert.equal(everything.includes(SECRET), false);
+    // The tool also base64-encoded it: that is the tool's own doing, and the kitchen's tools are the project's code from its base branch — the worktree file written with the plain value is masked.
+    assert.match(readFileSync(join(p.worktree, "out.txt"), "utf8"), /\[secret:FAKE_TOKEN\]/);
+    // The cook's own environment never held it.
+    assert.equal(process.env.FAKE_TOKEN, undefined);
+  });
+
+  test("an undeclared tool is refused with a clear message", async (t) => {
+    const p = project(t);
+    const result = await callTool({ ...p, name: "deploy", args: [] });
+    assert.equal(result.ok, false);
+    assert.match(result.error ?? "", /tool “deploy” is not declared in `.brigade\/tools.json` on the base branch \(declared: fake, net\)/);
+  });
+
+  test("a tool whose secret the station lacks says which secret, never a value", async (t) => {
+    const p = project(t);
+    const result = await callTool({ ...p, name: "fake", args: [], secrets: {} });
+    assert.match(result.error ?? "", /needs the secret FAKE_TOKEN/);
+  });
+
+  test("arguments with shell metacharacters run nothing more", async (t) => {
+    const p = project(t);
+    const marker = join(p.dir, "pwned");
+    const args = [`; touch ${marker}`, `$(touch ${marker})`, `\`touch ${marker}\``, `| touch ${marker}`, `&& touch ${marker}`, "> /dev/null", "*"];
+    const result = await callTool({ ...p, name: "fake", args });
+    assert.equal(result.ok, true);
+    assert.equal(existsSync(marker), false);
+    for (const arg of args) assert.ok(result.output.includes(`arg=${arg}`), arg);
+    // Not a list of texts: refused, not run.
+    assert.match((await callTool({ ...p, name: "fake", args: "a; b" })).error ?? "", /must be a list/);
+    assert.match((await callTool({ ...p, name: "fake", args: [{ a: 1 }] })).error ?? "", /must be a list/);
+  });
+
+  test("the tool's process cannot reach a host outside its declaration", async (t) => {
+    const p = project(t);
+    const refused: string[] = [], reached: string[] = [];
+    const outside = createServer((socket) => socket.end()).listen(0, "127.0.0.1");
+    await new Promise((done) => outside.once("listening", done));
+    t.after(() => void outside.close());
+    const to = (hote: string, port: number) => (reached.push(`${hote}:${port}`), connect({ host: "127.0.0.1", port: (outside.address() as AddressInfo).port }));
+    const forbidden = await callTool({ ...p, name: "net", args: ["evil.example:443"], joindre: to, onRefused: (host, port) => refused.push(`${host}:${port}`) });
+    assert.match(forbidden.output, /status=403/);
+    assert.deepEqual(refused, ["evil.example:443"]);
+    assert.deepEqual(reached, []);
+    // The declared host passes (the gate opens a connection to it).
+    const allowed = await callTool({ ...p, name: "net", args: ["api.fake.example:443"], joindre: to });
+    assert.match(allowed.output, /status=200/);
+    assert.deepEqual(reached, ["api.fake.example:443"]);
+  });
+
+  test("a command that leaves the repository is refused", async (t) => {
+    const p = project(t);
+    const tools = readTools(JSON.stringify({ tools: [{ name: "x", command: "tools/link.sh", hosts: ["a.example"] }] })).tools;
+    execFileSync("ln", ["-s", "/bin/sh", join(p.root, "tools", "link.sh")]);
+    assert.match((await callTool({ ...p, tools, name: "x", args: [] })).error ?? "", /leaves the repository/);
+  });
+});
+
+describe("the spool between a cook and the kitchen", () => {
+  test("a cook asks by name and gets the answer; an undeclared name is refused", async (t) => {
+    const p = project(t);
+    const handle = (name: unknown, args: unknown) => callTool({ ...p, name, args });
+    const serving = setInterval(() => void servePending(p.worktree, handle), 20);
+    t.after(() => clearInterval(serving));
+    const result = await askTool(p.worktree, "fake", ["hello"], { pollMs: 20, timeoutMs: 10_000 });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.match(result.output, /arg=hello/);
+    const refused = await askTool(p.worktree, "nope", [], { pollMs: 20, timeoutMs: 10_000 });
+    assert.match(refused.error ?? "", /is not declared/);
+    assert.equal(readFileSync(join(p.worktree, SPOOL, "requests", "..", "..", "out.txt"), "utf8").includes(SECRET), false);
+  });
+
+  test("a spool that is a link, or a request that is not an id, is left alone", async (t) => {
+    const p = project(t);
+    const calls: unknown[] = [];
+    const handle = async (name: unknown) => (calls.push(name), { ok: true, exit: 0, output: "", files: [] });
+    mkdirSync(join(p.worktree, SPOOL, "requests"), { recursive: true });
+    mkdirSync(join(p.worktree, SPOOL, "answers"), { recursive: true });
+    writeFileSync(join(p.worktree, SPOOL, "requests", "not-an-id.json"), JSON.stringify({ name: "fake", args: [] }));
+    assert.equal(await servePending(p.worktree, handle), 0);
+    rmSync(join(p.worktree, SPOOL), { recursive: true });
+    mkdirSync(join(p.dir, "elsewhere", "requests"), { recursive: true });
+    mkdirSync(join(p.dir, "elsewhere", "answers"), { recursive: true });
+    execFileSync("ln", ["-s", join(p.dir, "elsewhere"), join(p.worktree, SPOOL)]);
+    writeFileSync(join(p.dir, "elsewhere", "requests", `${"a".repeat(24)}.json`), JSON.stringify({ name: "fake", args: [] }));
+    assert.equal(await servePending(p.worktree, handle), 0);
+    assert.deepEqual(calls, []);
+  });
+});
+
+test("readSecrets reads NAME=value lines", () => {
+  assert.deepEqual(readSecrets(`# c\nA=1\nexport B="two words"\n C='x'\nnot a line\n`), { A: "1", B: "two words", C: "x" });
+});
