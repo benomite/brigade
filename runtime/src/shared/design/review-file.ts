@@ -63,7 +63,7 @@ export function readSettings(text: string | null): KitchenSettings | { unreadabl
   const warning = file.design !== undefined && file.design !== "auto" && file.design !== "chef" ? `.brigade/kitchen.json: unknown "design" value ${JSON.stringify(file.design)}, counted as "chef"` : undefined;
   const translated = reviewsOfOldKeys(file as OldKeys);
   const reviews = [...declared, ...translated];
-  return { reviews, providers, fromOldKeys: translated.length, ...(warning === undefined ? {} : { warning }) };
+  return { reviews, providers, ...(translated.length === 0 ? {} : { fromOldKeys: translated.length }), ...(warning === undefined ? {} : { warning }) };
 }
 
 export type ReviewScreen = { name: string; note: string; before: string | null; after: string | null };
