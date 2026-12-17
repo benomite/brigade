@@ -79,7 +79,7 @@ import { HEADINGS } from "./tabs.ts";
 import { repositoriesOfChef, readOneRepository } from "./account/projects/github.ts";
 import { projectsOfChefOnGitLab, readOneProjectOnGitLab } from "./account/projects/repositories-gitlab.ts";
 import { servicesOf, usesGitLab } from "./projects/services.ts";
-import { writeSettingsOfTheStation, readSettingsOfTheStation as readTheSettingsOfStation, shownSettings, lacksOfEngine, refusesWhatLacks, type Change } from "./settings-of-the-station.ts";
+import { writeSettingsOfTheStation, readSettingsOfTheStation as readTheSettingsOfStation, shownSettings, lacksOfEngine, rejectsWhatLacks, type Change } from "./settings-of-the-station.ts";
 import { EFFORTS, MODELS, holdProjects, type FoldersOfTheStation } from "./projects/projects.ts";
 import { holdKitchensHere } from "./workstation/kitchen-here.ts";
 import { isOneMac, nameOfWorkstation, persistentOn, shellOfWorkstation } from "./platform.ts";
@@ -624,7 +624,7 @@ const lacksHere = lacksOfEngine(CODEX.engineBinary());
 ipcMain.handle("reglagesDeLaStation:lire", () => (role.role !== "station" ? { refus: "this device runs no station" } : shownSettings(readTheSettingsOfStation(fileOfSettingsOfTheStation, { clone: rootOfTheStation, worktrees: join(rootOfTheStation, "kitchen") }, withoutSandbox()), rootOfTheStation, lacksHere)));
 ipcMain.handle("reglagesDeLaStation:ecrire", (_, change: unknown) => {
   const asked = typeof change === "object" && change !== null ? (change as Change) : {};
-  return role.role !== "station" ? { refus: "this device runs no station" } : (refusesWhatLacks(asked, lacksHere) ?? writeSettingsOfTheStation(fileOfSettingsOfTheStation, asked));
+  return role.role !== "station" ? { refus: "this device runs no station" } : (rejectsWhatLacks(asked, lacksHere) ?? writeSettingsOfTheStation(fileOfSettingsOfTheStation, asked));
 });
 ipcMain.handle("demenagerLaCuisine", (_, name: unknown, to: unknown) => projectsOfStations.demenager(name, to));
 // La page GitHub où autoriser brigade sur un dépôt : seulement une de celles qu'une station a publiées.
