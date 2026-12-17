@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { promisify } from "node:util";
 import { capturer, ecrans, fichierDe } from "../capture.ts";
+import { sortieDans } from "../sortie.ts";
 
 const lancer = promisify(execFile);
 const COMMANDE = join(import.meta.dirname, "..", "capture.ts");
@@ -200,5 +201,17 @@ describe("la ligne de commande", () => {
 
   test("un fichier de sortie qui n'est pas un .png est refusé", async () => {
     await assert.rejects(lancer(process.execPath, [COMMANDE, "ajout", "/tmp/capture.jpg"]), (erreur: { code: number; stderr: string }) => erreur.code === 2 && /doit finir par \.png/.test(erreur.stderr));
+  });
+
+  test("sortieDans refuse un chemin absolu, un `..`, un dossier lien vers l'extérieur ; sans racine, le chemin reste libre", () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), "sortie-")));
+    const racine = join(base, "wt"), dehors = join(base, "dehors");
+    mkdirSync(racine);
+    mkdirSync(dehors);
+    symlinkSync(dehors, join(racine, "lien"));
+    for (const mauvais of [join(dehors, "x.png"), "../dehors/x.png", "lien/x.png", "lien/neuf/x.png"]) assert.throws(() => sortieDans(mauvais, racine), /sous le worktree/, mauvais);
+    assert.equal(sortieDans("a/b.png", racine), join(racine, "a", "b.png"));
+    assert.equal(sortieDans("/tmp/libre.png", ""), "/tmp/libre.png");
+    rmSync(base, { recursive: true, force: true });
   });
 });
