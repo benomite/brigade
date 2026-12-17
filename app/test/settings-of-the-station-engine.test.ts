@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { ENGINES, lacksOfEngine, readSettingsOfTheStation, refuseWhatLacks, shownSettings, writeSettingsOfTheStation } from "../src/settings-of-the-station.ts";
+import { ENGINES, lacksOfEngine, readSettingsOfTheStation, refusesWhatLacks, shownSettings, writeSettingsOfTheStation } from "../src/settings-of-the-station.ts";
 
 const COMPUTED = { clone: "/st/clones", worktrees: "/st/worktrees" };
 const inFolder = (run: (file: string) => void) => {
@@ -94,7 +94,7 @@ test("this computer cannot supply Codex's safeguards: the settings mark it, and 
   assert.match(old("codex") ?? "", /^engine Codex cannot supply the safeguard "network-filter"/);
   const shown = shownSettings({ engine: "codex" }, "/nowhere", mac) as unknown as { engines: { id: string; lacks?: string }[] };
   assert.deepEqual(shown.engines.map(({ id, lacks }) => [id, lacks === undefined]), [["claude-subscription", true], ["claude-api-key", true], ["codex", false]]);
-  for (const change of [{ engine: "codex" }, { fallbackEngine: "codex" }]) assert.match(refuseWhatLacks(change, mac)?.detail ?? "", /isolation/);
-  assert.equal(refuseWhatLacks({ engine: "claude-api-key", fallbackEngine: null }, mac), null);
-  assert.equal(refuseWhatLacks({ engine: "codex" }, linux), null);
+  for (const change of [{ engine: "codex" }, { fallbackEngine: "codex" }]) assert.match(refusesWhatLacks(change, mac)?.detail ?? "", /isolation/);
+  assert.equal(refusesWhatLacks({ engine: "claude-api-key", fallbackEngine: null }, mac), null);
+  assert.equal(refusesWhatLacks({ engine: "codex" }, linux), null);
 });

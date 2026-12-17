@@ -26,7 +26,7 @@ export function lacksOfEngine(binary: string, platform: NodeJS.Platform = proces
 }
 
 // A change that names an engine this computer cannot cook on is refused, with the safeguard that is missing.
-export function refuseWhatLacks(change: Change, lacks: (id: string) => string | null): Refusal | null {
+export function refusesWhatLacks(change: Change, lacks: (id: string) => string | null): Refusal | null {
   for (const id of [change.engine, change.fallbackEngine]) {
     const why = typeof id === "string" ? lacks(id) : null;
     if (why !== null) return { refus: "nothing was changed: this computer cannot cook on that engine", detail: why };
