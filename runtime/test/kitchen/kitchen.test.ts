@@ -758,7 +758,9 @@ test("the supervisor's input names a take that fails every turn, though the tick
     now: () => clock, supervisorEveryMs: 1000,
     launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "supervisor") supervisors.push(input ?? ""); return { command: agent, args: [], input, cwd, env, secrets: {} }; },
   });
-  for (let i = 0; i < 8; i++) { await kitchen.turn(); clock += 5000; await new Promise((done) => setTimeout(done, 200)); }
+  // A supervisor run lasts longer on Windows: the turns go on until one launched after the third failed take has read the reason.
+  const named = () => supervisors.some((input) => input.includes(`#${top} `) && input.includes("its take failed 3 turns in a row"));
+  await turnsUntil(named, async () => { await kitchen.turn(); clock += 5000; }, 200).catch(() => {});
   assert.ok(supervisors.some((input) => input.includes(`#${top} `) && input.includes("its take failed 3 turns in a row: gh: HTTP 502")), `${supervisors.length} supervisors\n${lines.join("\n")}`);
 });
 
@@ -777,7 +779,9 @@ test("a secret in the error of a stuck take reaches neither the ticket comment n
     now: () => clock, supervisorEveryMs: 1000, secrets: { TOKEN: "hunter2-secret" },
     launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "supervisor") supervisors.push(input ?? ""); return { command: agent, args: [], input, cwd, env, secrets: {} }; },
   });
-  for (let i = 0; i < 8; i++) { await kitchen.turn(); clock += 5000; await new Promise((done) => setTimeout(done, 200)); }
+  // A supervisor run lasts longer on Windows: the turns go on until one launched after the third failed take has read the reason.
+  const named = () => supervisors.some((input) => input.includes(`#${top} `) && input.includes("its take failed 3 turns in a row"));
+  await turnsUntil(named, async () => { await kitchen.turn(); clock += 5000; }, 200).catch(() => {});
   const said = (fake.issues.get(top)?.comments ?? []).filter((body) => body.includes("fails, no cook starts"));
   assert.equal(said.length, 1, lines.join("\n"));
   assert.ok(supervisors.some((input) => input.includes("its take failed 3 turns in a row")), lines.join("\n"));
