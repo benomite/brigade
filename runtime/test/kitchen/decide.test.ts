@@ -383,9 +383,9 @@ test("children of an unparked epic with open PRs are taken beside an approved pa
   assert.ok(actions.some((a) => a.kind === "take"), JSON.stringify(actions));
 });
 
-test("the idle line and the supervisor's facts name why a ready ticket is not taken, and the deliberate waits are left out (#5919)", () => {
+test("the idle line and the supervisor's facts name why a ready ticket is not taken, and the parked ones are left out (#5919)", () => {
   const lines: string[] = [];
-  const issues = [issue(1, ["fire"], { trusted: false }), issue(2, ["fire", "parked"]), issue(3, ["fire"])];
+  const issues = [issue(2, ["fire", "parked"]), issue(3, ["fire"])];
   idleLog((line) => lines.push(line))(issues, [], [], { places: 2, running: { cooks: [], passes: [], manager: false, supervisor: false } });
   assert.equal(lines[0], "idle, with ready tickets and no take: #3 (no rule takes it)");
 });
@@ -406,4 +406,11 @@ test("with no agent running, open unparked fire tickets carrying triage, model, 
   const issues = [5890, 5895, 5902, 5905].map((n) => issue(n, labels(n)));
   const actions = decide(issues, [], context({ places: 2 }));
   assert.deepEqual(actions.filter((a) => a.kind === "take").map((a) => (a as { issue: number }).issue), [5890, 5895]);
+});
+
+test("a ready ticket of an untrusted author, or carrying human or idea, is shown as waiting for someone, never left silently idle (#5925)", () => {
+  const lines: string[] = [];
+  const issues = [issue(1, ["fire", "prio:2", "triage"], { trusted: false }), issue(2, ["fire", "human"]), issue(3, ["fire", "idea"])];
+  idleLog((line) => lines.push(line))(issues, [], [], { places: 2, running: { cooks: [], passes: [], manager: false, supervisor: false } });
+  assert.match(lines[0] ?? "", /#1 \(its author is not trusted: a writer labels it `accepted`.*#2 \(it carries `human`.*#3 \(it carries `idea`/);
 });
