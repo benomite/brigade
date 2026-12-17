@@ -1,5 +1,6 @@
 // La déclaration des outils d'un projet : ce que le lecteur garde, et une seule remarque par entrée refusée.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { agentHosts, readTools } from "../src/shared/tools-declaration.ts";
 
@@ -11,6 +12,20 @@ describe("readTools", () => {
     const { tools, problemes } = readTools(file({ name: "godot-export", command: "tools/export.sh", hosts: ["*.godotengine.org", "Cdn.Example.com:8443"], secret: "GODOT_TOKEN", capability: "godot" }, ok));
     assert.deepEqual(problemes, []);
     assert.deepEqual(tools, [{ name: "godot-export", command: "tools/export.sh", hosts: ["*.godotengine.org", "cdn.example.com:8443"], secret: "GODOT_TOKEN", capability: "godot" }, ok]);
+  });
+  test("a tool that reaches no host leaves `hosts` out, or empty, and opens nothing", () => {
+    const { tools, problemes } = readTools(file({ name: "shot", command: "tools/shot.sh", capability: "navigateur-headless" }, { name: "shot2", command: "tools/shot.sh", hosts: [] }));
+    assert.deepEqual(problemes, []);
+    assert.deepEqual(tools.map(({ hosts }) => hosts), [[], []]);
+    assert.deepEqual(agentHosts(tools), []);
+  });
+  test("Brigade's own file declares the screen captures: no secret, no host, the headless browser", () => {
+    const { tools, problemes } = readTools(readFileSync(new URL("../../.brigade/tools.json", import.meta.url), "utf8"));
+    assert.deepEqual(problemes, []);
+    for (const [name, script] of [["capture", "capture.ts"], ["drive", "drive.ts"]]) {
+      const tool = tools.find((one) => one.name === name);
+      assert.deepEqual(tool, { name, command: `node scripts/capture-ecran/${script}`, hosts: [], capability: "navigateur-headless" });
+    }
   });
   test("each bad entry gives one problem and leaves the others", () => {
     const { tools, problemes } = readTools(file(

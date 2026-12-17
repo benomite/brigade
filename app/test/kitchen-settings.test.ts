@@ -48,10 +48,10 @@ describe("the kitchen's settings under Settings", () => {
 
   test("a bad entry of the tools file shows its problem, the good ones stay; the app no longer reads .claude/brigade/reseau", async () => {
     const asked: string[] = [];
-    const seen = await read({ ".brigade/tools.json": '{"tools":[{"name":"ok","command":"t.sh","hosts":["a.example.org"]},{"name":"bad","command":"t.sh","hosts":[]}]}', ".claude/brigade/reseau": "legacy.example.org\n" }, asked);
+    const seen = await read({ ".brigade/tools.json": '{"tools":[{"name":"ok","command":"t.sh","hosts":["a.example.org"]},{"name":"bad","command":"t.sh","hosts":"x"}]}', ".claude/brigade/reseau": "legacy.example.org\n" }, asked);
     const shown = text(seen);
     assert.match(shown, /ok: t\.sh/);
-    assert.match(shown, /tool 2 of `\.brigade\/tools\.json`: `hosts` is missing or empty/);
+    assert.match(shown, /tool 2 of `\.brigade\/tools\.json`: `hosts` must be a list/);
     assert.doesNotMatch(shown, /legacy\.example\.org/);
     assert.equal(asked.some((path) => path.includes("reseau")), false);
   });
