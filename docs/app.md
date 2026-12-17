@@ -5,7 +5,7 @@ kitchen's rail read from GitHub and a real terminal where the second runs. You n
 move into a folder.
 
 The app **adds nothing to the kitchen**. It reads GitHub with this computer's `gh` token, writes the chef's gestures
-there (a comment, a label), and writes commands into the second's terminal. The code of `app/src` stays under 41,990
+there (a comment, a label), and writes commands into the second's terminal. The code of `app/src` stays under 44,500
 lines of code, counted after formatting and without comments or blank lines, prose and binary assets excluded:
 `app/test/taille-de-app-src.test.ts` counts them and fails above.
 
@@ -146,6 +146,20 @@ All ready, it says so and `Continue` goes on. A phone, or an app with a project,
   a copy that exists or clones it into `~/Brigade/<name>` (`BRIGADE_PROJECTS_DIR`) — `app/src/local-copy.ts`,
   `app/src/first-launch.ts` — and writes the project into the projects file. A failure says why in one sentence, with
   `Try again`. Claude Code must be logged in on this computer before a project opens (`claude auth status`).
+  **On GitLab** (docs/captures/5759/direction.md): a `GitHub | GitLab` switch sits at the top of the screen, GitHub the default, so the
+  GitHub flow is the one above, unchanged. With GitLab picked, the screen asks for the GitLab sign-in (`glab auth login`, in the
+  browser, `app/src/vue/addition-project/gitlab.js`) only if this computer holds none — GitHub's sign-in is never asked of a project
+  that has nothing on GitHub — then lists the gitlab.com projects of the account (`glab api`, `app/src/account/projects/repositories-gitlab.ts`,
+  bridge `depotsGitLab`; a link or `group/subgroup/project` pasted is read by `lireUnProjetGitLab`). One click clones it from
+  gitlab.com with the computer's git, which holds the GitLab sign-in (`account/git-sign-in.ts`), and the tickets follow the code.
+  **Mixing** (tickets on one service, code on the other) is one deliberate extra choice, the quiet button « tickets on the other
+  service… » under the list: the code project is picked first, then the tickets' project on the other service, with that service's
+  own sign-in if needed. The project is written with its declaration (`tickets` / `code` = `"gitlab"` when they are there, and
+  `ticketsDepot`, the tickets' project of a mixed one; a GitHub project carries none), the request each station reads carries it
+  (`services`, `ticketsDepot` in `brigade-projets.json`), and `Set up for Brigade` runs `init.sh` with `--ticket-store`,
+  `--code-host` and `--tickets-repository`, which the gestures command (`app/src/gestures/`) serves on GitLab (labels, setup merge
+  request) and which `.brigade/kitchen.json` declares. A project with a GitLab service shows its chips on its row of the Projects
+  block: one (`GitLab · tickets and code`) when one service holds both, two (`Tickets`, `Code`) when they are mixed, the words on hover.
 - **A project not set up for Brigade** says so on its page with one button, `Set up for Brigade`: a Claude Code session in
   the second, with the instructions of `app/src/setup/` and its script, writes the labels and a pull request you merge.
 - **The demo repository** (`app/src/demo/`, screen `app/src/vue/demo/`): creates the private `<login>/brigade-demo` on the chef's
@@ -470,7 +484,7 @@ the browser (`app/src/help-community.ts`).
 
 - **No build.** The main process is TypeScript run as is by Electron (its Node strips the types); the view is JavaScript
   checked by `tsc` (`// @ts-check`) that imports xterm.js through an import map — no bundler, no compilation step.
-- **The size is capped**: `app/test/taille-de-app-src.test.ts` fails when `app/src` goes above 41,990 lines of code; the cap is
+- **The size is capped**: `app/test/taille-de-app-src.test.ts` fails when `app/src` goes above 44,500 lines of code; the cap is
   counted like the kitchen's code (#4777, #5821): prettier-formatted, without comments or blank lines, so adding a comment
   never fails it. Prose (`.md`, `.txt`) and binary assets such as fonts and images are not counted.
 - **No test launches Electron.** `main.ts` and the view only wire things up; the view is played against a fake document

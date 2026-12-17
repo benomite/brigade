@@ -5,7 +5,6 @@ import { HERE } from "./platform.ts";
 
 // `id` : ce que la vue rend pour choisir. `titre` : ce qu'elle montre.
 export type Machine = { id: string; titre: string; cible: Target };
-
 export const WORKSTATION = "poste";
 
 export function machinesOf(): Machine[] {

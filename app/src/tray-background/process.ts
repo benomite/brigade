@@ -16,7 +16,6 @@ import { takeThePlace } from "./instance.ts";
 import { createIfFree, ICON_OF_THE_BAR, type IconUnique } from "../tray/icon.ts";
 import { FOLDER_OF_BACKGROUND, writeTheVersionOfBackground, run, quitTheStation } from "./system.ts";
 import { clickOnTheApp, confirmationOfQuit, lineOfTheStationHere, menuOfBackground, type EntryOfBackground, type Action } from "./tray-background.ts";
-
 const INTERVAL_MS = 15_000;
 
 // Ses propres données, à part de celles de l'app : les deux tournent en même temps. Un seul process d'icône par compte.
@@ -49,7 +48,6 @@ const locations = locationsOf({ ressources: process.resourcesPath, src, env: pro
 const path = pathOf({ emplacements: locations, env: process.env, maison: homedir(), plateforme: platform, duShell: () => (platform === "win32" ? undefined : readPathOfShell(shellOfWorkstation(platform, process.env).commande, 10_000)) });
 if (path !== undefined) process.env.PATH = path;
 const root = process.env.BRIGADE_STATION_DIR || join(dirname(pathConfiguration()), "station");
-
 let icon: IconUnique | undefined;
 let projects: string[] = [];
 let saidOne = "";

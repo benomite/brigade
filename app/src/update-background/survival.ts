@@ -7,10 +7,8 @@ import { sleep } from "../sleep.ts";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { alive } from "../tray-background/instance.ts";
-
 const SURVIVES = "survit-a-l-app";
 const IN_SERVICE = "en-service";
-
 export const mustSurvive = (root: string | undefined): boolean => root !== undefined && root !== "" && existsSync(join(root, SURVIVES));
 
 export function leaveSurvive(root: string): void {

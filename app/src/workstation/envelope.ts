@@ -4,7 +4,6 @@
 // émis dans son process, donc identique sur toutes les plateformes. Joué par Node seul.
 import { spawn } from "node:child_process";
 import { mustSurvive } from "../update-background/survival.ts";
-
 const [, , principal] = process.argv;
 if (principal === undefined || principal === "") {
   console.error("brigade : refus de démarrer la station — l'enveloppe attend le chemin de son point d'entrée");

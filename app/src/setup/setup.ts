@@ -9,7 +9,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-
+import { servicesOf, usesGitLab } from "../projects/services.ts";
 export const OWN = import.meta.dirname;
 export const INSTRUCTIONS = "instructions.md";
 export const SCRIPT = "init.sh";
@@ -22,19 +22,32 @@ export const START_OF_SETUP = "Set this repository up for Brigade as your setup 
 // système, il les lit dans le fichier.
 export const setupInWords = (instructions: string): string => `Set this repository up for Brigade: read ${instructions} and follow it.`;
 
+// What the script is told of a project that is not GitHub's on both services (projects/services.ts): where its tickets live, where its code
+// lives, and its tickets' project when they are not in its repository. A GitHub project says nothing, and its instructions are the ones
+// every project had; another one gets instructions of its own, beside them, that name the script's three options.
+export type ProjectOfSetup = { nom: string; tickets?: "gitlab"; code?: "gitlab"; ticketsDepot?: string };
+export const optionsOfServices = (project: ProjectOfSetup | undefined): string => {
+  const services = servicesOf({ ticketStore: project?.tickets, codeHost: project?.code });
+  if (project === undefined || !usesGitLab(services)) return "";
+  return ` --ticket-store ${services.ticketStore} --code-host ${services.codeHost}${project.ticketsDepot === undefined ? "" : ` --tickets-repository "${project.ticketsDepot}"`}`;
+};
+
 // Pose la préparation dans `folder`, sa marque remplacée par le chemin du script ; rend le chemin des instructions.
 // `node` : le `node` de ce poste, qui joue la commande des gestes de la cuisine (gestures/gestures.ts) que la session et le script lancent.
-export function setTheSetup(folder: string, own = OWN, node = "node", gestures = join(own, "..", "gestures", "gestures.ts")): string {
+// `project` : le projet préparé, quand il n'est pas à GitHub pour ses tickets et son code.
+export function setTheSetup(folder: string, own = OWN, node = "node", gestures = join(own, "..", "gestures", "gestures.ts"), project?: ProjectOfSetup): string {
   // Les chemins en barres obliques : la session les passe à `bash` et `node`, Git Bash compris.
   const slashes = (path: string) => path.replaceAll("\\", "/");
   const script = join(folder, SCRIPT);
   write(script, readFileSync(join(own, SCRIPT), "utf8"));
   chmodSync(script, 0o755);
   write(join(folder, CATALOG_OF_LABELS), readFileSync(join(own, CATALOG_OF_LABELS), "utf8"));
-  const instructions = join(folder, INSTRUCTIONS);
+  const services = optionsOfServices(project);
+  const instructions = join(folder, services === "" || project === undefined ? INSTRUCTIONS : `instructions-${project.nom.replace(/[^A-Za-z0-9_.-]/g, "-")}.md`);
   write(
     instructions,
     readFileSync(join(own, INSTRUCTIONS), "utf8")
+      .replaceAll("@SERVICES@", services)
       .replaceAll("@SCRIPT@", slashes(script))
       .replaceAll("@NODE@", slashes(node))
       .replaceAll("@GESTURES@", slashes(gestures)),

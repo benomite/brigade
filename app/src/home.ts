@@ -18,13 +18,11 @@ export type Your = "vert" | "jaune" | "rouge" | "gris" | "bleu";
 // `attend` : combien de décisions attendent le chef, absent quand aucune (la pastille « N awaiting you » de l'accueil).
 export type LineOfProject = { nom: string; ton: Your; dit: string; survol: string; attend?: number };
 export type Home = { projets: LineOfProject[] };
-
 export type ProjectOfTheHome = { nom: string };
 // Ce que la dernière lecture de `faits` a donné d'un projet : ses faits, une box qui n'a pas été
 // jointe, ou une box jointe qui n'a pas rendu ce que l'app lit.
 export type ReadFacts = { a: string } & ({ faits: Facts } | { injoignable: true } | { illisible: true });
 export type StatusRead = { texte: string; attend?: string };
-
 const s = (howMany: number) => (howMany > 1 ? "s" : "");
 // Une durée que la box écrit (`duree`) — « 40 s », « 12 min », « 3 h 05 », « 2 j » —, dans les mots de l'app.
 const inEnglish = (duration: string) => duration.replace(/ j$/, " d");

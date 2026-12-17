@@ -11,7 +11,6 @@ import { sleep } from "../sleep.ts";
 import { dirname, join } from "node:path";
 import { isOneMac } from "../platform.ts";
 import { LOG } from "./background.ts";
-
 export const LABEL = "brigade.station";
 export const ARGUMENT_BACKGROUND = "--station-fond";
 const KEY_RUN = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -22,9 +21,7 @@ export const REGISTERED_BY_THE_APP = "inscrite-par-l-app";
 const BRAND = "Written by the brigade app (app/src/station-background/registration.ts)";
 // Ce que l'app écrivait avant le renommage en anglais : ces plists sont les siens, ils sont réécrits.
 const OLD_BRANDS = ["Written by the brigade app (app/src/station-fond/inscription.ts)"];
-
 type Run = (command: string, args: readonly string[]) => Promise<{ code: number | null; sortie: string }>;
-
 export type System = {
   plateforme: NodeJS.Platform;
   maison: string;
@@ -46,7 +43,6 @@ export type System = {
 };
 
 export type Registration = { par: "launchd" | "run" | "installeur" | "aucune" } | { refus: string };
-
 export const plist = (s: Pick<System, "maison">) => join(s.maison, "Library", "LaunchAgents", `${LABEL}.plist`);
 // Le plist est-il à l'app (absent, ou posé sous l'une de ses marques) ? Celui de l'installeur est laissé tel quel.
 export const plistIsTheApps = (written: string | undefined): boolean => written === undefined || [BRAND, ...OLD_BRANDS].some((brand) => written.includes(brand));

@@ -11,7 +11,6 @@ export type Discussion = { titre: string; ouverte: boolean; messages: MessageSay
 
 // GitHub refuse un commentaire plus long.
 export const LENGTH_MAX = 65_536;
-
 const number = (ticket: unknown): ticket is number => typeof ticket === "number" && Number.isSafeInteger(ticket) && ticket >= 1;
 
 // « ask the second » : `/brigade:ask <ticket> ` (espace finale) écrit dans le second du projet, sans Entrée : le chef tape sa question et c'est son Entrée qui l'envoie. Rien ne part sur GitHub ni la box ;

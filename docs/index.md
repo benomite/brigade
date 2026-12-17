@@ -1,6 +1,6 @@
 # Brigade documentation
 
-Brigade is a team of AI agents that works your GitHub tickets. You write a ticket and put the
+Brigade is a team of AI agents that works your tickets, on GitHub or on GitLab (gitlab.com). You write a ticket and put the
 label `fire` on it. A **cook** (a `claude` session) takes it in its own git worktree, implements
 it and opens a pull request. The **pass** judges that pull request — gates, CI, an independent
 review — and merges it. A desktop app shows all of it: your projects, the **rail** of tickets, the
@@ -57,8 +57,8 @@ For people who run a station on a server.
 - [The glossary](glossary.md) — the one English word for each object of the product.
 - [The kitchen](runtime/README.md) — the runtime: one loop that reads GitHub, decides, and launches
   the agents; where it runs, and how a ticket's labels say its state.
-- [The two services](seams.md) — the ticket store and the code host: the gestures of each, and what a
-  second provider (GitLab, Notion, Postgres) must supply.
+- [The two services](seams.md) — the ticket store and the code host: the gestures of each, what GitLab supplies as the second
+  provider, and what a next one (Notion, Postgres) must supply.
 - [The agents' sandbox](runtime/bac-a-sable.md) — what an agent may do on the network, on Linux and
   on a Mac.
 

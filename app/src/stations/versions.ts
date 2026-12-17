@@ -4,7 +4,6 @@
 // sa première lecture après.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-
 export type VersionVue = { version: string; depuisLe: string | null };
 export type VersionsViews = { lire(): Record<string, VersionVue>; ecrire(views: Record<string, VersionVue>): void };
 

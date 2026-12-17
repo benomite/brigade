@@ -7,7 +7,6 @@ import { capacitiesRead } from "../projects/request.ts";
 import { documentOfPairing, fingerprint, FILE_PAIRING, FILE_STATION, readPairing, readDocument, normalize, type DocumentPairing, type DocumentStation, type PublishedConnection } from "./document.ts";
 import { followTheVersions, type VersionsViews } from "./versions.ts";
 import type { GistOfStation, GitHubOfStations } from "../account/stations/github.ts";
-
 export type StateOfStation = "en-ligne" | "hors-ligne" | "illisible";
 // Une station telle que la home la montre. `id` : son gist. `cuisine` : faux d'un téléphone ; `coeurs` : ceux de sa machine, si
 // publiés. Pour la liste de l'accueil (home.ts) : `dit`, son état en quelques mots (« online », « offline for 12 min ») ; sa
@@ -20,7 +19,6 @@ export type SeenOfStations = { a: string; stations: StationVue[]; sans?: string;
 // `detail` : ce que GitHub a répondu, quand c'est lui qui a manqué — il se lit au survol, jamais à plat.
 export type RemovalOfStation = { retiree: string } | { refus: string; detail?: string };
 export type Pairing = { appairee: string } | { refus: string; detail?: string };
-
 export const CADENCE_MS = 30_000;
 
 // La station est dite hors ligne quand elle a manqué deux signes de vie, à la minute près (un signe en retard ne la fait pas clignoter).
@@ -59,9 +57,7 @@ export function lineOf(document: DocumentStation, now: number): { etat: StateOfS
 
 // Ce que `gh` répond quand GitHub limite les appels du compte (« API rate limit exceeded… »).
 export const LIMIT = /rate limit/i;
-
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 export type OptionsStations = {
   github: GitHubOfStations;
   surLecture: (seenOne: SeenOfStations) => void;

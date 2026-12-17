@@ -2,7 +2,6 @@
 // Un refus qui se lève disparaît de ce fichier : la ligne n'est vraie que tant qu'il y est.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-
 const IN_SERVICE = "en-service";
 
 export function lineOfTheRefusal(root: string, project: string): { line: string; detail: string } | undefined {

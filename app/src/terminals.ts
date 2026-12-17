@@ -16,7 +16,6 @@ import { settingsOfSecond, type Hooks } from "./second/launch.ts";
 import { argumentsOfSecond, argumentsOfSetup, RESUMES, withSettings } from "./engine/claude.ts";
 import { START_OF_SETUP, setupInWords, setTheSetupInTemporary } from "./setup/setup.ts";
 import type { Reminder, Memory, Memories } from "./memories.ts";
-
 export type Pty = {
   ecrire(data: string): void;
   redimensionner(columns: number, lines: number): void;
@@ -75,7 +74,6 @@ export type Open = { terminal: Terminal; ecrit: string };
 
 // Ce que l'app garde de ce qu'un terminal a écrit, pour une vue qui se recharge : le dernier million de caractères (au double, la tête s'en va).
 export const HELD = 1_000_000;
-
 const missing = (tools: readonly ToolSeen[]): ToolMissing[] =>
   tools.flatMap((seenOne) => (seenOne.present ? [] : [{ tool: seenOne.tool, reason: seenOne.reason, install: seenOne.install, link: seenOne.link }]));
 
@@ -85,7 +83,7 @@ const missing = (tools: readonly ToolSeen[]): ToolMissing[] =>
 // `ici` : le bandeau d'un shell persistant tel qu'il est quand sa machine répond.
 type Held = Terminal & {
   dossier: string;
-  cible: { nom: string; depot?: string; base?: string };
+  cible: { nom: string; depot?: string; base?: string; tickets?: string };
   colonnes: number;
   lignes: number;
   lances: number;
@@ -137,7 +135,7 @@ export function openTerminals(options: {
   // Le `gh` par lequel ce crochet lit la file sur GitHub — jamais posé hors des essais.
   gh?: string;
   // Pose les instructions de la session qui prépare un dépôt (setup/setup.ts) et rend leur chemin. Par défaut, dans un dossier temporaire.
-  preparation?(): string;
+  preparation?(project: Project): string;
   compte?(target: Target): string;
   detruire?(session: Session): Promise<{ detruite: true } | { erreur: string }>;
   scroll?(session: Session, lines: number): Promise<void>;
@@ -177,7 +175,7 @@ export function openTerminals(options: {
   const of = (project: string) => [...heldOnes.values()].filter((held) => held.projet === project);
 
   function hold(project: Project, kind: Terminal["genre"], title: string): Held {
-    const held: Held = { id: ++last, projet: project.nom, genre: kind, titre: title, note: "", arrete: false, dossier: project.dossier, cible: { nom: project.nom, ...(project.depot === undefined ? {} : { depot: project.depot }), ...(project.base === undefined ? {} : { base: project.base }) }, colonnes: 80, lignes: 24, lances: 0, ecrit: "" };
+    const held: Held = { id: ++last, projet: project.nom, genre: kind, titre: title, note: "", arrete: false, dossier: project.dossier, cible: { nom: project.nom, ...(project.depot === undefined ? {} : { depot: project.depot }), ...(project.base === undefined ? {} : { base: project.base }), ...(project.tickets === "gitlab" ? { tickets: "gitlab" } : {}) }, colonnes: 80, lignes: 24, lances: 0, ecrit: "" };
     heldOnes.set(held.id, held);
     return held;
   }
@@ -502,7 +500,7 @@ export function openTerminals(options: {
       const second = secondOf(project);
       let instructions: string;
       try {
-        instructions = preparation();
+        instructions = preparation(project);
       } catch (error) {
         second.note = `the setup session was not opened: its instructions could not be written (${error instanceof Error ? error.message : String(error)})`;
         return shows(second);
