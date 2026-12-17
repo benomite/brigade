@@ -1,14 +1,13 @@
 // The kitchen serves the tool requests of its cooks. The declaration AND the command come from the base branch (a pristine export),
 // never from the cook's worktree: a cook that rewrote a script or the declaration would otherwise run its own code with the secret.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "../sans-invite.ts";
 import { TOOLS_DECLARATION, readTools } from "../shared/tools-declaration.ts";
 import { callTool, readSecrets, type ToolResult } from "./call.ts";
 import { SPOOL, servePending } from "./spool.ts";
 
-export type ServeOptions = { clone: string; base: string; worktrees: string; secretsFile?: string; stateDir?: string; log: (line: string) => void; intervalMs?: number };
+export type ServeOptions = { clone: string; base: string; worktrees: string; secretsFile?: string; stateDir: string; log: (line: string) => void; intervalMs?: number };
 
 // The base branch exported to a temporary directory: its tools, and the files their commands are.
 function exportBase(clone: string, base: string, into: string): void {
@@ -22,7 +21,8 @@ function exportBase(clone: string, base: string, into: string): void {
 
 export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secretsFile" | "stateDir" | "log">, worktree: string) {
   return async (name: unknown, args: unknown): Promise<ToolResult> => {
-    const scratch = mkdtempSync(join(tmpdir(), "brigade-tool-"));
+    mkdirSync(options.stateDir, { recursive: true, mode: 0o700 });
+    const scratch = mkdtempSync(join(options.stateDir, "brigade-tool-"));
     try {
       exportBase(options.clone, options.base, scratch);
       const root = join(scratch, "tree");
@@ -30,7 +30,7 @@ export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secre
       const { tools } = readTools(declaration);
       let secrets: Record<string, string> = {};
       try { secrets = options.secretsFile ? readSecrets(readFileSync(options.secretsFile, "utf8")) : {}; } catch { /* no readable secrets: a tool that needs one says so */ }
-      const result = await callTool({ tools, name, args, root, worktree, secrets, ...(options.stateDir === undefined ? {} : { stateDir: options.stateDir }), onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
+      const result = await callTool({ tools, name, args, root, worktree, secrets, stateDir: options.stateDir, onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
       options.log(`tool ${String(name).slice(0, 80)}: ${result.ok ? "done" : `failed (${result.error ?? `exit ${result.exit}`})`}`);
       return result;
     } finally {

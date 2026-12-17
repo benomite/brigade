@@ -40,7 +40,7 @@ function kitchenOf(project: KitchenProject) {
   // Read at each launch: the gate may open the project's port after the kitchen started.
   const portOf = () => (portsFile && existsSync(portsFile) ? (lirePortes(portsFile).projets[project.name] ?? null) : null);
   // A cook asks the kitchen for its project's tools (`.brigade/tools.json`); the kitchen runs them, with their secret, outside the cook's sandbox.
-  serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), ...(process.env.BRIGADE_SECRETS_FILE ? { secretsFile: process.env.BRIGADE_SECRETS_FILE } : {}), log: log(project.name) });
+  serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), ...(process.env.BRIGADE_SECRETS_FILE ? { secretsFile: process.env.BRIGADE_SECRETS_FILE } : {}), log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   let hosts: Regle[] = REGLES_DE_BASE;
   const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf, log: log(project.name) });

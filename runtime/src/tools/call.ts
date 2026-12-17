@@ -2,7 +2,6 @@
 // station's secrets, runs the command OUTSIDE the agent's sandbox with the network of the tool's own hosts only, masks the secret
 // in everything the tool gives back (its output and the files it wrote into the worktree), and returns that.
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, isAbsolute, sep } from "node:path";
 import { spawn } from "../sans-invite.ts";
 import { masque } from "../masque.ts";
@@ -46,7 +45,7 @@ export type CallOptions = {
   root: string;
   worktree: string;
   // Where the kitchen makes the staging directory the tool writes into (`BRIGADE_WORKTREE`): the kitchen's own state, never the cook's reach.
-  stateDir?: string;
+  stateDir: string;
   secrets: Record<string, string>;
   timeoutMs?: number;
   // Where the tool's connections go instead of the network (tests).
@@ -69,7 +68,8 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   const rules = tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");
   const gate = await ouvrirPorte({ port: 0, projet: tool.name, regles: () => rules, ...(options.onRefused === undefined ? {} : { surRefus: options.onRefused }), ...(options.joindre === undefined ? {} : { joindre: options.joindre }) });
   // The tool never sees the cook's worktree: it writes into a directory of the kitchen, copied back masked once it is over.
-  const staging = mkdtempSync(join(options.stateDir ?? tmpdir(), "brigade-tool-out-"));
+  mkdirSync(options.stateDir, { recursive: true, mode: 0o700 });
+  const staging = mkdtempSync(join(options.stateDir, "brigade-tool-out-"));
   try {
     const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: staging, ...secrets };
     const child = spawn(argv[0] ?? "", [...argv.slice(1), ...(args as string[])], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], shell: false, detached: true });

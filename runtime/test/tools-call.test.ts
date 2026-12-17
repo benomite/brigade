@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { callTool, readSecrets } from "../src/tools/call.ts";
+import { handlerFor } from "../src/tools/serve.ts";
 import { askTool, servePending, SPOOL } from "../src/tools/spool.ts";
 import { readTools } from "../src/shared/tools-declaration.ts";
 
@@ -27,7 +28,7 @@ function project(t: TestContext) {
     { name: "net", command: "tools/net.sh", hosts: ["api.fake.example"] },
   ] }));
   assert.deepEqual(problemes, []);
-  return { dir, root, worktree, tools, secrets: { FAKE_TOKEN: SECRET } };
+  return { dir, root, worktree, tools, secrets: { FAKE_TOKEN: SECRET }, stateDir: join(dir, "state") };
 }
 
 describe("callTool", () => {
@@ -136,6 +137,28 @@ describe("callTool", () => {
     const tools = readTools(JSON.stringify({ tools: [{ name: "x", command: "tools/link.sh", hosts: ["a.example"] }] })).tools;
     execFileSync("ln", ["-s", "/bin/sh", join(p.root, "tools", "link.sh")]);
     assert.match((await callTool({ ...p, tools, name: "x", args: [] })).error ?? "", /leaves the repository/);
+  });
+});
+
+describe("where the kitchen keeps what a tool touches", () => {
+  test("the tool's script, HOME, TMPDIR and BRIGADE_WORKTREE are under the kitchen's state, never under tmpdir (the sandbox binds /tmp)", async (t) => {
+    const dir = sandboxDir(t), clone = join(dir, "clone"), stateDir = join(dir, "state"), worktree = join(dir, "wt");
+    mkdirSync(join(clone, "tools"), { recursive: true });
+    mkdirSync(join(worktree, ".git"), { recursive: true });
+    writeFileSync(join(clone, "tools", "where.sh"), '#!/bin/sh\necho "home=$HOME"; echo "tmp=$TMPDIR"; echo "wt=$BRIGADE_WORKTREE"; echo "cwd=$(pwd)"\n');
+    chmodSync(join(clone, "tools", "where.sh"), 0o755);
+    mkdirSync(join(clone, ".brigade"), { recursive: true });
+    writeFileSync(join(clone, ".brigade", "tools.json"), JSON.stringify({ tools: [{ name: "where", command: "tools/where.sh", hosts: ["api.fake.example"] }] }));
+    const git = (...a: string[]) => execFileSync("git", ["-C", clone, "-c", "user.name=t", "-c", "user.email=t@t", ...a], { stdio: "ignore" });
+    git("init", "-q", "-b", "main"); git("add", "-A"); git("commit", "-q", "-m", "x");
+    const result = await handlerFor({ clone, base: "main", stateDir, log: () => {} }, worktree)("where", []);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    const paths = [...result.output.matchAll(/^(?:home|tmp|wt|cwd)=(.*)$/gm)].map((m) => m[1] ?? "");
+    assert.equal(paths.length, 4, result.output);
+    for (const path of paths) {
+      assert.ok(path.startsWith(stateDir), `${path} is not under ${stateDir}`);
+      assert.ok(!path.startsWith(tmpdir() + "/tools-call-") || path.startsWith(stateDir));
+    }
   });
 });
 
