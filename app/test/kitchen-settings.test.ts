@@ -35,6 +35,17 @@ describe("the kitchen's settings under Settings", () => {
     assert.doesNotMatch(shown, /default:/);
   });
 
+  test("each tool of the tools row is its own line, not one block with a line break the page collapses", async () => {
+    const seen = await read({ ".brigade/tools.json": '{"tools":[{"name":"godot","command":"tools/godot.sh","hosts":["a.org"]},{"name":"lint","command":"tools/lint.sh","hosts":["b.org"]}]}' });
+    const spans = rowsOfKitchenSettings(documentOfFakes, shownKitchenSettings(seen)).flatMap((one) => [one as Fake, ...(one as Fake).descendants()]).filter((one) => one.classList.contains("mono"));
+    const godot = spans.filter((one) => /godot:/.test(one.textContent));
+    const lint = spans.filter((one) => /lint:/.test(one.textContent));
+    assert.equal(godot.length, 1);
+    assert.equal(lint.length, 1);
+    assert.doesNotMatch(godot[0]!.textContent, /lint/);
+    assert.doesNotMatch(lint[0]!.textContent, /godot/);
+  });
+
   test("a bad entry of the tools file shows its problem, the good ones stay; the app no longer reads .claude/brigade/reseau", async () => {
     const asked: string[] = [];
     const seen = await read({ ".brigade/tools.json": '{"tools":[{"name":"ok","command":"t.sh","hosts":["a.example.org"]},{"name":"bad","command":"t.sh","hosts":[]}]}', ".claude/brigade/reseau": "legacy.example.org\n" }, asked);
