@@ -2,7 +2,7 @@
 # lequel la station, et chaque projet qu'elle sert, sortent vers l'extérieur.
 # Une porte par projet de sa configuration (/var/lib/brigade/projets), qui ne
 # laisse passer que la liste blanche de ce projet (Anthropic, GitHub, ce que
-# son dépôt déclare dans .claude/brigade/reseau) et écrit ses refus au journal
+# son dépôt déclare dans .brigade/tools.json) et écrit ses refus au journal
 # du projet ; et celle de la station elle-même, Anthropic et GitHub seulement.
 #
 # Livrée par le paquet brigade-station, et remplacée à chacune de ses mises à

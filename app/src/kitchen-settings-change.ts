@@ -1,5 +1,5 @@
 // A setting the kitchen applies to a project, changed from its Settings: `.brigade/kitchen.json` (risk, release, design, screens),
-// on the project's base branch. Never written in place: the new file is proposed by a
+// on the project's base branch (the tools are not changed from Settings). Never written in place: the new file is proposed by a
 // pull request towards that branch (`proposeTheFile`, caps-duration.ts), one setting at a time. What the kitchen would refuse is
 // refused here, naming why, before any request is written. This module composes the requests; what carries them is given.
 import { proposeTheFile, type PrOpen } from "./caps-duration.ts";
@@ -43,9 +43,7 @@ async function readTheFile(client: ClientOfThePriority, repository: string, bran
 // the result judged as the kitchen reads it, then a pull request opened towards the base branch. Throws, with what went wrong.
 export async function proposeTheSetting(client: ClientOfThePriority, repository: string, branch: string | null, received: unknown, host?: CodeHost<AnswerGitHub>): Promise<PrOpen & { key: string }> {
   const change = changeOf(received);
-  const path = SETTINGS_FILE;
-  const file = await readTheFile(client, repository, branch, path, host);
-  let text: string;
+  const file = await readTheFile(client, repository, branch, SETTINGS_FILE, host);
   let object: Record<string, unknown> = {};
   if (file !== null) {
     try {
@@ -57,11 +55,11 @@ export async function proposeTheSetting(client: ClientOfThePriority, repository:
     }
   }
   if (JSON.stringify(object[change.key]) === JSON.stringify(change.value)) throw new Error(`${change.key} already says so`);
-  text = `${JSON.stringify({ ...object, [change.key]: change.value }, null, 2)}\n`;
+  const text = `${JSON.stringify({ ...object, [change.key]: change.value }, null, 2)}\n`;
   const judged = readSettings(text);
   if ("unreadable" in judged) throw new Error(judged.unreadable);
   if (file !== null && text === file.text) throw new Error(`${change.key} already says so`);
-  const openOne = await proposeTheFile(client, repository, branch, { chemin: path, texte: text, sha: file?.sha ?? null, dit: `set ${change.key}`, ou: "Settings > kitchen settings", ...(host === undefined ? {} : { hote: host }) });
+  const openOne = await proposeTheFile(client, repository, branch, { chemin: SETTINGS_FILE, texte: text, sha: file?.sha ?? null, dit: `set ${change.key}`, ou: "Settings > kitchen settings", ...(host === undefined ? {} : { hote: host }) });
   return { key: change.key, ...openOne };
 }
 
