@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { coveredTool, proofMaker, proofRef, PROOF_DIR, type ProofRun } from "../../src/design/proof.ts";
-import { reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
+import { parseReview, reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import type { Tool } from "../../src/shared/tools-declaration.ts";
 import { PNG_HEADER } from "../support/kitchen-scenes.ts";
@@ -150,6 +150,19 @@ test("more screens than a review holds still go to the judge: the first 12, each
   assert.match(review.screens[0].note, /13 screens differ, the first 12 are shown/);
   assert.match(review.screens[0].note, /Not shown: screen-12\./);
   assert.match(readFileSync(join(import.meta.dirname, "../../../agents/kitchen/design-pass.md"), "utf8"), /the first 12 are shown/);
+  assert.deepEqual(s.comments, []);
+});
+
+test("about 200 differing screens with long names: the note stays under the text limit and the review.json parses", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  const screens = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`${"very-long-screen-name-".repeat(3)}${String(i).padStart(3, "0")}`, { base: "a", head: "b" }]));
+  assert.equal(await s.maker({ run: s.run(screens) })(s.issue, s.head, s.folders.head), true);
+  const text = s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`);
+  const review = parseReview(text);
+  assert.ok(!("invalid" in review), JSON.stringify(review));
+  assert.equal(review.screens.length, 12);
+  assert.ok(review.screens[0]!.note.length < 2000);
+  assert.match(review.screens[0]!.note, /200 screens differ.* and \d+ more/);
   assert.deepEqual(s.comments, []);
 });
 

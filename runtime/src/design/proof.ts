@@ -13,6 +13,21 @@ import { LIMITS, pngProblem } from "../shared/design/limits.ts";
 import { proofTool, type KitchenSettings, type ReviewScreen } from "../shared/design/review-file.ts";
 
 export const PROOF_DIR = ".brigade-proof";
+// The note of a truncated proof, under `LIMITS.text` however many screens differ: the names not shown are cut, "a, b, … and 150 more".
+function overflowNote(total: number, unshown: string[]): string {
+  const head = `Changed on screen: ${total} screens differ, the first ${LIMITS.screens} are shown. Not shown: `;
+  const names: string[] = [];
+  let length = head.length;
+  for (const name of unshown) {
+    const rest = unshown.length - names.length - 1, tail = rest > 0 ? `, … and ${rest} more.` : ".";
+    if (length + name.length + 2 + tail.length + 20 > LIMITS.text) break;
+    names.push(name);
+    length += name.length + 2;
+  }
+  const more = unshown.length - names.length;
+  return `${head}${names.join(", ")}${more > 0 ? `${names.length > 0 ? ", " : ""}… and ${more} more` : ""}.`;
+}
+
 export const proofRef = (issue: number) => `refs/brigade/proof/${issue}`;
 // Runs a tool in a folder (the base's or the delivery's): `null` when it ran, else why not. Nothing the folder holds runs outside a sandbox.
 // `npm`: the project's `npm-install` tool, whose hosts the install of the tool's dependencies may reach.
@@ -72,7 +87,8 @@ export function proofMaker(deps: {
     });
     // More screens than a review holds (a shared colour or CSS): the first ones are shown, and each says how many differ, for the judge to read the diff.
     const unshown = differing.slice(LIMITS.screens).map((one) => one.name);
-    const screens = differing.map((one) => (unshown.length > 0 ? { ...one, note: `Changed on screen: ${differing.length} screens differ, the first ${LIMITS.screens} are shown. Not shown: ${unshown.join(", ")}.` } : one)).slice(0, LIMITS.screens);
+    const note = unshown.length === 0 ? "" : overflowNote(differing.length, unshown);
+    const screens = differing.map((one) => (unshown.length > 0 ? { ...one, note } : one)).slice(0, LIMITS.screens);
     // The proof's commit (only its folder), kept as `refs/brigade/proof/<n>` here and on the remote; the same files are in the pass's folder, for it to open.
     const shown = join(folder, "docs", "captures", String(n)), entries: string[] = [];
     fs.rmSync(shown, { recursive: true, force: true });
