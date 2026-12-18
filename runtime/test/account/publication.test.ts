@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { stationDocument, stationPublisher, STATION_FILE } from "../../src/account/github/publication.ts";
+import { posixOnly } from "../support/plateforme.ts";
 
 const held = { brigade: "station", nom: "box", machine: "Linux 6.1", version: "1.0", projets: ["brigade"], signeDeVie: "2026-01-01T00:00:00.000Z", cadenceMs: 60000, arreteeLe: null, appairage: null, echus: [], miseAJour: null, connexionMax: null };
 
@@ -100,7 +101,7 @@ test("a gist that is gone from GitHub makes the station create another", async (
   assert.equal(JSON.parse(readFileSync(join(root, "appairage.json"), "utf8")).gist, "beef");
 });
 
-test("the kitchen's main.ts, started with nothing paired, creates the gist with `moteur` through gh and keeps it in appairage.json", async () => {
+test("the kitchen's main.ts, started with nothing paired, creates the gist with `moteur` through gh and keeps it in appairage.json", { skip: posixOnly("the fake gh is a /bin/sh script") }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "publication-main-"));
   const log = join(dir, "gh.log");
   const fakeGh = join(dir, "gh");

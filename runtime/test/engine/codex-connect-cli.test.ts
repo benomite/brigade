@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { posixOnly } from "../support/plateforme.ts";
 import { Sortie } from "../../src/appel.ts";
 import { principal, type Machine } from "../../src/engine/codex/connect-cli.ts";
 
@@ -27,7 +28,7 @@ function jouer(args: string[], machine: Partial<Machine>, entree = "") {
     .then((code) => ({ code, dit, redit, lances, chowns, dossier }));
 }
 
-test("the step signs in under the station's account, with the key read on the input", async () => {
+test("the step signs in under the station's account, with the key read on the input", { skip: posixOnly("the credential file is closed to others with POSIX permissions") }, async () => {
   const abonnement = await jouer([], {});
   assert.equal(abonnement.code, 0);
   assert.deepEqual(abonnement.lances.map((l) => l.join(" ")), ["login --device-auth", "login status"]);
@@ -42,7 +43,7 @@ test("the step refuses another account, an unknown argument, and a missing key",
   assert.equal((await jouer(["--with-api-key"], {}, "\n")).code, 2);
 });
 
-test("as root, the folder is given to the station's account before codex runs; not as the account itself", async () => {
+test("as root, the folder is given to the station's account before codex runs; not as the account itself", { skip: posixOnly("root, chown and runuser are POSIX") }, async () => {
   const root = await jouer([], { root: () => true, utilisateur: () => "root" });
   assert.equal(root.code, 0);
   assert.deepEqual(root.chowns, [`brigade:${root.dossier}`]);
