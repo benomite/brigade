@@ -14,8 +14,6 @@ import { strict } from "../worktree-git.ts";
 import { SEATBELT } from "./detection.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
-const MARK = ".brigade-lock-installe";
-const installed = (dir: string) => fs.existsSync(join(dir, "node_modules", MARK)) && fs.readFileSync(join(dir, "node_modules", MARK)).equals(fs.readFileSync(join(dir, "package-lock.json")));
 // What a program of the pass sees: nothing of the station's environment but its PATH.
 const cleanEnv = (env: NodeJS.ProcessEnv, dir: string, more: NodeJS.ProcessEnv = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });
 
@@ -30,23 +28,37 @@ function exec(bin: string, args: string[], options: SpawnOptions, what: string):
   });
 }
 
-// The tool needs its own dependencies (its browser) and the app's, which a folder just made does not have: `npm ci` without install scripts (the delivery's code never
-// runs here), outside the enclosure (it has no network) but through a gate of the hosts of the project's `npm-install` tool only. `null` when they are there, else why not.
+// The first `resolved` of a lockfile that is not `https://` on one of the hosts, else `undefined`.
+const outsideHosts = (lock: string, hosts: string[]) => {
+  const packages = Object.values(JSON.parse(lock).packages ?? {}) as { resolved?: string }[];
+  return packages.find((one) => one.resolved !== undefined && !hosts.some((host) => one.resolved?.startsWith(`https://${host}/`)))?.resolved;
+};
+
+// The tool needs its own dependencies (its browser) and the app's, which a folder just made does not have. The delivery's folder is never where npm runs (it would read
+// the delivery's `.npmrc`): only its `package.json` and lockfile are copied to a fresh folder beside it, `npm ci` runs there without install scripts, with no config file
+// and no `npm_config_*`, through a gate of the hosts of the project's `npm-install` tool only, and a lockfile that resolves elsewhere is refused. `null` when the
+// dependencies are there, else why not.
 export async function installDeps(folder: string, tool: Tool, npm: Tool | undefined, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
   const dir = fs.realpathSync.native(folder), dirs = [...new Set([dirname(tool.command.split(/\s+/)[0] ?? "."), "app"])];
-  const todo = dirs.filter((one) => fs.existsSync(join(dir, one, "package-lock.json")) && !fs.lstatSync(join(dir, one)).isSymbolicLink() && !installed(join(dir, one)));
+  const todo = dirs.filter((one) => fs.existsSync(join(dir, one, "package-lock.json")) && !fs.lstatSync(join(dir, one)).isSymbolicLink());
   if (todo.length === 0) return null;
   if (npm === undefined) return `${todo.join(" and ")} need their dependencies and the project declares no \`npm-install\` tool whose hosts the pass may reach`;
   const gate = await ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
+  const work = fs.mkdtempSync(join(dirname(dir), ".npm-"));
   try {
     for (const one of todo) {
-      const failed = await exec(env.BRIGADE_NPM_BIN ?? "npm", ["ci", "--ignore-scripts", "--userconfig", "/dev/null", "--prefix", join(dir, one)], { cwd: dir, env: cleanEnv(env, dir, variablesDeRelais(gate.port)) }, "npm");
+      const from = fs.mkdtempSync(join(work, "d-")), bad = outsideHosts(fs.readFileSync(join(dir, one, "package-lock.json"), "utf8"), npm.hosts);
+      if (bad !== undefined) return `the lockfile of ${one} resolves \`${bad}\` outside the hosts of \`${npm.name}\``;
+      for (const file of ["package.json", "package-lock.json"]) fs.copyFileSync(join(dir, one, file), join(from, file));
+      const failed = await exec(env.BRIGADE_NPM_BIN ?? "npm", "ci --ignore-scripts --userconfig /dev/null --globalconfig /dev/null".split(" "), { cwd: from, env: cleanEnv(env, from, variablesDeRelais(gate.port)) }, "npm");
       if (failed !== null) return `installing the dependencies of ${one} failed: ${failed}`;
-      fs.mkdirSync(join(dir, one, "node_modules"), { recursive: true });
-      fs.copyFileSync(join(dir, one, "package-lock.json"), join(dir, one, "node_modules", MARK));
+      fs.renameSync(join(from, "node_modules"), join(dir, one, "node_modules"));
     }
     return null;
+  } catch (error) {
+    return `installing the dependencies failed: ${(error as Error).message}`;
   } finally {
+    fs.rmSync(work, { recursive: true, force: true });
     await gate.fermer();
   }
 }
