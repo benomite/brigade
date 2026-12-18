@@ -5,8 +5,24 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { LECTURES_INTERDITES } from "../../src/bac-a-sable/configuration.ts";
-import { atelierDeLaStation, environnementDuProjet, lieuxDuProjet, lireConfiguration, lireFichierDeConfiguration, worktreesDeLaStation } from "../../src/station/configuration.ts";
+import { atelierDeLaStation, ETATS, lieuxDuProjet, lireConfiguration, lireFichierDeConfiguration, worktreesDeLaStation, type ProjetConfigure } from "../../src/station/configuration.ts";
 import { repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
+
+// L'environnement d'un projet : celui de la station, ses lieux, puis les réglages de sa ligne.
+function environnementDuProjet(racine: string, projet: ProjetConfigure, env: Record<string, string | undefined>): Record<string, string | undefined> {
+  const { clone, worktrees } = lieuxDuProjet(racine, projet.nom, env.HOME);
+  return {
+    ...env,
+    BRIGADE_REPO_DIR: clone,
+    ...projet.reglages,
+    BRIGADE_PROJECT: projet.nom,
+    BRIGADE_GITHUB_REPO: projet.depot,
+    // Sans branche sur la ligne, aucune : la cuisine lit celle du dépôt.
+    BRIGADE_BASE_BRANCH: projet.base ?? undefined,
+    BRIGADE_STATE_DIR: join(racine, ETATS, projet.nom),
+    BRIGADE_WORKTREES_DIR: worktrees,
+  };
+}
 
 const rienNeReste = temporaireDuFichier();
 

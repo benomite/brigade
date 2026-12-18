@@ -8,6 +8,7 @@ import type { HostReader } from "../../code-host/reader.ts";
 import type { Issue } from "../../kitchen/decide.ts";
 import { isClosing } from "../../shared/closing.ts";
 import { dependsOn } from "../../shared/dependencies.ts";
+import { toolsOf } from "../../ticket-tools.ts";
 import { ACCEPTED, trustedIssue } from "../../shared/trust.ts";
 import type { TicketStore } from "../store.ts";
 
@@ -52,7 +53,7 @@ export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async
         const body = raw.description ?? "";
         // Split: its split comment is among its notes, or its branch `epic/N` exists.
         const said = raw.labels.includes("epic") ? (await notes(raw.iid).catch(() => [])).find((one) => SPLIT.test(one.body)) : undefined;
-        issues.push({ number: raw.iid, title: raw.title, labels: raw.labels, author: raw.author?.username, comments: raw.user_notes_count, trusted: await trustOf(raw, members), split: said === undefined && !epicBranches.includes(raw.iid) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing({ title: raw.title, body }) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(body)?.[1]) || undefined, capturesOf: capturesOfBody(body), dependsOn: dependsOn(body) });
+        issues.push({ number: raw.iid, title: raw.title, labels: raw.labels, author: raw.author?.username, comments: raw.user_notes_count, trusted: await trustOf(raw, members), split: said === undefined && !epicBranches.includes(raw.iid) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing({ title: raw.title, body }) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(body)?.[1]) || undefined, capturesOf: capturesOfBody(body), tools: toolsOf(body).length > 0 ? toolsOf(body) : undefined, dependsOn: dependsOn(body) });
       }
       return { issues, prs, epicBranches, viewer: (await gl.user()).username };
     },
