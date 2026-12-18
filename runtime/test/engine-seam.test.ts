@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readdirSync, realpathSync, readFileSync, writeF
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
-import { engine, missingSafeguard, SAFEGUARDS, startAgent, type Engine, type Safeguard } from "../src/engine/index.ts";
+import { engine, ENGINES, missingSafeguard, SAFEGUARDS, startAgent, type Engine, type Safeguard } from "../src/engine/index.ts";
 import { launcherOf } from "../src/bac-a-sable/kitchen-launch.ts";
 import { masquerIdentifiants } from "../src/identifiants.ts";
 import { hiddenOf } from "../src/bac-a-sable/ticket-git.ts";
