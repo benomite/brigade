@@ -38,7 +38,7 @@ function scene(changed: Record<string, string>) {
   const head = sh(clone, "rev-parse", "HEAD");
   const folders = { base: join(root, "base"), head: join(root, "head") };
   for (const folder of Object.values(folders)) mkdirSync(folder);
-  const comments: string[] = [], runs: string[] = [];
+  const comments: string[] = [], sentBack: string[] = [], runs: string[] = [];
   // Draws the screens named in `screens`, each the folder's own bytes unless the folder is the base's.
   const run = (screens: Record<string, { base: string; head: string }>): ProofRun => async (folder) => {
     runs.push(folder === folders.base ? "base" : "head");
@@ -49,10 +49,10 @@ function scene(changed: Record<string, string>) {
   const station = (capabilities: string[]) => ({ station: () => ({ name: "station-1", capabilities: new Set(capabilities), secrets: new Set<string>() }), declared: async () => [TOOL] });
   const maker = (options: { capabilities?: string[]; run?: ProofRun }) => proofMaker({
     git, clone, base: () => "main", settings: () => settings, tools: station(options.capabilities ?? ["navigateur-headless"]), ...(options.run === undefined ? {} : { run: options.run }),
-    baseFolder: async () => folders.base, comments: async () => comments, comment: async (_n, body, marker) => { comments.push(`${body}${marker}`); },
+    baseFolder: async () => folders.base, sendBack: async (_issue, reason) => { sentBack.push(reason); }, comments: async () => comments, comment: async (_n, body, marker) => { comments.push(`${body}${marker}`); },
   });
   const issue = { number: 7, title: "t", labels: [], trusted: true, dependsOn: [] };
-  return { sh, clone, remote, head, folders, comments, runs, run, maker, issue };
+  return { sh, clone, remote, head, folders, comments, sentBack, runs, run, maker, issue };
 }
 
 test("a delivery that changes a covered file gets a proof made by the pass with the review's tool: the screens that differ, as a commit of their own on the remote too", async () => {
@@ -107,7 +107,7 @@ test("with no station that has the capability, the pass says so on the ticket, n
   assert.throws(() => s.sh(s.clone, "rev-parse", "--verify", proofRef(7)));
 });
 
-test("a tool that fails, a file that is no PNG, and more screens than the limit hold the delivery with the reason, and make no proof", async () => {
+test("a tool that fails on the base and a file that is no PNG hold the delivery with the reason, and make no proof", async () => {
   const failing = scene({ "app/vue/card.txt": "two\n" });
   assert.equal(await failing.maker({ run: async () => "it exited with 1: no browser" })(failing.issue, failing.head, failing.folders.head), false);
   assert.match(failing.comments[0] as string, /the tool failed on the base: it exited with 1: no browser/);
@@ -115,11 +115,7 @@ test("a tool that fails, a file that is no PNG, and more screens than the limit 
   const notPng: ProofRun = async (folder) => (mkdirSync(join(folder, PROOF_DIR), { recursive: true }), writeFileSync(join(folder, PROOF_DIR, "card.png"), "just text"), null);
   assert.equal(await text.maker({ run: notPng })(text.issue, text.head, text.folders.head), false);
   assert.match(text.comments[0] as string, /card\.png is not a PNG image/);
-  const many = scene({ "app/vue/card.txt": "two\n" });
-  const screens = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`screen-${i}`, { base: "a", head: "b" }]));
-  assert.equal(await many.maker({ run: many.run(screens) })(many.issue, many.head, many.folders.head), false);
-  assert.match(many.comments[0] as string, /13 screens differ: at most 12/);
-  for (const one of [failing, text, many]) assert.throws(() => one.sh(one.clone, "rev-parse", "--verify", proofRef(7)));
+  for (const one of [failing, text]) assert.throws(() => one.sh(one.clone, "rev-parse", "--verify", proofRef(7)));
 });
 
 test("no agent instruction still asks a cook to commit captures or a review.json: the cook's design rules forbid it, and none gives the file's format", () => {
@@ -143,4 +139,26 @@ test("a proof that failed is not made again on the same head: two rounds launch 
   assert.equal(s.comments.length, 1, s.comments.join("\n"));
   assert.equal(await make(s.issue, `${s.head}^{commit}`, s.folders.head), false);
   assert.equal(launched, 2);
+});
+
+test("more screens than a review holds still go to the judge: the first 12, each saying how many differ", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  const screens = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`screen-${String(i).padStart(2, "0")}`, { base: "a", head: "b" }]));
+  assert.equal(await s.maker({ run: s.run(screens) })(s.issue, s.head, s.folders.head), true);
+  const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
+  assert.equal(review.screens.length, 12);
+  assert.match(review.screens[0].note, /13 screens differ, the first 12 are shown/);
+  assert.deepEqual(s.comments, []);
+});
+
+test("a tool that works on the base and fails on the delivery sends the ticket back to a cook with the reason, once per head", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  let launched = 0;
+  const make = s.maker({ run: async (folder) => (launched += 1, mkdirSync(join(folder, PROOF_DIR), { recursive: true }), folder === s.folders.base ? null : "it exited with 1: syntax error") });
+  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(s.sentBack.length, 1);
+  assert.match(s.sentBack[0] as string, /works on the base and fails on this delivery: it exited with 1: syntax error/);
+  assert.equal(launched, 2, "launched on the base and the head, not again on the same head");
+  assert.deepEqual(s.comments, []);
 });
