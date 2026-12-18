@@ -1,0 +1,11 @@
+{
+  "source": "5b07f83ea98915223a5766c1445c146cddef8e63",
+  "screens": [
+    { "name": "TODO card answer with files, computer", "note": "The card asks for config/secrets.env and docs/logo.png; both are given (attached files named like them), listed with their sizes and a Remove each, with Add files below the answer.", "before": null, "after": "answer-files-attached-computer.png" },
+    { "name": "Refusal of a missing file, computer", "note": "docs/logo.png is asked for and not given: its row says missing with its own Add, and the field says nothing was sent.", "before": null, "after": "answer-file-missing-computer.png" },
+    { "name": "Refusal of a file over the limit, computer", "note": "dump.sql is 101 MB: the field says nothing was sent, the file is over the 100 MB limit of a file on GitHub.", "before": null, "after": "answer-file-too-big-computer.png" },
+    { "name": "TODO card answer with files, phone", "note": "The same card on a phone (390 wide): files asked for, given, attached.", "before": null, "after": "answer-files-attached-phone.png" },
+    { "name": "Refusal of a missing file, phone", "note": "The same refusal on a phone.", "before": null, "after": "answer-file-missing-phone.png" },
+    { "name": "Refusal of a file over the limit, phone", "note": "The same refusal on a phone.", "before": null, "after": "answer-file-too-big-phone.png" }
+  ]
+}

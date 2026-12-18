@@ -21,9 +21,11 @@ export function waitingLog(log: (line: string) => void) {
 // Why each ready ticket that is free of any agent is not taken: the idle line of the kitchen and the supervisor's facts say it (#5911, #5919).
 export function readyReasons(issues: readonly Issue[], prs: readonly PullRequest[], context: { places: number; running: Running }, taking = 0): Map<number, string> {
   const open = new Set(issues.map((one) => one.number)), { waits } = epicPlaces(issues, prs), publishing = new Set(context.running.publishing ?? []);
-  const reasons = new Map<number, string>();
+  const reasons = new Map<number, string>(), byNumber = new Map(issues.map((one) => [one.number, one]));
+  // A dependency that is itself parked says for whom: a wait by design is told apart from an idle by defect (#6041).
+  const heldFor = (dep?: Issue) => (dep === undefined ? "" : has(dep, LABELS.parkedChef) ? " (parked for the chef)" : isParked(dep) ? " (parked)" : "");
   for (const one of issues.filter((issue) => has(issue, LABELS.ready) && !has(issue, LABELS.taken) && !has(issue, LABELS.inPass) && !has(issue, LABELS.epic) && !isParked(issue))) {
-    const on = one.dependsOn.filter((n) => open.has(n)).map((n) => `#${n}`).join(", ");
+    const on = one.dependsOn.filter((n) => open.has(n)).map((n) => `#${n}${heldFor(byNumber.get(n))}`).join(", ");
     reasons.set(one.number, !one.trusted ? "its author is not trusted: a writer labels it `accepted` for the kitchen to take it" : has(one, LABELS.human) ? "it carries `human`: it waits for a person" : has(one, LABELS.idea) ? "it carries `idea`: it is not work yet" : publishing.has(one.number) ? "its delivery waits to be published" : on !== "" ? `it depends on ${on}` : waits.has(one.number) ? `it waits for the place of epic #${waits.get(one.number)}`
       : context.places <= 0 ? "the kitchen has no place for a cook (places is 0)"
       : context.places - context.running.cooks.length - taking <= 0 ? `the kitchen's places are full (${context.running.cooks.length} cooks running, ${taking} taken this turn, ${context.places} places)` : "no rule takes it");

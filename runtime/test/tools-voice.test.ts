@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { callTool } from "../src/tools/call.ts";
 import { answersOf, askTool, servePending } from "../src/tools/spool.ts";
 import { readTools } from "../src/shared/tools-declaration.ts";
+import { posixOnly } from "./support/plateforme.ts";
 
 const KEY = "xi-9fQ2mTz7LpV4cYb8Nd1Kw";
 const encodings = (value: string) => [value, Buffer.from(value).toString("base64"), Buffer.from(value).toString("hex"), encodeURIComponent(value)];
@@ -35,7 +36,7 @@ connect.on("connect", (res, socket) => {
 connect.end();
 `;
 
-test("a cook asks the voice tool for the lines it wrote: audio lands in the worktree, the key nowhere it can read", async (t) => {
+test("a cook asks the voice tool for the lines it wrote: audio lands in the worktree, the key nowhere it can read", { skip: posixOnly("the tool is an executable script, which Windows does not run by its shebang") }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "tools-voice-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const base = join(dir, "base"), worktree = join(dir, "wt");
