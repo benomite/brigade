@@ -31,6 +31,12 @@
 .board-card[data-form] textarea:focus-visible { outline: 2px solid var(--human-ink); outline-offset: 2px; }
 .board-card[data-form] .en-mes-mots { align-self: flex-start; }
 .board-card[data-form] [hidden] { display: none; }
+/* The files of an answer: the ones asked for with their state, the ones attached, `Add files`. */
+.board-card[data-form] :is(div.fichiers-carte, ul.fichiers-demandes, ul.fichiers-joints) { display: flex; flex-direction: column; gap: var(--pas-2); font-size: var(--taille-corps); }
+.board-card[data-form] :is(ul.fichiers-demandes, ul.fichiers-joints) { padding: 0; list-style: none; }
+.board-card[data-form] :is(ul.fichiers-demandes, ul.fichiers-joints) li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-2); }
+.board-card[data-form] ul.fichiers-demandes li[data-etat="manquant"] span.etat-fichier { font-weight: 600; }
+.board-card[data-form] div.fichiers-carte > button { align-self: flex-start; }
 .board-card[data-form] details.details-carte > summary { cursor: pointer; }
 .board-card[data-form] details.details-carte p { padding-top: var(--pas-1); white-space: pre-wrap; }
 .board-card[data-form] p.secondaire { display: flex; align-items: center; gap: var(--pas-2); }

@@ -14,6 +14,7 @@ import type { CallGitHub, AnswerGitHub } from "../account/board/client.ts";
 import { LABEL_PARKED_CHEF } from "../board/parked-chef-github.ts";
 import type { CardOfChef, ActionOfChef } from "../board/todo-github.ts";
 import { refusalOf } from "../account/board/client.ts";
+import { writeFilesOnBranch, type FileToWrite } from "./write-files.ts";
 import { ticketStore, type TicketProvider } from "../ticket-store/provider.ts";
 
 // Le client : les lectures par le `GET` du tableau (client.ts), les écritures avec le même jeton — celui des labels de
@@ -21,7 +22,9 @@ import { ticketStore, type TicketProvider } from "../ticket-store/provider.ts";
 export type ClientOfTheAnswer = { lire: CallGitHub; ecrire: (method: MethodOfWriting, path: string, body?: unknown) => Promise<AnswerGitHub>; provider?: TicketProvider };
 // The gesture that says the judge approves: the kitchen merges, the app never does.
 export const GESTURE_OF_APPROVAL = "merge";
-export const commentOfAnswer = (action: string, saidOne: string): string => `<!-- brigade:reponse gesture=${action} -->\n${saidOne}`;
+// `written`: the files the answer carries, as the app wrote them on the ticket's branch: their paths and the commit, for the cook to read.
+export const commentOfAnswer = (action: string, saidOne: string, written?: { branch: string; commit: string; paths: string[] }): string =>
+  `<!-- brigade:reponse gesture=${action} -->\n${saidOne}` + (written === undefined ? "" : `\n\nFiles written on ${written.branch} (commit ${written.commit}):\n${written.paths.map((path) => `- \`${path}\``).join("\n")}`);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
@@ -53,9 +56,20 @@ export async function answerOnGithub({ depot: repository, ticket, chef, reponse:
   const known = chef === undefined || chef.design !== undefined ? undefined : cardReadOfChef(chef);
   const readEntry = answerRead(known, ticket, answer);
   if ("refus" in readEntry) return readEntry;
+  // The attached files are written first, in one commit: the comment then says which files came, and the commit.
+  let written: { branch: string; commit: string; paths: string[] } | undefined;
+  if (readEntry.fichiers !== undefined) {
+    if (known?.branche === undefined) return { refus: `nothing was sent: this card asks for no files, and no branch is named to write them on`, detail: "" };
+    const sent = object(answer).fichiers as unknown[];
+    const files: FileToWrite[] = readEntry.fichiers.map(({ chemin }, at) => ({ path: chemin, bytes: object(sent[at]).octets as Uint8Array }));
+    if (files.some(({ bytes }) => !(bytes instanceof Uint8Array))) return { refus: "nothing was sent: an attached file has no content", detail: "" };
+    const done = await writeFilesOnBranch({ repository, branch: known.branche, ticket: readEntry.ticket, files, client: { lire: client.lire, ecrire: client.ecrire } });
+    if ("refus" in done) return done;
+    written = { branch: known.branche, commit: done.commit, paths: files.map(({ path }) => path) };
+  }
   const chosen = "choix" in readEntry ? known?.choix[readEntry.choix - 1] : undefined;
   const action = (chosen?.suite ?? "resume") as ActionOfChef;
-  const body = commentOfAnswer(action, chosen?.texte ?? ("texte" in readEntry ? readEntry.texte : ""));
+  const body = commentOfAnswer(action, chosen?.texte ?? ("texte" in readEntry ? readEntry.texte : ""), written);
   const key = `${repository}#${readEntry.ticket}\n${body}`;
   const before = attempts.get(key);
   const uncertain = (refus: string, detail: string): Rendered => ({ refus, detail, incertain: true });

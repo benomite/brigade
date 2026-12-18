@@ -103,6 +103,8 @@ jobs:
           api-level: 30
           target: google_apis
           arch: x86_64
+          # Build figée (#6019) : `latest` a servi une archive illisible (« Error on ZipFile unknown archive »).
+          emulator-build: 11237101
           profile: pixel_5
           disable-animations: true
           script: bash ${{ runner.temp }}/fumee.sh
