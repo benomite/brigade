@@ -45,7 +45,7 @@ export function proofMaker(deps: {
   return async (issue: Issue, head: string, folder: string): Promise<boolean> => {
     const settings = deps.settings(), base = deps.base(issue), n = issue.number;
     if (settings === null) return true;
-    const name = coveredTool(settings, (await git(clone, ["diff", "--name-only", "--no-renames", "-z", `origin/${base}...${head}`])).split("\0").filter(Boolean));
+    const name = coveredTool(settings, (await git(clone, [..."diff --name-only --no-renames -z".split(" "), `origin/${base}...${head}`])).split("\0").filter(Boolean));
     if (name === null) return true;
     const hold = async (why: string) => {
       const marker = `<!-- kitchen-proof: ${why} -->`;
@@ -80,7 +80,7 @@ export function proofMaker(deps: {
     for (const screen of screens) for (const side of ["before", "after"] as const) if (screen[side] !== null) await put(screen[side] as string, taken[side].get(`${screen.name}.png`) as Buffer);
     let tree = (await git(clone, ["mktree"], `${entries.join("\n")}\n`)).trim();
     for (const dir of [String(n), "captures", "docs"]) tree = (await git(clone, ["mktree"], `040000 tree ${tree}\t${dir}\n`)).trim();
-    const commit = (await git(clone, ["-c", "user.name=Brigade", "-c", "user.email=kitchen@brigade.invalid", "commit-tree", tree, "-m", `The proof of ${head}`])).trim();
+    const commit = (await git(clone, [..."-c user.name=Brigade -c user.email=kitchen@brigade.invalid commit-tree".split(" "), tree, "-m", `The proof of ${head}`])).trim();
     await git(clone, ["update-ref", proofRef(n), commit]);
     await git(clone, ["push", "--quiet", "--force", "origin", `${commit}:${proofRef(n)}`]);
     return true;

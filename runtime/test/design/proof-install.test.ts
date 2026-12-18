@@ -62,6 +62,20 @@ test("a hostile delivery: its .npmrc has no effect, and a lockfile that resolves
   assert.match(said as string, /resolves `git\+ssh:\/\/example.com\/x.git` outside the hosts of `npm-install`/);
   assert.equal(existsSync(marker), false);
   assert.equal(existsSync(s.log), false);
+  // The same entry written so that a regex misses it, a link, a git spec in package.json, and a file that is not JSON: all refused, npm never runs.
+  const lock = join(s.folder, "scripts", "tool", "package-lock.json"), pkg = join(s.folder, "scripts", "tool", "package.json");
+  for (const text of ['{"packages":{"a":{"resolved" : "git+ssh://example.com/x.git"}}}', '{"packages":{"a":{"resolve\\u0064": "git+ssh://example.com/x.git"}}}', '{"packages":{"a":{"link":true}}}', "not json"]) {
+    writeFileSync(lock, text);
+    assert.match(await s.run(s.folder, s.tool, npm) as string, /outside the hosts of `npm-install`|failed: .*JSON/);
+  }
+  writeFileSync(lock, '{"packages":{}}');
+  for (const spec of ["git+ssh://example.com/x.git", "github:a/b", "a/b", "file:../x", "http://example.com/x.tgz"]) {
+    writeFileSync(pkg, JSON.stringify({ dependencies: { x: spec } }));
+    assert.match(await s.run(s.folder, s.tool, npm) as string, /outside the hosts of `npm-install`/);
+  }
+  writeFileSync(pkg, JSON.stringify({ dependencies: { x: "^1.0.0", y: "npm:@s/y@2" }, scripts: { t: "node a/b.js" } }));
+  assert.equal(existsSync(marker), false);
+  assert.equal(existsSync(s.log), false);
   // Resolved on an allowed host: npm runs in a folder that holds no .npmrc, and the tool then runs.
   writeFileSync(join(s.folder, "scripts", "tool", "package-lock.json"), JSON.stringify({ packages: { "node_modules/x": { resolved: "https://registry.npmjs.org/x/-/x-1.tgz" } } }));
   assert.equal(await s.run(s.folder, s.tool, npm), null);

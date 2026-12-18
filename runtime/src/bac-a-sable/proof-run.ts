@@ -14,31 +14,38 @@ import { strict } from "../worktree-git.ts";
 import { SEATBELT } from "./detection.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
+type Env = NodeJS.ProcessEnv;
+const FILES = ["package.json", "package-lock.json"];
 // What a program of the pass sees: nothing of the station's environment but its PATH.
-const cleanEnv = (env: NodeJS.ProcessEnv, dir: string, more: NodeJS.ProcessEnv = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });
+const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });
 
 // Runs one program, its last 500 characters of stderr kept: `null` when it exits 0, else why not (it failed to start, was stopped at the limit, or exited with a code).
-function exec(bin: string, args: string[], options: SpawnOptions, what: string): Promise<string | null> {
-  return new Promise((done) => {
+function exec(bin: string, args: string[], o: SpawnOptions, what: string) {
+  return new Promise<string | null>((done) => {
     let said = "";
-    const child = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"], timeout: LIMITS.proofSeconds * 1000, killSignal: "SIGKILL", ...options });
+    const child = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"], timeout: LIMITS.proofSeconds * 1000, killSignal: "SIGKILL", ...o });
     child.stderr?.on("data", (chunk: Buffer) => { said = (said + chunk.toString()).slice(-500); });
     child.on("error", (error) => done(error.message));
     child.on("close", (code) => done(code === 0 ? null : `${what} ${code === null ? `was stopped after ${LIMITS.proofSeconds} s` : `exited with ${code}`}: ${said.trim()}`));
   });
 }
 
-// The first `resolved` of a lockfile that is not `https://` on one of the hosts, else `undefined`.
-const outsideHosts = (lock: string, hosts: string[]) =>
-  [...lock.matchAll(/"resolved":\s*"([^"]*)"/g)].map((one) => one[1] as string).find((url) => !hosts.some((host) => url.startsWith(`https://${host}/`)));
+// What a delivery's `package.json` and lockfile ask npm to fetch outside `https://` on one of the hosts (the first, else `undefined`): a `resolved` or a dependency spec
+// that is a URL or a path, a `link`. They are read as JSON (an escaped key counts as what it spells); a file that does not parse throws.
+function outsideHosts(texts: string[], hosts: string[]): string | undefined {
+  const asked: unknown[] = [];
+  const reach = (key: string, value: unknown) => (key === "resolved" ? [value] : key === "link" && value === true ? ["link:"] : /ependencies$/.test(key) ? Object.values(value as object).filter((spec) => typeof spec === "string") : []);
+  for (const text of texts) JSON.parse(text, (key, value) => (asked.push(...reach(key, value)), value));
+  return asked.map(String).find((one) => !hosts.some((host) => one.startsWith(`https://${host}/`)) && /[:/]/.test(one.replace(/^npm:(@[\w.-]+\/)?/, "")));
+}
 
 // The tool needs its own dependencies (its browser) and the app's, which a folder just made does not have. The delivery's folder is never where npm runs (it would read
 // the delivery's `.npmrc`): only its `package.json` and lockfile are copied to a fresh folder beside it, `npm ci` runs there without install scripts, with no config file
 // and no `npm_config_*`, through a gate of the hosts of the project's `npm-install` tool only, and a lockfile that resolves elsewhere is refused. `null` when the
 // dependencies are there, else why not.
-export async function installDeps(folder: string, tool: Tool, npm: Tool | undefined, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
-  const dir = fs.realpathSync.native(folder), dirs = [...new Set([dirname(tool.command.split(/\s+/)[0] ?? "."), "app"])];
-  const todo = dirs.filter((one) => fs.existsSync(join(dir, one, "package-lock.json")) && !fs.lstatSync(join(dir, one)).isSymbolicLink());
+export async function installDeps(folder: string, tool: Tool, npm: Tool | undefined, env: Env = process.env): Promise<string | null> {
+  const dir = fs.realpathSync.native(folder);
+  const todo = [...new Set([dirname(tool.command.split(/\s+/)[0] ?? "."), "app"])].filter((one) => fs.existsSync(join(dir, one, "package-lock.json")) && !fs.lstatSync(join(dir, one)).isSymbolicLink());
   if (todo.length === 0) return null;
   if (npm === undefined) return `${todo.join(" and ")} need their dependencies and the project declares no \`npm-install\` tool whose hosts the pass may reach`;
   const gate = await ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
@@ -48,9 +55,10 @@ export async function installDeps(folder: string, tool: Tool, npm: Tool | undefi
     const user = join(work, "user.npmrc");
     fs.writeFileSync(user, "");
     for (const one of todo) {
-      const from = fs.mkdtempSync(join(work, "d-")), bad = outsideHosts(fs.readFileSync(join(dir, one, "package-lock.json"), "utf8"), npm.hosts);
-      if (bad !== undefined) return `the lockfile of ${one} resolves \`${bad}\` outside the hosts of \`${npm.name}\``;
-      for (const file of ["package.json", "package-lock.json"]) fs.copyFileSync(join(dir, one, file), join(from, file));
+      const from = fs.mkdtempSync(join(work, "d-"));
+      for (const file of FILES) fs.copyFileSync(join(dir, one, file), join(from, file));
+      const bad = outsideHosts(FILES.map((file) => fs.readFileSync(join(from, file), "utf8")), npm.hosts);
+      if (bad !== undefined) return `${one} resolves \`${bad}\` outside the hosts of \`${npm.name}\``;
       const failed = await exec(env.BRIGADE_NPM_BIN ?? "npm", [..."ci --ignore-scripts --userconfig".split(" "), user, "--globalconfig", `${user}.none`], { cwd: from, env: cleanEnv(env, from, variablesDeRelais(gate.port)) }, "npm");
       if (failed !== null) return `installing the dependencies of ${one} failed: ${failed}`;
       fs.mkdirSync(join(from, "node_modules"), { recursive: true });
@@ -65,7 +73,7 @@ export async function installDeps(folder: string, tool: Tool, npm: Tool | undefi
   }
 }
 
-export function proofRun(clone: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): ProofRun {
+export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform): ProofRun {
   const mac = platform === "darwin", bin = mac ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap";
   return async (folder, tool, npm) => {
     const missing = await installDeps(folder, tool, npm, env);

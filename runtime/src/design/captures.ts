@@ -3,8 +3,6 @@
 import { decided, filesOf, isAudioName, parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches } from "../shared/design/review-file.ts";
 import type { Git } from "../kitchen/kitchen.ts";
 import type { Issue } from "../kitchen/decide.ts";
-import type { Gestures } from "../kitchen/github.ts";
-import type { EpicTries } from "../epics.ts";
 import { sketchesState } from "../shared/design/decisions.ts";
 import { LIMITS, pngProblem } from "../shared/design/limits.ts";
 import { unlessTimedOut } from "../worktree-git.ts";
@@ -16,7 +14,6 @@ export type Captures =
   | { kind: "review"; review: Review; images: string }
   | { kind: "bad"; reason: string };
 
-const inside = (path: string, prefixes: readonly string[]) => prefixes.some((prefix) => path.startsWith(prefix));
 type Entry = { mode: string; type: string; blob: string };
 type Run = (...args: string[]) => Promise<string>;
 const bytesOf = async (git: Git, cwd: string, blob: string) => Buffer.from(await git(cwd, ["cat-file", "blob", blob], undefined, true), "latin1");
@@ -66,7 +63,7 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
   if (!design) return { kind: "not-needed" };
   const run = (...args: string[]) => git(cwd, args);
   // Renames and copies are read as a delete and an add (`--no-renames`): both sides count. In `screens`, or, when the list is empty, anywhere but the proof's own folder.
-  const touches = (path: string) => !path.startsWith(`${folder}/`) && (screens.length === 0 || inside(path, screens));
+  const touches = (path: string) => !path.startsWith(`${folder}/`) && (screens.length === 0 || screens.some((one) => path.startsWith(one)));
   const changed = (await run("diff", "--name-only", "--no-renames", "-z", `${base}...${head}`)).split("\0").filter(Boolean);
   if (!changed.some(touches)) return { kind: "not-needed" };
 
