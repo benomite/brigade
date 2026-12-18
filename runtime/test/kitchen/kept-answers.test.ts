@@ -98,7 +98,7 @@ function answer(setup: Setup) {
     launches: control.launches,
     merges: control.merges,
   });
-  return { fake, calls, lines, control, open, runs, kept, end, ticket: () => fake.issues.get(1) as NonNullable<ReturnType<typeof fake.issues.get>> };
+  return { clone, fake, calls, lines, control, open, runs, kept, end, ticket: () => fake.issues.get(1) as NonNullable<ReturnType<typeof fake.issues.get>> };
 }
 
 const finished = (a: ReturnType<typeof answer>) => a.runs().length === 0 && a.kept().length === 0;
@@ -201,4 +201,20 @@ test("a PARK: question still reaches the chef when the cook left uncommitted wor
   const ticket = a.ticket();
   assert.ok(ticket.labels.includes("parked:chef"), a.lines.join("\n"));
   assert.ok(ticket.comments.some((body) => body.startsWith("Parked for the chef")), ticket.comments.join("\n---\n"));
+});
+
+// #6010: a park for the chef names the branch the chef's files land on, and the files its cook waits for.
+test("a PARK: with two FILE: lines parks with the marker, the branch and both paths, and the branch is pushed (#6010)", async () => {
+  const a = answer({ labels: ["fire", "taken"], kind: "cook", result: "Which voice?\nPARK: record the intro voice\nFILE: assets/_inbox/voice-intro.ogg — the intro voice\nFILE: assets/_inbox/voice-outro.ogg — the outro voice" });
+  await turnsUntil(() => finished(a), a.open().turn, 10);
+  const comment = a.ticket().comments.find((body) => body.startsWith("Parked for the chef")) ?? "";
+  assert.ok(comment.includes("<!-- brigade:files branch=cook/1-github -->\n- `assets/_inbox/voice-intro.ogg` — the intro voice\n- `assets/_inbox/voice-outro.ogg` — the outro voice"), comment);
+  assert.match(sh(a.clone, "ls-remote", "origin", "refs/heads/cook/1-github"), /refs\/heads\/cook\/1-github/);
+});
+
+test("a PARK: with no FILE: line still carries the branch marker and no file line (#6010)", async () => {
+  const a = answer({ labels: ["fire", "taken"], kind: "cook", result: "PARK: which text do you prefer?" });
+  await turnsUntil(() => finished(a), a.open().turn, 10);
+  const comment = a.ticket().comments.find((body) => body.startsWith("Parked for the chef")) ?? "";
+  assert.ok(comment.endsWith("\n\n<!-- brigade:files branch=cook/1-github -->"), comment);
 });

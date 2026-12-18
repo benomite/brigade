@@ -13,7 +13,7 @@ import { groupEpics, stateLine, type EpicGroups, type StateLine } from "./board/
 import { withoutQuestion } from "./handover-second.ts";
 import { header, type Header } from "./card.ts";
 import { cardOfChefOfTodo, type CardOfTodo } from "./card-todo.ts";
-import type { CardOfChef } from "./board/todo-github.ts";
+import type { CardOfChef, FileAsked } from "./board/todo-github.ts";
 import { quotaRead, type QuotaGithub } from "./vue/stations-quota/quota-read.ts";
 export const COMMAND = "facts";
 
@@ -21,7 +21,9 @@ export const COMMAND = "facts";
 function chefRead(raw: unknown): CardOfChef | undefined {
   const readOne = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : undefined;
   if (typeof readOne?.sorte !== "string" || typeof readOne.texte !== "string") return undefined;
-  return { sorte: readOne.sorte, texte: readOne.texte, ...(readOne.tache === true ? { tache: true as const } : {}), ...(readOne.design === "review" || readOne.design === "sketches" ? { design: readOne.design } : {}) };
+  const asked = Array.isArray(readOne.fichiers) ? readOne.fichiers.filter((one): one is FileAsked => typeof one?.chemin === "string" && typeof one.quoi === "string") : [];
+  const files = typeof readOne.branche === "string" ? { branche: readOne.branche, fichiers: asked } : {};
+  return { sorte: readOne.sorte, texte: readOne.texte, ...files, ...(readOne.tache === true ? { tache: true as const } : {}), ...(readOne.design === "review" || readOne.design === "sketches" ? { design: readOne.design } : {}) };
 }
 // Ce qu'une carte du chef attend de lui, en une phrase, selon sa sorte ; une sorte que l'app ne connaît pas est dite telle quelle.
 const WHO_M_AWAITING_OF_CHEF: Readonly<Record<string, string>> = {

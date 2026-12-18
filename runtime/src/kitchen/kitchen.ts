@@ -9,7 +9,7 @@ import { gestures, mainFacts, type Gh } from "./github.ts";
 import { kitchenDefects } from "../ticket-store/github/kitchen-defect.ts";
 import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../github-temporary.ts"; import { takeFailures } from "../take-failure.ts";
 import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
-import { parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
+import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches } from "../epic-sync.ts";
 import { takeStuck } from "../take-stuck.ts";
 import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody } from "../epics.ts";
@@ -112,21 +112,21 @@ export function openKitchen(options: KitchenOptions) {
     const park = parsePark(run.result), stuck = park === null ? parseStuck(run.result) : null;
     const read = await tickets.finish(issue.number, branchOf(issue.number), baseFor(issue));
     if (park === null && read.kind === "staged") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
+    if (park !== null && read.kind === "read") await tickets.publish(read.head, branchOf(issue.number));
     if ((park !== null || stuck !== null) && (park !== null || !(read.kind === "read" && read.left && read.ahead > 0))) {
       await act.labels(issue.number, park !== null ? [LABELS.parkedChef] : [LABELS.parked], [LABELS.taken]);
-      return act.comment(issue.number, `Parked for the ${park !== null ? "chef" : "supervisor"} by its cook: ${park ?? stuck}`);
+      return act.comment(issue.number, `Parked for the ${park !== null ? "chef" : "supervisor"} by its cook: ${park ?? stuck}`, park !== null ? mask(filesMarker(branchOf(issue.number), run.result)) : undefined);
     }
-    if (read.kind === "staged") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
     // What git cannot read is never "nothing delivered": no try, no cook, the branch and its worktree kept.
+    if (read.kind === "staged") throw new Error("unreachable: a staged read returned above");
     if (read.kind === "unreadable") {
       await act.labels(issue.number, [LABELS.parked], [LABELS.taken]);
       await act.comment(issue.number, `Parked for the supervisor: git cannot tell what its cook delivered, and its branch and worktree are kept. ${mask(read.reason)}`);
       return log(`#${issue.number} parked for the supervisor — git cannot tell what its cook delivered: ${mask(read.reason)}`);
     }
-    const ahead = String(read.ahead);
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
     const done = parseDone(run.result);
-    if (ahead === "0" && done !== null) {
+    if (read.ahead === 0 && done !== null) {
       const proof = mask(done).trim(), ticket = await act.text(issue.number); // read first: once in pass, nothing that can fail is left before its pass
       await act.comment(issue.number, `Already done, according to its cook:\n\n${proof}`);
       await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);
@@ -135,12 +135,12 @@ export function openKitchen(options: KitchenOptions) {
     }
     // `SKETCHES: <question>` counts only in a `chef` project (spec 8.6); while kitchen.json cannot be read, the run waits for it.
     const sketches = parseSketchesQuestion(run.result);
-    if (ahead !== "0" && sketches !== null && settings() === null) {
+    if (read.ahead > 0 && sketches !== null && settings() === null) {
       if (!waited.has(run.name)) log(`#${issue.number} sketches wait: kitchen.json cannot be read`);
       return (waited.add(run.name), "wait");
     }
-    if (ahead !== "0" && sketches !== null && decided(settings()).design) return sketching(issue, read.head, sketches);
-    if (ahead === "0") return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
+    if (read.ahead > 0 && sketches !== null && decided(settings()).design) return sketching(issue, read.head, sketches);
+    if (read.ahead === 0) return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
     await kept.deliver(issue, read.head, baseFor(issue), mask(run.result).trim());
   }
   async function onPassEnd(run: Finished, issue: Issue | undefined, pr: PullRequest | undefined) {
