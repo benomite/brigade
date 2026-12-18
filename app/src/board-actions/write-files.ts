@@ -2,7 +2,6 @@
 // with the chef's token, in ONE commit: blobs, tree, commit, ref update. They never pass through an agent's network access.
 // A missing branch is created from the ticket's base (`main`, or `epic/<n>`). A failure never writes twice: after a timeout or a
 // 5xx the app reads the branch, and the commit message carries a digest of the files, so a retry finds the commit that landed.
-import { createHash } from "node:crypto";
 import type { CallGitHub, AnswerGitHub } from "../account/board/client.ts";
 import { refusalOf } from "../account/board/client.ts";
 import type { MethodOfWriting } from "../priority.ts";
@@ -15,14 +14,30 @@ export type FilesWritten = { written: true; commit: string; already: boolean } |
 
 const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {});
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
+// Neither `node:crypto` nor `Buffer`: the phone runs this in a WebView. `crypto.subtle` and `btoa` exist there and in Node.
+const base64 = (bytes: Uint8Array): string => {
+  let binary = "";
+  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return btoa(binary);
+};
+const sha256 = async (parts: Uint8Array[]): Promise<string> => {
+  const all = new Uint8Array(parts.reduce((sum, one) => sum + one.length, 0));
+  let at = 0;
+  for (const one of parts) {
+    all.set(one, at);
+    at += one.length;
+  }
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", all))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+};
 
 export async function writeFilesOnBranch({ repository, branch, ticket, epic, files, client }: { repository: string; branch: string; ticket: number; epic?: number; files: FileToWrite[]; client: ClientOfTheFiles }): Promise<FilesWritten> {
   const big = files.find((one) => one.bytes.length > GITHUB_FILE_LIMIT.bytes);
   if (big !== undefined) return { refus: `nothing was sent: ${big.path} is over the ${GITHUB_FILE_LIMIT.label} limit of a file on GitHub`, detail: "" };
   const base = `/repos/${repository}/git`;
-  const hash = createHash("sha256");
-  for (const one of [...files].sort((a, b) => a.path.localeCompare(b.path))) hash.update(`${one.path}\0${one.bytes.length}\0`).update(one.bytes);
-  const message = `#${ticket} — the chef's files: ${files.map((one) => one.path).join(", ")}\n\nFiles-Digest: ${hash.digest("hex")}`;
+  const encoder = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  for (const one of [...files].sort((a, b) => a.path.localeCompare(b.path))) parts.push(encoder.encode(`${one.path}\0${one.bytes.length}\0`), one.bytes);
+  const message = `#${ticket} — the chef's files: ${files.map((one) => one.path).join(", ")}\n\nFiles-Digest: ${await sha256(parts)}`;
   const digest = message.slice(message.lastIndexOf("Files-Digest"));
   // Each call: its data, or its failure (status 0 for a timeout).
   const call = async (what: string, run: () => Promise<AnswerGitHub>, ok = [200, 201]): Promise<{ data: Record<string, unknown> } | { status: number; failure: string }> => {
@@ -69,7 +84,7 @@ export async function writeFilesOnBranch({ repository, branch, ticket, epic, fil
   }
   const shas: { path: string; sha: string }[] = [];
   for (const one of files) {
-    const blob = await call(`the file ${one.path}`, () => client.ecrire("POST", `${base}/blobs`, { content: Buffer.from(one.bytes).toString("base64"), encoding: "base64" }));
+    const blob = await call(`the file ${one.path}`, () => client.ecrire("POST", `${base}/blobs`, { content: base64(one.bytes), encoding: "base64" }));
     if (!("data" in blob)) return fail(blob, `${one.path} was not sent`);
     shas.push({ path: one.path, sha: text(blob.data.sha) });
   }
