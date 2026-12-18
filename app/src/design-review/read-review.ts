@@ -119,7 +119,7 @@ export async function readDesign({ repository, ticket, read, provider }: { repos
     async function changedFiles(): Promise<string[] | null> {
       const names: string[] = [];
       for (let page = 1; page <= 10; page++) {
-        const answer = await read(`/repos/${repository}/pulls/${(request as ReviewRequest).pr}/files?per_page=100&page=${page}`);
+        const answer = await host.pullFiles((request as ReviewRequest).pr, page);
         if (answer.status !== 200 || !Array.isArray(answer.data)) return null;
         names.push(...answer.data.map((one) => String(object(one).filename)));
         if (answer.data.length < 100) break;
