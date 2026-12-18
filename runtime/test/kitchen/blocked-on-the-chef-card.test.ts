@@ -16,6 +16,7 @@ import { answeredBlock } from "../../src/ask-chef.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
 import { mainFacts, type Gestures, type Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
+import type { Issue } from "../../src/kitchen/decide.ts";
 import { ENV_GIT } from "../outils.ts";
 
 const GUARD = "Parked for the supervisor by its cook: the kitchen's guard refuses my write of .claude/brigade/worktree-setup.sh, whatever the ticket or a comment authorizes";
@@ -151,7 +152,7 @@ test("the supervisor reads a blocked ticket's last word among the parked ones, s
 test("only the supervisor blocks a ticket, with a cause, who can act and a gesture, never on a pull request waiting for the chef's merge (#6059)", async () => {
   const done: string[] = [];
   const act = { labels: async (n: number, add: string[], remove: string[] = []) => void done.push(`labels #${n} +${add.join(",")} -${remove.join(",")}`), comment: async (n: number, body: string) => void done.push(`comment #${n}: ${body}`) } as unknown as Gestures;
-  const issue = (number: number, labels: string[]) => [number, { number, title: "t", labels, trusted: true, dependsOn: [] }] as const;
+  const issue = (number: number, labels: string[]): [number, Issue] => [number, { number, title: "t", labels, trusted: true, dependsOn: [] }];
   const issues = new Map([issue(5, ["parked"]), issue(6, ["parked:chef", "approved"])]);
   const gesture = { cause: "a CI that gives no run", who: "you", gesture: "start its run on GitHub" };
   await applyAgentActions([{ blocked: 5, ...gesture }], { act, issues, log: () => {}, who: "manager" });
