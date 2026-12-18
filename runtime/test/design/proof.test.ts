@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { coveredTool, proofMaker, proofRef, PROOF_DIR, type ProofRun } from "../../src/design/proof.ts";
-import { parseReview, reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
+import { coveringReview, decided, parseReview, reviewsOfOldKeys, type KitchenSettings } from "../../src/shared/design/review-file.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import type { Tool } from "../../src/shared/tools-declaration.ts";
 import { PNG_HEADER } from "../support/kitchen-scenes.ts";
@@ -47,8 +47,8 @@ function scene(changed: Record<string, string>) {
     return null;
   };
   const station = (capabilities: string[]) => ({ station: () => ({ name: "station-1", capabilities: new Set(capabilities), secrets: new Set<string>() }), declared: async () => [TOOL] });
-  const maker = (options: { capabilities?: string[]; run?: ProofRun }) => proofMaker({
-    git, clone, base: () => "main", settings: () => settings, tools: station(options.capabilities ?? ["navigateur-headless"]), ...(options.run === undefined ? {} : { run: options.run }),
+  const maker = (options: { capabilities?: string[]; run?: ProofRun; settings?: KitchenSettings }) => proofMaker({
+    git, clone, base: () => "main", settings: () => options.settings ?? settings, tools: station(options.capabilities ?? ["navigateur-headless"]), ...(options.run === undefined ? {} : { run: options.run }),
     baseFolder: async () => folders.base, sendBack: async (_issue, reason) => { sentBack.push(reason); }, comments: async () => comments, comment: async (_n, body, marker) => { comments.push(`${body}${marker}`); },
   });
   const issue = { number: 7, title: "t", labels: [], trusted: true, dependsOn: [] };
@@ -176,4 +176,35 @@ test("a tool that works on the base and fails on the delivery sends the ticket b
   assert.match(s.sentBack[0] as string, /works on the base and fails on this delivery: it exited with 1: syntax error/);
   assert.equal(launched, 2, "launched on the base and the head, not again on the same head");
   assert.deepEqual(s.comments, []);
+});
+
+test("a sample review judged by alice: its proof is the audio the tool wrote, and its judge is alice, never the chef nor a no-change proof (#6074)", async () => {
+  const voice: KitchenSettings = { reviews: [{ paths: ["app/vue/"], proof: "capture", judge: "alice" }] };
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  const run: ProofRun = async (folder) => {
+    mkdirSync(join(folder, PROOF_DIR), { recursive: true });
+    writeFileSync(join(folder, PROOF_DIR, "voice.ogg"), folder === s.folders.base ? "old clip" : "new clip");
+    writeFileSync(join(folder, PROOF_DIR, "app.build"), `https://builds.example/app/${folder === s.folders.base ? 41 : 42}\n`);
+    return null;
+  };
+  assert.equal(await s.maker({ run, settings: voice })(s.issue, s.head, s.folders.head), true);
+  const review = parseReview(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
+  assert.ok(!("invalid" in review), JSON.stringify(review));
+  if ("invalid" in review) return;
+  assert.deepEqual(review.screens.map((one) => [one.name, one.before, one.after, one.sample, one.build]), [["app", null, null, undefined, "https://builds.example/app/42"], ["voice", null, null, "voice-sample.ogg", undefined]]);
+  assert.equal(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/voice-sample.ogg`), "new clip");
+  assert.equal(decided(voice).judges.design(["app/vue/card.txt"]), "alice");
+  // The same clip on both sides is no change, and says so; the proof is never silently empty because the tool writes no PNG.
+  const quiet = scene({ "app/vue/card.txt": "two\n" });
+  await quiet.maker({ run: async (folder) => { mkdirSync(join(folder, PROOF_DIR), { recursive: true }); writeFileSync(join(folder, PROOF_DIR, "voice.ogg"), "clip"); return null; }, settings: voice })(quiet.issue, quiet.head, quiet.folders.head);
+  assert.deepEqual(JSON.parse(quiet.sh(quiet.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).screens, []);
+});
+
+test("a delivery that changes only the second review's files gets that review's tool, judge and reference (#6074)", () => {
+  const two: KitchenSettings = { reviews: [{ paths: ["app/"], proof: "capture", judge: "chef", reference: "ref/a.png" }, { paths: ["audio/"], proof: "render", judge: "alice", reference: "ref/b.png" }] };
+  assert.equal(coveredTool(two, ["audio/x.ogg"]), "render");
+  assert.equal(coveredTool(two, ["app/x.ts"]), "capture");
+  assert.equal(decided(two).judges.design(["audio/x.ogg"]), "alice");
+  assert.equal(decided(two).judges.design(["app/x.ts"]), "chef");
+  assert.equal(coveringReview(two.reviews, ["audio/x.ogg"])?.reference, "ref/b.png");
 });

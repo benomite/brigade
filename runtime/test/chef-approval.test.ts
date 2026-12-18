@@ -232,7 +232,7 @@ test("a request to a named judge: another person's `merge` merges nothing and th
   const merged: string[] = [], labels: string[][] = [];
   const kitchen: ChefKitchen = {
     act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ author: "kitchen", body: `${body}${tail}` }), ""), labels: async (_n: number, add: string[] = [], remove: string[] = []) => void labels.push([add.join(), remove.join()]), open: async () => 0 },
-    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, judges: { zone: () => "alice", release: "chef", design: "chef" },
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, judges: { zone: () => "alice", release: "chef", design: () => "chef" },
     comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };

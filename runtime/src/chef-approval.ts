@@ -17,19 +17,19 @@ export const inert = (text: string): string => text.replace(/<!--(?=[\s-]*brigad
 // The fingerprint of a pull request's own change: its diff from its merge base with `base`, as `git patch-id --verbatim`
 // computes it, over the files in risk zones, or the whole pull request when `zones` is null. A clean update from the
 // base leaves it as it is; any other change to those files, or a file added to them, changes it.
-export async function changeOf(git: Git, clone: string, base: string, head: string, zones: readonly string[] | null): Promise<{ risky: string[]; change: string }> {
+export async function changeOf(git: Git, clone: string, base: string, head: string, zones: readonly string[] | null): Promise<{ risky: string[]; change: string; files: string[] }> {
   const from = (await git(clone, ["merge-base", `origin/${base}`, head])).trim();
   const files = (await git(clone, ["diff", "--name-only", "-z", "--no-renames", from, head])).split("\0").filter((file) => file !== "");
   const risky = files.filter((file) => (zones ?? []).some((zone) => file.startsWith(zone)));
-  if (zones !== null && risky.length === 0) return { risky, change: "" };
+  if (zones !== null && risky.length === 0) return { risky, change: "", files };
   const diff = await git(clone, ["--literal-pathspecs", "diff", "--binary", "--no-color", "--no-ext-diff", "--no-renames", from, head, "--", ...(zones === null ? [] : risky)]);
-  return { risky, change: (await git(clone, ["patch-id", "--verbatim"], diff)).trim().split(/\s+/)[0] || "empty" };
+  return { risky, change: (await git(clone, ["patch-id", "--verbatim"], diff)).trim().split(/\s+/)[0] || "empty", files };
 }
 
 // What the kitchen gives: its gestures, clone, the pull request's base and branch, the risk zones that apply (none for an
 // epic's child), whether the project's release is held, who judges what (the chef when it says nothing), the design review's settings
 // (`null`: off, or an epic's child), the trusted comments of a ticket with their authors, and its own merge of a head.
-export type Judges = { zone: (files: readonly string[]) => string; release: string; design: string };
+export type Judges = { zone: (files: readonly string[]) => string; release: string; design: (files: readonly string[]) => string };
 export type ChefKitchen = {
   act: Pick<Gestures, "labels" | "comment" | "open">; git: Git; clone: string; base: string; branch: string; zones: readonly string[]; chefRelease: boolean; judges?: Judges; design?: KitchenSettings | null;
   comments: (issue: number) => Promise<Array<{ author?: string; body: string }>>; merge: (issue: Issue, pr: number, head: string) => Promise<void>; log: (line: string) => void;
@@ -54,7 +54,7 @@ const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, 
 // whatever the review: it names the judge, shows the captures when there are (their hash is its `images`) and the change, and gives every reason.
 export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string): Promise<void> {
   const n = issue.number, seen = await captures(k, issue, head), zones = scope(k, issue, seen);
-  const { risky, change } = await changeOf(k.git, k.clone, k.base, head, zones);
+  const { risky, change, files } = await changeOf(k.git, k.clone, k.base, head, zones);
   // Missing, invalid or out-of-date captures never merge, a risk zone's approval or not: the pass and the captures check judge it again.
   if (seen?.kind === "bad") {
     k.log(`#${n} has bad captures, so it is not merged: the pass judges it again — ${seen.reason}`);
@@ -62,9 +62,9 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   }
   const shown = seen?.kind === "review", unseen = seen?.kind === "unseen", released = release(k, issue);
   if (!shown && !unseen && risky.length === 0 && !released) return k.merge(issue, pr, head);
-  const judges = k.judges ?? { zone: () => "chef", release: "chef", design: "chef" };
+  const judges = k.judges ?? { zone: () => "chef", release: "chef", design: () => "chef" };
   const protectedFiles = zones === null ? (await changeOf(k.git, k.clone, k.base, head, k.zones)).risky : risky;
-  const judge = shown || unseen ? judges.design : released ? judges.release : judges.zone(risky);
+  const judge = shown || unseen ? judges.design(files) : released ? judges.release : judges.zone(risky);
   const request = { kind: "review", pr, head, images: shown ? seen.images : NO_IMAGES, change: change || "none", judge } as const;
   const state = reviewState(await k.comments(n), request);
   if (state.kind === "approved") return k.merge(issue, pr, head);

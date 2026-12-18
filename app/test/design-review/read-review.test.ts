@@ -168,3 +168,13 @@ test("a review whose proof is the change alone (`images=none`, any form of the r
   assert.deepEqual([seen.screens, seen.title, seen.prUrl], [[], "Saved cards", `https://github.com/${w.repository}/pull/12`]);
   assert.ok(w.calls.every(({ path }) => !path.includes("/contents/") && !path.includes("/git/blobs/")), JSON.stringify(w.calls));
 });
+
+test("the reference is the one of the review that covers the files the pull request changes, not the first review (#6074)", async () => {
+  const shot = [{ name: "Ref", note: "n", before: null, after: "b1.png" }];
+  const reviews = [{ paths: ["app/"], proof: "captures", judge: "chef", reference: "docs/first.png" }, { paths: ["audio/"], proof: "captures", judge: "chef", reference: "docs/second.png" }];
+  const w = world({ files: files(reviewOf(shot)), pull: ["audio/voice.ts"], base: { ".brigade/kitchen.json": JSON.stringify({ reviews }), "docs/first.png": png(1), "docs/second.png": png(2) }, comments: [requestComment(5, request(await reviewHash({ source: SOURCE, screens: shot }, new Map([["b1.png", "b1"]]))))] });
+  const seen = await readDesign({ repository: w.repository, ticket: TICKET, read: w.read });
+  assert.ok("kind" in seen && seen.kind === "review", JSON.stringify(seen));
+  if (seen.kind !== "review") return;
+  assert.deepEqual(seen.screens[0]?.reference, { data: `data:image/png;base64,${png(2).toString("base64")}` });
+});

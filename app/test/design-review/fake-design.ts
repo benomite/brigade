@@ -22,7 +22,7 @@ export type FakeComment = { id: number; body: string; author_association: string
 export type Mode = "ok" | "timeout" | "accepted-then-timeout" | number;
 
 let repositories = 0;
-export function world(options: { files: Record<string, FakeFile>; sketches?: boolean; comments?: FakeComment[]; body?: string; base?: Record<string, string | Buffer>; proof?: string }) {
+export function world(options: { files: Record<string, FakeFile>; sketches?: boolean; comments?: FakeComment[]; body?: string; base?: Record<string, string | Buffer>; proof?: string; pull?: string[] }) {
   // One repository per world: what the app keeps by blob ID never leaks from a test to the next.
   const repository = `acme/parade-${++repositories}`;
   const folder = `docs/captures/${TICKET}${options.sketches === true ? "/sketches" : ""}`;
@@ -35,6 +35,7 @@ export function world(options: { files: Record<string, FakeFile>; sketches?: boo
     calls.push({ method: "GET", path });
     if (path.startsWith(`/repos/${repository}/issues/${TICKET}/comments`)) return ok(state.hidden ? comments.filter((one) => one.id < 0) : comments);
     if (path === `/repos/${repository}/issues/${TICKET}`) return ok({ title: "Saved cards", body: options.body ?? "Intro.\n\n## Acceptance criteria\n- Cards are saved.\n\n## Notes\nnone" });
+    if (options.pull !== undefined && path.startsWith(`/repos/${repository}/pulls/12/files?`)) return ok(options.pull.map((filename) => ({ filename })));
     if (options.proof !== undefined && path === `/repos/${repository}/git/ref/brigade/proof/${TICKET}`) return ok({ object: { sha: options.proof } });
     if (path === `/repos/${repository}/contents/${folder}?ref=${options.proof ?? HEAD}`) return ok(Object.entries(options.files).map(([name, file]) => ({ name, type: file.type ?? "file", sha: file.sha, size: file.size ?? Buffer.from(file.content).length })));
     const onBase = Object.entries(base).find(([name]) => path === `/repos/${repository}/contents/${name}`);
