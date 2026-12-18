@@ -197,4 +197,6 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/simulation/simulation.test.ts", test: "network failures, a restart and a kitchen stopped in the middle of a turn still end with the ticket merged" },
   { file: "test/simulation/simulation.test.ts", test: "an epic is split into children that go to its branch, then its own pull request is judged and merged" },
   { file: "test/simulation/simulation.test.ts", test: "the kitchen keeps its rules in the sequences of seeds 1 to 6" },
+  { file: "test/kitchen/kitchen-epic.test.ts", test: "with kitchen.json unreadable no pass starts and nothing merges, while a cook still starts; the pass runs once it can be read (#4905)" },
+  { file: "test/kitchen/kitchen-epic.test.ts", test: "a pass that ran when kitchen.json became unreadable does not merge: its ticket stays in-pass and is judged again (#4905)" },
 ];
