@@ -24,13 +24,12 @@ export function coveredTool(settings: KitchenSettings, files: readonly string[])
   return rule === undefined ? null : proofTool(rule.proof as string);
 }
 
-const NAME = /^[a-z0-9][a-z0-9._-]*\.png$/i;
-// The PNG files a run wrote in a folder, or why one is refused.
+// The PNG files a run wrote in a folder, or why one is refused (a link, a file that is no PNG within the limits).
 function picturesOf(folder: string): Map<string, Buffer> | string {
   const pictures = new Map<string, Buffer>();
   for (const entry of readdirSync(join(folder, PROOF_DIR), { withFileTypes: true }).filter((one) => /\.png$/i.test(one.name))) {
-    const bytes = entry.isFile() && NAME.test(entry.name) ? readFileSync(join(folder, PROOF_DIR, entry.name)) : null, problem = bytes === null ? "not a plain PNG file with a simple name" : pngProblem(bytes);
-    if (bytes === null || problem !== null) return `${entry.name} is ${problem}`;
+    const bytes = entry.isFile() ? readFileSync(join(folder, PROOF_DIR, entry.name)) : Buffer.alloc(0), problem = pngProblem(bytes);
+    if (problem !== null) return `${entry.name} is ${problem}`;
     pictures.set(entry.name, bytes);
   }
   return pictures;
@@ -66,16 +65,19 @@ export function proofMaker(deps: {
     // What differs, byte for byte (the tool draws the same screen as the same bytes): a screen that is new, gone or changed.
     const screens: ReviewScreen[] = [...new Set([...taken.before.keys(), ...taken.after.keys()])].sort().flatMap((file) => {
       const [before, after] = [taken.before.get(file), taken.after.get(file)], stem = file.slice(0, -4);
-      return before !== undefined && before.equals(after ?? Buffer.alloc(0)) ? [] : [{ name: stem, note: before === undefined ? "New screen." : after === undefined ? "Screen removed." : "Changed on screen.", before: before === undefined ? null : `${stem}-before.png`, after: after === undefined ? null : `${stem}-after.png` }];
+      return before !== undefined && before.equals(after ?? Buffer.alloc(0)) ? [] : [{ name: stem, note: "Changed on screen.", before: before === undefined ? null : `${stem}-before.png`, after: after === undefined ? null : `${stem}-after.png` }];
     });
     if (screens.length > LIMITS.screens) return hold(`${screens.length} screens differ: at most ${LIMITS.screens}`);
     // The proof's commit (only its folder), kept as `refs/brigade/proof/<n>` here and on the remote; the same files are in the pass's folder, for it to open.
     const shown = join(folder, "docs", "captures", String(n)), entries: string[] = [];
     rmSync(shown, { recursive: true, force: true });
     mkdirSync(shown, { recursive: true });
-    writeFileSync(join(shown, "review.json"), JSON.stringify({ source: head, screens, ...(screens.length === 0 ? { reason: `the tool “${name}” shows the same on the base and on this delivery` } : {}) }));
-    for (const screen of screens) for (const side of ["before", "after"] as const) if (screen[side] !== null) writeFileSync(join(shown, screen[side] as string), taken[side].get(`${screen.name}.png`) as Buffer);
-    for (const file of readdirSync(shown)) entries.push(`100644 blob ${(await git(clone, ["hash-object", "-w", "--", join(shown, file)])).trim()}\t${file}`);
+    const put = async (file: string, bytes: string | Buffer) => {
+      writeFileSync(join(shown, file), bytes);
+      entries.push(`100644 blob ${(await git(clone, ["hash-object", "-w", "--", join(shown, file)])).trim()}\t${file}`);
+    };
+    await put("review.json", JSON.stringify({ source: head, screens, ...(screens.length === 0 ? { reason: `the tool “${name}” shows the same on the base and on this delivery` } : {}) }));
+    for (const screen of screens) for (const side of ["before", "after"] as const) if (screen[side] !== null) await put(screen[side] as string, taken[side].get(`${screen.name}.png`) as Buffer);
     let tree = (await git(clone, ["mktree"], `${entries.join("\n")}\n`)).trim();
     for (const dir of [String(n), "captures", "docs"]) tree = (await git(clone, ["mktree"], `040000 tree ${tree}\t${dir}\n`)).trim();
     const commit = (await git(clone, ["-c", "user.name=Brigade", "-c", "user.email=kitchen@brigade.invalid", "commit-tree", tree, "-m", `The proof of ${head}`])).trim();

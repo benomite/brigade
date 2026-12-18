@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { configJeton } from "../src/engine/claude/token.ts";
 import { InvalidConfig } from "../src/invalid-config.ts";
-import { defautDeLAcl, ecrireSecret, lireAcl, ouvertADAutres, ouvertsParLAcl, remedeWindows, type Acl, type Regle } from "../src/droits.ts";
-import { EVERYONE, exposer, icacls, REMEDE, USERS } from "./aides/droits.ts";
+import { defautDeLAcl, lireAcl, ouvertADAutres, ouvertsParLAcl, remedeWindows, type Acl, type Regle } from "../src/droits.ts";
+import { EVERYONE, ecrireSecret, exposer, icacls, REMEDE, USERS } from "./aides/droits.ts";
 import { repertoireTemporaire } from "./outils.ts";
 import { posixOnly, windowsOnly } from "./support/plateforme.ts";
 

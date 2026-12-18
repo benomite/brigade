@@ -5,11 +5,10 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { format } from "node:util";
-import { ecrireSecret } from "../src/droits.ts";
 import { JETON_MASQUE, masquerIdentifiants } from "../src/identifiants.ts";
 import { configJeton, direJeton, environnementClaude, FICHIER_DU_JETON, masquerLaConsole, VARIABLE_DU_JETON } from "../src/engine/claude/token.ts";
 import { InvalidConfig } from "../src/invalid-config.ts";
-import { exposer, REMEDE } from "./aides/droits.ts";
+import { ecrireSecret, exposer, REMEDE } from "./aides/droits.ts";
 import { repertoireTemporaire } from "./outils.ts";
 
 const JETON = "sk-ant-oat01-un-jeton-fabrique-pour-le-test";
