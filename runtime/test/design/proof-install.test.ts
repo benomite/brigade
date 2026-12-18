@@ -18,7 +18,7 @@ function setup() {
   const log = join(root, "log");
   // The enclosure: runs what follows `--`. The npm: records its arguments and the proxy it was given, and makes node_modules.
   script(join(root, "bwrap"), `echo "tool" >> ${log}; while [ "$1" != "--" ]; do shift; done; shift; exec "$@"`);
-  script(join(root, "npm"), `echo "npm $* proxy=$HTTPS_PROXY npmrc=$(ls -A | grep -c npmrc) cfg=$(env | grep -ci '^npm_config')" >> ${log}; mkdir -p node_modules`);
+  script(join(root, "npm"), `echo "npm $* proxy=$HTTPS_PROXY npmrc=$(ls -A | grep -c "^\\.npmrc") cfg=$(env | grep -ci '^npm_config')" >> ${log}; mkdir -p node_modules`);
   // The tool fails unless its dependencies are already there when it runs.
   script(join(folder, "scripts", "tool", "outil.sh"), `cd "$BRIGADE_WORKTREE"; [ -d scripts/tool/node_modules ] && [ -d app/node_modules ] || { echo "no node_modules" >&2; exit 3; }; mkdir -p "$3"; echo png > "$3/a.png"`);
   const env = { PATH: process.env.PATH, BRIGADE_SANDBOX_BIN: join(root, "bwrap"), BRIGADE_NPM_BIN: join(root, "npm") };
@@ -31,7 +31,7 @@ test("a folder with no node_modules: the dependencies are installed, without scr
   assert.equal(await s.run(s.folder, s.tool, npm), null);
   const lines = readFileSync(s.log, "utf8").trim().split("\n");
   assert.equal(lines.length, 3);
-  assert.match(lines[0] as string, /^npm ci --ignore-scripts --userconfig \/dev\/null --globalconfig \/dev\/null proxy=http:\/\/127\.0\.0\.1:\d+ npmrc=0 cfg=0$/);
+  assert.match(lines[0] as string, /^npm ci --ignore-scripts --userconfig \S+user\.npmrc --globalconfig \S+ proxy=http:\/\/127\.0\.0\.1:\d+ npmrc=0 cfg=0$/);
   assert.match(lines[1] as string, /^npm ci --ignore-scripts .* npmrc=0 cfg=0$/);
   assert.equal(lines[2], "tool");
   assert.ok(existsSync(join(s.folder, PROOF_DIR, "a.png")));
@@ -67,4 +67,15 @@ test("a hostile delivery: its .npmrc has no effect, and a lockfile that resolves
   assert.equal(await s.run(s.folder, s.tool, npm), null);
   assert.match(readFileSync(s.log, "utf8"), /npmrc=0 cfg=0/);
   assert.equal(existsSync(marker), false);
+});
+
+test("the real npm accepts the install's config files and installs an empty lockfile", async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] };
+  for (const dir of ["scripts/tool", "app"]) {
+    writeFileSync(join(s.folder, dir, "package.json"), '{"name":"x","version":"1.0.0"}');
+    writeFileSync(join(s.folder, dir, "package-lock.json"), '{"name":"x","version":"1.0.0","lockfileVersion":3,"requires":true,"packages":{"":{"name":"x","version":"1.0.0"}}}');
+  }
+  const { BRIGADE_NPM_BIN: _stub, ...env } = s.env;
+  assert.equal(await proofRun(s.clone, env, "linux")(s.folder, s.tool, npm), null);
+  assert.ok(existsSync(join(s.folder, "app", "node_modules")));
 });

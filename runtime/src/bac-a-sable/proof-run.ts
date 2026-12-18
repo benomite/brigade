@@ -29,10 +29,8 @@ function exec(bin: string, args: string[], options: SpawnOptions, what: string):
 }
 
 // The first `resolved` of a lockfile that is not `https://` on one of the hosts, else `undefined`.
-const outsideHosts = (lock: string, hosts: string[]) => {
-  const packages = Object.values(JSON.parse(lock).packages ?? {}) as { resolved?: string }[];
-  return packages.find((one) => one.resolved !== undefined && !hosts.some((host) => one.resolved?.startsWith(`https://${host}/`)))?.resolved;
-};
+const outsideHosts = (lock: string, hosts: string[]) =>
+  [...lock.matchAll(/"resolved":\s*"([^"]*)"/g)].map((one) => one[1] as string).find((url) => !hosts.some((host) => url.startsWith(`https://${host}/`)));
 
 // The tool needs its own dependencies (its browser) and the app's, which a folder just made does not have. The delivery's folder is never where npm runs (it would read
 // the delivery's `.npmrc`): only its `package.json` and lockfile are copied to a fresh folder beside it, `npm ci` runs there without install scripts, with no config file
@@ -46,12 +44,16 @@ export async function installDeps(folder: string, tool: Tool, npm: Tool | undefi
   const gate = await ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
   const work = fs.mkdtempSync(join(dirname(dir), ".npm-"));
   try {
+    // npm 11 refuses one file loaded as both configs: the user's is an empty file, the global one a path with none.
+    const user = join(work, "user.npmrc");
+    fs.writeFileSync(user, "");
     for (const one of todo) {
       const from = fs.mkdtempSync(join(work, "d-")), bad = outsideHosts(fs.readFileSync(join(dir, one, "package-lock.json"), "utf8"), npm.hosts);
       if (bad !== undefined) return `the lockfile of ${one} resolves \`${bad}\` outside the hosts of \`${npm.name}\``;
       for (const file of ["package.json", "package-lock.json"]) fs.copyFileSync(join(dir, one, file), join(from, file));
-      const failed = await exec(env.BRIGADE_NPM_BIN ?? "npm", "ci --ignore-scripts --userconfig /dev/null --globalconfig /dev/null".split(" "), { cwd: from, env: cleanEnv(env, from, variablesDeRelais(gate.port)) }, "npm");
+      const failed = await exec(env.BRIGADE_NPM_BIN ?? "npm", [..."ci --ignore-scripts --userconfig".split(" "), user, "--globalconfig", `${user}.none`], { cwd: from, env: cleanEnv(env, from, variablesDeRelais(gate.port)) }, "npm");
       if (failed !== null) return `installing the dependencies of ${one} failed: ${failed}`;
+      fs.mkdirSync(join(from, "node_modules"), { recursive: true });
       fs.renameSync(join(from, "node_modules"), join(dir, one, "node_modules"));
     }
     return null;
