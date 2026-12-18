@@ -27,3 +27,6 @@ export const ghPull = {
 
 // The `gh` arguments that ask whether a file exists in a repository (its default branch).
 export const ghFile = { exists: (repository: string, path: string) => ["api", `repos/${repository}/contents/${path}`, "--silent"] };
+
+// GitHub's documented limit for a file in a repository: a larger one is refused before anything is sent.
+export const GITHUB_FILE_LIMIT = { bytes: 100 * 1024 * 1024, label: "100 MB" };
