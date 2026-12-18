@@ -138,7 +138,6 @@ export async function registerTheBackground(s: System): Promise<string | undefin
   if (s.plateforme === "win32") {
     const registered = await s.executer("reg", ["add", KEY_RUN, "/v", VALUE_RUN, "/t", "REG_SZ", "/d", `"${s.binaire}" ${ARGUMENT}`, "/f"]);
     if (registered.code !== 0) return failure(`the notification area icon's logon start could not be written (${KEY_RUN}, ${VALUE_RUN})`, registered);
-    return undefined;
   }
   return undefined;
 }

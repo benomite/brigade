@@ -502,6 +502,8 @@ it serves, and each one's lock) and rewrites it when that changes: the station's
 is in service on it, and the app reads it too. Stopping the kitchen stops no agent: each one finishes under its relay,
 and the next kitchen takes it back (`KillMode=process`).
 
+The kitchen also publishes what the station is in its gist's `brigade-station.json`: its name, machine, version, projects and, as `moteur` (`id`, `fallback`, `until`), the engine in service (`engine` of `en-service`). A station with no gist creates a secret one on its first turn and shows its pairing code in its log (`tape ce code dans l'app`); what it keeps (gist, code, pairing) is `<BRIGADE_STATION_DIR>/appairage.json`, and a gist gone from GitHub makes it create another. It writes on a change and every 285 s, looked at each turn (`account/github/publication.ts`, tests: `test/account/publication.test.ts`, including `kitchen/main.ts` started against a fake `gh`): that is what another computer's card shows.
+
 The box's update: every ten minutes `brigade-station-mise-a-jour.timer` installs the latest `station-<version>`
 release; if the kitchen does not say it is in service on it within two minutes, or serves fewer projects than before,
 the previous package comes back. `gel=oui` in `/var/lib/brigade/reglages` freezes the version.
@@ -559,7 +561,7 @@ check some of them, and their `FAIL` line names the rule; they judge only the fi
 - **A test's `git` runs under `ENV_GIT`** (`runtime/test/outils.ts`), and so does every child it launches that runs
   `git`: `env: { ...ENV_GIT, … }`, never `process.env`. The CI runner gives `git` no identity.
 - **No process launched by a station asks a question.** Every process the runtime launches goes through
-  `runtime/src/sans-invite.ts` (`GIT_TERMINAL_PROMPT=0`, a failing askpass, `GH_PROMPT_DISABLED=1`, `ssh -o
+  `runtime/src/shared/sans-invite.ts` (`GIT_TERMINAL_PROMPT=0`, a failing askpass, `GH_PROMPT_DISABLED=1`, `ssh -o
   BatchMode=yes`). A module that imports `node:child_process` directly fails `test/sans-invite.test.ts`.
 - **A rule the kitchen must keep in every state is judged by the simulation** (`runtime/test/simulation/rules.ts`, [`simulation.md`](simulation.md)),
   not only by the test of the ticket that taught it. A change that fixes a failure the simulation found removes its

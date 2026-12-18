@@ -6,7 +6,7 @@ Brigade runs on **three replaceable services**, each picked per project:
 |---|---|---|---|
 | **Ticket store** | tickets, their state, labels, comments, the chef's answers | GitHub issues, GitLab issues (gitlab.com) | Notion, Postgres… |
 | **Code host** | git, pull/merge requests, CI results | GitHub, GitLab (gitlab.com) | Gitea… |
-| **Engine** | the LLM that runs the agents | Claude (subscription) | Codex (phase 2, #5761), Mistral Vibe… |
+| **Engine** | the LLM that runs the agents | Claude (subscription), Claude (API key) | Codex (phase 2, #5761), Mistral Vibe… |
 
 **The core and the adapters (#5812).** The core is the code the kitchen reaches from its entry points: the interfaces (`store.ts`, `host.ts`,
 `engine.ts`) and everything that is not a provider's. An adapter is the folder `<service>/<provider>/` of a service (`ticket-store/github/`,
@@ -86,9 +86,9 @@ the open deliveries with their checks (`deliveriesOf`, `checksOf`: one verdict `
 workflow suite is still running, plus whether the branch conflicts), the CI result of an epic branch (`github/ci.ts`: `resultOf`, `hasRun`,
 `whatFailed`), what the base branch's last commit ran (`head-runs.ts`), the deliveries text a cook or the supervisor reads
 (`github/remote-state.ts`), the report of a previous delivery (`github/previous-report.ts`) and the supervisor's reading of the base (`baseFacts`).
-GitLab's `gitlab.ts` supplies `deliveriesOf`/`openDeliveries` (the open merge requests of the kitchen's branches in the project, with `has_conflicts`; their checks are read as below), `pullsText` (writers' merge requests only, by the project's members) and `previousReport`. A second provider supplies the same facts from its own API.
+GitLab's `gitlab/gitlab.ts` supplies `deliveriesOf`/`openDeliveries` (the open merge requests of the kitchen's branches in the project, with `has_conflicts`; their checks are read as below), `pullsText` (writers' merge requests only, by the project's members) and `previousReport`. A second provider supplies the same facts from its own API.
 
-**What GitLab supplies for the CI half** (`code-host/gitlab.ts`, `gitlab-ci.ts`; gitlab.com REST v4, the project addressed by its path; a run is a pipeline, a job is a pipeline job; the newest pipeline of each source — push, merge request, schedule — is the verdict, as the latest run of each workflow is GitHub's):
+**What GitLab supplies for the CI half** (`code-host/gitlab/gitlab.ts`, `ci.ts`, `checks.ts`; gitlab.com REST v4, the project addressed by its path; a run is a pipeline, a job is a pipeline job; the newest pipeline of each source — push, merge request, schedule — is the verdict, as the latest run of each workflow is GitHub's):
 
 | Gesture or function | GitLab's reading |
 |---|---|
@@ -201,11 +201,19 @@ gestures command in the reason.
 ## The engine (`runtime/src/engine/`)
 
 `Engine` in `engine.ts`; Claude's adapter `claude` in `claude/claude.ts` (with `claude/launch.ts`, Claude Code's command line, and
-`claude/token.ts`, its token). What the kitchen asks of an engine is in Brigade's words: it never writes Claude Code's flags,
+`claude/token.ts`, its token); the engine "Claude (API key)" is `claude-api/claude-api.ts`: the same command line and safeguards (it reuses `claude/launch.ts`), another credential — an Anthropic API key in the file named by `BRIGADE_ANTHROPIC_API_KEY_FILE` (readable by the service account only, read again at each launch), handed to the agent as `ANTHROPIC_API_KEY` in its environment, never on a command line, masked, its file hidden by the sandbox; the subscription token never reaches it, nor the key a subscription agent. Codex's adapter `codex` in `codex/codex.ts` (with `codex/launch.ts`, the Codex CLI's command line, and
+`codex/credential.ts`, its credential), in `ENGINES`. What the kitchen asks of an engine is in Brigade's words: it never writes Claude Code's flags,
 settings or token. `runtime/test/engine-seam.test.ts` fails, naming the rule, when a file outside `engine/` names Claude's token
 (`CLAUDE_CODE_OAUTH_TOKEN`, `BRIGADE_CLAUDE_TOKEN_FILE`, an API key) or Claude Code's command line (`--permission-mode`, `--setting-sources`,
 `BRIGADE_CLAUDE_BIN`, `claude auth`…). The files that still do are listed in `LEGACY` of that test, and the list only shrinks: the
 sandbox's Claude settings (`bac-a-sable/`), the station's Max login (`connexion-max/`) and the app's own `claude` calls (sign-in, first launch).
+
+**The switch (`engine/switch.ts`, #5860).** Every agent (cook, pass, manager, supervisor) starts on the station's `engine`, read at each launch
+from its settings file (`BRIGADE_STATION_SETTINGS`; `engine` and `fallbackEngine`, one of the app's `ENGINES`, the second different from the first).
+An engine says, in `quotaEnd(stream)`, when the quota its stream ran into is renewed; a run that ended on it marks its engine used up until then
+(`<station>/kitchen/engine-quota.json`), and the next agents start on the fallback until that moment, then on the engine again by themselves. With no
+fallback nothing starts and the launch says why. Each run's `meta.json` names its `engine`; the station's `en-service` file carries
+`engine: { id, fallback, until }` for the app.
 
 **The app's side (`app/src/engine/claude.ts`).** The second (the Second tab), the setup session and the card conversations start Claude through
 it: it alone writes `--continue`, `--append-system-prompt-file`, `--settings`, `-p`, `--resume` and `--allowedTools`. The second asks in
@@ -213,13 +221,14 @@ Brigade's words: a **role** (the second's or a card's), whether it **resumes** t
 for a card turn, its **allowed tools** and a **message** with an optional **session** to resume. `argumentsOfSecond`, `argumentsOfCard`,
 `argumentsOfSetup`, `argumentsOfTurn` return the command line, `launchOfSecond` the program (`BRIGADE_CLAUDE_BIN` or `claude`) and `readTurn` the
 session and the answer of a turn. Each checks the safeguards with the runtime's `missingSafeguard` first, and refuses naming the missing one.
-A second provider writes its counterpart of this file; the gate's `RULES` hold the flags above.
+`app/src/engine/codex.ts` is Codex's counterpart, with the same gestures (`codex`, or `BRIGADE_CODEX_BIN`; the role is `model_instructions_file`, the hooks a `-c hooks=…`, a turn `exec [resume <session>] --json`), and `app/src/engine/index.ts` picks the one the station's settings name (`engine`), at each launch. The gate's `RULES` hold the flags of both.
 
 | Gesture | In Brigade's words | A second provider must supply |
 |---|---|---|
 | `startAgent(engine, binary, request)` → `engine.start` | Start an agent with its **role** (cook, pass, manager, supervisor, closer, second, conversation), its **calibration** (model and effort), the **commands it may not run** (`DENIED_COMMANDS`: `gh pr merge`, `git push`), its **sandbox** (a wrapper of its command), the **relay** that sends it through its project's network gate, its private temporary root, and its input (never on a command line). It returns the command, its arguments and its environment | A command line that reads the input on its standard input and answers as a stream; a way to name a model and an effort; a way to refuse two command lines; the credential read from its file at each launch and given to that agent only |
 | `readAnswers(stream)` | The text of each turn of an agent's stream, oldest first (`final-answer.ts` then picks the answer that counts) | A stream the adapter can cut into turns, a line cut in half being skipped |
 | `readQuota(stream)` | The tokens a stream spent (the `spent:<n>` label of a ticket) | A count of the tokens (or a stable unit) of each turn |
+| `readQuotaEnd(stream, now?)` | The **quota-exhausted gesture**: when the quota that the stream says used up ends (ms since the epoch), or null when it does not say it, or not when. Claude reads a rejected `rate_limit_event` or its "usage limit reached\|<seconds>" result; Codex reads the date or the wait of its "usage limit" error | A stream that says when the quota comes back (a date, or a wait from `now`) |
 | `credentialFile(env)`, `credentialVariable`, `retainCredential(env)` | The file that holds the engine's credential, named by the station's environment: the sandbox hides it from every agent, and its value is masked wherever it would appear | A credential kept in one file readable by the service account only, and a way to hand it to the agent at launch |
 
 **The safeguards hold through the interface, whatever the engine** (`SAFEGUARDS`, Brigade's security goal). An engine declares how it supplies
@@ -231,6 +240,19 @@ each; `missingSafeguard(engine)` names the first it cannot supply, and `startAge
 | `isolation` | The agent runs inside the sandbox it is handed (`request.sandbox`), and loads no account, setting or memory of the machine beyond it |
 | `network-filter` | The agent's traffic leaves through `request.relay` only: its HTTP client honours the proxy variables, and no other way out is open |
 | `trusted-text` | The agent reads nothing but its input: no plugin, skill, hook, memory or outside server of the account or of the repository |
+
+**How Codex supplies them** (`CODEX_SAFEGUARDS` in `codex/codex.ts`; the sandbox's settings are Claude Code's format, so Codex writes its own equivalent in `codex/launch.ts`, not in `bac-a-sable/`, and `LEGACY` does not grow):
+- `isolation`: the command is wrapped by `request.sandbox` (the `bwrap` partition), Codex's own sandbox is open for a write (`danger-full-access`) and read-only otherwise, and its `CODEX_HOME` is a private folder under the agent's temporary root: no `config.toml`, login, memory or `AGENTS.md` of the account is there.
+- `network-filter`: the relay variables are in its environment and no key of another account (`OPENAI_API_KEY`) is; nothing opens its sandbox's network.
+- `trusted-text`: `-c` overrides read no byte of the repository's `AGENTS.md` (`project_doc_max_bytes=0`) and switch off MCP servers, hooks, plugins, memories, history and skills (`skills.bundled.enabled=false`, `skills.include_instructions=false`: none of the repository, the machine or Codex itself); the input comes on its standard input.
+- A station's setup that cannot supply one is told by `codexFor({ version, platform, enclosure })`: a Codex CLI older than `MINIMUM_VERSION` or silent on `--version` lacks `network-filter` and `trusted-text`; no sandbox to enter (none handed, or macOS, where Codex's Seatbelt profile is not written) lacks `isolation`. `missingSafeguard` then names it and the kitchen launches nothing. The real launch does this itself (`launcherOf`, through `engineOf` of `engine/index.ts`): it runs `codex --version`, reads the platform and tries the enclosure, then refuses with `no agent launched: <the missingSafeguard words>`.
+- The `-c` keys (`project_doc_max_bytes`, `mcp_servers`, `features.codex_hooks`, `features.plugins`, `features.memories`, `history.persistence`, `skills.bundled.enabled`, `skills.include_instructions`) are those of Codex's published `codex-rs/core/config.schema.json` (github.com/openai/codex).  `MINIMUM_VERSION` itself is not tied to a release note: check it on a real station.
+
+**How to cook on Codex** (a newcomer whose only engine is Codex; the guides are `installation-station.md` and `installation.md`, "Cooking on Codex"):
+1. Install the Codex CLI where the station's account finds it (`codex`, or `BRIGADE_CODEX_BIN`), and name Codex as the station's engine (`engine` in the settings file, `BRIGADE_STATION_SETTINGS`).
+2. Sign in to a ChatGPT subscription: on a server, run the installer with `BRIGADE_STATION_CODEX=1` (it runs `codex/connect-cli.ts` **instead of** the Max connection and installs no `claude`; it writes `/etc/brigade/codex.env`, which the unit loads, so that `BRIGADE_CODEX_CREDENTIAL_FILE` points to the sign-in, and the engine setting when none exists); in the app, `codex login`.
+3. Nothing in the setup then asks for Claude: the installer, the app's prerequisites (`app/src/prerequisites.ts` lists Codex in Claude's place when the station's engine is Codex) and the first-launch check (`first-launch.ts`, which names the engine in its message) read the station's engine. `runtime/test/newcomer-codex.test.ts` proves it end to end with a fake `codex` and no `claude` on the machine: setup, a cook, the pass and the delivery.
+4. Codex cooks only where it supplies its three safeguards (above): today a Linux station.
 
 **The checklist of phase 2 (#5761, Codex) and of any other engine**: (1) write `<engine>/<engine>.ts` implementing `Engine`, with its command line
 and its credential, and add it to `ENGINES` in `engine/index.ts` only when it really runs; (2) supply the three safeguards, each with its

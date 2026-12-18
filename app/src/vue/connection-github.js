@@ -86,7 +86,6 @@ export function holdConnectionGitHub(place, doc, { pont: bridge, apres: after })
     if (awaiting()) finish(end);
   });
   set();
-  return { carte: card };
 }
 
 // Connecté : une ligne, en tête des projets, qui dit sous quel compte GitHub — ce que cela fait, au survol.

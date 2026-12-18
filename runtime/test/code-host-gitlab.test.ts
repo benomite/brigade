@@ -1,7 +1,7 @@
 // The code host on GitLab, against a fake GitLab API: every gesture of the delivery half, and what the kitchen reads of the deliveries.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { descriptionOf, deliveriesOf, gitlabCodeHost, openDeliveries, previousReport, pullsText } from "../src/code-host/gitlab.ts";
+import { descriptionOf, deliveriesOf, gitlabCodeHost, openDeliveries, previousReport, pullsText } from "../src/code-host/gitlab/gitlab.ts";
 import type { Gl, GlCall } from "../src/kitchen/gitlab.ts";
 
 type Mr = Record<string, unknown>;

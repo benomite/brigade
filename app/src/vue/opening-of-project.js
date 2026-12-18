@@ -181,7 +181,6 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
     stateOfJourney,
     actionsOfFirst,
     accountOfJourney,
-    setTheFirst,
     openOfAStation,
     // Le projet ouvert, dès que le fichier l'a rendu : il n'est rendu qu'une fois.
     /** @param {(name: string) => Project | undefined} find */

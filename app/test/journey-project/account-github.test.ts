@@ -7,7 +7,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { failureOfGh, readTheAccountGitHub } from "../../src/account/connection-github.ts";
+import { readTheAccountGitHub } from "../../src/account/connection-github.ts";
 import { WITHOUT_POSIX } from "../helpers/posix.ts";
 
 const directory = (t: TestContext) => {
@@ -27,7 +27,7 @@ function oneFakeGh(t: TestContext, { sortie: output = "", erreurs: errors = "", 
   return { gh, appel: () => readFileSync(join(folder, "appel"), "utf8").trim() };
 }
 
-const read = (gh: string) => readTheAccountGitHub({ gh, env: process.env, echecDeGh: failureOfGh });
+const read = (gh: string) => readTheAccountGitHub({ gh, env: process.env });
 
 test("connecté : le login que `gh api user` rend, sans rien demander au terminal", { skip: WITHOUT_POSIX }, async (t) => {
   const fake = oneFakeGh(t, { sortie: "octo-chef\n" });

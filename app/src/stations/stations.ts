@@ -4,7 +4,7 @@
 // L'appairage : le chef tape le code de la station ; l'app cherche parmi les gists de station du compte celui qui publie
 // l'empreinte de ce code et y écrit l'appairage. Un code mal formé, inconnu ou échu est refusé en une ligne, sans rien écrire.
 import { capacitiesRead } from "../projects/request.ts";
-import { documentOfPairing, fingerprint, FILE_PAIRING, FILE_STATION, readPairing, readDocument, normalize, type DocumentPairing, type DocumentStation, type PublishedConnection } from "./document.ts";
+import { documentOfPairing, fingerprint, FILE_PAIRING, FILE_STATION, readPairing, readDocument, normalize, type DocumentPairing, type DocumentStation, type PublishedConnection, type PublishedEngine } from "./document.ts";
 import { followTheVersions, type VersionsViews } from "./versions.ts";
 import type { GistOfStation, GitHubOfStations } from "../account/stations/github.ts";
 export type StateOfStation = "en-ligne" | "hors-ligne" | "illisible";
@@ -12,7 +12,7 @@ export type StateOfStation = "en-ligne" | "hors-ligne" | "illisible";
 // publiés. Pour la liste de l'accueil (home.ts) : `dit`, son état en quelques mots (« online », « offline for 12 min ») ; sa
 // `version` ; ses `projets` ; sa connexion Max, nulle si elle n'en dit rien ; `versionDit`, sa ligne de mise à jour
 // (`ligneDeVersion`) ; `fournit`, ce que son appairage dit qu'elle fournit (document.ts).
-export type StationVue = { id: string; nom: string; machine: string; coeurs?: number; cuisine?: false; fournit?: string[]; etat: StateOfStation; ligne: string; dit: string; version: string; projets: string[]; max: PublishedConnection["etat"] | null; maxDepuis?: string | null; versionDit?: string };
+export type StationVue = { id: string; nom: string; machine: string; coeurs?: number; cuisine?: false; fournit?: string[]; etat: StateOfStation; ligne: string; dit: string; version: string; projets: string[]; max: PublishedConnection["etat"] | null; maxDepuis?: string | null; moteur?: PublishedEngine; versionDit?: string };
 // `sans` : pourquoi la dernière lecture n'a pas abouti (la liste est celle d'avant). `limite` : GitHub limite les appels du
 // compte, `reprise` l'heure où il les rend, nulle s'il ne l'a pas dite.
 export type SeenOfStations = { a: string; stations: StationVue[]; sans?: string; limite?: { reprise: string | null } };
@@ -107,6 +107,8 @@ export function holdStations(options: OptionsStations): Stations {
             // Une station qui se tait ne dit plus sa connexion : ce qu'elle en a publié avant n'est plus sûr.
             max: stateOf(document, instant).etat === "en-ligne" ? (document.connexionMax?.etat ?? null) : null,
             maxDepuis: stateOf(document, instant).etat === "en-ligne" ? (document.connexionMax?.depuis ?? null) : null,
+            // Pas plus que sa connexion : le moteur d'une station qui se tait n'est plus sûr.
+            ...(document.moteur === undefined || stateOf(document, instant).etat !== "en-ligne" ? {} : { moteur: document.moteur }),
             versionDit: lineOfVersion(document, instant, versions.vue(id, document.version, instant)),
           },
     );

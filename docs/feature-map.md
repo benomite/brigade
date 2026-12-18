@@ -83,7 +83,7 @@ The median and p75 time of a served ticket, and the time since a project was add
 A card opened: its details, its life as a line, the conversation with the second.
 
 - Reach: click a card's title on the board.
-- Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`
+- Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-feuille-moteur`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`
 - Tests: `app/test/card-open.test.ts`, `app/test/details-github.test.ts`
 
 ## Conversation with the second
@@ -124,7 +124,7 @@ Choose a direction among two or three sketches before the code is written.
 Who cooks a project: this computer, a station, nobody; stop, move, quota, engine.
 
 - Reach: a project, then `Stations`.
-- Screens: `stations-tab-ajoute`, `stations-tab-arret`, `stations-tab-cuit`, `stations-tab-deplacement`, `stations-tab-hors-ligne`, `stations-tab-ici-refuse`, `stations-tab-non-servi`, `stations-tab-personne`, `stations-tab-quota`, `choix-station-qui-cuit`, `moteur-carte`, `cooks-box-hors-fichier`
+- Screens: `stations-tab-ajoute`, `stations-tab-arret`, `stations-tab-cuit`, `stations-tab-deplacement`, `stations-tab-hors-ligne`, `stations-tab-ici-refuse`, `stations-tab-non-servi`, `stations-tab-personne`, `stations-tab-quota`, `choix-station-qui-cuit`, `moteur-carte`, `moteur-carte-principal`, `moteur-carte-sans-secours`, `moteur-carte-listes`, `moteur-carte-secours`, `stations-tab-moteur-publie`, `stations-tab-moteur-sans`, `cooks-box-hors-fichier`
 - Tests: `app/test/stations-tab`, `app/test/serve-here.test.ts`, `app/test/git-sign-in.test.ts`, `app/test/quota-github.test.ts`
 
 ## Move the kitchen

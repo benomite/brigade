@@ -12,7 +12,7 @@
 // Administrators, qui le peuvent de toute façon.
 import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { spawnSync } from "./sans-invite.ts";
+import { spawnSync } from "./shared/sans-invite.ts";
 
 // Une entrée de l'ACL, telle que .NET la rend : le compte par son SID, jamais
 // par un nom, qui dépend de la langue du système.

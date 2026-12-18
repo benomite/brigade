@@ -257,3 +257,11 @@ test("sur un Mac, la première inscription dit en clair ce qui tourne en fond av
     assert.equal(asked, false);
   }
 });
+
+test("sur un Mac, le plist donne à la cuisine le fichier des réglages de la station : son moteur et son secours y sont lus (#5860)", async (t) => {
+  const home = repertoireTemporaire(t);
+  const { systeme: system } = oneSystem(home, "darwin", { "launchctl print": 113 });
+  await registerTheStationOfBackground({ ...system, reglages: "/h/brigade/station-reglages.json" });
+  const plist = readFileSync(join(home, "Library", "LaunchAgents", "brigade.station.plist"), "utf8");
+  assert.match(plist, /<key>BRIGADE_STATION_SETTINGS<\/key>\n {4}<string>\/h\/brigade\/station-reglages\.json<\/string>/);
+});
