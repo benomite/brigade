@@ -148,6 +148,8 @@ test("more screens than a review holds still go to the judge: the first 12, each
   const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
   assert.equal(review.screens.length, 12);
   assert.match(review.screens[0].note, /13 screens differ, the first 12 are shown/);
+  assert.match(review.screens[0].note, /Not shown: screen-12\./);
+  assert.match(readFileSync(join(import.meta.dirname, "../../../agents/kitchen/design-pass.md"), "utf8"), /the first 12 are shown/);
   assert.deepEqual(s.comments, []);
 });
 

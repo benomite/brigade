@@ -71,7 +71,8 @@ export function proofMaker(deps: {
       return before !== undefined && before.equals(after ?? Buffer.alloc(0)) ? [] : [{ name: stem, note: "Changed on screen.", before: before === undefined ? null : `${stem}-before.png`, after: after === undefined ? null : `${stem}-after.png` }];
     });
     // More screens than a review holds (a shared colour or CSS): the first ones are shown, and each says how many differ, for the judge to read the diff.
-    const screens = differing.map((one) => (differing.length > LIMITS.screens ? { ...one, note: `Changed on screen: ${differing.length} screens differ, the first ${LIMITS.screens} are shown.` } : one)).slice(0, LIMITS.screens);
+    const unshown = differing.slice(LIMITS.screens).map((one) => one.name);
+    const screens = differing.map((one) => (unshown.length > 0 ? { ...one, note: `Changed on screen: ${differing.length} screens differ, the first ${LIMITS.screens} are shown. Not shown: ${unshown.join(", ")}.` } : one)).slice(0, LIMITS.screens);
     // The proof's commit (only its folder), kept as `refs/brigade/proof/<n>` here and on the remote; the same files are in the pass's folder, for it to open.
     const shown = join(folder, "docs", "captures", String(n)), entries: string[] = [];
     fs.rmSync(shown, { recursive: true, force: true });
