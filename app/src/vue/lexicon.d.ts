@@ -14,3 +14,4 @@ export declare const READING: string;
 export declare const APPROVE_SCREENS: string;
 export declare const CHOOSE_A_DIRECTION: string;
 export declare const OPEN_DESIGN: { review: string; sketches: string };
+export declare const ADD_FILES: string;
