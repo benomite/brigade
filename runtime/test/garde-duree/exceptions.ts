@@ -169,6 +169,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/design/circuit.test.ts", test: "circuit 6: the branch did not move but the CI read is for another commit: the approval waits for the CI of that commit" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved while the CI runs: it waits, then merges once the CI is green; red, a cook gets the failure (#4907)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved, then a changed image: nothing merges, the pass judges it, and the chef is asked again (#4907)" },
+  { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved, then a changed screen: nothing merges, the pass judges it, and the chef is asked again (#4907)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved, then a new protected file: nothing merges, the pass judges it, and the chef is asked again (#4907)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "approved, then a change inside a protected file already listed: nothing merges, the pass judges it, and the chef is asked again (#4907)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "a send-back on a lone ticket merges nothing, gives the cook the chef's exact words and keeps the try label; a new version can be asked again (#4907)" },
