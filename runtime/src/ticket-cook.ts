@@ -82,6 +82,8 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     return folder;
   };
 
+  // The ticket's branch, on the code host, at `head` (a parked ticket's branch must exist there for the chef's files to land on it).
+  const publish = async (head: string, branch: string): Promise<void> => void (await git(clone, ["push", "--quiet", "origin", `${head}:refs/heads/${branch}`]));
   return {
     prepare,
     // Where the old folder is, if `prepare` moved one aside for this ticket; else "".
@@ -104,10 +106,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
         return { kind: "unreadable", reason: (error as Error).message };
       }
     },
-    // The ticket's branch, on the code host, at `head` (a parked ticket's branch must exist there for the chef's files to land on it).
-    async publish(head: string, branch: string): Promise<void> {
-      await git(clone, ["push", "--quiet", "origin", `${head}:refs/heads/${branch}`]);
-    },
+    publish,
     // The head of a folder, which the clone must have: a commit it lacks is looked for at the origin, never fetched from the folder.
     async headOf(folder: string): Promise<string> {
       const head = (await sandbox.read(folder, ["rev-parse", "HEAD"])).trim();
@@ -119,7 +118,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     async mergeIn(n: number, target: string, branch: string): Promise<void> {
       const folder = await prepare(n, branch, target, true), run = await repo(n);
       if (!(await bringInTarget(run, target))) return void (await sandbox.write(folder, ["merge", "--abort"]).catch(() => ""));
-      await this.publish(await fetchTicket(git, sandbox.uploadPack(folder), clone, folder, branch, n), branch);
+      await publish(await fetchTicket(git, sandbox.uploadPack(folder), clone, folder, branch, n), branch);
     },
     // The ticket is over: its folder goes, and what the clone fetched of it.
     remove: async (n: number): Promise<void> => {
