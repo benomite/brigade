@@ -70,7 +70,7 @@ export function defautDeLAcl(fichier: string, acl: Acl, quoi: string): string | 
 // (`PSModulePath`) ne se charge pas dans celui du système. Le PowerShell est celui
 // du système, par son chemin : jamais celui qu'un PATH trouverait.
 const powershell = () => join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-export function jouer(script: string, fichier: string): string {
+export function play(script: string, fichier: string): string {
   const env: NodeJS.ProcessEnv = { ...process.env, BRIGADE_FICHIER_PROTEGE: fichier };
   for (const nom of Object.keys(env)) if (nom.toUpperCase() === "PSMODULEPATH") delete env[nom];
   // Une garde large (timeout) : PowerShell démarre lentement sur une machine chargée.
@@ -105,7 +105,7 @@ $sddl = $acl.GetSecurityDescriptorSddlForm('Access')
 
 // L'ACL de `fichier`, lue par .NET. Lève si elle ne se lit pas.
 export function lireAcl(fichier: string): Acl {
-  const lu = JSON.parse(jouer(LIRE, fichier)) as { compte?: unknown; proprietaire?: unknown; daclNulle?: unknown; regles?: unknown };
+  const lu = JSON.parse(play(LIRE, fichier)) as { compte?: unknown; proprietaire?: unknown; daclNulle?: unknown; regles?: unknown };
   if (typeof lu.compte !== "string" || typeof lu.proprietaire !== "string" || typeof lu.daclNulle !== "boolean") throw new Error("PowerShell n'a rendu ni le compte, ni le propriétaire du fichier");
   const regles = (lu.regles === null || lu.regles === undefined ? [] : Array.isArray(lu.regles) ? lu.regles : [lu.regles]) as Regle[];
   return { compte: lu.compte, proprietaire: lu.proprietaire, daclNulle: lu.daclNulle, regles };

@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { jouer } from "../../src/droits.ts";
+import { play } from "../../src/droits.ts";
 
 export const EVERYONE = "S-1-1-0";
 export const USERS = "S-1-5-32-545";
@@ -39,7 +39,7 @@ $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRul
 // Ne laisse à `fichier` qu'une entrée : le compte du service, sans rien hériter
 // de son dossier. Lève si Windows refuse.
 function protegerSousWindows(fichier: string): void {
-  jouer(PROTEGER, fichier);
+  play(PROTEGER, fichier);
 }
 
 // Les fichiers que ce process a déjà fermés : les réécrire garde leur ACL.

@@ -10,3 +10,4 @@ const rawDependsOn = (body: string): number[] =>
 // What one declares, its body's and GitHub's "blocked by" links (open ones only: the caller passes them), then those still
 // open. The kitchen and the app both read dependencies here.
 export const dependenciesOf = (body: string, blockedBy: readonly number[]): number[] => [...new Set([...dependsOn(body), ...blockedBy.filter((n) => n !== epicOf(body))])];
+export const waitsFor = (body: string, blockedBy: readonly number[], open: ReadonlySet<number>): number[] => dependenciesOf(body, blockedBy).filter((n) => open.has(n));
