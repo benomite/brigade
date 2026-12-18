@@ -1,9 +1,17 @@
 // Les réglages d'un cook sans bac à sable (#4391) : mêmes refus que le bac à sable, sans le noyau.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LECTURES_INTERDITES, reglagesSansBacASable } from "../../src/bac-a-sable/configuration.ts";
-import { dansLeModeRestreint } from "../../src/bac-a-sable/local.ts";
+import { LECTURES_INTERDITES, reglagesSansBacASable, type CookSansBac } from "../../src/bac-a-sable/configuration.ts";
 import { reglesDuProjet } from "../../src/reseau.ts";
+
+// Les arguments d'un cook lancé sans bac à sable : son `--permission-mode` —
+// `bypassPermissions` — devient `dontAsk`, et les réglages restreints
+// (`reglagesSansBacASable`) se posent par `--settings` à sa place.
+export function dansLeModeRestreint(args: readonly string[], cook: CookSansBac): string[] {
+  const mode = args.indexOf("--permission-mode");
+  if (mode === -1 || mode + 1 >= args.length) throw new Error("arguments de `claude` sans `--permission-mode` : le mode restreint ne s'y pose pas");
+  return [...args.slice(0, mode), "--permission-mode", "dontAsk", "--settings", JSON.stringify(reglagesSansBacASable(cook)), ...args.slice(mode + 2)];
+}
 
 const cook = { worktree: "/Users/chef/wt/12", caches: ["/Users/chef/.cache/x"], hotes: reglesDuProjet(["registry.npmjs.org"]), home: "/Users/chef" };
 

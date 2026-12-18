@@ -1,3 +1,4 @@
+import { isTemporary } from "../../src/github-temporary.ts";
 import assert from "node:assert/strict";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -62,6 +63,15 @@ test("a `gh` that exits before reading its input is a failed call, not a crash o
   chmodSync(gh, 0o755);
   // More than a pipe holds: the write is still pending when `gh` is gone.
   await assert.rejects(ghCli(gh, process.env)(["api", "graphql"], "x".repeat(4 * 1024 * 1024)), /gh api graphql: refused/);
+});
+
+test("a `gh` that never answers is stopped at its time limit and fails as a temporary error: it never freezes the turn (#5977)", { skip: posixOnly("the fake gh is a #!/bin/sh script") }, async (t) => {
+  const gh = join(repertoireTemporaire(t), "gh");
+  writeFileSync(gh, "#!/bin/sh\nexec sleep 60\n");
+  chmodSync(gh, 0o755);
+  const started = Date.now();
+  await assert.rejects(ghCli(gh, { ...process.env, BRIGADE_GH_LIMIT_SECONDS: "0.3" })(["api", "graphql"]), (error: Error) => /^gh api graphql: timed out after 0\.3 s/.test(error.message) && isTemporary(error));
+  assert.ok(Date.now() - started < 10_000);
 });
 
 test("readState tells a split epic and the children it names, and lists the epic branches; an epic branch maps to its issue (#4697, #5020)", async () => {

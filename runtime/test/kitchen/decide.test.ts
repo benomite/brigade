@@ -230,6 +230,18 @@ test("an epic waiting for the chef's merge takes its group's place, so the ticke
   assert.deepEqual(takes(decide(taken, conflicting, context({ places: 10, running: { cooks: [5081], passes: [], manager: false, supervisor: true } }))), [5080]);
 });
 
+// #5796 has a closed child (5970), so it ranks ahead of #5761: without the repair it holds the place and #5954 waits.
+test("an epic whose open children all depend on an epic waiting only for the chef holds no place: the next epic's child starts (#6000)", () => {
+  const issues = [
+    issue(5795, ["epic", "prio:1", "parked:chef", "approved"], { split: true, children: [5800] }),
+    issue(5796, ["epic", "prio:1"], { split: true, children: [5970] }), child(5981, 5796, ["fire", "prio:1"], { dependsOn: [5795] }), child(5984, 5796, ["fire", "prio:1"], { dependsOn: [5981] }),
+    issue(5761, ["epic", "prio:1"], { split: true }), child(5954, 5761, ["fire", "prio:1"]),
+  ];
+  const mergeable = [pr(5795, { number: 5972 })];
+  assert.deepEqual(takes(decide(issues, mergeable, context({ places: 4 }))), [5954]);
+  assert.deepEqual(waitsOf(issues, mergeable).filter((line) => line.startsWith("#5954")), []);
+});
+
 test("an epic approved and waiting only for the chef holds no place: the next epic's tickets start, and it is merged when the chef answers (#5888)", () => {
   const issues = [
     issue(5759, ["epic", "prio:1", "parked:chef", "approved"], { split: true, children: [5760] }),
@@ -413,4 +425,11 @@ test("a ready ticket of an untrusted author, or carrying human or idea, is shown
   const issues = [issue(1, ["fire", "prio:2", "triage"], { trusted: false }), issue(2, ["fire", "human"]), issue(3, ["fire", "idea"])];
   idleLog((line) => lines.push(line))(issues, [], [], { places: 2, running: { cooks: [], passes: [], manager: false, supervisor: false } });
   assert.match(lines[0] ?? "", /#1 \(its author is not trusted: a writer labels it `accepted`.*#2 \(it carries `human`.*#3 \(it carries `idea`/);
+});
+
+test("eight open fire tickets (prio:2, triage, model and effort labels) with no agent running: parked, none is taken; once the supervisor unparks them, a cook is taken in the same decision (#6030)", () => {
+  const labels = (parked: boolean) => ["fire", "prio:2", "triage", "model:opus", "effort:high", ...(parked ? ["parked"] : [])];
+  const tickets = (parked: boolean) => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => issue(6000 + n, labels(parked)));
+  assert.deepEqual(takes(decide(tickets(true), [], context())), []);
+  assert.deepEqual(takes(decide(tickets(false), [], context())), [6001, 6002]);
 });

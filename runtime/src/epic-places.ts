@@ -11,16 +11,28 @@ import { byPriorityThenAge, free, has, isParked, LABELS, priority, type Issue, t
 export const groupOf = (issue: Issue) => (priority(issue) === 0 ? 0 : 1);
 const unfinished = (epic: Issue, issues: readonly Issue[]) =>
   epic.trusted && has(epic, LABELS.epic) && (!isParked(epic) || (has(epic, LABELS.parkedChef) && has(epic, LABELS.approved))) && !has(epic, LABELS.human) && !has(epic, LABELS.idea) && (epic.split === true || issues.some((one) => one.epic === epic.number));
-// An unfinished epic of the group other than `except`: while there is one, no lone ticket of the group becomes an epic (split.ts).
-export const epicOfGroup = (issues: readonly Issue[], group: number, except: number) => issues.find((one) => one.number !== except && groupOf(one) === group && unfinished(one, issues));
-export function epicPlaces(issues: readonly Issue[], prs: readonly PullRequest[]) {
+function holdingEpics(issues: readonly Issue[], prs: readonly PullRequest[]) {
   const open = new Set(issues.map((one) => one.number)), started = new Set(prs.map((pr) => pr.issue));
   const underWay = (epic: Issue) => issues.some((one) => one.epic === epic.number && (has(one, LABELS.taken) || has(one, LABELS.inPass) || started.has(one.number)));
   const rank = (epic: Issue) => (started.has(epic.number) ? 0 : (epic.children ?? []).some((n) => !open.has(n)) ? 1 : underWay(epic) ? 2 : 3);
   const epics = issues.filter((one) => has(one, LABELS.epic)).sort(byPriorityThenAge);
   // An epic that waits only for the chef holds nothing while its pull request is mergeable: the kitchen goes on with the next epic (#5888).
   const forChef = (epic: Issue) => has(epic, LABELS.parkedChef) && has(epic, LABELS.approved) && prs.find((pr) => pr.issue === epic.number)?.conflicting !== true;
-  const holding = epics.filter((epic) => unfinished(epic, issues) && !forChef(epic)).sort((a, b) => rank(a) - rank(b));
+  // An epic whose open children all wait, through `Depends on`, for an epic that waits only for the chef holds nothing either (#6000).
+  const chefEpics = new Set(epics.filter((epic) => unfinished(epic, issues) && forChef(epic)).map((epic) => epic.number));
+  const blocked = (n: number, seen: number[] = []): boolean =>
+    !seen.includes(n) && (issues.find((one) => one.number === n)?.dependsOn ?? []).some((d) => open.has(d) && (chefEpics.has(d) || blocked(d, [...seen, n])));
+  const stuck = (epic: Issue) =>
+    !started.has(epic.number) &&
+    issues.some((one) => one.epic === epic.number) &&
+    issues.every((one) => one.epic !== epic.number || (!has(one, LABELS.taken) && !has(one, LABELS.inPass) && !started.has(one.number) && blocked(one.number)));
+  const holding = epics.filter((epic) => unfinished(epic, issues) && !forChef(epic) && !stuck(epic)).sort((a, b) => rank(a) - rank(b));
+  return { holding, epics, forChef, open, started };
+}
+// An epic of the group other than `except` that holds its place (not waiting only for the chef, not blocked by it): while there is one, no lone ticket of the group becomes an epic (split.ts).
+export const epicOfGroup = (issues: readonly Issue[], group: number, except: number) => holdingEpics(issues, []).holding.find((one) => one.number !== except && groupOf(one) === group);
+export function epicPlaces(issues: readonly Issue[], prs: readonly PullRequest[]) {
+  const { holding, epics, forChef, open, started } = holdingEpics(issues, prs);
   const holder = [0, 1].map((group) => holding.find((epic) => groupOf(epic) === group));
   const needed = new Set<number>();
   // What a ticket waits for, followed: its own `Depends on`, and every child of an epic it waits for.

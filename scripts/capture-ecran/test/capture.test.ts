@@ -4,12 +4,13 @@
 // demanderait au réseau, et, là où l'on peut couper le réseau sans être root, elle tourne sans.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { promisify } from "node:util";
 import { capturer, ecrans, fichierDe } from "../capture.ts";
+import { sortieDans } from "../sortie.ts";
 
 const lancer = promisify(execFile);
 const COMMANDE = join(import.meta.dirname, "..", "capture.ts");
@@ -131,6 +132,36 @@ describe("ce que la page reçoit", () => {
     assert.ok("fichier" in servi && servi.fichier.endsWith(join("app", "src", "vue", "vue.js")));
   });
 
+  test("un lien symbolique vers un fichier hors de app/ n'est pas servi, un fichier ordinaire l'est", () => {
+    const dir = mkdtempSync(join(tmpdir(), "fichier-de-"));
+    try {
+      mkdirSync(join(dir, "app"));
+      writeFileSync(join(dir, "secret.txt"), "secret");
+      writeFileSync(join(dir, "app", "ok.js"), "ok");
+      symlinkSync(join(dir, "secret.txt"), join(dir, "app", "lien.js"));
+      const app = realpathSync(join(dir, "app"));
+      const servi = fichierDe("http://app.brigade.invalid/ok.js", undefined, app);
+      assert.ok("fichier" in servi);
+      if (servi.fd !== undefined) closeSync(servi.fd);
+      assert.ok("absente" in fichierDe("http://app.brigade.invalid/lien.js", undefined, app));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("un app/ qui est lui-même un lien vers l'extérieur n'est pas servi", () => {
+    const dir = mkdtempSync(join(tmpdir(), "fichier-de-"));
+    try {
+      mkdirSync(join(dir, "dehors"));
+      mkdirSync(join(dir, "worktree"));
+      writeFileSync(join(dir, "dehors", "secret.js"), "secret");
+      symlinkSync(join(dir, "dehors"), join(dir, "worktree", "app"));
+      assert.ok("absente" in fichierDe("http://app.brigade.invalid/secret.js", undefined, join(realpathSync(join(dir, "worktree")), "app")));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("rien d'ailleurs : toute autre adresse est refusée", () => {
     for (const adresse of ["https://github.com/benomite/brigade", "http://127.0.0.1:20839/", "https://fonts.googleapis.com/css2?family=Archivo"]) {
       assert.ok("refusee" in fichierDe(adresse), adresse);
@@ -170,5 +201,17 @@ describe("la ligne de commande", () => {
 
   test("un fichier de sortie qui n'est pas un .png est refusé", async () => {
     await assert.rejects(lancer(process.execPath, [COMMANDE, "ajout", "/tmp/capture.jpg"]), (erreur: { code: number; stderr: string }) => erreur.code === 2 && /doit finir par \.png/.test(erreur.stderr));
+  });
+
+  test("sortieDans refuse un chemin absolu, un `..`, un dossier lien vers l'extérieur ; sans racine, le chemin reste libre", () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), "sortie-")));
+    const racine = join(base, "wt"), dehors = join(base, "dehors");
+    mkdirSync(racine);
+    mkdirSync(dehors);
+    symlinkSync(dehors, join(racine, "lien"));
+    for (const mauvais of [join(dehors, "x.png"), "../dehors/x.png", "lien/x.png", "lien/neuf/x.png"]) assert.throws(() => sortieDans(mauvais, racine), /sous le worktree/, mauvais);
+    assert.equal(sortieDans("a/b.png", racine), join(racine, "a", "b.png"));
+    assert.equal(sortieDans("/tmp/libre.png", ""), "/tmp/libre.png");
+    rmSync(base, { recursive: true, force: true });
   });
 });

@@ -46,16 +46,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { APP_OF_PACKAGE, NODE_OF_PACKAGE, RUNTIME_OF_PACKAGE } from "../src/locations.ts";
 import { APP, Arret, dependancesDeProduction, empreinteAnnoncee, majeureReclamee, NOM, AGENTS, RUNTIME, versionCourte, versionDuCommit } from "./construire.ts";
-import { extraireZip, porterLApp, sha256, telecharger, zipDElectron } from "./windows.ts";
-
-const REFUS = 2;
-const ECHEC = 1;
-const refuser = (motif: string): never => {
-  throw new Arret(motif, REFUS);
-};
-const echouer = (motif: string): never => {
-  throw new Arret(motif, ECHEC);
-};
+import { echouer, extraireZip, porterLApp, refuser, sha256, telecharger, zipDElectron } from "./windows.ts";
 
 const ICI = import.meta.dirname;
 export const ARCH = "x64";
