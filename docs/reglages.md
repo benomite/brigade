@@ -7,7 +7,7 @@ where a value is kept before you change it. The three levels are named with the 
 
 | Level | Where it is kept | Who changes it, and how | Shared with the collaborators? |
 |---|---|---|---|
-| **project** | `.brigade/kitchen.json` and `.claude/brigade/reseau`, in the project's repository | by a pull request | yes: everyone who clones the repository gets it |
+| **project** | `.brigade/kitchen.json` and `.brigade/tools.json`, in the project's repository | by a pull request | yes: everyone who clones the repository gets it |
 | **this computer** | the station's configuration, on that machine | the chef, on that station (`brigade <projet> station`, or the app) | no: private to the station |
 | **you** | `~/.config/brigade/app.json` | the chef, in the app | no: it follows the chef, not the project |
 
@@ -62,24 +62,23 @@ Only its `closer` object is read at this level (`runtime/src/closer.ts`), to ope
 | `closer.calibration` | `{ "model": "…", "effort": "…" }` | none | The model and effort of the closing issue. Without it the kitchen opens no closing pass. |
 | `closer.maxRemovedLines` | a positive integer | `500` | The most lines a closing pass may remove. |
 
-### `.claude/brigade/reseau`
+### `.brigade/tools.json`
 
-The network allowlist of the project (`runtime/src/reseau.ts`). A text file, one host per line; a blank line or a
-line starting with `#` is skipped.
+The project's outside tools (`runtime/src/shared/tools-declaration.ts`). The network allowlist of its cooks comes from
+here: the union of the `hosts` of the tools that hold no `secret`, besides Anthropic (`anthropic.com`, `claude.ai`,
+`claude.com`) and GitHub (`github.com`, `githubusercontent.com`), with their subdomains. The hosts of a tool with a
+`secret` are reached by the kitchen alone, when it runs that tool, never by an agent's sandbox. Settings shows the
+allowlist, read-only; change it by a pull request on this file.
 
-| Line | Meaning |
+| Host | Meaning |
 |---|---|
 | `registry.npmjs.org` | that host, on ports 443 and 80 |
 | `*.example.com` | `example.com` and every subdomain of it |
 | `example.com:8443` | that host, on that port only (1 to 65535) |
 
-A host has two labels at least (`*.com` is refused) and is never an address. A line that is none of these opens nothing
-and is reported with its line number; the other lines still apply.
-
-**Default:** without the file, the cooks reach only the base: Anthropic (`anthropic.com`, `claude.ai`, `claude.com`)
-and GitHub (`github.com`, `githubusercontent.com`), with their subdomains. No package registry is in the base: a
-project's are the ones it names here. The file is read on the base branch. A connection to any other host is
-refused, and the refusal says which line to add.
+A host has two labels at least (`*.com` is refused) and is never an address. A tool whose entry is refused opens nothing
+and is reported; the other tools still apply. The file is read on the base branch. A connection to any other host is
+refused. How to declare a tool, and how the kitchen runs it: [`tools.md`](tools.md).
 
 ## 2. This machine — the station's settings
 

@@ -211,6 +211,12 @@ jobs:
           cache-dependency-path: ${{ matrix.zone }}/package-lock.json
       - name: Dépendances
         run: npm ci --ignore-scripts --prefix ${{ matrix.zone }}
+      # Le test de l'outil `capture` du runtime prend une vraie capture, comme le fait le cook : le navigateur de scripts/capture-ecran, installé comme le fait worktree-setup.sh.
+      - name: Dépendances de capture-ecran et de l'app
+        if: ${{ matrix.zone == 'runtime' }}
+        run: |
+          npm ci --ignore-scripts --prefix scripts/capture-ecran
+          npm ci --ignore-scripts --prefix app
       # Les fichiers de la part : ceux que la PR touche (`tests-touches.mjs`, comme les gates), ou tous
       # sur `main`, où le diff est vide. Le script `test` de la zone y remplace son motif par la part.
       - name: Tests

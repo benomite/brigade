@@ -8,11 +8,23 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { configurer, type Cook, type Reglages } from "../../src/bac-a-sable/configuration.ts";
 import { DECLARATION_BAC_A_SABLE, DeclarationRefusee, lireDeclarationBacASable } from "../../src/bac-a-sable/declaration.ts";
+import { InvalidConfig } from "../../src/invalid-config.ts";
 import { SEATBELT, type Sondes } from "../../src/bac-a-sable/detection.ts";
-import { configBacASableLocal, dansLeBacASableLocal, type BacASableLocal } from "../../src/bac-a-sable/local.ts";
+import { dansLeBacASableLocal, PLATEFORME_LOCALE, verifier, type BacASableLocal, type Declaree, type Lieux } from "../../src/bac-a-sable/local.ts";
 import { argumentsClaude } from "../../src/engine/claude/launch.ts";
-import { reglesDuProjet } from "../../src/reseau.ts";
+import { reglesDuProjet, type Regle } from "../../src/reseau.ts";
+import type { ServiceLocal } from "../../src/sandbox/services-locaux.ts";
 import { ENV_GIT, git, lireALaBase, repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
+
+// Le bac à sable de la cuisine d'un projet. Nul hors de macOS : la cuisine
+// n'est pas locale, et la cloison de sa machine la garde. Sous macOS, une
+// vérification qui échoue est un refus : la cuisine ne s'ouvre pas.
+export function configBacASableLocal(sondes: Sondes, lieux: Lieux, hotes: () => Regle[], services?: () => ServiceLocal[], declaree?: Declaree): BacASableLocal | null {
+  if (sondes.plateforme !== PLATEFORME_LOCALE) return null;
+  const verification = verifier(sondes, lieux);
+  if (!verification.ok) throw new InvalidConfig(`sur ce Mac, chaque cook part dans le bac à sable, et il n'est pas utilisable — ${verification.raison}`, "sandbox-unusable");
+  return { version: verification.version, home: lieux.home as string, caches: lieux.caches, hotes, services, ...declaree };
+}
 
 const rienNeReste = temporaireDuFichier();
 

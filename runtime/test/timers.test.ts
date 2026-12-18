@@ -44,8 +44,11 @@ const REVIEWED: Record<string, [number, string]> = {
   "runtime/src/connexion-max/connecter-cli.ts": [1, GUARD],
   "runtime/src/bac-a-sable/ticket-git.ts": [1, GUARD],
   "runtime/src/relais.ts": [2, "SIGKILL after the grace period of a stop"],
-  "runtime/src/station/portes.ts": [2, `${WATCH}; ${POLL}`],
+  "runtime/src/station/portes.ts": [1, WATCH],
   "runtime/src/worktree-git.ts": [2, GUARD],
+  "runtime/src/tools/call.ts": [1, GUARD],
+  "runtime/src/tools/serve.ts": [1, `${WATCH}; a cook's request sends no event to the kitchen`],
+  "runtime/src/tools/spool.ts": [1, "waits for the kitchen's answer file, which sends no event to the cook's command"],
 };
 
 function files(dir: string): string[] {

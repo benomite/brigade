@@ -1,0 +1,6 @@
+{
+  "source": "f8a177881be2dc65886c4a0d014dfcf470424b98",
+  "screens": [
+    { "name": "Project settings, with the declared tools", "note": "The tools row lists each tool of .brigade/tools.json (command, hosts, secret name, capability) in place of the network allowlist; read-only.", "before": null, "after": "settings-tools-after.png" }
+  ]
+}

@@ -6,11 +6,36 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { annoncerEnService } from "../../src/mise-a-jour/en-service.ts";
-import { ecrireEtatMiseAJour, lireEtatMiseAJour, lireIssues } from "../../src/mise-a-jour/etat.ts";
+import { ecrireEtatMiseAJour, ISSUES, lireEtatMiseAJour, type Issue } from "../../src/mise-a-jour/etat.ts";
 import { passer } from "../../src/mise-a-jour/mettre-a-jour.ts";
 import type { Publication, Publications } from "../../src/mise-a-jour/publications.ts";
 import type { Systeme } from "../../src/mise-a-jour/systeme.ts";
 import { jusqua, repertoireTemporaire } from "../outils.ts";
+
+const estIssue = (lu: unknown): lu is Issue => {
+  const issue = lu as Partial<Record<string, unknown>> | null;
+  if (typeof issue !== "object" || issue === null || typeof issue.le !== "string") return false;
+  if (issue.quoi === "passee") return typeof issue.version === "string";
+  return issue.quoi === "revenue" && typeof issue.visee === "string" && typeof issue.restauree === "string" && typeof issue.motif === "string";
+};
+
+// The issues noted, in order; an unreadable line (a cut write) is skipped.
+function lireIssues(dossier: string): Issue[] {
+  let texte: string;
+  try {
+    texte = readFileSync(join(dossier, ISSUES), "utf8");
+  } catch {
+    return [];
+  }
+  return texte.split("\n").flatMap((ligne) => {
+    try {
+      const lu: unknown = JSON.parse(ligne);
+      return estIssue(lu) ? [lu] : [];
+    } catch {
+      return [];
+    }
+  });
+}
 
 // Ce que fait la station relancée sur une version : elle se dit en service en
 // servant ces projets — ou elle tombe.
