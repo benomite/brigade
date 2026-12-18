@@ -22,15 +22,12 @@ export function epicPlaces(issues: readonly Issue[], prs: readonly PullRequest[]
   const forChef = (epic: Issue) => has(epic, LABELS.parkedChef) && has(epic, LABELS.approved) && prs.find((pr) => pr.issue === epic.number)?.conflicting !== true;
   // An epic whose open children all wait, through `Depends on`, for an epic that waits only for the chef holds nothing either (#6000).
   const chefEpics = new Set(epics.filter((epic) => unfinished(epic, issues) && forChef(epic)).map((epic) => epic.number));
-  const blocked = (n: number, seen: Set<number> = new Set()): boolean => {
-    if (seen.has(n)) return false;
-    seen.add(n);
-    return (issues.find((one) => one.number === n)?.dependsOn ?? []).some((d) => open.has(d) && (chefEpics.has(d) || blocked(d, seen)));
-  };
-  const stuck = (epic: Issue) => {
-    const kids = issues.filter((one) => one.epic === epic.number);
-    return !started.has(epic.number) && kids.length > 0 && kids.every((one) => !has(one, LABELS.taken) && !has(one, LABELS.inPass) && !started.has(one.number) && blocked(one.number));
-  };
+  const blocked = (n: number, seen: number[] = []): boolean =>
+    !seen.includes(n) && (issues.find((one) => one.number === n)?.dependsOn ?? []).some((d) => open.has(d) && (chefEpics.has(d) || blocked(d, [...seen, n])));
+  const stuck = (epic: Issue) =>
+    !started.has(epic.number) &&
+    issues.some((one) => one.epic === epic.number) &&
+    issues.every((one) => one.epic !== epic.number || (!has(one, LABELS.taken) && !has(one, LABELS.inPass) && !started.has(one.number) && blocked(one.number)));
   const holding = epics.filter((epic) => unfinished(epic, issues) && !forChef(epic) && !stuck(epic)).sort((a, b) => rank(a) - rank(b));
   const holder = [0, 1].map((group) => holding.find((epic) => groupOf(epic) === group));
   const needed = new Set<number>();
