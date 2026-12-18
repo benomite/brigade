@@ -45,10 +45,10 @@ import { APP, Arret, dependancesDeProduction, empreinteAnnoncee, IDENTIFIANT, ma
 
 const REFUS = 2;
 const ECHEC = 1;
-const refuser = (motif: string): never => {
+export const refuser = (motif: string): never => {
   throw new Arret(motif, REFUS);
 };
-const echouer = (motif: string): never => {
+export const echouer = (motif: string): never => {
   throw new Arret(motif, ECHEC);
 };
 
