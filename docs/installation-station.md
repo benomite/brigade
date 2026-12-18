@@ -23,7 +23,7 @@ one command to type.
 | **A local disk** | `/var/lib` is neither on `nfs` nor on `cifs` (`df -T /var/lib`): each project's lock depends on it. |
 
 | **Your GitHub account** | for the GitHub connection, at the end of the command, only once: a code to type on a GitHub page. It is the account the station reads and pushes with. |
-| **Your Claude Max subscription** | for the Max connection, by hand, only once: a link to open in your browser, a code to copy back. |
+| **Your Claude Max subscription** | for the Max connection, by hand, only once: a link to open in your browser, a code to copy back. **Or a ChatGPT subscription, if Codex is your only engine**: see "Cooking on Codex" below, where nothing asks for Claude. |
 
 ## 1. The command
 
@@ -95,6 +95,35 @@ If the command stops on `brigade : installation refusée — …`, the line says
 machine is not a Debian, its architecture has no package, the download failed, or
 `apt` refused (its output is just above). Nothing is left half-installed that `apt` cannot
 resume: fix what it says, and rerun the same command.
+
+## Cooking on Codex (a ChatGPT subscription, no Claude)
+
+If Codex is your only engine, the station never needs `claude`, a Max subscription or a Max token. Step by step, on the Debian server:
+
+1. **Install the Codex CLI** where the station's account finds it, once (it is not in the package): `sudo npm install -g @openai/codex`
+   (any way that puts `codex` in `/usr/local/bin` or `/usr/bin` does). Check it: `codex --version` (the station refuses a version older
+   than its minimum, and says so).
+2. **Run the install command with `BRIGADE_STATION_CODEX=1`**, from a terminal on the server:
+
+   ```sh
+   curl -fsSL https://github.com/benomite/brigade/releases/download/station/installer-station.sh | BRIGADE_STATION_CODEX=1 sh
+   ```
+
+   (Under `sudo`, keep the variable: `curl … | sudo BRIGADE_STATION_CODEX=1 sh`.) It does the same install and the GitHub connection
+   (step 2 above), then **the Codex connection instead of the Max one**: `codex login --device-auth` under the `brigade` account. It shows
+   a link and a one-time code: open the link in your browser, sign in with your ChatGPT account, type the code. The credential is kept in
+   `/var/lib/brigade-codex/auth.json`, readable by the station's account only.
+3. **Nothing else to edit.** The command also writes `/etc/brigade/codex.env` (where the kitchen reads that credential), sets the
+   station's engine to Codex (`/var/lib/brigade/station-reglages.json`, `{"engine":"codex"}`, only if you had set none), and restarts
+   the station. It ends on `la station est connectée à GitHub et à Codex`.
+4. **Add your projects** as above. Each ticket is then cooked by Codex, judged by the pass and delivered as a pull request, exactly as
+   on Claude: the same rail, the same pass, the same screens. The delivery sheet and the card say which engine cooked.
+
+Codex keeps the three safeguards (isolation, network filter, trusted text only): without one of them the station cooks nothing and says
+which. Today that means a **Linux station** (on macOS Codex's isolation is not written yet, so the station refuses it).
+**To sign in again** (expired login, new account), rerun step 2, or `sudo /usr/lib/brigade-station/node/bin/node
+/usr/lib/brigade-station/runtime/src/engine/codex/connect-cli.ts`; with an OpenAI key rather than a subscription, add `--with-api-key`
+and give the key on the standard input.
 
 ## 3. What the installation put in place
 

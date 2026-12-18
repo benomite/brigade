@@ -79,8 +79,8 @@ export function sketchesState(comments: readonly Said[]): SketchesState {
   return { kind: "asked", head: sketches.request.head, images: sketches.request.images };
 }
 
-// Any other request to the chef: a parking, by the kitchen or one of its agents.
-const OTHER_REQUEST = /^\s*(?:The kitchen's \w+: )?Parked for the chef\b/;
+// Any other request to the chef: a parking, by the kitchen or one of its agents, or a risk zone's merge request (chef-approval.ts).
+export const OTHER_REQUEST = /^\s*(?:(?:The kitchen's \w+: )?Parked for the chef\b|The pass approves PR #\d+, but )/;
 type Standing = { request: DesignRequest; at: number; answer: { value: DesignAnswer; at: number } | null };
 
 // The request a comment makes, if it is one: a review (new marker, or the old design marker), a round of sketches, or a risk zone's old request.

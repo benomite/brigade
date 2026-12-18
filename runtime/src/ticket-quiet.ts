@@ -3,7 +3,7 @@
 // group: a process that left it (`setsid`, a second fork) may write while the kitchen does. So before the kitchen writes in
 // a folder, on macOS, every process with a file or its current directory under it, or naming it on its command line, is
 // killed; the step goes on only once none is left.
-import { execFile } from "./sans-invite.ts";
+import { execFile } from "./shared/sans-invite.ts";
 import { Undecided } from "./worktree-git.ts";
 
 // The folder could not be looked at (no permission, no tool): not an answer about what runs in it.

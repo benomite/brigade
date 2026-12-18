@@ -3,6 +3,7 @@
 // station directement, par aucun chemin : elle lit sur GitHub ce que chacune y a
 // écrit, et y écrit l'appairage.
 import { execFile, type ExecFileException } from "node:child_process";
+import { failure } from "../projects/github.ts";
 import { FILE_PAIRING, FILE_STATION } from "../../stations/document.ts";
 export type Settings = { gh: string; delaiMs: number };
 export type GistOfStation = { id: string; misAJour: string; appairee: boolean };
@@ -25,22 +26,17 @@ const SCOPE = /[^\n]*needs the "[\w:]+" scope[^\n]*/;
 
 class Absent extends Error {}
 
-// Ce qu'un `gh` en échec a dit, en une ligne.
-function failure(settings: Settings, error: ExecFileException, errors: string): string {
-  if (error.code === "ENOENT") return `\`${settings.gh}\` is not on this computer: the app reads its stations on GitHub with your own \`gh\``;
-  if (error.killed === true) return `GitHub gave no answer within ${Math.round(settings.delaiMs / 1000)} s`;
-  return errors.trim().split("\n").at(-1) || error.message;
-}
-
 export function githubOfStations(settings: Settings): GitHubOfStations {
+  // Un 404 qui dit la permission qui manque (« needs the "gist" scope ») n'est pas un gist disparu : sa phrase reste.
+  const refused = (error: ExecFileException, errors: string): Error => {
+    const scope = errors.match(SCOPE)?.[0].trim();
+    return ABSENT.test(errors) && scope === undefined ? new Absent() : new Error(scope ?? failure(settings, "its stations on GitHub", error, errors));
+  };
   const call = (args: string[], entry?: unknown): Promise<string> =>
     new Promise((resolve, rejeter) => {
       const child = execFile(settings.gh, ["api", ...args], { windowsHide: true, timeout: settings.delaiMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } }, (error, output, errors) => {
         if (error === null) return resolve(output);
-        // Un 404 qui dit la permission qui manque (« needs the "gist" scope ») n'est pas un gist disparu : sa phrase reste.
-        const scope = errors.match(SCOPE)?.[0].trim();
-        if (ABSENT.test(errors) && scope === undefined) return rejeter(new Absent());
-        rejeter(new Error(scope ?? failure(settings, error, errors)));
+        rejeter(refused(error, errors));
       });
       // Un `gh` absent ferme son entrée avant qu'on y écrive : l'erreur est celle de son lancement.
       child.stdin?.on("error", () => {});
@@ -68,9 +64,7 @@ export function githubOfStations(settings: Settings): GitHubOfStations {
           else kept.set(path, { etag, corps: body });
           return resolve(body);
         }
-        const scope = errors.match(SCOPE)?.[0].trim();
-        if (ABSENT.test(errors) && scope === undefined) return rejeter(new Absent());
-        rejeter(new Error(scope ?? failure(settings, error, errors)));
+        rejeter(refused(error, errors));
       });
     });
 

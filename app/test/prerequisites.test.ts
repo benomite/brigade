@@ -37,7 +37,7 @@ login) ${loginBody ?? `touch "${session}"`} ;;
 esac`,
   );
   const missing = join(directory, "not-installed");
-  return { directory, git, gh, claude, missing, env: process.env, check: (over: Partial<{ git: string; gh: string; glab: string; claude: string }> = {}) => checkThePrerequisites({ git, gh, claude, env: process.env, ...over }) };
+  return { directory, git, gh, claude, missing, env: process.env, check: (over: Partial<{ git: string; gh: string; glab: string; claude: string; codex: boolean; env: NodeJS.ProcessEnv }> = {}) => checkThePrerequisites({ git, gh, claude, env: process.env, ...over }) };
 }
 
 describe("the GitLab CLI, needed only by a project on GitLab", { skip: WITHOUT_POSIX }, () => {
@@ -77,6 +77,20 @@ describe("the prerequisites of a newcomer", { skip: WITHOUT_POSIX }, () => {
       [["git", "ready"], ["gh", "ready"], ["claude", "ready"]],
     );
     assert.equal(result.items.find((item) => item.id === "gh")?.login, "chef");
+  });
+
+  test("a station on Codex asks for Codex and never for Claude: a `claude` that is missing or logged out changes nothing (#5865)", async (t) => {
+    const { directory, check, missing } = computer(t, { logged: false });
+    const signed = join(directory, "codex-session");
+    const codex = program(directory, "codex", `[ "$1 $2" = "login status" ] && [ -e "${signed}" ]`);
+    const out = await check({ codex: true, claude: missing, env: { ...process.env, BRIGADE_CODEX_BIN: codex } });
+    assert.deepEqual(out.items.map(({ id, state }) => [id, state]), [["git", "ready"], ["gh", "ready"], ["codex", "signed-out"]]);
+    assert.equal(out.items.at(-1)?.action?.kind, "words");
+    writeFileSync(signed, "");
+    const ready = await check({ codex: true, claude: missing, env: { ...process.env, BRIGADE_CODEX_BIN: codex } });
+    assert.equal(ready.ready, true);
+    const absent = (await check({ codex: true, claude: missing, env: { ...process.env, BRIGADE_CODEX_BIN: missing } })).items.at(-1);
+    assert.deepEqual([absent?.id, absent?.state], ["codex", "missing"]);
   });
 
   test("Claude logged out: its piece offers the log in action, and the others stay ready", async (t) => {

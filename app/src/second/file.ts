@@ -49,10 +49,10 @@ export async function readTheFile(call: CallGitHub, repository: string, now: () 
 
 // Ce que le crochet écrit : toujours un contexte, même quand la file n'a pas pu être lue. `dossier` : celui de la
 // session, dont l'`origin` donne le dépôt quand le fichier des projets ne le donne pas.
-export async function play(gh: string, target: Target, folder: string, delayMs: number = DELAY_MS): Promise<string> {
+export async function play(gh: string, target: Target, folder: string): Promise<string> {
   const repository = target.depot || (await repositoryOfTheOrigin(process.env.BRIGADE_GIT_BIN || "git", folder));
   if (repository === undefined) return outputOfHook(contextOfTheFile(target, { lue: false, raison: "", sansDepot: true }));
-  const call = callByGh(gh, delayMs);
+  const call = callByGh(gh, DELAY_MS);
   const [reading, writing] = await Promise.all([readTheFile(call, repository), writingOnTheRepository(repository, call)]);
   const written = contextOfTheWriting(repository, writing);
   return outputOfHook(`${contextOfTheFile(target, reading)}${written === "" ? "" : `\n\n${written}`}`);

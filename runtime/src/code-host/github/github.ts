@@ -8,7 +8,7 @@ import { baseWorkflows, latestCommitRuns, readHead, type BranchRun } from "./hea
 import type { Checks, PullRequest } from "../../kitchen/decide.ts";
 import type { Gh } from "../../kitchen/github.ts";
 import type { CodeHost, Run } from "../host.ts";
-import { epicBody, ticketRef, type TicketsAt } from "../gitlab.ts";
+import { epicBody, ticketRef, type TicketsAt } from "../gitlab/gitlab.ts";
 
 export const branchOf = (issue: number) => `cook/${issue}-github`;
 export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];

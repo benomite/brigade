@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { sleep } from "../sleep.ts";
 import { sondesDeLaMachine, startTurn } from "../bac-a-sable/detection.ts";
 import { projectHosts } from "../bac-a-sable/kitchen-sandbox.ts";
-import { engineBinary, maskConsole } from "../engine/index.ts";
+import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
 import { annoncerEnService } from "../mise-a-jour/en-service.ts";
+import { identityOf, stationPublisher } from "../account/github/publication.ts";
 import { REGLES_DE_BASE, passerParLaPorte, type Regle } from "../reseau.ts";
 import type { RefusalCode } from "../projets/refusal-codes.ts";
 import { lirePortes } from "../station/portes.ts";
@@ -29,6 +30,8 @@ const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE
 const TURN_MS = Number(process.env.BRIGADE_KITCHEN_TURN_SECONDS || 60) * 1000;
 const claudeBin = engineBinary(process.env);
 const portsFile = process.env.BRIGADE_STATION_PORTES;
+// One switch for the station: every project's agents start on the engine it names (settings: `BRIGADE_STATION_SETTINGS`, the app's station-reglages.json).
+const engines = engineSwitch({ engines: ENGINES, settings: engineSettings(process.env.BRIGADE_STATION_SETTINGS), file: join(root, "kitchen", "engine-quota.json") });
 
 // Before any git, gh or agent launch: a vanished working directory or binary restarts the kitchen.
 const footing = footingGuard((line) => console.log(`${new Date().toISOString()} kitchen: ${line}`));
@@ -43,7 +46,7 @@ function kitchenOf(project: KitchenProject) {
   serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), ...(process.env.BRIGADE_SECRETS_FILE ? { secretsFile: process.env.BRIGADE_SECRETS_FILE } : {}), log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   let hosts: Regle[] = REGLES_DE_BASE;
-  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf, log: log(project.name) });
+  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf, log: log(project.name) });
   if ("refused" in launcher) return launcher;
   return {
     // Taken if it has never existed and reported, but not enforced yet: every turn runs, whatever it says.
@@ -73,6 +76,8 @@ function kitchenOf(project: KitchenProject) {
       secrets: secretsOf(process.env),
       log: log(project.name),
       launch: footing.guarded(launcher.launch),
+      finished: launcher.finished,
+      quotaWait: () => { const chosen = engines.choose(); return "waitUntil" in chosen ? chosen.waitUntil : null; },
       ended: launcher.ended,
       moveTickets: true,
     }),
@@ -95,11 +100,16 @@ if (import.meta.main) {
   const sorted = (pick: (served: Served) => unknown) => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const value = pick(served); return value === null ? [] : [[name, value]]; }).sort());
   const locks = () => sorted((served) => served.lock.last()?.state ?? null);
   const closers = () => sorted((served) => served.kitchen.closer());
-  annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: locks(), closers: closers() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
+  annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: locks(), closers: closers(), engine: engines.state() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
+  // Each turn looks whether the engine in service changed or a beat has passed (the publisher writes only then).
+  let names: string[] = [];
+  const publish = stationPublisher({ root, gh: ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env), engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
   const file = projectsFile(root);
   for (;;) {
     let projects: KitchenProject[] = [];
     try { projects = readProjects(readFileSync(file, "utf8"), root); } catch (error) { console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`); }
+    names = projects.map((project) => project.name);
+    void publish();
     footing.check();
     startTurn(claudeBin);
     for (const project of projects) {

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import { ligneDeCmd } from "../../../runtime/src/sans-invite.ts";
+import { ligneDeCmd } from "../../../runtime/src/shared/sans-invite.ts";
 import { hooksOfTurns, openTurns, settingsFile } from "../../src/input.ts";
 import { settingsOfSecond, ROLE_OF_SECOND } from "../../src/second/launch.ts";
 import { argumentsOfSecond } from "../../src/engine/claude.ts";

@@ -5,7 +5,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { execFileSync } from "../sans-invite.ts";
+import { execFileSync } from "../shared/sans-invite.ts";
 
 export class StationIdProblem extends Error {}
 

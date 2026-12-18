@@ -19,6 +19,7 @@ export const LEVELS = {
     // Aucune autre préférence d'affichage : quand il y en aura une, sa ligne se posera ici, « you ».
   dossier: "machine",
   claude: "machine",
+  moteur: "machine",
   couleurs: "you",
   sigle: "you",
   "barre-de-menus": "you",

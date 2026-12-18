@@ -86,6 +86,17 @@ describe("l'onglet Stations : une ligne en tête, une carte par station qui sert
     assert.equal(box.children.filter((child) => child !== details).some(({ textContent }) => textContent.includes("Claude connection")), false);
   });
 
+  test("une station distante dit son moteur sur sa carte : celui qui cuit, son secours et jusqu'à quand", async () => {
+    const [on, back] = [{ id: "codex", fallback: false, until: null }, { id: "codex", fallback: true, until: Date.parse("2026-11-11T14:05:00Z") }];
+    const line = async (moteur?: { id: string; fallback: boolean; until: number | null }) => {
+      const [box] = cards(await thePage([{ ...BOX, ...(moteur === undefined ? {} : { moteur }) }, MAC], seenOf(ON_THE_BOX)));
+      return box?.dessous("p").find(({ className }) => className.startsWith("moteur-de-la-carte"))?.textContent;
+    };
+    assert.equal(await line(on), "engine: Codex");
+    assert.match((await line(back)) ?? "", /^engine: Codex \(fallback, the main engine is back at /);
+    assert.equal(await line(), undefined, "a station that publishes no engine says none");
+  });
+
   test("aucune station ne le sert : « No station cooks this project » et un seul bouton, qui ouvre le choix — cet ordinateur d'abord", async () => {
     const vue = await thePage([{ ...BOX, projets: [] }, MAC], seenOf({ ...ON_THE_BOX, suiviPar: undefined, cuitSur: null, stations: [] }));
     assert.equal(sentence(vue), NOBODY);

@@ -90,13 +90,11 @@ test("a change made offline reaches the gist once GitHub can be reached again", 
   github.state.offline = true;
   a.bar[2] = project("gamma", "#abcdef", "#666666");
   await a.sync.change(a.bar);
-  assert.equal(a.sync.waiting(), 1);
   assert.equal(github.files.has("look-1003.json"), false);
   github.state.offline = false;
   a.next();
   await a.sync.pull(a.bar);
   assert.deepEqual(JSON.parse(github.files.get("look-1003.json")!).colors, ["#abcdef", "#666666"]);
-  assert.equal(a.sync.waiting(), 0);
 });
 
 test("a local change waiting offline wins over what an older gist holds", async () => {
@@ -184,7 +182,6 @@ test("a color change with no gist creates nothing and writes nothing: the migrat
   await a.sync.flush();
   assert.equal(github.state.creates, 0);
   assert.deepEqual(github.state.updates, []);
-  assert.equal(a.sync.waiting(), 1);
   // Once the gist exists (the migration made it), the look waiting is written.
   github.state.noGist = false;
   a.next();

@@ -1,7 +1,7 @@
 // The phone's transport of the shared list gist: the phone's own GitHub client (`clientGitHub` over Capacitor's native HTTP,
 // as `app/src/read-github-phone.ts` sends it), so the quota pause and the ETags apply. The phone only reads in this epic:
 // creating and updating throw, so it can never create a gist or mark one `replaced`.
-import { refusalOf, type CallGitHub } from "../board/client.ts";
+import { object, refusalOf, type CallGitHub } from "../board/client.ts";
 import type { Reading, Transport } from "../../shared-list/gist.ts";
 const BY_PAGE = 100;
 const PAGES_AT_MOST = 30;
@@ -14,8 +14,6 @@ export class GistRefusal extends Error {
     this.status = status;
   }
 }
-
-const object = (value: unknown): Record<string, unknown> | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
 
 // `call` reads the list's pages conditionally (a 304 costs nothing); a gist is read with the ETag the caller holds.
 export function transportOfPhone(call: CallGitHub): Transport {
