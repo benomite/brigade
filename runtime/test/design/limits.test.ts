@@ -16,7 +16,7 @@ import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 const git: Git = (cwd, args, input, bytes) => gitCli(process.env, cwd)(cwd, args, input, bytes);
 
 test("the limits are those of spec 8.3: 1 MB, 12 screens, 2,000 characters, 4,096 pixels", () => {
-  assert.deepEqual({ ...LIMITS }, { imageBytes: 1_048_576, reviewBytes: 1_048_576, audioBytes: 2_097_152, screens: 12, text: 2_000, side: 4_096 });
+  assert.deepEqual({ ...LIMITS }, { imageBytes: 1_048_576, reviewBytes: 1_048_576, audioBytes: 2_097_152, screens: 12, proofSeconds: 600, text: 2_000, side: 4_096 });
 });
 
 test("pngProblem reads the header only: the sides, the signature and the size", () => {
@@ -82,7 +82,7 @@ test("a review at every limit (12 screens, 2,000-character texts, a 1 MB image o
   sh("commit", "-qm", "captures");
   const head = sh("rev-parse", "HEAD");
 
-  const checked = await checkCaptures({ git, cwd: dir, head, base: "main", folder, settings: { reviews: reviewsOfOldKeys({ design: "chef", screens: ["app/vue/"] }) } });
+  const checked = await checkCaptures({ git, cwd: dir, head: source, base: "main", folder, settings: { reviews: reviewsOfOldKeys({ design: "chef", screens: ["app/vue/"] }) }, proof: head });
   assert.equal(checked.kind, "review", JSON.stringify(checked));
   if (checked.kind !== "review") return;
 
