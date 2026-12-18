@@ -13,6 +13,21 @@ import { LIMITS, pngProblem } from "../shared/design/limits.ts";
 import { proofTool, type KitchenSettings, type ReviewScreen } from "../shared/design/review-file.ts";
 
 export const PROOF_DIR = ".brigade-proof";
+// The note of a truncated proof, under `LIMITS.text` however many screens differ: the names not shown are cut, "a, b, … and 150 more".
+function overflowNote(total: number, unshown: string[]): string {
+  const head = `Changed on screen: ${total} screens differ, the first ${LIMITS.screens} are shown. Not shown: `;
+  const names: string[] = [];
+  let length = head.length;
+  for (const name of unshown) {
+    const rest = unshown.length - names.length - 1, tail = rest > 0 ? `, … and ${rest} more.` : ".";
+    if (length + name.length + 2 + tail.length + 20 > LIMITS.text) break;
+    names.push(name);
+    length += name.length + 2;
+  }
+  const more = unshown.length - names.length;
+  return `${head}${names.join(", ")}${more > 0 ? `${names.length > 0 ? ", " : ""}… and ${more} more` : ""}.`;
+}
+
 export const proofRef = (issue: number) => `refs/brigade/proof/${issue}`;
 // Runs a tool in a folder (the base's or the delivery's): `null` when it ran, else why not. Nothing the folder holds runs outside a sandbox.
 // `npm`: the project's `npm-install` tool, whose hosts the install of the tool's dependencies may reach.
@@ -38,6 +53,7 @@ function picturesOf(folder: string): Map<string, Buffer> | string {
 export function proofMaker(deps: {
   git: Git; clone: string; base: (issue: Issue) => string; settings: () => KitchenSettings | null;
   tools?: { station: () => StationTools; declared: () => Promise<readonly Tool[]> }; run?: ProofRun; baseFolder: (issue: Issue, branch: string) => Promise<string>;
+  sendBack: (issue: Issue, reason: string) => Promise<unknown>;
   comments: (issue: number) => Promise<string[]>; comment: (issue: number, body: string, marker: string) => Promise<unknown>;
 }) {
   const { git, clone } = deps, failed = new Set<string>(); // a tool's failure, kept for the commit it failed on: the tool runs again only at a new commit
@@ -59,15 +75,20 @@ export function proofMaker(deps: {
     for (const side of ["before", "after"] as const) {
       fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
       const pictures = (await deps.run(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"))) ?? picturesOf(sides[side]);
+      // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
+      if (typeof pictures === "string" && side === "after") { failed.add(head); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
       if (typeof pictures === "string") { failed.add(head); return hold(`the tool failed on the ${side === "before" ? "base" : "delivery"}: ${pictures}`); }
       taken[side] = pictures;
     }
     // What differs, byte for byte (the tool draws the same screen as the same bytes): a screen that is new, gone or changed.
-    const screens: ReviewScreen[] = [...new Set([...taken.before.keys(), ...taken.after.keys()])].sort().flatMap((file) => {
+    const differing: ReviewScreen[] = [...new Set([...taken.before.keys(), ...taken.after.keys()])].sort().flatMap((file) => {
       const [before, after] = [taken.before.get(file), taken.after.get(file)], stem = file.slice(0, -4);
       return before !== undefined && before.equals(after ?? Buffer.alloc(0)) ? [] : [{ name: stem, note: "Changed on screen.", before: before === undefined ? null : `${stem}-before.png`, after: after === undefined ? null : `${stem}-after.png` }];
     });
-    if (screens.length > LIMITS.screens) return hold(`${screens.length} screens differ: at most ${LIMITS.screens}`);
+    // More screens than a review holds (a shared colour or CSS): the first ones are shown, and each says how many differ, for the judge to read the diff.
+    const unshown = differing.slice(LIMITS.screens).map((one) => one.name);
+    const note = unshown.length === 0 ? "" : overflowNote(differing.length, unshown);
+    const screens = differing.map((one) => (unshown.length > 0 ? { ...one, note } : one)).slice(0, LIMITS.screens);
     // The proof's commit (only its folder), kept as `refs/brigade/proof/<n>` here and on the remote; the same files are in the pass's folder, for it to open.
     const shown = join(folder, "docs", "captures", String(n)), entries: string[] = [];
     fs.rmSync(shown, { recursive: true, force: true });
