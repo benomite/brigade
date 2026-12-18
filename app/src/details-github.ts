@@ -1,20 +1,15 @@
 // What a ticket's sheet reads when it opens (spec 7.2 and 9): the issue, its comments, its timeline and its PR, given as
 // plain text. Kept per ticket until the board's key for it changes; never polled; nothing starts during a quota pause.
 import type { CallGitHub } from "./account/board/client.ts";
-import { githubTickets } from "./ticket-store/github.ts";
+import { githubTickets, readGitHub as read, object, list, text, dated } from "./ticket-store/github.ts";
 import { githubHost } from "./code-host/github.ts";
 import { tokensOf } from "./board/kitchen-board.ts";
 import { LABELS } from "../../runtime/src/shared/labels.ts";
 
 // One step of a ticket's life; `tokens`: what its runs spent from this step to the next, when the kitchen wrote it.
 export type Event = { event: "filed" | "qualified" | "taken" | "delivered" | "sent back" | "approved" | "parked" | "answered" | "merged" | "released"; at: string; try?: number; tokens?: number };
-export type Details = { sans: string } | { history: Event[]; asks: string; done?: string; refusal?: string; waitsFor?: number[]; epic?: number };
+export type Details = { sans: string } | { history: Event[]; asks: string; done?: string; refusal?: string; waitsFor?: number[]; epic?: number; engine?: string };
 export type CardKey = { key: string; waitsFor?: number[]; epic?: number };
-type Raw = Record<string, unknown>;
-const object = (value: unknown): Raw => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : {});
-const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.map(object) : []);
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
-const dated = (value: unknown): string | null => (Number.isNaN(Date.parse(text(value))) ? null : new Date(text(value)).toISOString());
 
 // GitHub's text as text: comments, images (their alt text stays) and tags are dropped, never rendered.
 export const plain = (raw: string): string =>
@@ -29,12 +24,6 @@ function asks(body: string): string {
 
 const CLOSING = /^\s*(?:closes|fixes|resolves)\s+#\d+\s*$/i;
 const done = (body: string) => plain(body.split("\n").filter((line) => !CLOSING.test(line)).join("\n"));
-
-async function read(call: CallGitHub, path: string): Promise<unknown> {
-  const answer = await call(path);
-  if (answer.status !== 200) throw new Error(`GitHub answered HTTP ${answer.status} to ${path}`);
-  return answer.data;
-}
 
 // Each `spent:<n>` label is the ticket's running total, written just after a run's outcome (run-cost.ts): what it added
 // is paid to the step that run worked in, the one before the last step it follows. Rounded, as the label is.
@@ -60,10 +49,12 @@ async function readDetails(call: CallGitHub, repository: string, ticket: number,
   const opened = object(issue);
   add("filed", opened.created_at);
   const spent: { at: string; total: number }[] = [];
+  let engine: string | undefined; // the last `engine:<id>` label the kitchen wrote: the engine that cooked it, absent from a ticket of before
   for (const item of list(timeline)) {
     const name = text(object(item.label).name);
     const [at, tokens] = [dated(item.created_at), tokensOf([name])];
-    if (item.event === "labeled" && name === LABELS.ready && !found.some(({ event }) => event === "qualified")) add("qualified", item.created_at);
+    if (item.event === "labeled" && /^engine:.+/.test(name)) engine = name.slice(7);
+    else if (item.event === "labeled" && name === LABELS.ready && !found.some(({ event }) => event === "qualified")) add("qualified", item.created_at);
     else if (item.event === "labeled" && name === LABELS.taken) add("taken", item.created_at);
     else if (item.event === "labeled" && name === LABELS.inPass) add("delivered", item.created_at);
     else if (item.event === "labeled" && /^try:\d+$/.test(name)) add("sent back", item.created_at, { try: Number(name.slice(4)) });
@@ -93,6 +84,7 @@ async function readDetails(call: CallGitHub, repository: string, ticket: number,
     ...(refusal === undefined ? {} : { refusal: plain(text(refusal.body)) }),
     ...(card.waitsFor === undefined ? {} : { waitsFor: card.waitsFor }),
     ...(card.epic === undefined ? {} : { epic: card.epic }),
+    ...(engine === undefined ? {} : { engine }),
   };
 }
 

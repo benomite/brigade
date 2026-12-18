@@ -15,13 +15,10 @@ const make = (bridge: Record<string, unknown> = {}, open = true) => {
     brigade: bridge,
     block: (tag: string, text: string) => { const el = new Fake(tag); el.append(text); return el as never; },
     actions: new Map(),
-    issues: new Map(),
-    refusals: new Map(),
     isOpen: () => open,
     render: () => void renders++,
     openIssue: (_: unknown, ticket: number) => void opened.push(`issue ${ticket}`),
     openPr: (_: unknown, ticket: number) => void opened.push(`pr ${ticket}`),
-    ask: (ticket: number) => void opened.push(`ask ${ticket}`),
   };
   return { env, opened, renders: () => renders };
 };
@@ -41,7 +38,7 @@ describe("card actions view", () => {
     assert.deepEqual(list.children.map((line) => (line as Fake).dataset.geste), ["issue", "pr"]);
     assert.equal(section.ariaLabel, "what you can do on #5");
   });
-  it("a click opens the issue or the PR; a gesture on its way disables the buttons and says so", () => {
+  it("a click opens the issue or the PR", () => {
     const { env, opened } = make();
     env.actions.set("p#5", [{ id: "issue", libelle: "Open issue", prix: "" }, { id: "pr", libelle: "Open PR", prix: "" }]);
     const list = (renderCardActions(env, project, one) as unknown as Fake).children[0] as Fake;
@@ -49,17 +46,6 @@ describe("card actions view", () => {
     buttons[0]!.declencher("click");
     buttons[1]!.declencher("click");
     assert.deepEqual(opened, ["issue 5", "pr 5"]);
-    env.issues.set("p#5", { envoi: "Open issue" });
-    const busy = renderCardActions(env, project, one) as unknown as Fake;
-    assert.match(busy.textContent, /sent, waiting for the answer/);
-    const first = (((busy.children[0] as Fake).children[0] as Fake).children[0] as Fake).children[0] as Fake;
-    assert.equal(first.disabled, true);
-  });
-  it("shows the refusal of the last gesture", () => {
-    const { env } = make();
-    env.actions.set("p#5", []);
-    env.refusals.set("p#5", { dit: "Not sent", detail: "the bridge is down" });
-    assert.match((renderCardActions(env, project, one) as unknown as Fake).textContent, /Not sent/);
   });
   it("reads the gestures into the map and redraws, but lays nothing when the sheet moved on or the read failed", async () => {
     const asked: unknown[] = [];

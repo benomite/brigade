@@ -55,3 +55,16 @@ test("through the kitchen, the cook's and the pass's tokens end as one `spent` l
   await turnsUntil(() => (fake.issues.get(issue)?.labels ?? []).some((label) => label === "spent:43k"), kitchen.turn);
   assert.deepEqual((fake.issues.get(issue)?.labels ?? []).filter((label) => label.startsWith("spent:")), ["spent:43k"], lines.join("\n"));
 });
+
+test("a cook's engine is written on its ticket as `engine:<id>`, replacing another; a run with no record writes none; (#5861)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cost-engine-"));
+  const calls: Array<[number, string[], string[]]> = [];
+  const act = { labels: async (issue: number, add: string[], remove: string[] = []) => { calls.push([issue, add, remove]); } };
+  writeFileSync(join(dir, "stream.jsonl"), `${turn({ output_tokens: 60_000 })}\n`);
+  await recordCost({ issue: 7, dir, kind: "cook", engine: "claude-subscription" } as Finished, ["engine:codex"], act, () => {});
+  assert.deepEqual(calls, [[7, ["engine:claude-subscription"], ["engine:codex"]], [7, ["spent:60k"], []]]);
+  calls.length = 0;
+  await recordCost({ issue: 7, dir, kind: "cook" } as Finished, [], act, () => {});
+  await recordCost({ issue: 7, dir, kind: "pass", engine: "claude-subscription" } as Finished, ["engine:codex"], act, () => {});
+  assert.deepEqual(calls.map(([, add]) => add), [["spent:60k"], ["spent:60k"]]);
+});

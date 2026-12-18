@@ -7,13 +7,16 @@ import type { ActionOfPrerequisite, Prerequisites, ResultOfClaudeLogin, StateOfP
 import { stateOfGlab } from "./account/glab-state.ts";
 import { readTheAccountGitHub } from "./account/connection-github.ts";
 import { sessionOfClaude } from "./account/local-copy.ts";
+import { prerequisiteOfCodex } from "../../runtime/src/shared/engine/codex-session.ts";
+
 export const PAGE_OF_GIT = "https://git-scm.com/downloads";
 export const PAGE_OF_GH = "https://cli.github.com";
 export const PAGE_OF_CLAUDE = "https://docs.claude.com/en/docs/claude-code/setup";
 export const PAGE_OF_GLAB = "https://gitlab.com/gitlab-org/cli";
 export const PAGES_OF_PREREQUISITES: readonly string[] = [PAGE_OF_GIT, PAGE_OF_GH, PAGE_OF_GLAB, PAGE_OF_CLAUDE];
 // `glab`: given only when a project keeps its tickets on GitLab; then the GitLab CLI, signed in to gitlab.com, is a prerequisite too.
-export type OptionsOfPrerequisites = { git: string; gh: string; glab?: string; claude: string; env: NodeJS.ProcessEnv };
+// `codex`: the station cooks on Codex, which takes the place of Claude Code.
+export type OptionsOfPrerequisites = { git: string; gh: string; glab?: string; claude: string; codex?: boolean; env: NodeJS.ProcessEnv };
 const installOf = (page: string, label: string): ActionOfPrerequisite => ({ kind: "install", page, label });
 
 function readGit(git: string, env: NodeJS.ProcessEnv): Promise<StateOfPrerequisite> {
@@ -58,7 +61,7 @@ async function readClaude(claude: string, env: NodeJS.ProcessEnv): Promise<State
 }
 
 export async function checkThePrerequisites(options: OptionsOfPrerequisites): Promise<Prerequisites> {
-  const items = await Promise.all([readGit(options.git, options.env), readGh(options.gh, options.env), ...(options.glab === undefined ? [] : [readGlab(options.glab, options.env)]), readClaude(options.claude, options.env)]);
+  const items = await Promise.all([readGit(options.git, options.env), readGh(options.gh, options.env), ...(options.glab === undefined ? [] : [readGlab(options.glab, options.env)]), options.codex ? prerequisiteOfCodex(options.env) : readClaude(options.claude, options.env)]);
   return { ready: items.every((item) => item.state === "ready"), items };
 }
 

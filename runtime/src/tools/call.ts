@@ -3,7 +3,7 @@
 // in everything the tool gives back (its output and the files it wrote), and returns that. It never writes into the cook's worktree.
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join, relative, resolve, isAbsolute } from "node:path";
-import { spawn } from "../sans-invite.ts";
+import { spawn } from "../shared/sans-invite.ts";
 import { masque } from "../masque.ts";
 import { ouvrirPorte } from "../porte.ts";
 import { variablesDeRelais } from "../reseau.ts";

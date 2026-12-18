@@ -25,3 +25,17 @@ test("publier-app-surveillant never reruns a run older than the latest publier-a
   assert.match(w, /gh run list --workflow publier-app\.yml --branch "\$RUN_BRANCH" --limit 1 --json headSha/);
   assert.match(w, /\[ "\$dernier_sha" = "\$RUN_SHA" \]; then\n\s*gh run rerun/);
 });
+
+test("publier-app-surveillant does not alert for a run the concurrency group cancelled before any job (#6043)", () => {
+  const w = lire("publier-app-surveillant.yml");
+  assert.match(w, /RUN_CONCLUSION: \$\{\{ github\.event\.workflow_run\.conclusion \}\}/);
+  // The check comes before any rerun or alert: such a run has nothing to rerun, the next run publishes it.
+  const sansJob = w.search(/if \[ "\$RUN_CONCLUSION" = cancelled \] && \[ "\$\(jq '\.jobs \| length' <<< "\$jobs"\)" -eq 0 \]; then\n\s*echo .*\n\s*exit 0/);
+  assert.ok(sansJob > 0, "a cancelled run with no job exits 0 without alerting");
+  assert.ok(sansJob < w.search(/\n\s*gh run rerun/) && sansJob < w.search(/\n\s*gh issue create/));
+});
+
+test("publier-app-surveillant's alert names every job that did not succeed, a timed-out one included (#6043)", () => {
+  const w = lire("publier-app-surveillant.yml");
+  assert.match(w, /liste=\$\(jq -r '\.jobs\[\] \| select\(\.conclusion != "success" and \.conclusion != "skipped"\)/);
+});

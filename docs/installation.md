@@ -17,6 +17,9 @@ as a pull request. You need nothing but this page. The words (*cook*, *rail*, *s
 | **Your own computer**: a Mac (Apple silicon, M1 or newer) or a Windows PC (64-bit x64) | it runs the app, and the station that makes the cooks work |
 | **`git`, `gh` (the GitHub CLI) and `claude` (Claude Code)** on that machine; **`glab` (the GitLab CLI)** too if a project uses GitLab | the app finds them through your shell's `PATH` |
 
+**Codex is your only engine** (a ChatGPT subscription, no Claude)? You need neither the Max subscription nor `claude`: see
+"Cooking on Codex" at the end of this page.
+
 Not covered: Intel Macs, 32-bit or ARM Windows. Linux: [`installation-linux.md`](installation-linux.md).
 
 ## Get the packages
@@ -152,6 +155,23 @@ green delivery is merged by the pass itself. A delivery the kitchen parks for yo
 **You see**: the card in **Served**, the pull request merged, the issue closed, and `served 24 h` on
 the project's tile. That is your first ticket, cooked.
 
+## Cooking on Codex
+
+With a ChatGPT subscription and no Claude, the station cooks on Codex: same rail, same pass, same screens, and the delivery sheet says
+which engine cooked. Step by step:
+
+1. **Install the Codex CLI** (`npm install -g @openai/codex`) and sign in once, in a terminal: `codex login` (your ChatGPT account).
+   Check: `codex login status` exits 0.
+2. **Choose Codex as the station's engine**: in the app's station settings, pick the engine **Codex**; or put `{"engine":"codex"}` in
+   `station-reglages.json` next to the app's configuration file.
+3. **Open the app.** Its first-run screen now lists **Git**, **GitHub** and **Codex**: it does not ask for Claude Code, on any step
+   (setup, project opening, checks). `Codex is not logged in on this computer` means step 1's sign-in is missing.
+4. **Create your ticket** (steps 2 to 6 above, unchanged): it is cooked by Codex, judged by the pass, and delivered.
+
+Codex cooks only where its three safeguards (isolation, network filter, trusted text only) are all supplied: **today a Linux station**.
+On a Mac or Windows PC the station refuses to cook on Codex and says which safeguard is missing; to cook on Codex, install a server
+station ([`installation-station.md`](installation-station.md), "Cooking on Codex").
+
 ## Troubleshooting
 
 - **The form refuses what you typed**: type the repository as `owner/repo`.
@@ -160,6 +180,7 @@ the project's tile. That is your first ticket, cooked.
 - **Claude**: `claude auth status` should answer `"loggedIn": true`; if not, run `claude auth login`
   with your **Max** account. A station showing `Max connection lost` cooks nothing until you click
   **log in**; the kitchen then resumes within the minute.
+- **Codex**: `codex login status` should exit 0; if not, run `codex login` (ChatGPT account).
 - **GitHub**: `gh auth status`; if not logged in, `gh auth login` or the app's first-run button.
   `The GitHub CLI (gh) is not installed…` → <https://cli.github.com> (**get the GitHub CLI**);
   `Git is not installed…` → <https://git-scm.com/downloads> (**get Git**); reopen the app afterwards.

@@ -1,7 +1,7 @@
 // La machine, telle que la mise à jour la touche : dpkg pour la version installée et le contenu d'un
 // paquet, apt pour l'installer, systemd pour la station. Rien d'autre, toujours sans shell : le seul
 // module de la mise à jour qui lance un programme du système.
-import { spawnSync } from "../sans-invite.ts";
+import { spawnSync } from "../shared/sans-invite.ts";
 
 export const PAQUET = "brigade-station";
 export const SERVICE = "brigade-station.service";

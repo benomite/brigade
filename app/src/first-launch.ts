@@ -11,12 +11,6 @@ export type LocalCopy =
   | { state: "open"; project: string; repository: string; folder: string; cloned: boolean }
   | { state: "failed"; project: string; repository: string; cause: CauseOfFailure; reason: string; link?: string; action?: Connection; detail?: string };
 export type Progress = { stage: "looking" | "reusing" | "cloning"; sentence: string; folder?: string; percent?: number };
-export type ProjectCarried = { name: string; repository: string | null };
-export type StationPaired = { id: string; name: string; machine: string; kind: string | null; cooks: boolean; version: string; online: boolean; lastSeen: string; stoppedAt: string | null; projects: ProjectCarried[] };
-export type StationsOfChef =
-  | { state: "listed"; stations: StationPaired[]; unreadable: Array<{ id: string; reason: string }>; reason?: string }
-  | { state: "sign-in-required"; reason: string; action: Connection }
-  | { state: "unavailable"; cause: "gh-missing" | "network" | "timeout" | "rate-limit" | "github"; reason: string; link?: string; detail?: string };
 export type Session = "connectee" | "absente" | "introuvable" | "inconnue";
 
 // Ce que l'ouverture d'un projet rend à la vue : la copie du runtime — ouverte, ou pourquoi elle ne
@@ -38,7 +32,9 @@ export function connectionOfTheSession(session: Session): ConnectionClaude {
 
 // Le `claude` de cet ordinateur : celui que nomme `BRIGADE_CLAUDE_BIN` (un essai), sinon celui du PATH.
 export const claudeOf = (env: NodeJS.ProcessEnv): string => env.BRIGADE_CLAUDE_BIN || "claude";
-export const NOT_CONNECTED = (projectName: string) => `Claude Code is not logged in on this computer: log in, and ${projectName} starts cooking.`;
+
+export const NOT_CONNECTED = (projectName: string, engine = "Claude Code") => `${engine} is not logged in on this computer: log in, and ${projectName} starts cooking.`;
+
 export type OptionsOfOpen = {
   ouvrirLaCopie: (options: { repository: string; host?: "github" | "gitlab"; project?: string; folder?: string; progres?: (step: Progress) => void }) => Promise<LocalCopy>;
   // La branche d'intégration que l'origine de la copie désigne (addition.ts, `lireClone`), quand GitHub n'en a pas donné.
@@ -46,7 +42,7 @@ export type OptionsOfOpen = {
   configuration: () => Configuration;
   ajouter: (projectName: Declare) => string | undefined;
   progres: (repo: string, step: Progress) => void;
-  connexionClaude: () => Promise<ConnectionClaude>;
+  connexionClaude: () => Promise<ConnectionClaude>; engineName?: () => string;
 };
 
 const text = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
@@ -81,7 +77,7 @@ export function openOfAStation(options: OptionsOfOpen): (name: unknown, repo: un
         } catch {
           connection = "inconnue";
         }
-        if (connection === "perdue") return { state: "login", project, repository, cause: "login", reason: NOT_CONNECTED(project) };
+        if (connection === "perdue") return { state: "login", project, repository, cause: "login", reason: NOT_CONNECTED(project, options.engineName?.()) };
         connected = connection === "connectee";
       }
       const already = options.configuration().projets.find((projectName) => projectName.nom === project);

@@ -1,12 +1,12 @@
 // The code host, GitLab's: branches and merge requests of a gitlab.com project, through the transport `kitchen/gitlab.ts` (the words are in `host.ts`).
-// The CI half (pipelines, jobs, logs) is `gitlab-checks.ts`.
-import { inert } from "../chef-approval.ts";
-import type { PullRequest } from "../kitchen/decide.ts";
-import type { Gl } from "../kitchen/gitlab.ts";
-import type { CodeHost } from "./host.ts";
-import { branchOf, issueOfBranch } from "./github/github.ts";
-import { baseFacts, checksOf, gitlabCi, hasRun, resultOf, whatFailed } from "./gitlab-checks.ts";
-import { failedJobsOf, latestPerSource, pipelinesOf } from "./gitlab-ci.ts";
+// The CI half (pipelines, jobs, logs) is `checks.ts`.
+import { inert } from "../../chef-approval.ts";
+import type { PullRequest } from "../../kitchen/decide.ts";
+import type { Gl } from "../../kitchen/gitlab.ts";
+import type { CodeHost } from "../host.ts";
+import { branchOf, issueOfBranch } from "../github/github.ts";
+import { baseFacts, checksOf, gitlabCi, hasRun, resultOf, whatFailed } from "./checks.ts";
+import { failedJobsOf, latestPerSource, pipelinesOf } from "./ci.ts";
 
 type Mr = { iid: number; title: string; state: string; draft?: boolean; description: string | null; source_branch: string; target_branch: string; sha?: string; merged_at: string | null; created_at: string; updated_at?: string; has_conflicts?: boolean; source_project_id?: number; target_project_id?: number; author?: { username: string } | null; web_url?: string };
 // Where the tickets of the delivered branches live, when it is not this project: the URL a ticket's number is appended to (`https://github.com/o/r/issues/`).

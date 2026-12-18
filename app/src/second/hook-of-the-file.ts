@@ -17,10 +17,10 @@ export type Target = { nom: string; depot?: string; base?: string; tickets?: str
 // Citée pour le shell qui joue le crochet. Sous Windows, `claude` le joue par le `bash` de Git, qui lit `C:/…`.
 export const cite1 = (word: string, separator: string) => `'${(separator === "\\" ? word.replaceAll("\\", "/") : word).replaceAll("'", `'\\''`)}'`;
 
+// Le crochet `SessionStart` qui joue `words` (le premier, `node`) à l'ouverture, à la reprise et après chaque compaction.
+export const sessionStartHook = (words: string[], separator: string | undefined, timeout: number): Hooks => ({ [EVENT]: [{ matcher: MATCHER, hooks: [{ type: "command", command: words.map((word) => cite1(word, separator ?? sep)).join(" "), timeout }] }] });
+
 // Le crochet des réglages du second : `node file.ts <nom> <depot> <gh>`.
 export function hooksOfTheFile(options: { node: string; gh: string; cible: Target; script?: string; separateur?: string }): Hooks {
-  const separator = options.separateur ?? sep;
-  const script = options.script ?? join(import.meta.dirname, "file.ts");
-  const words = [options.node, script, options.cible.nom, options.cible.depot ?? "", options.gh].map((word) => cite1(word, separator));
-  return { [EVENT]: [{ matcher: MATCHER, hooks: [{ type: "command", command: words.join(" "), timeout: DELAY_OF_HOOK_S }] }] };
+  return sessionStartHook([options.node, options.script ?? join(import.meta.dirname, "file.ts"), options.cible.nom, options.cible.depot ?? "", options.gh], options.separateur, DELAY_OF_HOOK_S);
 }

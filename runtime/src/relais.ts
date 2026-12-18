@@ -18,11 +18,11 @@
 //
 // `node relais.ts <run>` : le nom du run est sur la ligne de commande, pour
 // qu'un runtime qui le retrouve sache que ce pid est bien ce relais-là.
-import { spawn, type ChildProcess } from "./sans-invite.ts";
+import { spawn, type ChildProcess } from "./shared/sans-invite.ts";
 import { signalerLArbre } from "./arbre.ts";
 import { createWriteStream, renameSync, writeFileSync, type WriteStream } from "node:fs";
 import type { Readable } from "node:stream";
-import { engine } from "./engine/index.ts";
+import { ENGINES } from "./engine/index.ts";
 import { masquerIdentifiants } from "./identifiants.ts";
 import { lignesMasquees } from "./lignes-masquees.ts";
 import { masqueDesSecrets } from "./masque.ts";
@@ -59,7 +59,7 @@ export function ecrireAtomique(fichier: string, contenu: string): void {
 
 function relayer(consigne: ConsigneDuRelais): void {
   // Le jeton remis à ce `claude` : masqué par sa valeur, comme chez le runtime.
-  engine.retainCredential(consigne.env);
+  for (const one of ENGINES) one.retainCredential(consigne.env);
   const masqueSecrets = Object.keys(consigne.secrets).length === 0 ? null : masqueDesSecrets(consigne.secrets);
   let masques = 0;
   const masquer = (texte: string) => {
