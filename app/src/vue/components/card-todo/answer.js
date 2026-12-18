@@ -17,6 +17,11 @@ export function stateOfTheCard({ answers }, project, ticket, todo) {
   return heldOne !== undefined && heldOne.question === todo.question ? heldOne.etat : REPOS;
 }
 
+// The files the chef attached to the answer of a card, by project and ticket: kept while the card is redrawn and after a refusal,
+// dropped once the answer is posted.
+/** @type {Map<string, import("../../../card-todo.ts").AnswerFile[]>} */
+export const attachments = new Map();
+
 // The chef's answer to a TODO card leaves through the main process, one at a time.
 /** @param {Env} env @param {Project} project @param {number} ticket @param {Answer} answer */
 export async function answerAtTheCard(env, project, ticket, answer) {
@@ -37,7 +42,10 @@ export async function answerAtTheCard(env, project, ticket, answer) {
     rendered = { refus: "Your answer may not have reached GitHub", detail: error instanceof Error ? error.message : String(error), incertain: true };
   }
   const next = afterRendered(answer, rendered);
-  if (next.etape === "postee") env.drafts.delete(key);
+  if (next.etape === "postee") {
+    env.drafts.delete(key);
+    attachments.delete(key);
+  }
   set(next);
   if (next.etape === "postee") env.readFacts();
 }
@@ -52,12 +60,21 @@ export function setTheCardOfTodo(env, project, ticket, todo, { title, openSheet 
     ticket,
     todo,
     stateOfTheCard(env, project, ticket, todo),
-    { brouillon: env.drafts.get(key) ?? "", cle: key, ...(title === undefined ? {} : { titre: title }), ...(second === undefined ? {} : { second }), ...(env.readOnly(project) ? { lectureSeule: true } : {}) },
+    { brouillon: env.drafts.get(key) ?? "", cle: key, ...(title === undefined ? {} : { titre: title }), ...(second === undefined ? {} : { second }), ...(env.readOnly(project) ? { lectureSeule: true } : {}), fichiers: attachments.get(key) ?? [] },
     {
       repondre: (answer) => void answerAtTheCard(env, project, ticket, answer),
       ecrire: (text) => {
         env.drafts.set(key, text);
         env.questions.set(key, todo.question ?? todo.resume ?? null);
+      },
+      joindre: (added) => {
+        attachments.set(key, [...(attachments.get(key) ?? []), ...added]);
+        env.questions.set(key, todo.question ?? todo.resume ?? null);
+        env.redraw(project);
+      },
+      retirer: (rank) => {
+        attachments.set(key, (attachments.get(key) ?? []).filter((_, at) => at !== rank));
+        env.redraw(project);
       },
       demander: () => void env.askAtSecond(project, ticket, () => env.brigade.passerAuSecond(project.nom, ticket, todo.question)),
       copier: (text) => navigator.clipboard?.writeText(text),

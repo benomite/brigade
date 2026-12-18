@@ -40,3 +40,6 @@ export const APPROVE_SCREENS = "Review";
 export const CHOOSE_A_DIRECTION = "Choose a direction";
 /** Le bouton de la carte d'une demande de design, selon ce qu'elle montre. */
 export const OPEN_DESIGN = { review: APPROVE_SCREENS, sketches: CHOOSE_A_DIRECTION };
+
+/** Joindre des fichiers à la réponse d'une carte de TODO. */
+export const ADD_FILES = "Add files";

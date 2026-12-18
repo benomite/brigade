@@ -249,3 +249,24 @@ test("a cook's delivery is read although the processes under its folder cannot b
   assert.ok(read.kind === "read" && read.ahead === 1, JSON.stringify(read));
   assert.ok(lines.some((line) => line.includes("cannot be listed")));
 });
+
+for (const [name, folderKept] of [["its folder kept", true], ["its folder gone", false]] as const) {
+  test(`a file committed on the remote ticket branch while the ticket is parked is in the resumed cook's folder, ${name} (#6010)`, async () => {
+    const s = station(), tickets = s.cooks(), as = ["-c", "user.name=c", "-c", "user.email=c@c"], branch = "cook/8-github";
+    const folder = await tickets.prepare(8, branch, "main");
+    writeFileSync(join(folder, "work.txt"), "w\n");
+    sh(folder, "add", "-A"); sh(folder, ...as, "commit", "-qm", "work");
+    const { head } = await tickets.finish(8, branch, "main") as { head: string };
+    await tickets.publish(head, branch);
+    // The chef's app commits a file on the branch.
+    const seed = join(s.root, "seed");
+    sh(s.root, "clone", "-q", "-b", branch, join(s.root, "origin.git"), seed);
+    mkdirSync(join(seed, "assets", "_inbox"), { recursive: true });
+    writeFileSync(join(seed, "assets", "_inbox", "voice.ogg"), "ogg\n");
+    sh(seed, "add", "-A"); sh(seed, ...as, "commit", "-qm", "files from the chef"); sh(seed, "push", "-q", "origin", `HEAD:${branch}`);
+    if (!folderKept) rmSync(folder, { recursive: true, force: true });
+    const resumed = await tickets.prepare(8, branch, "main");
+    assert.equal(readFileSync(join(resumed, "assets", "_inbox", "voice.ogg"), "utf8"), "ogg\n");
+    assert.equal(readFileSync(join(resumed, "work.txt"), "utf8"), "w\n");
+  });
+}
