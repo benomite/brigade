@@ -2,7 +2,7 @@
 // never from the cook's worktree, which the kitchen never gives a tool (no BRIGADE_SOURCE): it would render the cook's own JavaScript outside the sandbox. A cook that rewrote a script or the declaration would otherwise run its own code with the secret.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { execFileSync } from "../sans-invite.ts";
+import { execFileSync } from "../shared/sans-invite.ts";
 import { TOOLS_DECLARATION, readTools } from "../shared/tools-declaration.ts";
 import { callTool, readSecrets, type ToolResult } from "./call.ts";
 import { SPOOL, servePending } from "./spool.ts";
