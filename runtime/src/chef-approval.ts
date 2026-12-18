@@ -6,6 +6,7 @@ import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { freeRed, openEpicChild } from "./epics.ts";
 import { checkCaptures, type Captures } from "./design/captures.ts";
+import { proofRef } from "./design/proof.ts";
 import { answerOf, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said } from "./shared/design/decisions.ts";
 import { NO_IMAGES, requestMarker, type KitchenSettings } from "./shared/design/review-file.ts";
 export { answerOf, REFUSED };
@@ -43,7 +44,7 @@ const bodies = (comments: readonly Said[]) => comments.map((one) => (typeof one 
 type Seen = Captures | { kind: "unseen" } | null;
 const captures = async (k: ChefKitchen, issue: Issue, head: string): Promise<Seen> => {
   if (!k.design) return null;
-  const seen = await checkCaptures({ git: k.git, cwd: k.clone, head, base: `origin/${k.base}`, folder: `docs/captures/${issue.number}`, settings: k.design });
+  const seen = await checkCaptures({ git: k.git, cwd: k.clone, head, base: `origin/${k.base}`, folder: `docs/captures/${issue.number}`, proof: proofRef(issue.number), settings: k.design });
   return seen.kind === "bad" && issue.labels.includes(LABELS.epic) ? { kind: "unseen" } : seen;
 };
 const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, ["fetch", "--quiet", "origin"]), (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim());

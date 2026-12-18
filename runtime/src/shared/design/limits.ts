@@ -5,6 +5,7 @@ export const LIMITS = {
   reviewBytes: 1_048_576, // review.json and sketches.json
   audioBytes: 2_097_152, // an audio sample of a review (no size is known: the simplest limit, a short clip)
   screens: 12,
+  proofSeconds: 600, // the pass's run of a review's tool, each side of it (no size is known for a render or an audio proof: the simplest limit)
   text: 2_000, // each text of the files, and the part of a ticket's criteria the app shows
   side: 4_096, // a PNG's width or height, in pixels (read from its header)
 } as const;

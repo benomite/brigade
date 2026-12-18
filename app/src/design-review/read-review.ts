@@ -55,9 +55,12 @@ export async function readDesign({ repository, ticket, read, provider }: { repos
     const folders = request.kind === "review" ? [`docs/captures/${ticket}`] : [...(epic === undefined ? [] : [`docs/captures/${epic}/sketches`]), `docs/captures/${ticket}/sketches`];
     let folder = folders[0] as string;
     const host = githubHost(repository, read);
-    let listing = await host.file(folder, request.head);
-    for (const other of folders.slice(1)) if (listing.status !== 200) (folder = other), (listing = await host.file(folder, request.head));
-    if (listing.status !== 200 || !Array.isArray(listing.data)) throw new Refused(`the folder ${folder} cannot be read at ${request.head.slice(0, 7)}`);
+    // The proof the pass made is a commit of its own, `refs/brigade/proof/<n>`; a request with no such ref reads the delivery's head. Either way the images hash below decides.
+    const proof = request.kind === "review" ? object(object((await read(`/repos/${repository}/git/ref/brigade/proof/${ticket}`)).data).object).sha : undefined;
+    const at = typeof proof === "string" && BLOB.test(proof) ? proof : request.head;
+    let listing = await host.file(folder, at);
+    for (const other of folders.slice(1)) if (listing.status !== 200) (folder = other), (listing = await host.file(folder, at));
+    if (listing.status !== 200 || !Array.isArray(listing.data)) throw new Refused(`the folder ${folder} cannot be read at ${at.slice(0, 7)}`);
     const entries = new Map(listing.data.map(object).map((one) => [String(one.name), one]));
     // A file the request names: a plain PNG or JSON file of the folder, within the size limit, never a link.
     const entryOf = (name: string, one = entries.get(name)) => {
@@ -119,7 +122,7 @@ export async function readDesign({ repository, ticket, read, provider }: { repos
       const settings = readSettings(new TextDecoder().decode((await blob(entryOf(".brigade/kitchen.json", object(kitchen.data)))).bytes));
       // The rule that applies: the one asking for captures, judged by the request's judge (else any rule of that judge).
       const rules = "reviews" in settings ? settings.reviews.filter((one) => one.judge === ((request as ReviewRequest).judge ?? "chef") && one.reference !== undefined) : [];
-      const found = (rules.find((one) => one.proof === "captures") ?? rules[0])?.reference;
+      const found = (rules.find((one) => one.proof !== null) ?? rules[0])?.reference;
       if (found === undefined) return null;
       blobs.set(found, entryOf(found, object((await host.file(found)).data)));
       return picture(found);

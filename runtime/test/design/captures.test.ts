@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -29,7 +29,7 @@ const chef = withScreens("chef", ["app/vue/"]);
 // Each call is given the clone it runs in.
 const git: Git = (cwd, args, input, bytes) => gitCli(process.env, cwd)(cwd, args, input, bytes);
 
-// A real repository: `main` with a screen file, and a branch `feature` that changes it.
+// A real repository: `main` with a screen file, and a branch `feature` that changes it. The proof the pass made lives apart, on the branch `proof`.
 function repo() {
   const dir = mkdtempSync(join(tmpdir(), "captures-"));
   const sh = (...args: string[]) => execFileSync("git", ["-c", "user.email=s@s", "-c", "user.name=s", "-c", "commit.gpgsign=false", ...args], { cwd: dir, stdio: "pipe" }).toString().trim();
@@ -46,95 +46,108 @@ function repo() {
     sh("update-index", "--add", "--cacheinfo", `${mode},${blob},${path}`);
     sh("commit", "-qm", message);
   };
+  // The proof's own commit (a root commit holding only these files, as the pass makes it), kept as the branch `proof`; a value may carry its git mode.
+  const proof = (files: Record<string, string | Buffer | { mode: string; content: string | Buffer }>) => {
+    const env = { ...process.env, GIT_INDEX_FILE: join(dir, ".git", "proof-index") };
+    const run = (args: string[], input?: string | Buffer) => execFileSync("git", ["-c", "user.email=s@s", "-c", "user.name=s", ...args], { cwd: dir, env, input, stdio: "pipe" }).toString().trim();
+    rmSync(env.GIT_INDEX_FILE, { force: true });
+    for (const [path, value] of Object.entries(files)) {
+      const { mode, content } = typeof value === "object" && "mode" in value ? value : { mode: "100644", content: value };
+      run(["update-index", "--add", "--cacheinfo", `${mode},${run(["hash-object", "-w", "--stdin"], content)},${path}`]);
+    }
+    const commit = run(["commit-tree", run(["write-tree"]), "-m", "proof"]);
+    for (const ref of ["refs/heads/proof", "refs/brigade/proof/7"]) run(["update-ref", ref, commit]);
+  };
   sh("init", "-q", "-b", "main");
   commit("seed", { "README": "hi\n", "app/vue/card.txt": "one\ntwo\nthree\n", "app/vue/list.txt": "a\n", "src/code.txt": "x\n", "src/big.txt": "1\n2\n3\n4\n5\n" });
   sh("checkout", "-q", "-b", "feature");
   const review = (source: string, extra: object = {}) => JSON.stringify({ source, screens: [{ name: "Card", note: "Shows the error.", before: "before.png", after: "after.png" }], ...extra });
   const captures = (source: string, files: Record<string, string | Buffer> = {}) => ({ [`${FOLDER}/review.json`]: review(source), [`${FOLDER}/before.png`]: PNG, [`${FOLDER}/after.png`]: PNG, ...files });
-  const check = (settings: KitchenSettings = chef, required?: boolean) => checkCaptures({ git, cwd: dir, head: sh("rev-parse", "HEAD"), base: "main", folder: FOLDER, settings, ...(required === undefined ? {} : { required }) });
-  return { dir, sh, write, commit, record, captures, check, review };
+  const check = (settings: KitchenSettings = chef) => checkCaptures({ git, cwd: dir, head: sh("rev-parse", "HEAD"), base: "main", folder: FOLDER, settings, proof: "proof" });
+  return { dir, sh, write, commit, record, proof, captures, check, review };
 }
 const bad = (result: { kind: string; reason?: string }, ...words: RegExp[]) => {
   assert.equal(result.kind, "bad", JSON.stringify(result));
   for (const word of words) assert.match(result.reason ?? "", word);
 };
 
-test("in `auto`, the result is always `not-needed`, even with a screen changed and no file", async () => {
+test("in `auto`, the result is always `not-needed`, even with a screen changed and no proof", async () => {
   const r = repo();
   r.commit("screen", { "app/vue/card.txt": "changed\n" });
   assert.deepEqual(await r.check(withScreens("auto", ["app/vue/"])), { kind: "not-needed" });
-  assert.deepEqual(await r.check(withScreens("auto", ["app/vue/"]), true), { kind: "not-needed" });
 });
 
-test("in `chef`, a change outside `screens` needs nothing; an empty `screens` needs the file; a change in `screens` needs it too", async () => {
+test("in `chef`, a change outside `screens` needs no proof; an empty `screens` needs it; a change in `screens` needs it too", async () => {
   const r = repo();
   r.commit("code", { "src/code.txt": "y\n" });
   assert.deepEqual(await r.check(), { kind: "not-needed" });
-  bad(await r.check(withScreens("chef", [])), new RegExp(`${FOLDER}/review.json is missing`));
+  bad(await r.check(withScreens("chef", [])), /the pass has not made the proof of this delivery/);
   r.commit("screen", { "app/vue/card.txt": "changed\n" });
-  bad(await r.check(), new RegExp(`${FOLDER}/review.json is missing`));
+  bad(await r.check(), /the pass has not made the proof of this delivery/);
 });
 
-test("`required` asks for the file whatever the diff", async () => {
-  const r = repo();
-  r.commit("code", { "src/code.txt": "y\n" });
-  bad(await r.check(chef, true), /review\.json is missing/);
-  assert.deepEqual(await r.check(chef, false), { kind: "not-needed" });
-});
-
-test("a valid review gives the hash `reviewHash` computes; no screens gives `no-change` with its reason", async () => {
+test("a valid proof gives the hash `reviewHash` computes; no screens gives `no-change` with its reason", async () => {
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
-  r.commit("captures", r.captures(source));
+  r.proof(r.captures(source));
   const result = await r.check();
   assert.equal(result.kind, "review");
   if (result.kind !== "review") return;
-  const blob = r.sh("rev-parse", `HEAD:${FOLDER}/after.png`);
+  const blob = r.sh("rev-parse", `proof:${FOLDER}/after.png`);
   assert.equal(result.images, await reviewHash(result.review, new Map([["before.png", blob], ["after.png", blob]])));
-  r.commit("none", { [`${FOLDER}/review.json`]: JSON.stringify({ source, screens: [], reason: "Only the copy of a log line changes." }) });
+  r.proof({ [`${FOLDER}/review.json`]: JSON.stringify({ source, screens: [], reason: "Only the copy of a log line changes." }) });
   assert.deepEqual(await r.check(), { kind: "no-change", reason: "Only the copy of a log line changes." });
 });
 
-test("when captures are not needed, a `review.json` is still checked: valid gives its result, invalid is `bad`", async () => {
+test("a proof is for the head it was made at: another head, a head that moved, or no proof at all is bad; a delivery that needs none is not asked", async () => {
   const r = repo();
-  const source = r.commit("code", { "src/code.txt": "y\n" });
-  r.commit("captures", r.captures(source));
+  const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
+  r.proof(r.captures("f".repeat(40)));
+  bad(await r.check(), /the proof was made for ffffffffff, not for/, /the pass makes it again/);
+  r.proof(r.captures(source));
   assert.equal((await r.check()).kind, "review");
-  r.commit("broken", { [`${FOLDER}/review.json`]: "{ not json" });
-  bad(await r.check(), /review\.json is invalid/);
+  // The branch moves: a commit of the cook, or a clean update from the base. Either way the pass makes the proof again.
+  r.commit("screen again", { "app/vue/list.txt": "b\n" });
+  bad(await r.check(), /not for/);
+  r.sh("update-ref", "-d", "refs/heads/proof");
+  bad(await r.check(), /the pass has not made the proof of this delivery/);
+  const outside = repo();
+  outside.commit("code", { "src/code.txt": "y\n" });
+  outside.proof(outside.captures("f".repeat(40)));
+  assert.deepEqual(await outside.check(), { kind: "not-needed" });
 });
 
 test("text renamed .png, a link, an executable, an image over 1 MB and a missing image are each bad, naming the file", async () => {
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
-  r.commit("text", r.captures(source, { [`${FOLDER}/after.png`]: "just text, not an image" }));
+  const proof = (files: Record<string, string | Buffer | { mode: string; content: string | Buffer }>) => r.proof(r.captures(source, files as Record<string, string | Buffer>));
+  proof({ [`${FOLDER}/after.png`]: "just text, not an image" });
   bad(await r.check(), /docs\/captures\/7\/after\.png is not a PNG/);
-  r.commit("long", r.captures(source, { [`${FOLDER}/after.png`]: Buffer.concat([PNG, Buffer.alloc(1_048_576)]) }));
+  proof({ [`${FOLDER}/after.png`]: Buffer.concat([PNG, Buffer.alloc(1_048_576)]) });
   bad(await r.check(), /after\.png is over 1 MB/);
-  r.commit("exact", r.captures(source, { [`${FOLDER}/after.png`]: Buffer.concat([PNG, Buffer.alloc(1_048_576 - PNG.length)]) }));
+  proof({ [`${FOLDER}/after.png`]: Buffer.concat([PNG, Buffer.alloc(1_048_576 - PNG.length)]) });
   assert.equal((await r.check()).kind, "review");
-  r.record(`${FOLDER}/after.png`, "100755", PNG, "exec");
+  proof({ [`${FOLDER}/after.png`]: { mode: "100755", content: PNG } });
   bad(await r.check(), /after\.png is not a regular file \(mode 100755/);
-  r.record(`${FOLDER}/after.png`, "120000", "/etc/hostname", "link");
+  proof({ [`${FOLDER}/after.png`]: { mode: "120000", content: "/etc/hostname" } });
   bad(await r.check(), /after\.png is not a regular file \(mode 120000/);
-  r.sh("rm", "-q", "-f", `${FOLDER}/after.png`);
-  r.sh("commit", "-qm", "gone");
+  r.proof({ [`${FOLDER}/review.json`]: r.review(source), [`${FOLDER}/before.png`]: PNG });
   bad(await r.check(), /docs\/captures\/7\/after\.png is missing/);
 });
 
 test("the sides are read from the PNG header: 4096 by 4096 is accepted; 4097, a zero side or a header cut short is refused, naming the file", async () => {
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
-  const put = (name: string, bytes: Buffer) => r.commit(name, r.captures(source, { [`${FOLDER}/after.png`]: bytes }));
-  put("limit", png(4096, 4096));
+  const put = (bytes: Buffer) => r.proof(r.captures(source, { [`${FOLDER}/after.png`]: bytes }));
+  put(png(4096, 4096));
   assert.equal((await r.check()).kind, "review");
-  put("wide", png(4097, 10));
+  put(png(4097, 10));
   bad(await r.check(), /docs\/captures\/7\/after\.png is a PNG of 4097x10 pixels/);
-  put("tall", png(10, 4097));
+  put(png(10, 4097));
   bad(await r.check(), /4097/);
-  put("flat", png(0, 10));
+  put(png(0, 10));
   bad(await r.check(), /0x10/);
-  put("cut", PNG.subarray(0, 20));
+  put(PNG.subarray(0, 20));
   bad(await r.check(), /after\.png is not a PNG image/);
 });
 
@@ -142,101 +155,32 @@ test("review.json over 1 MB is refused before it is read; at 1 MB exactly it is 
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
   const text = r.review(source);
-  r.commit("exact", r.captures(source, { [`${FOLDER}/review.json`]: text + " ".repeat(1_048_576 - text.length) }));
+  const put = (review: string) => r.proof(r.captures(source, { [`${FOLDER}/review.json`]: review }));
+  put(text + " ".repeat(1_048_576 - text.length));
   assert.equal((await r.check()).kind, "review");
-  r.commit("long", r.captures(source, { [`${FOLDER}/review.json`]: text + " ".repeat(1_048_577 - text.length) }));
+  put(text + " ".repeat(1_048_577 - text.length));
   bad(await r.check(), /review\.json is over 1 MB/);
-  r.commit("zero-width", r.captures(source, { [`${FOLDER}/review.json`]: r.review(source, { screens: [{ name: "Card\u200b", note: "n", before: null, after: "after.png" }] }) }));
+  put(r.review(source, { screens: [{ name: "Card\u200b", note: "n", before: null, after: "after.png" }] }));
   bad(await r.check(), /review\.json is invalid/, /U\+200B/);
-  r.commit("rtl", r.captures(source, { [`${FOLDER}/review.json`]: r.review(source, { screens: [{ name: "Card", note: "gpj.exe\u202e", before: null, after: "after.png" }] }) }));
+  put(r.review(source, { screens: [{ name: "Card", note: "gpj.exe\u202e", before: null, after: "after.png" }] }));
   bad(await r.check(), /U\+202E/);
-  r.commit("wordy", r.captures(source, { [`${FOLDER}/review.json`]: r.review(source, { screens: [{ name: "Card", note: "x".repeat(2001), before: null, after: "after.png" }] }) }));
+  put(r.review(source, { screens: [{ name: "Card", note: "x".repeat(2001), before: null, after: "after.png" }] }));
   bad(await r.check(), /2001 characters: at most 2000/);
 });
 
-test("a later commit in `screens` makes the captures old; one outside `screens` does not; new captures with a new source are accepted", async () => {
+test("the proof is read from its own commit, never from the worktree or from captures a cook committed on the delivery's branch", async () => {
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
-  r.commit("captures", r.captures(source));
-  r.commit("outside", { "src/code.txt": "z\n" });
-  assert.equal((await r.check()).kind, "review");
-  const later = r.commit("screen again", { "app/vue/list.txt": "b\n" });
-  bad(await r.check(), /out of date.*app\/vue\/list\.txt/);
-  r.commit("captures again", r.captures(later));
-  assert.equal((await r.check()).kind, "review");
-});
-
-test("with an empty `screens`, any commit outside the folder makes the captures old", async () => {
-  const r = repo();
-  const source = r.commit("code", { "src/code.txt": "y\n" });
-  r.commit("captures", r.captures(source));
-  assert.equal((await r.check(withScreens("chef", []))).kind, "review");
-  r.commit("more code", { "src/code.txt": "z\n" });
-  bad(await r.check(withScreens("chef", [])), /out of date/);
-});
-
-// `main` moves on, and the branch is updated from it.
-const advance = (r: ReturnType<typeof repo>, files: Record<string, string>) => {
-  r.sh("checkout", "-q", "main");
-  r.commit("main moves", files);
-  r.sh("checkout", "-q", "feature");
-};
-const mergeMain = (r: ReturnType<typeof repo>) => r.sh("merge", "-q", "--no-edit", "main");
-
-test("a clean merge from the base that changes `screens` is accepted", async () => {
-  const r = repo();
-  const source = r.commit("screen", { "app/vue/card.txt": "one\ntwo\nthree\nchanged\n" });
-  r.commit("captures", r.captures(source));
-  advance(r, { "app/vue/list.txt": "from main\n" });
-  mergeMain(r);
-  assert.equal((await r.check()).kind, "review");
-});
-
-test("a merge with a resolved conflict in `screens` is bad", async () => {
-  const r = repo();
-  const source = r.commit("screen", { "app/vue/card.txt": "one\ntwo\nbranch\n" });
-  r.commit("captures", r.captures(source));
-  advance(r, { "app/vue/card.txt": "one\ntwo\nmain\n" });
-  assert.throws(() => r.sh("merge", "--no-edit", "main"));
-  r.write("app/vue/card.txt", "one\ntwo\nresolved\n");
-  r.sh("add", "-A");
-  r.sh("commit", "-qm", "resolve");
-  bad(await r.check(), /out of date.*merge .* not a clean merge/);
-});
-
-test("a merge with an extra edit in `screens` inside it is bad", async () => {
-  const r = repo();
-  const source = r.commit("screen", { "app/vue/card.txt": "one\ntwo\nbranch\n" });
-  r.commit("captures", r.captures(source));
-  advance(r, { "app/vue/list.txt": "from main\n" });
-  r.sh("merge", "--no-commit", "--no-ff", "main");
-  r.write("app/vue/extra.txt", "sneaked in\n");
-  r.sh("add", "-A");
-  r.sh("commit", "-qm", "merge with an edit");
-  bad(await r.check(), /out of date.*app\/vue\/extra\.txt/);
-});
-
-test("a `source` that is not on the branch is bad", async () => {
-  const r = repo();
-  r.commit("screen", { "app/vue/card.txt": "changed\n" });
-  const main = r.sh("rev-parse", "main");
-  r.sh("checkout", "-q", "main");
-  const elsewhere = r.commit("elsewhere", { "src/code.txt": "q\n" });
-  r.sh("checkout", "-q", "feature");
-  r.commit("captures", r.captures(elsewhere));
-  bad(await r.check(), /out of date.*"source" .* is not a commit of this branch/);
-  r.commit("captures", r.captures("f".repeat(40)));
-  bad(await r.check(), /out of date/);
-  assert.notEqual(main, elsewhere);
-});
-
-test("the files are read from the commit, never from the worktree", async () => {
-  const r = repo();
-  const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
-  r.commit("captures", r.captures(source));
+  r.proof(r.captures(source));
   r.write(`${FOLDER}/after.png`, "overwritten in the worktree, not committed");
   r.write(`${FOLDER}/extra.png`, PNG);
   assert.equal((await r.check()).kind, "review");
+  r.sh("update-ref", "-d", "refs/heads/proof");
+  bad(await r.check(), /the pass has not made the proof of this delivery/);
+  const cook = repo();
+  const head = cook.commit("screen", { "app/vue/card.txt": "changed\n" });
+  cook.commit("captures the cook committed", cook.captures(head));
+  bad(await cook.check(), /the pass has not made the proof of this delivery/);
 });
 
 // Sketches (#4908, spec 8.6): a round read from the commit, in `docs/captures/<n>/sketches`.
@@ -327,11 +271,10 @@ test("after a choice: a `sketches/` folder left is refused; an epic's choice tic
   assert.equal(await chosen(true), null);
   r.commit("empty md", { [`${FOLDER}/direction.md`]: "  \n" });
   assert.match((await chosen(true)) ?? "", /direction\.md is empty/);
-  // The epic's final review counts neither as a capture.
-  r.commit("direction back and captures", { [`${FOLDER}/direction.md`]: "B.\n", ...r.captures("0".repeat(40)) });
-  const source = r.sh("rev-parse", "HEAD");
-  r.commit("captures of the head", r.captures(source));
-  const result = await r.check(chef, true);
+  // The epic's final review counts neither as a proof: the pass's own proof, made at the head, is what it reads.
+  r.commit("direction back", { [`${FOLDER}/direction.md`]: "B.\n", "app/vue/card.txt": "the epic changes a screen\n" });
+  r.proof(r.captures(r.sh("rev-parse", "HEAD")));
+  const result = await r.check();
   assert.equal(result.kind, "review", JSON.stringify(result));
 });
 
@@ -346,10 +289,10 @@ test("the captures gate and a delivery of sketches run their git in the clone al
   };
   const r = repo();
   const source = r.commit("a screen changes", { "app/vue/card.txt": "one\n" });
-  r.commit("its captures", r.captures(source));
+  r.proof(r.captures(source));
   const c = inClone(r), sent: string[] = [];
   const gate = capturesGate({ git: c.git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [], comments: async () => [], sendBack: async (_issue, reason) => { sent.push(reason); } });
-  assert.match((await gate(issue, r.sh("rev-parse", "HEAD"))) ?? "", /Les captures de docs\/captures\/7\/ sont valides/, sent.join("\n"));
+  assert.match((await gate(issue, r.sh("rev-parse", "HEAD"))) ?? "", /La cuisine a fait elle-même la preuve de docs\/captures\/7\/ avec l'outil de la review/, sent.join("\n"));
   assert.deepEqual([...new Set(c.calls)], [r.dir]);
   assert.ok(c.calls.length > 5, c.calls.join("\n"));
 
@@ -364,7 +307,7 @@ test("the captures gate and a delivery of sketches run their git in the clone al
   assert.ok(d.calls.length > 3, d.calls.join("\n"));
 });
 
-test("every add, change, delete and rename under `screens` needs captures, whatever side of a rename is in it (#5123)", async () => {
+test("every add, change, delete and rename under `screens` needs a proof, whatever side of a rename is in it (#5123)", async () => {
   const touching: Record<string, (r: ReturnType<typeof repo>) => void> = {
     add: (r) => r.commit("add", { "app/vue/new.txt": "n\n" }),
     change: (r) => r.commit("change", { "app/vue/card.txt": "changed\n" }),
@@ -377,7 +320,7 @@ test("every add, change, delete and rename under `screens` needs captures, whate
   for (const [name, make] of Object.entries(touching)) {
     const r = repo();
     make(r);
-    bad(await r.check(), new RegExp(`${FOLDER}/review.json is missing`));
+    bad(await r.check(), /the pass has not made the proof/);
     assert.notEqual((await r.check()).kind, "not-needed", name);
   }
   // A rename wholly outside `screens` needs nothing.
@@ -385,21 +328,6 @@ test("every add, change, delete and rename under `screens` needs captures, whate
   outside.sh("mv", "src/code.txt", "src/other.txt");
   outside.sh("commit", "-qm", "move");
   assert.deepEqual(await outside.check(), { kind: "not-needed" });
-});
-
-test("captures taken before a rename or a delete under `screens` are out of date (#5123)", async () => {
-  for (const make of [
-    (r: ReturnType<typeof repo>) => (r.sh("mv", "app/vue/card.txt", "src/card.txt"), r.sh("commit", "-qm", "move")),
-    (r: ReturnType<typeof repo>) => (r.sh("mv", "src/code.txt", "app/vue/code.txt"), r.sh("commit", "-qm", "move")),
-    (r: ReturnType<typeof repo>) => (r.sh("rm", "-q", "app/vue/list.txt"), r.sh("commit", "-qm", "delete")),
-  ]) {
-    const r = repo();
-    const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
-    r.commit("captures", r.captures(source));
-    assert.equal((await r.check()).kind, "review");
-    make(r);
-    bad(await r.check(), /out of date/);
-  }
 });
 
 // #5129: a newer request to the chef replaces a round of sketches still waiting, never a choice already made.
@@ -424,63 +352,6 @@ test("an epic's choice ticket: a choice, then its cook parks for the chef; a del
   assert.match(sent[1] ?? "", /docs\/captures\/7\/direction\.md is missing/);
 });
 
-// #5107: captures made old after they were taken, a conflict resolved outside `screens`, and a git stopped at its limit.
-test("a merge that resolves a conflict outside `screens` keeps the captures current; one in `screens` makes them old (#5107, 2)", async () => {
-  const r = repo();
-  const source = r.commit("screen and code", { "app/vue/card.txt": "one\ntwo\nbranch\n", "src/code.txt": "branch\n" });
-  r.commit("captures", r.captures(source));
-  advance(r, { "src/code.txt": "main\n", "app/vue/list.txt": "from main\n" });
-  assert.throws(() => r.sh("merge", "--no-edit", "main"));
-  r.write("src/code.txt", "resolved\n");
-  r.sh("add", "-A");
-  r.sh("commit", "-qm", "resolve outside screens");
-  assert.equal((await r.check()).kind, "review");
-  advance(r, { "app/vue/card.txt": "one\ntwo\nmain\n" });
-  assert.throws(() => r.sh("merge", "--no-edit", "main"));
-  r.write("app/vue/card.txt", "one\ntwo\nresolved\n");
-  r.sh("add", "-A");
-  r.sh("commit", "-qm", "resolve in screens");
-  bad(await r.check(), /out of date.*not a clean merge of its parents: it resolves a conflict in app\/vue\/card\.txt/);
-});
-
-test("captures made old by a commit or a merge after them are `later`; captures already old when taken are not (#5107, 1)", async () => {
-  const r = repo();
-  const source = r.commit("screen", { "app/vue/card.txt": "one\ntwo\nbranch\n" });
-  r.commit("captures", r.captures(source));
-  r.commit("a change asked after them", { "app/vue/list.txt": "b\n" });
-  assert.equal((await r.check() as { later?: true }).later, true);
-  const merged = repo();
-  const at = merged.commit("screen", { "app/vue/card.txt": "one\ntwo\nbranch\n" });
-  merged.commit("captures", merged.captures(at));
-  advance(merged, { "app/vue/card.txt": "one\ntwo\nmain\n" });
-  assert.throws(() => merged.sh("merge", "--no-edit", "main"));
-  merged.write("app/vue/card.txt", "one\ntwo\nresolved\n");
-  merged.sh("add", "-A");
-  merged.sh("commit", "-qm", "a conflict resolved after them");
-  assert.equal((await merged.check() as { later?: true }).later, true);
-  const old = repo();
-  const first = old.commit("screen", { "app/vue/card.txt": "changed\n" });
-  old.commit("screen again", { "app/vue/list.txt": "b\n" });
-  old.commit("captures of the first commit", old.captures(first));
-  const result = await old.check();
-  bad(result, /out of date.*app\/vue\/list\.txt/);
-  assert.equal("later" in result, false);
-});
-
-test("a `merge-base` or a `merge-tree` stopped at its time limit is no answer: the check throws it, never calls the captures old (#5100, #5107)", async () => {
-  const stopped = (command: string): Git => (cwd, args, input, bytes) => (args[0] === command ? Promise.reject(new GitTimeout(`git ${command}: stopped after 120 s, its time limit`)) : git(cwd, args, input, bytes));
-  const r = repo();
-  const source = r.commit("screen", { "app/vue/card.txt": "one\ntwo\nbranch\n" });
-  r.commit("captures", r.captures(source));
-  advance(r, { "app/vue/list.txt": "from main\n" });
-  mergeMain(r);
-  const head = r.sh("rev-parse", "HEAD");
-  for (const command of ["merge-base", "merge-tree"]) {
-    await assert.rejects(checkCaptures({ git: stopped(command), cwd: r.dir, head, base: "main", folder: FOLDER, settings: chef }), GitTimeout, command);
-  }
-  assert.equal((await r.check()).kind, "review");
-});
-
 // An epic's final PR (#7) on `feature`, its gate as the kitchen runs it, with what it does on GitHub: nothing, whatever its captures are.
 function epicGate(r: ReturnType<typeof repo>) {
   r.sh("update-ref", "refs/remotes/origin/main", "main");
@@ -489,22 +360,22 @@ function epicGate(r: ReturnType<typeof repo>) {
   return { done, run: () => gate({ number: 7, title: "Epic", labels: ["epic", "in-pass"], trusted: true, dependsOn: [] }, r.sh("rev-parse", "HEAD")) };
 }
 
-test("an epic's final PR is judged with its captures when they are valid, and with its change alone otherwise: no ticket takes captures for it, no try is counted (#5982)", async () => {
+test("an epic's final PR is judged with the pass's proof when it is made at its head, and with its change alone otherwise: no ticket takes a proof for it, no try is counted (#5982)", async () => {
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
   const none = epicGate(r);
-  assert.match((await none.run()) ?? "", /ne sont pas utilisables \(docs\/captures\/7\/review\.json is missing.*sans images/);
-  r.commit("captures", r.captures(source));
-  r.commit("a change after them", { "app/vue/list.txt": "b\n" });
+  assert.match((await none.run()) ?? "", /n'est pas utilisable \(the pass has not made the proof.*sans images/);
+  r.proof(r.captures(source));
+  r.commit("a change after it", { "app/vue/list.txt": "b\n" });
   const old = epicGate(r);
   assert.match((await old.run()) ?? "", /sans images/);
   assert.deepEqual([...none.done, ...old.done], []);
   const good = repo();
-  good.commit("captures", good.captures(good.commit("screen", { "app/vue/card.txt": "changed\n" })));
-  assert.match((await epicGate(good).run()) ?? "", /sont valides/);
+  good.proof(good.captures(good.commit("screen", { "app/vue/card.txt": "changed\n" })));
+  assert.match((await epicGate(good).run()) ?? "", /a fait elle-même la preuve/);
 });
 
-test("an ordinary child of an epic is asked no captures, whatever its body says; a lone ticket with none goes back to its cook (#5982)", async () => {
+test("an ordinary child of an epic is asked no proof, whatever its body says; a lone ticket with none is held for the pass, and no cook gets it back (#5982, #5981)", async () => {
   const r = repo();
   r.commit("screen", { "app/vue/card.txt": "changed\n" });
   r.sh("update-ref", "refs/remotes/origin/main", "main");
@@ -513,24 +384,32 @@ test("an ordinary child of an epic is asked no captures, whatever its body says;
   const child = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], comments: async () => [], sendBack: async (_issue, reason) => { sent.push(reason); } });
   const ticket = (over: Partial<Issue>): Issue => ({ number: 9, title: "t", labels: [], trusted: true, dependsOn: [], ...over });
   assert.equal(await child(ticket({ epic: 7 }), r.sh("rev-parse", "HEAD")), "");
-  assert.deepEqual(sent, []);
   assert.equal(await child(ticket({}), r.sh("rev-parse", "HEAD")), null);
-  assert.match(sent.join("\n"), /docs\/captures\/9\/review\.json is missing/);
+  assert.deepEqual(sent, []);
 });
 
-test("an audio sample is checked like the captures: a regular file, within the audio limit (#5983)", async () => {
-  const proof = (source: string) => JSON.stringify({ source, screens: [{ name: "Voice", note: "n", before: null, after: "after.png", sample: "clip.mp3", build: "https://builds.example/42" }] });
+test("an audio sample is checked like the images: a regular file, within the audio limit (#5983)", async () => {
+  const review = (source: string) => JSON.stringify({ source, screens: [{ name: "Voice", note: "n", before: null, after: "after.png", sample: "clip.mp3", build: "https://builds.example/42" }] });
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
-  r.commit("proof", r.captures(source, { [`${FOLDER}/review.json`]: proof(source), [`${FOLDER}/clip.mp3`]: "ID3 a short clip" }));
+  const put = (clip: string | Buffer | { mode: string; content: string | Buffer }) => r.proof(r.captures(source, { [`${FOLDER}/review.json`]: review(source), [`${FOLDER}/clip.mp3`]: clip as string }));
+  put("ID3 a short clip");
   const result = await r.check();
   assert.equal(result.kind, "review", JSON.stringify(result));
   if (result.kind !== "review") return;
-  const clip = r.sh("rev-parse", `HEAD:${FOLDER}/clip.mp3`);
-  const after = r.sh("rev-parse", `HEAD:${FOLDER}/after.png`);
+  const clip = r.sh("rev-parse", `proof:${FOLDER}/clip.mp3`);
+  const after = r.sh("rev-parse", `proof:${FOLDER}/after.png`);
   assert.equal(result.images, await reviewHash(result.review, new Map([["after.png", after], ["clip.mp3", clip as string]])));
-  r.commit("a long sample", { [`${FOLDER}/clip.mp3`]: Buffer.alloc(2_097_153, 1) });
+  put(Buffer.alloc(2_097_153, 1));
   bad(await r.check(), /clip\.mp3 is over 2 MB/);
-  r.record(`${FOLDER}/clip.mp3`, "120000", "after.png", "a link for a sample");
+  put({ mode: "120000", content: "after.png" });
   bad(await r.check(), /clip\.mp3 is not a regular file/);
+});
+
+test("a git stopped at its time limit is no answer: the check throws it, never calls the proof missing", async () => {
+  const stopped: Git = (cwd, args, input, bytes) => (args[0] === "ls-tree" ? Promise.reject(new GitTimeout("git ls-tree: stopped after 120 s, its time limit")) : git(cwd, args, input, bytes));
+  const r = repo();
+  const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });
+  r.proof(r.captures(source));
+  await assert.rejects(checkCaptures({ git: stopped, cwd: r.dir, head: source, base: "main", folder: FOLDER, settings: chef, proof: "proof" }), GitTimeout);
 });
