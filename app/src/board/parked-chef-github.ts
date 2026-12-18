@@ -2,7 +2,7 @@
 // qui commence par « Parked for the chef » et dit pourquoi — le cook qui a écrit `PARK:`, le manager, ou les renvois épuisés. Sa carte de
 // TODO pose ce commentaire, le dernier, tel quel ; elle n'a qu'un geste, Answer : la réponse du chef est postée sur l'issue et
 // `parked:chef` retiré — le ticket retourne sur le rail (board-actions/answer-github.ts). Rien n'est lu du runtime d'avant.
-import type { CardOfChef } from "./todo-github.ts";
+import { filesAsked, withoutFilesMarker, type CardOfChef } from "./todo-github.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { readRequest, requestMarker, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
 import { standingRequest } from "../../../runtime/src/shared/design/decisions.ts";
@@ -66,5 +66,8 @@ export function parkedChefCard(comments: readonly Comment[]): CardOfChef {
   if (design !== null) return { sorte: KIND_PARKED_CHEF, design: design.request.kind, texte: `${design.request.kind === "review" ? `Review the design of PR #${design.request.pr}` : "Choose a design direction"}\n${design.reasons}` };
   const risk = riskZoneWaiting(comments);
   if (risk !== null) return { sorte: KIND_PARKED_CHEF, texte: `${risk.texte}\n- [merge] Merge PR #${risk.pr}` };
-  return { sorte: KIND_PARKED_CHEF, texte: whyParked(comments)?.texte ?? WITHOUT_WHY };
+  const why = whyParked(comments)?.texte;
+  const asked = why === undefined ? null : filesAsked(why);
+  if (why === undefined || asked === null) return { sorte: KIND_PARKED_CHEF, texte: why ?? WITHOUT_WHY };
+  return { sorte: KIND_PARKED_CHEF, texte: withoutFilesMarker(why), ...asked };
 }
