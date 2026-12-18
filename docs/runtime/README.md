@@ -80,10 +80,7 @@ One line per project in `<BRIGADE_STATION_DIR>/kitchen/projects`, read again at 
 
 What the project's base branch declares, read before each turn:
 
-- `.brigade/kitchen.json` — its risk zones, `{"risk": ["runtime/"]}`: a pull request that touches one waits for the
-  chef's merge; `"release": "auto" | "chef"` says who merges an epic's pull request (default `auto`: the pass);
-  `"design": "auto" | "chef"` (default `auto`; an unknown value counts as `chef` and is logged) and `"screens": ["app/src/vue/"]`
-  (prefixes like `risk`) are the design review's setting, and in `auto` its checks are off. A file missing from the base
+- `.brigade/kitchen.json` — its reviews, `{"reviews": [{"paths": ["runtime/"], "proof": null, "judge": "chef"}]}`: a pull request that touches the paths of a review waits for its judge (the chef's merge); `"epic": true` covers an epic's pull request as a whole; a `proof` names a tool (`"capture"`) the pass runs for the judge. The old keys `risk`, `release`, `design` and `screens` are translated to reviews on read ([`../reglages.md`](../reglages.md)). A file missing from the base
   is the defaults. If Git cannot read the file, or its JSON is invalid, no pass starts and nothing merges in that project
   (a cook still starts) until it is fixed; the reason is logged once. A pass that was running then merges nothing: its
   ticket stays `in-pass` and is judged again (#4905);
@@ -389,8 +386,8 @@ no run yet (none for a project without workflows or a current workflow); the `ma
 
 An `in-pass` epic with no open child and a finished CI gets a pass on its PR, which judges the whole diff against the epic's
 "Done when" and writes `## What changes for the user`; the kitchen puts that section in the PR's body (a later pass
-replaces it). Approved, the PR is merged and `Closes #<n>` closes the epic, unless it touches a risk zone, or the
-project declares `"release": "chef"` in `.brigade/kitchen.json` (default `"auto"`): the epic then gets `parked:chef` +
+replaces it). Approved, the PR is merged and `Closes #<n>` closes the epic, unless it touches the paths of a review judged by the chef, or the
+project has a review with `"epic": true` judged by the chef in `.brigade/kitchen.json`: the epic then gets `parked:chef` +
 `approved` and is merged on the chef's `merge` answer, as a risk-zone PR is. Refused (or red, or no verdict), the PR gets one
 child carrying the reason and the epic stays `in-pass` (#4702); the epic records the refusal, the red CI or the conflict in a
 comment (`The kitchen: <reason>. Child #<c> is opened for it.`). An epic whose chef answers its request with anything but an

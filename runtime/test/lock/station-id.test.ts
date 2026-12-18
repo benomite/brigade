@@ -132,6 +132,7 @@ test("a problem with the ID is logged once when the kitchen starts, and every pr
 });
 
 test("the lock's code is a risk zone of the repository: the chef approves its merges", () => {
-  const declared = JSON.parse(readFileSync(join(import.meta.dirname, "../../../.brigade/kitchen.json"), "utf8")) as { risk: string[] };
-  assert.ok(declared.risk.includes("runtime/src/lock/"), declared.risk.join(", "));
+  const declared = JSON.parse(readFileSync(join(import.meta.dirname, "../../../.brigade/kitchen.json"), "utf8")) as { reviews: { paths: string[]; judge: string; proof: string | null }[] };
+  const risk = declared.reviews.filter((r) => r.proof === null && r.judge === "chef").flatMap((r) => r.paths);
+  assert.ok(risk.includes("runtime/src/lock/"), risk.join(", "));
 });
