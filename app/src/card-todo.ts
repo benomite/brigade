@@ -18,14 +18,17 @@ export type ChoiceOfCard = { texte: string; prix: string };
 // `contexte` : ce que le commentaire d'une carte du chef lue de GitHub dit après sa question — absent ailleurs.
 // `repondre` : le libellé du bouton de la réponse libre, quand ce n'est pas « send » ; `surGithub` : la carte a son bouton
 // « Open on GitHub » — celle d'un ticket que la nouvelle cuisine parque pour le chef, absents ailleurs.
-export type CardOfTodo = { sorte: string; resume?: string; question: string | null; contexte?: string; choix: ChoiceOfCard[]; prixDuTexte: string; repondre?: string; surGithub?: true; envoi?: SendSeen; design?: "review" | "sketches"; fusion?: { pr: number; fichiers: string[] }; tache?: true };
+export type CardOfTodo = { sorte: string; resume?: string; question: string | null; contexte?: string; choix: ChoiceOfCard[]; prixDuTexte: string; repondre?: string; surGithub?: true; envoi?: SendSeen; design?: "review" | "sketches"; fusion?: { pr: number; fichiers: string[] }; tache?: true; fichiers?: FileAsked[] };
+// `fichiers` : the card takes files — the park named a branch to write them on — and these are the ones it asks for (maybe none).
 
 // `fusion` : la carte attend le merge du chef : la PR et les fichiers protégés que la cuisine nomme. `tache` : le ticket est
 // une tâche `human` : son titre et un bouton vers GitHub, rien à répondre ici.
 
 // Ce que la vue envoie : la question qu'elle montre — nulle sur une carte à un seul geste ; rien ne part sur une carte qui a changé sous
 // les yeux du chef —, et le rang d'un choix, à partir de 1, ou le texte du chef.
-export type Answer = { question: string | null } & ({ choix: number } | { texte: string });
+// `fichiers` : the files the chef attached — `pour`, the expected path he gave one to —, written on the ticket's branch before the comment.
+export type AnswerFile = { nom: string; pour?: string; octets: Uint8Array };
+export type Answer = { question: string | null; fichiers?: AnswerFile[] } & ({ choix: number } | { texte: string });
 // Ce qu'il en est advenu : la réponse est écrite — `dit`, ce que la box en dit —, ou rien ne l'est, et pourquoi, en une ligne.
 // `commentaire` : celui que la réponse a posté — la carte attend la cuisine jusqu'à ce qu'une lecture dise ce qu'il en est de lui, ou
 // d'une réponse plus récente.
@@ -68,11 +71,13 @@ export function cardOfChefOfTodo(card: CardOfChef): CardOfTodo | undefined {
   const files = /risk zone \(([^)]*)\)/.exec(question)?.[1]?.split(",").map((path) => path.trim()).filter((path) => path !== "") ?? [];
   const merge = merging === null ? {} : { fusion: { pr: Number(merging[1]), fichiers: files } };
   if (kind === KIND_PARKED_CHEF) {
-    return { sorte: kind, ...merge, question, ...(context === "" ? {} : { contexte: context }), choix: choice.map(({ texte: wording, suite }) => ({ texte: wording, prix: PRICE_ON_GITHUB[suite] as string })), prixDuTexte: PRICE_PARKED_CHEF, repondre: "Answer", surGithub: true };
+    return { sorte: kind, ...merge, ...(card.branche === undefined ? {} : { fichiers: card.fichiers ?? [] }), question, ...(context === "" ? {} : { contexte: context }), choix: choice.map(({ texte: wording, suite }) => ({ texte: wording, prix: PRICE_ON_GITHUB[suite] as string })), prixDuTexte: PRICE_PARKED_CHEF, repondre: "Answer", surGithub: true };
   }
   const situation = situationOf(context);
+  const takesFiles = card.branche === undefined ? {} : { fichiers: card.fichiers ?? [] };
   return {
     sorte: kind,
+    ...takesFiles,
     ...merge,
     ...(situation === undefined ? {} : { resume: situation }),
     question,

@@ -11,7 +11,8 @@
 import { buttonAction, priceSays, recommendationOf, hover } from "../../bricks.js";
 import { button as buttonOfTheFamily } from "../button/button.js";
 import { card as cardOfTheBoard } from "../card/card.js";
-import { OPEN_DESIGN, RETRY } from "../../lexicon.js";
+import { OPEN_DESIGN, RETRY, ADD_FILES } from "../../lexicon.js";
+import { givenFor, problemsOfFiles, sizeSaid } from "../../todo-card/files.js";
 import { rowOfSecond } from "../../todo-card/ask-at-second.js";
 import { blockOfAction, actionOfTheQuestion } from "../../todo-card/action.js";
 
@@ -59,6 +60,10 @@ export const NOT_PLAYED = "not played by the kitchen";
 export const RECOMMENDED = "Recommended";
 export const DETAILS = "details";
 export const IN_MY_WORDS = "answer in my own words";
+export const REMOVE_FILE = "Remove";
+export const GIVEN = "given";
+export const MISSING = "missing";
+export const ADD_THIS_FILE = "Add";
 export { REQUEST_IN_ROUTE, ASK } from "../../todo-card/ask-at-second.js";
 // The free-text field, as the view recognises it to give the keyboard back when the rail is drawn again.
 export const FIELD_OF_CARD = "reponse-carte";
@@ -107,6 +112,57 @@ function created(doc, tag, text, className) {
   return made;
 }
 
+// The files of an answer: the ones the card asks for, each given or missing (with its own `Add`), the ones attached (name, size,
+
+/** @param {Fabrique} doc @param {readonly { chemin: string, quoi: string }[]} asked @param {import("../../../card-todo.ts").AnswerFile[]} attached @param {{ joindre?: (files: import("../../../card-todo.ts").AnswerFile[]) => void, retirer?: (rank: number) => void }} actions */
+function setFiles(doc, asked, attached, actions) {
+  const block = created(doc, "div", undefined, "fichiers-carte");
+  const picker = created(doc, "input");
+  picker.type = "file";
+  picker.hidden = true;
+  /** @type {string | undefined} */
+  let forPath;
+  picker.addEventListener("change", async () => {
+    const picked = Array.from(picker.files ?? []);
+    const assigned = forPath;
+    forPath = undefined;
+    picker.value = "";
+    const read = await Promise.all(picked.map(async (/** @type {any} */ one) => ({ nom: String(one.name), ...(assigned === undefined ? {} : { pour: assigned }), octets: new Uint8Array(await one.arrayBuffer()) })));
+    if (read.length > 0) actions.joindre?.(read);
+  });
+  /** @param {string | undefined} path */
+  const choose = (path) => {
+    forPath = path;
+    picker.multiple = path === undefined;
+    picker.click();
+  };
+  if (asked.length > 0) {
+    const list = created(doc, "ul", undefined, "fichiers-demandes");
+    for (const { chemin: path, quoi: what } of asked) {
+      const given = givenFor(path, attached);
+      const row = created(doc, "li");
+      row.dataset.etat = given === undefined ? "manquant" : "donne";
+      row.append(created(doc, "span", path, "mono"), created(doc, "span", what), created(doc, "span", given === undefined ? MISSING : `${GIVEN}: ${given.nom}`, "etat-fichier"));
+      if (given === undefined) row.append(buttonOfTheFamily(doc, ADD_THIS_FILE, () => choose(path), { sorte: "discret" }));
+      list.append(row);
+    }
+    block.append(created(doc, "p", "Files asked for", "legende-carte"), list);
+  }
+  if (attached.length > 0) {
+    const list = created(doc, "ul", undefined, "fichiers-joints");
+    attached.forEach(({ nom: name, octets: bytes }, rank) => {
+      const row = created(doc, "li");
+      const remove = buttonOfTheFamily(doc, REMOVE_FILE, () => actions.retirer?.(rank), { sorte: "discret" });
+      remove.ariaLabel = `${REMOVE_FILE} ${name}`;
+      row.append(created(doc, "span", name, "mono"), created(doc, "span", sizeSaid(bytes.length)), remove);
+      list.append(row);
+    });
+    block.append(list);
+  }
+  block.append(buttonOfTheFamily(doc, ADD_FILES, () => choose(undefined), { sorte: "secondaire" }), picker);
+  return block;
+}
+
 // The TODO card of a ticket, in its state. `brouillon`: what the chef typed; `cle` marks the field, so a redrawn rail gives it the
 // keyboard back. Without `fiche` the card has no frame (on the sheet, the title is there). `second`: the request to the second.
 /**
@@ -114,10 +170,10 @@ function created(doc, tag, text, className) {
  * @param {number} ticket
  * @param {CardOfTodo} card
  * @param {State} state
- * @param {{ brouillon: string, cle: string, titre?: string, second?: { envoi: true } | { parti: string } | { refus: string }, lectureSeule?: boolean }} posees
- * @param {{ repondre: (answer: Answer) => void, ecrire: (text: string) => void, demander: () => void, copier?: (text: string) => Promise<unknown> | undefined, ouvrir?: () => void, revue?: () => void, changement?: () => void, changer?: () => void, fiche?: (element: any) => void }} actions
+ * @param {{ brouillon: string, cle: string, titre?: string, second?: { envoi: true } | { parti: string } | { refus: string }, lectureSeule?: boolean, fichiers?: import("../../../card-todo.ts").AnswerFile[] }} posees
+ * @param {{ repondre: (answer: Answer) => void, ecrire: (text: string) => void, demander: () => void, copier?: (text: string) => Promise<unknown> | undefined, ouvrir?: () => void, revue?: () => void, changement?: () => void, changer?: () => void, fiche?: (element: any) => void, joindre?: (files: import("../../../card-todo.ts").AnswerFile[]) => void, retirer?: (rank: number) => void }} actions
  */
-export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle: key, titre: title, second, lectureSeule: readOnly = false }, actions) {
+export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle: key, titre: title, second, lectureSeule: readOnly = false, fichiers: attached = [] }, actions) {
   const seenOne = seenOfTheCard(card, state);
   const inRoute = seenOne.vu === "envoi";
   const answerInRoute = state.etape === "envoi" ? state.reponse : undefined;
@@ -167,9 +223,22 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   if (recommended !== null) head.push(created(doc, "p", `${RECOMMENDED}: ${recommended.texte}${recommended.pourquoi === null ? "" : ` (${recommended.pourquoi})`}`, "recommandation-carte"));
   const remains = card.contexte === undefined ? [] : [detailsOfCard(doc, card.contexte)];
 
+  // A card that takes files: a missing expected file or one over the limit is said in the field, and nothing is sent.
+  const takesFiles = card.fichiers !== undefined && card.fusion === undefined && card.design === undefined && !readOnly;
+  const asked = card.fichiers ?? [];
+  const refusedFiles = created(doc, "p", undefined, "refus refus-fichiers");
+  refusedFiles.hidden = true;
+  /** @param {Answer} answer */
+  const send_ = (answer) => {
+    const problems = takesFiles ? problemsOfFiles(asked, attached) : [];
+    refusedFiles.hidden = problems.length === 0;
+    refusedFiles.textContent = problems.length === 0 ? "" : `Nothing was sent: ${problems.join("; ")}.`;
+    if (problems.length === 0) actions.repondre(takesFiles && attached.length > 0 ? { ...answer, fichiers: attached } : answer);
+  };
+
   const choice = created(doc, "div", undefined, "choix-carte");
   card.choix.forEach(({ texte: text, prix: price }, rank) => {
-    const group = buttonAction(doc, text, () => actions.repondre({ question, choix: rank + 1 }), { recommande: rank + 1 === recommended?.rang });
+    const group = buttonAction(doc, text, () => send_({ question, choix: rank + 1 }), { recommande: rank + 1 === recommended?.rang });
     const button = group.children?.[0];
     if (button !== undefined) {
       button.className = "choix";
@@ -188,12 +257,13 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   input.ariaLabel = question === null ? `your answer to #${ticket}, in your own words` : `your answer to #${ticket}'s question, in your own words`;
   input.dataset.cle = key;
   input.dataset.champ = FIELD_OF_CARD;
-  const send = buttonAction(doc, card.fusion !== undefined ? ASK_A_CHANGE : (card.repondre ?? SEND), () => actions.repondre({ question, texte: input.value }), { prix: card.prixDuTexte });
+  const send = buttonAction(doc, card.fusion !== undefined ? ASK_A_CHANGE : (card.repondre ?? SEND), () => send_({ question, texte: input.value }), { prix: card.prixDuTexte });
   const sendButton = send.children?.[0];
-  if (sendButton !== undefined) sendButton.disabled = draft.trim() === "";
+  const nothingToSend = (/** @type {string} */ typed) => typed.trim() === "" && !(takesFiles && attached.length > 0);
+  if (sendButton !== undefined) sendButton.disabled = nothingToSend(draft);
   input.addEventListener("input", () => {
     actions.ecrire(input.value);
-    if (sendButton !== undefined) sendButton.disabled = input.value.trim() === "";
+    if (sendButton !== undefined) sendButton.disabled = nothingToSend(input.value);
   });
   sentence.append(input, send);
   // A card with choices folds its field behind a button; without choice, or with a typed text, it stays open.
@@ -207,6 +277,8 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
     openTheField.hidden = true;
     input.focus?.();
   });
+
+  const files = takesFiles ? [setFiles(doc, asked, attached, actions), refusedFiles] : [];
 
   const open = actions.ouvrir;
   const onGithub = card.surGithub === true && open !== undefined ? [Object.assign(buttonOfTheFamily(doc, ON_GITHUB, () => open(), { sorte: "discret" }), { className: "sur-github" })] : [];
@@ -223,7 +295,7 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   } else if (readOnly) root.append(...head, ...onGithub, ...remains);
   // A design review has no choice and no field: one button opens its screen.
   else if (card.design !== undefined && actions.revue !== undefined) root.append(...head, buttonOfTheFamily(doc, OPEN_DESIGN[card.design], actions.revue, { sorte: "recommande" }), ...onGithub, ...remains);
-  else root.append(...head, choice, openTheField, sentence, ...onGithub, ...remains);
+  else root.append(...head, choice, openTheField, sentence, ...files, ...onGithub, ...remains);
   if (seenOne.vu === "refus" && !notSent) root.append(refusal(seenOne.dit, seenOne.detail));
 
   root.append(rowOfSecond(doc, ticket, second, actions.demander));

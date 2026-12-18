@@ -75,7 +75,7 @@ test("--compte lists only the tests that count a changed file", (t) => {
   assert.deepEqual(selection(racine, ["docs/app.md"], "--compte"), []);
 });
 
-test("two branches that each respect a limit and break it together turn the check red (app/src, 44,800 lines)", (t) => {
+test("two branches that each respect a limit and break it together turn the check red (app/src, 45,000 lines)", (t) => {
   const racine = projet(t);
   livrer(racine, "a", "app/src/a-big.ts", 23_000);
   livrer(racine, "b", "app/src/b-big.ts", 23_000);
@@ -86,7 +86,7 @@ test("two branches that each respect a limit and break it together turn the chec
   git(racine, "update-ref", "refs/heads/base", "a");
   const ensemble = fusion(racine, "base");
   assert.notEqual(ensemble.status, 0, ensemble.stdout);
-  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 46\d{3} code lines, above 44800/);
+  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 46\d{3} code lines, above 45000/);
 });
 
 test("two branches that each respect a limit and break it together turn the check red (runtime/src/kitchen/, 1,000 lines)", (t) => {
@@ -124,5 +124,5 @@ test("a global file changed alongside a counted one does not excuse the size tes
   git(racine, "update-ref", "refs/heads/base", "a");
   const ensemble = fusion(racine, "base");
   assert.notEqual(ensemble.status, 0, ensemble.stdout);
-  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 46\d{3} code lines, above 44800/);
+  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 46\d{3} code lines, above 45000/);
 });
