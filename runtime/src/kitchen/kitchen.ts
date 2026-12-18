@@ -117,7 +117,6 @@ export function openKitchen(options: KitchenOptions) {
       await act.labels(issue.number, park !== null ? [LABELS.parkedChef] : [LABELS.parked], [LABELS.taken]);
       return act.comment(issue.number, `Parked for the ${park !== null ? "chef" : "supervisor"} by its cook: ${park ?? stuck}`, park !== null ? mask(filesMarker(branchOf(issue.number), run.result)) : undefined);
     }
-    if (read.kind === "staged") return sendBack(issue, "the work its cook left uncommitted could not be committed: it is still in the worktree, commit it", true);
     // What git cannot read is never "nothing delivered": no try, no cook, the branch and its worktree kept.
     if (read.kind === "unreadable") {
       await act.labels(issue.number, [LABELS.parked], [LABELS.taken]);
