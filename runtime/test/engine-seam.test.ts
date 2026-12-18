@@ -100,7 +100,7 @@ const without = (missing: Safeguard): Engine => ({ ...engine, name: "Fake", safe
 const REQUEST = { role: "cook", calibration: { model: "sonnet", effort: "low" }, input: "x", cwd: "/w", write: true, environment: {}, relay: {}, sandbox: (command: string, args: string[]) => ({ commande: command, args }) } as const;
 
 test("the engines that really run supply every safeguard; one that cannot supply one is refused, naming it", () => {
-  assert.equal(missingSafeguard(engine), null, engine.name);
+  for (const one of ENGINES) assert.equal(missingSafeguard(one), null, one.name);
   for (const safeguard of Object.keys(SAFEGUARDS) as Safeguard[]) {
     assert.match(missingSafeguard(without(safeguard)) as string, new RegExp(`^engine Fake cannot supply the safeguard "${safeguard}": `));
     assert.throws(() => startAgent(without(safeguard), "claude", REQUEST), new RegExp(`safeguard "${safeguard}"`));
