@@ -125,7 +125,7 @@ export function answerRead(known: CardRead | undefined, ticket: unknown, raw: un
   if (typeof ticket !== "number" || !Number.isSafeInteger(ticket) || ticket < 1 || known === undefined) return { refus: UNKNOWN, detail: "" };
   const answer = object(raw);
   if (answer === undefined || answer.question !== known.question) return { refus: CHANGED, detail: "" };
-  const attached = Array.isArray(answer.fichiers) ? answer.fichiers.map(object) : [];
+  const attached = Array.isArray(answer.fichiers) ? answer.fichiers.map(object).filter((one): one is Record<string, unknown> => one !== undefined) : [];
   const names = attached.map(({ nom: name, pour: assigned }) => ({ nom: text(name) && SIMPLE_NAME.test(name) && name !== "." && name !== ".." ? name : "", ...(text(assigned) ? { pour: assigned } : {}) }));
   if (names.some(({ nom: name }) => name === "")) return { refus: "nothing was sent: an attached file has no usable name", detail: "" };
   const placed = names.length === 0 ? [] : destinations(known.fichiers ?? [], names);

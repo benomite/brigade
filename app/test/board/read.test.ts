@@ -206,6 +206,7 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "app/src/board/parked-chef-github.ts",
     "app/src/board/rail-github.ts",
     "app/src/board/read.ts",
+    "app/src/board/todo-github.ts", // the files a parked card asks for, read from its comment (#6012)
     "app/src/board/writing.ts",
     "app/src/code-host/github.ts",
     "app/src/code-host/none.ts", // a GitLab project's board has no merge request to show (#5770)
