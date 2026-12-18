@@ -128,3 +128,14 @@ test("a child of an epic gets no proof, whatever it changes", async () => {
   assert.equal(await make({ ...s.issue, epic: 3 }, s.head, s.folders.head), true);
   assert.equal(readFileSync(join(s.clone, "code.txt"), "utf8"), "x\n");
 });
+
+test("no agent instruction still asks a cook to commit captures or a review.json: the cook's design rules forbid it, and none gives the file's format", () => {
+  const dir = join(import.meta.dirname, "../../../agents/kitchen");
+  const text = (name: string) => readFileSync(join(dir, name), "utf8");
+  assert.match(text("design-cook.md"), /Tu ne prends ni ne commites aucune capture, et tu n'écris aucun `review\.json`/);
+  for (const name of ["cook.md", "cook-again.md", "design-cook.md", "design-manager.md", "design-pass.md"]) {
+    assert.doesNotMatch(text(name), /"source"|"screens"|commite (?:d'abord )?(?:le code, puis |tes )?captures|prends les captures/i, name);
+  }
+  // The pass is told the kitchen makes the proof, and that a cook's own are not read.
+  assert.match(text("design-pass.md"), /Le cook ne fait aucune preuve : la cuisine la fait elle-même/);
+});
