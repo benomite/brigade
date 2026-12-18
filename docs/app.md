@@ -331,7 +331,12 @@ One line at the top says who cooks the project and whether it works (`Cooked by 
 `<station> is offline`, `Set to cook on <server>. Its state has not been read.`, `No station cooks this project`), then one card per station that serves it with its state, its
 engine, and what it holds (`app/src/vue/stations-tab/`). Gestures: `Cook it on this computer`, `Choose who cooks it`, `Add
 a station`, `Stop cooking here` (this computer's list, `app/src/serve-here.ts`), and `Details` (the clone and worktrees
-folders, the Claude connection). `Move to another station` is offered but refused: the runtime no longer carries a move (#4712).
+folders, the Claude connection). **The engine on a card**: this computer's card reads its settings; another station's card shows the
+engine it publishes in its gist (`moteur` of `brigade-station.json`: id, fallback, until when, copied from `engine` of its `en-service`),
+read-only: its engine is chosen on that machine (`station-reglages.json`). An engine this computer cannot supply the three safeguards for
+(Codex on macOS, or with a missing or old CLI: `codexSafeguards`) is not offered in the engine and fallback lists, is refused if a change
+names it, and, when the file already names it, the card says `nothing cooks here` with the missing safeguard instead of `engine: Codex`.
+`Move to another station` is offered but refused: the runtime no longer carries a move (#4712).
 A gauge shows the account's GitHub quota (`app/src/quota-github.ts`). Stations are read from their gists under your
 GitHub account every 30 seconds (`app/src/stations/`). What this computer cooks comes **only** from
 `<station dir>/kitchen/projects` (`app/src/workstation/kitchen-here.ts`, also read by the menu bar): no module of `app/src` reads
