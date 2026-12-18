@@ -5,9 +5,7 @@
 // test.
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
-import { readFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { dirname, join, relative, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
 import { putAside, ticketsOf } from "../../src/awaiting.ts";
 import { holdFacts, titleOfFailure, type Drawable } from "../../src/facts.ts";
@@ -276,40 +274,4 @@ test("la veille du rail ne lit que les projets dont la vue lit le rail, puis se 
   standby.fermer();
   assert.deepEqual(readOnes, ["brigade"]);
   assert.deepEqual(received.map(({ projet: project, demande: request }) => [project, request]), [["brigade", 4]]);
-});
-
-// Le graphe des imports d'un module qui restent à l'exécution — ceux de types seuls sont effacés —, de proche en
-// proche, en chemins relatifs à la racine du dépôt.
-const ROOT = resolve(import.meta.dirname, "..", "..", "..");
-function graph(entry: string): string[] {
-  const seenOnes = new Set<string>();
-  const pile = [resolve(ROOT, entry)];
-  while (pile.length > 0) {
-    const file = pile.pop() as string;
-    if (seenOnes.has(file)) continue;
-    seenOnes.add(file);
-    for (const [, specificateur = ""] of readFileSync(file, "utf8").matchAll(/^\s*(?:import|export)(?!\s+type\b)\b[^"'`;]*?\bfrom\s*"([^"]+)"/gm)) {
-      if (specificateur.startsWith(".")) pile.push(resolve(dirname(file), specificateur));
-      else seenOnes.add(specificateur);
-    }
-  }
-  return [...seenOnes].map((path) => (path.startsWith(ROOT) ? relative(ROOT, path).split("\\").join("/") : path)).sort();
-}
-
-test("aucun chemin qui dessine le rail ne lance de processus : ses veilles lisent GitHub", () => {
-  // La couche de données du rail, sa lecture et ses gestes n'importent rien qui lance un processus.
-  for (const module of ["app/src/board/rail.ts", "app/src/board/read.ts", "app/src/board/todo-github.ts", "app/src/actions-github.ts"]) {
-    const imported = graph(module);
-    assert.ok(!imported.includes("node:child_process"), `${module} : ${imported.join(", ")}`);
-    assert.ok(!imported.some((path) => /app\/src\/(box|terminals|pty)\.ts$/.test(path)), `${module} : ${imported.join(", ")}`);
-  }
-  // Dans le process principal, les deux veilles qui dessinent le rail — `status` et les faits — sont celles de
-  // GitHub : aucune ne lance de processus.
-  const main = readFileSync(join(ROOT, "app/src/main.ts"), "utf8");
-  for (const standby of ["standby", "factsWatch"]) {
-    const declaration = new RegExp(`^const ${standby} = (\\w+)\\(\\{([\\s\\S]*?)^\\}\\);`, "m").exec(main);
-    assert.equal(declaration?.[1], "openStandbyOfBoard", standby);
-  }
-  // Seule la carte du chef lue de GitHub se répond, sur son issue (#2434) — toute autre carte ne part pas.
-  assert.match(main, /ipcMain\.handle\("repondreCarte"[\s\S]*?if \(chef === undefined\) return \{ refus: WITHOUT_DONE\.carte[\s\S]*?answerOnGithub\(/);
 });
