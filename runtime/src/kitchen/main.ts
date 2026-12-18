@@ -43,10 +43,10 @@ function kitchenOf(project: KitchenProject) {
   return {
     // Taken if it has never existed and reported, but not enforced yet: every turn runs, whatever it says.
     lock: projectLock({ git, clone: project.clone, id: () => stationId(root), log: log(project.name) }),
-    // What the base branch declares, read before each turn. A read stopped at its limit fails the turn: risk and release stay.
+    // What the base branch declares, read before each turn. A read stopped at its limit is logged: risk, release and the allowed hosts stay, the turn goes on.
     readBase: async () => {
       await watched.read();
-      hosts = await projectHosts(git, project.clone, project.base, watched.settings()?.providers);
+      hosts = await projectHosts(git, project.clone, project.base, watched.settings()?.providers, hosts);
     },
     kitchen: openKitchen({
       repo: project.repo,

@@ -6,6 +6,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { answerBody, parseReview, parseSketches, readAnswer, readRequest, readSettings, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest } from "../../src/shared/design/review-file.ts";
 import { settingsOfBase, watchSettings } from "../../src/design/settings-of-base.ts";
+import { GitTimeout } from "../../src/worktree-git.ts";
+import { projectHosts } from "../../src/bac-a-sable/kitchen-sandbox.ts";
+import type { Regle } from "../../src/reseau.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
 const SHA = "a".repeat(40), HASH = "b".repeat(64), OTHER = "c".repeat(64);
@@ -206,4 +209,21 @@ test("watchSettings logs a problem once, not at every turn, and again when it ch
   await warned.read();
   assert.equal(warned.settings()?.design, "chef");
   assert.equal(lines.length, 2);
+});
+
+test("a read of the base stopped at its time limit is told and keeps the settings and the allowed hosts: the turn goes on (#6030)", async () => {
+  const { clone } = repoWith('{"design":"chef","screens":["app/"]}');
+  const real = gitCli(process.env, clone);
+  let stalled = false;
+  const git: Git = (cwd, args, input) => (stalled ? Promise.reject(new GitTimeout(`git ${args.join(" ")}: stopped after 120 s, its time limit`)) : real(cwd, args, input));
+  const lines: string[] = [];
+  const watched = watchSettings(git, clone, "main", (line) => lines.push(line));
+  await watched.read();
+  stalled = true;
+  await watched.read();
+  assert.equal(watched.settings()?.design, "chef");
+  assert.ok(lines.some((line) => /in time: the settings stay/.test(line)), lines.join("\n"));
+  const kept = [{ host: "kept.example" }] as unknown as Regle[];
+  assert.equal(await projectHosts(git, clone, "main", undefined, kept), kept);
+  await assert.rejects(projectHosts(git, clone, "main"), GitTimeout);
 });
