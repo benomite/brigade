@@ -66,6 +66,14 @@ else
   echo "app absente : rien à installer" >&2
 fi
 
+# L'outil `capture` (et `drive`) tourne dans la cloison du cook, sur son worktree : son navigateur
+# (@sparticuz/chromium) s'installe donc ici, sans scripts d'installation, comme celles de l'app.
+if [ -f "$WT/scripts/capture-ecran/package-lock.json" ]; then
+  installer "$WT/scripts/capture-ecran" --ignore-scripts
+else
+  echo "scripts/capture-ecran absent : rien à installer" >&2
+fi
+
 ETAT="$WT/.brigade-state"
 mkdir -p "$ETAT"
 

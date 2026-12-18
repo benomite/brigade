@@ -9,7 +9,7 @@ project, and goes out only through its project's gate.
 
 The kitchen (`runtime/src/kitchen/`, #4483) launches every agent — cook, pass, manager, supervisor — inside
 the same sandbox when it runs on macOS (`runtime/src/bac-a-sable/kitchen-launch.ts`). The network list is the project's
-`.claude/brigade/reseau` on its base branch, read before each turn. A cook writes only in its worktree (and the
+the hosts of the tools without a secret in `.brigade/tools.json` on its base branch, read before each turn. A cook writes only in its worktree (and the
 project's caches); a read-only launch (pass, manager, supervisor) writes nowhere. When the detection fails
 (`runtime/src/bac-a-sable/detection.ts`: no Seatbelt, or a `claude` too old), the kitchen launches no agent for
 the project and logs why in one line, `no agent launched: on macOS every agent runs inside Claude Code's sandbox,
@@ -33,7 +33,7 @@ What stays closed:
 A station installs no browser: the Playwright version belongs to the project, and so do the browsers it needs. The
 project downloads them itself, inside the filter, and the station's job is only to let it:
 
-- List the two hosts Playwright downloads browsers from in `.claude/brigade/reseau`: `cdn.playwright.dev` and
+- List the two hosts Playwright downloads browsers from as the hosts of a tool in `.brigade/tools.json`: `cdn.playwright.dev` and
   `playwright.download.prss.microsoft.com`. Without them the filter refuses the download, and `playwright install`
   dies with "Failed to download Chrome for Testing" (the browser is then missing: `browserType.launch: Executable
   doesn't exist`). Declare them on the base branch: the list is read there, before each turn.

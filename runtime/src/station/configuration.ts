@@ -124,19 +124,3 @@ export function lireFichierDeConfiguration(fichier: string): Configuration {
     return { projets: [], problemes: [`configuration illisible (${fichier}) — ${erreur instanceof Error ? erreur.message : String(erreur)}`] };
   }
 }
-
-// L'environnement d'un projet : celui de la station, ses lieux, puis les réglages de sa ligne.
-export function environnementDuProjet(racine: string, projet: ProjetConfigure, env: Record<string, string | undefined>): Record<string, string | undefined> {
-  const { clone, worktrees } = lieuxDuProjet(racine, projet.nom, env.HOME);
-  return {
-    ...env,
-    BRIGADE_REPO_DIR: clone,
-    ...projet.reglages,
-    BRIGADE_PROJECT: projet.nom,
-    BRIGADE_GITHUB_REPO: projet.depot,
-    // Sans branche sur la ligne, aucune : la cuisine lit celle du dépôt.
-    BRIGADE_BASE_BRANCH: projet.base ?? undefined,
-    BRIGADE_STATE_DIR: join(racine, ETATS, projet.nom),
-    BRIGADE_WORKTREES_DIR: worktrees,
-  };
-}

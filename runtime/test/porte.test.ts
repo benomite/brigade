@@ -80,7 +80,7 @@ describe("la porte", { concurrency: 8 }, () => {
     assert.match(reponse, /^HTTP\/1\.1 403 Forbidden\r\n/);
     assert.match(reponse, new RegExp(`${ENTETE_DE_REFUS}: registry\\.npmjs\\.org`));
     assert.match(echo, /“registry\.npmjs\.org:443” is refused — not on the network allowlist of project “brigade”/);
-    assert.match(echo, /a line “registry\.npmjs\.org” in \.claude\/brigade\/reseau, merged on the integration branch/);
+    assert.match(echo, /name “registry\.npmjs\.org” in the hosts of a tool without a secret in \.brigade\/tools\.json, merged on the integration branch/);
     // Rien n'est sorti.
     assert.deepEqual(joints, []);
     assert.deepEqual(refus, ["registry.npmjs.org:443"]);
