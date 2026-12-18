@@ -138,7 +138,7 @@ $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRul
 
 // Ne laisse à `fichier` qu'une entrée : le compte du service, sans rien hériter
 // de son dossier. Lève si Windows refuse.
-export function protectOnWindows(fichier: string): void {
+export function protectUnderWindows(fichier: string): void {
   play(PROTEGER, fichier);
 }
 
@@ -155,7 +155,7 @@ export function writeSecret(fichier: string, contenu: string): void {
   const chemin = resolve(fichier);
   if (!fermes.has(chemin) || !existsSync(chemin)) {
     if (!existsSync(chemin)) writeFileSync(chemin, "");
-    protectOnWindows(chemin);
+    protectUnderWindows(chemin);
     fermes.add(chemin);
   }
   writeFileSync(chemin, contenu);

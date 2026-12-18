@@ -99,7 +99,7 @@ Ask the second about a ticket from its sheet: empty, waiting, a thread, an error
 A question or a merge for the chef: choose, write, send; what was sent and where it stands.
 
 - Reach: a cream card on Home or in a project's TODO column, then `Answer`.
-- Screens: `todo-card-merge`, `todo-card-not-sent`, `todo-card-question`, `todo-card-sent`, `todo-card-task`, `telephone-reponse-envoyee`
+- Screens: `todo-card-merge`, `todo-card-not-sent`, `todo-card-question`, `todo-card-sent`, `todo-card-task`, `telephone-reponse-envoyee`, `review-todo`, `review-attente-autres`, `review-preuve-build`, `review-preuve-captures`, `review-preuve-reference`, `review-preuve-sample`
 - Tests: `app/test/card-todo.test.ts`, `app/test/vue-todo-card-action.test.ts`, `app/test/question.test.ts`
 
 ## Design review
@@ -156,7 +156,7 @@ The project's lessons: list, edit in place, remove.
 A project's settings: what the app keeps (label, colors, menu bar) and what the repository shares.
 
 - Reach: a project, then `Settings`.
-- Screens: `reglages`, `reglages-cuisine-defauts`, `reglages-cuisine-chef`, `reglages-cuisine-propose`
+- Screens: `reglages`, `reglages-cuisine-defauts`, `reglages-cuisine-chef`, `reglages-cuisine-propose`, `reglages-reviews`
 - Tests: `app/test/tabs-of-project.test.ts`, `app/test/accent.test.ts`
 
 ## Shell beside the project
