@@ -6,7 +6,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { connect, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
-import { autorise, DECLARATION_RESEAU, REGLES_DE_BASE, type Regle } from "./reseau.ts";
+import { TOOLS_DECLARATION } from "./shared/tools-declaration.ts";
+import { autorise, REGLES_DE_BASE, type Regle } from "./reseau.ts";
 
 // `node:http` pris par `process.getBuiltinModule`, pas importé : la façade ESM
 // lit tous ses accesseurs, et celui de `WebSocket` charge undici entier — 80 ms
@@ -57,7 +58,7 @@ export function garderLaListe(lire: () => Regle[], options: { delaiMs: number; p
 export const ENTETE_DE_REFUS = "x-brigade-refus";
 
 export const direRefus = (projet: string, hote: string, port: number) =>
-  `brigade : “${hote}:${port}” is refused — not on the network allowlist of project “${projet}”. To open it: a line “${hote}” in ${DECLARATION_RESEAU}, merged on the integration branch.\n`;
+  `brigade : “${hote}:${port}” is refused — not on the network allowlist of project “${projet}”. To open it: name “${hote}” in the hosts of a tool without a secret in ${TOOLS_DECLARATION}, merged on the integration branch.\n`;
 
 // `hôte:port`, ou `[adresse]:port` — la cible d'un `CONNECT`.
 function cible(brute: string): { hote: string; port: number } | null {

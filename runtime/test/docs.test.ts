@@ -49,7 +49,7 @@ test("every relative link of the pages of docs/runtime/ resolves", () => {
 test("docs/reglages.md lists the settings the kitchen reads and none it no longer reads (#5701)", () => {
   const doc = readFileSync(join(ROOT, "docs/reglages.md"), "utf8");
   for (const key of ["risk", "release", "design", "screens"]) assert.match(doc, new RegExp(`^\\| \`${key}\` \\|`, "m"), `no row for \`${key}\` of .brigade/kitchen.json`);
-  assert.ok(doc.includes(".brigade/kitchen.json") && doc.includes(".claude/brigade/reseau"), "the two files the kitchen reads are not named");
+  assert.ok(doc.includes(".brigade/kitchen.json") && doc.includes(".brigade/tools.json"), "the two files the kitchen reads are not named");
   for (const key of ["closer.calibration", "closer.maxRemovedLines"]) assert.match(doc, new RegExp(`^\\| \`${key}\` \\|`, "m"), `no row for \`${key}\` of .claude/brigade/projet.json`);
   assert.doesNotMatch(doc, /nothing else at this level/);
   assert.match(doc, /base branch/i);

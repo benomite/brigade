@@ -22,7 +22,7 @@ const emptyGh: Gh = async (args) => {
   return "";
 };
 
-test("a host added to .claude/brigade/reseau on the base is allowed by the project's gate after one kitchen turn; an unreadable declaration keeps the last list", async (t) => {
+test("a host of a tool without a secret added to .brigade/tools.json on the base is allowed by the project's gate after one kitchen turn; an unreadable declaration keeps the last list", async (t) => {
   const racine = repertoireTemporaire(t);
   const origin = join(racine, "origin.git");
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", origin]);
@@ -75,15 +75,16 @@ test("a host added to .claude/brigade/reseau on the base is allowed by the proje
   assert.equal(allowed("registry.npmjs.org"), false);
   assert.equal(allowed("api.github.com"), true);
 
-  mkdirSync(join(seed, ".claude", "brigade"), { recursive: true });
-  writeFileSync(join(seed, ".claude", "brigade", "reseau"), "registry.npmjs.org\n");
-  sh(seed, "add", ".claude/brigade/reseau");
+  mkdirSync(join(seed, ".brigade"), { recursive: true });
+  writeFileSync(join(seed, ".brigade", "tools.json"), JSON.stringify({ tools: [{ name: "install", command: "setup.sh", hosts: ["registry.npmjs.org"] }, { name: "publish", command: "publish.sh", hosts: ["upload.example.com"], secret: "PUBLISH_TOKEN" }] }));
+  sh(seed, "add", ".brigade/tools.json");
   sh(seed, "commit", "-qm", "open npm");
   sh(seed, "push", "-q", "origin", "HEAD:main");
   await kitchen.turn();
   // The gate rereads its list before a refusal, once a second at most.
   await new Promise((resolve) => setTimeout(resolve, 1100));
   assert.equal(allowed("registry.npmjs.org"), true, lines.join("\n"));
+  assert.equal(allowed("upload.example.com"), false, "the host of a tool with a secret stays shut to the agent");
 
   // Published only when it changed.
   const published = join(racine, "kitchen", "calcul", "network.json");

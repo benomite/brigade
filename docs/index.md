@@ -54,6 +54,7 @@ For people who run a station on a server.
 
 ## Understand how brigade works
 
+- [Project tools](tools.md) — how a project declares an outside tool (`.brigade/tools.json`), how a station holds its secret, how a cook calls it, and why a tool with a secret is run by the kitchen only.
 - [The glossary](glossary.md) — the one English word for each object of the product.
 - [The kitchen](runtime/README.md) — the runtime: one loop that reads GitHub, decides, and launches
   the agents; where it runs, and how a ticket's labels say its state.

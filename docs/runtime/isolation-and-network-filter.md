@@ -9,8 +9,9 @@ turns this off.
 - **Isolation.** An agent cannot read another project's clone, worktrees, state or secrets: `bwrap` on
   Linux, Claude Code's sandbox on macOS.
 - **The network filter.** An agent reaches only the hosts of its project's allowed list
-  (`.claude/brigade/reseau`): through its project's gate on Linux, through the sandbox's allowlist on macOS.
-  A host outside that list is refused.
+  (the hosts of its tools in `.brigade/tools.json`, see [project tools](../tools.md)): through its project's gate on Linux, through the sandbox's allowlist on macOS.
+  A host outside that list is refused. The hosts of a tool that holds a secret are not in it: only the kitchen reaches
+  them, when it runs that tool.
 - **No station without both.** A station that cannot set up the isolation or the network filter — Windows,
   a Linux desktop without `bwrap`, a Mac whose sandbox is not usable — launches no agent for that project.
   No setting changes this.
