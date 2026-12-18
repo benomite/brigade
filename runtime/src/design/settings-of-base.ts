@@ -21,9 +21,7 @@ export function watchSettings(git: Git, clone: string, base: string, say: (line:
     settings: () => current,
     // Read before each turn.
     async read() {
-      // A read stopped at its limit is told and the settings stay: it never skips the turn's decision (#6030).
-      const read = await settingsOfBase(git, clone, base).catch((error: Error) => { if (!timedOut(error)) throw error; return null; });
-      if (read === null) return say(`.brigade/kitchen.json could not be read from origin/${base} in time: the settings stay as they were`);
+      const read = await settingsOfBase(git, clone, base);
       current = "unreadable" in read ? null : read;
       const problem = "unreadable" in read ? `${read.unreadable}: nothing merges until it is fixed` : (read.warning ?? "");
       if (problem !== told && problem !== "") say(problem);
