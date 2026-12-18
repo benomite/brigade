@@ -331,6 +331,39 @@ describe("dans la WebView", () => {
     const load = spawnSync(process.execPath, ["--input-type=module", "-e", 'const lu = process.argv[1]; delete globalThis.process; import(lu).then((module) => console.log(Object.keys(module).sort().join(" ")), (erreur) => console.log(`KO ${erreur.message}`))', pathToFileURL(join(www, "src", "actions-github-phone.js")).href], { encoding: "utf8" });
     assert.equal(load.stdout.trim(), "openTheActionsGitHub writingByCapacitor", load.stderr);
   });
+
+  // La réponse avec fichiers (#5797) s'écrit aussi dans la WebView : ni `process`, ni `Buffer`, ni `node:crypto`.
+  test("une réponse avec fichiers s'écrit sans `process` ni `Buffer` : le commit, puis le commentaire", (t) => {
+    const www = mkdtempSync(join(tmpdir(), "gestes-github-telephone-fichiers-"));
+    t.after(() => rmSync(www, { recursive: true, force: true }));
+    poserLesModules(www, APP, join(APP, "src", "actions-github-phone.ts"));
+    const asked: CardOfChef = { sorte: "blocked", texte: "Parked for the chef by its cook: Which voice?\n- [resume] Keep this one", branche: "cook/9-github", fichiers: [{ chemin: "assets/_inbox/intro.ogg", quoi: "the intro" }] };
+    const script = `
+      const { answerOnGithub } = await import(process.argv[1]);
+      const asked = JSON.parse(process.argv[2]);
+      const question = process.argv[3];
+      delete globalThis.process;
+      delete globalThis.Buffer;
+      const blobs = [];
+      const comments = [];
+      let message = "";
+      const lire = async (path) => path.includes("/git/ref/heads/") ? { status: 200, data: { object: { sha: "base0" } } } : path.includes("/git/commits/") ? { status: 200, data: { sha: "base0", message: "base", tree: { sha: "t0" } } } : { status: 200, data: [] };
+      const ecrire = async (method, path, body = {}) => {
+        if (path.endsWith("/git/blobs")) { blobs.push(body.content); return { status: 201, data: { sha: "blob" + blobs.length } }; }
+        if (path.endsWith("/git/trees")) return { status: 201, data: { sha: "tree1" } };
+        if (path.endsWith("/git/commits")) { message = body.message; return { status: 201, data: { sha: "c1" } }; }
+        if (path.endsWith("/comments")) { comments.push(body.body); return { status: 201, data: { id: 77 } }; }
+        return { status: 200, data: {} };
+      };
+      const said = await answerOnGithub({ depot: "o/r", ticket: 9, chef: asked, reponse: { question, texte: "Here", fichiers: [{ nom: "intro.ogg", octets: new Uint8Array([0, 1, 2, 250, 255]) }] }, client: { lire, ecrire } });
+      console.log(JSON.stringify({ said, blobs, message, comments }));`;
+    const run = spawnSync(process.execPath, ["--input-type=module", "-e", script, pathToFileURL(join(www, "src", "board-actions", "answer-github.js")).href, JSON.stringify(asked), shapeOfChef(asked.texte).question], { encoding: "utf8" });
+    const out = JSON.parse(run.stdout || "{}") as { said: Record<string, unknown>; blobs: string[]; message: string; comments: string[] };
+    assert.ok(out.said?.repondue, `${run.stdout} ${run.stderr}`);
+    assert.deepEqual(out.blobs, [Buffer.from([0, 1, 2, 250, 255]).toString("base64")]);
+    assert.match(out.message, /^#9 — the chef's files: assets\/_inbox\/intro\.ogg\n\nFiles-Digest: [0-9a-f]{64}$/);
+    assert.match(out.comments[0]!, /Files written on cook\/9-github \(commit c1\):\n- `assets\/_inbox\/intro\.ogg`/);
+  });
 });
 
 // Le téléphone tel que l'APK le porte : la vue et le pont posés par la construction (packaging/android.ts, `poserLaVue`),
