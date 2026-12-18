@@ -39,7 +39,7 @@ function place(probes: Sondes, hosts: Awaited<ReturnType<typeof projectHosts>> =
   return { project: "demo", env: { HOME: home, PATH: process.env.PATH }, binary: "claude", state: posix.join(root, "state"), clone: posix.join(root, "depot"), worktrees, hosts: () => hosts, probes, portOf: () => null };
 }
 
-const settingsOf = (args: string[]) => JSON.parse(args[args.indexOf("--settings") + 1] as string) as { sandbox: { filesystem: { allowWrite: string[] }; network: { allowedDomains: string[] } } };
+const settingsOf = (args: string[]) => JSON.parse(args[args.indexOf("--settings") + 1] as string) as { sandbox: { filesystem: { allowWrite: string[] }; network: { allowedDomains: string[] } }; hooks: { PermissionRequest: unknown } };
 
 test("on darwin, a cook's launch goes through Claude Code's sandbox with the project's hosts, and writes only in its worktree", async () => {
   const launcher = launcherOf(place(mac(), await projectHosts(git, posix.join(root, "depot"), "main")));
