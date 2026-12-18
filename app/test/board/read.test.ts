@@ -238,3 +238,22 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     assert.doesNotMatch(code, /box\.ts|stations\//i, `${module} ne joint ni box ni station`);
   }
 });
+
+// brigade:guard — moved unchanged from board/rail.test.ts by the closing pass #6009, beside the one `graph` it reads.
+test("aucun chemin qui dessine le rail ne lance de processus : ses veilles lisent GitHub", () => {
+  // La couche de données du rail, sa lecture et ses gestes n'importent rien qui lance un processus.
+  for (const module of ["app/src/board/rail.ts", "app/src/board/read.ts", "app/src/board/todo-github.ts", "app/src/actions-github.ts"]) {
+    const imported = graph(module);
+    assert.ok(!imported.includes("node:child_process"), `${module} : ${imported.join(", ")}`);
+    assert.ok(!imported.some((path) => /app\/src\/(box|terminals|pty)\.ts$/.test(path)), `${module} : ${imported.join(", ")}`);
+  }
+  // Dans le process principal, les deux veilles qui dessinent le rail — `status` et les faits — sont celles de
+  // GitHub : aucune ne lance de processus.
+  const main = readFileSync(join(ROOT, "app/src/main.ts"), "utf8");
+  for (const standby of ["standby", "factsWatch"]) {
+    const declaration = new RegExp(`^const ${standby} = (\\w+)\\(\\{([\\s\\S]*?)^\\}\\);`, "m").exec(main);
+    assert.equal(declaration?.[1], "openStandbyOfBoard", standby);
+  }
+  // Seule la carte du chef lue de GitHub se répond, sur son issue (#2434) — toute autre carte ne part pas.
+  assert.match(main, /ipcMain\.handle\("repondreCarte"[\s\S]*?if \(chef === undefined\) return \{ refus: WITHOUT_DONE\.carte[\s\S]*?answerOnGithub\(/);
+});

@@ -206,7 +206,8 @@ test("l'app tient la station de cet ordinateur par la station de fond, et en qui
   assert.doesNotMatch(main, /stationLocale\?\.arreter\(\)|tenirProcessDeStation/);
 });
 
-test("l'hôte dont le node a disparu (mise à jour de l'app) s'en va avec un code d'échec au lieu de relancer en ENOENT : launchd le relance (#4400)", { skip: UNDER_POSIX }, async (t) => {
+// L'hôte lancé par une copie de node qui tient la station, puis `replace` qui fait disparaître cette copie : l'hôte s'en va.
+async function hostWhoseNodeGoes(t: TestContext, replace: (copy: string) => void) {
   const ordi = oneComputer(t, "process.exit(1);\n");
   const copy = join(repertoireTemporaire(t), "node");
   copyFileSync(process.execPath, copy);
@@ -216,29 +217,20 @@ test("l'hôte dont le node a disparu (mise à jour de l'app) s'en va avec un cod
   const finished = new Promise<number | null>((ok) => host.on("close", ok));
   t.after(() => host.kill("SIGKILL"));
   await jusqua(() => holdingOfTheStation(ordi.racine) === host.pid, 2_000);
-  rmSync(copy);
+  replace(copy);
   // Sans launchd (Linux, Windows) personne ne relance l'hôte : il s'en va avec 0 et l'app le relance (#4975).
   assert.equal(await finished, process.platform === "darwin" ? 1 : 0);
   assert.match(output, /its node binary .* no longer exists/);
   assert.equal(existsSync(join(ordi.racine, HELD_BY)), false);
-});
+}
 
-test("l'hôte dont le node a été renommé puis remplacé au même chemin s'en va aussi : le chemin existe de nouveau, pas le fichier (#4898)", { skip: UNDER_POSIX }, async (t) => {
-  const ordi = oneComputer(t, "process.exit(1);\n");
-  const copy = join(repertoireTemporaire(t), "node");
-  copyFileSync(process.execPath, copy);
-  const host = spawn(copy, [HOST, ordi.racine, ordi.embarque], { env: { ...process.env, ...CACHE_OF_COMPILATION, BRIGADE_HOTE_RELANCE_MS: "300" }, stdio: ["ignore", "pipe", "ignore"] });
-  let output = "";
-  host.stdout.on("data", (piece) => (output += piece));
-  const finished = new Promise<number | null>((ok) => host.on("close", ok));
-  t.after(() => host.kill("SIGKILL"));
-  await jusqua(() => holdingOfTheStation(ordi.racine) === host.pid, 2_000);
-  // Le nouveau node est écrit à côté puis mis en place par `rename` : jamais ouvert en écriture sous un `spawn`.
-  copyFileSync(process.execPath, `${copy}.new`);
-  renameSync(copy, `${copy}.old`);
-  renameSync(`${copy}.new`, copy);
-  // Sans launchd (Linux, Windows) personne ne relance l'hôte : il s'en va avec 0 et l'app le relance (#4975).
-  assert.equal(await finished, process.platform === "darwin" ? 1 : 0);
-  assert.match(output, /its node binary .* no longer exists/);
-  assert.equal(existsSync(join(ordi.racine, HELD_BY)), false);
-});
+test("l'hôte dont le node a disparu (mise à jour de l'app) s'en va avec un code d'échec au lieu de relancer en ENOENT : launchd le relance (#4400)", { skip: UNDER_POSIX }, (t) => hostWhoseNodeGoes(t, (copy) => rmSync(copy)));
+
+test("l'hôte dont le node a été renommé puis remplacé au même chemin s'en va aussi : le chemin existe de nouveau, pas le fichier (#4898)", { skip: UNDER_POSIX }, (t) =>
+  hostWhoseNodeGoes(t, (copy) => {
+    // Le nouveau node est écrit à côté puis mis en place par `rename` : jamais ouvert en écriture sous un `spawn`.
+    copyFileSync(process.execPath, `${copy}.new`);
+    renameSync(copy, `${copy}.old`);
+    renameSync(`${copy}.new`, copy);
+  }),
+);
