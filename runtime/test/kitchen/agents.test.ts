@@ -281,6 +281,19 @@ test("several lone tickets split in one manager answer: the first of each group 
   assert.deepEqual([...acted].sort(), [5106, 5108, 5130, 5200, 5300]);
 });
 
+test("an epic waiting only for the chef, and an epic whose open children depend on it, even through a sibling, take no place: a lone ticket is split (#6007)", async () => {
+  const { act, done } = splitKitchen();
+  const issues = new Map([
+    [5795, lone(5795, ["epic", "prio:2", "parked:chef", "approved"], { split: true, children: [5800] })],
+    [5796, lone(5796, ["epic", "prio:2"], { split: true, children: [5970] })],
+    [5981, lone(5981, ["fire", "prio:2"], { epic: 5796, dependsOn: [5795] })], [5984, lone(5984, ["fire", "prio:2"], { epic: 5796, dependsOn: [5981] })],
+    [5985, lone(5985, ["fire", "prio:2"], { epic: 5796, dependsOn: [5981, 5984] })],
+    [5797, lone(5797, ["prio:2"])],
+  ]);
+  await applyAgentActions([{ split: 5797, tickets: [{ title: "a", body: "A" }, { title: "b", body: "B" }] }], { act, issues, log: () => {}, who: "manager" });
+  assert.deepEqual(done.slice(0, 2), ["branch epic/5797", "open #101 a [fire,prio:2] Epic: #5797"]);
+});
+
 test("while an epic of its group is unfinished, a lone ticket waits; a split already started finishes, a child is split inside its epic, and a parked epic takes no place (#5167, 1, 3)", async () => {
   // #5401's split stopped after its first child (#7001): it finishes. #4903, a child of #4902, is split inside #4902.
   const { act, done, gh } = splitKitchen([{ number: 7001, body: "A\n\nEpic: #5401\nSplit from #5401." }]);
