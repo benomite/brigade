@@ -40,7 +40,6 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     const who = await signature();
     return { folder: folderOf(n), run: ((cwd, args, input) => sandbox.write(cwd, [...who, ...args], input)) as Git };
   };
-  const descends = (commit: string, of: string) => git(clone, ["merge-base", "--is-ancestor", of, commit]).then(() => true, unlessTimedOut(() => false));
   // `origin/<branch>` of the ticket repository names what the clone has of it now.
   const point = async (n: number, branch: string): Promise<string> => {
     const commit = await sha(`refs/remotes/origin/${branch}`);
@@ -65,15 +64,13 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     }
     if (!existsSync(join(folder, ".git"))) {
       mkdirSync(folder, { recursive: true });
-      // What the chef's app committed on the published branch while the ticket was parked comes with it: the local copy is the start only if the branch has nothing more.
-      const fetched = await sha(ticketRef(n)), ahead = fetched !== "" && published !== "" && (await descends(published, fetched));
-      const start = forReview ? published : (ahead ? published : fetched) || published || targetAt;
+      const start = forReview ? published : (await sha(ticketRef(n))) || published || targetAt;
       await createTicketRepo(git, run.run, clone, folder, branch, start, targetAt === "" ? undefined : { branch: target, commit: targetAt });
-    } else {
-      if (targetAt !== "") await sandbox.write(folder, ["update-ref", `refs/remotes/origin/${target}`, targetAt]);
-      // The branch moved on the code host (files the chef sent while the ticket was parked): the folder takes it in, when it only adds to it.
-      const at = (await sandbox.read(folder, ["rev-parse", "HEAD"])).trim();
-      if (!forReview && published !== "" && published !== at && (await sha(at)) !== "" && (await descends(published, at))) await run.run(folder, ["merge", "--ff-only", "--quiet", published]).catch(unlessTimedOut(() => ""));
+    } else if (targetAt !== "") await sandbox.write(folder, ["update-ref", `refs/remotes/origin/${target}`, targetAt]);
+    // Files the chef's app committed on the published branch while the ticket was parked come with it, when it only adds to the folder's head.
+    if (!forReview && published !== "") {
+      await point(n, branch);
+      await run.run(folder, ["merge", "--ff-only", "--quiet", `origin/${branch}`]).catch(unlessTimedOut(() => ""));
     }
     // The integration branch too, as of this try, so a ticket that merges it can: the folder has no remote to fetch it by.
     if (baseAt !== "") await sandbox.write(folder, ["update-ref", `refs/remotes/origin/${base}`, baseAt]);
@@ -122,8 +119,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     async mergeIn(n: number, target: string, branch: string): Promise<void> {
       const folder = await prepare(n, branch, target, true), run = await repo(n);
       if (!(await bringInTarget(run, target))) return void (await sandbox.write(folder, ["merge", "--abort"]).catch(() => ""));
-      const head = await fetchTicket(git, sandbox.uploadPack(folder), clone, folder, branch, n);
-      await git(clone, ["push", "--quiet", "origin", `${head}:refs/heads/${branch}`]);
+      await this.publish(await fetchTicket(git, sandbox.uploadPack(folder), clone, folder, branch, n), branch);
     },
     // The ticket is over: its folder goes, and what the clone fetched of it.
     remove: async (n: number): Promise<void> => {
