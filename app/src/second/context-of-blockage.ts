@@ -6,8 +6,6 @@ export type CardOfTheVue = { number: number; title: string; displayed: string; r
 export type VueOfProject = {
   banners: readonly BannerOfTheVue[];
   rail: readonly CardOfTheVue[];
-  offRail?: readonly { number: number; title: string }[];
-  gesture?: { what: string; by: string };
 };
 
 export function contextOfBlockage(question: string, vue: VueOfProject): string {
@@ -21,11 +19,6 @@ export function contextOfBlockage(question: string, vue: VueOfProject): string {
     }
     lines.push(`  It waits on: ${c.waitsOn}.`);
   }
-  const outside = vue.offRail ?? [];
-  if (outside.length > 0) {
-    lines.push("", "Tickets not on the project view (mention only after the view items, and only if they matter):");
-    for (const t of outside) lines.push(`- #${t.number} ${t.title}`);
-  }
-  lines.push("", vue.gesture ? `Gesture that unblocks: ${vue.gesture.what} — made by ${vue.gesture.by}.` : "No gesture is known that unblocks: say so, do not invent one.");
+  lines.push("", "No gesture is known that unblocks: say so, do not invent one.");
   return lines.join("\n");
 }

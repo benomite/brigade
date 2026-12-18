@@ -363,8 +363,7 @@ main > header,
   border: 1px solid var(--line-list);
   border-radius: var(--radius-card);
 }
-#rail .replie > summary,
-#rail .une-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1) var(--pas-3); margin: 0; font-size: var(--taille-corps); color: var(--text); }
+#rail .replie > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-1) var(--pas-3); margin: 0; font-size: var(--taille-corps); color: var(--text); }
 #rail .replie > summary { list-style: none; cursor: pointer; user-select: none; }
 #rail .replie > summary::before {
   content: "";
@@ -374,10 +373,8 @@ main > header,
   border-bottom: 4px solid transparent;
 }
 #rail .replie[open] > summary::before { transform: rotate(90deg); }
-#rail .replie > summary strong,
-#rail .une-ligne strong { font-weight: 600; color: var(--text-muted); }
-#rail .replie > summary .resume,
-#rail .une-ligne .resume { min-width: 0; overflow-wrap: anywhere; }
+#rail .replie > summary strong { font-weight: 600; color: var(--text-muted); }
+#rail .replie > summary .resume { min-width: 0; overflow-wrap: anywhere; }
 #rail .replie[open] > summary { margin-bottom: var(--pas-2); }
 #rail .replie > :is(section, div) { margin: 0; padding: 0; background: none; border: 0; }
 #rail .replie > :is(section, div) > :is(h2, h3, h4):first-child { display: none; }

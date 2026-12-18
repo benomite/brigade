@@ -2,7 +2,7 @@
 // The declaration is read in the worktree: a cook that marks a tool as secretless only makes its own sandbox run its own script, which has no secret.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { spawnSync } from "../sans-invite.ts";
+import { spawnSync } from "../shared/sans-invite.ts";
 import { readTools, TOOLS_DECLARATION } from "../shared/tools-declaration.ts";
 
 // The exit code of the tool, or null when the tool is not a secretless tool of the worktree (the kitchen is asked then).

@@ -189,6 +189,21 @@ describe("les stations lues sur un GitHub de test", { concurrency: 7 }, () => {
     assert.equal((await stations.relire()).sans, undefined);
   });
 
+  test("le moteur qu'une station publie se lit ; une station qui se tait ne le dit plus, un moteur mal écrit n'est pas lu", { skip: WITHOUT_POSIX }, async (t) => {
+    const engine = { id: "codex", fallback: true, until: 1_800_000_000_000 };
+    const online = oneGitHub(t);
+    online.station("box1", published({ moteur: engine } as never));
+    assert.ok("appairee" in (await ofStations(t, online).stations.appairer(CODE)));
+    assert.deepEqual((await ofStations(t, online).stations.relire()).stations.map(({ moteur }) => moteur), [engine]);
+    const silent = oneGitHub(t);
+    silent.station("box1", published({ signeDeVie: new Date(NOW - 3_600_000).toISOString(), moteur: engine } as never));
+    assert.ok("appairee" in (await ofStations(t, silent).stations.appairer(CODE)));
+    assert.deepEqual((await ofStations(t, silent).stations.relire()).stations.map(({ etat, moteur }) => [etat, moteur]), [["hors-ligne", undefined]]);
+    for (const odd of [{ id: "codex", fallback: "yes", until: null }, { id: "", fallback: false, until: null }, { id: "codex", fallback: false, until: "soon" }]) {
+      assert.equal((readDocument(JSON.stringify(published({ moteur: odd } as never))) as DocumentStation).moteur, undefined);
+    }
+  });
+
   test("GitHub qui limite les appels du compte : la lecture le dit, avec l'heure où il les rend, lue sans en dépenser un", { skip: WITHOUT_POSIX }, async (t) => {
     const github = oneGitHub(t);
     github.station("box1", published({ connexionMax: { etat: "connectee", depuis: null } }));

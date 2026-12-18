@@ -59,6 +59,11 @@ Environment=BRIGADE_STATION_PORTES=/var/lib/brigade/portes.json
 # pose ce fichier à côté. Absent tant que la connexion n'est pas faite.
 EnvironmentFile=-/etc/brigade/jeton.env
 
+# Le moteur de la station, et l'identifiant de Codex : l'installeur pose les deux
+# quand la station cuisine sur Codex (BRIGADE_STATION_CODEX=1).
+Environment=BRIGADE_STATION_SETTINGS=/var/lib/brigade/station-reglages.json
+EnvironmentFile=-/etc/brigade/codex.env
+
 # Un /tmp à l'unité, vidé à son arrêt. `claude` range ses fichiers temporaires
 # dans /tmp/claude-<uid du compte> et refuse ce répertoire s'il n'est pas au
 # compte : dans le /tmp de la machine, n'importe qui peut l'y avoir posé.

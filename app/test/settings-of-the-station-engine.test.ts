@@ -1,11 +1,11 @@
-// The station's engine setting offers only the engines that really run (#5760): the Claude subscription. Codex, the Claude API key
-// and a fallback engine are ignored by the cooks, so they are no choice: refused on write, dropped from an old file, never read.
+// The station's engine setting offers only the engines that really run (#5760, #5862): the Claude subscription, the Claude API key (#5859) and Codex.
+// The key itself is never a setting: a stray `apiKey` is dropped on the next write.
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { ENGINES, readSettingsOfTheStation, writeSettingsOfTheStation } from "../src/settings-of-the-station.ts";
+import { ENGINES, lacksOfEngine, readSettingsOfTheStation, rejectsWhatLacks, shownSettings, writeSettingsOfTheStation } from "../src/settings-of-the-station.ts";
 
 const COMPUTED = { clone: "/st/clones", worktrees: "/st/worktrees" };
 const inFolder = (run: (file: string) => void) => {
@@ -13,35 +13,88 @@ const inFolder = (run: (file: string) => void) => {
   try { run(join(root, "station-reglages.json")); } finally { rmSync(root, { recursive: true, force: true }); }
 };
 
-test("the engines offered are the ones that run: the Claude subscription alone", () => {
-  assert.deepEqual([...ENGINES], ["claude-subscription"]);
+test("the engines offered are the ones that run: the Claude subscription, the Claude API key and Codex", () => {
+  assert.deepEqual([...ENGINES], ["claude-subscription", "claude-api-key", "codex"]);
   inFolder((file) => {
     const read = readSettingsOfTheStation(file, COMPUTED);
     assert.ok(!("refus" in read));
     assert.equal(read.engine, "claude-subscription");
-    assert.ok(!("fallbackEngine" in read) && !("apiKey" in read));
+    assert.equal(read.fallbackEngine, null);
+    assert.ok(!("apiKey" in read));
   });
 });
 
 test("an engine the cooks ignore is refused, naming it, and nothing is written", () => {
   inFolder((file) => {
-    for (const engine of ["codex", "claude-api-key", "mistral"]) {
+    for (const engine of ["mistral"]) {
       const refused = writeSettingsOfTheStation(file, { engine });
-      assert.deepEqual(refused, { refus: "nothing was changed: not an engine that runs", detail: `“${engine}”: the cooks run on claude-subscription only` });
+      assert.deepEqual(refused, { refus: "nothing was changed: not an engine that runs", detail: `“${engine}”: the agents run on claude-subscription, claude-api-key, codex only` });
     }
     assert.equal(existsSync(file), false);
     assert.ok("fait" in writeSettingsOfTheStation(file, { engine: "claude-subscription" }));
   });
 });
 
-test("an old file that kept Codex and a fallback reads as the subscription, and its next write drops them; the API key's file is gone", () => {
+test("an old file with an unknown fallback reads it as none, the API key engine is kept, and a stray key is dropped on the next write", () => {
   inFolder((file) => {
-    writeFileSync(file, JSON.stringify({ engine: "codex", fallbackEngine: "claude-api-key", clones: "/c" }));
+    writeFileSync(file, JSON.stringify({ engine: "claude-api-key", fallbackEngine: "mistral", clones: "/c" }));
     const read = readSettingsOfTheStation(file, COMPUTED);
     assert.ok(!("refus" in read));
-    assert.deepEqual([read.engine, read.clones], ["claude-subscription", "/c"]);
+    assert.deepEqual([read.engine, read.clones], ["claude-api-key", "/c"]);
     assert.ok("fait" in writeSettingsOfTheStation(file, { apiKey: "sk-ant-api03-xxxxxxxxxx" } as never));
-    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { clones: "/c" });
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { engine: "claude-api-key", clones: "/c" });
     assert.equal(existsSync(join(file, "..", "station-cle-api")), false);
   });
+});
+
+const TWO = ["claude-subscription", "codex"];
+const readTwo = (file: string) => readSettingsOfTheStation(file, COMPUTED, false, TWO) as { engine: string; fallbackEngine: string | null };
+
+test("the fallback engine is one of the engines, different from the main one; anything else is refused and changes nothing", () => {
+  inFolder((file) => {
+    assert.ok("fait" in writeSettingsOfTheStation(file, { fallbackEngine: "codex" }, TWO));
+    assert.deepEqual([readTwo(file).engine, readTwo(file).fallbackEngine], ["claude-subscription", "codex"]);
+    const before = readFileSync(file, "utf8");
+    for (const change of [{ fallbackEngine: "mistral" }, { fallbackEngine: "claude-subscription" }, { fallbackEngine: 3 as never }, { engine: "mistral", fallbackEngine: "codex" }]) {
+      assert.ok("refus" in writeSettingsOfTheStation(file, { clones: "/other", ...change }, TWO), JSON.stringify(change));
+      assert.equal(readFileSync(file, "utf8"), before);
+    }
+    assert.ok("fait" in writeSettingsOfTheStation(file, { engine: "codex", fallbackEngine: "claude-subscription" }, TWO));
+    assert.deepEqual([readTwo(file).engine, readTwo(file).fallbackEngine], ["codex", "claude-subscription"]);
+    assert.ok("fait" in writeSettingsOfTheStation(file, { fallbackEngine: null }, TWO));
+    assert.equal(readTwo(file).fallbackEngine, null);
+  });
+});
+
+test("with the one engine that runs today, no fallback can be chosen", () => {
+  inFolder((file) => {
+    assert.ok("refus" in writeSettingsOfTheStation(file, { fallbackEngine: "claude-subscription" }, ["claude-subscription"]));
+    assert.equal(existsSync(file), false);
+  });
+});
+
+test("choosing the saved fallback as the engine swaps them instead of refusing (#5862)", () => {
+  inFolder((file) => {
+    assert.ok("fait" in writeSettingsOfTheStation(file, { engine: "claude-subscription", fallbackEngine: "codex" }));
+    assert.ok("fait" in writeSettingsOfTheStation(file, { engine: "codex" }));
+    const read = readSettingsOfTheStation(file, COMPUTED);
+    assert.ok(!("refus" in read));
+    assert.equal(read.engine, "codex");
+    assert.equal(read.fallbackEngine, "claude-subscription");
+  });
+});
+
+test("this computer cannot supply Codex's safeguards: the settings mark it, and a change that names it as engine or fallback is refused", () => {
+  const mac = lacksOfEngine("codex", "darwin", () => assert.fail("the CLI is not probed where isolation is missing anyway"));
+  const linux = lacksOfEngine("codex", "linux", () => "codex-cli 0.120.0");
+  const old = lacksOfEngine("codex", "linux", () => "codex-cli 0.40.0");
+  assert.match(mac("codex") ?? "", /^engine Codex cannot supply the safeguard "isolation"/);
+  assert.equal(mac("claude-subscription"), null);
+  assert.equal(linux("codex"), null);
+  assert.match(old("codex") ?? "", /^engine Codex cannot supply the safeguard "network-filter"/);
+  const shown = shownSettings({ engine: "codex" }, "/nowhere", mac) as unknown as { engines: { id: string; lacks?: string }[] };
+  assert.deepEqual(shown.engines.map(({ id, lacks }) => [id, lacks === undefined]), [["claude-subscription", true], ["claude-api-key", true], ["codex", false]]);
+  for (const change of [{ engine: "codex" }, { fallbackEngine: "codex" }]) assert.match(rejectsWhatLacks(change, mac)?.detail ?? "", /isolation/);
+  assert.equal(rejectsWhatLacks({ engine: "claude-api-key", fallbackEngine: null }, mac), null);
+  assert.equal(rejectsWhatLacks({ engine: "codex" }, linux), null);
 });

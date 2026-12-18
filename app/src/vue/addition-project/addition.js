@@ -1,10 +1,4 @@
-// @ts-check
-// L'écran « Add a project » : il ne fait que choisir le dépôt. La liste des dépôts du compte GitHub de cet ordinateur —
-// les siens et ceux de ses organisations, les plus récemment poussés d'abord (`depotsDuChef`, projects/github.ts) —, un
-// champ qui la filtre, et de quoi coller le lien ou le `owner/name` d'un dépôt public qui n'est pas à lui. Un clic sur
-// l'un l'ouvre — sa copie reprise ou clonée par le runtime, le projet ajouté à la colonne de gauche (first-launch.ts)
-// —, et la vue passe à sa page. Ni dossier, ni branche : celle d'intégration est la branche par défaut que GitHub donne
-// du dépôt. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
+// @ts-check L'écran « Add a project » : il ne fait que choisir le dépôt. La liste des dépôts du compte GitHub de cet ordinateur — les siens et ceux de ses organisations, les plus récemment poussés d'abord (`depotsDuChef`, projects/github.ts) —, un champ qui la filtre, et de quoi coller le lien ou le `owner/name` d'un dépôt public qui n'est pas à lui. Un clic sur l'un l'ouvre — sa copie reprise ou clonée par le runtime, le projet ajouté à la colonne de gauche (first-launch.ts) —, et la vue passe à sa page. Ni dossier, ni branche : celle d'intégration est la branche par défaut que GitHub donne du dépôt. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
 import { buttonAction, created, sentence } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
@@ -98,8 +92,7 @@ export const TICKETS_WHERE = (service) => `Where are the tickets? Pick the proje
 export const CODE_ON = (code, service) => `The code: ${code}, on ${NAMES_OF_PROVIDERS[service]}.`;
 export const ADD = "add";
 export const SINCE_ONE_COMPUTER = "A project is added from a computer, and this phone reads it from GitHub.";
-// La ligne qui dit où le dépôt choisi vient d'être cloné : dans le dossier que l'app gère,
-// `~/Brigade/<name>` — le dossier du compte écrit `~`, sous macOS, Linux ou Windows.
+// La ligne qui dit où le dépôt choisi vient d'être cloné : dans le dossier que l'app gère, `~/Brigade/<name>` — le dossier du compte écrit `~`, sous macOS, Linux ou Windows.
 const HOME = /^(?:\/home|\/Users)\/[^/]+(?=\/|$)|^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/i;
 /** @param {string} folder */
 export const CLONE_IN = (folder) => `Cloned into ${folder.replace(HOME, "~")}`;
@@ -235,9 +228,7 @@ export function setTheScreenOfAddition(doc, state, action) {
   return root;
 }
 
-// Ce que le chef a tapé, lu : un dépôt `owner/repo` — ou un nom seul, complété par le compte connecté —, sinon pourquoi
-// rien ne s'ouvre. Rien n'est deviné : l'adresse de GitHub se reconnaît, le reste se refuse. Le nom du projet est celui du
-// dépôt, en minuscules : l'écran « Add a project » (addition-project/addition.js) le nomme de même.
+// Ce que le chef a tapé, lu : un dépôt `owner/repo` — ou un nom seul, complété par le compte connecté —, sinon pourquoi rien ne s'ouvre. Rien n'est deviné : l'adresse de GitHub se reconnaît, le reste se refuse. Le nom du projet est celui du dépôt, en minuscules : l'écran « Add a project » (addition-project/addition.js) le nomme de même.
 /** @param {string} account @param {string} project @returns {{ depot: string, nom: string } | { refus: string }} */
 export function readTheProject(account, project) {
   const said = project.trim();
@@ -259,8 +250,7 @@ function signInToGitLabSaid(doc, connection, action) {
   button.children[0].disabled = inRoute;
   return [actions(doc, [button]), ...(connection !== undefined && "refus" in connection ? [lineError(doc, sentence(doc, "span", connection.refus), connection.detail, { classe: "refus" })] : [])];
 }
-// Où en est le projet qu'un clic ouvre — sa copie en cours, ou ce qui l'a empêchée, avec ses gestes. Sous sa station,
-// le formulaire (station vide) ou la liste de « Add a project ».
+// Où en est le projet qu'un clic ouvre — sa copie en cours, ou ce qui l'a empêchée, avec ses gestes. Sous sa station, le formulaire (station vide) ou la liste de « Add a project ».
 /**
  * @param {Fabrique} doc @param {Opening} opening @param {{ connexion?: Connection, gitlab?: import("./gitlab.js").StateOfGitLab }} state
  * @param {{ ouvrir: (station: string, project: string, repository: string, base?: string, where?: Where) => void, seConnecter: () => void, seConnecterAGitLab?: () => void, seConnecterAClaude?: () => void, ouvrirLaPage: (url: string) => void }} action

@@ -73,6 +73,17 @@ describe("the ticket sheet", () => {
     assert.deepEqual(order, order.toSorted((a, b) => a - b));
   });
 
+  test("the sheet names the engine that cooked the delivery, and says nothing for a run with no record (#5861)", async () => {
+    const engineRow = (sheet: Fake) => sheet.dessous("dl")[0]?.children.map((row) => row.children.map(({ textContent }) => textContent)).find(([name]) => name === "engine");
+    for (const [id, name] of [["codex", "Codex"], ["claude-api-key", "Claude API key"], ["claude-subscription", "Claude subscription"]] as const) {
+      const { sheet } = await open(async () => ({ ...DETAILS, engine: id }));
+      assert.deepEqual(engineRow(sheet), ["engine", name]);
+    }
+    const { sheet } = await open(async () => DETAILS);
+    assert.equal(engineRow(sheet), undefined);
+    assert.equal(sheet.hidden, false);
+  });
+
   test("the history is the ticket's life on one line, a stretch per dated fact, its last step said (#4045)", async () => {
     const { sheet } = await open(async () => DETAILS);
     const line = sheet.dessous("div").find(({ className }) => className === "frise") ?? assert.fail("no timeline");
