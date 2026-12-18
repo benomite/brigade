@@ -11,7 +11,7 @@ import { git, repertoireTemporaire } from "../outils.ts";
 const RACINE = join(import.meta.dirname, "../../..");
 const SELECTION = join(RACINE, ".claude/brigade/tests-touches.mjs");
 const APP_TEST = "app/test/taille-de-app-src.test.ts";
-const APP_LIMIT = Number(/const LIMIT = ([\d_]+);/.exec(readFileSync(join(RACINE, APP_TEST), "utf8"))![1].replaceAll("_", ""));
+const APP_LIMIT = Number(/const LIMIT = ([\d_]+);/.exec(readFileSync(join(RACINE, APP_TEST), "utf8"))?.[1]?.replaceAll("_", ""));
 const APP_HELPER = "app/test/helpers/code-lines.ts";
 const CUISINE_TEST = "runtime/test/kitchen/taille-de-la-cuisine.test.ts";
 const ATTEINT_TEST = "runtime/test/kitchen/taille-du-code-atteint.test.ts";
