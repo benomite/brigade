@@ -19,12 +19,14 @@ export type StartRequest = {
   cwd: string;
   // False: a read-only launch.
   write: boolean;
+  // The ticket authorizes the project's own `.claude/brigade/` files: the cook writes them.
+  brigade?: boolean;
   // The station's environment, without a GitHub token; the engine adds its own credential and drops what is not the agent's.
   environment: NodeJS.ProcessEnv;
   // The variables that send the agent through its project's network gate.
   relay: Record<string, string>;
   // Wraps the engine's command into the agent's enclosure.
-  sandbox: (command: string, args: string[], cwd: string, write: boolean) => { commande: string; args: string[] };
+  sandbox: (command: string, args: string[], cwd: string, write: boolean, brigade?: boolean) => { commande: string; args: string[] };
   // The agent's own temporary root, where the engine keeps its working files.
   privateTemp?: string;
   // An earlier conversation to continue, forked.

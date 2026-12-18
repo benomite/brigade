@@ -40,7 +40,7 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
       const kept = temporary === null ? null : endAgentTemp(temporary, kind, cwd);
       if (kept !== null) place.log?.(kept);
     },
-    launch: (kind, cwd, write, calibration, input) => {
+    launch: (kind, cwd, write, calibration, input, brigade) => {
       // The station's engine, or its fallback while the quota is used up; with none to run on, nothing starts.
       const chosen = place.switch?.choose() ?? { engine: (place.engines ?? ENGINES)[0] as Engine, fallback: false, until: null };
       if ("waitUntil" in chosen) throw new Error(`no agent launched: the engine's quota is used up until ${new Date(chosen.waitUntil).toISOString()} and no fallback engine is set`);
@@ -54,7 +54,7 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
       if (place.portsFile && port === null) throw new Error(`no network gate is open for ${place.project}: no agent leaves without one`);
       const privateTemp = temporary === null ? undefined : agentTemp(temporary, kind, cwd);
       if (privateTemp !== undefined) place.log?.(`${kind} of ${cwd}: Claude Code root ${privateTemp} is dev:ino ${rootId(privateTemp)}`);
-      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, environment, relay: port === null ? {} : variablesDeRelais(port), sandbox: enclosure.wrap, ...(privateTemp === undefined ? {} : { privateTemp }) }), engine: engine.id };
+      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment, relay: port === null ? {} : variablesDeRelais(port), sandbox: enclosure.wrap, ...(privateTemp === undefined ? {} : { privateTemp }) }), engine: engine.id };
     },
   };
 }
