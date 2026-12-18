@@ -48,7 +48,10 @@ test("every relative link of the pages of docs/runtime/ resolves", () => {
 
 test("docs/reglages.md lists the settings the kitchen reads and none it no longer reads (#5701)", () => {
   const doc = readFileSync(join(ROOT, "docs/reglages.md"), "utf8");
-  for (const key of ["risk", "release", "design", "screens"]) assert.match(doc, new RegExp(`^\\| \`${key}\` \\|`, "m"), `no row for \`${key}\` of .brigade/kitchen.json`);
+  for (const key of ["paths", "proof", "judge", "reference", "epic"]) assert.match(doc, new RegExp(`^\\| \`${key}\` \\|`, "m"), `no row for \`${key}\` of a review of .brigade/kitchen.json`);
+  for (const key of ["risk", "release", "design", "screens"]) assert.match(doc, new RegExp(`^\\| \`${key}\`[:\\s]`, "m"), `no translation row for the old key \`${key}\``);
+  assert.doesNotMatch(doc, /^\| \`(?:risk|release|design|screens)\` \|/m, "an old key is described as a key to write");
+  assert.match(doc, /translated on read/);
   assert.ok(doc.includes(".brigade/kitchen.json") && doc.includes(".brigade/tools.json"), "the two files the kitchen reads are not named");
   for (const key of ["closer.calibration", "closer.maxRemovedLines"]) assert.match(doc, new RegExp(`^\\| \`${key}\` \\|`, "m"), `no row for \`${key}\` of .claude/brigade/projet.json`);
   assert.doesNotMatch(doc, /nothing else at this level/);
