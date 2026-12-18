@@ -2,6 +2,7 @@
 // the whole answer on the branch.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 import { answerOnGithub } from "../src/board-actions/answer-github.ts";
 import { cardOfChefOfTodo, type Answer, type AnswerFile } from "../src/card-todo.ts";
@@ -137,7 +138,7 @@ describe("la réponse avec deux fichiers, de bout en bout (#6013)", () => {
   });
 
   test("sur le téléphone, le champ est le même, et la WebView garde le sélecteur de fichiers du système", () => {
-    const java = new URL("../android/natif/app/src/main/java/com/github/benomite/brigade", import.meta.url).pathname;
+    const java = fileURLToPath(new URL("../android/natif/app/src/main/java/com/github/benomite/brigade", import.meta.url));
     const activity = readFileSync(`${java}/MainActivity.java`, "utf8");
     // Capacitor's own web chrome client implements `onShowFileChooser` for `<input type="file">`: the activity must not replace it
     // with one that does not.
