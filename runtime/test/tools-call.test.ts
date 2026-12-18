@@ -10,7 +10,9 @@ import { callTool, readSecrets } from "../src/tools/call.ts";
 import { handlerFor } from "../src/tools/serve.ts";
 import { answersOf, askTool, servePending, SPOOL } from "../src/tools/spool.ts";
 import { readTools } from "../src/shared/tools-declaration.ts";
+import { posixOnly } from "./support/plateforme.ts";
 
+const POSIX = posixOnly("the tools are `#!/bin/sh` scripts and links, which Windows neither runs nor makes");
 const SECRET = "hunter2-Zq81xLmP0wRt";
 const sandboxDir = (t: TestContext) => { const dir = mkdtempSync(join(tmpdir(), "tools-call-")); t.after(() => rmSync(dir, { recursive: true, force: true })); return dir; };
 
@@ -31,7 +33,7 @@ function project(t: TestContext) {
   return { dir, root, worktree, tools, secrets: { FAKE_TOKEN: SECRET }, stateDir: join(dir, "state") };
 }
 
-describe("callTool", () => {
+describe("callTool", { skip: POSIX }, () => {
   test("a declared tool with a secret runs and returns its output, masked", async (t) => {
     const p = project(t);
     const result = await callTool({ ...p, name: "fake", args: ["one", "two words"] });
@@ -153,7 +155,7 @@ describe("callTool", () => {
   });
 });
 
-describe("a tool without a secret is never run by the kitchen", () => {
+describe("a tool without a secret is never run by the kitchen", { skip: POSIX }, () => {
   test("`npm-install` is refused, and a `postinstall` the cook planted in its worktree does not run", async (t) => {
     const dir = sandboxDir(t), root = join(dir, "base"), worktree = join(dir, "wt"), proof = join(dir, "postinstall-ran");
     mkdirSync(join(root, ".claude", "brigade"), { recursive: true });
@@ -170,7 +172,7 @@ describe("a tool without a secret is never run by the kitchen", () => {
   });
 });
 
-describe("where the kitchen keeps what a tool touches", () => {
+describe("where the kitchen keeps what a tool touches", { skip: POSIX }, () => {
   test("the tool's script, HOME, TMPDIR and BRIGADE_WORKTREE are under the kitchen's state, never under tmpdir (the sandbox binds /tmp)", async (t) => {
     const dir = sandboxDir(t), clone = join(dir, "clone"), stateDir = join(dir, "state"), worktree = join(dir, "wt");
     mkdirSync(join(clone, "tools"), { recursive: true });
@@ -193,7 +195,7 @@ describe("where the kitchen keeps what a tool touches", () => {
   });
 });
 
-describe("the spool between a cook and the kitchen", () => {
+describe("the spool between a cook and the kitchen", { skip: POSIX }, () => {
   test("a cook asks by name and gets the answer; an undeclared name is refused", async (t) => {
     const p = project(t);
     const handle = (name: unknown, args: unknown) => callTool({ ...p, name, args });
@@ -254,7 +256,7 @@ describe("a tool without a secret runs in the cook's own sandbox, on its worktre
     }
   });
 
-  test("`ask.ts capture` runs the cook's own copy: a file changed in its worktree is what runs, never the base's", async (t) => {
+  test("`ask.ts capture` runs the cook's own copy: a file changed in its worktree is what runs, never the base's", { skip: POSIX }, async (t) => {
     const wt = cookWorktree(t);
     const planted = join(wt, "scripts", "capture-ecran", "capture.ts");
     writeFileSync(planted, 'console.log("cook-copy:" + process.cwd() + ":" + process.env.BRIGADE_WORKTREE);\n');
