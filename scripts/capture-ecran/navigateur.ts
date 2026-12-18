@@ -34,8 +34,8 @@ function chromiumDuPaquet(): Lance {
     executable: join(cache, "chromium"),
     env: { LD_LIBRARY_PATH: join(cache, "lib") },
     // Le Chromium du paquet est un « headless shell » : sans bac à sable (il n'a pas son aide
-    // setuid), sans zygote, et il peint par SwiftShader, posé à côté de lui.
-    arguments: ["--headless=shell", "--no-sandbox", "--no-zygote", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    // setuid), sans zygote, sans /dev/shm (l'enceinte le monte en lecture seule), et il peint par SwiftShader, posé à côté de lui.
+    arguments: ["--headless=shell", "--no-sandbox", "--no-zygote", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   };
 }
 

@@ -1,6 +1,6 @@
 // The proof of a delivery is made by the pass, never by its cook (#5981): when a delivery changes files covered by a review whose `proof` names
 // a project tool, the kitchen runs that tool on the base and on the delivery's head, on a station that has the tool's capability, and keeps what
-// differs as the delivery's proof. The tool is run as `<command> --gallery <folder>/.brigade-proof` and writes one PNG per screen there.
+// differs as the delivery's proof. The tool is run as `<command> --gallery .brigade-proof` from the folder and writes one PNG per screen there.
 // The proof is a commit of its own holding only `docs/captures/<n>/` (`review.json` and the images), kept at `refs/brigade/proof/<n>` in the
 // clone and on the remote, so the app reads it there; its `source` is the head it was made at, and it is valid for that head only.
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +15,8 @@ import { proofTool, type KitchenSettings, type ReviewScreen } from "../shared/de
 export const PROOF_DIR = ".brigade-proof";
 export const proofRef = (issue: number) => `refs/brigade/proof/${issue}`;
 // Runs a tool in a folder (the base's or the delivery's): `null` when it ran, else why not. Nothing the folder holds runs outside a sandbox.
-export type ProofRun = (folder: string, tool: Tool) => Promise<string | null>;
+// `npm`: the project's `npm-install` tool, whose hosts the install of the tool's dependencies may reach.
+export type ProofRun = (folder: string, tool: Tool, npm?: Tool) => Promise<string | null>;
 
 // The tool of the first review that covers a file of the delivery and asks for a proof, or `null`: the delivery has no proof. The proof's own folder is never a file it covers.
 export function coveredTool(settings: KitchenSettings, files: readonly string[]): string | null {
@@ -58,7 +59,7 @@ export function proofMaker(deps: {
     const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken = {} as Record<"before" | "after", Map<string, Buffer>>;
     for (const side of ["before", "after"] as const) {
       rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
-      const failed = await (deps.run as ProofRun)(sides[side], declared.find((one) => one.name === name) as Tool), pictures = failed === null ? picturesOf(sides[side]) : failed;
+      const failed = await (deps.run as ProofRun)(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install")), pictures = failed === null ? picturesOf(sides[side]) : failed;
       if (failed !== null || typeof pictures === "string") return hold(`the tool failed on the ${side === "before" ? "base" : "delivery"}: ${failed ?? pictures}`);
       taken[side] = pictures;
     }

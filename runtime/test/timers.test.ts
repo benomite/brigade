@@ -43,7 +43,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "runtime/src/mise-a-jour/en-service.ts": [1, "announces progress while an update runs"],
   "runtime/src/connexion-max/connecter-cli.ts": [1, GUARD],
   "runtime/src/bac-a-sable/ticket-git.ts": [1, GUARD],
-  "runtime/src/bac-a-sable/proof-run.ts": [1, GUARD],
+  "runtime/src/bac-a-sable/proof-run.ts": [2, GUARD],
   "runtime/src/relais.ts": [2, "SIGKILL after the grace period of a stop"],
   "runtime/src/station/portes.ts": [1, WATCH],
   "runtime/src/worktree-git.ts": [2, GUARD],
