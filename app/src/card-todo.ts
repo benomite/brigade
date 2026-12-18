@@ -3,12 +3,12 @@
 // pour répondre en texte libre.
 import { LENGTH_MAX } from "./discussion.ts";
 import { KIND_PARKED_CHEF } from "./board/parked-chef-github.ts";
-import { shapeOfChef, type CardOfChef } from "./board/todo-github.ts";
+import { shapeOfChef, type CardOfChef, type FileAsked } from "./board/todo-github.ts";
 
 // La carte telle que la réponse du chef se contrôle : sa sorte, sa question, ses choix — chacun son texte et sa suite
 // (`resume`, `merge`, `drop`, `close`), numérotés à partir de 1.
 export type ChoiceRead = { texte: string; suite: string };
-export type CardRead = { type: string; question: string | null; choix: ChoiceRead[] };
+export type CardRead = { type: string; question: string | null; choix: ChoiceRead[]; branche?: string; fichiers?: FileAsked[] };
 
 // La dernière réponse du chef à la carte, que la vue sait montrer (vue/components/card-todo/card-todo.js) : son commentaire, la
 // réponse dite en mots, son heure, et ce que la box en a fait. Aucune lecture ne la porte plus : le tableau de la cuisine
@@ -82,9 +82,9 @@ export function cardOfChefOfTodo(card: CardOfChef): CardOfTodo | undefined {
   };
 }
 
-export function cardReadOfChef({ sorte: kind, texte: text }: CardOfChef): CardRead | undefined {
+export function cardReadOfChef({ sorte: kind, texte: text, branche: branch, fichiers: files }: CardOfChef): CardRead | undefined {
   const { question, choix: choice } = shapeOfChef(text);
-  return question === null ? undefined : { type: kind, question, choix: choice };
+  return question === null ? undefined : { type: kind, question, choix: choice, ...(branch === undefined ? {} : { branche: branch, fichiers: files ?? [] }) };
 }
 
 const text = (value: unknown): value is string => typeof value === "string";
@@ -96,21 +96,50 @@ export const UNKNOWN = "nothing was sent: this card is not in the latest facts r
 export const CHANGED = "nothing was sent: the card's question changed since you read it, read it again";
 export const EMPTY = "nothing was sent: your answer is empty, write something to send";
 
+export const INBOX = "_inbox";
+// The repo path each attached file goes to. `attached`: the files' names, `for` the expected path the chef assigned one to (or
+// nothing). An expected file is given by its path (assigned) or by its file name; each one must be given, and a file with no
+// request goes to the folder of the first requested path, or to `_inbox/` at the repo root when the card asks for nothing.
+export type FileDestination = { nom: string; chemin: string };
+function destinations(asked: readonly FileAsked[], attached: readonly { nom: string; pour?: string }[]): FileDestination[] | string {
+  const base = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+  const taken = new Set<number>();
+  const target = new Map<number, string>();
+  for (const { chemin: path } of asked) {
+    const free = (match: (one: { nom: string; pour?: string }) => boolean) => attached.findIndex((one, index) => !taken.has(index) && match(one));
+    const assigned = free((one) => one.pour === path);
+    const at = assigned >= 0 ? assigned : free((one) => one.pour === undefined && one.nom === base(path));
+    if (at < 0) return `nothing was sent: the card asks for ${path} and no file was given for it`;
+    taken.add(at);
+    target.set(at, path);
+  }
+  const folder = asked[0] === undefined ? INBOX : asked[0].chemin.includes("/") ? asked[0].chemin.slice(0, asked[0].chemin.lastIndexOf("/")) : "";
+  return attached.map((one, index) => ({ nom: one.nom, chemin: target.get(index) ?? (folder === "" ? one.nom : `${folder}/${one.nom}`) }));
+}
+const SIMPLE_NAME = /^[^/\\\0]+$/;
+
 // La réponse du chef à la carte de TODO de `ticket`, lue de ce que la vue envoie : le rang d'un choix, ou son texte — ou pourquoi rien ne
 // part. `connue` : la carte que les derniers faits lus portent pour ce ticket — sans elle, ou sur une autre question, rien ne part.
-export function answerRead(known: CardRead | undefined, ticket: unknown, raw: unknown): { ticket: number; choix: number } | { ticket: number; texte: string } | { refus: string; detail: string } {
+// With attached files (`fichiers`: `nom`, and `pour`, the expected path the chef assigned it to), `fichiers` of the result gives each one's destination.
+export function answerRead(known: CardRead | undefined, ticket: unknown, raw: unknown): { ticket: number; choix: number; fichiers?: FileDestination[] } | { ticket: number; texte: string; fichiers?: FileDestination[] } | { refus: string; detail: string } {
   if (typeof ticket !== "number" || !Number.isSafeInteger(ticket) || ticket < 1 || known === undefined) return { refus: UNKNOWN, detail: "" };
   const answer = object(raw);
   if (answer === undefined || answer.question !== known.question) return { refus: CHANGED, detail: "" };
+  const attached = Array.isArray(answer.fichiers) ? answer.fichiers.map(object).filter((one): one is Record<string, unknown> => one !== undefined) : [];
+  const names = attached.map(({ nom: name, pour: assigned }) => ({ nom: text(name) && SIMPLE_NAME.test(name) && name !== "." && name !== ".." ? name : "", ...(text(assigned) ? { pour: assigned } : {}) }));
+  if (names.some(({ nom: name }) => name === "")) return { refus: "nothing was sent: an attached file has no usable name", detail: "" };
+  const placed = names.length === 0 ? [] : destinations(known.fichiers ?? [], names);
+  if (typeof placed === "string") return { refus: placed, detail: "" };
+  const files = placed.length === 0 ? {} : { fichiers: placed };
   if ("choix" in answer) {
     const { choix: choice } = answer;
     if (typeof choice !== "number" || !Number.isSafeInteger(choice) || choice < 1 || choice > known.choix.length) return { refus: `nothing was sent: the card offers choices 1 to ${known.choix.length}`, detail: "" };
-    return { ticket, choix: choice };
+    return { ticket, choix: choice, ...files };
   }
   // Les retours à la ligne du poste sont ceux de GitHub : `\n`.
   const typed = text(answer.texte) ? answer.texte.trim().replace(/\r\n?/g, "\n") : "";
-  if (typed === "") return { refus: EMPTY, detail: "" };
+  if (typed === "" && placed.length === 0) return { refus: EMPTY, detail: "" };
   if (typed.includes("\0")) return { refus: "nothing was sent: your answer carries a NUL character", detail: "" };
   if (typed.length > LENGTH_MAX) return { refus: `nothing was sent: GitHub refuses a comment longer than ${LENGTH_MAX} characters, this one has ${typed.length}`, detail: "" };
-  return { ticket, texte: typed };
+  return { ticket, texte: typed, ...files };
 }
