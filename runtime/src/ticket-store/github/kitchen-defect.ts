@@ -14,10 +14,10 @@ export async function fileKitchenDefect(gh: Gh, defect: { title: string; body: s
   return `kitchen defect filed as ${repo}#${await store.open(defect.title, `${defect.body}\n\nFiled by the kitchen's supervisor.`, DEFECT_LABELS)}`;
 }
 
-// What the supervisor sees of the defects it filed: each open one, and the last closed ones (a closed one is merged: its cause is gone).
+// What the supervisor sees of the defects it filed: each open one with the pull requests that fix it, and the last closed ones (a closed one is merged: its cause is gone).
 export async function kitchenDefects(gh: Gh, repo = BRIGADE_REPO): Promise<string> {
   const list = await githubTicketStore(gh, repo).labelled("kitchen-defect", 20, true).then(
-    (found) => found.map((one) => `${repo}#${one.number} [${one.open ? "ouvert" : "fermé"}] ${one.title}`).join("\n"),
+    (found) => found.map((one) => `${repo}#${one.number} [${one.open ? "ouvert" : "fermé"}] ${one.title}${one.open && one.fixes?.length ? ` — sa réparation : PR ${one.fixes.map((n) => `#${n}`).join(", ")}` : ""}`).join("\n"),
     (error: Error) => `could not be read: ${error.message.slice(0, 200)}`);
   return list || "aucun";
 }

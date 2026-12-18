@@ -10,6 +10,7 @@ import type { TicketStore } from "../ticket-store/store.ts";
 import type { Issue } from "./decide.ts";
 import { GITHUB } from "../shared/providers.ts";
 import { gitlabApi, type Gl } from "./gitlab.ts";
+import { blockedLast } from "../ask-chef.ts";
 export type Gh = (args: string[], input?: string) => Promise<string>;
 // A `gh` that never answers would stop the whole turn, silently, for every project after it: it is stopped after two minutes
 // (`BRIGADE_GH_LIMIT_SECONDS`, a test's) and fails as a temporary error, which decides nothing (#5977).
@@ -23,8 +24,13 @@ export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) 
 
 // What the supervisor sees of the base branch (the last completed run of each workflow, whatever its name and trigger; its last merge) and of each parked ticket (its last comment). A read that fails says why.
 export async function mainFacts(act: Pick<Gestures, "comments" | "baseFacts">, base: string, issues: Issue[], mask: (raw: string) => string = (raw) => raw): Promise<{ main: string; parked: string[] }> {
-  const parked = issues.filter((one) => one.labels.includes("parked")).map(async (one) => `#${one.number}: ${(await act.comments(one.number).catch(() => [])).at(-1)?.body.slice(0, 1500) ?? "(no comment)"}${stuckEpic(one, issues) ? "\nSTUCK: this epic has no open child, so it waits for nothing; open the missing child (split on this epic)." : ""}`);
-  return { main: await act.baseFacts(base, mask), parked: await Promise.all(parked) };
+  // A ticket the supervisor blocked on the chef's card is read too, by its last word, so it goes back on the rail once its cause is gone (#6059).
+  const parked = issues.filter((one) => one.labels.includes("parked") || (one.labels.includes("parked:chef") && !one.labels.includes("approved"))).map(async (one) => {
+    const last = (await act.comments(one.number).catch(() => [])).at(-1)?.body;
+    if (!one.labels.includes("parked") && blockedLast(last) === undefined) return [];
+    return [`#${one.number}: ${last?.slice(0, 1500) ?? "(no comment)"}${stuckEpic(one, issues) ? "\nSTUCK: this epic has no open child, so it waits for nothing; open the missing child (split on this epic)." : ""}`];
+  });
+  return { main: await act.baseFacts(base, mask), parked: (await Promise.all(parked)).flat() };
 }
 
 // A parked epic with no open child of its own is not waiting for a ticket: the child it names does not exist.

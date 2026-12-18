@@ -86,7 +86,8 @@ export function githubTicketStore(gh: Gh, repo: string, host?: HostReader): Tick
     appendToBody: async (issue, lines) => void (await gh(["issue", "edit", String(issue), ...r, "--body-file", "-"], `${((await api<{ body: string | null }>(`issues/${issue}`)).body ?? "").trimEnd()}\n\n${inert(lines)}\n`)),
     comment: (issue, body, marker = "") => gh(["issue", "comment", String(issue), ...r, "--body-file", "-"], `${inert(body)}${marker}`), open: (title, body, labels = []) => create(inert(title), inert(body), labels),
     openMarked: (title, body, labels) => create(title, body, labels),
-    labelled: async (label, limit, all = false) => (JSON.parse(await gh(["issue", "list", ...r, "--state", all ? "all" : "open", "--label", label, "--limit", String(limit), "--json", "number,title,state"])) as Array<{ number: number; title: string; state: string }>).map((one) => ({ number: one.number, title: one.title, open: one.state === "OPEN" })),
+    labelled: async (label, limit, all = false) => (JSON.parse(await gh(["issue", "list", ...r, "--state", all ? "all" : "open", "--label", label, "--limit", String(limit), "--json", "number,title,state,closedByPullRequestsReferences"])) as Array<{ number: number; title: string; state: string; closedByPullRequestsReferences?: Array<{ number: number }> }>)
+      .map((one) => ({ number: one.number, title: one.title, open: one.state === "OPEN", fixes: (one.closedByPullRequestsReferences ?? []).map((pr) => pr.number) })),
     blockers: async (ticket) => (await api<Array<{ number: number }>>(`issues/${ticket}/dependencies/blocked_by?per_page=100`)).map((one) => one.number),
     block: async (ticket, blocker) => { await gh(["api", "-X", "POST", `repos/${repo}/issues/${ticket}/dependencies/blocked_by`, "-F", `issue_id=${(await api<{ id: number }>(`issues/${blocker}`)).id}`]); },
     writeNote: async (ticket, body, note) => (JSON.parse(note === undefined
