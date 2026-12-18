@@ -3,7 +3,7 @@
 // closure stops at product code); #4945: two merges, each green alone, took runtime/src/kitchen/ to 1,001 lines.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { git, repertoireTemporaire } from "../outils.ts";
@@ -11,6 +11,7 @@ import { git, repertoireTemporaire } from "../outils.ts";
 const RACINE = join(import.meta.dirname, "../../..");
 const SELECTION = join(RACINE, ".claude/brigade/tests-touches.mjs");
 const APP_TEST = "app/test/taille-de-app-src.test.ts";
+const APP_LIMIT = Number(/const LIMIT = ([\d_]+);/.exec(readFileSync(join(RACINE, APP_TEST), "utf8"))![1].replaceAll("_", ""));
 const APP_HELPER = "app/test/helpers/code-lines.ts";
 const CUISINE_TEST = "runtime/test/kitchen/taille-de-la-cuisine.test.ts";
 const ATTEINT_TEST = "runtime/test/kitchen/taille-du-code-atteint.test.ts";
@@ -75,7 +76,7 @@ test("--compte lists only the tests that count a changed file", (t) => {
   assert.deepEqual(selection(racine, ["docs/app.md"], "--compte"), []);
 });
 
-test("two branches that each respect a limit and break it together turn the check red (app/src, 45,200 lines)", (t) => {
+test("two branches that each respect a limit and break it together turn the check red (app/src, 45,250 lines)", (t) => {
   const racine = projet(t);
   livrer(racine, "a", "app/src/a-big.ts", 23_000);
   livrer(racine, "b", "app/src/b-big.ts", 23_000);
@@ -86,7 +87,7 @@ test("two branches that each respect a limit and break it together turn the chec
   git(racine, "update-ref", "refs/heads/base", "a");
   const ensemble = fusion(racine, "base");
   assert.notEqual(ensemble.status, 0, ensemble.stdout);
-  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 46\d{3} code lines, above 45200/);
+  assert.match(ensemble.stdout + ensemble.stderr, new RegExp(`app/src is 46\\d{3} code lines, above ${APP_LIMIT}`));
 });
 
 test("two branches that each respect a limit and break it together turn the check red (runtime/src/kitchen/, 1,000 lines)", (t) => {
@@ -124,5 +125,5 @@ test("a global file changed alongside a counted one does not excuse the size tes
   git(racine, "update-ref", "refs/heads/base", "a");
   const ensemble = fusion(racine, "base");
   assert.notEqual(ensemble.status, 0, ensemble.stdout);
-  assert.match(ensemble.stdout + ensemble.stderr, /app\/src is 46\d{3} code lines, above 45200/);
+  assert.match(ensemble.stdout + ensemble.stderr, new RegExp(`app/src is 46\\d{3} code lines, above ${APP_LIMIT}`));
 });
