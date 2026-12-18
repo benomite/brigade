@@ -5,7 +5,23 @@
 // (board-actions/answer-github.ts).
 
 // Ce que la vue pose sur une carte du chef : la sorte et le texte du commentaire.
-export type CardOfChef = { sorte: string; texte: string; design?: "review" | "sketches"; tache?: true };
+export type FileAsked = { chemin: string; quoi: string };
+// `branche`, `fichiers`: the files the park asks for (`<!-- brigade:files branch=<branch> -->`, then a `- \`<path>\` — <what>` line each), absent when it asks for none.
+export type CardOfChef = { sorte: string; texte: string; design?: "review" | "sketches"; tache?: true; branche?: string; fichiers?: FileAsked[] };
+const FILES_MARKER = /^[ \t]*<!-- brigade:files branch=(\S+) -->[ \t]*$/m;
+const FILE_LINE = /^[ \t]*[-*][ \t]+`([^`\n]+)`[ \t]*—[ \t]*(.*)$/;
+// The marker of a park comment and the file lines after it: the branch and the files asked; null when the comment has no marker.
+export function filesAsked(body: string): { branche: string; fichiers: FileAsked[] } | null {
+  const found = FILES_MARKER.exec(body);
+  if (found === null) return null;
+  const fichiers: FileAsked[] = [];
+  for (const line of body.slice(found.index + found[0].length).split(/\r?\n/)) {
+    const one = FILE_LINE.exec(line);
+    if (one !== null) fichiers.push({ chemin: one[1] as string, quoi: (one[2] as string).trim() });
+  }
+  return { branche: found[1] as string, fichiers };
+}
+export const withoutFilesMarker = (body: string): string => body.replace(FILES_MARKER, "").replace(/\n{3,}/g, "\n\n").trim();
 export const ACTIONS_OF_CHEF = ["resume", "merge"] as const;
 export type ActionOfChef = (typeof ACTIONS_OF_CHEF)[number];
 export type ChoiceOfChef = { texte: string; suite: ActionOfChef };
