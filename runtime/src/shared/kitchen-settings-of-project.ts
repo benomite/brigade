@@ -57,7 +57,6 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
   const { settings, tools, closer } = read;
   const header = `Read from ${read.branche === null ? "the base branch" : `\`${read.branche}\``} of the repository, as the kitchen applies them.`;
   const row = (name: string, value: string, isDefault: boolean, does: string, control: ControlOfSetting | undefined, problems: string[] = []) => ({ name, key: name, value: isDefault ? `default: ${value}` : value, does, problems, control });
-  const listed = (list: string[]) => (list.length === 0 ? "none" : list.join(", "));
   const none = tools.tools.length === 0 && tools.legacyHosts.length === 0;
   const describe = (tool: Tool) => `${tool.name}: ${tool.command} · hosts: ${tool.hosts.join(", ")}${tool.secret === undefined ? "" : ` · secret: ${tool.secret}`}${tool.capability === undefined ? "" : ` · capability: ${tool.capability}`}`;
   // Read-only: the declaration is changed by a pull request on .brigade/tools.json, not from Settings.
