@@ -239,7 +239,7 @@ test("decided: a review judged by a named human holds a delivery as the chef's d
     { paths: ["auto/"], proof: null, judge: "pass" },
   ]);
   assert.deepEqual([held.zones, held.screens, held.design, held.release], [["secure/"], ["ui/"], true, true]);
-  assert.deepEqual([held.judges.zone(["docs/x.md", "secure/a.ts"]), held.judges.design, held.judges.release], ["alice", "bob", "carol"]);
+  assert.deepEqual([held.judges.zone(["docs/x.md", "secure/a.ts"]), held.judges.design(["ui/a.css"]), held.judges.release], ["alice", "bob", "carol"]);
   assert.equal(held.judges.zone(["docs/x.md"]), "chef", "no review covers it: the chef");
   assert.deepEqual(rules([{ paths: ["auto/"], proof: null, judge: "pass" }]).zones, []);
 });

@@ -33,9 +33,14 @@ function readReviews(value: unknown): ReviewRule[] | string {
 // The project tool a review's proof names (the old `design` key's "captures" is the tool `capture`).
 export const proofTool = (proof: string): string => (proof === "captures" ? "capture" : proof);
 
+// The first review asking for a proof that covers a file of the delivery (the proof's own folder is never a file it covers), or `undefined`:
+// its tool, its judge and its reference are the delivery's, not those of the first review that asks for a proof.
+export const coveringReview = <R extends ReviewRule>(reviews: readonly R[], files: readonly string[]): R | undefined =>
+  reviews.find((one) => one.proof !== null && one.epic !== true && files.some((file) => !file.startsWith("docs/captures/") && (one.paths.length === 0 || one.paths.some((path) => file.startsWith(path)))));
+
 // What the kitchen decides from the reviews: those judged by a human hold a delivery. `zones`: the paths whose change waits for the judge
 // (`[""]` is every file); `release`: an epic's pull request waits for its judge; `design`: what carries captures waits for it too; `screens`:
-// the paths that carry them (empty: every file). `judges`: who judges what applies, "chef" when no review says (the first review that covers it).
+// the paths that carry them (empty: every file). `judges`: who judges what applies, "chef" when no review says (the review that covers the delivery's files, for a proof).
 export function decided(settings: KitchenSettings | null) {
   const human = (settings?.reviews ?? []).filter((one) => one.judge !== "pass");
   const lone = human.filter((one) => !one.epic);
@@ -50,7 +55,7 @@ export function decided(settings: KitchenSettings | null) {
     judges: {
       zone: (files: readonly string[]) => zones.find((one) => files.some((file) => one.paths.some((path) => file.startsWith(path))))?.judge ?? "chef",
       release: release?.judge ?? "chef",
-      design: shots[0]?.judge ?? "chef",
+      design: (files: readonly string[]) => coveringReview(shots, files)?.judge ?? "chef",
     },
   };
 }

@@ -5,7 +5,7 @@ import type { CallGitHub } from "../account/board/client.ts";
 import { githubHost } from "../code-host/github.ts";
 import { ticketStore, ticketUrl, type TicketProvider } from "../ticket-store/provider.ts";
 import { designWaiting, type Comment } from "../board/parked-chef-github.ts";
-import { LIMITS, NO_IMAGES, filesOf, isAudioName, parseReview, parseSketches, pngProblem, readSettings, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
+import { LIMITS, NO_IMAGES, coveringReview, filesOf, isAudioName, parseReview, parseSketches, pngProblem, readSettings, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
 export type Picture = { data: string } | { error: string }; // data: "data:image/png;base64,…" (an audio sample: "data:audio/…")
 export type DesignSeen =
   | { kind: "review"; request: ReviewRequest; title: string; asked: string; prUrl: string; reasons: string; screens: ({ name: string; note: string; build: string | null } & Record<"before" | "after" | "reference" | "sample", Picture | null>)[] }
@@ -115,14 +115,26 @@ export async function readDesign({ repository, ticket, read, provider }: { repos
       if (problem !== null) throw new Refused(`${name} is ${problem}`);
       return { data: `data:image/png;base64,${loaded.base64}` };
     };
+    // The files the pull request changes (ten pages of a hundred at most), or `null` when GitHub does not say.
+    async function changedFiles(): Promise<string[] | null> {
+      const names: string[] = [];
+      for (let page = 1; page <= 10; page++) {
+        const answer = await host.pullFiles((request as ReviewRequest).pr, page);
+        if (answer.status !== 200 || !Array.isArray(answer.data)) return null;
+        names.push(...answer.data.map((one) => String(object(one).filename)));
+        if (answer.data.length < 100) break;
+      }
+      return names;
+    }
     // The reference image is the one the project's review rule declares (`reference` in `.brigade/kitchen.json`, on its default branch), never one the delivery supplies.
     async function reference(): Promise<Picture | null> {
       const kitchen = await host.file(".brigade/kitchen.json");
       if (kitchen.status === 404) return null;
       const settings = readSettings(new TextDecoder().decode((await blob(entryOf(".brigade/kitchen.json", object(kitchen.data)))).bytes));
-      // The rule that applies: the one asking for captures, judged by the request's judge (else any rule of that judge).
+      // The rule that applies: the review that covers the files the pull request changes, the one the kitchen took the tool and the judge from. With the files unreadable: the first asking for captures of the request's judge.
+      const changed = await changedFiles();
       const rules = "reviews" in settings ? settings.reviews.filter((one) => one.judge === ((request as ReviewRequest).judge ?? "chef") && one.reference !== undefined) : [];
-      const found = (rules.find((one) => one.proof !== null) ?? rules[0])?.reference;
+      const found = "reviews" in settings && changed !== null ? coveringReview(settings.reviews, changed)?.reference : (rules.find((one) => one.proof !== null) ?? rules[0])?.reference;
       if (found === undefined) return null;
       blobs.set(found, entryOf(found, object((await host.file(found)).data)));
       return picture(found);
