@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readdirSync, realpathSync, readFileSync, writeF
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
-import { engine, missingSafeguard, SAFEGUARDS, startAgent, type Engine, type Safeguard } from "../src/engine/index.ts";
+import { engine, ENGINES, missingSafeguard, SAFEGUARDS, startAgent, type Engine, type Safeguard } from "../src/engine/index.ts";
 import { launcherOf } from "../src/bac-a-sable/kitchen-launch.ts";
 import { masquerIdentifiants } from "../src/identifiants.ts";
 import { hiddenOf } from "../src/bac-a-sable/ticket-git.ts";
@@ -100,7 +100,7 @@ const without = (missing: Safeguard): Engine => ({ ...engine, name: "Fake", safe
 const REQUEST = { role: "cook", calibration: { model: "sonnet", effort: "low" }, input: "x", cwd: "/w", write: true, environment: {}, relay: {}, sandbox: (command: string, args: string[]) => ({ commande: command, args }) } as const;
 
 test("the engines that really run supply every safeguard; one that cannot supply one is refused, naming it", () => {
-  assert.equal(missingSafeguard(engine), null, engine.name);
+  for (const one of ENGINES) assert.equal(missingSafeguard(one), null, one.name);
   for (const safeguard of Object.keys(SAFEGUARDS) as Safeguard[]) {
     assert.match(missingSafeguard(without(safeguard)) as string, new RegExp(`^engine Fake cannot supply the safeguard "${safeguard}": `));
     assert.throws(() => startAgent(without(safeguard), "claude", REQUEST), new RegExp(`safeguard "${safeguard}"`));

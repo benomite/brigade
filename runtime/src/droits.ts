@@ -1,5 +1,6 @@
-// Qui peut lire un fichier de secrets (la clé d'une App, le jeton de la
-// connexion Max, les secrets d'un projet, ce que la station garde pour elle).
+// Qui peut lire un fichier de secrets — la clé d'une App, le jeton de la
+// connexion Max, les secrets d'un projet, ce que la station garde pour elle —,
+// et comment le runtime écrit les siens : au seul compte du service.
 //
 // Sous macOS et Linux, les bits de mode le disent : aucun pour le groupe ni pour
 // les autres (`chmod 600`). Sous Windows, Node les rend toujours à 0o666 : ce
@@ -9,8 +10,8 @@
 // fichier, Administrators, Users et Everyone compris, écrite sur lui ou héritée
 // de son dossier. Un propriétaire étranger l'ouvre aussi, sauf SYSTEM et
 // Administrators, qui le peuvent de toute façon.
-import { statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, statSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { spawnSync } from "./shared/sans-invite.ts";
 
 // Une entrée de l'ACL, telle que .NET la rend : le compte par son SID, jamais
@@ -124,4 +125,38 @@ export function ouvertADAutres(fichier: string, quoi: string): string | null {
   } catch (erreur) {
     return `ne dit pas qui d'autre peut le lire (${erreur instanceof Error ? erreur.message : String(erreur)}) — ${quoi} : il n'est lu qu'au seul compte du service`;
   }
+}
+
+const PROTEGER = `
+$ErrorActionPreference = 'Stop'
+$moi = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl = New-Object System.Security.AccessControl.FileSecurity
+$acl.SetAccessRuleProtection($true, $false)
+$acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($moi, [System.Security.AccessControl.FileSystemRights]::FullControl, [System.Security.AccessControl.AccessControlType]::Allow)))
+[System.IO.File]::SetAccessControl($env:BRIGADE_FICHIER_PROTEGE, $acl)
+`;
+
+// Ne laisse à `fichier` qu'une entrée : le compte du service, sans rien hériter
+// de son dossier. Lève si Windows refuse.
+export function protegerSousWindows(fichier: string): void {
+  play(PROTEGER, fichier);
+}
+
+// Les fichiers que ce process a déjà fermés : les réécrire garde leur ACL.
+const fermes = new Set<string>();
+
+// Écrit un fichier que seul le compte du service lit. Sous macOS et Linux, créé
+// en 600. Sous Windows, fermé avant d'y écrire quoi que ce soit : créé vide s'il
+// n'existe pas, puis réduit au compte du service — une fois par process, ses
+// réécritures gardant son ACL. Lève s'il ne se ferme pas : rien n'est écrit dans
+// un fichier que d'autres liraient.
+export function ecrireSecret(fichier: string, contenu: string): void {
+  if (process.platform !== "win32") return writeFileSync(fichier, contenu, { mode: 0o600 });
+  const chemin = resolve(fichier);
+  if (!fermes.has(chemin) || !existsSync(chemin)) {
+    if (!existsSync(chemin)) writeFileSync(chemin, "");
+    protegerSousWindows(chemin);
+    fermes.add(chemin);
+  }
+  writeFileSync(chemin, contenu);
 }
