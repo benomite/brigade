@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { stationDocument, stationPublisher, STATION_FILE } from "../../src/station/publication.ts";
+import { stationDocument, stationPublisher, STATION_FILE } from "../../src/account/github/publication.ts";
 
 const held = { brigade: "station", nom: "box", machine: "Linux 6.1", version: "1.0", projets: ["brigade"], signeDeVie: "2026-01-01T00:00:00.000Z", cadenceMs: 60000, arreteeLe: null, appairage: null, echus: [], miseAJour: null, connexionMax: null };
 

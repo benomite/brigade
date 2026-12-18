@@ -7,7 +7,7 @@ import { sondesDeLaMachine, startTurn } from "../bac-a-sable/detection.ts";
 import { projectHosts } from "../bac-a-sable/kitchen-sandbox.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
 import { annoncerEnService } from "../mise-a-jour/en-service.ts";
-import { keepPublishing, stationPublisher } from "../station/publication.ts";
+import { stationPublisher } from "../account/github/publication.ts";
 import { REGLES_DE_BASE, passerParLaPorte, type Regle } from "../reseau.ts";
 import type { RefusalCode } from "../projets/refusal-codes.ts";
 import { lirePortes } from "../station/portes.ts";
@@ -91,11 +91,13 @@ if (import.meta.main) {
   const locks = () => sorted((served) => served.lock.last()?.state ?? null);
   const closers = () => sorted((served) => served.kitchen.closer());
   annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: locks(), closers: closers(), engine: engines.state() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
-  keepPublishing(stationPublisher({ root, gh: ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env), engine: engines.state, say: console.error }));
+  // Each turn looks whether the engine in service changed or a beat has passed (the publisher writes only then).
+  const publish = stationPublisher({ root, gh: ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env), engine: engines.state, say: console.error });
   const file = projectsFile(root);
   for (;;) {
     let projects: KitchenProject[] = [];
     try { projects = readProjects(readFileSync(file, "utf8"), root); } catch (error) { console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`); }
+    void publish();
     footing.check();
     startTurn(claudeBin);
     for (const project of projects) {

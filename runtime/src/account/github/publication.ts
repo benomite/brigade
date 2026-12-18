@@ -4,7 +4,7 @@
 // already holds (its pairing, its update and Max states) are kept as they are; only `moteur` and the sign of life change.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Gh } from "../kitchen/github.ts";
+import type { Gh } from "../../kitchen/github.ts";
 
 export const STATION_FILE = "brigade-station.json";
 const LOCAL_FILE = "appairage.json";
@@ -51,10 +51,4 @@ export function stationPublisher(options: { root: string; gh: Gh; engine: () => 
       return false;
     }
   };
-}
-
-// Looks every minute; never keeps the process alive.
-export function keepPublishing(publish: () => Promise<boolean>, everyMs = 60_000): void {
-  void publish();
-  setInterval(() => void publish(), everyMs).unref();
 }

@@ -3,7 +3,7 @@
 // the relative imports are followed with the rules of fermeture-des-imports.test.ts, and the code lines of the reached files are summed.
 // A code line is counted after automatic formatting, without comments or blank lines (code-lines.ts, #5821): packing lines or
 // shortening comments changes nothing, so the ceiling is met by deleting code.
-// A provider adapter (`<service>/<provider>/` under ticket-store, code-host or engine) is outside that count and has its own ceiling (#5812).
+// A provider adapter (`<service>/<provider>/` under ticket-store, code-host, engine or account) is outside that count and has its own ceiling (#5812).
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,7 +15,7 @@ const SRC = resolve(import.meta.dirname, "../../src");
 const README = resolve(import.meta.dirname, "../../../docs/runtime/README.md");
 const LIMIT = 15_700;
 const ADAPTER_LIMIT = 2_400;
-const SERVICES = ["ticket-store", "code-host", "engine"];
+const SERVICES = ["ticket-store", "code-host", "engine", "account"];
 
 // The first cell of each row of the "Entry point" table: every backticked path, under runtime/src.
 function entryPointsOf(readme: string, src: string): string[] {

@@ -502,7 +502,7 @@ it serves, and each one's lock) and rewrites it when that changes: the station's
 is in service on it, and the app reads it too. Stopping the kitchen stops no agent: each one finishes under its relay,
 and the next kitchen takes it back (`KillMode=process`).
 
-The kitchen also publishes the engine in service (`engine` of `en-service`) as `moteur` (`id`, `fallback`, `until`) in the `brigade-station.json` of the gist the station was paired through (`gist` of `<BRIGADE_STATION_DIR>/appairage.json`; none, nothing is written), on a change and every 285 s (`station/publication.ts`, tests: `test/station/publication.test.ts`): that is what another computer's card shows.
+The kitchen also publishes the engine in service (`engine` of `en-service`) as `moteur` (`id`, `fallback`, `until`) in the `brigade-station.json` of the gist the station was paired through (`gist` of `<BRIGADE_STATION_DIR>/appairage.json`; none, nothing is written), on a change and every 285 s, looked at each turn (`account/github/publication.ts`, tests: `test/account/publication.test.ts`): that is what another computer's card shows.
 
 The box's update: every ten minutes `brigade-station-mise-a-jour.timer` installs the latest `station-<version>`
 release; if the kitchen does not say it is in service on it within two minutes, or serves fewer projects than before,
