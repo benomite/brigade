@@ -15,6 +15,7 @@ import type { CallGitHub } from "../../../app/src/account/board/client.ts";
 const HEADER = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010000", "hex");
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
+import { proofTools } from "../support/kitchen-scenes.ts";
 import { readRequest, type DesignAnswer } from "../../src/shared/design/review-file.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import { listRuns, type Kind } from "../../src/kitchen/runs.ts";
@@ -25,8 +26,6 @@ input=$(cat)
 n=\${PWD##*/}; n=\${n%%-*}
 png() { printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR\\0\\0\\0\\1\\0\\0\\0\\1%s' "$(date +%s%N)"; }
 commit() { git add -A; git -c user.email=c@k -c user.name=cook commit -qm "$1"; }
-captures() { src=$(git rev-parse HEAD); mkdir -p "$1"; png > "$1/before.png"; png > "$1/after.png"
-  echo "{\\"source\\":\\"$src\\",\\"screens\\":[{\\"name\\":\\"Feature\\",\\"note\\":\\"Changed.\\",\\"before\\":\\"before.png\\",\\"after\\":\\"after.png\\"}]}" > "$1/review.json"; commit captures; }
 done_() { printf '%s\\n' '{"type":"result","result":"Done: the work is committed, and this report is long enough to be one"}'; }
 case "$input" in
   *"Tu es un **cook**"*)
@@ -36,7 +35,7 @@ case "$input" in
       if printf %s "$input" | grep -q "choice=B -->"; then
         git rm -rq "$folder/sketches"
         if [ -n "$epic" ]; then mkdir -p "$folder"; png > "$folder/direction.png"; echo 'B: cards.' > "$folder/direction.md"; echo built > code.txt; commit build
-        else echo "work $(date +%s%N)" > feature.txt; commit build; [ -n "$CAPTURES" ] && captures "$folder"; fi
+        else echo "work $(date +%s%N)" > feature.txt; commit build; fi
         done_
       else
         mkdir -p "$folder/sketches"; rm -f "$folder"/sketches/*.png
@@ -45,7 +44,7 @@ case "$input" in
         commit sketches
         printf '%s\\n' '{"type":"result","result":"Two sketches are committed.\\nSKETCHES: Which layout?"}'
       fi
-    else echo "work $(date +%s%N)" > feature.txt; commit work; [ -n "$CAPTURES" ] && [ -z "$epic" ] && captures "$folder"; done_; fi ;;
+    else echo "work $(date +%s%N)" > feature.txt; commit work; done_; fi ;;
   *"Tu es le **pass**"*) printf '%s\\n' '{"type":"result","result":"All of Done when is there.\\n## What changes for the user\\nYou can see it.\\nVERDICT: merge"}' ;;
   *) printf '%s\\n' '{"type":"result","result":"none"}' ;;
 esac
@@ -80,7 +79,7 @@ function circuit(design: "auto" | "chef", from?: Kept) {
     return answer;
   };
   const cooks: string[] = [...(from?.cooks ?? [])], launched: Kind[] = [...(from?.launched ?? [])];
-  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push(kind), kind === "cook" && cooks.push(input), { command: join(root, "circuit-agent.sh"), args: [], input, cwd, env: { ...env, CAPTURES: design === "chef" ? "1" : "" }, secrets: {} }), places: () => 2, settings: () => ({ reviews: reviewsOfOldKeys({ design, screens: design === "chef" ? ["feature"] : [] }) }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const restart = () => openKitchen({ ...proofTools(), repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push(kind), kind === "cook" && cooks.push(input), { command: join(root, "circuit-agent.sh"), args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ reviews: reviewsOfOldKeys({ design, screens: design === "chef" ? ["feature"] : [] }) }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   const kitchen = restart();
   const ticket = (number: number) => fake.issues.get(number) as FakeIssue;
   // GitHub's REST, as the app calls it: comments with an id and a trusted author, the contents and blobs of the origin.
@@ -93,6 +92,11 @@ function circuit(design: "auto" | "chef", from?: Kept) {
     }
     const issue = /^\/repos\/o\/r\/issues\/(\d+)$/.exec(route);
     if (issue !== null) return { status: 200, data: { title: ticket(Number(issue[1])).title, body: ticket(Number(issue[1])).body } };
+    // The proof the pass made: a ref of its own on the remote, read by its commit.
+    const proof = /^\/repos\/o\/r\/git\/ref\/brigade\/proof\/(\d+)$/.exec(route);
+    if (proof !== null) {
+      try { return { status: 200, data: { object: { sha: git(root, "rev-parse", `refs/brigade/proof/${proof[1]}`) } } }; } catch { return { status: 404, data: null }; }
+    }
     const blob = /^\/repos\/o\/r\/git\/blobs\/([0-9a-f]+)$/.exec(route);
     if (blob !== null) return { status: 200, data: { encoding: "base64", content: execFileSync("git", ["-C", bare(root), "cat-file", "blob", blob[1] as string]).toString("base64") } };
     const contents = /^\/repos\/o\/r\/contents\/(.+)$/.exec(route);
@@ -246,11 +250,11 @@ inSteps("circuit 4: the images change between the reading and the answer: `chang
     await c.turns(() => c.waits(s.number) && c.ticket(s.number).labels.includes("approved"));
     s.seen = shown(await c.see(s.number));
   }],
-  ["circuit 4, the images change: the branch moves on with another image, and the pass is called again", async (c, s) => {
-    // The branch moves on with another image, the pass approves it, and the kitchen asks again.
+  ["circuit 4, the images change: the branch moves on with another screen, and the pass is called again", async (c, s) => {
+    // The branch moves on with another screen (the tool of the pass draws another image), the pass approves it, and the kitchen asks again.
     sh(c.seed, "fetch", "-q", "origin");
     sh(c.seed, "checkout", "-q", "-B", "moved", "origin/cook/1-github");
-    writeFileSync(join(c.seed, "docs/captures/1/after.png"), Buffer.concat([HEADER, Buffer.from("another image")]));
+    writeFileSync(join(c.seed, "feature.txt"), "another screen");
     sh(c.seed, "add", "-A");
     sh(c.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "moved");
     sh(c.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
@@ -371,25 +375,16 @@ inSteps("circuit 5: in `auto` the same deliveries need no request and no capture
   }],
 ]);
 
-// An epic of this project: its branch (with its work and, when `taken`, the captures of it) and the ticket that carries it.
-function epicOf(c: ReturnType<typeof circuit>, taken: boolean, laterChange = false) {
+// An epic of this project: its branch (with its work and, when `taken`, its open PR) and the ticket that carries it.
+function epicOf(c: ReturnType<typeof circuit>, taken: boolean) {
   const { seed, fake } = c;
   const epic = fake.add("Big thing", ["epic", "prio:1"]);
   c.ticket(epic).comments.push("Split by the manager into #2, #3.");
   fake.options.epicBranches.push(epic);
   if (taken) {
     writeFileSync(join(seed, "feature.txt"), "epic work");
-    mkdirSync(join(seed, `docs/captures/${epic}`), { recursive: true });
-    for (const name of ["before.png", "after.png"]) writeFileSync(join(seed, `docs/captures/${epic}/${name}`), Buffer.concat([HEADER, Buffer.from(name)]));
     sh(seed, "add", "-A");
     sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "epic work");
-    writeFileSync(join(seed, `docs/captures/${epic}/review.json`), JSON.stringify({ source: sh(seed, "rev-parse", "HEAD").trim(), screens: [{ name: "Feature", note: "Changed.", before: "before.png", after: "after.png" }] }));
-    sh(seed, "add", "-A");
-    sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "captures");
-    if (laterChange) {
-      writeFileSync(join(seed, "feature.txt"), "the send-back child's change");
-      sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qam", "later change");
-    }
     fake.prs.push({ number: 50, head: `epic/${epic}`, checks: "SUCCESS", merged: false, base: "main", body: "Epic PR.\n" });
     c.ticket(epic).labels.push("in-pass");
   }
@@ -418,14 +413,9 @@ inSteps("circuit 3, the choice: an epic's choice ticket is answered through the 
   }],
 ]);
 
-// The judge's `merge` on a request that shows no images, as the app posts it on the card: the answer, then `parked:chef` lifted.
-const merges = (c: Circuit, epic: number) => {
-  c.ticket(epic).comments.push("<!-- brigade:reponse gesture=resume -->\nmerge");
-  c.ticket(epic).labels = c.ticket(epic).labels.filter((label) => label !== "parked:chef");
-};
 const lastRequest = (issue: FakeIssue) => readRequest(requests(issue).at(-1) as string);
 
-inSteps("circuit 3, the epic's request: the final PR without captures is asked of the chef with its change alone, and merges on `merge`; no ticket takes captures", "chef", (c) => {
+inSteps("circuit 3, the epic's request: the final PR gets the pass's proof, is asked of the chef with it, and merges on the chef's approval; no ticket takes captures", "chef", (c) => {
   const epic = epicOf(c, false);
   return { epic, child: c.fake.add("Build the cards", ["fire"], `Epic: #${epic}\n\nBuild it.`) };
 }, [
@@ -435,43 +425,33 @@ inSteps("circuit 3, the epic's request: the final PR without captures is asked o
     assert.ok(c.ticket(child).closed, c.lines.join("\n"));
   }],
   ["circuit 3, the epic's request, the epic's pass: the epic's PR goes to the pass", launch("pass", 2)],
-  ["circuit 3, the epic's request, the approval: one request, no captures ticket, then the chef's `merge` merges the epic", async (c, { epic }) => {
+  ["circuit 3, the epic's request, the approval: one request with the pass's images, no captures ticket, then the chef's approval merges the epic", async (c, { epic }) => {
     await c.turns(() => c.waits(epic));
     assert.equal(childrenOf(c, epic, "Captures of epic").length, 0);
     assert.equal(requests(c.ticket(epic)).length, 1);
-    assert.equal(lastRequest(c.ticket(epic))?.kind === "review" && (lastRequest(c.ticket(epic)) as { images: string }).images, "none");
-    merges(c, epic);
+    const review = shown(await c.see(epic));
+    assert.equal(review.kind, "review");
+    assert.notEqual((lastRequest(c.ticket(epic)) as { images: string }).images, "none");
+    assert.deepEqual(await c.answer(epic, c.reply(review, "approve")), { sent: true });
     await c.turns(() => c.ticket(epic).closed);
     assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, true, c.lines.join("\n"));
   }],
 ]);
 
-inSteps("circuit 3, the send-back: exactly one child opens with the chef's words, and its merge makes the captures out of date: the chef is asked again with the change alone", "chef", (c) => ({ epic: epicOf(c, true) }), [
-  ["circuit 3, the send-back, the words: the epic's captures wait for the chef, who sends them back through the app", async (c, { epic }) => {
-    await c.turns(() => c.waits(epic));
-    const first = shown(await c.see(epic));
-    assert.deepEqual(await c.answer(epic, c.reply(first, "send-back", "Merge the two buttons")), { sent: true });
+inSteps("circuit 3, the send-back: exactly one child opens with the chef's words, and its merge moves the epic: the pass makes the proof again and the chef is asked again with the new images", "chef", (c) => ({ epic: epicOf(c, true), first: undefined as DesignSeen | undefined }), [
+  ["circuit 3, the send-back, the words: the epic's proof waits for the chef, who sends it back through the app", async (c, s) => {
+    await c.turns(() => c.waits(s.epic));
+    s.first = shown(await c.see(s.epic));
+    assert.deepEqual(await c.answer(s.epic, c.reply(s.first, "send-back", "Merge the two buttons")), { sent: true });
   }],
   ["circuit 3, the send-back, the child: a cook takes the child the chef's words open", launch("cook", 1)],
-  ["circuit 3, the send-back, its merge: exactly one child, with the chef's words, and a second request without images", async (c, { epic }) => {
-    await c.turns(() => requests(c.ticket(epic)).length === 2 && c.waits(epic));
-    assert.equal(childrenOf(c, epic, "Captures of epic").length, 0);
-    assert.equal(childrenOf(c, epic, "The chef answered").length, 1);
-    assert.match((childrenOf(c, epic, "The chef answered")[0] as FakeIssue).body, /Merge the two buttons$/);
-    assert.ok((childrenOf(c, epic, "The chef answered")[0] as FakeIssue).closed);
-    assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, false);
-    assert.equal((lastRequest(c.ticket(epic)) as { images: string }).images, "none");
-  }],
-]);
-
-inSteps("circuit 3, new captures: out-of-date captures open no ticket, and the chef's `merge` on the change alone merges the epic", "chef", (c) => ({ epic: epicOf(c, true, true) }), [
-  ["circuit 3, new captures, the epic's pass: the epic's PR goes to the pass with no captures to show", launch("pass", 1)],
-  ["circuit 3, new captures, the approval: no captures ticket, one request, then the chef's approval merges the epic", async (c, { epic }) => {
-    await c.turns(() => requests(c.ticket(epic)).length === 1 && c.waits(epic));
-    assert.equal(childrenOf(c, epic, "Captures of epic").length, 0, c.lines.join("\n"));
-    assert.equal((lastRequest(c.ticket(epic)) as { images: string }).images, "none");
-    merges(c, epic);
-    await c.turns(() => c.ticket(epic).closed);
-    assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${epic}`)?.merged, true, c.lines.join("\n"));
+  ["circuit 3, the send-back, its merge: exactly one child, with the chef's words, and a second request with the new images", async (c, s) => {
+    await c.turns(() => requests(c.ticket(s.epic)).length === 2 && c.waits(s.epic));
+    assert.equal(childrenOf(c, s.epic, "Captures of epic").length, 0);
+    assert.equal(childrenOf(c, s.epic, "The chef answered").length, 1);
+    assert.match((childrenOf(c, s.epic, "The chef answered")[0] as FakeIssue).body, /Merge the two buttons$/);
+    assert.ok((childrenOf(c, s.epic, "The chef answered")[0] as FakeIssue).closed);
+    assert.equal(c.fake.prs.find((pr: FakePr) => pr.head === `epic/${s.epic}`)?.merged, false);
+    assert.notEqual((lastRequest(c.ticket(s.epic)) as { images: string }).images, (s.first as DesignSeen).request.images);
   }],
 ]);

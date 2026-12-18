@@ -30,13 +30,16 @@ function readReviews(value: unknown): ReviewRule[] | string {
   return '.brigade/kitchen.json: "reviews" must be a list of reviews, each with "paths" (a list), and optionally "proof" (a tool or null), "judge" ("pass", "chef" or a login), "reference" (a path), "epic" (true or false)';
 }
 
+// The project tool a review's proof names (the old `design` key's "captures" is the tool `capture`).
+export const proofTool = (proof: string): string => (proof === "captures" ? "capture" : proof);
+
 // What the kitchen decides from the reviews: those judged by a human hold a delivery. `zones`: the paths whose change waits for the judge
 // (`[""]` is every file); `release`: an epic's pull request waits for its judge; `design`: what carries captures waits for it too; `screens`:
 // the paths that carry them (empty: every file). `judges`: who judges what applies, "chef" when no review says (the first review that covers it).
 export function decided(settings: KitchenSettings | null) {
   const human = (settings?.reviews ?? []).filter((one) => one.judge !== "pass");
   const lone = human.filter((one) => !one.epic);
-  const shots = lone.filter((one) => one.proof === "captures");
+  const shots = lone.filter((one) => one.proof !== null);
   const zones = lone.filter((one) => one.proof === null).map((one) => ({ paths: one.paths.length === 0 ? [""] : one.paths, judge: one.judge }));
   const release = human.find((one) => one.epic && one.proof === null);
   return {

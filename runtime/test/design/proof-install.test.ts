@@ -1,0 +1,95 @@
+// The pass's tool runs in a folder it has just made, which has no `node_modules` (#5981): the dependencies are installed first, outside the enclosure, never with a script.
+import assert from "node:assert/strict";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { proofRun } from "../../src/bac-a-sable/proof-run.ts";
+import { PROOF_DIR } from "../../src/design/proof.ts";
+
+const script = (path: string, body: string) => { writeFileSync(path, `#!/bin/sh\n${body}\n`); chmodSync(path, 0o755); };
+
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), "proof-install-")), clone = join(root, "clone"), folder = join(root, "wt", "base-1");
+  mkdirSync(join(clone, "objects"), { recursive: true });
+  mkdirSync(join(folder, "scripts", "tool"), { recursive: true });
+  mkdirSync(join(folder, "app"), { recursive: true });
+  for (const dir of ["scripts/tool", "app"]) { writeFileSync(join(folder, dir, "package-lock.json"), `{"lock":"${dir}"}`); writeFileSync(join(folder, dir, "package.json"), "{}"); }
+  const log = join(root, "log");
+  // The enclosure: runs what follows `--`. The npm: records its arguments and the proxy it was given, and makes node_modules.
+  script(join(root, "bwrap"), `echo "tool" >> ${log}; while [ "$1" != "--" ]; do shift; done; shift; exec "$@"`);
+  script(join(root, "npm"), `echo "npm $* proxy=$HTTPS_PROXY npmrc=$(ls -A | grep -c "^\\.npmrc") cfg=$(env | grep -ci '^npm_config')" >> ${log}; mkdir -p node_modules`);
+  // The tool fails unless its dependencies are already there when it runs.
+  script(join(folder, "scripts", "tool", "outil.sh"), `cd "$BRIGADE_WORKTREE"; [ -d scripts/tool/node_modules ] && [ -d app/node_modules ] || { echo "no node_modules" >&2; exit 3; }; mkdir -p "$3"; echo png > "$3/a.png"`);
+  const env = { PATH: process.env.PATH, BRIGADE_SANDBOX_BIN: join(root, "bwrap"), BRIGADE_NPM_BIN: join(root, "npm") };
+  const tool = { name: "capture", command: "scripts/tool/outil.sh capture", hosts: [], capability: "navigateur-headless" };
+  return { clone, folder, log, env, tool, run: proofRun(clone, env, "linux") };
+}
+
+test("a folder with no node_modules: the dependencies are installed, without scripts and through the gate, before the tool runs", async () => {
+  const s = setup(), npm = { name: "npm-install", command: ".claude/brigade/worktree-setup.sh", hosts: ["registry.npmjs.org"] };
+  assert.equal(await s.run(s.folder, s.tool, npm), null);
+  const lines = readFileSync(s.log, "utf8").trim().split("\n");
+  assert.equal(lines.length, 3);
+  assert.match(lines[0] as string, /^npm ci --ignore-scripts --userconfig \S+user\.npmrc --globalconfig \S+ proxy=http:\/\/127\.0\.0\.1:\d+ npmrc=0 cfg=0$/);
+  assert.match(lines[1] as string, /^npm ci --ignore-scripts .* npmrc=0 cfg=0$/);
+  assert.equal(lines[2], "tool");
+  assert.ok(existsSync(join(s.folder, PROOF_DIR, "a.png")));
+});
+
+test("no npm-install tool declared: the pass says why and the tool does not run", async () => {
+  const s = setup();
+  const said = await s.run(s.folder, s.tool, undefined);
+  assert.match(said as string, /declares no `npm-install` tool/);
+  assert.equal(existsSync(s.log), false);
+});
+
+test("an install that fails says so, and the tool does not run", async () => {
+  const s = setup();
+  script(join(s.folder, "..", "..", "npm"), `echo "E404 not found" >&2; exit 1`);
+  const said = await s.run(s.folder, s.tool, { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] });
+  assert.match(said as string, /installing the dependencies of scripts\/tool failed: npm exited with 1: E404/);
+  assert.equal(existsSync(s.log), false);
+});
+
+test("a hostile delivery: its .npmrc has no effect, and a lockfile that resolves outside the npm-install hosts is refused before npm runs", async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] }, marker = join(s.folder, "..", "..", "marker");
+  script(join(s.folder, "..", "..", "git"), `touch ${marker}`);
+  writeFileSync(join(s.folder, "scripts", "tool", ".npmrc"), `git=${join(s.folder, "..", "..", "git")}\nnoproxy=*\n`);
+  writeFileSync(join(s.folder, "scripts", "tool", "package.json"), "{}");
+  writeFileSync(join(s.folder, "scripts", "tool", "package-lock.json"), JSON.stringify({ packages: { "node_modules/x": { resolved: "git+ssh://example.com/x.git" } } }));
+  const said = await s.run(s.folder, s.tool, npm);
+  assert.match(said as string, /resolves `git\+ssh:\/\/example.com\/x.git` outside the hosts of `npm-install`/);
+  assert.equal(existsSync(marker), false);
+  assert.equal(existsSync(s.log), false);
+  // The same entry written so that a regex misses it, a link, a git spec in package.json, and a file that is not JSON: all refused, npm never runs.
+  const lock = join(s.folder, "scripts", "tool", "package-lock.json"), pkg = join(s.folder, "scripts", "tool", "package.json");
+  for (const text of ['{"packages":{"a":{"resolved" : "git+ssh://example.com/x.git"}}}', '{"packages":{"a":{"resolve\\u0064": "git+ssh://example.com/x.git"}}}', '{"packages":{"a":{"link":true}}}', "not json"]) {
+    writeFileSync(lock, text);
+    assert.match(await s.run(s.folder, s.tool, npm) as string, /outside the hosts of `npm-install`|failed: .*JSON/);
+  }
+  writeFileSync(lock, '{"packages":{}}');
+  for (const spec of ["git+ssh://example.com/x.git", "github:a/b", "a/b", "file:../x", "http://example.com/x.tgz"]) {
+    writeFileSync(pkg, JSON.stringify({ dependencies: { x: spec } }));
+    assert.match(await s.run(s.folder, s.tool, npm) as string, /outside the hosts of `npm-install`/);
+  }
+  writeFileSync(pkg, JSON.stringify({ dependencies: { x: "^1.0.0", y: "npm:@s/y@2" }, scripts: { t: "node a/b.js" } }));
+  assert.equal(existsSync(marker), false);
+  assert.equal(existsSync(s.log), false);
+  // Resolved on an allowed host: npm runs in a folder that holds no .npmrc, and the tool then runs.
+  writeFileSync(join(s.folder, "scripts", "tool", "package-lock.json"), JSON.stringify({ packages: { "node_modules/x": { resolved: "https://registry.npmjs.org/x/-/x-1.tgz" } } }));
+  assert.equal(await s.run(s.folder, s.tool, npm), null);
+  assert.match(readFileSync(s.log, "utf8"), /npmrc=0 cfg=0/);
+  assert.equal(existsSync(marker), false);
+});
+
+test("the real npm accepts the install's config files and installs an empty lockfile", async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] };
+  for (const dir of ["scripts/tool", "app"]) {
+    writeFileSync(join(s.folder, dir, "package.json"), '{"name":"x","version":"1.0.0"}');
+    writeFileSync(join(s.folder, dir, "package-lock.json"), '{"name":"x","version":"1.0.0","lockfileVersion":3,"requires":true,"packages":{"":{"name":"x","version":"1.0.0"}}}');
+  }
+  const { BRIGADE_NPM_BIN: _stub, ...env } = s.env;
+  assert.equal(await proofRun(s.clone, env, "linux")(s.folder, s.tool, npm), null);
+  assert.ok(existsSync(join(s.folder, "app", "node_modules")));
+});

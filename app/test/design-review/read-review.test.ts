@@ -31,6 +31,15 @@ test("a review is read: the hash matches the fixed value, with accents, an emoji
   assert.doesNotMatch(seen.reasons, /brigade:design-review/);
 });
 
+test("the proof the pass made is read at its own commit (refs/brigade/proof/<n>), not at the head the cook delivered", async () => {
+  const proof = "f".repeat(40);
+  const w = world({ files: files(reviewOf([{ name: "Écran 🍳", note: "n", before: null, after: "b1.png" }])), comments: [requestComment(5, request(HASH_ECRAN))], proof });
+  const seen = await readDesign({ repository: w.repository, ticket: TICKET, read: w.read });
+  assert.ok("kind" in seen && seen.kind === "review", JSON.stringify(seen));
+  assert.ok(w.calls.some((call) => call.path === `/repos/${w.repository}/contents/${w.folder}?ref=${proof}`));
+  assert.ok(!w.calls.some((call) => call.path.includes(`ref=${HEAD}`)));
+});
+
 test("two screens with the same name hash to the fixed value, and every path called is the project's own, whatever the names and notes say", async () => {
   const note = "see https://evil.example/x.png and /repos/other/repo/contents";
   const w = world({ files: files(reviewOf([{ name: "Same", note: "n", before: null, after: "b1.png" }, { name: "Same", note, before: null, after: "b2.png" }])), comments: [requestComment(5, request("0".repeat(64)))] });

@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { WHAT_CLOSES_IT, probeEscape } from "../src/bac-a-sable/echappement.ts";
+import { WHAT_CLOSES_IT, probeEscapeAsync } from "../src/bac-a-sable/echappement.ts";
 import { configurer } from "../src/bac-a-sable/configuration.ts";
 import { verifier, type Lieux } from "../src/bac-a-sable/local.ts";
 import type { Sondes } from "../src/bac-a-sable/detection.ts";
@@ -16,26 +16,26 @@ const mac = { skip: posixOnly("the probe and the Mac sandbox check build POSIX p
 
 const fabriquer = (worktree: string) => configurer({ worktree, caches: [], hotes: [], home: "/Users/chef" });
 // A `claude` that ran the command: what the probe's command does, as far as the test says.
-const jouer = (trace: boolean, sortie: boolean) => (_args: string[], entree: string) => {
+const jouer = (trace: boolean, sortie: boolean) => async (_args: string[], entree: string) => {
   const quoi = /touch '([^']+)'; \/usr\/bin\/open -W -g -j -n '([^']+)'/.exec(entree)!;
   if (trace) writeFileSync(quoi[1]!, "");
   if (sortie) writeFileSync(join(quoi[2]!, "..", "sorti"), "");
 };
 
-test("the probe says a program that opens an application outside the sandbox is out", mac, () => {
-  const verdict = probeEscape(fabriquer, jouer(true, true), tmpdir());
+test("the probe says a program that opens an application outside the sandbox is out", mac, async () => {
+  const verdict = await probeEscapeAsync(fabriquer, jouer(true, true), tmpdir());
   assert.equal(verdict.verdict, "sorti");
   assert.ok("raison" in verdict && verdict.raison.includes(WHAT_CLOSES_IT));
 });
 
-test("the probe holds when the application never starts, and knows nothing when the command did not run", mac, () => {
-  assert.deepEqual(probeEscape(fabriquer, jouer(true, false), tmpdir()), { verdict: "tenu" });
-  assert.equal(probeEscape(fabriquer, jouer(false, false), tmpdir()).verdict, "inconnu");
+test("the probe holds when the application never starts, and knows nothing when the command did not run", mac, async () => {
+  assert.deepEqual(await probeEscapeAsync(fabriquer, jouer(true, false), tmpdir()), { verdict: "tenu" });
+  assert.equal((await probeEscapeAsync(fabriquer, jouer(false, false), tmpdir())).verdict, "inconnu");
 });
 
-test("the probe writes its application and trace outside what the sandbox lets the cook write", mac, () => {
+test("the probe writes its application and trace outside what the sandbox lets the cook write", mac, async () => {
   let travail = "";
-  probeEscape((worktree) => (travail = worktree, fabriquer(worktree)), (_a, entree) => { assert.ok(entree.includes(travail)); assert.ok(!entree.includes(`${travail}/Sonde`)); }, tmpdir());
+  await probeEscapeAsync((worktree) => (travail = worktree, fabriquer(worktree)), async (_a, entree) => { assert.ok(entree.includes(travail)); assert.ok(!entree.includes(`${travail}/Sonde`)); }, tmpdir());
   assert.ok(!existsSync(travail), "the probe leaves nothing behind");
 });
 
