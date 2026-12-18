@@ -3,7 +3,7 @@ import { execFile } from "../shared/sans-invite.ts";
 import { githubCodeHost } from "../code-host/github/github.ts";
 import type { CodeHost } from "../code-host/host.ts";
 import { hostReader } from "../code-host/reader.ts";
-import { gitlabCodeHost, type TicketsAt } from "../code-host/gitlab.ts";
+import { gitlabCodeHost, type TicketsAt } from "../code-host/gitlab/gitlab.ts";
 import { gitlabTicketStore } from "../ticket-store/gitlab/gitlab.ts";
 import { githubTicketStore } from "../ticket-store/github/github.ts";
 import type { TicketStore } from "../ticket-store/store.ts";

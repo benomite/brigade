@@ -121,7 +121,7 @@ test("a file outside the seams that calls the GitLab API or imports its transpor
   const dir = mkdtempSync(join(tmpdir(), "seams-"));
   for (const [path, text] of [
     ["runtime/src/ticket-store/gitlab/gitlab.ts", 'import type { Gl } from "../kitchen/gitlab.ts";\n'],
-    ["runtime/src/code-host/gitlab.ts", 'await gl.call({ path: "/projects/x/merge_requests" });\n'],
+    ["runtime/src/code-host/gitlab/gitlab.ts", 'await gl.call({ path: "/projects/x/merge_requests" });\n'],
     ["runtime/src/kitchen/gitlab.ts", 'export const GITLAB_API = "https://gitlab.com/api/v4";\n'],
     ["runtime/src/kitchen/github.ts", 'import { gitlabApi } from "./gitlab.ts";\n'],
     ["runtime/src/new-feature.ts", '// https://gitlab.com/api/v4 in a comment\nconst api = "https://gitlab.com/api/v4/projects";\n'],

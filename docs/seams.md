@@ -86,9 +86,9 @@ the open deliveries with their checks (`deliveriesOf`, `checksOf`: one verdict `
 workflow suite is still running, plus whether the branch conflicts), the CI result of an epic branch (`github/ci.ts`: `resultOf`, `hasRun`,
 `whatFailed`), what the base branch's last commit ran (`head-runs.ts`), the deliveries text a cook or the supervisor reads
 (`github/remote-state.ts`), the report of a previous delivery (`github/previous-report.ts`) and the supervisor's reading of the base (`baseFacts`).
-GitLab's `gitlab.ts` supplies `deliveriesOf`/`openDeliveries` (the open merge requests of the kitchen's branches in the project, with `has_conflicts`; their checks are read as below), `pullsText` (writers' merge requests only, by the project's members) and `previousReport`. A second provider supplies the same facts from its own API.
+GitLab's `gitlab/gitlab.ts` supplies `deliveriesOf`/`openDeliveries` (the open merge requests of the kitchen's branches in the project, with `has_conflicts`; their checks are read as below), `pullsText` (writers' merge requests only, by the project's members) and `previousReport`. A second provider supplies the same facts from its own API.
 
-**What GitLab supplies for the CI half** (`code-host/gitlab.ts`, `gitlab-ci.ts`; gitlab.com REST v4, the project addressed by its path; a run is a pipeline, a job is a pipeline job; the newest pipeline of each source — push, merge request, schedule — is the verdict, as the latest run of each workflow is GitHub's):
+**What GitLab supplies for the CI half** (`code-host/gitlab/gitlab.ts`, `ci.ts`, `checks.ts`; gitlab.com REST v4, the project addressed by its path; a run is a pipeline, a job is a pipeline job; the newest pipeline of each source — push, merge request, schedule — is the verdict, as the latest run of each workflow is GitHub's):
 
 | Gesture or function | GitLab's reading |
 |---|---|

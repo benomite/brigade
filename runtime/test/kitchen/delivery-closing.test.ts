@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { closeDelivered } from "../../src/delivery-closing.ts";
 import { githubCodeHost } from "../../src/code-host/github/github.ts";
-import { gitlabCodeHost } from "../../src/code-host/gitlab.ts";
+import { gitlabCodeHost } from "../../src/code-host/gitlab/gitlab.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 import { gitlabApi } from "../../src/kitchen/gitlab.ts";
 import type { Provider } from "../../src/kitchen/github.ts";
