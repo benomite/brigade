@@ -39,7 +39,7 @@ export type EnclosurePlace = {
   probes: Sondes;
 };
 
-export type Wrap = (claude: string, args: string[], cwd: string, write: boolean) => { commande: string; args: string[] };
+export type Wrap = (claude: string, args: string[], cwd: string, write: boolean, brigade?: boolean) => { commande: string; args: string[] };
 
 export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refused: string; cause?: RefusalCode } {
   const { env } = place;
@@ -54,13 +54,13 @@ export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refu
     return { refused: `no agent launched: on ${place.probes.plateforme} every agent runs inside the bwrap partition, and BRIGADE_SANDBOX_BIN is not set` };
   }
   return {
-    wrap: (claude, args, cwd, write) => {
+    wrap: (claude, args, cwd, write, brigade) => {
       // The kitchen's answers sit beside the worktree, where the partition shows nothing: the agent gets that very file back, read-only
       // (it exists before the launch, and the kitchen rewrites it in place).
       const answers = answersOf(cwd);
       const lit = cloison !== null && sous(place.worktrees, cwd) && cwd !== place.worktrees && existsSync(dirname(answers)) ? [answers] : [];
       if (lit.length > 0 && !existsSync(answers)) writeFileSync(answers, "{}");
-      return envelopper(cloison, { commande: claude, args: dansLeBacASableLocal(sandbox, args, cwd, [], false, write) }, { cwd, depot: write ? "ecriture" : "lecture", lit });
+      return envelopper(cloison, { commande: claude, args: dansLeBacASableLocal(sandbox, args, cwd, [], brigade === true, write) }, { cwd, depot: write ? "ecriture" : "lecture", lit });
     },
   };
 }

@@ -29,7 +29,7 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
       const kept = temporary === null ? null : endAgentTemp(temporary, kind, cwd);
       if (kept !== null) place.log?.(kept);
     },
-    launch: (kind, cwd, write, calibration, input) => {
+    launch: (kind, cwd, write, calibration, input, brigade) => {
       // No BRIGADE_ variable and no GitHub or GitLab token reach an agent: it reads its ticket from its input.
       const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, GITLAB_TOKEN: _gitlab, ...environment } = place.env;
       const port = place.portOf();
@@ -37,7 +37,7 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
       if (place.portsFile && port === null) throw new Error(`no network gate is open for ${place.project}: no agent leaves without one`);
       const privateTemp = temporary === null ? undefined : agentTemp(temporary, kind, cwd);
       if (privateTemp !== undefined) place.log?.(`${kind} of ${cwd}: Claude Code root ${privateTemp} is dev:ino ${rootId(privateTemp)}`);
-      return startAgent(engine, place.binary, { role: kind, calibration, input, cwd, write, environment, relay: port === null ? {} : variablesDeRelais(port), sandbox: enclosure.wrap, ...(privateTemp === undefined ? {} : { privateTemp }) });
+      return startAgent(engine, place.binary, { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment, relay: port === null ? {} : variablesDeRelais(port), sandbox: enclosure.wrap, ...(privateTemp === undefined ? {} : { privateTemp }) });
     },
   };
 }

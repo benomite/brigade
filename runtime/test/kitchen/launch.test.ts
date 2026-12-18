@@ -58,6 +58,14 @@ test("on darwin, a cook's launch goes through Claude Code's sandbox with the pro
   assert.ok(sandbox.filesystem.allowWrite.every((lieu) => lieu === wt || !lieu.startsWith(root) || lieu.startsWith(home)), sandbox.filesystem.allowWrite.join(" "));
 });
 
+test("on darwin, a cook whose ticket authorizes .claude/brigade/ starts in default mode with the hook that opens it (#6057)", () => {
+  const launcher = launcherOf(place(mac()));
+  assert.ok("launch" in launcher);
+  const launch = launcher.launch("cook", posix.join(worktrees, "7-github"), true, CALIBRATION, "ticket", true);
+  assert.equal(launch.args[launch.args.indexOf("--permission-mode") + 1], "default");
+  assert.match(JSON.stringify(settingsOf(launch.args).hooks.PermissionRequest), /crochet-brigade/);
+});
+
 test("on darwin, a read-only launch (reviewer, manager) writes nowhere", () => {
   const launcher = launcherOf(place(mac()));
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
