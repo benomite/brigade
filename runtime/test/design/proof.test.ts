@@ -132,3 +132,15 @@ test("no agent instruction still asks a cook to commit captures or a review.json
   // The pass is told the kitchen makes the proof, and that a cook's own are not read.
   assert.match(text("design-pass.md"), /Le cook ne fait aucune preuve : la cuisine la fait elle-même/);
 });
+
+test("a proof that failed is not made again on the same head: two rounds launch the tool once, a new commit launches it again", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  let launched = 0;
+  const make = s.maker({ run: async () => (launched += 1, "it exited with 1: no browser") });
+  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(launched, 1);
+  assert.equal(s.comments.length, 1, s.comments.join("\n"));
+  assert.equal(await make(s.issue, `${s.head}^{commit}`, s.folders.head), false);
+  assert.equal(launched, 2);
+});

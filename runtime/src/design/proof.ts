@@ -19,8 +19,8 @@ export const proofRef = (issue: number) => `refs/brigade/proof/${issue}`;
 export type ProofRun = (folder: string, tool: Tool, npm?: Tool) => Promise<string | null>;
 
 // The tool of the first review that covers a file of the delivery and asks for a proof, or `null`: the delivery has no proof. The proof's own folder is never a file it covers.
-export function coveredTool(settings: KitchenSettings, files: readonly string[]): string | null {
-  const rule = settings.reviews.find((one) => one.proof !== null && one.epic !== true && files.some((file) => !file.startsWith("docs/captures/") && (one.paths.length === 0 || one.paths.some((path) => file.startsWith(path)))));
+export function coveredTool(settings: KitchenSettings | null, files: readonly string[]): string | null {
+  const rule = settings?.reviews.find((one) => one.proof !== null && one.epic !== true && files.some((file) => !file.startsWith("docs/captures/") && (one.paths.length === 0 || one.paths.some((path) => file.startsWith(path)))));
   return rule === undefined ? null : proofTool(rule.proof as string);
 }
 
@@ -40,12 +40,11 @@ export function proofMaker(deps: {
   tools?: { station: () => StationTools; declared: () => Promise<readonly Tool[]> }; run?: ProofRun; baseFolder: (issue: Issue, branch: string) => Promise<string>;
   comments: (issue: number) => Promise<string[]>; comment: (issue: number, body: string, marker: string) => Promise<unknown>;
 }) {
-  const { git, clone } = deps;
+  const { git, clone } = deps, failed = new Set<string>(); // a tool's failure, kept for the commit it failed on: the tool runs again only at a new commit
   // `true` when the delivery needs no proof or its proof is made; `false` when the pass cannot make it: the ticket says why, once, and nothing merges.
   return async (issue: Issue, head: string, folder: string): Promise<boolean> => {
-    const settings = deps.settings(), base = deps.base(issue), n = issue.number;
-    if (settings === null) return true;
-    const name = coveredTool(settings, (await git(clone, [..."diff --name-only --no-renames -z".split(" "), `origin/${base}...${head}`])).split("\0").filter(Boolean));
+    const base = deps.base(issue), n = issue.number;
+    const name = coveredTool(deps.settings(), (await git(clone, [..."diff --name-only --no-renames -z".split(" "), `origin/${base}...${head}`])).split("\0").filter(Boolean));
     if (name === null) return true;
     const hold = async (why: string) => {
       const marker = `<!-- kitchen-proof: ${why} -->`;
@@ -55,11 +54,12 @@ export function proofMaker(deps: {
     if (deps.tools === undefined || deps.run === undefined) return hold("this kitchen runs no tool");
     const declared = await deps.tools.declared(), lack = checkTool(name, declared, deps.tools.station());
     if (!lack.ok) return hold(lack.message);
+    if (failed.has(head)) return false; // its reason is already on the ticket
     const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken = {} as Record<"before" | "after", Map<string, Buffer>>;
     for (const side of ["before", "after"] as const) {
       fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
-      const failed = await deps.run(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install")), pictures = failed ?? picturesOf(sides[side]);
-      if (typeof pictures === "string") return hold(`the tool failed on the ${side === "before" ? "base" : "delivery"}: ${pictures}`);
+      const pictures = (await deps.run(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"))) ?? picturesOf(sides[side]);
+      if (typeof pictures === "string") { failed.add(head); return hold(`the tool failed on the ${side === "before" ? "base" : "delivery"}: ${pictures}`); }
       taken[side] = pictures;
     }
     // What differs, byte for byte (the tool draws the same screen as the same bytes): a screen that is new, gone or changed.
