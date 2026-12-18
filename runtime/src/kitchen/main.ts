@@ -11,6 +11,7 @@ import { REGLES_DE_BASE, passerParLaPorte, type Regle } from "../reseau.ts";
 import type { RefusalCode } from "../projets/refusal-codes.ts";
 import { lirePortes } from "../station/portes.ts";
 import { ghCli } from "./github.ts";
+import { capabilitiesOf, declaredTools, secretNames } from "../ticket-tools.ts";
 import { secretsOf } from "./secrets.ts";
 import { launcherOf } from "../bac-a-sable/kitchen-launch.ts";
 import { gitCli, openKitchen } from "./kitchen.ts";
@@ -18,6 +19,7 @@ import { watchSettings } from "../design/settings-of-base.ts";
 import { footingGuard } from "../shared/restart-check.ts";
 import { stationId } from "../lock/station-id.ts";
 import { projectLock } from "../lock/project-lock.ts";
+import { serveTools } from "../tools/serve.ts";
 import { ticketSandbox } from "../bac-a-sable/ticket-sandbox.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/projects.ts";
 
@@ -36,6 +38,8 @@ function kitchenOf(project: KitchenProject) {
   const git = footing.guarded(gitCli(process.env, project.clone));
   // Read at each launch: the gate may open the project's port after the kitchen started.
   const portOf = () => (portsFile && existsSync(portsFile) ? (lirePortes(portsFile).projets[project.name] ?? null) : null);
+  // A cook asks the kitchen for its project's tools (`.brigade/tools.json`); the kitchen runs them, with their secret, outside the cook's sandbox.
+  serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), ...(process.env.BRIGADE_SECRETS_FILE ? { secretsFile: process.env.BRIGADE_SECRETS_FILE } : {}), log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   let hosts: Regle[] = REGLES_DE_BASE;
   const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf, log: log(project.name) });
@@ -57,6 +61,10 @@ function kitchenOf(project: KitchenProject) {
       state,
       gh: footing.guarded(ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env)),
       git,
+      tools: {
+        station: () => ({ name: stationId(root), capabilities: capabilitiesOf(process.env), secrets: secretNames(process.env.BRIGADE_SECRETS_FILE) }),
+        declared: () => declaredTools(git, project.clone, project.base),
+      },
       sandbox: ticketSandbox(project.clone, process.env),
       places: () => project.places,
       settings: watched.settings,

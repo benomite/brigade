@@ -3,8 +3,9 @@
 // the view makes, and the bridge is the fake one). A screen of the gallery is the starting point; the steps follow, in order:
 //   click:<accessible name>   read   calls   shot:<file.png>   random:<seed>:<count>
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { ecrans, piloter, type Session } from "./capture.ts";
+import { dirname } from "node:path";
+import { sortieDans } from "./sortie.ts";
+import { ecrans, NOTICE, piloter, type Session } from "./capture.ts";
 
 export type Element = { role: string; name: string };
 export type Reading = { text: string; elements: Element[]; focus: string | null };
@@ -124,6 +125,7 @@ export async function random(session: Session, seed: number, count: number, rule
 const USAGE = "usage : node scripts/capture-ecran/drive.ts <screen> <step>…\n  steps: click:<accessible name>  read  calls  shot:<file.png>  random:<seed>:<count>\n  --list: the screens";
 
 export async function main(args: string[]): Promise<number> {
+  console.log(`drive ${NOTICE}`);
   const known = await ecrans();
   if (args[0] === "--list") {
     for (const [name, { dit }] of known) console.log(`${name.padEnd(30)} ${dit}`);
@@ -140,6 +142,12 @@ export async function main(args: string[]): Promise<number> {
     console.error(`unknown step: ${bad}\n${USAGE}`);
     return 2;
   }
+  try {
+    for (const step of steps) if (step.startsWith("shot:")) sortieDans(step.slice(5));
+  } catch (error) {
+    console.error((error as Error).message);
+    return 2;
+  }
   return piloter(screen, {}, async (session) => {
     let code = 0;
     for (const step of steps) {
@@ -151,8 +159,9 @@ export async function main(args: string[]): Promise<number> {
         console.log(`${text.trim()}\n\nfocus: ${focus ?? "nothing"}\n${elements.map(({ role, name: one }) => `- ${role} « ${one} »`).join("\n")}`);
       } else if (verb === "calls") for (const { nom, args: given, issue } of await calls(session)) console.log(`${nom}(${given.map((one) => JSON.stringify(one)).join(", ")}) → ${issue}`);
       else if (verb === "shot") {
-        mkdirSync(dirname(resolve(arg)), { recursive: true });
-        writeFileSync(arg, await session.photographier());
+        const fichier = sortieDans(arg);
+        mkdirSync(dirname(fichier), { recursive: true });
+        writeFileSync(fichier, await session.photographier());
         console.log(`${arg} written`);
       } else {
         const [seed = 0, count = 0] = rest.map(Number);
