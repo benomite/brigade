@@ -433,3 +433,14 @@ test("eight open fire tickets (prio:2, triage, model and effort labels) with no 
   assert.deepEqual(takes(decide(tickets(true), [], context())), []);
   assert.deepEqual(takes(decide(tickets(false), [], context())), [6001, 6002]);
 });
+
+test("eight open unparked fire tickets (triage), a sibling parked:chef, no agent, no PR: a cook is taken; if they depend on the sibling, each says it waits for it, parked for the chef (#6041)", () => {
+  const labels = ["fire", "prio:2", "triage", "model:opus", "effort:high"];
+  const sibling = issue(6000, ["prio:2", "parked:chef"]);
+  const free = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => issue(6000 + n, labels));
+  assert.deepEqual(takes(decide([sibling, ...free], [], context())), [6001, 6002]);
+  const waiting = free.map((one) => ({ ...one, dependsOn: [6000] }));
+  assert.deepEqual(takes(decide([sibling, ...waiting], [], context())), []);
+  const reasons = readyReasons([sibling, ...waiting], [], context());
+  assert.deepEqual([...reasons.values()], waiting.map(() => "it depends on #6000 (parked for the chef)"));
+});
