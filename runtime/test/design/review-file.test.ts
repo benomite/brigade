@@ -39,16 +39,6 @@ test("readSettings: a review that cannot be read makes the file unreadable, and 
   }
 });
 
-test("Brigade's own kitchen.json, in its old keys, holds the same deliveries as before", async () => {
-  const read = readSettings(readFileSync(new URL("../../../.brigade/kitchen.json", import.meta.url), "utf8"));
-  assert.ok("reviews" in read);
-  const old = JSON.parse(readFileSync(new URL("../../../.brigade/kitchen.json", import.meta.url), "utf8")) as { risk: string[]; screens: string[] };
-  assert.deepEqual(decided(read).zones, old.risk);
-  assert.deepEqual(decided(read).screens, old.screens);
-  assert.equal(decided(read).design, true);
-  assert.equal(decided(read).release, false);
-});
-
 test("readSettings: a project declares its ticket store and its code host; a name no adapter serves makes the settings unreadable", () => {
   assert.deepEqual(readSettings('{"ticketStore":"github","codeHost":"github"}'), { reviews: [], providers: { ticketStore: "github", codeHost: "github" } });
   assert.deepEqual(readSettings('{"ticketStore":"gitlab"}'), { reviews: [], providers: { ticketStore: "gitlab", codeHost: "github" } });
@@ -267,4 +257,20 @@ test("parseReview reads an audio sample and a build link, and refuses the others
   const other = parseReview(review({ screens: [shot({ sample: "voice.ogg", build: "https://example.com/c" })] })) as Review;
   assert.notEqual(await reviewHash(plain, blobs), await reviewHash(withProof, blobs));
   assert.notEqual(await reviewHash(withProof, blobs), await reviewHash(other, blobs));
+});
+
+test("Brigade's own .brigade/kitchen.json holds the same deliveries and asks the same captures as the old keys it replaced", () => {
+  const OLD = '{"risk": ["runtime/src/bac-a-sable/", "runtime/src/cloison.ts", "runtime/src/porte", "runtime/src/tenir-porte.ts", "runtime/src/station/portes.ts", "runtime/src/station/tenir-portes.ts", "runtime/src/kitchen/main.ts", "runtime/deploy/", "runtime/paquet/", ".brigade/kitchen.json", ".brigade/try.json", "runtime/src/chef-approval.ts", "runtime/src/lock/", ".github/"], "design": "chef", "screens": ["app/src/vue/", "app/src/colors.ts", "app/android/web/", "app/src/icons/", "app/android/natif/app/src/main/res/"]}';
+  const text = readFileSync(new URL("../../../.brigade/kitchen.json", import.meta.url), "utf8");
+  const file = JSON.parse(text);
+  assert.deepEqual(Object.keys(file), ["reviews"]);
+  const now = readSettings(text), old = readSettings(OLD);
+  assert.ok("reviews" in now && "reviews" in old);
+  assert.equal(now.warning, undefined);
+  const [, shots] = now.reviews;
+  assert.deepEqual(now.reviews.map((one) => [one.paths, one.judge, one.epic ?? false]), old.reviews.map((one) => [one.paths, one.judge, one.epic ?? false]));
+  assert.equal(shots?.proof, "capture");
+  const { judges: _a, ...held } = decided(now), { judges: _b, ...heldBefore } = decided(old);
+  assert.deepEqual(held, heldBefore);
+  for (const files of [["runtime/src/lock/a.ts"], ["app/src/vue/x.js"], ["docs/a.md"], [".brigade/kitchen.json"]]) assert.equal(decided(now).judges.zone(files), decided(old).judges.zone(files));
 });
