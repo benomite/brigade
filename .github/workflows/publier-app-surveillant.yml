@@ -4,6 +4,8 @@
 #   `gh run rerun --failed`, qui ne rejoue que les jobs échoués ou annulés et ceux qui en dépendent.
 # - Quand GitHub annule ainsi un job, le job `alerter` du même run est sauté malgré son `always()` :
 #   le run est vu comme annulé. L'alerte du chef se pose donc ici, dans un run à part.
+# Un run en attente que le groupe `concurrency` de publier-app annule, parce qu'un run plus récent
+# arrive, n'a aucun job : il n'alerte pas, le run suivant publie son changement (#6043).
 name: publier-app-surveillant
 
 on:
@@ -25,6 +27,7 @@ jobs:
       RUN_ID: ${{ github.event.workflow_run.id }}
       ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
       RUN_URL: ${{ github.event.workflow_run.html_url }}
+      RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
       RUN_SHA: ${{ github.event.workflow_run.head_sha }}
       RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
     steps:
@@ -32,6 +35,11 @@ jobs:
         run: |
           set -euo pipefail
           jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100")
+          # Annulé avant tout job : un run plus récent l'a remplacé dans le groupe `concurrency`.
+          if [ "$RUN_CONCLUSION" = cancelled ] && [ "$(jq '.jobs | length' <<< "$jobs")" -eq 0 ]; then
+            echo "Run $RUN_ID was cancelled before any job, replaced by a newer run: no alert." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           # Un job annulé sans runner assigné : GitHub n'a pas trouvé de machine.
           sans_runner=$(jq '[.jobs[] | select(.conclusion == "cancelled" and ((.runner_name // "") == ""))] | length' <<< "$jobs")
           alerte_posee=$(jq '[.jobs[] | select(.name == "alerter" and .conclusion == "success")] | length' <<< "$jobs")
@@ -47,7 +55,7 @@ jobs:
             echo "The alerter job of the run already reported it." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          liste=$(jq -r '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "- `\(.name)`: \(.conclusion)" + (if (.runner_name // "") == "" then " (no runner was assigned)" else "" end)' <<< "$jobs")
+          liste=$(jq -r '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "- `\(.name)`: \(.conclusion)" + (if (.runner_name // "") == "" then " (no runner was assigned)" else "" end)' <<< "$jobs")
           titre="publier-app: the app was not published, a build failed or got no runner"
           corps=$(printf 'The run %s (attempt %s) did not publish the app.\n\n%s\n\nNo app reaches a user until a run publishes it.' "$RUN_URL" "$ATTEMPT" "$liste")
           ouverte=$(gh issue list --state open --search 'publier-app: in:title' --json number,title --jq '[.[] | select(.title | startswith("publier-app: "))][0].number // empty')
