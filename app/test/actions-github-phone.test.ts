@@ -357,7 +357,7 @@ describe("dans la WebView", () => {
       };
       const said = await answerOnGithub({ depot: "o/r", ticket: 9, chef: asked, reponse: { question, texte: "Here", fichiers: [{ nom: "intro.ogg", octets: new Uint8Array([0, 1, 2, 250, 255]) }] }, client: { lire, ecrire } });
       console.log(JSON.stringify({ said, blobs, message, comments }));`;
-    const run = spawnSync(process.execPath, ["--input-type=module", "-e", script, pathToFileURL(join(www, "src", "board-actions", "answer-github.js")).href, JSON.stringify(asked), shapeOfChef(asked.texte).question], { encoding: "utf8" });
+    const run = spawnSync(process.execPath, ["--input-type=module", "-e", script, pathToFileURL(join(www, "src", "board-actions", "answer-github.js")).href, JSON.stringify(asked), shapeOfChef(asked.texte).question ?? ""], { encoding: "utf8" });
     const out = JSON.parse(run.stdout || "{}") as { said: Record<string, unknown>; blobs: string[]; message: string; comments: string[] };
     assert.ok(out.said?.repondue, `${run.stdout} ${run.stderr}`);
     assert.deepEqual(out.blobs, [Buffer.from([0, 1, 2, 250, 255]).toString("base64")]);
