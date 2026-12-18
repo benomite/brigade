@@ -62,8 +62,8 @@ export const capturesNumber = (issue: Issue, epicBranches: readonly number[]): n
 
 export async function checkCaptures(input: { git: Git; cwd: string; head: string; base: string; folder: string; settings: KitchenSettings; proof: string }): Promise<Captures> {
   const { git, cwd, head, base, folder, settings } = input;
-  if (!decided(settings).design) return { kind: "not-needed" };
-  const { screens } = decided(settings);
+  const { design, screens } = decided(settings);
+  if (!design) return { kind: "not-needed" };
   const run = (...args: string[]) => git(cwd, args);
   // Renames and copies are read as a delete and an add (`--no-renames`): both sides count. In `screens`, or, when the list is empty, anywhere but the proof's own folder.
   const touches = (path: string) => !path.startsWith(`${folder}/`) && (screens.length === 0 || inside(path, screens));
@@ -73,8 +73,9 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
   // The proof the pass made, read from its own commit (`input.proof`), and made at this very head.
   const files = await folderOf(run, input.proof, folder).catch(unlessTimedOut(() => new Map<string, Entry>()));
   const bad = (reason: string): Captures => ({ kind: "bad", reason });
-  if (!files.has("review.json")) return bad("the pass has not made the proof of this delivery");
-  const text = await textOf(run, folder, "review.json", files.get("review.json"));
+  const file = files.get("review.json");
+  if (file === undefined) return bad("the pass has not made the proof of this delivery");
+  const text = await textOf(run, folder, "review.json", file);
   if ("bad" in text) return bad(text.bad);
   const review = parseReview(text.text);
   if ("invalid" in review) return bad(`${folder}/review.json is invalid: ${review.invalid}`);

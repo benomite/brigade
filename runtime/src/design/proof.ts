@@ -3,7 +3,7 @@
 // differs as the delivery's proof. The tool is run as `<command> --gallery .brigade-proof` from the folder and writes one PNG per screen there.
 // The proof is a commit of its own holding only `docs/captures/<n>/` (`review.json` and the images), kept at `refs/brigade/proof/<n>` in the
 // clone and on the remote, so the app reads it there; its `source` is the head it was made at, and it is valid for that head only.
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import * as fs from "node:fs";
 import { join } from "node:path";
 import type { Git } from "../kitchen/kitchen.ts";
 import type { Issue } from "../kitchen/decide.ts";
@@ -27,8 +27,8 @@ export function coveredTool(settings: KitchenSettings, files: readonly string[])
 // The PNG files a run wrote in a folder, or why one is refused (a link, a file that is no PNG within the limits).
 function picturesOf(folder: string): Map<string, Buffer> | string {
   const pictures = new Map<string, Buffer>();
-  for (const entry of readdirSync(join(folder, PROOF_DIR), { withFileTypes: true }).filter((one) => /\.png$/i.test(one.name))) {
-    const bytes = entry.isFile() ? readFileSync(join(folder, PROOF_DIR, entry.name)) : Buffer.alloc(0), problem = pngProblem(bytes);
+  for (const entry of fs.readdirSync(join(folder, PROOF_DIR), { withFileTypes: true }).filter((one) => /\.png$/i.test(one.name))) {
+    const bytes = entry.isFile() ? fs.readFileSync(join(folder, PROOF_DIR, entry.name)) : Buffer.alloc(0), problem = pngProblem(bytes);
     if (problem !== null) return `${entry.name} is ${problem}`;
     pictures.set(entry.name, bytes);
   }
@@ -36,30 +36,30 @@ function picturesOf(folder: string): Map<string, Buffer> | string {
 }
 
 export function proofMaker(deps: {
-  git: Git; clone: string; base: (issue: Issue) => string; settings: () => KitchenSettings | null; epicBranches: () => number[];
+  git: Git; clone: string; base: (issue: Issue) => string; settings: () => KitchenSettings | null;
   tools?: { station: () => StationTools; declared: () => Promise<readonly Tool[]> }; run?: ProofRun; baseFolder: (issue: Issue, branch: string) => Promise<string>;
-  comments: (issue: number) => Promise<string[]>; comment: (issue: number, body: string, marker: string) => Promise<unknown>; log: (line: string) => void;
+  comments: (issue: number) => Promise<string[]>; comment: (issue: number, body: string, marker: string) => Promise<unknown>;
 }) {
   const { git, clone } = deps;
   // `true` when the delivery needs no proof or its proof is made; `false` when the pass cannot make it: the ticket says why, once, and nothing merges.
   return async (issue: Issue, head: string, folder: string): Promise<boolean> => {
     const settings = deps.settings(), base = deps.base(issue), n = issue.number;
-    if (settings === null || (issue.epic !== undefined && deps.epicBranches().includes(issue.epic))) return true;
+    if (settings === null) return true;
     const name = coveredTool(settings, (await git(clone, ["diff", "--name-only", "--no-renames", "-z", `origin/${base}...${head}`])).split("\0").filter(Boolean));
     if (name === null) return true;
     const hold = async (why: string) => {
       const marker = `<!-- kitchen-proof: ${why} -->`;
       if (!(await deps.comments(n)).some((body) => body.includes(marker))) await deps.comment(n, `The pass cannot make the proof of this delivery with the tool “${name}”, so it is not merged: ${why}`, `\n\n${marker}`);
-      deps.log(`#${n} has no proof: ${why}`);
       return false;
     };
-    const declared = (await deps.tools?.declared()) ?? [], lack = deps.tools === undefined || deps.run === undefined ? { ok: false as const, message: "this kitchen runs no tool" } : checkTool(name, declared, deps.tools.station());
+    if (deps.tools === undefined || deps.run === undefined) return hold("this kitchen runs no tool");
+    const declared = await deps.tools.declared(), lack = checkTool(name, declared, deps.tools.station());
     if (!lack.ok) return hold(lack.message);
     const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken = {} as Record<"before" | "after", Map<string, Buffer>>;
     for (const side of ["before", "after"] as const) {
-      rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
-      const failed = await (deps.run as ProofRun)(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install")), pictures = failed === null ? picturesOf(sides[side]) : failed;
-      if (failed !== null || typeof pictures === "string") return hold(`the tool failed on the ${side === "before" ? "base" : "delivery"}: ${failed ?? pictures}`);
+      fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
+      const failed = await deps.run(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install")), pictures = failed ?? picturesOf(sides[side]);
+      if (typeof pictures === "string") return hold(`the tool failed on the ${side === "before" ? "base" : "delivery"}: ${pictures}`);
       taken[side] = pictures;
     }
     // What differs, byte for byte (the tool draws the same screen as the same bytes): a screen that is new, gone or changed.
@@ -70,10 +70,10 @@ export function proofMaker(deps: {
     if (screens.length > LIMITS.screens) return hold(`${screens.length} screens differ: at most ${LIMITS.screens}`);
     // The proof's commit (only its folder), kept as `refs/brigade/proof/<n>` here and on the remote; the same files are in the pass's folder, for it to open.
     const shown = join(folder, "docs", "captures", String(n)), entries: string[] = [];
-    rmSync(shown, { recursive: true, force: true });
-    mkdirSync(shown, { recursive: true });
+    fs.rmSync(shown, { recursive: true, force: true });
+    fs.mkdirSync(shown, { recursive: true });
     const put = async (file: string, bytes: string | Buffer) => {
-      writeFileSync(join(shown, file), bytes);
+      fs.writeFileSync(join(shown, file), bytes);
       entries.push(`100644 blob ${(await git(clone, ["hash-object", "-w", "--", join(shown, file)])).trim()}\t${file}`);
     };
     await put("review.json", JSON.stringify({ source: head, screens, ...(screens.length === 0 ? { reason: `the tool “${name}” shows the same on the base and on this delivery` } : {}) }));

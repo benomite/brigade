@@ -38,7 +38,7 @@ function scene(changed: Record<string, string>) {
   const head = sh(clone, "rev-parse", "HEAD");
   const folders = { base: join(root, "base"), head: join(root, "head") };
   for (const folder of Object.values(folders)) mkdirSync(folder);
-  const comments: string[] = [], runs: string[] = [], log: string[] = [];
+  const comments: string[] = [], runs: string[] = [];
   // Draws the screens named in `screens`, each the folder's own bytes unless the folder is the base's.
   const run = (screens: Record<string, { base: string; head: string }>): ProofRun => async (folder) => {
     runs.push(folder === folders.base ? "base" : "head");
@@ -48,17 +48,17 @@ function scene(changed: Record<string, string>) {
   };
   const station = (capabilities: string[]) => ({ station: () => ({ name: "station-1", capabilities: new Set(capabilities), secrets: new Set<string>() }), declared: async () => [TOOL] });
   const maker = (options: { capabilities?: string[]; run?: ProofRun }) => proofMaker({
-    git, clone, base: () => "main", settings: () => settings, epicBranches: () => [], tools: station(options.capabilities ?? ["navigateur-headless"]), ...(options.run === undefined ? {} : { run: options.run }),
-    baseFolder: async () => folders.base, comments: async () => comments, comment: async (_n, body, marker) => { comments.push(`${body}${marker}`); }, log: (line) => log.push(line),
+    git, clone, base: () => "main", settings: () => settings, tools: station(options.capabilities ?? ["navigateur-headless"]), ...(options.run === undefined ? {} : { run: options.run }),
+    baseFolder: async () => folders.base, comments: async () => comments, comment: async (_n, body, marker) => { comments.push(`${body}${marker}`); },
   });
   const issue = { number: 7, title: "t", labels: [], trusted: true, dependsOn: [] };
-  return { sh, clone, remote, head, folders, comments, runs, log, run, maker, issue };
+  return { sh, clone, remote, head, folders, comments, runs, run, maker, issue };
 }
 
 test("a delivery that changes a covered file gets a proof made by the pass with the review's tool: the screens that differ, as a commit of their own on the remote too", async () => {
   const s = scene({ "app/vue/card.txt": "two\n" });
   const made = await s.maker({ run: s.run({ card: { base: "same", head: "other" }, list: { base: "same", head: "same" }, fresh: { base: "", head: "new" } }) })(s.issue, s.head, s.folders.head);
-  assert.equal(made, true, s.log.join("\n"));
+  assert.equal(made, true);
   assert.deepEqual(s.runs, ["base", "head"], "the tool ran on the base and on the head");
   const files = s.sh(s.clone, "ls-tree", "-r", "--name-only", proofRef(7)).split("\n");
   assert.deepEqual(files, ["docs/captures/7/card-after.png", "docs/captures/7/card-before.png", "docs/captures/7/fresh-after.png", "docs/captures/7/fresh-before.png", "docs/captures/7/review.json"], "list.png, the same on both sides, is no screen");
@@ -120,13 +120,6 @@ test("a tool that fails, a file that is no PNG, and more screens than the limit 
   assert.equal(await many.maker({ run: many.run(screens) })(many.issue, many.head, many.folders.head), false);
   assert.match(many.comments[0] as string, /13 screens differ: at most 12/);
   for (const one of [failing, text, many]) assert.throws(() => one.sh(one.clone, "rev-parse", "--verify", proofRef(7)));
-});
-
-test("a child of an epic gets no proof, whatever it changes", async () => {
-  const s = scene({ "app/vue/card.txt": "two\n" });
-  const make = proofMaker({ git, clone: s.clone, base: () => "main", settings: () => settings, epicBranches: () => [3], baseFolder: async () => s.folders.base, comments: async () => [], comment: async () => {}, log: () => {} });
-  assert.equal(await make({ ...s.issue, epic: 3 }, s.head, s.folders.head), true);
-  assert.equal(readFileSync(join(s.clone, "code.txt"), "utf8"), "x\n");
 });
 
 test("no agent instruction still asks a cook to commit captures or a review.json: the cook's design rules forbid it, and none gives the file's format", () => {
