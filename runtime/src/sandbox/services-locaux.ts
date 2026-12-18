@@ -32,14 +32,3 @@ export function lireServicesLocaux(texte: string): { services: ServiceLocal[]; p
 // Les entrées que ces services ajoutent à `allowedDomains` du bac à sable :
 // exactement leur hôte et leur port.
 export const entreesReseau = (services: ServiceLocal[]): string[] => services.map((service) => `${service.hote}:${service.port}`);
-
-// Les services d'un dépôt, d'après le contenu de sa déclaration. Absente ou
-// illisible, aucun : rien ne s'ouvre sur un doute. Les lignes invalides sont
-// écartées, les autres tiennent.
-export function servicesDuDepot(lire: () => string | null | undefined): ServiceLocal[] {
-  try {
-    return lireServicesLocaux(lire() ?? "").services;
-  } catch {
-    return [];
-  }
-}

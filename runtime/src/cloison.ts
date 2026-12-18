@@ -232,11 +232,14 @@ export function configCloison(env: Record<string, string | undefined>, lieux: { 
     const objets = join(existsSync(join(lieux.clone, ".git")) ? join(lieux.clone, ".git") : lieux.clone, "objects");
     // Les autres tickets sont une place vide, sauf là où elle recouvrirait ce qu'un lancement doit retrouver.
     const parent = dirname(resolve(cwd));
-    const recouvre = [home, "/tmp", temporaire, ...lit].some((chemin) => sous(parent, chemin));
+    const recouvre = [home, "/tmp", temporaire].some((chemin) => sous(parent, chemin));
+    // Les fichiers rendus qui sont dans cette place vide (la réponse de la cuisine, à côté du worktree) y sont reposés, en lecture seule.
+    const rendus = recouvre ? [] : lit.filter((fichier) => sous(parent, fichier) && existsSync(fichier));
     return [
       ...(recouvre ? [] : ["--tmpfs", parent]),
       ...["--tmpfs", lieux.clone, ...(existsSync(objets) ? lie("--ro-bind", objets) : []), "--remount-ro", lieux.clone],
       ...lie(option, cwd),
+      ...rendus.flatMap((fichier) => lie("--ro-bind", fichier)),
       // Une fois garnies : `bwrap` ne pose plus de point de montage dans une place en lecture seule.
       ...(recouvre ? [] : ["--remount-ro", parent]),
     ];

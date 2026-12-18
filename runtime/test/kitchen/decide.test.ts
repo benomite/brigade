@@ -426,3 +426,10 @@ test("a ready ticket of an untrusted author, or carrying human or idea, is shown
   idleLog((line) => lines.push(line))(issues, [], [], { places: 2, running: { cooks: [], passes: [], manager: false, supervisor: false } });
   assert.match(lines[0] ?? "", /#1 \(its author is not trusted: a writer labels it `accepted`.*#2 \(it carries `human`.*#3 \(it carries `idea`/);
 });
+
+test("eight open fire tickets (prio:2, triage, model and effort labels) with no agent running: parked, none is taken; once the supervisor unparks them, a cook is taken in the same decision (#6030)", () => {
+  const labels = (parked: boolean) => ["fire", "prio:2", "triage", "model:opus", "effort:high", ...(parked ? ["parked"] : [])];
+  const tickets = (parked: boolean) => [1, 2, 3, 4, 5, 6, 7, 8].map((n) => issue(6000 + n, labels(parked)));
+  assert.deepEqual(takes(decide(tickets(true), [], context())), []);
+  assert.deepEqual(takes(decide(tickets(false), [], context())), [6001, 6002]);
+});

@@ -2,6 +2,7 @@
 // open pull requests too). Only text from trusted authors leaves this module; every text it posts has its markers made inert.
 import { inert } from "../../chef-approval.ts";
 import { deliveriesOf, OPEN_PRS_QUERY, type RawPr } from "../../code-host/github/github.ts";
+import { toolsOf } from "../../ticket-tools.ts";
 import type { Gh } from "../../kitchen/github.ts";
 import type { Issue, PullRequest } from "../../kitchen/decide.ts";
 import { isClosing } from "../../shared/closing.ts";
@@ -28,7 +29,7 @@ export async function readState(gh: Gh, repo: string, host?: HostReader): Promis
       const labels = raw.labels.nodes.map((label) => label.name);
       // Split: its split comment is among its last five, or its branch `epic/N` exists (a busy epic's comment is older).
       const said = labels.includes("epic") ? (raw.comments?.nodes ?? []).find((one) => /^(?:The kitchen's manager: split|Split by the manager) into /.test(one.body)) : undefined;
-      issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, trusted: trustedIssue({ association: raw.authorAssociation, labels, title: raw.title, login: raw.author?.login, bot: raw.author?.__typename === "Bot" }), split: said === undefined && !epicBranches.includes(raw.number) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing(raw) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
+      issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, trusted: trustedIssue({ association: raw.authorAssociation, labels, title: raw.title, login: raw.author?.login, bot: raw.author?.__typename === "Bot" }), split: said === undefined && !epicBranches.includes(raw.number) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing(raw) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, tools: toolsOf(raw.body ?? "").length > 0 ? toolsOf(raw.body ?? "") : undefined, dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
     }
     if (cursor === null) prs = host !== undefined ? (await host()).prs : deliveriesOf(data.pullRequests.nodes as RawPr[]);
     cursor = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;

@@ -10,6 +10,8 @@ import { basename, delimiter, dirname, join, posix } from "node:path";
 import { test } from "node:test";
 import type { Sondes } from "../../src/bac-a-sable/detection.ts";
 import type { Git } from "../../src/kitchen/kitchen.ts";
+import { TOOLS_DECLARATION } from "../../src/shared/tools-declaration.ts";
+import { LEGACY_NETWORK_FILE } from "../../src/shared/legacy-network-file.ts";
 import { projectHosts } from "../../src/bac-a-sable/kitchen-sandbox.ts";
 import { launcherOf } from "../../src/bac-a-sable/kitchen-launch.ts";
 import { agentTemp, endAgentTemp, rootId, swapReport } from "../../src/bac-a-sable/agent-temp.ts";
@@ -26,9 +28,10 @@ const CALIBRATION = { model: "sonnet", effort: "low" };
 // A Mac whose sandbox is there: Seatbelt, and a recent enough `claude`.
 const mac = (overrides: Partial<Sondes> = {}): Sondes => ({ plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => "/private/var/folders/xy/T", ...overrides });
 
-// The base branch declares one more host than the base ones.
+// The base branch declares one tool without a secret (its host opens), and one with a secret (its host stays shut to the agent).
+const TOOLS = JSON.stringify({ tools: [{ name: "install", command: "setup.sh", hosts: ["registry.npmjs.org"] }, { name: "publish", command: "publish.sh", hosts: ["upload.example.com"], secret: "PUBLISH_TOKEN" }] });
 const git: Git = async (_cwd, args) => {
-  if (args.join(" ") === "show origin/main:.claude/brigade/reseau") return "registry.npmjs.org\n";
+  if (args.join(" ") === `show origin/main:${TOOLS_DECLARATION}`) return TOOLS;
   throw new Error(`fake git: ${args.join(" ")}`);
 };
 
@@ -50,6 +53,7 @@ test("on darwin, a cook's launch goes through Claude Code's sandbox with the pro
   assert.ok(sandbox.network.allowedDomains.includes("registry.npmjs.org"), sandbox.network.allowedDomains.join(" "));
   assert.ok(sandbox.network.allowedDomains.includes("github.com"));
   assert.ok(!sandbox.network.allowedDomains.includes("example.com"));
+  assert.ok(!sandbox.network.allowedDomains.includes("upload.example.com"), "a tool with a secret opens nothing to the agent");
   assert.ok(sandbox.filesystem.allowWrite.includes(wt));
   assert.ok(sandbox.filesystem.allowWrite.every((lieu) => lieu === wt || !lieu.startsWith(root) || lieu.startsWith(home)), sandbox.filesystem.allowWrite.join(" "));
 });
@@ -234,6 +238,13 @@ test("off macOS without bwrap — Windows, a Linux desktop —, no agent is laun
     assert.ok("refused" in launcher, plateforme);
     assert.equal(launcher.refused, `no agent launched: on ${plateforme} every agent runs inside the bwrap partition, and BRIGADE_SANDBOX_BIN is not set`);
   }
+});
+
+test("a project with only the old network file keeps exactly its hosts; both files are read together", async () => {
+  const only = (files: Record<string, string>): Git => async (_cwd, args) => files[args[1]!.replace("origin/main:", "")] ?? Promise.reject(new Error("no such path"));
+  const hosts = (list: Awaited<ReturnType<typeof projectHosts>>) => list.filter((regle) => regle.origine === "project").map((regle) => regle.hote);
+  assert.deepEqual(hosts(await projectHosts(only({ [LEGACY_NETWORK_FILE]: "# old\nregistry.npmjs.org\n*.example.org:8080\n" }), "/x", "main")), ["registry.npmjs.org", "example.org"]);
+  assert.deepEqual(hosts(await projectHosts(only({ [LEGACY_NETWORK_FILE]: "old.example.com\n", [TOOLS_DECLARATION]: TOOLS }), "/x", "main")), ["registry.npmjs.org", "old.example.com"]);
 });
 
 test("the project's hosts are the base ones when the base branch declares none", async () => {

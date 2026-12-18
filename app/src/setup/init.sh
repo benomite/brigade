@@ -137,29 +137,20 @@ if [ ! -e .claude/brigade/worktree-setup.sh ]; then
 else
   echo "unchanged: .claude/brigade/worktree-setup.sh already there" >&2
 fi
-# The network list: under the station's filter an install reaches only the hosts the project names, and the base list
+# The tools file: under the station's filter an install reaches only the hosts a tool of the project names, and the base list
 # carries no package registry. Without its registry the install dies, node_modules stays empty, and the cooks can run
-# neither the tests nor the type checker.
-RESEAU=.claude/brigade/reseau
+# neither the tests nor the type checker. The setup script runs the install, so it is the tool that names the registry.
+TOOLS=.brigade/tools.json
 REGISTRIES=""
 case "$INSTALL" in *npm*|*pnpm*|*yarn*|*npx*) REGISTRIES="registry.npmjs.org" ;; esac
 case "$INSTALL" in *yarn*) REGISTRIES="$REGISTRIES registry.yarnpkg.com" ;; esac
-if [ -n "$REGISTRIES" ] && [ ! -e "$RESEAU" ]; then
-  printf '%s\n' "# .claude/brigade/reseau — one host per line" \
-    "# The worktree setup installs the dependencies: under the station's filter, their registry must be named here." $REGISTRIES >"$RESEAU"
-  git add "$RESEAU"
-  echo "written: $RESEAU, the package registry the install reaches" >&2
-fi
-if [ -n "$REGISTRIES" ] && [ -e "$RESEAU" ]; then
-  # A list that already exists without the registry: add the missing host, keep the rest.
-  for HOST in $REGISTRIES; do
-    if ! grep -qxF "$HOST" "$RESEAU"; then
-      [ -z "$(tail -c1 "$RESEAU")" ] || echo >>"$RESEAU"
-      echo "$HOST" >>"$RESEAU"
-      git add "$RESEAU"
-      echo "updated: $RESEAU, now names $HOST" >&2
-    fi
-  done
+if [ -n "$REGISTRIES" ] && [ ! -e "$TOOLS" ]; then
+  HOSTS_JSON=""
+  for HOST in $REGISTRIES; do HOSTS_JSON="${HOSTS_JSON:+$HOSTS_JSON, }\"$HOST\""; done
+  mkdir -p .brigade
+  printf '{\n  "tools": [\n    { "name": "install", "command": ".claude/brigade/worktree-setup.sh", "hosts": [%s] }\n  ]\n}\n' "$HOSTS_JSON" >"$TOOLS"
+  git add "$TOOLS"
+  echo "written: $TOOLS, the package registry the install reaches" >&2
 fi
 # The badge: offered once. The record is what stops a second offer, whatever became of the snippet.
 BADGE_RECORD=.claude/brigade/badge
