@@ -2,6 +2,7 @@
 // final answer starts one more turn, so a run may hold several answers: the newest one that holds something the kitchen
 // reads counts alone; when none does, all are kept, oldest first. A short reply never replaces a report. The same parsers
 // decide that choice and read the chosen answer.
+import { inert } from "./chef-approval.ts";
 export type Verdict = { merge: true } | { merge: false; reason: string };
 // The last `VERDICT:` line, whatever its spaces or letter case.
 const verdictLine = (result: string) => result.split("\n").filter((line) => /^\s*VERDICT\s*:/i.test(line)).at(-1)?.trim();
@@ -19,6 +20,13 @@ export function parseVerdict(result: string): Verdict | null {
 export const parseDepends = (result: string): string[] => [...(/^DEPENDS:\s*(.+)$/m.exec(result)?.[1] ?? "").matchAll(/#(\d+)/g)].map((match) => `#${match[1]}`);
 // A cook's `PARK: <question>`: a product or design question, for the chef.
 export const parsePark = (result: string): string | null => /^PARK:\s*(.+)$/m.exec(result)?.[1] ?? null;
+// The files a parked cook waits for: its `FILE: <path in the repo> — <what it is>` lines (a path that leaves the repo or holds a backtick is no file).
+export const parseFiles = (result: string): Array<{ path: string; what: string }> =>
+  [...result.matchAll(/^FILE:[ \t]*(\S+)[ \t]*(?:[—–-][ \t]*(.*))?$/gm)].map((m) => ({ path: m[1] as string, what: (m[2] ?? "").trim() }))
+    .filter(({ path }) => !/^[/\\]|\.\.|[`<>]|^[A-Za-z]:/.test(path));
+// What a park for the chef adds to its comment: the branch the chef's files land on, and a line per file the cook waits for.
+export const filesMarker = (branch: string, files: Array<{ path: string; what: string }>): string =>
+  `\n\n<!-- brigade:files branch=${branch} -->${files.map(({ path, what }) => `\n- \`${path}\` — ${inert(what)}`).join("")}`;
 // A cook's `STUCK: <question>`: any other question (access, logs, CI, a budget, a scope, a technical choice), for the supervisor.
 export const parseStuck = (result: string): string | null => /^STUCK:\s*(.+)$/m.exec(result)?.[1] ?? null;
 // A cook's `DONE:` proof: from that line to the end of the answer.
