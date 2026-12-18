@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
+import { answeredBlock } from "../ask-chef.ts";
 import { branchOf } from "../code-host/github/github.ts";
 import { gestures, mainFacts, type Gh } from "./github.ts";
 import { kitchenDefects } from "../ticket-store/github/kitchen-defect.ts";
@@ -207,6 +208,8 @@ export function openKitchen(options: KitchenOptions) {
         // A ticket the chef answered: merged on an approval of this very change, judged again, or cooked with the chef's words.
         const pr = prs.get(action.issue);
         if (pr !== undefined && issue?.labels.includes(LABELS.approved) && (await onChefAnswer(chef(issue), issue, pr, issues))) return;
+        // A blocked ticket the chef answered in words: the kitchen says the answer cannot lift its cause, and no cook takes it (ask-chef.ts, #6059).
+        if (await answeredBlock(act, action.issue)) return log(`#${action.issue} not taken: the chef's answer cannot lift what blocks it`);
         // An answer that is not the chef's, for these sketches, has no effect: the ticket waits for the chef again.
         if (settings()?.design === "chef" && sketchesState(await commentsOf(action.issue)).kind === "asked") return act.labels(action.issue, [LABELS.parkedChef]);
         // `taken` only once its cook starts; a take that fails says why on the ticket and counts a try (take-failure.ts).

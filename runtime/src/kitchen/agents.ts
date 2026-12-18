@@ -10,7 +10,7 @@ import { type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
 import type { Design } from "../shared/design/review-file.ts";
 import { parseActions } from "../final-answer.ts";
-import { askChef } from "../ask-chef.ts"; import { fileKitchenDefect } from "../ticket-store/github/kitchen-defect.ts";
+import { askChef, askChefBlocked, type Block } from "../ask-chef.ts"; import { BRIGADE_REPO, fileKitchenDefect } from "../ticket-store/github/kitchen-defect.ts";
 import { isTemporary } from "../github-temporary.ts";
 export type Prompts = { dir: string; design?: () => Design };
 // Next to the runtime in a station's package, at the repository's root in a clone.
@@ -31,7 +31,7 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
     // An `in-pass` ticket no pass runs for is said so, with its PR's CI: it is not under review.
     supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[]; defects?: string; pulls?: string; prs?: PullRequest[]; notTaken?: ReadonlyMap<number, string> }) =>
       [
-        role("supervisor"), "# La branche principale", `maintenant : ${new Date(input.now).toISOString()}\n${input.main}`, "# Les tickets garés (`parked`), leur dernier commentaire de la cuisine", input.parked.join("\n\n") || "aucun", "# Les PR ouvertes (lues par la cuisine : tu n'as pas de jeton GitHub)", input.pulls ?? "aucune", "# Les tickets ouverts",
+        role("supervisor"), "# La branche principale", `maintenant : ${new Date(input.now).toISOString()}\n${input.main}`, "# Les tickets garés (`parked`, et les bloqués sur la carte du chef par ton geste `blocked`), leur dernier commentaire de la cuisine", input.parked.join("\n\n") || "aucun", "# Les PR ouvertes (lues par la cuisine : tu n'as pas de jeton GitHub)", input.pulls ?? "aucune", "# Les tickets ouverts",
         input.issues.map((issue) => `#${issue.number} [${issue.labels.join(", ")}] ${issue.title}${input.notTaken?.has(issue.number) ? ` — prêt, la cuisine ne le prend pas : ${input.notTaken.get(issue.number)}` : ""}${issue.labels.includes(LABELS.inPass) && !input.running.some((run) => run.kind === "pass" && run.issue === issue.number) ? ` — aucune passe ne tourne pour lui${((pr) => (pr ? ` ; sa PR #${pr.number} : CI ${pr.checks}${pr.conflicting ? ", en conflit" : ", sans conflit"}` : ""))(input.prs?.find((pr) => pr.issue === issue.number))}` : ""}`).join("\n"), "# Les défauts de la cuisine déjà déposés sur Brigade", input.defects ?? "aucun", "# Les agents qui tournent",
         input.running.map((run) => `${run.name} depuis ${Math.round((input.now - run.started) / 60_000)} min, dernière activité il y a ${lastActivity(run, input.now)} min`).join("\n") || "aucun",
       ].join("\n\n"),
@@ -49,7 +49,7 @@ export type AgentAction =
   | { split: number; tickets: Array<{ title: string; body: string }> }
   | { park: number; reason: string; after?: number[] }
   | { unpark: number }
-  | { chef: number; question: string } | { kitchen: { title: string; body: string } }
+  | { chef: number; question: string } | { kitchen: { title: string; body: string } } | ({ blocked: number } & Block)
   | { labels: number; add?: string[]; remove?: string[] }
   | { comment: number; body: string }
   | { close: number; reason: string }
@@ -106,6 +106,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         await act.labels(action.park, [forChef ? LABELS.parkedChef : LABELS.parked]);
         await act.comment(action.park, `${says}Parked${forChef}: ${action.reason}`); did(action.park, `parked${forChef}`);
       } else if ("chef" in action && who === "supervisor" && known(action.chef) && !held(action.chef) && typeof action.question === "string" && action.question.trim() !== "") { await askChef(act, action.chef, says, action.question); did(action.chef, "parked for the chef");
+      } else if ("blocked" in action && who === "supervisor" && known(action.blocked) && !held(action.blocked) && [action.cause, action.who, action.gesture].every((one) => typeof one === "string" && one.trim() !== "")) { await askChefBlocked(act, action.blocked, says, action, context.brigade ?? BRIGADE_REPO); did(action.blocked, "blocked, on the chef's card");
       } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string" && typeof action.kitchen.body === "string") { log(`${who}: ${await fileKitchenDefect(context.gh, action.kitchen, says, context.brigade)}`);
       } else if ("unpark" in action && known(action.unpark) && !held(action.unpark)) {
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]); log(`${who}: #${action.unpark} unparked`);
