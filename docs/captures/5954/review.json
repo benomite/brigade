@@ -1,0 +1,2 @@
+{"source":"a825e62df27614e5891df7aceab33e740aa811f8","screens":[
+{"name":"Remote station card, engine published in its gist","note":"The card of parade-box (a remote station) now says which engine cooks, read from `moteur` in its brigade-station.json; before, the document held none and the card said nothing.","before":"stations-tab-cuit-before.png","after":"carte-distante-moteur-after.png"}]}
