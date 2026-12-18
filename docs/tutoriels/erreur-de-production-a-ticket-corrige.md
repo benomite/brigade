@@ -60,7 +60,7 @@ Concrete rules, set on the Sentry alert rule:
 
 ### Errors in sensitive code wait for the chef
 
-Some fixes should never land on their own: a **migration**, **security**, a **payment** or the **deletion of user data**. Declare the paths of that code as risk zones in `.brigade/kitchen.json` on the default branch, for example `{"risk": ["db/migrations/", "app/billing/"]}`.
+Some fixes should never land on their own: a **migration**, **security**, a **payment** or the **deletion of user data**. Declare the paths of that code as risk zones in `.brigade/kitchen.json` on the default branch, for example `{"reviews": [{"paths": ["db/migrations/", "app/billing/"], "proof": null, "judge": "chef"}]}`.
 
 A fix that touches a risk zone goes through the kitchen as any other: a cook fixes it and the pass judges it. But the kitchen does not merge it. Approved, it waits in **Parked** (labels `parked:chef` and `approved`), counted in **TODO**: answer `merge` on the ticket, or merge the pull request yourself.
 
