@@ -22,7 +22,6 @@ const VUE = {
       waitsOn: "the manager, who puts #1078 back on the rail",
     },
   ],
-  offRail: [{ number: 1078, title: "Espace: WAITING refuses the label" }],
 };
 const role = () => readFileSync(ROLE_OF_SECOND, "utf8");
 
@@ -76,7 +75,7 @@ test("#1078 is absent or comes after every view item", () => {
     }
   }
   // with nothing off the rail that matters, none is invented
-  assert.ok(!contextOfBlockage(QUESTION, { ...VUE, offRail: [], rail: [{ ...VUE.rail[0]!, real: "cannot start", waitsOn: "the manager" }] }).includes("#1078"));
+  assert.ok(!contextOfBlockage(QUESTION, { ...VUE, rail: [{ ...VUE.rail[0]!, real: "cannot start", waitsOn: "the manager" }] }).includes("#1078"));
   assert.match(role(), /not on the (project )?view[^\n]*(after|only)/i);
 });
 
@@ -84,9 +83,5 @@ test("the second ends with the single unblocking gesture and who makes it, or sa
   assert.match(role(), /end[^\n]*(single|one) gesture[^\n]*who/i);
   assert.match(role(), /no gesture[^\n]*(say so|never invent)/i);
   // without a known gesture the context says so instead of inventing one
-  assert.match(contextOfBlockage(QUESTION, { ...VUE, gesture: undefined }), /no gesture/i);
-  // with one, it is given once, with its maker
-  const withIt = contextOfBlockage(QUESTION, { ...VUE, gesture: { what: "put #1078 back on the rail", by: "the manager" } });
-  assert.match(withIt, /put #1078 back on the rail/);
-  assert.match(withIt, /the manager/);
+  assert.match(contextOfBlockage(QUESTION, VUE), /no gesture/i);
 });

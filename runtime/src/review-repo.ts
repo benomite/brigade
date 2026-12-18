@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
-import { execFile } from "./sans-invite.ts";
+import { execFile } from "./shared/sans-invite.ts";
 import { createTicketRepo } from "./ticket-repo.ts";
 import { gitLimits, strict, type Git } from "./worktree-git.ts";
 

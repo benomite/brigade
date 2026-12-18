@@ -121,6 +121,9 @@ test("a push stopped at its limit is no attempt: the delivery is kept, never par
   assert.ok(said.every((line) => line.startsWith("#1 not published (attempt 0/3), retried without a cook")), said.join("\n"));
 });
 
+// The station's own gist publication (its engine, #5954) is not a project's turn: only the project's calls to GitHub count.
+const projetAppels = (gh: { appels(): string[][] }) => gh.appels().filter((args) => !args.some((arg) => arg.startsWith("/gists")));
+
 test("a project whose git never ends fails its turn at the limit, naming the command, and the station's other project goes on (#5100, 1)", { skip: process.platform === "win32" && "skipped on win32: no pipe in the file system makes git wait for ever, and the kitchen launches no agent there" }, async (t) => {
   const station = realpathSync.native(repertoireTemporaire(t));
   const gh = fauxGh(t);
@@ -146,7 +149,7 @@ test("a project whose git never ends fails its turn at the limit, naming the com
   // The other project, served after the stuck one in each turn, reaches GitHub (whose fake answers nothing).
   const after = /stuck: turn failed — git [^\n]* \(in [^\n]*stuck.depot\): stopped after 61 s, its time limit\n(?:[^\n]*other: [^\n]*\n)*[^\n]*other: turn failed — gh /;
   await jusqua(() => after.test(said));
-  assert.ok(gh.appels().length > 0, said);
+  assert.ok(projetAppels(gh).length > 0, said);
 });
 
 // What the base declares (its risk zones and who merges an epic, its network hosts) read at the limit is no answer: taken for an
@@ -176,9 +179,9 @@ for (const declared of [".brigade/kitchen.json", TOOLS_DECLARATION, LEGACY_NETWO
     kitchen.stdout.on("data", (chunk: Buffer) => (said += chunk.toString()));
     kitchen.stderr.on("data", (chunk: Buffer) => (said += chunk.toString()));
     const failed = new RegExp(`chef: turn failed — git (?:show origin/main:|ls-tree origin/main )${declared.replaceAll(".", "\\.")} \\(in [^\\n]*chef.depot\\): stopped after 61 s, its time limit\\n`, "g");
-    await jusqua(() => (said.match(failed) ?? []).length >= 2 || gh.appels().length > 0);
+    await jusqua(() => (said.match(failed) ?? []).length >= 2 || projetAppels(gh).length > 0);
     // No turn ran: GitHub was never asked anything, so no PR merged under a release fallen back to `auto`.
-    assert.deepEqual(gh.appels(), [], said);
+    assert.deepEqual(projetAppels(gh), [], said);
     // Beside the project's lock, read before the turn (#5149): this clone has no origin, so it is unknown.
     assert.doesNotMatch(said, /chef: (?!turn failed — git (?:show|ls-tree)|the lock is unknown: git ls-remote: )/, said);
   });

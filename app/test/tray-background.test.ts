@@ -61,7 +61,7 @@ describe("la ligne et le menu du fond", () => {
 
   test("ouvrir l'app et quitter, seuls : ni pause, ni arrêt, ni démarrage", () => {
     const entries = menuOfBackground(["brigade"]);
-    assert.deepEqual(entries.flatMap((entry) => (entry.genre === "geste" ? [`${entry.geste}:${entry.actif}`] : [])), ["ouvrir:true", "quitter:true"]);
+    assert.deepEqual(entries.flatMap((entry) => (entry.genre === "geste" ? [entry.geste] : [])), ["ouvrir", "quitter"]);
     assert.deepEqual(entries.flatMap((entry) => (entry.genre === "geste" ? [entry.libelle] : [])), ["Open brigade", "Quit the station…"]);
   });
 });

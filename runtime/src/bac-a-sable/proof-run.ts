@@ -8,13 +8,13 @@ import { ruleOf } from "../shared/host-rules.ts";
 import type { Tool } from "../shared/tools-declaration.ts";
 import { PROOF_DIR, type ProofRun } from "../design/proof.ts";
 import { LIMITS } from "../shared/design/limits.ts";
-import type { SpawnOptions } from "node:child_process";
-import { spawn } from "../sans-invite.ts";
+import { spawn } from "../shared/sans-invite.ts";
 import { strict } from "../worktree-git.ts";
 import { SEATBELT } from "./detection.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
 type Env = NodeJS.ProcessEnv;
+type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
 const FILES = ["package.json", "package-lock.json"];
 // What a program of the pass sees: nothing of the station's environment but its PATH.
 const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });

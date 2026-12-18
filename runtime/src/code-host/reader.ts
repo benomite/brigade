@@ -3,7 +3,7 @@ import type { Gh } from "../kitchen/github.ts";
 import type { Gl } from "../kitchen/gitlab.ts";
 import type { PullRequest } from "../kitchen/decide.ts";
 import { readHost } from "../ticket-store/github/github.ts";
-import { openDeliveries } from "./gitlab.ts";
+import { openDeliveries } from "./gitlab/gitlab.ts";
 
 export type HostReader = () => Promise<{ prs: PullRequest[]; epicBranches: number[] }>;
 export const hostReader = (codeHost: "github" | "gitlab", { gh, gl }: { gh: Gh; gl: Gl }, repo: string): HostReader =>

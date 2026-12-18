@@ -26,7 +26,9 @@ export type DocumentStation = {
 
 export type UpdateBack = { visee: string; restauree: string; le: string; retourRate: boolean };
 export type PublishedConnection = { etat: "connectee" | "perdue" | "inconnue"; depuis: string | null };
-export type StatesPublished = { miseAJour: UpdateBack | null; connexionMax: PublishedConnection | null };
+// The engine the station says is cooking now: what its `en-service` file holds as `engine` (runtime/src/mise-a-jour/en-service.ts).
+export type PublishedEngine = { id: string; fallback: boolean; until: number | null };
+export type StatesPublished = { miseAJour: UpdateBack | null; connexionMax: PublishedConnection | null; moteur?: PublishedEngine };
 
 // Une version telle que la mise à jour les nomme : rien d'autre ne se pose dans une ligne.
 const VERSION = /^[0-9][A-Za-z0-9.+~]{0,39}$/;
@@ -38,7 +40,10 @@ const version = (value: unknown): value is string => typeof value === "string" &
 function readStatesPublished(readOne: Record<string, unknown>): StatesPublished {
   const putting = readOne.miseAJour as Partial<Record<keyof UpdateBack, unknown>> | null | undefined;
   const connection = readOne.connexionMax as Partial<Record<keyof PublishedConnection, unknown>> | null | undefined;
+  const engine = readOne.moteur as Partial<Record<keyof PublishedEngine, unknown>> | null | undefined;
+  const engineSaid = engine !== null && typeof engine === "object" && text(engine.id) && engine.id !== "" && typeof engine.fallback === "boolean" && (engine.until === null || (typeof engine.until === "number" && Number.isFinite(engine.until)));
   return {
+    ...(engineSaid ? { moteur: { id: (engine.id as string).slice(0, 100), fallback: engine.fallback as boolean, until: engine.until as number | null } } : {}),
     miseAJour:
       putting !== null && typeof putting === "object" && version(putting.visee) && version(putting.restauree) && date(putting.le)
         ? { visee: putting.visee, restauree: putting.restauree, le: putting.le, retourRate: putting.retourRate === true }

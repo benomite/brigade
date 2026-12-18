@@ -4,11 +4,11 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { claudeDir, hiddenDirs, privateEntries } from "../cloison.ts";
-import { engine } from "../engine/index.ts";
+import { ENGINES } from "../engine/index.ts";
 import { LECTURES_INTERDITES } from "./configuration.ts";
 import { programSettings } from "./ticket-config.ts";
 import { limitOf, GitTimeout, gitLimits, stop, strict, type GitLimits } from "../worktree-git.ts";
-import { execFileSync, spawn, type ChildProcess } from "../sans-invite.ts";
+import { execFileSync, spawn, type ChildProcess } from "../shared/sans-invite.ts";
 import { SEATBELT } from "./detection.ts";
 
 export type TicketGit = (dir: string, args: string[], input?: string) => Promise<string>;
@@ -21,8 +21,8 @@ const objectsOf = (home: string): string => (existsSync(join(home, ".git", "obje
 // of the user's home (`LECTURES_INTERDITES`). Only what exists, links resolved,
 // and nothing under another entry.
 export function hiddenOf(env: NodeJS.ProcessEnv): string[] {
-  const home = env.HOME, token = engine.credentialFile(env);
-  const found = [...hiddenDirs(env), ...(token ? [token] : []), ...(home ? [...LECTURES_INTERDITES, ...privateEntries(env)].map((path) => join(home, path)) : []), ...(home ? [claudeDir(env, home)] : [])].flatMap((path) => {
+  const home = env.HOME, tokens = ENGINES.flatMap((one) => one.credentialFile(env) ?? []);
+  const found = [...hiddenDirs(env), ...tokens, ...(home ? [...LECTURES_INTERDITES, ...privateEntries(env)].map((path) => join(home, path)) : []), ...(home ? [claudeDir(env, home)] : [])].flatMap((path) => {
     try { return [realpathSync.native(path)]; } catch { return []; }
   });
   const unique = [...new Set(found)].sort();

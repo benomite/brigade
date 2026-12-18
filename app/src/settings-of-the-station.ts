@@ -2,19 +2,51 @@
 // un fichier de cette machine, à côté du fichier de l'app, jamais dans un dépôt. Il ne garde que ce que le
 // chef a changé — un dossier, les hôtes qu'il ouvre en plus du socle et de ce que le dépôt déclare ; le reste se lit
 // là où la station le calcule. Le fichier est relu à chaque lecture : ce qui est écrit se montre au rechargement.
-// Le moteur de ses cooks : seuls ceux qui tournent vraiment se choisissent — aujourd'hui l'abonnement Claude, `engine` aux
-// valeurs de `ENGINES`. Ce que les cooks ignorent n'est plus un choix : un moteur de secours, une clé d'API, Codex (une phase suivante
-// ajoutera celui-ci quand il tourne). Un ancien fichier qui les garde n'est pas lu comme tel, et sa prochaine écriture les retire.
+// Le moteur de ses agents : `engine` et `fallbackEngine` aux valeurs de `ENGINES` du runtime (le second, autre que le premier,
+// prend le relais quand le quota du premier est épuisé). Un moteur qui ne tourne pas n'est plus un choix : la prochaine écriture le retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join, posix, win32 } from "node:path";
+import { dirname, posix, win32 } from "node:path";
+import { ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
+import { versionOf } from "./engine/codex.ts";
+import { isOneMac } from "./platform.ts";
+import { codexSafeguards, missingSafeguard } from "../../runtime/src/shared/engine-safeguards.ts";
 
-export const ENGINES = ["claude-subscription"] as const;
-type Engine = (typeof ENGINES)[number];
-export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; hotes: { hote: string; origine: string; ajoute: boolean }[]; engine: Engine };
-export type Change = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string };
+// The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.
+export const ENGINES: readonly string[] = ENGINES_SHOWN.map((one) => one.id);
+export { ENGINES_SHOWN, shownSettings } from "../../runtime/src/shared/engines-shown.ts";
+// Why this computer cannot cook on an engine, in the words of `missingSafeguard`, or null: only Codex can lack one here (its CLI, its
+// platform, a sandbox to enter); the kitchen refuses it at each launch, so the settings neither offer it nor take it. The CLI is probed
+// once a minute at most. `enclosure`: a sandbox can be entered, which off macOS the kitchen's launch tries for real.
+export function lacksOfEngine(binary: string, platform: NodeJS.Platform = process.platform, probe: (binary: string) => string | null = versionOf): (id: string) => string | null {
+  let probed: { at: number; version: string | null } | undefined;
+  return (id) => {
+    if (id !== "codex") return null;
+    if (probed === undefined || Date.now() - probed.at > 60_000) probed = { at: Date.now(), version: isOneMac(platform) ? null : probe(binary) };
+    return missingSafeguard({ name: "Codex", safeguards: codexSafeguards({ version: probed.version, platform, enclosure: !isOneMac(platform) }) });
+  };
+}
+
+// A change that names an engine this computer cannot cook on is refused, with the safeguard that is missing.
+export function rejectsWhatLacks(change: Change, lacks: (id: string) => string | null): Refusal | null {
+  for (const id of [change.engine, change.fallbackEngine]) {
+    const why = typeof id === "string" ? lacks(id) : null;
+    if (why !== null) return { refus: "nothing was changed: this computer cannot cook on that engine", detail: why };
+  }
+  return null;
+}
+
+export type SettingsShown = Settings & { engines: { id: string; name: string; lacks?: string }[]; cooking?: { id: string; fallback: boolean; until: number | null } };
+export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; hotes: { hote: string; origine: string; ajoute: boolean }[]; engine: string; fallbackEngine: string | null };
+// `fallbackEngine: null` removes the fallback.
+export type Change = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: string | null };
 export type Refusal = { refus: string; detail?: string };
 type Guards = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: unknown };
-const isOneEngine = (value: unknown): value is Engine => ENGINES.includes(value as Engine);
+
+// `engines` is the registry; the tests pass a longer one.
+const isOneEngine = (value: unknown, engines: readonly string[]): value is string => typeof value === "string" && engines.includes(value);
+const mainOf = (guards: Guards, engines: readonly string[]): string => (isOneEngine(guards.engine, engines) ? guards.engine : (engines[0] as string));
+const fallbackOf = (guards: Guards, engines: readonly string[]): string | null => (isOneEngine(guards.fallbackEngine, engines) && guards.fallbackEngine !== mainOf(guards, engines) ? guards.fallbackEngine : null);
+
 export const BASE = [
   { hote: "anthropic.com", origine: "Anthropic — the model, through the Max connection" },
   { hote: "claude.ai", origine: "Anthropic — the model, through the Max connection" },
@@ -39,7 +71,7 @@ function readGuards(file: string): Guards {
   return readOne;
 }
 
-export function readSettingsOfTheStation(file: string, computed: { clone: string; worktrees: string }, withoutSandbox = false): Settings | Refusal {
+export function readSettingsOfTheStation(file: string, computed: { clone: string; worktrees: string }, withoutSandbox = false, engines: readonly string[] = ENGINES): Settings | Refusal {
   let guards: Guards;
   try {
     guards = readGuards(file);
@@ -52,12 +84,13 @@ export function readSettingsOfTheStation(file: string, computed: { clone: string
     worktrees: guards.worktrees ?? computed.worktrees,
     bac: withoutSandbox ? "off" : "on",
     hotes: [...BASE.map((h) => ({ ...h, ajoute: false })), ...added.filter((h) => !BASE.some((s) => s.hote === h)).map((host) => ({ hote: host, origine: OPEN_BY_THE_CHEF, ajoute: true }))],
-    // Ce sur quoi les cooks tournent : le seul moteur qui tourne, quoi que garde un ancien fichier.
-    engine: ENGINES[0],
+    // Ce sur quoi les agents tournent : un moteur qui tourne, quoi que garde un ancien fichier.
+    engine: mainOf(guards, engines) as string,
+    fallbackEngine: fallbackOf(guards, engines) as string | null,
   };
 }
 
-export function writeSettingsOfTheStation(file: string, change: Change): { fait: string } | Refusal {
+export function writeSettingsOfTheStation(file: string, change: Change, engines: readonly string[] = ENGINES): { fait: string } | Refusal {
   let guards: Guards;
   try {
     guards = readGuards(file);
@@ -79,10 +112,19 @@ export function writeSettingsOfTheStation(file: string, change: Change): { fait:
     }
     guards.hotes = own;
   }
-  if (change.engine !== undefined && !isOneEngine(change.engine)) return { refus: "nothing was changed: not an engine that runs", detail: `“${String(change.engine)}”: the cooks run on ${ENGINES.join(", ")} only` };
-  // What the cooks ignore is no longer kept: a file written when the app offered it loses it at its next write.
+  if (change.engine !== undefined && !isOneEngine(change.engine, engines)) return { refus: "nothing was changed: not an engine that runs", detail: `“${String(change.engine)}”: the agents run on ${engines.join(", ")} only` };
+  const main = change.engine ?? mainOf(guards, engines);
+  if (change.fallbackEngine !== undefined && change.fallbackEngine !== null && !isOneEngine(change.fallbackEngine, engines)) return { refus: "nothing was changed: not an engine that runs", detail: `“${String(change.fallbackEngine)}”: the fallback is one of ${engines.join(", ")}` };
+  // What the agents ignore is no longer kept: a file written when the app offered it loses it at its next write.
+  const saved = isOneEngine(guards.fallbackEngine, engines) ? guards.fallbackEngine : null;
+  // Choosing the saved fallback as the engine swaps them: the previous main engine becomes the fallback.
+  const fallback = change.fallbackEngine === undefined ? (saved === main && change.engine !== undefined ? mainOf(guards, engines) : saved) : change.fallbackEngine;
+  if (fallback === main) return { refus: "nothing was changed: the fallback is the main engine", detail: `“${main}” cannot be its own fallback` };
+  const keepMain = change.engine !== undefined || isOneEngine(guards.engine, engines);
   delete guards.engine;
   delete guards.fallbackEngine;
+  if (keepMain) guards.engine = main;
+  if (fallback !== null) guards.fallbackEngine = fallback;
   try {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(`${file}.tmp`, JSON.stringify(guards, null, 2));

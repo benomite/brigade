@@ -1,13 +1,14 @@
 // The agents the kitchen runs, as files: each run is a directory under the project's state, launched through
 // the relay (`relais.ts`) so it outlives the kitchen. A restarted kitchen finds the same runs: nothing lives in memory.
-import { spawn } from "../sans-invite.ts";
+import { spawn } from "../shared/sans-invite.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { engine } from "../engine/index.ts";
+import { ENGINES, engine, type Engine } from "../engine/index.ts";
 import { finalAnswer } from "../final-answer.ts";
 import { ecrireAtomique, type ConsigneDuRelais, type FinDuRelais } from "../relais.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
-export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[] };
+// `engine`: the id of the engine that cooked the run (absent from a run of before the switch).
+export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[]; engine?: string };
 export type Run = RunMeta & { name: string; dir: string };
 export type Finished = Run & { end: FinDuRelais; result: string };
 const RELAY = join(import.meta.dirname, "..", "relais.ts");
@@ -24,7 +25,9 @@ function alive(dir: string, name: string): boolean {
 }
 // The text the agent ended on, from the `result` of each of its turns (final-answer.ts).
 // No stream: the agent never started.
-export const resultOf = (stream: string): string => finalAnswer(engine.readAnswers(existsSync(stream) ? readFileSync(stream, "utf8") : ""));
+// Read with the engine that cooked the run (its `meta.json`); a run with no record, or one of an engine no longer offered, with the default one.
+export const engineOfRun = (id: string | undefined, engines: readonly Engine[] = ENGINES): Engine => engines.find((one) => one.id === id) ?? engine;
+export const resultOf = (stream: string, id?: string, engines: readonly Engine[] = ENGINES): string => finalAnswer(engineOfRun(id, engines).readAnswers(existsSync(stream) ? readFileSync(stream, "utf8") : ""));
 export function listRuns(root: string): { running: Run[]; finished: Finished[] } {
   const running: Run[] = [], finished: Finished[] = [];
   if (!existsSync(root)) return { running, finished };
@@ -37,7 +40,7 @@ export function listRuns(root: string): { running: Run[]; finished: Finished[] }
     // with the machine, and ended with nothing to say.
     const end = readJson<FinDuRelais>(files(dir).end) ?? (alive(dir, name) ? "running" : readJson<FinDuRelais>(files(dir).end));
     if (end === "running") running.push(run);
-    else finished.push({ ...run, end: end ?? { code: null, signal: null, erreur: "its relay is gone", masques: 0 }, result: end === null ? "" : resultOf(files(dir).stream) });
+    else finished.push({ ...run, end: end ?? { code: null, signal: null, erreur: "its relay is gone", masques: 0 }, result: end === null ? "" : resultOf(files(dir).stream, meta.engine) });
   }
   return { running, finished };
 }
@@ -51,13 +54,13 @@ export function forget(run: Run) {
   renameSync(run.dir, target);
   for (const old of readdirSync(done).sort().slice(0, -100)) rmSync(join(done, old), { recursive: true, force: true });
 }
-export type Launch = { command: string; args: string[]; input: string; cwd: string; env: NodeJS.ProcessEnv; secrets: Record<string, string> };
+export type Launch = { command: string; args: string[]; input: string; cwd: string; env: NodeJS.ProcessEnv; secrets: Record<string, string>; engine?: string };
 export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: Launch): Run {
   const name = runName(meta.kind, meta.issue);
   const dir = join(root, name);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  const full: RunMeta = { ...meta, started: Date.now() };
+  const full: RunMeta = { ...meta, started: Date.now(), ...(launch.engine === undefined ? {} : { engine: launch.engine }) };
   writeFileSync(files(dir).meta, JSON.stringify(full));
   const relay = spawn(process.execPath, [RELAY, name], { detached: true, stdio: ["pipe", "ignore", "ignore"], env: process.env });
   relay.stdin?.on("error", () => {});
