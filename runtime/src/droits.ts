@@ -138,7 +138,7 @@ $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRul
 
 // Ne laisse à `fichier` qu'une entrée : le compte du service, sans rien hériter
 // de son dossier. Lève si Windows refuse.
-export function protegerSousWindows(fichier: string): void {
+export function protectOnWindows(fichier: string): void {
   play(PROTEGER, fichier);
 }
 
@@ -150,12 +150,12 @@ const fermes = new Set<string>();
 // n'existe pas, puis réduit au compte du service — une fois par process, ses
 // réécritures gardant son ACL. Lève s'il ne se ferme pas : rien n'est écrit dans
 // un fichier que d'autres liraient.
-export function ecrireSecret(fichier: string, contenu: string): void {
+export function writeSecret(fichier: string, contenu: string): void {
   if (process.platform !== "win32") return writeFileSync(fichier, contenu, { mode: 0o600 });
   const chemin = resolve(fichier);
   if (!fermes.has(chemin) || !existsSync(chemin)) {
     if (!existsSync(chemin)) writeFileSync(chemin, "");
-    protegerSousWindows(chemin);
+    protectOnWindows(chemin);
     fermes.add(chemin);
   }
   writeFileSync(chemin, contenu);
