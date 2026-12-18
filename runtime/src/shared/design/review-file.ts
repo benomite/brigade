@@ -55,13 +55,8 @@ export function decided(settings: KitchenSettings | null) {
 // `null`: `.brigade/kitchen.json` is confirmed missing from the base branch. Any other trouble is `unreadable`: nothing merges until it is fixed.
 export function readSettings(text: string | null): KitchenSettings | { unreadable: string } {
   if (text === null) return { reviews: [], providers: GITHUB };
-  let file: unknown;
-  try {
-    file = JSON.parse(text);
-  } catch (error) {
-    return { unreadable: `.brigade/kitchen.json is not valid JSON: ${(error as Error).message}` };
-  }
-  if (!isRecord(file)) return { unreadable: ".brigade/kitchen.json is not a JSON object" };
+  const file = parseJson(text, ".brigade/kitchen.json");
+  if (typeof file === "string") return { unreadable: file };
   for (const key of ["risk", "screens"]) if (file[key] !== undefined && !isList(file[key])) return { unreadable: `.brigade/kitchen.json: "${key}" must be a list of paths` };
   const declared = file.reviews === undefined ? [] : readReviews(file.reviews);
   if (typeof declared === "string") return { unreadable: declared };
@@ -94,18 +89,19 @@ const textProblem = (text: string): string | null => {
   const hidden = misleading(text);
   return hidden === null ? null : `a text has the hidden character ${hidden}`;
 };
-const parseJson = (text: string): unknown => {
+// The parsed object, or why the text is not one.
+const parseJson = (text: string, name: string): Record<string, unknown> | string => {
   try {
-    return JSON.parse(text);
+    const file: unknown = JSON.parse(text);
+    return isRecord(file) ? file : `${name} is not a JSON object`;
   } catch (error) {
-    return { invalidJson: (error as Error).message };
+    return `${name} is not valid JSON: ${(error as Error).message}`;
   }
 };
 
 export function parseReview(text: string): Review | { invalid: string } {
-  const file = parseJson(text);
-  if (!isRecord(file)) return { invalid: "review.json is not a JSON object" };
-  if ("invalidJson" in file) return { invalid: `review.json is not valid JSON: ${String(file.invalidJson)}` };
+  const file = parseJson(text, "review.json");
+  if (typeof file === "string") return { invalid: file };
   if (typeof file.source !== "string" || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(file.source)) return { invalid: '"source" must be the full SHA of a commit' };
   if (!Array.isArray(file.screens)) return { invalid: '"screens" must be a list' };
   if (file.screens.length > LIMITS.screens) return { invalid: `${file.screens.length} screens: at most ${LIMITS.screens}` };
@@ -133,9 +129,8 @@ export function parseReview(text: string): Review | { invalid: string } {
 }
 
 export function parseSketches(text: string): Sketches | { invalid: string } {
-  const file = parseJson(text);
-  if (!isRecord(file)) return { invalid: "sketches.json is not a JSON object" };
-  if ("invalidJson" in file) return { invalid: `sketches.json is not valid JSON: ${String(file.invalidJson)}` };
+  const file = parseJson(text, "sketches.json");
+  if (typeof file === "string") return { invalid: file };
   if (!isText(file.question)) return { invalid: '"question" must be text, not blank' };
   if (textProblem(file.question) !== null) return { invalid: `"question": ${textProblem(file.question)}` };
   if (!Array.isArray(file.sketches) || file.sketches.length < 2 || file.sketches.length > 3) return { invalid: "2 or 3 sketches are needed" };
@@ -184,7 +179,7 @@ export type DesignAnswer =
   | { decision: "others"; images: string; text: string };
 
 const SHA = "[0-9a-f]{40}(?:[0-9a-f]{24})?", HASH = "[0-9a-f]{64}", CHANGE = "(?:[0-9a-f]+|none|empty)";
-const OLD_REVIEW_REQUEST = new RegExp(`^<!-- brigade:design-review pr=(\\d+) head=(${SHA}) images=(${HASH}) change=(${CHANGE}) -->$`);
+const OLD_REVIEW_REQUEST = new RegExp(`^<!-- brigade:design-review ()pr=(\\d+) head=(${SHA}) images=(${HASH}) change=(${CHANGE}) -->$`);
 const REVIEW_REQUEST = new RegExp(`^<!-- brigade:review-request judge=([a-zA-Z0-9][a-zA-Z0-9._-]*) pr=(\\d+) head=(${SHA}) images=(${HASH}|${NO_IMAGES}) change=(${CHANGE}) -->$`);
 const SKETCHES_REQUEST = new RegExp(`^<!-- brigade:design-sketches head=(${SHA}) images=(${HASH}) -->$`);
 const REVIEW_ANSWER = new RegExp(`^<!-- brigade:design-answer pr=(\\d+) images=(${HASH}) change=(${CHANGE}) decision=(approve|send-back) -->[ \\t]*(?:\\r?\\n|$)`);
@@ -195,7 +190,7 @@ export function requestMarker(request: DesignRequest): string {
   return request.kind === "review" ? `<!-- brigade:review-request judge=${request.judge ?? "chef"} pr=${request.pr} head=${request.head} images=${request.images} change=${request.change} -->` : `<!-- brigade:design-sketches head=${request.head} images=${request.images} -->`;
 }
 
-// A request posted in the old form (`design-review`, the chef's) is read as one of the chef. The marker counts only alone on its line, outside a quote and a fenced or indented code block; the last one wins.
+// A request posted in the old form (`design-review`, the chef's) is read as one of the chef: its empty first group stands for the judge. The marker counts only alone on its line, outside a quote and a fenced or indented code block; the last one wins.
 export function readRequest(body: string): DesignRequest | null {
   let found: DesignRequest | null = null;
   let fence: string | null = null;
@@ -208,9 +203,9 @@ export function readRequest(body: string): DesignRequest | null {
     if (opening !== undefined) fence = opening;
     else if (/^(?: {4}|\t)/.test(line) || /^ {0,3}>/.test(line)) continue;
     const text = line.trimEnd();
-    const review = REVIEW_REQUEST.exec(text), old = OLD_REVIEW_REQUEST.exec(text), sketches = SKETCHES_REQUEST.exec(text);
-    if (review !== null) found = { kind: "review", judge: review[1] as string, pr: Number(review[2]), head: review[3] as string, images: review[4] as string, change: review[5] as string };
-    else if (old !== null) found = { kind: "review", judge: "chef", pr: Number(old[1]), head: old[2] as string, images: old[3] as string, change: old[4] as string };
+    const review = REVIEW_REQUEST.exec(text) ?? OLD_REVIEW_REQUEST.exec(text);
+    const sketches = SKETCHES_REQUEST.exec(text);
+    if (review !== null) found = { kind: "review", judge: review[1] || "chef", pr: Number(review[2]), head: review[3] as string, images: review[4] as string, change: review[5] as string };
     else if (sketches !== null) found = { kind: "sketches", head: sketches[1] as string, images: sketches[2] as string };
   }
   return found;
@@ -234,6 +229,6 @@ export function readAnswer(body: string): DesignAnswer | null {
   }
   if (choose !== null) return { decision: "choose", choice: choose[2] as "A" | "B" | "C", images: choose[1] as string, text: rest(choose) };
   const others = OTHERS_ANSWER.exec(body);
-  const text = others === null ? "" : rest(others);
-  return others === null || text === "" ? null : { decision: "others", images: others[1] as string, text };
+  if (others === null || rest(others) === "") return null;
+  return { decision: "others", images: others[1] as string, text: rest(others) };
 }
