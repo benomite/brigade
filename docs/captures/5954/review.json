@@ -1,2 +1,2 @@
-{"source":"a825e62df27614e5891df7aceab33e740aa811f8","screens":[
-{"name":"Remote station card, engine published in its gist","note":"The card of parade-box (a remote station) now says which engine cooks, read from `moteur` in its brigade-station.json; before, the document held none and the card said nothing.","before":"stations-tab-cuit-before.png","after":"carte-distante-moteur-after.png"}]}
+{"source":"966495882ea1099887dd84e2898221686429c7fb","screens":[
+{"name":"Remote station card, engine published in its gist","note":"Same screen and state, one parade-box card: before, its gist has no moteur and the card has no engine line; after, moteur (Codex) is published and the card says engine: Codex.","before":"stations-moteur-before.png","after":"stations-moteur-after.png"}]}
