@@ -29,10 +29,21 @@ A failed answer never posts twice. A refusal from GitHub (a 4xx) wrote nothing: 
 
 On the phone, Home lists the cards that have a question, and one opens full screen (`app/src/vue/home/question.js`): a `parked:chef` card is answered there the same way.
 
+### Answering with files (#5797)
+
+A card can ask the chef for files, and the answer carries them.
+
+- **How a card asks.** The cook, after its `PARK:` line, writes one line per file: `FILE: <path in the repo> — <what it is>`. The kitchen adds to its `Parked for the chef` comment a marker `<!-- brigade:files branch=<branch> -->`, then a ``- `<path>` — <what>`` line per file (`filesMarker` in `runtime/src/final-answer.ts`, called from `runtime/src/kitchen/kitchen.ts`). The branch is the ticket's own. A path that is absolute or has `..` is not asked. The app reads the marker into the card's `branche` and `fichiers` (`app/src/board/todo-github.ts`, `app/src/board/parked-chef-github.ts`).
+- **Where the files land.** On the ticket's branch, in one commit. An asked file goes to its requested path (the chef may give a file for a path by its name or assign it to one). A file nobody asked for goes to the folder of the first requested path, or to `_inbox/` at the repo root when the card asks for nothing (`destinations` in `app/src/card-todo.ts`). A branch that does not exist yet is created from the ticket's base (`main`, or `epic/<n>`).
+- **Written by the app, never by an agent.** The app writes the files through the code host (GitHub's Git Data API: blobs, tree, commit, ref) with the chef's token (`app/src/board-actions/write-files.ts`, called by `app/src/board-actions/answer-github.ts`). No agent's network access touches them. A retry after a timeout or a 5xx finds the commit that landed (its message carries a digest of the files) and never writes twice.
+- **Size limit.** A file over GitHub's limit for a file in a repository, 100 MB (`GITHUB_FILE_LIMIT` in `app/src/code-host/github.ts`), is refused before anything is sent.
+- **The check before sending.** Nothing is sent, and the card says why, when the card is unknown or changed, an attached file has no usable name, a file asked by the card was not given, the card asks for no files and names no branch, or a file has no content (`answerRead` in `app/src/card-todo.ts`, `answerOnGithub` in `app/src/board-actions/answer-github.ts`).
+- **What the cook reads.** The files are written first; then the answer comment lists them: `Files written on <branch> (commit <sha>):` and a line per path. The cook resumes on its branch, where the files are.
+
 ### What is not an answer
 
 - `ask the second` is the secondary action of every card, never an answer.
 
 ## Where this was read
 
-Runtime: `runtime/src/kitchen/decide.ts`, `runtime/src/kitchen/kitchen.ts`, `runtime/src/chef-approval.ts`. App: `app/src/board/wait-of-chef.ts`, `app/src/board/parked-chef-github.ts`, `app/src/board/todo-github.ts`, `app/src/card-todo.ts`, `app/src/board-actions/answer-github.ts`, `app/src/vue/components/card-todo/`, `app/src/vue/kitchen/kitchen.js`, `app/src/vue/todo/todo.js`, `app/src/vue/parked/parked-todo.js`, `app/src/vue/vue.js`, `app/src/vue/home/question.js`.
+Runtime: `runtime/src/kitchen/decide.ts`, `runtime/src/kitchen/kitchen.ts`, `runtime/src/chef-approval.ts`, `runtime/src/final-answer.ts`. App: `app/src/board/wait-of-chef.ts`, `app/src/board/parked-chef-github.ts`, `app/src/board/todo-github.ts`, `app/src/card-todo.ts`, `app/src/board-actions/answer-github.ts`, `app/src/board-actions/write-files.ts`, `app/src/code-host/github.ts`, `app/src/vue/components/card-todo/`, `app/src/vue/kitchen/kitchen.js`, `app/src/vue/todo/todo.js`, `app/src/vue/parked/parked-todo.js`, `app/src/vue/vue.js`, `app/src/vue/home/question.js`.
