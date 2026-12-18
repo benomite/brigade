@@ -806,3 +806,19 @@ test("open unparked fire tickets, no agent, no PR: a cook is launched though a s
   await turnsUntil(() => numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), kitchen.turn);
   assert.ok(numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), lines.join("\n"));
 });
+
+test("open unparked fire tickets with prio and spent labels, no agent, no PR: a cook is launched in the first turn though an epic's upkeep is stopped at its git time limit (#6023)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const epic = fake.add("An epic", ["epic", "prio:1"]);
+  fake.options.epicBranches.push(epic);
+  const numbers = Array.from({ length: 8 }, (_, i) => fake.add(`Ticket ${i + 1}`, ["fire", "prio:2", "triage", "spent:2"]));
+  const env = { ...ENV_GIT };
+  let fetches = 0; // the three upkeep steps of the epic branches fetch first; the take's own fetch then answers
+  const stalled: Git = (cwd, args, input) => (args.includes("--prune") && fetches++ < 3 ? Promise.reject(new GitTimeout(`git ${args.join(" ")}: stopped after 120 s, its time limit`)) : gitCli(env, clone)(cwd, args, input));
+  const lines: string[] = [];
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { git: stalled });
+  await kitchen.turn();
+  assert.ok(numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), lines.join("\n"));
+  assert.ok(lines.some((line) => /the epic branches could not be kept green — .*time limit/.test(line)), lines.join("\n"));
+});
