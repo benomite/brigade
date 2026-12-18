@@ -52,3 +52,30 @@ describe("la situation d'une carte du chef (#3086)", () => {
     assert.equal(card?.contexte, undefined);
   });
 });
+
+describe("les fichiers qu'une carte demande (#6012)", () => {
+  const ASKING: CardRead = { ...PRODUCT, branche: "cook/9-github", fichiers: [{ chemin: "assets/_inbox/voice-intro.ogg", quoi: "intro" }, { chemin: "assets/_inbox/voice-outro.ogg", quoi: "outro" }] };
+  const say = (fichiers: unknown[]) => ({ question: PRODUCT.question, texte: "Here", fichiers });
+
+  test("un fichier demandé manquant refuse l'envoi, avec son chemin", () => {
+    const refused = answerRead(ASKING, 9, say([{ nom: "voice-intro.ogg" }])) as { refus: string };
+    assert.match(refused.refus, /voice-outro\.ogg/);
+  });
+
+  test("une réponse complète passe, avec le chemin de chaque fichier ; l'ajout sans demande va au dossier du premier chemin ; l'assignation du chef prime", () => {
+    assert.deepEqual(answerRead(ASKING, 9, say([{ nom: "voice-intro.ogg" }, { nom: "x.ogg", pour: "assets/_inbox/voice-outro.ogg" }, { nom: "extra.png" }])), {
+      ticket: 9,
+      texte: "Here",
+      fichiers: [
+        { nom: "voice-intro.ogg", chemin: "assets/_inbox/voice-intro.ogg" },
+        { nom: "x.ogg", chemin: "assets/_inbox/voice-outro.ogg" },
+        { nom: "extra.png", chemin: "assets/_inbox/extra.png" },
+      ],
+    });
+  });
+
+  test("sur une carte qui ne demande rien, les fichiers vont à `_inbox/` ; un nom avec un chemin est refusé", () => {
+    assert.deepEqual((answerRead(PRODUCT, 21, say([{ nom: "a.pdf" }])) as { fichiers: unknown }).fichiers, [{ nom: "a.pdf", chemin: "_inbox/a.pdf" }]);
+    assert.match((answerRead(PRODUCT, 21, say([{ nom: "../a.pdf" }])) as { refus: string }).refus, /no usable name/);
+  });
+});
