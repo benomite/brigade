@@ -46,7 +46,7 @@ Environment=BRIGADE_SANDBOX_HIDDEN=/var/lib/brigade:/etc/brigade
 # seule sortie est la porte de chaque projet, que tient
 # brigade-station-porte.service, et qui ne laisse passer que la liste blanche
 # de ce projet (Anthropic, GitHub, ce que son dépôt déclare dans
-# .claude/brigade/reseau) ; la station elle-même sort par la sienne. Les
+# .brigade/tools.json) ; la station elle-même sort par la sienne. Les
 # ports de ces portes sont écrits dans ce fichier, que la station relit. La
 # boucle locale reste entière : les ports que le setup exporte se joignent
 # comme avant.

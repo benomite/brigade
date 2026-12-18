@@ -3,11 +3,24 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { repertoireTemporaire } from "../../../runtime/test/outils.ts";
 import { FOLDER_OF_BACKGROUND, writeTheVersionOfBackground, backgroundStale, registerTheBackground } from "../../src/tray-background/system.ts";
 
 type System = Parameters<typeof registerTheBackground>[0];
+
+// Un Mac dont `launchctl` rend `answer(sous-commande)`, chaque commande lancée relevée dans `launched`.
+const aMac = (t: TestContext, launched: string[], answer: (subcommand: string | undefined) => { code: number; sortie: string }): System => ({
+  plateforme: "darwin",
+  maison: repertoireTemporaire(t),
+  localAppData: undefined,
+  uid: 501,
+  binaire: "/Applications/Brigade.app/Contents/MacOS/Brigade",
+  executer: async (command, args) => {
+    launched.push([command, ...args].join(" "));
+    return answer(args[0]);
+  },
+});
 
 test("the icon is out of date when it wrote another version, or none", (t) => {
   const data = repertoireTemporaire(t);
@@ -21,17 +34,7 @@ test("the icon is out of date when it wrote another version, or none", (t) => {
 test("an out-of-date icon is restarted by launchd; the station's agent is not touched", async (t) => {
   const launched: string[] = [];
   let kickstart = 0;
-  const s: System = {
-    plateforme: "darwin",
-    maison: repertoireTemporaire(t),
-    localAppData: undefined,
-    uid: 501,
-    binaire: "/Applications/Brigade.app/Contents/MacOS/Brigade",
-    executer: async (command, args) => {
-      launched.push([command, ...args].join(" "));
-      return { code: args[0] === "kickstart" ? kickstart : 0, sortie: args[0] === "kickstart" && kickstart !== 0 ? "not permitted" : "" };
-    },
-  };
+  const s = aMac(t, launched, (subcommand) => ({ code: subcommand === "kickstart" ? kickstart : 0, sortie: subcommand === "kickstart" && kickstart !== 0 ? "not permitted" : "" }));
   assert.equal(await registerTheBackground(s), undefined);
   launched.length = 0;
   assert.equal(await registerTheBackground({ ...s, fondPerime: false }), undefined);
@@ -46,17 +49,7 @@ test("an out-of-date icon is restarted by launchd; the station's agent is not to
 
 test("an out-of-date icon whose agent launchd has not loaded is loaded, not restarted", async (t) => {
   const launched: string[] = [];
-  const s: System = {
-    plateforme: "darwin",
-    maison: repertoireTemporaire(t),
-    localAppData: undefined,
-    uid: 501,
-    binaire: "/Applications/Brigade.app/Contents/MacOS/Brigade",
-    executer: async (command, args) => {
-      launched.push([command, ...args].join(" "));
-      return { code: args[0] === "print" ? 113 : 0, sortie: "" };
-    },
-  };
+  const s = aMac(t, launched, (subcommand) => ({ code: subcommand === "print" ? 113 : 0, sortie: "" }));
   assert.equal(await registerTheBackground(s), undefined, "the plist is written");
   launched.length = 0;
   assert.equal(await registerTheBackground({ ...s, fondPerime: true }), undefined);

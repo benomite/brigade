@@ -5,16 +5,19 @@
 //   node scripts/capture-ecran/capture.ts --gallery <dossier>
 // Les écrans sont dans ecrans/ (`--liste` les donne). Le même écran, sur un code inchangé, donne le même PNG
 // à l'octet près : l'heure, le fuseau, la langue, la taille et les polices sont arrêtés.
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, extname, join, resolve, sep } from "node:path";
+import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import type { Donnees, Ecran, Etape } from "./ecrans/commun.ts";
+import { sortieDans } from "./sortie.ts";
 import { type Evenement, lancer, navigateur, type Pilote } from "./navigateur.ts";
 
 // Les heures que la vue reçoit sont calculées ici aussi, par les modules de l'app : même fuseau.
 process.env.TZ = "UTC";
 
 const ICI = import.meta.dirname;
+// Toujours l'app de cette copie (la base) : le JavaScript du worktree du cook ne tourne jamais hors cloison.
 const APP = resolve(ICI, "../../app");
+export const NOTICE = "renders the app/ of the worktree it runs in";
 // L'adresse sous laquelle la page voit l'app : un nom qui ne se résout jamais (.invalid). Chaque
 // requête qui la vise est servie depuis app/, sur le disque ; toute autre est refusée.
 const ORIGINE = "http://app.brigade.invalid";
@@ -225,7 +228,7 @@ export async function gallery(dir: string, names?: readonly string[]): Promise<{
   const echapper = (texte: string) => texte.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const figures = written.map((name) => `<figure id="${echapper(name)}"><figcaption><h2>${echapper(name)}</h2><p>${echapper(connus.get(name)?.dit ?? "")}</p></figcaption><img src="${encodeURIComponent(name)}.png" alt="${echapper(name)}" loading="lazy"></figure>`);
   const ratees = failed.map(({ name, reason }) => `<li><strong>${echapper(name)}</strong> <pre>${echapper(reason)}</pre></li>`);
-  const page = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Brigade gallery</title><style>body{color-scheme:dark;font:15px sans-serif;margin:24px}figure{margin:0 0 32px}img{max-width:100%;border:1px solid gray}pre{white-space:pre-wrap}</style></head><body>\n<h1>Brigade gallery</h1>\n${failed.length === 0 ? "" : `<h2>Failed</h2><ul>${ratees.join("")}</ul>\n`}${figures.join("\n")}\n</body></html>\n`;
+  const page = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Brigade gallery</title><style>body{color-scheme:dark;font:15px sans-serif;margin:24px}figure{margin:0 0 32px}img{max-width:100%;border:1px solid gray}pre{white-space:pre-wrap}</style></head><body>\n<h1>Brigade gallery</h1>\n<p>This gallery ${NOTICE}.</p>\n${failed.length === 0 ? "" : `<h2>Failed</h2><ul>${ratees.join("")}</ul>\n`}${figures.join("\n")}\n</body></html>\n`;
   writeFileSync(join(dir, "index.html"), page);
   return { written, failed };
 }
@@ -233,12 +236,27 @@ export async function gallery(dir: string, names?: readonly string[]): Promise<{
 // Ce qu'une requête de la page reçoit : un fichier de app/, sous l'adresse de l'app — rien
 // d'autre. `refusee` : elle visait ailleurs, le réseau ; `absente` : un chemin hors de app/, ou
 // un fichier qui n'y est pas.
-export function fichierDe(adresse: string, page?: string): { fichier: string } | { refusee: string } | { absente: string } {
+export function fichierDe(adresse: string, page?: string, app = APP): { fichier: string; fd?: number } | { refusee: string } | { absente: string } {
   const url = new URL(adresse);
   if (url.origin !== ORIGINE) return { refusee: url.href };
   if (page !== undefined && url.pathname === `${RACINE_DES_PAGES}${page}`) return { fichier: join(ICI, page) };
-  const chemin = resolve(APP, `.${decodeURIComponent(url.pathname)}`);
-  return chemin.startsWith(APP + sep) && statSync(chemin, { throwIfNoEntry: false })?.isFile() === true ? { fichier: chemin } : { absente: chemin };
+  const chemin = resolve(app, `.${decodeURIComponent(url.pathname)}`);
+  if (!chemin.startsWith(app + sep) || statSync(chemin, { throwIfNoEntry: false })?.isFile() !== true) return { absente: chemin };
+  // Un lien symbolique du worktree du cook (app/ lui-même compris) ne sert pas un fichier d'ailleurs : le chemin réel reste sous app/,
+  // ancré sur le chemin réel du worktree. Il est lu sur le descripteur ouvert, celui dont on a vérifié le chemin : pas de course.
+  const racine = join(realpathSync(dirname(app)), basename(app)) + sep;
+  let fd: number;
+  try {
+    fd = openSync(chemin, constants.O_RDONLY);
+  } catch {
+    return { absente: chemin };
+  }
+  const reel = realpathSync(existsSync(`/proc/self/fd/${fd}`) ? `/proc/self/fd/${fd}` : chemin);
+  if (!reel.startsWith(racine) || !fstatSync(fd).isFile()) {
+    closeSync(fd);
+    return { absente: chemin };
+  }
+  return { fichier: reel, fd };
 }
 
 async function servir(dire: (methode: string, params?: Record<string, unknown>) => Promise<unknown>, { params }: Evenement, accrocs: Accrocs, page?: string): Promise<void> {
@@ -252,7 +270,9 @@ async function servir(dire: (methode: string, params?: Record<string, unknown>) 
     await dire("Fetch.fulfillRequest", { requestId: requete, responseCode: 404, body: "" }).catch(() => undefined);
   } else {
     const type = TYPES[extname(servi.fichier)] ?? "application/octet-stream";
-    await dire("Fetch.fulfillRequest", { requestId: requete, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: type }], body: readFileSync(servi.fichier).toString("base64") }).catch(() => undefined);
+    const corps = readFileSync(servi.fd ?? servi.fichier).toString("base64");
+    if (servi.fd !== undefined) closeSync(servi.fd);
+    await dire("Fetch.fulfillRequest", { requestId: requete, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: type }], body: corps }).catch(() => undefined);
   }
 }
 
@@ -282,6 +302,7 @@ function verifier({ refusees, absentes, exceptions }: Accrocs, quand: string): v
 const USAGE = "usage : node scripts/capture-ecran/capture.ts <écran> <fichier.png> [--largeur <px>] [--hauteur <px>] [--densite <1|2>]\n        node scripts/capture-ecran/capture.ts --liste\n        node scripts/capture-ecran/capture.ts --gallery <dossier> [écran…]";
 
 async function principal(args: string[]): Promise<number> {
+  console.log(`capture-ecran ${NOTICE}`);
   if (args[0] === "--liste") {
     for (const [nom, { dit, largeur, hauteur }] of await ecrans()) console.log(`${nom.padEnd(20)} ${largeur}×${hauteur}  ${dit}`);
     return 0;
@@ -289,7 +310,9 @@ async function principal(args: string[]): Promise<number> {
   if (args[0] === "--gallery") {
     const dossier = args[1];
     if (dossier === undefined || dossier === "" || dossier.startsWith("--") || args.slice(2).some((nom) => nom.startsWith("--"))) return refuser(USAGE);
-    const { written, failed } = await gallery(dossier, args.length > 2 ? args.slice(2) : undefined);
+    let sous: string;
+    try { sous = sortieDans(dossier); } catch (erreur) { return refuser((erreur as Error).message); }
+    const { written, failed } = await gallery(sous, args.length > 2 ? args.slice(2) : undefined);
     console.log(`${join(dossier, "index.html")} — ${written.length} écran(s) écrit(s)`);
     for (const { name, reason } of failed) console.error(`${name} : ${reason}`);
     return failed.length === 0 ? 0 : 1;
@@ -314,9 +337,11 @@ async function principal(args: string[]): Promise<number> {
   const connus = await ecrans();
   const ecran = connus.get(nom);
   if (ecran === undefined) return refuser(`écran inconnu : ${nom} — les écrans : ${[...connus.keys()].join(", ")}`);
+  let fichier: string;
+  try { fichier = sortieDans(sortie); } catch (erreur) { return refuser((erreur as Error).message); }
   const png = await capturer(ecran, tailles);
-  mkdirSync(dirname(resolve(sortie)), { recursive: true });
-  writeFileSync(sortie, png);
+  mkdirSync(dirname(fichier), { recursive: true });
+  writeFileSync(fichier, png);
   console.log(`${sortie} — ${nom}, ${png.length} octets`);
   return 0;
 }
