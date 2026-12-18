@@ -60,7 +60,7 @@ export function sketchesState(comments: readonly string[]): SketchesState {
 }
 
 // Any other request to the chef: a parking, by the kitchen or one of its agents, or a risk zone's merge request (chef-approval.ts).
-const OTHER_REQUEST = /^\s*(?:(?:The kitchen's \w+: )?Parked for the chef\b|The pass approves PR #\d+, but )/;
+export const OTHER_REQUEST = /^\s*(?:(?:The kitchen's \w+: )?Parked for the chef\b|The pass approves PR #\d+, but )/;
 type Standing = { request: DesignRequest; at: number; answer: { value: DesignAnswer; at: number } | null };
 
 // The design request standing and the chef's latest valid answer to it: the one rule by which the kitchen and the app read the chef's

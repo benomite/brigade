@@ -114,6 +114,23 @@ test("the chef's answer in words to a blocked card sends no cook to the same wal
   assert.deepEqual(launched, ["supervisor", "cook"], lines.join("\n"));
 });
 
+test("a ticket unblocked, then asked a new question by its cook: the chef's answer in words to that question is taken, and a cook takes the ticket; only the last request to the chef counts (#6059, 3)", async () => {
+  const { issue, ticket, kitchen, launched, lines, todo, client } = replay();
+  await turnsUntil(() => ticket.labels.includes("parked:chef"), () => kitchen.turn(), 50);
+  // The fix merged, the supervisor unparks it; a cook then asks the chef an ordinary question.
+  ticket.labels = ticket.labels.filter((one) => one !== "parked:chef");
+  ticket.labels.push("parked:chef");
+  ticket.comments.push("Parked for the chef by its cook: should the setup script also install the app's dependencies?");
+  const card = await todo();
+  assert.match(card?.chef?.texte ?? "", /^Parked for the chef by its cook: should the setup script/);
+  const sent = await answerOnGithub({ depot: "o/r", ticket: issue, chef: card?.chef, reponse: { question: shapeOfChef(card?.chef?.texte ?? "").question, texte: "Yes, both" }, client });
+  assert.ok("repondue" in sent, JSON.stringify(sent));
+  await kitchen.turn();
+  assert.deepEqual(launched, ["supervisor", "cook"], `the chef's answer is not swallowed under a block card\n${lines.join("\n")}`);
+  assert.ok(!ticket.labels.includes("parked:chef"));
+  assert.doesNotMatch(ticket.comments.join("\n"), /your answer cannot lift what blocks it/);
+});
+
 test("an answer that wrote files on the ticket's branch may have done the gesture: a cook takes the ticket; any other answer after a block keeps it from a cook (#6059, 3)", async () => {
   const block = "The kitchen's supervisor: Parked for the chef: the kitchen cannot unblock it: a guard\nWho can act: you\nWhat to do: write the file";
   const comments: string[] = [];
@@ -125,8 +142,10 @@ test("an answer that wrote files on the ticket's branch may have done the gestur
   assert.equal(await answeredBlock(act, 1), false, "no block: an ordinary question's answer is taken");
   comments.splice(0, comments.length, block);
   assert.equal(await answeredBlock(act, 1), false, "unparked by the supervisor, no answer: taken");
+  comments.push("The kitchen's supervisor: Parked for the chef: which colour?", commentOfAnswer("resume", "blue"));
+  assert.equal(await answeredBlock(act, 1), false, "a newer question after the block: its answer is taken");
   assert.deepEqual(said, []);
-  comments.push(commentOfAnswer("resume", "go ahead"));
+  comments.splice(0, comments.length, block, commentOfAnswer("resume", "go ahead"));
   assert.equal(await answeredBlock(act, 1), true);
   assert.deepEqual(said, ["labels #1 +parked:chef -parked", "comment #1: Parked for the chef: your answer cannot lift what blocks it, so no cook takes it again; the kitchen cannot unblock it: a guard"]);
 });

@@ -1,6 +1,7 @@
 // The supervisor's way to ask the chef: a TODO card carrying the question, never a comment that says it was "reported"; `parked` goes with it (#5579).
 import { LABELS } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
+import { OTHER_REQUEST } from "./shared/design/decisions.ts";
 
 export async function askChef(act: Gestures, n: number, says: string, question: string) {
   await act.labels(n, [LABELS.parkedChef], [LABELS.parked]);
@@ -22,11 +23,12 @@ export async function askChefBlocked(act: Gestures, n: number, says: string, blo
 
 // A blocked ticket the chef answered in words (the app's `brigade:reponse`, with no file written) would only send a cook to the same
 // wall: at its take, the kitchen says so on a new card instead, and no cook starts. An answer that brought files may have done the
-// gesture, and the supervisor's `unpark` once the cause is gone leaves no answer after the block: both are taken.
+// gesture, and the supervisor's `unpark` once the cause is gone leaves no answer after the block: both are taken. Only the last request
+// to the chef counts, whatever it is: a new question after an `unpark` is answered like any other.
 export async function answeredBlock(act: Gestures, n: number): Promise<boolean> {
-  const bodies = (await act.comments(n)).map((one) => one.body), at = bodies.findLastIndex((body) => isBlock(body));
+  const bodies = (await act.comments(n)).map((one) => one.body), at = bodies.findLastIndex((body) => OTHER_REQUEST.test(body));
   const answers = bodies.slice(at + 1).filter((body) => /^<!--\s*brigade:reponse\b/.test(body));
-  if (at < 0 || answers.length === 0 || answers.some((body) => body.includes("\n\nFiles written on "))) return false;
+  if (at < 0 || !isBlock(bodies[at]) || answers.length === 0 || answers.some((body) => body.includes("\n\nFiles written on "))) return false;
   const said = bodies[at] as string;
   await askChef(act, n, "", `your answer cannot lift what blocks it, so no cook takes it again; ${said.slice(said.indexOf(CANNOT))}`);
   return true;
