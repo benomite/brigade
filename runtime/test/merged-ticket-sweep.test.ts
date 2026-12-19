@@ -4,11 +4,11 @@ import { mergedTicketSweep } from "../src/merged-ticket-sweep.ts";
 import type { Issue, PullRequest } from "../src/kitchen/decide.ts";
 
 const issue = (number: number, extra: Partial<Issue> = {}) => ({ number, labels: ["in-pass"], ...extra }) as Issue;
-function setup(merged: Record<string, Array<{ number: number; branch: string; merged: string | null }>>, body = "report") {
+function setup(merged: Record<string, Array<{ number: number; branch: string; merged: string | null }>>, body: string | Record<number, string> = "report") {
   const closed: Array<[number, string, string | undefined]> = [], labels: Array<[number, string[], string[]]> = [], logs: string[] = [];
   const act = {
     mergedPrs: async (base: string) => (merged[base] ?? []).map((pr) => ({ ...pr, opened: "2026-12-19T10:00:00Z" })),
-    prBody: async () => body, link: async (n: number) => `https://x/pull/${n}`,
+    prBody: async (n: number) => (typeof body === "string" ? body : body[n] ?? "report"), link: async (n: number) => `https://x/pull/${n}`,
     close: async (n: number, text: string, reason?: string) => void closed.push([n, text, reason]),
     labels: async (n: number, add: string[], remove: string[] = []) => void labels.push([n, add, remove]),
   };
@@ -44,4 +44,13 @@ test("a ticket without in-pass is not read at all", async () => {
   const { closed, run } = setup({ main: [{ number: 70, branch: "cook/7-github", merged: "x" }] });
   await run([issue(7, { labels: ["fire"] })], []);
   assert.deepEqual(closed, []);
+});
+
+test("the latest merged PR of a ticket decides, whatever the order: an earlier `Part of` delivery does not keep it open", async () => {
+  const prs = [{ number: 60, branch: "cook/7-github", merged: "2026-12-18T10:00:00Z" }, { number: 70, branch: "cook/7-github", merged: "2026-12-19T17:58:08Z" }];
+  for (const order of [prs, [...prs].reverse()]) {
+    const { closed, run } = setup({ main: order }, { 60: "Part of #7\n\nrest", 70: "final" });
+    await run([issue(7)], []);
+    assert.deepEqual(closed, [[7, "Delivered: merged in https://x/pull/70.", "completed"]]);
+  }
 });
