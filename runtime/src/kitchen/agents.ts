@@ -38,9 +38,12 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
   };
 }
 // Minutes since the agent last wrote to its stream: a long run that still writes is working, not stuck.
-const lastActivity = (run: Run, now: number): number => {
+// A write dated after `now` (clock skew) or before the start (a stream left by an earlier run) is clamped: the age is never negative nor above the run's own age.
+export const lastActivity = (run: Run, now: number): number => {
   const stream = join(run.dir, "stream.jsonl");
-  return Math.round((now - (existsSync(stream) ? statSync(stream).mtimeMs : run.started)) / 60_000);
+  const wrote = existsSync(stream) ? statSync(stream).mtimeMs : run.started;
+  const last = Math.min(now, Math.max(run.started, wrote));
+  return Math.round((now - last) / 60_000);
 };
 // How far an answer was applied: the gestures done, the tickets acted on, the turns a stopped split was replayed.
 export type Applied = { done: number; acted: number[]; tries: number; failed?: Array<[number, string]> };

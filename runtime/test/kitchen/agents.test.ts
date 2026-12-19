@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import type { Run } from "../../src/kitchen/runs.ts";
 import { join } from "node:path";
-import { applyAgentActions, parseAgentActions, prompts, type AgentAction } from "../../src/kitchen/agents.ts";
+import { applyAgentActions, lastActivity, parseAgentActions, prompts, type AgentAction } from "../../src/kitchen/agents.ts";
 import { closeFinishedEpics } from "../../src/epics.ts";
 import { dependenciesOf, dependsOn } from "../../src/shared/dependencies.ts";
 import { gestures, type Gestures } from "../../src/kitchen/github.ts";
@@ -488,4 +490,20 @@ test("the supervisor reads why the kitchen does not take a ready ticket (#5919)"
   const issues: Issue[] = [{ number: 5859, title: "Ready", labels: ["fire"], trusted: true, dependsOn: [] }];
   const text = prompts().supervisor({ issues, running: [], now: 0, main: "", parked: [], notTaken: new Map([[5859, "no rule takes it"]]) });
   assert.match(text, /#5859 \[fire\] Ready — prêt, la cuisine ne le prend pas : no rule takes it/);
+});
+
+test("a running agent's last activity is now minus its last write, never negative nor above its age (#6076)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "last-activity-"));
+  const now = Date.parse("2026-12-19T15:45:00Z");
+  const run = { dir, started: now - 404 * 60_000 } as Run;
+  assert.equal(lastActivity(run, now), 404, "no stream yet: since the start");
+  const wroteAt = (time: number) => utimesSync(join(dir, "stream.jsonl"), time / 1000, time / 1000);
+  writeFileSync(join(dir, "stream.jsonl"), "");
+  wroteAt(now - 7 * 60_000);
+  assert.equal(lastActivity(run, now), 7);
+  wroteAt(now + 11 * 60_000);
+  assert.equal(lastActivity(run, now), 0, "a write dated in the future is not a negative age");
+  wroteAt(now - 900 * 60_000);
+  assert.equal(lastActivity(run, now), 404, "a write before the start does not exceed the run's age");
+  rmSync(dir, { recursive: true });
 });
