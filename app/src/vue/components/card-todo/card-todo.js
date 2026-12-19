@@ -2,7 +2,6 @@
 // The TODO card, built on the board's card component (components/card): its frame (number, title, size) with the body of one
 // of its forms (docs/design.md, spec 7.4). Skin: `card-todo.css`; the gestures' bookkeeping: `answer.js`.
 //   question  context, the choices (the recommended one first, with its reason), free text, `Ask the second`, `Open on GitHub`
-//   merge     why it waits, the PR, its protected files by path, `Merge`, `Read the change`, a field to ask for a change
 //   task      a `human` task: its title and `See what to do on GitHub`
 //   sending, sent, not sent: `Sending "<answer>"…`, a small two-line record, `Nothing was sent. Your answer is still here.`
 // A click on a choice is the answer; its price is on hover. The text leaves by its button, never by Enter. This module does not
@@ -45,11 +44,8 @@ export const REPOS = { etape: "repos" };
 export const SEND = "send";
 export const FIELD = "or answer in your own words";
 export const OWN_WORDS_FIELD = "your answer, in your own words";
-export const ASK_A_CHANGE = "Ask for a change";
-export const SAY_THE_CHANGE = "what should change?";
 export const ON_GITHUB = "Open on GitHub";
 export const SEE_THE_TASK = "See what to do on GitHub";
-export const READ_THE_CHANGE = "Read the change";
 export const NOTHING_SENT = "Nothing was sent. Your answer is still here.";
 export const CHANGE_ANSWER = "Change my answer";
 export const SENDING = (/** @type {string} */ said) => `Sending "${said}"…`;
@@ -171,7 +167,7 @@ function setFiles(doc, asked, attached, actions) {
  * @param {CardOfTodo} card
  * @param {State} state
  * @param {{ brouillon: string, cle: string, titre?: string, second?: { envoi: true } | { parti: string } | { refus: string }, lectureSeule?: boolean, fichiers?: import("../../../card-todo.ts").AnswerFile[] }} posees
- * @param {{ repondre: (answer: Answer) => void, ecrire: (text: string) => void, demander: () => void, copier?: (text: string) => Promise<unknown> | undefined, ouvrir?: () => void, revue?: () => void, changement?: () => void, changer?: () => void, fiche?: (element: any) => void, joindre?: (files: import("../../../card-todo.ts").AnswerFile[]) => void, retirer?: (rank: number) => void }} actions
+ * @param {{ repondre: (answer: Answer) => void, ecrire: (text: string) => void, demander: () => void, copier?: (text: string) => Promise<unknown> | undefined, ouvrir?: () => void, revue?: () => void, changer?: () => void, fiche?: (element: any) => void, joindre?: (files: import("../../../card-todo.ts").AnswerFile[]) => void, retirer?: (rank: number) => void }} actions
  */
 export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle: key, titre: title, second, lectureSeule: readOnly = false, fichiers: attached = [] }, actions) {
   const seenOne = seenOfTheCard(card, state);
@@ -181,7 +177,7 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   const sentOne = seenOne.vu === "attente" || seenOne.vu === "jouee";
   // A refusal that carries its answer is a send that did not (all) go; one from the kitchen (not played) leaves the choices back.
   const notSent = seenOne.vu === "refus" && seenOne.reponse !== undefined;
-  const form = card.tache === true ? "task" : inRoute ? "sending" : sentOne ? "sent" : notSent ? "not-sent" : card.fusion === undefined ? "question" : "merge";
+  const form = card.tache === true ? "task" : inRoute ? "sending" : sentOne ? "sent" : notSent ? "not-sent" : "question";
   const gestures = { openCard: (/** @type {any} */ _, /** @type {any} */ element) => actions.fiche?.(element), openIssue: () => actions.ouvrir?.(), showCard: () => undefined };
   const root = actions.fiche === undefined ? created(doc, "div", undefined, "board-card") : cardOfTheBoard(doc, /** @type {any} */ ({ ticket, title: title ?? `Ticket #${ticket}`, size: "large" }), { gestures });
   if (actions.fiche === undefined) root.dataset.ticket = String(ticket);
@@ -214,17 +210,12 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   const action = actionOfTheQuestion(question);
   if (action !== null) head.push(blockOfAction(doc, action, actions.copier ?? (() => undefined)));
   else if (question !== null) head.push(created(doc, "p", question, "question-carte"));
-  if (card.fusion !== undefined) {
-    const files = created(doc, "ul", undefined, "fichiers-proteges");
-    for (const path of card.fusion.fichiers) files.append(created(doc, "li", path, "mono"));
-    head.push(created(doc, "p", `PR #${card.fusion.pr}`, "pr-carte mono"), ...(card.fusion.fichiers.length === 0 ? [] : [created(doc, "p", "Protected files", "legende-carte"), files]));
-  }
   const recommended = recommendationOf(card);
   if (recommended !== null) head.push(created(doc, "p", `${RECOMMENDED}: ${recommended.texte}${recommended.pourquoi === null ? "" : ` (${recommended.pourquoi})`}`, "recommandation-carte"));
   const remains = card.contexte === undefined ? [] : [detailsOfCard(doc, card.contexte)];
 
   // A card that takes files: a missing expected file or one over the limit is said in the field, and nothing is sent.
-  const takesFiles = card.fichiers !== undefined && card.fusion === undefined && card.design === undefined && !readOnly;
+  const takesFiles = card.fichiers !== undefined && card.design === undefined && !readOnly;
   const asked = card.fichiers ?? [];
   const refusedFiles = created(doc, "p", undefined, "refus refus-fichiers");
   refusedFiles.hidden = true;
@@ -247,17 +238,16 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
     }
     choice.append(group);
   });
-  if (card.fusion !== undefined && actions.changement !== undefined) choice.append(buttonOfTheFamily(doc, READ_THE_CHANGE, actions.changement, { sorte: "secondaire" }));
 
   const sentence = created(doc, "div", undefined, "phrase");
   const input = created(doc, "textarea");
   input.value = draft;
   input.rows = 2;
-  input.placeholder = card.fusion !== undefined ? SAY_THE_CHANGE : card.repondre === undefined ? FIELD : OWN_WORDS_FIELD;
+  input.placeholder = card.repondre === undefined ? FIELD : OWN_WORDS_FIELD;
   input.ariaLabel = question === null ? `your answer to #${ticket}, in your own words` : `your answer to #${ticket}'s question, in your own words`;
   input.dataset.cle = key;
   input.dataset.champ = FIELD_OF_CARD;
-  const send = buttonAction(doc, card.fusion !== undefined ? ASK_A_CHANGE : (card.repondre ?? SEND), () => send_({ question, texte: input.value }), { prix: card.prixDuTexte });
+  const send = buttonAction(doc, card.repondre ?? SEND, () => send_({ question, texte: input.value }), { prix: card.prixDuTexte });
   const sendButton = send.children?.[0];
   const nothingToSend = (/** @type {string} */ typed) => typed.trim() === "" && !(takesFiles && attached.length > 0);
   if (sendButton !== undefined) sendButton.disabled = nothingToSend(draft);
@@ -269,7 +259,7 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   // A card with choices folds its field behind a button; without choice, or with a typed text, it stays open.
   const folded = card.choix.length > 0 && draft === "";
   sentence.hidden = folded;
-  const openTheField = buttonOfTheFamily(doc, card.fusion !== undefined ? ASK_A_CHANGE : IN_MY_WORDS, undefined, { sorte: "discret" });
+  const openTheField = buttonOfTheFamily(doc, IN_MY_WORDS, undefined, { sorte: "discret" });
   openTheField.className = "en-mes-mots";
   openTheField.hidden = !folded;
   openTheField.addEventListener("click", () => {

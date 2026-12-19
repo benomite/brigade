@@ -7,7 +7,7 @@ import { createHash, randomInt } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { availableParallelism, hostname, release, type } from "node:os";
 import { join } from "node:path";
-import { ecrireSecret } from "../../droits.ts";
+import { writeSecret } from "../../droits.ts";
 import type { Gh } from "../../kitchen/github.ts";
 
 export const STATION_FILE = "brigade-station.json";
@@ -57,7 +57,7 @@ export function stationPublisher(options: { root: string; gh: Gh; engine: () => 
   const file = join(options.root, LOCAL_FILE);
   return async (): Promise<boolean> => {
     let local = readLocal(options.root);
-    const save = () => ecrireSecret(file, `${JSON.stringify(local, null, 2)}\n`);
+    const save = () => writeSecret(file, `${JSON.stringify(local, null, 2)}\n`);
     const projects = options.projects?.();
     const key = JSON.stringify([options.engine() ?? null, projects ?? null, local.gist]);
     if (key === written && now() - at < BEAT_MS) return false;

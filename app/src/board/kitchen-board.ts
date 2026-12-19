@@ -30,7 +30,7 @@ export type CardKind = "idea" | "bug" | "need" | "information";
 export const kindOf = (labels: readonly string[]): CardKind | undefined =>
   labels.includes(LABELS.idea) ? "idea" : labels.some((l) => l === "bug" || l === "fix") ? "bug" : labels.some((l) => l === "product" || l === "feature") ? "need" : labels.some((l) => l === "information" || l === "info") ? "information" : undefined;
 export type CardTag = { text: string; yellow?: true };
-export type CardAction = "Answer" | "Choose a direction" | "Approve screens" | "Review and merge" | "See what to do";
+export type CardAction = "Answer" | "Choose a direction" | "Review" | "Review and merge" | "See what to do";
 export type BoardColumn = { key: BoardColumnKey; title: string; cards: BoardCard[] };
 // An open epic (label `epic`) and how far its children are: `children` is every child, open or closed; `done` those closed
 // and those whose pull request was merged on `epic/<n>`; `pr`, its open pull request `epic/<n>` → `main`; `onTheRail`, it carries `fire`.

@@ -25,7 +25,7 @@ const review = (): DesignRequest => ({ kind: "review", pr: CURRENT.pr, head: HEA
 type ReviewEvent = "the kitchen asks the chef" | "the chef approves" | "the chef sends back, with words" | "the pass refuses" | "the kitchen applies the send-back";
 type ReviewState = "ask" | "wait" | "approved" | "send-back";
 export const REVIEW: Flow<ReviewState, ReviewEvent> = {
-  title: "Review of a delivery that changes screens",
+  title: "Review of a delivery, judged by a human",
   initial: "ask",
   read: (comments) => reviewState(comments, CURRENT).kind,
   comment: (event) => {
@@ -111,9 +111,9 @@ function diagram(flow: Flow<string, string>): string {
 
 export function page(): string {
   return [
-    "# The design review, as the kitchen reads it",
+    "# The review card, as the kitchen reads it",
     "",
-    "Generated from `runtime/test/design/flow-model.ts`, which `runtime/test/design/flow.test.ts` plays on the real `reviewState` and `sketchesState`: every state against every event. After a change, redraw it with `node runtime/test/design/flow-model.ts > docs/design-review-flow.md`. The states are what the kitchen and the app read from a ticket's comments alone (`runtime/src/shared/design/decisions.ts`); an event that is not on an arrow changes nothing.",
+    "Generated from `runtime/test/design/flow-model.ts`, which `runtime/test/design/flow.test.ts` plays on the real `reviewState` and `sketchesState`: every state against every event. After a change, redraw it with `node runtime/test/design/flow-model.ts > docs/design-review-flow.md`. There is one card for every review a human judges (the chef, or a login of the project): the review's `judge` says who is asked, its `proof` says what the card shows (the captures of a `capture` proof, or the change alone). The old kinds (a risk zone, an epic's release, a design review) are reviews read from the old keys of `.brigade/kitchen.json` and have no card of their own. The states are what the kitchen and the app read from a ticket's comments alone (`runtime/src/shared/design/decisions.ts`); an event that is not on an arrow changes nothing.",
     "",
     ...FLOWS.flatMap((flow) => [`## ${flow.title}`, "", diagram(flow as Flow<string, string>), ""]),
   ].join("\n");

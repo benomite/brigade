@@ -1,22 +1,19 @@
-// A delivery's captures, checked before the pass (spec 8.3): `docs/captures/<n>/review.json` and its PNG files are read from the
-// commit, never from the worktree, and must be valid and current. Nothing here trusts a file name, a mode or an image's own words.
-import { parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches } from "../shared/design/review-file.ts";
+// A delivery's proof, checked before the pass (spec 8.3): the pass made it (proof.ts), and `docs/captures/<n>/review.json` and its PNG files are read
+// from the proof's commit, never from a worktree, and must be valid and made at this head. Nothing here trusts a file name, a mode or an image's own words.
+import { decided, filesOf, isAudioName, parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches } from "../shared/design/review-file.ts";
 import type { Git } from "../kitchen/kitchen.ts";
 import type { Issue } from "../kitchen/decide.ts";
-import type { Gestures } from "../kitchen/github.ts";
-import { countEpicTry, openCapturesChild, type EpicTries } from "../epics.ts";
 import { sketchesState } from "../shared/design/decisions.ts";
 import { LIMITS, pngProblem } from "../shared/design/limits.ts";
 import { unlessTimedOut } from "../worktree-git.ts";
+import { proofRef } from "./proof.ts";
 
 export type Captures =
   | { kind: "not-needed" }
   | { kind: "no-change"; reason: string }
   | { kind: "review"; review: Review; images: string }
-  // `later`: out of date only because of a change made after the captures were taken.
-  | { kind: "bad"; reason: string; later?: true };
+  | { kind: "bad"; reason: string };
 
-const inside = (path: string, prefixes: readonly string[]) => prefixes.some((prefix) => path.startsWith(prefix));
 type Entry = { mode: string; type: string; blob: string };
 type Run = (...args: string[]) => Promise<string>;
 const bytesOf = async (git: Git, cwd: string, blob: string) => Buffer.from(await git(cwd, ["cat-file", "blob", blob], undefined, true), "latin1");
@@ -37,11 +34,13 @@ async function folderOf(run: Run, head: string, folder: string): Promise<Map<str
   }
   return files;
 }
-// Why an image of the folder is refused, or `null`: a regular file, a PNG, 1 MB at most (its size is read first), its sides within the limit.
+// Why an image (or an audio sample) of the folder is refused, or `null`: a regular file, a PNG, 1 MB at most (a sample: 2 MB) (its size is read first), its sides within the limit.
 async function imageProblem(git: Git, cwd: string, folder: string, name: string, image: Entry | undefined): Promise<string | null> {
   if (image === undefined) return `${folder}/${name} is missing`;
   if (image.mode !== "100644" || image.type !== "blob") return `${folder}/${name} is not a regular file (mode ${image.mode}, ${image.type}): a link or an executable is refused`;
-  if (Number((await git(cwd, ["cat-file", "-s", image.blob])).trim()) > LIMITS.imageBytes) return `${folder}/${name} is over 1 MB`;
+  const audio = isAudioName(name);
+  if (Number((await git(cwd, ["cat-file", "-s", image.blob])).trim()) > (audio ? LIMITS.audioBytes : LIMITS.imageBytes)) return `${folder}/${name} is over ${audio ? 2 : 1} MB`;
+  if (audio) return null;
   const problem = pngProblem(await bytesOf(git, cwd, image.blob));
   return problem === null ? null : `${folder}/${name} is ${problem}`;
 }
@@ -58,75 +57,29 @@ async function blobsOf(git: Git, cwd: string, folder: string, names: Iterable<st
 // The folder of a ticket's captures and sketches: its epic's, once that epic has a branch, else its own.
 export const capturesNumber = (issue: Issue, epicBranches: readonly number[]): number => (issue.epic !== undefined && epicBranches.includes(issue.epic) ? issue.epic : issue.number);
 
-// The first `Captures of epic #N` line of a body, outside quotes and code blocks.
-export function capturesOfBody(body: string): number | undefined {
-  let fence: string | null = null;
-  for (const line of body.split(/\r?\n/)) {
-    const opening = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence !== null) {
-      if (opening !== undefined && opening[0] === fence[0] && opening.length >= fence.length && /^ {0,3}[`~]+\s*$/.test(line)) fence = null;
-      continue;
-    }
-    if (opening !== undefined) fence = opening;
-    else if (!/^(?: {4}|\t)/.test(line) && !/^ {0,3}>/.test(line)) {
-      const found = /^Captures of epic #(\d+)$/.exec(line.trimEnd());
-      if (found !== null) return Number(found[1]);
-    }
-  }
-  return undefined;
-}
-
-export async function checkCaptures(input: { git: Git; cwd: string; head: string; base: string; folder: string; settings: KitchenSettings; required?: boolean }): Promise<Captures> {
+export async function checkCaptures(input: { git: Git; cwd: string; head: string; base: string; folder: string; settings: KitchenSettings; proof: string }): Promise<Captures> {
   const { git, cwd, head, base, folder, settings } = input;
-  if (settings.design !== "chef") return { kind: "not-needed" };
+  const { design, screens } = decided(settings);
+  if (!design) return { kind: "not-needed" };
   const run = (...args: string[]) => git(cwd, args);
-  // Renames and copies are read as a delete and an add (`--no-renames`): both sides count. In `screens`, or, when the list is empty, anywhere but the captures' own folder.
-  const touches = (path: string) => !path.startsWith(`${folder}/`) && (settings.screens.length === 0 || inside(path, settings.screens));
+  // Renames and copies are read as a delete and an add (`--no-renames`): both sides count. In `screens`, or, when the list is empty, anywhere but the proof's own folder.
+  const touches = (path: string) => !path.startsWith(`${folder}/`) && (screens.length === 0 || screens.some((one) => path.startsWith(one)));
   const changed = (await run("diff", "--name-only", "--no-renames", "-z", `${base}...${head}`)).split("\0").filter(Boolean);
-  const needed = input.required === true || settings.screens.length === 0 || changed.some(touches);
+  if (!changed.some(touches)) return { kind: "not-needed" };
 
-  const files = await folderOf(run, head, folder);
+  // The proof the pass made, read from its own commit (`input.proof`), and made at this very head.
+  const files = await folderOf(run, input.proof, folder).catch(unlessTimedOut(() => new Map<string, Entry>()));
   const bad = (reason: string): Captures => ({ kind: "bad", reason });
-  if (!files.has("review.json")) return needed ? bad(`${folder}/review.json is missing: the captures of this delivery are required`) : { kind: "not-needed" };
-  const text = await textOf(run, folder, "review.json", files.get("review.json"));
+  const file = files.get("review.json");
+  if (file === undefined) return bad("the pass has not made the proof of this delivery");
+  const text = await textOf(run, folder, "review.json", file);
   if ("bad" in text) return bad(text.bad);
   const review = parseReview(text.text);
   if ("invalid" in review) return bad(`${folder}/review.json is invalid: ${review.invalid}`);
-
-  const blobs = await blobsOf(git, cwd, folder, new Set(review.screens.flatMap((one) => [one.before, one.after]).filter((one): one is string => one !== null)), files);
+  if (review.source !== head) return bad(`the proof was made for ${review.source.slice(0, 10)}, not for ${head.slice(0, 10)}: the pass makes it again`);
+  const blobs = await blobsOf(git, cwd, folder, new Set(review.screens.flatMap(filesOf)), files);
   if (!(blobs instanceof Map)) return bad(blobs.bad);
-
-  const why = await staleAt(run, review.source, head, base, touches);
-  if (why !== null) {
-    // Current at the commit that last wrote `review.json`, old only since: a change made after them, that whoever took them could not see.
-    const taken = (await run("log", "-1", "--format=%H", head, "--", `${folder}/review.json`)).trim();
-    const later = taken !== "" && (await staleAt(run, review.source, taken, base, touches)) === null;
-    return { kind: "bad", reason: `the captures are out of date: ${why}; take them again from a new commit and put its SHA in "source"`, ...(later ? { later } : {}) };
-  }
   return review.screens.length === 0 ? { kind: "no-change", reason: review.reason as string } : { kind: "review", review, images: await reviewHash(review, blobs) };
-}
-
-// Why captures of `source` are out of date at `head`, or `null`: something in `screens` changed since, beyond what a clean update
-// from the base brought. A git stopped at its time limit is thrown.
-async function staleAt(run: Run, source: string, head: string, base: string, touches: (path: string) => boolean): Promise<string | null> {
-  if (!(await run("merge-base", "--is-ancestor", source, head).then(() => true, unlessTimedOut(() => false)))) return `"source" ${source} is not a commit of this branch`;
-  const since = (await run("rev-list", "--parents", `${source}..${head}`, `^${base}`)).split("\n").filter(Boolean).map((line) => line.split(" ") as [string, ...string[]]);
-  for (const [commit, ...parents] of since) {
-    if (parents.length === 1) {
-      const hit = (await run("diff-tree", "-r", "--no-renames", "--name-only", "--no-commit-id", "-z", commit)).split("\0").find((path) => path !== "" && touches(path));
-      if (hit !== undefined) return `commit ${commit.slice(0, 10)} changes ${hit}`;
-      continue;
-    }
-    // A merge counts when, under `screens`, it is exactly what `git merge` of its parents gives, with no conflict there (on a conflict
-    // `merge-tree` still writes its tree, then the conflicted paths). One resolved outside `screens` changes nothing on screen.
-    const out = parents.length === 2 ? await run("merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", parents[0] as string, parents[1] as string).catch(unlessTimedOut((error: Error & { stdout?: string }) => error.stdout ?? "")) : "";
-    const [merged = "", ...conflicts] = out.split("\0").filter(Boolean);
-    if (!/^[0-9a-f]{40,64}$/.test(merged)) return `merge ${commit.slice(0, 10)} was not a clean merge of its parents`;
-    if (conflicts.some(touches)) return `merge ${commit.slice(0, 10)} was not a clean merge of its parents: it resolves a conflict in ${conflicts.find(touches)}`;
-    const hit = (await run("diff-tree", "-r", "--no-renames", "--name-only", "-z", merged, `${commit}^{tree}`)).split("\0").find((path) => path !== "" && touches(path));
-    if (hit !== undefined) return `merge ${commit.slice(0, 10)} changes ${hit} beyond a clean merge`;
-  }
-  return null;
 }
 
 // A round of sketches (spec 8.6), read from the commit like captures: it changes nothing outside its folder, `sketches.json` is valid,
@@ -180,14 +133,14 @@ export function sketchesDelivery(deps: { git: Git; clone: string; baseFor: (issu
   };
 }
 
-// Which captures a delivery needs (spec 8.2): a lone ticket and an epic's final PR on their own folder; an epic's captures ticket on the
-// epic's folder against its branch, whatever the diff; any other child none. Bad captures: a ticket goes back to a cook (a counted try),
-// an epic gets one captures ticket, never a second while one is open. Returns what the pass is told (in French), or `null` when the
-// delivery was refused and no pass must judge it. Everything is read in the clone, at the given head.
-export function capturesGate(deps: { git: Git; clone: string; base: string; settings: () => KitchenSettings | null; epicBranches: () => number[]; issues: () => Issue[]; comments: (issue: number) => Promise<string[]>; tries: EpicTries; act: Pick<Gestures, "open" | "comment" | "labels">; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void>; log: (line: string) => void }) {
+// Which captures a delivery needs (spec 8.2): a lone ticket on its own folder; an epic's final PR carries them when it has valid ones, and
+// otherwise its proof is its change (the request to its judge says so; no ticket takes captures for it); any other child of an epic none.
+// Bad captures of a ticket send it back to a cook (a counted try). Returns what the pass is told (in French), or `null` when the delivery was
+// refused and no pass must judge it. Everything is read in the clone, at the given head.
+export function capturesGate(deps: { git: Git; clone: string; base: string; settings: () => KitchenSettings | null; epicBranches: () => number[]; comments: (issue: number) => Promise<string[]>; sendBack: (issue: Issue, reason: string, counts: boolean) => Promise<void> }) {
   return async (issue: Issue, head: string): Promise<string | null> => {
     const settings = deps.settings();
-    if (settings === null || settings.design !== "chef") return "";
+    if (settings === null || !decided(settings).design) return "";
     const child = issue.epic !== undefined && deps.epicBranches().includes(issue.epic);
     const n = capturesNumber(issue, deps.epicBranches());
     if (!issue.labels.includes("epic")) {
@@ -199,21 +152,12 @@ export function capturesGate(deps: { git: Git; clone: string; base: string; sett
         return null;
       }
     }
-    // Only a trusted ticket of the epic is its captures ticket: any other child takes none.
-    if (child && (issue.capturesOf !== issue.epic || !issue.trusted)) return "";
-    const result = await checkCaptures({ git: deps.git, cwd: deps.clone, head, base: `origin/${child ? `epic/${n}` : deps.base}`, folder: `docs/captures/${n}`, settings, required: child });
-    if (result.kind === "bad") {
-      if (!issue.labels.includes("epic")) await deps.sendBack(issue, result.reason, true);
-      else if (!deps.issues().some((one) => one.trusted && one.epic === issue.number && one.capturesOf === issue.number)) {
-        // A try of the epic's own, counted once for this head: at the third it is parked and no captures ticket opens. Captures made old
-        // by a change after them (one the chef, the pass or a conflict asked for) cost no try: they are taken again.
-        if (result.later !== true && (await countEpicTry(deps.act, issue, result.reason, head, await deps.tries.comments(issue.number))) === "parked") deps.log(`#${issue.number} epic parked for the supervisor after 3 tries — ${result.reason}`);
-        else deps.log(`#${issue.number} epic: captures child #${await openCapturesChild(deps.act, issue, result.reason)} opened${result.later === true ? ", at no try" : ""} — ${result.reason}`);
-      }
-      return null;
-    }
-    return result.kind === "no-change" ? `Les captures disent qu'aucun écran ne change : « ${result.reason} ». Vérifie cette raison contre le diff : refuse si un écran change.`
-      : result.kind === "review" ? `Les captures de docs/captures/${n}/ sont valides (${result.review.screens.length} écran(s), l'empreinte des images est ${result.images}). Ouvre chaque image.`
-      : "Cette livraison n'a pas besoin de captures.";
+    if (child) return "";
+    const result = await checkCaptures({ git: deps.git, cwd: deps.clone, head, base: `origin/${deps.base}`, folder: `docs/captures/${issue.number}`, proof: proofRef(issue.number), settings });
+    // The proof is the pass's to make, never the cook's: a delivery without a valid one waits for the pass, it goes back to no cook.
+    if (result.kind === "bad") return issue.labels.includes("epic") ? `La preuve de docs/captures/${issue.number}/ n'est pas utilisable (${result.reason}) : la demande au juge de l'epic montrera le changement sans images.` : null;
+    return result.kind === "no-change" ? `La cuisine a lancé l'outil de la review sur la base et sur cette livraison : aucun écran ne change (« ${result.reason} »). Vérifie-le contre le diff : refuse si un écran change.`
+      : result.kind === "review" ? `La cuisine a fait elle-même la preuve de docs/captures/${issue.number}/ avec l'outil de la review, sur la base et sur cette livraison (${result.review.screens.length} écran(s), l'empreinte des images est ${result.images}). Ouvre chaque image.`
+      : "Cette livraison n'a pas besoin de preuve.";
   };
 }

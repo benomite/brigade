@@ -10,9 +10,8 @@ export const FAULTS: Fault[] = [
     what: "the chef's approval is not tied to the change it was given for: a commit pushed after the answer is merged on it",
     rule: "approval-not-for-this-change",
     edits: [
-      { file: "src/chef-approval.ts", from: "asked?.pr === pr && asked.change === change && asked.answer?.approves === true", to: "asked?.pr === pr && asked.answer?.approves === true" },
-      { file: "src/chef-approval.ts", from: "if (approves && state === null && asked?.head !== head) return again();", to: "" },
-      { file: "src/chef-approval.ts", from: "if (state === null && change !== asked?.change) return again();", to: "" },
+      { file: "src/shared/design/decisions.ts", from: "request.images !== current.images || request.change !== current.change) return { kind: \"ask\" };", to: "request.images !== current.images) return { kind: \"ask\" };" },
+      { file: "src/chef-approval.ts", from: "if (state.kind === \"ask\" || (state.kind === \"approved\" && state.head !== head)) return again();", to: "if (state.kind === \"ask\") return again();" },
     ],
   },
   {

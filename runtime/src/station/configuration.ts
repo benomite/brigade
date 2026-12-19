@@ -12,8 +12,6 @@
 //
 // Tout le reste vient de la station : son environnement, que chaque projet hérite, et ses répertoires.
 import { readFileSync } from "node:fs";
-import { isAbsolute, join, resolve, sep } from "node:path";
-import { LECTURES_INTERDITES } from "../bac-a-sable/configuration.ts";
 import { PROJECT_NAME } from "../project-name.ts";
 import { DECISIONS } from "../decision-names.ts";
 
@@ -21,40 +19,6 @@ import { DECISIONS } from "../decision-names.ts";
 // verrou, runs, worktrees), le clone de chacun, et les worktrees de ses cooks (sous son état, ou sous l'atelier).
 export const CONFIGURATION = "projets";
 export const ETATS = "etat";
-export const CLONES = "clones";
-export const WORKTREES = "worktrees";
-
-// L'atelier de la station : là où vit le git de ses projets (le clone de chacun et les worktrees de ses cooks). Sur un
-// serveur, c'est le répertoire de la station : le clone sous `clones/`, les worktrees sous l'état du projet. Sur
-// l'ordinateur du chef, l'app pose la station sous `~/.config/brigade`, qu'aucun cook du bac à sable ne lit ni n'écrit
-// (`bac-a-sable/configuration.ts`) : ni son worktree ni son `git` n'y fonctionneraient. L'atelier vit alors sous le
-// compte, hors de ce qu'un cook ne lit pas, et l'état du projet (journal, décisions, verrou) reste sous la station.
-// Aucun réglage : la place se déduit de celle de la station.
-export const ATELIER_SOUS_LE_COMPTE = join(".local", "share", "brigade", "station");
-const sous = (parent: string, enfant: string) => enfant === parent || enfant.startsWith(`${parent}${sep}`);
-
-export function atelierDeLaStation(racine: string, home: string | undefined): string {
-  const station = resolve(racine);
-  if (home === undefined || !isAbsolute(home)) return station;
-  return LECTURES_INTERDITES.some((relatif) => sous(join(home, relatif), station)) ? join(home, ATELIER_SOUS_LE_COMPTE) : station;
-}
-
-export type LieuxDuProjet = { clone: string; worktrees: string };
-
-// Les lieux d'un projet dans le répertoire de la station : ceux d'avant l'atelier, et ceux d'un serveur.
-export const lieuxSousLaStation = (racine: string, nom: string): LieuxDuProjet => ({ clone: join(racine, CLONES, nom), worktrees: join(racine, ETATS, nom, WORKTREES) });
-
-export function lieuxDuProjet(racine: string, nom: string, home: string | undefined): LieuxDuProjet {
-  const atelier = atelierDeLaStation(racine, home);
-  return atelier === resolve(racine) ? lieuxSousLaStation(racine, nom) : { clone: join(atelier, CLONES, nom), worktrees: join(atelier, WORKTREES, nom) };
-}
-
-// Le répertoire sous lequel vivent les worktrees de tous les projets de la station : c'est là que le bac à sable
-// s'éprouve, pour un cook d'essai.
-export function worktreesDeLaStation(racine: string, home: string | undefined): string {
-  const atelier = atelierDeLaStation(racine, home);
-  return atelier === resolve(racine) ? join(atelier, ETATS) : join(atelier, WORKTREES);
-}
 
 export type ProjetConfigure = {
   nom: string;

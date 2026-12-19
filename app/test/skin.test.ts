@@ -272,7 +272,7 @@ describe("les polices : Archivo pour l'interface, JetBrains Mono pour ce qui se 
     const [, politique = ""] = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html) ?? [];
     // Une image ne vient que du process principal, en `data:`. Aucune demande
     // ne part de la page : l'onglet Agents passe par le pont (ticket 4569).
-    assert.deepEqual(politique.split("; "), ["default-src 'none'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "font-src 'self'", "img-src data:"]);
+    assert.deepEqual(politique.split("; "), ["default-src 'none'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "font-src 'self'", "img-src data:", "media-src data:"]);
     // Et le module de la vue ne va rien chercher lui-même.
     assert.doesNotMatch(read("vue.js"), /\bfetch\(|XMLHttpRequest|WebSocket|EventSource|new FontFace|import\(\s*["'`]https?:/);
   });

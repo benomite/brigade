@@ -2,7 +2,6 @@
 // Trusted: the project's owner or a member at Developer (30) and above, inherited group members included. Only their text leaves this module; every text posted has its markers made inert.
 // What the free tier lacks is replaced: no "blocked by" links (the `Depends on #N` lines are read and written), no closing reason (the `not-planned` label says it).
 import { inert } from "../../chef-approval.ts";
-import { capturesOfBody } from "../../design/captures.ts";
 import type { Gl } from "../../kitchen/gitlab.ts";
 import type { HostReader } from "../../code-host/reader.ts";
 import type { Issue } from "../../kitchen/decide.ts";
@@ -53,7 +52,7 @@ export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async
         const body = raw.description ?? "";
         // Split: its split comment is among its notes, or its branch `epic/N` exists.
         const said = raw.labels.includes("epic") ? (await notes(raw.iid).catch(() => [])).find((one) => SPLIT.test(one.body)) : undefined;
-        issues.push({ number: raw.iid, title: raw.title, labels: raw.labels, author: raw.author?.username, comments: raw.user_notes_count, trusted: await trustOf(raw, members), split: said === undefined && !epicBranches.includes(raw.iid) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing({ title: raw.title, body }) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(body)?.[1]) || undefined, capturesOf: capturesOfBody(body), tools: toolsOf(body).length > 0 ? toolsOf(body) : undefined, dependsOn: dependsOn(body) });
+        issues.push({ number: raw.iid, title: raw.title, labels: raw.labels, author: raw.author?.username, comments: raw.user_notes_count, trusted: await trustOf(raw, members), split: said === undefined && !epicBranches.includes(raw.iid) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing({ title: raw.title, body }) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(body)?.[1]) || undefined, tools: toolsOf(body).length > 0 ? toolsOf(body) : undefined, dependsOn: dependsOn(body) });
       }
       return { issues, prs, epicBranches, viewer: (await gl.user()).username };
     },

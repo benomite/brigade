@@ -24,10 +24,10 @@ test("reviewState: no request, a request with no answer, an approval and a send-
 test("reviewState: the request starts with the opening and lists every reason, its marker on its own line", () => {
   const one: ReviewRequest = { kind: "review", pr: 7, head: HEAD, images: IMAGES, change: "none" };
   const text = requestBody(one, { screens: 3, risky: ["a.ts", "b.ts"], release: true });
-  assert.equal(text, "Parked for the chef: the pass approved PR #7, but it changes 3 screens, and it touches a risk zone (a.ts, b.ts), and this project's release is the chef's: it waits for the chef.");
+  assert.equal(text, "The pass approves PR #7, but it changes 3 screens, and it touches a risk zone (a.ts, b.ts), and this project's release is the chef's: it waits for the chef.");
   assert.ok(text.startsWith(`${OPENING}7, but `));
   assert.ok(!text.includes("<!--"));
-  assert.equal(requestBody(one, { screens: 1, risky: [], release: false }), "Parked for the chef: the pass approved PR #7, but it changes 1 screen: it waits for the chef.");
+  assert.equal(requestBody(one, { screens: 1, risky: [], release: false }), "The pass approves PR #7, but it changes 1 screen: it waits for the chef.");
 });
 
 test("reviewState: an answer before the request, or about another PR, images or change, counts for nothing", () => {
