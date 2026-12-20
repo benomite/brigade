@@ -11,15 +11,24 @@ type WorkflowEntry = readonly [number, { name: string; push: boolean; paths?: st
 export type Workflows = Map<number, WorkflowEntry[1]>;
 
 export async function baseWorkflows(gh: Gh, repo: string, base: string): Promise<Workflows | null> {
-  const listed = await gh(["api", `repos/${repo}/actions/workflows?per_page=100`]).then((raw) => (JSON.parse(raw) as { workflows: Array<{ id: number; name: string; path: string; state: string }> }).workflows, () => null);
+  const viaActions = await gh(["api", `repos/${repo}/actions/workflows?per_page=100`]).then((raw) => (JSON.parse(raw) as { workflows: Array<{ id: number; name: string; path: string; state: string }> }).workflows, () => null);
+  // The Actions list unreadable (#6080): the files of the base branch's workflow directory say the same thing.
+  const listed = viaActions ?? await gh(["api", `repos/${repo}/contents/.github/workflows?ref=${base}`]).then((raw) => {
+    const dir = JSON.parse(raw) as unknown;
+    const files = Array.isArray(dir) ? (dir as Array<{ name?: string; path: string; type?: string }>).filter((one) => typeof one.name === "string") : [];
+    if (files.length === 0) return null;
+    return (files as Array<{ name: string; path: string; type?: string }>).filter((one) => one.type !== "dir" && /\.ya?ml$/.test(one.name)).map((one, at) => ({ id: -1 - at, name: one.name, path: one.path, state: "active" }));
+  }, () => null);
   if (!listed) return null;
   const found = await Promise.all(listed.filter((one) => one.state !== "deleted").map(async (one) => {
     const text = await gh(["api", `repos/${repo}/contents/${one.path}?ref=${base}`]).then((raw) => Buffer.from((JSON.parse(raw) as { content?: string }).content ?? "", "base64").toString("utf8"), (error: Error) => (/404|not found/i.test(error.message) ? null : undefined));
     if (text === null) return null;
     // Only the parsed `on:` decides: an old push run (a trigger since removed, a `workflow_call`) proves nothing. A file that
     // could not be read (undefined, #5547) or that GitHub does not inline (over 1 MB) proves nothing either: no push run is claimed missing.
-    if (text === undefined || !/^\uFEFF?\s*["']?on["']?\s*:/m.test(text)) return [one.id, { name: one.name, push: false }] as WorkflowEntry;
-    return [one.id, { name: one.name, push: pushesTo(text, base), ...pushPaths(text) }] as WorkflowEntry;
+    // A workflow listed from its file (id < 0) is named by its `name:`, as GitHub names its runs.
+    const name = one.id < 0 ? /^name:\s*["']?([^"'\r\n#]+?)["']?\s*(#.*)?$/m.exec(text ?? "")?.[1] ?? one.name : one.name;
+    if (text === undefined || !/^\uFEFF?\s*["']?on["']?\s*:/m.test(text)) return [one.id, { name, push: false }] as WorkflowEntry;
+    return [one.id, { name, push: pushesTo(text, base), ...pushPaths(text) }] as WorkflowEntry;
   }));
   return new Map(found.filter((one) => one !== null));
 }
@@ -122,7 +131,8 @@ export async function latestCommitRuns(gh: Gh, repo: string, base: string, workf
   const shown = typeof runs === "string" ? runs
     : runs.length === 0 && all.length > 0 && all.every((one) => !one.push) ? `no workflow is triggered by a push to ${base} (${all.map((one) => one.name).join(", ")} run on other events): no run is expected for this commit, and Actions is not at fault; the PR's CI result is the verdict`
     : runs.length === 0 && all.length > 0 && expected.length === 0 ? `no run is expected for this commit: ${all.filter((one) => one.push).map((one) => one.name).join(", ")} declare a push to ${base} only for changes to certain paths, and this commit touches none of them; Actions is not at fault`
-    : runs.length === 0 ? `expected push run missing${workflows ? ` (${expected.map((one) => one.name).join(", ")} declare a push to ${base})` : ""}: NO run exists for it: GitHub Actions did not run on this commit; the runs above are older and say nothing about it\n${await whyNone(gh, repo, base)}`
+    : runs.length === 0 && !workflows ? `no run exists for this commit; the workflow files could not be read, so a push run is not known to be expected: nothing is claimed missing`
+    : runs.length === 0 ? `expected push run missing (${expected.map((one) => one.name).join(", ")} declare a push to ${base}): NO run exists for it: GitHub Actions did not run on this commit; the runs above are older and say nothing about it\n${await whyNone(gh, repo, base)}`
     : runs.map((run) => `${run.name} [${run.event}] : ${run.conclusion ?? `${run.status}, not finished`}`).join("; ");
   // Runs exist but a push workflow has none of event push on this commit (only a schedule ran, say): its push run is missing.
   const absent = typeof runs === "string" || !workflows ? [] : expected.filter((one) => !runs.some((run) => run.name === one.name && run.event === "push")).map((one) => one.name);
