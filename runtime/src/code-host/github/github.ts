@@ -4,7 +4,7 @@ import { failureLines } from "../../failure-lines.ts";
 import { failingJobs, type Failure, type JobRow, hasRun, resultOf, whatFailed } from "./ci.ts";
 import { previousReport } from "./previous-report.ts";
 import { pullsText } from "./remote-state.ts";
-import { baseWorkflows, latestCommitRuns, readHead, type BranchRun } from "./head-runs.ts";
+import { baseWorkflows, latestCommitRuns, readHead, workflowOf, type BranchRun, type LocalFiles } from "./head-runs.ts";
 import type { Checks, PullRequest } from "../../kitchen/decide.ts";
 import type { Gh } from "../../kitchen/github.ts";
 import type { CodeHost, Run } from "../host.ts";
@@ -38,14 +38,14 @@ export const deliveriesOf = (raws: RawPr[]): PullRequest[] => raws.flatMap((raw)
 });
 
 // What the supervisor sees of the base branch: the last completed run of each workflow, whatever its name and trigger, and its last merge. A read that fails says why.
-export async function baseFacts(gh: Gh, repo: string, base: string, mask: (raw: string) => string): Promise<string> {
-  const workflows = await baseWorkflows(gh, repo, base);
+export async function baseFacts(gh: Gh, repo: string, base: string, mask: (raw: string) => string, local?: LocalFiles): Promise<string> {
+  const workflows = await baseWorkflows(gh, repo, base, local);
   const fetched = await gh(["api", `repos/${repo}/actions/runs?branch=${base}&status=completed&per_page=100`]).then((raw) => (JSON.parse(raw) as { workflow_runs: BranchRun[] }).workflow_runs, (error: Error) => `could not be read: ${error.message.slice(0, 200)}`);
-  const own = typeof fetched === "string" || !workflows ? [] : (await Promise.all([...workflows.keys()].map((id) => gh(["api", `repos/${repo}/actions/workflows/${id}/runs?branch=${base}&status=completed&per_page=1`]).then((raw) => (JSON.parse(raw) as { workflow_runs?: BranchRun[] }).workflow_runs ?? [], () => [] as BranchRun[])))).flat();
+  const own = typeof fetched === "string" || !workflows ? [] : (await Promise.all([...workflows.keys()].filter((id) => id > 0).map((id) => gh(["api", `repos/${repo}/actions/workflows/${id}/runs?branch=${base}&status=completed&per_page=1`]).then((raw) => (JSON.parse(raw) as { workflow_runs?: BranchRun[] }).workflow_runs ?? [], () => [] as BranchRun[])))).flat();
   // A workflow's run on the last commit, if over and newer, is its latest run: the completed list can predate it (it finished between the two reads).
   const head = await readHead(gh, repo, base);
   const onHead = typeof head.runs === "string" ? [] : head.runs.filter((run): run is typeof run & BranchRun => run.status === "completed" && run.event === "push" && run.workflow_id !== undefined && run.conclusion !== null && !!run.id);
-  const newest = typeof fetched === "string" ? [] : [...new Map([...fetched, ...own, ...onHead].filter((run) => !workflows || workflows.has(run.workflow_id)).sort((a, b) => (a.created_at ?? a.updated_at).localeCompare(b.created_at ?? b.updated_at)).map((run) => [run.workflow_id, run])).values()];
+  const newest = typeof fetched === "string" ? [] : [...new Map([...fetched, ...own, ...onHead].filter((run) => !workflows || workflowOf(workflows, run)).sort((a, b) => (a.created_at ?? a.updated_at).localeCompare(b.created_at ?? b.updated_at)).map((run) => [run.workflow_id, run])).values()];
   const runs = typeof fetched === "string" ? fetched : newest.map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé";
   // The kitchen holds the token, the cook and the supervisor do not: it reads the failing jobs and the tail of their logs for them (#5542).
   const reads = await Promise.all(newest.filter((run) => run.id && ["failure", "timed_out", "startup_failure"].includes(run.conclusion)).map((run) => gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`]).then((raw) => {
@@ -63,7 +63,7 @@ export function githubCodeHost(gh: Gh, repo: string, ticketsAt?: TicketsAt): Cod
   const api = async <T>(path: string): Promise<T> => JSON.parse(await gh(["api", `repos/${repo}/${path}`])) as T;
   const FAILED_RUN = new Set(["failure", "timed_out", "cancelled", "startup_failure", "action_required"]);
   return {
-    baseFacts: (base, mask) => baseFacts(gh, repo, base, mask),
+    baseFacts: (base, mask, local) => baseFacts(gh, repo, base, mask, local),
     pullsText: (branches) => pullsText(gh, repo, branches),
     previousReport: (issue, pr, mask, log) => previousReport({ gh, repo, mask, log }, issue, pr),
     result: (branch, sha) => resultOf(gh, repo, branch, sha), hasRun: (branch, sha) => hasRun(gh, repo, branch, sha), whatFailed: (failures, mask) => whatFailed(gh, repo, failures, mask),

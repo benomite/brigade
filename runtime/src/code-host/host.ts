@@ -14,7 +14,7 @@ export type CodeHost = {
   headOf(base: string): Promise<string | undefined>; // the last commit of the base branch
   runs(commit: string): Promise<Run[]>; cancelRun(run: number): Promise<void>; rerunFailed(run: number): Promise<void>; failedJobs(commit: string): Promise<Array<{ run: number; job: number }>>;
   // What the kitchen reads for the agents and for the epics' branches, on the host the project declares.
-  baseFacts(base: string, mask: (raw: string) => string): Promise<string>; // what the supervisor sees of the base: its last runs, its last merge, what failed
+  baseFacts(base: string, mask: (raw: string) => string, local?: { list: () => Promise<string[]>; read: (path: string) => Promise<string> }): Promise<string>; // what the supervisor sees of the base: its last runs, its last merge, what failed
   pullsText(branches: string[] | null): Promise<string>; // the deliveries an agent would have asked for: null the open ones, else those of these branches
   previousReport(issue: number, delivery: number, mask: (raw: string) => string, log: (line: string) => void): Promise<string>; // the report of a ticket's last delivery, fenced as data; "" when none
   result(branch: string, sha: string): Promise<Result>; hasRun(branch: string, sha: string): Promise<boolean>; whatFailed(failures: Failure[], mask: (raw: string) => string): Promise<string>; // the verdict of a commit of a branch, whether any run started for it, what failed

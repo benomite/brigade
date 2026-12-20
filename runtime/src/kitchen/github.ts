@@ -23,14 +23,14 @@ export const ghCli = (bin: string, env: NodeJS.ProcessEnv): Gh => (args, input) 
   });
 
 // What the supervisor sees of the base branch (the last completed run of each workflow, whatever its name and trigger; its last merge) and of each parked ticket (its last comment). A read that fails says why.
-export async function mainFacts(act: Pick<Gestures, "comments" | "baseFacts">, base: string, issues: Issue[], mask: (raw: string) => string = (raw) => raw): Promise<{ main: string; parked: string[] }> {
+export async function mainFacts(act: Pick<Gestures, "comments" | "baseFacts">, base: string, issues: Issue[], mask: (raw: string) => string = (raw) => raw, local?: Parameters<Gestures["baseFacts"]>[2]): Promise<{ main: string; parked: string[] }> {
   // A ticket the supervisor blocked on the chef's card is read too, by its last word, so it goes back on the rail once its cause is gone (#6059).
   const parked = issues.filter((one) => one.labels.includes("parked") || (one.labels.includes("parked:chef") && !one.labels.includes("approved"))).map(async (one) => {
     const last = (await act.comments(one.number).catch(() => [])).at(-1)?.body;
     if (!one.labels.includes("parked") && blockedLast(last) === undefined) return [];
     return [`#${one.number}: ${last?.slice(0, 1500) ?? "(no comment)"}${stuckEpic(one, issues) ? "\nSTUCK: this epic has no open child, so it waits for nothing; open the missing child (split on this epic)." : ""}`];
   });
-  return { main: await act.baseFacts(base, mask), parked: (await Promise.all(parked)).flat() };
+  return { main: await act.baseFacts(base, mask, local), parked: (await Promise.all(parked)).flat() };
 }
 
 // A parked epic with no open child of its own is not waiting for a ticket: the child it names does not exist.
