@@ -61,3 +61,9 @@ test("the latest merged PR of a ticket decides, whatever the order: an earlier `
     assert.deepEqual(closed, [[7, "Delivered: merged in https://x/pull/70.", "completed"]]);
   }
 });
+
+test("a taken ticket with a running cook stays open even when an old PR of its branch is merged (#6088)", async () => {
+  const { closed, labels, run } = setup({ main: [{ number: 70, branch: "cook/7-github", merged: "2026-12-19T22:51:00Z" }] });
+  await run([issue(7, { labels: ["fire", "taken"] })], [], new Set([7]));
+  assert.deepEqual([closed, labels], [[], []]);
+});

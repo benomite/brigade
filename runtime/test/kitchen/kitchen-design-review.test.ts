@@ -178,6 +178,17 @@ test("a delivery whose push fails is kept with its report, then pushed by the ki
   assert.ok(!k.ticket.comments.some((comment) => comment.startsWith("Sent back")), k.ticket.comments.join("\n"));
 });
 
+test("a reopened ticket whose delivery waits to be published is not closed for its old merged PR (#6088)", async () => {
+  const k = keptKitchen();
+  k.fake.prs.push({ number: 50, head: "cook/1-github", checks: "SUCCESS", merged: true, base: "main", body: "an earlier delivery, no keyword" });
+  sh(k.clone, "remote", "set-url", "--push", "origin", join(k.root, "unreachable.git"));
+  const kitchen = k.restart();
+  await turnsUntil(() => k.lines.some((line) => line.includes("not published")), kitchen.turn, 20);
+  await kitchen.turn();
+  assert.equal(k.ticket.closed, false, k.lines.join("\n"));
+  assert.ok(k.ticket.labels.includes("taken"), k.ticket.labels.join(","));
+});
+
 test("a push that worked and a pull request that failed: the retry only opens the pull request (#4880, 2)", async () => {
   const k = keptKitchen();
   k.fake.options.failCreates = 1;

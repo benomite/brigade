@@ -103,6 +103,7 @@ export function fakeGh() {
     }
     if (args[0] === "api" && args[1]?.startsWith("repos/o/r/actions/runs?branch=main")) return JSON.stringify({ workflow_runs: [{ workflow_id: 1, name: "tests", event: "workflow_dispatch", conclusion: "failure", updated_at: "2026-11-27T12:00:00Z" }] });
     if (args[0] === "api" && args[1]?.startsWith("repos/o/r/commits?sha=main")) return JSON.stringify([{ commit: { committer: { date: "2026-11-27T11:00:00Z" } } }]);
+    if (args[0] === "api" && args[1]?.startsWith("repos/o/r/pulls?state=closed&base=")) return JSON.stringify(prs.filter((p) => p.merged && p.base === args[1]?.split("&base=")[1]?.split("&")[0]).map((p) => ({ number: p.number, created_at: "2026-11-29T10:00:00Z", merged_at: "2026-11-29T11:00:00Z", head: { ref: p.head } })));
     if (args[0] === "api" && args[1]?.startsWith("repos/")) {
       const i = issues.get(Number(args[1].split("/").pop())) as FakeIssue;
       return JSON.stringify({ id: i.number + 10000, state: i.closed ? "closed" : "open", title: i.title, body: i.body, author_association: "OWNER", labels: i.labels.map((name) => ({ name })) });
