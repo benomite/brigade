@@ -1,4 +1,4 @@
-// A ticket whose pull request was merged (by the chef, by GitHub's own button, by a merge the kitchen did not see end) stays open with `in-pass`
+// A ticket whose pull request was merged (by the chef, by GitHub's own button, by a merge the kitchen did not see end) stays open with `in-pass` or `taken`
 // when nothing closed it: no `Closes #N` reached the merge commit, or the merge went into an epic's branch. The kitchen closes it, whatever the merge says.
 import { epicBranch } from "./epics.ts";
 import type { Issue, PullRequest } from "./kitchen/decide.ts";
@@ -8,7 +8,7 @@ import { LABELS } from "./shared/labels.ts";
 export function mergedTicketSweep({ act, base, log }: { act: Pick<Gestures, "mergedPrs" | "prBody" | "link" | "close" | "labels">; base: string; log: (line: string) => void }) {
   return async function sweep(issues: Issue[], prs: PullRequest[], busy: Set<number> = new Set()) {
     const open = new Set(prs.map((pr) => pr.issue));
-    const waiting = issues.filter((one) => one.labels.includes(LABELS.inPass) && !open.has(one.number) && !busy.has(one.number));
+    const waiting = issues.filter((one) => (one.labels.includes(LABELS.inPass) || one.labels.includes(LABELS.taken)) && !open.has(one.number) && !busy.has(one.number));
     if (waiting.length === 0) return;
     const targets = [...new Set(waiting.map((one) => (one.epic === undefined ? base : epicBranch(one.epic))))];
     const merged = new Map<number, { number: number; at: string }>();
@@ -27,7 +27,7 @@ export function mergedTicketSweep({ act, base, log }: { act: Pick<Gestures, "mer
         if (/^Part of \S+\s*$/m.test(await act.prBody(delivery))) continue;
         const link = await act.link(delivery);
         await act.close(issue.number, `Delivered: merged${link === "" ? ` (delivery ${delivery})` : ` in ${link}`}.`, "completed");
-        await act.labels(issue.number, [], [LABELS.inPass, LABELS.approved, LABELS.taken]);
+        await act.labels(issue.number, [], [LABELS.inPass, LABELS.approved, LABELS.taken, ...issue.labels.filter((label) => /^try:\d+$/.test(label))]);
         log(`#${issue.number} closed: its PR #${delivery} is merged`);
       } catch (error) {
         log(`#${issue.number} not closed although its PR #${delivery} is merged — ${(error as Error).message}`);
