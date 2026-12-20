@@ -259,7 +259,7 @@ test("main's reading checks the workflows' triggers on main: a PR-only CI explai
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
   const { main } = await mainFacts(host(gh), "main", []);
-  assert.match(main, /no workflow is triggered by a push to main \(tests, release run on other events\).*Actions is not at fault/);
+  assert.match(main, /no workflow is triggered by a push to main \(tests \[pull_request\], release \[push, workflow_dispatch\] run on other events\).*Actions is not at fault/);
   assert.doesNotMatch(main, /did not run|disabled, minutes/);
   assert.doesNotMatch(main, /preprod/);
   assert.match(main, /tests \(pull_request\)/);
@@ -449,8 +449,24 @@ test("main's reading, with the Actions workflow list unreadable, reads the workf
     return JSON.stringify([{ sha: "a3c628b1119999", commit: { committer: { date: "2026-12-05T12:46:11Z" } } }]);
   };
   const { main } = await mainFacts(host(gh), "main", []);
-  assert.match(main, /no workflow is triggered by a push to main \(CI run on other events\)/);
+  assert.match(main, /no workflow is triggered by a push to main \(CI \[pull_request\] run on other events\)/);
   assert.doesNotMatch(main, /expected push run missing|could not be read/);
+});
+
+test("main's reading, with the Actions list and the file contents unreadable through the API, reads origin/main through git and lists the pull_request run (#6083)", async () => {
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("/actions/workflows?") || path.includes("/contents/")) throw new Error("boom");
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [{ id: 5, workflow_id: 77, name: "CI", event: "pull_request", status: "completed", conclusion: "success", created_at: "2026-12-18T10:00:00Z", updated_at: "2026-12-18T10:05:00Z", head_sha: "bbbbbbbb1111" }] });
+    return JSON.stringify([{ sha: "a3c628b1119999", commit: { committer: { date: "2026-12-05T12:46:11Z" } } }]);
+  };
+  const local = { list: async () => [".github/workflows/ci.yml"], read: async () => "name: CI\non:\n  pull_request:\n" };
+  const { main } = await mainFacts(host(gh), "main", [], (raw) => raw, local);
+  assert.match(main, /CI \(pull_request bbbbbbbb\) : success/);
+  assert.match(main, /no workflow is triggered by a push to main \(CI \[pull_request\] run on other events\)/);
+  assert.doesNotMatch(main, /expected push run missing|could not be read|aucun run terminé/);
 });
 
 test("main's facts carry the failing jobs and the tail of their logs, for a repair-main ticket on a private repository (#5542)", async () => {
