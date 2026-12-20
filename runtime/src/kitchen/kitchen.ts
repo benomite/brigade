@@ -294,12 +294,13 @@ export function openKitchen(options: KitchenOptions) {
       state = await keepEpicLabels(await act.queue(), act, log);
     }
     if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, sandbox: options.sandbox, log, busy: listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])) }, state.issues, act, mask);
+    // A run still on disk (running, or ended with its answer kept for GitHub) holds its ticket from the merged-ticket sweep.
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
     const publishing = kept.waiting();
     await upkeep(() => kept.retry(new Map(state.issues.map((issue) => [issue.number, issue]))), "the kept deliveries could not be retried");
     await rerunMain().catch((error: Error) => log(`a red main could not be run again — ${error.message}`));
     await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
-    await upkeep(() => closeMergedTickets(state.issues, state.prs, new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])))), "the tickets of merged pull requests could not be closed");
+    await upkeep(() => closeMergedTickets(state.issues, state.prs, new Set([...Object.values(listRuns(runs)).flat().flatMap((run) => (run.issue === null ? [] : [run.issue])), ...publishing])), "the tickets of merged pull requests could not be closed");
     await closeOrphanPrs(new Set(state.issues.map((one) => one.number)), state.prs, new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])))).catch((error: Error) => log(`the pull requests of closed tickets could not be closed — ${error.message}`));
     await upkeep(async () => logWaiting(state.issues, state.prs), "the waiting tickets could not be logged");
     await upkeep(() => closeFinishedEpics(state.issues, (n) => act.comments(n), act, log, state.epicBranches), "the finished epics could not be closed");
