@@ -6,6 +6,7 @@
 
 import { buttonAction, created, sentence } from "../bricks.js";
 import { buttonOfThePage, actions } from "./connection.js";
+import { holdOneReadingOfAccount } from "./account.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { READ_OF, RETRY, THIS_COMPUTER } from "../lexicon.js";
 
@@ -62,29 +63,11 @@ export function setTheAccountOfGitLab(doc, state, action) {
   ];
 }
 
-// The account read, kept for the screen: one reading at a time — the last one asked wins — and `rendre` at each change.
+// The account read, kept for the screen as the GitHub one is (account.js).
 /**
  * @param {{ pont: { compteGitLab?(): Promise<AccountGitLab> }, rendre: () => void }} options
  * @returns {{ etat: StateOfGitLab, lire: () => Promise<void>, lireUneFois: () => void }}
  */
 export function holdTheGitLab({ pont: bridge, rendre: render }) {
-  /** @type {StateOfGitLab} */
-  const state = {};
-  let reading = 0;
-  async function read() {
-    const requested = ++reading;
-    delete state.compte;
-    render();
-    /** @type {AccountGitLab} */
-    let readOne;
-    try {
-      readOne = (await bridge.compteGitLab?.()) ?? { refus: WITHOUT_GITLAB_ANSWER };
-    } catch (error) {
-      readOne = { refus: WITHOUT_GITLAB_ANSWER, detail: error instanceof Error ? error.message : String(error) };
-    }
-    if (requested !== reading) return;
-    state.compte = readOne;
-    render();
-  }
-  return { etat: state, lire: read, lireUneFois: () => void (reading === 0 && void read()) };
+  return holdOneReadingOfAccount(() => bridge.compteGitLab?.(), WITHOUT_GITLAB_ANSWER, render);
 }

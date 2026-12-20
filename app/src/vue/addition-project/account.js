@@ -78,14 +78,13 @@ export function setTheAccount(doc, state, action) {
   ];
 }
 
-// Le compte lu, tenu pour l'écran : une lecture à la fois — la dernière demandée l'emporte —, et `rendre` à chaque
-// changement. `lireUneFois` à l'ouverture du premier lancement ou de l'ajout ; `apresLaConnexion` au bout d'une connexion, ou d'un changement
-// de compte : l'ordinateur en tient peut-être un autre.
+// Un compte lu, tenu pour l'écran : une lecture à la fois — la dernière demandée l'emporte —, et `rendre` à chaque
+// changement. `readAccount` est la lecture du pont ; sans réponse, le compte est le refus `withoutAnswer`.
 /**
- * @param {{ pont: { compteGitHub?(): Promise<AccountGitHub> }, rendre: () => void }} options
- * @returns {{ etat: { compte?: AccountGitHub }, lire: () => Promise<void>, lireUneFois: () => void, apresLaConnexion: () => void }}
+ * @param {() => Promise<AccountGitHub> | undefined} readAccount @param {string} withoutAnswer @param {() => void} render
+ * @returns {{ etat: { compte?: AccountGitHub }, lire: () => Promise<void>, lireUneFois: () => void }}
  */
-export function holdTheAccount({ pont: bridge, rendre: render }) {
+export function holdOneReadingOfAccount(readAccount, withoutAnswer, render) {
   /** @type {{ compte?: AccountGitHub }} */
   const state = {};
   let reading = 0;
@@ -96,20 +95,24 @@ export function holdTheAccount({ pont: bridge, rendre: render }) {
     /** @type {AccountGitHub} */
     let readOne;
     try {
-      readOne = (await bridge.compteGitHub?.()) ?? { refus: WITHOUT_ANSWER };
+      readOne = (await readAccount()) ?? { refus: withoutAnswer };
     } catch (error) {
-      readOne = { refus: WITHOUT_ANSWER, detail: error instanceof Error ? error.message : String(error) };
+      readOne = { refus: withoutAnswer, detail: error instanceof Error ? error.message : String(error) };
     }
     if (requested !== reading) return;
     state.compte = readOne;
     render();
   }
-  return {
-    etat: state,
-    lire: read,
-    lireUneFois: () => {
-      if (reading === 0) void read();
-    },
-    apresLaConnexion: () => void read(),
-  };
+  return { etat: state, lire: read, lireUneFois: () => void (reading === 0 && void read()) };
+}
+
+// Le compte GitHub lu : `lireUneFois` à l'ouverture du premier lancement ou de l'ajout ; `apresLaConnexion` au bout d'une
+// connexion, ou d'un changement de compte : l'ordinateur en tient peut-être un autre.
+/**
+ * @param {{ pont: { compteGitHub?(): Promise<AccountGitHub> }, rendre: () => void }} options
+ * @returns {{ etat: { compte?: AccountGitHub }, lire: () => Promise<void>, lireUneFois: () => void, apresLaConnexion: () => void }}
+ */
+export function holdTheAccount({ pont: bridge, rendre: render }) {
+  const held = holdOneReadingOfAccount(() => bridge.compteGitHub?.(), WITHOUT_ANSWER, render);
+  return { ...held, apresLaConnexion: () => void held.lire() };
 }
