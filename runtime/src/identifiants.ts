@@ -1,44 +1,10 @@
-// Les identifiants de Claude dans ce qu'un cook livre et dans ce qu'il dit : la
-// station les reconnaît à leur nom ou à leur forme avant de pousser, et leur
-// forme est masquée dans tout texte que le runtime garde ou publie. Ce module ne
-// lit rien — ni fichier, ni environnement —, et la règle de `claude.ts` (le
-// runtime n'ouvre jamais les identifiants du compte) reste entière. Il ne
-// compare qu'aux valeurs qu'on lui remet : celles du jeton longue durée que le
-// runtime donne lui-même à `claude` (`engine/claude/token.ts`), masquées quelle
-// que soit leur forme. Une copie transformée (encodée, chiffrée, découpée) passe.
-//
-// Seul compte ce que la branche ajoute : ce qu'elle retire ou laisse en place
-// était déjà sur la base, ou a été ajouté par un commit de la branche.
-
-// Ce que le patch d'un commit dit du fichier qu'il crée — entre guillemets quand
-// git cite un chemin non ASCII, suivi d'une tabulation quand le chemin porte un
-// blanc. Un fichier modifié ou supprimé existait déjà : pas reconnu à son nom.
-const NOMME = /^--- \/dev\/null\n\+\+\+ "?b\/(?:[^\n]*\/)?\.credentials\.json"?\t?$/m;
-
-// L'en-tête d'un bloc de patch, et le nombre de lignes qu'il annonce de chaque côté (une, si absent).
-const BLOC = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
-
-// Ce que `depot.ajouts` rend, moins ce que la branche n'ajoute pas : dans un bloc
-// de patch, les lignes de contexte et retirées. Les blocs se comptent d'après leur
-// en-tête, qu'un message de commit ne peut pas ouvrir : ses lignes sont en retrait.
-function ajoute(ajouts: string): string {
-  const gardees: string[] = [];
-  let [anciennes, nouvelles] = [0, 0];
-  for (const ligne of ajouts.split("\n")) {
-    if (anciennes > 0 || nouvelles > 0) {
-      if (ligne.startsWith("+")) gardees.push(ligne), nouvelles--;
-      else if (ligne.startsWith("-")) anciennes--;
-      // « \ No newline at end of file » ne compte d'aucun côté.
-      else if (!ligne.startsWith("\\")) [anciennes, nouvelles] = [anciennes - 1, nouvelles - 1];
-      continue;
-    }
-    const bloc = BLOC.exec(ligne);
-    // La fin de l'en-tête cite une ligne du fichier, qui n'est pas ajoutée.
-    if (bloc) [anciennes, nouvelles] = [Number(bloc[1] ?? 1), Number(bloc[2] ?? 1)];
-    else gardees.push(ligne);
-  }
-  return gardees.join("\n");
-}
+// Les identifiants de Claude dans ce qu'un cook dit : leur forme est masquée dans
+// tout texte que le runtime garde ou publie. Ce module ne lit rien — ni fichier,
+// ni environnement —, et la règle de `claude.ts` (le runtime n'ouvre jamais les
+// identifiants du compte) reste entière. Il ne compare qu'aux valeurs qu'on lui
+// remet : celles du jeton longue durée que le runtime donne lui-même à `claude`
+// (`engine/claude/token.ts`), masquées quelle que soit leur forme. Une copie
+// transformée (encodée, chiffrée, découpée) passe.
 
 // Un jeton de Claude : `sk-ant-`, un type et deux chiffres (`oat01` l'accès du
 // compte, `ort01` son renouvellement, `api03` une clé d'API), puis le jeton.
@@ -66,20 +32,6 @@ export function jetonEnSuspens(suite: string): number | undefined {
 // Un octet qu'un jeton peut porter : `[A-Za-z0-9_-]`. Qui coupe un texte hors d'une suite de ces octets ne coupe aucun jeton.
 export const octetDeJeton = (octet: number) =>
   (octet >= 0x30 && octet <= 0x39) || (octet >= 0x41 && octet <= 0x5a) || (octet >= 0x61 && octet <= 0x7a) || octet === 0x5f || octet === 0x2d;
-
-// La structure du fichier, quelle que soit la forme du jeton : la clé du compte, puis un jeton d'accès ou de
-// renouvellement qui a une valeur. Les guillemets peuvent être échappés (un flux JSON qui la cite).
-const STRUCTURE = /claudeAiOauth\\*"?\s*:\s*\{[^{}]*?(?:access|refresh)Token\\*"\s*:\s*\\*"[^"\\\s]{20,}/;
-
-// `name` : un fichier nommé comme les identifiants ; `shape` : un contenu qui en a la forme. Jamais le chemin
-// ni le contenu : c'est le cook qui les a écrits, et les citer publierait ce que le refus retient.
-export type SigneDIdentifiants = "name" | "shape";
-
-// Les signes d'identifiants de Claude dans ce qu'un push publierait (`depot.ajouts`) : patchs et messages de commit.
-export function identifiantsLivres(ajouts: string): SigneDIdentifiants[] {
-  const texte = ajoute(ajouts);
-  return [...(NOMME.test(texte) ? (["name"] as const) : []), ...(JETON.test(texte) || STRUCTURE.test(texte) ? (["shape"] as const) : [])];
-}
 
 // Ce qui tient la place d'un jeton dans un texte gardé ou publié : rien de sa valeur, pas même sa longueur.
 export const JETON_MASQUE = "[jeton Claude masqué]";

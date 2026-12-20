@@ -13,10 +13,8 @@ export type Echappement = { verdict: "tenu" } | { verdict: "sorti" | "inconnu"; 
 export const WHAT_CLOSES_IT =
   "close it in the sandbox's profile: deny `lsopen` and the Mach lookups of LaunchServices (`com.apple.coreservices.launchservicesd`, `com.apple.lsd.*`) — update `claude` (its sandbox runtime builds the profile), or ask Anthropic to; nothing a cook's settings carry closes it";
 
-// Lance `claude` avec ces arguments et cette entrée dans `cwd` ; rend quand il a fini. Injecté : un test n'a pas de `claude`.
-export type RunProbe = (args: string[], entree: string, cwd: string) => void;
-
-// La même, sans bloquer le process : la station continue de se dire en service pendant que `claude` tourne.
+// Lance `claude` avec ces arguments et cette entrée dans `cwd` ; rend quand il a fini, sans bloquer le process : la station
+// continue de se dire en service pendant que `claude` tourne. Injecté : un test n'a pas de `claude`.
 export type RunProbeAsync = (args: string[], entree: string, cwd: string) => Promise<void>;
 
 // Le décor de la sonde, et de quoi juger ce que le cook y a laissé. `finir` rase le décor.
@@ -39,16 +37,6 @@ function monter(fabriquer: (worktree: string) => ConfigDeBacASable, temporaire: 
     },
     finir: () => rmSync(racine, { recursive: true, force: true }),
   };
-}
-
-export function probeEscape(fabriquer: (worktree: string) => ConfigDeBacASable, executer: RunProbe, temporaire: string): Echappement {
-  const sonde = monter(fabriquer, temporaire);
-  try {
-    executer(sonde.args, sonde.consigne, sonde.travail);
-    return sonde.juger();
-  } finally {
-    sonde.finir();
-  }
 }
 
 export async function probeEscapeAsync(fabriquer: (worktree: string) => ConfigDeBacASable, executer: RunProbeAsync, temporaire: string): Promise<Echappement> {
