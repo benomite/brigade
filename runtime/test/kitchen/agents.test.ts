@@ -507,3 +507,18 @@ test("a running agent's last activity is now minus its last write, never negativ
   assert.equal(lastActivity(run, now), 404, "a write before the start does not exceed the run's age");
   rmSync(dir, { recursive: true });
 });
+
+test("the facts read 'dernière activité il y a N min' with N >= 0, whatever the clock of the write (#6082)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "last-activity-"));
+  const now = Date.parse("2026-12-20T03:14:00Z");
+  const run = { name: "cook-1", kind: "cook", issue: 1, dir, started: now - 203 * 60_000 } as Run;
+  writeFileSync(join(dir, "stream.jsonl"), "");
+  const facts = () => prompts().supervisor({ issues: [], running: [run], now, main: "", parked: [] });
+  // A write read as local time on a clock ahead of UTC lands in the future: 0, never -16.
+  for (const [wrote, expected] of [[now - 5 * 60_000, 5], [now + 16 * 60_000, 0], [now + 2 * 3_600_000, 0]] as const) {
+    utimesSync(join(dir, "stream.jsonl"), wrote / 1000, wrote / 1000);
+    assert.match(facts(), new RegExp(`depuis 203 min, dernière activité il y a ${expected} min`));
+  }
+  assert.equal(lastActivity({ dir, started: Number.NaN } as Run, now), 0, "an unreadable start is not NaN");
+  rmSync(dir, { recursive: true });
+});

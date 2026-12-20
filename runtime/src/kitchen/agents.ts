@@ -33,7 +33,7 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
       [
         role("supervisor"), "# La branche principale", `maintenant : ${new Date(input.now).toISOString()}\n${input.main}`, "# Les tickets garés (`parked`, et les bloqués sur la carte du chef par ton geste `blocked`), leur dernier commentaire de la cuisine", input.parked.join("\n\n") || "aucun", "# Les PR ouvertes (lues par la cuisine : tu n'as pas de jeton GitHub)", input.pulls ?? "aucune", "# Les tickets ouverts",
         input.issues.map((issue) => `#${issue.number} [${issue.labels.join(", ")}] ${issue.title}${input.notTaken?.has(issue.number) ? ` — prêt, la cuisine ne le prend pas : ${input.notTaken.get(issue.number)}` : ""}${issue.labels.includes(LABELS.inPass) && !input.running.some((run) => run.kind === "pass" && run.issue === issue.number) ? ` — aucune passe ne tourne pour lui${((pr) => (pr ? ` ; sa PR #${pr.number} : CI ${pr.checks}${pr.conflicting ? ", en conflit" : ", sans conflit"}` : ""))(input.prs?.find((pr) => pr.issue === issue.number))}` : ""}`).join("\n"), "# Les défauts de la cuisine déjà déposés sur Brigade", input.defects ?? "aucun", "# Les agents qui tournent",
-        input.running.map((run) => `${run.name} depuis ${Math.round((input.now - run.started) / 60_000)} min, dernière activité il y a ${lastActivity(run, input.now)} min`).join("\n") || "aucun",
+        input.running.map((run) => `${run.name} depuis ${Math.max(0, Math.round((input.now - run.started) / 60_000))} min, dernière activité il y a ${lastActivity(run, input.now)} min`).join("\n") || "aucun",
       ].join("\n\n"),
   };
 }
@@ -42,8 +42,9 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
 export const lastActivity = (run: Run, now: number): number => {
   const stream = join(run.dir, "stream.jsonl");
   const wrote = existsSync(stream) ? statSync(stream).mtimeMs : run.started;
-  const last = Math.min(now, Math.max(run.started, wrote));
-  return Math.round((now - last) / 60_000);
+  const started = Math.min(now, Number(run.started)), last = Math.min(now, Math.max(started, wrote));
+  // An unreadable time (NaN) is no activity seen: the age is the run's own, never a negative or missing number.
+  return Math.max(0, Math.round((now - (Number.isFinite(last) ? last : started)) / 60_000)) || 0;
 };
 // How far an answer was applied: the gestures done, the tickets acted on, the turns a stopped split was replayed.
 export type Applied = { done: number; acted: number[]; tries: number; failed?: Array<[number, string]> };
