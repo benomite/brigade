@@ -21,7 +21,7 @@ export const workflowOf = (workflows: Workflows, run: { workflow_id: number; nam
 export async function baseWorkflows(gh: Gh, repo: string, base: string, local?: LocalFiles): Promise<Workflows | null> {
   const viaActions = await gh(["api", `repos/${repo}/actions/workflows?per_page=100`]).then((raw) => (JSON.parse(raw) as { workflows: Array<{ id: number; name: string; path: string; state: string }> }).workflows, () => null);
   // The Actions list unreadable (#6080): the files of the base branch's workflow directory say the same thing.
-  const viaApi = viaActions ?? await gh(["api", `repos/${repo}/contents/.github/workflows?ref=${base}`]).then((raw) => {
+  const viaApi = (viaActions?.length ? viaActions : null) ?? await gh(["api", `repos/${repo}/contents/.github/workflows?ref=${base}`]).then((raw) => {
     const dir = JSON.parse(raw) as unknown;
     const files = Array.isArray(dir) ? (dir as Array<{ name?: string; path: string; type?: string }>).filter((one) => typeof one.name === "string") : [];
     if (files.length === 0) return null;
@@ -48,7 +48,8 @@ export async function baseWorkflows(gh: Gh, repo: string, base: string, local?: 
     if (text === undefined || !/^\uFEFF?\s*["']?on["']?\s*:/m.test(text)) return [one.id, { name, push: false, ...(one.id < 0 ? { byName: true } : {}) }] as WorkflowEntry;
     return [one.id, { name, push: pushesTo(text, base), events: eventsOf(text), ...(one.id < 0 ? { byName: true } : {}), ...pushPaths(text) }] as WorkflowEntry;
   }));
-  return new Map(found.filter((one) => one !== null));
+  // No workflow found is no answer (#6090): an empty list must not read as "no workflow expects a push" nor as "a push run is missing".
+  return found.some((one) => one !== null) ? new Map(found.filter((one) => one !== null)) : null;
 }
 
 // The events named by the `on:` of a workflow file (`pull_request`, `push`, ...).
