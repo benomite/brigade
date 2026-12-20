@@ -259,7 +259,7 @@ test("main's reading checks the workflows' triggers on main: a PR-only CI explai
     return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
   };
   const { main } = await mainFacts(host(gh), "main", []);
-  assert.match(main, /no workflow is triggered by a push to main \(tests, release run on other events\).*Actions is not at fault/);
+  assert.match(main, /no workflow is triggered by a push to main \(tests \[pull_request\], release \[push, workflow_dispatch\] run on other events\).*Actions is not at fault/);
   assert.doesNotMatch(main, /did not run|disabled, minutes/);
   assert.doesNotMatch(main, /preprod/);
   assert.match(main, /tests \(pull_request\)/);
