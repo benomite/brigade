@@ -436,6 +436,23 @@ test("main's reading says a workflow's newest push run belongs to an older commi
   assert.match(blind, /workflow files could not be read: whether a push run is expected/);
 });
 
+test("main's reading, with the Actions workflow list unreadable, reads the workflow files and says no push run is expected for a pull_request-only CI (#6080)", async () => {
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.endsWith("/actions/workflows")) return JSON.stringify({ workflows: [] });
+    if (path.includes("/actions/workflows?")) throw new Error("boom");
+    if (path.includes("/contents/.github/workflows?")) return JSON.stringify([{ name: "ci.yml", path: ".github/workflows/ci.yml", type: "file" }]);
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: CI\non:\n  pull_request:\n").toString("base64") });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+    return JSON.stringify([{ sha: "a3c628b1119999", commit: { committer: { date: "2026-12-05T12:46:11Z" } } }]);
+  };
+  const { main } = await mainFacts(host(gh), "main", []);
+  assert.match(main, /no workflow is triggered by a push to main \(CI run on other events\)/);
+  assert.doesNotMatch(main, /expected push run missing|could not be read/);
+});
+
 test("main's facts carry the failing jobs and the tail of their logs, for a repair-main ticket on a private repository (#5542)", async () => {
   const gh = async (args: string[]) => args[0] === "run" ? "tests\tRun tests\t2026 ✖ guard fails\nboom: expected 1" : args[1]?.includes("/jobs") ? JSON.stringify({ jobs: [{ id: 9, name: "tests", conclusion: "failure" }] })
     : args[1]?.includes("/actions/runs") ? JSON.stringify({ workflow_runs: [{ id: 5, ...RUN(2, "CI", "push", "failure", "t1") }] }) : args[1]?.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
