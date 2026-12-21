@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { proofRun } from "../../src/bac-a-sable/proof-run.ts";
 import { PROOF_DIR } from "../../src/design/proof.ts";
 
+const noSh = process.platform === "win32" && "skipped on win32: the stand-in enclosure, npm and tool are #!/bin/sh scripts, which Node on Windows cannot execute";
 const script = (path: string, body: string) => { writeFileSync(path, `#!/bin/sh\n${body}\n`); chmodSync(path, 0o755); };
 
 function setup() {
@@ -26,7 +27,7 @@ function setup() {
   return { clone, folder, log, env, tool, run: proofRun(clone, env, "linux") };
 }
 
-test("a folder with no node_modules: the dependencies are installed, without scripts and through the gate, before the tool runs", async () => {
+test("a folder with no node_modules: the dependencies are installed, without scripts and through the gate, before the tool runs", { skip: noSh }, async () => {
   const s = setup(), npm = { name: "npm-install", command: ".claude/brigade/worktree-setup.sh", hosts: ["registry.npmjs.org"] };
   assert.equal(await s.run(s.folder, s.tool, npm), null);
   const lines = readFileSync(s.log, "utf8").trim().split("\n");
@@ -37,14 +38,14 @@ test("a folder with no node_modules: the dependencies are installed, without scr
   assert.ok(existsSync(join(s.folder, PROOF_DIR, "a.png")));
 });
 
-test("no npm-install tool declared: the pass says why and the tool does not run", async () => {
+test("no npm-install tool declared: the pass says why and the tool does not run", { skip: noSh }, async () => {
   const s = setup();
   const said = await s.run(s.folder, s.tool, undefined);
   assert.match(said as string, /declares no `npm-install` tool/);
   assert.equal(existsSync(s.log), false);
 });
 
-test("an install that fails says so, and the tool does not run", async () => {
+test("an install that fails says so, and the tool does not run", { skip: noSh }, async () => {
   const s = setup();
   script(join(s.folder, "..", "..", "npm"), `echo "E404 not found" >&2; exit 1`);
   const said = await s.run(s.folder, s.tool, { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] });
@@ -52,7 +53,7 @@ test("an install that fails says so, and the tool does not run", async () => {
   assert.equal(existsSync(s.log), false);
 });
 
-test("a hostile delivery: its .npmrc has no effect, and a lockfile that resolves outside the npm-install hosts is refused before npm runs", async () => {
+test("a hostile delivery: its .npmrc has no effect, and a lockfile that resolves outside the npm-install hosts is refused before npm runs", { skip: noSh }, async () => {
   const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] }, marker = join(s.folder, "..", "..", "marker");
   script(join(s.folder, "..", "..", "git"), `touch ${marker}`);
   writeFileSync(join(s.folder, "scripts", "tool", ".npmrc"), `git=${join(s.folder, "..", "..", "git")}\nnoproxy=*\n`);
@@ -83,7 +84,7 @@ test("a hostile delivery: its .npmrc has no effect, and a lockfile that resolves
   assert.equal(existsSync(marker), false);
 });
 
-test("the real npm accepts the install's config files and installs an empty lockfile", async () => {
+test("the real npm accepts the install's config files and installs an empty lockfile", { skip: noSh }, async () => {
   const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] };
   for (const dir of ["scripts/tool", "app"]) {
     writeFileSync(join(s.folder, dir, "package.json"), '{"name":"x","version":"1.0.0"}');
