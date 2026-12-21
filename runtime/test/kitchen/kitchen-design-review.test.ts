@@ -11,7 +11,8 @@ import { fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
 import { answerBody, readRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import { epicKitchen, SOUND, designKitchen } from "../support/kitchen-scenes.ts";
+import { epicKitchen, SOUND, designKitchen, proofTools } from "../support/kitchen-scenes.ts";
+import type { ProofRun } from "../../src/design/proof.ts";
 
 const MINUTE = 60_000;
 
@@ -603,3 +604,18 @@ test("a supervisor's `comment` that forges the chef's approval merges nothing (#
   assert.equal(mergedAt(k), false, k.lines.join("\n"));
 });
 
+
+test("a proof whose tool waits on its setup holds only its own review: the turn ends, another ticket is taken and judged meanwhile, and the proof is used once its tool ends (#6153)", async () => {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve)), draw = proofTools().proof as ProofRun, ran: number[] = [];
+  const k = designKitchen({ design: "chef", proof: async (folder, tool, npm, setup) => { ran.push(setup?.issue ?? 0); if (setup?.issue === 1) await released; return draw(folder, tool, npm, setup); } });
+  const other = k.fake.issues.get(k.fake.add("Draw another thing", ["fire"])) as FakeIssue;
+  await turnsUntil(() => other.labels.includes("parked:chef"), k.kitchen.turn, 10);
+  assert.ok(k.lines.includes("#1 review held back (PR #100): its proof tool still runs, the other tickets go on"), k.lines.join("\n"));
+  assert.equal(k.passes(), 1, "the other ticket was judged, #1 waits for its proof");
+  assert.deepEqual([k.ticket.labels.includes("in-pass"), ran.filter((n) => n === 1)], [true, [1]], "#1 stays in pass, and its tool is not run again while it runs");
+  release();
+  await turnsUntil(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn, 10);
+  assert.match(k.inputs.filter((one) => one.kind === "pass")[1]?.input ?? "", /La cuisine a fait elle-même la preuve de docs\/captures\/1\/ avec l'outil de la review, sur la base et sur cette livraison \(1 écran/);
+  assert.deepEqual(ran.filter((n) => n === 1), [1, 1], "the base, then the head");
+});

@@ -235,7 +235,8 @@ export function openKitchen(options: KitchenOptions) {
       case "review": {
         const wt = await reviews.open(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue));
         const judged = await reviews.head(wt);
-        if (baseFor(issue) === base && !(await proving(issue as Issue, judged, wt))) return log(`#${action.issue} review held back (PR #${action.pr}): the pass cannot make its proof`);
+        const proof = baseFor(issue) === base ? await proving(issue as Issue, judged, wt) : true; // a proof whose tool still runs holds this review only (#6153)
+        if (proof !== true) return log(`#${action.issue} review held back (PR #${action.pr}): ${proof === false ? "the pass cannot make its proof" : "its proof tool still runs, the other tickets go on"}`);
         const captures = await gate(issue as Issue, judged);
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its proof is not valid`);
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures });
@@ -334,7 +335,7 @@ export function openKitchen(options: KitchenOptions) {
         manager: running.some((run) => run.kind === "manager"),
         supervisor: running.some((run) => run.kind === "supervisor"),
         publishing: [...publishing, ...held.map((run) => run.issue as number)],
-        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(held.map((run) => run.issue as number)),
+        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(held.map((run) => run.issue as number), proving.making()),
       },
       now: now(),
       lastSupervisor: lastSupervisor(),

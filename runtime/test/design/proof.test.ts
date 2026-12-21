@@ -1,7 +1,7 @@
 // The pass makes a review's proof itself (#5981): the review's tool, run on the base and on the head, on a station that has its capability.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -339,4 +339,24 @@ test("a proof tool written from the contract alone (agents/kitchen/proof-tool.md
   const review = parseReview(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
   assert.ok(!("invalid" in review));
   assert.deepEqual((review as { screens: { name: string }[] }).screens.map((one) => one.name), ["card"]);
+});
+
+test("a tool still running gives `making` at once, without running it again; once it ends, the proof is made in the review's folder made again, from what the tool drew (#6153)", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve)), draw = s.run({ card: { base: "same", head: "other" } });
+  const make = s.maker({ run: async (folder, tool) => { await released; return draw(folder, tool); } });
+  assert.equal(await make(s.issue, s.head, s.folders.head), "making");
+  assert.equal(await make(s.issue, s.head, s.folders.head), "making", "asked again while its tool runs");
+  assert.deepEqual(make.making(), [7], "the ticket the kitchen holds");
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual([make.making(), s.runs], [[], ["base", "head"]], "the tool ran once on each side");
+  // The review's folder is made again before the proof is used: what the tool drew was read when it ended.
+  rmSync(s.folders.head, { recursive: true });
+  mkdirSync(s.folders.head);
+  assert.equal(await make(s.issue, s.head, s.folders.head), true);
+  assert.deepEqual(s.runs, ["base", "head"], "not run again");
+  assert.deepEqual(JSON.parse(readFileSync(join(s.folders.head, "docs/captures/7/review.json"), "utf8")).screens.map((one: { name: string }) => one.name), ["card"]);
+  assert.equal(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).source, s.head);
 });
