@@ -76,3 +76,13 @@ test("a manager answer with an empty action list, twice: nothing is counted and 
   assert.equal(k.fake.issues.get(1)?.labels.some((label) => label.startsWith("parked")), false);
   assert.equal(k.lines().some((line) => line.includes("no usable gesture")), false);
 });
+
+test("a manager that ends with no text twice: the parking comment carries how it ended and its raw output, never \"none\" (#6122)", async () => {
+  const k = kitchenOf(JSON.stringify({ type: "error", message: "context overflow" }), JSON.stringify({ type: "error", message: "context overflow" }));
+  const kitchen = k.open();
+  await turnsUntil(() => k.fake.issues.get(1)?.labels.includes("parked") === true, kitchen.turn);
+  const comment = k.fake.issues.get(1)?.comments.at(-1) ?? "";
+  assert.match(comment, /Its last words: no text; exit 0/);
+  assert.match(comment, /raw output: .*context overflow/);
+  assert.doesNotMatch(comment, /last words: none/);
+});
