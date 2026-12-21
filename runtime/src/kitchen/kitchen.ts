@@ -71,8 +71,11 @@ export function openKitchen(options: KitchenOptions) {
   mkdirSync(runs, { recursive: true });
   const maskSecrets = masqueDesSecrets(options.secrets ?? {}), mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
   const lastSupervisor = () => (existsSync(lastSupervisorFile) ? Number(readFileSync(lastSupervisorFile, "utf8")) || 0 : 0);
-  const ciLogs = ciLogsOf(act, mask), takeFailed = takeFailures({ act, mask, log });
-  async function sendBack(issue: Issue, reason: string, counts: boolean, details = "") {
+  const failing = ciLogsOf(act, mask), takeFailed = takeFailures({ act, mask, log });
+  // A red CI goes back to a cook on the same branch, its commits kept: the cook reads the failing checks and their output.
+  const ciLogs = (pr: number) => failing(pr);
+  const IN_PLACE = "\n\nThe CI was red and is being fixed in place: the cook takes the same branch, its earlier commits kept, and fixes the failing checks below, with the tail of their output.";
+  async function sendBack(issue: Issue, reason: string, counts: boolean, details = "", inPlace = false) {
     const tries = triesOf(issue.labels) + (counts ? 1 : 0), old = issue.labels.filter((label) => /^try:\d+$/.test(label));
     // The reason first, then the labels and the try: a cook never starts on a refused ticket without it.
     if (counts && tries >= TRIES_MAX) {
@@ -81,7 +84,7 @@ export function openKitchen(options: KitchenOptions) {
       return log(`#${issue.number} parked for the supervisor after ${tries} tries — ${reason}`);
     }
     const waiting = issue.labels.includes(LABELS.approved) ? [LABELS.parkedChef, LABELS.approved] : [];
-    await act.comment(issue.number, `Sent back to a cook${counts ? ` (try ${tries}/${TRIES_MAX})` : ""}: ${reason}${details}`);
+    await act.comment(issue.number, `Sent back to a cook${counts ? ` (try ${tries}/${TRIES_MAX})` : ""}: ${reason}${inPlace ? IN_PLACE : ""}${details}`);
     await act.labels(issue.number, counts ? [`try:${tries}`] : [], [LABELS.inPass, LABELS.taken, ...waiting, ...(counts ? old : [])]);
     log(`#${issue.number} sent back — ${reason}`);
   }
@@ -200,10 +203,10 @@ export function openKitchen(options: KitchenOptions) {
       const only = await againstBase(issues.get(red.issue) as Issue, red);
       if (only === null) return;
       if (only.length > 0 && (action.kind === "send-back" || action.kind === "epic-child")) action = { ...action, reason: redReason({ failing: only }) };
-      if (action.kind === "send-back") { const { reason } = action; return redTry(issue as Issue, red, reason, () => ciLogs(red.number), (details) => sendBack(issue as Issue, reason, true, details)); }
+      if (action.kind === "send-back") { const { reason } = action; return redTry(issue as Issue, red, reason, () => ciLogs(red.number), (details) => sendBack(issue as Issue, reason, true, details, true)); }
     }
     switch (action.kind) {
-      case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" && !red.conflicting ? await ciLogs(red.number) : "");
+      case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" && !red.conflicting ? await ciLogs(red.number) : "", red?.checks === "failure" && !red.conflicting);
       case "epic-child": {
         const isRed = red?.checks === "failure" && !red.conflicting;
         return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log, isRed ? tries : undefined, isRed ? `\n\nThe failing checks on the head ${red.head}, with the tail of their logs:${await ciLogs(red.number)}` : "");
