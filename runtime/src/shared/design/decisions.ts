@@ -50,14 +50,15 @@ export function reviewWords(comments: readonly Said[], pr: number): string | und
 }
 
 // The text of the request, every reason that applies; its marker goes on its own line through the `marker` of the comment gesture.
-export function requestBody(request: ReviewRequest, reasons: { screens: number | string; risky: readonly string[]; release: boolean }): string {
+export function requestBody(request: ReviewRequest, reasons: { screens: number | string; risky: readonly string[]; release: boolean; since?: readonly string[] }): string {
   const files = reasons.risky.map((file) => file.replace(/\s+/g, " ")).join(", ");
   const why = [
     typeof reasons.screens === "string" ? `it changes screens${/^No display/.test(reasons.screens) ? ` no display here could render: ${reasons.screens}` : /^The proof was not made/.test(reasons.screens) ? ` the proof tool could not be run here: ${reasons.screens}` : ", and its captures are missing or out of date"}` : reasons.screens > 0 ? `it changes ${reasons.screens} screen${reasons.screens === 1 ? "" : "s"}` : "",
     reasons.risky.length > 0 ? `it touches a risk zone (${files})` : "",
     reasons.release ? "this project's release is the chef's" : "",
   ].filter(Boolean);
-  return `${OPENING}${request.pr}, but ${why.join(", and ")}: it waits for ${request.judge === undefined || request.judge === "chef" ? "the chef" : request.judge}.`;
+  const since = reasons.since?.length ? ` Changed since the version last shown: ${reasons.since.slice(0, 20).join(", ").replace(/\s+/g, " ")}.` : "";
+  return `${OPENING}${request.pr}, but ${why.join(", and ")}: it waits for ${request.judge === undefined || request.judge === "chef" ? "the chef" : request.judge}.${since}`;
 }
 
 // A round of sketches (spec 8.6): the kitchen's request starts with these words, and only an answer naming the latest request's images counts.

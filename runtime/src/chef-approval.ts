@@ -7,24 +7,43 @@ import type { Git } from "./kitchen/kitchen.ts";
 import { freeRed, openEpicChild } from "./epics.ts";
 import { checkCaptures, type Captures } from "./design/captures.ts";
 import { proofRef } from "./design/proof.ts";
-import { answerOf, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said } from "./shared/design/decisions.ts";
+import { answerOf, standingReview, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said } from "./shared/design/decisions.ts";
 import { NO_IMAGES, requestMarker, type KitchenSettings } from "./shared/design/review-file.ts";
 export { answerOf, REFUSED };
 
 // A Brigade marker (`<!-- brigade:… -->`) in a text an agent wrote is made inert: it shows, and never counts.
 export const inert = (text: string): string => text.replace(/<!--(?=[\s-]*brigade:)/gi, "&lt;!--");
 
-// The fingerprint of a pull request's own change: its diff from its merge base with `base`, as `git patch-id --verbatim`
-// computes it, over the files in risk zones, or the whole pull request when `zones` is null. A clean update from the
-// base leaves it as it is; any other change to those files, or a file added to them, changes it.
-export async function changeOf(git: Git, clone: string, base: string, head: string, zones: readonly string[] | null): Promise<{ risky: string[]; change: string; files: string[] }> {
+// The fingerprint of a pull request's own change: its diff from its merge base with `base` (no context lines, so lines the base moved around it
+// do not count), as `git patch-id --verbatim` computes it, over the files in risk zones, or the whole pull request when `zones` is null. Files
+// a tool generates (Godot's `.uid`, which the kitchen commits for a cook) are no part of it. A clean update from the base leaves it as it is;
+// any other change to those files, or a file added to them, changes it. `prior` (the head last shown and
+// its print) settles where a line sits, which the print ignores, over the files of both heads (one put back to the base asks again): the prior head merged with the base gives, file for file, the tree of this head
+// (the print is then the prior's), or the change is another, even with the same print (a line moved, one of two identical lines removed).
+export async function changeOf(git: Git, clone: string, base: string, head: string, zones: readonly string[] | null, prior?: { head: string; change: string } | null): Promise<{ risky: string[]; change: string; files: string[] }> {
   const from = (await git(clone, ["merge-base", `origin/${base}`, head])).trim();
-  const files = (await git(clone, ["diff", "--name-only", "-z", "--no-renames", from, head])).split("\0").filter((file) => file !== "");
+  const files = (await git(clone, ["diff", "--name-only", "-z", "--no-renames", from, head])).split("\0").filter((file) => file !== "" && !file.endsWith(".uid"));
   const risky = files.filter((file) => (zones ?? []).some((zone) => file.startsWith(zone)));
-  if (zones !== null && risky.length === 0) return { risky, change: "", files };
-  const diff = await git(clone, ["--literal-pathspecs", "diff", "--binary", "--no-color", "--no-ext-diff", "--no-renames", from, head, "--", ...(zones === null ? [] : risky)]);
-  return { risky, change: (await git(clone, ["patch-id", "--verbatim"], diff)).trim().split(/\s+/)[0] || "empty", files };
+  if (files.length === 0 || (zones !== null && risky.length === 0)) return { risky, change: files.length === 0 ? "empty" : "", files };
+  const diff = await git(clone, ["--literal-pathspecs", "diff", "-U0", "--binary", "--no-color", "--no-ext-diff", "--no-renames", from, head, "--", ...(zones === null ? files : risky)]);
+  const change = (await git(clone, ["patch-id", "--verbatim"], diff)).trim().split(/\s+/)[0] || "empty";
+  if (!prior || prior.head === head) return { risky, change, files };
+  const approved = (await Promise.resolve().then(async () => git(clone, ["diff", "--name-only", "-z", "--no-renames", (await git(clone, ["merge-base", `origin/${base}`, prior.head])).trim(), prior.head])).catch(() => "")).split("\0").filter((file) => file !== "" && !file.endsWith(".uid"));
+  const scoped = [...new Set([...(zones === null ? files : risky), ...approved.filter((file) => zones === null || zones.some((zone) => file.startsWith(zone)))])];
+  if (await sameTree(git, clone, base, prior.head, head, scoped)) return { risky, change: prior.change, files };
+  return { risky, change: change === prior.change ? `${change}${head.slice(0, 12)}` : change, files };
 }
+const sameTree = async (git: Git, clone: string, base: string, prior: string, head: string, files: readonly string[]): Promise<boolean> => {
+  try {
+    const merged = (await git(clone, ["merge-tree", "--write-tree", `origin/${base}`, prior])).trim().split("\n")[0] ?? "";
+    return (await git(clone, ["--literal-pathspecs", "diff", "--name-only", "-z", "--no-renames", merged, head, "--", ...files])).split("\0").every((file) => file === "");
+  } catch { return false; }
+};
+// The head and print of the request the judge was last shown, when there is one for this pull request.
+const priorOf = (comments: readonly Said[], pr: number): { head: string; change: string } | null => {
+  const last = standingReview(comments)?.request;
+  return last?.kind === "review" && last.pr === pr && last.head ? { head: last.head, change: last.change } : null;
+};
 
 // What the kitchen gives: its gestures, clone, the pull request's base and branch, the risk zones that apply (none for an
 // epic's child), whether the project's release is held, who judges what (the chef when it says nothing), the design review's settings
@@ -53,7 +72,7 @@ const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, 
 // whatever the review: it names the judge, shows the captures when there are (their hash is its `images`) and the change, and gives every reason.
 export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string): Promise<void> {
   const n = issue.number, seen = await captures(k, issue, head), zones = scope(k, issue, seen);
-  const { risky, change, files } = await changeOf(k.git, k.clone, k.base, head, zones);
+  const { risky, files } = await changeOf(k.git, k.clone, k.base, head, zones);
   // Missing, invalid or out-of-date captures never merge, a risk zone's approval or not: the pass and the captures check judge it again.
   if (seen?.kind === "bad") {
     k.log(`#${n} has bad captures, so it is not merged: the pass judges it again — ${seen.reason}`);
@@ -64,11 +83,17 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   const judges = k.judges ?? { zone: () => "chef", release: "chef", design: () => "chef" };
   const protectedFiles = zones === null ? (await changeOf(k.git, k.clone, k.base, head, k.zones)).risky : risky;
   const judge = shown || unseen ? judges.design(files) : released ? judges.release : judges.zone(risky);
+  const asked = await k.comments(n), { change } = await changeOf(k.git, k.clone, k.base, head, zones, priorOf(asked, pr));
   const request = { kind: "review", pr, head, images: shown ? seen.images : NO_IMAGES, change: change || "none", judge } as const;
-  const state = reviewState(await k.comments(n), request);
+  const state = reviewState(asked, request);
   if (state.kind === "approved") return k.merge(issue, pr, head);
   // A send-back still standing here is stale: the pass approved a version after it, and the judge is asked about that one.
-  if (state.kind === "ask" || state.kind === "send-back") await k.act.comment(n, requestBody(request, { screens: shown ? seen.review.screens.length : unseen ? seen.reason : 0, risky: protectedFiles, release: released }), `\n\n${requestMarker(request)}`);
+  if (state.kind === "ask" || state.kind === "send-back") {
+    // What the delivery's own change touched since the version the judge was last asked about (the base's own files are not its change).
+    const last = standingReview(asked)?.request, screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
+    const moved = last?.kind === "review" && last.pr === pr && last.head ? (await k.git(k.clone, ["diff", "--name-only", "-z", last.head, head])).split("\0") : [];
+    await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since: files.filter((file) => moved.includes(file)) }), `\n\n${requestMarker(request)}`);
+  }
   return k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
 }
 
@@ -80,7 +105,7 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
   // The exact head merged, and what the judge was shown, read again just before the merge (GitHub refuses it if the branch moved since).
   const head = await headOf(k);
   const seen = await captures(k, issue, head);
-  const { change } = await changeOf(k.git, k.clone, k.base, head, scope(k, issue, seen));
+  const { change } = await changeOf(k.git, k.clone, k.base, head, scope(k, issue, seen), priorOf(comments, pr.number));
   const again = async () => (k.log(`#${n} is not the change the chef approved: the pass judges it again`), await k.act.labels(n, [LABELS.inPass], [LABELS.approved]), true);
   // Bad captures never merge; if the judge had asked for a change, its words still reach the cook, otherwise the pass judges it again.
   const wanted = seen?.kind === "bad" ? reviewWords(comments, pr.number) : undefined;
