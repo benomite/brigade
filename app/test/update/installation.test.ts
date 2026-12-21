@@ -109,6 +109,21 @@ test("l'installeur met la nouvelle version à la place de l'app, range le .dmg e
   assert.ok(calls.indexOf(calls.find((call) => call.startsWith("hdiutil detach")) ?? "") < calls.length - 1);
 });
 
+// #4071 — après une mise à jour posée par l'app, la réouverture montre la fenêtre — l'installeur rouvre le paquet en nouvelle
+// instance, car l'icône de fond du même paquet tourne et avalerait un simple `open`.
+// brigade:guard — moved from its own file by the closing pass #6131, onto this file's machine: it keeps guarding what main already does.
+test("the installer reopens the new app as a new instance, so a running icon process of the same bundle does not swallow the open", { skip: PACKAGES }, (t) => {
+  const machine = oneMachine(t);
+  const finished = installer(machine);
+  assert.equal(finished.status, 0, finished.stderr);
+  assert.equal(machine.version(), "1.1.0", "the new version is in place");
+  const openings = machine.appels().filter((l) => l.startsWith("open "));
+  assert.equal(openings.length, 1, "the app is reopened once");
+  assert.match(openings[0] ?? "", /^open (-\w*n\w* |--new )/, `reopened with 'open -n', got: ${openings[0]}`);
+  assert.ok((openings[0] ?? "").endsWith(machine.paquet), "and it opens the installed bundle");
+  assert.deepEqual(machine.applications(), ["Brigade.app"]);
+});
+
 test("une app qui tourne sans développeur identifié (signée ad hoc) prend la version signée", { skip: PACKAGES }, (t) => {
   const machine = oneMachine(t, { equipe: "not set" });
   assert.equal(installer(machine).status, 0);
