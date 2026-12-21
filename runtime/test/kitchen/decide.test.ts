@@ -457,3 +457,11 @@ test("an in-pass ticket with a green, conflict-free pull request and no running 
   const actions = decide([issue(1, ["in-pass"]), issue(2, ["in-pass"])], [pr(1), pr(2)], context({ running: { cooks: [], passes: [], manager: false, supervisor: false } }));
   assert.deepEqual(actions.filter((a) => a.kind === "review"), [{ kind: "review", issue: 1, pr: 1001 }, { kind: "review", issue: 2, pr: 1002 }]);
 });
+
+test("a delivery blocked by the open repair of its proof tool is not judged; once the repair is merged and closed, it gets its pass with no gesture (#6127)", () => {
+  const idle = context({ running: { cooks: [], passes: [], manager: false, supervisor: false } });
+  const held = issue(1, ["in-pass"], { dependsOn: [9] }), repair = issue(9, ["fire", "prio:0", "proof-repair"]);
+  assert.deepEqual(decide([held, repair], [pr(1)], idle).filter((a) => a.kind === "review"), []);
+  assert.deepEqual(decide([held, repair], [pr(1)], idle).filter((a) => a.kind === "take"), [{ kind: "take", issue: 9 }], "the repair is taken by a cook, never parked for the chef");
+  assert.deepEqual(decide([held], [pr(1)], idle).filter((a) => a.kind === "review"), [{ kind: "review", issue: 1, pr: 1001 }]);
+});

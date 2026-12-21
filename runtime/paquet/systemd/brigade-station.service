@@ -64,10 +64,18 @@ EnvironmentFile=-/etc/brigade/jeton.env
 Environment=BRIGADE_STATION_SETTINGS=/var/lib/brigade/station-reglages.json
 EnvironmentFile=-/etc/brigade/codex.env
 
-# Un /tmp à l'unité, vidé à son arrêt. `claude` range ses fichiers temporaires
-# dans /tmp/claude-<uid du compte> et refuse ce répertoire s'il n'est pas au
-# compte : dans le /tmp de la machine, n'importe qui peut l'y avoir posé.
-PrivateTmp=yes
+# Un /tmp à l'unité, au compte seul. `claude` range ses fichiers temporaires
+# dans /tmp et refuse leur répertoire s'il n'est pas au compte : dans le /tmp
+# de la machine, n'importe qui peut l'y avoir posé. Ce /tmp survit à chaque
+# relance : les agents en cours (KillMode=process) y tiennent la racine de
+# leur Claude Code, et le /tmp de PrivateTmp=yes, que systemd vide à l'arrêt de
+# l'unité, leur était retiré à chaque mise à jour : Claude Code refusait alors
+# chacune de leurs commandes (« task output swap refused », #6132).
+# systemd-tmpfiles en retire ce qui n'a pas servi depuis dix jours
+# (/usr/lib/tmpfiles.d/brigade-station.conf).
+CacheDirectory=brigade-tmp
+CacheDirectoryMode=0700
+BindPaths=/var/cache/brigade-tmp:/tmp
 
 # Un crash relance la station ; un refus de démarrer (code 2) ne se réessaie
 # pas : réessayer ne changerait rien.
