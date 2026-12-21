@@ -1,16 +1,15 @@
-// A red CI read against its base's: the tests only the ticket fails go back to a cook; when every failing test also
-// fails on the base, the ticket waits for the base with no try counted (waits in `base-waits.json`). The ticket that
-// repairs that base never waits for itself: its red CI goes back to a cook and counts a try.
+// A red CI read against its base's: the tests only the ticket fails go back to a cook; when every one also fails on the base, the ticket waits for the base with no try counted (`base-waits.json`), and for an unread base result 5 minutes at most from the red CI's end (`redAt`), which no later comment can extend (#6139).
+// The ticket that repairs that base never waits for itself: its red CI goes back to a cook and counts a try.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readJson } from "./read-json.ts";
 import { repairTitle } from "./epic-ci.ts";
 import { epicBranch } from "./epics.ts";
-import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
+import { LABELS, SILENCE_MS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import { branchOf } from "./code-host/github/github.ts";
 import { type Gestures } from "./kitchen/github.ts";
-const BASE_WAIT_MS = 15 * 60_000; export const RED_BASE_MAX_MS = 30 * 60_000; // past this, a ticket waiting for a red base is parked for the supervisor
-type Wait = { since: number; said: string; red?: number };
+export const RED_BASE_MAX_MS = 30 * 60_000; // past this, a ticket waiting for a red base is parked for the supervisor
+type Wait = { since?: number; said: string; red?: number };
 type Context = { act: Gestures; state: string; base: string; now: () => number; baseFor: (issue: Issue) => string; mergeIn: (issue: number, target: string, branch: string) => Promise<void> };
 // Whether `issue` repairs the branch `target`: the repair ticket of its epic's red branch, or a `repair-main` one on the base.
 const repairs = (issue: Issue, target: string, base: string) => (issue.epic !== undefined && issue.title === repairTitle(issue.epic) && target === epicBranch(issue.epic)) || (issue.labels.includes("repair-main") && target === base);
@@ -29,7 +28,12 @@ export function redAgainstBase({ act, state, base, now, baseFor, mergeIn }: Cont
     const target = baseFor(issue);
     if (repairs(issue, target, base)) return keep(), (await failingOn(pr.number)) ?? [];
     const theirs = await failingOn(target), ours = (await failingOn(pr.number)) ?? [], wait = waits[issue.number];
-    if (theirs === null) return (late => (keep(late ? undefined : { said: "", ...wait, since: wait?.since || now() }), late ? [] : null))(now() - (wait?.since || now()) >= BASE_WAIT_MS);
+    if (theirs === null) {
+      // Counted from when the CI went red (no time read: from the first turn that saw it), so neither a comment nor a full disk extends it.
+      const since = pr.redAt ?? (wait?.since || now()), late = now() - since >= SILENCE_MS;
+      try { keep(late ? undefined : { said: "", ...wait, since }); } catch { /* a state disk refusing writes holds no ticket back */ }
+      return late ? [] : null;
+    }
     if (theirs.length === 0 && wait?.said) {
       // The base is green: the ticket takes it in and its CI runs again, no try counted. A conflict is left to its own turn.
       const branch = issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number);
@@ -41,6 +45,6 @@ export function redAgainstBase({ act, state, base, now, baseFor, mergeIn }: Cont
     if (wait?.said !== ours.join()) await act.comment(issue.number, `The CI is red, but every failing test also fails on ${target}: ${ours.slice(0, 5).join(", ")}. No try is counted and no cook is sent: it waits for ${target} to be repaired.`);
     const red = wait?.red ?? now();
     if (now() - red >= RED_BASE_MAX_MS) return await act.comment(issue.number, `Parked for the supervisor: the CI has been red for ${Math.round((now() - red) / 60_000)} minutes only on tests that also fail on ${target} (${ours.slice(0, 5).join(", ")}), and ${target} has not been repaired in that time: no cook can fix it from this ticket.`), await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]), keep(), null;
-    return keep({ since: 0, said: ours.join(), red }), null;
+    return keep({ said: ours.join(), red }), null;
   };
 }

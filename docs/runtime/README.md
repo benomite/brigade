@@ -49,7 +49,7 @@ The design review's spec is [`2026-11-29-app-design-and-review-design.md`](../su
 the kitchen needs lives in its own module (`bac-a-sable/kitchen-launch.ts`, `bac-a-sable/kitchen-sandbox.ts`,
 `porte-journal.ts`), and the kitchen only calls it.
 
-The core stays under 16,350 lines of code: `runtime/test/kitchen/taille-du-code-atteint.test.ts` follows the imports from each entry point of the table below (and `kitchen/main.ts`), sums the code lines of the files it reaches, and fails above the limit, printing the total and the biggest files. A code line is counted after automatic formatting (prettier, 80 columns), without comments or blank lines (`runtime/test/kitchen/code-lines.ts`): packing lines or removing comments changes the count by nothing, and a comment costs nothing, so the ceiling is met by deleting code (dead code, duplicates, special cases), never by compacting or by shortening comments (#5821). The core is everything but the provider adapters: an adapter is a folder `<service>/<provider>/` of `ticket-store/`, `code-host/` or `engine/` (`ticket-store/github/`, `code-host/github/`, `engine/claude/`). It is outside that count and has a ceiling of its own, 2,400 lines of code per provider and per service, counted the same way, which the same test checks and, when it fails, reports with the adapter's name, its total and its biggest files. A file outside those folders is counted in the core. So the core stays the same size whatever the number of providers; the seams are in [`../seams.md`](../seams.md).
+The core stays under 16,365 lines of code: `runtime/test/kitchen/taille-du-code-atteint.test.ts` follows the imports from each entry point of the table below (and `kitchen/main.ts`), sums the code lines of the files it reaches, and fails above the limit, printing the total and the biggest files. A code line is counted after automatic formatting (prettier, 80 columns), without comments or blank lines (`runtime/test/kitchen/code-lines.ts`): packing lines or removing comments changes the count by nothing, and a comment costs nothing, so the ceiling is met by deleting code (dead code, duplicates, special cases), never by compacting or by shortening comments (#5821). The core is everything but the provider adapters: an adapter is a folder `<service>/<provider>/` of `ticket-store/`, `code-host/` or `engine/` (`ticket-store/github/`, `code-host/github/`, `engine/claude/`). It is outside that count and has a ceiling of its own, 2,400 lines of code per provider and per service, counted the same way, which the same test checks and, when it fails, reports with the adapter's name, its total and its biggest files. A file outside those folders is counted in the core. So the core stays the same size whatever the number of providers; the seams are in [`../seams.md`](../seams.md).
 
 A pull request that changes a file a size test counts (`// gates: compte <path>` in its header) plays it on the result of merging it into its base: the `taille` job of `tests.yml` runs `.claude/brigade/taille-de-la-fusion.sh` (#4952).
 
@@ -324,11 +324,20 @@ cook is sent: it stays `in-pass`, its comment says so and names the tests, and i
 base's head is green, the kitchen merges it into the ticket's branch and pushes, so the CI runs again, with no try counted
 (a conflict goes back to a cook as any conflict does). If at least one test fails only on the ticket, it goes back to a cook as
 usual and the message names only those tests. When the base's result is missing, unfinished or unreadable (including a failed
-base job whose log names no test), the kitchen guesses nothing: it waits at most 15 minutes, then sends the ticket back as
-before. The waits are kept in `base-waits.json` in the project's state, so a restart does not reset the 15 minutes or repeat
-the comment (#4924). The ticket that repairs that base never waits for it: the repair ticket of a red `epic/<n>`, or a
-`repair-main` ticket on `main`, goes back to a cook with its failing tests and counts a try, then parks after the last as any
-ticket; one already waiting when the station is updated goes back at its next turn (#5174).
+base job whose log names no test), the kitchen guesses nothing: it waits 5 minutes at most from the red CI's end (`redAt`,
+below), then sends the ticket back as before; no comment posted after the red extends that wait (#6139). The waits are kept in
+`base-waits.json` in the project's state, so a restart does not repeat the comment (#4924). The
+ticket that repairs that base never waits for it: the repair ticket of a red `epic/<n>`, or a `repair-main` ticket on `main`,
+goes back to a cook with its failing tests and counts a try, then parks after the last as any ticket; one already waiting when
+the station is updated goes back at its next turn (#5174).
+
+A red CI is never left in the pass without a word (#6139, `silent` in `decide.ts`): when its last check ended 5 minutes ago or
+more (`redAt`: the checks' `completedAt` on GitHub, the red pipelines' `updated_at` on GitLab) and the ticket has had no comment
+since (`saidAt`: its last comment on GitHub, its last update on GitLab), the kitchen sends it back to a cook at once, `Sent back
+to a cook (try <n>/3): the CI is red: <the failing checks>` with their logs, or parks it for the supervisor after its last try.
+It no longer compares with the base or runs the failed jobs again, and it writes no state file, so a full disk cannot hold it.
+A wait that speaks (every failing test also fails on the base, a commit delivered again whose failed jobs run once more) keeps
+its own rules above.
 
 The supervisor's facts about `main` carry, for each red run, its failing jobs and the tail of their logs, masked (#5542; `mainFacts`): the kitchen holds the GitHub token, a cook and the supervisor do not, so a `repair-main` ticket copies them into its body.
 

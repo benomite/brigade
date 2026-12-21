@@ -14,22 +14,23 @@ export const branchOf = (issue: number) => `cook/${issue}-github`;
 export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];
 
 // The open pull requests with their checks: the part of the turn's GraphQL query that is the code host's.
-export const OPEN_PRS_QUERY = `pullRequests(states: OPEN, first: 100) { nodes { number headRefName headRefOid mergeable commits(last: 1) { nodes { commit { checkSuites(first: 20) { nodes { status app { slug } } } statusCheckRollup { state contexts(first: 60) { nodes { __typename ... on CheckRun { name conclusion status } ... on StatusContext { context state } } } } } } } } }`;
-type Context = { __typename: string; name?: string; conclusion?: string | null; status?: string; context?: string; state?: string };
+export const OPEN_PRS_QUERY = `pullRequests(states: OPEN, first: 100) { nodes { number headRefName headRefOid mergeable commits(last: 1) { nodes { commit { checkSuites(first: 20) { nodes { status app { slug } } } statusCheckRollup { state contexts(first: 60) { nodes { __typename ... on CheckRun { name conclusion status completedAt } ... on StatusContext { context state createdAt } } } } } } } } }`;
+type Context = { __typename: string; name?: string; conclusion?: string | null; status?: string; context?: string; state?: string; completedAt?: string | null; createdAt?: string };
 type Suite = { status: string; app: { slug: string } | null };
 export type RawPr = { number: number; headRefName: string; headRefOid?: string; mergeable: string; commits: { nodes: Array<{ commit: { checkSuites?: { nodes: Suite[] }; statusCheckRollup: { state: string; contexts: { nodes: Context[] } } | null } }> } };
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR"]);
 // A workflow still running is pending even when every check it has created so far is green: jobs that wait on
 // another job's output (a planned matrix) appear only later. Other apps' suites can stay queued forever: only GitHub Actions' count.
-export function checksOf(rollup: { state: string; contexts: { nodes: Context[] } } | null, suites: Suite[] = []): { checks: Checks; failing: string[]; suite?: boolean } {
+export function checksOf(rollup: { state: string; contexts: { nodes: Context[] } } | null, suites: Suite[] = []): { checks: Checks; failing: string[]; suite?: boolean; redAt?: number } {
   if (suites.some((one) => one.app?.slug === "github-actions" && one.status !== "COMPLETED")) return { checks: "pending", failing: [], suite: true };
   if (rollup === null) return { checks: "none", failing: [] };
   const contexts = rollup.contexts.nodes;
   const failing = contexts.filter((one) => FAILED.has(one.conclusion ?? one.state ?? "")).map((one) => one.name ?? one.context ?? "?");
   const pending = contexts.some((one) => (one.__typename === "CheckRun" ? one.status !== "COMPLETED" : one.state === "PENDING" || one.state === "EXPECTED"));
-  // A red check is final only when the run is over: a rerun may still be on its way.
+  // A red check is final only when the run is over: a rerun may still be on its way. It is as old as its last check (`redAt`).
   if (pending) return { checks: "pending", failing: [] };
-  return failing.length > 0 ? { checks: "failure", failing } : { checks: "success", failing: [] };
+  const redAt = Math.max(...contexts.map((one) => Date.parse(one.completedAt ?? one.createdAt ?? "")));
+  return failing.length > 0 ? { checks: "failure", failing, ...(redAt > 0 ? { redAt } : {}) } : { checks: "success", failing: [] };
 }
 // The pull requests of the kitchen's branches, with the verdict of their checks.
 export const deliveriesOf = (raws: RawPr[]): PullRequest[] => raws.flatMap((raw) => {
