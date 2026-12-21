@@ -7,13 +7,13 @@ import type { CodeHost } from "../host.ts";
 export { hasRun, resultOf, whatFailed };
 export type GitlabCi = Pick<CodeHost, "runs" | "cancelRun" | "rerunFailed" | "failedJobs" | "failedLogs">;
 
-// One verdict for the pipelines of a commit: the latest of each source decides; any still running is `pending` (and says a pipeline is running); no pipeline (no `.gitlab-ci.yml`) is `none`. `failed` names the failing jobs of the failed pipelines.
-export function checksOf(pipelines: Pipeline[], failed: string[] = []): { checks: Checks; failing: string[]; suite?: boolean } {
+// One verdict for the pipelines of a commit: the latest of each source decides; any still running is `pending` (and says a pipeline is running); no pipeline (no `.gitlab-ci.yml`) is `none`. `failed` names the failing jobs of the failed pipelines; `redAt`, when the last red one ended.
+export function checksOf(pipelines: Pipeline[], failed: string[] = []): { checks: Checks; failing: string[]; suite?: boolean; redAt?: number } {
   const latest = latestPerSource(pipelines);
   if (latest.some(isActive)) return { checks: "pending", failing: [], suite: true };
   if (latest.length === 0) return { checks: "none", failing: [] };
-  const red = latest.filter((one) => one.status === "failed" || one.status === "canceled");
-  return red.length > 0 ? { checks: "failure", failing: failed.length > 0 ? failed : red.map(pipelineName) } : { checks: "success", failing: [] };
+  const red = latest.filter((one) => one.status === "failed" || one.status === "canceled"), redAt = Math.max(...red.map((one) => Date.parse(one.updated_at ?? "")));
+  return red.length > 0 ? { checks: "failure", failing: failed.length > 0 ? failed : red.map(pipelineName), ...(redAt > 0 ? { redAt } : {}) } : { checks: "success", failing: [] };
 }
 
 export function gitlabCi(gl: Gl, repo: string): GitlabCi {
