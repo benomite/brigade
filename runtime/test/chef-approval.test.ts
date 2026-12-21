@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { answerOf, changeOf, inert, mergeOrAsk, onChefAnswer, type ChefKitchen } from "../src/chef-approval.ts";
-import { OPENING, reviewState, reviewWords, standingReview, type Said } from "../src/shared/design/decisions.ts";
+import { OPENING, requestBody, reviewState, reviewWords, standingReview, type Said } from "../src/shared/design/decisions.ts";
 import { NO_IMAGES, requestMarker as marker } from "../src/shared/design/review-file.ts";
 import { gitCli } from "../src/kitchen/kitchen.ts";
 import { ENV_GIT } from "./outils.ts";
@@ -97,7 +97,7 @@ test("the change is the fingerprint of the PR's own diff on its risk zones, or o
   assert.deepEqual(asked.risky, ["risk/a.ts"]);
   assert.match(asked.change, /^[0-9a-f]{40}$/);
   // `git patch-id --verbatim` of the risk files' diff from the merge base, computed apart.
-  const diff = execFileSync("git", ["diff", "--binary", "--no-renames", "origin/main", first, "--", "risk/a.ts"], { cwd: clone, env: ENV_GIT });
+  const diff = execFileSync("git", ["diff", "-U0", "--binary", "--no-renames", "origin/main", first, "--", "risk/a.ts"], { cwd: clone, env: ENV_GIT });
   assert.equal(asked.change, execFileSync("git", ["patch-id", "--verbatim"], { cwd: clone, env: ENV_GIT, input: diff }).toString().split(" ")[0]);
   // A file outside the zones changes the whole PR's fingerprint, not the zones'.
   const docs = commit({ "docs.md": "two" }, "docs");
@@ -122,6 +122,28 @@ test("the change is the fingerprint of the PR's own diff on its risk zones, or o
   sh(clone, "mv", "risk/a.ts", "moved.ts");
   sh(clone, "commit", "-qm", "move");
   assert.deepEqual((await changeOf(git, clone, "main", sh(clone, "rev-parse", "HEAD"), zones)).risky, ["risk/a.ts"]);
+});
+
+test("the change ignores generated files and the lines the base moved around it, and says which files changed since (#6120, 1, 2)", async () => {
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "work");
+  const first = commit({ "risk/a.ts": "a\nb\n", "scene.tscn": "x" }, "work");
+  const asked = await changeOf(git, clone, "main", first, null);
+  // A file a tool generated (a Godot `.uid`) are no part of the change.
+  const generated = commit({ "scene.tscn.uid": "uid://abc\n" }, "work left uncommitted by the cook");
+  assert.equal((await changeOf(git, clone, "main", generated, null)).change, asked.change);
+  assert.deepEqual((await changeOf(git, clone, "main", generated, null)).files, ["risk/a.ts", "scene.tscn"]);
+  // The base adds a line right next to the branch's own, and is merged in: the change is the same.
+  sh(clone, "checkout", "-q", "main");
+  commit({ "risk/a.ts": "main line\na\n" }, "main edits the registry");
+  sh(clone, "push", "-q", "origin", "HEAD:main");
+  sh(clone, "checkout", "-q", "work");
+  sh(clone, "merge", "-q", "--no-edit", "origin/main");
+  assert.equal((await changeOf(git, clone, "main", sh(clone, "rev-parse", "HEAD"), null)).change, asked.change);
+  // A change to the delivery's own content differs, and is named since the version before.
+  const changed = commit({ "scene.tscn": "y" }, "own change");
+  assert.notEqual((await changeOf(git, clone, "main", changed, null)).change, asked.change);
+  assert.match(requestBody({ kind: "review", pr: 1, head: changed, images: NO_IMAGES, change: "c", judge: "chef" }, { screens: 0, risky: ["risk/a.ts"], release: false, since: ["scene.tscn"] }), /Changed since the version last shown: scene\.tscn\./);
 });
 
 test("a refusal by the pass cancels earlier approvals, the last one before parking for the supervisor included; a red CI or a conflict does not (#4878, 6)", () => {
@@ -161,6 +183,36 @@ test("a request with no fingerprint, posted before #4878, never approves: the ch
   comments.push({ body: "merge" });
   await mergeOrAsk(kitchen, issue, 100, head);
   assert.deepEqual(merged, [head]);
+});
+
+test("the chef's approval holds after the base is merged in and a tool's file is committed, and is asked again, naming the file, when the delivery's own content changes (#6120, 1, 2)", async () => {
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "work");
+  const first = commit({ "risk/a.ts": "a\nb\n" }, "work");
+  const comments: Array<{ body: string }> = [];
+  const merged: string[] = [];
+  const kitchen: ChefKitchen = {
+    act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async () => {}, open: async () => 0 },
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
+  };
+  const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
+  await mergeOrAsk(kitchen, issue, 100, first);
+  comments.push({ body: "merge" });
+  // The base moves next to the delivery's lines and is merged in, then the kitchen commits a Godot `.uid` the cook left: still approved.
+  sh(clone, "checkout", "-q", "main");
+  commit({ "risk/a.ts": "main line\na\n" }, "main moves");
+  sh(clone, "push", "-q", "origin", "HEAD:main");
+  sh(clone, "checkout", "-q", "work");
+  sh(clone, "merge", "-q", "--no-edit", "origin/main");
+  const updated = commit({ "risk/scene.tscn.uid": "uid://abc\n" }, "#1 — work left uncommitted by the cook");
+  await mergeOrAsk(kitchen, issue, 100, updated);
+  assert.deepEqual(merged, [updated]);
+  assert.equal(comments.length, 2, "the chef is not asked again");
+  // Its own content changes: the chef is asked again, and the request names the file.
+  const changed = commit({ "risk/a.ts": "main line\na\nc\n" }, "own change");
+  await mergeOrAsk(kitchen, issue, 100, changed);
+  assert.equal(merged.length, 1);
+  assert.match(comments[2]?.body ?? "", /Changed since the version last shown: risk\/a\.ts\./);
 });
 
 test("a marker in a text an agent wrote is inert, and an agent's comment is never an answer (#4878, 8)", () => {

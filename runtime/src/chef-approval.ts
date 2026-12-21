@@ -7,22 +7,23 @@ import type { Git } from "./kitchen/kitchen.ts";
 import { freeRed, openEpicChild } from "./epics.ts";
 import { checkCaptures, type Captures } from "./design/captures.ts";
 import { proofRef } from "./design/proof.ts";
-import { answerOf, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said } from "./shared/design/decisions.ts";
+import { answerOf, standingReview, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said } from "./shared/design/decisions.ts";
 import { NO_IMAGES, requestMarker, type KitchenSettings } from "./shared/design/review-file.ts";
 export { answerOf, REFUSED };
 
 // A Brigade marker (`<!-- brigade:… -->`) in a text an agent wrote is made inert: it shows, and never counts.
 export const inert = (text: string): string => text.replace(/<!--(?=[\s-]*brigade:)/gi, "&lt;!--");
 
-// The fingerprint of a pull request's own change: its diff from its merge base with `base`, as `git patch-id --verbatim`
-// computes it, over the files in risk zones, or the whole pull request when `zones` is null. A clean update from the
-// base leaves it as it is; any other change to those files, or a file added to them, changes it.
+// The fingerprint of a pull request's own change: its diff from its merge base with `base` (no context lines, so lines the base moved around it
+// do not count), as `git patch-id --verbatim` computes it, over the files in risk zones, or the whole pull request when `zones` is null. Files
+// a tool generates (Godot's `.uid`, which the kitchen commits for a cook) are no part of it. A clean update from the base leaves it as it is;
+// any other change to those files, or a file added to them, changes it.
 export async function changeOf(git: Git, clone: string, base: string, head: string, zones: readonly string[] | null): Promise<{ risky: string[]; change: string; files: string[] }> {
   const from = (await git(clone, ["merge-base", `origin/${base}`, head])).trim();
-  const files = (await git(clone, ["diff", "--name-only", "-z", "--no-renames", from, head])).split("\0").filter((file) => file !== "");
+  const files = (await git(clone, ["diff", "--name-only", "-z", "--no-renames", from, head])).split("\0").filter((file) => file !== "" && !file.endsWith(".uid"));
   const risky = files.filter((file) => (zones ?? []).some((zone) => file.startsWith(zone)));
-  if (zones !== null && risky.length === 0) return { risky, change: "", files };
-  const diff = await git(clone, ["--literal-pathspecs", "diff", "--binary", "--no-color", "--no-ext-diff", "--no-renames", from, head, "--", ...(zones === null ? [] : risky)]);
+  if (files.length === 0 || (zones !== null && risky.length === 0)) return { risky, change: files.length === 0 ? "empty" : "", files };
+  const diff = await git(clone, ["--literal-pathspecs", "diff", "-U0", "--binary", "--no-color", "--no-ext-diff", "--no-renames", from, head, "--", ...(zones === null ? files : risky)]);
   return { risky, change: (await git(clone, ["patch-id", "--verbatim"], diff)).trim().split(/\s+/)[0] || "empty", files };
 }
 
@@ -68,7 +69,12 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   const state = reviewState(await k.comments(n), request);
   if (state.kind === "approved") return k.merge(issue, pr, head);
   // A send-back still standing here is stale: the pass approved a version after it, and the judge is asked about that one.
-  if (state.kind === "ask" || state.kind === "send-back") await k.act.comment(n, requestBody(request, { screens: shown ? seen.review.screens.length : unseen ? seen.reason : 0, risky: protectedFiles, release: released }), `\n\n${requestMarker(request)}`);
+  if (state.kind === "ask" || state.kind === "send-back") {
+    // What the delivery's own change touched since the version the judge was last asked about (the base's own files are not its change).
+    const last = standingReview(await k.comments(n))?.request, screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
+    const moved = last?.kind === "review" && last.pr === pr && last.head ? (await k.git(k.clone, ["diff", "--name-only", "-z", last.head, head])).split("\0") : [];
+    await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since: files.filter((file) => moved.includes(file)) }), `\n\n${requestMarker(request)}`);
+  }
   return k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
 }
 
