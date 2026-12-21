@@ -33,12 +33,10 @@ export async function changeOf(git: Git, clone: string, base: string, head: stri
   if (await sameTree(git, clone, base, prior.head, head, scoped)) return { risky, change: prior.change, files };
   return { risky, change: change === prior.change ? `${change}${head.slice(0, 12)}` : change, files };
 }
-const sameTree = async (git: Git, clone: string, base: string, prior: string, head: string, files: readonly string[]): Promise<boolean> => {
-  try {
-    const merged = (await git(clone, ["merge-tree", "--write-tree", `origin/${base}`, prior])).trim().split("\n")[0] ?? "";
-    return (await git(clone, ["--literal-pathspecs", "diff", "--name-only", "-z", "--no-renames", merged, head, "--", ...files])).split("\0").every((file) => file === "");
-  } catch { return false; }
-};
+const sameTree = (git: Git, clone: string, base: string, prior: string, head: string, files: readonly string[]): Promise<boolean> =>
+  git(clone, ["merge-tree", "--write-tree", `origin/${base}`, prior])
+    .then(async (out) => (await git(clone, ["--literal-pathspecs", "diff", "--name-only", "-z", "--no-renames", out.trim().split("\n")[0] ?? "", head, "--", ...files])).split("\0").every((file) => file === ""))
+    .catch(() => false);
 // The head and print of the request the judge was last shown, when there is one for this pull request.
 const priorOf = (comments: readonly Said[], pr: number): { head: string; change: string } | null => {
   const last = standingReview(comments)?.request;
