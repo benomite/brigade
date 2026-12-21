@@ -52,7 +52,7 @@ export function planChecks(changed: string[], workflows: Workflow[]): Check[] {
     const jobs = lines.findIndex((line) => /^jobs:/.test(line));
     if (jobs < 0) continue;
     const topEnv = lines.findIndex((line) => /^env:\s*$/.test(line)), shared = topEnv < 0 ? "" : under(lines, topEnv).join("\n");
-    const body = under(lines, jobs), step = indentOf(body.find((line) => line.trim() !== "") ?? "");
+    const head = lines.slice(0, jobs).join("\n"), body = under(lines, jobs), step = indentOf(body.find((line) => line.trim() !== "") ?? "");
     body.forEach((line, i) => {
       if (indentOf(line) !== step || !/^\s*[\w-]+:\s*$/.test(line)) return;
       const job = under(body, i), id = `${name} / ${line.trim().slice(0, -1)}`;
@@ -60,6 +60,7 @@ export function planChecks(changed: string[], workflows: Workflow[]): Check[] {
       const scripts = scriptsOf(job).filter((script) => !/^(sudo |apt|(npm|yarn|pnpm) (ci|install)\b)/.test(script.trim()));
       if (!/^["']?ubuntu/.test(os)) checks.push({ id, script: null, why: `runs on ${os || "a runner this station does not have"}` });
       else if (scripts.length === 0) return;
+      else if (job.some((l) => /^\s*(-\s+)?(working-directory|services|container):/.test(l)) || head.includes("working-directory:")) checks.push({ id, script: null, why: "it runs in another directory or in a container/services" });
       else if (job.some((l) => l.includes("${{") || /^\s*(-\s+)?if:.*\b(github|needs|matrix|inputs|vars|secrets)\./.test(l)) || shared.includes("${{")) checks.push({ id, script: null, why: "it reads GitHub's context (${{ }})" });
       else checks.push({ id, script: scripts.join("\n"), why: "" });
     });

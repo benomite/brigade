@@ -73,6 +73,22 @@ jobs:
   assert.deepEqual(own.map((c) => c.script === null), [false, false, false], "without context reads the jobs run");
 });
 
+test("a job with a working-directory, services or a container is not run locally and blocks nothing (#6137)", () => {
+  const job = (id: string, extra: string) => `  ${id}:\n    runs-on: ubuntu-latest\n${extra}    steps:\n      - run: npm test\n`;
+  const wf = (head: string, jobs: string) => `on:\n  pull_request:\n${head}jobs:\n${jobs}`;
+  const plan = (text: string) => planChecks(["a.ts"], [{ name: "w.yml", text }]);
+  const step = plan(wf("", `  web:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm test\n        working-directory: web\n`));
+  const defaults = plan(wf("defaults:\n  run:\n    working-directory: web\n", job("a", "")));
+  const jobDefaults = plan(wf("", job("a", "    defaults:\n      run:\n        working-directory: web\n")));
+  const services = plan(wf("", job("a", "    services:\n      db:\n        image: postgres\n")));
+  const container = plan(wf("", job("a", "    container: node:20\n")));
+  for (const p of [step, defaults, jobDefaults, services, container]) {
+    assert.deepEqual(p.map((c) => c.script), [null]);
+    assert.equal(ciGate(p, null, "t", "cmd"), null);
+  }
+  assert.deepEqual(plan(wf("", job("a", ""))).map((c) => c.script), ["npm test"], "a plain job is run");
+});
+
 test("a change no workflow covers runs no check (#6137)", () => {
   assert.deepEqual(planChecks(["README.md", "app/docs/a.md"], ci), []);
   assert.deepEqual(planChecks([], ci), []);
