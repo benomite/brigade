@@ -3,9 +3,11 @@
 // running agent, Claude Code refuses each of its commands from then on ("task output swap refused (tasks dir moved or
 // linked)"), even once the folder is back. `CLAUDE_CODE_TMPDIR` gives each launch a root of its own, made empty, that
 // no other agent's `claude` uses. Its name is short: Claude Code wants its root under 44 bytes.
+// That /tmp must outlive the station's restarts, which its agents outlive: a PrivateTmp, emptied by systemd at each stop, took
+// every running agent's root at each update (brigade-station.service).
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { lstatSync, mkdirSync, readdirSync, realpathSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { attempt } from "../read-json.ts";
 
 const ROOT = "brigade-cc";
@@ -80,30 +82,4 @@ export function endAgentTemp(given: string, kind: Kind, cwd: string): string | n
   if (place !== undefined) rmSync(place, { recursive: true, force: true });
   launched.delete(key);
   return null;
-}
-
-export const rootId = (place: string) => { const seen = lstatSync(place); return `${seen.dev}:${seen.ino}`; };
-
-// What the kitchen writes when an agent's own output says Claude Code refused a task output: the cause was never
-// seen, so each folder of the refused path is described as it is now (kind, owner, inode, change time, real path), with
-// the mounts that cover it. A folder moved or linked under the agent shows as another inode, a link or a changed real path.
-const SWAP = /task output swap refused \(([^)]*)\): (\/[^\s"\\]+)/;
-export function swapReport(stream: string): string | null {
-  let found: RegExpExecArray | null = null;
-  try { found = existsSync(stream) ? SWAP.exec(readFileSync(stream, "utf8")) : null; } catch { return null; }
-  if (found === null) return null;
-  const folders: string[] = [];
-  for (let at = dirname(found[2] as string); at !== dirname(at); at = dirname(at)) folders.unshift(at);
-  const describe = (folder: string) => {
-    let seen;
-    try { seen = lstatSync(folder, { throwIfNoEntry: false }); } catch (error) { return `${folder}: ${(error as NodeJS.ErrnoException).code ?? "unreadable"}`; }
-    if (seen === undefined) return `${folder}: absent`;
-    const kind = seen.isSymbolicLink() ? "link" : seen.isDirectory() ? "folder" : "other";
-    let real = "?";
-    try { real = realpathSync(folder); } catch (error) { real = (error as NodeJS.ErrnoException).code ?? "?"; }
-    return `${folder}: ${kind} uid ${seen.uid} dev:ino ${seen.dev}:${seen.ino} changed ${seen.ctime.toISOString()} real ${real}`;
-  };
-  let mounts = "unreadable";
-  try { mounts = readFileSync("/proc/self/mountinfo", "utf8").split("\n").filter((line) => { const at = line.split(" ")[4]; return at !== undefined && at !== "/" && folders.some((folder) => folder === at || folder.startsWith(`${at}/`)); }).join(" | ") || "none"; } catch {}
-  return `Claude Code refused a task output (${found[1]}): ${found[2]}; ${folders.map(describe).join("; ")}; mounts covering it: ${mounts}`;
 }
