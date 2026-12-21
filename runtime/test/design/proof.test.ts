@@ -171,7 +171,7 @@ test("a repair ticket GitHub refuses to open is opened at the next turn, without
   await assert.rejects(make(s.issue, s.head, s.folders.head), /HTTP 502/);
   assert.deepEqual([fix.opened.length, s.comments.length], [0, 0]);
   assert.equal(await make(s.issue, s.head, s.folders.head), false);
-  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(await make(s.issue, s.head, s.folders.head), true, "told once: the kitchen holds it for the repair's blocker, and judges it when nothing blocks it any more (#6156)");
   assert.equal(calls, 1, "the tool ran once");
   assert.deepEqual([fix.opened.length, fix.blocks.length, s.comments.length], [1, 1, 1]);
 });
@@ -232,10 +232,22 @@ test("a proof that failed is not made again on the same head: two rounds launch 
   let launched = 0;
   const make = s.maker({ run: async (folder) => (launched += 1, folder === s.folders.head ? "it exited with 1: no browser" : (mkdirSync(join(folder, PROOF_DIR), { recursive: true }), null)) });
   assert.equal(await make(s.issue, s.head, s.folders.head), false);
-  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  // Back in the pass on the same head, nothing is held for it (#6156): the pass is launched with an unseen proof that says why, the tool is not run again.
+  assert.equal(await make(s.issue, s.head, s.folders.head), true);
   assert.equal(launched, 2);
+  assert.match(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /^The proof was not made.*no browser/s);
   assert.equal(await make(s.issue, `${s.head}^{commit}`, s.folders.head), false);
   assert.equal(launched, 4);
+});
+
+test("a delivery whose repair ticket no longer blocks it is not held for the tool's failure on the base: the pass is launched with an unseen proof (#6156)", async () => {
+  const fix = repairs(), s = scene({ "app/vue/card.txt": "two\n" });
+  let calls = 0;
+  const make = s.maker({ run: async () => (calls++, "it exited with 1: Godot not found"), tickets: fix.tickets });
+  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(await make(s.issue, s.head, s.folders.head), true, "the kitchen asks again only when nothing blocks the delivery: it is judged");
+  assert.equal(calls, 1);
+  assert.match(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /^The proof was not made.*Godot not found/s);
 });
 
 test("more screens than a review holds still go to the judge: the first 12, each saying how many differ", async () => {
@@ -268,7 +280,7 @@ test("a tool that works on the base and fails on the delivery sends the ticket b
   let launched = 0;
   const make = s.maker({ run: async (folder) => (launched += 1, mkdirSync(join(folder, PROOF_DIR), { recursive: true }), folder === s.folders.base ? null : "it exited with 1: syntax error") });
   assert.equal(await make(s.issue, s.head, s.folders.head), false);
-  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(await make(s.issue, s.head, s.folders.head), true, "sent back once; back in the pass on the same head, it is judged with an unseen proof (#6156)");
   assert.equal(s.sentBack.length, 1);
   assert.match(s.sentBack[0] as string, /works on the base and fails on this delivery: it exited with 1: syntax error/);
   assert.equal(launched, 2, "launched on the base and the head, not again on the same head");
