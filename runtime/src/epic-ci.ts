@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { bringBaseIn } from "./code-host/github/branch.ts";
 import type { Result } from "./code-host/github/ci.ts";
-import { epicBranch, openEpicChild } from "./epics.ts";
+import { epicBranch, openEpicChild, waiting } from "./epics.ts";
 import type { Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
@@ -23,7 +23,6 @@ async function lastKnown(act: Deps["act"], git: Git, clone: string, base: string
 
 export async function keepEpicBranchesGreen(state: { issues: Issue[]; prs: Array<{ issue: number }>; epicBranches: number[] }, deps: Deps): Promise<void> {
   const { act, git, clone, base, log } = deps;
-  const waiting = (one: Issue) => one.labels.some((label) => label.startsWith("parked") || label === "human");
   // An open repair ticket is the only memory: it survives a restart, and a second one waits for it to close.
   const epics = state.issues.filter((one) => one.trusted && one.labels.includes("epic") && state.epicBranches.includes(one.number) && !waiting(one)
     && !state.prs.some((pr) => pr.issue === one.number) && !state.issues.some((child) => child.epic === one.number && child.title === repairTitle(one.number)));

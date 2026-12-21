@@ -9,6 +9,7 @@ import { readMerges, readTexts } from "./closing/reading.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Ticket } from "./ticket-store/store.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings as readTheCloserSettings } from "./shared/closer-settings.ts";
+import { isClosing } from "./shared/closing.ts";
 import { LABELS } from "./shared/labels.ts";
 import type { Git } from "./worktree-git.ts";
 
@@ -19,8 +20,6 @@ const EVERY_MS = 10 * 60_000;
 const PAGES = 3, LAST_PAGE = 5;
 type Settings = { calibration: { model: string; effort: string } | null; maxRemovedLines: number };
 type Closing = { number: number; createdAt: string; open: boolean };
-// The same rule as `isClosing` in app/src/team-of-the-box.ts: the closer's mark in the body, or the title `Closing pass on …`.
-const isClosing = (issue: Pick<Ticket, "title" | "body">) => /<!--\s*brigade:fermeture\b/.test(issue.body) || /^Closing pass\b/.test(issue.title);
 const mark = (sha: string) => `<!-- brigade:fermeture sha=${sha} -->`;
 const title = (base: string) => `Closing pass on \`${base}\`: prune dead code and duplicates`;
 const num = (n: number) => n.toLocaleString("en-US");

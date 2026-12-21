@@ -6,6 +6,7 @@ import type { Git } from "./kitchen/kitchen.ts";
 import { bringBaseIn } from "./code-host/github/branch.ts";
 import { join } from "node:path";
 
+export const waiting = (one: Issue) => one.labels.some((label) => label.startsWith("parked") || label === "human");
 export const SPLIT = /^(?:The kitchen's manager: split|Split by the manager) into /;
 export async function closeFinishedEpics(
   issues: Issue[],
@@ -124,7 +125,6 @@ type Deps = { act: Pick<Gestures, "labels" | "open" | "comment" | "openEpicPr" |
 export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ issue: number }>; epicBranches: number[] }, deps: Deps): Promise<void> {
   const { act, git, clone, base, log } = deps;
   const busy = new Set([...state.issues.flatMap((one) => (one.epic === undefined ? [] : [one.epic])), ...state.prs.map((pr) => pr.issue)]);
-  const waiting = (one: Issue) => one.labels.some((label) => label.startsWith("parked") || label === "human");
   const epics = state.issues.filter((one) => one.trusted && one.labels.includes("epic") && state.epicBranches.includes(one.number) && !busy.has(one.number) && !waiting(one));
   if (epics.length > 0) await git(clone, ["fetch", "--quiet", "--prune", "origin"]);
   for (const epic of epics) {

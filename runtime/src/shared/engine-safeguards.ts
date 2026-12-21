@@ -1,3 +1,4 @@
+import { atLeast } from "./sandbox-probes.ts";
 // The safeguards of Brigade's security goal, shared by the runtime's engine seam and the app's: an engine that cannot supply one cooks nothing.
 export const SAFEGUARDS = {
   isolation: "the agent is isolated to its project: it runs in the sandbox it is handed and loads no account, setting or memory beyond it",
@@ -34,11 +35,6 @@ export function assertSafeguards(name: string, safeguards: Partial<Record<Safegu
 
 // The oldest Codex CLI that reads what the adapter writes (`.rules` files, `-c` overrides of what it reads).
 export const MINIMUM_VERSION = "0.46.0";
-const atLeast = (version: string, minimum: string): boolean => {
-  const [a, b] = [version, minimum].map((one) => one.split(".").map(Number));
-  for (let i = 0; i < 3; i++) if ((a![i] ?? 0) !== (b![i] ?? 0)) return (a![i] ?? 0) > (b![i] ?? 0);
-  return true;
-};
 
 // What a station's Codex setup is: the output of `codex --version` (null: it did not answer), the platform, and whether a sandbox can be entered.
 export type CodexStation = { version: string | null; platform: NodeJS.Platform; enclosure: boolean };
