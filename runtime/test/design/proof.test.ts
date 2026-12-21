@@ -96,15 +96,15 @@ test("a delivery that changes no covered file has no proof: the tool is not run,
   assert.equal(coveredTool({ reviews: [{ paths: ["app/"], proof: "render", judge: "chef" }] }, ["app/x.ts"]), "render");
 });
 
-test("with no station that has the capability, the pass says so on the ticket, naming it, once; the tool is not run and there is no proof to merge", async () => {
+test("with no station that has the capability, the pass says so on the ticket, naming it, once; the tool is not run and the pass is launched with an unseen proof (#6114)", async () => {
   const s = scene({ "app/vue/card.txt": "two\n" });
   const make = s.maker({ capabilities: ["gpu"], run: s.run({ card: { base: "a", head: "b" } }) });
-  assert.equal(await make(s.issue, s.head, s.folders.head), false);
-  assert.equal(await make(s.issue, s.head, s.folders.head), false, "asked again at the next turn");
+  assert.equal(await make(s.issue, s.head, s.folders.head), true);
+  assert.equal(await make(s.issue, s.head, s.folders.head), true, "asked again at the next turn");
   assert.deepEqual(s.runs, []);
   assert.equal(s.comments.length, 1, s.comments.join("\n"));
-  assert.match(s.comments[0] as string, /^The pass cannot make the proof of this delivery with the tool “capture”, so it is not merged: The tool “capture” needs the capability navigateur-headless, which station “station-1” does not provide\./);
-  assert.throws(() => s.sh(s.clone, "rev-parse", "--verify", proofRef(7)));
+  assert.match(s.comments[0] as string, /^The pass cannot make the proof of this delivery with the tool “capture”: The tool “capture” needs the capability navigateur-headless, which station “station-1” does not provide\./);
+  assert.match(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /^No display to render this delivery.*cannot run here/);
 });
 
 test("a tool that fails on the base leaves the pass launched, with an unseen proof that says why (#6106); a file that is no PNG on the base is the same", async () => {
