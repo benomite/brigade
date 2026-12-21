@@ -12,7 +12,7 @@ import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryError
 import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches } from "../epic-sync.ts";
-import { takeStuck } from "../take-stuck.ts";
+import { takeStuck } from "../take-stuck.ts"; import { diskGuard, freeBytesAt, isDiskFull } from "../station-disk.ts";
 import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody } from "../epics.ts";
 import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; import { masquerIdentifiants } from "../identifiants.ts";
@@ -216,16 +216,16 @@ export function openKitchen(options: KitchenOptions) {
         // An answer that is not the chef's, for these sketches, has no effect: the ticket waits for the chef again.
         if (decided(settings()).design && sketchesState(await commentsOf(action.issue)).kind === "asked") return act.labels(action.issue, [LABELS.parkedChef]);
         // `taken` only once its cook starts; a take that fails says why on the ticket and counts a try (take-failure.ts).
-        let step = "prepare the ticket's repository";
+        let step = "prepare the ticket's repository"; openNow = new Set(issues.keys());
         try {
-          const wt = await tickets.prepare(action.issue, branchOf(action.issue), baseFor(issue));
+          const wt = await onDisk(action.issue, () => tickets.prepare(action.issue, branchOf(action.issue), baseFor(issue)));
           step = "read the ticket and its pull requests on GitHub";
           const ticket = await act.text(action.issue);
           const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, aside: tickets.aside(action.issue), ticket, pr: pr?.number ?? 0, tools: toolsHelp(issue?.tools), remote: await act.pullsText([branchOf(action.issue), baseFor(issue), epicBranch(issue?.epic ?? action.issue)]), previous: pr === undefined ? "" : await act.previousReport(action.issue, pr.number, mask, log) });
           step = "start its cook";
           await act.labels(action.issue, [LABELS.taken]);
           startRun(runs, { kind: "cook", issue: action.issue, pr: null, worktree: wt }, options.launch("cook", wt, true, calibrationOf(issue?.labels ?? [], COOK), input, authorizesBrigade(ticket)));
-        } catch (error) { if (timedOut(error) || isTemporary(error) || issue === undefined) throw error; return takeFailed(issue, step, error as Error); } // a temporary error decides nothing
+        } catch (error) { if (timedOut(error) || isTemporary(error) || isDiskFull(error) || issue === undefined) throw error; return takeFailed(issue, step, error as Error); } // a temporary error or a full disk decides nothing (station-disk.ts)
         return log(`#${action.issue} taken`);
       }
       case "review": {
@@ -251,6 +251,8 @@ export function openKitchen(options: KitchenOptions) {
       }
     }
   }
+  let openNow = new Set<number>();
+  const onDisk = diskGuard({ freeBytes: () => freeBytesAt(options.worktrees), log, reclaim: async () => { await sweepClosedWorktrees(openNow, true); await git(options.clone, ["worktree", "prune"]); await git(options.clone, ["gc", "--prune=now", "--quiet"]); } });
   const closeOrphanPrs = closedTicketPrs({ act, log }), closeMergedTickets = mergedTicketSweep({ act, base, log }), sweepClosedWorktrees = worktreeSweeper({ act, git, clone: options.clone, worktrees: options.worktrees, runs, now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log, () => options.settings?.()?.providers); const publishPlans = cookPlans({ act, mask, log });
