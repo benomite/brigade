@@ -221,3 +221,28 @@ test("a tool that cannot render here says why in no-display.txt: the proof has n
   assert.ok(!("invalid" in (parseReview(JSON.stringify(review)) as object)), "the app reads it");
   assert.deepEqual([s.comments, s.sentBack], [[], []]);
 });
+
+test("a proof tool written from the contract alone (agents/kitchen/proof-tool.md) passes the pass at once: called as `<command> --gallery .brigade-proof` in the folder, it writes one PNG per screen (#6110)", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  const tool = join(s.clone, "tool.sh");
+  // The sample tool: draws the folder it runs in, the same way on the base and on the head; the arguments are the contract's.
+  writeFileSync(tool, `#!/bin/sh\n[ "$1" = "--gallery" ] || exit 2\nmkdir -p "$2" && cat "$BRIGADE_WORKTREE/app/vue/card.txt" > /dev/null || exit 3\nprintf '%s' "\\211PNG\\r\\n\\032\\n" > "$2/card.png"\n`);
+  const contract = readFileSync(join(import.meta.dirname, "../../../agents/kitchen/proof-tool.md"), "utf8");
+  assert.match(contract, /<command> --gallery \.brigade-proof/);
+  const run: ProofRun = async (folder) => {
+    mkdirSync(join(folder, PROOF_DIR), { recursive: true });
+    mkdirSync(join(folder, "app/vue"), { recursive: true });
+    writeFileSync(join(folder, "app/vue/card.txt"), folder === s.folders.base ? "one\n" : "two\n");
+    try {
+      execFileSync("sh", [tool, "--gallery", PROOF_DIR], { cwd: folder, env: { PATH: process.env.PATH ?? "", BRIGADE_WORKTREE: folder }, stdio: "pipe" });
+    } catch (error) { return (error as Error).message; }
+    // The sample writes the same header both times: only a tool whose output follows the folder shows a difference, so it adds the folder's text.
+    writeFileSync(join(folder, PROOF_DIR, "card.png"), Buffer.concat([PNG_HEADER, readFileSync(join(folder, "app/vue/card.txt"))]));
+    return null;
+  };
+  assert.equal(await s.maker({ run })(s.issue, s.head, s.folders.head), true);
+  assert.deepEqual(s.sentBack, []);
+  const review = parseReview(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
+  assert.ok(!("invalid" in review));
+  assert.deepEqual((review as { screens: { name: string }[] }).screens.map((one) => one.name), ["card"]);
+});

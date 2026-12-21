@@ -65,3 +65,7 @@ the sandbox reaches the tool's hosts, and the tool sees the cook's own files. So
 of the cook's worktree, **the cook's change**, and write where the cook runs them. The kitchen answers such a request with a
 refusal; the cook's code never runs with a secret. `worktree-setup.sh` installs the browser of `capture` and `drive`
 (`scripts/capture-ecran`) in the worktree, so they need nothing from the kitchen's install.
+
+## Write a proof tool
+
+A review's `proof` names a tool of this file (`capture` for screens). How the pass calls it (its arguments, the base and the head, the output folder), what it writes (PNG files, `no-display.txt`; never `review.json`, which the pass writes) and the format of `.brigade/tools.json` for it are in one text, [`agents/kitchen/proof-tool.md`](../agents/kitchen/proof-tool.md). It is the text the kitchen puts in the prompt of every cook, in any project, and of the pass: this page holds no copy of it.
