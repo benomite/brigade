@@ -1,6 +1,5 @@
 // The report of a ticket's last delivery, as the next cook reads it (#4920): only its own pull request's description,
 // written by a trusted author or the kitchen, secrets masked and Brigade markers made inert.
-import { CI_CHECKS } from "../src/ci-checks.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -54,7 +53,7 @@ test("a description that cannot be read gives no previous report, and the log sa
 });
 
 test("a first delivery's cook gets its instructions and its ticket only, as before (#4920, 4)", () => {
-  const cook = readFileSync(new URL("../../agents/kitchen/cook.md", import.meta.url), "utf8").replaceAll("{{issue}}", "1").replaceAll("{{worktree}}", "/wt").replaceAll("{{checks}}", CI_CHECKS).replaceAll("{{base}}", "main");
+  const cook = readFileSync(new URL("../../agents/kitchen/cook.md", import.meta.url), "utf8").replaceAll("{{issue}}", "1").replaceAll("{{worktree}}", "/wt");
   const contract = readFileSync(new URL("../../agents/kitchen/proof-tool.md", import.meta.url), "utf8");
   assert.equal(prompts().cook({ issue: 1, base: "main", worktree: "/wt", ticket: "# #1 T", pr: 0, previous: "" }), `${cook}\n\n${contract}\n\n# Ton ticket\n\n# #1 T`);
   const again = prompts().cook({ issue: 1, base: "main", worktree: "/wt", ticket: "# #1 T", pr: 100, previous: "````\nR\n````" });

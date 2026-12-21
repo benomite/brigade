@@ -33,9 +33,9 @@ test("the pass checks a criterion itself before refusing for a missing proof, an
 });
 
 test("the instructions stay about the same length, and the runtime doc says the same (#5040, 3)", () => {
-  // 1,108 words before #5040 (cook.md 529, cook-again.md 149, pass.md 430): at most a tenth more; #5460 adds one rule each to cook.md and pass.md; #4052 one to cook.md (its plan on its card); #6137 one to cook.md (the CI checks before delivering); #6010 one to cook.md (FILE: lines).
+  // 1,108 words before #5040 (cook.md 529, cook-again.md 149, pass.md 430): at most a tenth more; #5460 adds one rule each to cook.md and pass.md; #4052 one to cook.md (its plan on its card); #6010 one to cook.md (FILE: lines); #6137 one to cook.md (the CI checks before delivering).
   const total = ["cook.md", "cook-again.md", "pass.md"].reduce((sum, name) => sum + words(read(`agents/kitchen/${name}`)), 0);
-  assert.ok(total <= 1450, `${total} words`);
+  assert.ok(total <= 1480, `${total} words`);
   const doc = read("docs/runtime/README.md").replace(/\s+/g, " ");
   assert.match(doc, /the cook breaks the code on purpose, and says so in its short report, only for code that decides a merge, an approval or security, or that could lose work or data; elsewhere, only when its ticket asks \(#5040\)/);
   assert.match(doc, /A proof missing from the report is never enough for the pass to refuse: it first checks the criterion from the code, the tests and the green CI/);
@@ -46,4 +46,11 @@ test("the pass does not refuse a `Part of #N` PR for the points it leaves (#5460
   const pass = read("agents/kitchen/pass.md");
   assert.match(pass, /`Part of #N`/);
   assert.match(pass, /ces points ne sont pas une raison de refuser/);
+});
+
+test("the cook's instructions have it run the CI checks that cover its files before delivering, and name those it could not run (#6137)", () => {
+  const cook = read("agents/kitchen/cook.md").replace(/\s+/g, " ");
+  assert.match(cook, /lis les workflows de CI du projet .*filtres de chemins couvrent tes fichiers changés.*`working-directory`/);
+  assert.match(cook, /Corrige tout rouge avant de livrer ; si aucun job ne couvre tes fichiers, ne lance rien de plus/);
+  assert.match(cook, /autre OS, `services:`\/`container:`.*ne bloquent pas : nomme-les « non joués »\. Ton compte rendu liste les checks joués et les non joués/);
 });

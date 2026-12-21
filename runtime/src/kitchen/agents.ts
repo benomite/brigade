@@ -3,7 +3,6 @@
 // input and applies the few gestures an agent may ask for.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { CI_CHECKS } from "../ci-checks.ts";
 import { split, SplitStopped } from "../split.ts";
 import { LABELS, type Issue, type PullRequest } from "./decide.ts";
 import { ACCEPTED } from "../shared/trust.ts";
@@ -24,7 +23,7 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
   // The contract of a proof tool (proof-tool.md, one file) is told to every cook and to the pass, in any project.
   return {
     // A ticket sent back gets the report of its open pull request, and how to make its own one complete report.
-    cook: (input: { issue: number; base: string; worktree: string; ticket: string; pr: number; previous: string; aside?: string; remote?: string; tools?: string }) => [role("cook", { ...input, checks: CI_CHECKS }), ...design("cook", input), role("proof-tool"), "# Ton ticket", input.ticket, ...(input.tools ? ["# Les outils de ton ticket", input.tools] : []), ...(input.remote ? ["# Les PR de ton ticket et de son epic sur GitHub (lues par la cuisine : tu n'as pas de remote, ne cherche pas à fetcher)", input.remote] : []), ...(input.aside ? [`Ton ancien dossier, illisible pour git, est gardé dans ${input.aside} : tu y retrouves ce qui n'a pas été livré ; ton dossier de travail est neuf.`] : []), ...(input.previous === "" ? [] : [role("cook-again", input), input.previous])].join("\n\n"),
+    cook: (input: { issue: number; base: string; worktree: string; ticket: string; pr: number; previous: string; aside?: string; remote?: string; tools?: string }) => [role("cook", input), ...design("cook", input), role("proof-tool"), "# Ton ticket", input.ticket, ...(input.tools ? ["# Les outils de ton ticket", input.tools] : []), ...(input.remote ? ["# Les PR de ton ticket et de son epic sur GitHub (lues par la cuisine : tu n'as pas de remote, ne cherche pas à fetcher)", input.remote] : []), ...(input.aside ? [`Ton ancien dossier, illisible pour git, est gardé dans ${input.aside} : tu y retrouves ce qui n'a pas été livré ; ton dossier de travail est neuf.`] : []), ...(input.previous === "" ? [] : [role("cook-again", input), input.previous])].join("\n\n"),
     // `captures`: what the kitchen found in the delivery's captures (design only), told to the pass.
     pass: (input: { issue: number; base: string; pr: number; ticket: string; description: string; captures?: string }) =>
       [role("pass", input), ...design("pass", input), role("proof-tool"), ...(options.design?.() === "chef" && input.captures ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
