@@ -300,12 +300,17 @@ test("in `chef`, with no station that has the tool's capability, the pass says s
   assert.equal(k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)), false);
 });
 
-test("in `chef`, a proof tool that fails on the base holds no pass: the ticket says why once and the pass is launched without screens, no cook gets it back (#6116, #6128)", async () => {
+test("in `chef`, a proof tool that fails on the base is repaired on the rail: the ticket says why once, names its repair, and waits for it; nothing goes to the chef, no cook gets it back (#6116, #6127, #6128)", async () => {
   const k = designKitchen({ design: "chef", failing: true });
-  await turnsUntil(() => k.passes() > 0 || k.inputs.some((one) => one.kind === "pass"), k.kitchen.turn);
+  await turnsUntil(() => k.ticket.comments.some((body) => /repairs it, on the rail/.test(body)), k.kitchen.turn);
   for (let i = 0; i < 3; i++) await k.kitchen.turn();
-  assert.equal(k.inputs.some((one) => one.kind === "pass"), true, k.lines.join("\n"));
+  const repair = [...k.fake.issues.values()].find((one) => one.labels.includes("proof-repair"));
+  assert.ok(repair !== undefined, k.lines.join("\n"));
+  assert.deepEqual(repair.labels.filter((label) => ["fire", "prio:0", "parked:chef"].includes(label)), ["fire", "prio:0"], "on the rail, never parked for the chef");
+  assert.deepEqual(k.ticket.blockedBy, [repair.number], "the delivery waits for its repair");
   assert.equal(k.ticket.comments.filter((body) => /^The proof tool “capture” fails on the base.*Godot not found/s.test(body)).length, 1, k.ticket.comments.join("\n---\n"));
+  assert.match(k.ticket.comments.find((body) => /fails on the base/.test(body)) ?? "", new RegExp(`#${repair.number} repairs it, on the rail, and this delivery waits for it`));
+  assert.deepEqual([k.ticket.labels.includes("parked:chef"), designRequests(k.ticket)], [false, []], "nothing is judged blind while the repair is open");
   assert.equal(k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)), false);
 });
 
@@ -610,20 +615,23 @@ test("a card the chef got without screens because the proof tool failed on the b
   assert.equal(mergedAt(k), true, k.lines.join("\n"));
 });
 
-test("a card whose proof still cannot be made says the proof was not made, and why, never «no display»; it is tried once (#6126)", async () => {
+test("a card whose proof still cannot be made leaves the chef and says why: the pass cannot make it, its tool waits for repair, never «no display»; it is tried once (#6126, #6127)", async () => {
   const mode = { now: "old" as "old" | "base-fails" }, tool = switchedTool(mode);
   const k = designKitchen({ design: "chef", proof: tool.proof });
   await turnsUntil(() => k.passes() === 1, k.kitchen.turn);
   mode.now = "base-fails";
-  await turnsUntil(() => designRequests(k.ticket).length === 2, k.kitchen.turn);
+  await turnsUntil(() => k.ticket.comments.some((body) => /repairs it, on the rail/.test(body)), k.kitchen.turn);
   for (let i = 0; i < 3; i++) await k.kitchen.turn();
-  const asked = designRequests(k.ticket)[1] as string;
-  assert.match(asked, /^The pass approves PR #100, but it changes screens the proof tool could not be run here: The proof was not made, so no screenshot was taken; the chef checks it on screen: the proof tool “capture” fails on the base: it exited with 1: Godot not found: it waits for the chef\./);
-  assert.doesNotMatch(asked, /no display/i);
-  assert.match(reviewOf(k).reason, /^The proof was not made/);
-  assert.equal(designRequests(k.ticket).length, 2, k.ticket.comments.join("\n---\n"));
+  const repair = [...k.fake.issues.values()].find((one) => one.labels.includes("proof-repair"));
+  assert.ok(repair !== undefined, k.lines.join("\n"));
+  assert.deepEqual(k.ticket.blockedBy, [repair.number], "the card shows the ticket it waits for");
+  const why = k.ticket.comments.filter((body) => /^The proof tool “capture” fails on the base, so the pass cannot make the proof of this delivery: it exited with 1: Godot not found/.test(body));
+  assert.equal(why.length, 1, k.ticket.comments.join("\n---\n"));
+  assert.doesNotMatch(why[0] as string, /no display/i);
+  assert.equal(k.ticket.labels.includes("parked:chef"), false, "the chef no longer holds a card nobody can prove");
+  assert.equal(designRequests(k.ticket).length, 1, "the chef is not asked to judge blind again");
   assert.deepEqual(tool.runs.filter((run) => run.startsWith("base-fails")), ["base-fails:base"], "tried once");
-  assert.ok(waitsForChef(k.ticket) && !mergedAt(k));
+  assert.ok(!mergedAt(k));
   assert.equal(k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)), false);
 });
 

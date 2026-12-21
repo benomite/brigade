@@ -9,8 +9,8 @@ type Context = { act: Pick<Gestures, "state">; git: Git; clone: string; worktree
 
 export function worktreeSweeper({ act, git, clone, worktrees, runs, now, log }: Context) {
   let lastSweep = Number.NEGATIVE_INFINITY;
-  return async function sweepClosedWorktrees(openTickets: Set<number>) {
-    if (now() - lastSweep < WORKTREE_SWEEP_EVERY_MS) return;
+  return async function sweepClosedWorktrees(openTickets: Set<number>, force = false) {
+    if (!force && now() - lastSweep < WORKTREE_SWEEP_EVERY_MS) return;
     lastSweep = now();
     const busy = new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])));
     const removed = await removeWorktreesOfClosedTickets({
