@@ -83,18 +83,18 @@ export function proofMaker(deps: {
     if (name === null) return true;
     const hold = async (why: string) => {
       const marker = `<!-- kitchen-proof: ${why} -->`;
-      if (!(await deps.comments(n)).some((body) => body.includes(marker))) await deps.comment(n, `The pass cannot make the proof of this delivery with the tool “${name}”, so it is not merged: ${why}`, `\n\n${marker}`);
-      return false;
+      if (!(await deps.comments(n)).some((body) => body.includes(marker))) await deps.comment(n, `The pass cannot make the proof of this delivery with the tool “${name}”: ${why} The pass judges it without screens, for the chef to check on screen.`, `\n\n${marker}`);
     };
-    if (deps.tools === undefined || deps.run === undefined) return hold("this kitchen runs no tool");
-    const declared = await deps.tools.declared(), lack = checkTool(name, declared, deps.tools.station());
-    if (!lack.ok) return hold(lack.message);
-    if (failed.has(head)) return false; // its reason is already on the ticket
-    const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken = {} as Record<"before" | "after", Map<string, Output>>;
-    let baseFailed = ""; // a tool failing on the base says nothing of the delivery: the chef checks it on screen (#6106)
-    for (const side of ["before", "after"] as const) {
+    const { tools, run } = deps, declared = (await tools?.declared()) ?? [], lack = tools && checkTool(name, declared, tools.station());
+    // A tool this kitchen cannot run says so on the ticket, once, and the pass is launched without screens: nothing is held for a proof nobody can make (#6114).
+    const cannot = tools === undefined || run === undefined ? "this kitchen runs no tool." : lack && !lack.ok ? lack.message : "";
+    if (cannot) await hold(cannot);
+    else if (failed.has(head)) return false; // its reason is already on the ticket
+    const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
+    let baseFailed = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // a tool failing on the base says nothing of the delivery: the chef checks it on screen (#6106)
+    for (const side of baseFailed === "" ? (["before", "after"] as const) : []) {
       fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
-      const pictures = (await deps.run(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"))) ?? outputsOf(sides[side]);
+      const pictures = (await (run as ProofRun)(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"))) ?? outputsOf(sides[side]);
       // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
       if (typeof pictures === "string" && side === "after") { failed.add(head); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
       if (typeof pictures === "string") { baseFailed = `the proof tool failed on the base: ${pictures}`; taken.before = taken.after = new Map(); break; }
@@ -111,7 +111,7 @@ export function proofMaker(deps: {
       else differing.push(screen);
     }
     // A screen whose only change is a sample or a build that is gone shows nothing: it is never read as "no change".
-    if (lost.length > 0) return hold(`${lost.join(", ")} lost a sample or a build, which a review cannot show`);
+    if (lost.length > 0) { await hold(`${lost.join(", ")} lost a sample or a build, which a review cannot show.`); return false; }
     // More screens than a review holds (a shared colour or CSS): the first ones are shown, and each says how many differ, for the judge to read the diff.
     const unshown = differing.slice(LIMITS.screens).map((one) => one.name);
     const note = unshown.length === 0 ? "" : overflowNote(differing.length, unshown);

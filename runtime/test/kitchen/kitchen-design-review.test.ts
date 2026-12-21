@@ -285,15 +285,15 @@ test("in `chef`, a lone ticket with a covered file gets a proof made by the pass
   assert.equal(JSON.parse(sh(origin, "show", "refs/brigade/proof/1:docs/captures/1/review.json")).source, judged);
 });
 
-test("in `chef`, with no station that has the tool's capability, the pass says so on the ticket, naming it, once: no pass runs, nothing merges, no cook gets it back (#5981)", async () => {
+test("in `chef`, with no station that has the tool's capability, the pass says so on the ticket, naming it, once, and is launched without screens: the chef checks on screen, no cook gets it back (#5981, #6114)", async () => {
   const k = designKitchen({ design: "chef", capabilities: [] });
   await turnsUntil(() => k.ticket.comments.some((body) => /navigateur-headless/.test(body)), k.kitchen.turn);
   for (let i = 0; i < 4; i++) await k.kitchen.turn();
-  assert.equal(k.ticket.comments.filter((body) => /navigateur-headless/.test(body)).length, 1, k.ticket.comments.join("\n---\n"));
-  assert.match(k.ticket.comments.find((body) => /navigateur-headless/.test(body)) ?? "", /The pass cannot make the proof of this delivery with the tool “capture”, so it is not merged: The tool “capture” needs the capability navigateur-headless, which station “station-1” does not provide\./);
-  assert.equal(k.passes(), 0, k.lines.join("\n"));
+  assert.equal(k.ticket.comments.filter((body) => /^The pass cannot make the proof/.test(body)).length, 1, k.ticket.comments.join("\n---\n"));
+  assert.match(k.ticket.comments.find((body) => /navigateur-headless/.test(body)) ?? "", /The pass cannot make the proof of this delivery with the tool “capture”: The tool “capture” needs the capability navigateur-headless, which station “station-1” does not provide\./);
+  assert.equal(k.passes() > 0 || k.inputs.some((one) => one.kind === "pass"), true, k.lines.join("\n"));
   assert.equal(k.fake.prs[0]?.merged, false);
-  assert.deepEqual(k.ticket.labels.filter((label) => /^try:|^parked/.test(label)), []);
+  assert.deepEqual(k.ticket.labels.filter((label) => /^try:/.test(label)), []);
   assert.equal(k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)), false);
 });
 
