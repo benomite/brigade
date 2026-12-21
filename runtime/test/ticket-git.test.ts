@@ -103,22 +103,25 @@ test("on a Mac an AppKit program draws a non-empty PNG under the proof run's pro
   writeFileSync(source, [
     "import AppKit",
     "let app = NSApplication.shared",
+    "app.setActivationPolicy(.accessory)",
+    "app.finishLaunching()",
     "let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 64, height: 64), styleMask: [.borderless], backing: .buffered, defer: false)",
     "let view = NSView(frame: NSRect(x: 0, y: 0, width: 64, height: 64))",
+    "view.wantsLayer = true",
+    "view.layer?.backgroundColor = NSColor.red.cgColor",
     "window.contentView = view",
+    "window.orderFrontRegardless()",
+    "view.display()",
     "let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!",
-    "NSColor.red.setFill()",
-    "NSGraphicsContext.saveGraphicsState()",
-    "NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)",
-    "NSBezierPath(rect: NSRect(x: 8, y: 8, width: 48, height: 48)).fill()",
-    "NSGraphicsContext.restoreGraphicsState()",
+    "view.cacheDisplay(in: view.bounds, to: bitmap)",
     "let data = bitmap.representation(using: .png, properties: [:])!",
     "try data.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))",
-    "_ = app",
   ].join("\n"));
   execFileSync("swiftc", [source, "-o", program], { stdio: "pipe" });
-  const run = (display: boolean) => execFileSync("/usr/bin/sandbox-exec", [...seatbeltArgs(t.clone, t.dir, true, hiddenOf(process.env), display), program, png], { cwd: t.dir, stdio: "pipe", timeout: 60_000 });
-  assert.throws(() => run(false), "without the display rule the window server is out of reach");
+  const run = (display: boolean) => {
+    try { execFileSync("/usr/bin/sandbox-exec", [...seatbeltArgs(t.clone, t.dir, true, hiddenOf(process.env), display), program, png], { cwd: t.dir, stdio: "pipe", timeout: 60_000 }); } catch (e) { throw new Error(`display=${display}: ${(e as { stderr?: Buffer }).stderr?.toString() ?? e}`); }
+  };
+  assert.throws(() => run(false), /display=false/, "without the display rule the window server is out of reach");
   assert.equal(existsSync(png), false);
   run(true);
   assert.ok(readFileSync(png).subarray(1, 4).toString() === "PNG" && readFileSync(png).length > 100, "a non-empty PNG");
