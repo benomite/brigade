@@ -1,6 +1,7 @@
 // How the pass runs a review's tool (design/proof.ts): in the agents' enclosure, as a cook's own tool runs: no network, a write only in the
 // folder, nothing of the clone or of what the sandbox hides. The folder holds the delivery's code, which is never run outside it.
 import * as fs from "node:fs";
+import * as os from "node:os";
 import { dirname, join } from "node:path";
 import { ouvrirPorte } from "../porte.ts";
 import { variablesDeRelais } from "../reseau.ts";
@@ -15,7 +16,9 @@ import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
 type Env = NodeJS.ProcessEnv;
 type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
-const SHOW = join(import.meta.dirname, "../../deploy/with-display.sh"); // gives the tool a screen (#6100)
+// Gives the tool a screen (#6100); its text runs as `sh -c`, so it needs no path inside the enclosure.
+const WITH = join(import.meta.dirname, "../../deploy/with-display.sh");
+const SHOW = () => ["sh", "-c", fs.readFileSync(WITH, "utf8"), "sh"];
 const FILES = ["package.json", "package-lock.json"];
 // What a program of the pass sees: nothing of the station's environment but its PATH.
 const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });
@@ -79,9 +82,9 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
   return async (folder, tool, npm) => {
     const missing = await installDeps(folder, tool, npm, env);
     if (missing !== null) return missing;
-    const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/), run = [SHOW, join(dir, program), ...fixed, "--gallery", PROOF_DIR];
+    const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/), run = [...SHOW(), join(dir, program), ...fixed, "--gallery", PROOF_DIR];
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
-    const tmp = mac ? undefined : fs.mkdtempSync(join(dir, ".brigade-tmp-")); // a private /tmp for Xvfb's lock and socket, removed after
+    const tmp = mac ? undefined : fs.mkdtempSync(join(os.tmpdir(), "brigade-proof-")); // a private /tmp for Xvfb's lock and socket, removed after
     try {
       const enclosure = mac ? seatbeltArgs(clone, dir, true, hiddenOf(env), true) : bwrapArgs(clone, dir, true, hiddenOf(env), tmp);
       return await exec(bin, [...enclosure, ...run], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it");
