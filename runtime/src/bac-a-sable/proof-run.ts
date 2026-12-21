@@ -15,6 +15,7 @@ import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
 type Env = NodeJS.ProcessEnv;
 type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
+const SHOW = join(import.meta.dirname, "../../deploy/with-display.sh"); // gives the tool a screen (#6100)
 const FILES = ["package.json", "package-lock.json"];
 // What a program of the pass sees: nothing of the station's environment but its PATH.
 const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });
@@ -78,9 +79,9 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
   return async (folder, tool, npm) => {
     const missing = await installDeps(folder, tool, npm, env);
     if (missing !== null) return missing;
-    const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
+    const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/), run = [SHOW, join(dir, program), ...fixed, "--gallery", PROOF_DIR];
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
     const enclosure = mac ? seatbeltArgs(clone, dir, true, hiddenOf(env)) : bwrapArgs(clone, dir, true, hiddenOf(env));
-    return exec(bin, [...enclosure, join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it");
+    return exec(bin, [...enclosure, ...run], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it");
   };
 }

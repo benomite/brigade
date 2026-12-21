@@ -94,3 +94,13 @@ test("the real npm accepts the install's config files and installs an empty lock
   assert.equal(await proofRun(s.clone, env, "linux")(s.folder, s.tool, npm), null);
   assert.ok(existsSync(join(s.folder, "app", "node_modules")));
 });
+
+test("a tool that needs a screen gets a virtual display inside the enclosure, whatever it draws with; without one it runs as it is", { skip: noSh }, async () => {
+  const s = setup(), bin = join(s.clone, "..", "bin");
+  mkdirSync(bin);
+  script(join(bin, "xvfb-run"), `echo "xvfb $*" >> ${s.log}; while [ "$1" != "-s" ]; do shift; done; shift 2; DISPLAY=:99 exec "$@"`);
+  const shown = { ...s.env, PATH: `${bin}:${process.env.PATH}` }, npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] };
+  assert.equal(await proofRun(s.clone, shown, "linux")(s.folder, s.tool, npm), null);
+  assert.match(readFileSync(s.log, "utf8"), /xvfb -a -s -screen 0 1280x720x24 -nolisten tcp .*outil\.sh capture --gallery \.brigade-proof/);
+  assert.ok(existsSync(join(s.folder, PROOF_DIR, "a.png")));
+});
