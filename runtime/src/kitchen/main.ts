@@ -33,7 +33,6 @@ const claudeBin = engineBinary(process.env);
 const portsFile = process.env.BRIGADE_STATION_PORTES;
 // One switch for the station: every project's agents start on the engine it names (settings: `BRIGADE_STATION_SETTINGS`, the app's station-reglages.json).
 const engines = engineSwitch({ engines: ENGINES, settings: engineSettings(process.env.BRIGADE_STATION_SETTINGS), file: join(root, "kitchen", "engine-quota.json") });
-
 // Before any git, gh or agent launch: a vanished working directory or binary restarts the kitchen.
 const footing = footingGuard((line) => console.log(`${new Date().toISOString()} kitchen: ${line}`));
 const log = (project: string) => (line: string) => console.log(`${new Date().toISOString()} ${project}: ${line}`);
@@ -106,8 +105,7 @@ if (import.meta.main) {
   let names: string[] = [];
   const publish = stationPublisher({ root, gh: ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env), engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
   const file = projectsFile(root);
-  // One project's turn; it never throws. Each project's turns run on their own: a slow one never delays another's (project-turns.ts, #6153).
-  const serve = projectTurns(log);
+  const serve = projectTurns(log); // each project's turns (turnOf, which never throws) run on their own: a slow one never delays another's (#6153)
   async function turnOf(project: KitchenProject): Promise<void> {
     try {
       const served = kitchens.get(project.name) ?? kitchenOf(project);

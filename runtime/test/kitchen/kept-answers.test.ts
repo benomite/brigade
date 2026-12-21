@@ -218,3 +218,15 @@ test("a PARK: with no FILE: line still carries the branch marker and no file lin
   const comment = a.ticket().comments.find((body) => body.startsWith("Parked for the chef")) ?? "";
   assert.ok(comment.endsWith("\n\n<!-- brigade:files branch=cook/1-github -->"), comment);
 });
+
+test("a pass that refuses only for the kitchen's missing proof counts no try and sends no cook back, twice per head; a refusal for the code still does (#6169)", async () => {
+  const refuse = (reason: string) => ({ labels: ["fire", "in-pass"], kind: "pass" as const, pr: true, work: true, result: `VERDICT: refuse — ${reason}` });
+  const missing = answer(refuse("docs/captures/1/review.json is missing: the kitchen's capture proof is absent"));
+  await missing.open().turn();
+  assert.deepEqual(missing.ticket().labels, ["fire", "in-pass"]);
+  assert.deepEqual(missing.ticket().comments, []);
+  assert.ok(missing.lines.some((line) => line.includes("refused only for the kitchen's missing proof")), missing.lines.join("\n"));
+  const code = answer(refuse("the tests of the second criterion are missing"));
+  await code.open().turn();
+  assert.ok(code.ticket().labels.some((label) => label.startsWith("try:")) || code.ticket().comments.length > 0);
+});
