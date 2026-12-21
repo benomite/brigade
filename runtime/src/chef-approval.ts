@@ -33,12 +33,10 @@ export async function changeOf(git: Git, clone: string, base: string, head: stri
   if (await sameTree(git, clone, base, prior.head, head, scoped)) return { risky, change: prior.change, files };
   return { risky, change: change === prior.change ? `${change}${head.slice(0, 12)}` : change, files };
 }
-const sameTree = async (git: Git, clone: string, base: string, prior: string, head: string, files: readonly string[]): Promise<boolean> => {
-  try {
-    const merged = (await git(clone, ["merge-tree", "--write-tree", `origin/${base}`, prior])).trim().split("\n")[0] ?? "";
-    return (await git(clone, ["--literal-pathspecs", "diff", "--name-only", "-z", "--no-renames", merged, head, "--", ...files])).split("\0").every((file) => file === "");
-  } catch { return false; }
-};
+const sameTree = (git: Git, clone: string, base: string, prior: string, head: string, files: readonly string[]): Promise<boolean> =>
+  git(clone, ["merge-tree", "--write-tree", `origin/${base}`, prior])
+    .then(async (out) => (await git(clone, ["--literal-pathspecs", "diff", "--name-only", "-z", "--no-renames", out.trim().split("\n")[0] ?? "", head, "--", ...files])).split("\0").every((file) => file === ""))
+    .catch(() => false);
 // The head and print of the request the judge was last shown, when there is one for this pull request.
 const priorOf = (comments: readonly Said[], pr: number): { head: string; change: string } | null => {
   const last = standingReview(comments)?.request;
@@ -91,7 +89,7 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   if (state.kind === "ask" || state.kind === "send-back") {
     // What the delivery's own change touched since the version the judge was last asked about (the base's own files are not its change).
     const last = standingReview(asked)?.request, screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
-    const moved = last?.kind === "review" && last.pr === pr && last.head ? (await k.git(k.clone, ["diff", "--name-only", "-z", last.head, head])).split("\0") : [];
+    const moved = last?.kind === "review" && last.pr === pr && last.head ? (await k.git(k.clone, ["diff", "--name-only", "--no-renames", "-z", last.head, head])).split("\0") : [];
     await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since: files.filter((file) => moved.includes(file)) }), `\n\n${requestMarker(request)}`);
   }
   return k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
