@@ -75,7 +75,7 @@ One line per project in `<BRIGADE_STATION_DIR>/kitchen/projects`, read again at 
 - `CLONE` points at an existing clone; without it, the clone is `<BRIGADE_STATION_DIR>/<name>/depot`.
 - The project's state and its agents' runs go to `<BRIGADE_STATION_DIR>/kitchen/<name>/`. Its worktrees go beside its clone, on every platform: `<dirname of CLONE>/.brigade-worktrees/<name>/`, never under `BRIGADE_STATION_DIR` (on macOS the sandbox forbids a cook that folder, so it could not write in its worktree there).
 - Each ticket's folder, `<worktrees>/<n>-github`, is a repository of its own (#5218, design: `docs/superpowers/specs/2026-12-02-ticket-repos-design.md`): made by the kitchen in an empty folder, it borrows the clone's objects (`objects/info/alternates`) and shares nothing else. An agent writes in its own folder and reads the clone's `objects`, read-only (`cloison.ts` on Linux, Claude Code's sandbox on macOS, where only its folder is writable): never the clone's `config`, `hooks` or references, nor another ticket's folder.
-- A closed or merged ticket keeps no worktree: the kitchen sweeps the worktrees folder every ten minutes and removes those of closed tickets (not one in the kitchen, not one it cannot read). The station unit has a private `/tmp` (`PrivateTmp=yes`), emptied when the unit stops, and each package update restarts it.
+- A closed or merged ticket keeps no worktree: the kitchen sweeps the worktrees folder every ten minutes and removes those of closed tickets (not one in the kitchen, not one it cannot read). The station unit has a `/tmp` of its own that outlives its restarts: `/var/cache/brigade-tmp` (`CacheDirectory`, `0700`, the account's) mounted on `/tmp` (`BindPaths`), cleared of what has not been used for ten days by `systemd-tmpfiles` (`/usr/lib/tmpfiles.d/brigade-station.conf`). Each package update restarts the unit, and its agents keep running (`KillMode=process`) with their Claude Code roots in that `/tmp`: the `PrivateTmp=yes` it had before was emptied by systemd at each stop, under them, and Claude Code then refused every command of every running agent (`task output swap refused`, #6132).
 - That `/tmp` is every agent's, of every project: Claude Code would keep the outputs of all their commands under one `/tmp/claude-<uid>`, and when that folder goes or is replaced under a running agent, Claude Code refuses each of its commands from then on, even once the folder is back (`task output swap refused (tasks dir moved or linked)`, #5156). In bwrap, each launch gets its own root instead, `CLAUDE_CODE_TMPDIR=<tmp>/brigade-cc/<kind letter><hash of its folder>` (`runtime/src/bac-a-sable/agent-temp.ts`): made empty at each launch, `0700`, removed with its worktree's agents. Nothing is made or removed through `<tmp>/brigade-cc` unless it is a real folder, the runtime's own, that resolves to its place: a launch first removes a link or a file found there (never what it leads to) and launches nothing otherwise; the end of a run then removes nothing and logs why. On macOS, Claude Code's sandbox keeps its own.
 
 What the project's base branch declares, read before each turn:
@@ -277,6 +277,15 @@ ticket `parked` for the supervisor, never `parked:chef`, with `Parked for the su
 command of the pass 3 reviews in a row …`. A command refused for another reason, or a refusal the shell came back from,
 changes nothing; a pass that ran its commands starts the count again. The count is kept in `lost-shell.json` in the
 project's state.
+
+**A cook that could run no command** (#5563, #6132; `runtime/src/lost-shell.ts`). The same refusal in a cook's stream:
+nothing it says is used, and its cook starts again in place, no try counted, once its run is put away: on its folder as
+it left it (commits and uncommitted files), on its own conversation (`--resume <session> --fork-session`, the
+`session_id` of its stream), with `agents/kitchen/cook-resumed.md` as input; the ticket keeps `taken`. The first of a row
+says it on the ticket, once (`Claude Code refused every command of its cook ("task output swap refused"): its cook
+starts again in place …`); the kitchen logs `#<n> its cook starts again in place, no try counted — … (<k>/3)`. A stream
+with no `session_id` leaves the ticket `taken` with no cook, so it is requeued (`its cook is gone`) and a new cook takes
+it in the same folder. The third in a row parks the ticket `parked` for the supervisor.
 
 A child (`Epic: #<n>` in its body) whose epic has an `epic/<n>` branch goes through the kitchen on that branch, not on
 the base: its cook starts from `origin/epic/<n>`, its pull request is opened with `--base epic/<n>`, the base merged

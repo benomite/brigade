@@ -14,7 +14,7 @@ import { TOOLS_DECLARATION } from "../../src/shared/tools-declaration.ts";
 import { LEGACY_NETWORK_FILE } from "../../src/shared/legacy-network-file.ts";
 import { projectHosts } from "../../src/bac-a-sable/kitchen-sandbox.ts";
 import { launcherOf } from "../../src/bac-a-sable/kitchen-launch.ts";
-import { agentTemp, endAgentTemp, rootId, swapReport } from "../../src/bac-a-sable/agent-temp.ts";
+import { agentTemp, endAgentTemp } from "../../src/bac-a-sable/agent-temp.ts";
 import { readProjects, worktreesOf, type KitchenProject } from "../../src/shared/projects.ts";
 
 // The simulated Mac's places are a Mac's: on Windows, the host's temporary
@@ -149,6 +149,20 @@ test("in bwrap, each agent gets a Claude Code root of its own, made empty, short
 });
 
 // A station in bwrap whose common folder can be swapped, and the folder a link in its place would lead to.
+test("a cook started again in place continues its own conversation, forked; any other launch starts a new one (#6132)", () => {
+  const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
+  const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
+  const [state, clone] = [join(disk, "state"), join(disk, "depot")];
+  const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: join(disk, "tmp"), BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
+  const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees") });
+  assert.ok("launch" in launcher);
+  const seven = join(state, "worktrees", "7-github");
+  const resumed = launcher.launch("cook", seven, true, CALIBRATION, "input", false, "0b5e5510-6132").args;
+  const at = resumed.indexOf("--resume");
+  assert.deepEqual(resumed.slice(at, at + 3), ["--resume", "0b5e5510-6132", "--fork-session"], resumed.join(" "));
+  assert.ok(!launcher.launch("cook", seven, true, CALIBRATION, "input").args.includes("--resume"));
+});
+
 function swapped() {
   const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
@@ -173,9 +187,8 @@ test("at the end of a run, nothing is removed through a link in place of the com
   launcher.ended("cook", seven);
   assert.ok(existsSync(kept), "the folder of the same name elsewhere is kept");
   assert.ok(lstatSync(dirname(own)).isSymbolicLink());
-  const kept2 = lines.filter((line) => !line.includes("Claude Code root "));
-  assert.equal(kept2.length, 1, lines.join("\n"));
-  assert.match(kept2[0] as string, /^the Claude Code roots of .*7-github are kept: .*brigade-cc is a link$/);
+  assert.equal(lines.length, 1, lines.join("\n"));
+  assert.match(lines[0] as string, /^the Claude Code roots of .*7-github are kept: .*brigade-cc is a link$/);
 });
 
 test("a launch replaces a link or a file in place of the common folder, and keeps the folder of the same name it led to (#5156)", { skip: process.platform === "win32" }, () => {
@@ -306,42 +319,6 @@ test("another kitchen, a real process, launching its supervisor on the same clon
   assert.ok(basename(theirs).includes(`${pid}.`), theirs);
   assert.notEqual(theirs, mine);
   assert.ok(existsSync(join(mine, "tasks-in-use")), "this kitchen's root keeps its file");
-});
-
-test("a launch logs the identity of the root it made, and a refusal in an agent's stream is reported with the state of each folder of its path (#5455)", { skip: process.platform === "win32" }, () => {
-  const { clone, rootOf, own, lines, kept } = swapped();
-  const root = rootOf("supervisor", clone);
-  assert.ok(lines.some((line) => line.includes(`Claude Code root ${root} is dev:ino ${rootId(root)}`)), lines.join("\n"));
-  const stream = join(dirname(root), "stream.jsonl");
-  const refused = (path: string) => JSON.stringify({ type: "user", text: `task output swap refused (tasks dir moved or linked): ${path}. To recover: restart` });
-  const tasks = join(root, "claude-1001", "slug", "session", "tasks", "b1.output");
-  writeFileSync(stream, "{}\n");
-  assert.equal(swapReport(stream), null, "no refusal, nothing to report");
-  // The root as made, then a link in place of its Claude Code folder, as a moved folder would look.
-  mkdirSync(join(root, "elsewhere"));
-  symlinkSync(join(root, "elsewhere"), join(root, "claude-1001"));
-  writeFileSync(stream, `${refused(tasks)}\n`);
-  const report = swapReport(stream) as string;
-  assert.match(report, /refused a task output \(tasks dir moved or linked\)/);
-  assert.match(report, new RegExp(`${join(root, "claude-1001").replaceAll("/", "\\/")}: link uid \\d+ dev:ino \\d+:\\d+ changed \\S+ real ${realpathSync(join(root, "elsewhere")).replaceAll("/", "\\/")}`));
-  assert.match(report, new RegExp(`${join(root, "claude-1001", "slug").replaceAll("/", "\\/")}: absent`));
-  assert.match(report, /mounts covering it: /);
-  assert.ok(own.length > 0 && existsSync(kept));
-});
-
-test("the report of a refusal never throws, whatever the refused path goes through (#5455)", { skip: process.platform === "win32" }, () => {
-  const dir = mkdtempSync(join(tmpdir(), "swap-"));
-  try {
-    const file = join(dir, "file");
-    writeFileSync(file, "x");
-    const stream = join(dir, "stream.jsonl");
-    for (const path of [join(file, "x", "y"), "/root/x/y/z.output"]) {
-      writeFileSync(stream, `task output swap refused (tasks dir moved or linked): ${path}\n`);
-      assert.equal(typeof swapReport(stream), "string", path);
-    }
-    mkdirSync(join(dir, "dir.jsonl"));
-    assert.equal(swapReport(join(dir, "dir.jsonl")), null, "an unreadable stream reports nothing");
-  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("an agent's Claude Code root is a real path even when the temporary folder is, or sits under, a link: Claude Code refuses its first command through one (#5455)", { skip: process.platform === "win32" }, () => {

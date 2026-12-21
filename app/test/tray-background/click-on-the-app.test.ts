@@ -13,11 +13,12 @@ import { CACHE_OF_COMPILATION } from "../helpers/cache-of-compilation.ts";
 
 const APP = join(import.meta.dirname, "..", "..");
 
-// Electron, doublé : jamais « prêt » ; il émet `activate` dès son lancement, comme quand launchd démarre l'agent, puis le système
-// lui adresse un clic sur l'app trois secondes après.
-// L'app qu'il ouvre, depuis le dépôt, est `getAppPath()` : un script qui laisse sa marque.
+// Electron, doublé : ni fenêtre ni icône, et jamais « prêt », pour que l'icône ne lise aucune station. Avec FAKE_LANCEMENT, il
+// émet `activate` dès son lancement, comme quand launchd démarre l'agent, puis le système lui adresse un clic sur l'app trois
+// secondes après. L'app qu'il ouvre, depuis le dépôt, est `getAppPath()` : un script qui laisse sa marque.
 const FAKE_ELECTRON = `import { EventEmitter } from "node:events";
 import { writeFileSync } from "node:fs";
+const dit = (e) => process.stdout.write("@@" + JSON.stringify(e) + "\\n");
 const souple = (nom) => new Proxy(function () {}, { get: (_, p) => (p === "then" ? undefined : p === Symbol.toPrimitive ? () => nom : souple(nom + "." + String(p))), apply: () => souple(nom + "()"), construct: () => souple("new " + nom) });
 class App extends EventEmitter {
   getPath() { return this.dossier ?? process.env.FAKE_USER_DATA; }
@@ -25,12 +26,14 @@ class App extends EventEmitter {
   getAppPath() { return process.env.FAKE_APP; }
   getVersion() { return "1.0.350"; }
   whenReady() {
-    setTimeout(() => { this.emit("activate"); writeFileSync(process.env.FAKE_LANCEMENT, "x"); }, 0);
-    setTimeout(() => this.emit("activate"), 3_000);
+    if (process.env.FAKE_LANCEMENT) {
+      setTimeout(() => { this.emit("activate"); writeFileSync(process.env.FAKE_LANCEMENT, "x"); }, 0);
+      setTimeout(() => this.emit("activate"), 3_000);
+    }
     setInterval(() => {}, 60_000);
     return new Promise(() => {});
   }
-  exit(c) { process.exit(c); }
+  exit(c) { dit({ evenement: "exit", code: c }); process.exit(c); }
   dock = souple("dock");
 }
 export const app = new App();
@@ -82,4 +85,43 @@ test("a click on the app that the system sends to the running icon opens the app
   await jusqua(() => existsSync(openOne) || finished, 10_000);
   assert.equal(existsSync(openOne), true, `the app was not opened: ${output}`);
   assert.equal(finished, false, "the icon still runs");
+});
+
+// #3864 — Un seul process d'icône par compte : une deuxième icône, lancée alors que la première vit, s'efface ; la première
+// reste. Le verrou est le fichier de pid de l'icône (instance.ts), pas le verrou d'instance unique d'Electron.
+// brigade:guard — moved unchanged from its own file by the closing pass #6131: it keeps guarding what main already does.
+test("une deuxième icône de fond s'efface, la première reste", async (t) => {
+  const machine = repertoireTemporaire(t);
+  mkdirSync(join(machine, "donnees"));
+  mkdirSync(join(machine, "maison"));
+  writeFileSync(join(machine, "crochet.mjs"), HOOK);
+  writeFileSync(join(machine, "faux-electron.mjs"), FAKE_ELECTRON);
+  const openOnes: ChildProcess[] = [];
+  t.after(() => openOnes.forEach((p) => p.kill("SIGKILL")));
+  // `--import` lit un module comme un `import` : sous Windows, un chemin absolu (`C:\…`) y est lu comme une URL au schéma `c:`,
+  // que Node refuse — l'icône mourait avant d'être lancée (#3869). Une URL `file:` se lit partout.
+  const launch = () => {
+    const p = spawn(process.execPath, ["--import", pathToFileURL(join(machine, "crochet.mjs")).href, join(APP, "src", "tray-background", "entry.ts"), "--tray-fond"], {
+      cwd: APP,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, ...CACHE_OF_COMPILATION, HOME: join(machine, "maison"), FAKE_ELECTRON: join(machine, "faux-electron.mjs"), FAKE_USER_DATA: join(machine, "donnees"), FAKE_RESOURCES: join(machine, "ressources"), BRIGADE_APP_CONFIG: join(machine, "app.json"), BRIGADE_STATION_DIR: join(machine, "station") },
+    });
+    openOnes.push(p);
+    const state = { sortie: "", code: undefined as number | null | undefined };
+    p.stdout.on("data", (m: Buffer) => (state.sortie += m.toString()));
+    p.stderr.on("data", (m: Buffer) => (state.sortie += m.toString()));
+    p.once("close", (code) => (state.code = code));
+    return state;
+  };
+
+  const first = launch();
+  // Elle vit : elle a pris la place (son fichier de pid), elle ne s'est pas effacée.
+  await jusqua(() => first.code !== undefined || existsSync(join(machine, "donnees", "tray-fond", "tray.pid")), 6_000);
+  await new Promise((finished) => setTimeout(finished, 500));
+  assert.equal(first.code, undefined, `the first icon left: ${first.sortie}`);
+  const second = launch();
+  await jusqua(() => second.code !== undefined, 10_000);
+  assert.equal(second.code, 0, "the second icon leaves");
+  assert.match(second.sortie, /"evenement":"exit"/);
+  assert.equal(first.code, undefined, "the first icon still runs");
 });

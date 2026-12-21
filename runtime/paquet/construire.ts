@@ -169,6 +169,8 @@ try {
   for (const prompt of readdirSync(join(RACINE, "agents", "kitchen"))) poser(join(RACINE, "agents", "kitchen", prompt), join(runtime, "agents", "kitchen", prompt), 0o644);
   poser(node, dans(INSTALLATION.slice(1), "node", "bin", "node"), 0o755);
   for (const unite of UNITES) poser(join(ICI, "systemd", unite), dans("usr", "lib", "systemd", "system", unite), 0o644);
+  // Le ménage du /tmp de la station, que systemd ne vide plus à chaque relance.
+  poser(join(ICI, "tmpfiles", "brigade-station.conf"), dans("usr", "lib", "tmpfiles.d", "brigade-station.conf"), 0o644);
   // La source de la mise à jour : le dépôt qui publie ce paquet.
   const miseAJour = dans("usr", "lib", "systemd", "system", "brigade-station-mise-a-jour.service");
   const ancre = "Environment=BRIGADE_STATION_DIR=/var/lib/brigade\n";

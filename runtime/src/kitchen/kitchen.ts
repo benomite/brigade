@@ -26,8 +26,8 @@ import { proofMaker, type ProofRun } from "../design/proof.ts"; import { decided
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
-import { lostShells, shellLost } from "../lost-shell.ts";
-import { heldNotice, idleLog, readyReasons, waitingLog } from "../waiting-log.ts"; import { swapReport } from "../bac-a-sable/agent-temp.ts";
+import { lostShells, sessionOf, shellLost } from "../lost-shell.ts";
+import { heldNotice, idleLog, readyReasons, waitingLog } from "../waiting-log.ts";
 import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
 import { authorizesBrigade } from "../bac-a-sable/brigade-ticket.ts"; import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts";
@@ -40,7 +40,7 @@ export type KitchenOptions = {
   gl?: Parameters<typeof gestures>[3]; // the GitLab transport (the kitchen's own token by default)
   sandbox: TicketSandbox; // the agents' sandbox, in which every git step of a ticket's own repository runs
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
-  launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string, brigade?: boolean) => Launch;
+  launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string, brigade?: boolean, resume?: string) => Launch; // resume: a conversation to continue, forked
   finished?: (run: Finished) => void; // each run that ended, before its outcome is applied: the engine reads its stream for a used-up quota
   quotaWait?: () => number | null; // when the engine's quota ends while no engine can start an agent, else null: no agent is launched, no try is counted
   ended?: (kind: "cook" | "pass", cwd: string) => void; // its Claude Code root goes only if no other agent of its kind runs on the worktree
@@ -84,7 +84,7 @@ export function openKitchen(options: KitchenOptions) {
     await act.labels(issue.number, counts ? [`try:${tries}`] : [], [LABELS.inPass, LABELS.taken, ...waiting, ...(counts ? old : [])]);
     log(`#${issue.number} sent back — ${reason}`);
   }
-  const redTry = ciTries({ file: join(options.state, "ci-tries.json"), act, log }), lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log });
+  const redTry = ciTries({ file: join(options.state, "ci-tries.json"), act, log }), lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log }), resumed: (() => unknown)[] = [];
   const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
   const commentsOf = async (n: number) => (await act.comments(n)).map((one) => one.body);
   const kept = keptDeliveries({ dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });
@@ -100,9 +100,12 @@ export function openKitchen(options: KitchenOptions) {
   async function onCookEnd(run: Finished, issue: Issue | undefined) {
     if (issue === undefined || run.issue === null || run.worktree === null) return;
     const wt = run.worktree;
-    // A cook that could run no command delivered nothing it checked: its answer is not used, a new cook takes the ticket.
-    if (shellLost(join(run.dir, "stream.jsonl"))) {
-      if (await lostShell.lostCook(issue)) await sendBack(issue, "Claude Code refused every command of its cook (\"task output swap refused\"): it could run no test and no commit, so a new cook takes the ticket", false);
+    // A cook that could run no command delivered nothing it checked: its answer is not used, and its cook starts again in place,
+    // in its folder as it left it and on its own conversation, once its run is put away (with no conversation, its ticket is requeued).
+    const stream = join(run.dir, "stream.jsonl"), session = sessionOf(stream);
+    if (shellLost(stream)) {
+      const brigade = authorizesBrigade(await act.text(issue.number));
+      if ((await lostShell.lostCook(issue)) && session !== undefined) resumed.push(() => startRun(runs, { kind: "cook", issue: issue.number, pr: null, worktree: wt }, options.launch("cook", wt, true, calibrationOf(issue.labels, COOK), text.resumed(), brigade, session)));
       return;
     }
     lostShell.cookRan(issue.number);
@@ -291,12 +294,12 @@ export function openKitchen(options: KitchenOptions) {
         }
         // Clearing a finished run never throws out of the turn: a run that cannot be cleared would stop every decision, every turn (#5923).
         await upkeep(async () => {
-          const refused = swapReport(join(run.dir, "stream.jsonl")); if (refused !== null) log(`${run.name} ended: ${refused}`);
           if (run.worktree !== null) { if ((run.kind === "cook" || run.kind === "pass") && !listRuns(runs).running.some((o) => o.worktree === run.worktree && o.kind === run.kind)) options.ended?.(run.kind, run.worktree); reviews.close(run.worktree); }
           await recordCost(run, issue?.labels, act, log);
         }, `${run.name} ended, it could not be cleared up`);
         await upkeep(async () => forget(run), `${run.name} ended, it could not be put away`);
       }
+      for (const start of resumed.splice(0)) await upkeep(async () => start(), "a cook could not start again in place");
       state = await keepEpicLabels(await act.queue(), act, log);
     }
     const busy = listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue]));
