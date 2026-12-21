@@ -1,6 +1,7 @@
 // The pass's tool runs in a folder it has just made, which has no `node_modules` (#5981): the dependencies are installed first, outside the enclosure, never with a script.
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -102,5 +103,24 @@ test("a tool that needs a screen gets a virtual display inside the enclosure, wh
   const shown = { ...s.env, PATH: `${bin}:${process.env.PATH}` }, npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] };
   assert.equal(await proofRun(s.clone, shown, "linux")(s.folder, s.tool, npm), null);
   assert.match(readFileSync(s.log, "utf8"), /xvfb -a -s -screen 0 1280x720x24 -nolisten tcp .*outil\.sh capture --gallery \.brigade-proof/);
+  assert.ok(existsSync(join(s.folder, PROOF_DIR, "a.png")));
+});
+
+const realBwrap = process.platform === "linux" && existsSync("/usr/bin/bwrap") ? null : "skipped: no bwrap here";
+
+test("in the real enclosure /tmp is private and writable, and the folder under /tmp stays writable", { skip: noSh || (realBwrap ?? false) }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] };
+  script(join(s.folder, "scripts", "tool", "outil.sh"), `mkdir -p /tmp/.X11-unix && : > /tmp/.X99-lock || exit 4; mkdir -p "$3"; echo png > "$3/a.png"`);
+  const { BRIGADE_SANDBOX_BIN: _stub, ...env } = s.env;
+  assert.equal(await proofRun(s.clone, env, "linux")(s.folder, s.tool, npm), null);
+  assert.ok(existsSync(join(s.folder, PROOF_DIR, "a.png")));
+  assert.equal(existsSync("/tmp/.X99-lock"), false);
+});
+
+test("a real Xvfb starts in the real enclosure", { skip: noSh || (realBwrap ?? false) || (spawnSync("sh", ["-c", "command -v Xvfb xvfb-run"]).status === 0 ? false : "skipped: Xvfb is not installed") }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] };
+  script(join(s.folder, "scripts", "tool", "outil.sh"), `[ -n "$DISPLAY" ] || exit 5; mkdir -p "$3"; echo png > "$3/a.png"`);
+  const { BRIGADE_SANDBOX_BIN: _stub, ...env } = s.env;
+  assert.equal(await proofRun(s.clone, env, "linux")(s.folder, s.tool, npm), null);
   assert.ok(existsSync(join(s.folder, PROOF_DIR, "a.png")));
 });

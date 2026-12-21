@@ -81,7 +81,7 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     if (missing !== null) return missing;
     const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/), run = [SHOW, join(dir, program), ...fixed, "--gallery", PROOF_DIR];
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
-    const enclosure = mac ? seatbeltArgs(clone, dir, true, hiddenOf(env)) : bwrapArgs(clone, dir, true, hiddenOf(env));
+    const enclosure = mac ? seatbeltArgs(clone, dir, true, hiddenOf(env)) : bwrapArgs(clone, dir, true, [...hiddenOf(env), "/tmp"]); // /tmp: a private one, for Xvfb's lock and socket
     return exec(bin, [...enclosure, ...run], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it");
   };
 }
