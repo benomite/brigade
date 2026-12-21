@@ -146,6 +146,30 @@ test("the change ignores generated files and the lines the base moved around it,
   assert.match(requestBody({ kind: "review", pr: 1, head: changed, images: NO_IMAGES, change: "c", judge: "chef" }, { screens: 0, risky: ["risk/a.ts"], release: false, since: ["scene.tscn"] }), /Changed since the version last shown: scene\.tscn\./);
 });
 
+test("the same print is not the same change when a line moved or another identical one went: the approved head merged with the base must give the new tree (#6120, 2)", async () => {
+  const { clone, sh, commit, git } = repository();
+  commit({ "risk/b.ts": "d\nm\nd\np\nq\n" }, "base file");
+  sh(clone, "push", "-q", "origin", "HEAD:main");
+  sh(clone, "checkout", "-q", "-b", "work");
+  const first = commit({ "risk/b.ts": "m\nd\np\nN\nq\n" }, "work");
+  const prior = { head: first, change: (await changeOf(git, clone, "main", first, null)).change };
+  // The base moves on and is merged in: the same change, whatever the print.
+  sh(clone, "checkout", "-q", "main");
+  commit({ "other.txt": "o" }, "main moves");
+  sh(clone, "push", "-q", "origin", "HEAD:main");
+  sh(clone, "checkout", "-q", "work");
+  sh(clone, "merge", "-q", "--no-edit", "origin/main");
+  const merged = sh(clone, "rev-parse", "HEAD");
+  assert.equal((await changeOf(git, clone, "main", merged, null, prior)).change, prior.change);
+  // The added line sits one line higher, the other of the two `d` is the one removed: the print is the same, the change is not.
+  const other = commit({ "risk/b.ts": "d\nm\np\nN\nq\n" }, "own change");
+  assert.equal((await changeOf(git, clone, "main", other, null)).change, prior.change, "the print alone cannot tell");
+  assert.notEqual((await changeOf(git, clone, "main", other, null, prior)).change, prior.change);
+  const higher = commit({ "risk/b.ts": "m\nd\nN\np\nq\n" }, "line moved");
+  assert.equal((await changeOf(git, clone, "main", higher, null)).change, prior.change, "the print alone cannot tell");
+  assert.notEqual((await changeOf(git, clone, "main", higher, null, prior)).change, prior.change);
+});
+
 test("a refusal by the pass cancels earlier approvals, the last one before parking for the supervisor included; a red CI or a conflict does not (#4878, 6)", () => {
   for (const refusal of [
     "Sent back to a cook (try 1/3): refused by the pass: the export is missing",
