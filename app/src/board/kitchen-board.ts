@@ -219,8 +219,8 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     }
     if (unreleased.has(ticket) && !epicNumbers.has(ticket)) continue;
     const column = columnOf(labels);
-    // A ready or backlog card the kitchen holds back says which open tickets it waits for: the kitchen's own rule.
-    const waits = column === "ready" || column === "backlog" ? waitsFor(text(issue.body), blockedBy.get(ticket) ?? [], openNumbers).filter((n) => n !== ticket) : [];
+    // A ready, backlog or pass card the kitchen holds back says which open tickets it waits for: the kitchen's own rule (a delivery in pass waits for the repair of its proof tool, #6127).
+    const waits = column === "ready" || column === "backlog" || column === "pass" ? waitsFor(text(issue.body), blockedBy.get(ticket) ?? [], openNumbers).filter((n) => n !== ticket) : [];
     const human = labels.includes(LABELS.human) || labels.includes(LABEL_PARKED_CHEF);
     // A ready card the kitchen never takes for its author (runtime/src/shared/trust.ts); unknown when GitHub gave no association.
     const user = object(issue.user);
@@ -315,7 +315,7 @@ export async function readKitchenBoard({ depot: repository, appeler: call, now, 
   // GitHub's "blocked by" links: the list tells how many an issue has (`issue_dependencies_summary`), so only an issue that has
   // one is read — never a card without. Kept while the issue is not updated.
   const blockedBy = new Map<number, number[]>();
-  await Promise.all(issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && ["backlog", "ready"].includes(columnOf(labelsOf(issue))) && Number(object(issue.issue_dependencies_summary)?.blocked_by) > 0).map(async (issue) => {
+  await Promise.all(issues.filter((issue) => issue.pull_request === undefined && typeof issue.number === "number" && ["backlog", "ready", "pass"].includes(columnOf(labelsOf(issue))) && Number(object(issue.issue_dependencies_summary)?.blocked_by) > 0).map(async (issue) => {
     const ticket = issue.number as number;
     const slot = `${repository}~${ticket}`;
     const key = `blocked|${text(issue.updated_at)}`;
