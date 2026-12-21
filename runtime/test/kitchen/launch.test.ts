@@ -196,6 +196,10 @@ test("an agent's root, its TMPDIR, goes with it: its relay removes it with what 
   for (const n of [1, 2, 3]) await relayed(agentTemp(temporary, n === 3 ? "pass" : "cook", `/work/${n}-github`), leave);
   assert.deepEqual(readdirSync(join(temporary, "brigade-cc")), []);
   assert.deepEqual(readdirSync(temporary), ["brigade-cc"], "nothing was left beside the roots");
+  // A root that is not one of `brigade-cc` (a shared temporary folder given by mistake) is never emptied.
+  writeFileSync(join(temporary, "shared"), "");
+  await relayed(temporary);
+  assert.ok(existsSync(join(temporary, "shared")));
 });
 
 test("at the end of a run, its relay removes nothing through a link in place of the common folder (#5156, #6145)", { skip: process.platform === "win32" }, async () => {

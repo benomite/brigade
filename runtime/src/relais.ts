@@ -22,7 +22,7 @@
 import { spawn, type ChildProcess } from "./shared/sans-invite.ts";
 import { signalerLArbre } from "./arbre.ts";
 import { createWriteStream, realpathSync, renameSync, rmSync, writeFileSync, type WriteStream } from "node:fs";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { attempt } from "./read-json.ts";
 import type { Readable } from "node:stream";
 import { ENGINES } from "./engine/index.ts";
@@ -48,7 +48,7 @@ export type ConsigneDuRelais = {
   secrets: Record<string, string>;
   graceMs: number;
   attenteMax?: number;
-  // La racine temporaire de l'agent (son TMPDIR, `agent-temp.ts`) : retirée à sa mort, jamais à travers un lien (#6145).
+  // La racine temporaire de l'agent (son TMPDIR, `agent-temp.ts`) : retirée à sa mort, seulement dans `brigade-cc`, jamais à travers un lien (#6145).
   temporaire?: string;
 };
 
@@ -92,8 +92,8 @@ function relayer(consigne: ConsigneDuRelais): void {
   process.on("SIGHUP", () => {});
 
   const finir = (fin: Omit<FinDuRelais, "masques">) => {
-    const { temporaire } = consigne;
-    if (temporaire !== undefined && attempt(() => realpathSync(dirname(temporaire)), null) === dirname(temporaire)) attempt(() => rmSync(temporaire, { recursive: true, force: true }), undefined);
+    const { temporaire = "" } = consigne;
+    if (basename(dirname(temporaire)) === "brigade-cc" && attempt(() => realpathSync(dirname(temporaire)), null) === dirname(temporaire)) attempt(() => rmSync(temporaire, { recursive: true, force: true }), undefined);
     try {
       ecrireAtomique(consigne.fin, JSON.stringify({ ...fin, masques }));
     } catch {} // Le répertoire d'état a disparu : personne ne lira plus cette fin.
