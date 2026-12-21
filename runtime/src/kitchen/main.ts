@@ -107,10 +107,8 @@ if (import.meta.main) {
   const stationGh = ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env);
   const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
   // On a box, the station's update directory (`BRIGADE_MISE_A_JOUR_DIR`): a return that failed too is told to the chef.
-  const updateDir = process.env.BRIGADE_MISE_A_JOUR_DIR;
-  const tellFailedReturn = updateDir ? failedReturnTeller({ dir: updateDir, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error }) : async () => {};
+  const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });
   const file = projectsFile(root);
-  const open = (project: KitchenProject) => { try { return kitchens.get(project.name) ?? kitchenOf(project); } catch (error) { return { refused: `not opened — ${(error as Error).message}` }; } };
   for (;;) {
     let projects: KitchenProject[] = [];
     try { projects = readProjects(readFileSync(file, "utf8"), root); } catch (error) { console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`); }
@@ -120,20 +118,19 @@ if (import.meta.main) {
     footing.check();
     startTurn(claudeBin);
     // Every project is opened (served or refused) before any turn runs: a long turn never hides the next projects from `en-service`, which the station's update waits for (#6149).
-    const opened = projects.flatMap((project) => {
-      const served = open(project);
+    for (const project of projects) {
+      let served: ReturnType<typeof kitchenOf>;
+      try { served = kitchens.get(project.name) ?? kitchenOf(project); } catch (error) { served = { refused: `not opened — ${(error as Error).message}` }; }
       if ("refused" in served) {
         if (refusals.get(project.name) !== served.refused) log(project.name)(served.refused);
         refusals.set(project.name, served.refused);
         const cause = (served as { cause?: RefusalCode }).cause;
         if (cause !== undefined) causes.set(project.name, cause); else causes.delete(project.name);
-        return [];
-      }
-      refusals.delete(project.name); causes.delete(project.name);
-      kitchens.set(project.name, served);
-      return [{ project, served }];
-    });
-    for (const { project, served } of opened) {
+      } else { refusals.delete(project.name); causes.delete(project.name); kitchens.set(project.name, served); }
+    }
+    for (const project of projects) {
+      const served = kitchens.get(project.name);
+      if (served === undefined) continue;
       try {
         await served.lock.check();
         await served.readBase();

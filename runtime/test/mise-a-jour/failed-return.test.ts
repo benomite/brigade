@@ -18,7 +18,7 @@ test("a return that failed too is told once on Brigade's repository, as a kitche
   };
   const tell = failedReturnTeller({ dir, root, gh, station: "box", say: (line) => void said.push(line) });
   const state = (derniere: Issue) => ecrireEtatMiseAJour(dir, { installee: "1.0.0", disponible: "1.1.0", gelee: false, verifieeLe: derniere.le, verification: null, retenue: null, ratees: ["1.1.0"], derniere });
-  const back = { quoi: "revenue", visee: "1.1.0", restauree: "1.0.0", motif: "le projet espace n'est plus servi en 1.1.0 : le clone manque en 120 s (systemd : active)", le: "2026-12-21T18:44:00.000Z", servis: ["brigade", "espace"] } as const;
+  const back = { quoi: "revenue" as const, visee: "1.1.0", restauree: "1.0.0", motif: "le projet espace n'est plus servi en 1.1.0 : le clone manque en 120 s (systemd : active)", le: "2026-12-21T18:44:00.000Z", servis: ["brigade", "espace"] };
   const created = () => calls.filter((call) => call[0] === "issue" && call[1] === "create");
 
   state({ ...back, retour: null });
