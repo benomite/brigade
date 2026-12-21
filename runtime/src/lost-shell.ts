@@ -31,6 +31,8 @@ export function shellLost(stream: string): boolean {
   const first = refused.indexOf(true);
   return first !== -1 && refused.slice(first).every(Boolean);
 }
+// The conversation of the run, to resume (Claude Code writes its id on each event), or undefined.
+export const sessionOf = (stream: string): string | undefined => /"session_id":"([\w-]+)"/.exec(readText(stream))?.[1];
 
 type Deps = { file: string; act: Pick<Gestures, "labels" | "comment">; log: (line: string) => void };
 
@@ -55,13 +57,14 @@ export function lostShells({ file, act, log }: Deps) {
     },
     // A pass that could run its commands: the count starts again from zero.
     ran: (issue: number) => (read()[issue] === undefined ? undefined : keep(issue, 0)),
-    // The cook lost its shell, so what it says is not used. True: back to a cook, no try counted (a new launch has a new
-    // root); false at the third in a row, the ticket parked (#5563).
+    // The cook lost its shell, so what it says is not used. True: its cook starts again in place, no try counted (a new
+    // launch has a new root), and the ticket says it at the first of a row; false at the third in a row, the ticket parked (#5563, #6132).
     async lostCook(issue: Issue): Promise<boolean> {
       const key = -issue.number, count = (read()[key] ?? 0) + 1;
       if (count < LOST_MAX) {
+        if (count === 1) await act.comment(issue.number, `Claude Code refused every command of its cook ("${REFUSAL}"): its cook starts again in place, in its own folder and conversation, so its work is kept; no try counted.`);
         keep(key, count);
-        log(`#${issue.number} sent to a cook again, no try counted — Claude Code refused every command of its cook (${count}/${LOST_MAX})`);
+        log(`#${issue.number} its cook starts again in place, no try counted — Claude Code refused every command of its cook (${count}/${LOST_MAX})`);
         return true;
       }
       keep(key, 0);
