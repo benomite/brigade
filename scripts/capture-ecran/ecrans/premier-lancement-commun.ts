@@ -1,7 +1,7 @@
 // Le premier lancement de l'app sur un PC neuf (#1434) : aucun projet dans son fichier, et ce que l'app reçoit des
 // stations du chef (`StationsOfChef`, app/src/first-launch.ts), mot pour mot. Les écrans `premier-lancement*` en sont
 // tirés.
-import type { Connection, LocalCopy, StationsOfChef } from "../../../app/src/first-launch.ts";
+import type { Connection, StationsOfChef } from "../../../app/src/first-launch.ts";
 import { configuration, demarrage, type Ecran, type Etape, MAINTENANT } from "./commun.ts";
 
 // Son Mac et parade-box, appairés, et les projets que chacune porte.
@@ -39,16 +39,6 @@ export const SANS_GH: StationsOfChef = {
   reason: "The GitHub CLI (`gh`) is not installed on this computer, and brigade reads your stations on GitHub through it.",
   link: "https://cli.github.com",
   detail: "spawn gh ENOENT",
-};
-// Le clone de parade refusé : ce compte n'a pas accès au dépôt.
-export const ACCES_REFUSE: LocalCopy = {
-  state: "failed",
-  project: "parade",
-  repository: "benomite/parade",
-  cause: "access-denied",
-  reason: "GitHub denies chef-pc access to benomite/parade, so it cannot be cloned: ask an owner of benomite/parade to give chef-pc read access.",
-  link: "https://github.com/benomite/parade",
-  detail: "ERROR: Permission to benomite/parade.git denied to chef-pc.\nfatal: unable to access 'https://github.com/benomite/parade.git/': The requested URL returned error: 403",
 };
 // Le compte GitHub de ce PC, tel que l'étape du compte du parcours d'ajout le reçoit (#2475, `compteGitHub`) : celui
 // des stations listées, aucun quand `gh` n'en a pas, illisible sans `gh`.
