@@ -37,6 +37,15 @@ test("a project whose turn still runs is skipped and says so; every other projec
   assert.deepEqual([turns, lines], [{ slow: 2, fast: 5 }, []]);
 });
 
+test("a lone project's long turn is skipped and nothing is said: no other turn goes on beside it", async () => {
+  const lines: string[] = [];
+  let turns = 0;
+  const serve = projectTurns((project) => (line) => void lines.push(`${project}: ${line}`));
+  const round = () => serve([{ name: "alone", turn: () => (turns++, new Promise<void>(() => {})) }]);
+  for (let i = 0; i < 3; i++) { round(); await new Promise((resolve) => setImmediate(resolve)); }
+  assert.deepEqual([turns, lines], [1, []]);
+});
+
 test("a turn that throws is logged, and its project takes its next turn", async () => {
   const lines: string[] = [];
   let turns = 0;
