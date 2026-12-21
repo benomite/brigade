@@ -13,7 +13,7 @@ export type Issue = {
   epic?: number; // The epic it was split from (`Epic: #N` in its body).
   split?: boolean; // An epic the manager split (a `Split by the manager into` comment).
   children?: number[]; // The tickets its split comment names: one no longer open is closed: the epic has started.
-  author?: string; comments?: number; // Who opened it and how many comments it has: the kitchen closes only its own alert nobody answered (no-ci.ts).
+  author?: string; comments?: number; saidAt?: number; // Who opened it, how many comments it has and when the last was posted: the kitchen closes only its own alert nobody answered (no-ci.ts); a red CI with no word since is never left in the pass (#6139).
   tools?: string[]; // The project tools it needs (`Tools: a, b` in its body): a station lacking one's secret or capability does not take it (ticket-tools.ts).
   closing?: boolean; // A closing ticket (shared/closing.ts): its pull request must remove more than it adds.
 };
@@ -24,7 +24,7 @@ export type PullRequest = {
   checks: Checks;
   failing: string[]; // The failing checks by name, when `checks` is "failure".
   conflicting: boolean;
-  head?: string; // Its head commit: a new head gets its own ten minutes to start a CI (no-ci.ts).
+  head?: string; redAt?: number; // Its head commit: a new head gets its own ten minutes to start a CI (no-ci.ts); and when its red CI ended.
   suite?: boolean; // Pending only because a GitHub Actions check suite reads unfinished (not a commit status, not a check run): stuck-ci.ts may read the runs instead.
 };
 
@@ -55,6 +55,7 @@ export { LABELS };
 export const unjudged = (pr: PullRequest) => pr.checks === "pending" || pr.checks === "none";
 export const redReason = ({ failing }: { failing: string[] }) => `the CI is red: ${failing.slice(0, 5).join(", ") || "a check failed"}${failing.length > 5 ? ` and ${failing.length - 5} more` : ""}`;
 export const TRIES_MAX = 3;
+export const silent = (issue: Issue, pr: PullRequest, now: number) => now - (pr.redAt ?? now) >= 5 * 60_000 && (issue.saidAt ?? 0) < (pr.redAt ?? 0); // A red CI no comment followed for 5 minutes goes back, no more waiting on its base or a rerun (#6139).
 export const has = (issue: Issue, label: string) => issue.labels.includes(label);
 // The old process's waiting labels still mean parked.
 const LEGACY_PARKED = new Set(["waiting", "chef-todo", "blocked-on-human"]);

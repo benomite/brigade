@@ -312,11 +312,19 @@ cook is sent: it stays `in-pass`, its comment says so and names the tests, and i
 base's head is green, the kitchen merges it into the ticket's branch and pushes, so the CI runs again, with no try counted
 (a conflict goes back to a cook as any conflict does). If at least one test fails only on the ticket, it goes back to a cook as
 usual and the message names only those tests. When the base's result is missing, unfinished or unreadable (including a failed
-base job whose log names no test), the kitchen guesses nothing: it waits at most 15 minutes, then sends the ticket back as
-before. The waits are kept in `base-waits.json` in the project's state, so a restart does not reset the 15 minutes or repeat
-the comment (#4924). The ticket that repairs that base never waits for it: the repair ticket of a red `epic/<n>`, or a
-`repair-main` ticket on `main`, goes back to a cook with its failing tests and counts a try, then parks after the last as any
-ticket; one already waiting when the station is updated goes back at its next turn (#5174).
+base job whose log names no test), the kitchen guesses nothing: it waits, until the rule below sends the ticket back as
+before. The waits are kept in `base-waits.json` in the project's state, so a restart does not repeat the comment (#4924). The
+ticket that repairs that base never waits for it: the repair ticket of a red `epic/<n>`, or a `repair-main` ticket on `main`,
+goes back to a cook with its failing tests and counts a try, then parks after the last as any ticket; one already waiting when
+the station is updated goes back at its next turn (#5174).
+
+A red CI is never left in the pass without a word (#6139, `silent` in `decide.ts`): when its last check ended 5 minutes ago or
+more (`redAt`: the checks' `completedAt` on GitHub, the red pipelines' `updated_at` on GitLab) and the ticket has had no comment
+since (`saidAt`: its last comment on GitHub, its last update on GitLab), the kitchen sends it back to a cook at once, `Sent back
+to a cook (try <n>/3): the CI is red: <the failing checks>` with their logs, or parks it for the supervisor after its last try.
+It no longer compares with the base or runs the failed jobs again, and it writes no state file, so a full disk cannot hold it.
+A wait that speaks (every failing test also fails on the base, a commit delivered again whose failed jobs run once more) keeps
+its own rules above.
 
 The supervisor's facts about `main` carry, for each red run, its failing jobs and the tail of their logs, masked (#5542; `mainFacts`): the kitchen holds the GitHub token, a cook and the supervisor do not, so a `repair-main` ticket copies them into its body.
 
