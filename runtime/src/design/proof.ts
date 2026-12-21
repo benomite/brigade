@@ -92,7 +92,7 @@ export function proofMaker(deps: {
   // A tool's failure, kept for the base commit and the head it failed on: the tool runs again when either moves (#6116). A failure on the base keeps its reason
   // until the delivery is told which ticket repairs it, so a GitHub error tells it again at the next turn, never by running the tool again.
   const { git, clone } = deps, failed = new Map<string, string>();
-  // The runs of a proof, by ticket and by base and head: a turn waits for them no longer than a timer tick, and the next turns go on
+  // The runs of a proof, by ticket and by base and head: a turn does not wait for them, and the next turns go on
   // without them, the ticket held, until they end (#6153); then the turn that reviews it again uses them.
   const making = new Map<string, { issue: number; shots: Promise<Shots>; done: boolean }>();
   const shoot = async (sides: { before: string; after: string }, tool: Tool, npm: Tool | undefined, n: number, repairs: boolean): Promise<Shots> => {
@@ -150,7 +150,7 @@ export function proofMaker(deps: {
         const one = { issue: n, shots: runs, done: false };
         making.set(at, one);
         runs.then(() => (one.done = true), () => (one.done = true));
-        await new Promise((tick) => setTimeout(tick, 0));
+        await new Promise((next) => setImmediate(next)); // a tool that ends at once (nothing to draw, a fake) is used in this very turn
       }
       const one = making.get(at) as { shots: Promise<Shots>; done: boolean };
       if (!one.done) return "making";
