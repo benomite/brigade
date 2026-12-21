@@ -1,15 +1,16 @@
 // How a cook asks the kitchen for a tool: a request file in `.brigade-tools/` of its worktree. The kitchen never writes into the worktree:
 // it reads the request as data and writes the answer (what `callTool` returns, already masked) into a file beside the worktree, which the
 // cook only reads. The cook's own command creates the tool's files in the worktree from that answer, with the cook's own rights.
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { attempt, readJson } from "../read-json.ts";
 import { sleep } from "../sleep.ts";
 import type { ToolResult } from "./call.ts";
 
 export const SPOOL = ".brigade-tools";
 const ID = /^[a-f0-9]{16,64}$/;
-const is = (path: string, kind: "isDirectory" | "isFile") => { try { return lstatSync(path)[kind](); } catch { return false; } };
+const is = (path: string, kind: "isDirectory" | "isFile") => attempt(() => lstatSync(path)[kind](), false);
 
 // Where the kitchen puts the answers to a worktree: beside it, out of the cook's writing reach (a map from request id to answer).
 export const answersOf = (worktree: string) => `${worktree}.tools.json`;
@@ -45,7 +46,7 @@ export async function askTool(worktree: string, name: string, args: string[], op
   renameSync(`${request}.tmp`, request);
   const limit = options.timeoutMs ?? 15 * 60_000;
   for (let waited = 0; waited < limit; waited += options.pollMs ?? 200) {
-    const answer = readAnswers(answersOf(worktree))[id];
+    const answer = readJson<Record<string, ToolResult>>(answersOf(worktree), {})[id];
     if (answer !== undefined) {
       rmSync(request, { force: true });
       const { written, ...rest } = answer;
@@ -55,10 +56,6 @@ export async function askTool(worktree: string, name: string, args: string[], op
   }
   rmSync(request, { force: true });
   return { ok: false, exit: null, output: "", error: "the kitchen did not answer: it is not serving tools for this worktree", files: [] };
-}
-
-function readAnswers(path: string): Record<string, ToolResult> {
-  try { return JSON.parse(readFileSync(path, "utf8")) as Record<string, ToolResult>; } catch { return {}; }
 }
 
 // The kitchen's side: answers every request waiting in the worktree it has not served yet, one at a time. A spool that is a link, or a
@@ -75,11 +72,10 @@ export async function servePending(worktree: string, handle: (...call: [unknown,
     const path = join(requests, file);
     if (!is(path, "isFile") || lstatSync(path).size > 1 << 20) continue;
     served.add(id);
-    let request: { name?: unknown; args?: unknown } = {};
-    try { request = JSON.parse(readFileSync(path, "utf8")) as typeof request; } catch { /* an unreadable request is refused below */ }
+    const request = readJson<{ name?: unknown; args?: unknown }>(path, {}); // an unreadable request is refused below
     let result: ToolResult;
     try { result = await handle(request.name, request.args, worktree); } catch { result = { ok: false, exit: null, output: "", error: "the kitchen could not run the tool", files: [] }; }
-    const answers = readAnswers(answersOf(worktree));
+    const answers = readJson<Record<string, ToolResult>>(answersOf(worktree), {});
     answers[id] = result;
     const kept = Object.fromEntries(Object.entries(answers).slice(-16));
     writeFileSync(answersOf(worktree), JSON.stringify(kept));

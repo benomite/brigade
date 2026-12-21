@@ -7,6 +7,7 @@
 // folder. Kitchen-only worktrees (`epic-<n>`) are never looked at.
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { attempt, readText } from "./read-json.ts";
 import type { TicketSandbox } from "./ticket-cook.ts";
 import { fetchTicket, isSafeBranch } from "./ticket-fetch.ts";
 import { commitLeftovers } from "./ticket-repo.ts";
@@ -29,20 +30,20 @@ export type MoveTickets = {
   quiet?: Quiet;
 };
 
-const isWorktree = (folder: string): boolean => { try { return lstatSync(join(folder, ".git")).isFile(); } catch { return false; } };
+const isWorktree = (folder: string): boolean => attempt(() => lstatSync(join(folder, ".git")).isFile(), false);
 
 // An old worktree's `.git` file must name an administrative folder of the clone: anything else (another ticket's repository,
 // the clone itself) would make the kitchen's git commit there.
 function ownGitdir(folder: string, clone: string): string {
   const found = /^gitdir: (.+)$/m.exec(readFileSync(join(folder, ".git"), "utf8"));
   const target = found?.[1] === undefined ? "" : resolve(folder, found[1].trim());
-  const real = (() => { try { return realpathSync.native(target); } catch { return target; } })();
+  const real = attempt(() => realpathSync.native(target), target);
   if (dirname(real) !== join(realpathSync.native(clone), ".git", "worktrees")) throw new Error(`its .git names ${target || "nothing"}, not a worktree of the clone`);
   return real;
 }
 
 const BUSY = ["EBUSY", "EPERM", "EACCES"];
-const namesIn = (folder: string): string[] => { try { return readdirSync(folder); } catch { return []; } };
+const namesIn = (folder: string): string[] => attempt(() => readdirSync(folder), []);
 const tryRename = (from: string, to: string): boolean => {
   try { renameSync(from, to); return true; } catch (error) { if (BUSY.includes((error as NodeJS.ErrnoException).code ?? "")) return false; throw error; }
 };
@@ -66,7 +67,7 @@ async function standalone(git: Git, clone: string, folder: string, admin: string
   return branch;
 }
 
-const existsLink = (folder: string): string | null => { try { return readFileSync(join(folder, ".git"), "utf8"); } catch { return null; } };
+const existsLink = (folder: string) => readText(join(folder, ".git"), null);
 
 // A folder kept is a worktree as it was: its `.git` file comes back.
 function restoreLink(folder: string, link: string | null): void {

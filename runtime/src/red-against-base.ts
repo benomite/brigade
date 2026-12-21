@@ -1,8 +1,9 @@
 // A red CI read against its base's: the tests only the ticket fails go back to a cook; when every failing test also
 // fails on the base, the ticket waits for the base with no try counted (waits in `base-waits.json`). The ticket that
 // repairs that base never waits for itself: its red CI goes back to a cook and counts a try.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readJson } from "./read-json.ts";
 import { repairTitle } from "./epic-ci.ts";
 import { epicBranch } from "./epics.ts";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
@@ -23,7 +24,7 @@ export function redAgainstBase({ act, state, base, now, baseFor, mergeIn }: Cont
   const waitsFile = join(state, "base-waits.json");
   // The tests only the ticket fails (none: as today), or `null` to wait (no try counted).
   return async function againstBase(issue: Issue, pr: PullRequest): Promise<string[] | null> {
-    const waits = (existsSync(waitsFile) ? JSON.parse(readFileSync(waitsFile, "utf8")) : {}) as Record<number, Wait>;
+    const waits = readJson<Record<number, Wait>>(waitsFile, {});
     const keep = (entry?: Wait) => writeFileSync(waitsFile, JSON.stringify({ ...waits, [issue.number]: entry }));
     const target = baseFor(issue);
     if (repairs(issue, target, base)) return keep(), (await failingOn(pr.number)) ?? [];

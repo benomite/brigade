@@ -2,8 +2,9 @@
 // subagent's) is kept in one comment of the kitchen's, posted once and edited when the plan changes. What was posted is in
 // the run's folder (`plan.json`), so a restarted kitchen edits the same comment, and a new run posts its own. No plan, no
 // comment. Best effort: a plan that cannot be written is said in the log, and tried again at the next turn.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readJson, readText } from "./read-json.ts";
 import { inert } from "./chef-approval.ts";
 import { planComment, planIn } from "./shared/cook-plan.ts";
 import type { Gestures } from "./kitchen/github.ts";
@@ -15,7 +16,7 @@ type Block = { type?: string; text?: unknown };
 // The text of the main agent's messages, in order, from a run's stream.
 export function cookText(stream: string): string {
   const said: string[] = [];
-  for (const line of existsSync(stream) ? readFileSync(stream, "utf8").split("\n") : []) {
+  for (const line of readText(stream).split("\n")) {
     try {
       const event = JSON.parse(line) as { type?: string; parent_tool_use_id?: string | null; message?: { content?: unknown } };
       if (event.type !== "assistant" || (event.parent_tool_use_id ?? null) !== null || !Array.isArray(event.message?.content)) continue;
@@ -32,7 +33,7 @@ export function cookPlans({ act, mask, log }: { act: Pick<Gestures, "writeNote">
       const steps = planIn(cookText(join(run.dir, "stream.jsonl")));
       if (steps === null) continue;
       const file = join(run.dir, "plan.json");
-      const posted = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Posted) : null;
+      const posted = readJson<Posted | null>(file, null);
       const body = inert(mask(planComment(steps)));
       if (posted?.body === body) continue;
       try {

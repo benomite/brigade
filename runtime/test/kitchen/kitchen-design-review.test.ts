@@ -293,6 +293,8 @@ test("in `chef`, with no station that has the tool's capability, the pass says s
   assert.match(k.ticket.comments.find((body) => /navigateur-headless/.test(body)) ?? "", /The pass cannot make the proof of this delivery with the tool “capture”: The tool “capture” needs the capability navigateur-headless, which station “station-1” does not provide\./);
   assert.equal(k.passes() > 0 || k.inputs.some((one) => one.kind === "pass"), true, k.lines.join("\n"));
   assert.equal(k.fake.prs[0]?.merged, false);
+  const asked = designRequests(k.ticket)[0] as string | undefined;
+  if (asked !== undefined) assert.doesNotMatch(asked, /no display here could render/);
   assert.deepEqual(k.ticket.labels.filter((label) => /^try:/.test(label)), []);
   assert.equal(k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)), false);
 });

@@ -2,7 +2,8 @@
 // delivers that same commit again costs no try: its result is the old one. The commit's failed jobs run again once; if
 // they fail again, no cook can fix it by delivering it again, so the ticket is parked for the supervisor with the cause,
 // never for the chef.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
+import { readJson } from "./read-json.ts";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 
@@ -12,7 +13,7 @@ type Deps = { file: string; act: Pick<Gestures, "labels" | "comment" | "failedJo
 
 // A red pull request about to go back to a cook: a new commit goes back with a try counted (`toCook`), as before.
 export function ciTries({ file, act, log }: Deps) {
-  const read = (): Record<string, Counted | undefined> => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {});
+  const read = (): Record<string, Counted | undefined> => readJson(file, {});
   const keep = (issue: number, counted: Counted) => writeFileSync(file, JSON.stringify({ ...read(), [issue]: counted }));
   async function park(issue: Issue, head: string, why: string, cause: string) {
     keep(issue.number, { head }); // the next delivery of the same commit, once unparked, gets one more run of its failed jobs

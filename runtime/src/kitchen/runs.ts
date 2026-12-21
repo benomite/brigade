@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { join } from "node:path";
 import { ENGINES, engine, type Engine } from "../engine/index.ts";
 import { finalAnswer } from "../final-answer.ts";
+import { readJson, readText } from "../read-json.ts";
 import { ecrireAtomique, type ConsigneDuRelais, type FinDuRelais } from "../relais.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
 // `engine`: the id of the engine that cooked the run (absent from a run of before the switch).
@@ -14,7 +15,6 @@ export type Finished = Run & { end: FinDuRelais; result: string };
 const RELAY = join(import.meta.dirname, "..", "relais.ts");
 export const runName = (kind: Kind, issue: number | null) => (issue === null ? kind : `${kind}-${issue}`);
 const files = (dir: string) => ({ meta: join(dir, "meta.json"), relay: join(dir, "relay.json"), stream: join(dir, "stream.jsonl"), pid: join(dir, "agent.pid"), end: join(dir, "end.json") });
-const readJson = <T>(file: string): T | null => { try { return JSON.parse(readFileSync(file, "utf8")) as T; } catch { return null; } };
 function alive(dir: string, name: string): boolean {
   try {
     const { pid } = JSON.parse(readFileSync(files(dir).relay, "utf8")) as { pid: number };
@@ -27,18 +27,18 @@ function alive(dir: string, name: string): boolean {
 // No stream: the agent never started.
 // Read with the engine that cooked the run (its `meta.json`); a run with no record, or one of an engine no longer offered, with the default one.
 export const engineOfRun = (id: string | undefined, engines: readonly Engine[] = ENGINES): Engine => engines.find((one) => one.id === id) ?? engine;
-export const resultOf = (stream: string, id?: string, engines: readonly Engine[] = ENGINES): string => finalAnswer(engineOfRun(id, engines).readAnswers(existsSync(stream) ? readFileSync(stream, "utf8") : ""));
+export const resultOf = (stream: string, id?: string, engines: readonly Engine[] = ENGINES): string => finalAnswer(engineOfRun(id, engines).readAnswers(readText(stream)));
 export function listRuns(root: string): { running: Run[]; finished: Finished[] } {
   const running: Run[] = [], finished: Finished[] = [];
   if (!existsSync(root)) return { running, finished };
   for (const name of readdirSync(root)) {
     const dir = join(root, name);
-    const meta = readJson<RunMeta>(files(dir).meta);
+    const meta = readJson<RunMeta | null>(files(dir).meta, null);
     if (meta === null) { rmSync(dir, { recursive: true, force: true }); continue; }
     const run = { ...meta, name, dir };
     // Not alive and no end yet: read it again, a relay may have written it and exited since the first read. Still none: it died
     // with the machine, and ended with nothing to say.
-    const end = readJson<FinDuRelais>(files(dir).end) ?? (alive(dir, name) ? "running" : readJson<FinDuRelais>(files(dir).end));
+    const end = readJson<FinDuRelais | null>(files(dir).end, null) ?? (alive(dir, name) ? "running" : readJson<FinDuRelais | null>(files(dir).end, null));
     if (end === "running") running.push(run);
     else finished.push({ ...run, end: end ?? { code: null, signal: null, erreur: "its relay is gone", masques: 0 }, result: end === null ? "" : resultOf(files(dir).stream, meta.engine) });
   }

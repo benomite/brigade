@@ -1,7 +1,8 @@
 // A pass whose shell Claude Code lost: from its first "task output swap refused", no command of it ran again. It judged
 // without running anything, so its answer is not used, even a `VERDICT: merge`: the review runs again, no try counted.
 // Three in a row park the ticket for the supervisor, never the chef. The count is kept in `lost-shell.json` in the state.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
+import { readJson, readText } from "./read-json.ts";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 
@@ -17,7 +18,7 @@ const text = (content: unknown): string =>
 export function shellLost(stream: string): boolean {
   const bash = new Set<string>();
   const refused: boolean[] = [];
-  for (const line of existsSync(stream) ? readFileSync(stream, "utf8").split("\n") : []) {
+  for (const line of readText(stream).split("\n")) {
     let content: unknown;
     try {
       content = (JSON.parse(line) as { message?: { content?: unknown } }).message?.content;
@@ -34,7 +35,7 @@ export function shellLost(stream: string): boolean {
 type Deps = { file: string; act: Pick<Gestures, "labels" | "comment">; log: (line: string) => void };
 
 export function lostShells({ file, act, log }: Deps) {
-  const read = (): Record<string, number> => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {});
+  const read = (): Record<string, number> => readJson(file, {});
   const keep = (issue: number, count: number) => {
     const { [issue]: _, ...others } = read();
     writeFileSync(file, JSON.stringify(count === 0 ? others : { ...others, [issue]: count }));

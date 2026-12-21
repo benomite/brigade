@@ -1,8 +1,8 @@
 // How the new kitchen launches an agent: through the engine seam, in `kitchen-sandbox.ts`'s enclosure, or no launcher without one
 // (nor with an engine that cannot supply a safeguard).
-import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { readText } from "../read-json.ts";
 import { ENGINES, binaryOfEngine, engineOf, missingSafeguard, startAgent, type Engine, type EngineSwitch } from "../engine/index.ts";
 import { kitchenEnclosure, type EnclosurePlace } from "./kitchen-sandbox.ts";
 import { variablesDeRelais } from "../reseau.ts";
@@ -34,7 +34,7 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   const temporary = place.probes.plateforme === PLATEFORME_LOCALE ? null : resolve(place.env.TMPDIR || tmpdir());
   return {
     // A run ended: its stream may say its engine ran out of quota.
-    finished: (run) => place.switch?.observe(run.engine, existsSync(join(run.dir, "stream.jsonl")) ? readFileSync(join(run.dir, "stream.jsonl"), "utf8") : ""),
+    finished: (run) => place.switch?.observe(run.engine, readText(join(run.dir, "stream.jsonl"))),
     // The agent is over: its Claude Code root goes.
     ended: (kind, cwd) => {
       const kept = temporary === null ? null : endAgentTemp(temporary, kind, cwd);

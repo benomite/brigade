@@ -29,11 +29,12 @@ export function hiddenOf(env: NodeJS.ProcessEnv): string[] {
   return unique.filter((path, i) => !unique.slice(0, i).some((up) => path.startsWith(up === "/" ? "/" : `${up}/`)));
 }
 
-export function bwrapArgs(clone: string, dir: string, write: boolean, hidden: string[], tmp?: string): string[] {
+// `net`: the enclosure keeps the network (the project's setup reaches the pass's gate of hosts); the tool's has none.
+export function bwrapArgs(clone: string, dir: string, write: boolean, hidden: string[], net = false, tmp?: string): string[] {
   const folder = realpathSync.native(dir), home = realpathSync.native(clone), parent = dirname(folder);
   const objects = objectsOf(home);
   return [
-    "--die-with-parent", "--new-session", "--unshare-pid", "--unshare-net",
+    "--die-with-parent", "--new-session", "--unshare-pid", ...(net ? [] : ["--unshare-net"]),
     // In this order: a mount covers those before it.
     "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
     // What the agents' sandbox hides: a file is an empty one, a folder an empty place (the mounts below bring back what a step needs).
@@ -55,13 +56,13 @@ export function bwrapArgs(clone: string, dir: string, write: boolean, hidden: st
 // cuts into. Paths are parameters (`-D`), never spliced in the profile text.
 // `display` (DISPLAY_RULE): the pass's proof tool draws (Godot): it may look up the window server and the GPU services of the Mac, and no other system service (#6102).
 const DISPLAY_RULE = "(allow mach-lookup (global-name \"com.apple.windowserver.active\") (global-name \"com.apple.CARenderServer\") (global-name \"com.apple.CoreDisplay.master\") (global-name \"com.apple.MTLCompilerService\") (global-name \"com.apple.gpumemd.source\") (global-name \"com.apple.cvmsServ\"))";
-export function seatbeltArgs(clone: string, dir: string, write: boolean, hidden: string[], display = false): string[] {
+export function seatbeltArgs(clone: string, dir: string, write: boolean, hidden: string[], display = false, net = false): string[] {
   const folder = realpathSync.native(dir), home = realpathSync.native(clone), parent = dirname(folder);
   const objects = objectsOf(home);
   const up = (path: string): string[] => (path === dirname(path) ? [path] : [path, ...up(dirname(path))]);
   const ways = [...new Set([folder, objects].flatMap(up))];
   const profile = [
-    "(version 1)", "(allow default)", "(deny network*)",
+    "(version 1)", "(allow default)", "(deny network*)", ...(net ? ['(allow network* (remote ip "localhost:*"))'] : []),
     // Nothing here asks the system to start a program outside the sandbox (`open`, LaunchServices) or reaches a system service:
     // no Mach lookup (git needs none), no `lsopen`, and neither `open` nor `osascript` runs.
     "(deny lsopen)", "(deny mach-lookup)", "(deny mach-register)",
