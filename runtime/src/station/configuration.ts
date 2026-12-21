@@ -18,7 +18,6 @@ import { DECISIONS } from "../decision-names.ts";
 // Ce que la station porte sous son répertoire (`BRIGADE_STATION_DIR`) : la configuration, l'état de chaque projet (journal,
 // verrou, runs, worktrees), le clone de chacun, et les worktrees de ses cooks (sous son état, ou sous l'atelier).
 export const CONFIGURATION = "projets";
-export const ETATS = "etat";
 
 export type ProjetConfigure = {
   nom: string;
@@ -39,7 +38,7 @@ const TENUS: Record<string, string> = {
   BRIGADE_PROJECT: "c'est le premier champ de la ligne",
   BRIGADE_GITHUB_REPO: "c'est le deuxième champ de la ligne",
   BRIGADE_BASE_BRANCH: "c'est le troisième champ de la ligne, ou le dépôt du projet qui la déclare",
-  BRIGADE_STATE_DIR: `la station range l'état de chaque projet sous \`${ETATS}/\``,
+  BRIGADE_STATE_DIR: `la station range l'état de chaque projet sous \`etat/\``,
   BRIGADE_WORKTREES_DIR: "la station range les worktrees de chaque projet dans son atelier",
   BRIGADE_STATION_DIR: "c'est le répertoire de la station, pas d'un projet",
 };
