@@ -29,11 +29,10 @@ export function redAgainstBase({ act, state, base, now, baseFor, mergeIn }: Cont
     if (repairs(issue, target, base)) return keep(), (await failingOn(pr.number)) ?? [];
     const theirs = await failingOn(target), ours = (await failingOn(pr.number)) ?? [], wait = waits[issue.number];
     if (theirs === null) {
-      // Counted from when the CI went red (a red with no time read: from the first turn that saw it); a full disk cannot reset it.
-      const since = pr.redAt ?? (wait?.since || now());
-      if (now() - since < SILENCE_MS) return pr.redAt === undefined ? keep({ said: "", ...wait, since }) : undefined, null;
-      try { keep(); } catch { /* a state disk refusing writes holds no ticket back */ }
-      return [];
+      // Counted from when the CI went red (no time read: from the first turn that saw it), so neither a comment nor a full disk extends it.
+      const since = pr.redAt ?? (wait?.since || now()), late = now() - since >= SILENCE_MS;
+      try { keep(late ? undefined : { said: "", ...wait, since }); } catch { /* a state disk refusing writes holds no ticket back */ }
+      return late ? [] : null;
     }
     if (theirs.length === 0 && wait?.said) {
       // The base is green: the ticket takes it in and its CI runs again, no try counted. A conflict is left to its own turn.

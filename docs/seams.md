@@ -10,7 +10,7 @@ Brigade runs on **three replaceable services**, each picked per project:
 
 **The core and the adapters (#5812).** The core is the code the kitchen reaches from its entry points: the interfaces (`store.ts`, `host.ts`,
 `engine.ts`) and everything that is not a provider's. An adapter is the folder `<service>/<provider>/` of a service (`ticket-store/github/`,
-`code-host/github/`, `engine/claude/`): it is outside the core's 16,350 lines of code and has a ceiling of its own, 2,400 lines of code per provider and per
+`code-host/github/`, `engine/claude/`): it is outside the core's 16,365 lines of code and has a ceiling of its own, 2,400 lines of code per provider and per
 service, checked by `runtime/test/kitchen/taille-du-code-atteint.test.ts`, which fails naming the adapter, its total and its biggest files. The
 registry (`kitchen/github.ts`, `engine/index.ts`) names each adapter, and that naming is what makes the import-closure gate count it as reached.
 A file outside these folders counts in the core, whoever wrote it.
