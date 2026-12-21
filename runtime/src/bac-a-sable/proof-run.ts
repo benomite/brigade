@@ -73,14 +73,32 @@ export async function installDeps(folder: string, tool: Tool, npm: Tool | undefi
   }
 }
 
+// The folder is prepared as a cook's worktree is, by the project's own setup (an engine, packages, a build): the base's `.claude/brigade/` (merged code, put in
+// place of the delivery's own) runs `worktree-setup.sh` in the tool's enclosure (`enclose`): a write only in the folder, nothing of the station's environment, and
+// the hosts of `npm-install` only (#6116). A project with no setup script gets the tool's npm dependencies (`installDeps`). `null` when prepared, else why not.
+export async function prepare(folder: string, tool: Tool, npm: Tool | undefined, setup: { from: string; issue: number } | undefined, env: Env, enclose: (dir: string, net: boolean) => string[]): Promise<string | null> {
+  const dir = fs.realpathSync.native(folder), kit = join(".claude", "brigade");
+  if (setup === undefined || !fs.existsSync(join(setup.from, kit, "worktree-setup.sh"))) return installDeps(folder, tool, npm, env);
+  if (npm === undefined) return "the project has a worktree setup and declares no `npm-install` tool whose hosts it may reach";
+  const from = fs.realpathSync.native(setup.from), gate = await ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
+  try {
+    if (from !== dir) { fs.rmSync(join(dir, kit), { recursive: true, force: true }); fs.cpSync(join(from, kit), join(dir, kit), { recursive: true }); }
+    const [bin = "", ...fixed] = enclose(dir, true);
+    const failed = await exec(bin, [...fixed, join(dir, kit, "worktree-setup.sh"), String(setup.issue), dir], { cwd: dir, env: cleanEnv(env, dir, variablesDeRelais(gate.port)) }, "the project's worktree setup");
+    return failed === null ? null : `preparing the folder failed: ${failed}`;
+  } finally {
+    await gate.fermer();
+  }
+}
+
 export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform): ProofRun {
   const mac = platform === "darwin", bin = mac ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap";
-  return async (folder, tool, npm) => {
-    const missing = await installDeps(folder, tool, npm, env);
+  const enclose = (dir: string, net: boolean) => (mac ? [bin, ...seatbeltArgs(clone, dir, true, hiddenOf(env), !net, net)] : [bin, ...bwrapArgs(clone, dir, true, hiddenOf(env), net)]);
+  return async (folder, tool, npm, setup) => {
+    const missing = await prepare(folder, tool, npm, setup, env, enclose);
     if (missing !== null) return missing;
-    const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
+    const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/), [enclosing = "", ...walls] = enclose(dir, false);
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
-    const enclosure = mac ? seatbeltArgs(clone, dir, true, hiddenOf(env), true) : bwrapArgs(clone, dir, true, hiddenOf(env));
-    return exec(bin, [...enclosure, join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it");
+    return exec(enclosing, [...walls, join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it");
   };
 }

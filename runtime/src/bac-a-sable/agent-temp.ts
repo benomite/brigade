@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { attempt } from "../read-json.ts";
 
 const ROOT = "brigade-cc";
 // One letter per kind: a cook and the pass of the same worktree never share a root.
@@ -39,7 +40,7 @@ function unsound(temporary: string): string | null {
 // The temporary folder by its real path: Claude Code refuses its task outputs when the path it was given runs through a
 // link (the real path of its tasks folder differs from the one written), and a TMPDIR that is, or sits under, a link
 // would hand it exactly that, on its very first command (#5455).
-const canonical = (temporary: string) => { try { return realpathSync(temporary); } catch { return temporary; } };
+const canonical = (temporary: string) => attempt(() => realpathSync(temporary), temporary);
 
 // Made fresh at each launch: the kitchen never runs two agents of one kind on one folder at once, so what is there is
 // what the previous one left. A link or a file in place of the common folder is removed first, never followed.

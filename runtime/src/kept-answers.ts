@@ -4,8 +4,9 @@
 // the ticket's comments, a merge by its pull request's state (a merge stands for its pull request, so the replay reaches
 // what came after it). After TEMPORARY_LIMIT turns in a row, the ticket is parked for the supervisor, never for the chef,
 // and counts no try: the answer stays kept, holds its ticket without holding a place, and is applied again once unparked.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readJson } from "./read-json.ts";
 import { inert } from "./chef-approval.ts";
 import { isParked, LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
@@ -16,7 +17,7 @@ import { isTemporary, TEMPORARY_LIMIT } from "./github-temporary.ts";
 type Journal = { done: Array<{ key: string; result?: unknown }>; tried: string[]; errors: number; parked: boolean; said?: boolean };
 const WRITES = ["labels", "close", "appendToBody", "comment", "open", "openPr", "merge"] as const;
 const fileOf = (run: Run) => join(run.dir, "gestures.json");
-const read = (run: Run): Journal | null => { try { return JSON.parse(readFileSync(fileOf(run), "utf8")) as Journal; } catch { return null; } };
+const read = (run: Run) => readJson<Journal | null>(fileOf(run), null);
 // A gesture that may fail for a while: a temporary error is thrown again, to keep the answer; any other goes to `otherwise`.
 export const unlessTemporary = <T>(otherwise: (error: Error) => T) => (error: Error): T => { if (isTemporary(error)) throw error; return otherwise(error); };
 

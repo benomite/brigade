@@ -104,20 +104,23 @@ test("with no station that has the capability, the pass says so on the ticket, n
   assert.deepEqual(s.runs, []);
   assert.equal(s.comments.length, 1, s.comments.join("\n"));
   assert.match(s.comments[0] as string, /^The pass cannot make the proof of this delivery with the tool “capture”: The tool “capture” needs the capability navigateur-headless, which station “station-1” does not provide\./);
-  assert.match(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /^No display to render this delivery.*cannot run here/);
+  assert.match(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /^The proof was not made.*cannot run here/);
 });
 
-test("a tool that fails on the base leaves the pass launched, with an unseen proof that says why (#6106); a file that is no PNG on the base is the same", async () => {
+test("a tool that fails on the base is never shown as «no display»: it is reported on the ticket once, nothing is judged blind, and the proof is made again when the base moves (#6116)", async () => {
   const failing = scene({ "app/vue/card.txt": "two\n" });
-  assert.equal(await failing.maker({ run: async () => "it exited with 1: no browser" })(failing.issue, failing.head, failing.folders.head), true);
-  assert.deepEqual(failing.comments, []);
-  const proof = JSON.parse(failing.sh(failing.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)) as { screens: unknown[]; reason: string };
-  assert.deepEqual(proof.screens, []);
-  assert.match(proof.reason, /^No display to render this delivery.*the proof tool failed on the base: it exited with 1: no browser/);
+  let calls = 0;
+  const make = failing.maker({ run: async () => (calls++, "it exited with 1: Godot not found") });
+  assert.equal(await make(failing.issue, failing.head, failing.folders.head), false);
+  assert.equal(await make(failing.issue, failing.head, failing.folders.head), false, "asked again at the next turn");
+  assert.equal(calls, 1, "the failing tool is not run again for the same base and head");
+  assert.equal(failing.comments.length, 1, failing.comments.join("\n"));
+  assert.match(failing.comments[0] as string, /^The proof tool “capture” fails on the base.*Godot not found.*needs repair/s);
+  assert.equal(failing.sh(failing.clone, "for-each-ref", proofRef(7)).trim(), "", "no proof, so no card that says «no display»");
   const text = scene({ "app/vue/card.txt": "two\n" });
   const notPng: ProofRun = async (folder) => (mkdirSync(join(folder, PROOF_DIR), { recursive: true }), writeFileSync(join(folder, PROOF_DIR, "card.png"), "just text"), null);
-  assert.equal(await text.maker({ run: notPng })(text.issue, text.head, text.folders.head), true);
-  assert.match(JSON.parse(text.sh(text.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /card\.png is not a PNG image/);
+  assert.equal(await text.maker({ run: notPng })(text.issue, text.head, text.folders.head), false);
+  assert.match(text.comments[0] as string, /card\.png is not a PNG image/);
 });
 
 test("no agent instruction still asks a cook to commit captures or a review.json: the cook's design rules forbid it, and none gives the file's format", () => {
