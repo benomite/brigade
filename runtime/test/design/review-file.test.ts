@@ -4,25 +4,44 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { answerBody, parseReview, parseSketches, readAnswer, readRequest, readSettings, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest } from "../../src/shared/design/review-file.ts";
+import { answerBody, decided, parseReview, parseSketches, readAnswer, readRequest, readSettings, NO_IMAGES, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest, type Review, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import { settingsOfBase, watchSettings } from "../../src/design/settings-of-base.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 
 const SHA = "a".repeat(40), HASH = "b".repeat(64), OTHER = "c".repeat(64);
 
-test("readSettings: a missing file and an empty object are `auto`; an unknown design is `chef` with a warning", () => {
+test("readSettings: a missing file and an empty object have no review; an unknown design is `chef` with a warning", () => {
   const GITHUB = { ticketStore: "github", codeHost: "github" };
-  assert.deepEqual(readSettings(null), { risk: [], release: "auto", design: "auto", screens: [], providers: GITHUB });
-  assert.deepEqual(readSettings("{}"), { risk: [], release: "auto", design: "auto", screens: [], providers: GITHUB });
-  assert.deepEqual(readSettings('{"design":"chef"}'), { risk: [], release: "auto", design: "chef", screens: [], providers: GITHUB });
+  assert.deepEqual(readSettings(null), { reviews: [], providers: GITHUB });
+  assert.deepEqual(readSettings("{}"), { reviews: [], providers: GITHUB });
+  assert.deepEqual(readSettings('{"design":"chef"}'), { reviews: [{ paths: [], proof: "captures", judge: "chef" }], providers: GITHUB });
   const unknown = readSettings('{"design":"CHEF"}');
-  assert.ok("design" in unknown && unknown.design === "chef" && /design/.test(unknown.warning ?? ""));
-  assert.deepEqual(readSettings('{"risk":["a/"],"release":"chef","design":"chef","screens":["app/"]}'), { risk: ["a/"], release: "chef", design: "chef", screens: ["app/"], providers: GITHUB });
+  assert.ok("reviews" in unknown && unknown.reviews.length === 1 && /design/.test(unknown.warning ?? ""));
+  assert.deepEqual(readSettings('{"risk":["a/"],"release":"chef","design":"chef","screens":["app/"]}'), {
+    reviews: [{ paths: ["a/"], proof: null, judge: "chef" }, { paths: [], proof: null, judge: "chef", epic: true }, { paths: ["app/"], proof: "captures", judge: "chef" }],
+    providers: GITHUB,
+  });
+});
+
+test("readSettings: a file with only `reviews` gives that list, with the defaults of a review", () => {
+  const read = readSettings('{"reviews":[{"paths":["a/"]},{"paths":[],"proof":"captures","judge":"pass","reference":"docs/anchors/"},{"paths":["b/"],"judge":"marie-dupont"}]}');
+  assert.deepEqual("reviews" in read ? read.reviews : read, [
+    { paths: ["a/"], proof: null, judge: "chef" },
+    { paths: [], proof: "captures", judge: "pass", reference: "docs/anchors/" },
+    { paths: ["b/"], proof: null, judge: "marie-dupont" },
+  ]);
+});
+
+test("readSettings: a review that cannot be read makes the file unreadable, and the message names `reviews`", () => {
+  for (const reviews of ['"x"', "[1]", '[{"paths":"a/"}]', "[{}]", '[{"paths":[],"proof":3}]', '[{"paths":[],"judge":"not a login"}]', '[{"paths":[],"judge":4}]', '[{"paths":[],"reference":""}]', '[{"paths":[],"epic":"yes"}]']) {
+    const read = readSettings(`{"reviews":${reviews}}`);
+    assert.ok("unreadable" in read && /"reviews"/.test(read.unreadable), reviews);
+  }
 });
 
 test("readSettings: a project declares its ticket store and its code host; a name no adapter serves makes the settings unreadable", () => {
-  assert.deepEqual(readSettings('{"ticketStore":"github","codeHost":"github"}'), { risk: [], release: "auto", design: "auto", screens: [], providers: { ticketStore: "github", codeHost: "github" } });
-  assert.deepEqual(readSettings('{"ticketStore":"gitlab"}'), { risk: [], release: "auto", design: "auto", screens: [], providers: { ticketStore: "gitlab", codeHost: "github" } });
+  assert.deepEqual(readSettings('{"ticketStore":"github","codeHost":"github"}'), { reviews: [], providers: { ticketStore: "github", codeHost: "github" } });
+  assert.deepEqual(readSettings('{"ticketStore":"gitlab"}'), { reviews: [], providers: { ticketStore: "gitlab", codeHost: "github" } });
   assert.deepEqual(readSettings('{"ticketStore":"notion"}'), { unreadable: '.brigade/kitchen.json: "ticketStore" is "notion": Brigade serves "github", "gitlab"' });
   assert.deepEqual(readSettings('{"codeHost":"notion"}'), { unreadable: '.brigade/kitchen.json: "codeHost" is "notion": Brigade serves "github", "gitlab"' });
   assert.ok("unreadable" in readSettings('{"codeHost":7}'));
@@ -112,12 +131,15 @@ const answers: DesignAnswer[] = [
 ];
 
 test("each marker survives a round trip, with the exact format of the spec", () => {
-  assert.equal(requestMarker(requests[0] as DesignRequest), `<!-- brigade:design-review pr=12 head=${SHA} images=${HASH} change=none -->`);
+  assert.equal(requestMarker(requests[0] as DesignRequest), `<!-- brigade:review-request judge=chef pr=12 head=${SHA} images=${HASH} change=none -->`);
+  assert.equal(requestMarker({ ...(requests[0] as ReviewRequest), judge: "alice", images: NO_IMAGES }), `<!-- brigade:review-request judge=alice pr=12 head=${SHA} images=none change=none -->`);
+  // The request posted before the judge was in it is the chef's.
+  assert.deepEqual(readRequest(`<!-- brigade:design-review pr=12 head=${SHA} images=${HASH} change=none -->`), { ...requests[0], judge: "chef" });
   assert.equal(requestMarker(requests[2] as DesignRequest), `<!-- brigade:design-sketches head=${SHA} images=${HASH} -->`);
   assert.equal(answerBody(answers[2] as DesignAnswer).split("\n")[0], `<!-- brigade:design-answer pr=12 images=${HASH} change=deadbeef decision=send-back -->`);
   assert.equal(answerBody(answers[3] as DesignAnswer).split("\n")[0], `<!-- brigade:design-answer images=${HASH} decision=choose choice=B -->`);
   assert.equal(answerBody(answers[5] as DesignAnswer).split("\n")[0], `<!-- brigade:design-answer images=${HASH} decision=others -->`);
-  for (const request of requests) assert.deepEqual(readRequest(`The kitchen says things.\n\n${requestMarker(request)}`), request);
+  for (const request of requests) assert.deepEqual(readRequest(`The kitchen says things.\n\n${requestMarker(request)}`), request.kind === "review" ? { ...request, judge: request.judge ?? "chef" } : request);
   for (const answer of answers) assert.deepEqual(readAnswer(answerBody(answer)), answer);
 });
 
@@ -150,9 +172,9 @@ test("readRequest needs its marker alone on its line, outside any quote or code 
   assert.equal(readRequest(`    ${marker}`), null);
   assert.equal(readRequest(`${marker.replace("pr=12", "pr=x")}`), null);
   assert.equal(readRequest(`${marker.replace("head=" + SHA, "head=abc")}`), null);
-  assert.deepEqual(readRequest(`\`\`\`\nx\n\`\`\`\n\n${marker}\r\n`), requests[0]);
+  assert.deepEqual(readRequest(`\`\`\`\nx\n\`\`\`\n\n${marker}\r\n`), { ...requests[0], judge: "chef" });
   // An agent's marker made inert earlier in the comment never wins over the kitchen's, which comes last.
-  assert.deepEqual(readRequest(`> ${requestMarker({ ...(requests[0] as DesignRequest), images: OTHER } as DesignRequest)}\n\n${marker}`), requests[0]);
+  assert.deepEqual(readRequest(`> ${requestMarker({ ...(requests[0] as DesignRequest), images: OTHER } as DesignRequest)}\n\n${marker}`), { ...requests[0], judge: "chef" });
 });
 
 test("review-file.ts has no `node:` import: the app imports it", () => {
@@ -183,9 +205,9 @@ function repoWith(file: string | null) {
 test("settingsOfBase tells a file missing from the base (default) from a Git command that fails (unreadable)", async () => {
   const git: Git = (cwd, args, input) => gitCli(process.env, cwd)(cwd, args, input);
   const missing = repoWith(null);
-  assert.deepEqual(await settingsOfBase(git, missing.clone, "main"), { risk: [], release: "auto", design: "auto", screens: [], providers: { ticketStore: "github", codeHost: "github" } });
+  assert.deepEqual(await settingsOfBase(git, missing.clone, "main"), { reviews: [], providers: { ticketStore: "github", codeHost: "github" } });
   const present = repoWith('{"design":"chef","screens":["app/"]}');
-  assert.deepEqual(await settingsOfBase(git, present.clone, "main"), { risk: [], release: "auto", design: "chef", screens: ["app/"], providers: { ticketStore: "github", codeHost: "github" } });
+  assert.deepEqual(await settingsOfBase(git, present.clone, "main"), { reviews: [{ paths: ["app/"], proof: "captures", judge: "chef" }], providers: { ticketStore: "github", codeHost: "github" } });
   assert.ok("unreadable" in (await settingsOfBase(git, present.clone, "no-such-branch")));
   assert.ok("unreadable" in (await settingsOfBase(git, join(present.clone, "nowhere"), "main")));
   assert.ok("unreadable" in (await settingsOfBase(git, repoWith("{").clone, "main")));
@@ -204,6 +226,51 @@ test("watchSettings logs a problem once, not at every turn, and again when it ch
   const warned = watchSettings(gitCli(process.env, maybe), maybe, "main", (line) => lines.push(line));
   await warned.read();
   await warned.read();
-  assert.equal(warned.settings()?.design, "chef");
+  assert.equal(decided(warned.settings()).design, true);
   assert.equal(lines.length, 2);
+});
+
+test("decided: a review judged by a named human holds a delivery as the chef's does, and names its judge; the pass's holds nothing (#5982)", () => {
+  const rules = (reviews: Array<{ paths: string[]; proof: string | null; judge: string; epic?: boolean }>) => decided({ reviews });
+  const held = rules([
+    { paths: ["secure/"], proof: null, judge: "alice" },
+    { paths: ["ui/"], proof: "captures", judge: "bob" },
+    { paths: [], proof: null, judge: "carol", epic: true },
+    { paths: ["auto/"], proof: null, judge: "pass" },
+  ]);
+  assert.deepEqual([held.zones, held.screens, held.design, held.release], [["secure/"], ["ui/"], true, true]);
+  assert.deepEqual([held.judges.zone(["docs/x.md", "secure/a.ts"]), held.judges.design(["ui/a.css"]), held.judges.release], ["alice", "bob", "carol"]);
+  assert.equal(held.judges.zone(["docs/x.md"]), "chef", "no review covers it: the chef");
+  assert.deepEqual(rules([{ paths: ["auto/"], proof: null, judge: "pass" }]).zones, []);
+});
+
+test("parseReview reads an audio sample and a build link, and refuses the others", async () => {
+  const proof = { before: null, after: null, sample: "voice.ogg", build: "https://example.com/build/42" };
+  const ok = parseReview(review({ screens: [shot(proof)] }));
+  assert.ok("screens" in ok && ok.screens[0]?.sample === "voice.ogg" && ok.screens[0]?.build === "https://example.com/build/42");
+  for (const extra of [{ sample: "voice.exe" }, { sample: "../voice.mp3" }, { build: "http://example.com" }, { build: "javascript:alert(1)" }, { build: "https://a b" }]) assert.ok("invalid" in parseReview(review({ screens: [shot(extra)] })), JSON.stringify(extra));
+  assert.ok("invalid" in parseReview(review({ screens: [shot({ before: null, after: null })] })));
+  // The hash keeps the old captures' value, and moves with each new proof.
+  const blobs = new Map([["card-before.png", "a1"], ["card-after.png", "b2"], ["voice.ogg", "d4"]]);
+  const plain = parseReview(review({ screens: [shot()] })) as Review;
+  const withProof = parseReview(review({ screens: [shot({ sample: "voice.ogg", build: "https://example.com/b" })] })) as Review;
+  const other = parseReview(review({ screens: [shot({ sample: "voice.ogg", build: "https://example.com/c" })] })) as Review;
+  assert.notEqual(await reviewHash(plain, blobs), await reviewHash(withProof, blobs));
+  assert.notEqual(await reviewHash(withProof, blobs), await reviewHash(other, blobs));
+});
+
+test("Brigade's own .brigade/kitchen.json holds the same deliveries and asks the same captures as the old keys it replaced", () => {
+  const OLD = '{"risk": ["runtime/src/bac-a-sable/", "runtime/src/cloison.ts", "runtime/src/porte", "runtime/src/tenir-porte.ts", "runtime/src/station/portes.ts", "runtime/src/station/tenir-portes.ts", "runtime/src/kitchen/main.ts", "runtime/deploy/", "runtime/paquet/", ".brigade/kitchen.json", ".brigade/try.json", "runtime/src/chef-approval.ts", "runtime/src/lock/", ".github/"], "design": "chef", "screens": ["app/src/vue/", "app/src/colors.ts", "app/android/web/", "app/src/icons/", "app/android/natif/app/src/main/res/"]}';
+  const text = readFileSync(new URL("../../../.brigade/kitchen.json", import.meta.url), "utf8");
+  const file = JSON.parse(text);
+  assert.deepEqual(Object.keys(file), ["reviews"]);
+  const now = readSettings(text), old = readSettings(OLD);
+  assert.ok("reviews" in now && "reviews" in old);
+  assert.equal(now.warning, undefined);
+  const [, shots] = now.reviews;
+  assert.deepEqual(now.reviews.map((one) => [one.paths, one.judge, one.epic ?? false]), old.reviews.map((one) => [one.paths, one.judge, one.epic ?? false]));
+  assert.equal(shots?.proof, "capture");
+  const { judges: _a, ...held } = decided(now), { judges: _b, ...heldBefore } = decided(old);
+  assert.deepEqual(held, heldBefore);
+  for (const files of [["runtime/src/lock/a.ts"], ["app/src/vue/x.js"], ["docs/a.md"], [".brigade/kitchen.json"]]) assert.equal(decided(now).judges.zone(files), decided(old).judges.zone(files));
 });

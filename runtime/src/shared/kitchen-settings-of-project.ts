@@ -1,7 +1,7 @@
 // The settings the kitchen applies to a project, shown read-only in its Settings: `.brigade/kitchen.json` (read by the
 // kitchen's own `readSettings`) and the project's tools `.brigade/tools.json` (`readTools`), both read on GitHub
 // from the project's base branch — what the kitchen reads, not the working copy. A missing file is the defaults.
-import { readSettings, type KitchenSettings } from "./design/review-file.ts";
+import { readSettings, reviewsOfOldKeys, type KitchenSettings } from "./design/review-file.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
 import { GITHUB } from "./providers.ts";
 import { LEGACY_NETWORK_FILE, readLegacyHosts } from "./legacy-network-file.ts";
@@ -11,7 +11,7 @@ export const SETTINGS_FILE = ".brigade/kitchen.json";
 export { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject };
 // The tools: the ones the project declares, the hosts of the old network file still on its base branch (migration), and the entries of both files the reader refuses.
 export type ToolsOfProject = { tools: Tool[]; legacyHosts: string[]; problems: string[] };
-export type ReadOfKitchenSettings = { settings: KitchenSettings | { unreadable: string }; tools: ToolsOfProject; closer: CloserOfProject; branche: string | null } | { sans: string; detail?: string };
+export type ReadOfKitchenSettings = { settings: KitchenSettings | { unreadable: string }; tools: ToolsOfProject; closer: CloserOfProject; branche: string | null; fromOldKeys?: number } | { sans: string; detail?: string };
 // What the app's GitHub client answers to a read.
 // How a file of the repository is read, on a branch (null: the default one): what the code host gives, so nothing here names its paths.
 export type ReaderOfFiles = (repository: string, path: string, branch: string | null) => Promise<{ status: number; data: unknown }>;
@@ -37,7 +37,10 @@ export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: pr
     const { tools, problemes: problems } = declared === null ? { tools: [], problemes: [] } : readTools(declared);
     const legacy = readLegacyHosts((await readTheText(file, repository, branch, LEGACY_NETWORK_FILE)) ?? "");
     const closer = readCloserSettings(await readTheText(file, repository, branch, CLOSER_FILE));
-    return { settings: readSettings(settings), tools: { tools, legacyHosts: legacy.hosts, problems: [...problems, ...legacy.problems] }, closer, branche: branch };
+    const read = readSettings(settings);
+    // How many of the last reviews the old keys translate to (a file that parsed, since `read` is not unreadable).
+    const fromOldKeys = settings === null || "unreadable" in read ? 0 : reviewsOfOldKeys(JSON.parse(settings)).length;
+    return { settings: read, tools: { tools, legacyHosts: legacy.hosts, problems: [...problems, ...legacy.problems] }, closer, branche: branch, fromOldKeys };
   } catch (error) {
     return { sans: "The kitchen's settings of the project not reached.", detail: error instanceof Error ? error.message : String(error) };
   }
@@ -54,8 +57,6 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
   const { settings, tools, closer } = read;
   const header = `Read from ${read.branche === null ? "the base branch" : `\`${read.branche}\``} of the repository, as the kitchen applies them.`;
   const row = (name: string, value: string, isDefault: boolean, does: string, control: ControlOfSetting | undefined, problems: string[] = []) => ({ name, key: name, value: isDefault ? `default: ${value}` : value, does, problems, control });
-  const choice = (current: string): ControlOfSetting => ({ kind: "choice", options: ["auto", "chef"], current });
-  const listed = (list: string[]) => (list.length === 0 ? "none" : list.join(", "));
   const none = tools.tools.length === 0 && tools.legacyHosts.length === 0;
   const describe = (tool: Tool) => `${tool.name}: ${tool.command} · hosts: ${tool.hosts.join(", ")}${tool.secret === undefined ? "" : ` · secret: ${tool.secret}`}${tool.capability === undefined ? "" : ` · capability: ${tool.capability}`}`;
   // Read-only: the declaration is changed by a pull request on .brigade/tools.json, not from Settings.
@@ -66,16 +67,16 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
     row("closer.maxRemovedLines", String(closer.maxRemovedLines ?? DEFAULT_REMOVED_LINES), closer.maxRemovedLines === null, "The most lines a closing pass may remove (.claude/brigade/projet.json).", undefined),
   ];
   if ("unreadable" in settings) return { header, errors: [`${settings.unreadable}: nothing merges until it is fixed`], rows: [toolsRow, ...shownCloser] };
+  // Read-only: one row per review (files → proof → judge); a change from Settings would write `reviews`, which no screen does yet.
+  const judges: Record<string, string> = { pass: "the pass", chef: "the chef" };
+  const lines = settings.reviews.map((r) => [r.paths.join(", ") || "every file", r.proof ?? "none", judges[r.judge] ?? r.judge].join(" → "));
   return {
-    header,
+    header: read.fromOldKeys ? `${header} ${read.fromOldKeys} of the reviews come from the old keys of .brigade/kitchen.json.` : header,
     errors: settings.warning === undefined ? [] : [settings.warning],
     rows: [
       row("ticketStore", (settings.providers ?? GITHUB).ticketStore, false, "The service that holds the project's tickets, labels and comments (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
       row("codeHost", (settings.providers ?? GITHUB).codeHost, false, "The service that holds the project's code, deliveries and CI results (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
-      row("risk", listed(settings.risk), settings.risk.length === 0, "Paths that make a change risky: the pass leaves such a change to you instead of merging it alone.", { kind: "list", items: settings.risk }),
-      row("release", settings.release, settings.release === "auto", "Who releases what has merged: the kitchen (auto), or you (chef).", choice(settings.release)),
-      row("design", settings.design === "chef" ? "chef: you approve every visible change before it merges" : "auto: the pass alone judges the screens", settings.design === "auto", "Who validates a visible change: you (chef), or the pass alone (auto).", choice(settings.design)),
-      row("screens", listed(settings.screens), settings.screens.length === 0, "The paths that count as screens: a change touching one carries its captures.", { kind: "list", items: settings.screens }),
+      ...(lines.length ? lines : ["none"]).map((v, i) => row(`review ${i + 1}`, v, !settings.reviews.length, "A review: the files it covers, the proof it asks for, who judges.", undefined)),
       toolsRow,
       ...shownCloser,
     ],

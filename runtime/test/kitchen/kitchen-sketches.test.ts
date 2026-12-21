@@ -238,23 +238,6 @@ test("the same head read again over turns and after a restart counts once; a con
   assert.deepEqual([conflict.ticket.labels.filter((label) => label.startsWith("try:")), tried(conflict.ticket).length], [[], 0]);
 });
 
-test("an epic's final PR with no captures counts one try and opens one captures ticket; that ticket failing three times is parked itself, and no second one opens (#4908, 2)", async () => {
-  const k = epicKitchen("auto", [], SOUND, "chef");
-  const child = () => [...k.fake.issues.values()].find((one) => /^Captures of epic #\d+$/m.test(one.body)) as FakeIssue;
-  await turnsUntil(() => child()?.labels.includes("parked") === true, k.kitchen.turn, 20);
-  for (let i = 0; i < 3; i++) await k.kitchen.turn();
-  assert.equal([...k.fake.issues.values()].filter((one) => /^Captures of epic #\d+$/m.test(one.body)).length, 1, k.lines.join("\n"));
-  assert.match(child().comments.at(-1) ?? "", /^Parked for the supervisor: refused 3 times\. Last reason: .*review\.json is missing/);
-  assert.deepEqual([k.ticket.labels.filter((label) => label.startsWith("try:")), k.ticket.labels.includes("parked"), tried(k.ticket).length], [["try:1"], false, 1]);
-});
-
-test("an epic's third try, on out-of-date or missing captures, parks it and opens no captures ticket (#4908, 2)", async () => {
-  const k = epicKitchen("auto", [], SOUND, "chef");
-  k.ticket.labels.push("try:2");
-  await turnsUntil(() => k.ticket.labels.includes("parked"), k.kitchen.turn, 20);
-  assert.deepEqual([epicChildren(k.fake, k.epic).length, k.ticket.labels.filter((label) => label.startsWith("try:")), k.ticket.labels.includes("in-pass")], [0, ["try:2", "try:3"].filter((label) => k.ticket.labels.includes(label)).slice(-1), false], k.lines.join("\n"));
-});
-
 test("an epic parked at its third try, once unparked, goes back to the pass with its tries from zero: the old try comment of its head parks it no more (#5105, 1)", async () => {
   const k = epicKitchen("auto", [], REFUSES);
   (k.fake.prs[0] as FakePr).checks = "FAILURE";

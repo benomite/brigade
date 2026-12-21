@@ -1,7 +1,7 @@
 // Migration: a project that still has the old network file keeps its hosts. The kitchen reads each of its lines as a tool with
 // no command and no secret, next to the tools of `.brigade/tools.json`, until the project moves its hosts there and deletes the file.
 import { ruleOf } from "./host-rules.ts";
-import { agentHosts, readTools, TOOLS_DECLARATION } from "./tools-declaration.ts";
+import { agentHosts, readTools } from "./tools-declaration.ts";
 
 export const LEGACY_NETWORK_FILE = ".claude/brigade/reseau";
 

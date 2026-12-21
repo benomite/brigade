@@ -20,8 +20,10 @@ import { ticketStore, type TicketProvider } from "../ticket-store/provider.ts";
 // Le client : les lectures par le `GET` du tableau (client.ts), les écritures avec le même jeton — celui des labels de
 // priorité (priority.ts, `clientDeLaPriorite`).
 export type ClientOfTheAnswer = { lire: CallGitHub; ecrire: (method: MethodOfWriting, path: string, body?: unknown) => Promise<AnswerGitHub>; provider?: TicketProvider };
+// The gesture that says the judge approves: the kitchen merges, the app never does.
+export const GESTURE_OF_APPROVAL = "merge";
 // `written`: the files the answer carries, as the app wrote them on the ticket's branch: their paths and the commit, for the cook to read.
-export const commentOfAnswer = (action: ActionOfChef, saidOne: string, written?: { branch: string; commit: string; paths: string[] }): string =>
+export const commentOfAnswer = (action: string, saidOne: string, written?: { branch: string; commit: string; paths: string[] }): string =>
   `<!-- brigade:reponse gesture=${action} -->\n${saidOne}` + (written === undefined ? "" : `\n\nFiles written on ${written.branch} (commit ${written.commit}):\n${written.paths.map((path) => `- \`${path}\``).join("\n")}`);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
@@ -100,9 +102,7 @@ export async function answerOnGithub({ depot: repository, ticket, chef, reponse:
   try {
     const done = await play(repository, readEntry.ticket, client);
     attempts.delete(key);
-    // A merge is the answer sent to the kitchen: only it merges, and the app never says it merged.
-    const said = action === "merge" ? `answer sent to the kitchen on #${readEntry.ticket} (merge): ${done}; the kitchen merges the PR if it is still the change you were shown` : `answer posted on #${readEntry.ticket} (${action}): ${done}`;
-    return { repondue: true, dit: said, commentaire: comment };
+    return { repondue: true, dit: `answer posted on #${readEntry.ticket} (${action}): ${done}`, commentaire: comment };
   } catch (error) {
     return uncertain(`Your answer is posted on #${readEntry.ticket}, but its gesture (${action}) was not played`, message(error));
   }

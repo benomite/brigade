@@ -111,3 +111,20 @@ test("the phone answers through the same functions: one comment, the label, no m
   assert.deepEqual(written, ["parade"]);
   assert.ok("refused" in (await gestures.readDesign("parade", TICKET)));
 });
+
+// A review whose proof is the change alone is answered in the plain form the kitchen reads (#5983): the approval gesture, or the words.
+test("a request with no image is answered in the plain form: approval is `gesture=merge`, a change is the words, and `merge` alone is no change", async () => {
+  const none = { ...review, images: "none" };
+  const plain = (decision: "approve" | "send-back", text: string): DesignAnswer => ({ decision, pr: 12, images: "none", change: "none", text });
+  const approved = waiting(none);
+  assert.deepEqual(await run(approved, plain("approve", "")), { sent: true });
+  assert.deepEqual(approved.writes().map(({ method, body }) => [method, body]), [["POST", { body: "<!-- brigade:reponse gesture=merge -->\nApproved." }], ["DELETE", undefined]]);
+  const changed = waiting(none);
+  assert.deepEqual(await run(changed, plain("send-back", "Bigger title.")), { sent: true });
+  assert.deepEqual(changed.writes()[0]?.body, { body: "<!-- brigade:reponse gesture=resume -->\nBigger title." });
+  const refused = waiting(none);
+  for (const text of ["", "  ", "merge", "Merge."]) assert.ok("notSent" in (await run(refused, plain("send-back", text))), text);
+  assert.deepEqual(refused.writes(), []);
+  // The request moved on (another change): nothing is sent.
+  assert.deepEqual(await run(waiting({ ...none, change: "abc" }), plain("approve", "")), { changed: true });
+});

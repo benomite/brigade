@@ -24,7 +24,7 @@ test("each action of a large card", () => {
   const by = cards(issue(1, ["parked:chef"]), issue(2, ["parked:chef", "approved"]), issue(3, ["human"]), issue(4, ["fire"]));
   assert.deepEqual([1, 2, 3, 4].map((n) => by[n]?.action), ["Answer", "Review and merge", "See what to do", undefined]);
   const [design] = withDesigns([column("parked", card({ ticket: 1, size: "large", action: "Answer" }), card({ ticket: 2, size: "large", action: "Answer" }), card({ ticket: 3, size: "large", action: "Answer" }))], new Map([[1, "review"], [2, "sketches"]]), new Set([3]));
-  assert.deepEqual(design?.cards.map((one) => [one.size, one.action]), [["large", "Approve screens"], ["large", "Choose a direction"], ["small", undefined]]);
+  assert.deepEqual(design?.cards.map((one) => [one.size, one.action]), [["large", "Review"], ["large", "Choose a direction"], ["small", undefined]]);
 });
 
 test("only the first key fact shows, in the order: human action, last try, longer than usual, urgent, second try, PR, time", () => {

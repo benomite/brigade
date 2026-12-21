@@ -6,7 +6,7 @@ import { KIND_PARKED_CHEF } from "./board/parked-chef-github.ts";
 import { shapeOfChef, type CardOfChef, type FileAsked } from "./board/todo-github.ts";
 
 // La carte telle que la réponse du chef se contrôle : sa sorte, sa question, ses choix — chacun son texte et sa suite
-// (`resume`, `merge`, `drop`, `close`), numérotés à partir de 1.
+// (`resume`), numérotés à partir de 1.
 export type ChoiceRead = { texte: string; suite: string };
 export type CardRead = { type: string; question: string | null; choix: ChoiceRead[]; branche?: string; fichiers?: FileAsked[] };
 
@@ -18,10 +18,10 @@ export type ChoiceOfCard = { texte: string; prix: string };
 // `contexte` : ce que le commentaire d'une carte du chef lue de GitHub dit après sa question — absent ailleurs.
 // `repondre` : le libellé du bouton de la réponse libre, quand ce n'est pas « send » ; `surGithub` : la carte a son bouton
 // « Open on GitHub » — celle d'un ticket que la nouvelle cuisine parque pour le chef, absents ailleurs.
-export type CardOfTodo = { sorte: string; resume?: string; question: string | null; contexte?: string; choix: ChoiceOfCard[]; prixDuTexte: string; repondre?: string; surGithub?: true; envoi?: SendSeen; design?: "review" | "sketches"; fusion?: { pr: number; fichiers: string[] }; tache?: true; fichiers?: FileAsked[] };
+export type CardOfTodo = { sorte: string; resume?: string; question: string | null; contexte?: string; choix: ChoiceOfCard[]; prixDuTexte: string; repondre?: string; surGithub?: true; envoi?: SendSeen; design?: "review" | "sketches"; tache?: true; fichiers?: FileAsked[] };
 // `fichiers` : the card takes files — the park named a branch to write them on — and these are the ones it asks for (maybe none).
 
-// `fusion` : la carte attend le merge du chef : la PR et les fichiers protégés que la cuisine nomme. `tache` : le ticket est
+// `tache` : le ticket est
 // une tâche `human` : son titre et un bouton vers GitHub, rien à répondre ici.
 
 // Ce que la vue envoie : la question qu'elle montre — nulle sur une carte à un seul geste ; rien ne part sur une carte qui a changé sous
@@ -34,10 +34,7 @@ export type Answer = { question: string | null; fichiers?: AnswerFile[] } & ({ c
 // d'une réponse plus récente.
 export type Rendered = { repondue: true; dit: string; commentaire?: number } | { refus: string; detail: string; incertain?: true };
 const POSTED = "your answer is posted on the issue from your GitHub account";
-const PRICE_ON_GITHUB: Readonly<Record<string, string>> = {
-  resume: `${POSTED}, and the app removes what holds the ticket: it resumes exactly where it was and its cook reads your answer`,
-  merge: `${POSTED}, and the app removes \`parked:chef\`: your answer goes to the kitchen, which merges the PR if it is still the change you were shown`,
-};
+const PRICE_ON_GITHUB = `${POSTED}, and the app removes what holds the ticket: it resumes exactly where it was and its cook reads your answer`;
 const PRICE_PARKED_CHEF = `${POSTED}, and the app removes \`parked:chef\`: the ticket goes back on the rail, and its cook reads your answer`;
 
 // La carte du chef dans la forme de toute carte de TODO : sa question, un bouton par choix — chacun son prix —, le champ
@@ -66,24 +63,19 @@ export function cardOfChefOfTodo(card: CardOfChef): CardOfTodo | undefined {
   if (card.tache === true) return { sorte: kind, question, choix: [], prixDuTexte: "", surGithub: true, tache: true };
   // A design request has no choice and no answer field: the card only opens its view.
   if (card.design !== undefined) return { sorte: kind, question, ...(context === "" ? {} : { contexte: context }), choix: [], prixDuTexte: "", surGithub: true, design: card.design };
-  // The kitchen's request for the chef's merge names the PR and, between parentheses, the protected files that made it wait.
-  const merging = choice.some(({ suite }) => suite === "merge") ? /\bPR #(\d+)\b/.exec(question) : null;
-  const files = /risk zone \(([^)]*)\)/.exec(question)?.[1]?.split(",").map((path) => path.trim()).filter((path) => path !== "") ?? [];
-  const merge = merging === null ? {} : { fusion: { pr: Number(merging[1]), fichiers: files } };
   if (kind === KIND_PARKED_CHEF) {
-    return { sorte: kind, ...merge, ...(card.branche === undefined ? {} : { fichiers: card.fichiers ?? [] }), question, ...(context === "" ? {} : { contexte: context }), choix: choice.map(({ texte: wording, suite }) => ({ texte: wording, prix: PRICE_ON_GITHUB[suite] as string })), prixDuTexte: PRICE_PARKED_CHEF, repondre: "Answer", surGithub: true };
+    return { sorte: kind, ...(card.branche === undefined ? {} : { fichiers: card.fichiers ?? [] }), question, ...(context === "" ? {} : { contexte: context }), choix: choice.map(({ texte: wording }) => ({ texte: wording, prix: PRICE_ON_GITHUB })), prixDuTexte: PRICE_PARKED_CHEF, repondre: "Answer", surGithub: true };
   }
   const situation = situationOf(context);
   const takesFiles = card.branche === undefined ? {} : { fichiers: card.fichiers ?? [] };
   return {
     sorte: kind,
     ...takesFiles,
-    ...merge,
     ...(situation === undefined ? {} : { resume: situation }),
     question,
     ...(context === "" ? {} : { contexte: context }),
-    choix: choice.map(({ texte: wording, suite }) => ({ texte: wording, prix: PRICE_ON_GITHUB[suite] as string })),
-    prixDuTexte: PRICE_ON_GITHUB.resume as string,
+    choix: choice.map(({ texte: wording }) => ({ texte: wording, prix: PRICE_ON_GITHUB })),
+    prixDuTexte: PRICE_ON_GITHUB,
   };
 }
 

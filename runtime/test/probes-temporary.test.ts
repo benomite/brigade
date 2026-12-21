@@ -8,6 +8,6 @@ test("a probe set without `temporaire`, and probeEscapeAsync without its tempora
   // @ts-expect-error — give the probes a POSIX `temporaire: () => "/tmp"` (a simulated Mac) or the machine's `tmpdir`.
   const sondes: Sondes = { plateforme: "darwin", existe: () => true, versionDeClaude: () => null };
   // @ts-expect-error — pass the temporary folder as the third argument.
-  const sortie = () => probeEscapeAsync(() => { throw new Error("never run"); }, async () => {});
+  const sortie = () => probeEscapeAsync(() => { throw new Error("never run"); }, () => {});
   void sondes; void sortie;
 });

@@ -1,10 +1,9 @@
-// Les identifiants de Claude dans ce qu'un cook dit : leur forme est masquée dans
-// tout texte que le runtime garde ou publie. Ce module ne lit rien — ni fichier,
-// ni environnement —, et la règle de `claude.ts` (le runtime n'ouvre jamais les
-// identifiants du compte) reste entière. Il ne compare qu'aux valeurs qu'on lui
-// remet : celles du jeton longue durée que le runtime donne lui-même à `claude`
-// (`engine/claude/token.ts`), masquées quelle que soit leur forme. Une copie
-// transformée (encodée, chiffrée, découpée) passe.
+// Les identifiants de Claude dans ce qu'un cook dit : leur forme est masquée dans tout texte que le runtime garde ou publie. Ce module ne
+// lit rien — ni fichier, ni environnement —, et la règle de `claude.ts` (le
+// runtime n'ouvre jamais les identifiants du compte) reste entière. Il ne
+// compare qu'aux valeurs qu'on lui remet : celles du jeton longue durée que le
+// runtime donne lui-même à `claude` (`engine/claude/token.ts`), masquées quelle
+// que soit leur forme. Une copie transformée (encodée, chiffrée, découpée) passe.
 
 // Un jeton de Claude : `sk-ant-`, un type et deux chiffres (`oat01` l'accès du
 // compte, `ort01` son renouvellement, `api03` une clé d'API), puis le jeton.

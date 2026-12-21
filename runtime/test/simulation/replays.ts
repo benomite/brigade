@@ -10,17 +10,16 @@ export const FAULT_REPLAYS: Array<Replay & { fault: string }> = [
   {
     fault: "old-approval-merges-new-code",
     name: "the chef approves what a request showed; the same ticket is delivered again, and its new code must wait for a new approval",
-    seed: 50,
+    seed: 58,
     rule: "approval-not-for-this-change",
     steps: [
       { op: "habit", act: "good-risk" },
-      { op: "file", label: "fire", after: 0 },
+      { op: "file", label: "fire" },
       { op: "turn", minutes: 61 },
-      { op: "crash", call: 14, landed: true },
-      { op: "crash", call: 28, landed: false },
-      { op: "unpark", ticket: 2 },
-      { op: "turn", minutes: 20 },
-      { op: "chef", ticket: 0, answer: "merge", lift: true },
+      { op: "turn", minutes: 5 },
+      { op: "crash", call: 8, landed: true },
+      { op: "chef", ticket: 2, answer: "gesture-merge", lift: true },
+      { op: "push", ticket: 0 },
     ],
   },
   {
@@ -102,22 +101,6 @@ export const FINDINGS: Array<Replay & { finding: string }> = [
     ],
   },
   {
-    finding: "a kitchen stopped right after it merged an epic child's pull request, before it closed the child, finds the child in pass with no open pull request and cooks it again: a merge into an epic's branch does not close the issue (kitchen.ts `merge`, kept-answers.ts)",
-    name: "a child of an epic whose pull request was merged is not cooked again after a kitchen stopped between the merge and the closing",
-    seed: 848,
-    rule: "no-cook-without-cause",
-    steps: [
-      { op: "file", label: "fire" },
-      { op: "file", label: "fire" },
-      { op: "epic", children: 2 },
-      { op: "file", label: "fire" },
-      { op: "turn", minutes: 1 },
-      { op: "turn", minutes: 5 },
-      { op: "turn", minutes: 20 },
-      { op: "crash", call: 9, landed: true },
-    ],
-  },
-  {
     finding: "a cook launched over the kept answer of the cook before it: a GitHub error that comes after the write landed keeps the answer, the label it set frees the ticket, and the new run replaces the run folder that held the answer (kept-answers.ts, runs.ts `startRun`)",
     name: "a ticket whose last answer is kept after a GitHub error is not cooked over that answer",
     seed: 981,
@@ -135,4 +118,20 @@ export const FINDINGS: Array<Replay & { finding: string }> = [
 ];
 
 // Failures the simulation found and the kitchen no longer has: the sequence must break no rule.
-export const FIXED: Replay[] = [];
+export const FIXED: Replay[] = [
+  {
+    name: "a child of an epic whose pull request was merged is not cooked again after a kitchen stopped between the merge and the closing",
+    seed: 848,
+    rule: "no-cook-without-cause",
+    steps: [
+      { op: "file", label: "fire" },
+      { op: "file", label: "fire" },
+      { op: "epic", children: 2 },
+      { op: "file", label: "fire" },
+      { op: "turn", minutes: 1 },
+      { op: "turn", minutes: 5 },
+      { op: "turn", minutes: 20 },
+      { op: "crash", call: 9, landed: true },
+    ],
+  },
+];

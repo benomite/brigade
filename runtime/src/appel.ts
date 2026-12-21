@@ -28,14 +28,3 @@ export async function enProcess(commande: Commande): Promise<void> {
     process.exitCode = erreur.code;
   }
 }
-
-// Ce que lève une lecture faite pour une commande, jouée hors d'elle sans
-// process : ce que la commande dirait, et son code de sortie.
-export class LectureImpossible extends Error {
-  readonly code: number;
-  constructor(code: number, message: string) {
-    super(message);
-    this.name = "LectureImpossible";
-    this.code = code;
-  }
-}

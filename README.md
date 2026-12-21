@@ -66,7 +66,7 @@ The welcome and the steps after it are the same.
 | | `auto` (the default) | `chef` |
 |---|---|---|
 | Who decides a visible change | the pass, alone | the chef, in the app, after the CI and the pass |
-| Captures (`docs/captures/<ticket>/review.json` and its PNG files) | not asked | asked of each delivery that touches `screens`; missing or old ones go back to a cook as a try, never to the chef |
+| Proof (`docs/captures/<ticket>/review.json` and its PNG files) | not asked | made by the pass, with the review's tool, for each delivery that touches `screens`; never by a cook. With no station that has the tool's capability, the ticket says so and nothing merges |
 | A choice between layouts | a cook decides, or asks a text question | a cook draws 2 or 3 sketches, and the chef picks one (or asks for others) before any code |
 | What the chef sees | nothing new | the review screen (before and after, side by side) or the sketch screen; they approve, send back with words, or choose |
 | An epic | merges as before | reviewed once, on its final PR; its children need no captures |

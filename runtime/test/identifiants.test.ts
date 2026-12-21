@@ -1,5 +1,4 @@
-// Les identifiants de Claude dans un texte gardé ou publié : ce que la station
-// masque à leur forme, sans jamais ouvrir ceux du compte.
+// Les identifiants de Claude dans ce qu'un cook livre et dans ce qu'il dit : leur forme est masquée dans tout texte que le runtime garde ou publie.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,12 +13,14 @@ const RENOUVELLEMENT = jeton("ort");
 const CLE_STRUCTURE = ["claude", "Ai", "Oauth"].join("");
 const structure = (acces: string) => JSON.stringify({ [CLE_STRUCTURE]: { accessToken: acces, refreshToken: "un-autre-jeton-fabrique-de-toutes-pieces", expiresAt: 1 } });
 
-describe("la forme des identifiants de Claude dans un texte gardé ou publié", () => {
-  test("le module ne lit rien : il n'importe aucun module, et ne connaît que le texte qu'on lui donne", () => {
+describe("le code qui lit les identifiants", () => {
+  test("le contrôle ne lit rien : il n'importe aucun module, et ne connaît que le texte qu'on lui donne", () => {
     const source = readFileSync(join(import.meta.dirname, "../src/identifiants.ts"), "utf8");
     assert.equal(/\bimport\b|\brequire\b|process\.|\bHOME\b/.test(source.replace(/^\s*\/\/.*$/gm, "")), false);
   });
+});
 
+describe("la forme des identifiants de Claude dans un texte gardé ou publié", () => {
   test("un texte sans jeton est rendu tel quel", () => {
     const texte = "J'ai ajouté `travail.txt`, et lu `.credentials.json` sans rien en citer.";
     assert.deepEqual(masquerIdentifiants(texte), { texte, masques: 0 });

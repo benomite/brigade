@@ -22,6 +22,7 @@ import { stationId } from "../lock/station-id.ts";
 import { projectLock } from "../lock/project-lock.ts";
 import { serveTools } from "../tools/serve.ts";
 import { ticketSandbox } from "../bac-a-sable/ticket-sandbox.ts";
+import { proofRun } from "../bac-a-sable/proof-run.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/projects.ts";
 
 maskConsole();
@@ -69,6 +70,7 @@ function kitchenOf(project: KitchenProject) {
         declared: () => declaredTools(git, project.clone, project.base),
       },
       sandbox: ticketSandbox(project.clone, process.env),
+      proof: proofRun(project.clone, process.env),
       places: () => project.places,
       settings: watched.settings,
       secrets: secretsOf(process.env),
