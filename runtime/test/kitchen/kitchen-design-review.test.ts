@@ -299,6 +299,15 @@ test("in `chef`, with no station that has the tool's capability, the pass says s
   assert.equal(k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)), false);
 });
 
+test("in `chef`, a proof tool that fails on the base holds no pass: the ticket says why once and the pass is launched without screens, no cook gets it back (#6116, #6128)", async () => {
+  const k = designKitchen({ design: "chef", failing: true });
+  await turnsUntil(() => k.passes() > 0 || k.inputs.some((one) => one.kind === "pass"), k.kitchen.turn);
+  for (let i = 0; i < 3; i++) await k.kitchen.turn();
+  assert.equal(k.inputs.some((one) => one.kind === "pass"), true, k.lines.join("\n"));
+  assert.equal(k.ticket.comments.filter((body) => /^The proof tool “capture” fails on the base.*Godot not found/s.test(body)).length, 1, k.ticket.comments.join("\n---\n"));
+  assert.equal(k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)), false);
+});
+
 test("what the pass judged is the pushed commit: a commit made in its own folder (not possible in the enclosure) moves nothing, the chef is asked about the pushed head (#4906, #5219)", async () => {
   const k = designKitchen({ design: "chef", pass: `echo sneaky >> feature.txt; git -c user.email=p@k -c user.name=pass commit -qam sneaky;` });
   await turnsUntil(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn);
