@@ -91,16 +91,17 @@ export function proofMaker(deps: {
     if (!lack.ok) return hold(lack.message);
     if (failed.has(head)) return false; // its reason is already on the ticket
     const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken = {} as Record<"before" | "after", Map<string, Output>>;
+    let baseFailed = ""; // a tool failing on the base says nothing of the delivery: the chef checks it on screen (#6106)
     for (const side of ["before", "after"] as const) {
       fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
       const pictures = (await deps.run(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"))) ?? outputsOf(sides[side]);
       // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
       if (typeof pictures === "string" && side === "after") { failed.add(head); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
-      if (typeof pictures === "string") { failed.add(head); return hold(`the tool failed on the ${side === "before" ? "base" : "delivery"}: ${pictures}`); }
+      if (typeof pictures === "string") { baseFailed = `the proof tool failed on the base: ${pictures}`; taken.before = taken.after = new Map(); break; }
       taken[side] = pictures;
     }
     // What differs, byte for byte (the tool draws the same screen as the same bytes): a screen that is new, gone or changed, its sample and its build too.
-    const file = join(folder, PROOF_DIR, NO_DISPLAY), said = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "";
+    const file = join(folder, PROOF_DIR, NO_DISPLAY), said = baseFailed || (fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "");
     const differing: ReviewScreen[] = [], lost: string[] = [];
     for (const stem of [...new Set([...taken.before.keys(), ...taken.after.keys()])].sort()) {
       const [before, after] = [taken.before.get(stem), taken.after.get(stem)];

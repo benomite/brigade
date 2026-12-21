@@ -63,7 +63,8 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
   if (!design) return { kind: "not-needed" };
   const run = (...args: string[]) => git(cwd, args);
   // Renames and copies are read as a delete and an add (`--no-renames`): both sides count. In `screens`, or, when the list is empty, anywhere but the proof's own folder.
-  const touches = (path: string) => !path.startsWith(`${folder}/`) && (screens.length === 0 || screens.some((one) => path.startsWith(one)));
+  // No proof folder is a file the proof covers (as `coveringReview` reads it): a change of captures alone needs no proof, or the pass would never be launched for it (#6104).
+  const touches = (path: string) => !path.startsWith("docs/captures/") && (screens.length === 0 || screens.some((one) => path.startsWith(one)));
   const changed = (await run("diff", "--name-only", "--no-renames", "-z", `${base}...${head}`)).split("\0").filter(Boolean);
   if (!changed.some(touches)) return { kind: "not-needed" };
 

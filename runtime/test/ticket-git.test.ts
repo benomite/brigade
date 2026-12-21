@@ -89,6 +89,71 @@ test("the Seatbelt profile opens no application and reaches no system service", 
   assert.ok(!/\(allow (lsopen|mach|process-exec)/.test(profile.slice(profile.indexOf("(deny mach-register)"))));
 });
 
+test("the pass's proof tool on a Mac may look up the display and GPU services, and no other: the rest of the profile is the same (#6102)", { skip: process.platform === "win32" ? "builds POSIX paths for the Mac profile" : false }, () => {
+  const w = hiddenWorld(), plain = seatbeltArgs(w.clone, w.dir, true, hiddenOf(w.env)).at(-1)!, drawing = seatbeltArgs(w.clone, w.dir, true, hiddenOf(w.env), true).at(-1)!;
+  assert.ok(!plain.includes("allow mach-lookup"));
+  const allowed = drawing.slice(drawing.indexOf("(allow mach-lookup"));
+  assert.ok(drawing.startsWith(plain) && drawing.includes("(deny mach-lookup)") && drawing.includes("(deny network*)") && drawing.includes("(deny lsopen)"));
+  assert.deepEqual([...allowed.matchAll(/global-name "([^"]+)"/g)].map((one) => one[1]), ["com.apple.windowserver.active", "com.apple.CARenderServer", "com.apple.CoreDisplay.master", "com.apple.MTLCompilerService", "com.apple.gpumemd.source", "com.apple.cvmsServ"]);
+  assert.ok(allowed.includes("com.apple.windowserver.active") && !/allow (lsopen|mach-register|process-exec)/.test(drawing));
+});
+
+test("on a Mac a Metal program draws a non-empty PNG under the proof run's profile, and fails without the display rule (#6102)", { skip: !(mac && usable) }, (ctx) => {
+  const t = setup(), source = join(t.dir, "draw.swift"), program = join(t.dir, "draw"), png = join(t.dir, "out.png");
+  // As Godot draws: a device, a shader compiled from source (MTLCompilerService), a render pass into an offscreen texture, a read back, a PNG.
+  writeFileSync(source, [
+    "import Metal",
+    "import ImageIO",
+    "import UniformTypeIdentifiers",
+    "func fail(_ m: String, _ c: Int32) -> Never { FileHandle.standardError.write((m + \"\\n\").data(using: .utf8)!); exit(c) }",
+    "guard let device = MTLCreateSystemDefaultDevice() else { fail(\"no-metal-device\", 77) }",
+    "let src = \"#include <metal_stdlib>\\nusing namespace metal;\\nvertex float4 v(uint i [[vertex_id]]) { float2 p[3] = {float2(-1,-1), float2(3,-1), float2(-1,3)}; return float4(p[i], 0, 1); }\\nfragment float4 f() { return float4(1, 0, 0, 1); }\"",
+    "guard let library = try? device.makeLibrary(source: src, options: nil) else { fail(\"no-library\", 1) }",
+    "let pipe = MTLRenderPipelineDescriptor()",
+    "pipe.vertexFunction = library.makeFunction(name: \"v\")",
+    "pipe.fragmentFunction = library.makeFunction(name: \"f\")",
+    "pipe.colorAttachments[0].pixelFormat = .bgra8Unorm",
+    "guard let state = try? device.makeRenderPipelineState(descriptor: pipe), let queue = device.makeCommandQueue() else { fail(\"no-pipeline\", 1) }",
+    "let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 64, height: 64, mipmapped: false)",
+    "desc.usage = [.renderTarget]",
+    "desc.storageMode = .shared",
+    "guard let texture = device.makeTexture(descriptor: desc) else { fail(\"no-texture\", 1) }",
+    "let pass = MTLRenderPassDescriptor()",
+    "pass.colorAttachments[0].texture = texture",
+    "pass.colorAttachments[0].loadAction = .clear",
+    "pass.colorAttachments[0].storeAction = .store",
+    "guard let buffer = queue.makeCommandBuffer(), let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { fail(\"no-encoder\", 1) }",
+    "encoder.setRenderPipelineState(state)",
+    "encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)",
+    "encoder.endEncoding()",
+    "buffer.commit()",
+    "buffer.waitUntilCompleted()",
+    "if buffer.status != .completed { fail(\"not-completed\", 1) }",
+    "var bytes = [UInt8](repeating: 0, count: 64 * 64 * 4)",
+    "texture.getBytes(&bytes, bytesPerRow: 64 * 4, from: MTLRegionMake2D(0, 0, 64, 64), mipmapLevel: 0)",
+    "if bytes[2] != 255 { fail(\"nothing-drawn\", 1) }",
+    "let context = CGContext(data: &bytes, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 64 * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!",
+    "let image = context.makeImage()!",
+    "let out = CGImageDestinationCreateWithURL(URL(fileURLWithPath: CommandLine.arguments[1]) as CFURL, UTType.png.identifier as CFString, 1, nil)!",
+    "CGImageDestinationAddImage(out, image, nil)",
+    "if !CGImageDestinationFinalize(out) { fail(\"no-png\", 1) }",
+  ].join("\n"));
+  execFileSync("swiftc", [source, "-o", program], { stdio: "pipe" });
+  try { execFileSync(program, [join(t.dir, "free.png")], { cwd: t.dir, stdio: "pipe", timeout: 60_000 }); } catch (e) {
+    if ((e as { status?: number }).status === 77) return ctx.skip("this Mac has no Metal device (MTLCreateSystemDefaultDevice is nil)");
+    throw new Error(`the program fails even outside the sandbox: ${(e as { stderr?: Buffer }).stderr?.toString() ?? e}`);
+  }
+  const run = (display: boolean) => {
+    try { execFileSync("/usr/bin/sandbox-exec", [...seatbeltArgs(t.clone, t.dir, true, hiddenOf(process.env), display), program, png], { cwd: t.dir, stdio: "pipe", timeout: 60_000 }); return ""; } catch (e) { return `display=${display}: ${(e as { stderr?: Buffer }).stderr?.toString() ?? e}`; }
+  };
+  const denials = () => { try { return execFileSync("log", ["show", "--last", "2m", "--style", "compact", "--predicate", 'sender == "Sandbox"'], { encoding: "utf8", timeout: 60_000 }); } catch (e) { return String(e); } };
+  assert.notEqual(run(false), "", `without the display rule the program still drew: the rule is not what was missing, take it out. Seatbelt log:\n${denials()}`);
+  rmSync(png, { force: true });
+  const failure = run(true);
+  assert.equal(failure, "", `${failure}\nSeatbelt log:\n${denials()}`);
+  assert.ok(readFileSync(png).subarray(1, 4).toString() === "PNG" && readFileSync(png).length > 100, "a non-empty PNG");
+});
+
 test("on macOS a step cannot make the system open an application: it starts outside the sandbox", { skip: !(mac && usable) }, async () => {
   const t = setup(), marker = join(t.root, "started-outside"), app = join(t.root, "Probe.app");
   mkdirSync(join(app, "Contents", "MacOS"), { recursive: true });

@@ -444,3 +444,8 @@ test("eight open unparked fire tickets (triage), a sibling parked:chef, no agent
   const reasons = readyReasons([sibling, ...waiting], [], context());
   assert.deepEqual([...reasons.values()], waiting.map(() => "it depends on #6000 (parked for the chef)"));
 });
+
+test("an in-pass ticket with a green, conflict-free pull request and no running agent gets a pass (#6104)", () => {
+  const actions = decide([issue(1, ["in-pass"]), issue(2, ["in-pass"])], [pr(1), pr(2)], context({ running: { cooks: [], passes: [], manager: false, supervisor: false } }));
+  assert.deepEqual(actions.filter((a) => a.kind === "review"), [{ kind: "review", issue: 1, pr: 1001 }, { kind: "review", issue: 2, pr: 1002 }]);
+});

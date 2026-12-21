@@ -86,6 +86,14 @@ test("in `chef`, a change outside `screens` needs no proof; an empty `screens` n
   bad(await r.check(), /the pass has not made the proof of this delivery/);
 });
 
+test("a change under any docs/captures/ folder alone needs no proof, as the pass's proof maker reads it: the review is launched, not held for a proof nobody makes (#6104)", async () => {
+  const r = repo();
+  r.commit("captures", { "docs/captures/9/review.json": "{}\n" });
+  assert.deepEqual(await r.check(withScreens("chef", [])), { kind: "not-needed" });
+  r.commit("screen", { "app/vue/card.txt": "changed\n" });
+  bad(await r.check(withScreens("chef", [])), /the pass has not made the proof of this delivery/);
+});
+
 test("a valid proof gives the hash `reviewHash` computes; no screens gives `no-change` with its reason", async () => {
   const r = repo();
   const source = r.commit("screen", { "app/vue/card.txt": "changed\n" });

@@ -1,7 +1,7 @@
 // The settings the kitchen applies to a project, shown read-only in its Settings: `.brigade/kitchen.json` (read by the
 // kitchen's own `readSettings`) and the project's tools `.brigade/tools.json` (`readTools`), both read on GitHub
 // from the project's base branch — what the kitchen reads, not the working copy. A missing file is the defaults.
-import { readSettings, reviewsOfOldKeys, type KitchenSettings } from "./design/review-file.ts";
+import { proofMissing, readSettings, reviewsOfOldKeys, type KitchenSettings } from "./design/review-file.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
 import { GITHUB } from "./providers.ts";
 import { LEGACY_NETWORK_FILE, readLegacyHosts } from "./legacy-network-file.ts";
@@ -76,7 +76,7 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
     rows: [
       row("ticketStore", (settings.providers ?? GITHUB).ticketStore, false, "The service that holds the project's tickets, labels and comments (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
       row("codeHost", (settings.providers ?? GITHUB).codeHost, false, "The service that holds the project's code, deliveries and CI results (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
-      ...(lines.length ? lines : ["none"]).map((v, i) => row(`review ${i + 1}`, v, !settings.reviews.length, "A review: the files it covers, the proof it asks for, who judges.", undefined)),
+      ...(lines.length ? lines : ["none"]).map((v, i) => row(`review ${i + 1}`, v, !settings.reviews.length, "A review: the files it covers, the proof it asks for, who judges.", undefined, proofMissing(settings.reviews[i], tools.tools))),
       toolsRow,
       ...shownCloser,
     ],

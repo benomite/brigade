@@ -83,7 +83,7 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
     const tmp = mac ? undefined : fs.mkdtempSync(join(dir, ".brigade-tmp-")); // a private /tmp for Xvfb's lock and socket, removed after
     try {
-      const enclosure = mac ? seatbeltArgs(clone, dir, true, hiddenOf(env)) : bwrapArgs(clone, dir, true, hiddenOf(env), tmp);
+      const enclosure = mac ? seatbeltArgs(clone, dir, true, hiddenOf(env), true) : bwrapArgs(clone, dir, true, hiddenOf(env), tmp);
       return await exec(bin, [...enclosure, ...run], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it");
     } finally {
       if (tmp !== undefined) fs.rmSync(tmp, { recursive: true, force: true });

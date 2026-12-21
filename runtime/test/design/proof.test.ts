@@ -107,15 +107,17 @@ test("with no station that has the capability, the pass says so on the ticket, n
   assert.throws(() => s.sh(s.clone, "rev-parse", "--verify", proofRef(7)));
 });
 
-test("a tool that fails on the base and a file that is no PNG hold the delivery with the reason, and make no proof", async () => {
+test("a tool that fails on the base leaves the pass launched, with an unseen proof that says why (#6106); a file that is no PNG on the base is the same", async () => {
   const failing = scene({ "app/vue/card.txt": "two\n" });
-  assert.equal(await failing.maker({ run: async () => "it exited with 1: no browser" })(failing.issue, failing.head, failing.folders.head), false);
-  assert.match(failing.comments[0] as string, /the tool failed on the base: it exited with 1: no browser/);
+  assert.equal(await failing.maker({ run: async () => "it exited with 1: no browser" })(failing.issue, failing.head, failing.folders.head), true);
+  assert.deepEqual(failing.comments, []);
+  const proof = JSON.parse(failing.sh(failing.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)) as { screens: unknown[]; reason: string };
+  assert.deepEqual(proof.screens, []);
+  assert.match(proof.reason, /^No display to render this delivery.*the proof tool failed on the base: it exited with 1: no browser/);
   const text = scene({ "app/vue/card.txt": "two\n" });
   const notPng: ProofRun = async (folder) => (mkdirSync(join(folder, PROOF_DIR), { recursive: true }), writeFileSync(join(folder, PROOF_DIR, "card.png"), "just text"), null);
-  assert.equal(await text.maker({ run: notPng })(text.issue, text.head, text.folders.head), false);
-  assert.match(text.comments[0] as string, /card\.png is not a PNG image/);
-  for (const one of [failing, text]) assert.throws(() => one.sh(one.clone, "rev-parse", "--verify", proofRef(7)));
+  assert.equal(await text.maker({ run: notPng })(text.issue, text.head, text.folders.head), true);
+  assert.match(JSON.parse(text.sh(text.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /card\.png is not a PNG image/);
 });
 
 test("no agent instruction still asks a cook to commit captures or a review.json: the cook's design rules forbid it, and none gives the file's format", () => {
@@ -132,13 +134,12 @@ test("no agent instruction still asks a cook to commit captures or a review.json
 test("a proof that failed is not made again on the same head: two rounds launch the tool once, a new commit launches it again", async () => {
   const s = scene({ "app/vue/card.txt": "two\n" });
   let launched = 0;
-  const make = s.maker({ run: async () => (launched += 1, "it exited with 1: no browser") });
+  const make = s.maker({ run: async (folder) => (launched += 1, folder === s.folders.head ? "it exited with 1: no browser" : (mkdirSync(join(folder, PROOF_DIR), { recursive: true }), null)) });
   assert.equal(await make(s.issue, s.head, s.folders.head), false);
   assert.equal(await make(s.issue, s.head, s.folders.head), false);
-  assert.equal(launched, 1);
-  assert.equal(s.comments.length, 1, s.comments.join("\n"));
-  assert.equal(await make(s.issue, `${s.head}^{commit}`, s.folders.head), false);
   assert.equal(launched, 2);
+  assert.equal(await make(s.issue, `${s.head}^{commit}`, s.folders.head), false);
+  assert.equal(launched, 4);
 });
 
 test("more screens than a review holds still go to the judge: the first 12, each saying how many differ", async () => {

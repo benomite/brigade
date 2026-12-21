@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { readSecrets } from "./tools/call.ts";
 import { readTools, TOOLS_DECLARATION, type Tool } from "./shared/tools-declaration.ts";
+import { proofMissing, type KitchenSettings, type ReviewRule } from "./shared/design/review-file.ts";
 
 export type StationTools = { name: string; capabilities: ReadonlySet<string>; secrets: ReadonlySet<string> };
 export type ToolCheck = { ok: true } | { ok: false; message: string };
@@ -26,21 +27,27 @@ export function checkTool(name: string, declared: readonly Tool[], station: Stat
   return lacks === null ? { ok: true } : { ok: false, message: `The tool “${name}” ${lacks}.` };
 }
 
+// The reviews a ticket falls under, as far as its title says: it names one of the review's paths (any ticket, for a review of every file).
+const covering = (reviews: readonly ReviewRule[], title: string) => reviews.filter((r) => r.paths.length === 0 || r.paths.some((path) => title.toLowerCase().includes(path.replace(/\/+$/, "").toLowerCase())));
+
 // Before a take: the ticket's tools this station lacks. A ticket still waiting on the next turn is told so once per station and reason
 // (another station may take it in between, and then nothing is said).
-export function toolsGate({ station, declared, comments, comment }: {
-  station: () => StationTools; declared: () => Promise<readonly Tool[]>;
+export function toolsGate({ station, declared, comments, comment, settings }: {
+  station: () => StationTools; declared: () => Promise<readonly Tool[]>; settings?: () => KitchenSettings | null;
   comments: (n: number) => Promise<string[]>; comment: (n: number, body: string, marker: string) => Promise<unknown>;
 }) {
   const seen = new Map<number, string>();
   return {
-    async hold<A extends { kind: string; issue?: number }>(actions: A[], issues: readonly { number: number; tools?: string[] }[]): Promise<A[]> {
+    async hold<A extends { kind: string; issue?: number }>(actions: A[], issues: readonly { number: number; title?: string; tools?: string[] }[]): Promise<A[]> {
       let have: readonly Tool[] | undefined;
       const waiting = new Map<number, string>();
       for (const action of actions) {
-        const tools = action.kind === "take" ? issues.find((one) => one.number === action.issue)?.tools ?? [] : [];
-        if (tools.length > 0) have ??= await declared();
-        const why = tools.map((name) => checkTool(name, have ?? [], station())).flatMap((check) => (check.ok ? [] : [check.message])).join(" ");
+        const issue = action.kind === "take" ? issues.find((one) => one.number === action.issue) : undefined;
+        const tools = issue?.tools ?? [];
+        const reviews = issue === undefined ? [] : covering(settings?.()?.reviews ?? [], issue.title ?? "");
+        if (tools.length + reviews.length > 0) have ??= await declared();
+        const lacks = tools.map((name) => checkTool(name, have ?? [], station())).flatMap((check) => (check.ok ? [] : [check.message]));
+        const why = [...lacks, ...reviews.flatMap((r) => proofMissing(r, have ?? []))].join(" ");
         if (why !== "") waiting.set(action.issue as number, why);
       }
       await tell(waiting);
