@@ -37,10 +37,40 @@ const ci = [{ name: "ci.yml", text: WORKFLOW }];
 
 test("the checks are chosen from the changed files: a job runs when a path filter covers a file, a job that cannot run here is named (#6137)", () => {
   const plan = planChecks(["app/x.ts"], ci);
-  assert.deepEqual(plan.map((c) => [c.id, c.script === null ? c.why : "runs"]), [["ci.yml / lint", "runs"], ["ci.yml / mac", "runs on macos-latest"], ["ci.yml / matrix", "its commands read GitHub's context (${{ }})"]]);
+  assert.deepEqual(plan.map((c) => [c.id, c.script === null ? c.why : "runs"]), [["ci.yml / lint", "runs"], ["ci.yml / mac", "runs on macos-latest"], ["ci.yml / matrix", "it reads GitHub's context (${{ }})"]]);
   assert.equal(plan[0]?.script, "test -f app/ok\necho fine");
   assert.equal(planChecks(["src/a.ts"], ci).length, 3);
   assert.equal(planChecks(["src/deep/a.ts"], ci).length, 0, "`*` does not cross a folder");
+});
+
+test("a job that reads GitHub's context in an env, an if or the workflow env is not run locally and blocks nothing (#6137)", () => {
+  const text = `on:
+  pull_request:
+env:
+  TOP: \${{ github.sha }}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - run: test -n "$EVENT"
+        env:
+          EVENT: \${{ github.event_name }}
+  taille:
+    if: \${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: git fetch origin "$BASE"
+  bare:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - run: false
+`;
+  const plan = planChecks(["a.ts"], [{ name: "tests.yml", text }]);
+  assert.deepEqual(plan.map((c) => c.script), [null, null, null]);
+  assert.equal(ciGate(plan, null, "t", "cmd"), null);
+  const own = planChecks(["a.ts"], [{ name: "tests.yml", text: text.replace(/^env:\n  TOP.*\n/m, "").replace(/\$\{\{ github.event_name \}\}/, "x").replace(/if: \$\{\{.*\}\}/, "").replace(/if: github.*\n/, "") }]);
+  assert.deepEqual(own.map((c) => c.script === null), [false, false, false], "without context reads the jobs run");
 });
 
 test("a change no workflow covers runs no check (#6137)", () => {

@@ -51,6 +51,7 @@ export function planChecks(changed: string[], workflows: Workflow[]): Check[] {
     if (touched.length === 0) continue;
     const jobs = lines.findIndex((line) => /^jobs:/.test(line));
     if (jobs < 0) continue;
+    const topEnv = lines.findIndex((line) => /^env:\s*$/.test(line)), shared = topEnv < 0 ? "" : under(lines, topEnv).join("\n");
     const body = under(lines, jobs), step = indentOf(body.find((line) => line.trim() !== "") ?? "");
     body.forEach((line, i) => {
       if (indentOf(line) !== step || !/^\s*[\w-]+:\s*$/.test(line)) return;
@@ -59,7 +60,7 @@ export function planChecks(changed: string[], workflows: Workflow[]): Check[] {
       const scripts = scriptsOf(job).filter((script) => !/^(sudo |apt|(npm|yarn|pnpm) (ci|install)\b)/.test(script.trim()));
       if (!/^["']?ubuntu/.test(os)) checks.push({ id, script: null, why: `runs on ${os || "a runner this station does not have"}` });
       else if (scripts.length === 0) return;
-      else if (scripts.some((script) => script.includes("${{"))) checks.push({ id, script: null, why: "its commands read GitHub's context (${{ }})" });
+      else if (job.some((l) => l.includes("${{") || /^\s*(-\s+)?if:.*\b(github|needs|matrix|inputs|vars|secrets)\./.test(l)) || shared.includes("${{")) checks.push({ id, script: null, why: "it reads GitHub's context (${{ }})" });
       else checks.push({ id, script: scripts.join("\n"), why: "" });
     });
   }
