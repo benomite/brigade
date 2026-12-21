@@ -236,10 +236,10 @@ export function openKitchen(options: KitchenOptions) {
       case "review": {
         const wt = await reviews.open(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue));
         const judged = await reviews.head(wt);
-        // A proof that fails for a cause that is not GitHub's passing error (its repair ticket cannot be opened, a ref cannot be pushed) holds nothing: it would fail again at every retry, the pass never launched (#6173).
-        const made = baseFor(issue) !== base || (await proving(issue as Issue, judged, wt).catch((error: Error) => { if (isTemporary(error)) throw error; log(`#${action.issue} its proof could not be made, the pass is launched with an unseen proof — ${error.message}`); return true; }));
+        // A proof that fails for a cause that is not GitHub's passing error, (its repair ticket cannot be opened, a ref cannot be pushed), or that fails on it three times in a row, holds nothing: it would fail again at every retry, the pass never launched (#6173).
+        const made = baseFor(issue) !== base || (await proving(issue as Issue, judged, wt).catch((error: Error) => { if (isTemporary(error) && (proofTemporary.set(action.issue, (proofTemporary.get(action.issue) ?? 0) + 1).get(action.issue) as number) <= 2) throw error; log(`#${action.issue} its proof could not be made, the pass is launched with an unseen proof — ${error.message}`); return true; }));
         if (!made) return log(`#${action.issue} review held back (PR #${action.pr}): the pass cannot make its proof`);
-        const captures = await gate(issue as Issue, judged);
+        const captures = (proofTemporary.delete(action.issue), await gate(issue as Issue, judged));
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its proof is not valid`);
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures: proofAgain.told(action.issue, judged, captures) });
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
@@ -268,7 +268,7 @@ export function openKitchen(options: KitchenOptions) {
   const logWaiting = waitingLog(log), logIdle = idleLog(log), noteHeld = heldNotice({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), log }), onTemporary = temporaryErrors({ act, log }), stuckTakes = takeStuck({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), mask, log });
   const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, settings, comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker) });
   const upkeepHeld = async (actions: Action[], issues: readonly Issue[]) => toolsHeld === undefined ? actions : toolsHeld.hold(actions, issues).catch((error: Error) => { log(`the tickets lacking a tool could not be told — ${error.message}`); return actions; });
-  const reviewFailedAt = new Map<number, number>(); // reviews that failed to start, and when
+  const reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(); // reviews that failed to start, and when; the turns in a row a proof failed on a passing error, the third launches the pass (#6175)
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   let stuckReasons: ReadonlyMap<number, string> = new Map(); // the takes that failed turn after turn, kept across turns for the supervisor (#5961)
   let notTaken: ReadonlyMap<number, string> = new Map(); // why the ready tickets are not taken, as of the last decision: the supervisor reads it (#5919)
