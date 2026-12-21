@@ -12,7 +12,7 @@ import { ACCEPTED, trustedIssue } from "../../shared/trust.ts";
 import type { TicketStore } from "../store.ts";
 
 export const DEVELOPER = 30, NOT_PLANNED = "not-planned";
-type Raw = { iid: number; title: string; description: string | null; state: string; created_at: string; labels: string[]; author?: { id: number; username: string; bot?: boolean } | null; user_notes_count?: number };
+type Raw = { iid: number; title: string; description: string | null; state: string; created_at: string; labels: string[]; author?: { id: number; username: string; bot?: boolean } | null; user_notes_count?: number; updated_at?: string };
 type Note = { id: number; body: string; system: boolean; author?: { id: number; username: string } | null };
 // The epic branches and the open deliveries are the code host's to say (it may be GitHub or GitLab): `../code-host/reader.ts`.
 const SPLIT = /^(?:The kitchen's manager: split|Split by the manager) into /;
@@ -52,7 +52,7 @@ export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async
         const body = raw.description ?? "";
         // Split: its split comment is among its notes, or its branch `epic/N` exists.
         const said = raw.labels.includes("epic") ? (await notes(raw.iid).catch(() => [])).find((one) => SPLIT.test(one.body)) : undefined;
-        issues.push({ number: raw.iid, title: raw.title, labels: raw.labels, author: raw.author?.username, comments: raw.user_notes_count, trusted: await trustOf(raw, members), split: said === undefined && !epicBranches.includes(raw.iid) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing({ title: raw.title, body }) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(body)?.[1]) || undefined, tools: toolsOf(body).length > 0 ? toolsOf(body) : undefined, dependsOn: dependsOn(body) });
+        issues.push({ number: raw.iid, title: raw.title, labels: raw.labels, author: raw.author?.username, comments: raw.user_notes_count, saidAt: Date.parse(raw.updated_at ?? "") || undefined, trusted: await trustOf(raw, members), split: said === undefined && !epicBranches.includes(raw.iid) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing({ title: raw.title, body }) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(body)?.[1]) || undefined, tools: toolsOf(body).length > 0 ? toolsOf(body) : undefined, dependsOn: dependsOn(body) });
       }
       return { issues, prs, epicBranches, viewer: (await gl.user()).username };
     },

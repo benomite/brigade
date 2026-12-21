@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decide, triesOf, type Issue, type PullRequest } from "../../src/kitchen/decide.ts";
+import { decide, silent, triesOf, type Issue, type PullRequest } from "../../src/kitchen/decide.ts";
 import { idleLog, readyReasons, waitingLog } from "../../src/waiting-log.ts";
 
 const issue = (number: number, labels: string[] = [], extra: Partial<Issue> = {}): Issue => ({ number, title: `#${number}`, labels, trusted: true, dependsOn: [], ...extra });
@@ -44,6 +44,14 @@ test("a review that could not start leaves its place to the next ones, an epic's
 test("a red delivery goes back to a cook without a review, and counts a try", () => {
   const actions = decide([issue(1, ["fire", "in-pass"])], [pr(1, { checks: "failure", failing: ["runtime tests"] })], context());
   assert.deepEqual(actions, [{ kind: "send-back", issue: 1, reason: "the CI is red: runtime tests", counts: true }]);
+});
+
+test("a red CI no comment followed for 5 minutes is silent: it goes back with no more waiting; a word since, or a red under 5 minutes, is not (#6139)", () => {
+  const red = pr(1, { checks: "failure", failing: ["tests runtime", "gates"], redAt: 1_000 });
+  const quiet = (saidAt: number | undefined, now: number) => silent(issue(1, ["fire", "in-pass"], { saidAt }), red, now);
+  assert.deepEqual([quiet(undefined, 1_000 + 5 * 60_000), quiet(500, 1_000 + 5 * 60_000)], [true, true]);
+  assert.deepEqual([quiet(2_000, 1_000 + 60 * 60_000), quiet(undefined, 1_000 + 5 * 60_000 - 1)], [false, false]);
+  assert.equal(silent(issue(1, ["fire", "in-pass"]), pr(1, { checks: "failure", failing: ["tests"] }), 1e12), false); // no time read: as before
 });
 
 test("a conflicting delivery goes back without counting a try", () => {
