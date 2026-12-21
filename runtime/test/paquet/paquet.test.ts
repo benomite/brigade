@@ -110,6 +110,7 @@ describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
       "/usr/lib/brigade-station/runtime/src/kitchen/main.ts",
       "/usr/lib/brigade-station/runtime/agents/kitchen/cook.md",
       "/usr/lib/systemd/system/brigade-station.service",
+      "/usr/lib/tmpfiles.d/brigade-station.conf",
     ]) {
       assert.ok(chemins.includes(attendu), `${attendu} manque au paquet`);
     }

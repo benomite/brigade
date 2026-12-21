@@ -43,9 +43,19 @@ test("un dossier de worktrees absent n'est pas une erreur (#4658)", async (t) =>
   assert.ok(!existsSync(join(repertoireTemporaire(t), "absent")));
 });
 
-test("l'unité de la station a son /tmp, et chaque mise à jour la redémarre (#4658)", () => {
+test("l'unité de la station a son /tmp, qui survit à chaque mise à jour qui la redémarre (#4658, #6132)", () => {
   const unite = readFileSync(new URL("../paquet/systemd/brigade-station.service", import.meta.url), "utf8");
-  assert.match(unite, /^PrivateTmp=yes$/m);
+  // Les agents survivent à la relance (KillMode=process) et gardent la racine de leur Claude Code dans ce /tmp : celui de
+  // PrivateTmp=yes, systemd le vide à l'arrêt de l'unité, et Claude Code refuse alors chacune de leurs commandes (« task output
+  // swap refused »). Le /tmp de la station est un répertoire que systemd garde (CacheDirectory), monté sur /tmp (BindPaths).
+  assert.doesNotMatch(unite, /^PrivateTmp=/m, "PrivateTmp empties /tmp under the agents that outlive a restart: bind a CacheDirectory on /tmp instead");
+  assert.match(unite, /^KillMode=process$/m);
+  assert.match(unite, /^CacheDirectory=brigade-tmp$/m);
+  assert.match(unite, /^CacheDirectoryMode=0700$/m);
+  assert.match(unite, /^BindPaths=\/var\/cache\/brigade-tmp:\/tmp$/m);
+  // Plus vidé à chaque relance, il l'est par âge, comme le /tmp d'une machine.
+  const menage = readFileSync(new URL("../paquet/tmpfiles/brigade-station.conf", import.meta.url), "utf8");
+  assert.match(menage, /^e \/var\/cache\/brigade-tmp - - - \d+d$/m);
   const postinst = readFileSync(new URL("../paquet/debian/postinst", import.meta.url), "utf8");
   assert.match(postinst, /systemctl restart "\$unite"/);
 });
