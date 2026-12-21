@@ -106,7 +106,7 @@ test("a tool that needs a screen gets a virtual display inside the enclosure, wh
   assert.ok(existsSync(join(s.folder, PROOF_DIR, "a.png")));
 });
 
-const realBwrap = process.platform === "linux" && existsSync("/usr/bin/bwrap") ? null : "skipped: no bwrap here";
+const realBwrap = process.platform === "linux" && existsSync("/usr/bin/bwrap") && spawnSync("/usr/bin/bwrap", ["--ro-bind", "/", "/", "true"], { stdio: "ignore" }).status === 0 ? null : "skipped: no working bwrap here";
 
 test("in the real enclosure /tmp is private and writable, and the folder under /tmp stays writable", { skip: noSh || (realBwrap ?? false) }, async () => {
   const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] };
