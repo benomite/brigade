@@ -9,10 +9,12 @@ import type { Git } from "../kitchen/kitchen.ts";
 import type { Issue } from "../kitchen/decide.ts";
 import { checkTool, type StationTools } from "../ticket-tools.ts";
 import type { Tool } from "../shared/tools-declaration.ts";
-import { LIMITS, pngProblem } from "../shared/design/limits.ts";
+import { LIMITS, pngProblem, visible } from "../shared/design/limits.ts";
 import { coveringReview, isAudioName, filesOf, proofTool, type KitchenSettings, type ReviewScreen } from "../shared/design/review-file.ts";
 
 export const PROOF_DIR = ".brigade-proof";
+// A tool that cannot render here (no display, no GPU) writes why in this file of the proof folder and exits 0: the proof has no screens and says so, for the chef to check on screen.
+export const NO_DISPLAY = "no-display.txt";
 // The note of a truncated proof, under `LIMITS.text` however many screens differ: the names not shown are cut, "a, b, … and 150 more".
 function overflowNote(total: number, unshown: string[]): string {
   const head = `Changed on screen: ${total} screens differ, the first ${LIMITS.screens} are shown. Not shown: `;
@@ -98,10 +100,11 @@ export function proofMaker(deps: {
       taken[side] = pictures;
     }
     // What differs, byte for byte (the tool draws the same screen as the same bytes): a screen that is new, gone or changed, its sample and its build too.
+    const file = join(folder, PROOF_DIR, NO_DISPLAY), said = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "";
     const differing: ReviewScreen[] = [], lost: string[] = [];
     for (const stem of [...new Set([...taken.before.keys(), ...taken.after.keys()])].sort()) {
       const [before, after] = [taken.before.get(stem), taken.after.get(stem)];
-      if (key(before) === key(after)) continue;
+      if (said !== "" || key(before) === key(after)) continue;
       const screen: ReviewScreen = { name: stem, note: "Changed on screen.", before: before?.png === undefined ? null : `${stem}-before.png`, after: after?.png === undefined ? null : `${stem}-after.png`, ...(after?.audio === undefined ? {} : { sample: `${stem}-sample.${after.audio.ext}` }), ...(after?.build === undefined ? {} : { build: after.build }) };
       if (filesOf(screen).length === 0 && screen.build === undefined) lost.push(stem);
       else differing.push(screen);
@@ -120,7 +123,8 @@ export function proofMaker(deps: {
       fs.writeFileSync(join(shown, file), bytes);
       entries.push(`100644 blob ${(await git(clone, ["hash-object", "-w", "--", join(shown, file)])).trim()}\t${file}`);
     };
-    await put("review.json", JSON.stringify({ source: head, screens, ...(screens.length === 0 ? { reason: `the tool “${name}” shows the same on the base and on this delivery` } : {}) }));
+    const reason = said !== "" ? `No display to render this delivery, so no screenshot was taken; the chef checks it on screen: ${visible(said.slice(0, 300))}` : `the tool “${name}” shows the same on the base and on this delivery`;
+    await put("review.json", JSON.stringify({ source: head, screens, ...(screens.length === 0 ? { reason } : {}) }));
     for (const screen of screens) {
       for (const side of ["before", "after"] as const) if (screen[side] !== null) await put(screen[side] as string, taken[side].get(screen.name)?.png as Buffer);
       if (screen.sample !== undefined) await put(screen.sample, taken.after.get(screen.name)?.audio?.bytes as Buffer);

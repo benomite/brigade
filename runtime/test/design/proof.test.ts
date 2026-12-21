@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { coveredTool, proofMaker, proofRef, PROOF_DIR, type ProofRun } from "../../src/design/proof.ts";
+import { coveredTool, NO_DISPLAY, proofMaker, proofRef, PROOF_DIR, type ProofRun } from "../../src/design/proof.ts";
 import { coveringReview, decided, parseReview, reviewsOfOldKeys, type KitchenSettings } from "../../src/shared/design/review-file.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import type { Tool } from "../../src/shared/tools-declaration.ts";
@@ -207,4 +207,16 @@ test("a delivery that changes only the second review's files gets that review's 
   assert.equal(decided(two).judges.design(["audio/x.ogg"]), "alice");
   assert.equal(decided(two).judges.design(["app/x.ts"]), "chef");
   assert.equal(coveringReview(two.reviews, ["audio/x.ogg"])?.reference, "ref/b.png");
+});
+
+test("a tool that cannot render here says why in no-display.txt: the proof has no screens and a reason for the chef, the ticket is neither held nor sent back", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  const noDisplay = (text: string): ProofRun => async (folder) => { mkdirSync(join(folder, PROOF_DIR), { recursive: true }); writeFileSync(join(folder, PROOF_DIR, NO_DISPLAY), text); return null; };
+  assert.equal(await s.maker({ run: noDisplay("Godot has no display or GPU here\n") })(s.issue, s.head, s.folders.head), true);
+  const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
+  assert.equal(review.source, s.head);
+  assert.deepEqual(review.screens, []);
+  assert.match(review.reason, /^No display to render this delivery.*Godot has no display or GPU here$/);
+  assert.ok(!("invalid" in (parseReview(JSON.stringify(review)) as object)), "the app reads it");
+  assert.deepEqual([s.comments, s.sentBack], [[], []]);
 });

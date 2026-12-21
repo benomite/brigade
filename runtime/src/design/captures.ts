@@ -10,7 +10,7 @@ import { proofRef } from "./proof.ts";
 
 export type Captures =
   | { kind: "not-needed" }
-  | { kind: "no-change"; reason: string }
+  | { kind: "no-change" | "unseen"; reason: string }
   | { kind: "review"; review: Review; images: string }
   | { kind: "bad"; reason: string };
 
@@ -79,7 +79,8 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
   if (review.source !== head) return bad(`the proof was made for ${review.source.slice(0, 10)}, not for ${head.slice(0, 10)}: the pass makes it again`);
   const blobs = await blobsOf(git, cwd, folder, new Set(review.screens.flatMap(filesOf)), files);
   if (!(blobs instanceof Map)) return bad(blobs.bad);
-  return review.screens.length === 0 ? { kind: "no-change", reason: review.reason as string } : { kind: "review", review, images: await reviewHash(review, blobs) };
+  const kind = review.reason?.startsWith("No display") ? "unseen" : "no-change";
+  return review.screens.length === 0 ? { kind, reason: review.reason as string } : { kind: "review", review, images: await reviewHash(review, blobs) };
 }
 
 // A round of sketches (spec 8.6), read from the commit like captures: it changes nothing outside its folder, `sketches.json` is valid,
@@ -156,7 +157,7 @@ export function capturesGate(deps: { git: Git; clone: string; base: string; sett
     const result = await checkCaptures({ git: deps.git, cwd: deps.clone, head, base: `origin/${deps.base}`, folder: `docs/captures/${issue.number}`, proof: proofRef(issue.number), settings });
     // The proof is the pass's to make, never the cook's: a delivery without a valid one waits for the pass, it goes back to no cook.
     if (result.kind === "bad") return issue.labels.includes("epic") ? `La preuve de docs/captures/${issue.number}/ n'est pas utilisable (${result.reason}) : la demande au juge de l'epic montrera le changement sans images.` : null;
-    return result.kind === "no-change" ? `La cuisine a lancé l'outil de la review sur la base et sur cette livraison : aucun écran ne change (« ${result.reason} »). Vérifie-le contre le diff : refuse si un écran change.`
+    return result.kind === "no-change" || result.kind === "unseen" ? `La cuisine a lancé l'outil de la review sur la base et sur cette livraison (« ${result.reason} »). ${result.kind === "unseen" ? "Aucun écran n'a pu être rendu : le chef la verra à l'écran en revue de design, ne refuse pas pour cela." : "Aucun écran ne change. Vérifie-le contre le diff : refuse si un écran change."}`
       : result.kind === "review" ? `La cuisine a fait elle-même la preuve de docs/captures/${issue.number}/ avec l'outil de la review, sur la base et sur cette livraison (${result.review.screens.length} écran(s), l'empreinte des images est ${result.images}). Ouvre chaque image.`
       : "Cette livraison n'a pas besoin de preuve.";
   };
