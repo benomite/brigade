@@ -1,8 +1,8 @@
 // The kitchen with no CI, a failed push, and the design review (split from kitchen.test.ts, #5168).
 import { reviewsOfOldKeys } from "../../src/shared/design/review-file.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
@@ -11,7 +11,8 @@ import { fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
 import { answerBody, readRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import { epicKitchen, SOUND, designKitchen } from "../support/kitchen-scenes.ts";
+import { epicKitchen, SOUND, designKitchen, PNG_HEADER } from "../support/kitchen-scenes.ts";
+import type { ProofRun } from "../../src/design/proof.ts";
 
 const MINUTE = 60_000;
 
@@ -555,6 +556,78 @@ test("a proof with no display to render is not a `no-change`: it parks for the c
   assert.equal(designRequests(k.ticket).length, 1);
   assert.match(designRequests(k.ticket)[0] as string, /it changes screens no display here could render: .*no GPU here/);
   assert.match(k.inputs.filter((one) => one.kind === "pass")[0]?.input ?? "", /Aucun écran n.a pu être rendu.*no GPU here|no GPU here.*Aucun écran n.a pu être rendu/);
+});
+
+// A proof tool whose behaviour a test changes between turns: `old` draws what a tool failing on the base gave the chef before #6116 (its
+// reason, word for word), `draws` the screen of `feature.txt`, `base-fails` fails on the base only, `no-display` really has no display.
+function switchedTool(mode: { now: "old" | "draws" | "base-fails" | "no-display" }) {
+  const runs: string[] = [];
+  const proof: ProofRun = async (folder) => {
+    const out = join(folder, ".brigade-proof"), base = basename(folder).startsWith("base-");
+    runs.push(`${mode.now}:${base ? "base" : "head"}`);
+    mkdirSync(out, { recursive: true });
+    if (mode.now === "old") return writeFileSync(join(out, "no-display.txt"), "the proof tool failed on the base: it exited with 1: Godot not found"), null;
+    if (mode.now === "no-display") return writeFileSync(join(out, "no-display.txt"), "no GPU here"), null;
+    if (mode.now === "base-fails" && base) return "it exited with 1: Godot not found";
+    const file = join(folder, "feature.txt");
+    writeFileSync(join(out, "feature.png"), Buffer.concat([PNG_HEADER, existsSync(file) ? readFileSync(file) : Buffer.alloc(0)]));
+    return null;
+  };
+  return { proof, runs };
+}
+const reviewOf = (k: { root: string }) => JSON.parse(sh(join(k.root, "origin.git"), "show", "refs/brigade/proof/1:docs/captures/1/review.json"));
+
+test("a card the chef got without screens because the proof tool failed on the base goes back to the pass with no gesture: its proof is made again, the chef is asked again with the before and after images, and nothing merges (#6126)", async () => {
+  const mode = { now: "old" as "old" | "draws" }, tool = switchedTool(mode);
+  const k = designKitchen({ design: "chef", proof: tool.proof });
+  // The tool is repaired once the pass judges the delivery without screens: the card reaches the chef as it did before #6116.
+  await turnsUntil(() => k.passes() === 1, k.kitchen.turn);
+  mode.now = "draws";
+  await turnsUntil(() => designRequests(k.ticket).length === 2, k.kitchen.turn);
+  for (let i = 0; i < 3; i++) await k.kitchen.turn();
+  assert.equal(designRequests(k.ticket).length, 2, k.ticket.comments.join("\n---\n"));
+  assert.match(designRequests(k.ticket)[0] as string, /no display here could render: No display to render this delivery.*the proof tool failed on the base: it exited with 1: Godot not found/);
+  assert.match(designRequests(k.ticket)[1] as string, /^The pass approves PR #100, but it changes 1 screen: it waits for the chef\./);
+  assert.match(lastRequest(k.ticket).images, /^[0-9a-f]{64}$/, "the card shows images");
+  const review = reviewOf(k);
+  assert.deepEqual(review.screens.map((one: { before: string; after: string }) => [one.before, one.after]), [["feature-before.png", "feature-after.png"]]);
+  assert.equal(review.reason, undefined);
+  assert.ok(waitsForChef(k.ticket) && !mergedAt(k), k.lines.join("\n"));
+  assert.equal(k.passes(), 2, "the pass judges it again, with its screens");
+  assert.deepEqual(tool.runs.filter((run) => run.startsWith("draws")), ["draws:base", "draws:head"], "made again once");
+  // Approved on the new request, it merges.
+  chefAnswers(k.ticket, "approve");
+  await turnsUntil(() => k.ticket.closed, k.kitchen.turn);
+  assert.equal(mergedAt(k), true, k.lines.join("\n"));
+});
+
+test("a card whose proof still cannot be made says the proof was not made, and why, never «no display»; it is tried once (#6126)", async () => {
+  const mode = { now: "old" as "old" | "base-fails" }, tool = switchedTool(mode);
+  const k = designKitchen({ design: "chef", proof: tool.proof });
+  await turnsUntil(() => k.passes() === 1, k.kitchen.turn);
+  mode.now = "base-fails";
+  await turnsUntil(() => designRequests(k.ticket).length === 2, k.kitchen.turn);
+  for (let i = 0; i < 3; i++) await k.kitchen.turn();
+  const asked = designRequests(k.ticket)[1] as string;
+  assert.match(asked, /^The pass approves PR #100, but it changes screens the proof tool could not be run here: The proof was not made, so no screenshot was taken; the chef checks it on screen: the proof tool failed on the base: it exited with 1: Godot not found: it waits for the chef\./);
+  assert.doesNotMatch(asked, /no display/i);
+  assert.match(reviewOf(k).reason, /^The proof was not made/);
+  assert.equal(designRequests(k.ticket).length, 2, k.ticket.comments.join("\n---\n"));
+  assert.deepEqual(tool.runs.filter((run) => run.startsWith("base-fails")), ["base-fails:base"], "tried once");
+  assert.ok(waitsForChef(k.ticket) && !mergedAt(k));
+  assert.equal(k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)), false);
+});
+
+test("a card whose tool really wrote no-display.txt is left as it is: its proof is not made again, the chef is not asked again (#6126)", async () => {
+  const tool = switchedTool({ now: "no-display" });
+  const k = designKitchen({ design: "chef", proof: tool.proof });
+  await turnsUntil(() => waitsForChef(k.ticket), k.kitchen.turn);
+  const runs = tool.runs.length, review = reviewOf(k);
+  for (let i = 0; i < 4; i++) await k.kitchen.turn();
+  assert.equal(tool.runs.length, runs);
+  assert.deepEqual(reviewOf(k), review);
+  assert.equal(designRequests(k.ticket).length, 1);
+  assert.match(designRequests(k.ticket)[0] as string, /no display here could render: .*no GPU here/);
 });
 
 for (const [what, stopAt] of [

@@ -6,7 +6,8 @@
 import * as fs from "node:fs";
 import { join } from "node:path";
 import type { Git } from "../kitchen/kitchen.ts";
-import type { Issue } from "../kitchen/decide.ts";
+import { LABELS, type Issue } from "../kitchen/decide.ts";
+import type { ChefKitchen } from "../chef-approval.ts";
 import { checkTool, type StationTools } from "../ticket-tools.ts";
 import type { Tool } from "../shared/tools-declaration.ts";
 import { LIMITS, pngProblem, visible } from "../shared/design/limits.ts";
@@ -31,6 +32,15 @@ function overflowNote(total: number, unshown: string[]): string {
 }
 
 export const proofRef = (issue: number) => `refs/brigade/proof/${issue}`;
+// The reason of a proof whose tool failed on the base, as the chef got it before #6116: "No display", the words of no `no-display.txt` (#6126).
+const FAILED_ON_BASE = /^No display to render this delivery, so no screenshot was taken; the chef checks it on screen: the proof tool failed on the base: /;
+const failedOnBase = (git: Git, clone: string, n: number): Promise<string | undefined> =>
+  git(clone, ["show", `${proofRef(n)}:docs/captures/${n}/review.json`]).then((text) => JSON.parse(text)).catch(() => ({})).then((one: { source?: string; reason?: string }) => (FAILED_ON_BASE.test(one.reason ?? "") ? one.source : undefined));
+// Such a card, still waiting for the chef, goes back to the pass with no gesture from the chef: its proof is made again, then the chef is asked again (#6126).
+export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | "log">, issues: readonly Issue[]) {
+  for (const { number: n } of issues.filter((one) => one.labels.includes(LABELS.parkedChef) && one.labels.includes(LABELS.approved)))
+    if ((await failedOnBase(k.git, k.clone, n)) !== undefined) await k.act.labels(n, [LABELS.inPass], [LABELS.parkedChef, LABELS.approved]).then(() => k.log(`#${n} goes back to the pass: its tool failed on the base, its proof is made again`));
+}
 // Runs a tool in a folder (the base's or the delivery's): `null` when it ran, else why not. Nothing the folder holds runs outside a sandbox.
 // `npm`: the project's `npm-install` tool, whose hosts the install of the tool's dependencies may reach.
 // `setup`: the folder whose `.claude/brigade/worktree-setup.sh` prepares this one, as the station prepares a cook's worktree (the base's, never the delivery's own), and the ticket's number (#6116).
@@ -94,13 +104,15 @@ export function proofMaker(deps: {
     if (cannot) await hold(cannot);
     else if (failed.has(broken)) return false; // its reason is already on the ticket
     const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
-    const unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
+    let unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
     for (const side of unmade === "" ? (["before", "after"] as const) : []) {
       fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
       const pictures = (await (run as ProofRun)(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"), { from: sides.before, issue: n })) ?? outputsOf(sides[side]);
       // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
       if (typeof pictures === "string" && side === "after") { failed.add(broken); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
       // A tool that fails on the base says nothing of the delivery, and the chef is never asked to judge blind: the failure is reported on the ticket, and the proof is made again when the base or the delivery moves (#6116).
+      // A card the chef already got without screens for it, at this head, is not held: its proof says it was not made, and why (#6126).
+      if (typeof pictures === "string" && (await failedOnBase(git, clone, n)) === head) { unmade = `the proof tool failed on the base: ${pictures}`; break; }
       if (typeof pictures === "string") {
         failed.add(broken);
         await say(`base ${broken}`, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(pictures.slice(0, 500))} The tool needs repair (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass makes the proof again when the base or the delivery changes.`);

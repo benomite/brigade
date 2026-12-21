@@ -22,7 +22,7 @@ import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, ty
 import { closeDelivered } from "../delivery-closing.ts";
 import { toolsGate, toolsHelp, type StationTools } from "../ticket-tools.ts"; import type { Tool } from "../shared/tools-declaration.ts";
 import { GITHUB } from "../shared/providers.ts";
-import { proofMaker, type ProofRun } from "../design/proof.ts"; import { decided, type KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts";
+import { proofAgain, proofMaker, type ProofRun } from "../design/proof.ts"; import { decided, type KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
 import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
@@ -315,6 +315,7 @@ export function openKitchen(options: KitchenOptions) {
     await upkeep(() => syncEpicBranches(state, { ...epicDeps, state: options.state, now }), "the epic branches could not be synced");
     await upkeep(() => openFinishedEpics(state, epicDeps), "the finished epics could not be opened");
     await upkeep(() => backToThePass(state, act, log), "the epics could not go back to the pass");
+    await upkeep(() => proofAgain({ git, clone: options.clone, act, log }, state.issues), "the proofs failed on the base could not be made again");
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held), waiting = settings() === null;
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
