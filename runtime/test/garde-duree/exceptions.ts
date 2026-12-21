@@ -159,6 +159,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/bac-a-sable/configuration.test.ts", garde: "timeout: 90_000" },
   { file: "test/connexion-max/connecter.test.ts", garde: "delaiMuet: 60_000" },
   { file: "test/outils.ts", garde: "DELAI_PAR_DEFAUT_MS: 180_000" },
+  { file: "test/ticket-git.test.ts", garde: "timeout: 60_000" },
   { file: "test/porte.test.ts", garde: "delaiMs: 5000" },
   { file: "test/sans-invite.test.ts", garde: "timeout: 60_000" },
   { file: "test/support/windows.ts", garde: "GARDE_MS: 60_000" },
