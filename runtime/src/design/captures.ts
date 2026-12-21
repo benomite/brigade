@@ -157,7 +157,8 @@ export function capturesGate(deps: { git: Git; clone: string; base: string; sett
     if (child) return "";
     const result = await checkCaptures({ git: deps.git, cwd: deps.clone, head, base: `origin/${deps.base}`, folder: `docs/captures/${issue.number}`, proof: proofRef(issue.number), settings });
     // The proof is the pass's to make, never the cook's: a delivery without a valid one waits for the pass, it goes back to no cook.
-    if (result.kind === "bad") return issue.labels.includes("epic") ? `La preuve de docs/captures/${issue.number}/ n'est pas utilisable (${result.reason}) : la demande au juge de l'epic montrera le changement sans images.` : null;
+    // Nothing is held for a proof nobody could make: the pass is launched all the same, with an unseen proof that says why (#6133).
+    if (result.kind === "bad") return issue.labels.includes("epic") ? `La preuve de docs/captures/${issue.number}/ n'est pas utilisable (${result.reason}) : la demande au juge de l'epic montrera le changement sans images.` : `La cuisine n'a pas pu faire la preuve de cette livraison (${result.reason}). Aucun écran n'a pu être rendu : le chef la verra à l'écran en revue de design, ne refuse pas pour cela.`;
     return result.kind === "no-change" || result.kind === "unseen" ? `La cuisine a lancé l'outil de la review sur la base et sur cette livraison (« ${result.reason} »). ${result.kind === "unseen" ? "Aucun écran n'a pu être rendu : le chef la verra à l'écran en revue de design, ne refuse pas pour cela." : "Aucun écran ne change. Vérifie-le contre le diff : refuse si un écran change."}`
       : result.kind === "review" ? `La cuisine a fait elle-même la preuve de docs/captures/${issue.number}/ avec l'outil de la review, sur la base et sur cette livraison (${result.review.screens.length} écran(s), l'empreinte des images est ${result.images}). Ouvre chaque image.`
       : "Cette livraison n'a pas besoin de preuve.";

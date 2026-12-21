@@ -383,7 +383,7 @@ test("an epic's final PR is judged with the pass's proof when it is made at its 
   assert.match((await epicGate(good).run()) ?? "", /a fait elle-même la preuve/);
 });
 
-test("an ordinary child of an epic is asked no proof, whatever its body says; a lone ticket with none is held for the pass, and no cook gets it back (#5982, #5981)", async () => {
+test("an ordinary child of an epic is asked no proof, whatever its body says; a lone ticket with none is judged with an unseen proof, never held, and no cook gets it back (#5982, #6133)", async () => {
   const r = repo();
   r.commit("screen", { "app/vue/card.txt": "changed\n" });
   r.sh("update-ref", "refs/remotes/origin/main", "main");
@@ -392,7 +392,7 @@ test("an ordinary child of an epic is asked no proof, whatever its body says; a 
   const child = capturesGate({ git, clone: r.dir, base: "main", settings: () => chef, epicBranches: () => [7], comments: async () => [], sendBack: async (_issue, reason) => { sent.push(reason); } });
   const ticket = (over: Partial<Issue>): Issue => ({ number: 9, title: "t", labels: [], trusted: true, dependsOn: [], ...over });
   assert.equal(await child(ticket({ epic: 7 }), r.sh("rev-parse", "HEAD")), "");
-  assert.equal(await child(ticket({}), r.sh("rev-parse", "HEAD")), null);
+  assert.match(String(await child(ticket({}), r.sh("rev-parse", "HEAD"))), /n'a pas pu faire la preuve.*has not made the proof/);
   assert.deepEqual(sent, []);
 });
 
