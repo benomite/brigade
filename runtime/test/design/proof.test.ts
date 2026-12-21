@@ -107,20 +107,31 @@ test("with no station that has the capability, the pass says so on the ticket, n
   assert.match(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /^The proof was not made.*cannot run here/);
 });
 
-test("a tool that fails on the base is never shown as «no display»: it is reported on the ticket once, nothing is judged blind, and the proof is made again when the base moves (#6116)", async () => {
+test("a tool that fails on the base is never shown as «no display»: it is reported on the ticket once, and the pass is launched all the same with an unseen proof that names the failure (#6116, #6128)", async () => {
   const failing = scene({ "app/vue/card.txt": "two\n" });
-  let calls = 0;
-  const make = failing.maker({ run: async () => (calls++, "it exited with 1: Godot not found") });
-  assert.equal(await make(failing.issue, failing.head, failing.folders.head), false);
-  assert.equal(await make(failing.issue, failing.head, failing.folders.head), false, "asked again at the next turn");
-  assert.equal(calls, 1, "the failing tool is not run again for the same base and head");
+  const make = failing.maker({ run: async () => "it exited with 1: Godot not found" });
+  assert.equal(await make(failing.issue, failing.head, failing.folders.head), true, "the pass is not held");
+  assert.equal(await make(failing.issue, failing.head, failing.folders.head), true, "asked again at the next turn");
   assert.equal(failing.comments.length, 1, failing.comments.join("\n"));
   assert.match(failing.comments[0] as string, /^The proof tool “capture” fails on the base.*Godot not found.*needs repair/s);
-  assert.equal(failing.sh(failing.clone, "for-each-ref", proofRef(7)).trim(), "", "no proof, so no card that says «no display»");
+  const review = JSON.parse(failing.sh(failing.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
+  assert.deepEqual(review.screens, []);
+  assert.match(review.reason, /^The proof was not made.*fails on the base.*Godot not found/s);
+  assert.doesNotMatch(review.reason, /No display/);
   const text = scene({ "app/vue/card.txt": "two\n" });
   const notPng: ProofRun = async (folder) => (mkdirSync(join(folder, PROOF_DIR), { recursive: true }), writeFileSync(join(folder, PROOF_DIR, "card.png"), "just text"), null);
-  assert.equal(await text.maker({ run: notPng })(text.issue, text.head, text.folders.head), false);
+  assert.equal(await text.maker({ run: notPng })(text.issue, text.head, text.folders.head), true);
   assert.match(text.comments[0] as string, /card\.png is not a PNG image/);
+});
+
+test("a screen whose only change is a sample that is gone holds nothing: the ticket says so and the pass is launched with an unseen proof (#6128)", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  const sample: ProofRun = async (folder) => (mkdirSync(join(folder, PROOF_DIR), { recursive: true }), folder === s.folders.base && writeFileSync(join(folder, PROOF_DIR, "voice.mp3"), "sound"), null);
+  assert.equal(await s.maker({ run: sample })(s.issue, s.head, s.folders.head), true);
+  assert.match(s.comments[0] as string, /voice lost a sample or a build/);
+  const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
+  assert.deepEqual(review.screens, []);
+  assert.match(review.reason, /^The proof was not made.*voice lost a sample/s);
 });
 
 test("no agent instruction still asks a cook to commit captures or a review.json: the cook's design rules forbid it, and none gives the file's format", () => {
