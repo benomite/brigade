@@ -278,36 +278,26 @@ test(".github/ is a risk zone of the repository: a file there is named as risky,
   assert.deepEqual((await changeOf(git, clone, "main", plain, risk)).risky, []);
 });
 
-// A risk-zone approval never lets bad captures through (#5123): a screen changes with no captures at all.
-test("while the design review is on, a delivery with bad captures is never merged, a risk zone's approval or not; the chef's words still reach the cook (#5123, 2, 3)", async () => {
+// A delivery whose proof the pass has not made is judged with an unseen proof (#6133): never merged unseen, never held in `in-pass` for ever.
+test("while the design review is on, a lone ticket with no proof goes from the pass to the chef, not merged and not sent round the pass again (#5123, #6133)", async () => {
   const { clone, sh, commit, git } = repository();
   sh(clone, "checkout", "-q", "-b", "work");
   const head = commit({ "risk/a.ts": "changed", "app/vue/card.txt": "screen" }, "work");
   sh(clone, "push", "-q", "origin", "work");
-  const change = (await changeOf(git, clone, "main", head, ["risk/"])).change;
-  const comments = [old(100, change), "merge"].map((body) => ({ body }));
   const merged: string[] = [];
   const labels: string[][] = [];
   const posted: string[] = [];
   const kitchen: ChefKitchen = {
     act: { comment: async (_n: number, body: string) => (posted.push(body), ""), labels: async (_n: number, add: string[] = [], remove: string[] = []) => void labels.push([add.join(), remove.join()]), open: async () => 0 },
     git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, design: { reviews: reviewsOfOldKeys({ risk: ["risk/"], design: "chef", screens: ["app/vue/"] }) },
-    comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
+    comments: async () => [], merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass", "approved"], trusted: true, dependsOn: [] };
-  // Approved risk zone, no captures: not merged, judged again.
   await mergeOrAsk(kitchen, issue, 100, head);
-  assert.deepEqual(merged, []);
-  assert.deepEqual(labels.at(-1), ["in-pass", "approved,parked:chef"]);
-  const pr = { number: 100, issue: 1, checks: "success", conflicting: false } as unknown as Parameters<typeof onChefAnswer>[2];
-  assert.equal(await onChefAnswer(kitchen, issue, pr, new Map()), true);
-  assert.deepEqual(merged, [], "the chef's `merge` is not enough");
-  assert.deepEqual(labels.at(-1), ["in-pass", "approved"]);
-  // The chef asked for a change: no merge, the approval label goes, and a cook takes it with the chef's words in the ticket.
-  comments.push({ body: "Please make the card bigger." });
-  assert.equal(await onChefAnswer(kitchen, issue, pr, new Map()), false);
-  assert.deepEqual(merged, []);
-  assert.deepEqual(labels.at(-1), ["", "approved"]);
+  assert.deepEqual(merged, [], "not merged without the chef");
+  assert.equal(posted.length, 1, "the chef is asked");
+  assert.ok(!labels.some(([add]) => add === "in-pass"), "the ticket is not given back to the pass: it would loop for ever");
+  assert.ok(labels.some(([add]) => add.includes("parked:chef")), "it waits for the chef");
 });
 
 // A risk zone judged by a named human (#5982): the request names them, only their answer counts, and their words go to a cook.
