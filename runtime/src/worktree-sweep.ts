@@ -11,14 +11,12 @@ const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000;
 type Context = { act: Pick<Gestures, "state">; git: Git; clone: string; worktrees: string; runs: string; now: () => number; log: (line: string) => void };
 
 // `<n>-github` or `<gesture>-<n>-github` (`gates-`, `review-`, `base-`…) and the files beside it, never an outside PR's (`…-pr-<n>-github`).
-export function ticketOfWorktree(name: string): number | null {
-  const number = /^(?![a-z-]*-pr-\d)(?:[a-z][a-z-]*-)?(\d+)-github(?:\.tools\.json|\.commit)?$/.exec(name)?.[1];
-  return number === undefined ? null : Number(number);
-}
+const TICKET = /^(?![a-z-]*-pr-\d)(?:[a-z][a-z-]*-)?(\d+)-github(?:\.tools\.json|\.commit)?$/;
+export const ticketOfWorktree = (name: string): number | null => Number(TICKET.exec(name)?.[1]) || null;
 
 export function worktreeSweeper({ act, git, clone, worktrees, runs, now, log }: Context) {
   let lastSweep = Number.NEGATIVE_INFINITY;
-  return async function sweepClosedWorktrees(openTickets: Set<number>, force = false) {
+  return async (openTickets: Set<number>, force = false) => {
     if (!force && now() - lastSweep < WORKTREE_SWEEP_EVERY_MS) return;
     lastSweep = now();
     const busy = listRuns(runs).running.map((run) => run.issue);
