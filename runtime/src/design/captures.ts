@@ -164,3 +164,8 @@ export function capturesGate(deps: { git: Git; clone: string; base: string; sett
       : "Cette livraison n'a pas besoin de preuve.";
   };
 }
+
+// A refusal that cites the kitchen's own proof (`docs/captures/<n>/review.json`) as missing: no cook produces it, so the kitchen judges the
+// delivery again with that said and counts no try for it (#6169, after #6154).
+export const refusesForMissingProof = (reason: string): boolean => /review\.json|docs\/captures/i.test(reason) && /missing|absent|absence|not (found|present|committed|provided|there)|no (capture|proof|review)|lacks?|without|manque|n'existe pas|does not exist|doesn't exist/i.test(reason);
+export const PROOF_AGAIN = "Un jugement précédent de cette livraison a refusé parce que `docs/captures/<n>/review.json` manquait. Ce n'est pas un défaut du cook : la cuisine seule produit cette preuve, et elle ne viendra pas dans la livraison. Juge uniquement le code et le diff, et ne cite plus cette preuve dans un refus.";
