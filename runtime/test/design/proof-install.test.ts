@@ -94,3 +94,20 @@ test("the real npm accepts the install's config files and installs an empty lock
   assert.equal(await proofRun(s.clone, env, "linux")(s.folder, s.tool, npm), null);
   assert.ok(existsSync(join(s.folder, "app", "node_modules")));
 });
+
+test("a project with a worktree setup: the base's script prepares the folder as a cook's worktree, never the delivery's own, and the tool then runs (#6116)", { skip: noSh }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: ".claude/brigade/worktree-setup.sh", hosts: ["registry.npmjs.org"] };
+  const base = join(s.folder, "..", "base");
+  mkdirSync(join(base, ".claude", "brigade"), { recursive: true });
+  mkdirSync(join(s.folder, ".claude", "brigade"), { recursive: true });
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup $1 $2" >> ${s.log}; mkdir -p "$2/engine"; touch "$2/engine/godot"`);
+  script(join(s.folder, ".claude", "brigade", "worktree-setup.sh"), `echo "HOSTILE" >> ${s.log}`);
+  script(join(s.folder, "scripts", "tool", "outil.sh"), `[ -f "$BRIGADE_WORKTREE/engine/godot" ] || { echo "Godot not found" >&2; exit 4; }; mkdir -p "$3"; echo png > "$3/a.png"`);
+  assert.equal(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }), null);
+  const lines = readFileSync(s.log, "utf8").trim().split("\n");
+  assert.equal(lines.length, 2, lines.join("\n"));
+  assert.match(lines[0] as string, /^setup 7 \S+base-1$/);
+  assert.equal(lines[1], "tool");
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "no network" >&2; exit 5`);
+  assert.match(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }) as string, /preparing the folder failed: the project's worktree setup exited with 5: no network/);
+});

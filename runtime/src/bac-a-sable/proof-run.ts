@@ -73,10 +73,26 @@ export async function installDeps(folder: string, tool: Tool, npm: Tool | undefi
   }
 }
 
+// The folder is prepared as a cook's worktree is, by the project's own setup (an engine, packages, a build): the base's `.claude/brigade/worktree-setup.sh`
+// (merged code; the delivery's own script is never run), with the hosts of `npm-install` only, and nothing of the station's environment (#6116). A project
+// with no setup script gets the tool's npm dependencies (`installDeps`). `null` when prepared, else why not.
+export async function prepare(folder: string, tool: Tool, npm: Tool | undefined, setup: { from: string; issue: number } | undefined, env: Env = process.env): Promise<string | null> {
+  const script = setup === undefined ? undefined : join(fs.realpathSync.native(setup.from), ".claude", "brigade", "worktree-setup.sh");
+  if (setup === undefined || script === undefined || !fs.existsSync(script)) return installDeps(folder, tool, npm, env);
+  if (npm === undefined) return "the project has a worktree setup and declares no `npm-install` tool whose hosts it may reach";
+  const gate = await ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
+  try {
+    const dir = fs.realpathSync.native(folder), failed = await exec(script, [String(setup.issue), dir], { cwd: dir, env: cleanEnv(env, dir, variablesDeRelais(gate.port)) }, "the project's worktree setup");
+    return failed === null ? null : `preparing the folder failed: ${failed}`;
+  } finally {
+    await gate.fermer();
+  }
+}
+
 export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform): ProofRun {
   const mac = platform === "darwin", bin = mac ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap";
-  return async (folder, tool, npm) => {
-    const missing = await installDeps(folder, tool, npm, env);
+  return async (folder, tool, npm, setup) => {
+    const missing = await prepare(folder, tool, npm, setup, env);
     if (missing !== null) return missing;
     const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });

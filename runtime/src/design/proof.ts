@@ -33,7 +33,8 @@ function overflowNote(total: number, unshown: string[]): string {
 export const proofRef = (issue: number) => `refs/brigade/proof/${issue}`;
 // Runs a tool in a folder (the base's or the delivery's): `null` when it ran, else why not. Nothing the folder holds runs outside a sandbox.
 // `npm`: the project's `npm-install` tool, whose hosts the install of the tool's dependencies may reach.
-export type ProofRun = (folder: string, tool: Tool, npm?: Tool) => Promise<string | null>;
+// `setup`: the folder whose `.claude/brigade/worktree-setup.sh` prepares this one, as the station prepares a cook's worktree (the base's, never the delivery's own), and the ticket's number (#6116).
+export type ProofRun = (folder: string, tool: Tool, npm?: Tool, setup?: { from: string; issue: number }) => Promise<string | null>;
 
 // The tool of the review that covers a file of the delivery (the first of those, if several do), or `null`: the delivery has no proof.
 export function coveredTool(settings: KitchenSettings | null, files: readonly string[]): string | null {
@@ -76,6 +77,7 @@ export function proofMaker(deps: {
   comments: (issue: number) => Promise<string[]>; comment: (issue: number, body: string, marker: string) => Promise<unknown>;
 }) {
   const { git, clone } = deps, failed = new Set<string>(); // a tool's failure, kept for the commit it failed on: the tool runs again only at a new commit
+  const brokenBase = new Set<string>(); // a tool that failed on the base, kept for the base commit and the head: it runs again when either moves (#6116)
   // `true` when the delivery needs no proof or its proof is made; `false` when the pass cannot make it: the ticket says why, once, and nothing merges.
   return async (issue: Issue, head: string, folder: string): Promise<boolean> => {
     const base = deps.base(issue), n = issue.number;
@@ -90,18 +92,26 @@ export function proofMaker(deps: {
     const cannot = tools === undefined || run === undefined ? "this kitchen runs no tool." : lack && !lack.ok ? lack.message : "";
     if (cannot) await hold(cannot);
     else if (failed.has(head)) return false; // its reason is already on the ticket
+    const baseSha = (await git(clone, ["rev-parse", `origin/${base}`]).catch(() => "")).trim(), broken = `${baseSha}:${head}`;
+    if (brokenBase.has(broken)) return false;
     const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
-    let baseFailed = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // a tool failing on the base says nothing of the delivery: the chef checks it on screen (#6106)
-    for (const side of baseFailed === "" ? (["before", "after"] as const) : []) {
+    const unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
+    for (const side of unmade === "" ? (["before", "after"] as const) : []) {
       fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
-      const pictures = (await (run as ProofRun)(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"))) ?? outputsOf(sides[side]);
+      const pictures = (await (run as ProofRun)(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"), { from: sides.before, issue: n })) ?? outputsOf(sides[side]);
       // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
       if (typeof pictures === "string" && side === "after") { failed.add(head); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
-      if (typeof pictures === "string") { baseFailed = `the proof tool failed on the base: ${pictures}`; taken.before = taken.after = new Map(); break; }
+      // A tool that fails on the base says nothing of the delivery, and the chef is never asked to judge blind: the failure is reported on the ticket, and the proof is made again when the base or the delivery moves (#6116).
+      if (typeof pictures === "string") {
+        brokenBase.add(broken);
+        const marker = `<!-- kitchen-proof-base: ${broken} -->`;
+        if (!(await deps.comments(n)).some((body) => body.includes(marker))) await deps.comment(n, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(pictures.slice(0, 500))} The tool needs repair (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass makes the proof again when the base or the delivery changes.`, `\n\n${marker}`);
+        return false;
+      }
       taken[side] = pictures;
     }
     // What differs, byte for byte (the tool draws the same screen as the same bytes): a screen that is new, gone or changed, its sample and its build too.
-    const file = join(folder, PROOF_DIR, NO_DISPLAY), said = baseFailed || (fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "");
+    const file = join(folder, PROOF_DIR, NO_DISPLAY), said = unmade || (fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "");
     const differing: ReviewScreen[] = [], lost: string[] = [];
     for (const stem of [...new Set([...taken.before.keys(), ...taken.after.keys()])].sort()) {
       const [before, after] = [taken.before.get(stem), taken.after.get(stem)];
@@ -124,7 +134,7 @@ export function proofMaker(deps: {
       fs.writeFileSync(join(shown, file), bytes);
       entries.push(`100644 blob ${(await git(clone, ["hash-object", "-w", "--", join(shown, file)])).trim()}\t${file}`);
     };
-    const reason = said !== "" ? `No display to render this delivery, so no screenshot was taken; the chef checks it on screen: ${visible(said.slice(0, 300))}` : `the tool “${name}” shows the same on the base and on this delivery`;
+    const reason = unmade !== "" ? `The proof was not made, so no screenshot was taken; the chef checks it on screen: ${visible(unmade.slice(0, 300))}` : said !== "" ? `No display to render this delivery, so no screenshot was taken; the chef checks it on screen: ${visible(said.slice(0, 300))}` : `the tool “${name}” shows the same on the base and on this delivery`;
     await put("review.json", JSON.stringify({ source: head, screens, ...(screens.length === 0 ? { reason } : {}) }));
     for (const screen of screens) {
       for (const side of ["before", "after"] as const) if (screen[side] !== null) await put(screen[side] as string, taken[side].get(screen.name)?.png as Buffer);
