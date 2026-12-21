@@ -129,8 +129,7 @@ if (import.meta.main) {
       } else { refusals.delete(project.name); causes.delete(project.name); kitchens.set(project.name, served); }
     }
     for (const project of projects) {
-      const served = kitchens.get(project.name);
-      if (served === undefined) continue;
+      const served = kitchens.get(project.name); if (served === undefined) continue;
       try {
         await served.lock.check();
         await served.readBase();
