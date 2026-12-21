@@ -41,6 +41,19 @@ test("GitHub's `blocked by` links count, a closed one is not shown, a cooking ca
   assert.equal(cardOf(board, 4).waitsFor, undefined);
 });
 
+test("a delivery in Pass held by the repair of its proof tool says it waits for that ticket, by its number, and stays in Pass; neither card asks the chef (#6127)", async () => {
+  const call: CallGitHub = async (path) => {
+    if (path.startsWith(`/repos/${REPOSITORY}/issues?state=open`)) return ok([issue(5, ["fire", "prio:0", "proof-repair"]), issue(7, ["in-pass"], "", { issue_dependencies_summary: { blocked_by: 1, total_blocked_by: 1 } })]);
+    if (/\/issues\/7\/dependencies\/blocked_by/.test(path)) return ok([{ number: 5, state: "open" }]);
+    if (/\/pulls\?state=/.test(path) || /\/timeline/.test(path)) return ok([]);
+    return { status: 404, data: {} };
+  };
+  const { board } = await readKitchenBoard({ depot: REPOSITORY, appeler: call, now: NOW, kept: new Map() });
+  assert.deepEqual(cardOf(board, 7).waitsFor, [5]);
+  assert.equal(board.columns.find((column) => column.key === "pass")?.cards.some((one) => one.ticket === 7), true);
+  assert.deepEqual([cardOf(board, 5).action, cardOf(board, 7).action, cardOf(board, 5).forTheChef, cardOf(board, 7).forTheChef], [undefined, undefined, undefined, undefined]);
+});
+
 // The kitchen's reading of the same bodies and links (GraphQL), then what it holds back: its `dependsOn` among the open tickets.
 const BODIES = [
   "Depends on #1",
