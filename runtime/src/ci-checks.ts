@@ -9,63 +9,34 @@ export type Check = { id: string; script: string | null; why: string };
 type Workflow = { name: string; text: string };
 
 const indentOf = (line: string) => line.length - line.trimStart().length;
-// The lines under the key at `at` (deeper than it, blank lines included).
-function under(lines: string[], at: number): string[] {
-  const out: string[] = [];
-  for (const line of lines.slice(at + 1)) {
-    if (line.trim() !== "" && indentOf(line) <= indentOf(lines[at] as string)) break;
-    out.push(line);
-  }
-  return out;
-}
-// The value of `key:` as a list, inline (`[a, b]`) or as `- item` lines; `null` when the key is absent.
-function listOf(lines: string[], key: string): string[] | null {
-  const at = lines.findIndex((line) => line.trim().startsWith(`${key}:`));
-  if (at < 0) return null;
-  const inline = (lines[at] as string).trim().slice(key.length + 1).trim();
-  const items = inline !== "" ? inline.replace(/^\[|\]$/g, "").split(",") : under(lines, at).filter((line) => line.trim().startsWith("- ")).map((line) => line.trim().slice(2));
-  return items.map((item) => item.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
-}
+// The lines under the line `at` (deeper than it, blank lines included).
+const under = (lines: string[], at: number) => {
+  const end = lines.findIndex((line, i) => i > at && line.trim() !== "" && indentOf(line) <= indentOf(lines[at] as string));
+  return lines.slice(at + 1, end < 0 ? undefined : end);
+};
+// The value of `key:` in `block` as a list, inline (`[a, b]`) or as `- item` lines; `null` when the key is absent.
+const listOf = (block: string, key: string) => (new RegExp(`${key}:(.*(?:\\n\\s*-.*)*)`).exec(block)?.[1] ?? null)?.split(/[\n,[\]]/).map((item) => item.trim().replace(/^-\s*/, "").replace(/^["']|["']$/g, "")).filter(Boolean) ?? null;
 const matches = (glob: string, file: string) => new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*\//g, "\u0000").replace(/\*\*/g, "\u0001").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]").replace(/\u0000/g, "(.*/)?").replace(/\u0001/g, ".*")}$`).test(file) || (glob.endsWith("/") && file.startsWith(glob));
-// The `run:` scripts of a job's lines, in order.
-function scriptsOf(lines: string[]): string[] {
-  const out: string[] = [];
-  lines.forEach((line, i) => {
-    const run = /^(\s*(?:-\s+)?)run:\s*(.*)$/.exec(line);
-    if (run === null) return;
-    const value = (run[2] as string).trim();
-    out.push(/^[|>][-+]?$/.test(value) ? under(lines, i).map((l) => l.slice(indentOf(under(lines, i)[0] as string))).join("\n") : value.replace(/^["']|["']$/g, ""));
-  });
-  return out;
-}
+// The `run:` scripts of a job, in order, without the installs.
+const scriptsOf = (job: string[]) => job.flatMap((line, i) => {
+  const run = /^\s*(?:-\s+)?run:\s*(.*)$/.exec(line)?.[1]?.trim();
+  const body = under(job, i);
+  return run === undefined ? [] : [/^[|>][-+]?$/.test(run) ? body.map((l) => l.slice(indentOf(body[0] as string))).join("\n").trimEnd() : run.replace(/^["']|["']$/g, "")];
+}).filter((script) => !/^(sudo |apt|(npm|yarn|pnpm) (ci|install)\b)/.test(script.trim()));
 
 // The checks of the workflows that run on a pull request touching `changed`: one per job.
 export function planChecks(changed: string[], workflows: Workflow[]): Check[] {
-  const checks: Check[] = [];
-  for (const { name, text } of workflows) {
-    const lines = text.split("\n");
-    const pr = lines.findIndex((line) => /^\s*pull_request:/.test(line));
-    if (pr < 0 || changed.length === 0) continue;
-    const filters = under(lines, pr), paths = listOf(filters, "paths"), ignored = listOf(filters, "paths-ignore");
-    const touched = changed.filter((file) => (paths === null || paths.some((glob) => matches(glob, file))) && !(ignored ?? []).some((glob) => matches(glob, file)));
-    if (touched.length === 0) continue;
-    const jobs = lines.findIndex((line) => /^jobs:/.test(line));
-    if (jobs < 0) continue;
-    const topEnv = lines.findIndex((line) => /^env:\s*$/.test(line)), shared = topEnv < 0 ? "" : under(lines, topEnv).join("\n");
-    const head = lines.slice(0, jobs).join("\n"), body = under(lines, jobs), step = indentOf(body.find((line) => line.trim() !== "") ?? "");
-    body.forEach((line, i) => {
-      if (indentOf(line) !== step || !/^\s*[\w-]+:\s*$/.test(line)) return;
-      const job = under(body, i), id = `${name} / ${line.trim().slice(0, -1)}`;
-      const os = /^\s*runs-on:\s*(.*)$/m.exec(job.join("\n"))?.[1]?.trim() ?? "";
-      const scripts = scriptsOf(job).filter((script) => !/^(sudo |apt|(npm|yarn|pnpm) (ci|install)\b)/.test(script.trim()));
-      if (!/^["']?ubuntu/.test(os)) checks.push({ id, script: null, why: `runs on ${os || "a runner this station does not have"}` });
-      else if (scripts.length === 0) return;
-      else if (job.some((l) => /^\s*(-\s+)?(working-directory|services|container):/.test(l)) || head.includes("working-directory:")) checks.push({ id, script: null, why: "it runs in another directory or in a container/services" });
-      else if (job.some((l) => l.includes("${{") || /^\s*(-\s+)?if:.*\b(github|needs|matrix|inputs|vars|secrets)\./.test(l)) || shared.includes("${{")) checks.push({ id, script: null, why: "it reads GitHub's context (${{ }})" });
-      else checks.push({ id, script: scripts.join("\n"), why: "" });
+  return workflows.flatMap(({ name, text }) => {
+    const lines = text.split("\n"), pr = lines.findIndex((line) => /^\s*pull_request:/.test(line)), jobs = lines.findIndex((line) => /^jobs:/.test(line));
+    const filters = pr < 0 ? "" : under(lines, pr).join("\n"), paths = listOf(filters, "paths"), ignored = listOf(filters, "paths-ignore") ?? [];
+    if (pr < 0 || jobs < 0 || !changed.some((file) => (paths ?? [file]).some((glob) => glob === file || matches(glob, file)) && !ignored.some((glob) => matches(glob, file)))) return [];
+    const head = lines.slice(0, jobs).join("\n"), step = " ".repeat(indentOf(lines.slice(jobs + 1).find((line) => line.trim() !== "") ?? ""));
+    return lines.slice(jobs + 1).join("\n").split(new RegExp(`^(?=${step}[\\w-]+:\\s*$)`, "m")).filter(Boolean).flatMap((text) => {
+      const job = text.split("\n"), id = `${name} / ${job[0]?.trim().slice(0, -1)}`, os = /^\s*runs-on:\s*(.*)$/m.exec(text)?.[1]?.trim() ?? "", script = scriptsOf(job).join("\n");
+      const why = !/^["']?ubuntu/.test(os) ? `runs on ${os || "a runner this station does not have"}` : /^\s*(-\s+)?(working-directory|services|container):/m.test(text) || head.includes("working-directory:") ? "it runs in another directory or in a container/services" : /\$\{\{|^\s*(-\s+)?if:.*\b(github|needs|matrix|inputs|vars|secrets)\./m.test(text) || /\$\{\{/.test(head) ? "it reads GitHub's context (${{ }})" : "";
+      return script === "" && why === "" ? [] : [{ id, script: why === "" ? script : null, why }];
     });
-  }
-  return checks;
+  });
 }
 
 // What the cook's run leaves in its ticket repository, read by the kitchen: the tree it ran on and the checks, by verdict.

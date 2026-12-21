@@ -28,6 +28,8 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
     // `captures`: what the kitchen found in the delivery's captures (design only), told to the pass.
     pass: (input: { issue: number; base: string; pr: number; ticket: string; description: string; captures?: string }) =>
       [role("pass", input), ...design("pass", input), role("proof-tool"), ...(options.design?.() === "chef" && input.captures ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
+    // A cook whose commands Claude Code refused, started again on its own conversation (lost-shell.ts).
+    resumed: () => role("cook-resumed"),
     manager: (input: { tickets: string[] }) => [role("manager"), ...design("manager"), "# Les prochains tickets", ...input.tickets].join("\n\n"),
     // An `in-pass` ticket no pass runs for is said so, with its PR's CI: it is not under review.
     supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[]; defects?: string; pulls?: string; prs?: PullRequest[]; notTaken?: ReadonlyMap<number, string> }) =>
