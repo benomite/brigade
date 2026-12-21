@@ -219,7 +219,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     }
     if (unreleased.has(ticket) && !epicNumbers.has(ticket)) continue;
     const column = columnOf(labels);
-    // A ready, backlog or pass card the kitchen holds back says which open tickets it waits for: the kitchen's own rule (a delivery in pass waits for the repair of its proof tool, #6127).
+    // A ready, backlog or pass card the kitchen holds back says which open tickets it waits for: the kitchen's own rule (a delivery in pass waits for the repair of its proof tool).
     const waits = column === "ready" || column === "backlog" || column === "pass" ? waitsFor(text(issue.body), blockedBy.get(ticket) ?? [], openNumbers).filter((n) => n !== ticket) : [];
     const human = labels.includes(LABELS.human) || labels.includes(LABEL_PARKED_CHEF);
     // A ready card the kitchen never takes for its author (runtime/src/shared/trust.ts); unknown when GitHub gave no association.
