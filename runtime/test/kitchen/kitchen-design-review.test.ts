@@ -618,7 +618,7 @@ test("a card whose proof still cannot be made says the proof was not made, and w
   await turnsUntil(() => designRequests(k.ticket).length === 2, k.kitchen.turn);
   for (let i = 0; i < 3; i++) await k.kitchen.turn();
   const asked = designRequests(k.ticket)[1] as string;
-  assert.match(asked, /^The pass approves PR #100, but it changes screens the proof tool could not be run here: The proof was not made, so no screenshot was taken; the chef checks it on screen: the proof tool failed on the base: it exited with 1: Godot not found: it waits for the chef\./);
+  assert.match(asked, /^The pass approves PR #100, but it changes screens the proof tool could not be run here: The proof was not made, so no screenshot was taken; the chef checks it on screen: the proof tool “capture” fails on the base: it exited with 1: Godot not found: it waits for the chef\./);
   assert.doesNotMatch(asked, /no display/i);
   assert.match(reviewOf(k).reason, /^The proof was not made/);
   assert.equal(designRequests(k.ticket).length, 2, k.ticket.comments.join("\n---\n"));
