@@ -55,7 +55,8 @@ export { LABELS };
 export const unjudged = (pr: PullRequest) => pr.checks === "pending" || pr.checks === "none";
 export const redReason = ({ failing }: { failing: string[] }) => `the CI is red: ${failing.slice(0, 5).join(", ") || "a check failed"}${failing.length > 5 ? ` and ${failing.length - 5} more` : ""}`;
 export const TRIES_MAX = 3;
-export const silent = (issue: Issue, pr: PullRequest, now: number) => now - (pr.redAt ?? now) >= 5 * 60_000 && (issue.saidAt ?? 0) < (pr.redAt ?? 0); // A red CI no comment followed for 5 minutes goes back, no more waiting on its base or a rerun (#6139).
+export const SILENCE_MS = 5 * 60_000;
+export const silent = (issue: Issue, pr: PullRequest, now: number) => now - (pr.redAt ?? now) >= SILENCE_MS && (issue.saidAt ?? 0) < (pr.redAt ?? 0); // A red CI no comment followed for 5 minutes goes back, no more waiting on its base or a rerun (#6139).
 export const has = (issue: Issue, label: string) => issue.labels.includes(label);
 // The old process's waiting labels still mean parked.
 const LEGACY_PARKED = new Set(["waiting", "chef-todo", "blocked-on-human"]);

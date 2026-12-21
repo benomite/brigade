@@ -76,6 +76,21 @@ test("a red CI the kitchen could not speak of (base unread, its state disk refus
   assert.equal(k.sentBack()[0]?.split("\n")[0], "Sent back to a cook (try 1/3): the CI is red: tests");
 });
 
+test("a comment after a red CI whose base is unread does not hold it in the pass: it goes back 5 minutes after the red, restart or not (#6139)", async () => {
+  const k = redKitchen(["mine"], null);
+  (k.fake.prs[0] as FakePr).completedAt = new Date(k.clock.t).toISOString();
+  await k.kitchen.turn();
+  k.ticket.comments.push("Any news?");
+  k.ticket.saidAt = new Date(k.clock.t + MINUTE).toISOString();
+  k.clock.t += 4 * MINUTE;
+  await k.restart().turn();
+  assert.deepEqual(k.ticket.labels, ["in-pass"]);
+  k.clock.t += MINUTE;
+  await k.restart().turn();
+  assert.deepEqual(k.tried(), ["try:1"]);
+  assert.equal(k.sentBack()[0]?.split("\n")[0], "Sent back to a cook (try 1/3): the CI is red: tests");
+});
+
 test("a silent red CI on its last try is parked for the supervisor, naming the failing check, never left in the pass (#6139)", async () => {
   const k = redKitchen(["mine"], null, undefined, ["try:2"]);
   (k.fake.prs[0] as FakePr).completedAt = new Date(k.clock.t - 5 * MINUTE).toISOString();
@@ -146,7 +161,7 @@ test("a base result missing or unfinished is waited for, then compared when it a
   await k.kitchen.turn();
   assert.deepEqual([k.ticket.labels, k.ticket.comments], [["in-pass"], []]);
   k.fake.options.base = [{ name: "tests", conclusion: "", status: "in_progress", log: "" }];
-  k.clock.t += 5 * MINUTE;
+  k.clock.t += 4 * MINUTE;
   await k.kitchen.turn();
   assert.deepEqual([k.ticket.labels, k.ticket.comments], [["in-pass"], []]);
   k.fake.options.base = [{ name: "tests", conclusion: "failure", status: "completed", log: failLog("a test") }];

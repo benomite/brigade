@@ -324,8 +324,9 @@ cook is sent: it stays `in-pass`, its comment says so and names the tests, and i
 base's head is green, the kitchen merges it into the ticket's branch and pushes, so the CI runs again, with no try counted
 (a conflict goes back to a cook as any conflict does). If at least one test fails only on the ticket, it goes back to a cook as
 usual and the message names only those tests. When the base's result is missing, unfinished or unreadable (including a failed
-base job whose log names no test), the kitchen guesses nothing: it waits, until the rule below sends the ticket back as
-before. The waits are kept in `base-waits.json` in the project's state, so a restart does not repeat the comment (#4924). The
+base job whose log names no test), the kitchen guesses nothing: it waits 5 minutes at most from the red CI's end (`redAt`,
+below), then sends the ticket back as before; no comment posted after the red extends that wait (#6139). The waits are kept in
+`base-waits.json` in the project's state, so a restart does not repeat the comment (#4924). The
 ticket that repairs that base never waits for it: the repair ticket of a red `epic/<n>`, or a `repair-main` ticket on `main`,
 goes back to a cook with its failing tests and counts a try, then parks after the last as any ticket; one already waiting when
 the station is updated goes back at its next turn (#5174).

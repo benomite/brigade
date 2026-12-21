@@ -1,15 +1,15 @@
-// A red CI read against its base's: the tests only the ticket fails go back to a cook; when every one also fails on the base, the ticket waits for the base with no try counted (`base-waits.json`), and for an unread base result until 5 minutes of silence send it back (decide.ts `silent`).
+// A red CI read against its base's: the tests only the ticket fails go back to a cook; when every one also fails on the base, the ticket waits for the base with no try counted (`base-waits.json`), and for an unread base result 5 minutes at most from the red CI's end (`redAt`), which no later comment can extend (#6139).
 // The ticket that repairs that base never waits for itself: its red CI goes back to a cook and counts a try.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readJson } from "./read-json.ts";
 import { repairTitle } from "./epic-ci.ts";
 import { epicBranch } from "./epics.ts";
-import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
+import { LABELS, SILENCE_MS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import { branchOf } from "./code-host/github/github.ts";
 import { type Gestures } from "./kitchen/github.ts";
 export const RED_BASE_MAX_MS = 30 * 60_000; // past this, a ticket waiting for a red base is parked for the supervisor
-type Wait = { said: string; red?: number };
+type Wait = { since?: number; said: string; red?: number };
 type Context = { act: Gestures; state: string; base: string; now: () => number; baseFor: (issue: Issue) => string; mergeIn: (issue: number, target: string, branch: string) => Promise<void> };
 // Whether `issue` repairs the branch `target`: the repair ticket of its epic's red branch, or a `repair-main` one on the base.
 const repairs = (issue: Issue, target: string, base: string) => (issue.epic !== undefined && issue.title === repairTitle(issue.epic) && target === epicBranch(issue.epic)) || (issue.labels.includes("repair-main") && target === base);
@@ -28,7 +28,13 @@ export function redAgainstBase({ act, state, base, now, baseFor, mergeIn }: Cont
     const target = baseFor(issue);
     if (repairs(issue, target, base)) return keep(), (await failingOn(pr.number)) ?? [];
     const theirs = await failingOn(target), ours = (await failingOn(pr.number)) ?? [], wait = waits[issue.number];
-    if (theirs === null) return null;
+    if (theirs === null) {
+      // Counted from when the CI went red (a red with no time read: from the first turn that saw it); a full disk cannot reset it.
+      const since = pr.redAt ?? (wait?.since || now());
+      if (now() - since < SILENCE_MS) return pr.redAt === undefined ? keep({ said: "", ...wait, since }) : undefined, null;
+      try { keep(); } catch { /* a state disk refusing writes holds no ticket back */ }
+      return [];
+    }
     if (theirs.length === 0 && wait?.said) {
       // The base is green: the ticket takes it in and its CI runs again, no try counted. A conflict is left to its own turn.
       const branch = issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number);
