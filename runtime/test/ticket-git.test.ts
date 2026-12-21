@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { GitTimeout } from "../src/worktree-git.ts";
 import { configCloison } from "../src/cloison.ts";
 import { programSettings } from "../src/bac-a-sable/ticket-config.ts";
-import { bwrapArgs, hiddenOf, seatbeltArgs, seatbeltRefusal, ticketGit } from "../src/bac-a-sable/ticket-git.ts";
+import { DISPLAY_SERVICES, bwrapArgs, hiddenOf, seatbeltArgs, seatbeltRefusal, ticketGit } from "../src/bac-a-sable/ticket-git.ts";
 import { ENV_GIT } from "./outils.ts";
 
 const mac = process.platform === "darwin";
@@ -87,6 +87,15 @@ test("the Seatbelt profile opens no application and reaches no system service", 
   for (const rule of ["(deny lsopen)", "(deny mach-lookup)", "(deny mach-register)", '(deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))']) assert.ok(profile.includes(rule), rule);
   // Nothing after them allows it back: the last rule that matches wins.
   assert.ok(!/\(allow (lsopen|mach|process-exec)/.test(profile.slice(profile.indexOf("(deny mach-register)"))));
+});
+
+test("the pass's proof tool on a Mac may look up the display and GPU services, and no other: the rest of the profile is the same (#6102)", { skip: process.platform === "win32" ? "builds POSIX paths for the Mac profile" : false }, () => {
+  const w = hiddenWorld(), plain = seatbeltArgs(w.clone, w.dir, true, hiddenOf(w.env)).at(-1)!, drawing = seatbeltArgs(w.clone, w.dir, true, hiddenOf(w.env), true).at(-1)!;
+  assert.ok(!plain.includes("allow mach-lookup"));
+  const allowed = drawing.slice(drawing.indexOf("(allow mach-lookup"));
+  assert.ok(drawing.startsWith(plain) && drawing.includes("(deny mach-lookup)") && drawing.includes("(deny network*)") && drawing.includes("(deny lsopen)"));
+  assert.deepEqual([...allowed.matchAll(/global-name "([^"]+)"/g)].map((one) => one[1]), DISPLAY_SERVICES);
+  assert.ok(allowed.includes("com.apple.windowserver.active") && !/allow (lsopen|mach-register|process-exec)/.test(drawing));
 });
 
 test("on macOS a step cannot make the system open an application: it starts outside the sandbox", { skip: !(mac && usable) }, async () => {

@@ -80,7 +80,7 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     if (missing !== null) return missing;
     const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
-    const enclosure = mac ? seatbeltArgs(clone, dir, true, hiddenOf(env)) : bwrapArgs(clone, dir, true, hiddenOf(env));
+    const enclosure = mac ? seatbeltArgs(clone, dir, true, hiddenOf(env), true) : bwrapArgs(clone, dir, true, hiddenOf(env));
     return exec(bin, [...enclosure, join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it");
   };
 }

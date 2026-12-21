@@ -51,7 +51,9 @@ export function bwrapArgs(clone: string, dir: string, write: boolean, hidden: st
 
 // The same limits as `bwrapArgs`, in Seatbelt: the last rule that matches wins, so each allow comes after the deny that it
 // cuts into. Paths are parameters (`-D`), never spliced in the profile text.
-export function seatbeltArgs(clone: string, dir: string, write: boolean, hidden: string[]): string[] {
+// `display`: the pass's proof tool draws (Godot): it may look up the window server and the GPU services of the Mac, and no other system service (#6102).
+export const DISPLAY_SERVICES = ["com.apple.windowserver.active", "com.apple.CARenderServer", "com.apple.CoreDisplay.master", "com.apple.MTLCompilerService", "com.apple.gpumemd.source", "com.apple.cvmsServ"];
+export function seatbeltArgs(clone: string, dir: string, write: boolean, hidden: string[], display = false): string[] {
   const folder = realpathSync.native(dir), home = realpathSync.native(clone), parent = dirname(folder);
   const objects = objectsOf(home);
   const ways = [...new Set([folder, objects].flatMap((path) => { const up: string[] = []; for (let at = path; ; at = dirname(at)) { up.push(at); if (at === dirname(at)) break; } return up; }))];
@@ -71,6 +73,7 @@ export function seatbeltArgs(clone: string, dir: string, write: boolean, hidden:
     '(allow file-read* (subpath (param "FOLDER")))',
     // git resolves its folder and the objects path component by component (lstat): the metadata of each folder above them, not their content.
     ...ways.map((_, i) => `(allow file-read-metadata (literal (param "WAY${i}")))`),
+    ...(display ? [`(allow mach-lookup ${DISPLAY_SERVICES.map((name) => `(global-name "${name}")`).join(" ")})`] : []),
   ].join("\n");
   return ["-D", `FOLDER=${folder}`, "-D", `PARENT=${parent}`, "-D", `CLONE=${home}`, "-D", `OBJECTS=${objects}`, ...hidden.flatMap((path, i) => ["-D", `HIDDEN${i}=${path}`]), ...ways.flatMap((way, i) => ["-D", `WAY${i}=${way}`]), "-p", profile];
 }
