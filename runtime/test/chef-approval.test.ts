@@ -297,7 +297,7 @@ test("while the design review is on, a lone ticket with no proof goes from the p
   assert.deepEqual(merged, [], "not merged without the chef");
   assert.equal(posted.length, 1, "the chef is asked");
   assert.ok(!labels.some(([add]) => add === "in-pass"), "the ticket is not given back to the pass: it would loop for ever");
-  assert.ok(labels.some(([add]) => add.includes("parked:chef")), "it waits for the chef");
+  assert.ok(labels.some(([add]) => add?.includes("parked:chef")), "it waits for the chef");
 });
 
 // A risk zone judged by a named human (#5982): the request names them, only their answer counts, and their words go to a cook.
