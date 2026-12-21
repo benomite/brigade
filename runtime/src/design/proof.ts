@@ -93,11 +93,8 @@ export function proofMaker(deps: {
   // The open repair ticket of this reason, else a new one on the rail; the delivery is blocked by it, which its card shows (#6127).
   const repair = async (tickets: NonNullable<typeof deps.tickets>, issue: number, tool: string, reason: string): Promise<number> => {
     const title = repairTitle(tool, reason);
-    let n = (await tickets.labelled(REPAIR_LABEL, 100)).find((one) => one.open && one.title === title)?.number;
-    if (n === undefined) {
-      await tickets.ensureLabels(REPAIR_LABELS);
-      n = await tickets.open(title, repairBody(tool, reason, issue), REPAIR_LABELS);
-    }
+    const open = (await tickets.labelled(REPAIR_LABEL, 100)).find((one) => one.open && one.title === title);
+    const n = open ? open.number : await tickets.ensureLabels(REPAIR_LABELS).then(() => tickets.open(title, repairBody(tool, reason, issue), REPAIR_LABELS));
     if (!(await tickets.blockers(issue)).includes(n)) await tickets.block(issue, n);
     return n;
   };
@@ -116,8 +113,8 @@ export function proofMaker(deps: {
     // ticket that repairs the tool, and its ticket says which; the proof is made again when the base or the delivery moves (#6127).
     const tell = async (reason: string): Promise<false> => {
       failed.set(broken, reason);
-      const fix = deps.tickets === undefined ? undefined : await repair(deps.tickets, n, name, reason);
-      await say(`base ${broken}`, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(reason.slice(0, 500))} The tool needs repair${fix === undefined ? "" : `: #${fix} repairs it, on the rail, and this delivery waits for it`} (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass makes the proof again when the base or the delivery changes.`);
+      const fix = await repair(deps.tickets as NonNullable<typeof deps.tickets>, n, name, reason);
+      await say(`base ${broken}`, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(reason.slice(0, 500))} The tool needs repair: #${fix} repairs it, on the rail, and this delivery waits for it (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass makes the proof again when the base or the delivery changes.`);
       failed.set(broken, "");
       return false;
     };
@@ -127,7 +124,7 @@ export function proofMaker(deps: {
     if (cannot) await hold(cannot);
     else if (failed.has(broken)) return failed.get(broken) ? tell(failed.get(broken) as string) : false; // its reason is already on the ticket, or told again
     const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
-    const unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
+    let unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
     for (const side of unmade === "" ? (["before", "after"] as const) : []) {
       fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
       const pictures = (await (run as ProofRun)(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"), { from: sides.before, issue: n })) ?? outputsOf(sides[side]);
@@ -135,7 +132,13 @@ export function proofMaker(deps: {
       if (typeof pictures === "string" && side === "after") { failed.set(broken, ""); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
       // The repair itself is proved by its head alone: the failure on its base is the one it repairs, so every screen it draws is new.
       if (typeof pictures === "string" && issue.labels.includes(REPAIR_LABEL)) continue;
-      if (typeof pictures === "string") return tell(pictures);
+      if (typeof pictures === "string" && deps.tickets !== undefined) return tell(pictures);
+      // With no rail to put its repair on, nothing is held for it: the ticket says why, and the pass is launched with an unseen proof that says why (#6128).
+      if (typeof pictures === "string") {
+        await say(`base ${broken}`, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(pictures.slice(0, 500))} The tool needs repair (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass judges the delivery without screens, for the chef to check on screen.`);
+        unmade = `the proof tool “${name}” fails on the base: ${visible(pictures.slice(0, 300))}`;
+        break;
+      }
       taken[side] = pictures;
     }
     // What differs, byte for byte (the tool draws the same screen as the same bytes): a screen that is new, gone or changed, its sample and its build too.
@@ -149,7 +152,7 @@ export function proofMaker(deps: {
       else differing.push(screen);
     }
     // A screen whose only change is a sample or a build that is gone shows nothing: it is never read as "no change".
-    if (lost.length > 0) { await hold(`${lost.join(", ")} lost a sample or a build, which a review cannot show.`); return false; }
+    if (lost.length > 0) { const why = `${lost.join(", ")} lost a sample or a build, which a review cannot show.`; await hold(why); unmade = `the proof tool “${name}” cannot show it: ${why}`; differing.length = 0; }
     // More screens than a review holds (a shared colour or CSS): the first ones are shown, and each says how many differ, for the judge to read the diff.
     const unshown = differing.slice(LIMITS.screens).map((one) => one.name);
     const note = unshown.length === 0 ? "" : overflowNote(differing.length, unshown);
