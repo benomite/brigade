@@ -356,7 +356,7 @@ test("each design prompt is added to its role's prompt in `chef` only; in `auto`
     assert.ok(chef[role].startsWith(auto[role].split("\n\n# ")[0] as string), `${role}: its own file comes first`);
   }
   assert.ok(!auto.pass.includes("# Les captures de cette livraison"), "auto: the captures result is not told");
-  assert.equal(auto.cook, [readFileSync(join(PROMPTS, "cook.md"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, key: string) => String((inputs.cook as Record<string, unknown>)[key] ?? all)), "# Ton ticket", "the ticket"].join("\n\n"));
+  assert.equal(auto.cook, [readFileSync(join(PROMPTS, "cook.md"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, key: string) => String((inputs.cook as Record<string, unknown>)[key] ?? all)), read("proof-tool"), "# Ton ticket", "the ticket"].join("\n\n"));
   assert.match(chef.pass, /# Les captures de cette livraison[^\n]*\n\nCette livraison n'a pas besoin de captures\./);
   assert.equal(prompts({ dir: PROMPTS, design: () => "chef" }).pass({ ...inputs.pass, captures: undefined }).includes("# Les captures de cette livraison"), false);
 });
@@ -520,4 +520,15 @@ test("the facts read 'dernière activité il y a N min' with N >= 0, whatever th
   }
   assert.equal(lastActivity({ dir, started: Number.NaN } as Run, now), 0, "an unreadable start is not NaN");
   rmSync(dir, { recursive: true });
+});
+
+test("the contract of a proof tool is one file, told as it is to every cook (in any project) and to the pass (#6110)", () => {
+  const contract = read("proof-tool");
+  for (const mode of ["auto", "chef"] as const) {
+    const text = prompts({ dir: PROMPTS, design: () => mode });
+    assert.ok(text.cook(inputs.cook).includes(contract), `${mode}: the cook reads it`);
+    assert.ok(text.pass(inputs.pass).includes(contract), `${mode}: the pass reads it`);
+  }
+  for (const word of ["--gallery .brigade-proof", "BRIGADE_WORKTREE", "no-display.txt", "<screen>.png", "no `review.json`", ".brigade/tools.json", "\"command\""]) assert.ok(contract.includes(word), word);
+  assert.match(readFileSync(join(PROMPTS, "../../docs/tools.md"), "utf8"), /agents\/kitchen\/proof-tool\.md/);
 });
