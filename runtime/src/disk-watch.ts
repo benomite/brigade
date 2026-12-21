@@ -26,11 +26,11 @@ type Log = (line: string) => void;
 export function diskWatch(file: string, probe: DiskProbe, act: Act, log: Log) {
   // `full`: a take has just failed on the disk, whatever the free space reads.
   return async (issues: Issue[], full = false) => {
-    const { free, total } = probe.space(), alerts = issues.filter((one) => one.title === DISK_TITLE);
+    const { free, total } = probe.space(), alerts = issues.filter((one) => one.title === DISK_TITLE), said = alerts.length > 0 || existsSync(file);
     if (!full && free >= total * 0.15) {
       rmSync(file, { force: true });
       for (const alert of alerts) await act.close(alert.number, `Closed by the kitchen: the station's disk has ${gb(free)} free again, of ${gb(total)}.`);
-    } else if ((full || free < total * 0.1) && alerts.length === 0 && !existsSync(file)) {
+    } else if ((full || free < total * 0.1) && !said) {
       const n = await act.open(DISK_TITLE, `The disk of this station has ${gb(free)} free of ${gb(total)}. Once it is full, every take fails (\`No space left on device\`): the kitchen then takes no ticket, counts no try and parks none, and waits for space.\n\nWhat takes the space in the station's folders:\n\n\`\`\`\n${await probe.biggest()}\`\`\`\n\nWhat is not listed lies outside the station's folders (other services, Docker volumes…). The kitchen already removes what it leaves behind: each agent's temporary root at its end, the worktrees of closed tickets. Free some space on this disk; the kitchen closes this issue itself once 15% of it is free.`, [LABELS.parkedChef]);
       log(`#${n} opened: the station's disk has ${gb(free)} free`);
       attempt(() => writeFileSync(file, String(n)), undefined); // a disk too full for it: the open alert, read next turn, keeps it said

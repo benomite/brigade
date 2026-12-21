@@ -38,7 +38,7 @@ test("worktrees/ ne garde que les worktrees des tickets ouverts, ni les fichiers
   assert.deepEqual(readdirSync(dossier).sort(), ["1-github", "3-github", "4-github", "essais", "review-pr-2-github"]);
   const retires = dits.filter((m) => m.endsWith(" removed: its ticket is closed")).map((m) => m.slice("worktree ".length, -" removed: its ticket is closed".length));
   assert.deepEqual(retires.sort(), ["2-github", "2-github.tools.json", "base-2-github", "gates-2-github"].map((nom) => join(dossier, nom)));
-  assert.deepEqual(dits.filter((m) => m.includes("could not be removed")), ["worktree 4-github of a closed ticket could not be removed — GitHub illisible"]);
+  assert.deepEqual(dits.filter((m) => m.includes("could not be removed")), ["worktree 4-github could not be removed — Error: GitHub illisible"]);
   assert.deepEqual(git, [["worktree", "prune"]], "the clone forgets the worktrees removed");
 });
 

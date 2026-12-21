@@ -21,19 +21,19 @@ export function worktreeSweeper({ act, git, clone, worktrees, runs, now, log }: 
   return async function sweepClosedWorktrees(openTickets: Set<number>, force = false) {
     if (!force && now() - lastSweep < WORKTREE_SWEEP_EVERY_MS) return;
     lastSweep = now();
-    const busy = new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])));
+    const busy = listRuns(runs).running.map((run) => run.issue);
     let removed = false;
     for (const name of attempt(() => readdirSync(worktrees), [] as string[])) {
       const ticket = ticketOfWorktree(name);
       // A ticket in the open list is open; any other is read, and only a ticket read closed loses its worktree.
-      if (ticket === null || busy.has(ticket) || openTickets.has(ticket)) continue;
+      if (ticket === null || busy.includes(ticket) || openTickets.has(ticket)) continue;
       try {
         if ((await act.state(ticket)) !== "closed") continue;
         rmSync(join(worktrees, name), { recursive: true, force: true });
         removed = true;
         log(`worktree ${join(worktrees, name)} removed: its ticket is closed`);
       } catch (error) {
-        log(`worktree ${name} of a closed ticket could not be removed — ${(error as Error).message}`);
+        log(`worktree ${name} could not be removed — ${error}`);
       }
     }
     // A removed folder may have been a worktree of the clone (a proof's base): its entry goes too.
