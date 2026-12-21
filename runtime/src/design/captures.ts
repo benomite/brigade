@@ -164,3 +164,13 @@ export function capturesGate(deps: { git: Git; clone: string; base: string; sett
       : "Cette livraison n'a pas besoin de preuve.";
   };
 }
+
+// A refusal that cites the kitchen's own proof (`docs/captures/<n>/review.json`) as missing asks nothing of a cook: the pass judges again, told so,
+// up to twice per head, with no try counted (#6169, after #6154).
+export function proofRefusals() {
+  const seen = new Map<string, number>();
+  return {
+    again: (issue: number, head: string, reason: string) => /review\.json|docs\/captures/i.test(reason) && /missing|absent|not found|no (capture|proof|review)|lacks?|manque/i.test(reason) && (seen.get(`${issue} ${head}`) ?? 0) < 2 && !!seen.set(`${issue} ${head}`, (seen.get(`${issue} ${head}`) ?? 0) + 1),
+    told: (issue: number, head: string, captures: string) => (seen.has(`${issue} ${head}`) ? `${captures}\n\nThe kitchen alone makes docs/captures/<n>/review.json: judge the code only, never refuse for that proof.` : captures),
+  };
+}

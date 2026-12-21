@@ -78,14 +78,14 @@ const REPAIR_LABELS = [LABELS.ready, "prio:0", REPAIR_LABEL];
 // The reason without what changes from one run to the next: up to how the program ended, never the tail of what it said.
 export const repairTitle = (tool: string, reason: string) => `Repair the proof tool “${tool}”: on the base, ${visible((/^[^]*?(?:exited with -?\d+|was stopped after \d+ s)/.exec(reason)?.[0] ?? reason).replace(/\s+/g, " ")).slice(0, 180)}`;
 const repairBody = (tool: string, reason: string, first: number) =>
-  `The proof tool “${tool}” fails on the base branch, so the pass cannot make the proof of any delivery its review covers: each one is blocked by this ticket. It was first met on #${first}. What the tool said:\n\n\`\`\`\n${visible(reason.slice(0, 1500)).replaceAll("`", "'")}\n\`\`\`\n\nRepair the tool, or the project's setup that prepares the folders it runs in (\`.claude/brigade/worktree-setup.sh\`), so that it runs on the base as the contract of a proof tool says. Once this is merged, the pass makes the held proofs again, with no other gesture.`;
+  `The proof tool “${tool}” fails on the base branch, so the pass cannot make the proof of any delivery its review covers: each one is judged without screens until this is merged. It was first met on #${first}. What the tool said:\n\n\`\`\`\n${visible(reason.slice(0, 1500)).replaceAll("`", "'")}\n\`\`\`\n\nRepair the tool, or the project's setup that prepares the folders it runs in (\`.claude/brigade/worktree-setup.sh\`), so that it runs on the base as the contract of a proof tool says. Once this is merged, the pass makes the proofs again, with no other gesture.`;
 
 export function proofMaker(deps: {
   git: Git; clone: string; base: (issue: Issue) => string; settings: () => KitchenSettings | null;
   tools?: { station: () => StationTools; declared: () => Promise<readonly Tool[]> }; run?: ProofRun; baseFolder: (issue: Issue, branch: string) => Promise<string>;
   sendBack: (issue: Issue, reason: string) => Promise<unknown>;
   comments: (issue: number) => Promise<string[]>; comment: (issue: number, body: string, marker: string) => Promise<unknown>;
-  tickets?: Pick<TicketStore, "labelled" | "open" | "ensureLabels" | "blockers" | "block">; // where the repair of a tool failing on the base is put on the rail (#6127)
+  tickets?: Pick<TicketStore, "labelled" | "open" | "ensureLabels">; // where the repair of a tool failing on the base is put on the rail (#6127)
 }) {
   // A tool's failure, kept for the base commit and the head it failed on: the tool runs again when either moves (#6116). A failure on the base keeps its reason
   // until the delivery is told which ticket repairs it, so a GitHub error tells it again at the next turn, never by running the tool again.
@@ -96,7 +96,6 @@ export function proofMaker(deps: {
     const title = repairTitle(tool, reason);
     const open = (await tickets.labelled(REPAIR_LABEL, 100)).find((one) => one.open && one.title === title);
     const n = open ? open.number : await tickets.ensureLabels(REPAIR_LABELS).then(() => tickets.open(title, repairBody(tool, reason, issue), REPAIR_LABELS));
-    if (!(await tickets.blockers(issue)).includes(n)) await tickets.block(issue, n);
     return n;
   };
   // `true` when the delivery needs no proof or its proof is made; `false` when the pass cannot make it: the ticket says why, once, and nothing merges.
@@ -110,20 +109,19 @@ export function proofMaker(deps: {
     };
     const hold = (why: string) => say(why, `The pass cannot make the proof of this delivery with the tool “${name}”: ${why} The pass judges it without screens, for the chef to check on screen.`);
     const broken = `${(await git(clone, ["rev-parse", `origin/${base}`]).catch(() => "")).trim()}:${head}`;
-    // A tool that fails on the base says nothing of the delivery, and the chef is never asked to judge blind (#6116) nor to repair it: the delivery waits for the
-    // ticket that repairs the tool, and its ticket says which; the proof is made again when the base or the delivery moves (#6127).
-    const tell = async (reason: string): Promise<false> => {
+    // A tool that fails on the base says nothing of the delivery, and the chef is never asked to judge blind (#6116) nor to repair it: the ticket
+    // that repairs the tool is on the rail and the delivery's ticket says which, but nothing is held for it: the pass is launched with an unseen proof (#6166).
+    const tell = async (reason: string): Promise<void> => {
       failed.set(broken, reason);
       const fix = await repair(deps.tickets as NonNullable<typeof deps.tickets>, n, name, reason);
-      await say(`base ${broken}`, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(reason.slice(0, 500))} The tool needs repair: #${fix} repairs it, on the rail, and this delivery waits for it (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass makes the proof again when the base or the delivery changes.`);
+      await say(`base ${broken}`, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(reason.slice(0, 500))} The tool needs repair: #${fix} repairs it, on the rail, and this delivery is not held for it (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass judges it without screens, for the chef to check on screen.`);
       told.add(broken);
-      return false;
     };
     const { tools, run } = deps, declared = (await tools?.declared()) ?? [], lack = tools && checkTool(name, declared, tools.station());
     // A tool this kitchen cannot run says so on the ticket, once, and the pass is launched without screens: nothing is held for a proof nobody can make (#6114).
     const cannot = tools === undefined || run === undefined ? "this kitchen runs no tool." : lack && !lack.ok ? lack.message : "";
     if (cannot) await hold(cannot);
-    else if (failed.has(broken) && !told.has(broken)) return tell(failed.get(broken) as string); // told again: a GitHub error did not let it be told
+    else if (failed.has(broken) && !told.has(broken)) await tell(failed.get(broken) as string); // told again: a GitHub error did not let it be told
     const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
     let unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
     if (!cannot && failed.has(broken)) unmade = `the proof tool “${name}” failed here: ${visible((failed.get(broken) as string).slice(0, 300))}`;
@@ -134,7 +132,7 @@ export function proofMaker(deps: {
       if (typeof pictures === "string" && side === "after") { failed.set(broken, pictures); told.add(broken); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
       // The repair itself is proved by its head alone: the failure on its base is the one it repairs, so every screen it draws is new.
       if (typeof pictures === "string" && issue.labels.includes(REPAIR_LABEL)) continue;
-      if (typeof pictures === "string" && deps.tickets !== undefined) return tell(pictures);
+      if (typeof pictures === "string" && deps.tickets !== undefined) { await tell(pictures); unmade = `the proof tool “${name}” fails on the base: ${visible(pictures.slice(0, 300))}`; break; }
       // With no rail to put its repair on, nothing is held for it: the ticket says why, and the pass is launched with an unseen proof that says why (#6128).
       if (typeof pictures === "string") {
         await say(`base ${broken}`, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(pictures.slice(0, 500))} The tool needs repair (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass judges the delivery without screens, for the chef to check on screen.`);
