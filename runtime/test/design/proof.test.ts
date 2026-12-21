@@ -226,7 +226,7 @@ test("a proof tool written from the contract alone (agents/kitchen/proof-tool.md
   const s = scene({ "app/vue/card.txt": "two\n" });
   const tool = join(s.clone, "tool.sh");
   // The sample tool: draws the folder it runs in, the same way on the base and on the head; the arguments are the contract's.
-  writeFileSync(tool, `#!/bin/sh\n[ "$1" = "--gallery" ] || exit 2\nmkdir -p "$2" && cat "$BRIGADE_WORKTREE/app/vue/card.txt" > /dev/null || exit 3\nprintf '%s' "\\211PNG\\r\\n\\032\\n" > "$2/card.png"\n`);
+  writeFileSync(tool, `#!/bin/sh\n[ "$1" = "--gallery" ] || exit 2\nmkdir -p "$2" || exit 3\n{ printf '\\211PNG\\r\\n\\032\\n\\0\\0\\0\\rIHDR\\0\\0\\0\\001\\0\\0\\0\\001\\0\\0'; cat "$BRIGADE_WORKTREE/app/vue/card.txt"; } > "$2/card.png"\n`);
   const contract = readFileSync(join(import.meta.dirname, "../../../agents/kitchen/proof-tool.md"), "utf8");
   assert.match(contract, /<command> --gallery \.brigade-proof/);
   const run: ProofRun = async (folder) => {
@@ -236,8 +236,6 @@ test("a proof tool written from the contract alone (agents/kitchen/proof-tool.md
     try {
       execFileSync("sh", [tool, "--gallery", PROOF_DIR], { cwd: folder, env: { PATH: process.env.PATH ?? "", BRIGADE_WORKTREE: folder }, stdio: "pipe" });
     } catch (error) { return (error as Error).message; }
-    // The sample writes the same header both times: only a tool whose output follows the folder shows a difference, so it adds the folder's text.
-    writeFileSync(join(folder, PROOF_DIR, "card.png"), Buffer.concat([PNG_HEADER, readFileSync(join(folder, "app/vue/card.txt"))]));
     return null;
   };
   assert.equal(await s.maker({ run })(s.issue, s.head, s.folders.head), true);
