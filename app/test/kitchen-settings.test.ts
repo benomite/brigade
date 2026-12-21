@@ -229,7 +229,7 @@ describe("a review whose proof tool the project does not declare (#6107)", () =>
   test("its row says which tool is missing and what to add; declared, it says nothing", async () => {
     const kitchen = '{"reviews":[{"paths":["scenes/"],"proof":"captures","judge":"chef"}]}';
     const [row] = shownKitchenSettings(await read({ ".brigade/kitchen.json": kitchen })).rows.filter((one) => one.name === "review 1");
-    assert.match(row?.problems.join(" ") ?? "", /“capture” is not declared: add it to \.brigade\/tools\.json/);
+    assert.match(row?.problems.join(" ") ?? "", /“capture”.*declares no such tool.*Add “capture” there/);
     const declared = await read({ ".brigade/kitchen.json": kitchen, ".brigade/tools.json": '{"tools":[{"name":"capture","command":"tools/capture.sh","hosts":[]}]}' });
     assert.deepEqual(shownKitchenSettings(declared).rows.find((one) => one.name === "review 1")?.problems, []);
   });

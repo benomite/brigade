@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { readSecrets } from "./tools/call.ts";
 import { readTools, TOOLS_DECLARATION, type Tool } from "./shared/tools-declaration.ts";
-import { proofTool, type KitchenSettings, type ReviewRule } from "./shared/design/review-file.ts";
+import { proofMissing, type KitchenSettings, type ReviewRule } from "./shared/design/review-file.ts";
 
 export type StationTools = { name: string; capabilities: ReadonlySet<string>; secrets: ReadonlySet<string> };
 export type ToolCheck = { ok: true } | { ok: false; message: string };
@@ -27,16 +27,8 @@ export function checkTool(name: string, declared: readonly Tool[], station: Stat
   return lacks === null ? { ok: true } : { ok: false, message: `The tool “${name}” ${lacks}.` };
 }
 
-// The reviews whose proof tool the project does not declare: said in the chef's words, with what to add.
-export const undeclaredProofs = (settings: KitchenSettings | null, declared: readonly Tool[]): { rule: ReviewRule; message: string }[] =>
-  (settings?.reviews ?? []).flatMap((rule) => {
-    const name = rule.proof === null ? null : proofTool(rule.proof);
-    if (name === null || declared.some((one) => one.name === name)) return [];
-    const files = rule.paths.length === 0 ? "every file" : rule.paths.join(", ");
-    return [{ rule, message: `The review of ${files} (.brigade/kitchen.json) asks for the tool “${name}” to prove a change, but the project declares no such tool (.brigade/tools.json). Add “${name}” there, in a pull request: until then, a ticket that changes ${files} waits.` }];
-  });
-// A ticket this review covers, as far as its title says: it names one of the review's paths (any ticket, for a review of every file).
-const coversTitle = (rule: ReviewRule, title: string) => rule.paths.length === 0 || rule.paths.some((path) => title.toLowerCase().includes(path.replace(/\/+$/, "").toLowerCase()));
+// The reviews a ticket falls under, as far as its title says: it names one of the review's paths (any ticket, for a review of every file).
+const covering = (reviews: readonly ReviewRule[], title: string) => reviews.filter((r) => r.paths.length === 0 || r.paths.some((path) => title.toLowerCase().includes(path.replace(/\/+$/, "").toLowerCase())));
 
 // Before a take: the ticket's tools this station lacks. A ticket still waiting on the next turn is told so once per station and reason
 // (another station may take it in between, and then nothing is said).
@@ -50,11 +42,12 @@ export function toolsGate({ station, declared, comments, comment, settings }: {
       let have: readonly Tool[] | undefined;
       const waiting = new Map<number, string>();
       for (const action of actions) {
-        const tools = action.kind === "take" ? issues.find((one) => one.number === action.issue)?.tools ?? [] : [];
-        if (tools.length > 0) have ??= await declared();
         const issue = action.kind === "take" ? issues.find((one) => one.number === action.issue) : undefined;
-        const proofs = issue === undefined || settings === undefined ? [] : undeclaredProofs(settings(), (have ??= await declared())).filter((one) => coversTitle(one.rule, issue.title ?? ""));
-        const why = [...tools.map((name) => checkTool(name, have ?? [], station())).flatMap((check) => (check.ok ? [] : [check.message])), ...proofs.map((one) => one.message)].join(" ");
+        const tools = issue?.tools ?? [];
+        const reviews = issue === undefined ? [] : covering(settings?.()?.reviews ?? [], issue.title ?? "");
+        if (tools.length + reviews.length > 0) have ??= await declared();
+        const lacks = tools.map((name) => checkTool(name, have ?? [], station())).flatMap((check) => (check.ok ? [] : [check.message]));
+        const why = [...lacks, ...reviews.flatMap((r) => proofMissing(r, have ?? []))].join(" ");
         if (why !== "") waiting.set(action.issue as number, why);
       }
       await tell(waiting);
