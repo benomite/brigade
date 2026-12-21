@@ -17,8 +17,7 @@ import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 type Env = NodeJS.ProcessEnv;
 type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
 // Gives the tool a screen (#6100); its text runs as `sh -c`, so it needs no path inside the enclosure.
-const WITH = join(import.meta.dirname, "../../deploy/with-display.sh");
-const SHOW = () => ["sh", "-c", fs.readFileSync(WITH, "utf8"), "sh"];
+const SHOW = () => ["sh", "-c", fs.readFileSync(join(import.meta.dirname, "../../deploy/with-display.sh"), "utf8"), "sh"];
 const FILES = ["package.json", "package-lock.json"];
 // What a program of the pass sees: nothing of the station's environment but its PATH.
 const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });
@@ -85,11 +84,7 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/), run = [...SHOW(), join(dir, program), ...fixed, "--gallery", PROOF_DIR];
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
     const tmp = mac ? undefined : fs.mkdtempSync(join(os.tmpdir(), "brigade-proof-")); // a private /tmp for Xvfb's lock and socket, removed after
-    try {
-      const enclosure = mac ? seatbeltArgs(clone, dir, true, hiddenOf(env), true) : bwrapArgs(clone, dir, true, hiddenOf(env), tmp);
-      return await exec(bin, [...enclosure, ...run], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it");
-    } finally {
-      if (tmp !== undefined) fs.rmSync(tmp, { recursive: true, force: true });
-    }
+    const enclosure = mac ? seatbeltArgs(clone, dir, true, hiddenOf(env), true) : bwrapArgs(clone, dir, true, hiddenOf(env), tmp);
+    return exec(bin, [...enclosure, ...run], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true, force: true }));
   };
 }
