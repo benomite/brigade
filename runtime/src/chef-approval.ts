@@ -91,7 +91,7 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   if (state.kind === "ask" || state.kind === "send-back") {
     // What the delivery's own change touched since the version the judge was last asked about (the base's own files are not its change).
     const last = standingReview(asked)?.request, screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
-    const moved = last?.kind === "review" && last.pr === pr && last.head ? (await k.git(k.clone, ["diff", "--name-only", "-z", last.head, head])).split("\0") : [];
+    const moved = last?.kind === "review" && last.pr === pr && last.head ? (await k.git(k.clone, ["diff", "--name-only", "--no-renames", "-z", last.head, head])).split("\0") : [];
     await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since: files.filter((file) => moved.includes(file)) }), `\n\n${requestMarker(request)}`);
   }
   return k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
