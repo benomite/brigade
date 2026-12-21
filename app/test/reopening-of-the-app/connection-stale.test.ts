@@ -3,7 +3,7 @@
 // montre sa fenêtre, sans qu'on arrête la station.
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { jusqua, repertoireTemporaire } from "../../../runtime/test/outils.ts";
@@ -28,8 +28,74 @@ const veille = setInterval(() => {}, 60_000);
 process.on("SIGTERM", () => { writeFileSync(join(dossier, "station-arretee"), "x"); clearInterval(veille); cook.kill(); process.exit(0); });
 `;
 
-// Electron, doublé : le test ne lance aucun Electron. Chaque chose que l'app fait de lui est dite sur la sortie standard.
-const FAKE_ELECTRON = "import { EventEmitter } from \"node:events\";\nimport { readFileSync, writeFileSync } from \"node:fs\";\nimport { join } from \"node:path\";\nconst dit = (e) => process.stdout.write(`@@${JSON.stringify({ ...e, t: Date.now() })}\\n`);\nconst souple = (nom) => new Proxy(function () {}, { get: (_, p) => (p === \"then\" ? undefined : p === Symbol.toPrimitive ? () => nom : souple(`${nom}.${String(p)}`)), apply: () => souple(`${nom}()`), construct: () => souple(`new ${nom}`) });\nconst donnees = process.env.FAKE_USER_DATA;\nclass App extends EventEmitter {\n  isPackaged = true;\n  getPath() { return donnees; }\n  setPath(_, v) { this.dossier = v; }\n  getVersion() { return process.env.FAKE_APP_VERSION ?? \"1.0.286\"; }\n  getName() { return \"Brigade\"; }\n  requestSingleInstanceLock() {\n    // Le verrou de l'icône de fond : tenu tant que son process vit. Perdu, Electron passe la main à celui qui le tient.\n    const verrou = join(process.env.FAKE_LOCK_DIR, \"SingletonLock\");\n    let tenu = false;\n    try { process.kill(Number(readFileSync(verrou, \"utf8\")), 0); tenu = true; } catch {}\n    dit({ evenement: \"verrou\", obtenu: !tenu });\n    if (tenu) writeFileSync(join(process.env.FAKE_LOCK_DIR, \"second-instance\"), \"x\");\n    else writeFileSync(verrou, String(process.pid));\n    return !tenu;\n  }\n  whenReady() { return Promise.resolve(); }\n  quit() { dit({ evenement: \"quit\" }); setTimeout(() => process.exit(0), 10); }\n  exit(c) { dit({ evenement: \"exit\", code: c }); process.exit(c); }\n  relaunch() {}\n  setAppUserModelId() {}\n  focus() {}\n  dock = souple(\"dock\");\n  commandLine = souple(\"commandLine\");\n}\nexport const app = new App();\nconst fenetres = [];\nexport class BrowserWindow extends EventEmitter {\n  constructor(options = {}) {\n    super();\n    this.visible = options.show !== false;\n    fenetres.push(this);\n    dit({ evenement: \"fenetre-creee\", visible: this.visible });\n    this.webContents = souple(\"webContents\");\n  }\n  static getAllWindows() { return fenetres.slice(); }\n  loadFile() { dit({ evenement: \"fenetre-chargee\" }); return Promise.resolve(); }\n  loadURL() { return Promise.resolve(); }\n  show() { this.visible = true; dit({ evenement: \"fenetre-montree\" }); }\n  hide() { this.visible = false; }\n  isVisible() { return this.visible; }\n  isMinimized() { return false; }\n  isDestroyed() { return false; }\n  restore() {}\n  focus() {}\n  setMenu() {}\n  setBounds() {}\n}\nexport const clipboard = souple(\"clipboard\");\nexport const dialog = souple(\"dialog\");\nexport const ipcMain = souple(\"ipcMain\");\nexport const Menu = souple(\"Menu\");\nexport const nativeImage = souple(\"nativeImage\");\nexport const Notification = souple(\"Notification\");\nexport const powerMonitor = souple(\"powerMonitor\");\nexport const protocol = souple(\"protocol\");\nexport const shell = souple(\"shell\");\nexport const Tray = souple(\"Tray\");\nexport default { app };\n";
+// Electron, doublé : le test ne lance aucun Electron. Chaque chose que l'app fait de lui est dite sur la sortie standard. Le
+// verrou d'instance unique est tenu tant que le process dont il porte le pid vit — l'icône de fond, du même paquet. Une
+// fenêtre dont le chargement échoue, quand FAKE_CHARGEMENT_ECHOUE est posé.
+const FAKE_ELECTRON = `import { EventEmitter } from "node:events";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const dit = (e) => process.stdout.write("@@" + JSON.stringify({ ...e, t: Date.now() }) + "\\n");
+const souple = (nom) => new Proxy(function () {}, { get: (_, p) => (p === "then" ? undefined : p === Symbol.toPrimitive ? () => nom : souple(nom + "." + String(p))), apply: () => souple(nom + "()"), construct: () => souple("new " + nom) });
+class App extends EventEmitter {
+  isPackaged = true;
+  getPath() { return process.env.FAKE_USER_DATA; }
+  setPath() {}
+  getVersion() { return process.env.FAKE_APP_VERSION ?? "1.0.286"; }
+  getName() { return "Brigade"; }
+  requestSingleInstanceLock() {
+    // Le verrou de l'icône de fond : tenu tant que son process vit. Perdu, Electron passe la main à celui qui le tient.
+    const verrou = join(process.env.FAKE_LOCK_DIR, "SingletonLock");
+    let tenu = false;
+    try { process.kill(Number(readFileSync(verrou, "utf8")), 0); tenu = true; } catch {}
+    dit({ evenement: "verrou", obtenu: !tenu });
+    if (tenu) writeFileSync(join(process.env.FAKE_LOCK_DIR, "second-instance"), "x");
+    else writeFileSync(verrou, String(process.pid));
+    return !tenu;
+  }
+  whenReady() { return Promise.resolve(); }
+  quit() { dit({ evenement: "quit" }); setTimeout(() => process.exit(0), 10); }
+  exit(c) { dit({ evenement: "exit", code: c }); process.exit(c); }
+  relaunch() {}
+  setAppUserModelId() {}
+  focus() {}
+  dock = souple("dock");
+  commandLine = souple("commandLine");
+}
+export const app = new App();
+const fenetres = [];
+export class BrowserWindow extends EventEmitter {
+  constructor(options = {}) {
+    super();
+    this.visible = options.show !== false;
+    fenetres.push(this);
+    dit({ evenement: "fenetre-creee", visible: this.visible });
+    this.webContents = souple("webContents");
+  }
+  static getAllWindows() { return fenetres.slice(); }
+  loadFile() { if (process.env.FAKE_CHARGEMENT_ECHOUE) return Promise.reject(new Error("ERR_FILE_NOT_FOUND (-6) loading vue/index.html")); dit({ evenement: "fenetre-chargee" }); return Promise.resolve(); }
+  loadURL() { return Promise.resolve(); }
+  show() { this.visible = true; dit({ evenement: "fenetre-montree" }); }
+  hide() { this.visible = false; }
+  isVisible() { return this.visible; }
+  isMinimized() { return false; }
+  isDestroyed() { return false; }
+  restore() {}
+  focus() {}
+  setMenu() {}
+  setBounds() {}
+}
+export const clipboard = souple("clipboard");
+export const dialog = { showErrorBox: (titre, contenu) => dit({ evenement: "dialogue", titre, contenu }), showMessageBox: (...a) => { const o = a.at(-1) ?? {}; dit({ evenement: "dialogue", titre: o.message, contenu: o.detail }); return Promise.resolve({ response: 0 }); } };
+export const ipcMain = souple("ipcMain");
+export const Menu = souple("Menu");
+export const nativeImage = souple("nativeImage");
+export const Notification = souple("Notification");
+export const powerMonitor = souple("powerMonitor");
+export const protocol = souple("protocol");
+export const shell = souple("shell");
+export const Tray = souple("Tray");
+export default { app };
+`;
 const HOOK = `import { register } from "node:module";
 import { pathToFileURL } from "node:url";
 register("data:text/javascript," + encodeURIComponent('export async function resolve(s, c, n) { if (s === "electron") return { url: ' + JSON.stringify(pathToFileURL(process.env.FAKE_ELECTRON).href) + ', shortCircuit: true }; return n(s, c); }'));
@@ -47,9 +113,9 @@ const alive = (pid: number) => {
 
 type Event = { evenement: string; t: number; [key: string]: unknown };
 
-// Un Mac où la station de fond tourne — son hôte réel, son cook, son worktree — et l'icône de fond `--tray-fond`, qui tient
-// le verrou d'instance unique. L'app installée y est ouverte par `ouvrirLApp`.
-async function oneMac(t: TestContext, options: { versionDeLHote?: string } = {}) {
+// Un Mac où l'icône de fond (`--tray-fond`, du même paquet que l'app) tourne et tient le verrou d'instance unique, et — sauf
+// `station: false` — la station de fond, son hôte réel, son cook, son worktree. L'app installée y est ouverte par `ouvrirLApp`.
+async function oneMac(t: TestContext, options: { versionDeLHote?: string; station?: boolean } = {}) {
   const machine = repertoireTemporaire(t);
   const resources = join(machine, "Brigade.app", "Contents", "Resources");
   mkdirSync(join(resources, "runtime", "src", "kitchen"), { recursive: true });
@@ -67,25 +133,29 @@ async function oneMac(t: TestContext, options: { versionDeLHote?: string } = {})
   // L'icône de fond : un process `--tray-fond` qui vit, et tient le verrou.
   const icon = spawn(process.execPath, ["-e", "setInterval(() => {}, 60_000)", "--", "--tray-fond"], { stdio: "ignore" });
   writeFileSync(join(machine, "verrou", "SingletonLock"), String(icon.pid));
-  // La station de fond, lancée comme l'app la lance, puis laissée seule : elle survit à toute app.
-  launchTheBackground({ node: process.execPath, embarque: embedded, racine: root, env: { ...process.env, ...(options.versionDeLHote === undefined ? {} : { BRIGADE_APP_VERSION: options.versionDeLHote }) } });
   const openOnes: ChildProcess[] = [];
+  const station = { hote: 0, cook: 0 };
   t.after(async () => {
     for (const app of openOnes) app.kill("SIGKILL");
     icon.kill("SIGKILL");
-    const host = holdingOfTheStation(root);
-    if (host !== undefined) process.kill(host, "SIGTERM");
-    await jusqua(() => host === undefined || !alive(host), 2_000);
-    const cook = Number(readFileSync(join(root, "cook.pid"), { encoding: "utf8", flag: "a+" }));
-    if (cook > 0 && alive(cook)) process.kill(cook, "SIGKILL");
+    if (station.hote > 0 && alive(station.hote)) process.kill(station.hote, "SIGTERM");
+    await jusqua(() => station.hote === 0 || !alive(station.hote), 2_000);
+    if (station.cook > 0 && alive(station.cook)) process.kill(station.cook, "SIGKILL");
   });
-  await jusqua(() => holdingOfTheStation(root) !== undefined && existsSync(join(root, "worktree", "travail.txt")) && readStateOfBackground(root) !== null, 5_000);
-  const host = holdingOfTheStation(root) ?? assert.fail("the station host did not start");
-  const cook = Number(readFileSync(join(root, "cook.pid"), "utf8"));
-  assert.ok(alive(icon.pid ?? 0) && alive(host) && alive(cook), "the icon process, the host and its cook run before the app opens");
+  if (options.station ?? true) {
+    // La station de fond, lancée comme l'app la lance, puis laissée seule : elle survit à toute app.
+    launchTheBackground({ node: process.execPath, embarque: embedded, racine: root, env: { ...process.env, ...(options.versionDeLHote === undefined ? {} : { BRIGADE_APP_VERSION: options.versionDeLHote }) } });
+    await jusqua(() => holdingOfTheStation(root) !== undefined && existsSync(join(root, "worktree", "travail.txt")) && readStateOfBackground(root) !== null, 5_000);
+    station.hote = holdingOfTheStation(root) ?? assert.fail("the station host did not start");
+    station.cook = Number(readFileSync(join(root, "cook.pid"), "utf8"));
+    assert.ok(alive(icon.pid ?? 0) && alive(station.hote) && alive(station.cook), "the icon process, the host and its cook run before the app opens");
+  }
 
   // L'app, ouverte : son point d'entrée, sous un Electron doublé. Rend ce qu'elle a fait dans les cinq secondes qui comptent.
-  async function openTheApp(version = "1.0.286") {
+  // `pidLaisse` : le pid que le fichier `app.pid` de l'app quittée porte encore — celui d'un process vivant, qui n'est plus
+  // l'app (le pid a été rendu à un autre).
+  async function openTheApp(env: Record<string, string> = {}, pidLeaves?: number) {
+    if (pidLeaves !== undefined) writeFileSync(join(machine, "donnees", "app.pid"), String(pidLeaves));
     const events: Event[] = [];
     let output = "";
     let errors = "";
@@ -101,10 +171,10 @@ async function oneMac(t: TestContext, options: { versionDeLHote?: string } = {})
         FAKE_RESOURCES: resources,
         FAKE_USER_DATA: join(machine, "donnees"),
         FAKE_LOCK_DIR: join(machine, "verrou"),
-        FAKE_APP_VERSION: version,
         BRIGADE_STATION_DIR: root,
         BRIGADE_APP_CONFIG: join(machine, "app.json"),
         BRIGADE_NODE_BIN: process.execPath,
+        ...env,
       },
     });
     openOnes.push(app);
@@ -132,14 +202,15 @@ async function oneMac(t: TestContext, options: { versionDeLHote?: string } = {})
       delaiMs: window === undefined ? Infinity : window.t - start,
       parti: finished,
       erreurs: () => errors,
-      quitter: async () => {
-        app.kill("SIGTERM");
+      // L'app quittée ; tuée (`SIGKILL`), elle part sans rien nettoyer de plus que ce qu'elle nettoie d'elle-même.
+      quitter: async (signal: NodeJS.Signals = "SIGTERM") => {
+        app.kill(signal);
         await jusqua(() => finished, 5_000);
       },
     };
   }
 
-  return { racine: root, hote: host, cook, icone: icon.pid ?? 0, ouvrirLApp: openTheApp, verrou: join(machine, "verrou"), machine };
+  return { racine: root, hote: station.hote, cook: station.cook, icone: icon.pid ?? 0, ouvrirLApp: openTheApp, verrou: join(machine, "verrou"), machine };
 }
 
 // La station et ses cooks, comme avant l'ouverture de l'app : même hôte, même cook, même travail, jamais arrêtés.
@@ -183,7 +254,7 @@ test("l'app ouverte alors que la station de fond et l'icône tournent crée sa f
 // brigade:guard — moved unchanged from its own file by the closing pass #3993: it keeps guarding what main already does.
 test("l'hôte lancé par une version plus ancienne de l'app : l'app mise à jour s'y rattache, montre sa fenêtre, et la station reste", { skip: UNDER_POSIX }, async (t) => {
   const ordi = await oneMac(t, { versionDeLHote: "1.0.240" });
-  const app = await ordi.ouvrirLApp("1.0.286");
+  const app = await ordi.ouvrirLApp({ FAKE_APP_VERSION: "1.0.286" });
   assert.equal(app.montree, true, `no visible main window — ${app.erreurs()}`);
   assert.ok(app.delaiMs < 5_000);
   await jusqua(() => app.erreurs().includes("the app attaches to it"), 5_000);
@@ -235,4 +306,47 @@ test("quitter l'app puis la rouvrir, deux fois de suite : la fenêtre revient à
     stationIntact(ordi);
     assert.ok(alive(ordi.icone));
   }
+});
+
+// #4071 — retrouver la fenêtre n'arrête jamais la station, et les cooks continuent.
+// brigade:guard — moved from its own file by the closing pass #6131, onto this file's Mac: its icon holds the instance lock.
+test("getting the window back leaves the station host and its cook running, untouched", { skip: UNDER_POSIX }, async (t) => {
+  const ordi = await oneMac(t);
+  // Le pid de l'app quittée est rendu à un process vivant — ici, l'hôte de la station : l'app n'a pas à l'arrêter pour passer.
+  const app = await ordi.ouvrirLApp({}, ordi.hote);
+  assert.equal(app.montree, true, `no window, with the station running — events: ${JSON.stringify(app.evenements.map((e) => e.evenement))} ${app.erreurs()}`);
+  stationIntact(ordi);
+  await app.quitter("SIGKILL");
+  const still = await ordi.ouvrirLApp({}, ordi.icone);
+  assert.equal(still.montree, true, "no window on the second reopen either");
+  stationIntact(ordi);
+});
+
+// #4071 — l'app quittée puis rouverte montre sa fenêtre, à chaque fois, l'icône de fond du même paquet tournant.
+test("the app quit and opened again shows its window every time, while the icon process of the same bundle keeps running", { skip: UNDER_POSIX }, async (t) => {
+  const ordi = await oneMac(t, { station: false });
+  for (let times = 1; times <= 3; times++) {
+    // Le verrou d'instance est tenu (l'icône, du même paquet, tourne) et `app.pid` porte un pid vivant : ce n'est plus l'app.
+    const app = await ordi.ouvrirLApp({}, ordi.icone);
+    assert.equal(app.montree, true, `reopen n°${times}: no window — events: ${JSON.stringify(app.evenements.map((e) => e.evenement))} ${app.erreurs()}`);
+    assert.equal(app.evenements.some((e) => e.evenement === "exit"), false, `reopen n°${times}: the app left without a window`);
+    assert.ok(alive(ordi.icone), "the icon process still runs");
+    await app.quitter("SIGKILL");
+  }
+});
+
+// #4071 — une fenêtre qui ne peut pas se montrer est dite en une phrase, avec quoi faire.
+test("a window that cannot be shown is said in one sentence with what to do, not as a stack or nothing", { skip: UNDER_POSIX }, async (t) => {
+  const ordi = await oneMac(t, { station: false });
+  // Le verrou libre : l'app le prend, et va jusqu'à sa fenêtre.
+  rmSync(join(ordi.verrou, "SingletonLock"));
+  const app = await ordi.ouvrirLApp({ FAKE_CHARGEMENT_ECHOUE: "1" });
+  await jusqua(() => app.evenements.some((e) => e.evenement === "dialogue"), 5_000);
+  const dialog = app.evenements.find((e) => e.evenement === "dialogue") ?? assert.fail(`nothing said to the chef — ${app.erreurs()}`);
+  const text = `${String(dialog.titre ?? "")} ${String(dialog.contenu ?? "")}`.trim();
+  const content = String(dialog.contenu ?? "").trim();
+  assert.ok(content.length > 0 && !content.includes("\n"), `one line, got: ${JSON.stringify(content)}`);
+  assert.doesNotMatch(text, /\bat .*\(|\.ts:\d|\.js:\d|node:|Error:/, "no stack trace or raw error shown to the chef");
+  assert.equal(content.split(/[.!?](?:\s|$)/).filter(Boolean).length, 1, `one sentence, got: ${JSON.stringify(content)}`);
+  assert.match(content, /\b(try|restart|reopen|open it again|reinstall|download|contact)\b/i, "it says what to do");
 });
