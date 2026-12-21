@@ -80,7 +80,7 @@ export async function checkCaptures(input: { git: Git; cwd: string; head: string
   if (review.source !== head) return bad(`the proof was made for ${review.source.slice(0, 10)}, not for ${head.slice(0, 10)}: the pass makes it again`);
   const blobs = await blobsOf(git, cwd, folder, new Set(review.screens.flatMap(filesOf)), files);
   if (!(blobs instanceof Map)) return bad(blobs.bad);
-  const kind = review.reason?.startsWith("No display") ? "unseen" : "no-change";
+  const kind = review.reason?.match(/^(No display|The proof was not made)/) ? "unseen" : "no-change";
   return review.screens.length === 0 ? { kind, reason: review.reason as string } : { kind: "review", review, images: await reviewHash(review, blobs) };
 }
 
