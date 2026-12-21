@@ -144,7 +144,7 @@ const realBwrap = process.platform === "linux" && existsSync("/usr/bin/bwrap") &
 
 test("in the real enclosure /tmp is private and writable, and the folder under /tmp stays writable", { skip: noSh || (realBwrap ?? false) }, async () => {
   const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] };
-  script(join(s.folder, "scripts", "tool", "outil.sh"), `mkdir -p /tmp/.X11-unix && : > /tmp/.X99-lock || exit 4; mkdir -p "$3"; echo png > "$3/a.png"`);
+  script(join(s.folder, "scripts", "tool", "outil.sh"), `mkdir -p /tmp/.X11-unix && : > /tmp/.X99-lock || { id; ls -ld /tmp; grep " /tmp " /proc/self/mountinfo; exit 4; } >&2; mkdir -p "$3"; echo png > "$3/a.png"`);
   const { BRIGADE_SANDBOX_BIN: _stub, ...env } = s.env;
   assert.equal(await proofRun(s.clone, env, "linux")(s.folder, s.tool, npm), null);
   assert.ok(existsSync(join(s.folder, PROOF_DIR, "a.png")));

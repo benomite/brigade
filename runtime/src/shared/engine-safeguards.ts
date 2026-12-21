@@ -27,12 +27,6 @@ export function missingSafeguard(engine: { name: string; safeguards: Partial<Rec
   return missing === undefined ? null : `engine ${engine.name} cannot supply the safeguard "${missing}": ${SAFEGUARDS[missing]}`;
 }
 
-// Without its safeguards nothing is started: throws, naming the one the engine cannot supply (the app's seams call it before each launch).
-export function assertSafeguards(name: string, safeguards: Partial<Record<Safeguard, string>>): void {
-  const missing = missingSafeguard({ name, safeguards });
-  if (missing !== null) throw new Error(missing);
-}
-
 // The oldest Codex CLI that reads what the adapter writes (`.rules` files, `-c` overrides of what it reads).
 export const MINIMUM_VERSION = "0.46.0";
 

@@ -12,10 +12,3 @@ export const sessionOfCodex = (env: NodeJS.ProcessEnv): Promise<CodexSession> =>
     }),
   );
 
-// Its piece of the newcomer's prerequisites.
-export async function prerequisiteOfCodex(env: NodeJS.ProcessEnv): Promise<{ id: "codex"; name: string; state: "ready" | "missing" | "signed-out" | "unknown"; action?: { kind: "words"; words: string } }> {
-  const session = await sessionOfCodex(env);
-  const state = ({ connectee: "ready", introuvable: "missing", absente: "signed-out", inconnue: "unknown" } as const)[session];
-  const words = session === "introuvable" ? "Install the Codex CLI (npm install -g @openai/codex)." : "Run `codex login` in a terminal, with your ChatGPT account.";
-  return { id: "codex", name: "Codex", state, ...(state === "ready" ? {} : { action: { kind: "words", words } }) };
-}
