@@ -219,8 +219,4 @@ test("a tool that cannot render here says why in no-display.txt: the proof has n
   assert.match(review.reason, /^No display to render this delivery.*Godot has no display or GPU here$/);
   assert.ok(!("invalid" in (parseReview(JSON.stringify(review)) as object)), "the app reads it");
   assert.deepEqual([s.comments, s.sentBack], [[], []]);
-  // A blank reason is no reason: the delivery goes back to its cook, who fixes the tool.
-  const t = scene({ "app/vue/card.txt": "two\n" });
-  assert.equal(await t.maker({ run: noDisplay("  \n") })(t.issue, t.head, t.folders.head), false);
-  assert.match(t.sentBack[0] ?? "", /blank/);
 });

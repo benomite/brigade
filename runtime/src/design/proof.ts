@@ -9,16 +9,12 @@ import type { Git } from "../kitchen/kitchen.ts";
 import type { Issue } from "../kitchen/decide.ts";
 import { checkTool, type StationTools } from "../ticket-tools.ts";
 import type { Tool } from "../shared/tools-declaration.ts";
-import { LIMITS, misleading, pngProblem } from "../shared/design/limits.ts";
+import { LIMITS, pngProblem, visible } from "../shared/design/limits.ts";
 import { coveringReview, isAudioName, filesOf, proofTool, type KitchenSettings, type ReviewScreen } from "../shared/design/review-file.ts";
 
 export const PROOF_DIR = ".brigade-proof";
-// A tool that cannot render in this environment (no display, no GPU) writes why in this file, in the proof folder, and exits 0: the proof then has no screens
-// and says so, and the chef checks the screen himself in the design review, instead of the ticket being held or parked.
+// A tool that cannot render here (no display, no GPU) writes why in this file of the proof folder and exits 0: the proof has no screens and says so, for the chef to check on screen.
 export const NO_DISPLAY = "no-display.txt";
-// Why a no-display file is refused, or `null`: blank, too long, or hiding something from the reader.
-const noDisplayProblem = (text: string): string | null =>
-  text === "" ? `${NO_DISPLAY} is blank: say why nothing can be rendered` : text.length > LIMITS.text ? `${NO_DISPLAY} has ${text.length} characters: at most ${LIMITS.text}` : misleading(text) === null ? null : `${NO_DISPLAY} has a hidden character`;
 // The note of a truncated proof, under `LIMITS.text` however many screens differ: the names not shown are cut, "a, b, … and 150 more".
 function overflowNote(total: number, unshown: string[]): string {
   const head = `Changed on screen: ${total} screens differ, the first ${LIMITS.screens} are shown. Not shown: `;
@@ -94,28 +90,21 @@ export function proofMaker(deps: {
     const declared = await deps.tools.declared(), lack = checkTool(name, declared, deps.tools.station());
     if (!lack.ok) return hold(lack.message);
     if (failed.has(head)) return false; // its reason is already on the ticket
-    let noDisplay: string | null = null;
     const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken = {} as Record<"before" | "after", Map<string, Output>>;
     for (const side of ["before", "after"] as const) {
       fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
-      const ran = await deps.run(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"));
-      const said = ran === null && fs.existsSync(join(sides[side], PROOF_DIR, NO_DISPLAY)) ? fs.readFileSync(join(sides[side], PROOF_DIR, NO_DISPLAY), "utf8").trim() : null;
-      if (said !== null && side === "after") {
-        const problem = noDisplayProblem(said);
-        if (problem !== null) { failed.add(head); await deps.sendBack(issue, `the proof tool “${name}” wrote an unusable no-display reason: ${problem}`); return false; }
-        noDisplay = said;
-      }
-      const pictures = said !== null ? new Map<string, Output>() : ran ?? outputsOf(sides[side]);
+      const pictures = (await deps.run(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"))) ?? outputsOf(sides[side]);
       // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
       if (typeof pictures === "string" && side === "after") { failed.add(head); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
       if (typeof pictures === "string") { failed.add(head); return hold(`the tool failed on the ${side === "before" ? "base" : "delivery"}: ${pictures}`); }
       taken[side] = pictures;
     }
     // What differs, byte for byte (the tool draws the same screen as the same bytes): a screen that is new, gone or changed, its sample and its build too.
+    const file = join(folder, PROOF_DIR, NO_DISPLAY), said = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "";
     const differing: ReviewScreen[] = [], lost: string[] = [];
-    for (const stem of noDisplay !== null ? [] : [...new Set([...taken.before.keys(), ...taken.after.keys()])].sort()) {
+    for (const stem of [...new Set([...taken.before.keys(), ...taken.after.keys()])].sort()) {
       const [before, after] = [taken.before.get(stem), taken.after.get(stem)];
-      if (key(before) === key(after)) continue;
+      if (said !== "" || key(before) === key(after)) continue;
       const screen: ReviewScreen = { name: stem, note: "Changed on screen.", before: before?.png === undefined ? null : `${stem}-before.png`, after: after?.png === undefined ? null : `${stem}-after.png`, ...(after?.audio === undefined ? {} : { sample: `${stem}-sample.${after.audio.ext}` }), ...(after?.build === undefined ? {} : { build: after.build }) };
       if (filesOf(screen).length === 0 && screen.build === undefined) lost.push(stem);
       else differing.push(screen);
@@ -134,7 +123,8 @@ export function proofMaker(deps: {
       fs.writeFileSync(join(shown, file), bytes);
       entries.push(`100644 blob ${(await git(clone, ["hash-object", "-w", "--", join(shown, file)])).trim()}\t${file}`);
     };
-    await put("review.json", JSON.stringify({ source: head, screens, ...(noDisplay !== null ? { reason: `No display to render this delivery, so no screenshot was taken; the chef checks it on screen: ${noDisplay}` } : screens.length === 0 ? { reason: `the tool “${name}” shows the same on the base and on this delivery` } : {}) }));
+    const reason = said !== "" ? `No display to render this delivery, so no screenshot was taken; the chef checks it on screen: ${visible(said.slice(0, 300))}` : `the tool “${name}” shows the same on the base and on this delivery`;
+    await put("review.json", JSON.stringify({ source: head, screens, ...(screens.length === 0 ? { reason } : {}) }));
     for (const screen of screens) {
       for (const side of ["before", "after"] as const) if (screen[side] !== null) await put(screen[side] as string, taken[side].get(screen.name)?.png as Buffer);
       if (screen.sample !== undefined) await put(screen.sample, taken.after.get(screen.name)?.audio?.bytes as Buffer);
