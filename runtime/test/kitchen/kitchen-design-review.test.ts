@@ -327,6 +327,17 @@ test("a proof that throws at every turn (the repair of the tool cannot be opened
   assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited past two turns with no pass\n${k.lines.join("\n")}`);
 });
 
+test("a proof that fails on a passing GitHub error at every retry holds no pass for ever: the pass is launched at the third try, its proof unseen (#6175, regression of #6173)", async () => {
+  const clock = { t: Date.parse("2026-12-21T20:00:00Z") };
+  const k = designKitchen({ design: "chef", failing: true, now: () => clock.t });
+  const gh = k.fake.gh;
+  k.fake.gh = async (args, input) => { if (args[0] === "issue" && args[1] === "create") throw new Error("gh issue create: HTTP 502: Bad Gateway"); return gh(args, input); };
+  const kitchen = k.restart();
+  await turnsUntil(() => k.ticket.labels.includes("in-pass"), kitchen.turn);
+  for (let i = 0; i < 4; i++) { clock.t += 6 * 60_000; await kitchen.turn(); }
+  assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited 24 minutes with no pass\n${k.lines.join("\n")}`);
+});
+
 test("what the pass judged is the pushed commit: a commit made in its own folder (not possible in the enclosure) moves nothing, the chef is asked about the pushed head (#4906, #5219)", async () => {
   const k = designKitchen({ design: "chef", pass: `echo sneaky >> feature.txt; git -c user.email=p@k -c user.name=pass commit -qam sneaky;` });
   await turnsUntil(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn);
