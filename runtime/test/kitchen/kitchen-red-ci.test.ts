@@ -360,5 +360,6 @@ test("a red CI sent back for the third time is still parked for the supervisor, 
   await k.kitchen.turn();
   assert.ok(k.ticket.labels.includes("parked"), k.ticket.labels.join());
   assert.match(k.ticket.comments.join("\n"), /^Parked for the supervisor: refused 3 times\. Last reason: the CI is red: mine/);
+  assert.doesNotMatch(k.ticket.comments.join("\n"), /fixed in place/);
   assert.deepEqual(k.launched, []);
 });
