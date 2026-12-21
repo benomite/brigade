@@ -775,3 +775,37 @@ test("a parked epic with no open child is told stuck to the supervisor; one with
   assert.match((await mainFacts(host(gh), "main", [epic])).parked[0]!, /STUCK/);
   assert.doesNotMatch((await mainFacts(host(gh), "main", [epic, { number: 4, title: "c", labels: [], trusted: true, dependsOn: [], epic: 3 }])).parked[0]!, /STUCK/);
 });
+
+// The files are read as the supervisor pass reads them: the kitchen's own git (gitCli) in a real clone, the API unable to answer (#6092).
+test("main's facts for a pull_request-only CI, read from a real clone through the kitchen's git, say no push run is expected (#6092)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdirSync, mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { gitCli } = await import("../../src/worktree-git.ts");
+  const { baseWorkflowFiles } = await import("../../src/kitchen/base-workflows.ts");
+  const root = mkdtempSync(join(tmpdir(), "wf-"));
+  try {
+    const run = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.email=a@b", "-c", "user.name=a", ...args], { cwd, stdio: "pipe" });
+    const origin = join(root, "o"), clone = join(root, "c");
+    mkdirSync(join(origin, ".github/workflows"), { recursive: true });
+    run(origin, "init", "-q", "-b", "main");
+    writeFileSync(join(origin, ".github/workflows/ci.yml"), "name: CI\non:\n  pull_request:\n");
+    run(origin, "add", "."); run(origin, "commit", "-qm", "x");
+    run(root, "clone", "-q", origin, clone);
+    const gh = async (args: string[]) => {
+      const path = args[1] ?? "";
+      if (path.includes("/actions/workflows") || path.includes("/contents/")) throw new Error("HTTP 403");
+      if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+      if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+      return JSON.stringify([{ sha: "a3c628b1119999", commit: { committer: { date: "2026-12-05T12:46:11Z" } } }]);
+    };
+    const check = async (git: Parameters<typeof baseWorkflowFiles>[0]) => {
+      const { main } = await mainFacts(host(gh), "main", [], (raw) => raw, baseWorkflowFiles(git, clone, "main"));
+      assert.match(main, /no workflow is triggered by a push to main \(CI \[pull_request\] run on other events\)/);
+      assert.doesNotMatch(main, /expected push run missing|could not be read/);
+    };
+    await check(gitCli(process.env, clone));
+    // Git unable to answer (a refused ownership, a stopped command): the clone's own files say the same.
+    await check(async () => { throw new Error("git: fatal: detected dubious ownership"); });
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
